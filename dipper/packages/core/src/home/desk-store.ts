@@ -40,6 +40,8 @@ export interface HomeDeskStore {
   readonly all: () => Promise<Row[]>;
   /** Rename all affected metrics in each layout in a single version change. */
   readonly rename: (changes: ReadonlyMap<string, string>) => Promise<HomeUses>;
+  /** Removes this person's Home layout so a reused email starts fresh. */
+  readonly forgetPerson: (person: string) => Promise<void>;
 }
 
 const Pins = Type.Object({ pins: Type.Array(PinnedApp) });
@@ -86,6 +88,9 @@ export function sqlHomeDesks(sql: Sql): HomeDeskStore {
         }
         return homeUses(updated);
       }),
+    forgetPerson: async (person) => {
+      await sql.query("DELETE FROM home_desk WHERE person = $1", [person]);
+    },
   };
 }
 
@@ -112,6 +117,10 @@ export function memoryHomeDesks(): HomeDeskStore {
         rows.set(row.person, { ...row, version: row.version + 1 });
       }
       return Promise.resolve(homeUses(updated));
+    },
+    forgetPerson: async (person) => {
+      rows.delete(person);
+      return Promise.resolve();
     },
   };
 }

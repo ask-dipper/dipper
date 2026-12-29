@@ -55,7 +55,8 @@ function testsOf(column: DbtColumn): unknown[] {
 }
 
 /** A column's meta: its pii decision, and what Dipper Connectors' check asks a mart to declare. */
-function metaOf({ pii, identity, temporal, currency }: DbtColumn): Record<string, unknown> {
+function metaOf(column: DbtColumn): Record<string, unknown> {
+  const { pii, identity, temporal, currency, weighting } = column;
   return {
     pii,
     ...(identity === undefined ? {} : { identity }),
@@ -63,6 +64,7 @@ function metaOf({ pii, identity, temporal, currency }: DbtColumn): Record<string
       ? {}
       : { temporal: temporal.kind === "instant" ? { ...temporal, timezone: "UTC" } : temporal }),
     ...(currency === undefined ? {} : { currency: { column: currency } }),
+    ...(weighting === undefined ? {} : { weighting }),
   };
 }
 

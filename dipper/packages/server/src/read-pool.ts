@@ -12,15 +12,15 @@ import {
   type ThreadClock,
   type ThreadLimits,
 } from "./read-threads.ts";
-import { log, withRequestId } from "./telemetry/log.ts";
+import { log, withRequestId, type ErrorFields } from "./telemetry/log.ts";
 
 /** How a job ended. */
 type Answer =
   | { readonly kind: "answered"; readonly ok: boolean; readonly body: Uint8Array }
   /** The main thread must run the command itself. */
   | { readonly kind: "needs-main" }
-  /** The command threw. The worker keeps everything but the error's class. */
-  | { readonly kind: "crashed"; readonly error: string }
+  /** The command threw. The worker keeps everything but what a log line may say. */
+  | { readonly kind: "crashed"; readonly error: ErrorFields }
   /** No worker could finish it. */
   | { readonly kind: "failed"; readonly envelope: Envelope };
 

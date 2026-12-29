@@ -1,1 +1,0 @@
-- App checks and dynamic summaries now read a trend once when several cards use the same dataset and dates. Upgrade step: none.

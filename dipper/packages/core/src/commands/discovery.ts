@@ -215,12 +215,15 @@ async function loadSuggestions(
     config,
   });
   const dismissed = new Set(stored.filter((s) => s.dismissedAt !== null).map((s) => s.patternKey));
+  const taken = new Set(stored.filter((s) => s.takenAt !== null).map((s) => s.patternKey));
   const scheduledNames = new Set(
     routines.filter((r) => r.state === "active").map((r) => r.name.toLowerCase()),
   );
   const deterministic = await filterDeterministic(candidates, resolve, dismissed, scheduledNames);
   const clustered = await clusterSuggestions(context, unclustered, resolve, dismissed, config);
-  return [...deterministic, ...clustered];
+  return [...deterministic, ...clustered].map((each) =>
+    taken.has(each.patternKey) ? { ...each, taken: true as const } : each,
+  );
 }
 
 export const discoverySuggestions = defineCommand({
@@ -262,15 +265,26 @@ export const discoverySuggestions = defineCommand({
 export const discoveryDismiss = defineCommand({
   name: "discovery.dismiss",
   description: "Dismisses a private skill or routine suggestion by its pattern key.",
-  input: Type.Object({ patternKey: Type.String({ minLength: 1 }) }, strict),
+  input: Type.Object(
+    {
+      patternKey: Type.String({ minLength: 1 }),
+      taken: Type.Optional(
+        Type.Boolean({
+          description:
+            "True when the person took the offer, so Dipper still reads its commands, dates, and schedule without offering it again.",
+        }),
+      ),
+    },
+    strict,
+  ),
   output: Type.Object({ dismissed: Type.Literal(true) }, strict),
   effects: "write",
   unasked: true,
   mcp: false,
   role: "viewer",
-  run: async ({ patternKey }, context) => {
+  run: async ({ patternKey, taken }, context) => {
     const { store, workspace, person } = await viewerIds(context);
-    await store.dismiss(workspace, person, patternKey, context.now().toISOString());
+    await store.dismiss(workspace, person, patternKey, context.now().toISOString(), taken === true);
     return { result: { dismissed: true as const } };
   },
 });

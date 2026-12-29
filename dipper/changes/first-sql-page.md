@@ -1,1 +1,0 @@
-- Derived datasets can read the first large page of measures from Cube faster, including when all the rows fit on that page. Upgrade step: none.

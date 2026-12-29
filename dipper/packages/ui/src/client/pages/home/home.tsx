@@ -20,14 +20,16 @@ import { usePageTitle } from "../../states/title.ts";
 import { Bar } from "./bar.tsx";
 import { DeskContext, useDesk, useDeskData, type Desk } from "./desk.ts";
 import { DragContext, useDrag, useDragging } from "./drag.ts";
+import { PANE, scaleOf, type Area } from "./frames.ts";
 import { MenuItem, RightClick } from "./menus.tsx";
 import { Panels } from "./panels.tsx";
 import { SCENES, skyAt, Wallpaper } from "./scene.tsx";
 import { DeskTile, InHand } from "./tiles.tsx";
 
-const PANE = { maxWidth: 1488, maxHeight: 792 };
 const WALL = "h-[calc(100dvh-var(--chrome,0px))] min-h-[560px] overflow-hidden";
 const FOLDS = 900;
+/** The grid's `p-2` on both sides. */
+const GUTTERS = 16;
 interface Props {
   readonly api: Api;
   readonly now: Date;
@@ -36,15 +38,15 @@ interface Props {
   readonly desktop: HomeDesktop;
 }
 
-function useWidth(): [(node: HTMLElement | null) => void, number] {
-  const [width, setWidth] = useState(0);
+function useSize(): [(node: HTMLElement | null) => void, Area] {
+  const [size, setSize] = useState<Area>({ w: 0, h: 0 });
   const [element, setElement] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!element) {
       return undefined;
     }
     const measure = (): void => {
-      setWidth(element.clientWidth);
+      setSize({ w: element.clientWidth, h: element.clientHeight });
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -53,7 +55,7 @@ function useWidth(): [(node: HTMLElement | null) => void, number] {
       observer.disconnect();
     };
   }, [element]);
-  return [setElement, width];
+  return [setElement, size];
 }
 
 /** Opens the guide to Home beside it, in a new tab. */
@@ -165,7 +167,11 @@ function Grid({ width }: { readonly width: number }): ReactNode {
           data-home-grid=""
           data-folded={folded}
           className="desk-pane relative mx-auto size-full"
-          style={folded ? { height: view.rows * 118, maxWidth: PANE.maxWidth } : PANE}
+          style={
+            folded
+              ? { height: view.rows * 118, maxWidth: PANE.maxWidth }
+              : { ...PANE, zoom: desk.scale }
+          }
         >
           {items.length === 0 && desk.desktop.canSave ? (
             <Button
@@ -190,13 +196,15 @@ function Grid({ width }: { readonly width: number }): ReactNode {
 
 function Desktop(props: Props): ReactNode {
   const [notice, toast] = useToast();
-  const [ref, width] = useWidth();
+  const [ref, { w: width, h: height }] = useSize();
   const narrow = width > 0 && width < FOLDS;
+  const folded = narrow || !props.desktop.canSave;
+  const scale = folded ? 1 : scaleOf({ w: width - GUTTERS, h: height - GUTTERS });
   const data = useDeskData({ ...props, toast });
   const drag = useDragging({ ...data, narrow });
   const { scene, sky } = props.desktop.layout;
   return (
-    <DeskContext value={{ ...data, narrow, dragging: drag.drag !== undefined }}>
+    <DeskContext value={{ ...data, narrow, scale, dragging: drag.drag !== undefined }}>
       <DragContext value={drag}>
         <Wallpaper scene={scene} sky={sky === "now" ? skyAt(props.now) : sky} className={WALL}>
           <div ref={ref} className="relative min-h-0 flex-1">

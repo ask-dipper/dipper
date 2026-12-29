@@ -120,10 +120,16 @@ export function connectionsIn(source: string): string[] {
   return [...new Set([...found].map((match) => match[2] ?? ""))];
 }
 
+/** The MCP servers the source reads through, whose IDs it writes out in dipper.mcp("..."). */
+export function serversIn(source: string): string[] {
+  const found = source.matchAll(/\bmcp\(\s*(["'])([a-z][a-z0-9-]{0,39})\1/g);
+  return [...new Set([...found].map((match) => match[2] ?? ""))];
+}
+
 /** Whether the source runs commands, so its run needs Dipper to answer them. */
 export function readsCommands(source: string): boolean {
   return (
-    /\bdipper\s*\.\s*(?:query|call|http)\b/.test(source) ||
-    /^\s*from\s+dipper\s+import\b[^\n]*\b(?:query|call|http)\b/m.test(source)
+    /\bdipper\s*\.\s*(?:query|call|http|mcp|note)\b/.test(source) ||
+    /^\s*from\s+dipper\s+import\b[^\n]*\b(?:query|call|http|mcp|note)\b/m.test(source)
   );
 }

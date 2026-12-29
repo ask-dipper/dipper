@@ -22,7 +22,7 @@ import { useAction } from "../../data/action.ts";
 import { errorMessage, listOf, type HeldLoad } from "../../data/load.ts";
 import { HistoryDialog, type HistoryChanges } from "./history-dialog.tsx";
 import { useOpenHistory, type HistoryReads } from "./open-history.ts";
-import { startsOpen } from "./load-groups.ts";
+import { entryId, startsOpen } from "./load-groups.ts";
 import { LoadsTable, type GroupToggles } from "./loads-table.tsx";
 import { useChecks } from "./dagster-checks.ts";
 import type { ScheduleEdit } from "./how-often.tsx";
@@ -41,6 +41,7 @@ export type LoadCommands = HistoryChanges["api"] &
     | "switchSchedule"
     | "addSchedule"
     | "startLoad"
+    | "checkProject"
     | "previewSchedules"
     | "applySchedules"
   > &
@@ -182,14 +183,14 @@ function Notes({ problem, said }: { problem: string | undefined; said: string | 
   );
 }
 
-/** Groups open where one of their loads last failed, until the person opens or closes them. */
+/** Groups open where one of their loads last failed, and sources start closed, until the person opens or closes them. */
 function useGroupToggles(): GroupToggles {
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const isOpen: GroupToggles["isOpen"] = (group) => chosen.get(group.id) ?? startsOpen(group);
+  const isOpen: GroupToggles["isOpen"] = (entry) => chosen.get(entryId(entry)) ?? startsOpen(entry);
   return {
     isOpen,
-    toggle: (group) => {
-      setChosen((now) => new Map([...now, [group.id, !isOpen(group)]]));
+    toggle: (entry) => {
+      setChosen((now) => new Map([...now, [entryId(entry), !isOpen(entry)]]));
     },
   };
 }
@@ -342,6 +343,11 @@ function useChanged(
       ? undefined
       : {
           ...schedules,
+          checkProject: async (commit) => {
+            await changes.api.checkProject(commit);
+            say(`Project check requested for ${commit.slice(0, 12)}. Follow it in Runs.`);
+            changes.started();
+          },
           start: (name, schedule) => {
             setStarting(rowKey(name, schedule));
             run(async () => {

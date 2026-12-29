@@ -227,6 +227,8 @@ SOURCES: tuple[SourceDeclaration, ...] = (
         loader=_discounts_loader,
         api_budget=ADMIN_BUDGET,
         declared_columns=_discounts_declared,
+        # The reader can spend four hours paging through codes before the merge.
+        max_runtime=timedelta(hours=5),
         incremental=True,
         reads=(
             Reads(frozenset({"discount_codes"}), "daily"),

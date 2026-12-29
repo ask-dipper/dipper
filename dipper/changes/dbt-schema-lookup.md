@@ -1,1 +1,0 @@
-- Cube drafts and edits look up table names faster in dbt projects with many models configured in the same folder. Upgrade step: none.

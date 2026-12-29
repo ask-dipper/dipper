@@ -92,7 +92,7 @@ Each person has a level, picked with a slider in Settings → Profile or by aski
 | Technical (`technical`) | Someone at home with pipelines and ETL who doesn't build them | General technical terms freely. Explains a tool such as dbt the first time, and offers the exact error |
 | Data engineer (`engineer`) | Someone who builds the data stack | The full working words, with file paths and errors quoted exactly |
 
-Until someone picks, a person who builds has Data engineer and everyone else has Not technical. The level holds from the next message, in open conversations and in routines too. It doesn't reach Claude or ChatGPT connected through the [external MCP](external-mcp.md), which talk as their own settings say.
+Until someone picks, a person who builds has Data engineer and everyone else has Not technical. The level holds from the next message, in open conversations and in routines too. Claude and ChatGPT connected through the [external MCP](external-mcp.md) are asked to match it too, in a shorter form. They decide how closely, and a style the person asks for there wins.
 
 ## Asking questions
 
@@ -166,6 +166,7 @@ plan({
 - **Not a step.** A `plan` call isn't listed under [View activity](#a-run-in-progress), since the plan itself shows it.
 - The tool belongs to the in-app agent, not the command registry, as `ask` does: it changes only what the conversation shows. External MCP doesn't expose it.
 - A [skill](skills.md) with ordered steps, such as building a pipeline, shows them with a plan.
+- **Across conversations.** For work that spans more than one conversation, a plan can back onto a [long-running run](work.md#long-running-work): the run holds the steps, linked artifacts, and appended markdown notes, so a new chat can pick up the same plan with `run.list` and `run.get` instead of starting over.
 
 ## Metric names while typing
 
@@ -230,9 +231,9 @@ The agent can take a picture of an app, or one of its components, to see what it
 
 Thumbs up and down on every answer, with an optional comment.
 
-- Both go to a review list for me with the conversation, and the feedback box says so before it's sent ([reading conversations](measurement.md#reading-conversations)). Feedback and the review list live in the stack's Postgres, and I read them on the stack with a CLI-only command, `dipper feedback-review`. The list also holds questions the agent couldn't answer with the Cube model. Gaps become Cube model fixes.
+- Both go to a review list for me with the conversation, and the feedback box says so before it's sent ([reading conversations](measurement.md#reading-conversations)). Feedback and the review list live in the stack's Postgres, and I read them on the stack with a CLI-only command, `dipper feedback-review`. The list also holds questions the agent couldn't answer with the Cube model, which go to the workspace's own developers.
 
-- **Gaps.** When the agent has looked and found nothing in the Cube model that answers a question, it files a gap with `report_gap`: one sentence of its own naming what is missing, never the person's words, names, or figures, kept with who asked and the conversation's id. It tells the person what it couldn't answer and what it can answer instead, that the Dipper team knows, and that a developer on their own team can add it. It never files a gap for an unclear question, restricted data, or a failed command. It files none for a developer or a support account either: they [build](access.md#roles), so the agent says what the answer takes in dbt and in the Cube model and offers to do it then, with their say before anything is published. The agent reads the person's role in its prompt, so it doesn't have to look it up.
+- **Gaps.** When the agent has looked and found nothing in the Cube model that answers a question, it files a gap with `report_gap`: one sentence of its own naming what is missing, never the person's words, names, or figures, kept with who asked and the conversation's id. Each developer in the workspace gets an [Inbox](inbox.md#reading-and-answering) item about it, which never says who asked. The agent tells the person what it couldn't answer, what it can answer instead, and that it is noted for their developers. Where the workspace has no developer, it says nobody was told. The stack's review list keeps the gap either way. It never files a gap for an unclear question, restricted data, or a failed command. It files none for a developer or a support account either: they [build](access.md#roles), so the agent says what the answer takes in dbt and in the Cube model and offers to do it then, with their say before anything is published. The agent reads the person's role in its prompt, so it doesn't have to look it up.
 
 A developer, admin or [support account](access.md#roles) can ask in chat to send feedback about Dipper, report a bug or suggest a feature. The agent drafts an issue with `feedback.file`. Dipper asks "File this issue with the Dipper team?" and shows the title, body and identifying details: the person's email, conversation ID and, when known, the stack address, client and release. Only with approval does Dipper send it to the team's private GitHub inbox, labeled `feedback`. It attaches no conversation or files. The agent gives the person the issue number. If Dipper can't verify that the repo is private, nothing is filed.
 

@@ -1,6 +1,6 @@
 // What a routine's owner menu asks before it changes anything: the access the workspace's routine
 // has, whose it becomes, and a sign-in to lend (concept/routines.md#a-routine-the-workspace-owns).
-import type { McpServerView, RoutineView, Whoami } from "@dipper/core/browser";
+import type { McpServerView, RoutineView, TaskCall, Whoami } from "@dipper/core/browser";
 import { useId, useState, type ReactNode } from "react";
 import { Checkbox } from "../../vendor/shadcn/checkbox.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
@@ -8,6 +8,9 @@ import { ActionDialog } from "../components/action-dialog.tsx";
 import { PickOne } from "../components/pick-one.tsx";
 import { ROLE_NAMES, ROLES } from "../data/person.ts";
 import type { RoutineController } from "./chat-controller.ts";
+
+/** The ownership actions the menu and its dialogs run. */
+export type RoutineOwnership = Pick<RoutineController, "transfer" | "take" | "lend">;
 
 /** Who the person is, and which MCP servers they sign in to. */
 export interface Keeping {
@@ -17,7 +20,7 @@ export interface Keeping {
 
 interface DialogProps {
   readonly routine: RoutineView;
-  readonly controller: RoutineController;
+  readonly controller: RoutineOwnership;
   readonly onClose: () => void;
 }
 
@@ -80,12 +83,34 @@ const HAND_OVER = {
   submit: { label: "Hand it over", busy: "Handing it over…" },
 };
 
+const HAND_OVER_TASK = {
+  ...HAND_OVER,
+  description:
+    "It goes on if you leave. Admins and developers who have at least the access you give it here look after it. Handing it over approves this task to run with that access on every scheduled run.",
+};
+
 const CHANGE = {
   title: "Change what this routine may see and do",
   description:
     "Admins and developers who have at least this access look after it. Someone who has less no longer can.",
   submit: { label: "Save", busy: "Saving…" },
 };
+
+function TaskPreview({ task }: { readonly task: TaskCall }): ReactNode {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-label font-medium">Task it will run</p>
+      <div className="overflow-x-auto rounded-control bg-sunken px-3 py-2 text-label whitespace-pre-wrap text-foreground">
+        <code className="font-mono text-caption">
+          {task.name.replace(/^\w+:/, "")} {JSON.stringify(task.input, undefined, 2)}
+        </code>
+      </div>
+    </div>
+  );
+}
+
+const accessCopy = ({ workspace, task }: Pick<RoutineView, "workspace" | "task">) =>
+  workspace === undefined ? (task ? HAND_OVER_TASK : HAND_OVER) : CHANGE;
 
 /** Sets what the workspace's routine may see and do, from the least, and never more than the person's own. */
 export function AccessDialog({
@@ -94,14 +119,14 @@ export function AccessDialog({
   keeping: { me, servers },
   onClose,
 }: DialogProps & { readonly keeping: Keeping }): ReactNode {
-  const { workspace } = routine;
+  const { workspace, task } = routine;
   const [role, setRole] = useState(workspace?.role ?? "viewer");
   const [groups, setGroups] = useState<readonly string[]>(workspace?.groups ?? []);
   const [scopes, setScopes] = useState<readonly string[]>(workspace?.scopes ?? []);
   const [lend, setLend] = useState<readonly string[]>([]);
   return (
     <ActionDialog
-      {...(workspace === undefined ? HAND_OVER : CHANGE)}
+      {...accessCopy(routine)}
       onSubmit={async () =>
         controller.transfer({
           id: routine.id,
@@ -113,6 +138,7 @@ export function AccessDialog({
       }
       onClose={onClose}
     >
+      {task ? <TaskPreview task={task} /> : null}
       <PickOne legend="Role" ways={rolesUpTo(me.role)} value={role} onValue={setRole} />
       <TickAny
         legend="Groups"
@@ -128,7 +154,7 @@ export function AccessDialog({
         ticked={scopes}
         onTicked={setScopes}
       />
-      {workspace === undefined ? (
+      {workspace === undefined && !task ? (
         <TickAny
           legend="Go on reading with your sign-in"
           hint={`${WHAT_IT_READS} You can take each one back at any time.`}
@@ -162,10 +188,13 @@ export function LendDialog({
 }
 
 export function TakeDialog({ routine, controller, onClose }: DialogProps): ReactNode {
+  const description = routine.task
+    ? "It runs with your access from now on, and nobody else can read or change it any more."
+    : "It runs with your access and your sign-ins from now on, in a new chat, and its cost counts toward your limit. Nobody else can read or change it any more, and what was allowed ahead ends.";
   return (
     <ActionDialog
       title="Make this routine yours?"
-      description="It runs with your access and your sign-ins from now on, in a new chat, and its cost counts toward your limit. Nobody else can read or change it any more, and what was allowed ahead ends."
+      description={description}
       submit={{ label: "Make it mine", busy: "Moving it…" }}
       onSubmit={async () => controller.take(routine.id)}
       onClose={onClose}

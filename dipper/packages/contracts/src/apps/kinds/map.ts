@@ -52,7 +52,11 @@ const schema = Type.Object(
     formats,
     labels,
   },
-  strict,
+  {
+    ...strict,
+    description:
+      "US map. Bind geography to a text code and value to any numeric field, one row per area. Infer level from geo_states.state_code, geo_counties.county_code, geo_cities.city_code or geo.metro_code; otherwise specify level: state (two letters), county (5-digit FIPS), city (7-digit place FIPS) or metro (5-digit CBSA). A state map can drill into counties with counties: {dataset, code}; a metro map can add states and then counties. Group each dataset independently.",
+  },
 );
 const answer = Type.Object(
   { type: Type.Literal("map"), ...bindings(Member), title: answerTitle },

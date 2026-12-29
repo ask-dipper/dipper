@@ -22,6 +22,7 @@ import type { Api } from "../../api.ts";
 import type { Change } from "../../knowledge-api.ts";
 import { doneText } from "../../chat/steps.ts";
 import { orNone, settle, type Load } from "../../data/load.ts";
+import { memberLabel } from "../../data/member-label.ts";
 import { nameOf } from "../../data/person.ts";
 import { dayOf } from "../../data/when.ts";
 
@@ -86,8 +87,7 @@ function subjectWords(
     return COMPANY;
   }
   if (kind === "member") {
-    const words = (name.split(".").at(-1) ?? name).replaceAll("_", " ");
-    return words.charAt(0).toUpperCase() + words.slice(1);
+    return memberLabel(name);
   }
   return apps.find(({ id }) => id === name)?.title ?? name;
 }

@@ -29,6 +29,9 @@ export const MARK = {
   pupil: 5.2,
 };
 
+/** An eye closed in a smile. */
+const HAPPY_EYE = "M32 53 A10 10 0 0 1 52 53";
+
 /** Where the beak's tip touches down at the bottom of a dip, and how wide its ripple spreads. */
 const RIPPLE = { cx: 71, cy: 94, rx: 30, ry: 8 };
 
@@ -61,6 +64,8 @@ interface BirdProps {
   readonly followsPointer?: boolean;
   /** Blinks once while a parent marked `group/bird` is hovered, as a query card's signature does. */
   readonly blinksOnHover?: boolean;
+  /** Smiling with its eye, for when everything is done. It holds still. */
+  readonly happy?: boolean;
   readonly className?: string;
 }
 
@@ -201,16 +206,25 @@ export function Bird(props: BirdProps): ReactNode {
       >
         <polygon points={MARK.beak} className="fill-brand" />
         <circle {...MARK.center} r={MARK.head} className="fill-brand" />
-        <g className={eyeLook(working, blinks, hoverBlink)} style={start} data-bird-eye>
-          <circle {...MARK.center} r={MARK.eye} className="fill-bird-eye" />
-          <circle
-            ref={pupil}
-            {...MARK.center}
-            r={MARK.pupil}
-            className={cn("fill-bird-pupil", working && PUPIL)}
-            style={start}
+        {props.happy === true ? (
+          <path
+            d={HAPPY_EYE}
+            strokeWidth={5}
+            strokeLinecap="round"
+            className="fill-none stroke-bird-eye"
           />
-        </g>
+        ) : (
+          <g className={eyeLook(working, blinks, hoverBlink)} style={start} data-bird-eye>
+            <circle {...MARK.center} r={MARK.eye} className="fill-bird-eye" />
+            <circle
+              ref={pupil}
+              {...MARK.center}
+              r={MARK.pupil}
+              className={cn("fill-bird-pupil", working && PUPIL)}
+              style={start}
+            />
+          </g>
+        )}
       </g>
     </svg>
   );

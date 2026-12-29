@@ -1,0 +1,1 @@
+- Removing a person or reusing their email address retires their private chats, detaches them from shared chats they owned (leaving those read-only for coworkers), and clears their Inbox items so a new person at the same address inherits none of them. Upgrade step: none.

@@ -1,1 +1,0 @@
-- Developers can ask Dipper to refresh incremental models after a history load so older rows reach reports. With a compatible connector release, the setting is off until you turn it on. Upgrade step: none.

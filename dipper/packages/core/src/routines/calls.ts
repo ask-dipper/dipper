@@ -1,11 +1,15 @@
 // What a routine without a chat runs (concept/routines.md#a-routine-without-ai): the command its
 // task names, whether it may, and what that does beyond reading.
 import { Value } from "typebox/value";
+import { bundleOf, findFunction } from "../apps/functions.ts";
 import { asksFirst } from "../asks.ts";
 import type { Command, Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { checkedCall, resultOf } from "../calls/command.ts";
+import { checkedCall } from "../calls/command.ts";
 import { APPLY, ApplyInput, applyWords, proposedNow } from "../connections/apply.ts";
+import { checkCode } from "../functions/code.ts";
+import { FunctionRunInput } from "../functions/schema.ts";
+import { LENT_TO_FUNCTION, readMcpServers } from "../mcp/file.ts";
 import { offers, unknownCommand } from "../surface.ts";
 import { grantTargetOf } from "./grants.ts";
 import { callOf, usesAi, type StoredRoutine, type TaskCall } from "./schema.ts";
@@ -89,6 +93,41 @@ export async function checkTask(
   await checkFunctionTask(context, commands, name, input);
 }
 
+/** A routine of the workspace's has no sign-in of its own, and a function can't use a lent one. */
+async function refuseLent({ person, repoDir }: Context, used: readonly string[]): Promise<void> {
+  if (person.routine === undefined || used.length === 0) {
+    return;
+  }
+  const servers = await readMcpServers(repoDir);
+  if (servers.some(({ id, signIn }) => signIn === "person" && used.includes(id))) {
+    throw new CommandError("forbidden", LENT_TO_FUNCTION);
+  }
+}
+
+/**
+ * Refuses a function the routine couldn't run. A draft can change at any time, so the routine keeps
+ * to the code its owner saw. An outside AI app can't run a function that reads MCP servers, so it
+ * can't have a routine do it either (concept/mcp-servers.md#in-a-function).
+ */
+async function checkFunctionRun(context: Context, input: FunctionRunInput): Promise<void> {
+  const { name, draft = false, code } = input;
+  const bundle = await bundleOf(context, await findFunction(context, name, draft), draft);
+  if (context.surface.name === "mcp" && bundle.servers.length > 0) {
+    throw new CommandError(
+      "forbidden",
+      `${name} reads through an MCP server, so set this routine up in Dipper's chat.`,
+    );
+  }
+  await refuseLent(context, bundle.servers);
+  if (bundle.drafts.length > 0 && code === undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `${name} runs a draft. Run it with function.run and draft: true, then give the code that returns, so the routine runs only that code.`,
+    );
+  }
+  checkCode(name, code, bundle.sources);
+}
+
 /** Refuses a function that isn't there, and one whose changes aren't what its owner was shown. */
 async function checkFunctionTask(
   context: Context,
@@ -96,8 +135,8 @@ async function checkFunctionTask(
   name: string,
   input: Record<string, unknown>,
 ): Promise<void> {
-  if (name === "function.run") {
-    resultOf(await commands.run("function.get", { name: input["name"] }, context));
+  if (name === "function.run" && Value.Check(FunctionRunInput, input)) {
+    await checkFunctionRun(context, input);
   }
   if (name === APPLY && Value.Check(ApplyInput, input)) {
     if (input.seen !== undefined) {

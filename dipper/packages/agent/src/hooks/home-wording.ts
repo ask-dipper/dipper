@@ -53,6 +53,7 @@ const ITEMS: Record<HomeAddition["kind"], string> = {
   tips: "Getting started",
   fresh: "Data freshness",
   recents: "Recent apps",
+  work: "In progress",
   folder: "a folder",
 };
 
@@ -87,6 +88,31 @@ const layout: Worded = (input) => {
     effect: count + [...new Set(details)].join(" "),
   };
 };
+const pulseWording: Worded = (input) => {
+  const fields = fieldsOf(input);
+  const mode = fields.get("mode");
+  const metrics = fields.get("metrics");
+  const period = fields.get("period");
+  const parts: string[] = [];
+  if (mode === "sync_home") {
+    parts.push("Syncs your phone Pulse with your desktop Home numbers.");
+  } else if (Array.isArray(metrics)) {
+    const names = metrics.filter((each): each is string => typeof each === "string");
+    parts.push(`Shows ${listed(names)} on your phone Pulse, in that order.`);
+  } else if (mode === "custom") {
+    parts.push("Switches your phone Pulse to its own custom metric list.");
+  }
+  if (period === "7d" || period === "30d") {
+    parts.push(
+      `Sets the default window to the last ${period === "7d" ? "7" : "30"} completed days.`,
+    );
+  }
+  return {
+    question: "Change your phone Pulse?",
+    effect: [...parts, "Only you see it. Takes effect straight away."].join(" "),
+  };
+};
+
 export const HOME_WORDINGS: Readonly<Record<string, Worded>> = {
   "home.set": homeWording,
   "home.layout.edit": layout,
@@ -97,4 +123,5 @@ export const HOME_WORDINGS: Readonly<Record<string, Worded>> = {
       "Home notes, links, conversations, personal skills, window positions and filters stay private.",
     ].join(" "),
   }),
+  "pulse.set": pulseWording,
 };

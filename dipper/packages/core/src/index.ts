@@ -5,6 +5,7 @@ export { exactCall, seen } from "./calls/exact-call.ts";
 export { explainChange, worthExplaining, type Asked } from "./ai-calls/explain.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
 export { version } from "./version.ts";
+export { brokeReply, crashSite, markCrash } from "./crash.ts";
 export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
@@ -149,7 +150,7 @@ export {
   COMMAND_GROUPS,
   commandGroup,
   commandSummary,
-  describeCommand,
+  describeForHelp,
   shortInput,
   type HelpTopic,
 } from "./commands/catalog.ts";
@@ -212,6 +213,7 @@ export { templateSkill } from "./templates/library.ts";
 export { skillAnswers } from "./skills/summary.ts";
 export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";
+export { developersIn } from "./access/developers.ts";
 export { feedbackFooter } from "./commands/feedback.ts";
 export type { IssueFiler } from "./feedback/issue-filer.ts";
 export { hasContactMask } from "./privacy/mask.ts";
@@ -227,7 +229,6 @@ export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";
 export { connectionRefusal } from "./loads/connection-refusal.ts";
-export { cadenceInWords } from "./loads/cadence.ts";
 export { KeyForm } from "./sources/schemas.ts";
 export { ConnectionKeyForm } from "./connections/schema.ts";
 export { CubePreviewResult } from "./model/cube-preview-result.ts";
@@ -262,7 +263,6 @@ export { analysisFixture, chatSandbox, trendSteps, type ScriptStep } from "./fun
 export { dagsterAsk } from "./dagster/client.ts";
 export { REFRESH, startOnlyDagster } from "./dagster/start-only-fake.ts";
 export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
-export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";
 export { firstSentence } from "./listed.ts";
 export { type AttachedFiles } from "./chat/attached-files.ts";
 export { previewCsv } from "./dbt/csv-preview.ts";
@@ -323,7 +323,8 @@ export { Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { plainWordLines } from "./chat/plain-words.ts";
 export { canonical, fieldsOf, isRecord, parsedJson } from "./json.ts";
-export { listed } from "./listed.ts";
+export { counted, listed } from "./listed.ts";
+export { nameInWords } from "@dipper/contracts";
 export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
 export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";
 export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./ai/thinking.ts";

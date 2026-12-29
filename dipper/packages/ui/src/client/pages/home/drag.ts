@@ -199,7 +199,7 @@ export function follow(event: Press<HTMLElement>, watch: Watch): AbortController
   return controller;
 }
 
-export function useDragging(desk: Omit<Desk, "dragging">): Dragging {
+export function useDragging(desk: Omit<Desk, "dragging" | "scale">): Dragging {
   const grid = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag>();
   const action = useRef<AbortController | undefined>(undefined);

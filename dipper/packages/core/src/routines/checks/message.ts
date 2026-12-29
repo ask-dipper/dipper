@@ -1,8 +1,7 @@
 // The words of an alert's message (concept/alerts.md#sending): the alert's name, the owner's
 // note, what the check found, how far the data went, and links to the alert and its app. Every channel
 // sends these words. A check that reads personal data sends none of its values.
-import type { Column } from "../../cube/schema.ts";
-import { formatCell, formatDateTime } from "@dipper/contracts";
+import { columnLabel, formatCell, formatDateTime } from "@dipper/contracts";
 import { pathOf } from "../../web/view.ts";
 import type { AlertMessage } from "./run.ts";
 import { TRIGGERED } from "./preset.ts";
@@ -46,13 +45,9 @@ function valueLines(check: Finding | "withheld"): string[] {
   if (check === "withheld") {
     return ["The check reads personal data, so its values aren't sent. Open Dipper to see them."];
   }
-  const titled = (column: Column): string =>
-    column.title === column.name
-      ? column.name.charAt(0).toUpperCase() + column.name.slice(1).replaceAll("_", " ")
-      : column.title;
   return check.columns
     .filter(({ name }) => name !== TRIGGERED)
-    .map((column) => `${titled(column)}: ${formatCell(check.row[column.name], column)}`);
+    .map((column) => `${columnLabel(column)}: ${formatCell(check.row[column.name], column)}`);
 }
 
 /** Such as "Data as of Nov 18, 2026, 12:00 AM EST". */

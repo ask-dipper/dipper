@@ -1,2 +1,0 @@
-- **What Dipper knows** now draws headings, bullets and bold in notes, brand context and instructions, and lists a long note by its title. Upgrade step: none.
-- Chat now keeps a note to one fact or reason, and offers brand context for who the company is. Upgrade step: none.

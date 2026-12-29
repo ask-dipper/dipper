@@ -79,7 +79,8 @@ waits for you every time.
 Your routines stop when you leave. If the team depends on one, an admin or a developer
 can hand it over, so it goes on without them:
 
-1. Open the routine’s conversation and choose the person icon in the bar at the top.
+1. Open the routine’s conversation and choose the person icon in the bar at the top — or, for
+   a routine without AI, open it from **Routines** and choose **Yours** in the header.
 2. Choose **Hand it to the workspace…**.
 3. Choose the role, groups and sensitive data it may use, up to what you have
    yourself. Give it only what its report needs.
@@ -95,8 +96,8 @@ still come to you.
 The same menu then lets them change its access, lend it a sign-in or take theirs back.
 **Make it yours…** turns it into a personal routine again.
 
-A routine that runs without AI has no conversation, so hand it over from the
-[terminal](terminal.md) instead: `dipper routine.transfer --help` shows how.
+For a routine without AI, the dialog shows the exact task it runs, and handing it over
+approves that task to run with the routine’s new access.
 
 You can’t hand over a one-time routine, an [alert](alerts.md) or another routine with a
 check, or one that uses a personal skill or makes changes in another tool with a saved

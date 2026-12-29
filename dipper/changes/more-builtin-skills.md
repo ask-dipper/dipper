@@ -1,1 +1,0 @@
-- Added four built-in skills: `automate-a-workflow` (alerts, prompt/skill routines, and no-AI task routines), `build-a-function` (saved Python functions and API connections/write-backs), `debug-a-load` (diagnosing failed, queued, or stale loads and custom pipes), and `create-a-skill` (personal, workspace, and automatic scoped skills). Upgrade step: none.

@@ -58,6 +58,7 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "note.publish": "its Allow is tied to the evidence shown, and withdrawing is final",
   "load.history.adopt.apply": "shows the days and tables the copy lacks",
   "source.table.key.check": "the tool bills the read",
+  "dbt.project.check": "uses warehouse compute and replaces an earlier check",
   "routine.create": "the person picks how it starts",
   "routine.update": "as routine.create",
   "routine.run": "as routine.create",

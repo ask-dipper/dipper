@@ -171,6 +171,7 @@ export { parseInput } from "./apps/inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export { describeDates, inputDates } from "./dates/compare.ts";
 export { homePeriod } from "./home/range.ts";
+export { PulseMode, PulsePeriod, PulseResult } from "./home/pulse-schema.ts";
 export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./model/match-names.ts";
 export {
   canBeOnHome,
@@ -225,6 +226,7 @@ export {
 export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
 export {
   BEARER,
+  CONNECTION_KEY_HINTS,
   ConnectionChanged,
   ApiAnswer,
   ConnectionKeyForm,
@@ -232,7 +234,7 @@ export {
   type ConnectionView,
 } from "./connections/schema.ts";
 export { changedUses, looserThan, stricterOf, useIn } from "./mcp/policy.ts";
-export { slackApp } from "./mcp/slack-app.ts";
+export { KNOWN_MCP_SERVERS, providerApp } from "./mcp/known.ts";
 export {
   type KnownMcpServer,
   McpChanged,
@@ -252,9 +254,18 @@ export {
   type McpUses,
 } from "./mcp/schema.ts";
 export { PinnedApp } from "./home/pins.ts";
-export { HomeSteps, type HomeNews, type HomeStep, type HomeStepButton } from "./home/steps.ts";
+export {
+  buttonOf,
+  HomeSteps,
+  NEWS,
+  pictureOf,
+  type HomeNews,
+  type HomeStep,
+  type HomeStepButton,
+} from "./home/steps.ts";
 export { CheckQuery, checkValues, CheckStart, Finding } from "./routines/checks/schema.ts";
 export {
+  callOf,
   hasRunOnce,
   RemovedRoutine,
   RoutineRun,
@@ -269,7 +280,8 @@ export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";
 export { clockTime } from "./schedule/clock.ts";
 export { RecentApp } from "./usage/events.ts";
 export { UsageStatus, type UsageLimitsInput } from "./usage/status.ts";
-export { ConnectorsVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
+export { ConnectorsVersion, DipperVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
+export { parseReleaseNotes, type ReleaseChange } from "./toolkit/notes.ts";
 export { Rated, Rating } from "./feedback/feedback.ts";
 export {
   hasCustomTiming,
@@ -305,8 +317,8 @@ export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
-export { WorkRun } from "./tasks/schema.ts";
-export { cadenceAdvice, cadenceInWords, runsAt } from "./loads/cadence.ts";
+export { WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
+export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
 export { ModelRows } from "./warehouse/mart-rows-result.ts";

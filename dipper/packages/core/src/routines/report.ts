@@ -1,10 +1,11 @@
 // The result of a routine's task in words, for its owner's Inbox. It says what a function answered
 // and shows the first rows of a table.
-import { columnLabel, formatCell } from "@dipper/contracts";
+import { columnLabel, counted, formatCell, nameInWords } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { QueryResult } from "../cube/schema.ts";
 import { AppliedResult } from "../connections/schema.ts";
 import { changeLines } from "../connections/propose.ts";
+import { refusalLine } from "../connections/words.ts";
 import { FunctionResult } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
 import type { OneCall } from "../tasks/one.ts";
@@ -12,9 +13,6 @@ import { grantTargetOf } from "./grants.ts";
 
 const ROWS = 10;
 const LONGEST = 6000;
-
-const titled = (name: string): string =>
-  name.charAt(0).toUpperCase() + name.slice(1).replaceAll("_", " ");
 
 /** A line a row, such as "Style: Throw · Net revenue: $60,112". */
 function rowLines({ columns, rows, truncated }: QueryResult): string[] {
@@ -35,19 +33,10 @@ function rowLines({ columns, rows, truncated }: QueryResult): string[] {
 const valueOf = (value: unknown): string =>
   typeof value === "string" ? value : JSON.stringify(value);
 
-const counted = (count: number, one: string): string =>
-  `${String(count)} ${one}${count === 1 ? "" : "s"}`;
-
 /** What a function changed in other tools, with what each refusal said. */
 function appliedWords({ summary, warnings, changes, unsent }: AppliedResult): string[] {
   const made = changes.filter(({ state }) => state === "done").map(({ request }) => request);
-  const refused = changes
-    .filter(({ state }) => state === "failed")
-    .map(({ request, status, answer }) =>
-      [request, status === null ? "" : `(${String(status)})`, answer ?? ""]
-        .filter((part) => part !== "")
-        .join(" "),
-    );
+  const refused = changes.filter(({ state }) => state === "failed").map(refusalLine);
   return [
     summary ?? "",
     made.length === 0
@@ -64,11 +53,15 @@ function appliedWords({ summary, warnings, changes, unsent }: AppliedResult): st
 }
 
 function functionWords({ summary, warnings, values, tables, changes }: FunctionResult): string[] {
-  const named = Object.entries(values).map(([name, value]) => `${titled(name)}: ${valueOf(value)}`);
+  const named = Object.entries(values).map(
+    ([name, value]) => `${nameInWords(name)}: ${valueOf(value)}`,
+  );
   return [
     summary ?? "",
     named.join("\n"),
-    ...Object.entries(tables).map(([name, table]) => [titled(name), ...rowLines(table)].join("\n")),
+    ...Object.entries(tables).map(([name, table]) =>
+      [nameInWords(name), ...rowLines(table)].join("\n"),
+    ),
     changes === undefined || changes.requests.length === 0
       ? ""
       : `It would make ${counted(changes.requests.length, "change")}, and made none:\n${changeLines(changes.requests)}`,

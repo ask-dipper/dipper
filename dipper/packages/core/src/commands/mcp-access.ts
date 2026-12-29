@@ -1,5 +1,6 @@
 // What the mcp.* commands share: finding a server, the person's own settings, and which surfaces
 // may sign in or save a key (concept/mcp-servers.md).
+import type { Surface } from "../calls/caller.ts";
 import type { Context } from "../command.ts";
 import { CommandError, required } from "../errors.ts";
 import { readMcpServers, serverNamed, type McpServer } from "../mcp/file.ts";
@@ -65,6 +66,12 @@ export async function mcpSignerOf(context: Context, server: McpServer): Promise<
     "forbidden",
   );
 }
+
+/** Whether a function run from here may read through an MCP server, as mcp.call may. */
+export const callsMcp = (surface: Surface): boolean =>
+  surface.name === "chat" ||
+  surface.name === "schedule" ||
+  (surface.name === "cli" && credentialAllowsWrite(surface));
 
 export function liveMcp(context: Context): McpServers {
   if (context.mcp === undefined) {

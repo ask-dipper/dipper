@@ -1,1 +1,0 @@
-- Metric changes can show their before and after numbers sooner. Metric and cube previews keep both sides on the same dates even if a query crosses midnight. Upgrade step: none.

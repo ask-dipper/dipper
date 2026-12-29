@@ -98,6 +98,7 @@ test("releases the tested commit with its tag", () => {
   expect([status, stdout]).toEqual([0, "0.3.3\n"]);
   expect(onMain("rev-parse", "main^")).toBe(tested);
   expect(onMain("rev-parse", "v0.3.3^{commit}")).toBe(onMain("rev-parse", "main"));
+  expect(onMain("log", "-1", "--format=%b", "main")).toBe("[skip ci]");
   expect(onMain("show", "main:dipper/VERSION")).toBe("0.3.3");
   expect(onMain("show", "main:dipper/CHANGELOG.md")).toContain(
     "## 0.3.3\n\n- A change. Upgrade step: none.\n\n## 0.3.2\n",

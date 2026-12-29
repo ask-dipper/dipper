@@ -3,18 +3,33 @@
 import hashlib
 import json
 import re
-from collections.abc import Iterator, Mapping
-from datetime import UTC, datetime
+from collections.abc import Callable, Iterator, Mapping
+from datetime import UTC, date, datetime
 from importlib import import_module
 from typing import BinaryIO, Protocol, cast
 
+from analytics_ingestion.kit.schema import columns
 from analytics_ingestion.postscript_prequel.errors import Invalid
 from analytics_ingestion.postscript_prequel.models import PRIVATE, Model
 
 
-# PyArrow has no type declarations. Keep the untyped boundary to the file reader.
+# PyArrow has no type declarations. Keep the untyped boundary in this module.
+class Batch(Protocol):
+    def to_pylist(self) -> list[dict[str, object]]: ...
+
+
+class _Table(Protocol):
+    def from_pylist(
+        self, data: list[dict[str, object]], *, schema: object
+    ) -> Batch: ...
+
+
+class _Values(Protocol):
+    nbytes: int
+
+
 class _Dictionary(Protocol):
-    dictionary: object
+    dictionary: _Values
     indices: object
 
 
@@ -28,11 +43,10 @@ class _Compute(Protocol):
     def sum(self, values: object) -> _Sum: ...
 
 
-class _Batch(Protocol):
+class _Batch(Batch, Protocol):
     nbytes: int
 
     def column(self, index: int) -> _Dictionary: ...
-    def to_pylist(self) -> list[dict[str, object]]: ...
 
 
 class _Field(Protocol):
@@ -163,21 +177,39 @@ def _check_groups(metadata: _Metadata, projection: list[str]) -> None:
 
 
 def _check_batch(batch: _Batch, text_indexes: list[int]) -> None:
-    # Keep strings dictionary encoded until we can price repeated values by
-    # summing their lengths at each index, without expanding the values.
+    # Arrow counts each dictionary for the entire row group, even if this
+    # batch references only a few entries. Bound that memory separately.
     compute = cast(_Compute, import_module("pyarrow.compute"))
     size = batch.nbytes
-    if size > BATCH_BYTES:
+    if size > GROUP_BYTES:
         raise Invalid("Oversized Arrow buffers")
     for index in text_indexes:
         column = batch.column(index)
+        # Keep the indices in the batch cost and count each referenced
+        # string as many times as it will be expanded into Python.
+        size -= column.dictionary.nbytes
         lengths = compute.binary_length(column.dictionary)
         size += compute.sum(compute.take(lengths, column.indices)).as_py() or 0
     if size > BATCH_BYTES:
         raise Invalid("Oversized decoded Parquet batch")
 
 
-def rows(file: BinaryIO, model: Model, private: bool) -> Iterator[dict[str, object]]:
+def batches(file: BinaryIO, model: Model, private: bool, day: date) -> Iterator[Batch]:
+    """Keep each checked batch together through extraction and normalization."""
+    from dlt.common.destination import DestinationCapabilitiesContext
+    from dlt.common.schema.typing import TTableSchemaColumns
+
+    # Use the declared types even when a whole batch is null.
+    columns_to_arrow = cast(
+        Callable[[TTableSchemaColumns, DestinationCapabilitiesContext, str], object],
+        import_module("dlt.common.libs.pyarrow").columns_to_arrow,
+    )
+    table = cast(_Table, import_module("pyarrow").Table)
+    output = columns_to_arrow(
+        columns(model.raw, model.table.primary_key),
+        DestinationCapabilitiesContext.generic_capabilities(),
+        "UTC",
+    )
     parquet = cast(_Parquet, import_module("pyarrow.parquet"))
     projection = [name for name in model.fields if private or name not in PRIVATE]
     strings = [name for name in projection if model.fields[name][0] == "text"]
@@ -200,8 +232,10 @@ def rows(file: BinaryIO, model: Model, private: bool) -> Iterator[dict[str, obje
             row_groups=[index], columns=projection, batch_size=2048, use_threads=False
         ):
             _check_batch(batch, text_indexes)
-            for row in batch.to_pylist():
-                count += 1
-                yield _normalize(model, row)
+            data = [_normalize(model, row) for row in batch.to_pylist()]
+            for record in data:
+                record["delivery_day"] = day
+            count += len(data)
+            yield table.from_pylist(data, schema=output)
     if count != reader.metadata.num_rows:
         raise Invalid("Incomplete Postscript row group")

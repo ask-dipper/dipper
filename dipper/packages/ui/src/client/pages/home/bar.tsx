@@ -5,7 +5,9 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { Segmented } from "../../components/segmented.tsx";
 import { BAR, NeedsYou } from "./attention.tsx";
+import { InProgressBar } from "./work.tsx";
 import { useDesk } from "./desk.ts";
+import { PANE } from "./frames.ts";
 import { Freshness, HomeDates } from "./home-metrics.tsx";
 import { HomeFilters } from "./filters.tsx";
 import { ScenePicker } from "./scene.tsx";
@@ -134,7 +136,7 @@ function Settings(): ReactNode {
 }
 
 export function Bar({ compact }: { readonly compact: boolean }): ReactNode {
-  const { desktop, open, show, close } = useDesk();
+  const { desktop, open, show, close, scale } = useDesk();
   const adding = open?.kind === "add";
   return (
     <footer
@@ -148,7 +150,7 @@ export function Bar({ compact }: { readonly compact: boolean }): ReactNode {
           "flex min-w-0 flex-1 items-center gap-2",
           compact && "flex-wrap justify-between gap-y-0",
         )}
-        style={{ maxWidth: 1488 }}
+        style={{ maxWidth: PANE.maxWidth * scale }}
       >
         {desktop.canSave ? (
           <button
@@ -180,6 +182,7 @@ export function Bar({ compact }: { readonly compact: boolean }): ReactNode {
           {desktop.canSave ? <HomeFilters /> : null}
         </div>
         <Freshness />
+        <InProgressBar />
         <NeedsYou />
         <Settings />
       </div>

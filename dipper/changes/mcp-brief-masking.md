@@ -1,1 +1,0 @@
-- Dipper now masks email addresses and phone numbers in the brand context it sends to connected apps for people without personal data access. The instructions from `dipper mcp --as` always hide these details. Chat and connected apps also guard against saving placeholders over contact details in the brand context and notes. Upgrade step: none.

@@ -1,1 +1,0 @@
-- The lineage view opens faster on projects where many models read raw tables directly. Upgrade step: none.

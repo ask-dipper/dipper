@@ -2,7 +2,13 @@
 // comes from and goes to, and its columns as dbt or Dipper Connectors describes them, or its first rows.
 // A model with a draft carries the Draft mark, and shows the draft's columns and changes.
 import { BrushCleaningIcon, LayersIcon } from "lucide-react";
-import type { ListedDraft, ModelColumn, ModelRows, ModelSql } from "@dipper/core/browser";
+import {
+  nameInWords,
+  type ListedDraft,
+  type ModelColumn,
+  type ModelRows,
+  type ModelSql,
+} from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { DraftMark } from "../../components/draft-mark.tsx";
 import type { Load } from "../../data/load.ts";
@@ -18,7 +24,6 @@ import {
   draftOf,
   groupsOf,
   modelPath,
-  sourceTitle,
   type Listed,
   type ModelLayer,
   type Step,
@@ -49,7 +54,7 @@ function Body({ columns }: { columns: Load<readonly ModelColumn[]> }): ReactNode
 function aboutOf(model: Listed): string | undefined {
   return model.source === undefined
     ? model.description
-    : `${sourceTitle(model.source)} data, cleaned up after each load and ready for your models to read.`;
+    : `${nameInWords(model.source)} data, cleaned up after each load and ready for your models to read.`;
 }
 
 /** What each layer's picker says, and its icon, which the layers row shows too. */

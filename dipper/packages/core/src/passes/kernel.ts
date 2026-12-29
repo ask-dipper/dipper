@@ -23,9 +23,10 @@ export function kernelOf(
 ): Kernel {
   const { config, stores, services } = setting;
   const { repoDir } = config;
-  const { agent, connections } = services;
+  const { agent, connections, mcp } = services;
   const chat = services.chat?.();
-  const contextOf = async (person: string) => ownerContext(config, person, { stores, connections });
+  const contextOf = async (person: string) =>
+    ownerContext(config, person, { stores, connections, mcp });
   const routines = { ...withManagers(stores.routines, repoDir), mail: mailFor(setting), report };
   return openWork({ repoDir, work: stores.work, now }, [
     checkTask(checkParts(setting, report)),

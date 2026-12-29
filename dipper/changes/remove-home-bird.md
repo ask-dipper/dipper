@@ -1,1 +1,0 @@
-- Breaking: Home no longer has a bird widget or daily greeting. The upgrade removes the widget from personal and team layouts without moving other tiles. Upgrade step: remove `bird` widgets from scripted Home edits and stop calling `home.greeting.get` and `home.greeting.mark`.

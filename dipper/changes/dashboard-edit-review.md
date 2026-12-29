@@ -1,1 +1,0 @@
-- Dashboard edits reach Review faster, especially when applying several changes at once. Upgrade step: none.

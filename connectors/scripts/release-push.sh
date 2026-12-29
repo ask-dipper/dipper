@@ -25,7 +25,8 @@ for _ in 1 2 3 4 5; do
     git checkout --quiet --detach FETCH_HEAD
     version=$(python3 scripts/release.py --cut "$notes")
     tag=$RELEASE_TAG_PREFIX$version
-    git commit --quiet --all --message "Release Dipper Connectors v$version"
+    # The deploy key's push would start the workflows on main again.
+    git commit --quiet --all --message "Release Dipper Connectors v$version" --message "[skip ci]"
     { printf 'Dipper Connectors %s\n\n' "$version"; cat "$notes"; } |
         git tag --annotate --cleanup=verbatim "$tag" --file -
     if git push --quiet --atomic origin HEAD:refs/heads/main "$tag"; then

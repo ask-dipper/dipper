@@ -302,6 +302,8 @@ interface ChatPanelProps {
   readonly now?: Date | undefined;
   /** Optional custom app sandbox API override for tests and stories. */
   readonly sandboxApi?: SandboxApi | undefined;
+  /** Fills its parent container instead of floating as a fixed popup (used on phones). */
+  readonly embedded?: boolean | undefined;
 }
 
 /**
@@ -650,16 +652,34 @@ function useLiveWide(
   return active ? (observed ?? fallback) : fallback;
 }
 
+const EMBEDDED_EDGES = {
+  style: undefined,
+  className: "safe-top flex min-h-0 flex-1 flex-col bg-card",
+  handles: null,
+};
+
+function layoutChrome(
+  embedded: boolean,
+  onExpand: (() => void) | undefined,
+  onClose: () => void,
+  edges: ReturnType<typeof useEdges>,
+) {
+  return embedded
+    ? { onExpand: undefined, onClose: undefined, edges: EMBEDDED_EDGES }
+    : { onExpand, onClose, edges };
+}
+
 function usePanelLayout(
   panel: RefObject<HTMLElement | null>,
   workbook: boolean,
   chat: ChatController,
   onClose: () => void,
+  embedded: boolean,
 ) {
   const preview = useCustomPreviewState(onClose);
   const { expanded: baseExpanded, onExpand } = useSize();
   const hasPreview = preview.active !== undefined;
-  const expanded = baseExpanded || hasPreview;
+  const expanded = embedded || baseExpanded || hasPreview;
   const edges = useEdges(panel, expanded, workbook, chat);
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
   const wideEnough = useLiveWide(
@@ -668,27 +688,24 @@ function usePanelLayout(
     !hasPreview && !expanded,
   );
   const sidebarAvailable =
-    !hasPreview && (expanded ? edges.viewport >= SIDEBAR_MIN_WIDTH : wideEnough);
+    !embedded && !hasPreview && (expanded ? edges.viewport >= SIDEBAR_MIN_WIDTH : wideEnough);
   return {
     preview,
     hasPreview,
     expanded,
-    onExpand,
-    edges,
+    ...layoutChrome(embedded, onExpand, onClose, edges),
     sidebarAvailable,
     sidebarOpen: sidebarAvailable && !sidebarCollapsed,
     toggleSidebar,
   };
 }
 
-export function ChatPanel(props: ChatPanelProps): ReactNode {
-  const { workbook, chat, onClose, onLeave, copyId = false, now, sandboxApi } = props;
-  const panel = useRef<HTMLElement>(null);
-  const layout = usePanelLayout(panel, workbook !== undefined, chat, onClose);
-  const actions = useConversationActions(chat, copyId);
-  const { leave, onKeyDown } = useLeave(panel, layout.expanded, onLeave);
-  const { expanded, hasPreview, onExpand, edges, preview, sidebarAvailable, sidebarOpen } = layout;
-  const history = {
+function chatHistoryProps(
+  chat: ChatController,
+  actions: ReturnType<typeof useConversationActions>,
+  now: Date | undefined,
+) {
+  return {
     conversations: chat.conversations,
     current: chat.current,
     routines: chat.routines?.byConversation,
@@ -698,9 +715,32 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
     onCopyId: actions.onCopyId,
     now,
   };
+}
+
+export function ChatPanel(props: ChatPanelProps): ReactNode {
+  const {
+    workbook,
+    chat,
+    onClose,
+    onLeave,
+    copyId = false,
+    now,
+    sandboxApi,
+    embedded = false,
+  } = props;
+  const panel = useRef<HTMLElement>(null);
+  const layout = usePanelLayout(panel, workbook !== undefined, chat, onClose, embedded);
+  const actions = useConversationActions(chat, copyId);
+  const { leave, onKeyDown } = useLeave(panel, layout.expanded, onLeave);
+  const { expanded, hasPreview, onExpand, edges, preview, sidebarAvailable, sidebarOpen } = layout;
+  const history = chatHistoryProps(chat, actions, now);
   const sidebar = sidebarOpen ? <ChatSidebar {...history} /> : null;
   const conversationColumn = (
-    <ConversationColumn {...props} {...{ expanded, hasPreview }} onEscape={leave} />
+    <ConversationColumn
+      {...props}
+      {...{ expanded, hasPreview, inInbox: embedded }}
+      onEscape={leave}
+    />
   );
   return (
     <aside
@@ -709,13 +749,13 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
       style={edges.style}
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className={cn(edges.className, "opacity-[var(--chat-opacity,1)]")}
+      className={cn(edges.className, !embedded && "opacity-[var(--chat-opacity,1)]")}
     >
       <div
         className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", !expanded && "rounded-card")}
       >
         <ChatHeader
-          {...{ chat, expanded, onExpand, onClose, sidebarAvailable, sidebarOpen }}
+          {...{ chat, expanded, onExpand, onClose: layout.onClose, sidebarAvailable, sidebarOpen }}
           recent={sidebarOpen ? null : <Recent {...history} />}
           onRemove={actions.setRemoving}
           onToggleSidebar={layout.toggleSidebar}

@@ -509,6 +509,27 @@ describe("configurable repetition-first pattern discovery", () => {
     expect(await stores.routines.list({ owner: "maya@acme.com" })).toEqual([]);
 
     const patternKey = `analysis:${subjectId}:${revision}`;
+    // Taking the offer marks it taken while keeping its commands, dates, and schedule readable.
+    expect(await runCommand("discovery.dismiss", { patternKey, taken: true }, maya)).toMatchObject({
+      ok: true,
+      result: { dismissed: true },
+    });
+    expect(await runCommand("discovery.suggestions", {}, maya)).toMatchObject({
+      ok: true,
+      result: {
+        suggestions: [
+          {
+            patternKey,
+            taken: true,
+            commands: ["analysis.run"],
+            dates: ["2026-03-02", "2026-03-09", "2026-03-16", "2026-03-23", "2026-03-30"],
+            schedule: "Every Monday morning",
+          },
+        ],
+      },
+    });
+
+    // Declining it hides it from discovery.suggestions too.
     expect(await runCommand("discovery.dismiss", { patternKey }, maya)).toMatchObject({
       ok: true,
       result: { dismissed: true },

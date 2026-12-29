@@ -54,7 +54,10 @@ def test_omitted_positions_follow_the_last_explicit_coordinate() -> None:
         '<row r="2"><c r="B2"><v>1</v></c><c><v>2</v></c></row>'
         '<row><c><v>3</v></c><c r="C3"><v>4</v></c></row>'
     )
-    assert extract(_sheet(rows), "Sheet") == [(2, "[null,1,2]"), (3, "[3,null,4]")]
+    assert extract(_sheet(rows), "Sheet") == [
+        (1, 2, "[null,1,2]"),
+        (1, 3, "[3,null,4]"),
+    ]
 
 
 def test_invalid_reread_preserves_all_previous_rows(

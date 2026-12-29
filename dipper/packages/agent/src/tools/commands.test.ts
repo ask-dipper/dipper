@@ -1,5 +1,5 @@
 // What the AI model is told when a command breaks instead of refusing.
-import { contextFor, fixtureRepo, startFakeCube } from "@dipper/core";
+import { contextFor, crashSite, fixtureRepo, startFakeCube } from "@dipper/core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { afterAll, expect, it } from "bun:test";
 import { messageText } from "../content/blocks.ts";
@@ -8,6 +8,39 @@ import { testAgent } from "../test/fixtures.ts";
 const cube = await startFakeCube();
 afterAll(() => {
   cube.close();
+});
+
+it("sends 2020-12 tuples for query order and date ranges before any tool runs", async () => {
+  const email = "maya@acme.com";
+  const seen = Promise.withResolvers<unknown>();
+  const { agent } = await testAgent({
+    repoDir: await fixtureRepo(),
+    apiUrl: cube.cube.apiUrl,
+    responses: [
+      ({ messages }) => {
+        const tools = messages.flatMap((m) => (m.role === "system" ? (m.toolsAdded ?? []) : []));
+        seen.resolve(tools.find((tool) => tool.name === "query_run")?.parameters);
+        return fauxAssistantMessage("Ready.");
+      },
+    ],
+  });
+  try {
+    const { id } = await agent.create(email);
+    await agent.send(email, id, { text: "Hello" });
+    const schema = await seen.promise;
+    const pair = { prefixItems: [expect.anything(), expect.anything()], items: false, minItems: 2 };
+    const range = { anyOf: [{ type: "string" }, pair] };
+    expect(schema).toMatchObject({
+      properties: {
+        order: { items: pair },
+        timeDimensions: {
+          items: { properties: { dateRange: range, compareDateRange: { items: range } } },
+        },
+      },
+    });
+  } finally {
+    await agent.close();
+  }
 });
 
 it("names the command that broke, says the fault is Dipper's, and reports the error", async () => {
@@ -46,6 +79,7 @@ it("names the command that broke, says the fault is Dipper's, and reports the er
     expect(text).toContain("Dipper itself broke while running view.screenshot.");
     expect(text).toContain("Unresolved alias: a1");
     expect(reported).toEqual([broke]);
+    expect(text).toContain(crashSite(broke).reference ?? "no reference");
   } finally {
     await agent.close();
   }

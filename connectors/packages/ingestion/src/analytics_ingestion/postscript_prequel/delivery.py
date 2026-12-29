@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from analytics_ingestion.kit.gcs import Bucket, Object
 from analytics_ingestion.postscript_prequel.errors import Invalid, reason
 from analytics_ingestion.postscript_prequel.models import Model
-from analytics_ingestion.postscript_prequel.rows import rows
+from analytics_ingestion.postscript_prequel.rows import Batch, batches
 
 
 class _Part(BaseModel):
@@ -83,19 +83,16 @@ class Export:
         if not found and day < datetime.now(UTC).date():
             raise Invalid("Missing delivery")
 
-    def _read(self, model: Model, day: date) -> Iterator[dict[str, object]]:
+    def _read(self, model: Model, day: date) -> Iterator[Batch]:
         seen: set[str] = set()
         for obj in self._parts(model.name, day):
             if obj.name in seen:
                 raise Invalid("Repeated export part")
             seen.add(obj.name)
             with self.bucket.download(obj) as file:
-                for row in rows(file, model, self.private):
-                    yield {**row, "delivery_day": day}
+                yield from batches(file, model, self.private, day)
 
-    def read(
-        self, model: Model, days: tuple[date, date]
-    ) -> Iterator[dict[str, object]]:
+    def read(self, model: Model, days: tuple[date, date]) -> Iterator[Batch]:
         day, last = days
         while day <= last:
             detail = reason(None)

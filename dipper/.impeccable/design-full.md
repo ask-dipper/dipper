@@ -22,6 +22,8 @@ colors:
   destructive: "#c62f2b"
   good: "#1d7a45"
   good-bg: "#e2f4e8"
+  cheer: "#1fa855"
+  cheer-mark: "#ffffff"
   bad: "#c62f2b"
   bad-bg: "#fde6e4"
   neutral: "#5b6170"
@@ -413,8 +415,9 @@ It stays quiet: the numbers are still the loudest thing on the page.
 - **Bars shaded by depth:** a bar chart of one measure across categories shades each bar by its
   size, from the full series color for the largest to 70% of it for the smallest
   (`packages/ui/src/client/data/depth.ts`). Bars over time, several series, and comparisons keep one color.
-- **Home's wallpaper:** a flat picture fills the page behind the desktop: Rolling hills, Pond, or
-  Plain sky, which is a still gradient (`packages/ui/src/client/pages/home/scene.tsx`). In light
+- **Home's wallpaper:** a flat picture fills the page behind the desktop: Rolling hills, Pond,
+  Mountains, Pine forest, Desert dunes, Seaside, Snowy hills, City skyline, or Plain sky, which is a
+  still gradient (`packages/ui/src/client/pages/home/scene.tsx`, drawn in `landscapes.tsx`). In light
   mode the viewer's local time sets the sky, unless they choose a time of day: a low sun from 05:00,
   a high sun in a blue sky from noon, and a low sun in lavender and peach from 17:00 until morning.
   Dark mode keeps a midnight-blue sky, and the sun reads as a moon. The bird's greeting still uses

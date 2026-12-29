@@ -5,7 +5,7 @@ import { defineCommand, type Command } from "../command.ts";
 import { appFunctions, findFunction } from "../apps/functions.ts";
 import { FunctionName, FunctionResult, FunctionRunInput } from "../functions/schema.ts";
 import { builtInFunctions, workspaceFunctions, type Found } from "../functions/shared.ts";
-import { connectionsIn, describeSource, usesOf } from "../functions/source.ts";
+import { connectionsIn, describeSource, serversIn, usesOf } from "../functions/source.ts";
 import { functionUserNames } from "../model-use-names.ts";
 import { functionApply } from "./function-apply.ts";
 import { functionDraft, functionRemove } from "./function-drafts.ts";
@@ -63,6 +63,9 @@ const functionGet = defineCommand({
     connections: Type.Array(Type.String(), {
       description: "The connections its own source reaches outside APIs through.",
     }),
+    servers: Type.Array(Type.String(), {
+      description: "The MCP servers its own source reads through, as whoever runs it.",
+    }),
     problems: Problems,
   }),
   effects: "read",
@@ -85,6 +88,7 @@ const functionGet = defineCommand({
         uses: usesOf(source),
         usedBy,
         connections: connectionsIn(source),
+        servers: serversIn(source),
         ...problems,
       },
     };

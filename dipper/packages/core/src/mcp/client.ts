@@ -117,6 +117,8 @@ export async function listTools(connection: McpConnection, limits: CallLimits): 
 /** What a tool answered, as text. */
 export interface McpAnswer {
   readonly text: string;
+  /** The data it gave beside its text, for a function to read. */
+  readonly data?: unknown;
   /** The tool says it failed, and the text says why. */
   readonly failed: boolean;
 }
@@ -149,7 +151,7 @@ function dataBeside({ content, structuredContent }: CallToolResult): string[] {
 
 function answerOf(result: CallToolResult): McpAnswer {
   const text = [...result.content.map(blockText), ...dataBeside(result)].join("\n\n");
-  return { text, failed: result.isError === true };
+  return { text, data: result.structuredContent, failed: result.isError === true };
 }
 
 export async function callTool(

@@ -282,7 +282,7 @@ function RepeatedWork({ api, clock }: YouProps): ReactNode {
   const load = useLoad(
     useCallback(async (): Promise<Repeated> => {
       const [consent, suggestions] = await Promise.all([api.getConsent(), api.listSuggestions()]);
-      return { consent, suggestions };
+      return { consent, suggestions: suggestions.filter(({ taken }) => taken !== true) };
     }, [api]),
     { again: changes },
   );

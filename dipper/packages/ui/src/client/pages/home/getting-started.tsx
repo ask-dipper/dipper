@@ -1,8 +1,10 @@
-// Home's first steps and what's new, in one widget (concept/interface.md#first-steps-and-news).
+// Home's first steps, in a widget (concept/interface.md#first-steps-and-news).
 import type { HomeSteps } from "@dipper/core/browser";
 import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { NewsList, StepList } from "../../components/first-steps.tsx";
+import { cn } from "../../../vendor/shadcn/utils.ts";
+import { AllDone } from "../../brand/all-done.tsx";
+import { StepList } from "../../components/first-steps.tsx";
 import { useLoad } from "../../data/load.ts";
 import { Link } from "../../navigation/router.tsx";
 import { Loaded } from "../../states/loaded.tsx";
@@ -24,7 +26,7 @@ export function GettingStarted({ short }: { readonly short: boolean }): ReactNod
     <>
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
         <Loaded load={load} tile={{ skeleton: <LoadingLine />, compact: true }}>
-          {(steps) => <Lists {...steps} short={short} />}
+          {(steps) => <Steps list={steps.list} short={short} />}
         </Loaded>
       </div>
       {short ? null : (
@@ -40,23 +42,45 @@ export function GettingStarted({ short }: { readonly short: boolean }): ReactNod
   );
 }
 
-function Lists({ list, news, short }: HomeSteps & { readonly short: boolean }): ReactNode {
+/** Every step is done, so the widget has nothing left to say. */
+function Finished({ short }: Pick<StepsProps, "short">): ReactNode {
+  return (
+    <div
+      className={cn(
+        "flex h-full items-center justify-center",
+        short ? "gap-3" : "flex-col gap-3 text-center",
+      )}
+    >
+      <AllDone className={short ? "h-12" : "h-44 min-h-12 max-w-3/5 shrink"} />
+      <div>
+        <p className={cn("font-bold text-foreground", short ? "text-lead" : "text-display")}>
+          You’re all done!
+        </p>
+        <p className={cn("text-fg-2", short ? "text-caption" : "mt-2 text-body")}>
+          You can delete this widget.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+interface StepsProps {
+  readonly list: HomeSteps["list"];
+  readonly short: boolean;
+}
+
+function Steps({ list, short }: StepsProps): ReactNode {
   const { show } = useDesk();
-  if (list === undefined && news.length === 0) {
-    return <p className="text-label text-fg-2">Nothing new in Dipper this month.</p>;
+  if (list === undefined) {
+    return <Finished short={short} />;
   }
   return (
-    <div className="flex flex-col gap-4">
-      {list === undefined ? null : (
-        <StepList
-          list={list}
-          short={short}
-          onHome={() => {
-            show({ kind: "publish" });
-          }}
-        />
-      )}
-      {news.length === 0 || (short && list !== undefined) ? null : <NewsList news={news} />}
-    </div>
+    <StepList
+      list={list}
+      short={short}
+      onHome={() => {
+        show({ kind: "publish" });
+      }}
+    />
   );
 }

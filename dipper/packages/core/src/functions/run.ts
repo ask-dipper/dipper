@@ -21,6 +21,7 @@ import {
   type Calculated,
   type Given,
 } from "./calculate.ts";
+import { checkCode, codeName } from "./code.ts";
 import type { FunctionResult, FunctionRunInput } from "./schema.ts";
 import { wholeBundle, type Bundle, type Find } from "./shared.ts";
 import { readTables } from "./tables.ts";
@@ -60,7 +61,7 @@ interface Ran {
  */
 export async function runFunction(
   context: Context,
-  { name, tables = {}, params = {} }: Omit<FunctionRunInput, "draft">,
+  { name, tables = {}, params = {}, code }: Omit<FunctionRunInput, "draft">,
   {
     find,
     readsFor,
@@ -77,6 +78,7 @@ export async function runFunction(
     throw new CommandError("invalid_input", `${name} can't take that. ${wrong}`);
   }
   const bundle = await wholeBundle(find, found);
+  checkCode(name, code, bundle.sources);
   const call = bundle.reads ? await readsFor(name, bundle) : undefined;
   // One deadline for every table, rather than one each.
   const input = await readTables({ ...context, signal: within(READ_MS, context.signal) }, tables);
@@ -89,7 +91,7 @@ export async function runFunction(
     result: {
       ...resultOf(returned, input),
       function: name,
-      ...(found.draftVersion === undefined ? {} : { draft: true }),
+      ...(found.draftVersion === undefined ? {} : { draft: true, code: codeName(bundle.sources) }),
       ms,
     },
     // What a function reads for itself has no known time.

@@ -20,10 +20,8 @@ export interface Workspace {
 }
 
 /** Everyone in the conversation, whatever the workspace allows now. */
-export const peopleIn = ({ owner, members = {} }: ConversationInfo): string[] => [
-  owner,
-  ...Object.keys(members),
-];
+export const peopleIn = ({ owner, ownerLeft, members = {} }: ConversationInfo): string[] =>
+  ownerLeft === true ? Object.keys(members) : [owner, ...Object.keys(members)];
 
 export const isMember = ({ members = {} }: ConversationInfo, person: string): boolean =>
   Object.hasOwn(members, person);
@@ -31,9 +29,12 @@ export const isMember = ({ members = {} }: ConversationInfo, person: string): bo
 /** Whether the chat is this person's to run: their own, or a routine's they look after. */
 export async function runsChat(
   { managed }: Pick<Workspace, "managed">,
-  { owner }: Pick<ConversationInfo, "owner">,
+  { owner, ownerLeft }: Pick<ConversationInfo, "owner" | "ownerLeft">,
   email: string,
 ): Promise<boolean> {
+  if (ownerLeft === true) {
+    return false;
+  }
   const person = personKey(email);
   return owner === person || (isRoutineKey(owner) && (await managed(person)).includes(owner));
 }
@@ -52,8 +53,8 @@ export async function mayRead(
     return false;
   }
   if (info.owner === person) {
-    // Nobody but the owner adds to a chat that was never shared.
-    return info.shared !== true || workspace.lists(person);
+    // Nobody but the owner adds to a chat that was never shared, unless the old owner left.
+    return info.ownerLeft !== true && (info.shared !== true || workspace.lists(person));
   }
   if (await runsChat(workspace, info, person)) {
     return true;
@@ -70,7 +71,7 @@ export async function mayWrite(
   info: ConversationInfo | undefined,
   email: string,
 ): Promise<boolean> {
-  if (info === undefined || !(await mayRead(workspace, info, email))) {
+  if (info === undefined || info.ownerLeft === true || !(await mayRead(workspace, info, email))) {
     return false;
   }
   return info.owner === personKey(email) || workspace.lists(info.owner);

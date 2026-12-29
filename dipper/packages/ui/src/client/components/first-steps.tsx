@@ -1,5 +1,5 @@
-// The first steps and what's new (concept/interface.md#first-steps-and-news), as Home and Help show
-// them. Every word, whether a step is done, and what its button does come from home.steps.get.
+// The first steps, as Home and Help show them, and what's new, as Help does
+// (concept/interface.md#first-steps-and-news). Every word, whether a step is done, and what its button does come from home.steps.get.
 import type { HomeNews, HomeStep, HomeStepButton, HomeSteps } from "@dipper/core/browser";
 import {
   BellIcon,
@@ -22,6 +22,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import { formatDay } from "../data/format.ts";
 import { Link } from "../navigation/router.tsx";
 import { usePageChat } from "../page-chat.ts";
+import { NewsPicture } from "./news-picture.tsx";
 
 const ICONS: Readonly<Record<HomeStep["id"], LucideIcon>> = {
   chat: PlugZapIcon,
@@ -49,7 +50,7 @@ interface StartProps {
 }
 
 /** Sends its words to the chat, or opens its page. The docs open beside Dipper, in a new tab. */
-function Start({ button, next = false, onHome }: StartProps): ReactNode {
+export function Start({ button, next = false, onHome }: StartProps): ReactNode {
   const chat = usePageChat();
   const look = { size: "sm", variant: next ? "default" : "outline" } as const;
   if ("ask" in button) {
@@ -182,8 +183,9 @@ export function NewsList({ news }: { readonly news: readonly HomeNews[] }): Reac
     <section aria-label="New in Dipper" className="flex flex-col">
       <h2 className="text-lead font-semibold text-foreground">New in Dipper</h2>
       <ul className="divide-y">
-        {news.map(({ added, title, about, button }) => (
-          <li key={title} className="flex items-center gap-3 py-2.5">
+        {news.map(({ added, title, about, picture, button }) => (
+          <li key={title} className="flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap">
+            <NewsPicture picture={picture} className="w-full sm:w-40" />
             <div className="min-w-0 flex-1">
               <p className="text-body font-medium text-foreground">{title}</p>
               <p className="text-caption text-pretty text-fg-2">

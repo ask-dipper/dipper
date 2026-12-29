@@ -249,7 +249,7 @@ function Empty({ view }: { readonly view: View }) {
         <p className="mt-1 max-w-xs text-body text-fg-2">
           {view === "done"
             ? "Items you mark done will appear here."
-            : "Reports, alerts and approval requests will appear here."}
+            : "Reports, alerts, approval requests and news will appear here."}
         </p>
       </div>
     </div>

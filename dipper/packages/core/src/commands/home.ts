@@ -130,15 +130,19 @@ function refuseMisdated(range: DateRangeValue, weekStart: Context["weekStart"]):
   }
 }
 
-/** Refuses metrics that can't be on the person's Home, before anything changes. */
-async function refuseUnplaced(context: Context, metrics: readonly string[]): Promise<void> {
+/** Refuses metrics that can't be on Home or Pulse, before anything changes. */
+export async function refuseUnplaced(
+  context: Context,
+  metrics: readonly string[],
+  surface = "Home",
+): Promise<void> {
   const meta = await visibleMeta(context);
   const dated = new Set(datedMetrics(meta, metrics).map(({ name }) => name));
   const refused = metrics.filter((name) => !dated.has(name));
   if (refused.length > 0) {
     throw new CommandError(
       "invalid_input",
-      `${refused.join(", ")} can't be on your Home. Choose metrics your groups can query, on cubes that name their date.`,
+      `${refused.join(", ")} can't be on your ${surface}. Choose metrics your groups can query, on cubes that name their date.`,
     );
   }
 }
@@ -199,11 +203,11 @@ export const homeMetricRun = defineCommand({
   agent: false,
   run: async ({ metric }, context) => {
     const range = await context.homeDesks?.metrics.getRange(personOf(context));
-    return readNumber(context, metric, rangeOf({ range }));
+    return readMirroredNumber(context, metric, rangeOf({ range }));
   },
 });
 
-async function readNumber(
+export async function readMirroredNumber(
   context: Context,
   metric: string,
   range: HomeRange,

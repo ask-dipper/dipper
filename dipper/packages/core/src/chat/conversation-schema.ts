@@ -75,7 +75,12 @@ export type PlanStep = Static<typeof PlanStep>;
  * The agent's plan for a job of several steps (concept/chat.md#plans), as its last `plan` call
  * left it.
  */
-export const Plan = Type.Object({ title: Type.String(), steps: Type.Array(PlanStep) });
+export const Plan = Type.Object({
+  title: Type.String(),
+  steps: Type.Array(PlanStep),
+  /** The long-running kernel run (r_*) backing this plan across conversations, when persisted. */
+  workRun: Type.Optional(Type.String()),
+});
 export type Plan = Static<typeof Plan>;
 
 /** How many images one message holds. */

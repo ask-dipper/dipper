@@ -125,7 +125,7 @@ const schema = Type.Object(
   {
     ...strict,
     description:
-      "A driver tree decomposing a root KPI across nested dataset measures up to 6 levels deep.",
+      "Use one total per period per node. Keep the dateRange and compare, without dimensions or granularity. KPI decomposed into driver nodes whose contributions add up to their parent (sum, signed_sum, product, quotient, formula), or related directional ones that show no amount (up to 6 levels).",
   },
 );
 export type DriverTreeComponent = Static<typeof schema>;

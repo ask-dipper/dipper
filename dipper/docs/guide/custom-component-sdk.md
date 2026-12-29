@@ -58,7 +58,9 @@ type Props = {
 };
 ```
 
-## Functions from `@dipper/component-sdk`
+## Component SDK functions
+
+Import these functions from `@dipper/component-sdk`.
 
 ```ts
 function setInput(name: string, value: unknown): Promise<void>;
@@ -76,7 +78,9 @@ function holdReady(): () => void;
 - **`offerDownload`** adds "Export what's shown" to the card's menu for derived rows (up to 10,000 rows; cells must be string, number, boolean, or null). Call it in an effect, or with `null` to remove it.
 - **`holdReady`** makes exports wait up to 20 seconds until you call its returned release function. Use only for animations or work that starts after a pause.
 
-## Components and helpers from `@dipper/kit`
+## Components and helpers
+
+Import these components and helpers from `@dipper/kit`.
 
 ```ts
 type Series = { key: string; label: string; color: string; dashed?: boolean };

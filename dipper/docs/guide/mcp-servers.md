@@ -196,6 +196,20 @@ A routine [handed to the workspace](routines.md#hand-a-routine-to-the-workspace)
 sign-in of its own. Someone who looks after it can lend theirs, for reading only, and take
 it back at any time.
 
+### Run the same lookup every time, without AI
+
+Ask Dipper for a function that does the lookup, such as a Slack search for “late order”, then
+for a routine that runs it. The same calls run each time and no AI is used, unless you
+ask for a summary too. It can make several calls and use more than one service.
+
+- An editor can keep a function to themselves, and run it by hand or in their own routine.
+  If its code changes, the routine pauses until you allow it again.
+- To share one, ask a developer or an admin to publish it. Anyone can then run it, and it
+  always uses the sign-in of the person running it, or of the routine’s owner.
+- It uses only tools that read and are set to **Always allow**.
+- A routine handed to the workspace can’t use a person’s sign-in this way. One shared
+  key works.
+
 ## What the service and the AI model see
 
 What Dipper sends a tool goes to that service, and what the tool answers goes to

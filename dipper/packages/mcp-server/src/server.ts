@@ -6,6 +6,7 @@ import {
   commandsFor,
   compactCommandIndex,
   contextFor,
+  fluencyOf,
   version,
   type Config,
   type ContextOptions,
@@ -23,6 +24,8 @@ interface ServerSetup {
   readonly options?: (() => Promise<ContextOptions>) | undefined;
   /** Reads the view's HTML. Left out, tools answer with no view. */
   readonly viewHtml?: () => Promise<string>;
+  /** Hears of a command that broke instead of refusing. */
+  readonly logError?: ((error: Error) => void) | undefined;
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -39,20 +42,27 @@ export function serverForStdio(setup: ServerSetup): () => Promise<McpServer> {
 }
 
 async function buildServer(
-  { person, viewHtml }: ServerSetup,
+  { person, viewHtml, logError }: ServerSetup,
   context: () => Promise<ContextResult>,
 ): Promise<McpServer> {
   const opened = await context();
   const ready = "error" in opened ? undefined : opened.context;
   // Local stdio keeps these instructions even if access changes. Only context.get can
   // check the person's current access on that connection.
-  const brandContext = ready && (await brandContextForModel(ready, person?.via !== "local"));
+  const [brandContext, fluency] = await Promise.all([
+    ready && brandContextForModel(ready, person?.via !== "local"),
+    ready && fluencyOf(ready),
+  ]);
   const commandIndex =
     ready && compactCommandIndex(commandsFor(ready), DIRECT_COMMANDS, INDEX_LIMIT);
   const scripts = ready?.sandbox !== undefined;
-  const instructions = serverInstructions(brandContext, person?.scope, { commandIndex, scripts });
+  const instructions = serverInstructions(brandContext, person?.scope, {
+    commandIndex,
+    fluency,
+    scripts,
+  });
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  registerTools(server, { person, context, viewHtml });
+  registerTools(server, { person, context, viewHtml, logError });
   await addSkillPrompts(server, context);
   return server;
 }

@@ -117,6 +117,7 @@ const RUNS = [
   "analysis.run",
   "app.workbook.refresh",
   "dbt.cleanup",
+  "dbt.project.check",
   "load.history.adopt.apply",
   "load.history.adopt.preview",
   "load.history.start",

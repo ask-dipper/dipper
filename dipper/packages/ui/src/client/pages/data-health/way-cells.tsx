@@ -28,6 +28,7 @@ export interface LoadEdits {
     schedule: LoadSchedule,
     edit: ScheduleEdit,
   ) => Promise<void>;
+  readonly checkProject: (commit: string) => Promise<void>;
   /** Starts the row's run: its schedule's, or the load's own where it has none. */
   readonly start: (load: string, schedule: string | undefined) => void;
   /** The row whose run is being started, as rowKey names it. */
@@ -119,18 +120,18 @@ function DurationText({ ms }: { readonly ms: number | undefined }): ReactNode {
   return ms === undefined ? <Dash /> : compactDuration(ms);
 }
 
-function ScheduleLabel({ show, way }: { readonly show: boolean; readonly way: Way }): ReactNode {
-  return show && way.schedule !== undefined ? (
-    <span className="text-caption leading-5 text-fg-3">{way.title}</span>
-  ) : null;
-}
+/** What the schedule does, in words, where Dipper Connectors says. */
+export const doesOf = ({ role, description }: LoadSchedule): string =>
+  role === undefined ? "" : (description ?? "").trim();
 
-function visibleScheduleDescription(show: boolean, schedule: LoadSchedule | undefined): boolean {
+/** Which of the load's schedules the row is, and what that one does, always below its control. */
+function ScheduleLabel({ schedule }: { readonly schedule: LoadSchedule }): ReactNode {
+  const does = doesOf(schedule);
   return (
-    show &&
-    schedule?.role !== undefined &&
-    schedule.description !== undefined &&
-    schedule.description.trim() !== ""
+    <p className="text-caption leading-snug text-pretty wrap-anywhere text-fg-3">
+      <span className="font-medium text-fg-2">{schedule.title}</span>
+      {does === "" ? null : ` · ${does}`}
+    </p>
   );
 }
 
@@ -151,15 +152,14 @@ function ScheduleCell({
   return (
     <td className={cn(cellClass, "whitespace-normal")}>
       <div className="flex min-w-0 flex-col gap-0.5" title={schedule?.description}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <div>
           <Often load={load} way={way} edits={edits} />
-          <ScheduleLabel show={showSchedule} way={way} />
         </div>
+        {showSchedule && schedule !== undefined ? <ScheduleLabel schedule={schedule} /> : null}
         {schedule?.on === true && !startsLoad(schedule, load.schedules) ? (
-          <p className="text-caption text-fg-3">Waiting for the refresh to be switched on.</p>
-        ) : null}
-        {visibleScheduleDescription(showSchedule, schedule) ? (
-          <p className="text-caption leading-snug text-fg-3">{schedule?.description}</p>
+          <p className="text-caption leading-snug text-fg-3">
+            Waiting for the refresh to be switched on.
+          </p>
         ) : null}
       </div>
     </td>
@@ -302,7 +302,6 @@ export function RunNow({ load, way, edits }: RunNowProps): ReactNode {
       className={cn(
         "-outline-offset-3 inline-flex h-7 items-center gap-1.5 rounded-md px-2 align-top text-caption font-medium whitespace-nowrap",
         "text-fg-2 transition-colors hover:bg-hover hover:text-foreground disabled:text-fg-3 disabled:hover:bg-transparent",
-        "",
       )}
     >
       <PlayIcon aria-hidden className="size-3.5 shrink-0" />

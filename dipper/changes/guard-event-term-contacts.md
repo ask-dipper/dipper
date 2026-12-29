@@ -1,0 +1,1 @@
+- **Events and terms refuse placeholder contact overwrites from AI surfaces.** Editing an event with `event.publish` or a term with `term.publish` from chat, MCP, or a routine is refused when `[email]` or `[phone]` placeholders would replace saved contact details; direct web and CLI edits are unchanged. Upgrade step: none.

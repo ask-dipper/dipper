@@ -1,7 +1,7 @@
 // What Dipper asks before calling an outside MCP server's tool, or changing which servers the chat
 // can use and what their tools may do (concept/mcp-servers.md). The words are Dipper's own: a
 // server's own title or description of a tool never reaches the question.
-import { fieldsOf, listed, seen } from "@dipper/core";
+import { counted, fieldsOf, listed, seen } from "@dipper/core";
 import type { WritePreview } from "../runtime.ts";
 import type { Wording } from "./approval.ts";
 
@@ -34,7 +34,7 @@ const argumentLine = ([key, value]: readonly [string, unknown]): string =>
 function callWording(input: unknown, shown?: WritePreview): Wording {
   const fields = fieldsOf(input);
   const sent = [...fieldsOf(fields.get("arguments"))];
-  const count = `${String(sent.length)} ${sent.length === 1 ? "value" : "values"}`;
+  const count = counted(sent.length, "value");
   return {
     question: `Run ${String(fields.get("tool"))} in ${nameOf(input, shown)}?`,
     effect: [

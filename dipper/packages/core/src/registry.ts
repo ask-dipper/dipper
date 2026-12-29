@@ -119,7 +119,6 @@ import {
 import { personalSkillCommands } from "./commands/personal-skills.ts";
 import { discover } from "./commands/discover.ts";
 import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
-import { eventExport, eventImport } from "./commands/event-import.ts";
 import { exportBrowser } from "./commands/export-browser.ts";
 import { exportApp } from "./commands/export.ts";
 import { hubGet, hubHistory, hubList, hubRemove, hubRestore, hubSave } from "./commands/hubs.ts";
@@ -132,7 +131,7 @@ import { lineageGet } from "./commands/lineage.ts";
 import { dbtDraft, dbtRemove } from "./commands/dbt.ts";
 import { dbtEdit, dbtGet } from "./commands/dbt-edit.ts";
 import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
-import { dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
+import { dbtProjectCheck, dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
 import { dbtSnapshotGet, dbtSnapshotEdit } from "./commands/dbt-snapshot-edit.ts";
 import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts";
 import { dbtSeedEdit } from "./commands/dbt-seed-edit.ts";
@@ -158,6 +157,7 @@ import {
 } from "./commands/home-layout.ts";
 import { homeAttentionList } from "./commands/home-updates.ts";
 import { homeMetricList, homeMetricRun, homeSet } from "./commands/home.ts";
+import { pulseGet, pulseMetricRun, pulseSet } from "./commands/pulse.ts";
 import { homeMirrorRefresh } from "./commands/home-mirror.ts";
 import { homeStepsGet } from "./commands/home-steps.ts";
 import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
@@ -191,7 +191,7 @@ import {
   mcpSignInStart,
   mcpSignOut,
 } from "./commands/mcp-sign-in.ts";
-import { mcpCall, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
+import { mcpCall, mcpRead, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
 import { usageAudit } from "./commands/usage-audit.ts";
@@ -294,6 +294,7 @@ import { workCommands } from "./commands/work.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { analysisRun } from "./commands/analysis.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
+import { markCrash } from "./crash.ts";
 import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
 import { recorded } from "./usage-record.ts";
 
@@ -346,6 +347,7 @@ export const commands: readonly Command[] = [
   dbtSnapshotRemove,
   dbtProjectGet,
   dbtProjectEdit,
+  dbtProjectCheck,
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
@@ -357,8 +359,6 @@ export const commands: readonly Command[] = [
   eventPreview,
   eventPublish,
   eventRemove,
-  eventImport,
-  eventExport,
   contextAssemble,
   contextGet,
   contextHistory,
@@ -482,6 +482,9 @@ export const commands: readonly Command[] = [
   homeMetricList,
   homeMetricRun,
   homeSet,
+  pulseGet,
+  pulseMetricRun,
+  pulseSet,
   homeMirrorRefresh,
   homeStepsGet,
   whoami,
@@ -502,6 +505,7 @@ export const commands: readonly Command[] = [
   mcpToolFind,
   mcpToolGet,
   mcpCall,
+  mcpRead,
   mcpSignInStart,
   mcpSignInFinish,
   mcpSignOut,
@@ -692,7 +696,8 @@ export async function downloadDataset(
  * Every command call on every surface passes through here once, so the surface's rules apply to
  * each, and each is recorded as a usage event: its command, person, surface, app, time taken, and
  * outcome (usage-record.ts). A name that isn't a command is whatever the caller typed, so it
- * isn't recorded, and neither is the app of a call that failed, for the same reason.
+ * isn't recorded, and neither is the app of a call that failed, for the same reason. An error it
+ * throws, which is a bug, is marked with the command for the log (crash.ts).
  */
 async function call<T extends { readonly ok: boolean }>(
   { name, input, context }: { name: string; input: unknown; context: Context },
@@ -702,8 +707,13 @@ async function call<T extends { readonly ok: boolean }>(
   if (command === undefined) {
     return unknownCommand(name, context.surface);
   }
-  return recorded<T | Failure>(
-    { command: name, input, context },
-    async (current) => refusal(command, current.surface, input) ?? run(command, current),
-  );
+  try {
+    return await recorded<T | Failure>(
+      { command: name, input, context },
+      async (current) => refusal(command, current.surface, input) ?? run(command, current),
+    );
+  } catch (error) {
+    markCrash(name, error);
+    throw error;
+  }
 }

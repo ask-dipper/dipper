@@ -14,6 +14,8 @@ export interface McpChoiceStore {
   ) => Promise<void>;
   /** Drops everyone's settings for a server, so one added later under the same ID starts fresh. */
   readonly forget: (server: string) => Promise<void>;
+  /** Drops this person's MCP tool choices so a reused email starts fresh. */
+  readonly forgetPerson: (person: string) => Promise<void>;
 }
 
 const Row = Type.Object({ server: Type.String(), uses: McpUses });
@@ -36,6 +38,9 @@ export function sqlMcpChoices(sql: Sql): McpChoiceStore {
     forget: async (server) => {
       await sql.query(FORGET, [server]);
     },
+    forgetPerson: async (person) => {
+      await sql.query("DELETE FROM mcp_choice WHERE person = $1", [person]);
+    },
   };
 }
 
@@ -52,6 +57,10 @@ export function memoryMcpChoices(): McpChoiceStore {
       for (const mine of choices.values()) {
         mine.delete(server);
       }
+      return Promise.resolve();
+    },
+    forgetPerson: async (person) => {
+      choices.delete(person);
       return Promise.resolve();
     },
   };

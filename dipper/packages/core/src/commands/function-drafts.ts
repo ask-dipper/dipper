@@ -24,7 +24,13 @@ import {
   WORKSPACE_NAME,
   WorkspaceFunction,
 } from "../functions/schema.ts";
-import { connectionsIn, describeSource, usesOf, type Described } from "../functions/source.ts";
+import {
+  connectionsIn,
+  describeSource,
+  serversIn,
+  usesOf,
+  type Described,
+} from "../functions/source.ts";
 import { functionDrafts } from "../functions/stored.ts";
 import { functionUserNames } from "../model-use-names.ts";
 import { repoText } from "../repo/files.ts";
@@ -45,6 +51,9 @@ const Planned = {
   }),
   connections: Type.Array(Type.String(), {
     description: "The connections it reads outside APIs through.",
+  }),
+  servers: Type.Array(Type.String(), {
+    description: "The MCP servers it reads through, with the sign-in of whoever runs it.",
   }),
   changes: Type.Boolean({ description: "True when publishing changes a published function." }),
 };
@@ -70,9 +79,12 @@ async function planned(context: Context, { name, source }: FunctionDraft) {
     uses: usesOf(source),
     usedBy,
     connections: connectionsIn(source),
+    servers: serversIn(source),
     changes: published !== undefined,
   };
 }
+
+const withEnding = (text: string): string => (text.endsWith("\n") ? text : `${text}\n`);
 
 export const functionDraft = defineCommand({
   name: "function.draft",
@@ -88,7 +100,9 @@ export const functionDraft = defineCommand({
   orAdmin: true,
   orSupport: true,
   mcp: "developer",
-  run: async ({ version: expected, ...definition }, context) => {
+  run: async ({ version: expected, name, source }, context) => {
+    // As it is once published, so a routine that runs the draft goes on when it is.
+    const definition = { name, source: withEnding(source) };
     const plan = await planned(context, definition);
     const bundle = await bundleOf(context, definition, true);
     const problem = await checkFunction(context, definition.name, bundle);
@@ -99,8 +113,6 @@ export const functionDraft = defineCommand({
     return { result: { ...plan, version } };
   },
 });
-
-const withEnding = (text: string): string => (text.endsWith("\n") ? text : `${text}\n`);
 
 /** Refuses a function that uses one nobody has published, since everyone's runs would fail. */
 async function checkPublishedUses(context: Context, { name, source }: FunctionDraft) {

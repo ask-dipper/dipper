@@ -108,3 +108,7 @@ export function serverNamed(servers: readonly McpServer[], id: string): McpServe
   }
   return server;
 }
+
+/** Why a routine the workspace owns can't run a function that needs a person's sign-in. */
+export const LENT_TO_FUNCTION =
+  "A routine the workspace owns can't use a person's sign-in in a function. Keep it as someone's own routine, or use a server with a shared key.";

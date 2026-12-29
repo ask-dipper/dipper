@@ -4,6 +4,7 @@ import type { BrandContextStore } from "./brand-context.ts";
 import type { FluencyStore } from "./access/fluency.ts";
 import type { DiscoveryStore } from "./discovery/store.ts";
 import type { EventStore } from "./events/store.ts";
+import type { NewsSent } from "./home/news-sent.ts";
 import type { InboxStore } from "./inbox/store.ts";
 import type { MemoryStore } from "./memory/store.ts";
 import type { NoteStore } from "./notes/store.ts";
@@ -11,6 +12,7 @@ import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { HomeDeskStore } from "./home/desk-store.ts";
 import type { HomeMirror } from "./home/mirror/store.ts";
+import type { PulseStore } from "./home/pulse-store.ts";
 import type { McpChoiceStore } from "./mcp/choices.ts";
 import type { Keychain } from "./keychain/store.ts";
 import type { RoutineStore } from "./routines/store.ts";
@@ -29,6 +31,8 @@ export interface CommandStores {
   readonly origins: OriginStore;
   /** A person's Home layout, including their pins, metrics and date choices. */
   readonly homeDesks: HomeDeskStore;
+  /** Each person's phone Pulse choices (concept/phone.md#pulse). */
+  readonly pulse: PulseStore;
   /** Home's number tiles as Cube last answered them. Unset where the process keeps none. */
   readonly homeMirror?: HomeMirror | undefined;
   /** Each agent run's AI model use and cost (concept/models-and-usage.md#measuring-use). */
@@ -69,6 +73,8 @@ export interface Stores extends CommandStores {
 
 /** A surface's stores, with what the process that opened them does around commands. */
 export interface OpenStores extends Stores {
+  /** Which news people's Inboxes were sent (home/news-sent.ts). */
+  readonly news: NewsSent;
   /** Runs the nightly rollup for this UTC day. */
   readonly rollUp: (today: string) => Promise<void>;
   /** Resolves once every call recorded so far is written, or reported as not written. */
@@ -79,6 +85,6 @@ export interface OpenStores extends Stores {
 
 /** Keeps only the command-facing stores, leaving out feedback, the keychain, and process lifecycle methods. */
 export function commandStoresOf(stores: CommandStores & Partial<OpenStores>): CommandStores {
-  const { feedback, keychain, rollUp, settled, close, ...rest } = stores;
+  const { feedback, keychain, news, rollUp, settled, close, ...rest } = stores;
   return rest;
 }

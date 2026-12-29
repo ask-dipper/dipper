@@ -63,7 +63,7 @@ interface Options {
   readonly layout?: HomeLayout;
   readonly source?: HomeDesktop["source"];
   readonly canSave?: boolean;
-  /** The first steps and the news. Without them, only news. */
+  /** The first steps, which Home shows, and the news, which it doesn't. Without them, only news. */
   readonly steps?: HomeSteps;
 }
 

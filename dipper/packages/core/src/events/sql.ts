@@ -1,17 +1,17 @@
-// Business events and single-authority markers in Postgres.
+// Business events in Postgres (concept/business-context.md#events).
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { newSubjectId } from "../repo/subject.ts";
-import type { ContentAuthority } from "./store.ts";
+import type { Event } from "./event.ts";
 import {
   EventBody,
-  type EventImportSave,
   type EventRecord,
   type EventRemoveSave,
   type EventSave,
   type EventStore,
 } from "./store.ts";
 
+/** The original tables created by an earlier schema change, kept for older databases to upgrade from. */
 export const EVENT_TABLES: string[] = [
   `CREATE TABLE IF NOT EXISTS content_authority (
     workspace uuid NOT NULL,
@@ -55,13 +55,21 @@ export const EVENT_TABLES: string[] = [
     ON business_event_revision (workspace, event, seq DESC)`,
 ];
 
-const AuthorityRow = Type.Object({
-  sourceCommit: Type.Union([Type.String(), Type.Null()]),
-  fileHash: Type.String(),
-  person: Type.String(),
-  email: Type.String(),
-  at: Type.String(),
-});
+/** Moves business_event and business_event_revision to a single-workspace schema, keeping existing rows. */
+export const SINGLE_EVENT_HOME: string[] = [
+  "ALTER TABLE business_event_revision DROP CONSTRAINT IF EXISTS business_event_revision_workspace_event_fkey",
+  "ALTER TABLE business_event_revision DROP CONSTRAINT IF EXISTS business_event_revision_workspace_event_revision_key",
+  "DROP INDEX IF EXISTS business_event_revision_of",
+  "DROP INDEX IF EXISTS business_event_slug",
+  "ALTER TABLE business_event DROP CONSTRAINT IF EXISTS business_event_pkey",
+  "ALTER TABLE business_event DROP COLUMN IF EXISTS workspace",
+  "ALTER TABLE business_event_revision DROP COLUMN IF EXISTS workspace",
+  "ALTER TABLE business_event ADD PRIMARY KEY (id)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS business_event_slug ON business_event (slug) WHERE NOT removed",
+  "ALTER TABLE business_event_revision ADD CONSTRAINT business_event_revision_event_fkey FOREIGN KEY (event) REFERENCES business_event (id)",
+  "ALTER TABLE business_event_revision ADD CONSTRAINT business_event_revision_event_revision_key UNIQUE (event, revision)",
+  "CREATE INDEX IF NOT EXISTS business_event_revision_of ON business_event_revision (event, seq DESC)",
+];
 
 const EventRow = Type.Object({
   id: Type.String(),
@@ -86,10 +94,10 @@ const SELECT_ACTIVE = `SELECT e.id, e.slug, e.version, e.removed,
     SELECT revision, body, reporter_person, reporter_email, reported_at,
            actor_person, actor_email, at
     FROM business_event_revision
-    WHERE workspace = e.workspace AND event = e.id
+    WHERE event = e.id
     ORDER BY seq DESC LIMIT 1
   ) r ON true
-  WHERE e.workspace = $1 AND NOT e.removed`;
+  WHERE NOT e.removed`;
 
 function toRecord(row: ReturnType<typeof rowsOf<typeof EventRow>>[number]): EventRecord {
   return {
@@ -112,37 +120,58 @@ function toRecord(row: ReturnType<typeof rowsOf<typeof EventRow>>[number]): Even
   };
 }
 
-const INSERT_EVENT = `INSERT INTO business_event (workspace, id, slug, version, removed)
-  VALUES ($1, $2, $3, 1, false)`;
+const INSERT_EVENT = `INSERT INTO business_event (id, slug, version, removed)
+  VALUES ($1, $2, 1, false)`;
 const INSERT_REVISION = `INSERT INTO business_event_revision
-  (workspace, event, revision, slug, removed, body, reporter_person, reporter_email, reported_at,
+  (event, revision, slug, removed, body, reporter_person, reporter_email, reported_at,
    actor_person, actor_email, at, operation)
-  VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, clock_timestamp(), $12)
+  VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, clock_timestamp(), $11)
   RETURNING ${instant("at")} AS at`;
 const AtRow = Type.Object({ at: Type.String() });
 
-async function readAuthority(
-  sql: Queries,
-  workspace: string,
-): Promise<ContentAuthority | undefined> {
-  const { rows } = await sql.query(
-    `SELECT source_commit AS "sourceCommit", file_hash AS "fileHash",
-            person, email, ${instant("at")} AS at
-     FROM content_authority WHERE workspace = $1 AND kind = 'events'`,
-    [workspace],
+/** Copies events from an older Dipper's events.yaml once, unless already imported or present. */
+export async function copyOldEvents(
+  tx: Queries,
+  events: readonly Event[] | undefined,
+): Promise<void> {
+  if (events === undefined || events.length === 0) {
+    return;
+  }
+  const existing = await tx.query(
+    `SELECT 1 FROM content_authority WHERE kind = 'events'
+     UNION ALL SELECT 1 FROM business_event LIMIT 1`,
   );
-  return rowsOf(AuthorityRow, rows)[0];
+  if (existing.rows.length > 0) {
+    return;
+  }
+  for (const event of events) {
+    const { id: slug, added, subjectId: _s, revision: _r, updated: _u, ...body } = event;
+    const id = newSubjectId();
+    const revision = newSubjectId();
+    await tx.query(INSERT_EVENT, [id, slug]);
+    await tx.query(INSERT_REVISION, [
+      id,
+      revision,
+      slug,
+      false,
+      JSON.stringify(body),
+      null,
+      added.by,
+      added.at,
+      null,
+      added.by,
+      null,
+    ]);
+  }
 }
 
 async function insertRevision(
   tx: Queries,
-  workspace: string,
   id: string,
   revision: string,
   save: Pick<EventSave, "slug" | "body" | "reporter" | "actor" | "operation">,
 ): Promise<string> {
   const inserted = await tx.query(INSERT_REVISION, [
-    workspace,
     id,
     revision,
     save.slug,
@@ -158,11 +187,7 @@ async function insertRevision(
   return rowsOf(AtRow, inserted.rows)[0]?.at ?? new Date().toISOString();
 }
 
-async function saveEvent(
-  sql: Sql,
-  workspace: string,
-  save: EventSave,
-): Promise<EventRecord | undefined> {
+async function saveEvent(sql: Sql, save: EventSave): Promise<EventRecord | undefined> {
   return sql.transaction(async (tx) => {
     const revision = newSubjectId();
     if (save.id === undefined) {
@@ -170,8 +195,8 @@ async function saveEvent(
         return undefined;
       }
       const id = newSubjectId();
-      await tx.query(INSERT_EVENT, [workspace, id, save.slug]);
-      const at = await insertRevision(tx, workspace, id, revision, save);
+      await tx.query(INSERT_EVENT, [id, save.slug]);
+      const at = await insertRevision(tx, id, revision, save);
       return {
         id,
         slug: save.slug,
@@ -185,16 +210,16 @@ async function saveEvent(
     }
     const bumped = await tx.query(
       `UPDATE business_event SET version = version + 1
-       WHERE workspace = $1 AND id = $2 AND version = $3 AND NOT removed
+       WHERE id = $1 AND version = $2 AND NOT removed
          AND (SELECT revision FROM business_event_revision
-              WHERE workspace = $1 AND event = $2 ORDER BY seq DESC LIMIT 1) = $4
+              WHERE event = $1 ORDER BY seq DESC LIMIT 1) = $3
        RETURNING version`,
-      [workspace, save.id, save.version, save.expectedRevision ?? null],
+      [save.id, save.version, save.expectedRevision ?? null],
     );
     if (bumped.rows.length === 0) {
       return undefined;
     }
-    const at = await insertRevision(tx, workspace, save.id, revision, save);
+    const at = await insertRevision(tx, save.id, revision, save);
     return {
       id: save.id,
       slug: save.slug,
@@ -208,26 +233,21 @@ async function saveEvent(
   });
 }
 
-async function removeEvent(
-  sql: Sql,
-  workspace: string,
-  save: EventRemoveSave,
-): Promise<EventRecord | undefined> {
+async function removeEvent(sql: Sql, save: EventRemoveSave): Promise<EventRecord | undefined> {
   return sql.transaction(async (tx) => {
     const bumped = await tx.query(
       `UPDATE business_event SET version = version + 1, removed = true
-       WHERE workspace = $1 AND id = $2 AND version = $3 AND NOT removed
+       WHERE id = $1 AND version = $2 AND NOT removed
          AND (SELECT revision FROM business_event_revision
-              WHERE workspace = $1 AND event = $2 ORDER BY seq DESC LIMIT 1) = $4
+              WHERE event = $1 ORDER BY seq DESC LIMIT 1) = $3
        RETURNING version`,
-      [workspace, save.id, save.version, save.expectedRevision],
+      [save.id, save.version, save.expectedRevision],
     );
     if (bumped.rows.length === 0) {
       return undefined;
     }
     const revision = newSubjectId();
     const inserted = await tx.query(INSERT_REVISION, [
-      workspace,
       save.id,
       revision,
       save.slug,
@@ -254,53 +274,10 @@ async function removeEvent(
   });
 }
 
-async function importEvents(sql: Sql, workspace: string, save: EventImportSave): Promise<boolean> {
-  return sql.transaction(async (tx) => {
-    const marked = await tx.query(
-      `INSERT INTO content_authority (workspace, kind, source_commit, file_hash, person, email, at)
-       VALUES ($1, 'events', $2, $3, $4, $5, clock_timestamp())
-       ON CONFLICT (workspace, kind) DO NOTHING RETURNING kind`,
-      [workspace, save.sourceCommit, save.fileHash, save.actor.person, save.actor.email],
-    );
-    if (marked.rows.length === 0) {
-      return false;
-    }
-    for (const event of save.events) {
-      const { id: slug, added, subjectId: _s, revision: _r, updated: _u, ...body } = event;
-      const id = newSubjectId();
-      const revision = newSubjectId();
-      await tx.query(INSERT_EVENT, [workspace, id, slug]);
-      await tx.query(INSERT_REVISION, [
-        workspace,
-        id,
-        revision,
-        slug,
-        false,
-        JSON.stringify(body),
-        null,
-        added.by,
-        added.at,
-        save.actor.person,
-        save.actor.email,
-        save.operation,
-      ]);
-    }
-    return true;
-  });
-}
-
 export function sqlEvents(sql: Sql): EventStore {
   return {
-    authority: async (workspace) => readAuthority(sql, workspace),
-    list: async (workspace) =>
-      rowsOf(EventRow, (await sql.query(SELECT_ACTIVE, [workspace])).rows).map(toRecord),
-    save: async (workspace, save) => saveEvent(sql, workspace, save),
-    remove: async (workspace, save) => removeEvent(sql, workspace, save),
-    importAll: async (workspace, save) => importEvents(sql, workspace, save),
-    clearAuthority: async (workspace) => {
-      await sql.query("DELETE FROM content_authority WHERE workspace = $1 AND kind = 'events'", [
-        workspace,
-      ]);
-    },
+    list: async () => rowsOf(EventRow, (await sql.query(SELECT_ACTIVE)).rows).map(toRecord),
+    save: async (save) => saveEvent(sql, save),
+    remove: async (save) => removeEvent(sql, save),
   };
 }

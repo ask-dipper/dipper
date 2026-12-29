@@ -12,6 +12,11 @@ a slower cadence if a reread would be expensive.
 
 ## Delivery windows
 
+A first delivery can include the entire history. The load passes each
+checked batch to dlt as an Arrow table, with the same version hashes and
+load IDs as for individual rows. Each run has up to 12 hours to finish.
+When a delivery is much larger than the rest, load that day on its own.
+
 The loader reads all UTC dates touched by the requested window, not rows
 whose update times lie in it. Scheduler partitions can be in the client's
 time zone; include any adjoining partition needed to cover the first or
@@ -35,9 +40,11 @@ files or correct malformed exports before retrying. Files are downloaded
 to temporary disk, then read in projected batches of up to 2,048 rows;
 allow space for the largest file plus the dlt working set. The reader refuses
 projected column chunks totaling over 256 MiB per row group (counting the
-larger of compressed and uncompressed size per chunk), or a batch over
-16 MiB counting Arrow buffers plus expanded string bytes. Request smaller
-row groups or narrower exports if needed. Use plain or dictionary-encoded
+larger of compressed and uncompressed size per chunk). Arrow buffers,
+including the row group's shared text dictionaries, have the same 256 MiB
+limit. Each batch may use up to 16 MiB for its own buffers and the text
+it references, counting repeated values every time. Request smaller row
+groups or narrower exports if needed. Use plain or dictionary-encoded
 strings: prefix compression (DELTA_BYTE_ARRAY) is rejected before decoding. Reusing an immutable part on
 different dates is safe; duplicate references within one date are rejected.
 

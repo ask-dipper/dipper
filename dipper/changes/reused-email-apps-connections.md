@@ -1,0 +1,1 @@
+- **Reused emails no longer inherit app ownership or connection permissions.** Removing a person or re-adding their email clears `owner` on apps they owned and removes them from connection change permissions. Upgrade step: none.

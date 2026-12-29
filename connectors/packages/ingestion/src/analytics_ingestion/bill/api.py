@@ -72,7 +72,7 @@ def _object(data: bytes) -> Row:
     raise ValueError("BILL: invalid response")
 
 
-def _body(response: Response, deadline: float) -> bytes:
+def _body(response: Response, deadline: float, limit: int) -> bytes:
     headers = response.headers
     if (
         headers.get("Content-Encoding", "identity") != "identity"
@@ -86,7 +86,7 @@ def _body(response: Response, deadline: float) -> bytes:
     data = bytearray()
     for block in response.iter_content(65536):
         data.extend(block)
-        if len(data) > LIMIT or time.monotonic() > deadline:
+        if len(data) > limit or time.monotonic() > deadline:
             raise ValueError("BILL: response limit exceeded")
     if not data or (size is not None and size != str(len(data))):
         raise ValueError("BILL: incomplete response")
@@ -113,7 +113,7 @@ class Gateway:
         self.session = required(answer, "sessionId")
         self.headers = {"sessionId": self.session, "devKey": key}
 
-    def fetch(self, request: Request) -> bytes:
+    def fetch(self, request: Request, limit: int = LIMIT) -> bytes:
         # Send directly through the kit adapter. No ambient auth, cookies,
         # proxies, redirect handling or unbounded Retry-After sleeps.
         for attempt in range(3):
@@ -121,7 +121,7 @@ class Gateway:
             if self.calls > 2000 or time.monotonic() > self.deadline:
                 raise ValueError("BILL: read budget exceeded")
             try:
-                result = self._send(request)
+                result = self._send(request, limit)
             except (OSError, ValueError, OverflowError, HTTPError):
                 # requests errors may carry the URL, credentials or response.
                 break
@@ -135,7 +135,7 @@ class Gateway:
             time.sleep(attempt + 1)
         raise ValueError("BILL: request failed or response incomplete")
 
-    def _send(self, request: Request) -> bytes | None:
+    def _send(self, request: Request, limit: int) -> bytes | None:
         prepared = request.prepare()
         if not (prepared.url or "").startswith(ORIGIN):
             raise ValueError("BILL: invalid origin")
@@ -149,13 +149,16 @@ class Gateway:
                 return None
             if response.status_code != 200:
                 raise ValueError("BILL: request refused")
-            return _body(response, self.deadline)
+            return _body(response, self.deadline, limit)
 
     def download(self, item: Row) -> bytes:
         url = required(item, "downloadLink")
         if not url.startswith(ORIGIN) or len(url) > 8192:
             raise ValueError("BILL: unsupported download origin")
-        return self.fetch(Request("GET", url, headers={"sessionId": self.session}))
+        return self.fetch(
+            Request("GET", url, headers={"sessionId": self.session}),
+            limit=32 * 1024 * 1024,
+        )
 
     def listing(self, path: str, filters: str | None = None) -> Iterator[Row]:
         params = {"max": "100"}

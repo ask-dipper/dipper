@@ -37,6 +37,14 @@
   }
 }
 
+/* Safe-area padding for the standalone phone PWA (concept/phone.md#baseline-pwa). */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 /* In an export the saved briefing sets its own height. Let its grid rows grow too, so the
    next card moves down and both the app and component capture include the final paragraph. */
 [data-layout]:has([data-summary-export]) {

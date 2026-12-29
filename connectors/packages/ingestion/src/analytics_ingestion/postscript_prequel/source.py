@@ -42,6 +42,10 @@ def _read(env: Mapping[str, str], days: tuple[date, date]) -> DltSource:
 
 
 def windowed(first_delivery: date) -> WindowedSource:
+    # Unlike JSON rows, dlt's Parquet path omits both load identifiers by
+    # default. Keep the raw schema and provenance on this pipeline only.
+    dlt.config["postscript_prequel.normalize.parquet_normalizer.add_dlt_id"] = True
+    dlt.config["postscript_prequel.normalize.parquet_normalizer.add_dlt_load_id"] = True
     floor = datetime.combine(first_delivery, time(), UTC)
 
     def read(env: Mapping[str, str], start: datetime, end: datetime) -> WindowRead:

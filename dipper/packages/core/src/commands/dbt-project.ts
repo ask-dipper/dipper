@@ -7,7 +7,10 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
-import { DBT_CHECKS, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
+import { DBT_CHECKS, checksOf, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
+import { actor, preparedProject } from "../loads/guard.ts";
+import { LoadRun } from "../loads/run.ts";
+import { withWaiting } from "../loads/waiting.ts";
 import { Previewed } from "../dbt/previewed.ts";
 import {
   mustBeSafe,
@@ -28,7 +31,7 @@ import { hashOf, mustBeReadVersion, mustStillBe, replaced } from "../drafts/text
 import { PREVIEWED, readDraft, summaryOf } from "../drafts/versioned.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
-import { FOR_AUTHORS, ONLY } from "./roles.ts";
+import { FOR_AUTHORS, FOR_DEVELOPERS, ONLY } from "./roles.ts";
 
 const READER = { name: "the dbt project's files", readCommand: "dbt.project.get" };
 
@@ -51,6 +54,40 @@ async function publishedFiles(repoDir: string): Promise<string[]> {
     .filter((file) => Value.Check(ProjectFile, file))
     .toSorted();
 }
+
+export const dbtProjectCheck = defineCommand({
+  name: "dbt.project.check",
+  description:
+    "Checks a prepared dbt project commit in scratch schemas without publishing it, for developers. Uses the current source settings and runs the project's model checks and tests. Returns the run, commit and scratch name.",
+  guidance:
+    "Use for a whole project prepared for review, not an open draft. Read projectCommit on Build models in load.list. Confirm that commit with the person first. If the commit changes, ask again. Follow the run with run.wait. A passing check does not publish it.",
+  input: Type.Object(
+    {
+      commit: Type.String({
+        pattern: "^[0-9a-f]{40}$",
+        description: "The full projectCommit shown by load.list.",
+      }),
+    },
+    { additionalProperties: false },
+  ),
+  output: Type.Object({ run: LoadRun, commit: Type.String(), name: Type.String() }),
+  effects: "write",
+  starts: "run",
+  ...FOR_DEVELOPERS,
+  run: async ({ commit }, context) => {
+    const checks = checksOf(context);
+    if ((await preparedProject(context)) !== commit) {
+      throw new CommandError(
+        "conflict",
+        "That project is no longer ready to check. Read load.list for the current projectCommit on Build models.",
+      );
+    }
+    const name = `project_${commit.slice(0, 20)}`;
+    const started = await checks.start({ ref: commit, name, tags: actor(context) }, context.signal);
+    const run = await withWaiting(context, started).catch(() => started);
+    return { result: { run, commit, name } };
+  },
+});
 
 export const dbtProjectGet = defineCommand({
   name: "dbt.project.get",

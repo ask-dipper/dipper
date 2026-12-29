@@ -1,1 +1,0 @@
-- Developers can ask for separate daily Klaviyo form and segment reports and observed list sizes without loading profiles. Upgrade step: none. To opt in, use a Dipper Connectors version that lists `klaviyo_audience` and verify the shared key has forms read access.

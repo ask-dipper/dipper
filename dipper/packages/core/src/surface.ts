@@ -34,12 +34,13 @@ function onProfile(profile: McpProfile, command: Command): boolean {
 
 /**
  * Scripts cannot start another run or bypass the question before opening a new host, and reach
- * only what the surface that started them offers. connection.request is for a saved function's script
- * alone, and says so to any other.
+ * only what the surface that started them offers. connection.request and mcp.read are for a saved
+ * function's script alone, and say so to any other.
  */
 function inSandbox(surface: Extract<Surface, { name: "sandbox" }>, command: Command): boolean {
   return (
     command.name === "connection.request" ||
+    command.name === "mcp.read" ||
     (command.agent !== false &&
       command.chatOnly !== true &&
       command.agentsOnly !== true &&
@@ -135,6 +136,9 @@ export function credentialAllowsWrite(surface: Surface): boolean {
 function writes(surface: Surface, command: Command, input: unknown): boolean {
   if (surface.name !== "sandbox") {
     return credentialAllowsWrite(surface);
+  }
+  if (command.name === "run.note") {
+    return surface.within === undefined || credentialAllowsWrite(surface.within);
   }
   return credentialAllowsWrite(surface) && !asksFirst(command, input);
 }

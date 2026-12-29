@@ -1,1 +1,0 @@
-- Routines with prompts, skills, or tasks now share the same `channel` setting (`inbox`, `email`, or `both`) as alerts, configurable via `routine.create`, `routine.update`, and the Routines page. Upgrade step: run `dipper stack.migrate` (or let the server apply the `routine.channel` column migration on startup).

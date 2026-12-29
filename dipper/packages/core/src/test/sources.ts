@@ -474,6 +474,25 @@ export async function contractWithBill(): Promise<string> {
         description: "Choose vendors.",
       },
       xlsx_worksheet: { type: "string", minLength: 1, description: "Opt in to personal data." },
+      xlsx_by_vendor: {
+        type: "object",
+        description: "Choose worksheets by vendor.",
+        additionalProperties: {
+          oneOf: [
+            { const: "only" },
+            { type: "array", items: { type: "string" } },
+            {
+              type: "object",
+              required: ["prefixes", "sheets"],
+              properties: {
+                prefixes: { type: "array", items: { type: "string" }, minItems: 1 },
+                sheets: { const: "active" },
+              },
+              additionalProperties: false,
+            },
+          ],
+        },
+      },
       schedule: SCHEDULE,
     },
   };
@@ -583,6 +602,20 @@ export async function contractWithDays(): Promise<string> {
   const blocks = { ...BLOCKS, "sources.shopify_orders": { ...orders, properties } };
   const clientYaml = { ...CONTRACT.client_yaml, blocks };
   return (await contractFile({ ...CONTRACT, client_yaml: clientYaml })).file;
+}
+
+/** A library that can read shipping labels with Loop returns. */
+export async function contractWithReturnLabels(): Promise<string> {
+  const yaml = CONTRACT.client_yaml;
+  const key = "sources.loop_returns";
+  const block = BLOCKS[key];
+  const properties = {
+    ...block.properties,
+    collect_return_labels: { type: "boolean", description: "Read return labels." },
+  };
+  const blocks = { ...BLOCKS, [key]: { ...block, properties } };
+  const settings = { ...yaml.settings, [key]: Object.keys(properties) };
+  return (await contractFile({ ...CONTRACT, client_yaml: { ...yaml, blocks, settings } })).file;
 }
 
 /** Klaviyo with the optional profile population setting. */

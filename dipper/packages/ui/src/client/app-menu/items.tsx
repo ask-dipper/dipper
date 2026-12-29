@@ -58,6 +58,21 @@ export function AppMenuItems(props: AppMenuItemsProps): ReactNode {
   const show = (kind: DialogKind) => (): void => {
     open({ kind, app, callbacks });
   };
+  const link = (
+    <CopyLinkItem current={current} path={pathOf({ page: "app", app: app.id })} notify={notify} />
+  );
+  // Pins and settings need a published file, so an app that is only a draft has neither yet.
+  if (app.draft?.published === false) {
+    return (
+      <>
+        {link}
+        <DropdownMenuSeparator />
+        <Item icon={Trash2Icon} onSelect={show("discard")} destructive>
+          Delete draft…
+        </Item>
+      </>
+    );
+  }
   return (
     <>
       {app.archived === undefined && pinned !== undefined ? (
@@ -65,7 +80,7 @@ export function AppMenuItems(props: AppMenuItemsProps): ReactNode {
           {pinned ? "Unpin from Home" : "Pin to Home"}
         </Item>
       ) : null}
-      <CopyLinkItem current={current} path={pathOf({ page: "app", app: app.id })} notify={notify} />
+      {link}
       <SettingsItems app={app} show={show} />
       {app.can.restore ? (
         <Item icon={ArchiveRestoreIcon} disabled={restore.busy} onSelect={restoreApp}>

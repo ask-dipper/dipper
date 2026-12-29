@@ -17,8 +17,8 @@
 #   jobs run every package, every dbt test, the stack and the upgrade
 #   rehearsal side by side, and once all pass, the `release` job commits the
 #   new VERSION, changelog and sample pin to main, tags it
-#   `connectors-v<version>` and publishes a GitHub release. Its commit, made
-#   with the workflow's token, starts no run of its own. These runs are never
+#   `connectors-v<version>` and publishes a GitHub release. Its commit says
+#   [skip ci], so it starts no run of its own. These runs are never
 #   cancelled, so a release is never cut off halfway. When connectors/ or this
 #   file changes on main while the gate runs, the release waits for the next
 #   stable run. When the version VERSION names has a tag but no GitHub
@@ -300,6 +300,8 @@ jobs:
       needs.route.outputs.publish == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # Holds RELEASE_DEPLOY_KEY, and only main can use it.
+    environment: release
     permissions:
       contents: write
     steps:
@@ -308,6 +310,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          # main takes only pull requests, except from this key.
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
       # Every attempt, a re-run too, publishes main's version when its tag has
       # no GitHub release. The tag's message is "Dipper Connectors <version>", a blank
       # line, and the release's notes.

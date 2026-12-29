@@ -287,7 +287,12 @@ can be lowercase letters, digits or underscores, up to 255 characters in all.
 Types are optional except where
 correctness depends on them: names ending in `_amount`, `_count` or `_quantity`,
 and columns with `currency` or `temporal` metadata. Amounts need exact decimals,
-counts need integers and quantities need a numeric type.
+counts need integers and quantities need a numeric type. A weighted count
+measures shares rather than whole units. For example, if three visits share
+credit for one sale, declare `attributed_sale_count` as `decimal(18,6)` with
+`config.meta.weighting: Share of each sale credited to this visit`. Describe
+the weighting in words. Only an exact decimal with a fractional scale can
+carry this declaration.
 
 Models under `models/marts/` must declare every type, expose each amount's
 currency in a local column, give every date and timestamp temporal meaning, and
@@ -325,6 +330,13 @@ The test must depend on both models. Source calendar dates use
 `temporal: {kind: source_date}`. Derived dates name a declared instant and a
 valid zone; an optional `temporal.test` names a blocking test that checks the
 conversion.
+
+An instant is stored in UTC. A local clock reading, such as the start of
+a shop's opening hours on a given date, is different: the clock can show
+the same time twice when daylight saving ends. For a timestamp without a
+time zone, use `temporal: {kind: local_datetime, timezone: Europe/Paris}`
+with the clock's IANA zone. Don't use a local reading as the instant of a
+derived date.
 
 `validate_model_outputs` (`macros/validate_model_outputs.sql`) compares each
 built model's actual columns with its declarations, and compares declared types,
@@ -399,7 +411,8 @@ bypasses that macro. Raw schemas belong to ingestion.
 Model SQL reaches relations through `ref()` and `source()`.
 `analytics_transformations.compiled_reads` checks that on the manifest a build
 writes, where each model's SQL is compiled, so Jinja and macros have rendered:
-sqlglot parses it in the adapter's dialect, and every table it reads must be a
+sqlglot uses the adapter's dialect for syntax such as Snowflake's
+`to_char(current_date, 'YYYY-MM-DD')`. Every table the SQL reads must be a
 relation in the model's `depends_on`, the model's own (`{{ this }}`), or a CTE
 of the statement. What an ephemeral dependency reads counts too, since dbt
 inlines it, and so does a dependency's relation in the kept build a narrowed

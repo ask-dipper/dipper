@@ -14,6 +14,56 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Shopify discount loads have five hours to finish instead of one, so large
+  code lists have time to load and merge. The four-hour API read limit and
+  the shared Shopify API budget stay the same. Upgrade step: none.
+
+## 11.7.0
+
+- BILL can skip unrelated workbooks before download. To opt in, set
+  `prefixes` and `sheets` under a vendor in `xlsx_by_vendor`. Only filtered
+  files can use `sheets: active`. Existing settings need no change.
+  To change a selection after loading, review dependencies, remove the
+  source and its stored data, then add it again and reload history.
+
+## 11.6.0
+
+- Fix: Postscript Prequel no longer charges a whole row group's shared
+  text dictionary against every batch. The same 16 MiB limit applies to
+  the data each batch expands. Upgrade step: retry the failed delivery.
+- BILL can import selected worksheets by vendor, including single-sheet
+  workbooks whose title varies. Downloads allow up to 32 MiB per workbook.
+  Upgrade step: none for existing settings. Before opting in, include
+  `worksheet_index` in worksheet row keys alongside `document_id` and
+  `row_number`. Older rows appear as worksheet 1 in staging.
+
+## 11.5.1
+
+- Fix: Snowflake model checks no longer crash when `TO_CHAR` formats a date
+  or timestamp. Upgrade step: none.
+
+## 11.5.0
+
+- Loop Returns can keep the order name, label status, carrier and tracking
+  number on raw returns. Set `collect_return_labels: true` to opt in, then
+  reload older returns if you need their labels. Upgrade step: none.
+
+## 11.4.2
+
+- Fix: Postscript Prequel loads large deliveries in batches and allows up to
+  12 hours per run, so a single large day can finish. Upgrade step: none.
+
+## 11.4.1
+
+- Fix: Shopify discounts that name both products and variants now give each
+  item its own position on each side of the discount. Upgrade step: rebuild
+  staging. No Shopify reload is needed.
+
+## 11.4.0
+
+- Model checks now distinguish weighted counts from whole counts and local
+  clock readings from UTC instants. Upgrade step: none.
+
 ## 11.3.6
 
 - Fix: Model checks accept column names that start with an underscore, such

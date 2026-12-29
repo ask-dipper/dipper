@@ -1,1 +1,0 @@
-- Chat now opens the brand context with what the company is and sells, instead of its story. Upgrade step: none.

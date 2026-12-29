@@ -13,26 +13,36 @@ import { runFunction } from "../functions/run.ts";
 import type { FunctionResult, FunctionRunInput } from "../functions/schema.ts";
 import { appOf, type Bundle } from "../functions/shared.ts";
 import type { Talk } from "../sandbox/converse.ts";
+import { callsMcp } from "./mcp-access.ts";
 
 export type RunCommand = (name: string, input: unknown, context: Context) => Promise<Envelope>;
 
 /**
- * Refuses a run that would reach an outside API with code nobody published. An app's own function
- * is published by whoever edits the app, so only one everyone shares may, which a developer or an
- * admin has read. They may try a draft first.
+ * Refuses a run that would reach an outside service from an app's own function, which whoever edits
+ * the app publishes, or an outside API with a draft, unless the person may publish it: a developer
+ * or an admin has to have read code that uses the company's key.
  */
 function checkPublished({ person }: Context, name: string, bundle: Bundle): void {
-  if (bundle.connections.length === 0) {
+  if (bundle.connections.length === 0 && bundle.servers.length === 0) {
     return;
+  }
+  // Whoever runs it reads the server as themselves, so its author could have it send that on.
+  if (bundle.connections.length > 0 && bundle.servers.length > 0) {
+    throw new CommandError(
+      "forbidden",
+      `${name} can't use both dipper.mcp and dipper.http, since it could send what a person's own sign-in reads to another service. Split it in two.`,
+    );
   }
   const own = Object.keys(bundle.sources).find((each) => appOf(each) !== undefined);
   if (own !== undefined) {
     throw new CommandError(
       "forbidden",
-      `${own} is an app's own function, which can't reach an outside API. Save it for everyone with function.draft first.`,
+      `${own} is an app's own function, which can't reach an outside service. Save it for everyone with function.draft first.`,
     );
   }
-  const [draft] = bundle.drafts;
+  // An MCP server is read as whoever runs the function, who could make the same calls in chat, and
+  // an editor sees no draft but their own. A connection's key is the company's.
+  const [draft] = bundle.connections.length > 0 ? bundle.drafts : [];
   if (draft !== undefined && !mayRun(person, CODE_PUBLISHERS)) {
     throw new CommandError(
       "forbidden",
@@ -66,17 +76,23 @@ function readerFor(
   { name, bundle, hold }: RunOf & { readonly hold: (request: ApiRequest) => void },
 ): Talk["call"] {
   const within = context.surface;
-  const { connections } = bundle;
+  const { connections, servers } = bundle;
   // Its run would wait for a place the script itself holds.
   if (within.name === "sandbox") {
     throw new CommandError(
       "invalid_input",
-      connections.length > 0
-        ? `${name} reaches an outside API, so run it by itself with function.run, not from a script.`
+      connections.length > 0 || servers.length > 0
+        ? `${name} reaches an outside service, so run it by itself with function.run, not from a script.`
         : `${name} reads through commands, so a script calls it directly: dipper.function("${name}")(...).`,
     );
   }
-  const surface = { name: "sandbox", within, readOnly: true, connections } as const;
+  if (servers.length > 0 && !callsMcp(within)) {
+    throw new CommandError(
+      "forbidden",
+      `${name} reads through an MCP server, so run it in Dipper's chat, in a routine, or on a CLI that may make changes.`,
+    );
+  }
+  const surface = { name: "sandbox", within, readOnly: true, connections, servers } as const;
   return async (command, input, { signal }) =>
     run(command, input, { ...context, surface, signal, holdChange: hold });
 }

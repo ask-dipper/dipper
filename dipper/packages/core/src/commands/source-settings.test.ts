@@ -12,6 +12,7 @@ import { fakeCube } from "../test/fake-cube.ts";
 import {
   contractWithBill,
   contractWithQueryLimit,
+  contractWithReturnLabels,
   contractWithSelection,
   contractWithSheets,
   contractWithStock,
@@ -114,24 +115,30 @@ const refusal = (message: string, code: ErrorCode = "invalid_input") => ({
   error: { code, message: containing(message) },
 });
 
-test("BILL worksheet opt-in cannot mix previously loaded rows with another selection.", async () => {
-  const { context, clientYaml } = await setup({
-    yaml: 'version: 1\nsources:\n  bill:\n    vendor_scope: 009Alpha\n    history_start: "2026-01-01"\n',
+for (const [setting, value, expected] of [
+  ["xlsx_worksheet", "Summary", "xlsx_worksheet: Summary"],
+  ["xlsx_by_vendor", { "009Alpha": ["Info", "Rows"] }, "Rows"],
+  ["xlsx_by_vendor", { "009Alpha": { prefixes: ["Fees-"], sheets: "active" } }, "Fees-"],
+] as const) {
+  test(`BILL ${setting} cannot mix previously loaded rows with another selection.`, async () => {
+    const { context, clientYaml } = await setup({
+      yaml: 'version: 1\nsources:\n  bill:\n    vendor_scope: 009Alpha\n    history_start: "2026-01-01"\n',
+    });
+    if (!context.sources) {
+      throw new Error("No sources fixture");
+    }
+    await copyFile(await contractWithBill(), context.sources.contract);
+    const input = { source: "bill", settings: { [setting]: value } };
+    holds("bills");
+    expect(await runCommand("source.set", input, context)).toMatchObject(
+      refusal("New rows would mix", "conflict"),
+    );
+    expect(await clientYaml()).not.toContain(setting);
+    holds();
+    expect(await runCommand("source.set", input, context)).toMatchObject({ ok: true });
+    expect(await clientYaml()).toContain(expected);
   });
-  if (!context.sources) {
-    throw new Error("No sources fixture");
-  }
-  await copyFile(await contractWithBill(), context.sources.contract);
-  const input = { source: "bill", settings: { xlsx_worksheet: "Summary" } };
-  holds("bills");
-  expect(await runCommand("source.set", input, context)).toMatchObject(
-    refusal("New rows would mix", "conflict"),
-  );
-  expect(await clientYaml()).not.toContain("xlsx_worksheet");
-  holds();
-  expect(await runCommand("source.set", input, context)).toMatchObject({ ok: true });
-  expect(await clientYaml()).toContain("xlsx_worksheet: Summary");
-});
+}
 
 test("source.set changes a setting of a source that is on, and nothing else in the file.", async () => {
   const { context, clientYaml, repoDir } = await setup();
@@ -175,6 +182,26 @@ test("source.set changes a BigQuery per-query limit without needing an empty war
   }
   expect(await set(null)).toMatchObject({ ok: true });
   expect(await clientYaml()).toBe(YAML);
+});
+
+test("A developer can opt in to Loop labels without clearing return history.", async () => {
+  const { context, clientYaml } = await setup();
+  if (context.sources === undefined) {
+    throw new Error("No source fixture");
+  }
+  const { cubeDrafts: _drafts, ...without } = context;
+  const change = async (collect_return_labels: boolean) =>
+    runCommand(
+      "source.set",
+      { source: "loop_returns", settings: { collect_return_labels } },
+      without,
+    );
+  expect(await change(true)).toMatchObject(refusal("takes no setting named collect_return_labels"));
+  await copyFile(await contractWithReturnLabels(), context.sources.contract);
+  expect(await change(true)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("collect_return_labels: true");
+  expect(await change(false)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("collect_return_labels: false");
 });
 
 test("A developer can add stock reports to an existing refresh without clearing history.", async () => {

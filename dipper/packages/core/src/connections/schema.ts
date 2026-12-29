@@ -13,6 +13,12 @@ export const ConnectionId = Type.String({
 /** Where the key goes in a request that names no other way. */
 export const BEARER = "Authorization: Bearer {key}";
 
+/** Advice for making a connection's key in the outside tool, for reading vs. making changes. */
+export const CONNECTION_KEY_HINTS = {
+  reads: "Make a read-only key in the tool, so it couldn’t change anything even outside Dipper.",
+  changes: "Make a key in the tool that can do only this job, and nothing else.",
+} as const;
+
 /** Headers every request carries beside the key's. Shown to whoever sees the connection. */
 const FixedHeaders = Type.Record(
   Type.String({ pattern: "^[A-Za-z][A-Za-z0-9-]{0,60}$" }),

@@ -62,6 +62,15 @@ export function numberFormatOf(component: Formats, field: string): NumberFormat 
   return own === undefined ? component.format : { ...component.format, ...own };
 }
 
+/** A raw name as words, such as "Change per period" or "Customer ID". */
+export function nameInWords(name: string): string {
+  const words = name
+    .replaceAll("_", " ")
+    .trim()
+    .replace(/\bid\b/gu, "ID");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** Only prettify a raw field name. A chosen label or model title wins. */
 export function columnLabel(column: Column): string {
   const { shortTitle, title, name } = column;
@@ -72,8 +81,7 @@ export function columnLabel(column: Column): string {
   ) {
     return shortTitle ?? title;
   }
-  const words = title.replaceAll("_", " ").replace(/\bid\b/gu, "ID");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return nameInWords(title);
 }
 
 /** A cell as a label: numbers in the column's format or the one set, times as dates. */

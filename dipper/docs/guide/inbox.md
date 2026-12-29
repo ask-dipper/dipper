@@ -8,8 +8,13 @@ commands: [inbox.list, inbox.get, inbox.mark, inbox.request, inbox.discuss, inbo
 
 Open **Inbox** in the top bar. **Needs you** lists
 questions and approvals first. You can also read reports from your
-[routines](routines.md), notices from your [alerts](alerts.md) and invitations to
-[chats your coworkers share](ask-a-question.md#ask-together).
+[routines](routines.md), notices from your [alerts](alerts.md) invitations to
+[chats your coworkers share](ask-a-question.md#ask-together) and what’s
+[new in Dipper](home.md).
+
+Developers also see **Missing data**: something people asked chat for that your
+workspace doesn’t have, and how often. It doesn’t say who asked. Choose **Work out
+how to add it** to start on it in chat.
 
 ## Review an approval
 

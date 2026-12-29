@@ -29,6 +29,11 @@ test("A question about settings names each one and its new value.", () => {
   expect(ask("theme.palette.set", { palette: "dipper" })).toMatchObject({
     effect: "New palette: dipper.",
   });
+  const commit = "34ab".repeat(10);
+  expect(ask("dbt.project.check", { commit })).toMatchObject({
+    question: containing(commit.slice(0, 12)),
+    effect: containing("scratch"),
+  });
   const macro = { file: "transform/macros/tax.sql", edits: [{ old: "1.2", new: "1.25" }] };
   expect(ask("dbt.project.edit", macro)).toMatchObject({
     question: "Save a draft of transform/macros/tax.sql?",

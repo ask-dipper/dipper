@@ -18,6 +18,8 @@ import type { PassRecord } from "../schedule/pass-store.ts";
 import type { PassName } from "../schedule/passes.ts";
 import { kernelOf } from "./kernel.ts";
 import { tellAdmins } from "./needing.ts";
+import { sendGaps } from "./gaps.ts";
+import { sendNews } from "./news.ts";
 import { forgetOldRuns } from "./retention.ts";
 import { advance, drain } from "../kernel/steps.ts";
 
@@ -150,6 +152,7 @@ function homeMirrorPass({ config, stores, services }: Setting): Pass {
         weekStart: client.weekStart,
         homeMetrics: client.homeMetrics,
         homeDesks: stores.homeDesks,
+        pulse: stores.pulse,
         homeMirror,
         now,
       });
@@ -252,6 +255,22 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
         await tellAdmins(kernel, setting.stores.inbox, setting.config.repoDir);
         return moved;
       },
+    },
+    news: {
+      about: "Sends what a release added to the Inbox of each person who can use it, once.",
+      everyMinutes: 60,
+      run: async ({ now }) => {
+        const { config, stores } = setting;
+        const { timezone } = await readClientConfig(config.repoDir);
+        return sendNews(stores, { repoDir: config.repoDir, timezone, now: now() });
+      },
+    },
+    gaps: {
+      about:
+        "Tells the workspace's developers, in their Inboxes, of data people asked chat for that is missing.",
+      everyMinutes: 1,
+      run: async ({ now }) =>
+        sendGaps(setting.stores, { repoDir: setting.config.repoDir, now: now() }),
     },
   };
 }

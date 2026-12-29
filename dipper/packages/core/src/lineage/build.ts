@@ -1,5 +1,6 @@
 // Builds Dipper's end-to-end lineage graph by combining Dagster assets/loads (when connected),
 // Dipper Connectors staging tables, client dbt models, Cube models/views/coverage, drafts, and consumers.
+import { nameInWords } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import type { Meta } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
@@ -20,7 +21,6 @@ import {
   assetLeaf,
   mergeDagsterNodes,
   readDagsterSnapshot,
-  titleWords,
   type DagsterSnapshot,
 } from "./dagster.ts";
 import { LINEAGE_LAYER_ORDER, rawTableKey } from "./graph.ts";
@@ -179,7 +179,7 @@ function addStagingNodes(
     if (!added && !names.some((name) => referenced.has(name))) {
       continue;
     }
-    const group = titleWords(source, "Source");
+    const group = nameInWords(source) || "Source";
     for (const [name, columns] of Object.entries(tables)) {
       const id = `model:${name}`;
       if (nodes.has(id)) {
@@ -276,7 +276,7 @@ function sourceNodeId(
   if (raw !== undefined) {
     return raw;
   }
-  const group = titleWords(schema, "Source");
+  const group = nameInWords(schema) || "Source";
   nodes.set(id, { id, name: table, title: table, layer: "staging", group });
   return id;
 }

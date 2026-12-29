@@ -12,6 +12,7 @@ from zipfile import ZipFile
 
 from openpyxl import load_workbook
 from openpyxl.utils.cell import coordinate_to_tuple
+from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.xml import DEFUSEDXML, LXML
 from openpyxl.xml.functions import iterparse
 
@@ -25,7 +26,7 @@ def _check(data: bytes) -> None:
         members = archive.infolist()
         if len(members) > 512 or len(set(archive.namelist())) != len(members):
             raise ValueError
-        if sum(member.file_size for member in members) > 32 * MIB:
+        if sum(member.file_size for member in members) > 160 * MIB:
             raise ValueError
         for member in members:
             if member.file_size > 200 * max(member.compress_size, 1):
@@ -42,10 +43,10 @@ _ROW_PATH = [_NS + "worksheet", _NS + "sheetData", _ROW]
 
 def _position(row: Element, previous: int) -> int:
     reference = row.get("r", str(previous + 1))
-    if not re.fullmatch(r"[1-9][0-9]{0,4}", reference):
+    if not re.fullmatch(r"[1-9][0-9]{0,5}", reference):
         raise ValueError
     index = int(reference)
-    if not previous < index <= 20000:
+    if not previous < index <= 100_000:
         raise ValueError
     column = 0
     for cell in row:
@@ -59,7 +60,7 @@ def _column(reference: str | None, index: int, previous: int) -> int:
     if reference is None:
         column = previous + 1
     else:
-        if not re.fullmatch(r"[A-Za-z]{1,3}[1-9][0-9]{0,4}", reference):
+        if not re.fullmatch(r"[A-Za-z]{1,3}[1-9][0-9]{0,5}", reference):
             raise ValueError
         row, column = coordinate_to_tuple(reference)
         if row != index:
@@ -97,45 +98,68 @@ def _coordinates(data: bytes, sheet: object) -> None:
                 _ = stack.pop()
 
 
-def read(data: bytes, title: str) -> list[tuple[int, str]]:
+def _titles(available: list[str], selection: str | list[str]) -> list[str]:
+    if isinstance(selection, str):
+        return [selection]  # The global title is required in every workbook.
+    if not selection:
+        if len(available) != 1:
+            raise ValueError
+        return available
+    if set(available).isdisjoint(selection):
+        return []
+    return selection  # A partial match must fail, not produce partial rows.
+
+
+def _rows(data: bytes, sheet: ReadOnlyWorksheet) -> Iterator[tuple[int, str]]:
+    if sheet.sheet_state != "visible":
+        raise ValueError
+    # Producer-supplied dimensions can understate the actual sheet.
+    _coordinates(data, sheet)
+    sheet.reset_dimensions()
+    for index, row in enumerate(sheet.iter_rows(), 1):
+        if index > 100_000 or len(row) > 256:
+            raise ValueError
+        if any(cell.data_type in ("f", "e") for cell in row):
+            raise ValueError
+        values: list[object] = [cell.value for cell in row]
+        if not any(value is not None and str(value).strip() for value in values):
+            continue
+        yield (
+            index,
+            json.dumps(values, default=str, allow_nan=False, separators=(",", ":")),
+        )
+
+
+def read(data: bytes, selection: str | list[str] | None) -> list[tuple[int, int, str]]:
     _check(data)
     book = load_workbook(
         BytesIO(data), read_only=True, keep_links=False, data_only=False
     )
     try:
-        sheet = book[title]
-        if sheet.sheet_state != "visible":
-            raise ValueError
-        # Producer-supplied dimensions can understate the actual sheet.
-        _coordinates(data, sheet)
-        sheet.reset_dimensions()
-        result: list[tuple[int, str]] = []
+        if selection is None:  # A matching filename rule requested the active sheet.
+            active = book.active
+            if not isinstance(active, ReadOnlyWorksheet):
+                raise ValueError
+            selection = active.title
+        result: list[tuple[int, int, str]] = []
         size = 0
-        for index, row in enumerate(sheet.iter_rows(), 1):
-            if index > 20000 or len(row) > 256:
+        for slot, title in enumerate(_titles(book.sheetnames, selection), 1):
+            before = len(result)
+            for index, cells in _rows(data, book[title]):
+                size += len(cells)
+                if len(cells) > 65536 or size > 32 * MIB or len(result) >= 100_000:
+                    raise ValueError
+                result.append((slot, index, cells))
+            if len(result) == before:
                 raise ValueError
-            if any(cell.data_type in ("f", "e") for cell in row):
-                raise ValueError
-            values: list[object] = [cell.value for cell in row]
-            if not any(value is not None and str(value).strip() for value in values):
-                continue
-            cells = json.dumps(
-                values, default=str, allow_nan=False, separators=(",", ":")
-            )
-            size += len(cells)
-            if len(cells) > 65536 or size > 4 * MIB:
-                raise ValueError
-            result.append((index, cells))
-        if not result:
-            raise ValueError
         return result
     finally:
         book.close()
 
 
 if __name__ == "__main__":
-    resource.setrlimit(resource.RLIMIT_AS, (384 * MIB, 384 * MIB))
-    resource.setrlimit(resource.RLIMIT_CPU, (10, 10))
+    resource.setrlimit(resource.RLIMIT_AS, (512 * MIB, 512 * MIB))
+    resource.setrlimit(resource.RLIMIT_CPU, (120, 120))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    name = sys.stdin.buffer.readline().decode().rstrip("\n")
-    json.dump(read(sys.stdin.buffer.read(), name), sys.stdout)
+    choice = cast(str | list[str] | None, json.loads(sys.stdin.buffer.readline()))
+    json.dump(read(sys.stdin.buffer.read(), choice), sys.stdout)

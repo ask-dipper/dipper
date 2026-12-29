@@ -1,1 +1,0 @@
-- The Data page and `cube.list` now leave out a cube’s default date when its column is hidden from you. Upgrade step: none.

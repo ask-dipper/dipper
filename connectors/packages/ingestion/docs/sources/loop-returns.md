@@ -7,10 +7,17 @@ The code location registers it when `client.yaml` lists `loop_returns`.
 
 The `returns` table in `raw_loop_returns` holds the
 shop, return and Shopify order IDs, state, created and updated times,
-currency and six exact-decimal amounts. Each row keeps only those header
-fields, the columns `source.RETURNS` declares (a `kit.rest.TableSpec`):
-customer, address, tracking and free-text comments are never loaded. A
-record without its IDs, state, times or currency fails the read before
+currency and six exact-decimal amounts. Customer details, addresses and
+free-text comments are never loaded.
+
+To match returns to shipping labels, turn on `collect_return_labels` under
+`sources.loop_returns` in `client.yaml`. This keeps `order_name`, `label_status`,
+`label_carrier` and `label_tracking_number` on each header. Tracking numbers
+are sensitive. With the setting off (the default), those four columns load
+as null. Changing it affects only returns read from then on. Reload the
+update dates of older returns to fill or clear their label details.
+
+A record without its IDs, state, times or currency fails the read before
 anything loads. Loop writes a value it does not have, such as an amount, as
 `""` or `N/A`; both load as null. A value of another type, such as an
 amount that is not a number, fails the load. Keep the dataset separate from

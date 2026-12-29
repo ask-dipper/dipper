@@ -8,15 +8,15 @@ import { createRoot } from "react-dom/client";
 import { api, type Session } from "./api.ts";
 import { endEarlyReads } from "./browser/early-reads.ts";
 import { PHONE } from "./browser/page-start.ts";
-import { isConnectPath, useBrowserSession } from "./browser/session.ts";
+import { useBrowserSession } from "./browser/session.ts";
 import { showTabIcon } from "./brand/tab-icon.ts";
 import { chatApi } from "./chat/chat-api.ts";
-import { BiggerScreen } from "./states/bigger-screen.tsx";
 import { Loaded } from "./states/loaded.tsx";
 import { useLoad } from "./data/load.ts";
 import { LiveSession } from "./data/session.tsx";
 import { usePathname } from "./navigation/router.tsx";
-import { appRoutes, authPage } from "./routes.tsx";
+import { PhoneShell } from "./phone/phone-shell.tsx";
+import { appRoutes, authPage, phoneInboxPage } from "./routes.tsx";
 import { Shell } from "./shell/shell.tsx";
 import { SignedOutPrompt } from "./states/signed-out.tsx";
 import "./styles.css";
@@ -27,29 +27,47 @@ export function Root(): ReactNode {
   const pathname = usePathname();
   // A narrow desktop window isn't a phone.
   const phone = PHONE.test(window.navigator.userAgent);
-  const showNotice = phone && !isConnectPath(pathname);
-  const load = useLoad(showNotice ? undefined : api.session);
-  if (showNotice) {
-    return <BiggerScreen />;
-  }
+  const load = useLoad(api.session);
   // The session is loaded once, then kept live, so a name saved on Profile reaches the top bar.
   return (
     <Loaded load={load} skeleton={<Dipping standalone label="Opening Dipper…" />}>
       {(loaded) => (
         <LiveSession initial={loaded}>
-          {(session) => <Page session={session} pathname={pathname} />}
+          {(session) => <Page session={session} pathname={pathname} phone={phone} />}
         </LiveSession>
       )}
     </Loaded>
   );
 }
 
-function Page({ session, pathname }: { readonly session: Session; readonly pathname: string }) {
+function Page({
+  session,
+  pathname,
+  phone,
+}: {
+  readonly session: Session;
+  readonly pathname: string;
+  readonly phone: boolean;
+}) {
   useBrowserSession(api, session);
   const routes = useMemo(() => appRoutes(session, chatApi), [session]);
   const gated = authPage(api, session, pathname);
   if (gated !== undefined) {
     return gated;
+  }
+  if (phone) {
+    return (
+      <>
+        <PhoneShell
+          session={session}
+          api={api}
+          chat={chatApi}
+          pathname={pathname}
+          renderInbox={(itemId) => phoneInboxPage(session, itemId)}
+        />
+        <SignedOutPrompt api={api} methods={session.methods} />
+      </>
+    );
   }
   return (
     <>

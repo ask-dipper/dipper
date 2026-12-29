@@ -4,6 +4,20 @@ import { InboxRequest } from "./content.ts";
 import { strict } from "../strict.ts";
 import { WorkNeeding } from "../tasks/schema.ts";
 
+/** What tries a piece of news: words for the chat, or without a chat a page to open. */
+const InboxOffer = Type.Object({
+  label: Type.String(),
+  ask: Type.Optional(Type.String()),
+  page: Type.Optional(Type.String()),
+});
+
+/** What a piece of news looks like. The web app has its files, under /news/. */
+export const NewsPicture = Type.Object({
+  name: Type.String(),
+  alt: Type.String({ description: "What the picture shows." }),
+});
+export type NewsPicture = Static<typeof NewsPicture>;
+
 export const InboxMessage = Type.Object({
   id: Type.String(),
   at: Type.String(),
@@ -13,13 +27,15 @@ export const InboxMessage = Type.Object({
   questionId: Type.Optional(Type.String()),
   pendingNotice: Type.Optional(Type.Literal(true)),
   request: Type.Optional(InboxRequest),
+  picture: Type.Optional(NewsPicture),
+  offer: Type.Optional(InboxOffer),
   email: Type.Optional(Type.Enum(["sent", "unavailable", "failed"])),
 });
 export type InboxMessage = Static<typeof InboxMessage>;
 
 const Header = {
   id: Type.String(),
-  source: Type.Enum(["routine", "alert", "approval", "work", "chat"]),
+  source: Type.Enum(["routine", "alert", "approval", "work", "chat", "news", "gap"]),
   subject: Type.String(),
   starter: Type.String(),
   updatedAt: Type.String(),

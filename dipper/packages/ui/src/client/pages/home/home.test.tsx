@@ -106,17 +106,22 @@ it("starts each step in the chat or on its page, and names who does the ones the
   await screen.findByRole("dialog", { name: "Set the team’s starting Home?" });
 });
 
-it("shows what's new after the steps, and only the next step where a tile is one row high", async () => {
+it("shows the steps without the news, and only the next step where a tile is one row high", async () => {
   const { unmount } = show(desktopApi({ steps: personalSteps() }), DESK_CHAT);
-  const news = within(await screen.findByRole("region", { name: "New in Dipper" }));
-  expect(news.getByRole("link", { name: "Read the docs" }).getAttribute("target")).toBe("_blank");
+  await screen.findByRole("region", { name: "Get to know Dipper" });
+  expect(screen.queryByText("New in Dipper")).toBeNull();
   unmount();
   const layout = sampleLayout();
   const items = layout.items.map((item) => (item.kind === "tips" ? { ...item, h: 1 } : item));
   show(desktopApi({ layout: { ...layout, items }, steps: personalSteps("ask") }), DESK_CHAT);
   await screen.findByText("Keep an app on Home");
   expect(screen.queryByText("Hear when a number moves")).toBeNull();
-  expect(screen.queryByRole("region", { name: "New in Dipper" })).toBeNull();
+});
+
+it("says the widget can go once every step is done", async () => {
+  show(desktopApi());
+  await screen.findByText("You can delete this widget.");
+  expect(screen.queryByText("New in Dipper")).toBeNull();
 });
 
 it("takes an app's date filter for Dates and puts back the default", async () => {
@@ -274,4 +279,86 @@ it("opens the app page’s own filter on a widget, with its operators", async ()
   await waitFor(async () => {
     expect((await api.getHomeLayout()).bindings[0]?.values["channel"]).toBe("web");
   });
+});
+
+it("lists active long-running work on Home and continues it in chat", async () => {
+  const requests: string[] = [];
+  const chat: PageChat = {
+    ...DESK_CHAT,
+    ask: ({ text }) => {
+      requests.push(text);
+    },
+  };
+  const work = [
+    {
+      id: "r_motion",
+      task: "skill:rebuild-a-tool",
+      title: "Rebuild Motion",
+      person: "maya@acme.com",
+      state: "waiting" as const,
+      stuck: false,
+      createdAt: "2026-11-05T14:00:00Z",
+      updatedAt: "2026-11-06T18:45:00Z",
+      endedAt: null,
+      summary: "Custom app v1 drafted; next step is adding the cohort filter.",
+      stepsDone: 3,
+      stepsTotal: 6,
+    },
+    {
+      id: "r_klaviyo",
+      task: "skill:build-a-pipeline",
+      title: "Connect Klaviyo",
+      person: "maya@acme.com",
+      state: "waiting" as const,
+      stuck: true,
+      createdAt: "2026-11-04T14:00:00Z",
+      updatedAt: "2026-11-06T16:00:00Z",
+      endedAt: null,
+    },
+    // Unnamed system runs stay out of Home's in-progress list.
+    {
+      id: "r_internal",
+      task: "command:app.publish",
+      person: "maya@acme.com",
+      state: "waiting" as const,
+      stuck: false,
+      createdAt: "2026-11-06T19:00:00Z",
+      updatedAt: "2026-11-06T19:00:00Z",
+      endedAt: null,
+    },
+  ];
+  const layout = arrange(arrange(sampleLayout(), { op: "remove", id: "chats" }), {
+    op: "add",
+    item: { id: "work", kind: "work" },
+    x: 4,
+    y: 4,
+    w: 4,
+    h: 2,
+  });
+  const api = desktopApi({ layout }, { listWork: async () => Promise.resolve({ work }) });
+  const { unmount } = show(api, chat);
+
+  // Home widget renders active runs and continues in chat.
+  const widget = within(await screen.findByRole("group", { name: "In progress widget" }));
+  expect(await widget.findByText("Rebuild Motion")).toBeDefined();
+  expect(widget.getByText("3 of 6 steps")).toBeDefined();
+  expect(widget.getByText(/cohort filter/)).toBeDefined();
+  expect(widget.getByText("Needs attention")).toBeDefined();
+  expect(widget.queryByText("command:app.publish")).toBeNull();
+
+  // Bottom bar shows the count and opens the popover.
+  const trigger = await screen.findByRole("button", { name: "2 in progress" });
+  fireEvent.click(trigger);
+  const popover = within(await screen.findByRole("dialog", { name: "In progress" }));
+  fireEvent.click(popover.getByRole("button", { name: "Continue Rebuild Motion in chat" }));
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toContain("Rebuild Motion");
+  expect(requests[0]).toContain("r_motion");
+
+  // Without chat, runs still display without the Continue in chat button.
+  unmount();
+  show(api);
+  const readOnly = within(await screen.findByRole("group", { name: "In progress widget" }));
+  expect(await readOnly.findByText("Rebuild Motion")).toBeDefined();
+  expect(readOnly.queryByRole("button", { name: /Continue/ })).toBeNull();
 });

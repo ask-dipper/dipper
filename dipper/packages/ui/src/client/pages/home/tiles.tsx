@@ -68,7 +68,7 @@ function Resize({ item, name }: { readonly item: HomeTile; readonly name: string
         event.preventDefault();
         begin(event, item, "resize");
       }}
-      className="absolute right-1 bottom-1 z-10 flex size-7 touch-none cursor-nwse-resize items-center justify-center rounded-card bg-card text-fg-3 [@media(hover:hover)]:opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100"
+      className="absolute right-2 bottom-2 z-10 flex size-7 touch-none cursor-nwse-resize items-center justify-center rounded-card bg-card text-fg-3 [@media(hover:hover)]:opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100"
     >
       <MoveDiagonal2Icon className="size-3.5" />
     </span>
@@ -172,11 +172,15 @@ export function InHand(): ReactNode {
             "desk-in-hand h-28 w-28 -translate-1/2",
             into !== undefined && "desk-going-in",
           )}
+          style={{ zoom: desk.scale }}
         >
           <Face item={item} />
         </div>
       ) : (
-        <div className="-translate-1/2 rounded-card bg-card px-5 py-4 text-body font-medium shadow-pop">
+        <div
+          className="-translate-1/2 rounded-card bg-card px-5 py-4 text-body font-medium shadow-pop"
+          style={{ zoom: desk.scale }}
+        >
           {tileName(desk, item)}
         </div>
       )}

@@ -32,6 +32,7 @@ const GOING = "schema_alert_going";
 const AI_KEYS = "schema_ai_keys";
 const PROPOSALS = "schema_proposals";
 const BRAND = "schema_brand";
+const EVENTS = "schema_events";
 const { connect, urlOf } = testDatabases(
   ...STARTS,
   TWO_SERVERS,
@@ -42,6 +43,7 @@ const { connect, urlOf } = testDatabases(
   AI_KEYS,
   PROPOSALS,
   BRAND,
+  EVENTS,
   "schema_inbox",
 );
 
@@ -382,4 +384,24 @@ it("copies the brand context an older Dipper kept in a file, once", async () => 
     { version: 2, text: "Mine.", by: "maya@acme.com" },
     { version: 1 },
   ]);
+});
+
+it("copies the events an older Dipper kept in events.yaml, once", async () => {
+  const repoDir = await fixtureRepo();
+  const before = CHANGES.findIndex((change) =>
+    change.some((one) => String(one).includes("DROP TABLE IF EXISTS content_authority")),
+  );
+  const migrated = async () => {
+    const databaseUrl = urlOf(EVENTS);
+    await storeMigration({ databaseUrl, repoDir }, fail)?.();
+    const stores = await postgresStores(databaseUrl, fail);
+    onTestFinished(async () => stores.close());
+    return stores.events;
+  };
+  await updateSchema(connect(EVENTS), CHANGES.slice(0, before));
+  const store = await migrated();
+  const listed = (await store?.list()) ?? [];
+  expect(listed.map(({ slug }) => slug)).toContain("bfcm-2025");
+  // Running the migration again while events.yaml is still there never duplicates them.
+  expect(((await (await migrated())?.list()) ?? []).length).toBe(listed.length);
 });

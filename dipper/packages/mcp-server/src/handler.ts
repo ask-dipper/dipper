@@ -72,7 +72,7 @@ export function mcpHandler<R extends McpRequest>(
         .end(JSON.stringify(SIGN_IN_FIRST));
       return;
     }
-    const setup = { config, person, viewHtml, options: services };
+    const setup = { config, person, viewHtml, options: services, logError };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);

@@ -50,6 +50,8 @@ export type Surface =
        * (concept/connections.md). Unset for any other script, which reaches no outside API.
        */
       readonly connections?: readonly string[];
+      /** The MCP servers it may read through, the same way (concept/mcp-servers.md#in-a-function). */
+      readonly servers?: readonly string[];
     };
 
 /** The sets of commands an MCP connection can be offered (concept/external-mcp.md#profiles). */

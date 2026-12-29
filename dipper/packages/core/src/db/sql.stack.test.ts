@@ -25,6 +25,7 @@ import {
   playRanges,
 } from "../test/store-scenarios.ts";
 import { memoryFluency, sqlFluency } from "../access/fluency.ts";
+import { memoryNewsSent, sqlNewsSent } from "../home/news-sent.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
 import { sqlPasses } from "../schedule/pass-sql.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
@@ -365,6 +366,15 @@ it("keeps routines and their runs as memory does", async () => {
 
 it("keeps the scheduled passes and their leases as memory does", async () => {
   expect(await playPasses(sqlPasses(connect()))).toEqual(PASS_ANSWERS);
+});
+
+it("keeps which news was sent as memory does", async () => {
+  for (const news of [memoryNewsSent(), sqlNewsSent(connect())]) {
+    expect(await news.list()).toEqual([]);
+    await news.add(["one", "two"]);
+    await news.add(["two", "three"]);
+    expect((await news.list()).toSorted()).toEqual(["one", "three", "two"]);
+  }
 });
 
 it("checks desktop versions like the memory store", async () => {

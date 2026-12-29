@@ -12,6 +12,10 @@ import { Term } from "../terms/term.ts";
 import { dropTerm, putTerm } from "../terms/edit.ts";
 import { checkTerms, clashesWithCubeModel, readTerms, TERMS_FILE } from "../terms/file.ts";
 import { definitionsOf } from "../cube/definitions.ts";
+import { risksReplacingContacts } from "../surface.ts";
+
+const termText = (term: Pick<Term, "title" | "aliases" | "description">): string =>
+  [term.title, ...(term.aliases ?? []), term.description].join("\n");
 
 export const termList = defineCommand({
   name: "term.list",
@@ -77,6 +81,15 @@ export const termPublish = defineCommand({
   run: async (term, context) => ({
     result: await changeRepoFile(context, TERMS_FILE, (before) => {
       const { text, replaces } = place(before, term);
+      if (
+        replaces !== null &&
+        risksReplacingContacts(context.surface, termText(replaces), termText(term))
+      ) {
+        throw new CommandError(
+          "conflict",
+          "Placeholders could replace contact details in the term. If you can see those details, read the full term with term.list and edit that copy. Otherwise, edit the term from the web app or CLI.",
+        );
+      }
       const verb = replaces === null ? "Add" : "Change";
       return { text, message: `${verb} term "${term.title}"`, result: term };
     }),

@@ -72,7 +72,8 @@ export function FluencySection({ api }: { readonly api: FluencyApi }): ReactNode
     <Section title="How technical Dipper talks">
       <div className="flex flex-col gap-5 p-5">
         <p className="text-body text-fg-2">
-          Pick what suits you. It changes Dipper’s words in chat, not what you can see or do.
+          Pick what suits you. It changes Dipper’s words in chat, and asks Claude or ChatGPT to
+          match when they use Dipper. It never changes what you can see or do.
         </p>
         <Loaded load={load}>
           {(fluency) => (

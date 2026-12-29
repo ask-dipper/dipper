@@ -110,7 +110,8 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   on the `shopify-admin` API budget.
 - `shopify_discounts_load` is startable by hand for either table and any
   range of days, and is serialized on the `shopify-discounts`
-  exclusive-resource tag. A failed window is retried twice.
+  exclusive-resource tag. A run has five hours to finish, including up to
+  four hours for the API reads. A failed window is retried twice.
 - A `schedule` block adds `shopify_discounts_refresh_schedule`, stopped at
   first, skipping while a run of the job is active. At `hourly`, it runs an
   incremental refresh of today's `discounts` updates (plus any recoverable gap)

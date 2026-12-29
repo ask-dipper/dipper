@@ -1,11 +1,11 @@
 # Business context
 
-The agent knows a brand through four kinds of written context. Definitions are files in the client repo. Notes and brand context are kept in the workspace's database. Events start in a file in the client repo and move to the database when an admin imports them. All of it can be read, and every change is recorded. [Personal preferences](#personal-preferences) are separate: on until the person switches them off, private to that person, and never shared workspace knowledge or executable personal skills.
+The agent knows a brand through four kinds of written context. Definitions are files in the client repo. Events, notes, and the brand context are kept in the workspace's database. All of it can be read, and every change is recorded. [Personal preferences](#personal-preferences) are separate: on until the person switches them off, private to that person, and never shared workspace knowledge or executable personal skills.
 
 | Kind | What it says | Where it lives |
 |---|---|---|
 | Definitions | "This word means this number" | The Cube model, `model/dimensions.yml`, and `terms.yml` ([metrics](metrics.md)) |
-| Events | "This happened, or will happen, on these dates" | `events.yaml`, or the database once an admin imports them (below) |
+| Events | "This happened, or will happen, on these dates" | The database ([below](#events)) |
 | Brand context | "This is the brand, and how its team talks about it" | The database ([below](#brand-context)) |
 | Notes | "This is what someone saw or decided, and why" | The workspace's database (below) |
 
@@ -32,10 +32,12 @@ Events are the things a person would mark on a chart: a sale, a launch, a price 
 - **Types:** `promotion`, `launch`, `price_change`, `outage`, `press`, and `other`. The type decides the event's marker on charts and lets the agent filter by kind.
 - **Dates** are a single day or a range, in the client's time zone. Future dates are allowed, so a planned sale is an event too, and comparisons can use it.
 - **Scope** is optional and names values of shared dimensions ([metrics](metrics.md#dimensions)), so a wholesale price change isn't offered as context for an online dip. Validation checks that each dimension and value exists. An event without a scope applies to the whole brand.
-- **Who.** Editors add, change, and remove events from the chat or the CLI, with no approval, like terms, since an event changes no number (`event.list`, `event.preview`, `event.publish`, `event.remove`). Each change commits like a publish. Viewers can read every event their groups allow.
+- **One home.** Events live in the stack's database, each with a permanent subject ID, append-only revisions, and separate reporter (`added`) and actor (`updated`) fields; correcting an event's dates moves chart markers without rewriting any note linked to it.
+- **From an older Dipper.** Events used to live in the client repo's `events.yaml`. Updating the database copies that file once and leaves it in place, so going back to the older version still works. Dipper doesn't read the file after that, and `workspace.validate` says so.
+- **Who.** Editors add, change, and remove events from the chat or the CLI, with no approval, like terms, since an event changes no number (`event.list`, `event.preview`, `event.publish`, `event.remove`). Changing or removing an event requires its current revision, so a stale edit is refused. Viewers can read every event their groups allow.
 - **Access.** An event can name groups with the same `access` field as an app ([access](access.md#what-groups-and-scopes-control)), for something like an unannounced launch. Without it, everyone can see the event.
-- **Read where they are kept.** Chart markers and the agent read events through `event.list`, from `events.yaml` or the database, so a new event shows at once.
-- **Starter kit:** no events. A new brand starts with an empty file.
+- **Read where they are kept.** Chart markers and the agent read events through `event.list` from the database, so a new event shows at once.
+- **Starter kit:** no events. A new brand starts with none.
 
 ### What uses them
 
@@ -95,8 +97,6 @@ Notes need [sign-in](access.md), because each one belongs to a real person and i
 Each note is stored under its workspace's ID, which comes from `access.yaml` and never from a caller, so two workspaces that share a database can't reach each other's notes.
 
 Each fact has one home. Events, notes and the brand context belong in the database, and terms and [skills](skills.md) in the client repo's files.
-
-Business events stay in `events.yaml` until an admin imports them into the database with `event.import`, which removes `events.yaml` so there is only one authority per fact. Once imported, each event has a permanent subject ID, append-only revisions, and separate reporter (`added`) and actor (`updated`) fields; correcting an event's dates moves chart markers without rewriting any note linked to it. `event.export` returns events to `events.yaml` if needed.
 
 ## Offering to keep the why
 

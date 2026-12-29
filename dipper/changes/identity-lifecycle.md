@@ -1,3 +1,0 @@
-- Dipper no longer replaces a damaged permanent ID, such as one left by a Git merge conflict, which would have cut off its notes and activity. `subject.initialize` says what to repair, and one damaged file no longer closes links to everything else. Upgrade step: none.
-- `workspace.validate` and `dipper validate` fail on a cube file that isn't valid YAML, such as one with Git conflict markers, and warn about damaged and repeated IDs and cube files Dipper can't read. Upgrade step: none.
-- `cube.edit` warns when notes and other links to a metric, dimension or segment will stop opening, and never passes them to a different one. Use `model.rename` to rename one and keep them. Upgrade step: none.

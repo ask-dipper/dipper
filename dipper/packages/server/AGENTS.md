@@ -28,7 +28,8 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
 - `src/client.ts` serves the client from `packages/ui`: Vite while developing, or the built files
   in `packages/ui/dist`. `src/view.ts` reads the built `view.html` that MCP hosts draw results in.
   Both find `packages/ui` by its path beside this package. *(advice)*
-- `src/telemetry/log.ts` is the server's logger, the only module here that prints.
+- `src/telemetry/log.ts` is the server's logger, the only module here that prints. Core's
+  `crash.ts` says where in Dipper's source an error came from.
   *(check: `oxlint.config.ts`)*
 - `src/index.ts` is what other packages import: only `onFreePort`, for the client's Storybook
   launcher. *(advice)*

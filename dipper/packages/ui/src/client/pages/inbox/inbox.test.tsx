@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { InboxItem, InboxMark } from "@dipper/core/browser";
 import { useState } from "react";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
@@ -167,7 +167,7 @@ it("asks whoever allowed a change that was cut off whether it ran, and shows wha
       item = { ...item, messages: messages.map((each) => ({ ...each, request: done })) };
       return Promise.resolve({
         ...{ id: run, task: "command:in_order", person: me, state: "done" as const },
-        ...{ stuck: false, createdAt: now, endedAt: now },
+        ...{ stuck: false, createdAt: now, updatedAt: now, endedAt: now },
       });
     },
   });
@@ -190,11 +190,89 @@ it("lets an admin stop stuck work from the notice, and says when nothing is left
       stopped.push(id);
       item = notice;
       const run = { id, task: "command:in_order", person: sam, state: "stopped" as const };
-      return Promise.resolve({ run: { ...run, stuck: false, createdAt: now, endedAt: now } });
+      return Promise.resolve({
+        run: { ...run, stuck: false, createdAt: now, updatedAt: now, endedAt: now },
+      });
     },
   });
   fireEvent.click(await screen.findByRole("button", { name: "Stop it" }));
   expect(await screen.findByText("This no longer needs anyone.")).toBeDefined();
   expect(stopped).toEqual(["r_stuck"]);
   expect(screen.queryByRole("button", { name: "Stop it" })).toBeNull();
+});
+
+it("shows a developer what data is missing, with the button that works out how to add it", async () => {
+  const [message] = one().messages;
+  const offer = { label: "Work out how to add it", ask: "Read it in my Inbox." };
+  const messages = message ? [{ ...message, text: "Asked for 4 times.", offer }] : [];
+  const item = { ...one(), source: "gap" as const, unread: false, messages };
+  setup({
+    inboxList: async () =>
+      Promise.resolve({ items: [{ ...item, preview: "Asked for 4 times." }], unread: 0 }),
+    inboxGet: async () => Promise.resolve(item),
+  });
+  expect(await screen.findByText("Missing data")).toBeDefined();
+  expect(await screen.findAllByText("Asked for 4 times.")).toHaveLength(2);
+});
+
+it("shows news with the button that tries it, but none that only opens Inbox", async () => {
+  const picture = { name: "templates", alt: "Three templates." };
+  const news = (page: string): Partial<Api> => {
+    const [message] = one().messages;
+    const messages = message
+      ? [{ ...message, text: "Pick one.", offer: { label: "Try it", page }, picture }]
+      : [];
+    const item = { ...one(), source: "news" as const, unread: false, messages };
+    return {
+      inboxList: async () =>
+        Promise.resolve({ items: [{ ...item, preview: "Pick one." }], unread: 0 }),
+      inboxGet: async () => Promise.resolve(item),
+    };
+  };
+  setup(news("/new"));
+  expect((await screen.findByRole("link", { name: "Try it" })).getAttribute("href")).toBe("/new");
+  expect(screen.getByText("New in Dipper")).toBeDefined();
+  const shown = screen.getByRole("img", { name: "Three templates." });
+  expect(shown.getAttribute("src")).toBe("/news/templates-light.webp");
+  // The file went with its entry, so the words stand alone.
+  fireEvent.error(shown);
+  expect(screen.queryByRole("img", { name: "Three templates." })).toBeNull();
+  expect(screen.getByRole("link", { name: "Try it" })).toBeDefined();
+  cleanup();
+  setup(news("/inbox"));
+  await waitFor(() => {
+    expect(screen.getAllByText("Pick one.")).toHaveLength(2);
+  });
+  expect(screen.queryByRole("link", { name: "Try it" })).toBeNull();
+});
+
+it("opens a row on primary mouse press even if the list reorders before release", async () => {
+  let needsAnswer = true;
+  const first: InboxItem = { ...one(), id: "one", subject: "Monday orders", unread: false };
+  const second: InboxItem = {
+    ...one(),
+    id: "two",
+    subject: "Pin to Home",
+    unread: false,
+    needsAnswer: false,
+  };
+  setup({
+    inboxList: async () =>
+      Promise.resolve({
+        items: [
+          { ...first, needsAnswer, preview: "Waiting" },
+          { ...second, preview: "Pinned to Home." },
+        ],
+        unread: 0,
+      }),
+    inboxGet: async (id) => Promise.resolve(id === "two" ? second : { ...first, needsAnswer }),
+  });
+
+  const row = await screen.findByRole("button", { name: /Pin to Home/ });
+  // Press with primary mouse button, then reorder the list before mouseup (so no click fires).
+  fireEvent.pointerDown(row, { pointerType: "mouse", button: 0 });
+  needsAnswer = false;
+  act(reportInboxChanged);
+
+  expect(await screen.findByRole("heading", { name: "Pin to Home" })).toBeDefined();
 });

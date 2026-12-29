@@ -1,1 +1,0 @@
-- Inbox now sits to the right of Home in the top bar, and Home comes first in search and the keyboard shortcuts list. The shortcuts themselves are the same. Upgrade step: none.

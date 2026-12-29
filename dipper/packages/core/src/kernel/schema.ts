@@ -31,10 +31,51 @@ export const Question = Type.Object({
 });
 export type Question = Static<typeof Question>;
 
+/** Maximum UTF-8 byte length of a single markdown note attached to a run's log. */
+export const MAX_NOTE_BYTES = 8192;
+
+const WorkStepStatus = Type.Enum(["pending", "running", "done", "failed", "waiting"]);
+
+export const WorkStep = Type.Object(
+  {
+    title: Type.String({ minLength: 1 }),
+    status: WorkStepStatus,
+    run: Type.Optional(Type.String({ minLength: 1 })),
+    note: Type.Optional(Type.String()),
+  },
+  { additionalProperties: false },
+);
+export type WorkStep = Static<typeof WorkStep>;
+
+export const WorkArtifact = Type.Object(
+  {
+    kind: Type.String({ minLength: 1 }),
+    id: Type.String({ minLength: 1 }),
+    label: Type.Optional(Type.String()),
+  },
+  { additionalProperties: false },
+);
+export type WorkArtifact = Static<typeof WorkArtifact>;
+
+/** Structured working state kept on a long-running run. */
+export const WorkState = Type.Object(
+  {
+    summary: Type.Optional(Type.String()),
+    steps: Type.Optional(Type.Array(WorkStep)),
+    artifacts: Type.Optional(Type.Array(WorkArtifact)),
+  },
+  { additionalProperties: false },
+);
+export type WorkState = Static<typeof WorkState>;
+
 export const Run = Type.Object({
   id: Type.String(),
   task: Type.String(),
   input: Type.Unknown(),
+  /** Short human title for long-running work, such as "Rebuild Motion". */
+  title: Text,
+  /** Structured state (summary, steps, artifacts) for long-running work. */
+  work: OrNull(WorkState),
   /** Who it runs as, whose access and yes count. */
   person: Type.String(),
   /** Who asked for it, who may be someone else. */
@@ -73,6 +114,7 @@ export const Run = Type.Object({
   holder: Text,
   lease: Text,
   created: Type.String(),
+  updated: Type.String(),
   ended: Text,
 });
 export type Run = Static<typeof Run>;
@@ -90,6 +132,7 @@ export const Happened = Type.Enum([
   "retried",
   "settled",
   "stuck",
+  "noted",
   // Nothing adds this now. Lines from before still say it.
   "taken_over",
   "told",
@@ -117,6 +160,8 @@ export const Line = Type.Object({
   /** The task's own short words for how it went, with nobody's data in them. */
   outcome: Text,
   error: Text,
+  /** Optional markdown note attached to a `noted` line. Cleared with other words on retention. */
+  body: Text,
 });
 export type Line = Static<typeof Line>;
 

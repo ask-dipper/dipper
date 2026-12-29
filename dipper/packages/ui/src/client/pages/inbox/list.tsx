@@ -1,7 +1,14 @@
-import type { ReactNode } from "react";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { InboxRow } from "@dipper/core/browser";
-import { BellIcon, Clock3Icon, MailIcon, UsersIcon, type LucideIcon } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import {
+  BellIcon,
+  Clock3Icon,
+  MailIcon,
+  SearchXIcon,
+  SparklesIcon,
+  UsersIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { When } from "../../components/as-of-time.tsx";
 import { Segmented } from "../../components/segmented.tsx";
@@ -26,6 +33,12 @@ function source(row: InboxRow, me: string) {
   if (row.source === "routine") {
     return "Routine";
   }
+  if (row.source === "news") {
+    return "New in Dipper";
+  }
+  if (row.source === "gap") {
+    return "Missing data";
+  }
   if (row.source === "work") {
     return "Dipper";
   }
@@ -36,6 +49,8 @@ const ICONS: Readonly<Partial<Record<InboxRow["source"], LucideIcon>>> = {
   routine: Clock3Icon,
   alert: BellIcon,
   chat: UsersIcon,
+  news: SparklesIcon,
+  gap: SearchXIcon,
 };
 
 function Source({ row }: { readonly row: InboxRow }) {
@@ -64,6 +79,26 @@ function openAlong(event: KeyboardEvent<HTMLElement>) {
   }
 }
 
+/** Open on primary mouse press so a live reorder before mouseup can't drop the click. */
+function useRowOpen(id: string, onOpen: OpenThread) {
+  const openedOnPress = useRef(false);
+  return {
+    onPointerDown: (event: { readonly pointerType: string; readonly button: number }) => {
+      if (event.pointerType === "mouse" && event.button === 0) {
+        openedOnPress.current = true;
+        onOpen(id);
+      }
+    },
+    onClick: () => {
+      if (openedOnPress.current) {
+        openedOnPress.current = false;
+        return;
+      }
+      onOpen(id);
+    },
+  };
+}
+
 function Row({
   row,
   me,
@@ -73,15 +108,14 @@ function Row({
 }: Pick<ListProps, "me" | "clock" | "selected" | "onOpen"> & { readonly row: InboxRow }) {
   const active = selected === row.id;
   const loud = row.unread || row.needsAnswer;
+  const press = useRowOpen(row.id, onOpen);
   return (
     <li>
       <button
         type="button"
         data-row
         aria-current={active || undefined}
-        onClick={() => {
-          onOpen(row.id);
-        }}
+        {...press}
         className={cn(
           "flex w-full min-w-0 items-start gap-3 rounded-control px-2.5 py-3 text-left transition-colors hover:bg-hover -outline-offset-3",
           active && "bg-selected hover:bg-selected",

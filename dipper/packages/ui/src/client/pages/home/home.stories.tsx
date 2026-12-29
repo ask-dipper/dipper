@@ -181,6 +181,22 @@ export const AllCaughtUp: Story = {
     api: desktopApi({ steps: { news: [] } }, { homeAttention: quiet }),
   },
 };
+/** Every step is done, at the shortest, narrowest and smallest the widget is likely to be. */
+export const SmallAllDone: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi({
+      layout: {
+        ...sampleLayout(),
+        items: [
+          homeTileAt({ kind: "tips", id: "short" }, { x: 4, y: 0, w: 3, h: 1 }),
+          homeTileAt({ kind: "tips", id: "low" }, { x: 4, y: 1, w: 4, h: 2 }),
+          homeTileAt({ kind: "tips", id: "narrow" }, { x: 8, y: 0, w: 3, h: 4 }),
+        ],
+      },
+    }),
+  },
+};
 /** The shortest and narrowest the first steps can be. */
 export const SmallSteps: Story = {
   decorators: [chat],
@@ -268,6 +284,12 @@ function scene(sky: HomeLayout["sky"], wallpaper: HomeLayout["scene"]): Story {
 export const MorningSky = scene("morning", "sky");
 export const MiddayPond = scene("noon", "pond");
 export const DuskSky = scene("dusk", "hills");
+export const MorningMountains = scene("morning", "mountains");
+export const MiddayForest = scene("noon", "forest");
+export const DuskDunes = scene("dusk", "dunes");
+export const MiddaySeaside = scene("noon", "seaside");
+export const MorningSnow = scene("morning", "snow");
+export const DuskCity = scene("dusk", "city");
 
 const atWidth =
   (width: number): Decorator =>
@@ -283,4 +305,88 @@ export const NarrowWindow: Story = {
 export const LargeMonitor: Story = {
   decorators: [chat, atWidth(2560)],
   args: { api: desktopApi({ layout: chartDesk() }) },
+};
+
+const ASKED = [
+  "Do you have Slack access?",
+  "We have some notes, right?",
+  "For the 18 sources with recorded history, preview loading one more month of each",
+  "Run a dbt build and tell me whether it succeeds. Don’t start anything else",
+  "Can you stop the couple of load jobs I started?",
+  "List my saved events with their dates. Don’t change anything",
+  "Which channels grew last month?",
+  "Compare new customers by region",
+];
+/** The widget at its first size, with more long names than fit. */
+export const ManyConversations: Story = {
+  decorators: [
+    withChat({
+      ...DESK_CHAT,
+      conversations: ASKED.map((title, index) => {
+        const at = new Date(DESK_NOW.getTime() - (4 + index * 14) * 3_600_000).toISOString();
+        return { id: `asked-${String(index)}`, title, createdAt: at, updatedAt: at, unread: false };
+      }),
+    }),
+  ],
+  args: {
+    api: desktopApi({
+      layout: {
+        ...sampleLayout(),
+        items: [homeTileAt({ kind: "chats", id: "chats" }, { x: 4, y: 2 })],
+      },
+    }),
+  },
+};
+
+export const InProgressWork: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi(
+      {
+        layout: arrange(arrange(sampleLayout(), { op: "remove", id: "chats" }), {
+          op: "add",
+          item: { id: "work", kind: "work" },
+          x: 4,
+          y: 4,
+          w: 4,
+          h: 2,
+        }),
+      },
+      {
+        listWork: async () =>
+          Promise.resolve({
+            work: [
+              {
+                id: "r_motion",
+                task: "skill:rebuild-a-tool",
+                title: "Rebuild Motion",
+                person: "maya@acme.com",
+                state: "waiting",
+                stuck: false,
+                createdAt: "2026-11-05T14:00:00Z",
+                updatedAt: "2026-11-06T18:45:00Z",
+                endedAt: null,
+                summary: "Custom app v1 drafted; next step is adding the cohort filter.",
+                stepsDone: 3,
+                stepsTotal: 6,
+              },
+              {
+                id: "r_klaviyo",
+                task: "skill:build-a-pipeline",
+                title: "Connect Klaviyo",
+                person: "maya@acme.com",
+                state: "waiting",
+                stuck: true,
+                createdAt: "2026-11-04T14:00:00Z",
+                updatedAt: "2026-11-06T16:00:00Z",
+                endedAt: null,
+                summary: "Waiting on API key permissions to finish loading profiles.",
+                stepsDone: 1,
+                stepsTotal: 4,
+              },
+            ],
+          }),
+      },
+    ),
+  },
 };

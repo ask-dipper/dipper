@@ -1,0 +1,1 @@
+- Business events now live in the database alone, with permanent IDs and revisions, and `event.import` and `event.export` are removed. Upgrade step: run `stack.migrate` or restart the web server to copy any existing `events.yaml` once; you can delete `events.yaml` afterward.

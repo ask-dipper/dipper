@@ -7,6 +7,8 @@ import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
+import { memoryNewsSent, sqlNewsSent, type NewsSent } from "./home/news-sent.ts";
+import { memoryPulseStore, sqlPulseStore } from "./home/pulse-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { memoryBrandContext, oldBrandContextFile, sqlBrandContext } from "./brand-context.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
@@ -15,6 +17,7 @@ import { sqlDiscovery } from "./discovery/sql.ts";
 import { memoryDiscovery, type DiscoveryTable } from "./discovery/store.ts";
 import { sqlPreferences } from "./memory/sql.ts";
 import { memoryPreferences } from "./memory/store.ts";
+import { oldEventsFile } from "./events/file.ts";
 import { sqlEvents } from "./events/sql.ts";
 import { memoryEvents } from "./events/store.ts";
 import { sqlNotes } from "./notes/sql.ts";
@@ -44,6 +47,7 @@ type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
 type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "routines" | "discovery"> & {
+  readonly news: NewsSent;
   readonly origins: OriginTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
@@ -86,6 +90,7 @@ export function memoryStores(
       origins: memoryOrigins(),
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
+      pulse: memoryPulseStore(),
       events: memoryEvents(),
       brandContext: memoryBrandContext(),
       discovery: memoryDiscovery(),
@@ -95,6 +100,7 @@ export function memoryStores(
       inbox,
       routines: memoryRoutines(),
       passes: memoryPasses(),
+      news: memoryNewsSent(),
       work: memoryWork(),
       fluency: memoryFluency(),
       mcpChoices: memoryMcpChoices(),
@@ -133,6 +139,7 @@ async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<Sche
       : {
           homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics,
           brandContext: async () => oldBrandContextFile(repoDir),
+          events: async () => oldEventsFile(repoDir),
         }),
     aiKeys: async () => savedAiKeys(files),
   });
@@ -164,11 +171,13 @@ async function sqlStores(
       discovery: sqlDiscovery(sql),
       memory: sqlPreferences(sql),
       homeDesks: sqlHomeDesks(sql),
+      pulse: sqlPulseStore(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
       inbox: sqlInbox(sql),
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),
+      news: sqlNewsSent(sql),
       work: sqlWork(sql),
       fluency: sqlFluency(sql),
       mcpChoices: sqlMcpChoices(sql),

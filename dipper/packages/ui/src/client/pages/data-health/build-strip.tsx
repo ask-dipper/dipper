@@ -2,7 +2,11 @@
 // (concept/interface.md#data-health-page; placeOfLoad in core). Keeps it visually distinct from
 // scheduled data sources without filling a table row with dashes.
 import type { OneLoad } from "@dipper/core/browser";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Button } from "../../../vendor/shadcn/button.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
+import { useAction } from "../../data/action.ts";
+import { Problem } from "../../states/problem.tsx";
 import type { Clock } from "../../data/clock.ts";
 import { LastRun } from "./last-run.tsx";
 import type { RunActions } from "./run-details.tsx";
@@ -48,9 +52,56 @@ export function BuildStrip({ load, clock, edits, getRun }: BuildStripProps): Rea
       <div className="flex flex-wrap items-center gap-5 text-label tabular-nums">
         <LastRun run={way.lastRun} clock={clock} getRun={getRun} />
         <Duration took={took} average={average} />
+        {edits !== undefined && load.projectCommit !== undefined ? (
+          <CheckProject
+            key={load.projectCommit}
+            commit={load.projectCommit}
+            check={edits.checkProject}
+          />
+        ) : null}
         {edits === undefined ? null : <RunNow load={load} way={way} edits={edits} />}
       </div>
     </div>
+  );
+}
+
+/** A new commit closes the old confirmation rather than changing what its button starts. */
+function CheckProject({
+  commit,
+  check,
+}: {
+  readonly commit: string;
+  readonly check: LoadEdits["checkProject"];
+}): ReactNode {
+  const [open, show] = useState(false);
+  const { busy, problem, run } = useAction({ again: true });
+  return (
+    <Popover open={open} onOpenChange={show}>
+      <PopoverTrigger className="text-label font-medium underline-offset-4 hover:underline">
+        Check project
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-80 flex-col gap-3 text-body">
+        <p className="font-medium">
+          Check commit <code>{commit.slice(0, 12)}</code>
+        </p>
+        <p>
+          Build and test this project in scratch schemas using the current source settings. This
+          uses warehouse compute and publishes nothing.
+        </p>
+        <Problem text={problem} className="text-label text-bad" />
+        <Button
+          disabled={busy}
+          onClick={() => {
+            run(async () => {
+              await check(commit);
+              show(false);
+            });
+          }}
+        >
+          {busy ? "Starting…" : "Start check"}
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -66,9 +117,11 @@ function Duration({
   }
   return (
     <span className="whitespace-nowrap text-foreground">
-      {took === undefined ? "–" : compactDuration(took)}
+      {took === undefined ? null : compactDuration(took)}
       {average === undefined ? null : (
-        <span className="text-caption text-fg-3"> · avg {average}</span>
+        <span className="text-caption text-fg-3">
+          {took === undefined ? "Avg" : " · avg"} {average}
+        </span>
       )}
     </span>
   );

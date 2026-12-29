@@ -116,7 +116,8 @@ async function errorsIn(folder: string): Promise<string[]> {
 
 /** The type errors in the code, each with its file, line, and column. */
 export const checkCustomTypes: CodeChecker = async (files) => {
-  const root = await mkdtemp(join(tmpdir(), "dipper-custom-types-"));
+  // The compiler lists files by the name it was given, and macOS's temporary folder is a link.
+  const root = await realpath(await mkdtemp(join(tmpdir(), "dipper-custom-types-")));
   const folder = join(root, "code");
   try {
     await mkdir(folder);

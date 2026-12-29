@@ -11,7 +11,8 @@ import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
 import { DISCOVERY_TABLES, PATTERN_SUGGESTION_TABLES } from "../discovery/sql.ts";
-import { EVENT_TABLES } from "../events/sql.ts";
+import type { Event } from "../events/event.ts";
+import { copyOldEvents, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
 import { MEMORY_TABLES } from "../memory/sql.ts";
 import {
   NOTE_BRIEF,
@@ -29,6 +30,8 @@ export interface Moved {
   readonly aiKeys: () => Promise<readonly SealedRow[]>;
   /** The text of the client repo's context.md, where an earlier Dipper kept the brand context. */
   readonly brandContext: () => Promise<string | undefined>;
+  /** The events in the client repo's events.yaml, where an earlier Dipper kept them. */
+  readonly events: () => Promise<readonly Event[] | undefined>;
 }
 
 type Step = string | ((tx: Queries, moved: Moved) => Promise<void>);
@@ -688,4 +691,46 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Delivery channel (inbox, email, both) on every routine, not only checks.
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS channel text"],
+  // Long-running runs: title, structured working state, updated timestamp, and markdown log notes.
+  [
+    `ALTER TABLE run ADD COLUMN IF NOT EXISTS title text,
+      ADD COLUMN IF NOT EXISTS work jsonb,
+      ADD COLUMN IF NOT EXISTS updated timestamptz`,
+    "UPDATE run SET updated = coalesce(ended, created) WHERE updated IS NULL",
+    "ALTER TABLE run ALTER COLUMN updated SET NOT NULL",
+    "CREATE INDEX IF NOT EXISTS run_person_updated ON run (person, updated DESC, seq DESC) WHERE parent IS NULL",
+    "ALTER TABLE action_log ADD COLUMN IF NOT EXISTS body text",
+    `CREATE OR REPLACE FUNCTION action_log_keeps() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE words text[] := CASE WHEN left(OLD.run, 2) <> 'r_' THEN '{shown,outcome}'
+      WHEN OLD.what IN ('agreed', 'declined', 'settled') THEN '{shown,target,error,because,body}'
+      ELSE '{shown,target,error,body}' END;
+    BEGIN
+      IF TG_OP = 'UPDATE' AND to_jsonb(NEW) - words = to_jsonb(OLD) - words
+        AND NOT EXISTS (SELECT 1 FROM unnest(words) AS word WHERE to_jsonb(NEW)->>word IS NOT NULL)
+      THEN
+        RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'The log is never changed.';
+    END $$`,
+  ],
+  // The news already sent to people's Inboxes (home/news-sent.ts).
+  ["CREATE TABLE news_sent (id text PRIMARY KEY)"],
+  // Each person's phone Pulse choices: synced with desktop Home by default, or custom metrics.
+  [
+    `CREATE TABLE IF NOT EXISTS pulse_choice (
+      person text PRIMARY KEY,
+      mode text NOT NULL,
+      period text NOT NULL,
+      metrics text[],
+      updated_at timestamptz NOT NULL
+    )`,
+  ],
+  // One home for business events, which were in events.yaml or imported via content_authority.
+  [
+    ...SINGLE_EVENT_HOME,
+    async (tx, { events }) => copyOldEvents(tx, await events()),
+    "DROP TABLE IF EXISTS content_authority",
+  ],
+  // Mark taken repeated-work offers separately from declined ones so the agent can still read them.
+  ["ALTER TABLE pattern_suggestion ADD COLUMN IF NOT EXISTS taken_at timestamptz"],
 ];

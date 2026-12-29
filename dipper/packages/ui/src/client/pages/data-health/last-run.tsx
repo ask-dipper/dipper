@@ -52,29 +52,36 @@ function Status({ run, clock }: { readonly run: Run; readonly clock: Clock }): R
       <Icon
         aria-label={word === undefined ? "Succeeded" : undefined}
         aria-hidden={word !== undefined}
-        className={cn("size-3.5 shrink-0", tone, spins === true ? "motion-safe:animate-spin" : "")}
+        className={cn(
+          "h-lh w-3.5 shrink-0",
+          tone,
+          spins === true ? "motion-safe:animate-spin" : "",
+        )}
       />
-      {at === undefined || inFlight(run.status) ? null : (
-        <span className="text-foreground">
-          <When at={at} clock={clock} />
-        </span>
-      )}
-      {word === undefined ? null : (
-        <span
-          className={cn(
-            "text-caption font-medium",
-            tone,
-            run.status === "failed" ? "underline decoration-dotted underline-offset-4" : "",
-          )}
-        >
-          {word}
-        </span>
-      )}
+      <span className="flex flex-wrap gap-x-1.5">
+        {at === undefined || inFlight(run.status) ? null : (
+          <span className="text-foreground">
+            <When at={at} clock={clock} />
+          </span>
+        )}
+        {word === undefined ? null : (
+          <span
+            className={cn(
+              "text-caption leading-[inherit] font-medium",
+              tone,
+              run.status === "failed" ? "underline decoration-dotted underline-offset-4" : "",
+            )}
+          >
+            {word}
+          </span>
+        )}
+      </span>
     </>
   );
 }
 
-const STATUS_LINE = "inline-flex h-7 items-center gap-1.5 align-top";
+// In a narrow table the word moves below the date, and the icon stays on the first line.
+const STATUS_LINE = "inline-flex min-h-7 items-start gap-1.5 text-left align-top leading-7";
 
 /** The last run's status, if it ran. A failed one is a button that says why on hover or focus. */
 export function LastRun({ run, clock, getRun }: LastRunProps): ReactNode {
@@ -91,7 +98,7 @@ export function LastRun({ run, clock, getRun }: LastRunProps): ReactNode {
   const words = (
     <button
       type="button"
-      className={cn(STATUS_LINE, "-mx-1 cursor-help rounded-chip px-1 hover:bg-sunken", "")}
+      className={cn(STATUS_LINE, "-mx-1 cursor-help rounded-chip px-1 hover:bg-sunken")}
     >
       <Status run={run} clock={clock} />
     </button>

@@ -1,0 +1,1 @@
+- In Settings → MCP servers, browse by topic or search for a server before setting it up. You can now add Read.ai, Northbeam, Google Sheets, Google Slides, OuterSignal, Brand24, Meta Ads, Loop Returns, Motion Creative Analytics, Postscript, QuickBooks Online, Rivo, and TikTok for Business without looking up their server addresses. Upgrade step: none.

@@ -94,9 +94,8 @@ def bucket(tmp_path: Path) -> Fixture:
 
 
 def read(bucket: Fixture, private: bool = False) -> list[dict[str, object]]:
-    return list(
-        Export(bucket, "export/", private).read(MODEL, (DAY.date(), DAY.date()))
-    )
+    batches = Export(bucket, "export/", private).read(MODEL, (DAY.date(), DAY.date()))
+    return [row for batch in batches for row in batch.to_pylist()]
 
 
 def test_history_begins_at_first_utc_delivery(
@@ -208,6 +207,26 @@ def test_small_groups_do_not_share_a_batch(
         assert batches.call_count == 6
 
 
+def test_shared_dictionary_is_not_charged_as_batch_text(
+    bucket: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from analytics_ingestion.postscript_prequel import rows
+
+    path = bucket.files[PART]
+    with duckdb.connect() as db:
+        _ = db.execute(f"""
+            create table many as select * replace(
+                i::varchar as subscriber_id, repeat('x', 128) || i::varchar as email
+            ) from read_parquet('{path}'), range(8192) r(i);
+            copy many to '{path}' (format parquet, compression zstd)
+        """)
+    # The batch fits. Its dictionary also holds text for other batches.
+    monkeypatch.setattr(rows, "BATCH_BYTES", 512 * 1024)
+    found = read(bucket, True)
+    assert len(found) == 8192
+    assert found[-1]["email"] == "x" * 128 + "8191"
+
+
 def test_decoded_text_budget_before_python_rows(
     bucket: Fixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -246,6 +265,44 @@ def test_multiple_manifests_and_batches(bucket: Fixture, tmp_path: Path) -> None
     )
     bucket.write(",".join(f"('{index}',true,'2023-01-01')" for index in range(2050)))
     assert len(read(bucket)) == 2051
+
+
+def test_deliveries_reach_dlt_as_bounded_column_batches(
+    bucket: Fixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from analytics_ingestion.kit.windowed import WindowRead
+    from analytics_ingestion.postscript_prequel import source
+
+    def open_bucket(*_args: object) -> Fixture:
+        return bucket
+
+    monkeypatch.setattr(source, "Bucket", open_bucket)
+    bucket.write(",".join(f"('{index}',true,'2023-01-01')" for index in range(2050)))
+    env = write_settings(
+        tmp_path,
+        {
+            "postscript_prequel": {
+                "bucket": "fixture",
+                "prefix": "export",
+                "service_account": {},
+            }
+        },
+    )
+    reader = windowed(DAY.date())
+    opened = reader.read(env, DAY, END)
+    assert isinstance(opened, WindowRead)
+    batches = cast(Iterator[object], iter(opened.source.with_resources(NAME)))
+    assert [getattr(batch, "num_rows", None) for batch in batches] == [2048, 2]
+
+    report = load(reader, env, (DAY, END), [NAME])
+    assert report["dim_subscribers_rows"] == 2050
+    assert source_rows(
+        tmp_path,
+        "postscript_prequel",
+        "select count(distinct _dlt_id), count(distinct _dlt_load_id), "
+        "count(distinct version_hash), count(email) "
+        "from raw_postscript_prequel.dim_subscribers",
+    ) == [(2050, 1, 2050, 0)]
 
 
 def test_only_ended_utc_days_can_advance_coverage(tmp_path: Path) -> None:

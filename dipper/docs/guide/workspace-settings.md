@@ -30,7 +30,8 @@ Open your account menu in the top right corner and choose **Settings**:
   **Not technical**, **Good with data**, **Technical** or **Data engineer**, and
   read the same answer in each one's words. It changes how Dipper talks to you in
   chat, never what you can see or do. You can also tell Dipper in chat to be more
-  or less technical.
+  or less technical. Claude and ChatGPT are asked to match it when they use Dipper, from
+  the next time they connect, though their own settings may win.
 - **Appearance:** Switch between **Light**, **Dark** and **System** mode, and
   pick an accent color (**Coral**, **Tangerine**, **Forest**, **Ocean**,
   **Grape** or **Graphite**). Appearance applies to your current browser only.

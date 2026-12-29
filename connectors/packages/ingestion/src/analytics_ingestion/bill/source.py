@@ -7,7 +7,7 @@ from decimal import Decimal
 from functools import cached_property
 
 import dlt
-from analytics_client_config.sources.bill import Bill
+from analytics_client_config.sources.bill import Bill, FilteredSheets
 from dlt.extract.resource import DltResource
 from dlt.extract.source import DltSource
 
@@ -76,11 +76,12 @@ class Selection:
         self.window = window
         self.api = api
         self.title = options.xlsx_worksheet
+        self.by_vendor = options.xlsx_by_vendor
         self.rows: dict[str, list[Row]] = {spec.name: [] for spec in SPECS}
         self.vendors: set[str] = set()
         self.bills: set[str] = set()
         self.documents: set[str] = set()
-        self.bytes_left = 16 * 1024 * 1024
+        self.bytes_left = 64 * 1024 * 1024
         self.files = 0
         self.scope: tuple[str | None, ...] = (
             (None,)
@@ -131,20 +132,34 @@ class Selection:
     def _document(self, ids: Row, item: Row) -> None:
         key = _identity(item, "00h", self.documents)
         links = ids | {"document_id": key}
-        xlsx = required(item, "name").strip().lower().endswith(".xlsx")
+        name = required(item, "name").rsplit("/", 1)[-1].strip()
+        xlsx = name.lower().endswith(".xlsx")
         count = 0
-        if xlsx and self.title is not None:
+        selected = self.title or self.by_vendor.get(required(ids, "vendor_id"))
+        if isinstance(selected, FilteredSheets) and not name.startswith(
+            selected.prefixes
+        ):
+            selected = None
+        if xlsx and selected is not None:
             self.files += 1
             if self.files > 50 or item.get("scanStatus") != "CLEAN":
                 raise ValueError("BILL: workbook limit exceeded or scan not clean")
-            rows = extract(self.api.download(item), self.title)
+            choice = (
+                selected.sheets if isinstance(selected, FilteredSheets) else selected
+            )
+            rows = extract(self.api.download(item), choice)
             count = len(rows)
-            for index, cells in rows:
+            for slot, index, cells in rows:
                 self.bytes_left -= len(cells)
-                if self.bytes_left < 0 or len(self.rows["worksheet_rows"]) >= 50000:
+                if self.bytes_left < 0 or len(self.rows["worksheet_rows"]) >= 250_000:
                     raise ValueError("BILL: worksheet output limit exceeded")
                 self.rows["worksheet_rows"].append(
-                    links | {"row_number": index, "cells_json": cells}
+                    links
+                    | {
+                        "worksheet_index": slot,
+                        "row_number": index,
+                        "cells_json": cells,
+                    }
                 )
         self.rows["attachments"].append(
             links | {"is_xlsx": xlsx, "imported_rows": count}

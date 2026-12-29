@@ -1,13 +1,15 @@
-import { access, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
+import type { Surface } from "../calls/caller.ts";
 import { contextFor } from "../context.ts";
 import { Event } from "../events/event.ts";
 import { EVENTS_FILE } from "../events/file.ts";
 import { NoteView } from "../notes/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
+import { TERMS_FILE } from "../terms/file.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -18,11 +20,6 @@ const CLI = { name: "cli" as const, via: "process" as const, scope: "write" as c
 const SESSION = { name: "web" as const, via: "session" as const };
 
 const fake = fakeCube();
-const exists = async (path: string): Promise<boolean> =>
-  access(path).then(
-    () => true,
-    () => false,
-  );
 
 async function setup() {
   const repoDir = await fixtureRepo();
@@ -35,7 +32,7 @@ async function setup() {
     ),
     notes: memoryNotes(),
   };
-  const as = async (email: string, surface: typeof CLI | typeof SESSION = SESSION) =>
+  const as = async (email: string, surface: Surface = SESSION) =>
     contextFor({ repoDir, cube: fake.cube, auth: AUTH }, email, surface, { stores });
   const maya = await as("maya@acme.com", CLI);
   expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
@@ -58,37 +55,44 @@ function firstEvent(reply: Awaited<ReturnType<typeof runCommand>>): Event {
   return reply.result[0];
 }
 
-describe("database business events and migration", () => {
-  it("imports events.yaml as single authority and rejects leftover or altered files", async () => {
+describe("database business events", () => {
+  it("ignores an older Dipper's events.yaml and warns in workspace.validate", async () => {
     const { repoDir, maya } = await setup();
-    expect(await runCommand("event.import", {}, maya)).toMatchObject({
-      ok: true,
-      result: { alreadyImported: false, preview: true },
-    });
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({
-      ok: true,
-      result: { alreadyImported: false, fileRemoved: true, preview: false },
-    });
-    expect(await exists(join(repoDir, EVENTS_FILE))).toBe(false);
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({
-      ok: true,
-      result: { imported: 0, alreadyImported: true, fileRemoved: false },
-    });
+    expect(
+      await runCommand(
+        "event.publish",
+        {
+          id: "winter-sale",
+          type: "promotion",
+          title: "Winter sale",
+          dates: { start: "2026-12-01" },
+        },
+        maya,
+      ),
+    ).toMatchObject({ ok: true });
     const published = firstEvent(await runCommand("event.list", {}, maya));
     await writeFile(join(repoDir, EVENTS_FILE), "[]\n", "utf8");
     expect(firstEvent(await runCommand("event.list", {}, maya))).toEqual(published);
     const reports = await validateRepo(maya);
-    expect(reports.find((r) => r.file === EVENTS_FILE)?.problems[0]).toContain("imported");
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({
-      ok: false,
-      error: { code: "conflict" },
-    });
+    expect(reports.find((r) => r.file === EVENTS_FILE)?.warnings?.[0]).toContain("database");
   });
 
   it("moves event dates without rewriting linked notes, distinguishes reporter from actor, and enforces revisions", async () => {
     const { as, maya } = await setup();
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({ ok: true });
+    const priya = await as("priya@acme.com");
     const sam = await as("sam@acme.com");
+    expect(
+      await runCommand(
+        "event.publish",
+        {
+          id: "spring-launch",
+          type: "launch",
+          title: "Spring launch",
+          dates: { start: "2026-03-05" },
+        },
+        priya,
+      ),
+    ).toMatchObject({ ok: true });
     const first = firstEvent(await runCommand("event.list", {}, sam));
     expect(first.subjectId).toBeDefined();
     expect(
@@ -115,9 +119,8 @@ describe("database business events and migration", () => {
       ok: false,
       error: { code: "conflict" },
     });
-    expect(
-      await runCommand("event.publish", { ...edit, revision: first.revision }, maya),
-    ).toMatchObject({
+    const updated = await runCommand("event.publish", { ...edit, revision: first.revision }, maya);
+    expect(updated).toMatchObject({
       ok: true,
       result: {
         id: first.id,
@@ -132,29 +135,102 @@ describe("database business events and migration", () => {
       revision: draft.revision,
       text: "Explains the sale.",
     });
-  });
-
-  it("refuses to export over an events.yaml that still holds the events", async () => {
-    const { repoDir, maya } = await setup();
-    const file = join(repoDir, EVENTS_FILE);
-    const before = await readFile(file, "utf8");
-    const refused = { ok: false, error: { code: "conflict" } };
-    expect(await runCommand("event.export", { confirm: true }, maya)).toMatchObject(refused);
-    expect(await readFile(file, "utf8")).toBe(before);
-
-    await runCommand("event.import", { confirm: true }, maya);
-    await runCommand("event.export", { confirm: true }, maya);
-    await writeFile(file, "[]\n");
-    expect(await runCommand("event.export", { confirm: true }, maya)).toMatchObject(refused);
-    expect(await readFile(file, "utf8")).toBe("[]\n");
-  });
-
-  it("exports database events back to events.yaml and restores file authority", async () => {
-    const { repoDir, maya } = await setup();
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({ ok: true });
-    expect(await runCommand("event.export", { confirm: true }, maya)).toMatchObject({ ok: true });
-    expect(await exists(join(repoDir, EVENTS_FILE))).toBe(true);
-    await writeFile(join(repoDir, EVENTS_FILE), "[]\n");
+    const current = firstEvent(await runCommand("event.list", {}, maya));
+    expect(await runCommand("event.remove", { id: current.id }, maya)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    expect(
+      await runCommand("event.remove", { id: current.id, revision: current.revision }, maya),
+    ).toMatchObject({ ok: true, result: { id: current.id } });
     expect(await runCommand("event.list", {}, maya)).toMatchObject({ ok: true, result: [] });
+  });
+
+  it("refuses placeholder contact overwrites in event.publish from AI surfaces but allows web and CLI", async () => {
+    const { as, maya } = await setup();
+    const original = {
+      id: "vendor-outage",
+      type: "outage",
+      title: "Outage reported by ops@vendor.example (555-234-5678)",
+      dates: { start: "2026-12-01" },
+    };
+    expect(await runCommand("event.publish", original, maya)).toMatchObject({ ok: true });
+    const saved = firstEvent(await runCommand("event.list", {}, maya));
+    const masked = {
+      ...original,
+      title: "Outage reported by [email] ([phone])",
+      revision: saved.revision,
+    };
+
+    const aiSurfaces: Surface[] = [
+      { name: "chat" },
+      { name: "mcp", profile: "analyst", scope: "write" },
+      { name: "schedule" },
+    ];
+    const eventMessage: unknown = expect.stringContaining("event.list");
+    for (const surface of aiSurfaces) {
+      expect(
+        await runCommand("event.publish", masked, await as("maya@acme.com", surface)),
+      ).toMatchObject({
+        ok: false,
+        error: { code: "conflict", message: eventMessage },
+      });
+    }
+    expect(firstEvent(await runCommand("event.list", {}, maya)).title).toBe(original.title);
+
+    expect(
+      await runCommand("event.publish", masked, await as("maya@acme.com", SESSION)),
+    ).toMatchObject({
+      ok: true,
+      result: { title: masked.title },
+    });
+    const afterWeb = firstEvent(await runCommand("event.list", {}, maya));
+    expect(
+      await runCommand(
+        "event.publish",
+        { ...original, revision: afterWeb.revision },
+        await as("maya@acme.com", CLI),
+      ),
+    ).toMatchObject({ ok: true, result: { title: original.title } });
+  });
+
+  it("refuses placeholder contact overwrites in term.publish from AI surfaces but allows web and CLI", async () => {
+    const { repoDir, as, maya } = await setup();
+    const original = {
+      id: "vip_support",
+      title: "VIP support",
+      description: "Escalations go to vip@brand.example or 555-867-5309.",
+    };
+    expect(await runCommand("term.publish", original, maya)).toMatchObject({ ok: true });
+    const masked = { ...original, description: "Escalations go to [email] or [phone]." };
+
+    const aiSurfaces: Surface[] = [
+      { name: "chat" },
+      { name: "mcp", profile: "analyst", scope: "write" },
+      { name: "schedule" },
+    ];
+    const termMessage: unknown = expect.stringContaining("term.list");
+    for (const surface of aiSurfaces) {
+      expect(
+        await runCommand("term.publish", masked, await as("maya@acme.com", surface)),
+      ).toMatchObject({
+        ok: false,
+        error: { code: "conflict", message: termMessage },
+      });
+    }
+    expect(await readFile(join(repoDir, TERMS_FILE), "utf8")).toContain("vip@brand.example");
+
+    expect(
+      await runCommand("term.publish", masked, await as("maya@acme.com", SESSION)),
+    ).toMatchObject({
+      ok: true,
+      result: { description: masked.description },
+    });
+    expect(
+      await runCommand("term.publish", original, await as("maya@acme.com", CLI)),
+    ).toMatchObject({
+      ok: true,
+      result: { description: original.description },
+    });
   });
 });

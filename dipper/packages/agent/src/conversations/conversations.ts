@@ -342,7 +342,10 @@ export async function touch(tx: Tx, turn: Turn): Promise<void> {
   const { id, person } = turn;
   const info = await tx.doc(InfoDoc, id);
   // Who looks after a routine is in no list of its chat. They were checked as the turn began.
-  const inIt = info.owner === person || isMember(info, person) || isRoutineKey(info.owner);
+  const inIt =
+    (info.owner === person && info.ownerLeft !== true) ||
+    isMember(info, person) ||
+    isRoutineKey(info.owner);
   if (info.owner === "" || !inIt) {
     throw new ConversationNotFound(String(id));
   }
@@ -427,25 +430,13 @@ const invitedIn = ({ shared, members = {} }: ConversationInfo): string[] | undef
  * `before` hears who loses a chat that was ever shared, and again at the end, since someone can be
  * invited or leave meanwhile.
  */
-export async function deleteConversation(
+/** Retires a conversation under its floor lock, unlisting everyone in it. */
+export async function retireConversation(
   store: Store,
-  email: string,
-  id: string,
-  before: BeforeAccess,
-): Promise<boolean> {
-  const conversation = await findConversation(store, email, id);
-  if (conversation === undefined) {
-    return false;
-  }
-  const info = await infoFor(store, id);
-  if (info === undefined || !(await runsChat(store.workspace, info, email))) {
-    throw new OwnerOnly("remove it. You can leave it instead");
-  }
-  let losing = invitedIn(info);
-  if (losing !== undefined) {
-    await before(losing);
-  }
-  // With the floor held, or stopping the run would start the next person's (floor.ts).
+  conversation: Conversation,
+): Promise<{ readonly removed: boolean; readonly losing: string[] | undefined }> {
+  const id = String(conversation.id);
+  let losing: string[] | undefined;
   const removed = await withFloor(conversation, async () => {
     // Another call can delete it first, while this one waits.
     if (!store.ids.has(id)) {
@@ -469,6 +460,29 @@ export async function deleteConversation(
     store.ids.delete(id);
     return true;
   });
+  return { removed, losing };
+}
+
+export async function deleteConversation(
+  store: Store,
+  email: string,
+  id: string,
+  before: BeforeAccess,
+): Promise<boolean> {
+  const conversation = await findConversation(store, email, id);
+  if (conversation === undefined) {
+    return false;
+  }
+  const info = await infoFor(store, id);
+  if (info === undefined || !(await runsChat(store.workspace, info, email))) {
+    throw new OwnerOnly("remove it. You can leave it instead");
+  }
+  const invited = invitedIn(info);
+  if (invited !== undefined) {
+    await before(invited);
+  }
+  // With the floor held, or stopping the run would start the next person's (floor.ts).
+  const { removed, losing } = await retireConversation(store, conversation);
   if (removed && losing !== undefined) {
     await before(losing);
   }

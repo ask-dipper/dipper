@@ -97,6 +97,8 @@ const Info = Type.Object({
   approval: Type.Optional(Type.Union([ApprovalMode, Type.Literal("all")])),
   /** Set once anyone was ever invited, and never taken away, since it keeps Auto off. */
   shared: Type.Optional(Type.Literal(true)),
+  /** Set once the owner left the workspace, so a reused email never inherits this chat. */
+  ownerLeft: Type.Optional(Type.Literal(true)),
   /** Who is in it beside its owner, by personKey. */
   members: Type.Optional(Type.Record(Type.String(), Member)),
   /** Persist the provenance across questions, restarts and even deletion of the routine. */
@@ -358,6 +360,18 @@ const SetRules = Type.Object({
  */
 export const SetRulesDoc = latestDoc<Static<typeof SetRules>>("dipper.set-rules", "current", () =>
   Value.Create(SetRules),
+);
+
+const ActiveWork = Type.Object({
+  /** The kernel run (r_*) backing this conversation's current plan, if any. */
+  run: Type.Optional(Type.String()),
+});
+
+/** Tracks which long-running kernel run backs this conversation's active plan. */
+export const ActiveWorkDoc = latestDoc<Static<typeof ActiveWork>>(
+  "dipper.active-work",
+  "initial",
+  () => Value.Create(ActiveWork),
 );
 
 const Followed = Type.Object({

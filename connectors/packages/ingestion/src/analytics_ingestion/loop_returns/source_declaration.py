@@ -29,7 +29,9 @@ def _loader(
 
     options = config.sources.get(loop_returns_config.SOURCE)
     assert options is not None
-    return windowed(options.shop_id)
+    return windowed(
+        options.shop_id, collect_return_labels=options.collect_return_labels
+    )
 
 
 SOURCE = SourceDeclaration(

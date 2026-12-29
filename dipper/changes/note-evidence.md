@@ -1,1 +1,0 @@
-- Link evidence that supports or contradicts a note. The links stay with the version you publish, and readers see only links they can open. Upgrade step: start the updated web server or run `stack.migrate`, and update the CLI before publishing notes with evidence.

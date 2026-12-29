@@ -1,0 +1,1 @@
+- Developers can check a prepared dbt project commit from Build models, chat, or `dbt.project.check` without publishing it. Upgrade step: none.

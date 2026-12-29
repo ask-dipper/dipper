@@ -23,7 +23,7 @@ One Python file. Its docstring says what it answers, the first line as a summary
 - `function.run` takes a function's name, a query for each table, and its other arguments. Dipper runs the queries as the person, so their role, groups, and masking apply as for any query ([access](access.md)), and an answer can't hold a row they couldn't read.
 - Dipper checks the names of the arguments before it runs a query. Python checks their values.
 - A table has up to 200,000 rows. A query with more is refused, not sampled, unless it sets its own limit, which the result says.
-- The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person, and one that names a [connection](connections.md) with `dipper.http` may use that outside API. Any other can call nothing. None changes anything as it runs: what one asks another tool to change waits until it has ended, and only `function.apply` then [makes the changes](connections.md#making-changes).
+- The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person, and one that names a [connection](connections.md) with `dipper.http` may use that outside API. One that names an [MCP server](mcp-servers.md#in-a-function) with `dipper.mcp` may call the tools there that only read. Any other can call nothing. None changes anything as it runs: what one asks another tool to change waits until it has ended, and only `function.apply` then [makes the changes](connections.md#making-changes).
 - An equal run gives the earlier result, and starts no container. Equal means the same function and all it uses, the same rows, the same arguments, and the same UTC day. Each person's own queries always run first, so nobody gets a result from rows they can't see. The newest 64 results are kept in memory, at most 16 MB, and failures aren't. A function that reads for itself always runs.
 - A script in the sandbox calls functions the same way, on DataFrames it already has.
 - `function.list` has every function with how to call it. `function.get` shows one's source, what it uses, and what uses it.
@@ -51,7 +51,7 @@ Every run returns the same shape: a summary in plain words when the function giv
 ## Who writes them
 
 - Any editor drafts a workspace function with `function.draft`, which loads the file in the sandbox before it saves. An editor sees and changes only their own drafts. Developers and admins see them all.
-- `function.run` with `draft: true` runs the drafts the person can see, of the function and of those it uses.
+- `function.run` with `draft: true` runs the drafts the person can see, of the function and of those it uses. It gives the `code` that ran, which [a routine that runs a draft](routines.md#a-routine-without-ai) keeps to.
 - A developer or an admin publishes with `draft.publish`, as for any [versioned draft](edit-lifecycle.md). The functions it uses have to be published first. The question before a publish names what else uses the function and changes with it.
 - `function.remove` refuses while another function or an app uses it, one of its datasets included. It counts the apps the person can't open, and never names them.
 

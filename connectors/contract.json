@@ -54,6 +54,7 @@
           {"name": "bill_id", "type": "varchar", "pii": false},
           {"name": "vendor_id", "type": "varchar", "pii": false},
           {"name": "bill_updated_at", "type": "timestamp", "pii": false},
+          {"name": "worksheet_index", "type": "bigint", "pii": false},
           {"name": "row_number", "type": "bigint", "pii": false},
           {"name": "cells_json", "type": "varchar", "pii": true}
         ]
@@ -4772,6 +4773,7 @@
       "sources.bill": [
         "vendor_scope",
         "xlsx_worksheet",
+        "xlsx_by_vendor",
         "history_start",
         "schedule"
       ],
@@ -4955,7 +4957,8 @@
       "sources.loop_returns": [
         "shop_id",
         "history_start",
-        "schedule"
+        "schedule",
+        "collect_return_labels"
       ],
       "sources.loop_returns.schedule": [
         "refresh",
@@ -5708,6 +5711,72 @@
             "pattern": "^[^\\s\\\\/:*?\\[\\]](?:[^\\r\\n\\\\/:*?\\[\\]]{0,29}[^\\s\\\\/:*?\\[\\]])?$",
             "description": "Opt in to raw cells (potential PII) by exact worksheet title in each XLSX. Omit to skip."
           },
+          "xlsx_by_vendor": {
+            "description": "Opt in to raw cells (potential PII) per listed vendor ID: 'only' for single-sheet workbooks, or an ordered list of exact titles. To limit downloads by case-sensitive filename prefix, give prefixes and sheets. Only there, sheets can also be 'active' for the workbook's active sheet. No matching titles skips the workbook; a partial match fails. Use instead of xlsx_worksheet.",
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 50,
+            "propertyNames": {
+              "pattern": "^009[A-Za-z0-9]{1,40}$"
+            },
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "const": "only"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[^\\s\\\\/:*?\\[\\]](?:[^\\r\\n\\\\/:*?\\[\\]]{0,29}[^\\s\\\\/:*?\\[\\]])?$"
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "prefixes": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[^\\s/\\\\\\x00-\\x1f\\x7f][^/\\\\\\x00-\\x1f\\x7f]{0,79}$"
+                      }
+                    },
+                    "sheets": {
+                      "oneOf": [
+                        {
+                          "const": "only"
+                        },
+                        {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 8,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[^\\s\\\\/:*?\\[\\]](?:[^\\r\\n\\\\/:*?\\[\\]]{0,29}[^\\s\\\\/:*?\\[\\]])?$"
+                          }
+                        },
+                        {
+                          "const": "active"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "prefixes",
+                    "sheets"
+                  ]
+                }
+              ]
+            }
+          },
           "history_start": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
@@ -5719,6 +5788,25 @@
           "vendor_scope",
           "history_start"
         ],
+        "not": {
+          "required": [
+            "xlsx_by_vendor"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "xlsx_worksheet"
+              ]
+            },
+            {
+              "properties": {
+                "vendor_scope": {
+                  "const": "ALL"
+                }
+              }
+            }
+          ]
+        },
         "$defs": {"calendar":{"type":"object","additionalProperties":false,"properties":{"rules":{"type":"array","maxItems":32,"items":{"type":"object","additionalProperties":false,"properties":{"start":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$"},"end":{"anyOf":[{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$"},{"const":"24:00"}]},"everyMinutes":{"type":"integer","minimum":1,"maximum":1440},"weekdays":{"type":"array","minItems":1,"maxItems":7,"uniqueItems":true,"items":{"type":"integer","minimum":1,"maximum":7}},"monthDay":{"oneOf":[{"type":"integer","minimum":1,"maximum":31},{"const":"firstWeekday"}]},"enabled":{"type":"boolean"}},"required":["start"],"dependentRequired":{"end":["everyMinutes"]},"not":{"required":["monthDay","weekdays"]}}},"zone":{"type":"string","pattern":"^(UTC|[^/]+/.+)$"},"pauseUntil":{"type":"string","format":"date-time","pattern":"^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"},"offsetMinutes":{"type":"integer","minimum":-10080,"maximum":10080},"except":{"type":"array","minItems":1,"maxItems":366,"items":{"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}$"}},"after":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":true,"items":{"type":"string","pattern":"^[a-zA-Z0-9_]+$"}}},"minProperties":1,"dependentRequired":{"offsetMinutes":["rules"]},"not":{"required":["after","rules"]}}}
       },
       "sources.extensiv.<connection>": {
@@ -6008,7 +6096,11 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "description": "The first day of return history, in the reporting time zone. A date, YYYY-MM-DD."
           },
-          "schedule": {"type":"object","additionalProperties":false,"properties":{"refresh":{"enum":["hourly","daily","weekly"],"description":"How often the load runs, no faster than the source's lane."},"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day a daily or weekly run starts, in the reporting time zone, on the 24-hour clock, such as \"00:00\". Unset, the toolkit picks it."},"calendar":{"$ref":"#/$defs/calendar"},"audits":{"type":"object","additionalProperties":false,"properties":{"daily":{"type":"object","additionalProperties":false,"properties":{"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."},"calendar":{"allOf":[{"$ref":"#/$defs/calendar"},{"properties":{"rules":{"contains":{"properties":{"enabled":{"const":true}}}}}}]}}}}}},"required":["refresh"],"allOf":[{"if":{"properties":{"refresh":{"enum":["hourly"]}}},"then":{"not":{"required":["at"]}}},{"if":{"properties":{"refresh":{"enum":["daily","weekly"]}}},"then":{"properties":{"audits":{"not":{"required":["daily"]}}}}}]}
+          "schedule": {"type":"object","additionalProperties":false,"properties":{"refresh":{"enum":["hourly","daily","weekly"],"description":"How often the load runs, no faster than the source's lane."},"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day a daily or weekly run starts, in the reporting time zone, on the 24-hour clock, such as \"00:00\". Unset, the toolkit picks it."},"calendar":{"$ref":"#/$defs/calendar"},"audits":{"type":"object","additionalProperties":false,"properties":{"daily":{"type":"object","additionalProperties":false,"properties":{"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."},"calendar":{"allOf":[{"$ref":"#/$defs/calendar"},{"properties":{"rules":{"contains":{"properties":{"enabled":{"const":true}}}}}}]}}}}}},"required":["refresh"],"allOf":[{"if":{"properties":{"refresh":{"enum":["hourly"]}}},"then":{"not":{"required":["at"]}}},{"if":{"properties":{"refresh":{"enum":["daily","weekly"]}}},"then":{"properties":{"audits":{"not":{"required":["daily"]}}}}}]},
+          "collect_return_labels": {
+            "type": "boolean",
+            "description": "Collect order names, return label status, carriers and sensitive tracking numbers. Off by default. Only reread returns change."
+          }
         },
         "required": [
           "shop_id",

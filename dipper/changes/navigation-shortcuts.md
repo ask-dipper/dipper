@@ -1,1 +1,0 @@
-- Pressing G followed by another key no longer navigates or opens a shortcut hint. Use the top bar or search (⌘K or Ctrl K) to get around. Press ? to see the remaining shortcuts. Upgrade step: none.

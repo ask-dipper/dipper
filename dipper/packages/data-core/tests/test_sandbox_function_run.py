@@ -230,6 +230,43 @@ def test_a_function_reads_an_outside_api_through_dipper(tmp_path: Path) -> None:
     ]
 
 
+TICKETS = """
+import dipper
+
+def run():
+    desk = dipper.mcp("helpdesk")
+    found = desk.call("search_tickets", {"query": "late"}).json()
+    said = [desk.call("ticket", {"id": each}).text for each in found["ids"]]
+    return {"found": found["ids"], "said": said}
+"""
+
+
+def test_a_function_reads_through_an_mcp_server(tmp_path: Path) -> None:
+    start = {
+        "code": CODE,
+        "functions": {"workspace.tickets": TICKETS},
+        "given": {"name": "workspace.tickets"},
+    }
+
+    def reply(text: str, data: JsonValue = None) -> str:
+        return json.dumps({"envelope": {"ok": True, "result": {"text": text, "data": data}}})
+
+    lines = [json.dumps(start), reply("Two", {"ids": [1, 2]}), reply("Late"), reply("Lost")]
+    reader, writer = io.StringIO("\n".join(lines) + "\n"), io.StringIO()
+    run(reader, writer, tmp_path)
+    *asked, end = writer.getvalue().splitlines()
+    done = End.model_validate_json(end).done
+    assert done.error is None
+    assert done.answer is not None
+    returned = Returned.model_validate_json(done.answer)
+    assert returned.values == {"found": [1, 2], "said": ["Late", "Lost"]}
+    assert [Call.model_validate_json(line).input["tool"] for line in asked] == [
+        "search_tickets",
+        "ticket",
+        "ticket",
+    ]
+
+
 PAUSE = """
 import dipper
 

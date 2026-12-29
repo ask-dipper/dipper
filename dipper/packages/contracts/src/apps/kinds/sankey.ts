@@ -34,7 +34,11 @@ const schema = Type.Object(
     formats,
     labels,
   },
-  strict,
+  {
+    ...strict,
+    description:
+      "Branching paths from observed transition rows. Use bars for straight funnels. Filter the underlying cohort before counting a whole path.",
+  },
 );
 const answer = Type.Object(
   { type: Type.Literal("sankey"), ...bindings(Member), title: answerTitle },
