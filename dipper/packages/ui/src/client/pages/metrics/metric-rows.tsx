@@ -15,6 +15,8 @@ import { Tag } from "../../components/tag.tsx";
 import { Pill } from "../../components/pill.tsx";
 import { IconTile } from "./parts.tsx";
 import { areaOf } from "../../data/metric-area.ts";
+import { useWording } from "../../wording/level.tsx";
+import { METRICS } from "../../wording/metrics.ts";
 
 const MetricRow = memo(function MetricRow(props: {
   metric: Metric;
@@ -245,13 +247,12 @@ export function NoMatch({ query, onClear }: { query: string; onClear: () => void
 
 /** The person's groups can query no metrics. */
 export function NoMetrics(): ReactNode {
+  const say = useWording(METRICS);
   return (
     <div className={NOTICE}>
       <BookOpenIcon className="mb-1 size-6 text-fg-3" aria-hidden="true" />
       <p className="text-label font-medium text-fg-2">No metrics here yet</p>
-      <p className="text-caption text-fg-3">
-        Your groups can’t query any metrics yet. Once they can, each one’s meaning shows up here.
-      </p>
+      <p className="text-caption text-fg-3">{say("noMetrics")}</p>
     </div>
   );
 }

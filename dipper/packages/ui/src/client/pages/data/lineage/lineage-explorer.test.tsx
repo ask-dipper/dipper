@@ -141,19 +141,19 @@ test("each kind says what it is and where it opens", () => {
   }
 });
 
-test("a search with no matches offers the whole stack, then every item", () => {
+test("a search with no matches offers everything, then every item", () => {
   explore();
   fireEvent.change(screen.getByLabelText("Filter connected items…"), {
     target: { value: " VISITS " },
   });
   expect(screen.getByText("Nothing connected to this item matches “ VISITS ”.")).not.toBeNull();
-  fireEvent.click(screen.getByText("Search the whole stack"));
+  fireEvent.click(screen.getByText("Search everything"));
   expect(cards().map(labelOf)).toEqual(["Visits, cube"]);
 
-  const box = screen.getByLabelText("Filter the whole stack…");
+  const box = screen.getByLabelText("Find in everything…");
   fireEvent.change(box, { target: { value: "nothing like it" } });
   expect(screen.getByText("No items match “nothing like it”.")).not.toBeNull();
-  expect(screen.queryByText("Search the whole stack")).toBeNull();
+  expect(screen.queryByText("Search everything")).toBeNull();
   fireEvent.click(screen.getByText("Clear search"));
   expect(cards()).toHaveLength(SAMPLE_LINEAGE.nodes.length);
 });
@@ -175,37 +175,41 @@ test("Freshness marks what is stale and what reads it", () => {
 test("says why raw tables are missing without Dagster", () => {
   explore({ graph: SAMPLE_LINEAGE_NO_DAGSTER });
   expect(screen.queryByRole("region", { name: "Raw" })).toBeNull();
-  expect(screen.getByText(/^Raw tables are hidden because Dagster didn't answer: /)).not.toBeNull();
+  expect(
+    screen.getByText(/^Data as it first arrives isn’t shown, because Dipper couldn’t check it: /),
+  ).not.toBeNull();
 });
 
 test.each([
   [
     "load health, when only the loads couldn't be read",
     { dagsterWarning: "Dagster timed out." },
-    ["Load health is hidden: Dagster timed out."],
+    ["Can’t show what’s up to date: Dagster timed out."],
   ],
   [
     "staging tables, when only the contract couldn't be read",
     { stagingWarning: "The toolkit is too old." },
-    ["Staging tables may be missing: The toolkit is too old."],
+    ["Some tables may be missing: The toolkit is too old."],
   ],
   [
     "both at once, when one reason explains both",
     { dagsterWarning: "The toolkit is too old.", stagingWarning: "The toolkit is too old." },
-    ["Load health is hidden, and staging tables may be missing: The toolkit is too old."],
+    ["Can’t show what’s up to date, and some tables may be missing: The toolkit is too old."],
   ],
   [
     "raw and staging tables, without Dagster",
     { dagsterConnected: false, stagingWarning: "The toolkit is too old." },
     [
-      "Raw tables are hidden because Dagster isn't connected. This shows lineage from your files.",
-      "Staging tables may be missing: The toolkit is too old.",
+      "Data as it first arrives isn’t shown, because Dipper can’t see what’s been loaded.",
+      "Some tables may be missing: The toolkit is too old.",
     ],
   ],
 ])("says why it lacks %s", (_, warnings, notes) => {
   explore({ graph: { ...SAMPLE_LINEAGE, ...warnings } });
   expect(screen.getByRole("region", { name: "Raw" })).not.toBeNull();
-  expect(screen.getAllByText(/hidden|missing/u).map((note) => note.textContent)).toEqual(notes);
+  expect(
+    screen.getAllByText(/^Can’t show|isn’t shown|missing/u).map((note) => note.textContent),
+  ).toEqual(notes);
 });
 
 test("on the Data page, Refresh reads again, and Focus and Open lead to the item's page", async () => {
@@ -214,7 +218,7 @@ test("on the Data page, Refresh reads again, and Focus and Open lead to the item
   render(<DataPage cube="orders" layers api={sampleApi({ getLineage })} />);
   const model = await screen.findByRole("button", { name: /^fct_orders, model/ });
   expect(getLineage).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: "Refresh lineage" }));
+  fireEvent.click(screen.getByRole("button", { name: "Update this map" }));
   await waitFor(() => {
     expect(getLineage).toHaveBeenCalledTimes(2);
   });

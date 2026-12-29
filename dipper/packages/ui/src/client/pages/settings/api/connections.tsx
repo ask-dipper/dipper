@@ -1,5 +1,6 @@
 // The keys functions reach other tools with (concept/connections.md): each one's address, who saved
 // it, and the form that changes it. A key goes from the field to the command, and never comes back.
+import type { SayOf } from "@dipper/wording";
 import type { ConnectionList, ConnectionView } from "@dipper/core/browser";
 import { PencilIcon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
@@ -12,6 +13,8 @@ import { EntryRow, KeyStanding } from "./entry-row.tsx";
 import { hostOf, savedText } from "./names.ts";
 import type { PartProps } from "./page-state.ts";
 import { RowMenu } from "./row-menu.tsx";
+import { useWording } from "../../../wording/level.tsx";
+import { SETTINGS } from "../../../wording/settings.ts";
 
 interface ListProps extends Pick<PartProps, "api" | "reader" | "toast"> {
   readonly list: ConnectionList;
@@ -50,15 +53,15 @@ function whoText({ changes, users }: ConnectionView): string[] {
   ];
 }
 
-function aboutText(connection: ConnectionView): string {
+function aboutText(connection: ConnectionView, say: SayOf<typeof SETTINGS>): string {
   const { url, usedBy } = connection;
   const [first] = usedBy;
   const users =
     first === undefined
-      ? "No function uses it yet"
+      ? say("keyUnused")
       : usedBy.length === 1
         ? `Used by ${first}`
-        : `Used by ${String(usedBy.length)} functions`;
+        : say("keyUsers", { count: String(usedBy.length) });
   return [hostOf(url), ...whoText(connection), users].join(" · ");
 }
 
@@ -87,6 +90,7 @@ function Standing({ saved, reader }: Pick<ConnectionRowProps, "saved" | "reader"
 }
 
 function ConnectionRow(props: ConnectionRowProps): ReactNode {
+  const say = useWording(SETTINGS);
   const { id, saved, canSave, reader, save } = props;
   const [editing, setEditing] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
@@ -96,7 +100,7 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
         icon={<SourceIcon kind="library" name={id} />}
         name={saved?.title ?? id}
         tags={saved === undefined ? undefined : <Tag>{doesText(saved)}</Tag>}
-        about={saved === undefined ? "Save it again to use it" : aboutText(saved)}
+        about={saved === undefined ? "Save it again to use it" : aboutText(saved, say)}
         standing={<Standing saved={saved} reader={reader} />}
         actions={
           canSave ? (

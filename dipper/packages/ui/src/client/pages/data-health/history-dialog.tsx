@@ -33,6 +33,8 @@ import { HistoryTrim } from "./history-trim.tsx";
 import { DaysStrip, DaysFacts } from "./history-strip.tsx";
 import type { OpenHistory } from "./open-history.ts";
 import type { Clock } from "../../data/clock.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA_HEALTH } from "../../wording/data-health.ts";
 
 /** What a developer does with a load's history. */
 export interface HistoryChanges {
@@ -362,6 +364,7 @@ function StartedWords({
   readonly after: HistoryStarted | undefined;
   readonly run: HistoryLoad;
 }): ReactNode {
+  const say = useWording(DATA_HEALTH);
   if (after?.historyLoad?.id !== run.id) {
     return null;
   }
@@ -371,8 +374,11 @@ function StartedWords({
       : ` It leaves out the ${counted(after.alreadyLoaded, "day")} already loaded.`;
   return (
     <p role="status" className="text-caption text-fg-2 tabular-nums">
-      Started. Dagster makes {counted(after.runs, "run")}, and{" "}
-      {after.runs === 1 ? "it waits" : "each waits"} its turn.{skipped}
+      {say("runsMade", {
+        runs: counted(after.runs, "run"),
+        one: after.runs === 1 ? "yes" : "no",
+      })}
+      {skipped}
     </p>
   );
 }

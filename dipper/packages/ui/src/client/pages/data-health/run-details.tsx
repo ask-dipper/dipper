@@ -1,6 +1,7 @@
 // What the timeline says about one run when it is selected: when it ran and for how long, what
 // started it, why it failed or why it waits, and Cancel for a run still in flight
 // (concept/data-stack.md#runs).
+import type { SayOf } from "@dipper/wording";
 import { Problem } from "../../states/problem.tsx";
 import { ConfirmAction } from "../../components/confirm-action.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
@@ -15,6 +16,8 @@ import { When } from "../../components/as-of-time.tsx";
 import type { EmptyTableCommands } from "../../stack-api.ts";
 import { EmptyTable } from "./empty-table.tsx";
 import { durationInWords, ms, type PastRun } from "./timeline-model.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA_HEALTH } from "../../wording/data-health.ts";
 
 /** What the details read and do about one run. */
 export interface RunActions {
@@ -46,7 +49,7 @@ export const STATUS: Readonly<
 };
 
 /** What started the run, in words. */
-function starterOf(run: PastRun): string | undefined {
+function starterOf(run: PastRun, say: SayOf<typeof DATA_HEALTH>): string | undefined {
   if (run.schedule !== undefined) {
     return `${scheduleTitle(run.schedule, run.job)} schedule`;
   }
@@ -54,9 +57,9 @@ function starterOf(run: PastRun): string | undefined {
     return run.startedBy;
   }
   if (run.backfill === true) {
-    return "A backfill in Dagster";
+    return say("startedByBackfill");
   }
-  return run.sensor === undefined ? undefined : `Sensor ${run.sensor}`;
+  return run.sensor === undefined ? undefined : say("startedBySensor", { sensor: run.sensor });
 }
 
 /** When the run ran and for how long, or how long it has run or waited. */
@@ -100,6 +103,7 @@ export function Reason({
   readonly children?: (run: OneRun) => ReactNode;
   readonly getRun: RunActions["getRun"];
 }): ReactNode {
+  const say = useWording(DATA_HEALTH);
   const one = useLoad(
     useCallback(async () => getRun(id), [getRun, id]),
     { followWrites: false },
@@ -121,7 +125,7 @@ export function Reason({
   return (
     <>
       <p className="rounded-chip bg-bad-bg px-2.5 py-2 text-caption break-words text-bad">
-        {reason ?? "Dagster gave no reason. Ask Dipper in the chat to read this run’s log."}
+        {reason ?? say("noReason")}
       </p>
       {children?.(one.value)}
     </>
@@ -205,8 +209,9 @@ export function runPartition({ partition, partitionRange }: PastRun): string | u
 }
 
 export function RunDetails({ title, run, clock, actions }: RunDetailsProps): ReactNode {
+  const say = useWording(DATA_HEALTH);
   const { word, tone } = STATUS[run.status];
-  const starter = starterOf(run);
+  const starter = starterOf(run, say);
   const partition = runPartition(run);
   const running = inFlight(run.status);
   return (

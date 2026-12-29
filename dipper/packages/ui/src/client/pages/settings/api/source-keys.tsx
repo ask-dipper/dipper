@@ -1,4 +1,5 @@
 // The keys that load data (concept/connectors.md#the-key): where each stands, with its form in place.
+import type { SayOf } from "@dipper/wording";
 import { listed, type SourceKey } from "@dipper/core/browser";
 import { PencilLineIcon, PlusIcon, type LucideIcon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
@@ -15,6 +16,8 @@ import { sourceKeyForm } from "./opened.ts";
 import type { PartProps } from "./page-state.ts";
 import { useFirstOf, useRowForm } from "./row-form.ts";
 import { RowMenu, type RowMenuProps } from "./row-menu.tsx";
+import { useWording } from "../../../wording/level.tsx";
+import { SETTINGS } from "../../../wording/settings.ts";
 
 interface ListProps extends PartProps {
   readonly keys: readonly SourceKey[];
@@ -39,9 +42,9 @@ export function SourceKeyRows({ keys, ...props }: ListProps): ReactNode {
 }
 
 /** Whether what reads the key is on, and what that is when the row's name doesn't say. */
-function aboutText({ sources, on, pipe }: SourceKey): string {
+function aboutText({ sources, on, pipe }: SourceKey, say: SayOf<typeof SETTINGS>): string {
   const state = on ? "Turned on" : "Not turned on yet";
-  const whose = pipe ? "Your own pipe" : sources.length > 1 ? `For ${listed(sources)}` : undefined;
+  const whose = pipe ? say("ownPipe") : sources.length > 1 ? `For ${listed(sources)}` : undefined;
   return whose === undefined ? state : `${state} · ${whose}`;
 }
 
@@ -86,6 +89,7 @@ function changesOf({
 }
 
 function SourceKeyRow(props: SourceKeyRowProps): ReactNode {
+  const say = useWording(SETTINGS);
   const { api, opened, reader, toast, canEnter, row, refresh, onAnother } = props;
   const { source, connection, label, on, key } = row;
   const form = useRowForm(opened, sourceKeyForm(row.file));
@@ -104,7 +108,7 @@ function SourceKeyRow(props: SourceKeyRowProps): ReactNode {
       icon={<SourceIcon kind={row.pipe ? "pipe" : "library"} name={row.connector ?? source} />}
       name={label}
       tags={<Tag>Loads data</Tag>}
-      about={aboutText(row)}
+      about={aboutText(row, say)}
       note={form.note}
       standing={<Standing row={row} reader={reader} />}
       actions={

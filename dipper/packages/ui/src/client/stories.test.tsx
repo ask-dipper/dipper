@@ -9,6 +9,7 @@ import {
   type StoryObj,
 } from "@storybook/react-vite";
 import { beforeAll, describe, expect, it } from "bun:test";
+import type { Wording } from "@dipper/wording";
 import main from "../../.storybook/main.ts";
 import preview from "../../.storybook/preview.tsx";
 
@@ -26,6 +27,10 @@ function isStoryFile(file: unknown): file is StoryFile {
         value !== null && (typeof value === "object" || typeof value === "function"),
     )
   );
+}
+
+function isWording(value: unknown): value is Wording<Readonly<Record<string, unknown>>> {
+  return typeof value === "object" && value !== null && "definition" in value && "at" in value;
 }
 
 // The same files as the `stories` pattern in .storybook/main.ts.
@@ -57,6 +62,34 @@ it("renders the same files Storybook discovers", () => {
   expect(Object.keys(files).toSorted()).toEqual(shown.toSorted());
 });
 
+/** The names the wording files give their texts, such as loadsAbout, which nobody should read. */
+const textNames = new Set<string>();
+for (const path of globSync("wording/*.ts", { cwd: import.meta.dirname })) {
+  const texts: unknown = path.endsWith(".test.ts") ? {} : await import(`./${path}`);
+  for (const text of Object.values(texts ?? {})) {
+    if (isWording(text)) {
+      Object.keys(text.definition.messages).forEach((name) => textNames.add(name));
+    }
+  }
+}
+
+it("knows the names of the texts", () => {
+  expect(textNames).toContain("loadsAbout");
+});
+
+/** Text names shown in place of their texts. One plain word, such as source, can be data. */
+function shownNames(): string[] {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const shown: string[] = [];
+  while (walker.nextNode() !== null) {
+    const text = walker.currentNode.textContent?.trim() ?? "";
+    if (/^[a-z]+[A-Z]/u.test(text) && textNames.has(text)) {
+      shown.push(text);
+    }
+  }
+  return shown;
+}
+
 describe.each(Object.entries(files))("%s", (_file, file) => {
   const { default: meta, ...exports } = file;
   const stories = Object.entries(exports).map(
@@ -70,6 +103,7 @@ describe.each(Object.entries(files))("%s", (_file, file) => {
       expect(
         document.body.querySelectorAll("select:not([hidden], [aria-hidden='true'])"),
       ).toHaveLength(0);
+      expect(shownNames()).toEqual([]);
     });
   });
 });

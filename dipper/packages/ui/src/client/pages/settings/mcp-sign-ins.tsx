@@ -11,8 +11,11 @@ import { Problem } from "../../states/problem.tsx";
 import { useEditedUses, useMcpServers, type McpApi, type PatchServer } from "./mcp-changes.ts";
 import { McpServerRow, SignInButton, Unreachable } from "./mcp-server-row.tsx";
 import { Section, SettingsPanel } from "./parts.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { SETTINGS } from "../../wording/settings.ts";
 
 export function McpSignInsSection({ api }: { readonly api: McpApi }): ReactNode {
+  const say = useWording(SETTINGS);
   const { load, reload, patch } = useMcpServers(api);
   const clock = useClock(api);
   return (
@@ -24,9 +27,7 @@ export function McpSignInsSection({ api }: { readonly api: McpApi }): ReactNode 
         <Loaded load={load}>
           {({ servers }) =>
             servers.length === 0 ? (
-              <p className="px-5 py-6 text-body text-fg-3">
-                The workspace has no MCP servers yet. A developer or an admin can add one.
-              </p>
+              <p className="px-5 py-6 text-body text-fg-3">{say("noServersToSignIn")}</p>
             ) : (
               <>
                 <Unreachable servers={servers} />

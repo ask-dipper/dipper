@@ -30,6 +30,14 @@ export const COMPONENTS = wording({
       data: "No segments are available for this app’s datasets.",
     },
   },
+  customAlert: {
+    vars: { measure: "string", dataset: "string", app: "string" },
+    text: {
+      plain:
+        "Help me set a custom alert for {measure} ({dataset}) on {app}. Use the current filters and ask me about the condition and schedule before creating it.",
+      data: "Help me set a custom alert for {measure} in the {dataset} dataset on {app}. Use the current filters and ask me about the condition and schedule before creating it.",
+    },
+  },
   measure: { text: { plain: "Number", data: "Measure" } },
   measures: { text: { plain: "Numbers", data: "Measures" } },
   // What a card's numbers were asked for with.

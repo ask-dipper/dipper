@@ -12,6 +12,8 @@ import { LastRun } from "./last-run.tsx";
 import type { RunActions } from "./run-details.tsx";
 import { SourceIcon } from "../../components/source-icon.tsx";
 import { compactDuration, RunNow, tookMs, waysOf, type LoadEdits } from "./way-cells.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA_HEALTH } from "../../wording/data-health.ts";
 
 interface BuildStripProps {
   readonly load: OneLoad;
@@ -81,35 +83,29 @@ function ProjectAction({
   readonly check?: string;
   readonly edits: LoadEdits;
 }): ReactNode {
+  const say = useWording(DATA_HEALTH);
   const [open, show] = useState(false);
   const { busy, problem, run } = useAction({ again: true });
   const publish = check !== undefined;
-  const title = publish ? "Publish" : "Check";
-  const action = publish ? "Publish and build" : "Start check";
+  const action = publish ? say("publishAction") : "Start check";
   return (
     <Popover open={open} onOpenChange={show}>
       <PopoverTrigger className="text-label font-medium underline-offset-4 hover:underline">
-        {title} project
+        {say(publish ? "publishProject" : "checkProject")}
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-80 flex-col gap-3 text-body">
         <p className="font-medium">
-          {title} commit <code>{commit.slice(0, 12)}</code>
+          {say(publish ? "publishCommit" : "checkCommit")} <code>{commit.slice(0, 12)}</code>
         </p>
         {publish ? (
           <>
             <p>
               Review the results of check <code>{check.slice(0, 12)}</code> in Runs first.
             </p>
-            <p>
-              This makes the checked project live and starts Build models. Future builds use it even
-              if this build fails.
-            </p>
+            <p>{say("publishAbout")}</p>
           </>
         ) : (
-          <p>
-            Build and test this project in scratch schemas using the current source settings. This
-            uses warehouse compute and publishes nothing.
-          </p>
+          <p>{say("checkAbout")}</p>
         )}
         <Problem text={problem} className="text-label text-bad" />
         <Button

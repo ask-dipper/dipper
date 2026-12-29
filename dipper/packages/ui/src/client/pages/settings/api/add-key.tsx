@@ -14,28 +14,30 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../../../vendor/shad
 import { SourceIcon } from "../../../components/source-icon.tsx";
 import { ConnectionDialog, type Does, type SavedConnection } from "./connection-dialog.tsx";
 import type { NewSource } from "./new-source-key.tsx";
+import { useWording } from "../../../wording/level.tsx";
+import { SETTINGS } from "../../../wording/settings.ts";
 
 interface Use {
   readonly value: "loads" | Does;
   readonly label: string;
-  readonly about: string;
+  readonly about: "loadsAbout" | "readsAbout" | "changesAbout";
 }
 
 const USES: readonly Use[] = [
   {
     value: "loads",
     label: "Loading data",
-    about: "Keeps a tool’s tables in your warehouse up to date.",
+    about: "loadsAbout",
   },
   {
     value: "reads",
     label: "Reading",
-    about: "Lets functions look something up in a tool. Dipper refuses any change.",
+    about: "readsAbout",
   },
   {
     value: "changes",
     label: "Making changes",
-    about: "Lets functions change something in a tool, such as pausing an ad.",
+    about: "changesAbout",
   },
 ];
 
@@ -163,6 +165,7 @@ interface UsesProps {
 }
 
 function Uses({ uses, onPick }: UsesProps): ReactNode {
+  const say = useWording(SETTINGS);
   return (
     <div role="group" aria-label="What is the key for?" className="flex flex-col p-1.5">
       <p aria-hidden="true" className="px-2.5 pt-1.5 pb-1 text-label font-medium text-fg-2">
@@ -178,7 +181,7 @@ function Uses({ uses, onPick }: UsesProps): ReactNode {
           }}
         >
           <span className="text-body font-medium text-foreground">{label}</span>
-          <span className="text-caption text-pretty text-fg-3">{about}</span>
+          <span className="text-caption text-pretty text-fg-3">{say(about)}</span>
         </button>
       ))}
     </div>

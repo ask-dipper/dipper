@@ -19,6 +19,8 @@ import { useAction } from "../data/action.ts";
 import { Problem } from "../states/problem.tsx";
 import { useKeyValues, type KeyValue } from "./key-values.ts";
 import { TextArea } from "./text-area.tsx";
+import { useWording } from "../wording/level.tsx";
+import { SETTINGS } from "../wording/settings.ts";
 
 export type KeyEntryField = KeyForm["fields"][number];
 
@@ -48,6 +50,7 @@ function ChooseKeyFile({
   readonly label: string;
   readonly onChange: (value: File) => void;
 }): ReactNode {
+  const say = useWording(SETTINGS);
   const picker = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -56,7 +59,7 @@ function ChooseKeyFile({
         type="file"
         hidden
         accept=".json,application/json"
-        aria-label={`Choose JSON file for ${label}`}
+        aria-label={say("chooseKeyFile", { label })}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
@@ -108,13 +111,12 @@ function FieldNotes({
   readonly field: KeyEntryField;
   readonly entry: KeyValue;
 }): ReactNode {
+  const say = useWording(SETTINGS);
   return (
     <div id={id} className="flex flex-col gap-1.5">
       <p className="text-caption wrap-anywhere text-fg-3">
         {field.description}
-        {field.kind === "json" && field.secret
-          ? " Paste the key or select a JSON file from this device."
-          : null}
+        {field.kind === "json" && field.secret ? say("pasteKey") : null}
       </p>
       {entry.reading === true ? (
         <p role="status" className="text-caption text-fg-2">

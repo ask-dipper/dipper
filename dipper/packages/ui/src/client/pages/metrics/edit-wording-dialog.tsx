@@ -11,6 +11,8 @@ import { ActionDialog } from "../../components/action-dialog.tsx";
 import { Icons } from "../../components/icon-picker.tsx";
 import { IconTile } from "./parts.tsx";
 import { TextArea } from "../../components/text-area.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { METRICS } from "../../wording/metrics.ts";
 
 /** The command the dialog runs. Tests and stories pass their own. */
 export type WordingApi = Pick<Api, "setMetricWording">;
@@ -146,6 +148,7 @@ function UnlistedField({
   readonly unlisted: boolean;
   readonly onChange: (unlisted: boolean) => void;
 }): ReactNode {
+  const say = useWording(METRICS);
   const id = useId();
   return (
     <div className="flex items-start gap-2.5 pt-1">
@@ -160,10 +163,7 @@ function UnlistedField({
         <Label htmlFor={id} className="cursor-pointer">
           Unlisted
         </Label>
-        <p className="text-caption text-fg-3">
-          Hide by default from the Metrics page, search, Home picker, and agent discovery. Apps and
-          queries can still read it.
-        </p>
+        <p className="text-caption text-fg-3">{say("unlisted")}</p>
       </div>
     </div>
   );

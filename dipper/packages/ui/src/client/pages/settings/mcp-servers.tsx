@@ -16,6 +16,8 @@ import { AddServer, EditServer } from "./mcp-server-form.tsx";
 import { McpServerRow, Unreachable } from "./mcp-server-row.tsx";
 import { SaveSecret, secretName } from "./mcp-secret.tsx";
 import { Section, SettingsPanel } from "./parts.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { SETTINGS } from "../../wording/settings.ts";
 
 /** The dialog that is open, and where the keyboard goes when it closes. */
 type Open =
@@ -96,13 +98,9 @@ interface ServersProps {
 }
 
 function Servers({ list: { servers }, ...props }: ServersProps): ReactNode {
+  const say = useWording(SETTINGS);
   if (servers.length === 0) {
-    return (
-      <p className="px-5 py-6 text-body text-fg-3">
-        There are no MCP servers yet. Add one for a service your team uses, and the chat can look
-        things up there.
-      </p>
-    );
+    return <p className="px-5 py-6 text-body text-fg-3">{say("noServers")}</p>;
   }
   return (
     <>

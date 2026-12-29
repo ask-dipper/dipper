@@ -17,6 +17,8 @@ import { isLineageSearch } from "./lineage/lineage-view-url.ts";
 import { RawFrame, RawTableView, type Picking } from "./raw-browse.tsx";
 import { rawLoads, rawPath, tableIn, type RawLoad } from "./raw-view.ts";
 import { useReadOnceOpen } from "./use-read-once-open.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 /** The commands the layer runs. Tests and stories pass their own. */
 type RawApi = Pick<Api, "listLoads" | "lookAtRaw"> & LayersApi & LineagePanelApi;
@@ -91,6 +93,7 @@ export function RawPage(props: RawPageProps): ReactNode {
 }
 
 function Loads({ load: named, table, api = dipperApi }: RawPageProps): ReactNode {
+  const say = useWording(DATA);
   usePageTitle("Data");
   const list = useLoad(useCallback(async () => rawLoads(await api.listLoads()), [api]));
   if (list.state === "loading") {
@@ -109,7 +112,7 @@ function Loads({ load: named, table, api = dipperApi }: RawPageProps): ReactNode
       layer="raw"
       all={loads}
       named={named}
-      none="No load here says where its rows land yet, so there are no raw tables to look at."
+      none={say("rawNone")}
       reason="This load may not exist, or it may have been renamed."
       back={{ label: "Go to Raw tables", href: "/data/raw" }}
     >

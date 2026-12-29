@@ -11,6 +11,8 @@ import type { ReactNode } from "react";
 import { Period } from "../../chat/draft-card.tsx";
 import { FileChanges } from "./draft-changes.tsx";
 import { columnLabel, counted, formatCell, formatCount } from "../../data/format.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 /** Groups as people read them: everyone as Everyone, and none as Nobody. */
 function groupsText(groups: readonly string[]): string {
@@ -36,10 +38,11 @@ function Definition({ lines }: { lines: readonly (readonly [string, string])[] }
 
 /** A dimension's draft: its title and meaning, the column or SQL it reads, and who sees it. */
 export function DimensionDraftView({ kept }: { kept: KeptDimensionDraft }): ReactNode {
+  const say = useWording(DATA);
   const { definition } = kept;
   const reads: readonly [string, string] =
     definition.column === undefined
-      ? ["SQL it reads", definition.sql ?? ""]
+      ? [say("dimensionSql"), definition.sql ?? ""]
       : ["Reads column", definition.column];
   return (
     <div className="flex flex-col gap-4 text-body">
@@ -62,10 +65,7 @@ export function DimensionDraftView({ kept }: { kept: KeptDimensionDraft }): Reac
         ]}
       />
       {definition.pii === false ? (
-        <p className="text-label text-pretty text-fg-2">
-          Publishing takes the personal data mark off this dimension, so everyone who sees it sees
-          its values.
-        </p>
+        <p className="text-label text-pretty text-fg-2">{say("dimensionUnmasks")}</p>
       ) : null}
     </div>
   );

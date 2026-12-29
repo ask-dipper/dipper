@@ -20,6 +20,8 @@ import type { CubeDraftKind } from "../../drafts/cube-kinds.ts";
 import { useKeptDrafts } from "../../drafts/use-kept-drafts.ts";
 import { LayerLoading, LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
 import { joinedTo } from "./view.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 /** The commands the page reads. Tests and stories pass their own. */
 type DataApi = Pick<
@@ -57,9 +59,10 @@ interface LoadedProps {
 
 /** Lead with what a developer wants to ask, not how a cube will be built. */
 function EmptyCubes({ author, restricted }: { author: boolean; restricted: boolean }): ReactNode {
+  const say = useWording(DATA);
   const chat = usePageChat();
   if (restricted) {
-    return <p className="text-body text-fg-2">Your groups can’t see any of the cubes here yet.</p>;
+    return <p className="text-body text-fg-2">{say("noCubes")}</p>;
   }
   return (
     <section className="flex min-h-[60dvh] flex-col items-center justify-center px-4 py-10 text-center">

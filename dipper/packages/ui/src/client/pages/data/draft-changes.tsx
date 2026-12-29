@@ -1,6 +1,7 @@
 // What a dbt model's draft shows from its preview on the Models layer
 // (concept/interface.md#drafts-in-the-app): its latest check above the columns, and the SQL and
 // YAML as publishing would change them.
+import type { SayOf } from "@dipper/wording";
 import { formatCount } from "../../data/format.ts";
 import { inFlight } from "../../data/run-status.ts";
 import type { DbtModelPreview } from "@dipper/core/browser";
@@ -8,17 +9,20 @@ import type { ReactNode } from "react";
 import { FileDiff } from "../../drafts/file-diff.tsx";
 import { sinceText } from "../../data/when.ts";
 import type { Clock } from "../../data/clock.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 type Check = NonNullable<DbtModelPreview["check"]>;
 
 const AGAIN = "Ask Dipper to check it, then publish once it passes.";
 
 /** Where a failed check stopped, in plain words, for a check that gives no reason. */
-const STEP: Readonly<Record<NonNullable<Check["step"]>, string>> = {
-  parse: "dbt couldn’t read the project",
-  rules: "the draft breaks Dipper Connectors’ model checks",
-  build: "a model or test failed to build",
-};
+const STEP: Readonly<Record<NonNullable<Check["step"]>, "stepParse" | "stepRules" | "stepBuild">> =
+  {
+    parse: "stepParse",
+    rules: "stepRules",
+    build: "stepBuild",
+  };
 
 /** Whether the latest check built this version and passed, so the draft may be published. */
 export function checkPassed(check: Check | undefined): boolean {
@@ -45,7 +49,11 @@ function passedWords(check: Check, model: string, clock: Clock | undefined): str
 }
 
 /** The check in one line: passed, running, failed and why, or not run on this version. */
-function checkWords(check: Check | undefined, model: string, clock: Clock | undefined): string {
+function checkWords(
+  { check, model }: Pick<DbtModelPreview, "check" | "model">,
+  clock: Clock | undefined,
+  say: SayOf<typeof DATA>,
+): string {
   if (check === undefined) {
     return `Not checked yet. ${AGAIN}`;
   }
@@ -58,7 +66,7 @@ function checkWords(check: Check | undefined, model: string, clock: Clock | unde
   if (checkPassed(check)) {
     return passedWords(check, model, clock);
   }
-  const why = check.reason ?? (check.step === undefined ? undefined : STEP[check.step]);
+  const why = check.reason ?? (check.step === undefined ? undefined : say(STEP[check.step]));
   return `The check failed${why === undefined ? "" : `: ${why}`}. Ask Dipper to fix it and check it again.`;
 }
 
@@ -69,11 +77,12 @@ interface CheckLineProps {
 
 /** The latest check, each problem it found, and a flag on personal data the draft removes. */
 export function CheckLine({ preview, clock }: CheckLineProps): ReactNode {
-  const { check, model, unflagged } = preview;
+  const say = useWording(DATA);
+  const { check, unflagged } = preview;
   return (
     <div className="flex flex-col gap-1.5 py-3 text-label">
       <p className={checkPassed(check) ? "text-good" : "text-fg-2"}>
-        {checkWords(check, model, clock)}
+        {checkWords(preview, clock, say)}
       </p>
       {check?.current === true && check.problems.length > 0 ? (
         <ul className="list-disc pl-5 text-fg-2">

@@ -231,7 +231,7 @@ test("an editor with the warehouse scope looks through its tables and shares a n
   await page.getByRole("cell").first().waitFor({ timeout: 30_000 });
   await layers.getByRole("link", { name: "Staging" }).click();
   await page.waitForURL(/\/data\/staging/);
-  await page.getByRole("button", { name: "Lineage", exact: true }).click();
+  await page.getByRole("button", { name: "Where it’s from", exact: true }).click();
   await page.waitForURL(/view=lineage/);
   expect(await page.getByRole("button", { name: /Clean up|Publish/ }).count()).toBe(0);
 
@@ -244,7 +244,7 @@ test("an editor with the warehouse scope looks through its tables and shares a n
   await page.getByRole("button", { name: /^Add a step/ }).click();
   const adding = page.getByRole("dialog", { name: "Add a step" });
   await adding.getByRole("textbox").fill("outcomes");
-  await adding.getByRole("button", { name: "SQL on warehouse tables" }).click();
+  await adding.getByRole("button", { name: "Look up company data" }).click();
   const step = page.getByRole("region", { name: "outcomes", exact: true });
   const code = step.getByRole("textbox", { name: "Code of outcomes" });
   await code.fill(

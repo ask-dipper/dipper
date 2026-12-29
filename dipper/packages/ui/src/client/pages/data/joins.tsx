@@ -5,8 +5,11 @@ import { CubeIcon } from "../../components/cube-icon.tsx";
 import { Link } from "../../navigation/router.tsx";
 import { ColumnSection } from "./section.tsx";
 import { cubePath, relationshipText, type Joined } from "./view.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 function JoinItem({ joined }: { joined: Joined }): ReactNode {
+  const say = useWording(DATA);
   const { cube, relationship, theirs } = joined;
   return (
     <li className="flex flex-col gap-0.5 px-2 py-1.5">
@@ -20,11 +23,7 @@ function JoinItem({ joined }: { joined: Joined }): ReactNode {
         </Link>
         <span className="shrink-0 text-caption text-fg-3">{relationshipText(relationship)}</span>
       </div>
-      {theirs ? (
-        <p className="pl-5.5 text-caption text-fg-3">
-          Joins this cube, so its queries can read these columns.
-        </p>
-      ) : null}
+      {theirs ? <p className="pl-5.5 text-caption text-fg-3">{say("joins")}</p> : null}
     </li>
   );
 }

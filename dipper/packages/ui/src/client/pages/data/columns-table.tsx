@@ -1,11 +1,14 @@
 // A table's columns, one to a row: each name with its type's icon and its type under it, what it
 // holds, and what dbt checks of it as pills. A check every column shares is said once, above.
+import type { SayOf } from "@dipper/wording";
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { STATUS_CHIP } from "../../components/status-chip.tsx";
 import { listed, type ModelColumn } from "@dipper/core/browser";
 import type { ColumnMark } from "./draft-columns.ts";
 import { kindOfWarehouseType, TypeIcon } from "./type-icon.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 /** How a draft's mark on a column looks. */
 const MARK_LOOK: Readonly<Record<ColumnMark, string>> = {
@@ -23,13 +26,15 @@ const PERSONAL = "Personal data";
 const lowerFirst = (check: string): string => check.charAt(0).toLowerCase() + check.slice(1);
 
 /** What dbt's tests and flags say of a column, in plain words, such as ["Unique", "Never empty"]. */
-function checksOf(column: ModelColumn): string[] {
+function checksOf(column: ModelColumn, say: SayOf<typeof DATA>): string[] {
   const { references } = column;
   return [
     ...(column.unique ? ["Unique"] : []),
     ...(column.notNull ? ["Never empty"] : []),
     ...(column.pii === true ? [PERSONAL] : []),
-    ...(references === undefined ? [] : [`Found in ${references.mart}.${references.column}`]),
+    ...(references === undefined
+      ? []
+      : [say("foundIn", { table: references.mart, column: references.column })]),
   ];
 }
 
@@ -37,8 +42,11 @@ function checksOf(column: ModelColumn): string[] {
  * The checks every column has, said once, and each column's others. Personal data stays on each
  * row, where it warns, and a table of one column says its checks on its row.
  */
-function splitChecks(columns: readonly ModelColumn[]): { shared: string[]; own: string[][] } {
-  const each = columns.map(checksOf);
+function splitChecks(
+  columns: readonly ModelColumn[],
+  say: SayOf<typeof DATA>,
+): { shared: string[]; own: string[][] } {
+  const each = columns.map((column) => checksOf(column, say));
   const shared =
     each.length < 2
       ? []
@@ -132,14 +140,15 @@ interface ColumnsTableProps {
  * where something says so: Dipper Connectors publishes a cleaned table's names, types and personal data and no more.
  */
 export function ColumnsTable({ columns, marks = {} }: ColumnsTableProps): ReactNode {
+  const say = useWording(DATA);
   const described = columns.some(({ description }) => description !== undefined);
-  const { shared, own } = splitChecks(columns);
+  const { shared, own } = splitChecks(columns, say);
   const checked = own.some((list) => list.length > 0);
   return (
     <>
       {shared.length === 0 ? null : (
         <p className="pt-3 text-caption text-fg-3">
-          dbt checks that every column is {listed(shared.map(lowerFirst))}.
+          {say("columnChecks", { checks: listed(shared.map(lowerFirst)) })}
         </p>
       )}
       <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-label">

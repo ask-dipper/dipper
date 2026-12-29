@@ -26,6 +26,8 @@ import { Selection } from "../../components/selection.tsx";
 import { Link } from "../../navigation/router.tsx";
 import { NotHerePage } from "../../states/not-here.tsx";
 import { listedModels, type Around, type Listed } from "./model-view.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 type Layer = "cubes" | "models" | "staging" | "raw";
 
@@ -142,6 +144,7 @@ function LayerTabs({
   readonly layer: Layer;
   readonly action: ReactNode;
 }): ReactNode {
+  const say = useWording(DATA);
   const empty = useContext(KnownContext)?.empty ?? NO_EMPTY;
   const shown = LAYERS.filter((each) => each.layer === layer || !empty.has(each.layer));
   return (
@@ -172,9 +175,7 @@ function LayerTabs({
         })}
       </nav>
       {action === undefined ? (
-        <p className="ml-auto text-caption text-fg-3">
-          Only developers and people with the warehouse scope see models, staging, and raw tables
-        </p>
+        <p className="ml-auto text-caption text-fg-3">{say("layersNote")}</p>
       ) : (
         <div className="ml-auto">{action}</div>
       )}

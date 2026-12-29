@@ -1,6 +1,7 @@
 // Every key Dipper reaches other tools with, in one list with one button to add one: to load a
 // tool's data (concept/connectors.md#the-key), and for functions to read or to make changes
 // (concept/connections.md). What a key is for never changes, so each row says it.
+import type { SayOf } from "@dipper/wording";
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ConnectionList, SourceKey, SourceKeyList } from "@dipper/core/browser";
 import { usePageChat } from "../../../page-chat.ts";
@@ -17,6 +18,8 @@ import { NewSourceKey, type NewSource } from "./new-source-key.tsx";
 import { NEW_SOURCE_KEY } from "./opened.ts";
 import type { PartProps } from "./page-state.ts";
 import { useFirstOf } from "./row-form.ts";
+import { useWording } from "../../../wording/level.tsx";
+import { SETTINGS } from "../../../wording/settings.ts";
 
 /** From this many keys on, a field narrows the list. */
 const MANY = 8;
@@ -29,10 +32,8 @@ interface KeysProps extends PartProps {
 }
 
 /** What the agent is asked for a connector the library lacks. */
-const buildRequest = (tool: string): string =>
-  tool === ""
-    ? "Build a custom connector. Ask me which tool it’s for, what data I need, and for a link to its API documentation."
-    : `Build a custom connector for ${tool}. Ask me what data I need and for a link to its API documentation.`;
+const buildRequest = (tool: string, say: SayOf<typeof SETTINGS>): string =>
+  tool === "" ? say("buildConnector") : say("buildConnectorFor", { tool });
 
 /** The source whose first key is being entered. */
 interface Adding {
@@ -45,12 +46,13 @@ function useForLoading(
   list: SourceKeyList | undefined,
   { canEnter, builds }: Pick<KeysProps, "canEnter" | "builds">,
 ): Pick<AddKeyProps, "sources" | "onBuild"> {
+  const say = useWording(SETTINGS);
   const ask = usePageChat()?.ask;
   if (list?.set_up !== true || !canEnter) {
     return { sources: [], onBuild: undefined };
   }
   const onBuild = (tool: string): void => {
-    ask?.({ text: buildRequest(tool) });
+    ask?.({ text: buildRequest(tool, say) });
   };
   return { sources: list.others, onBuild: builds && ask !== undefined ? onBuild : undefined };
 }

@@ -31,6 +31,8 @@ import {
   type Listed,
   type ModelLayer,
 } from "./model-view.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 /** The commands the layer reads. Tests and stories pass their own. */
 type ModelsApi = Pick<
@@ -139,16 +141,23 @@ function Browse({ model, around, api, columns, parts, drafts }: BrowseProps): Re
 
 /** What each layer says when it holds nothing, or not the model named. */
 const SAYS: Readonly<
-  Record<ModelLayer, { failed: string; none: string; back: { label: string; href: string } }>
+  Record<
+    ModelLayer,
+    {
+      failed: "modelsFailed" | "stagingFailed";
+      none: "modelsNone" | "stagingNone";
+      back: { label: string; href: string };
+    }
+  >
 > = {
   models: {
-    failed: "Couldn’t load the models.",
-    none: "This workspace’s dbt project has no marts yet. Ask Dipper to write one.",
+    failed: "modelsFailed",
+    none: "modelsNone",
     back: { label: "Go to Models", href: "/data/models" },
   },
   staging: {
-    failed: "Couldn’t load the staging tables.",
-    none: "Nothing is staged yet. Turn on a source, or add staging models to the dbt project.",
+    failed: "stagingFailed",
+    none: "stagingNone",
     back: { label: "Go to Staging", href: "/data/staging" },
   },
 };
@@ -173,6 +182,7 @@ export function ModelsPage(props: ModelsPageProps): ReactNode {
 }
 
 function Layer(props: ModelsPageProps): ReactNode {
+  const say = useWording(DATA);
   const { layer = "models", model: named, builds = true, api = dipperApi } = props;
   const says = SAYS[layer];
   usePageTitle("Data");
@@ -185,7 +195,7 @@ function Layer(props: ModelsPageProps): ReactNode {
   if (around.state === "failed") {
     return (
       <LayerLine layer={layer}>
-        <CardError heading={says.failed} message={around.message} onRetry={around.retry} />
+        <CardError heading={say(says.failed)} message={around.message} onRetry={around.retry} />
       </LayerLine>
     );
   }
@@ -198,7 +208,7 @@ function Layer(props: ModelsPageProps): ReactNode {
         }
         all={around.value.listed.filter((each) => each.layer === layer)}
         named={named}
-        none={says.none}
+        none={say(says.none)}
         reason="This model may not exist, or it may have been renamed."
         back={says.back}
       >

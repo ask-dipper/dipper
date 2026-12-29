@@ -82,7 +82,7 @@ it("drafts a custom alert without sending a message or submitting the form", () 
   expect(ask).not.toHaveBeenCalled();
   expect(askAbout).toHaveBeenCalledWith({
     draft:
-      "Help me set a custom alert for orders.count in the sales dataset on reach. Use the current filters and ask me about the condition and schedule before creating it.",
+      "Help me set a custom alert for orders.count (sales) on reach. Use the current filters and ask me about the condition and schedule before creating it.",
   });
   expect(api.previewCheck).not.toHaveBeenCalled();
   expect(api.createAlert).not.toHaveBeenCalled();

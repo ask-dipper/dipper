@@ -106,6 +106,7 @@ function WhenAndWhere({ draft, change }: PartProps) {
 }
 
 export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps): ReactNode {
+  const say = useWording(COMPONENTS);
   const [draft, setDraft] = useState<Draft>({ ...FIRST, measure: start.measures[0]?.name ?? "" });
   const [preview, setPreview] = useState<string>();
   const [made, setMade] = useState<RoutineView>();
@@ -146,7 +147,7 @@ export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps)
       <Condition draft={draft} start={start} change={change} />
       <CustomChat
         variant="outline"
-        draft={`Help me set a custom alert for ${draft.measure} in the ${dataset} dataset on ${app}. Use the current filters and ask me about the condition and schedule before creating it.`}
+        draft={say("customAlert", { measure: draft.measure, dataset, app })}
         onClose={onClose}
         disabled={busy}
       />

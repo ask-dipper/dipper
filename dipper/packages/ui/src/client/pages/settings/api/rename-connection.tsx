@@ -3,6 +3,8 @@ import type { SourceKey } from "@dipper/core/browser";
 import { useId, useState, type ReactNode, type RefObject } from "react";
 import { Input } from "../../../../vendor/shadcn/input.tsx";
 import { ActionDialog } from "../../../components/action-dialog.tsx";
+import { useWording } from "../../../wording/level.tsx";
+import { SETTINGS } from "../../../wording/settings.ts";
 
 interface RenameConnectionProps {
   readonly row: SourceKey;
@@ -13,6 +15,7 @@ interface RenameConnectionProps {
 }
 
 export function RenameConnection(props: RenameConnectionProps): ReactNode {
+  const say = useWording(SETTINGS);
   const { row, onRename, onClose, returnFocusTo } = props;
   const { source_label: source, connection = "", connection_name: before = "" } = row;
   const id = useId();
@@ -21,7 +24,7 @@ export function RenameConnection(props: RenameConnectionProps): ReactNode {
   return (
     <ActionDialog
       title={`Rename ${row.label}`}
-      description={`Everyone sees the name with this ${source} connection’s loads and key. Commands and your warehouse still use ${connection}.`}
+      description={say("renameConnection", { source, connection })}
       submit={{ label: "Save name", busy: "Saving…" }}
       disabled={name === before}
       onSubmit={async () => onRename(name === "" ? null : name)}

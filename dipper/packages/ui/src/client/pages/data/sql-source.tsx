@@ -7,8 +7,11 @@ import type { Load } from "../../data/load.ts";
 import type { ModelSql } from "@dipper/core/browser";
 import { Loaded } from "../../states/loaded.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 function SourceFile({ file, sql }: NonNullable<ModelSql>): ReactNode {
+  const say = useWording(DATA);
   const [status, setStatus] = useState("");
   const lines = sql
     .trimEnd()
@@ -27,15 +30,15 @@ function SourceFile({ file, sql }: NonNullable<ModelSql>): ReactNode {
             setStatus("");
             void copy(sql).then(
               () => {
-                setStatus("SQL copied.");
+                setStatus(say("sqlCopied"));
               },
               () => {
-                setStatus("Couldn’t copy. Select the SQL and copy it manually.");
+                setStatus(say("sqlNotCopied"));
               },
             );
           }}
         >
-          Copy SQL
+          {say("copySql")}
         </Button>
       </div>
       {status !== "" && (
@@ -64,14 +67,13 @@ export function SqlSource({
   readonly source: Load<ModelSql>;
   readonly fromConnectors: boolean;
 }): ReactNode {
+  const say = useWording(DATA);
   return (
-    <Loaded load={source} skeleton={<TableSkeleton />} heading="Couldn’t load the SQL.">
+    <Loaded load={source} skeleton={<TableSkeleton />} heading={say("sqlFailed")}>
       {(found) =>
         found === null ? (
           <p className="py-6 text-label text-fg-2">
-            {fromConnectors
-              ? "Dipper Connectors manages this staging table. Its SQL isn’t in this workspace’s dbt project."
-              : "This model has no SQL file in the workspace’s dbt project."}
+            {fromConnectors ? say("sqlConnectors") : say("sqlNone")}
           </p>
         ) : (
           <SourceFile {...found} />

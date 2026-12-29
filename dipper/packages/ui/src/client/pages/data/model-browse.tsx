@@ -1,6 +1,7 @@
 // One model on the Data page's Models or Staging layer: its heading, which picks another model, where it
 // comes from and goes to, and its columns as dbt or Dipper Connectors describes them, or its first rows.
 // A model with a draft carries the Draft mark, and shows the draft's columns and changes.
+import type { SayOf } from "@dipper/wording";
 import { BrushCleaningIcon, LayersIcon } from "lucide-react";
 import {
   nameInWords,
@@ -31,17 +32,17 @@ import {
 import { SqlSource } from "./sql-source.tsx";
 import { Rows, ViewSwitch, type View } from "./rows-view.tsx";
 import { useReadOnceOpen } from "./use-read-once-open.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 /** The columns, or what stands in for them. */
 function Body({ columns }: { columns: Load<readonly ModelColumn[]> }): ReactNode {
+  const say = useWording(DATA);
   return (
     <Loaded load={columns} skeleton={<TableSkeleton />} heading="Couldn’t load the columns.">
       {(listed) =>
         listed.length === 0 ? (
-          <p className="py-6 text-label text-fg-2">
-            dbt doesn’t describe this model’s columns yet. Describe them in its YAML file and they
-            show here.
-          </p>
+          <p className="py-6 text-label text-fg-2">{say("undescribed")}</p>
         ) : (
           <ColumnsTable columns={listed} />
         )
@@ -51,24 +52,32 @@ function Body({ columns }: { columns: Load<readonly ModelColumn[]> }): ReactNode
 }
 
 /** What the model is, where dbt doesn't say: a cleaned table says which source it comes from. */
-function aboutOf(model: Listed): string | undefined {
+function aboutOf(model: Listed, say: SayOf<typeof DATA>): string | undefined {
   return model.source === undefined
     ? model.description
-    : `${nameInWords(model.source)} data, cleaned up after each load and ready for your models to read.`;
+    : say("cleaned", { source: nameInWords(model.source) });
 }
 
 /** What each layer's picker says, and its icon, which the layers row shows too. */
-const WORDS: Readonly<Record<ModelLayer, PickerWords>> = {
+const WORDS: Readonly<
+  Record<
+    ModelLayer,
+    Omit<PickerWords, "find" | "choose"> & {
+      find: "findModel" | "findStaging";
+      choose: "chooseModel" | "chooseStaging";
+    }
+  >
+> = {
   models: {
     list: "Models",
-    find: "Find a model",
-    choose: "Choose another model",
+    find: "findModel",
+    choose: "chooseModel",
     Icon: LayersIcon,
   },
   staging: {
     list: "Staging tables",
-    find: "Find a staging table",
-    choose: "Choose another staging table",
+    find: "findStaging",
+    choose: "chooseStaging",
     Icon: BrushCleaningIcon,
   },
 };
@@ -153,9 +162,11 @@ function useReads(view: View, { readRows, readSql }: ModelBrowseProps): Reads {
 }
 
 export function ModelBrowse(props: ModelBrowseProps): ReactNode {
+  const say = useWording(DATA);
   const { model, listed, builtFrom, usedBy, columns, draft, drafts, api } = props;
-  const about = aboutOf(model);
-  const words = WORDS[model.layer];
+  const about = aboutOf(model, say);
+  const layer = WORDS[model.layer];
+  const words = { ...layer, find: say(layer.find), choose: say(layer.choose) };
   const validViews: readonly View[] =
     draft === undefined ? ["columns", "rows", "sql"] : ["columns", "changes", "rows", "sql"];
   const [view, setView] = useLineageView<View>("columns", validViews);

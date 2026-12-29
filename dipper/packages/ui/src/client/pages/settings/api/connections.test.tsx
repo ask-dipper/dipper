@@ -57,7 +57,7 @@ it("adds an API with a name of its own and the usual header", async () => {
   await type(/^Other headers/u, "revision: 2026-10-15\n\nX-Region: eu:1 ");
   // Shown before it is saved, so people know where the key goes and what a function calls it.
   expect(screen.getByText(/only to api\.klaviyo\.example\./u)).toBeTruthy();
-  expect(screen.getByText("A function calls it klaviyo-2.")).toBeTruthy();
+  expect(screen.getByText("Dipper calls it klaviyo-2.")).toBeTruthy();
   fireEvent.submit(screen.getByLabelText("Key"));
   expect(await screen.findByText("Klaviyo saved.")).toBeTruthy();
   expect(saved).toEqual([
@@ -127,7 +127,9 @@ it("offers no change to someone who can't save a key for functions", async () =>
   open(list({ canSave: false }));
   expect(await screen.findByText(/Used by workspace\.campaign_results/u)).toBeTruthy();
   await press("Add key");
-  expect(await screen.findByRole("button", { name: /^Loading data/u })).toBeTruthy();
+  expect(
+    await screen.findByRole("button", { name: /^Loading data.*Keeps your copy/u }),
+  ).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Reading/u })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Making changes/u })).toBeNull();
   expect(screen.queryByRole("button", { name: "More for Klaviyo (reading)" })).toBeNull();
