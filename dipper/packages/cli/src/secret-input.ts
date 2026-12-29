@@ -5,6 +5,7 @@
 import { isRecord } from "@dipper/core";
 import {
   AiKeyOwners,
+  CONNECTION_KEY_HINTS,
   McpProvider,
   McpSecretOwners,
   TYPESAFE,
@@ -81,13 +82,18 @@ const askMcpSecret: SecretCommand["ask"] = async ({ server: id }, caller, termin
 
 /** Asks for an outside API's key, and says which host it goes to. */
 const askConnectionKey: SecretCommand["ask"] = async (input, _caller, terminal) => {
-  const { title, url } = input;
+  const { title, url, changes } = input;
   if (typeof url !== "string" || !URL.canParse(url)) {
     throw new CallError("invalid_input", "Give the API's address as url, such as https://….");
   }
-  terminal.show("\nMake a read-only key in the tool, so it couldn't change anything.\n");
+  const forChanges = changes === true;
+  terminal.show(`\n${CONNECTION_KEY_HINTS[forChanges ? "changes" : "reads"]}\n`);
   const key = await askSecret(terminal, `${typeof title === "string" ? title : "API"} key`);
-  await confirmSave(terminal, `The key goes to ${new URL(url).host}.`);
+  const host = new URL(url).host;
+  const notice = forChanges
+    ? `The key goes to ${host}. Functions can make changes with it.`
+    : `The key goes to ${host}.`;
+  await confirmSave(terminal, notice);
   return { ...input, key };
 };
 

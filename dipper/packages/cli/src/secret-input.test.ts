@@ -178,9 +178,27 @@ test("asks for an outside API's key, and says which host it goes to", async () =
   const input = { connection: "crm", title: "CRM", url: "https://api.crm.example/v1" };
   const saved = await type(["connection.save", JSON.stringify(input)], ["made-up-key", "yes"]);
   expect(saved.code).toBe(0);
+  expect(saved.shown).toContain("Make a read-only key in the tool");
   expect(saved.shown).toContain("The key goes to api.crm.example.");
+  expect(saved.shown).not.toContain("make changes");
   expect(saved.shown + saved.out + saved.err).not.toContain("made-up-key");
   expect(host.got.at(-1)?.body).toEqual({ ...input, key: "made-up-key" });
+
+  const changing = { ...input, changes: true };
+  const savedChanges = await type(
+    ["connection.save", JSON.stringify(changing)],
+    ["made-up-write-key", "yes"],
+  );
+  expect(savedChanges.code).toBe(0);
+  expect(savedChanges.shown).toContain("can do only this job");
+  expect(savedChanges.shown).toContain(
+    "The key goes to api.crm.example. Functions can make changes with it.",
+  );
+  expect(savedChanges.shown + savedChanges.out + savedChanges.err).not.toContain(
+    "made-up-write-key",
+  );
+  expect(host.got.at(-1)?.body).toEqual({ ...changing, key: "made-up-write-key" });
+
   const bare = await type(["connection.save", '{"connection":"crm"}'], []);
   expect(bare.err).toContain("Give the API's address as url");
 });

@@ -226,6 +226,7 @@ export {
 export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
 export {
   BEARER,
+  CONNECTION_KEY_HINTS,
   ConnectionChanged,
   ApiAnswer,
   ConnectionKeyForm,

@@ -1,7 +1,7 @@
 // The form that saves a connection, an outside API and its key, or puts a new key in place of a saved one
 // (concept/connections.md#saving-one). The address and the key are saved as one, so a changed
 // address always needs its key again.
-import { BEARER, type ConnectionView } from "@dipper/core/browser";
+import { BEARER, CONNECTION_KEY_HINTS, type ConnectionView } from "@dipper/core/browser";
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Input } from "../../../../vendor/shadcn/input.tsx";
 import type { NewConnection } from "../../../ai-api.ts";
@@ -39,11 +39,6 @@ const ADDING: Readonly<Record<Does, { readonly title: string; readonly descripti
     description:
       "Only developers and admins can run a function that uses it, and people an admin names in chat. Nobody sees it.",
   },
-};
-
-const KEY_HINTS: Readonly<Record<Does, string>> = {
-  reads: "Make a read-only key in the tool, so it couldn’t change anything even outside Dipper.",
-  changes: "Make a key in the tool that can do only this job, and nothing else.",
 };
 
 interface Draft {
@@ -182,7 +177,7 @@ function ConnectionFields({ id, draft, keyInput, set }: ConnectionFieldsProps): 
           set({ url });
         }}
       />
-      <KeyField input={keyInput} url={draft.url} hint={KEY_HINTS[draft.does]} />
+      <KeyField input={keyInput} url={draft.url} hint={CONNECTION_KEY_HINTS[draft.does]} />
       <Field
         label="Header that carries the key"
         value={draft.header}
