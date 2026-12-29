@@ -1,21 +1,17 @@
 // What a function would change in other tools: the changes its run asked for, kept in order, and
 // names for its code and for the list, so a yes counts only for what was shown.
-import { createHash } from "node:crypto";
 import { CommandError } from "../errors.ts";
+import { codeName } from "../functions/code.ts";
 import type { Proposed } from "../functions/schema.ts";
-import { canonical } from "../json.ts";
 import { hasContactMask } from "../privacy/mask.ts";
 import type { ApiRequest } from "./schema.ts";
 import { changeWords } from "./words.ts";
-
-const nameOf = (value: unknown): string =>
-  createHash("sha256").update(canonical(value)).digest("hex").slice(0, 16);
 
 export function proposed(
   requests: readonly ApiRequest[],
   sources: Readonly<Record<string, string>>,
 ): Proposed {
-  return { requests: requests.map(changeWords), code: nameOf(sources), seen: nameOf(requests) };
+  return { requests: requests.map(changeWords), code: codeName(sources), seen: codeName(requests) };
 }
 
 /** Refuses to send what Dipper blanked out: the function saw [email] where a customer's address was. */

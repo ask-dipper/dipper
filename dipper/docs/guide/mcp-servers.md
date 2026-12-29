@@ -202,8 +202,10 @@ Ask Dipper for a function that does the lookup, such as a Slack search for “la
 for a routine that runs it. The same calls run each time and no AI is used, unless you
 ask for a summary too. It can make several calls and use more than one service.
 
-- A developer or an admin publishes the function. Anyone can then run it, and it always
-  uses the sign-in of the person running it, or of the routine’s owner.
+- An editor can keep a function to themselves, and run it by hand or in their own routine.
+  If its code changes, the routine pauses until you allow it again.
+- To share one, ask a developer or an admin to publish it. Anyone can then run it, and it
+  always uses the sign-in of the person running it, or of the routine’s owner.
 - It uses only tools that read and are set to **Always allow**.
 - A routine handed to the workspace can’t use a person’s sign-in this way. One shared
   key works.

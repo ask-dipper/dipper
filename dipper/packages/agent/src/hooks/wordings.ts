@@ -194,6 +194,9 @@ const taskWording = (name: string) => (input: unknown, shown?: WritePreview) => 
       routineAction(task) === undefined
         ? "It changes nothing."
         : "It does exactly this, as you, and doesn’t ask again. Changing what it does asks you first.",
+      given["draft"] === true
+        ? "This runs a draft nobody has published, with your access. If its code changes, the routine pauses until you allow it again."
+        : undefined,
     ]
       .filter(Boolean)
       .join("\n\n"),

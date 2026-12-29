@@ -1,7 +1,7 @@
 // Functions that read through an MCP server (concept/mcp-servers.md#in-a-function): as whoever runs
 // them, with only the tools that run unasked, and never beside a connection. A made-up helpdesk
 // answers, and a stand-in plays the sandbox.
-import { beforeEach, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { Surface } from "../calls/caller.ts";
 import type { Context } from "../command.ts";
 import { sealWith } from "../keychain/seal.ts";
@@ -12,6 +12,11 @@ import { mcpRecords } from "../mcp/records.ts";
 import { liveMcpServers } from "../mcp/service.ts";
 import { runCommand } from "../registry.ts";
 import { returnedFixture } from "../functions/fixtures.ts";
+import { FunctionResult } from "../functions/schema.ts";
+import { RoutineView } from "../routines/schema.ts";
+import { memoryStores } from "../stores.ts";
+import { answer } from "../test/result.ts";
+import { dueRoutines } from "../test/routines.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import { HELPDESK, Helpdesk } from "../test/mcp.ts";
 import { CHAT, outsideApis, said, SCHEDULE } from "../test/outside-apis.ts";
@@ -142,7 +147,7 @@ it("isn't for the web API, Claude or ChatGPT, or a sign-in that only reads", asy
   );
 });
 
-it("is tried as a draft only by someone who may publish it", async () => {
+it("runs as a draft for its author and whoever may publish it, and nobody else", async () => {
   await on.signIn("ana");
   await on.signIn("omar");
   expect(await on.run("ana", "function.draft", { name: NAME, source: TICKETS })).toMatchObject({
@@ -152,8 +157,17 @@ it("is tried as a draft only by someone who may publish it", async () => {
   expect(JSON.stringify(await on.run("omar", "draft.summary", draft))).toContain(
     "with the sign-in of whoever runs it: helpdesk.",
   );
-  expect(said(await on.tickets("ana", CHAT, true))).toContain("only a developer or an admin");
+  expect(said(await on.tickets("ana", CHAT, true))).toBe("It ran.");
   expect(said(await on.tickets("omar", CHAT, true))).toBe("It ran.");
+  const [anas, omars] = on.desk.calls.map(({ token }) => token);
+  expect(anas).not.toBe(omars);
+  // One nobody has published, which li, another editor, can't see.
+  const mine = { name: "workspace.mine", source: TICKETS };
+  await on.run("ana", "function.draft", mine);
+  const theirs = { name: mine.name, draft: true };
+  expect(said(await on.run("li", "function.run", theirs, { surface: CHAT }))).toStartWith(
+    "not_found",
+  );
 });
 
 it("isn't for a routine of the workspace's with a lent sign-in", async () => {
@@ -163,4 +177,87 @@ it("isn't for a routine of the workspace's with a lent sign-in", async () => {
   await runCommand("function.run", { name: NAME }, { ...context, person });
   expect(on.world.told[0]).toContain("the workspace owns");
   expect(on.desk.calls).toEqual([]);
+});
+
+describe("a routine that runs its owner's draft", () => {
+  const MINE = "workspace.mine";
+  const CHANGED = TICKETS.replace("late", "lost");
+  const DAY = 24 * 3_600_000;
+
+  async function drafted() {
+    const { desk, run, signIn } = on;
+    await signIn("ana");
+    const stores = memoryStores((error) => {
+      throw error;
+    });
+    let at = new Date("2026-11-18T13:30:00.000Z").getTime();
+    const more = (surface: Surface = CHAT) => ({ ...stores, surface, now: () => new Date(at) });
+    const save = async (who: string, source: string, version?: number) =>
+      run(who, "function.draft", { name: MINE, source, version }, more());
+    const codeNow = async () => {
+      const input = { name: MINE, draft: true };
+      const { code } = answer(FunctionResult, await run("ana", "function.run", input, more()));
+      desk.calls.length = 0;
+      return code;
+    };
+    const create = async (input: object, surface?: Surface) => {
+      const task = { name: `function:${MINE}`, input: { draft: true, ...input } };
+      const routine = { name: "Late orders", schedule: "0 9 * * *", task };
+      return run("ana", "routine.create", routine, more(surface));
+    };
+    expect(said(await save("ana", TICKETS.trimEnd()))).toBe("It ran.");
+    const nextDay = async (id: string) => {
+      at += DAY;
+      await dueRoutines(on.as("ana", { ...on.more, ...more() }), undefined, async (who) =>
+        Promise.resolve(on.as(who.replace("@acme.com", ""), { ...on.more, ...more(SCHEDULE) })),
+      );
+      return (await stores.routines.get(id))?.state;
+    };
+    return { codeNow, create, more, nextDay, save };
+  }
+
+  it("runs the code they allowed, and pauses once it changes", async () => {
+    const { codeNow, create, nextDay, save } = await drafted();
+    const { id } = answer(RoutineView, await create({ code: await codeNow() }));
+    expect(await nextDay(id)).toBe("active");
+    expect(on.desk.calls).toHaveLength(1);
+    expect(said(await save("ana", CHANGED, 1))).toBe("It ran.");
+    expect(await nextDay(id)).toBe("paused");
+    expect(on.desk.calls).toHaveLength(1);
+  });
+
+  it("pauses when a developer takes the draft over, with none of their code run", async () => {
+    const { codeNow, create, nextDay, save } = await drafted();
+    const { id } = answer(RoutineView, await create({ code: await codeNow() }));
+    expect(said(await save("omar", CHANGED, 1))).toBe("It ran.");
+    expect(await nextDay(id)).toBe("paused");
+    expect(on.desk.calls).toEqual([]);
+  });
+
+  it("goes on when the same code is published", async () => {
+    const { codeNow, create, more, nextDay } = await drafted();
+    const { id } = answer(RoutineView, await create({ code: await codeNow() }));
+    const publish = { kind: "function", name: MINE, version: 1 };
+    expect(said(await on.run("omar", "draft.publish", publish, more()))).toBe("It ran.");
+    expect(await nextDay(id)).toBe("active");
+    expect(on.desk.calls).toHaveLength(1);
+  });
+
+  it("needs the code, as it is now", async () => {
+    const { create } = await drafted();
+    expect(said(await create({}))).toContain("give the code that returns");
+    expect(said(await create({ code: "0123456789abcdef" }))).toContain("was changed since");
+  });
+
+  it("isn't set up from Claude or ChatGPT, for a draft or a published one", async () => {
+    const { codeNow, create, more } = await drafted();
+    const outside: Surface = { name: "mcp", profile: "developer", scope: "write" };
+    const code = await codeNow();
+    expect(said(await create({ code }, outside))).toContain("in Dipper's chat");
+    const task = { name: `function:${NAME}`, input: {} };
+    const routine = { name: "Late orders", schedule: "0 9 * * *", task };
+    expect(said(await on.run("ana", "routine.create", routine, more(outside)))).toContain(
+      "in Dipper's chat",
+    );
+  });
 });

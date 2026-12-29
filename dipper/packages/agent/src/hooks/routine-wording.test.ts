@@ -36,3 +36,11 @@ it("says that one which only reads changes nothing", () => {
   expect(said).toContain("workspace.weekly");
   expect(said).toContain("It changes nothing.");
 });
+
+it("says when it runs a draft, and what happens when that changes", () => {
+  const input = { draft: true, code: "0123456789abcdef" };
+  const task = { name: "function:workspace.weekly", input };
+  const said = effect("routine.create", { name: "Trend", schedule: "0 9 * * 1", task });
+  expect(said).toContain("It changes nothing.");
+  expect(said).toContain("If its code changes, the routine pauses");
+});

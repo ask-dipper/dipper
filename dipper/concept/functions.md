@@ -51,7 +51,7 @@ Every run returns the same shape: a summary in plain words when the function giv
 ## Who writes them
 
 - Any editor drafts a workspace function with `function.draft`, which loads the file in the sandbox before it saves. An editor sees and changes only their own drafts. Developers and admins see them all.
-- `function.run` with `draft: true` runs the drafts the person can see, of the function and of those it uses.
+- `function.run` with `draft: true` runs the drafts the person can see, of the function and of those it uses. It gives the `code` that ran, which [a routine that runs a draft](routines.md#a-routine-without-ai) keeps to.
 - A developer or an admin publishes with `draft.publish`, as for any [versioned draft](edit-lifecycle.md). The functions it uses have to be published first. The question before a publish names what else uses the function and changes with it.
 - `function.remove` refuses while another function or an app uses it, one of its datasets included. It counts the apps the person can't open, and never names them.
 

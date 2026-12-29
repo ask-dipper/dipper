@@ -84,6 +84,8 @@ async function planned(context: Context, { name, source }: FunctionDraft) {
   };
 }
 
+const withEnding = (text: string): string => (text.endsWith("\n") ? text : `${text}\n`);
+
 export const functionDraft = defineCommand({
   name: "function.draft",
   description:
@@ -98,7 +100,9 @@ export const functionDraft = defineCommand({
   orAdmin: true,
   orSupport: true,
   mcp: "developer",
-  run: async ({ version: expected, ...definition }, context) => {
+  run: async ({ version: expected, name, source }, context) => {
+    // As it is once published, so a routine that runs the draft goes on when it is.
+    const definition = { name, source: withEnding(source) };
     const plan = await planned(context, definition);
     const bundle = await bundleOf(context, definition, true);
     const problem = await checkFunction(context, definition.name, bundle);
@@ -109,8 +113,6 @@ export const functionDraft = defineCommand({
     return { result: { ...plan, version } };
   },
 });
-
-const withEnding = (text: string): string => (text.endsWith("\n") ? text : `${text}\n`);
 
 /** Refuses a function that uses one nobody has published, since everyone's runs would fail. */
 async function checkPublishedUses(context: Context, { name, source }: FunctionDraft) {
