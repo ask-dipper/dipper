@@ -19,6 +19,7 @@ import {
   Whoami,
   type Access,
   type Config,
+  type OpenStores,
   type RenderClaims,
   type Session,
   type RenderScope,
@@ -214,14 +215,23 @@ function pickable(access: Access): Session["people"] {
 }
 
 /** The access a page shows for nobody, or for someone access.yaml doesn't list. */
-const NO_ACCESS = { admin: false, role: null, groups: [], admins: [] };
+const NO_ACCESS: Pick<Session, "admin" | "role" | "fluency" | "groups" | "admins"> = {
+  admin: false,
+  role: null,
+  fluency: "plain",
+  groups: [],
+  admins: [],
+};
 
 /** What whoami says, in the shape the page reads: Cube takes groups and scopes as one list. */
-function accessOf(who: Whoami): Pick<Session, "admin" | "support" | "role" | "groups" | "admins"> {
+function accessOf(
+  who: Whoami,
+): Pick<Session, "admin" | "support" | "role" | "fluency" | "groups" | "admins"> {
   return {
     admin: who.admin,
     ...(who.support ? { support: true } : {}),
     role: who.role,
+    fluency: who.fluency,
     groups: policyNamesOf(who),
     admins: who.admins,
   };
@@ -257,6 +267,7 @@ export function sessionOf({
 async function whoamiAs(
   config: Config,
   signIn: SignIn | undefined,
+  stores: OpenStores,
   email: string | undefined,
   via: "picker" | "session" | "render",
 ): Promise<Whoami | undefined> {
@@ -265,7 +276,10 @@ async function whoamiAs(
   }
   const surface = { name: "web", via } as const;
   try {
-    const context = await contextFor(config, email, surface, { accounts: signIn?.accounts });
+    const context = await contextFor(config, email, surface, {
+      accounts: signIn?.accounts,
+      stores,
+    });
     const reply = await runCommand("whoami", {}, context);
     return reply.ok ? Value.Parse(Whoami, reply.result) : undefined;
   } catch (error) {
@@ -280,19 +294,20 @@ async function whoamiAs(
 async function viewerOf(
   config: Config,
   signIn: SignIn | undefined,
+  stores: OpenStores,
   request: Request,
 ): Promise<Pick<SessionFacts, "picked" | "signedIn" | "rendered" | "who">> {
   const render = await renderClaimsOf(config, request);
   if (render !== undefined) {
     const { email } = render;
-    const who = await whoamiAs(config, signIn, email, "render");
+    const who = await whoamiAs(config, signIn, stores, email, "render");
     return { picked: undefined, signedIn: undefined, rendered: email, who };
   }
   const picked = pickerIsOn(config) ? personOf(request) : undefined;
   const signedIn = await signIn?.emailOf(request.headers);
   const who = await (picked === undefined
-    ? whoamiAs(config, signIn, signedIn, "session")
-    : whoamiAs(config, signIn, picked, "picker"));
+    ? whoamiAs(config, signIn, stores, signedIn, "session")
+    : whoamiAs(config, signIn, stores, picked, "picker"));
   return { picked, signedIn, who };
 }
 
@@ -300,7 +315,11 @@ async function viewerOf(
  * Keeps `?as=` in a cookie when the picker works, and tells the page who is viewing (sessionOf),
  * the people the picker offers, and the ways to sign in.
  */
-export function personRoutes(config: Config, signIn: SignIn | undefined): Router {
+export function personRoutes(
+  config: Config,
+  signIn: SignIn | undefined,
+  stores: OpenStores,
+): Router {
   const router = Router();
   const picker = pickerIsOn(config);
   if (picker) {
@@ -317,7 +336,7 @@ export function personRoutes(config: Config, signIn: SignIn | undefined): Router
     });
   }
   router.get("/api/session", async (request, response) => {
-    const viewer = await viewerOf(config, signIn, request);
+    const viewer = await viewerOf(config, signIn, stores, request);
     const access = await readAccessFile(config.repoDir);
     const methods = signIn?.methods ?? [];
     response.json({

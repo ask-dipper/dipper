@@ -11,6 +11,7 @@ const VIEWER: Session = {
   current: "sam@acme.com",
   name: "Sam Rivera",
   role: "viewer",
+  fluency: "plain",
   admin: false,
   picked: false,
   groups: [],

@@ -1,0 +1,13 @@
+{
+  "name": "@dipper/wording",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@db-lyon/j11n": "0.1.0"
+  }
+}

@@ -13,6 +13,7 @@ const DEVELOPER = {
   picked: false,
   admin: true,
   role: "developer",
+  fluency: "plain",
   groups: [],
   admins: [],
   people: [],

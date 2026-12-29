@@ -54,3 +54,6 @@ export const { report: reportChatRefused, useChanges: useChatRefusals } = change
  * it: a run that changed nothing else is no reason for every page to read again.
  */
 export const { report: reportAnswered, useChanges: useAnswers } = changeSignal();
+
+/** The person picked how technical Dipper's words are, in Settings or by asking in chat. */
+export const { report: reportFluencyChanged, useChanges: useFluencyChanges } = changeSignal();

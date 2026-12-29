@@ -16,6 +16,7 @@
     "@dipper/agent": "workspace:*",
     "@dipper/charts": "workspace:*",
     "@dipper/core": "workspace:*",
+    "@dipper/wording": "workspace:*",
     "@fontsource-variable/plus-jakarta-sans": "5.3.0",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@tanstack/react-table": "9.3.1",

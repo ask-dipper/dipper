@@ -200,12 +200,12 @@ export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
 export {
   Whoami,
   type AccountProfile,
-  type Fluency,
   type AccountStore,
   type ConnectionInfo,
   type SignInServices,
   type StoredSession,
 } from "./access/accounts.ts";
+export type { Fluency } from "./access/result.ts";
 export type { Skill } from "./skills/file.ts";
 export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
 export { stepsOf } from "./skills/steps.ts";

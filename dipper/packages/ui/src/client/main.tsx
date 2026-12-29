@@ -32,7 +32,7 @@ export function Root(): ReactNode {
   return (
     <Loaded load={load} skeleton={<Dipping standalone label="Opening Dipper…" />}>
       {(loaded) => (
-        <LiveSession initial={loaded}>
+        <LiveSession initial={loaded} reload={api.session}>
           {(session) => <Page session={session} pathname={pathname} phone={phone} />}
         </LiveSession>
       )}

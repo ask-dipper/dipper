@@ -104,7 +104,7 @@ export const personNameSet = defineCommand({
 export const personFluencySet = defineCommand({
   name: "person.fluency.set",
   description:
-    "Sets how technical Dipper's words are when it chats with you. It changes only the wording, never what you may see or do. whoami says what it is now.",
+    "Sets how technical Dipper's words are with you, in chat and on its pages. It changes only the wording, never what you may see or do. whoami says what it is now.",
   input: FluencyChoice,
   output: FluencyChoice,
   effects: "write",

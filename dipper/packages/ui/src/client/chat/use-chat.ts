@@ -7,6 +7,7 @@ import {
   reportPageOpened,
   reportDraftChanged,
   reportEventsChanged,
+  reportFluencyChanged,
   reportHubChanged,
   reportRoutinesChanged,
   reportWrote,
@@ -71,6 +72,9 @@ function reportChanges(tools: readonly string[]): void {
   }
   if (changed("routine.")) {
     reportRoutinesChanged();
+  }
+  if (changed("person.fluency.")) {
+    reportFluencyChanged();
   }
 }
 

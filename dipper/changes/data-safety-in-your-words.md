@@ -1,0 +1,1 @@
+- **Data & safety** on a custom app now uses words that fit how technical you want Dipper to be, the level you pick under Settings → Profile. Choose **Show technical details** or **Show plain words** there to switch it while it is open. More pages will follow. Upgrade step: none.

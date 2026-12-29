@@ -187,6 +187,7 @@ describe("dispatchBridgeCall", () => {
           picked: false,
           name: "Sam Rivera",
           role: "viewer" as const,
+          fluency: "plain",
           admin: false,
           groups: ["uk"],
           admins: ["maya@acme.com"],
