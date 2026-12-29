@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.9.0
+
 - Shopify discount history no longer pages through redeem codes for
   discounts created after the requested window. This saves API requests
   when loading older days. Upgrade step: none.
