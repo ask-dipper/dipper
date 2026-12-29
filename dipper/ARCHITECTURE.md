@@ -407,6 +407,7 @@ flowchart TB
   ui --> core["@dipper/core"]
   ui --> charts["@dipper/charts"]
   ui --> wording["@dipper/wording"]
+  agent --> wording
   server["@dipper/server"] --> agent
   server --> mcp["@dipper/mcp-server"]
   server --> core
@@ -414,6 +415,7 @@ flowchart TB
   cli["@dipper/cli"] --> core
   cli --> mcp
   mcp --> core
+  mcp --> wording
   agent --> core
   core --> contracts["@dipper/contracts"]
   appkit --> contracts
@@ -423,7 +425,8 @@ flowchart TB
   them into `packages/core/src/apps/` for permissions, persistence, and execution.
 - `packages/app-kit/src/` is what a custom component's code runs with, inside its sandboxed frame.
 - `packages/wording/src/index.ts` leads to the levels of technical language and `wording()`, which
-  holds a screen's texts once for each level.
+  holds a screen's texts once for each level. `src/agents.ts` holds how chat, Claude and ChatGPT
+  write at each level.
 - `packages/charts/src/index.ts` leads to the chart primitives. The web client's page components
   choose the dataset, translate its fields, and pass rows into those primitives.
 - `packages/core/src/loads/run-reader.ts` defines what commands need to know about a run.

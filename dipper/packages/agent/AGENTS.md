@@ -55,8 +55,8 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
   personal-data masking hold. Never give it a way around the registry.
 - Keep each prompt section stable: a section that changes every turn breaks the AI model
   provider's prompt cache. Things that change often, such as the page and the clock, go last.
-- Write what the agent says to people in plain words; `packages/core` holds the shared plain-word
-  rules (`plainWordLines`).
+- Write what the agent says to people in plain words; `packages/wording` holds how it writes at
+  each level (`chatWords`).
 
 ## Tests
 
