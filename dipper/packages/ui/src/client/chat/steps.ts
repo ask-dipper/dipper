@@ -152,6 +152,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "dbt.snapshot.get": ["Read a SQL snapshot", "Reading a SQL snapshot"],
   "dbt.snapshot.edit": ["Changed a SQL snapshot draft", "Changing a SQL snapshot draft"],
   "dbt.snapshot.remove": ["Removed a dbt snapshot", "Removing a dbt snapshot"],
+  "dbt.project.check": ["Requested a project check", "Requesting a project check"],
   "dbt.project.get": ["Read the dbt project's files", "Reading the dbt project's files"],
   "dbt.project.edit": ["Changed the dbt project's draft", "Changing the dbt project's draft"],
   "dbt.seed.edit": ["Edited a seed row in draft", "Editing a seed row in draft"],

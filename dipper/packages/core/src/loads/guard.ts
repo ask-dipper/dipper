@@ -1,6 +1,9 @@
 // What every load command checks first: that Dagster is set up (concept/data-stack.md#loading).
 // Who may change a load is each command's own role: developers.
 import type { Context } from "../command.ts";
+import { hasRole } from "../access/access.ts";
+import { revParseAtRoot } from "../repo/git.ts";
+import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { CommandError, required } from "../errors.ts";
 import type { HistoryTrims } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
@@ -32,14 +35,32 @@ export function trimJobsOf({ trims }: Context): HistoryTrims {
   return required(trims, NO_TRIMS);
 }
 
+/** Only a project staged explicitly for review, never a draft, an arbitrary ref or HEAD. */
+export async function preparedProject(context: Context): Promise<string | undefined> {
+  if (context.dbtChecks === undefined || !hasRole(context.person, "developer")) {
+    return undefined;
+  }
+  const [commit] =
+    (await revParseAtRoot(context.repoDir, [
+      "--verify",
+      "refs/heads/dipper/project-check^{commit}",
+    ])) ?? [];
+  return commit;
+}
+
 /** Read healthy loads and any failed locations in the same Dagster snapshot. */
 export async function loadListing(context: Context): Promise<LoadList> {
   const failedLocations: LocationFailure[] = [];
   const loads = await listedLoads(context, undefined, (failure) => {
     failedLocations.push(failure);
   });
+  const build = loads.find((load) => load.name === DBT_BUILD_JOB);
+  const projectCommit = build === undefined ? undefined : await preparedProject(context);
   return {
-    loads,
+    loads:
+      projectCommit === undefined
+        ? loads
+        : loads.map((load) => (load === build ? { ...load, projectCommit } : load)),
     ...(failedLocations.length ? { failedLocations } : {}),
   };
 }
