@@ -64,6 +64,9 @@ export const CubeDataset = Type.Object(
       }),
     ),
   },
-  strict,
+  {
+    ...strict,
+    description: "Query Cube measures, dimensions, segments, timeDimension, filters, and compare.",
+  },
 );
 export type CubeDataset = Static<typeof CubeDataset>;

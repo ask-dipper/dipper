@@ -1,0 +1,1 @@
+- **Local and hosted CLI help now share one printer and the same compact `command.describe` format.** Hosted `dipper help` now shows full access rules, `--wait`, and examples; `app.edit` help uses `--op`, `--component`, and `--field` everywhere; and the separate `app-edit-help` code and `--dataset`, `--input`, and `--schema` flags are removed. Upgrade step: none.

@@ -2,6 +2,7 @@
 // newer or older Dipper than this CLI is described as it is. It lists what the person may run.
 import type { Arguments } from "../arguments.ts";
 import { readOf, type Caller } from "../caller.ts";
+import { formatCommandHelp, helpSelectors } from "../format-help.ts";
 import { argumentError, CallError, complain, outputEnvelope, type Output } from "../io.ts";
 import { USAGE } from "../usage.ts";
 import { RemoteCommand, RemoteCommands, RemoteGroups } from "@dipper/core/browser";
@@ -32,56 +33,34 @@ async function everything(caller: Caller): Promise<string> {
   return lines.join("\n");
 }
 
-const EFFECT: Readonly<Record<string, string>> = {
-  read: "Reads without changing workspace data.",
-  write: "Writes when run from the CLI. See what it changes above.",
-  external: "Acts outside the workspace.",
-};
-
-function described(command: RemoteCommand): string {
-  const { name, description, guidance, effects, role, input, component } = command;
-  const detail = component ?? input;
-  return [
-    `${name}  (${effects}, ${role})`,
-    description,
-    ...(guidance === undefined ? [] : ["", guidance]),
-    "",
-    `Effect: ${EFFECT[effects] ?? effects}`,
-    `Minimum role: ${role}.`,
-    "",
-    `Usage: dipper ${name} [<JSON> | --input-file <path|->] [--out <path|->] [--json]`,
-    "",
-    component === undefined ? "Input schema:" : "Settings:",
-    JSON.stringify(detail, null, 2),
-  ].join("\n");
-}
-
-/** The parts of app.edit's help that command.describe takes. */
-function selectors({ op, component, input, dataset, schema }: Arguments["values"]) {
-  if (dataset !== undefined || schema !== undefined || input !== undefined) {
-    throw new CallError(
-      "invalid_input",
-      "On another Dipper, app.edit's help takes --op and --component. command.describe gives any op's whole schema.",
-    );
-  }
-  return {
-    ...(op === undefined ? {} : { op }),
-    ...(component === undefined ? {} : { type: component, op: op ?? "component.add" }),
-  };
-}
-
 async function aboutOne(caller: Caller, target: string, values: Arguments["values"]) {
-  const selected = selectors(values);
+  const selected = helpSelectors(values);
   try {
     const input = { name: target, ...selected };
-    return described(await readOf(caller, "command.describe", input, RemoteCommand));
+    return formatCommandHelp(await readOf(caller, "command.describe", input, RemoteCommand));
   } catch (error) {
     // A name with no dot can be a namespace, such as app, or a command, such as discover.
-    if (!(error instanceof CallError) || error.code !== "not_found" || target.includes(".")) {
+    if (
+      !(error instanceof CallError) ||
+      error.code !== "not_found" ||
+      target.includes(".") ||
+      Object.keys(selected).length > 0
+    ) {
       throw error;
     }
     return (await groupLines(caller, target)).join("\n");
   }
+}
+
+function reportRemoteError(error: CallError, target: string | undefined, io: Output): number {
+  if (target === undefined) {
+    io.out(USAGE);
+  }
+  if (io.json) {
+    return outputEnvelope(io, { ok: false, error: { code: error.code, message: error.message } });
+  }
+  complain(io, error);
+  return 1;
 }
 
 /** Prints help from the server's catalog. */
@@ -94,24 +73,20 @@ export async function remoteHelp(
   if (values.all === true && target !== undefined) {
     return argumentError(io, "Use --all without a namespace or command.");
   }
+  if (target === undefined && Object.keys(helpSelectors(values)).length > 0) {
+    return argumentError(io, "Name a command with --op, --component, or --field.");
+  }
   try {
-    if (target !== undefined) {
-      io.out(await aboutOne(caller, target, values));
-    } else {
-      io.out(await (values.all === true ? everything(caller) : index(caller, url)));
-    }
+    const text =
+      target !== undefined
+        ? await aboutOne(caller, target, values)
+        : await (values.all === true ? everything(caller) : index(caller, url));
+    io.out(text);
     return 0;
   } catch (error) {
     if (!(error instanceof CallError)) {
       throw error;
     }
-    if (target === undefined) {
-      io.out(USAGE);
-    }
-    if (io.json) {
-      return outputEnvelope(io, { ok: false, error: { code: error.code, message: error.message } });
-    }
-    complain(io, error);
-    return 1;
+    return reportRemoteError(error, target, io);
   }
 }

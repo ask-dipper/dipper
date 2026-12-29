@@ -1,16 +1,22 @@
 import {
-  appEditHelp,
   COMMAND_GROUPS,
+  CommandError,
   commandGroup,
   commandSummary,
   commandsOn,
-  describeCommand,
-  type AppEditHelpQuery,
+  describeForHelp,
   type HelpTopic,
   type Command,
 } from "@dipper/core";
-import { ASK, commandLine, USAGE } from "./usage.ts";
+import { formatCommandHelp, helpSelectors } from "./format-help.ts";
+import { ASK, USAGE } from "./usage.ts";
 import { HOST_HELP } from "./host.ts";
+
+export interface HelpOptions {
+  readonly op?: string | undefined;
+  readonly component?: string | undefined;
+  readonly field?: string | undefined;
+}
 
 const VALIDATE = "validate: Check a workspace repo's files.";
 
@@ -64,82 +70,20 @@ function heading({ name, effects, role }: Command): string {
   return `${name}  (${effects}, ${role})`;
 }
 
-function permissions({ role, admin, support, orAdmin, orSupport, orWarehouse }: Command): string {
-  return [
-    `Minimum role: ${role}.`,
-    admin === true ? "Admin account required." : undefined,
-    support === true ? "Support account required." : undefined,
-    orAdmin === true ? "Admins can also run it regardless of role." : undefined,
-    orSupport === true ? "Support accounts can also run it regardless of role." : undefined,
-    orWarehouse === true
-      ? "People with the warehouse scope can also run it regardless of role."
-      : undefined,
-  ]
-    .filter((line) => line !== undefined)
-    .join(" ");
-}
-
-function effect({ effects }: Command): string {
-  if (effects === "external") {
-    return "Acts outside the workspace.";
-  }
-  if (effects === "read") {
-    return "Reads without changing workspace data.";
-  }
-  return "Writes when run from the CLI. See what it changes above.";
-}
-
-const WAIT =
-  "It starts a run: with --wait, the CLI waits until the run ends, prints how it ended, and exits with an error unless it succeeded.";
-
-const OUT =
-  "With --out <path>, a file in the result, such as a CSV, PNG, PDF or screenshot, is written to that path, and its path, type and size are printed in its place. --out - writes the file itself to stdout.";
-
-/** The commands whose help mentions --out, which works on any command whose result holds a file. */
-const HOLDS_FILE = new Set(["export.app", "export.dataset", "view.screenshot"]);
-
-const EXPORT_OUT_EXAMPLE =
-  'dipper --as <email> export.app \'{"app":"weekly-sales","format":"png"}\' --out weekly-sales.png';
-
-function usageLines({ name, starts, example }: Command): string[] {
-  const invocation = `dipper --as <email> ${name}`;
-  const usage = [invocation, "[<JSON> | --input-file <path|->]", "[--json]"];
-  const notes: string[] = [];
-  if (starts === "run") {
-    usage.push("[--wait]");
-    notes.push(WAIT);
-  }
-  if (HOLDS_FILE.has(name)) {
-    usage.push("[--out <path|->]");
-    notes.push(OUT);
-  }
-  if (name === "export.app") {
-    notes.push(`Example: ${EXPORT_OUT_EXAMPLE}`);
-  } else if (example !== undefined) {
-    notes.push(`Example: ${commandLine(invocation, example)}`);
-  }
-  return [`Usage: ${usage.join(" ")}`, ...notes];
-}
-
 function commandHelp(
+  all: readonly Command[],
   command: Command,
-  editHelp?: AppEditHelpQuery,
+  options?: HelpOptions,
 ): { text: string } | { error: string } {
-  const { name, description, input } = describeCommand(command);
-  const header = [
-    heading(command),
-    ...(command.summary === undefined ? [] : [command.summary, ""]),
-    description,
-    "",
-    `Effect: ${effect(command)}`,
-    `Access: ${permissions(command)}`,
-    "",
-    ...usageLines(command),
-  ].join("\n");
-  if (name === "app.edit") {
-    return appEditHelp(header, input, editHelp);
+  try {
+    const details = describeForHelp(all, command, helpSelectors(options ?? {}));
+    return { text: formatCommandHelp(details, "dipper --as <email>") };
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return { error: error.message };
+    }
+    throw error;
   }
-  return { text: [header, "", "Input schema:", JSON.stringify(input, null, 2)].join("\n") };
 }
 
 /** A prefix, one missing/extra/wrong character, or an adjacent swap. */
@@ -170,35 +114,45 @@ function scopedIndex(catalog: readonly Command[]): string {
   return `Topics for this person (use dipper help --as <email> <namespace>):\n${topics.join("\n")}`;
 }
 
-function hasEditSelector(query: AppEditHelpQuery = {}): boolean {
-  return Object.values(query).some((value) => value !== undefined && value !== false);
+function hasSelector(options: HelpOptions = {}): boolean {
+  return (options.op ?? options.component ?? options.field) !== undefined;
+}
+
+function localHelp(
+  target: string | undefined,
+  text: string,
+  scoped: readonly Command[] | undefined,
+  options: HelpOptions | undefined,
+): { text: string } | { error: string } {
+  if (hasSelector(options)) {
+    return { error: `${target ?? ""} takes no --op, --component, or --field.` };
+  }
+  return scoped === undefined
+    ? { text }
+    : { error: "Help for ask, validate, host, and feedback-review does not take --as." };
 }
 
 export function help(
   target?: string,
   all = false,
   scoped?: readonly Command[],
-  editHelp?: AppEditHelpQuery,
+  options?: HelpOptions,
 ): { text: string } | { error: string } {
-  if (hasEditSelector(editHelp) && target !== "app.edit") {
-    return {
-      error: "--op, --component, --dataset, --input, and --schema are only for app.edit help.",
-    };
+  if (target === undefined && hasSelector(options)) {
+    return { error: "Name a command with --op, --component, or --field." };
   }
   if (target === undefined && !all) {
     return { text: scoped === undefined ? index() : scopedIndex(scoped) };
   }
   const local = LOCAL.get(target);
   if (local !== undefined) {
-    return scoped === undefined
-      ? { text: local }
-      : { error: "Help for ask, validate, host, and feedback-review does not take --as." };
+    return localHelp(target, local, scoped, options);
   }
   return workspaceHelp(
     target,
     all,
     scoped ?? commandsOn({ name: "cli", via: "process", scope: "write" }),
-    editHelp,
+    options,
   );
 }
 
@@ -206,11 +160,14 @@ function workspaceHelp(
   target: string | undefined,
   all: boolean,
   catalog: readonly Command[],
-  editHelp?: AppEditHelpQuery,
+  options?: HelpOptions,
 ): { text: string } | { error: string } {
   const command = catalog.find(({ name }) => name === target);
   if (command !== undefined) {
-    return commandHelp(command, editHelp);
+    return commandHelp(catalog, command, options);
+  }
+  if (hasSelector(options)) {
+    return { error: "Name a command with --op, --component, or --field." };
   }
   const matching = catalog.filter(({ name }) => all || commandGroup(name) === target);
   if (matching.length > 0) {

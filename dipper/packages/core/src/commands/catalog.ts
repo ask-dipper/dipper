@@ -139,35 +139,70 @@ export function commandSummary({
 function metadata({
   name,
   description,
+  summary,
   guidance,
   effects,
   role,
+  admin,
+  support,
+  orAdmin,
+  orSupport,
+  orWarehouse,
   starts,
-}: Pick<Command, "name" | "description" | "guidance" | "effects" | "role" | "starts">) {
+  example,
+}: Pick<
+  Command,
+  | "name"
+  | "description"
+  | "summary"
+  | "guidance"
+  | "effects"
+  | "role"
+  | "admin"
+  | "support"
+  | "orAdmin"
+  | "orSupport"
+  | "orWarehouse"
+  | "starts"
+  | "example"
+>) {
   return {
     name,
     description,
+    ...(summary === undefined ? {} : { summary }),
     ...(guidance === undefined ? {} : { guidance }),
     effects,
     role,
+    ...(admin === true ? { admin: true } : {}),
+    ...(support === true ? { support: true } : {}),
+    ...(orAdmin === true ? { orAdmin: true } : {}),
+    ...(orSupport === true ? { orSupport: true } : {}),
+    ...(orWarehouse === true ? { orWarehouse: true } : {}),
     ...(starts === undefined ? {} : { starts }),
+    ...(example === undefined ? {} : { example }),
   };
 }
 
-/** The command's details, including its portable input schema. */
-export function describeCommand(command: Command): {
-  name: string;
-  description: string;
-  guidance?: string;
-  effects: Command["effects"];
-  role: Command["role"];
-  starts?: "run";
-  input: ReturnType<typeof draft2020>;
-} {
-  return {
-    ...metadata(command),
-    input: draft2020(command.input),
-  };
+export interface HelpSelector {
+  readonly op?: string | undefined;
+  readonly type?: string | undefined;
+  readonly field?: string | undefined;
+}
+
+/** One command's details for help or command.describe, with optional op/component/field drill-down. */
+export function describeForHelp(
+  all: readonly Command[],
+  command: Command,
+  { op, type, field }: HelpSelector = {},
+): Type.Static<typeof CommandDetails> {
+  // A lookup of a component's fields comes after the command's own, so it doesn't repeat that.
+  return type !== undefined || field !== undefined
+    ? {
+        ...metadata(command),
+        description: commandSummary(command),
+        component: componentHelp(command.name, op, type, field),
+      }
+    : { ...metadata(command), input: shortInput(all, command, op) };
 }
 
 /**
@@ -460,26 +495,14 @@ function describeBatch(all: readonly Command[], names: readonly string[], contex
 
 function describeSingle(
   all: readonly Command[],
-  {
-    name,
-    op,
-    type,
-    field,
-  }: { name: string } & Partial<Record<"op" | "type" | "field", string | undefined>>,
+  { name, op, type, field }: { name: string } & HelpSelector,
   context: Context,
 ) {
   const command = availableCommands(all, context).find((each) => each.name === name);
   if (command === undefined) {
     throw new CommandError("not_found", `There is no command named ${name} that you can run.`);
   }
-  // A lookup of a component's fields comes after the command's own, so it doesn't repeat that.
-  return type !== undefined || field !== undefined
-    ? {
-        ...metadata(command),
-        description: commandSummary(command),
-        component: componentHelp(name, op, type, field),
-      }
-    : { ...metadata(command), input: shortInput(all, command, op) };
+  return describeForHelp(all, command, { op, type, field });
 }
 
 /** command.list and command.describe over the registry's commands. */

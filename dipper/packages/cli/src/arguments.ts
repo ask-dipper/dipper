@@ -12,11 +12,10 @@ const flags = {
     component: { type: "string" },
     confirm: { type: "boolean" },
     conversation: { type: "string" },
-    dataset: { type: "string" },
     days: { type: "string" },
+    field: { type: "string" },
     help: { type: "boolean", short: "h" },
     host: { type: "string" },
-    input: { type: "string" },
     "input-file": { type: "string" },
     json: { type: "boolean" },
     local: { type: "boolean" },
@@ -25,7 +24,6 @@ const flags = {
     out: { type: "string" },
     profile: { type: "string" },
     "read-only": { type: "boolean" },
-    schema: { type: "boolean" },
     version: { type: "boolean" },
     wait: { type: "boolean" },
   },
@@ -41,11 +39,10 @@ const OPTION_KEYS: Readonly<Record<OptionName, true>> = {
   component: true,
   confirm: true,
   conversation: true,
-  dataset: true,
   days: true,
+  field: true,
   help: true,
   host: true,
-  input: true,
   "input-file": true,
   json: true,
   local: true,
@@ -54,7 +51,6 @@ const OPTION_KEYS: Readonly<Record<OptionName, true>> = {
   out: true,
   profile: true,
   "read-only": true,
-  schema: true,
   version: true,
   wait: true,
 };
@@ -67,11 +63,10 @@ export const ALL_OPTIONS: readonly OptionName[] = [
   "component",
   "confirm",
   "conversation",
-  "dataset",
   "days",
+  "field",
   "help",
   "host",
-  "input",
   "input-file",
   "json",
   "local",
@@ -80,7 +75,6 @@ export const ALL_OPTIONS: readonly OptionName[] = [
   "out",
   "profile",
   "read-only",
-  "schema",
   "version",
   "wait",
 ];
@@ -103,18 +97,7 @@ export interface Arguments extends Parsed {
 /** Which options each kind of call accepts. Any option outside its set is refused before sending. */
 export const ACTION_OPTIONS: Readonly<Record<Action, ReadonlySet<OptionName>>> = {
   version: new Set(["version"]),
-  help: new Set([
-    "help",
-    "all",
-    "as",
-    "host",
-    "local",
-    "op",
-    "component",
-    "dataset",
-    "input",
-    "schema",
-  ]),
+  help: new Set(["help", "all", "as", "host", "local", "op", "component", "field"]),
   workspace: new Set(["as", "host", "local", "json", "input-file", "wait", "out", "confirm"]),
   ask: new Set(["as", "host", "local", "json", "conversation", "attach"]),
   mcp: new Set(["as", "host", "local", "profile", "read-only"]),
@@ -157,9 +140,6 @@ export function unsupportedOption(args: Arguments): string | undefined {
     const value = args.values[option];
     if (value === undefined || value === false || allowed.has(option)) {
       continue;
-    }
-    if (option === "input" && args.action === "workspace") {
-      return `${callName(args)} doesn't take --input. Pass the JSON as an argument or use --input-file.`;
     }
     return `${callName(args)} doesn't take --${option}.`;
   }

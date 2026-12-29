@@ -22,7 +22,6 @@ const BOOLEAN_OPTIONS = new Set<OptionName>([
   "json",
   "local",
   "read-only",
-  "schema",
   "version",
   "wait",
 ]);
@@ -70,7 +69,7 @@ describe("CLI option allow-table", () => {
     }
   });
 
-  it("refuses --input on a workspace command before contacting the host, with a clear hint", async () => {
+  it("refuses unknown --input on a workspace command before contacting the host", async () => {
     const host = await startHost({
       "/api/commands/run.history": (_got, response) => {
         json(response, { ok: true, result: [] });
@@ -80,13 +79,12 @@ describe("CLI option allow-table", () => {
 
     const text = await run(["run.history", "--input", '{"source":"shopify"}']);
     expect(text.code).toBe(1);
-    expect(text.err).toContain("run.history doesn't take --input");
-    expect(text.err).toContain("--input-file");
+    expect(text.err).toContain("--input");
     expect(host.got).toHaveLength(0);
 
     const enveloped = await run(["run.history", "--input", '{"source":"shopify"}', "--json"]);
     expect(enveloped.code).toBe(1);
-    const inputHint: unknown = expect.stringContaining("--input-file");
+    const inputHint: unknown = expect.stringContaining("--input");
     expect(printed(enveloped)).toMatchObject({
       ok: false,
       error: {

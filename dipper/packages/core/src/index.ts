@@ -150,7 +150,7 @@ export {
   COMMAND_GROUPS,
   commandGroup,
   commandSummary,
-  describeCommand,
+  describeForHelp,
   shortInput,
   type HelpTopic,
 } from "./commands/catalog.ts";
@@ -262,7 +262,6 @@ export { analysisFixture, chatSandbox, trendSteps, type ScriptStep } from "./fun
 export { dagsterAsk } from "./dagster/client.ts";
 export { REFRESH, startOnlyDagster } from "./dagster/start-only-fake.ts";
 export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
-export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";
 export { firstSentence } from "./listed.ts";
 export { type AttachedFiles } from "./chat/attached-files.ts";
 export { previewCsv } from "./dbt/csv-preview.ts";

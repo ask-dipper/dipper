@@ -13,12 +13,11 @@ import {
   reviewSince,
   reviewText,
   validateRepo,
-  type AppEditHelpQuery,
   type McpProfile,
 } from "@dipper/core";
 import { REVIEW, type Arguments } from "./arguments.ts";
 import { runCall } from "./execute.ts";
-import { help } from "./help.ts";
+import { help, type HelpOptions } from "./help.ts";
 import { argumentError, CallError, complain, reportFailure, type Io, type Output } from "./io.ts";
 import { localCaller, localConfig, openStores, operationsOf } from "./local.ts";
 import { runShared } from "./shared-main.ts";
@@ -29,7 +28,7 @@ async function showHelp(
   target: string | undefined,
   all: boolean,
   email?: string,
-  editHelp?: AppEditHelpQuery,
+  editHelp?: HelpOptions,
 ): Promise<number> {
   let scoped;
   try {
@@ -227,9 +226,7 @@ async function helpFor({ values, positionals }: Arguments, io: Output): Promise<
   return showHelp(io, target, values.all === true, values.as, {
     op: values.op,
     component: values.component,
-    dataset: values.dataset,
-    input: values.input,
-    schema: values.schema,
+    field: values.field,
   });
 }
 
