@@ -96,7 +96,9 @@ Until someone picks, a person who builds has Data engineer and everyone else has
 
 **On Dipper's pages.** A page's text is written ahead for each level, never reworded by AI as it shows, so what it says about safety is always what somebody checked. Each text has at least a plain version, and a level without its own gets the nearest plainer one. A text that says what is safe, what a change does, or who sees it is written out for every level, and each version says the same thing. Plain versions leave out how something works, such as a file path or a command's name, never a risk or a limit. Names and descriptions a person or an app's author wrote stay as they wrote them, and an approval still shows the exact command. An open page takes a new level at once. Where a page has two versions, a button such as **Show technical details** switches that part while it is open and leaves the person's level as it was.
 
-Pages take this up one at a time. So far it is a custom app's [Data & safety](custom-apps.md#runtime-and-security-boundary), and every other page reads the same at each level.
+The names of places, such as Data health and MCP servers, stay the same at every level, so people can point each other to a page and the [docs](../docs/guide/) match what they see.
+
+Pages take this up one at a time. So far it is a custom app's [Data & safety](custom-apps.md#runtime-and-security-boundary) and review, what the chat shows of its work and its cards, notebooks, spreadsheets and driver trees. Every other page reads the same at each level.
 
 ## Asking questions
 

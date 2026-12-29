@@ -21,6 +21,8 @@ import { Link } from "../../navigation/location.tsx";
 import { Delivery, delivery, type Channel } from "./delivery.tsx";
 import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
 import { CustomChat } from "../custom-chat.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { COMPONENTS } from "../../wording/components.ts";
 
 type FormApi = Pick<AlertStartCommands, "previewCheck" | "createAlert">;
 
@@ -197,13 +199,14 @@ interface PartProps {
 
 /** The measure, how it is compared, and the threshold. */
 function Condition({ draft, start, change }: PartProps & { readonly start: CheckStart }) {
+  const say = useWording(COMPONENTS);
   return (
     <div className={LABEL}>
       Tell me when
       <div className="flex flex-wrap items-center gap-2">
         {start.measures.length > 1 ? (
           <Choice
-            label="Measure"
+            label={say("measure")}
             value={draft.measure}
             options={start.measures.map(({ name, title }) => ({ value: name, label: title }))}
             onChange={(measure) => {

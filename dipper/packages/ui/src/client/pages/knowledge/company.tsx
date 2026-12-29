@@ -27,6 +27,7 @@ import {
   type Filters,
   type Known,
 } from "./entries.ts";
+import { useLevel } from "../../wording/level.tsx";
 import { NoteForm } from "./note-form.tsx";
 
 export type CompanyApi = EntriesApi & DetailApi & Pick<Api, "addNote" | "listApps">;
@@ -304,8 +305,12 @@ export function Company({
   const { current: me, admin, role } = session;
   const builder = admin || role === "developer";
   const { now } = clock;
+  const level = useLevel();
   const load = useLoad(
-    useCallback(async () => readKnown(api, { me, builder, now }), [api, me, builder, now]),
+    useCallback(
+      async () => readKnown(api, { me, builder, now, level }),
+      [api, me, builder, now, level],
+    ),
     { again: changes },
   );
   const changed = (): void => {

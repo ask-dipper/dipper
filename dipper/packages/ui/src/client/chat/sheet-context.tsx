@@ -2,6 +2,8 @@
 import { GripHorizontalIcon, Grid2x2Icon } from "lucide-react";
 import { useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { OpenApp } from "../data/open-app.ts";
+import { useWording } from "../wording/level.tsx";
+import { CHAT } from "../wording/chat.ts";
 
 type Book = NonNullable<OpenApp["workbook"]>;
 
@@ -28,14 +30,11 @@ export function SheetContext({ workbook }: { readonly workbook: Book }): ReactNo
 }
 
 export function SheetWelcome(): ReactNode {
+  const say = useWording(CHAT);
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 overflow-auto px-5 pb-5 text-body">
       <p className="font-semibold">What would you like to do?</p>
-      <p className="text-fg-2">
-        Select cells to change an assumption or trace a formula. To add a warehouse tab, describe a
-        metric and a breakdown, like “Monthly order value by channel for the last six complete
-        months.”
-      </p>
+      <p className="text-fg-2">{say("sheetWelcome")}</p>
     </div>
   );
 }

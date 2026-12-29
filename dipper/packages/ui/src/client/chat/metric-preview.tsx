@@ -13,6 +13,8 @@ import { columnLabel, formatCell } from "../data/format.ts";
 import { DraftCard, NoNumbers, Period } from "./draft-card.tsx";
 import { monthOf, MonthTable } from "./month-table.tsx";
 import { More } from "../components/more.tsx";
+import { useWording } from "../wording/level.tsx";
+import { CHAT } from "../wording/chat.ts";
 
 type Table = NonNullable<MetricPreviewResult["total"]>;
 type Row = Table["rows"][number];
@@ -125,6 +127,7 @@ export function MetricPreviewCard({
 }: {
   readonly preview: MetricPreviewResult;
 }): ReactNode {
+  const say = useWording(CHAT);
   const { name, sql, filter } = preview;
   return (
     <DraftCard
@@ -135,7 +138,7 @@ export function MetricPreviewCard({
       warnings={preview.warnings}
       definition={[
         ["Name", name],
-        ...(sql === undefined ? [] : [["SQL", sql] as const]),
+        ...(sql === undefined ? [] : [[say("metricSql"), sql] as const]),
         ...(filter === undefined ? [] : [["Filter", filter] as const]),
       ]}
     >

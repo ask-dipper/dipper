@@ -16,6 +16,8 @@ import { AddStep } from "./add-step.tsx";
 import { StepCard } from "./step-card.tsx";
 import { stepsOf, type Step } from "./steps.ts";
 import { useRuns, type AnalysisEdit, type Runs } from "./use-runs.ts";
+import { useWording } from "../wording/level.tsx";
+import { ANALYSIS } from "../wording/analysis.ts";
 
 type Datasets = Page["datasets"];
 
@@ -108,6 +110,7 @@ function useSend(edit: AnalysisEdit | undefined): SendOp | undefined {
 }
 
 export function StepList(): ReactNode {
+  const say = useWording(ANALYSIS);
   const page = usePage("app");
   const { layout } = page.app;
   const datasets = useLastRows(page.datasets);
@@ -125,7 +128,7 @@ export function StepList(): ReactNode {
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               <p className="text-label text-fg-2">
                 {runs === undefined
-                  ? "This is what the last run returned. Numbers from warehouse tables and Python aren’t checked like your metrics."
+                  ? say("unchecked")
                   : "Steps run only when you run them. Once you publish, others see what your last run returned, without the code, and only the columns you pick."}
               </p>
               <Problem text={stopped} />

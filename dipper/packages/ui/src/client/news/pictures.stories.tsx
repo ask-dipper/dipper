@@ -285,7 +285,7 @@ export const TryACubeChangeInADashboard: Story = {
     <NewsStage
       ring={(root) =>
         [...root.querySelectorAll("p, div, span")].findLast((each) =>
-          each.textContent.startsWith("Previewing cube drafts"),
+          each.textContent.startsWith("This preview uses changes to"),
         )
       }
     >

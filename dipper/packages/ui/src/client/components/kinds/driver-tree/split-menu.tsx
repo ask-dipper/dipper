@@ -5,6 +5,8 @@ import { useState, type ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../vendor/shadcn/popover.tsx";
 import type { Load } from "../../../data/load.ts";
+import { useWording } from "../../../wording/level.tsx";
+import { COMPONENTS } from "../../../wording/components.ts";
 
 export interface SplitControl {
   readonly active?: DriverNodeSplitSpec | undefined;
@@ -24,6 +26,7 @@ function DimensionSearch({
   readonly query: string;
   readonly onChange: (value: string) => void;
 }): ReactNode {
+  const say = useWording(COMPONENTS);
   return (
     <div className="mb-1.5 flex items-center gap-1.5 rounded-chip border border-border bg-background px-2 py-1">
       <SearchIcon className="size-3.5 shrink-0 text-fg-3" aria-hidden="true" />
@@ -33,7 +36,7 @@ function DimensionSearch({
         onChange={(event) => {
           onChange(event.target.value);
         }}
-        placeholder="Filter dimensions…"
+        placeholder={say("findSplit")}
         className="w-full bg-transparent text-caption text-foreground outline-none placeholder:text-fg-3"
       />
     </div>
@@ -51,6 +54,7 @@ function DimensionsList({
   readonly query: string;
   readonly onPick: (dim: SplitDimension) => void;
 }): ReactNode {
+  const say = useWording(COMPONENTS);
   const needle = query.trim().toLowerCase();
   const visible =
     needle === ""
@@ -64,9 +68,7 @@ function DimensionsList({
   if (visible.length === 0) {
     return (
       <p className="px-2 py-2 text-caption text-fg-3">
-        {dimensions.length === 0
-          ? "No dimensions available to split this metric."
-          : "No matching dimensions."}
+        {dimensions.length === 0 ? say("noSplits") : say("noMatchingSplits")}
       </p>
     );
   }
@@ -200,6 +202,7 @@ export function SplitNodeMenu({
   readonly isSelected: boolean;
   readonly control: SplitControl;
 }): ReactNode {
+  const say = useWording(COMPONENTS);
   const [open, setOpen] = useState(false);
   const { active } = control;
 
@@ -217,8 +220,8 @@ export function SplitNodeMenu({
           type="button"
           data-node-interactive="true"
           data-export-hidden="true"
-          aria-label={`Split ${title} by dimension`}
-          title={active === undefined ? "Split by dimension" : `Split by ${active.dimensionTitle}`}
+          aria-label={say("splitNode", { title })}
+          title={active === undefined ? say("splitBy") : `Split by ${active.dimensionTitle}`}
           className={triggerClass(active !== undefined, isSelected || open)}
         >
           <GitBranchIcon className="size-3.5" aria-hidden="true" />
@@ -231,7 +234,7 @@ export function SplitNodeMenu({
         sideOffset={6}
         className="w-64 p-2"
       >
-        <p className="px-2 pb-1 text-caption font-medium text-fg-3">Split by dimension</p>
+        <p className="px-2 pb-1 text-caption font-medium text-fg-3">{say("splitBy")}</p>
         <PopoverBody
           control={control}
           onPick={(dim) => {

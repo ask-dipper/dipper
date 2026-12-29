@@ -5,16 +5,16 @@ import { api, ApiError } from "../api.ts";
 import { counted } from "../data/format.ts";
 import { useLoad } from "../data/load.ts";
 import { Problem } from "../states/problem.tsx";
+import { useWording } from "../wording/level.tsx";
+import { CHAT } from "../wording/chat.ts";
 
 function Sample({ preview }: { readonly preview: WarehousePreview }) {
+  const say = useWording(CHAT);
   return (
-    <section
-      aria-label="Proposed warehouse data"
-      className="flex min-w-0 flex-col gap-2 text-caption"
-    >
+    <section aria-label={say("proposedData")} className="flex min-w-0 flex-col gap-2 text-caption">
       <p className="wrap-anywhere whitespace-pre-line text-fg-2">{preview.summary}</p>
       <div className="max-h-44 overflow-auto rounded-control border">
-        <table className="w-full whitespace-nowrap tabular-nums" aria-label="Warehouse preview">
+        <table className="w-full whitespace-nowrap tabular-nums" aria-label={say("dataPreview")}>
           <thead className="sticky top-0 bg-muted">
             <tr>
               {preview.columns.map((name, c) => (
@@ -51,6 +51,7 @@ export function useWarehousePreview(requests: Question["warehouse"]): {
   blocked: boolean;
   card: ReactNode;
 } {
+  const say = useWording(CHAT);
   const fetch = useMemo(
     () =>
       requests
@@ -81,7 +82,7 @@ export function useWarehousePreview(requests: Question["warehouse"]): {
       blocked: true,
       card: (
         <p role="status" className="text-body text-fg-2">
-          Checking warehouse data…
+          {say("checkingData")}
         </p>
       ),
     };

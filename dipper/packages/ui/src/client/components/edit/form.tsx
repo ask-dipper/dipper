@@ -18,6 +18,8 @@ import { ScatterLines } from "./scatter-lines.tsx";
 import { SectionNames } from "./section-names.tsx";
 import { SeriesStyles, takesStyles } from "./series-styles.tsx";
 import { MENU_BOX, OwnTitle } from "./title-box.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { COMPONENTS } from "../../wording/components.ts";
 
 /** A part of the menu, such as the title, under a small heading. */
 function MenuSection({ title, children }: { title: string; children: ReactNode }): ReactNode {
@@ -114,6 +116,7 @@ function LinesForm({ component, fields, result, edit }: LinesFormProps): ReactNo
 }
 
 export function ComponentForm({ component, shown, scaleEnds, edit }: FormProps): ReactNode {
+  const say = useWording(COMPONENTS);
   const { id } = component;
   const dataset = "dataset" in component ? (component.dataset ?? "") : "";
   const result = loadedValue(useDataset(dataset));
@@ -135,7 +138,7 @@ export function ComponentForm({ component, shown, scaleEnds, edit }: FormProps):
 
       <KindForm component={component} result={result} edit={edit} />
       {fields.length === 0 ? null : (
-        <MenuSection title={fieldsTitle(component)}>
+        <MenuSection title={fieldsTitle(component, say)}>
           <FieldList component={component} fields={fields} result={result} edit={edit} />
         </MenuSection>
       )}

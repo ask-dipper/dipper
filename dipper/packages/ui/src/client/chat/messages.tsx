@@ -28,6 +28,7 @@ import { AnswerPlaceProvider, ComponentPointer } from "./point.tsx";
 import type { Step } from "./rows.ts";
 import { skillRun, skillTitle } from "./skills.ts";
 import { activityLines } from "./steps.ts";
+import { useLevel } from "../wording/level.tsx";
 import { BarChip, NodeChip } from "./selection-chip.tsx";
 import { FileChip } from "./attachments.tsx";
 import type {
@@ -460,6 +461,7 @@ export function ActivityLine({
   contexts = [],
 }: ActivityProps): ReactNode {
   const [open, setOpen] = useState(false);
+  const level = useLevel();
   const unasked = steps.flatMap((step) => (step.unasked === undefined ? [] : [step.unasked]));
   return (
     <div
@@ -485,7 +487,7 @@ export function ActivityLine({
       {open ? (
         <>
           <ul className="ml-5 flex min-w-0 flex-col gap-0.5 text-caption wrap-anywhere text-fg-2">
-            {activityLines(steps).map((text) => (
+            {activityLines(steps, level).map((text) => (
               <li key={text}>{text}</li>
             ))}
             {unasked.map((text) => (

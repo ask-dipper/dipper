@@ -6,6 +6,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/pop
 import { useEdit, type SendOp } from "../data/app-edit.ts";
 import { useLoad } from "../data/load.ts";
 import { usePage } from "../page.ts";
+import { useWording } from "../wording/level.tsx";
+import { COMPONENTS } from "../wording/components.ts";
 
 export function AddSegments(): ReactNode {
   const { app, api } = usePage();
@@ -53,6 +55,7 @@ interface Props {
   close: () => void;
 }
 function Choices({ app, load, edit, close }: Props) {
+  const say = useWording(COMPONENTS);
   const result = useLoad(load);
   if (result.state !== "loaded") {
     return <p>{result.state === "failed" ? result.message : "Loading…"}</p>;
@@ -64,7 +67,7 @@ function Choices({ app, load, edit, close }: Props) {
     ),
   );
   if (cubes.length === 0) {
-    return <p>No segments are available for this app’s datasets.</p>;
+    return <p>{say("noSegments")}</p>;
   }
   return cubes.map((cube, index) => (
     <div key={cube.name}>

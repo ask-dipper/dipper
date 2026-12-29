@@ -9,6 +9,7 @@ import type {
   Term,
 } from "@dipper/core/browser";
 import { daysBetween, todayIn } from "@dipper/core/browser";
+import type { Level } from "@dipper/wording";
 import {
   BookOpenIcon,
   CalendarIcon,
@@ -164,10 +165,10 @@ async function instructionEntry(
       ];
 }
 
-const changeEntry = (raw: Change, me: string | null): Entry => ({
+const changeEntry = (raw: Change, me: string | null, level: Level): Entry => ({
   kind: "change",
   key: `change:${raw.operation}`,
-  text: doneText(raw.command),
+  text: doneText(raw.command, level),
   about: raw.outcome === "done" ? "Done" : "Didn’t finish",
   by: writerOf(raw.person, me),
   at: raw.at,
@@ -192,7 +193,13 @@ export async function readKnown(
     me,
     builder,
     now,
-  }: { readonly me: string | null; readonly builder: boolean; readonly now: Date },
+    level,
+  }: {
+    readonly me: string | null;
+    readonly builder: boolean;
+    readonly now: Date;
+    readonly level: Level;
+  },
 ): Promise<Known> {
   const [notes, drafts, terms, events, skills, apps, brand, changes] = await Promise.all([
     settle(api.listNotes("published")),
@@ -217,7 +224,7 @@ export async function readKnown(
     ...instructions.flat(),
     ...events.map((event) => eventEntry(event, me, now)),
     ...terms.map(wordEntry),
-    ...(changes ?? []).map((change) => changeEntry(change, me)),
+    ...(changes ?? []).map((change) => changeEntry(change, me, level)),
   ];
   const brandEntry: Entry[] =
     brandText === ""

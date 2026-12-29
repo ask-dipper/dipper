@@ -23,6 +23,8 @@ import { dataOf, inputsOf, resultsOf, sentNow, type Sent } from "./sent.ts";
 import { checkedInput, useBurst } from "./set-input.ts";
 import { useKept } from "../../../data/use-kept.ts";
 import { useNear } from "./use-near.ts";
+import { useWording } from "../../../wording/level.tsx";
+import { CUSTOM_APP } from "../../../wording/custom-app.ts";
 
 /** How long the code may take to draw data it has been given, while the page shows. */
 const DRAW_LIMIT_MS = 20_000;
@@ -66,13 +68,10 @@ function useBundle(
 
 interface Failure {
   readonly message: string;
-  readonly heading: string;
+  readonly heading: "componentBuild" | "componentRuntime";
   /** The page holds an older version of the app than its code is for. */
   readonly moved?: boolean;
 }
-
-const RUNTIME = "This component ran into a problem.";
-const BUILD = "This component didn’t build.";
 
 /** The error on the card. An editor can send it to Dipper to fix. */
 function CodeError({
@@ -86,6 +85,7 @@ function CodeError({
   readonly failure: Failure;
   readonly onRetry: () => void;
 }): ReactNode {
+  const say = useWording(CUSTOM_APP);
   const { canEdit } = usePage();
   const ask = usePageChat()?.ask;
   return (
@@ -96,7 +96,7 @@ function CodeError({
       className="flex h-full flex-col items-center justify-center-safe gap-2 overflow-auto"
     >
       <div>
-        <TileError heading={heading} message={message} onRetry={onRetry} />
+        <TileError heading={say(heading)} message={message} onRetry={onRetry} />
       </div>
       {canEdit !== true || ask === undefined ? null : (
         <Button
@@ -192,9 +192,13 @@ function useSent(component: CustomComponent, bundle: Load<ComponentBundle>, held
 
 function codeFailure(bundle: Load<ComponentBundle>, { error }: Ran): Failure | undefined {
   if (bundle.state === "failed") {
-    return { message: bundle.message, heading: BUILD, moved: bundle.code === "conflict" };
+    return {
+      message: bundle.message,
+      heading: "componentBuild",
+      moved: bundle.code === "conflict",
+    };
   }
-  return error === undefined ? undefined : { message: error, heading: RUNTIME };
+  return error === undefined ? undefined : { message: error, heading: "componentRuntime" };
 }
 
 /** The app was published again since the page opened, with other data for this card. */

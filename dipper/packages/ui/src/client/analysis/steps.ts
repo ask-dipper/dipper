@@ -10,6 +10,8 @@ import {
   type Component,
   type Dataset,
 } from "@dipper/core/browser";
+import type { SayOf } from "@dipper/wording";
+import type { ANALYSIS } from "../wording/analysis.ts";
 
 /** Text on its own, or a dataset with what shows its rows. */
 export type Step =
@@ -135,16 +137,9 @@ export function withEveryStep(app: App): App {
   };
 }
 
-const KINDS: Readonly<Record<NonNullable<Dataset["source"]>, string>> = {
-  cube: "Metrics",
-  warehouse: "SQL on warehouse tables",
-  derived: "SQL on the steps above",
-  python: "Python",
-  function: "Function",
-};
-
 /** What a step is, in the words of its card. */
-export const kindOf = ({ source }: Pick<Dataset, "source">): string => KINDS[source ?? "cube"];
+export const kindOf = ({ source }: Pick<Dataset, "source">, say: SayOf<typeof ANALYSIS>): string =>
+  say(source ?? "cube");
 
 /** What a step runs, as its card shows it, and whether that is SQL. */
 export function codeOf(dataset: Dataset): { readonly text: string; readonly sql: boolean } {
@@ -158,19 +153,16 @@ export function codeOf(dataset: Dataset): { readonly text: string; readonly sql:
 }
 
 /** What the agent can make of a step, for other work to rely on, and how the person asks for it. */
-export function reuseOf({
-  name,
-  dataset,
-}: {
-  readonly name: string;
-  readonly dataset: Dataset;
-}): { readonly label: string; readonly request: string } | undefined {
+export function reuseOf(
+  { name, dataset }: { readonly name: string; readonly dataset: Dataset },
+  say: SayOf<typeof ANALYSIS>,
+): { readonly label: string; readonly request: string } | undefined {
   // Metrics and saved functions are already what the others become.
   if (!isDerived(dataset) || dataset.source === "function") {
     return undefined;
   }
   return dataset.source === "python"
-    ? { label: "Save as a function", request: `Save the step ${name} as a function.` }
+    ? { label: say("saveFunction"), request: `Save the step ${name} as a function.` }
     : { label: "Make a metric", request: `Make the step ${name} a metric.` };
 }
 

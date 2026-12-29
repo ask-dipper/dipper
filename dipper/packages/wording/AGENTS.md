@@ -24,6 +24,8 @@ out, and `wording()`, which holds a text once for each level. The repo's
   `data` or `engineer` only where it says something different.
 - Mark a text `critical` when it says what is safe, what a change does, or who sees it. Every level
   must then be written out, and each must say the same thing.
+- Keep the names of places, such as Data health, the same at every level. People point each other to
+  them, and the docs use them.
 - A plain text may leave out how something works, never a risk or a limit.
 
 This package runs in the browser and imports no other Dipper package, so any surface can use it.

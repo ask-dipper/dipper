@@ -9,9 +9,12 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 const LevelContext = createContext<Level>("plain");
 export const LevelProvider = LevelContext.Provider;
 
+/** The level the page is read at, for words worked out outside a component. */
+export const useLevel = (): Level => useContext(LevelContext);
+
 /** Says a screen's texts at the level the page is read at. */
 export function useWording<M>(texts: Wording<M>): Say<M> {
-  const voice = texts.at(useContext(LevelContext));
+  const voice = texts.at(useLevel());
   return (name, ...values) => voice.t(name, ...values);
 }
 

@@ -6,6 +6,8 @@ import { More } from "../components/more.tsx";
 import { DataTable } from "../components/data-table.tsx";
 import { counted, formatCount, formatNumber } from "../data/format.ts";
 import type { Script } from "@dipper/agent/browser";
+import { useWording } from "../wording/level.tsx";
+import { CHAT } from "../wording/chat.ts";
 
 /** How long the run took, in seconds, and what it called. */
 function ranLine({ calls, ms }: Script["result"]): string {
@@ -29,6 +31,7 @@ function Code({ label, text }: { readonly label: string; readonly text: string }
 }
 
 export function ScriptCard({ script }: { readonly script: Script }): ReactNode {
+  const say = useWording(CHAT);
   const { result } = script;
   const table = result.table;
   const dataset: DatasetResult | undefined =
@@ -47,7 +50,7 @@ export function ScriptCard({ script }: { readonly script: Script }): ReactNode {
     >
       <p className="flex flex-wrap items-center gap-2 text-caption">
         <span className="rounded-chip bg-sunken px-2 py-1 font-medium">{CUSTOM_CALCULATION}</span>
-        <span className="text-fg-2">Worked out by a script</span>
+        <span className="text-fg-2">{say("byScript")}</span>
       </p>
       {result.ai === true ? <p className="text-label text-pretty text-fg-2">{AI_NOTE}</p> : null}
       {result.answer === undefined ? null : (
@@ -58,9 +61,9 @@ export function ScriptCard({ script }: { readonly script: Script }): ReactNode {
           <DataTable result={dataset} />
         </div>
       )}
-      <More label="The script">
+      <More label={say("script")}>
         <div className="flex min-w-0 flex-col gap-2">
-          <Code label="Python" text={script.code} />
+          <Code label={say("scriptLanguage")} text={script.code} />
           {result.printed === "" ? null : <Code label="What it printed" text={result.printed} />}
           <p className="text-caption text-fg-2">{ranLine(result)}</p>
         </div>

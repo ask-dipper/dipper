@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import type { App, Component, Dataset } from "@dipper/core/browser";
 import { codeOf, reuseOf, stepsOf, withEveryStep } from "./steps.ts";
+import type { SayOf } from "@dipper/wording";
+import { ANALYSIS } from "../wording/analysis.ts";
 
 const RAW = { source: "warehouse", sql: "select 1 as n" } as const;
 const over = (name: string) =>
@@ -96,7 +98,9 @@ describe("codeOf", () => {
 
 describe("reuseOf", () => {
   it("offers a metric for SQL, a function for Python, and nothing for what is already one", () => {
-    const label = (dataset: Dataset) => reuseOf({ name: "a", dataset })?.label;
+    const voice = ANALYSIS.at("technical");
+    const say: SayOf<typeof ANALYSIS> = (name, ...values) => voice.t(name, ...values);
+    const label = (dataset: Dataset) => reuseOf({ name: "a", dataset }, say)?.label;
     expect(label({ source: "warehouse", sql: "select 1" })).toBe("Make a metric");
     expect(label({ source: "derived", sql: "select 1" })).toBe("Make a metric");
     const tables = { rows: "orders" };

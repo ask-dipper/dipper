@@ -11,6 +11,8 @@ import { usePage } from "../page.ts";
 import { addStep, addText, readsAt, showNext, STARTERS, type Spot } from "./step-edits.ts";
 import { kindOf } from "./steps.ts";
 import type { AnalysisEdit } from "./use-runs.ts";
+import { useWording } from "../wording/level.tsx";
+import { ANALYSIS } from "../wording/analysis.ts";
 
 function freeName(taken: ReadonlySet<string>): string {
   let count = taken.size + 1;
@@ -34,12 +36,31 @@ interface AddProps {
   readonly send: SendOp;
 }
 
-function Choices({
-  spot,
-  edit,
-  send,
-  close,
-}: AddProps & { readonly close: () => void }): ReactNode {
+type ChoiceProps = AddProps & { readonly close: () => void };
+
+function AddText({ spot, edit, send, close }: ChoiceProps): ReactNode {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="justify-start"
+      onClick={() => {
+        const shown = showNext(spot);
+        close();
+        if (shown !== undefined) {
+          void edit(shown);
+        }
+        // It waits for the edit before it, and takes the row above what that added.
+        void send(addText(spot));
+      }}
+    >
+      Text
+    </Button>
+  );
+}
+
+function Choices({ spot, edit, send, close }: ChoiceProps): ReactNode {
+  const say = useWording(ANALYSIS);
   const { datasets = {} } = usePage().app;
   const taken = new Set(Object.keys(datasets));
   const [name, setName] = useState(() => freeName(taken));
@@ -72,25 +93,10 @@ function Choices({
               void edit(addStep(name, kind, spot, datasets));
             }}
           >
-            {kindOf({ source: kind })}
+            {kindOf({ source: kind }, say)}
           </Button>
         ))}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="justify-start"
-          onClick={() => {
-            const shown = showNext(spot);
-            close();
-            if (shown !== undefined) {
-              void edit(shown);
-            }
-            // It waits for the edit before it, and takes the row above what that added.
-            void send(addText(spot));
-          }}
-        >
-          Text
-        </Button>
+        <AddText {...{ spot, edit, send, close }} />
       </div>
     </>
   );

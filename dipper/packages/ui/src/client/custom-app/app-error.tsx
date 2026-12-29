@@ -8,6 +8,8 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 import { Bird } from "../brand/bird.tsx";
 import { useCopy } from "../components/copy.ts";
 import { usePageChat } from "../page-chat.ts";
+import { useWording } from "../wording/level.tsx";
+import { CUSTOM_APP } from "../wording/custom-app.ts";
 
 /** Where the app failed: while Dipper built it, or while it ran in the frame. */
 type AppErrorKind = "build" | "runtime";
@@ -21,11 +23,6 @@ export interface AppErrorProps {
   /** Builds or loads the app again. Without it there is no button for that. */
   readonly onRetry?: (() => void) | undefined;
 }
-
-const HEADING: Record<AppErrorKind, string> = {
-  build: "This app didn’t build",
-  runtime: "This app ran into a problem",
-};
 
 const WHAT_HAPPENED: Record<AppErrorKind, string> = {
   build: "didn’t build",
@@ -63,6 +60,7 @@ function CopyError({ text, primary }: { readonly text: string; readonly primary:
 }
 
 export function AppError(props: AppErrorProps): ReactNode {
+  const say = useWording(CUSTOM_APP);
   const { kind, message, onRetry } = props;
   const ask = usePageChat()?.ask;
   return (
@@ -74,7 +72,9 @@ export function AppError(props: AppErrorProps): ReactNode {
       <div className="flex w-full max-w-[480px] flex-col items-center gap-4 rounded-card bg-card px-6 pt-7 pb-6 text-center shadow-card">
         <Bird size={48} blinks />
         <div className="flex flex-col gap-1">
-          <h2 className="text-lead font-semibold tracking-tight">{HEADING[kind]}</h2>
+          <h2 className="text-lead font-semibold tracking-tight">
+            {kind === "build" ? say("appBuild") : "This app ran into a problem"}
+          </h2>
           <p className="text-label text-fg-2">
             {ask === undefined
               ? "Copy the error to share it with whoever looks after this app."

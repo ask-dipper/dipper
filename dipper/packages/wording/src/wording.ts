@@ -24,6 +24,9 @@ export type Wording<M> = Register<Levels, never, NoTerms, M>;
 /** Says one text, by name, at the level it was read at. */
 export type Say<M> = Voice<Levels, never, NoTerms, M>["t"];
 
+/** `Say` for a screen's texts, for a function a component hands its `say` to. */
+export type SayOf<W> = W extends Wording<infer M> ? Say<M> : never;
+
 /** Holds a screen's texts. Each needs `plain`, and a level without its own gets the next plainer. */
 export function wording<const M extends Texts>(messages: M): Wording<M> {
   return createRegister(

@@ -11,6 +11,8 @@ import { KeyEntry, KeyFields, type SetKey } from "../components/key-entry.tsx";
 import { dayOf } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import type { ChatApi } from "./chat-api.ts";
+import { useWording } from "../wording/level.tsx";
+import { CHAT } from "../wording/chat.ts";
 
 /** Who set the key and on which day in the client's time zone, or that none is set. */
 function statusText(key: KeyStatus, timezone: string): string {
@@ -119,21 +121,17 @@ export function KeyFormCard({ form, setKey, onSay }: KeyFormCardProps): ReactNod
 
 /** Where the key goes and what it can do there, for the person to check before they enter it. */
 function ConnectionDetails({ form }: { readonly form: ConnectionKeyForm }): ReactNode {
+  const say = useWording(CHAT);
   const { url, header, headers = {}, reads, changes, replaces } = form;
   const rows: readonly (readonly [string, string])[] = [
     ["Address", url],
     ...(replaces === undefined || replaces === url ? [] : [["Instead of", replaces] as const]),
-    [
-      "Dipper can",
-      changes
-        ? "Read, and make changes from a function a developer or an admin runs"
-        : "Only read. It refuses any change",
-    ],
-    ["Sent as", header],
+    ["Dipper can", changes ? say("mayChange") : "Only read. It refuses any change"],
+    [say("sentAs"), header],
     ...Object.entries(headers).map(
       ([name, value]) => ["Always with", `${name}: ${value}`] as const,
     ),
-    ...(reads.length === 0 ? [] : [["A POST reads at", reads.join(", ")] as const]),
+    ...(reads.length === 0 ? [] : [[say("postReads"), reads.join(", ")] as const]),
   ];
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-label">
