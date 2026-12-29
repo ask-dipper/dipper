@@ -60,6 +60,7 @@ describe("AUTO_ALLOW_POLICY", () => {
       "dbt.seed.remove",
       "dbt.snapshot.remove",
       "dbt.cleanup",
+      "dbt.project.check",
       "feedback.file",
     ]) {
       expect(mayAutoAllow(named(name), {})).toBe(false);

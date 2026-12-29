@@ -152,6 +152,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "dbt.draft",
   "dbt.edit",
   "dbt.get",
+  "dbt.project.check",
   "dbt.project.edit",
   "dbt.project.get",
   "dbt.remove",

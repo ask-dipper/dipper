@@ -315,6 +315,10 @@ function healthCommands(run: Run) {
     listLoads: async (signal?: AbortSignal): Promise<LoadList> =>
       run("load.list", {}, LoadList, signal),
     ...scheduleCommands(run),
+    /** Checks the prepared project in scratch schemas, without publishing it. */
+    checkProject: async (commit: string): Promise<void> => {
+      await run("dbt.project.check", { commit }, LoadStarted);
+    },
     /** Starts one run of a load, for developers. */
     startLoad: async (load: string, schedule?: string): Promise<void> => {
       await run("load.start", { load, schedule }, LoadStarted);

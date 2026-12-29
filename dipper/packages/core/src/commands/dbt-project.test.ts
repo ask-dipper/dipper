@@ -1,11 +1,13 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { expect, test } from "bun:test";
+import { expect, test, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import type { DbtCheck, DbtChecks } from "../loads/dbt-checks.ts";
 import type { ErrorCode } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
+import { scratchCommit } from "../repo/scratch.ts";
+import { setUp } from "../test/sources.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn } from "../test/metric-repo.ts";
 import { clientRepo, logOf } from "../test/client-repo.ts";
@@ -332,6 +334,61 @@ test("A draft doesn't publish over a file that changed on main, and only develop
   );
   const viewer = { ...context, person: authorIn(fake, "sam@acme.com", repoDir).person };
   expect(await edit(viewer, macro)).toMatchObject(refusal("developer", "forbidden"));
+});
+
+test("Only a developer can check the prepared project, pinned to the commit they saw.", async () => {
+  const { repoDir, loads, context } = await setUp();
+  const build = {
+    name: "dbt_build",
+    title: "Build models",
+    location: "dbt",
+    schedules: [],
+    settings: [],
+  };
+  loads.list.mockReset().mockResolvedValue([build]);
+  const start = vi.fn<DbtChecks["start"]>().mockResolvedValue({ id: "trial", status: "queued" });
+  const developer = { ...context, dbtChecks: { ...passing(), start } };
+  const viewer = { ...developer, person: authorIn(fake, "sam@acme.com", repoDir).person };
+  const list = async (as: Context) => runCommand("load.list", {}, as);
+  const check = async (as: Context, commit: string) =>
+    runCommand("dbt.project.check", { commit }, as);
+  const before = await logOf(repoDir);
+  const prepare = async (name: string) =>
+    scratchCommit(repoDir, {
+      files: [{ file: "transform/dbt_project.yml", text: `name: ${name}\n` }],
+      branch: "dipper/project-check",
+      message: "Check project",
+      author: context.person.email,
+    });
+
+  expect(JSON.stringify(await list(developer))).not.toContain("projectCommit");
+  const first = await prepare("first");
+  expect(await list(developer)).toMatchObject({
+    ok: true,
+    result: { loads: [{ name: build.name, projectCommit: first }] },
+  });
+  expect(JSON.stringify(await list(viewer))).not.toContain(first);
+  expect(await check(viewer, first)).toMatchObject(refusal("developer", "forbidden"));
+  expect(await check(developer, "HEAD")).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
+  const commit = await prepare("second");
+  expect(await check(developer, first)).toMatchObject(refusal("load.list", "conflict"));
+  expect(start).not.toHaveBeenCalled();
+  const name = `project_${commit.slice(0, 20)}`;
+  expect(await check(developer, commit)).toMatchObject({
+    ok: true,
+    result: { run: { id: "trial" }, commit, name },
+  });
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(start.mock.calls[0]?.[0]).toEqual({
+    ref: commit,
+    name,
+    tags: { "dipper/started-by": context.person.email, "dipper/surface": "web" },
+  });
+  expect(loads.start).not.toHaveBeenCalled();
+  expect(await logOf(repoDir)).toEqual(before);
 });
 
 test("A macro is taken out by replacing its text with nothing.", async () => {

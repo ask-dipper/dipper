@@ -131,7 +131,7 @@ import { lineageGet } from "./commands/lineage.ts";
 import { dbtDraft, dbtRemove } from "./commands/dbt.ts";
 import { dbtEdit, dbtGet } from "./commands/dbt-edit.ts";
 import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
-import { dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
+import { dbtProjectCheck, dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
 import { dbtSnapshotGet, dbtSnapshotEdit } from "./commands/dbt-snapshot-edit.ts";
 import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts";
 import { dbtSeedEdit } from "./commands/dbt-seed-edit.ts";
@@ -347,6 +347,7 @@ export const commands: readonly Command[] = [
   dbtSnapshotRemove,
   dbtProjectGet,
   dbtProjectEdit,
+  dbtProjectCheck,
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
