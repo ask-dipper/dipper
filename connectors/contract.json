@@ -5712,7 +5712,7 @@
             "description": "Opt in to raw cells (potential PII) by exact worksheet title in each XLSX. Omit to skip."
           },
           "xlsx_by_vendor": {
-            "description": "Opt in to raw cells (potential PII) per listed vendor ID: 'only' for single-sheet workbooks, or an ordered list of exact titles. No matching titles skips the workbook; a partial match fails. Use instead of xlsx_worksheet.",
+            "description": "Opt in to raw cells (potential PII) per listed vendor ID: 'only' for single-sheet workbooks, or an ordered list of exact titles. To limit downloads by case-sensitive filename prefix, give prefixes and sheets. Only there, sheets can also be 'active' for the workbook's active sheet. No matching titles skips the workbook; a partial match fails. Use instead of xlsx_worksheet.",
             "type": "object",
             "minProperties": 1,
             "maxProperties": 50,
@@ -5733,6 +5733,46 @@
                     "type": "string",
                     "pattern": "^[^\\s\\\\/:*?\\[\\]](?:[^\\r\\n\\\\/:*?\\[\\]]{0,29}[^\\s\\\\/:*?\\[\\]])?$"
                   }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "prefixes": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[^\\s/\\\\\\x00-\\x1f\\x7f][^/\\\\\\x00-\\x1f\\x7f]{0,79}$"
+                      }
+                    },
+                    "sheets": {
+                      "oneOf": [
+                        {
+                          "const": "only"
+                        },
+                        {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 8,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[^\\s\\\\/:*?\\[\\]](?:[^\\r\\n\\\\/:*?\\[\\]]{0,29}[^\\s\\\\/:*?\\[\\]])?$"
+                          }
+                        },
+                        {
+                          "const": "active"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "prefixes",
+                    "sheets"
+                  ]
                 }
               ]
             }

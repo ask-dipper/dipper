@@ -14,6 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- BILL can skip unrelated workbooks before download. To opt in, set
+  `prefixes` and `sheets` under a vendor in `xlsx_by_vendor`. Only filtered
+  files can use `sheets: active`. Existing settings need no change.
+  To change a selection after loading, review dependencies, remove the
+  source and its stored data, then add it again and reload history.
+
 ## 11.6.0
 
 - Fix: Postscript Prequel no longer charges a whole row group's shared

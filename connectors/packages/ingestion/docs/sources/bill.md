@@ -63,6 +63,23 @@ xlsx_by_vendor:
 - A list of 1 to 8 distinct exact titles reads only those sheets. If none
   match, the document stays metadata only. A partial match fails the load.
   Review XLSX attachments with zero imported rows for changed layouts.
+- To read only certain workbooks, use a filename filter for that vendor:
+
+  ```yaml
+  xlsx_by_vendor:
+    009Example: {prefixes: ["Detail-", "Daily "], sheets: active}
+    009Sample: {prefixes: ["Report-"], sheets: [Overview, Items]}
+  ```
+
+  Give 1 to 8 distinct, non-sensitive prefixes of up to 80 characters.
+  Matching is case-sensitive on the trimmed filename, not its directory.
+  Unmatched attachments stay metadata only, without a download. Do not put
+  customer or account details in prefixes. For matched files, `sheets`
+  takes the same title list or `only`. It also accepts `active` to read
+  just the workbook's saved active tab. Use this only when the vendor
+  reliably opens the intended tab. A hidden or unavailable active sheet
+  fails the read. A list containing the title `active` still means that
+  literal title.
 - Vendors without a choice stay metadata only. Never combine this setting
   with `xlsx_worksheet`. Titles are configuration, not secrets.
 

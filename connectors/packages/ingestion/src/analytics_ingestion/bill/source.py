@@ -7,7 +7,7 @@ from decimal import Decimal
 from functools import cached_property
 
 import dlt
-from analytics_client_config.sources.bill import Bill
+from analytics_client_config.sources.bill import Bill, FilteredSheets
 from dlt.extract.resource import DltResource
 from dlt.extract.source import DltSource
 
@@ -132,14 +132,22 @@ class Selection:
     def _document(self, ids: Row, item: Row) -> None:
         key = _identity(item, "00h", self.documents)
         links = ids | {"document_id": key}
-        xlsx = required(item, "name").strip().lower().endswith(".xlsx")
+        name = required(item, "name").rsplit("/", 1)[-1].strip()
+        xlsx = name.lower().endswith(".xlsx")
         count = 0
         selected = self.title or self.by_vendor.get(required(ids, "vendor_id"))
+        if isinstance(selected, FilteredSheets) and not name.startswith(
+            selected.prefixes
+        ):
+            selected = None
         if xlsx and selected is not None:
             self.files += 1
             if self.files > 50 or item.get("scanStatus") != "CLEAN":
                 raise ValueError("BILL: workbook limit exceeded or scan not clean")
-            rows = extract(self.api.download(item), selected)
+            choice = (
+                selected.sheets if isinstance(selected, FilteredSheets) else selected
+            )
+            rows = extract(self.api.download(item), choice)
             count = len(rows)
             for slot, index, cells in rows:
                 self.bytes_left -= len(cells)

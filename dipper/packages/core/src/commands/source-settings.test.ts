@@ -118,6 +118,7 @@ const refusal = (message: string, code: ErrorCode = "invalid_input") => ({
 for (const [setting, value, expected] of [
   ["xlsx_worksheet", "Summary", "xlsx_worksheet: Summary"],
   ["xlsx_by_vendor", { "009Alpha": ["Info", "Rows"] }, "Rows"],
+  ["xlsx_by_vendor", { "009Alpha": { prefixes: ["Fees-"], sheets: "active" } }, "Fees-"],
 ] as const) {
   test(`BILL ${setting} cannot mix previously loaded rows with another selection.`, async () => {
     const { context, clientYaml } = await setup({

@@ -130,12 +130,17 @@ def _rows(data: bytes, sheet: ReadOnlyWorksheet) -> Iterator[tuple[int, str]]:
         )
 
 
-def read(data: bytes, selection: str | list[str]) -> list[tuple[int, int, str]]:
+def read(data: bytes, selection: str | list[str] | None) -> list[tuple[int, int, str]]:
     _check(data)
     book = load_workbook(
         BytesIO(data), read_only=True, keep_links=False, data_only=False
     )
     try:
+        if selection is None:  # A matching filename rule requested the active sheet.
+            active = book.active
+            if not isinstance(active, ReadOnlyWorksheet):
+                raise ValueError
+            selection = active.title
         result: list[tuple[int, int, str]] = []
         size = 0
         for slot, title in enumerate(_titles(book.sheetnames, selection), 1):
@@ -156,5 +161,5 @@ if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_AS, (512 * MIB, 512 * MIB))
     resource.setrlimit(resource.RLIMIT_CPU, (120, 120))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    choice = cast(str | list[str], json.loads(sys.stdin.buffer.readline()))
+    choice = cast(str | list[str] | None, json.loads(sys.stdin.buffer.readline()))
     json.dump(read(sys.stdin.buffer.read(), choice), sys.stdout)
