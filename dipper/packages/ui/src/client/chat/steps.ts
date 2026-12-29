@@ -90,6 +90,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "app.component.share": ["Drafted a shared component", "Drafting a shared component"],
   "app.component.unshare": ["Removed a shared component", "Removing a shared component"],
   "app.table.find": ["Looked up app records", "Looking up app records"],
+  "app.table.restore": ["Restored draft records", "Restoring draft records"],
   "app.workbook.create": ["Created a spreadsheet", "Creating a spreadsheet"],
   "app.workbook.preview": ["Previewed warehouse data", "Previewing warehouse data"],
   "app.workbook.read": ["Read spreadsheet cells", "Reading spreadsheet cells"],

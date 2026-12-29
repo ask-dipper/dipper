@@ -64,6 +64,7 @@ import { hashOf } from "../../drafts/text-edit.ts";
 import {
   publishMarker,
   releaseDraft,
+  type Released,
   withDraftRecovery,
   type DraftOpenOptions,
 } from "./publication.ts";
@@ -104,10 +105,9 @@ export type NextAppDraft = (
  * What publish did: the app as published, and the commit message it wrote. A warning says the
  * draft couldn't be cleared; it clears itself the next time it opens.
  */
-export interface PublishedApp {
+export interface PublishedApp extends Released {
   readonly app: App;
   readonly message: string;
-  readonly warning?: string;
 }
 
 /** The input that asks a read command for the app's draft. */
@@ -678,8 +678,7 @@ export async function publishAppDraft(
       }
       await publishRows?.();
       await linkOpenedApp(context, app, "published");
-      const warning = await releaseDraft(context, draft, marked);
-      return warning === undefined ? { app, message } : { app, message, warning };
+      return { app, message, ...(await releaseDraft(context, draft, marked)) };
     },
     { signal: context.signal },
   );

@@ -9,7 +9,8 @@ import { sameCode, type CodeFiles } from "../components/code.ts";
 import { codeHash, readCode } from "../components/files.ts";
 import { readCustomFiles } from "../custom/files.ts";
 import { appFile } from "../files.ts";
-import type { DraftBody } from "./schema.ts";
+import { KEPT_RECORD_DAYS } from "../custom/draft-records.ts";
+import type { DraftBody, PublishedRecords } from "./schema.ts";
 
 export interface DraftOpenOptions {
   /** A change needs an unarchived app. */
@@ -37,32 +38,71 @@ export function publishMarker(
   };
 }
 
-/** Keep the marker until scratch cleanup succeeds, so the next editor can retry it. */
-async function clearDraft(
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Moves a custom app's draft records to where its publish said, or undefined when it had none. */
+async function settleRecords(
   context: Context,
-  draft: DraftBody,
-  version: number,
-): Promise<number | undefined> {
-  if (draft.custom) {
-    await context.customState?.clearDraftScope(draft.app);
+  { app, custom, sent }: DraftBody,
+): Promise<PublishedRecords | undefined> {
+  if (!custom || context.customState === undefined) {
+    return undefined;
   }
-  return storeOf(context.drafts).update(draft.app, version, null);
+  const now = context.now();
+  const settled = await context.customState.settleDraft({
+    appId: app,
+    copy: sent?.copyRecords ?? [],
+    at: now.toISOString(),
+  });
+  const copied = [...settled.copied];
+  const kept = [...settled.kept];
+  if (copied.length + kept.length === 0) {
+    return undefined;
+  }
+  const until = new Date(now.getTime() + KEPT_RECORD_DAYS * DAY_MS).toISOString();
+  return { copied, kept, ...(kept.length === 0 ? {} : { keptUntil: until }) };
 }
 
-/** The commit succeeded. A failure to clear the draft is a warning to the editor. */
+interface Cleared {
+  /** The store's new version, or undefined when the draft changed since. */
+  readonly version: number | undefined;
+  readonly records?: PublishedRecords;
+}
+
+/** Keep the marker until the draft's records are settled, so the next editor can retry it. */
+async function clearDraft(context: Context, draft: DraftBody, version: number): Promise<Cleared> {
+  const records = await settleRecords(context, draft);
+  return {
+    version: await storeOf(context.drafts).update(draft.app, version, null),
+    ...(records === undefined ? {} : { records }),
+  };
+}
+
+/** What a publish says once its commit is made. */
+export interface Released {
+  readonly warning?: string;
+  readonly records?: PublishedRecords;
+}
+
+/**
+ * Clears the draft as marked, after the commit succeeded. A failure to clear it is a warning to the
+ * editor.
+ */
 export async function releaseDraft(
   context: Context,
   draft: DraftBody,
   version: number,
-): Promise<string | undefined> {
+): Promise<Released> {
   try {
-    const cleared = await clearDraft(context, draft, version);
-    return cleared === undefined ? "Published, but the draft remains." : undefined;
+    const { version: cleared, ...settled } = await clearDraft(context, draft, version);
+    return cleared === undefined
+      ? { ...settled, warning: "Published, but the draft remains." }
+      : settled;
   } catch (error) {
     if (!(error instanceof Error)) {
       throw error;
     }
-    return `Published, but the draft remains: ${error.message}`;
+    return { warning: `Published, but the draft remains: ${error.message}` };
   }
 }
 
@@ -123,7 +163,7 @@ async function recover<T extends Opened>(
   if (held.gitRoot && (await pendingCommit(context.repoDir, id))) {
     return opened;
   }
-  const updated = await clearDraft(context, draft, version);
+  const { version: updated } = await clearDraft(context, draft, version);
   if (updated === undefined) {
     throw stale(id);
   }

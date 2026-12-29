@@ -733,4 +733,10 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Mark taken repeated-work offers separately from declined ones so the agent can still read them.
   ["ALTER TABLE pattern_suggestion ADD COLUMN IF NOT EXISTS taken_at timestamptz"],
+  // When a publish set a custom app's draft record aside. Only records in the kept scope have one.
+  [
+    "ALTER TABLE custom_apps.record ADD COLUMN IF NOT EXISTS kept_at timestamptz",
+    `CREATE INDEX IF NOT EXISTS custom_app_record_kept
+      ON custom_apps.record (kept_at) WHERE scope = 'kept'`,
+  ],
 ];

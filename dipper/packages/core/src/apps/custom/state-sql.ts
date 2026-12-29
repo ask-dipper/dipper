@@ -1,5 +1,6 @@
 // Postgres persistence for custom app preferences and shared operational tables
 // (tables/changes.ts — dedicated custom_apps schema separate from sign-in tables).
+import { TableCount } from "@dipper/contracts";
 import Type from "typebox";
 import { instant, rowsOf, type Sql } from "../../db/sql.ts";
 import {
@@ -56,6 +57,28 @@ const DELETE_RECORD = `DELETE FROM custom_apps.record
   WHERE app_id = $1 AND scope = $2 AND table_name = $3 AND id = $4
   RETURNING id`;
 
+const COUNT_RECORDS = `SELECT table_name AS "table", count(*)::integer AS count
+  FROM custom_apps.record WHERE app_id = $1 AND scope = $2
+  GROUP BY table_name ORDER BY table_name`;
+
+/** Wraps an update that returns table_name, to count what it moved from each table. */
+const countMoved = (update: string): string => `WITH moved AS (${update} RETURNING table_name)
+  SELECT table_name AS "table", count(*)::integer AS count
+  FROM moved GROUP BY table_name ORDER BY table_name`;
+
+const COPY_DRAFT_RECORDS = countMoved(`UPDATE custom_apps.record SET scope = 'live'
+  WHERE app_id = $1 AND scope = 'draft' AND table_name = ANY($2::text[])`);
+
+const KEEP_DRAFT_RECORDS = countMoved(`UPDATE custom_apps.record SET scope = 'kept', kept_at = $2
+  WHERE app_id = $1 AND scope = 'draft'`);
+
+const RESTORE_KEPT = countMoved(`UPDATE custom_apps.record SET scope = 'live', kept_at = NULL
+  WHERE app_id = $1 AND scope = 'kept' AND table_name = $2`);
+
+const FORGET_KEPT = `DELETE FROM custom_apps.record
+  WHERE scope = 'kept' AND kept_at < $1
+  RETURNING id`;
+
 const CLEAR_DRAFT_PREFS = `DELETE FROM custom_apps.preference WHERE app_id = $1 AND scope = 'draft'`;
 const CLEAR_DRAFT_RECORDS = `DELETE FROM custom_apps.record WHERE app_id = $1 AND scope = 'draft'`;
 const CLEAR_APP_PREFS = `DELETE FROM custom_apps.preference WHERE app_id = $1`;
@@ -68,7 +91,10 @@ function filterJson(filter?: Readonly<Record<string, unknown>>): string | null {
   return JSON.stringify(filter);
 }
 
-async function insertSqlRecord(sql: Sql, input: InsertRecordInput): Promise<CustomRecord> {
+async function insertSqlRecord(
+  sql: Pick<Sql, "query">,
+  input: InsertRecordInput,
+): Promise<CustomRecord> {
   const params = [
     input.appId,
     input.scope,
@@ -133,6 +159,27 @@ export function sqlCustomState(sql: Sql): CustomAppStateStore {
     getRecord: async ({ appId, scope, table, id }) =>
       rowsOf(CustomRecord, (await sql.query(GET_RECORD, [appId, scope, table, id])).rows)[0],
     insertRecord: async (input) => insertSqlRecord(sql, input),
+    insertRecords: async (inputs) =>
+      sql.transaction(async (tx) => {
+        const inserted: CustomRecord[] = [];
+        for (const input of inputs) {
+          inserted.push(await insertSqlRecord(tx, input));
+        }
+        return inserted;
+      }),
+    countRecords: async (appId, scope) =>
+      rowsOf(TableCount, (await sql.query(COUNT_RECORDS, [appId, scope])).rows),
+    settleDraft: async ({ appId, copy, at }) =>
+      sql.transaction(async (tx) => {
+        const copied = await tx.query(COPY_DRAFT_RECORDS, [appId, copy]);
+        const kept = await tx.query(KEEP_DRAFT_RECORDS, [appId, at]);
+        await tx.query(CLEAR_DRAFT_PREFS, [appId]);
+        return { copied: rowsOf(TableCount, copied.rows), kept: rowsOf(TableCount, kept.rows) };
+      }),
+    restoreKept: async (appId, table) =>
+      rowsOf(TableCount, (await sql.query(RESTORE_KEPT, [appId, table])).rows)[0]?.count ?? 0,
+    forgetKept: async (before) =>
+      rowsOf(ExistsRow, (await sql.query(FORGET_KEPT, [before])).rows).length,
     updateRecord: async (input) => updateSqlRecord(sql, input),
     deleteRecord: async ({ appId, scope, table, id }) =>
       rowsOf(ExistsRow, (await sql.query(DELETE_RECORD, [appId, scope, table, id])).rows).length >

@@ -1,10 +1,14 @@
 // Per-user preferences and shared operational records for custom apps (concept/custom-apps.md).
 // Stored in a dedicated Postgres schema (state-sql.ts) or in memory when no database is configured.
+import type { TableCount } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
-/** Live storage for published apps; isolated scratch storage for unpublished drafts. */
-export type CustomStateScope = "live" | "draft";
+/**
+ * Live storage for published apps, isolated scratch storage for unpublished drafts, and the draft
+ * records a publish left out, which stay for a while so a person can restore them.
+ */
+export type CustomStateScope = "live" | "draft" | "kept";
 
 /** One stored operational record with audit metadata and optimistic concurrency version. */
 export const CustomRecord = Type.Object({
@@ -61,6 +65,19 @@ export type UpdateRecordResult =
   | { readonly status: "not_found" }
   | { readonly status: "conflict" };
 
+interface SettleDraftInput {
+  readonly appId: string;
+  /** The tables whose draft records go live. Every other draft record is kept aside. */
+  readonly copy: readonly string[];
+  readonly at: string;
+}
+
+/** Where a publish put the draft's records, counting only tables that had some. */
+interface SettledRecords {
+  readonly copied: readonly TableCount[];
+  readonly kept: readonly TableCount[];
+}
+
 /** Persistence contract for custom app per-user preferences and shared typed tables. */
 export interface CustomAppStateStore {
   readonly getPreference: (key: PrefKey) => Promise<unknown>;
@@ -71,6 +88,19 @@ export interface CustomAppStateStore {
   readonly insertRecord: (input: InsertRecordInput) => Promise<CustomRecord>;
   readonly updateRecord: (input: UpdateRecordInput) => Promise<UpdateRecordResult>;
   readonly deleteRecord: (ref: RecordRef) => Promise<boolean>;
+  /** Inserts all of the records or none. */
+  readonly insertRecords: (inputs: readonly InsertRecordInput[]) => Promise<CustomRecord[]>;
+  /** The tables that hold records in the scope, by name. */
+  readonly countRecords: (appId: string, scope: CustomStateScope) => Promise<TableCount[]>;
+  /**
+   * Ends a published draft's storage in one step: moves its records and clears its preferences.
+   * Running it again after it worked moves nothing.
+   */
+  readonly settleDraft: (input: SettleDraftInput) => Promise<SettledRecords>;
+  /** Moves a table's kept records to the live app, and says how many. */
+  readonly restoreKept: (appId: string, table: string) => Promise<number>;
+  /** Deletes the records kept before this instant, and says how many. */
+  readonly forgetKept: (before: string) => Promise<number>;
   readonly clearDraftScope: (appId: string) => Promise<void>;
   readonly clearApp: (appId: string) => Promise<void>;
 }
@@ -152,10 +182,102 @@ function deleteByPrefix(map: Map<string, unknown>, prefix: string): void {
   }
 }
 
+/** Moves every record of the table to another scope, and says how many. */
+function moveRows(
+  tables: Map<string, TableBucket>,
+  from: TableScope,
+  scope: CustomStateScope,
+): number {
+  const rows = [...(tables.get(tableId(from)) ?? [])];
+  const target = rowsFor(tables, { ...from, scope });
+  for (const [id, record] of rows) {
+    target.set(id, record);
+  }
+  tables.delete(tableId(from));
+  return rows.length;
+}
+
+function countsIn(
+  tables: ReadonlyMap<string, TableBucket>,
+  appId: string,
+  scope: CustomStateScope,
+): TableCount[] {
+  const prefix = tableId({ appId, scope, table: "" });
+  return [...tables]
+    .filter(([key, rows]) => key.startsWith(prefix) && rows.size > 0)
+    .map(([key, rows]) => ({ table: key.slice(prefix.length), count: rows.size }))
+    .toSorted((a, b) => a.table.localeCompare(b.table));
+}
+
+function insertInMemory(tables: Map<string, TableBucket>, input: InsertRecordInput): CustomRecord {
+  const stamp = new Date(input.at).toISOString();
+  const record: CustomRecord = {
+    id: input.id,
+    version: 1,
+    data: structuredClone(input.data),
+    createdBy: input.person,
+    createdAt: stamp,
+    updatedBy: input.person,
+    updatedAt: stamp,
+  };
+  rowsFor(tables, input).set(input.id, record);
+  return cloneRecord(record);
+}
+
+/** When a kept record was set aside, and where it is. */
+interface KeptRow {
+  readonly bucket: string;
+  readonly id: string;
+  readonly at: string;
+}
+
+/** What becomes of a draft's records once it is published. `keptAt` is keyed by table and id. */
+function draftRecordsInMemory(
+  prefs: Map<string, unknown>,
+  tables: Map<string, TableBucket>,
+  keptAt: Map<string, KeptRow>,
+): Pick<CustomAppStateStore, "countRecords" | "settleDraft" | "restoreKept" | "forgetKept"> {
+  return {
+    countRecords: async (appId, scope) => Promise.resolve(countsIn(tables, appId, scope)),
+    settleDraft: async ({ appId, copy, at }) => {
+      const counts = countsIn(tables, appId, "draft");
+      const copied = counts.filter(({ table }) => copy.includes(table));
+      const kept = counts.filter(({ table }) => !copy.includes(table));
+      for (const { table } of copied) {
+        moveRows(tables, { appId, scope: "draft", table }, "live");
+      }
+      for (const { table } of kept) {
+        const from = { appId, scope: "draft", table } as const;
+        const bucket = tableId({ ...from, scope: "kept" });
+        for (const id of rowsFor(tables, from).keys()) {
+          keptAt.set(`${bucket}\0${id}`, { bucket, id, at: new Date(at).toISOString() });
+        }
+        moveRows(tables, from, "kept");
+      }
+      deleteByPrefix(prefs, `${appId}\0draft\0`);
+      return Promise.resolve({ copied, kept });
+    },
+    restoreKept: async (appId, table) => {
+      const from = { appId, scope: "kept", table } as const;
+      deleteByPrefix(keptAt, `${tableId(from)}\0`);
+      return Promise.resolve(moveRows(tables, from, "live"));
+    },
+    forgetKept: async (before) => {
+      const old = [...keptAt].filter(([, { at }]) => at < before);
+      for (const [key, { bucket, id }] of old) {
+        tables.get(bucket)?.delete(id);
+        keptAt.delete(key);
+      }
+      return Promise.resolve(old.length);
+    },
+  };
+}
+
 /** In-memory custom app state store for local runs without Postgres and for unit tests. */
 export function memoryCustomState(): CustomAppStateStore {
   const prefs = new Map<string, unknown>();
   const tables = new Map<string, TableBucket>();
+  const keptAt = new Map<string, KeptRow>();
   return {
     getPreference: async (key) => {
       const value = prefs.get(prefId(key));
@@ -181,20 +303,10 @@ export function memoryCustomState(): CustomAppStateStore {
       const found = tables.get(tableId(ref))?.get(ref.id);
       return Promise.resolve(found === undefined ? undefined : cloneRecord(found));
     },
-    insertRecord: async (input) => {
-      const stamp = new Date(input.at).toISOString();
-      const record: CustomRecord = {
-        id: input.id,
-        version: 1,
-        data: structuredClone(input.data),
-        createdBy: input.person,
-        createdAt: stamp,
-        updatedBy: input.person,
-        updatedAt: stamp,
-      };
-      rowsFor(tables, input).set(input.id, record);
-      return Promise.resolve(cloneRecord(record));
-    },
+    insertRecord: async (input) => Promise.resolve(insertInMemory(tables, input)),
+    insertRecords: async (inputs) =>
+      Promise.resolve(inputs.map((input) => insertInMemory(tables, input))),
+    ...draftRecordsInMemory(prefs, tables, keptAt),
     updateRecord: async (input) => Promise.resolve(updateInMemory(tables, input)),
     deleteRecord: async (ref) => Promise.resolve(tables.get(tableId(ref))?.delete(ref.id) ?? false),
     clearDraftScope: async (appId) => {
@@ -205,6 +317,7 @@ export function memoryCustomState(): CustomAppStateStore {
     },
     clearApp: async (appId) => {
       const prefix = `${appId}\0`;
+      deleteByPrefix(keptAt, prefix);
       deleteByPrefix(prefs, prefix);
       deleteByPrefix(tables, prefix);
       return Promise.resolve();

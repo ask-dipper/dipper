@@ -88,7 +88,17 @@ const CustomDraftResult = Type.Object({
   version: Type.Integer({ minimum: 0 }),
   published: Type.Boolean(),
   path: Type.String(),
-  app: Type.Union([Type.Object({ title: Type.String() }), Type.Null()]),
+  app: Type.Union([
+    Type.Object({
+      title: Type.String(),
+      custom: Type.Optional(
+        Type.Object({
+          capabilities: Type.Object({ tables: Type.Optional(Type.Array(Type.String())) }),
+        }),
+      ),
+    }),
+    Type.Null(),
+  ]),
 });
 
 /** The custom app draft a write to one returned, to preview beside the chat. */
@@ -98,7 +108,15 @@ export function customPreviewIn(blocks: readonly string[]): CustomAppPreview | u
     return undefined;
   }
   const { id, version, published, path, app } = found.result;
-  return { app: id, title: app?.title ?? id, version, published, path };
+  const tables = app?.custom?.capabilities.tables ?? [];
+  return {
+    app: id,
+    title: app?.title ?? id,
+    version,
+    published,
+    path,
+    ...(tables.length === 0 ? {} : { keepsRecords: true }),
+  };
 }
 
 /** The commands a script ran that change something, and the apps they edited. */

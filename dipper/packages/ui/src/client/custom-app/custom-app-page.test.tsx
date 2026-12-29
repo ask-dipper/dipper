@@ -162,9 +162,44 @@ describe("CustomAppPage", () => {
     expect(box.isConnected).toBe(false);
     fireEvent.click(dialog.getByRole("checkbox", { name: /Publish even though/ }));
     fireEvent.click(publish);
-    expect(publishDraft).toHaveBeenCalledWith("retention-crm", 2, [path]);
+    expect(publishDraft).toHaveBeenCalledWith("retention-crm", 2, [path], undefined);
     // The refused publish leaves Review open to try again.
     expect(await dialog.findByRole("button", { name: "Publish" })).toBeDefined();
+  });
+
+  it("asks in Review whether a first publish copies the draft's records, with yes as the default", async () => {
+    const records = {
+      firstPublish: true,
+      tables: [{ table: "notes", count: 16 }],
+      says: "This draft has 16 records in notes.",
+    };
+    const publishDraft = vi.fn(async () => Promise.reject(new Error("Stop here.")));
+    const draft = draftView(CRM_APP, {
+      version: 2,
+      published: false,
+      customReview: { ...CRM_REVIEW, records },
+    });
+    render(
+      <OpenedApp
+        id="retention-crm"
+        opened={{ app: liveApp(CRM_APP, { edit: true }), draft }}
+        api={pageApi({ publishDraft })}
+        reopen={vi.fn()}
+        setting={SETTING}
+      />,
+    );
+    await screen.findByTitle("Retention CRM");
+    expect(screen.getByRole("note").textContent).toContain("Draft data.");
+    fireEvent.click(screen.getByRole("button", { name: /^Publish/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(publishDraft).not.toHaveBeenCalled();
+    expect(dialog.getByText(records.says)).toBeDefined();
+    fireEvent.click(dialog.getByRole("button", { name: "Publish" }));
+    expect(publishDraft).toHaveBeenLastCalledWith("retention-crm", 2, [], "copy");
+    await dialog.findByRole("button", { name: "Publish" });
+    fireEvent.click(dialog.getByRole("checkbox", { name: /Copy these records/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Publish" }));
+    expect(publishDraft).toHaveBeenLastCalledWith("retention-crm", 2, [], "keep");
   });
 
   it("presses Dipper's shortcuts on the page when the app's frame holds the keyboard", async () => {

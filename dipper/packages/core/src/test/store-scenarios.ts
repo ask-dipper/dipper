@@ -1,5 +1,6 @@
 // Shared store scenarios for pins, Home choices, and MCP servers: unit tests check memory stores against them,
 // and sql.stack.test.ts holds Postgres to the same answers.
+import type { CustomAppStateStore } from "../apps/custom/state-store.ts";
 import type { FluencyStore } from "../access/fluency.ts";
 import { STARTER, type HomeDeskStore, type Saved } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
@@ -158,6 +159,73 @@ export async function playKeychain(vault: Keychain): Promise<unknown> {
   await vault.remove({ server: "gorgias" });
   return { kept, tokens, withoutClient, withoutSam, withoutServer: await read() };
 }
+
+/** A first publish that copies one table, a restore of the other, and records past their time. */
+export async function playCustomRecords(store: CustomAppStateStore): Promise<unknown> {
+  const draft = { appId: "ideas", scope: "draft", person: SAM } as const;
+  const at = "2026-12-01T10:00:00.000Z";
+  const record = (table: string, id: string) => ({
+    ...draft,
+    table,
+    id,
+    entityKey: null,
+    data: { text: id },
+    at,
+  });
+  const read = async (table: string, scope: "live" | "draft" | "kept") =>
+    store.findRecords({ appId: "ideas", scope, table, limit: 10 });
+  const inserted = await store.insertRecords([record("cards", "c1"), record("cards", "c2")]);
+  await store.insertRecord(record("notes", "n1"));
+  await store.insertRecord({ ...record("notes", "other"), appId: "ideas-2" });
+  await store.setPreference({ ...draft, key: "sort" }, "newest", at);
+  const before = await store.countRecords("ideas", "draft");
+  const publish = { appId: "ideas", copy: ["cards", "empty"], at };
+  const settled = await store.settleDraft(publish);
+  const again = await store.settleDraft(publish);
+  const kept = await read("notes", "kept");
+  const early = await store.forgetKept(at);
+  const restored = await store.restoreKept("ideas", "notes");
+  const restoredAgain = await store.restoreKept("ideas", "notes");
+  await store.insertRecord(record("notes", "n2"));
+  await store.settleDraft({ ...publish, copy: [] });
+  const forgotten = await store.forgetKept("2026-12-01T10:00:00.001Z");
+  return {
+    inserted,
+    before,
+    settled,
+    again,
+    kept,
+    early,
+    restored,
+    restoredAgain,
+    forgotten,
+    cards: await read("cards", "live"),
+    notes: await read("notes", "live"),
+    leftKept: await read("notes", "kept"),
+    draftSort: await store.getPreference({ ...draft, key: "sort" }),
+    otherApp: await store.countRecords("ideas-2", "draft"),
+  };
+}
+
+/** What playCustomRecords answers, besides the records themselves. */
+export const CUSTOM_RECORD_ANSWERS = {
+  before: [
+    { table: "cards", count: 2 },
+    { table: "notes", count: 1 },
+  ],
+  settled: { copied: [{ table: "cards", count: 2 }], kept: [{ table: "notes", count: 1 }] },
+  again: { copied: [], kept: [] },
+  kept: [{ id: "n1", createdBy: "sam@acme.com" }],
+  early: 0,
+  restored: 1,
+  restoredAgain: 0,
+  forgotten: 1,
+  cards: [{ id: "c2" }, { id: "c1" }],
+  notes: [{ id: "n1" }],
+  leftKept: [],
+  draftSort: null,
+  otherApp: [{ table: "notes", count: 1 }],
+};
 
 /** A first edit, racing browsers, a workspace default, and a model rename. */
 export async function playDesks(store: HomeDeskStore): Promise<unknown> {
