@@ -53,11 +53,17 @@ export function BuildStrip({ load, clock, edits, getRun }: BuildStripProps): Rea
         <LastRun run={way.lastRun} clock={clock} getRun={getRun} />
         <Duration took={took} average={average} />
         {edits !== undefined && load.projectCommit !== undefined ? (
-          <CheckProject
-            key={load.projectCommit}
-            commit={load.projectCommit}
-            check={edits.checkProject}
-          />
+          <>
+            <ProjectAction key={load.projectCommit} commit={load.projectCommit} edits={edits} />
+            {load.projectCheck === undefined ? null : (
+              <ProjectAction
+                key={`${load.projectCommit}:${load.projectCheck}`}
+                commit={load.projectCommit}
+                check={load.projectCheck}
+                edits={edits}
+              />
+            )}
+          </>
         ) : null}
         {edits === undefined ? null : <RunNow load={load} way={way} edits={edits} />}
       </div>
@@ -65,40 +71,61 @@ export function BuildStrip({ load, clock, edits, getRun }: BuildStripProps): Rea
   );
 }
 
-/** A new commit closes the old confirmation rather than changing what its button starts. */
-function CheckProject({
+/** A new commit or a new passing run closes an open confirmation. */
+function ProjectAction({
   commit,
   check,
+  edits,
 }: {
   readonly commit: string;
-  readonly check: LoadEdits["checkProject"];
+  readonly check?: string;
+  readonly edits: LoadEdits;
 }): ReactNode {
   const [open, show] = useState(false);
   const { busy, problem, run } = useAction({ again: true });
+  const publish = check !== undefined;
+  const title = publish ? "Publish" : "Check";
+  const action = publish ? "Publish and build" : "Start check";
   return (
     <Popover open={open} onOpenChange={show}>
       <PopoverTrigger className="text-label font-medium underline-offset-4 hover:underline">
-        Check project
+        {title} project
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-80 flex-col gap-3 text-body">
         <p className="font-medium">
-          Check commit <code>{commit.slice(0, 12)}</code>
+          {title} commit <code>{commit.slice(0, 12)}</code>
         </p>
-        <p>
-          Build and test this project in scratch schemas using the current source settings. This
-          uses warehouse compute and publishes nothing.
-        </p>
+        {publish ? (
+          <>
+            <p>
+              Review the results of check <code>{check.slice(0, 12)}</code> in Runs first.
+            </p>
+            <p>
+              This makes the checked project live and starts Build models. Future builds use it even
+              if this build fails.
+            </p>
+          </>
+        ) : (
+          <p>
+            Build and test this project in scratch schemas using the current source settings. This
+            uses warehouse compute and publishes nothing.
+          </p>
+        )}
         <Problem text={problem} className="text-label text-bad" />
         <Button
           disabled={busy}
           onClick={() => {
             run(async () => {
-              await check(commit);
+              if (publish) {
+                await edits.publishProject(commit, check);
+              } else {
+                await edits.checkProject(commit);
+              }
               show(false);
             });
           }}
         >
-          {busy ? "Starting…" : "Start check"}
+          {busy ? "Starting…" : action}
         </Button>
       </PopoverContent>
     </Popover>

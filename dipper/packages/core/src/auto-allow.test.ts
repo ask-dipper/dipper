@@ -59,6 +59,7 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "load.history.adopt.apply": "shows the days and tables the copy lacks",
   "source.table.key.check": "the tool bills the read",
   "dbt.project.check": "uses warehouse compute and replaces an earlier check",
+  "dbt.project.publish": "makes the reviewed project live and starts a build",
   "routine.create": "the person picks how it starts",
   "routine.update": "as routine.create",
   "routine.run": "as routine.create",

@@ -264,6 +264,7 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
   ["dbt.seed.edit", dbtChecks],
   ["dbt.project.edit", dbtChecks],
   ["dbt.project.check", dbtChecks],
+  ["dbt.project.publish", dbtChecks],
   ["dbt.cleanup", ({ drops }) => drops !== undefined],
   ["draft.check", anyChecks],
   ["draft.check.get", anyChecks],

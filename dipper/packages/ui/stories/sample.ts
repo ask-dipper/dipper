@@ -326,6 +326,7 @@ export function sampleApi(commands: Partial<Api> = {}): Api {
     ...sampleLoads(),
     startLoad: async () => Promise.resolve(),
     checkProject: async () => Promise.resolve(),
+    publishProject: async () => Promise.resolve({}),
     runHistory: async () => Promise.resolve(ACME_RUNS),
     getRun: getSampleRun,
     cancelRun: cancelSampleRun,

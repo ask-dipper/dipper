@@ -42,6 +42,7 @@ export type LoadCommands = HistoryChanges["api"] &
     | "addSchedule"
     | "startLoad"
     | "checkProject"
+    | "publishProject"
     | "previewSchedules"
     | "applySchedules"
   > &
@@ -346,6 +347,13 @@ function useChanged(
           checkProject: async (commit) => {
             await changes.api.checkProject(commit);
             say(`Project check requested for ${commit.slice(0, 12)}. Follow it in Runs.`);
+            changes.started();
+          },
+          publishProject: async (commit, check) => {
+            const { buildProblem } = await changes.api.publishProject(commit, check);
+            say(
+              `Project ${commit.slice(0, 12)} is live. ${buildProblem ?? "Build requested. Follow it in Runs."}`,
+            );
             changes.started();
           },
           start: (name, schedule) => {

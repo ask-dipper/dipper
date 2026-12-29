@@ -29,6 +29,7 @@ export interface LoadEdits {
     edit: ScheduleEdit,
   ) => Promise<void>;
   readonly checkProject: (commit: string) => Promise<void>;
+  readonly publishProject: (commit: string, check: string) => Promise<void>;
   /** Starts the row's run: its schedule's, or the load's own where it has none. */
   readonly start: (load: string, schedule: string | undefined) => void;
   /** The row whose run is being started, as rowKey names it. */
