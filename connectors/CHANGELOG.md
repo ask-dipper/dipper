@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Shopify discount loads have five hours to finish instead of one, so large
+  code lists have time to load and merge. The four-hour API read limit and
+  the shared Shopify API budget stay the same. Upgrade step: none.
+
 ## 11.7.0
 
 - BILL can skip unrelated workbooks before download. To opt in, set

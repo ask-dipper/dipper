@@ -142,6 +142,14 @@ def test_only_loads_are_ever_run_again(
     }
 
 
+def test_discount_codes_have_time_to_page_and_merge(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    loaded = load_all_definitions(monkeypatch, tmp_path)
+    job = loaded.resolve_job_def("shopify_discounts_load")
+    assert job.tags["dagster/max_runtime"] == str(5 * 60 * 60)
+
+
 def test_large_prequel_deliveries_can_finish_in_one_run(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
