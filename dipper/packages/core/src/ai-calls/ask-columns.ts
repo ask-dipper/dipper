@@ -1,5 +1,6 @@
 // The question ai.ask puts to the model, and how its answer becomes columns: the model sees
 // numbered rows and gives back each number with the new values, so it never repeats a figure.
+import { nameInWords } from "@dipper/contracts";
 import Type, { type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Column, QueryResult } from "../cube/schema.ts";
@@ -141,8 +142,7 @@ function tooLong(columns: readonly OutputColumn[], rows: readonly Row[]): string
 
 /** A column's name as words that say who wrote it, such as "Group name (AI)". */
 export function writtenColumn({ name, type }: OutputColumn): Column {
-  const words = name.replaceAll("_", " ");
-  return { name, title: `${words.charAt(0).toUpperCase()}${words.slice(1)} (AI)`, type };
+  return { name, title: `${nameInWords(name)} (AI)`, type };
 }
 
 function kindOf(values: readonly unknown[]): Column["type"] {

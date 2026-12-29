@@ -1,8 +1,9 @@
 // The regular timing under a schedule's calendar: how often it runs, and at what time of day
 // (concept/data-stack.md#changing-how-often-a-load-runs). Dipper Connectors turns both into a cron
 // line, and picks the minute, and the hour of a daily or weekly start, where client.yaml doesn't.
+import { nameInWords } from "@dipper/contracts";
 import { CommandError } from "../errors.ts";
-import { cadenceAdvice, cadenceInWords, isTimed, runsAt } from "./cadence.ts";
+import { cadenceAdvice, isTimed, runsAt } from "./cadence.ts";
 import {
   hasCustomTiming,
   type Calendar,
@@ -47,7 +48,7 @@ function mustTakeTime(schedule: LoadSchedule, cadence: string | undefined): void
   }
   if (cadence !== undefined && !isTimed(cadence)) {
     throw invalid(
-      `${schedule.name} runs ${cadenceInWords(cadence).toLowerCase()}, which has no time of day. Only a daily or weekly schedule takes one.`,
+      `${schedule.name} runs ${nameInWords(cadence).toLowerCase()}, which has no time of day. Only a daily or weekly schedule takes one.`,
     );
   }
 }
@@ -78,7 +79,7 @@ export function checkCadence(
   const allowed = cadence?.allowed ?? [];
   if (to.cadence !== undefined && to.cadence !== from.cadence && !allowed.includes(to.cadence)) {
     throw invalid(
-      `${name} can run ${cadenceInWords(allowed[0] ?? "").toLowerCase()} at the fastest. It takes ${allowed.join(", ")}.`,
+      `${name} can run ${nameInWords(allowed[0] ?? "").toLowerCase()} at the fastest. It takes ${allowed.join(", ")}.`,
     );
   }
 }
@@ -135,7 +136,7 @@ export function timingAfter(change: Change): CalendarTiming | undefined {
 
 /** When it runs after the change, where Dipper Connectors has yet to pick the time. */
 export function pickedWords({ to: { cadence } }: Change): string {
-  const often = cadence === undefined ? "" : cadenceInWords(cadence);
+  const often = cadence === undefined ? "" : nameInWords(cadence);
   if (cadence !== undefined && !isTimed(cadence)) {
     return often;
   }
@@ -147,7 +148,7 @@ function overlap(cadence: string, load: Load, schedule: LoadSchedule): string[] 
   const allowed = load.origin === "library" ? (schedule.cadence?.allowed ?? []) : [];
   const steady = allowed.find((each) => cadenceAdvice(allowed, each) === "recommended");
   return steady !== undefined && cadenceAdvice(allowed, cadence) === "can_overlap"
-    ? [`At this speed, runs can overlap. ${cadenceInWords(steady)} is recommended.`]
+    ? [`At this speed, runs can overlap. ${nameInWords(steady)} is recommended.`]
     : [];
 }
 

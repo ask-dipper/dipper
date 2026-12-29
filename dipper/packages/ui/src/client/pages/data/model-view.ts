@@ -2,7 +2,13 @@
 // and cube.list: the models to pick from, in groups, and what feeds a model and what it feeds.
 // Models holds the client's marts; Staging holds its staging and intermediate models and the
 // tables Dipper Connectors cleans for each source.
-import type { CleanedTables, CubeList, ListedDraft, ModelSummary } from "@dipper/core/browser";
+import {
+  nameInWords,
+  type CleanedTables,
+  type CubeList,
+  type ListedDraft,
+  type ModelSummary,
+} from "@dipper/core/browser";
 import { cubePath } from "./view.ts";
 
 /** The two layers that list dbt models: marts under Models, everything beneath them under Staging. */
@@ -22,12 +28,6 @@ const ORDER: readonly ModelSummary["layer"][] = ["mart", "staging", "intermediat
 /** A model's page, such as /data/models/fct_orders or /data/staging/stg_orders. */
 export const modelPath = ({ name, layer }: Pick<Listed, "name" | "layer">): string =>
   `/data/${layer}/${encodeURIComponent(name)}`;
-
-/** A source's name as a person reads it: shopify_orders is "Shopify orders". */
-export function sourceTitle(source: string): string {
-  const words = source.replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 /** The table a model's source() names: acme_staging.stg_orders is stg_orders. */
 const tableOf = (source: string): string => source.slice(source.lastIndexOf(".") + 1);
@@ -80,7 +80,7 @@ export function listedModels(
         .map(({ name, columnCount }): Listed => ({
           name,
           layer: "staging",
-          group: sourceTitle(source),
+          group: nameInWords(source),
           source,
           columns: columnCount,
         })),

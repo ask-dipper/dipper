@@ -2,7 +2,7 @@
 // (concept/connections.md#making-changes). The words are made from the request itself, never from
 // what the function says of it.
 import { maskContacts } from "../privacy/mask.ts";
-import type { ApiRequest } from "./schema.ts";
+import type { ApiRequest, MadeChange } from "./schema.ts";
 
 /** A list longer than this is given as how many it holds, so a list of customers isn't written out. */
 const SHOWN = 5;
@@ -41,3 +41,9 @@ export function changeWords(request: ApiRequest): string {
 /** The same for the record, which keeps nobody's contact details. */
 export const recorded = (text: string): string =>
   cut(maskContacts(text.slice(0, 4 * LONGEST)).replaceAll(UNSEEN, " "));
+
+/** A refused change as one line, such as `ads PATCH /campaigns/1 (403) Forbidden`. */
+export const refusalLine = ({ request, status, answer }: MadeChange): string =>
+  [request, status === null ? "" : `(${String(status)})`, answer ?? ""]
+    .filter((part) => part !== "")
+    .join(" ");

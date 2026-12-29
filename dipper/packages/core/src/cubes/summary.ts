@@ -1,6 +1,7 @@
 // What publishing a cube's draft adds, in Dipper's own words, for whoever is asked to allow it
 // (concept/commands.md, "The in-app agent asks before a write"). The words come from the draft,
 // never from the AI model, so a description of the cube can't differ from the cube.
+import { counted } from "@dipper/contracts";
 import { summaryOf } from "../drafts/versioned.ts";
 import { planAudience } from "./audience.ts";
 import { planCubeEdit } from "./edit-plan.ts";
@@ -16,9 +17,6 @@ import {
 } from "./stored.ts";
 import { planViewEdit } from "./view-edit-plan.ts";
 import { planView } from "./view-plan.ts";
-
-const counted = (count: number, one: string): string =>
-  `${String(count)} ${one}${count === 1 ? "" : "s"}`;
 
 /**
  * The cube the draft would add: its title, mart, description, how many metrics and dimensions it

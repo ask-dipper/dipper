@@ -1,7 +1,7 @@
 // A warehouse query's rows as a dataset's result. The warehouse says nothing of its columns' types
 // by the time Dipper has the rows (warehouse/query.ts), so each column's comes from its values.
+import { nameInWords } from "@dipper/contracts";
 import type { Column, QueryResult } from "../../cube/schema.ts";
-import { titleFrom } from "../../functions/calculate.ts";
 
 type Cell = QueryResult["rows"][number][string];
 
@@ -48,7 +48,7 @@ export function warehouseTable(
   const names = [...new Set(found.flatMap((row) => Object.keys(row)))];
   const columns = names.map((name): Column => {
     const type = typeOf(found.map((row) => cellOf(row[name])));
-    return { name, title: titleFrom(name), type };
+    return { name, title: nameInWords(name), type };
   });
   const rows = found.map((row) =>
     Object.fromEntries(columns.map(({ name, type }) => [name, read(cellOf(row[name]), type)])),

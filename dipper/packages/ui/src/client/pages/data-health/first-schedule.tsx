@@ -1,4 +1,4 @@
-import { cadenceInWords, type OneLoad } from "@dipper/core/browser";
+import { nameInWords, type OneLoad } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
@@ -34,7 +34,7 @@ export function FirstSchedule({
   if (adding) {
     return (
       <span role="status" className="text-label text-fg-2">
-        Adding {cadenceInWords(cadence).toLowerCase()} schedule…
+        Adding {nameInWords(cadence).toLowerCase()} schedule…
       </span>
     );
   }
@@ -86,14 +86,14 @@ function FirstTiming({ target, cadence, pick, save }: FirstTimingProps): ReactNo
           className="h-9"
           value={cadence}
           onChange={pick}
-          options={cadences.map((value) => ({ value, label: cadenceInWords(value) }))}
+          options={cadences.map((value) => ({ value, label: nameInWords(value) }))}
         />
       </label>
       <p className="text-label text-fg-2">
         The schedule starts off. You can customize its times before switching it on.
       </p>
       <Button size="sm" onClick={save}>
-        Add {cadenceInWords(cadence).toLowerCase()} schedule
+        Add {nameInWords(cadence).toLowerCase()} schedule
       </Button>
     </>
   );

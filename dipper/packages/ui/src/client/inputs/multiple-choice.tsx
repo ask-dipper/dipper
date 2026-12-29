@@ -1,4 +1,5 @@
 // Selects several values as one change to a Cube input.
+import { nameInWords } from "@dipper/core/browser";
 import { ChevronDownIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import Type from "typebox";
@@ -12,8 +13,7 @@ import { PILL, PillName } from "./fields.tsx";
 const Selection = Type.Array(Type.String());
 
 export function segmentTitle(name: string): string {
-  const words = name.slice(name.indexOf(".") + 1).replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return nameInWords(name.slice(name.indexOf(".") + 1));
 }
 
 interface Props {
