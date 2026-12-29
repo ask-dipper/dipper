@@ -1,7 +1,7 @@
 // The words of an alert's message (concept/alerts.md#sending): the alert's name, the owner's
 // note, what the check found, how far the data went, and links to the alert and its app. Every channel
 // sends these words. A check that reads personal data sends none of its values.
-import { columnLabel, formatCell, formatDateTime } from "@dipper/contracts";
+import { formatCell, formatDateTime, nameInWords } from "@dipper/contracts";
 import { pathOf } from "../../web/view.ts";
 import type { AlertMessage } from "./run.ts";
 import { TRIGGERED } from "./preset.ts";
@@ -47,7 +47,11 @@ function valueLines(check: Finding | "withheld"): string[] {
   }
   return check.columns
     .filter(({ name }) => name !== TRIGGERED)
-    .map((column) => `${columnLabel(column)}: ${formatCell(check.row[column.name], column)}`);
+    .map((column) => {
+      const { shortTitle, title, name } = column;
+      const label = shortTitle ?? (title === name ? nameInWords(name) : title);
+      return `${label}: ${formatCell(check.row[name], column)}`;
+    });
 }
 
 /** Such as "Data as of Nov 18, 2026, 12:00 AM EST". */
