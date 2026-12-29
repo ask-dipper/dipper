@@ -288,7 +288,7 @@ function Panes(props: PanesProps) {
       <section
         aria-label="Inbox"
         className={cn(
-          "min-h-0 w-full shrink-0 flex-col border-r border-line-strong bg-background lg:flex lg:w-[360px]",
+          "min-h-0 w-full shrink-0 flex-col border-line-strong bg-background lg:flex lg:w-[360px] lg:border-r",
           open !== undefined ? "hidden" : "flex",
         )}
       >

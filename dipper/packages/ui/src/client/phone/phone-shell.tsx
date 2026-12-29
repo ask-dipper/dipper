@@ -3,6 +3,7 @@
 import type { PulseMode, PulsePeriod } from "@dipper/core/browser";
 import { Activity, Inbox, MessageSquare, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Dialog, DialogTrigger } from "../../vendor/shadcn/dialog.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api, Session } from "../api.ts";
 import { Bird } from "../brand/bird.tsx";
@@ -109,33 +110,29 @@ function PhoneHeader({
   initial,
   period,
   onPeriodChange,
-  onOpenAccount,
 }: {
   readonly route: Extract<PhoneRoute, { readonly kind: "tab" }>;
   readonly initial: string;
   readonly period: PulsePeriod;
   readonly onPeriodChange: (next: PulsePeriod) => void;
-  readonly onOpenAccount: () => void;
 }): ReactNode {
   if (route.tab === "chat" || (route.tab === "inbox" && route.itemId !== undefined)) {
     return null;
   }
   return (
-    <header className="safe-top flex shrink-0 items-center justify-between border-b border-border bg-card px-4 py-3">
+    <header className="flex shrink-0 items-center justify-between border-b border-border bg-card px-4 py-3">
       <div className="flex items-center gap-2">
         {route.tab === "pulse" ? <Bird size={24} /> : null}
         <h1 className="text-body font-semibold text-foreground">{TAB_TITLES[route.tab]}</h1>
       </div>
       <div className="flex items-center gap-2">
         {route.tab === "pulse" ? <PeriodToggle period={period} onChange={onPeriodChange} /> : null}
-        <button
-          type="button"
-          onClick={onOpenAccount}
+        <DialogTrigger
           aria-label="Account menu"
           className="inline-flex size-8 items-center justify-center rounded-full bg-sunken text-caption font-semibold text-foreground ring-1 ring-border hover:bg-hover"
         >
           {initial}
-        </button>
+        </DialogTrigger>
       </div>
     </header>
   );
@@ -162,7 +159,7 @@ function PhoneTabBar({
   return (
     <nav
       aria-label="Phone navigation"
-      className="safe-bottom grid shrink-0 grid-cols-3 border-t border-border bg-card px-2 pt-1.5 pb-2"
+      className="grid shrink-0 grid-cols-3 border-t border-border bg-card px-2 pt-1.5 safe-pb-2"
     >
       {tabs.map((item) => {
         const Icon = item.icon;
@@ -290,13 +287,13 @@ function PhoneMain({
 }): ReactNode {
   if (route.tab === "inbox") {
     return (
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
         {renderInbox === undefined ? null : renderInbox(route.itemId)}
       </div>
     );
   }
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {route.tab === "pulse" ? (
         <PulseTab
           api={api}
@@ -372,14 +369,12 @@ function PhoneAccountOverlay({
   signOut,
   chatAvailable,
   askChat,
-  onClose,
 }: {
   readonly session: Session;
   readonly pulse: ReturnType<typeof usePulseState>;
   readonly signOut: ReturnType<typeof usePhoneSignOut>;
   readonly chatAvailable: boolean;
   readonly askChat: (prompt: string) => void;
-  readonly onClose: () => void;
 }): ReactNode {
   const editPulse =
     chatAvailable && pulse.canChoose
@@ -395,7 +390,6 @@ function PhoneAccountOverlay({
       signingOut={signOut.signingOut}
       signOutError={signOut.signOutError}
       onSignOut={signOut.signOut}
-      onClose={onClose}
     />
   );
 }
@@ -415,44 +409,43 @@ function PhoneTabsBody(
 
   return (
     <PhoneProviders dock={props.dock} pageChat={props.pageChat} tab={props.route.tab}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-        <PhoneHeader
-          route={props.route}
-          initial={initialLetter(props.session)}
-          period={pulse.period}
-          onPeriodChange={pulse.changePeriod}
-          onOpenAccount={() => {
-            signOut.clearError();
-            props.setAccountOpen(true);
-          }}
-        />
-        {props.online ? null : <OfflineNotice />}
-        <PhoneMain
-          session={props.session}
-          route={props.route}
-          api={props.api}
-          dock={props.dock}
-          chatAvailable={props.chatAvailable}
-          period={pulse.period}
-          renderInbox={props.renderInbox}
-          onPeriodChange={pulse.setPeriod}
-          onPulseKnown={pulse.onPulseKnown}
-          onAskChat={props.askChat}
-        />
-        <PhoneTabBar activeTab={props.route.tab} unread={props.unread} />
-        {props.accountOpen ? (
-          <PhoneAccountOverlay
-            session={props.session}
-            pulse={pulse}
-            signOut={signOut}
-            chatAvailable={props.chatAvailable}
-            askChat={props.askChat}
-            onClose={() => {
-              props.setAccountOpen(false);
-            }}
+      <Dialog
+        open={props.accountOpen}
+        onOpenChange={(open) => {
+          signOut.clearError();
+          props.setAccountOpen(open);
+        }}
+      >
+        <div className="flex h-dvh flex-col overflow-hidden bg-card safe-pt-0 text-foreground">
+          <PhoneHeader
+            route={props.route}
+            initial={initialLetter(props.session)}
+            period={pulse.period}
+            onPeriodChange={pulse.changePeriod}
           />
-        ) : null}
-      </div>
+          {props.online ? null : <OfflineNotice />}
+          <PhoneMain
+            session={props.session}
+            route={props.route}
+            api={props.api}
+            dock={props.dock}
+            chatAvailable={props.chatAvailable}
+            period={pulse.period}
+            renderInbox={props.renderInbox}
+            onPeriodChange={pulse.setPeriod}
+            onPulseKnown={pulse.onPulseKnown}
+            onAskChat={props.askChat}
+          />
+          <PhoneTabBar activeTab={props.route.tab} unread={props.unread} />
+        </div>
+        <PhoneAccountOverlay
+          session={props.session}
+          pulse={pulse}
+          signOut={signOut}
+          chatAvailable={props.chatAvailable}
+          askChat={props.askChat}
+        />
+      </Dialog>
     </PhoneProviders>
   );
 }
