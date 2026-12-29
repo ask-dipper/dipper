@@ -12,6 +12,7 @@ import { fakeCube } from "../test/fake-cube.ts";
 import {
   contractWithBill,
   contractWithQueryLimit,
+  contractWithReturnLabels,
   contractWithSelection,
   contractWithSheets,
   contractWithStock,
@@ -175,6 +176,26 @@ test("source.set changes a BigQuery per-query limit without needing an empty war
   }
   expect(await set(null)).toMatchObject({ ok: true });
   expect(await clientYaml()).toBe(YAML);
+});
+
+test("A developer can opt in to Loop labels without clearing return history.", async () => {
+  const { context, clientYaml } = await setup();
+  if (context.sources === undefined) {
+    throw new Error("No source fixture");
+  }
+  const { cubeDrafts: _drafts, ...without } = context;
+  const change = async (collect_return_labels: boolean) =>
+    runCommand(
+      "source.set",
+      { source: "loop_returns", settings: { collect_return_labels } },
+      without,
+    );
+  expect(await change(true)).toMatchObject(refusal("takes no setting named collect_return_labels"));
+  await copyFile(await contractWithReturnLabels(), context.sources.contract);
+  expect(await change(true)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("collect_return_labels: true");
+  expect(await change(false)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("collect_return_labels: false");
 });
 
 test("A developer can add stock reports to an existing refresh without clearing history.", async () => {

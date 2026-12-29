@@ -31,6 +31,26 @@
       "precision": 38,
       "scale": 9
     },
+    "label_carrier": {
+      "data_type": "text",
+      "description": "Return shipping carrier, by opt-in only.",
+      "nullable": true
+    },
+    "label_status": {
+      "data_type": "text",
+      "description": "Return shipping label status, by opt-in only.",
+      "nullable": true
+    },
+    "label_tracking_number": {
+      "data_type": "text",
+      "description": "Sensitive return shipment tracking number, by opt-in only.",
+      "nullable": true
+    },
+    "order_name": {
+      "data_type": "text",
+      "description": "Order name on the return, by opt-in only.",
+      "nullable": true
+    },
     "refund": {
       "data_type": "decimal",
       "description": "Refund amount issued for the return.",

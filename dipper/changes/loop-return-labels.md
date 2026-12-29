@@ -1,0 +1,1 @@
+- Developers can turn Loop return label collection on or off without clearing return history. Older returns change only when reloaded. Upgrade step: none.

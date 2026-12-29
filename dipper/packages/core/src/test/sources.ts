@@ -585,6 +585,20 @@ export async function contractWithDays(): Promise<string> {
   return (await contractFile({ ...CONTRACT, client_yaml: clientYaml })).file;
 }
 
+/** A library that can read shipping labels with Loop returns. */
+export async function contractWithReturnLabels(): Promise<string> {
+  const yaml = CONTRACT.client_yaml;
+  const key = "sources.loop_returns";
+  const block = BLOCKS[key];
+  const properties = {
+    ...block.properties,
+    collect_return_labels: { type: "boolean", description: "Read return labels." },
+  };
+  const blocks = { ...BLOCKS, [key]: { ...block, properties } };
+  const settings = { ...yaml.settings, [key]: Object.keys(properties) };
+  return (await contractFile({ ...CONTRACT, client_yaml: { ...yaml, blocks, settings } })).file;
+}
+
 /** Klaviyo with the optional profile population setting. */
 export async function contractWithProfileUpdates(): Promise<string> {
   const yaml = CONTRACT.client_yaml;

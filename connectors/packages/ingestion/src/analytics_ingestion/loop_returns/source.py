@@ -11,8 +11,8 @@ in-review returns out unless asked for them by state, one state a request;
 asking for each keeps a cancelled return from staying open in raw. dlt
 follows ``nextPageUrl``, retries, and merges rows on ``(shop_id,
 return_id)``, so a return changed again later lands once, at its latest
-state. The merge replaces both line lists. Customer,
-address, tracking and comment fields are dropped. Amounts load as exact
+state. The merge replaces both line lists. Return label details are opt-in;
+customer, address and comment fields are dropped. Amounts load as exact
 decimals and times as UTC timestamps; a value of another type fails the
 load.
 
@@ -115,6 +115,13 @@ RETURNS = TableSpec(
             "text",
             "Numeric Shopify order identifier for the returned order.",
         ),
+        "order_name": ("text", "Order name on the return, by opt-in only."),
+        "label_status": ("text", "Return shipping label status, by opt-in only."),
+        "label_carrier": ("text", "Return shipping carrier, by opt-in only."),
+        "label_tracking_number": (
+            "text",
+            "Sensitive return shipment tracking number, by opt-in only.",
+        ),
         "return_state": (
             "text",
             (
@@ -137,20 +144,24 @@ RETURNS = TableSpec(
 TABLES = (RETURNS.manifest,)
 
 
-def windowed(shop_id: str) -> WindowedSource:
+def windowed(shop_id: str, *, collect_return_labels: bool = False) -> WindowedSource:
     """Loop Returns for one shop, behind the ``kit.windowed`` interface."""
 
     def window(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
-        return read(env, shop_id, start, end)
+        return read(env, shop_id, (start, end), collect_return_labels)
 
     return WindowedSource(SOURCE, TABLES, window)
 
 
 def read(
-    env: Mapping[str, str], shop_id: str, start: datetime, end: datetime
+    env: Mapping[str, str],
+    shop_id: str,
+    window: tuple[datetime, datetime],
+    collect_return_labels: bool,
 ) -> DltSource:
     """Every header updated in ``[start, end)``, in any state, as one merge
     resource. Settings fail before any request."""
+    start, end = window
     config: RESTAPIConfig = {
         "client": {
             "base_url": BASE_URL,
@@ -182,16 +193,15 @@ def read(
                     "paginate": "true",
                     "pageSize": PAGE_SIZE,
                 },
-                _return_row(shop_id),
+                _return_row(shop_id, collect_return_labels),
             ),
         ],
     }
     return rest_api_source(config, name=SOURCE)
 
 
-def _return_row(shop_id: str) -> Callable[[object], Row]:
-    """A dlt map step: a return and its lines in ``shop_id``. Three fields take
-    their raw names, and a value Loop does not have loads as null."""
+def _return_row(shop_id: str, collect_return_labels: bool) -> Callable[[object], Row]:
+    """Map a return and both line lists, keeping label details only by opt-in."""
 
     def row(item: object) -> Row:
         record = {
@@ -207,6 +217,13 @@ def _return_row(shop_id: str) -> Callable[[object], Row]:
                 "return_state": record.get("state"),
             }
         )
+        # Apply the opt-in after name normalization, so a differently spelled
+        # field on a return cannot populate one of these columns.
+        label = record if collect_return_labels else {}
+        result["order_name"] = label.get("order_name")
+        result["label_status"] = label.get("label_status")
+        result["label_carrier"] = label.get("carrier")
+        result["label_tracking_number"] = label.get("tracking_number")
         for child, (key,) in RETURNS.nested_required.items():
             seen: set[str] = set()
             for line in cast(list[Row], result[child]):

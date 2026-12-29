@@ -24,14 +24,16 @@ class LoopReturns:
     # The first day of returns, in the reporting time zone.
     history_start: date
     schedule: Refresh | None
+    collect_return_labels: bool = False
 
 
 def _parse(source: Reader, rules: Rules) -> LoopReturns:
-    source.only("shop_id", "history_start", "schedule")
+    source.only("shop_id", "history_start", "schedule", "collect_return_labels")
     return LoopReturns(
         source.text("shop_id", re.compile(_SHOP_ID)),
         source.day("history_start"),
         rules.schedule(source),
+        source.boolean("collect_return_labels", False),
     )
 
 
@@ -46,6 +48,13 @@ def _schema(rules: Rules) -> Schema:
                 "The first day of return history, in the reporting time zone."
             ),
             "schedule": schedule_schema(rules),
+            "collect_return_labels": {
+                "type": "boolean",
+                "description": (
+                    "Collect order names, return label status, carriers and sensitive "
+                    "tracking numbers. Off by default. Only reread returns change."
+                ),
+            },
         },
         ("shop_id", "history_start"),
         empty=False,

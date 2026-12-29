@@ -25,6 +25,34 @@ def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
     return source_rows(root, "loop_returns", sql)
 
 
+def test_return_label_details_require_opt_in(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    record = api_return("42", "2026-07-22T17:34:36+00:00")
+    record.update(
+        order_name="#21",
+        label_status="in_transit",
+        carrier="parcel",
+        tracking_number="trace-12",
+        label_tracking_number="not the vendor field",
+        labelTrackingNumber="also not the vendor field",
+    )
+    _ = FakeLoop([record]).install(throttled_adapter)
+    env = write_settings(tmp_path)
+    query = (
+        "select order_name, label_status, label_carrier, label_tracking_number "
+        "from raw_loop_returns.returns"
+    )
+    _ = load(windowed(SHOP_ID), env, (START, END))
+    assert rows(tmp_path, query) == [(None, None, None, None)]
+    _ = load(windowed(SHOP_ID, collect_return_labels=True), env, (START, END))
+    assert rows(tmp_path, query) == [("#21", "in_transit", "parcel", "trace-12")]
+    # With collection off again, even fields matching our own column names
+    # must be ignored on a reread.
+    _ = load(windowed(SHOP_ID), env, (START, END))
+    assert rows(tmp_path, query) == [(None, None, None, None)]
+
+
 def test_a_window_reads_every_page_of_its_updates_without_personal_data(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:

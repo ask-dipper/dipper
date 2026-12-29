@@ -49,6 +49,7 @@ const NEXT_LOAD = new Set([
   "collect_tax_id",
   "collect_recipient_names",
   "collect_charge_labels",
+  "collect_return_labels",
   "approved_metafields",
   "prune_deletes",
   "refresh_stock_reports",
