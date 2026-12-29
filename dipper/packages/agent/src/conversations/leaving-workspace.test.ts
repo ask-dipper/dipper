@@ -39,6 +39,25 @@ async function workspace(sharing = () => true) {
   }
   const own = await agent.create(SAM, { title: "Sam's own" });
   await agent.invite(SAM, own.id, [PRIYA], unaudited);
+  const priv = await agent.create(SAM, { title: "Sam's private" });
+  await stores.inbox.save({
+    id: "notice-sam",
+    version: 1,
+    source: "alert",
+    subject: "Sam's private notice",
+    starter: SAM,
+    updatedAt: "2026-11-18T14:00:00.000Z",
+    messages: [{ id: "m1", at: "2026-11-18T14:00:00.000Z", author: "Dipper", text: "Secret" }],
+  });
+  await stores.inbox.save({
+    id: "notice-priya",
+    version: 1,
+    source: "alert",
+    subject: "Priya's notice",
+    starter: PRIYA,
+    updatedAt: "2026-11-18T14:00:00.000Z",
+    messages: [{ id: "m2", at: "2026-11-18T14:00:00.000Z", author: "Dipper", text: "Keep" }],
+  });
   const edit = async (ops: object[], more: Partial<Context> = {}) =>
     runCommand("access.edit", { ops }, { ...(await session.as(MAYA)), repoDir, ...more });
   /** Which of Maya's two chats the person can open, and the ones listed for them. */
@@ -56,7 +75,19 @@ async function workspace(sharing = () => true) {
     writeFileSync(file, read().replace(/^.*sam@acme\.com.*\n/mu, ""));
   };
   const all = { opened: chats, listed: chats.toSorted() };
-  return { agent, stores, chats, own: own.id, edit, has, byHand, read, reported, all };
+  return {
+    agent,
+    stores,
+    chats,
+    own: own.id,
+    priv: priv.id,
+    edit,
+    has,
+    byHand,
+    read,
+    reported,
+    all,
+  };
 }
 
 const NONE = { opened: [], listed: [] };
@@ -78,10 +109,16 @@ it("gives a new person at a removed one's address none of the old shared chats",
 
   expect(await t.edit([ADD])).toMatchObject({ ok: true });
   expect(await t.has(SAM)).toEqual(NONE);
-  // The others keep theirs, and so does Sam's own chat the people in it.
+  // The new person gets none of the old person's private chats, owned shared chats, or Inbox items.
+  expect(await t.agent.list(SAM)).toEqual([]);
+  expect(await t.agent.get(SAM, t.priv)).toBeUndefined();
+  expect(await t.agent.get(SAM, t.own)).toBeUndefined();
+  expect(await t.stores.inbox.list(SAM)).toEqual([]);
+  // The others keep theirs, including Sam's shared chat (now read-only) and Priya's Inbox.
   expect(await t.has(MAYA)).toEqual(t.all);
   expect(await t.has(PRIYA)).toEqual(t.all);
-  expect(await t.agent.get(PRIYA, t.own)).toBeDefined();
+  expect(await t.agent.get(PRIYA, t.own)).toMatchObject({ sharing: { readOnly: true } });
+  expect((await t.stores.inbox.list(PRIYA)).map(({ id }) => id)).toEqual(["notice-priya"]);
   // The new person can be invited like anyone else.
   expect(await t.agent.invite(MAYA, chat, [SAM], unaudited)).toEqual([SAM]);
   expect((await t.has(SAM)).opened).toEqual([chat]);

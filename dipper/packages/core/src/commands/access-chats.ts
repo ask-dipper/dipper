@@ -2,6 +2,7 @@
 // listed for someone new, which also covers a removal made by hand in Git
 // (concept/chat.md#shared-chats). The access.edit that does it is what the audit keeps.
 import { stat } from "node:fs/promises";
+import { personKey } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { untilAborted } from "../in-turn.ts";
@@ -34,10 +35,20 @@ async function leaveChats(context: Context, emails: ReadonlySet<string>): Promis
   await untilAborted(leaving, AbortSignal.timeout(WAIT_MS));
 }
 
+async function forgetInbox(context: Context, emails: ReadonlySet<string>): Promise<void> {
+  if (context.inbox === undefined || emails.size === 0) {
+    return;
+  }
+  await Promise.all(
+    [...emails].map(async (email) => context.inbox?.forgetPerson(personKey(email))),
+  );
+}
+
 /** Before the emails are listed. Throws, so nobody is added, when old shared chats might remain. */
 export async function freeAddresses(context: Context, emails: ReadonlySet<string>): Promise<void> {
   try {
     await leaveChats(context, emails);
+    await forgetInbox(context, emails);
   } catch (error) {
     if (error instanceof CommandError && error.code === "not_set_up") {
       throw error;
@@ -57,6 +68,7 @@ export async function endChatsOf(
 ): Promise<string | undefined> {
   try {
     await leaveChats(context, emails);
+    await forgetInbox(context, emails);
     return undefined;
   } catch {
     return `Dipper couldn't take ${listed([...emails])} out of the shared chats others invited them to. They can't open them while they are off access.yaml. Adding the address again through Dipper takes it out of them first, but adding it by hand in Git gives them back.`;
