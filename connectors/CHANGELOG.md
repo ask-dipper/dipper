@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Snowflake model checks no longer crash when `TO_CHAR` formats a date
+  or timestamp. Upgrade step: none.
+
 ## 11.5.0
 
 - Loop Returns can keep the order name, label status, carrier and tracking
