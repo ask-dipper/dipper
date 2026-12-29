@@ -255,6 +255,9 @@ importers:
       '@dipper/core':
         specifier: workspace:*
         version: link:../core
+      '@dipper/wording':
+        specifier: workspace:*
+        version: link:../wording
       '@earendil-works/chord':
         specifier: 1.4.0
         version: 1.4.0
@@ -743,6 +746,9 @@ importers:
       '@dipper/core':
         specifier: workspace:*
         version: link:../core
+      '@dipper/wording':
+        specifier: workspace:*
+        version: link:../wording
       '@modelcontextprotocol/ext-apps':
         specifier: 2.0.4
         version: 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)

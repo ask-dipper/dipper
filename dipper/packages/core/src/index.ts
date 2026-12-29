@@ -321,7 +321,6 @@ export {
 } from "@dipper/contracts";
 export { Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
-export { plainWordLines } from "./chat/plain-words.ts";
 export { canonical, fieldsOf, isRecord, parsedJson } from "./json.ts";
 export { counted, listed } from "./listed.ts";
 export { nameInWords } from "@dipper/contracts";

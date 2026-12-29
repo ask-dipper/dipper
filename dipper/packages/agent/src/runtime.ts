@@ -52,7 +52,7 @@ export interface PromptContent {
   readonly skills: () => Promise<string | undefined>;
   /** The workspace's MCP servers. */
   readonly mcpServers: () => Promise<string | undefined>;
-  /** How technical the words are with the person (sections/fluency.ts). */
+  /** How technical the words are with the person (agents.ts in @dipper/wording). */
   readonly fluency: () => Promise<Fluency>;
   /** What Dipper remembers about the person, or undefined where it can't. */
   readonly remembered: () => Promise<Remembered | undefined>;

@@ -8,7 +8,11 @@ out, and `wording()`, which holds a text once for each level. The repo's
 ## Where things are
 
 - `src/levels.ts` holds the levels, least technical first, and `atLeast`.
-- `src/jargon.ts` holds the words plainer levels leave out, each with what to say instead.
+- `src/plain-words.ts` holds the words of data work, each with what to say instead. Chat's rules and
+  the pages' jargon check both read it, so add a word there first.
+- `src/jargon.ts` adds the words only a page's text would slip into.
+- `src/agents.ts` holds how agents write at each level: `chatWords` for Dipper's own, and the shorter
+  `hostWords` for Claude and ChatGPT. A change here changes every conversation.
 - `src/wording.ts` picks the text for a level, and `wordingProblems` finds jargon in a plain one.
   It is the only file that imports `@db-lyon/j11n`, so the library can be replaced here.
 - The texts themselves belong to the surface that shows them. The web app's are in

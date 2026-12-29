@@ -1,5 +1,6 @@
 // The words Dipper's data work runs on, each with what to say to a person who has never built a
-// data pipeline. The agent's rules read this list, so the chat explains a word one way everywhere.
+// data pipeline. Chat's writing rules list them (agents.ts), and a page's plain texts may not use
+// the ones in `avoid` (jargon.ts), so chat and pages explain a word one way.
 
 /** One word of Dipper's data work, and how to say it to someone new to it. */
 interface PlainWord {
@@ -11,9 +12,11 @@ interface PlainWord {
   readonly means: string;
   /** Set for a word someone good with data uses as it is, even when they are not technical. */
   readonly dataWord?: true;
+  /** The words a page's plain text must not use, matched whole, so a plural is its own entry. */
+  readonly avoid?: readonly string[];
 }
 
-const PLAIN_WORDS: readonly PlainWord[] = [
+export const PLAIN_WORDS: readonly PlainWord[] = [
   {
     word: "source",
     say: "source",
@@ -22,6 +25,7 @@ const PLAIN_WORDS: readonly PlainWord[] = [
   {
     word: "pipe",
     say: "connector",
+    avoid: ["pipe", "pipes"],
     means: "The saved setup that tells Dipper how to pull one source's data.",
   },
   {
@@ -32,6 +36,7 @@ const PLAIN_WORDS: readonly PlainWord[] = [
   {
     word: "check, sample load, scratch dataset",
     say: "test load",
+    avoid: ["sample load", "scratch dataset"],
     means:
       "Pulls a small sample into a test area that no chart or metric reads, to see that the connector works and what the data looks like. Nothing in Dipper changes.",
   },
@@ -44,17 +49,20 @@ const PLAIN_WORDS: readonly PlainWord[] = [
   {
     word: "schedule, cadence",
     say: "schedule",
+    avoid: ["cadence"],
     means:
       "How often a load runs by itself: every hour, day, or week. While it is off, the data updates only when someone starts a load.",
   },
   {
     word: "lake, warehouse, raw dataset",
     say: "the brand's data",
+    avoid: ["lake", "warehouse", "raw dataset", "raw datasets"],
     means: "Where the loaded data is kept. Loaded data can't be charted until a cube reads it.",
   },
   {
     word: "dbt model, mart, staging",
     say: "table",
+    avoid: ["dbt model", "dbt models", "mart", "marts", "staging"],
     means:
       "A tidy table built from the loaded data, such as one row for each order, ready for metrics to read.",
   },
@@ -73,6 +81,7 @@ const PLAIN_WORDS: readonly PlainWord[] = [
   {
     word: "dimension",
     say: "a way to split or filter",
+    avoid: ["dimension", "dimensions"],
     means: "What a metric is broken down or filtered by, such as channel or order date.",
     dataWord: true,
   },
@@ -94,7 +103,7 @@ const PLAIN_WORDS: readonly PlainWord[] = [
 ];
 
 /**
- * The list as lines for the agent's prompt: the word, what to say, and what it means. Someone good
+ * The list as lines for an agent's prompt: the word, what to say, and what it means. Someone good
  * with data needs none for the words they use themselves.
  */
 export function plainWordLines(goodWithData: boolean): string {

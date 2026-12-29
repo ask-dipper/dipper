@@ -1,9 +1,9 @@
 // The person section (concept/access.md#roles): the role of the person the agent is talking with,
 // so it offers the work they may do, such as a dbt model or a cube for a developer, and names who
 // can when they may not, without looking the role up first. How technical the words are is theirs to
-// pick, whatever their role (fluency.ts).
+// pick, whatever their role (@dipper/wording).
 import { builds, type Fluency, type Person } from "@dipper/core";
-import { fluencyText } from "./fluency.ts";
+import { chatWords } from "@dipper/wording";
 
 const BUILT = "sources, loads, schedules, dbt models, cubes, Cube views, metrics, and dimensions";
 
@@ -31,6 +31,6 @@ export function personSection(person: Person, fluency: Fluency): string {
     role(person),
     ...(person.admin ? [ADMIN] : []),
     building(person),
-    fluencyText(fluency),
+    chatWords(fluency),
   ].join(" ");
 }

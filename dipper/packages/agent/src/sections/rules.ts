@@ -83,7 +83,7 @@ const DRAWING: Rule = {
   ],
 };
 
-/** Plain words for everyone. How technical they get is the person's to pick (fluency.ts). */
+/** Plain words for everyone. How technical they get is the person's to pick (@dipper/wording). */
 const PLAIN = `Plain words: say what people get. Explain what changes, who sees it and, if something fails, what still works and how to proceed.`;
 
 /** concept/business-context.md */

@@ -1,7 +1,20 @@
 // The words plainer levels leave out, each with the first level that uses it and what to say before
 // then. `wordingProblems` finds them in a text, matching whole words, so a plural is its own entry.
+import type { Level } from "./levels.ts";
+import { PLAIN_WORDS } from "./plain-words.ts";
 
-export const JARGON = {
+type Jargon = Readonly<Record<string, { readonly from: Level; readonly instead: string }>>;
+
+/** The words of data work, which chat's rules list too. */
+const DATA_WORK: Jargon = Object.fromEntries(
+  PLAIN_WORDS.flatMap(({ avoid = [], say, dataWord }) =>
+    avoid.map((word) => [word, { from: dataWord ? "data" : "technical", instead: say }] as const),
+  ),
+);
+
+/** Words only a page's text would slip into. */
+export const JARGON: Jargon = {
+  ...DATA_WORK,
   "ad-hoc": { from: "data", instead: "one-off" },
   dataset: { from: "data", instead: "data" },
   datasets: { from: "data", instead: "data" },
@@ -10,11 +23,10 @@ export const JARGON = {
   Dagster: { from: "technical", instead: "the scheduler" },
   dbt: { from: "technical", instead: "data tables" },
   iframe: { from: "technical", instead: "sealed-off space" },
-  mart: { from: "technical", instead: "table" },
   Python: { from: "technical", instead: "custom calculation" },
   runtime: { from: "technical", instead: "app system" },
   sandbox: { from: "technical", instead: "sealed-off space" },
   scope: { from: "technical", instead: "access" },
   scopes: { from: "technical", instead: "access" },
   YAML: { from: "technical", instead: "settings file" },
-} as const;
+};
