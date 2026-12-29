@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.8.0
+
 - Shopify discount loads have five hours to finish instead of one, so large
   code lists have time to load and merge. The four-hour API read limit and
   the shared Shopify API budget stay the same. Upgrade step: none.
