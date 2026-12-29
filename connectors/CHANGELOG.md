@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.10.0
+
 - Long Postscript subscriber loads read quiet days in one search instead of
   288 five-minute searches, after checking the page count. Busy days keep
   their short searches. Upgrade step: none.
