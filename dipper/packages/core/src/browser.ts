@@ -315,7 +315,7 @@ export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
-export { cadenceAdvice, cadenceInWords, runsAt } from "./loads/cadence.ts";
+export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
 export { ModelRows } from "./warehouse/mart-rows-result.ts";

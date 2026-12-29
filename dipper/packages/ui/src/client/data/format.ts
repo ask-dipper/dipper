@@ -1,5 +1,6 @@
 // Number and date labels for components, from the column's type and the model's format.
 import {
+  counted,
   formatCell,
   formatDay,
   formatNumber,
@@ -18,14 +19,10 @@ export type Cell = DatasetResult["current"]["rows"][number][string];
 
 const LOCALE = "en-US";
 
-export { formatCell, formatDay, formatNumber, formatSingle, formatTick };
+export { counted, formatCell, formatDay, formatNumber, formatSingle, formatTick };
 
 /** A count, such as "1,234". */
 export const formatCount = (n: number): string => n.toLocaleString(LOCALE);
-
-/** A number of things, such as "1 row", "1,234 rows", or with `many` "2 people". */
-export const counted = (n: number, one: string, many = `${one}s`): string =>
-  `${formatCount(n)} ${n === 1 ? one : many}`;
 
 const USD = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "USD" });
 

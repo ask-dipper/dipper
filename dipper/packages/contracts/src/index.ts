@@ -4,6 +4,7 @@ export {
   NumberFormat,
   decimalsOf,
   columnLabel,
+  nameInWords,
   formatCell,
   formatDateTime,
   formatDay,
@@ -321,7 +322,7 @@ export {
 } from "./dates/grain.ts";
 export { CommandError, invalidInput } from "./errors.ts";
 export type { ErrorCode } from "./errors.ts";
-export { listed } from "./listed.ts";
+export { counted, listed } from "./listed.ts";
 export { NOTHING, SAME_AS, strict } from "./strict.ts";
 
 export { ICON_NAME, isIconName } from "./icon-name.ts";

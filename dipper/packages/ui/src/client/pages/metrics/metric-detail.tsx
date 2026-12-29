@@ -2,7 +2,7 @@
 // names, whether higher or lower is better, what its cube splits it by, its targets, and the apps
 // that use it. Definitions only, with no live values. An
 // admin or a developer gets a button that opens the dialog for its title, description, aliases, and icon.
-import { pathOf, type Metric } from "@dipper/core/browser";
+import { nameInWords, pathOf, type Metric } from "@dipper/core/browser";
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -11,10 +11,10 @@ import { Link } from "../../navigation/router.tsx";
 import { CARD } from "../../components/card-style.ts";
 import { Tag } from "../../components/tag.tsx";
 import { CommaList, IconTile } from "./parts.tsx";
-import { areaOf, areaTitle } from "../../data/metric-area.ts";
+import { areaOf } from "../../data/metric-area.ts";
 
 /** A metric's area in words, such as "Sales" for sales.net_revenue. */
-const areaName = (name: string): string => areaTitle(areaOf({ name }));
+const areaName = (name: string): string => nameInWords(areaOf({ name }));
 
 /** For someone who can fix it: the areas whose metrics have this one's title, and the two ways out. */
 function SharedTitle({ metric }: { metric: Metric }): ReactNode {

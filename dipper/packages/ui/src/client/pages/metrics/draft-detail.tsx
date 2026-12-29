@@ -2,7 +2,7 @@
 // mark, who last changed it and when, Discard and Publish, and its preview from draft.preview, the
 // same card the chat draws. Publish sends the version the preview showed, so a draft that changed
 // since is shown again before anyone publishes it.
-import type { ListedDraft, Metric } from "@dipper/core/browser";
+import { nameInWords, type ListedDraft, type Metric } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api } from "../../api.ts";
@@ -11,7 +11,7 @@ import { CARD } from "../../components/card-style.ts";
 import { DraftMark } from "../../components/draft-mark.tsx";
 import { useClock } from "../../data/clock.ts";
 import { useLoad } from "../../data/load.ts";
-import { areaOf, areaTitle } from "../../data/metric-area.ts";
+import { areaOf } from "../../data/metric-area.ts";
 import {
   KeptDraftActions,
   KeptDraftMeta,
@@ -91,7 +91,7 @@ export function DraftDetail(props: DraftDetailProps): ReactNode {
 /** The Draft mark, what the draft does to which cube, and who last changed it and when. */
 function Heading({ row, api }: { row: MetricDraftRow; api: Pick<Api, "calendar"> }): ReactNode {
   const clock = useClock(api);
-  const cube = areaTitle(areaOf(row.draft));
+  const cube = nameInWords(areaOf(row.draft));
   const { by, at } = row.draft;
   return (
     <header className="flex flex-col gap-1.5">

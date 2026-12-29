@@ -1,11 +1,11 @@
 // What the ask box's @ menu lists (concept/chat.md#mentions): on an app, its components first, then
 // the apps, hubs, metrics, and pages the person can open, each narrowed by what is typed after the
 // @. A pick becomes a chip, sent as a tag the agent reads as an exact choice.
-import { MENTION_PAGES, type MentionKind } from "@dipper/core/browser";
+import { MENTION_PAGES, nameInWords, type MentionKind } from "@dipper/core/browser";
 import type { Places, Named } from "./chat-catalog.ts";
 import type { Metrics } from "../components/metric-card.tsx";
 import type { Mentionable } from "../page-chat.ts";
-import { areaOf, areaTitle } from "../data/metric-area.ts";
+import { areaOf } from "../data/metric-area.ts";
 
 /** One row of the @ menu: what it names, and the word for its kind, with a metric's area. */
 export interface AtOption {
@@ -40,7 +40,7 @@ const matches = (typed: string, kind: MentionKind) => {
 
 /** The line under a row's title. A metric's says where it is from, such as "Metric in Sales". */
 const noteOf = (kind: MentionKind, id: string): string =>
-  kind === "metric" ? `${NOTES[kind]} in ${areaTitle(areaOf({ name: id }))}` : NOTES[kind];
+  kind === "metric" ? `${NOTES[kind]} in ${nameInWords(areaOf({ name: id }))}` : NOTES[kind];
 
 /** What the menu reads from. */
 export interface AtSources {

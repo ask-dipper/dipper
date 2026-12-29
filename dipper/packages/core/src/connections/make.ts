@@ -2,12 +2,13 @@
 // Each is written down before it is sent. After one the tool never answered, none of the rest is
 // sent, and none is ever sent again by itself.
 import { randomUUID } from "node:crypto";
+import { counted } from "@dipper/contracts";
 import { CommandError } from "../errors.ts";
 import { fieldsOf, parsedJson } from "../json.ts";
 import type { AuditStore, ChangeEnd, NewChange } from "../usage/audit.ts";
 import type { ApiAnswer, ApiRequest, MadeChange } from "./schema.ts";
 import type { Connections } from "./service.ts";
-import { changeWords, recorded } from "./words.ts";
+import { changeWords, recorded, refusalLine } from "./words.ts";
 
 const TOO_MANY = 429;
 
@@ -79,28 +80,23 @@ export async function makeChanges(
   return made;
 }
 
-const plural = (count: number, one: string): string =>
-  `${String(count)} ${one}${count === 1 ? "" : "s"}`;
-
-const refusalLine = ({ request, status, answer }: MadeChange): string =>
-  [`- ${request}`, status === null ? "" : `(${String(status)})`, answer ?? ""]
-    .filter((part) => part !== "")
-    .join(" ");
-
 /** Refuses to call a run done when a change may or may not have happened, or when none did. */
 export function checkMade(made: readonly MadeChange[], asked: number): void {
   const done = made.filter(({ state }) => state === "done").length;
   const unsure = made.find(({ state }) => state === "unknown");
   const left = asked - made.length;
   if (unsure !== undefined) {
-    const others = `${plural(done, "change")} went through before it, and ${plural(left, "change")} after it ${left === 1 ? "wasn't" : "weren't"} sent.`;
+    const others = `${counted(done, "change")} went through before it, and ${counted(left, "change")} after it ${left === 1 ? "wasn't" : "weren't"} sent.`;
     throw new CommandError(
       "unsure",
       `Dipper sent this and can't tell whether it happened: ${unsure.request}. ${others} Look in the other tool before running it again.`,
     );
   }
   if (done === 0 && asked > 0) {
-    const refused = made.slice(0, 5).map(refusalLine).join("\n");
+    const refused = made
+      .slice(0, 5)
+      .map((each) => `- ${refusalLine(each)}`)
+      .join("\n");
     throw new CommandError(
       "upstream",
       made.length === 0
