@@ -7,6 +7,7 @@ import type {
   DraftPreview,
   KeyForm,
 } from "@dipper/core/browser";
+import type { Level } from "@dipper/wording";
 import { bytesOf } from "./csv-files.ts";
 import { dataUrl, imagePath } from "./images.ts";
 import type { Message } from "../page-chat.ts";
@@ -393,7 +394,7 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
 }
 
 /** What the agent is doing now: the command it runs, or thinking before it writes. */
-function progressOf(rows: readonly Row[], idle: string): Row | undefined {
+function progressOf(rows: readonly Row[], idle: string, level: Level): Row | undefined {
   const last = rows.at(-1);
   if (last?.kind === "answer") {
     return undefined;
@@ -402,7 +403,7 @@ function progressOf(rows: readonly Row[], idle: string): Row | undefined {
     last?.kind === "steps" ? last.steps.find((step) => step.ok === undefined) : undefined;
   return {
     kind: "progress",
-    text: running === undefined ? idle : workingText(running),
+    text: running === undefined ? idle : workingText(running, level),
   };
 }
 
@@ -583,6 +584,7 @@ function withActionableWait(rows: Row[], view: ChatView): Row[] {
 export function rowsOf(
   view: ChatView,
   history = historyRows(view.history, view.conversation ?? ""),
+  level: Level = "plain",
 ): Row[] {
   const conversation = view.conversation ?? "";
   const rows = [...history];
@@ -604,7 +606,7 @@ export function rowsOf(
     withConnectionFormsOnce(withActivityOnce(withPlansOnce(rows))),
     view,
   );
-  const last = lastLine(view, live);
+  const last = lastLine(view, live, level);
   return [...settled, ...(last === undefined ? [] : [last]), ...waitingRows(view)];
 }
 
@@ -652,12 +654,12 @@ function thinking(sharing: ChatView["sharing"]): string {
  * The line after the reply: what the agent is doing while it works, or else the runs Dipper waits
  * on (concept/chat.md#a-followed-run).
  */
-function lastLine(view: ChatView, live: readonly Row[]): Row | undefined {
+function lastLine(view: ChatView, live: readonly Row[], level: Level): Row | undefined {
   if (view.retrying !== undefined) {
     return { kind: "progress", text: view.retrying };
   }
   if (view.running) {
-    return progressOf(live, thinking(view.sharing));
+    return progressOf(live, thinking(view.sharing), level);
   }
   const following = view.following ?? [];
   return following.length === 0 ? undefined : { kind: "waiting", runs: following };

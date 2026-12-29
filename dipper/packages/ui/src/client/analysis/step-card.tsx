@@ -47,6 +47,8 @@ import {
 } from "./step-edits.ts";
 import { codeOf, isAdded, kindOf, reuseOf, type Step } from "./steps.ts";
 import { useRuns, type Runs } from "./use-runs.ts";
+import { useWording } from "../wording/level.tsx";
+import { ANALYSIS } from "../wording/analysis.ts";
 
 type DataStep = Extract<Step, { kind: "data" }>;
 
@@ -95,6 +97,7 @@ function RunStep({ name, runs }: { readonly name: string; readonly runs: Runs })
 
 /** The steps above that Python gets as tables, each a button that gives it one or takes it away. */
 function Reads({ step, runs }: { readonly step: DataStep; readonly runs: Runs }): ReactNode {
+  const say = useWording(ANALYSIS);
   const { app } = usePage();
   const { name, dataset } = step;
   if (!isDerived(dataset) || !isPython(dataset) || dataset.source !== "python") {
@@ -113,7 +116,7 @@ function Reads({ step, runs }: { readonly step: DataStep; readonly runs: Runs })
             type="button"
             aria-pressed={alias !== undefined}
             disabled={op === undefined}
-            title={op === undefined ? "Python needs a step to read" : undefined}
+            title={op === undefined ? say("needsStep") : undefined}
             className={`${TOGGLE} font-mono text-caption`}
             onClick={() => {
               if (op !== undefined) {
@@ -304,8 +307,9 @@ const ON_HOVER =
 
 /** Asks the agent to make the step into something other work can use (concept/notebooks.md#reusing-a-step). */
 function Reuse({ step }: { readonly step: DataStep }): ReactNode {
+  const say = useWording(ANALYSIS);
   const ask = usePageChat()?.ask;
-  const reuse = reuseOf(step);
+  const reuse = reuseOf(step, say);
   return ask === undefined || reuse === undefined ? null : (
     <Button
       type="button"
@@ -329,6 +333,7 @@ interface HeaderProps extends StepProps {
 }
 
 function Header({ step, runs, open, onOpen }: HeaderProps): ReactNode {
+  const say = useWording(ANALYSIS);
   const { name, dataset } = step;
   const status = useStatus(name);
   const Chevron = open === true ? ChevronDownIcon : ChevronRightIcon;
@@ -349,7 +354,7 @@ function Header({ step, runs, open, onOpen }: HeaderProps): ReactNode {
           {label}
         </button>
       )}
-      <span className="text-fg-2">{kindOf(dataset)}</span>
+      <span className="text-fg-2">{kindOf(dataset, say)}</span>
       {/* Before the status, so there is no gap beside it while they are out of sight. */}
       <div className="ml-auto flex items-center">
         {runs === undefined ? null : (

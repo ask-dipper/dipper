@@ -18,6 +18,8 @@ import type { SendOp } from "../../data/app-edit.ts";
 import { FieldDetail } from "./field-detail.tsx";
 import { kindOf, shownName, summaryOf, type Kind } from "./field-summary.ts";
 import type { ShownField } from "./fields.ts";
+import type { SayOf } from "@dipper/wording";
+import type { COMPONENTS } from "../../wording/components.ts";
 
 const MARKS: Readonly<Record<Kind, LucideIcon>> = {
   currency: DollarSignIcon,
@@ -28,8 +30,8 @@ const MARKS: Readonly<Record<Kind, LucideIcon>> = {
 };
 
 /** What the list is headed: a table's columns, a scatter plot's axes, or a chart's measures. */
-export const fieldsTitle = ({ type }: Component): string =>
-  type === "table" ? "Columns" : type === "scatter" ? "Axes" : "Measures";
+export const fieldsTitle = ({ type }: Component, say: SayOf<typeof COMPONENTS>): string =>
+  type === "table" ? "Columns" : type === "scatter" ? "Axes" : say("measures");
 
 interface FieldListProps {
   readonly component: Component;

@@ -4,18 +4,32 @@ import { activityLines, workingText } from "./steps.ts";
 
 it("names the MCP server's tool a step called, and counts each tool by itself", () => {
   const step = (tool: string) => ({ tool: "mcp.call", ok: true, mcp: { server: "gorgias", tool } });
-  expect(activityLines([step("list_tags"), step("get_ticket"), step("list_tags")])).toEqual([
-    "Used list_tags from gorgias · twice",
-    "Used get_ticket from gorgias",
-  ]);
-  expect(workingText(step("list_tags"))).toBe("Using list_tags from gorgias…");
-  expect(activityLines([{ tool: "mcp.call", ok: false }])).toEqual([
+  expect(
+    activityLines([step("list_tags"), step("get_ticket"), step("list_tags")], "technical"),
+  ).toEqual(["Used list_tags from gorgias · twice", "Used get_ticket from gorgias"]);
+  expect(workingText(step("list_tags"), "technical")).toBe("Using list_tags from gorgias…");
+  expect(activityLines([{ tool: "mcp.call", ok: false }], "technical")).toEqual([
     "Used an MCP server's tool · didn't work",
   ]);
 });
 
 it("says a name lookup in plain words", () => {
   const step = { tool: "subject.resolve", ok: true };
-  expect(activityLines([step])).toEqual(["Looked up what a name refers to"]);
-  expect(workingText(step)).toBe("Looking up what a name refers to…");
+  expect(activityLines([step], "technical")).toEqual(["Looked up what a name refers to"]);
+  expect(workingText(step, "technical")).toBe("Looking up what a name refers to…");
+});
+
+it("says it in everyday words to someone who isn't technical", () => {
+  const steps = [
+    { tool: "dbt.draft", ok: true },
+    { tool: "mcp.call", ok: false },
+  ];
+  expect(activityLines(steps, "plain")).toEqual([
+    "Saved a table's draft",
+    "Used a connected tool · didn't work",
+  ]);
+  expect(activityLines(steps, "engineer")).toEqual([
+    "Saved a dbt model's draft",
+    "Used an MCP server's tool · didn't work",
+  ]);
 });

@@ -15,6 +15,18 @@ const DATA_WORK: Jargon = Object.fromEntries(
 /** Words only a page's text would slip into. */
 export const JARGON: Jargon = {
   ...DATA_WORK,
+  API: { from: "technical", instead: "outside service" },
+  APIs: { from: "technical", instead: "outside services" },
+  backfill: { from: "technical", instead: "load older data" },
+  commit: { from: "technical", instead: "saved change" },
+  commits: { from: "technical", instead: "saved changes" },
+  ETL: { from: "technical", instead: "loading data" },
+  join: { from: "data", instead: "link" },
+  joins: { from: "data", instead: "links" },
+  JSON: { from: "technical", instead: "text" },
+  MCP: { from: "technical", instead: "connected tool" },
+  pipeline: { from: "technical", instead: "data updates" },
+  "primary key": { from: "data", instead: "what tells rows apart" },
   "ad-hoc": { from: "data", instead: "one-off" },
   dataset: { from: "data", instead: "data" },
   datasets: { from: "data", instead: "data" },

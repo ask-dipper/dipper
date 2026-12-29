@@ -2,7 +2,8 @@
 // and the other doesn't. Names, strings, and numbers are blanked before comparing, so a copy that
 // renamed "app" to "hub" still counts. Tests and stories repeat setup on purpose and are skipped,
 // as are imports, interfaces and type aliases (lists of signatures look alike), vendored code, and
-// Storybook prototypes, whose layouts copy each other on purpose and never ship.
+// Storybook prototypes, whose layouts copy each other on purpose and never ship. The web app's
+// wording is skipped too: its files are lists of texts, which look alike with the texts blanked.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
@@ -13,7 +14,7 @@ export const WINDOW = 90;
 
 const CHECKED = /^(packages\/[^/]+\/src|scripts)\/.+\.tsx?$/;
 const SKIPPED =
-  /\.(test|stories)\.tsx?$|\.d\.ts$|^packages\/ui\/src\/vendor\/|^packages\/ui\/src\/client\/prototypes\//;
+  /\.(test|stories)\.tsx?$|\.d\.ts$|^packages\/ui\/src\/vendor\/|^packages\/ui\/src\/client\/(prototypes|wording)\//;
 
 function shapeOf(node: ts.Node): ts.SyntaxKind {
   if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) {

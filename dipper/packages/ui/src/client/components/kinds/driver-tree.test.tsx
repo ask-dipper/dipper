@@ -229,7 +229,7 @@ const press = (name: string | RegExp): void => {
 const has = (text: string): boolean => screen.queryByText(text) !== null;
 
 async function splitBy(node: string, dimension: string, page: ReturnType<typeof show>) {
-  press(`Split ${node} by dimension`);
+  press(`Split ${node}`);
   if (page.dimensions.length === 1) {
     await page.settleDimensions();
   }
@@ -365,7 +365,7 @@ describe.each([false, true])("reads with StrictMode %p", (strict) => {
     const page = show({ strict });
     await splitBy("Total", "Region", page);
     await page.read("total 2026 by orders.region").fail(new Error("a stack trace"));
-    expect(has("Couldn't split by this dimension.")).toBe(true);
+    expect(has("Couldn't split it this way.")).toBe(true);
     press("Retry");
     await page.read("total 2026 by orders.region").fail(new ApiError("Too slow."));
     expect(has("Too slow.")).toBe(true);
@@ -377,13 +377,13 @@ describe.each([false, true])("reads with StrictMode %p", (strict) => {
 
   it("reads a dataset's dimensions once, and again after a failure", async () => {
     const page = show({ strict });
-    const open = "Split Total by dimension";
+    const open = "Split Total";
     press(open);
     press(open);
     press(open);
     expect(page.dimensions).toHaveLength(1);
     await page.settleDimensions(new Error("a stack trace"));
-    expect(has("Couldn't split by this dimension.")).toBe(true);
+    expect(has("Couldn't split it this way.")).toBe(true);
     press("Retry");
     await page.settleDimensions(new ApiError("No access."));
     expect(has("No access.")).toBe(true);
@@ -473,11 +473,11 @@ describe("full view", () => {
     const page = show({ app: GRID });
     openFullView();
     const view = within(screen.getByRole("dialog", { name: "Drivers" }));
-    fireEvent.click(view.getByRole("button", { name: "Split Total by dimension" }));
+    fireEvent.click(view.getByRole("button", { name: "Split Total" }));
     await page.settleDimensions();
     fireEvent.keyDown(button(/^Region/), { key: "Escape" });
     await waitFor(() => {
-      expect(has("Split by dimension")).toBe(false);
+      expect(has("Split by")).toBe(false);
     });
     expect(screen.queryByRole("dialog", { name: "Drivers" })).not.toBeNull();
   });

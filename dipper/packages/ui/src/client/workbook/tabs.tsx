@@ -29,6 +29,8 @@ import {
 import type { Snapshot } from "./csv.ts";
 import { CsvFile, CsvPreview } from "./csv-preview.tsx";
 import { Problem } from "../states/problem.tsx";
+import { useWording } from "../wording/level.tsx";
+import { WORKBOOK } from "../wording/workbook.ts";
 
 interface SheetActions {
   readonly blank: (name: string) => void;
@@ -47,6 +49,7 @@ interface TabsProps {
 
 type Mode = "blank" | "csv";
 function NewTab({ open, full }: { readonly open: (mode: Mode) => void; readonly full: boolean }) {
+  const say = useWording(WORKBOOK);
   const chat = usePageChat();
   return (
     <DropdownMenu>
@@ -77,10 +80,10 @@ function NewTab({ open, full }: { readonly open: (mode: Mode) => void; readonly 
           onSelect={() => {
             chat?.ask({ text: "" });
           }}
-          title={chat ? "Describe a dataset in Ask Dipper" : "Chat is unavailable on this server."}
+          title={chat ? say("describeData") : "Chat is unavailable on this server."}
         >
           <DatabaseIcon aria-hidden="true" />
-          Warehouse data
+          {say("addData")}
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {

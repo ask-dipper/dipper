@@ -113,10 +113,10 @@ describe("CustomAppPage", () => {
     expect(await screen.findByTitle("Retention CRM")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Automated checks")).toBeDefined();
-    expect(within(dialog).getByText("New permissions requested")).toBeDefined();
+    expect(within(dialog).getByText("Dipper’s checks")).toBeDefined();
+    expect(within(dialog).getByText("It asks for new access")).toBeDefined();
     expect(within(dialog).getByText("+ wholesale")).toBeDefined();
-    expect(within(dialog).getByText("Table migrations")).toBeDefined();
+    expect(within(dialog).getByText("Changes to what it saves")).toBeDefined();
     expect(within(dialog).getByText("tables/wholesale.yaml")).toBeDefined();
   });
 

@@ -9,6 +9,8 @@ import { KindChip } from "../components/status-chip.tsx";
 import { DraftDataNote } from "../custom-app/draft-data-note.tsx";
 import { SandboxFrame, type SandboxApi } from "../custom-app/sandbox-frame.tsx";
 import { navigate } from "../navigation/router.tsx";
+import { useWording } from "../wording/level.tsx";
+import { CHAT } from "../wording/chat.ts";
 
 interface PreviewContextValue {
   readonly open: (preview: CustomAppPreview) => void;
@@ -30,6 +32,7 @@ export function CustomPreviewProvider({
 
 /** Compact card rendered in the chat transcript whenever Dipper creates or updates a custom app draft. */
 export function CustomPreviewCard({ preview }: { readonly preview: CustomAppPreview }): ReactNode {
+  const say = useWording(CHAT);
   const ctx = useContext(CustomPreviewContext);
   const isOpen = ctx?.active?.app === preview.app && ctx.active.version === preview.version;
   return (
@@ -49,9 +52,7 @@ export function CustomPreviewCard({ preview }: { readonly preview: CustomAppPrev
       </div>
       <div className="flex flex-col gap-0.5">
         <h3 className="truncate text-body font-semibold text-foreground">{preview.title}</h3>
-        <p className="text-caption text-fg-2">
-          Interactive sandbox preview ready beside chat, or open full page to review and publish.
-        </p>
+        <p className="text-caption text-fg-2">{say("customPreview")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {ctx === undefined ? null : (

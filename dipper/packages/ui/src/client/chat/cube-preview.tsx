@@ -6,6 +6,7 @@
 // metric's number with its last year beside it, what the metrics split by, and then, for whoever
 // wants them, each month's numbers, the file, and where in the warehouse the cube reads.
 import type { CubePreviewResult } from "@dipper/core/browser";
+import type { SayOf } from "@dipper/wording";
 import type { ReactNode } from "react";
 import { numbersOf } from "../components/dataset.ts";
 import { Sparkline } from "../components/sparkline.tsx";
@@ -13,6 +14,8 @@ import { columnLabel, formatCell, formatCount } from "../data/format.ts";
 import { DraftCard, Period } from "./draft-card.tsx";
 import { MonthTable } from "./month-table.tsx";
 import { More } from "../components/more.tsx";
+import { useWording } from "../wording/level.tsx";
+import { CHAT } from "../wording/chat.ts";
 
 type Member = CubePreviewResult["members"][number];
 
@@ -136,17 +139,22 @@ function SplitBy({ dimensions, all }: { dimensions: readonly Member[]; all: read
 }
 
 /** The key, and what Cube counted of one dbt doesn't test. */
-function keyText({ key, keyCount }: CubePreviewResult): string {
+function keyText({ key, keyCount }: CubePreviewResult, say: SayOf<typeof CHAT>): string {
   if (keyCount === undefined) {
-    return key.tested ? `${key.column}, tested by dbt as unique` : key.column;
+    return key.tested ? say("keyTested", { column: key.column }) : key.column;
   }
   const { rows, keys } = keyCount;
   return rows === keys
     ? `${key.column}, different on each of ${formatCount(rows)} rows`
-    : `${key.column} repeats: ${formatCount(rows)} rows hold ${formatCount(keys)} values, so the cube can't be published with it`;
+    : say("keyRepeats", {
+        column: key.column,
+        rows: formatCount(rows),
+        values: formatCount(keys),
+      });
 }
 
 export function CubePreviewCard({ preview }: { readonly preview: CubePreviewResult }): ReactNode {
+  const say = useWording(CHAT);
   const { title, description, mart, table, members, hidden, byMonth, warnings, file } = preview;
   const all = groupsOf(members);
   const metrics = members.filter(({ kind }) => kind === "metric");
@@ -158,12 +166,14 @@ export function CubePreviewCard({ preview }: { readonly preview: CubePreviewResu
       title={title}
       description={description}
       visibleTo={all}
-      warnings={repeats ? [`Key ${keyText(preview)}.`, ...warnings] : warnings}
+      warnings={
+        repeats ? [say("keyWarning", { text: keyText(preview, say) }), ...warnings] : warnings
+      }
       definition={[
-        ["Mart", mart],
-        ["Table", table],
+        [say("mart"), mart],
+        [say("table"), table],
         // A repeating key is a warning above, so here it is just its column.
-        ["Key", repeats ? preview.key.column : keyText(preview)],
+        [say("key"), repeats ? preview.key.column : keyText(preview, say)],
       ]}
     >
       {hidden === undefined ? null : (

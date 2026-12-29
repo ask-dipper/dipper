@@ -35,7 +35,7 @@ async function splitRead<T>(read: Promise<T>): Promise<T> {
   } catch (cause) {
     throw cause instanceof ApiError
       ? cause
-      : new ApiError("Couldn't split by this dimension.", { cause });
+      : new ApiError("Couldn't split it this way.", { cause });
   }
 }
 

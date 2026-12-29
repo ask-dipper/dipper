@@ -20,6 +20,8 @@ import { useAction } from "../data/action.ts";
 import { Problem } from "../states/problem.tsx";
 import { ActionDialog } from "../components/action-dialog.tsx";
 import { NameField } from "./tabs.tsx";
+import { useWording } from "../wording/level.tsx";
+import { WORKBOOK } from "../wording/workbook.ts";
 
 type WarehouseSheet = Extract<WorkbookSheet, { kind: "warehouse" }>;
 type Copy = (name: string) => Promise<void>;
@@ -40,12 +42,13 @@ function Snapshot({
   readonly copy: Copy;
   readonly close: () => void;
 }) {
+  const say = useWording(WORKBOOK);
   const [name, setName] = useState(() => `${sheet.name.slice(0, 26)} copy`);
   const valid = Value.Check(SheetName, name.trim());
   return (
     <ActionDialog
       title="Make an editable copy"
-      description="These values will stay in the workbook when the warehouse tab refreshes. Anyone who can open this workbook can see the copy."
+      description={say("copyStays")}
       disabled={!valid}
       onClose={close}
       submit={{ label: "Create copy", busy: "Copying…" }}
@@ -66,6 +69,7 @@ interface SourceDetails {
 }
 
 function SourceNotes({ sheet, refreshed }: SourceDetails) {
+  const say = useWording(WORKBOOK);
   const { dataset, layout, dates } = sheet.source;
   const { measures = [], dimensions = [], filters = [], segments = [], timeDimension } = dataset;
   const notes: [string, string][] = [
@@ -73,7 +77,7 @@ function SourceNotes({ sheet, refreshed }: SourceDetails) {
     ["Breakdown", dimensions.join(", ")],
     ["Dates", timeDimension ? `${timeDimension.dimension} · ${ruleText(dates ?? null)}` : ""],
     ["Filters", [...segments, ...filters.map((filter) => JSON.stringify(filter))].join(", ")],
-    ["Layout", layout === "monthly" ? "Monthly pivot" : "Flat table"],
+    ["Layout", layout === "monthly" ? say("monthly") : say("flat")],
     ["Last refreshed", refreshed],
   ];
   return (
@@ -102,20 +106,21 @@ function SourceNotes({ sheet, refreshed }: SourceDetails) {
 }
 
 function SourceButton({ sheet, refreshed }: SourceDetails) {
+  const say = useWording(WORKBOOK);
   const metric = sheet.source.dataset.measures?.[0];
-  const cube = metric?.split(".")[0] ?? "Warehouse";
+  const cube = metric?.split(".")[0] ?? say("company");
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
-          aria-label="Warehouse source"
+          aria-label={say("source")}
           className="min-w-0 shrink gap-1.5 text-caption"
         >
           <DatabaseIcon aria-hidden="true" className="size-3.5" />
           <span className="truncate">
-            {cube} · {sheet.source.layout === "monthly" ? "Monthly pivot" : "Flat table"}
+            {cube} · {sheet.source.layout === "monthly" ? say("monthly") : say("flat")}
           </span>
           <ChevronDownIcon aria-hidden="true" className="size-3.5" />
         </Button>
@@ -164,6 +169,7 @@ export function AffectedReferences({ items }: { readonly items: string[] }): Rea
 }
 
 function RefreshButton({ refresh }: { readonly refresh: Refresh }) {
+  const say = useWording(WORKBOOK);
   const [review, setReview] = useState<Extract<WarehouseRefresh, { status: "review" }>>();
   const { busy, problem, run } = useAction({ again: true });
   const start = () => {
@@ -180,7 +186,7 @@ function RefreshButton({ refresh }: { readonly refresh: Refresh }) {
       <Button
         variant="ghost"
         size="sm"
-        aria-label="Refresh warehouse data"
+        aria-label={say("refresh")}
         disabled={busy}
         className="text-caption"
         onClick={start}
@@ -190,7 +196,7 @@ function RefreshButton({ refresh }: { readonly refresh: Refresh }) {
       </Button>
       {review ? (
         <ActionDialog
-          title="Review warehouse refresh"
+          title={say("reviewRefresh")}
           description={review.message}
           submit={{ label: "Apply refresh", busy: "Refreshing…" }}
           onClose={() => {

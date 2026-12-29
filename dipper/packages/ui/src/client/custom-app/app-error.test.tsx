@@ -86,7 +86,7 @@ describe("SandboxFrame errors", () => {
     );
     const alert = await screen.findByRole("alert");
     expect(alert.getAttribute("data-app-error")).toBe("build");
-    expect(within(alert).getByText("This app didn’t build")).toBeDefined();
+    expect(within(alert).getByText("This app couldn’t be put together")).toBeDefined();
     fireEvent.click(within(alert).getByRole("button", { name: /Send to Dipper/ }));
     expect(ask.mock.calls[0]?.[0].text).toContain("Unexpected token in src/App.tsx");
     fireEvent.click(within(alert).getByRole("button", { name: /Try again/ }));

@@ -38,6 +38,7 @@ import type { RoutineOwnerApi } from "./routine-owner.tsx";
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { historyRows, rowsOf, splitActivePlan, type ActivePlan, type Row } from "./rows.ts";
+import { useLevel } from "../wording/level.tsx";
 import { RepeatedWork } from "./repeated-work.tsx";
 import { mayStop } from "./shared-state.ts";
 import { fullName, nameIn, SharingProvider } from "./sharing.ts";
@@ -367,8 +368,9 @@ const FLOATING =
 
 function useTranscript(view: ChatController["view"]) {
   const { history, live, conversation } = view;
+  const level = useLevel();
   const stored = useMemo(() => historyRows(history, conversation ?? ""), [history, conversation]);
-  const rows = useMemo(() => rowsOf(view, stored), [view, stored]);
+  const rows = useMemo(() => rowsOf(view, stored, level), [view, stored, level]);
   const queries = useMemo(() => queriesOf({ history, live }), [history, live]);
   const empty = rows.length === 0 && view.questions.length === 0 && view.problem === undefined;
   return { rows, queries, empty };

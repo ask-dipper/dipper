@@ -13,6 +13,8 @@ import { publishable, Review } from "./review.tsx";
 import { counted } from "../data/format.ts";
 import { sinceText } from "../data/when.ts";
 import type { DraftActions } from "./use-draft.ts";
+import { useWording } from "../wording/level.tsx";
+import { DRAFTS } from "../wording/drafts.ts";
 
 interface DraftHeadingProps {
   readonly view: DraftView;
@@ -54,6 +56,7 @@ function Waiting({ view }: { view: DraftView }): ReactNode {
 
 /** The unpublished changes to cubes the preview reads, and those it had to leave out. */
 function CubeDraftsNotice({ view }: { view: DraftView }): ReactNode {
+  const say = useWording(DRAFTS);
   const { drafts = [], warnings = [] } = view.cubeDrafts ?? {};
   if (drafts.length + warnings.length === 0) {
     return null;
@@ -65,12 +68,7 @@ function CubeDraftsNotice({ view }: { view: DraftView }): ReactNode {
       data-export-hidden
       className="min-w-0 basis-full text-label wrap-anywhere text-fg-2"
     >
-      {drafts.length === 0 ? null : (
-        <p>
-          Previewing cube drafts: {names}. Publish any changes this app needs before publishing the
-          app.
-        </p>
-      )}
+      {drafts.length === 0 ? null : <p>{say("cubeDrafts", { names })}</p>}
       {warnings.map((warning) => (
         <p key={warning} className="text-warning">
           {warning}

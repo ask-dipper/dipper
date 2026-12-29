@@ -3,6 +3,8 @@ import { periodLabel, type Column, type Filter, type QueryResult } from "@dipper
 import type { ReactNode } from "react";
 import { columnLabel, counted } from "../data/format.ts";
 import type { QueryContext } from "../host-api.ts";
+import { useWording } from "../wording/level.tsx";
+import { COMPONENTS } from "../wording/components.ts";
 
 interface QueryDetailsProps {
   readonly result: QueryResult;
@@ -25,6 +27,7 @@ export function QueryDetails({ result, context }: QueryDetailsProps): ReactNode 
 }
 
 function Scope({ context, columns }: { context: QueryContext; columns: Column[] }): ReactNode {
+  const say = useWording(COMPONENTS);
   const nameOf = (member: string) => memberLabel(member, columns);
   const periods = (context.timeDimensions ?? []).flatMap(
     ({ dimension, dateRange, compareDateRange }) => {
@@ -43,14 +46,13 @@ function Scope({ context, columns }: { context: QueryContext; columns: Column[] 
       <p>Period: {periods.length === 0 ? "No separate date range" : periods.join("; ")}</p>
       <p>Filters: {filters.length === 0 ? "No additional filters" : filters.join(" and ")}</p>
       <QueryLimit context={context} />
-      {context.hasSql === true ? (
-        <p>The query also runs calculations or filters on these rows.</p>
-      ) : null}
+      {context.hasSql === true ? <p>{say("queryCalculates")}</p> : null}
     </>
   );
 }
 
 function QueryLimit({ context }: { readonly context: QueryContext }): ReactNode {
+  const say = useWording(COMPONENTS);
   const { limit, timeDimensions } = context;
   if (limit === undefined) {
     return null;
@@ -58,7 +60,7 @@ function QueryLimit({ context }: { readonly context: QueryContext }): ReactNode 
   const perPeriod = timeDimensions?.some(({ compareDateRange }) => compareDateRange !== undefined);
   return (
     <p>
-      Query limit: {counted(limit, "row")}
+      {say("queryLimit")}: {counted(limit, "row")}
       {perPeriod === true ? " per period" : ""}
     </p>
   );

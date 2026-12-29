@@ -5,6 +5,8 @@ import { AlertTriangleIcon, CheckCircle2Icon, XCircleIcon, type LucideIcon } fro
 import type { ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Tag } from "../components/tag.tsx";
+import { useWording } from "../wording/level.tsx";
+import { CUSTOM_APP } from "../wording/custom-app.ts";
 
 const HEADING = "text-caption font-semibold tracking-tight text-fg-2";
 
@@ -22,9 +24,10 @@ export function CheckIcon({ status }: { readonly status: CustomCheckItem["status
 }
 
 function ChecksSection({ checks }: { readonly checks: readonly CustomCheckItem[] }): ReactNode {
+  const say = useWording(CUSTOM_APP);
   return (
-    <section aria-label="Automated checks" className="flex flex-col gap-2">
-      <h3 className={HEADING}>Automated checks</h3>
+    <section aria-label={say("checks")} className="flex flex-col gap-2">
+      <h3 className={HEADING}>{say("checks")}</h3>
       <ul className="flex flex-col gap-1.5 rounded-card border p-3">
         {checks.map((check) => (
           <li key={check.name} className="flex items-start gap-2 text-label">
@@ -72,40 +75,35 @@ function CapabilityListRow({ label, diff }: CapRowProps): ReactNode {
   );
 }
 
-const CAPABILITIES = [
-  ["Datasets", "datasets"],
-  ["Queries", "queries"],
-  ["Tables", "tables"],
-  ["Python", "functions"],
-  ["Actions", "actions"],
-] as const;
+const CAPABILITIES = ["datasets", "queries", "tables", "functions", "actions"] as const;
 
 function CapabilityDiffSection({ review }: { readonly review: CustomReview }): ReactNode {
+  const say = useWording(CUSTOM_APP);
   const { capabilities } = review;
   const empty =
     !capabilities.hasChanges &&
-    CAPABILITIES.every(([, key]) => capabilities[key].unchanged.length === 0);
+    CAPABILITIES.every((key) => capabilities[key].unchanged.length === 0);
   return (
-    <section aria-label="Capability changes" className="flex flex-col gap-2">
+    <section aria-label={say("capabilityChanges")} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className={HEADING}>Declared capabilities</h3>
-        {capabilities.hasAdditions ? <Tag tone="accent">New permissions requested</Tag> : null}
+        <h3 className={HEADING}>{say("capabilities")}</h3>
+        {capabilities.hasAdditions ? <Tag tone="accent">{say("newAccess")}</Tag> : null}
       </div>
       <div className="flex flex-col gap-2 rounded-card border p-3">
         {empty ? (
-          <p className="text-label text-fg-3">No extra data, storage, Python, or action grants.</p>
+          <p className="text-label text-fg-3">{say("noCapabilities")}</p>
         ) : (
           <>
-            {CAPABILITIES.map(([label, key]) => (
-              <CapabilityListRow key={key} label={label} diff={capabilities[key]} />
+            {CAPABILITIES.map((key) => (
+              <CapabilityListRow key={key} label={say(key)} diff={capabilities[key]} />
             ))}
             {capabilities.preferences !== "unchanged" ? (
               <div className="flex items-center gap-1.5 text-caption">
-                <span className="w-24 shrink-0 font-medium text-fg-2">Preferences</span>
+                <span className="w-24 shrink-0 font-medium text-fg-2">{say("preferences")}</span>
                 <Tag tone={capabilities.preferences === "added" ? "accent" : "plain"}>
                   {capabilities.preferences === "added"
-                    ? "+ personal preferences"
-                    : "- personal preferences"}
+                    ? say("preferencesAdded")
+                    : say("preferencesRemoved")}
                 </Tag>
               </div>
             ) : null}
@@ -117,13 +115,14 @@ function CapabilityDiffSection({ review }: { readonly review: CustomReview }): R
 }
 
 function MigrationsSection({ review }: { readonly review: CustomReview }): ReactNode {
+  const say = useWording(CUSTOM_APP);
   const { migrations } = review;
   if (migrations.changes.length === 0 && migrations.problems.length === 0) {
     return null;
   }
   return (
-    <section aria-label="Table migrations" className="flex flex-col gap-2">
-      <h3 className={HEADING}>Table migrations</h3>
+    <section aria-label={say("migrations")} className="flex flex-col gap-2">
+      <h3 className={HEADING}>{say("migrations")}</h3>
       <ul className="flex flex-col gap-1 rounded-card border p-3 text-label">
         {migrations.changes.map((change) => (
           <li key={`${change.kind}:${change.table}:${change.column ?? ""}`} className="text-fg-2">
@@ -139,13 +138,14 @@ function MigrationsSection({ review }: { readonly review: CustomReview }): React
 }
 
 function FilesSection({ review }: { readonly review: CustomReview }): ReactNode {
+  const say = useWording(CUSTOM_APP);
   const changed = review.files.filter((file) => file.status !== "unchanged");
   if (changed.length === 0) {
     return null;
   }
   return (
     <section aria-label="Changed files" className="flex flex-col gap-2">
-      <h3 className={HEADING}>Package files</h3>
+      <h3 className={HEADING}>{say("files")}</h3>
       <ul className="flex flex-col divide-y rounded-card border">
         {changed.map((file) => (
           <li

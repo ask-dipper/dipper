@@ -2,7 +2,8 @@
 import { registeredChatSteps } from "@dipper/agent/testing";
 import { commandsOn } from "@dipper/core";
 import { expect, test } from "bun:test";
-import { hasStepWords } from "./client/chat/steps.ts";
+import { wordingProblems } from "@dipper/wording";
+import { hasStepWords, STEPS } from "./client/wording/steps.ts";
 
 test("every chat command and registered tool has a plain-words label", () => {
   const names = new Set([
@@ -10,4 +11,8 @@ test("every chat command and registered tool has a plain-words label", () => {
     ...registeredChatSteps(),
   ]);
   expect([...names].filter((name) => !hasStepWords(name)).toSorted()).toEqual([]);
+});
+
+test("a label that names how Dipper works has plain words too", () => {
+  expect(wordingProblems(STEPS)).toEqual([]);
 });

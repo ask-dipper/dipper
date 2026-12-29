@@ -27,6 +27,8 @@ import { ChangePill } from "./change-pill.tsx";
 import { CountUp } from "./count-up.tsx";
 import { FitValue } from "./fit-value.tsx";
 import { KpiSingle } from "./kpi-single.tsx";
+import { useWording } from "../wording/level.tsx";
+import { COMPONENTS } from "../wording/components.ts";
 
 /** Values at or above this threshold auto-compact (e.g. $2.3M) unless compact is set to false. */
 const AUTO_COMPACT_FROM = 1_000_000;
@@ -75,11 +77,12 @@ export function kpiTitle(field: string, result: DatasetResult | undefined): stri
 }
 
 export function Kpi(props: KpiProps): ReactNode {
+  const say = useWording(COMPONENTS);
   const { field, result } = props;
   const found = result.columns.find((c) => c.name === field);
   const column = found === undefined ? undefined : columnAsSet(found, props);
   if (column === undefined) {
-    return <p className="text-body text-fg-2">The dataset has no {field}.</p>;
+    return <p className="text-body text-fg-2">{say("noField", { field })}</p>;
   }
   if (column.type !== "number") {
     const cell = result.current.rows[0]?.[field] ?? null;

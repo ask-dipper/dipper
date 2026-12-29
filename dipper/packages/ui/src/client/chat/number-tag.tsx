@@ -2,6 +2,7 @@
 // card that says which metric it is, the row it is from, the query, and the "as of" time. A tag
 // whose words aren't the stored value, or that points at nothing, shows as its words alone.
 import { saysQuoted } from "@dipper/core/browser";
+import type { SayOf } from "@dipper/wording";
 import { createContext, useContext, type ReactNode } from "react";
 import { AsOfTime } from "../components/as-of-time.tsx";
 import { columnLabel, formatCell } from "../data/format.ts";
@@ -9,6 +10,8 @@ import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import { TagCard, useMetrics } from "../components/metric-card.tsx";
 import { NUMBER_WORDS } from "./metric-tag.tsx";
 import { quotedAt, splitsOf, type Queries, type Quoted } from "./numbers.ts";
+import { useWording } from "../wording/level.tsx";
+import { CHAT } from "../wording/chat.ts";
 
 const NONE: Queries = new Map();
 const QueriesContext = createContext<Queries>(NONE);
@@ -17,10 +20,10 @@ const QueriesContext = createContext<Queries>(NONE);
 export const QueriesProvider = QueriesContext.Provider;
 
 /** The row's place in its query: "Sales channel: Online store", or that the query has one row. */
-function rowLine({ query, row }: Quoted): string {
+function rowLine({ query, row }: Quoted, say: SayOf<typeof CHAT>): string {
   const splits = splitsOf(query.columns);
   if (splits.length === 0) {
-    return "The query's only row, with no split.";
+    return say("onlyRow");
   }
   return splits
     .map((column) => `${columnLabel(column)}: ${formatCell(row[column.name], column)}`)
@@ -36,6 +39,7 @@ function queryLine({ query }: Quoted): string {
 }
 
 function NumberCard({ quoted }: { readonly quoted: Quoted }): ReactNode {
+  const say = useWording(CHAT);
   const { look } = useAnswerTools();
   const metric = useMetrics().get(quoted.column.name);
   const { timezone } = look.state === "loaded" ? look.value : PLAIN_LOOK;
@@ -51,9 +55,9 @@ function NumberCard({ quoted }: { readonly quoted: Quoted }): ReactNode {
       {metric?.description === undefined ? null : (
         <p className="line-clamp-3 text-fg-2">{metric.description}</p>
       )}
-      <p className="text-fg-2">{rowLine(quoted)}</p>
+      <p className="text-fg-2">{rowLine(quoted, say)}</p>
       <p className="text-caption text-fg-3">
-        Query: {queryLine(quoted)}
+        {say("query")}: {queryLine(quoted)}
         {asOf === null ? null : (
           <>
             {" · "}

@@ -10,6 +10,8 @@ import type { ReactNode } from "react";
 import { More } from "../components/more.tsx";
 import { DataTable } from "../components/data-table.tsx";
 import { formatNumber } from "../data/format.ts";
+import { useWording } from "../wording/level.tsx";
+import { CHAT } from "../wording/chat.ts";
 
 type Table = FunctionResult["tables"][string];
 
@@ -80,16 +82,17 @@ function WouldChange({ requests }: { readonly requests: readonly string[] }): Re
 }
 
 export function FunctionCard({ result }: { readonly result: FunctionResult }): ReactNode {
+  const say = useWording(CHAT);
   return (
     <section
-      aria-label="Function result"
+      aria-label={say("functionResult")}
       className="flex min-w-0 flex-col gap-2 rounded-card border bg-background p-3 text-body"
     >
       <p className="flex flex-wrap items-center gap-2 text-caption">
         <span title={result.function} className="rounded-chip bg-sunken px-2 py-1 font-medium">
           {CUSTOM_CALCULATION}
         </span>
-        {result.draft === true ? <span className="text-fg-2">Draft function</span> : null}
+        {result.draft === true ? <span className="text-fg-2">{say("draftFunction")}</span> : null}
       </p>
       {result.summary === undefined ? null : (
         <p className="text-pretty wrap-anywhere">{result.summary}</p>
