@@ -45,6 +45,7 @@ Nothing outside Dipper wakes it, so the app server makes a pass over each kind o
 | `retention` | Each minute | Deletes finished work, such as routine runs and checks, past their [time](privacy-and-retention.md#retention), with or without an AI model |
 | `work` | Each minute | Does [work](work.md) that is due and that the app server, which looks each second, has missed |
 | `news` | Hourly | Sends what a release added to the [Inbox](inbox.md#reading-and-answering) of each person who can use it, once |
+| `gaps` | Each minute | Tells the workspace's developers, in their [Inboxes](inbox.md#reading-and-answering), of data people asked chat for that is [missing](chat.md#feedback) |
 
 - **Every pass is a command.** `schedule.run` makes one now, and `schedule.status` says when each last started, ended, did something, and failed, when it is next due, and whether it is late. Both are for developers and admins. An error shows by its kind, since its words may hold a person's data.
 - **Never twice at once.** A pass holds a lease in the stack's Postgres, which every process respects. What it starts, such as a routine's run, is kept as [work](work.md), which no two processes do at once. A process that dies loses its lease within two minutes.

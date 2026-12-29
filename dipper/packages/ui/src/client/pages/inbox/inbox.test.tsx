@@ -201,6 +201,20 @@ it("lets an admin stop stuck work from the notice, and says when nothing is left
   expect(screen.queryByRole("button", { name: "Stop it" })).toBeNull();
 });
 
+it("shows a developer what data is missing, with the button that works out how to add it", async () => {
+  const [message] = one().messages;
+  const offer = { label: "Work out how to add it", ask: "Read it in my Inbox." };
+  const messages = message ? [{ ...message, text: "Asked for 4 times.", offer }] : [];
+  const item = { ...one(), source: "gap" as const, unread: false, messages };
+  setup({
+    inboxList: async () =>
+      Promise.resolve({ items: [{ ...item, preview: "Asked for 4 times." }], unread: 0 }),
+    inboxGet: async () => Promise.resolve(item),
+  });
+  expect(await screen.findByText("Missing data")).toBeDefined();
+  expect(await screen.findAllByText("Asked for 4 times.")).toHaveLength(2);
+});
+
 it("shows news with the button that tries it, but none that only opens Inbox", async () => {
   const picture = { name: "templates", alt: "Three templates." };
   const news = (page: string): Partial<Api> => {
