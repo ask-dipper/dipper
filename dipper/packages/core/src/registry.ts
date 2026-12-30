@@ -134,7 +134,7 @@ import { metricDraft } from "./commands/metric-drafts.ts";
 import { metricHistory, metricRestoreVersion } from "./commands/metric-history.ts";
 import { draftKeptCommands } from "./commands/draft.ts";
 import { martCommands } from "./commands/marts.ts";
-import { lineageGet } from "./commands/lineage.ts";
+import { lineageBuilds, lineageGet } from "./commands/lineage.ts";
 import { dbtDraft, dbtRemove } from "./commands/dbt.ts";
 import { dbtEdit, dbtGet } from "./commands/dbt-edit.ts";
 import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
@@ -344,6 +344,7 @@ export const commands: readonly Command[] = [
   metricSetWording,
   ...martCommands,
   lineageGet,
+  lineageBuilds,
   cubeDraft,
   ...cubeViewCommands,
   cubeViewGet,

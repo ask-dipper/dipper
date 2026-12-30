@@ -50,6 +50,15 @@ export const Published = Type.Object({
   }),
   dbt_jobs: Type.Object({
     metadata: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
+    // What a build says it did to each model. Toolkits up to 11.11.0 report none.
+    model_results: Type.Optional(
+      Type.Object({
+        label: Type.String(),
+        format: Type.Integer(),
+        statuses: Type.Array(Type.String()),
+        stored_kinds: Type.Array(Type.String()),
+      }),
+    ),
     jobs: Type.Record(Type.String(), Settings),
   }),
   drop_jobs: Type.Object({

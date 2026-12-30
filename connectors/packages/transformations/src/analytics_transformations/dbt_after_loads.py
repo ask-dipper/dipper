@@ -14,6 +14,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Literal
 
 from analytics_transformations import dbt_runs, dbt_state
 from analytics_transformations.dbt_runs import EVERYTHING, Narrowing, Unloaded, Where
@@ -53,15 +54,56 @@ UNSEEN = re.compile(
 )
 
 
+# Why a build builds what it does (``build_evidence``): everything, for one of
+# the first five reasons, or only what a changed input may have changed.
+Scope = Literal[
+    "manual",
+    "commit",
+    "history_refresh",
+    "first_of_day",
+    "nothing_to_compare",
+    "changed_inputs",
+]
+
+
+@dataclass(frozen=True)
+class Changes:
+    """The nodes that may hold other data than after the kept build, by why.
+    So may every node downstream of one, except for ``retest``: the models
+    whose own unit tests changed."""
+
+    # Sources with another load mark, and those with no mark to compare.
+    loads: frozenset[str] = frozenset()
+    unmarked: frozenset[str] = frozenset()
+    # Nodes the project's own files changed, and those the warehouse lacks or
+    # the kept build left out.
+    project: frozenset[str] = frozenset()
+    missing: frozenset[str] = frozenset()
+    # Nodes whose data no mark or file can vouch for.
+    varies: frozenset[str] = frozenset()
+    retest: frozenset[str] = frozenset()
+
+    def affected(self, manifest: object) -> set[str]:
+        starts = (self.loads, self.unmarked, self.project, self.missing, self.varies)
+        return descendants(manifest, frozenset[str]().union(*starts)) | self.retest
+
+
 @dataclass(frozen=True)
 class AfterLoads:
     """A build after loads: what it selects, and the views and tables it
-    leaves in place unless they changed since the kept build."""
+    leaves in place unless they changed since the kept build. ``changes`` are
+    what a build of changed inputs found."""
 
     narrowing: Narrowing
     views: tuple[str, ...] = ()
     tables: tuple[str, ...] = ()
     other: tuple[str, ...] = ()
+    scope: Scope = "manual"
+    changes: Changes | None = None
+
+    @property
+    def retained(self) -> tuple[str, ...]:
+        return (*self.views, *self.tables, *self.other)
 
 
 def read_inputs(
@@ -94,12 +136,17 @@ def after_loads(
         or not narrowable(manifest)
         or not same_macros(manifest, kept)
     ):
-        return AfterLoads(EVERYTHING)
-    if by_sensor and kept.day == skipped.day:
+        scope: Scope = "nothing_to_compare" if by_sensor else "manual"
+        return AfterLoads(EVERYTHING, scope=scope)
+    if not by_sensor:
+        return unchanged_views(manifest, kept, skipped)
+    if kept.day == skipped.day:
         return unchanged(manifest, kept, skipped)
-    if by_sensor and skipped.tracked and skipped.files and skipped.files == kept.files:
-        return _daily(manifest, kept, skipped)
-    return unchanged_views(manifest, kept, skipped)
+    if skipped.tracked and skipped.files and skipped.files == kept.files:
+        plan = _daily(manifest, kept, skipped)
+    else:
+        plan = unchanged_views(manifest, kept, skipped)
+    return replace(plan, scope="first_of_day")
 
 
 def _daily(manifest: object, kept: KeptBuild, now: Unloaded) -> AfterLoads:
@@ -228,18 +275,21 @@ def _is_view(node: object, readers: set[str]) -> bool:
 def unchanged(manifest: object, kept: KeptBuild, skipped: Unloaded) -> AfterLoads:
     """As ``unchanged_views``, and leave too the tables in the warehouse that
     the kept build built and that read no raw dataset with a load since."""
-    return unchanged_views(manifest, kept, skipped, _affected(manifest, kept, skipped))
+    changes = _changes(manifest, kept, skipped)
+    plan = unchanged_views(manifest, kept, skipped, changes.affected(manifest))
+    return replace(plan, scope="changed_inputs", changes=changes)
 
 
 def _affected(manifest: object, kept: KeptBuild, skipped: Unloaded) -> set[str]:
     """Nodes whose data may have changed even when dbt sees no code change."""
+    return _changes(manifest, kept, skipped).affected(manifest)
+
+
+def _changes(manifest: object, kept: KeptBuild, skipped: Unloaded) -> Changes:
     found = mapping(mapping(manifest)["nodes"])
-    loads = skipped.loads
-    changing = {
-        id_
-        for id_ in mapping(mapping(manifest).get("sources") or {})
-        if loads.get(id_) is None or loads[id_] != kept.loads.get(id_)
-    }
+    now, before = skipped.loads, kept.loads
+    sources = mapping(mapping(manifest).get("sources") or {}).keys()
+    marked = {id_ for id_ in sources if now.get(id_) and before.get(id_)}
     macros = mapping(mapping(manifest).get("macros") or {})
     dynamic = {
         id_
@@ -247,42 +297,59 @@ def _affected(manifest: object, kept: KeptBuild, skipped: Unloaded) -> set[str]:
         if UNSEEN.search(str(mapping(macro).get("macro_sql") or ""))
     }
     readers = calling(manifest, UNION_CONNECTIONS, *QUERIES, *dynamic)
-    changing |= moved(manifest, kept) | set(kept.skipped)
-    changing |= {
+    project = moved(manifest, kept) | {
         id_
         for id_, table in failure_tables(manifest).items()
         if kept.failure_tables.get(id_) != table
     }
-    changing |= _untracked(found, readers, skipped, kept)
-    # A changed unit test needs its own model but does not change its data.
-    retest = tested(manifest, changed_unit_tests(manifest, kept))
-    return descendants(manifest, changing) | retest
+    return Changes(
+        loads=frozenset(id_ for id_ in marked if now[id_] != before[id_]),
+        unmarked=frozenset(sources - marked),
+        project=frozenset(project | _changed_seeds(found, kept, skipped)),
+        missing=frozenset({*kept.skipped, *_absent(found, skipped)}),
+        varies=frozenset(_varying(found, readers, skipped)),
+        # A changed unit test needs its own model but does not change its data.
+        retest=frozenset(tested(manifest, changed_unit_tests(manifest, kept))),
+    )
 
 
-def _untracked(
-    found: dict[str, object], readers: set[str], skipped: Unloaded, kept: KeptBuild
+def _changed_seeds(
+    found: dict[str, object], kept: KeptBuild, skipped: Unloaded
 ) -> set[str]:
-    """Missing parents must refresh their descendants. A model author can
-    vouch for SQL rendered from declared inputs and hooks on the model
-    itself. That promise never covers missing relations, unknown source
-    marks, custom materializations, or a change to the project."""
+    """Seeds dbt compares by path alone, unless their file is as it was."""
+    return {
+        id_
+        for id_, node in found.items()
+        if _path_seed(node)
+        and not (skipped.loads.get(id_) and skipped.loads[id_] == kept.loads.get(id_))
+    }
+
+
+def _absent(found: dict[str, object], skipped: Unloaded) -> set[str]:
+    """Missing parents must refresh their descendants, where the inventory
+    lists every kind of relation."""
+    if not skipped.tracked:
+        return set()
     present = {*skipped.views, *skipped.present_tables}
-    changed: set[str] = set()
-    for id_, node in found.items():
-        if _path_seed(node):
-            mark = skipped.loads.get(id_)
-            if not mark or mark != kept.loads.get(id_):
-                changed.add(id_)
-        if skipped.tracked:
-            if id_ not in present and _stored(node):
-                changed.add(id_)
-            if _inputs_only(node):
-                continue
-            if mapping(node)["resource_type"] == "snapshot":
-                changed.add(id_)
-        if _varies(node, readers):
-            changed.add(id_)
-    return changed
+    return {id_ for id_, node in found.items() if id_ not in present and _stored(node)}
+
+
+def _varying(
+    found: dict[str, object], readers: set[str], skipped: Unloaded
+) -> set[str]:
+    """A model author can vouch for SQL rendered from declared inputs and
+    hooks on the model itself. That promise never covers missing relations,
+    unknown source marks, custom materializations, or a change to the
+    project."""
+    return {
+        id_
+        for id_, node in found.items()
+        if not (skipped.tracked and _inputs_only(node))
+        and (
+            (skipped.tracked and mapping(node)["resource_type"] == "snapshot")
+            or _varies(node, readers)
+        )
+    }
 
 
 def _stored(node: object) -> bool:

@@ -1,0 +1,1 @@
+- Ask which dbt models were built, when, for how long and why, in the chat or with `dipper lineage builds`. It counts only the models each run built, names the loads a build was the first to include, and says when a time or a cause is unknown. Needs a Dipper Connectors release that records model results; without one it says so. Upgrade step: none.

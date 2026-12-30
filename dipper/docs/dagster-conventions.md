@@ -187,4 +187,90 @@ Dipper lists every run Dagster has in flight, of any job, and says why a queued 
 - **Tags say what a run is for.** Dipper reads `dagster/partition`, `dagster/backfill`, `dagster/schedule_name`, and `dagster/sensor_name`, which Dagster sets, and the `dipper/…` tags it puts on runs it starts.
 - **Log what a person would ask about.** `run.logs` shows developers a run's events: step starts and ends, what the code logged through Dagster's logger, and a failed step's error. A step that logs nothing while it works reads as silent, so log progress, such as rows loaded so far, where a step runs long. Never log a secret: Dipper masks what looks like one, as a second guard, not the first.
 - **Report the rows a load wrote.** For a raw table, lineage shows an integer in the latest materialization's metadata as rows loaded: `dagster/row_count`. Report what the run wrote, not the table's size.
+- **Say what a build did to each model.** A dbt build is one run, so `lineage.builds` reads its step's `model_results` metadata, on the output or the failure, as Dipper Connectors reports it ([below](#model-builds)).
 - **Waits are guesses.** How long a job takes is how long its last run that succeeded took. A job that has never succeeded has no guess.
+
+## Model builds
+
+`lineage.builds` ([data stack](../concept/data-stack.md#model-builds)) reads the runs of `dbt_build` and the JSON metadata entry `model_results` on each run's step: on its output when it passed, on its failure when it didn't. `contract.json` lists the entry's format and codes under `dbt_jobs.model_results`, and Dipper Connectors' ADR 0122 says what each part means. Dagster keeps the history, so it lasts as long as the instance keeps runs; Dipper stores none of it.
+
+An answer lists the project runs, the models and the attempts. `lineage.builds --model fct_attribution` on a synthetic day gives:
+
+```json
+{
+  "since": "2026-11-17T18:00:00.000Z",
+  "until": "2026-11-18T18:00:00.000Z",
+  "timezone": "America/New_York",
+  "available": true,
+  "gap": "1 of 5 project runs left no report, as one that was stopped partway does. What they built is unknown and isn't counted.",
+  "runs": [
+    {
+      "id": "build-3",
+      "status": "succeeded",
+      "cause": "loads",
+      "loads": ["orders_load", "touchpoints_load"],
+      "attempt": { "of": "build-2", "number": 2 },
+      "askedAt": "2026-11-18T09:20:00.000Z",
+      "startedAt": "2026-11-18T09:21:00.000Z",
+      "endedAt": "2026-11-18T09:31:00.000Z",
+      "queueSeconds": 60,
+      "elapsedSeconds": 600,
+      "modelSeconds": 710,
+      "missingDurations": 0,
+      "evidence": "complete",
+      "scope": "changed_inputs",
+      "counts": { "built": 3, "failed": 0, "skipped": 0, "unchanged": 1 },
+      "tests": { "passed": 22, "warned": 1, "failed": 0, "skipped": 0 }
+    }
+  ],
+  "models": [
+    {
+      "node": "model:fct_attribution",
+      "name": "fct_attribution",
+      "kind": "table",
+      "stored": true,
+      "builds": 2,
+      "failures": 0,
+      "skips": 1,
+      "unchanged": 1,
+      "lastSuccess": { "at": "2026-11-18T09:30:00.000Z", "run": "build-3" },
+      "usualSeconds": 400,
+      "samples": 2,
+      "modelSeconds": 800,
+      "missingDurations": 0
+    }
+  ],
+  "attempts": [
+    {
+      "node": "model:fct_attribution",
+      "run": "build-3",
+      "status": "built",
+      "startedAt": "2026-11-18T09:24:00.000Z",
+      "endedAt": "2026-11-18T09:30:00.000Z",
+      "seconds": 380,
+      "why": ["new_load"],
+      "newLoads": [
+        { "load": "orders_load", "run": "orders-2", "endedAt": "2026-11-18T09:00:00.000Z" },
+        { "load": "touchpoints_load", "run": "touchpoints-1", "endedAt": "2026-11-18T09:08:00.000Z" }
+      ],
+      "loadsKnown": true
+    }
+  ],
+  "truncated": false
+}
+```
+
+(The four other runs, the two other attempts, and one load are cut here.) Where nothing is on record, the lists are empty and `gap` says why:
+
+```json
+{
+  "available": false,
+  "gap": "This workspace has no Dagster, so no builds are recorded.",
+  "runs": [],
+  "models": [],
+  "attempts": []
+}
+```
+
+- **What each number counts.** `builds` counts successful builds of that model that ended in the window. `usualSeconds` is the median of those that recorded a time, and `samples` how many did. `modelSeconds` adds the successful and failed attempts that recorded one, and `missingDurations` counts those that didn't. A skipped model took no time. A run's `modelSeconds` covers the whole run, also the part before the window.
+- **Fixtures.** `packages/core/src/test/build-day.ts` is the synthetic day above, for a view or a test to draw from.

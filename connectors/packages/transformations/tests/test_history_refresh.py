@@ -14,6 +14,7 @@ from analytics_client_config.run_tags import (
 from dbt.cli.main import build, cli
 
 from analytics_transformations import history_refresh
+from analytics_transformations.build_evidence import DagsterRun
 from analytics_transformations.client_project import FULL_REFRESH as FLAG
 from analytics_transformations.client_project import Project
 from analytics_transformations.dbt_runs import NodeResult, Unloaded
@@ -38,8 +39,13 @@ def _record(
     calls: list[tuple[str | None, bool]] = []
 
     def record(
-        env: Mapping[str, str], ref: str | None = None, *, by_sensor: bool = False
+        env: Mapping[str, str],
+        ref: str | None = None,
+        *,
+        by_sensor: bool = False,
+        dagster: DagsterRun,
     ) -> jobs.Built:
+        assert dagster.run_id
         calls.append((env.get("DBT_FULL_REFRESH"), by_sensor))
         return jobs.Built(ref, Unloaded())
 
@@ -282,8 +288,13 @@ def test_dbt_reads_only_the_authorized_flag(
     seen: list[tuple[bool, bool]] = []
 
     def parse(
-        env: Mapping[str, str], ref: str | None = None, *, by_sensor: bool = False
+        env: Mapping[str, str],
+        ref: str | None = None,
+        *,
+        by_sensor: bool = False,
+        dagster: DagsterRun,
     ) -> jobs.Built:
+        assert dagster.run_id
         with monkeypatch.context() as patch:
             for name in ("DBT_ENGINE_FULL_REFRESH", FLAG):
                 patch.delenv(name, raising=False)
@@ -347,9 +358,14 @@ def test_a_request_canceled_during_a_refresh_is_not_replayed(
     with dg.instance_for_test() as instance:
 
         def during_refresh(
-            env: Mapping[str, str], ref: str | None = None, *, by_sensor: bool = False
+            env: Mapping[str, str],
+            ref: str | None = None,
+            *,
+            by_sensor: bool = False,
+            dagster: DagsterRun,
         ) -> jobs.Built:
             assert env.get("DBT_FULL_REFRESH") == "true" and not by_sensor
+            assert dagster.run_id
             queued = instance.add_run(
                 dg.DagsterRun(job_name=jobs.JOB_NAME, tags=REQUEST)
             )

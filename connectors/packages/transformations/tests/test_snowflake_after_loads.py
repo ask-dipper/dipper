@@ -102,7 +102,7 @@ def test_daily_sensor_rebuilds_and_checks_everything_but_proven_seeds() -> None:
         (kept, replace(now, present_tables=(FACT, OTHER, SNAP)), True),
     ):
         plan = after.after_loads(graph, previous, raw, by_sensor=sensor)
-        assert plan == after.AfterLoads(after.EVERYTHING)
+        assert (plan.narrowing, plan.retained) == (after.EVERYTHING, ())
 
     for seed in (
         _node(

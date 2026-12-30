@@ -2,13 +2,14 @@
 // tab are built from what the contract publishes, then read as Dipper reads a real run's. A trim's labels
 // are compared by name.
 import { latestCheck } from "../dagster/checks.ts";
+import { MODEL_RESULTS, MODEL_STATUSES, STORED_KINDS } from "../dagster/model-results.ts";
 import { latestPipeCheck } from "../dagster/pipe-checks.ts";
 import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { TRIM_JOB, TRIM_REVISION_LABELS } from "../loads/drop-runner.ts";
 import { REFUSAL_KIND, TRIM_REPORT_LABELS } from "../loads/history-trim-report.ts";
 import { PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
-import { adoptionProblems } from "../toolkit/connector-jobs.ts";
+import { adoptionProblems, DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import type { Published } from "./contract-published.ts";
 
 /** An entry for each label, with the JSON its label is given. */
@@ -50,6 +51,28 @@ function modelCheckProblems({ dbt_jobs: { metadata } }: Published): string[] {
       nodes: nodes[0],
     });
   });
+}
+
+/** A toolkit that reports no model results leaves lineage.builds a gap it explains, so that is no problem. */
+function buildProblems({ dbt_jobs: { metadata, model_results: results } }: Published): string[] {
+  if (results === undefined) {
+    return [];
+  }
+  const same = (published: readonly string[], known: readonly string[]) =>
+    published.toSorted().join() === known.toSorted().join();
+  const { label, format } = MODEL_RESULTS;
+  const readable = results.label === label && results.format === format;
+  return [
+    ...(readable && metadata?.[DBT_BUILD_JOB]?.includes(label) === true
+      ? []
+      : [`Dipper can't read the model results ${DBT_BUILD_JOB} reports.`]),
+    ...(same(results.statuses, MODEL_STATUSES)
+      ? []
+      : [`Dipper doesn't know every status ${DBT_BUILD_JOB} gives a model.`]),
+    ...(same(results.stored_kinds, STORED_KINDS)
+      ? []
+      : [`Dipper doesn't know every kind of model ${DBT_BUILD_JOB} says holds rows.`]),
+  ];
 }
 
 function pipeCheckProblems({ client_pipes: { check_job: job } }: Published): string[] {
@@ -105,6 +128,7 @@ function tabProblems({ source_jobs: jobs }: Published): string[] {
 export function reportProblems(contract: Published): string[] {
   return [
     ...modelCheckProblems(contract),
+    ...buildProblems(contract),
     ...pipeCheckProblems(contract),
     ...trimProblems(contract),
     ...adoptProblems(contract),

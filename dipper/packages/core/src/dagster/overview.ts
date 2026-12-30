@@ -4,6 +4,7 @@ import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import type { DagsterAsset, DagsterJob, DagsterReads, DagsterSensor, Tick } from "./reads.ts";
 import type { Ask } from "./ask.ts";
+import { buildRuns } from "./build-runs.ts";
 import { ENTRY, Entry, integerText } from "./run-events.ts";
 import { instant, Run, runOf } from "./job-runs.ts";
 import { oneLine, Raised, raisedLine } from "./run-logs.ts";
@@ -279,5 +280,6 @@ export function readsThrough(ask: Ask): DagsterReads {
       const { assetNodes } = await ask({ query: ASSETS, signal }, AssetNodes);
       return assetNodes.map(assetOf).sort((one, other) => one.key.localeCompare(other.key));
     },
+    builds: async (window, signal) => buildRuns(ask, window, signal),
   };
 }

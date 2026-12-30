@@ -26,6 +26,7 @@ on:
       - dipper/packages/core/src/cubes/coverage-file.ts
       - dipper/packages/core/src/dagster/checks.ts
       - dipper/packages/core/src/dagster/jobs.ts
+      - dipper/packages/core/src/dagster/model-results.ts
       - dipper/packages/core/src/dagster/pipe-checks.ts
       - dipper/packages/core/src/dagster/schedules.ts
       - dipper/packages/core/src/loads/dbt-checks.ts

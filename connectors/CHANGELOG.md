@@ -14,6 +14,14 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Each `dbt_build` run reports what it did to each model in one metadata entry,
+  `model_results`: built, failed, skipped or left unchanged, when, for how long,
+  why it was selected, and which loads it was the first to include. It holds no
+  SQL, rows or dbt messages, and `contract.json` publishes its format. Earlier
+  runs have none
+  ([ADR 0122](docs/adrs/0122-report-what-each-build-did-to-each-model.md)).
+  Upgrade step: none.
+
 ## 11.11.0
 
 - Shopify sources can sign in with the client ID and secret of an app made

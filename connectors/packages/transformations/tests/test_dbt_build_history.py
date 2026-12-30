@@ -300,7 +300,7 @@ def test_history_seen_after_the_read_shares_the_next_tick_with_new_loads(
             return module.Activity(frozenset(), (), read)
 
         with monkeypatch.context() as mp:
-            mp.setattr(dbt_build, "_activity", earlier_read)
+            mp.setattr(dbt_build, "load_activity", earlier_read)
             first = sensor.evaluate_tick(
                 dg.build_sensor_context(instance=instance, cursor=cursor)
             )

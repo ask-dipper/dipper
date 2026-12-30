@@ -162,6 +162,52 @@ test("a pipe's check is held to the fields of its tables, where the contract lis
   ).toEqual(["Dipper finds no tables in what source_check reports."]);
 });
 
+describe("what a build says it did to each model", () => {
+  const RESULTS = {
+    label: "model_results",
+    format: 1,
+    statuses: ["built", "failed", "skipped"],
+    stored_kinds: ["table", "incremental", "seed", "snapshot"],
+  };
+  const problemsWith = async (more: object): Promise<string[]> => {
+    const path = join(work, "model-results.json");
+    const Open = Type.Object({}, { additionalProperties: true });
+    const contract = Value.Parse(
+      Type.Object({ dbt_jobs: Open }, { additionalProperties: true }),
+      JSON.parse(readFileSync(contractOf(KNOWN), "utf8")),
+    );
+    const { metadata } = Value.Parse(
+      Type.Object({ metadata: Type.Optional(Open) }),
+      contract.dbt_jobs,
+    );
+    const jobs = {
+      ...contract.dbt_jobs,
+      metadata: { ...metadata, dbt_build: ["model_results"] },
+      model_results: { ...RESULTS, ...more },
+    };
+    writeFileSync(path, JSON.stringify({ ...contract, dbt_jobs: jobs }));
+    // KNOWN lists no metadata, so the checks of dbt_check's have nothing to find here.
+    return (await contractProblems(path, KNOWN)).filter((each) => each.includes("dbt_build"));
+  };
+
+  test.each([
+    ["as Dipper reads it", {}, []],
+    ["in a newer form", { format: 2 }, ["Dipper can't read the model results dbt_build reports."]],
+    [
+      "with a status it doesn't know",
+      { statuses: [...RESULTS.statuses, "waiting"] },
+      ["Dipper doesn't know every status dbt_build gives a model."],
+    ],
+    [
+      "with another stored kind",
+      { stored_kinds: ["table"] },
+      ["Dipper doesn't know every kind of model dbt_build says holds rows."],
+    ],
+  ])("%s", async (_, more, problems) => {
+    expect(await problemsWith(more)).toEqual(problems);
+  });
+});
+
 describe("the names Dipper uses", () => {
   test.each([
     ["a removed job", '"source_drop": {', '"source_remove": {', "It has no source_drop job."],

@@ -1,0 +1,73 @@
+"""Each model's last successful build, kept across failed and partial ones.
+
+The kept build (``dbt_state``) answers "may this build do less?", so a failed
+build forgets it. This file answers "when was this model last built, and what
+had loaded by then?", so nothing forgets it: a build only replaces the entries
+of the models it built (ADR 0122). It sits beside the kept build in
+``ANALYTICS_DBT_STATE_PATH``, holds no SQL and no row of data, and only a
+``dbt_build`` run, of which one runs at a time, writes it.
+"""
+
+import json
+import os
+import tempfile
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from analytics_transformations.dbt_state import state_folder
+from analytics_transformations.manifest_values import mapping, read_json, text
+
+LEDGER = "models.json"
+FORMAT = 1
+
+
+@dataclass(frozen=True)
+class Success:
+    """A model's last successful build: when it ended, when that build read
+    its inputs, the Dagster run, and the load mark it then saw of each source
+    upstream of the model. Without a mark a source's loads are unknown."""
+
+    built_at: str
+    read_at: str
+    run: str
+    marks: Mapping[str, str] = field(default_factory=dict[str, str])
+
+
+Ledger = Mapping[str, Success]
+
+
+def _success(value: object) -> Success:
+    entry = mapping(value)
+    marks = {key: text(mark) for key, mark in mapping(entry["marks"]).items()}
+    built_at, read_at = text(entry["built_at"]), text(entry["read_at"])
+    _ = datetime.fromisoformat(built_at), datetime.fromisoformat(read_at)
+    return Success(built_at, read_at, str(entry["run"]), marks)
+
+
+def read_ledger(env: Mapping[str, str], namespace: str) -> Ledger:
+    """Every model's last success; empty when no folder keeps one, before the
+    first build, or when the file can't be read as this version wrote it."""
+    folder = state_folder(env, namespace)
+    if folder is None:
+        return {}
+    try:
+        kept = mapping(read_json(folder / LEDGER))
+        if kept.get("format") != FORMAT:
+            return {}
+        return {key: _success(each) for key, each in mapping(kept["models"]).items()}
+    except (FileNotFoundError, KeyError, ValueError):
+        return {}
+
+
+def write_ledger(env: Mapping[str, str], namespace: str, ledger: Ledger) -> None:
+    """Replace the file in one step, so a stopped run leaves a whole one."""
+    folder = state_folder(env, namespace)
+    if folder is None:
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    models = {key: asdict(each) for key, each in ledger.items()}
+    with tempfile.NamedTemporaryFile("w", dir=folder, delete=False) as file:
+        _ = file.write(json.dumps({"format": FORMAT, "models": models}))
+    os.replace(Path(file.name), folder / LEDGER)

@@ -266,6 +266,17 @@ The same path is meant to grow into a whole new pipe drafted from the chat, as M
 - **When Dagster is off or unreachable:** `lineage.get` marks `dagsterConnected: false` with a plain explanation and still returns file-based dbt, Dipper Connectors, Cube, and consumer lineage instead of failing.
 - **When Dagster answers but its loads can't be read,** such as on a toolkit older than Dipper supports, `dagsterWarning` gives the reason and no node built in Dagster gets a health, rather than one that looks fine.
 
+### Model builds
+
+`lineage.builds` says which dbt models ran, when, for how long, and why, to the same people. It reads the last 24 hours, or a window of up to seven days, and one model or one run on request. It only reads: it starts nothing, queries no warehouse, and estimates no cost.
+
+- **A project run is not a model build.** Most runs build only what changed. So Dipper counts what each run says it did to each model (Dipper Connectors' ADR 0122), and never takes a run that succeeded as proof that a model was built. Only a build that succeeded moves a model's last successful build. Tests are counted apart.
+- **Two reasons, kept apart.** What started the project run (loads, a history load, a schedule, a person) and why the run chose a model (a new load of something it reads, a changed definition, a full build). A load is named as a model's cause only where the run's own record links them. Two things that happened close together are not linked.
+- **Times.** A model's usual time is the median of its successful builds in the window, given with how many it is from. Its added time counts failed attempts too, and models that ran side by side each count in full, so it can exceed the time on the clock. A project run's wait in the queue and its time on the clock are given apart from that.
+- **Unknown is said, never zero.** A time nobody recorded is counted as missing and left out of the sums. A run that left no record, a load that can't be told, and a toolkit too old to record any of this each say so.
+- **Reruns.** Each attempt is its own project run. A rerun names the run it repeats, so a failure and the retry that worked both show.
+- **No SQL, rows or log text.** dbt's messages stay in `run.logs`, for developers.
+
 ## Python/TS boundary
 
 The TypeScript core never imports Python. Python runs only in the [sandbox](sandbox.md): a code run, or a [function](functions.md#a-run), which Dipper hands its query results. Neither has warehouse access.

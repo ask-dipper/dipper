@@ -180,6 +180,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "home.mirror.refresh",
   "hub.history",
   "hub.restore",
+  "lineage.builds",
   "lineage.get",
   "load.history.adopt.apply",
   "load.history.adopt.preview",

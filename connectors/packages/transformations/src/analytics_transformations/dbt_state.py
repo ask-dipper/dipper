@@ -109,7 +109,7 @@ class Finished:
     failed_tests: Collection[str] = ()
 
 
-def _folder(env: Mapping[str, str], namespace: str) -> Path | None:
+def state_folder(env: Mapping[str, str], namespace: str) -> Path | None:
     root = env.get(STATE_VARIABLE, "").strip()
     return Path(root) / namespace if root else None
 
@@ -168,7 +168,7 @@ def keep(
     it built. Use the manifest from ``parse_build``, without the SQL dbt
     compiled, which can hold what a query returned.
     """
-    folder = _folder(env, where.namespace)
+    folder = state_folder(env, where.namespace)
     parsed = where.target / PARSED_MANIFEST
     manifest = read_json(parsed)
     if folder is None or not narrowable(manifest):
@@ -208,7 +208,7 @@ def for_checks(nodes: Collection[NodeResult], reused: Iterable[str]) -> Finished
 
 def forget(env: Mapping[str, str], namespace: str) -> None:
     """Keep no build for ``namespace``, before a build writes to it."""
-    folder = _folder(env, namespace)
+    folder = state_folder(env, namespace)
     if folder is not None:
         (folder / BUILD).unlink(missing_ok=True)
 
@@ -226,7 +226,7 @@ def last_build(
     """Copy ``namespace``'s kept build into ``where.target``; None when none
     is kept, when it rendered ``where.project`` with other settings, or when it
     is being replaced."""
-    folder = _folder(env, namespace)
+    folder = state_folder(env, namespace)
     built = None if folder is None else _kept(folder)
     if folder is None or built is None:
         return None
@@ -271,7 +271,7 @@ def last_build(
 def still_kept(env: Mapping[str, str], namespace: str, kept: KeptBuild) -> bool:
     """Whether ``namespace`` still keeps ``kept``: no build has written to it
     since ``kept`` was read."""
-    folder = _folder(env, namespace)
+    folder = state_folder(env, namespace)
     built = None if folder is None else _kept(folder)
     return built is not None and built["invocation"] == kept.invocation
 

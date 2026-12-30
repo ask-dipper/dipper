@@ -4,6 +4,7 @@
 import Type, { type Static } from "typebox";
 import { Details } from "../loads/run-reader.ts";
 import { LoadRun } from "../loads/runner.ts";
+import type { ModelResults } from "./model-results.ts";
 
 /** The last time a schedule or a sensor looked whether to start a run. */
 const Tick = Type.Object({
@@ -74,10 +75,37 @@ export type DagsterJob = Static<typeof DagsterJob>;
 export type DagsterSensor = Static<typeof DagsterSensor>;
 export type DagsterAsset = Static<typeof DagsterAsset>;
 
+/** One dbt build: its run, its tags, and what it says it did to each model. */
+export interface BuildRun extends LoadRun {
+  readonly askedAt: string;
+  readonly tags: Readonly<Record<string, string>>;
+  /** Unset for a run still going, one that crashed, and one of a toolkit that reports none. */
+  readonly report?: ModelResults;
+  /** True when it reports in a form this Dipper can't read, as a newer toolkit's may. */
+  readonly unreadable?: true;
+}
+
+/** Which builds to read: those that changed after `since` and were asked for before `until`, or one. */
+export interface BuildWindow {
+  readonly since: string;
+  readonly until: string;
+  readonly run?: string | undefined;
+}
+
+export interface BuildRuns {
+  /** Newest first. */
+  readonly runs: BuildRun[];
+  /** True when the window held more. */
+  readonly truncated: boolean;
+  /** The last build before the window that says what it did. */
+  readonly before?: BuildRun;
+}
+
 /** Reads what Dagster lists. */
 export interface DagsterReads {
   readonly jobs: (
     signal?: AbortSignal,
   ) => Promise<{ jobs: DagsterJob[]; sensors: DagsterSensor[] }>;
   readonly assets: (signal?: AbortSignal) => Promise<DagsterAsset[]>;
+  readonly builds: (window: BuildWindow, signal?: AbortSignal) => Promise<BuildRuns>;
 }

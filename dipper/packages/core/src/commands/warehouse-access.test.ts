@@ -65,6 +65,7 @@ it("opens only commands that read, notebooks, and a metric's draft to an editor 
     "cube.list",
     "draft.preview",
     "draft.query",
+    "lineage.builds",
     "lineage.get",
     "mart.get",
     "mart.list",

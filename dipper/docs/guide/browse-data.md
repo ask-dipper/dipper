@@ -1,7 +1,7 @@
 ---
 title: Explore tables and lineage on the Data page
 for: developers
-commands: [cube.list, cube.change, cube.review, query.run, mart.list, mart.get, mart.sql, mart.rows, source.tables, source.raw.look, lineage.get, draft.preview, draft.publish, draft.discard]
+commands: [cube.list, cube.change, cube.review, query.run, mart.list, mart.get, mart.sql, mart.rows, source.tables, source.raw.look, lineage.get, lineage.builds, draft.preview, draft.publish, draft.discard]
 ---
 
 # Explore tables and lineage on the Data page
@@ -67,6 +67,9 @@ naming them.
   or turn on **Freshness** to highlight stale or
   failed sources and everything downstream of them. Click any node to open its
   bottom inspector, then choose **Focus here** to recenter the map on it.
+- **Ask which tables were rebuilt:** Ask in chat which models ran today, how
+  long one takes, or why one was rebuilt. Dipper answers from what each build
+  recorded, back to seven days, and says so when a build recorded nothing.
 - **Review a cube’s columns:** When Dipper says nobody has reviewed a column, tell
   it in chat whether the column holds personal details. It saves a review of the
   cube’s columns, which shows here as a draft: each column, whether it is
@@ -86,6 +89,9 @@ naming them.
 - **Lineage says load health is hidden.** Dipper couldn’t read your loads, so
   it doesn’t mark any source as failed or stale. The notice says why, such as
   a version of Dipper Connectors that needs an upgrade.
+- **Dipper can’t say which models were built.** Your workspace runs a version of
+  Dipper Connectors from before builds recorded it, or the build was stopped
+  partway. Builds after an upgrade are recorded; earlier ones stay unknown.
 - **A calculated metric has no column in Cubes rows.** Ratios, averages and
   unique counts can’t be calculated on a single row, so Dipper lists them under
   the **columns** panel instead. Use chat or an app to see their totals.

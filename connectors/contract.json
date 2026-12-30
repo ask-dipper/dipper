@@ -4288,6 +4288,9 @@
       "analytics/startable": "true"
     },
     "metadata": {
+      "dbt_build": [
+        "model_results"
+      ],
       "dbt_check": [
         "commit",
         "namespace",
@@ -4314,6 +4317,41 @@
         "skipped_models",
         "deferred_to"
       ]
+    },
+    "model_results": {
+      "label": "model_results",
+      "format": 1,
+      "scopes": [
+        "manual",
+        "commit",
+        "history_refresh",
+        "first_of_day",
+        "nothing_to_compare",
+        "changed_inputs",
+        "not_started"
+      ],
+      "statuses": [
+        "built",
+        "failed",
+        "skipped"
+      ],
+      "reasons": [
+        "always_builds",
+        "new_load",
+        "not_built_before",
+        "project_changed",
+        "unknown",
+        "unknown_input",
+        "upstream_failed",
+        "whole_project"
+      ],
+      "stored_kinds": [
+        "table",
+        "incremental",
+        "seed",
+        "snapshot"
+      ],
+      "loads_lookback_days": 7
     },
     "jobs": {
       "dbt_build": {

@@ -1,8 +1,12 @@
-// lineage.get: traces end-to-end data lineage from raw loads and Dipper Connectors staging through
-// client dbt models and Cubes/views to visible Apps, Alerts, and Home.
+// lineage.get and lineage.builds. lineage.get traces end-to-end data lineage from raw loads and Dipper Connectors staging through
+// client dbt models and Cubes/views to visible Apps, Alerts, and Home. lineage.builds says which
+// models ran in a window of time, when, for how long, and why.
 import Type from "typebox";
-import { defineCommand } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { HISTORY_DAYS, withinHistory } from "../dagster/run-window.ts";
 import { CommandError } from "../errors.ts";
+import { buildHistory, noHistory, type Asked } from "../lineage/build-history.ts";
+import { LineageBuilds } from "../lineage/build-schema.ts";
 import { buildLineage } from "../lineage/build.ts";
 import { extractNeighborhood, findLineageNodeId, markAffected } from "../lineage/graph.ts";
 import { LineageGraph } from "../lineage/schema.ts";
@@ -56,5 +60,105 @@ export const lineageGet = defineCommand({
       throw new CommandError("not_found", `No node named ${node} was found in lineage.`);
     }
     return { result: extractNeighborhood(graph, focusId, { direction, hops }) };
+  },
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ATTEMPTS = { usual: 200, most: 1000 } as const;
+
+const BuildsInput = Type.Object(
+  {
+    model: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description: "Only this model, by its name or its node in lineage.get.",
+      }),
+    ),
+    run: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description: "Only this project run, whole, by its id. since and until don't apply.",
+      }),
+    ),
+    since: Type.Optional(
+      Type.String({
+        description: `The start of the window as an ISO instant, at most ${String(HISTORY_DAYS)} days back. A day before until, unset.`,
+      }),
+    ),
+    until: Type.Optional(
+      Type.String({ description: "The end of the window as an ISO instant. Now, unset." }),
+    ),
+    limit: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        maximum: ATTEMPTS.most,
+        description: `How many attempts to list, newest first. ${String(ATTEMPTS.usual)}, unset.`,
+      }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+function instantOf(name: string, value: string): number {
+  const at = Date.parse(value);
+  if (Number.isNaN(at)) {
+    throw new CommandError(
+      "invalid_input",
+      `${name} takes an ISO instant, such as 2026-11-21T00:00:00Z.`,
+    );
+  }
+  return at;
+}
+
+function askedOf(
+  { since, until, limit = ATTEMPTS.usual, ...which }: Type.Static<typeof BuildsInput>,
+  { now, timezone }: Context,
+): Asked {
+  const today = now().getTime();
+  const end = until === undefined ? today : instantOf("until", until);
+  const start = since === undefined ? end - DAY_MS : instantOf("since", since);
+  if (start >= end) {
+    throw new CommandError("invalid_input", "since must be before until.");
+  }
+  if (!withinHistory(start, today)) {
+    throw new CommandError(
+      "invalid_input",
+      `Builds can be read at most ${String(HISTORY_DAYS)} days back. Pass run to read an older one.`,
+    );
+  }
+  const window = { since: new Date(start).toISOString(), until: new Date(end).toISOString() };
+  return { ...window, ...which, timezone, limit };
+}
+
+export const lineageBuilds = defineCommand({
+  name: "lineage.builds",
+  summary: "Says which dbt models ran in a window of time, when, for how long, and why.",
+  description: `Reads the dbt project's runs and what each did to every model: built it, failed, skipped it after a failure, or left it unchanged. A run that succeeded doesn't mean every model was built. For each model it gives how often it was built, its last successful build, its usual (median) time, and its time added up; for each run, its wait in the queue and its time on the clock apart from its models' added time. Each attempt says why the run chose the model and which loads' data it was the first to include. Unknown times and causes are left out or marked, never shown as zero. The window is the last 24 hours unless since and until say, at most ${String(HISTORY_DAYS)} days back. Pass model or run to drill in. Without Dagster, or with a toolkit that records no model results, gap says why. ${READERS_ONLY}`,
+  guidance:
+    "Use when asked which models ran, how often or how long a model takes, or why one was built. Pass model for one model's runs, then run for one run's models. Say a cause only when it is listed: a load that ended near a build didn't cause it unless newLoads names it.",
+  input: BuildsInput,
+  output: LineageBuilds,
+  effects: "read",
+  ...FOR_WAREHOUSE_READERS,
+  example: { model: "fct_orders" },
+  run: async (input, context) => {
+    const asked = askedOf(input, context);
+    if (context.dagster === undefined) {
+      return {
+        result: noHistory(asked, "This workspace has no Dagster, so no builds are recorded."),
+      };
+    }
+    try {
+      const found = await context.dagster.builds(asked, context.signal);
+      if (asked.run !== undefined && found.runs.length === 0) {
+        throw new CommandError("not_found", `The dbt project has no run ${asked.run}.`);
+      }
+      return { result: buildHistory(found, asked) };
+    } catch (error) {
+      if (error instanceof CommandError && error.code === "upstream") {
+        return { result: noHistory(asked, error.message) };
+      }
+      throw error;
+    }
   },
 });

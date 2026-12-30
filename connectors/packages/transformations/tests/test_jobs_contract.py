@@ -16,8 +16,10 @@ from analytics_client_config.run_tags import JOB_ROLE, LOADS_RAW, RUN_LANE, STAR
 from dagster._config import ConfigType, ConfigTypeKind
 from dagster._config import Field as DagsterField
 
+from analytics_transformations import build_evidence
 from analytics_transformations.definitions import defs
 from analytics_transformations.defs import (
+    dbt_build,
     dbt_check,
     dbt_check_drop,
     dbt_model_drop,
@@ -100,7 +102,12 @@ def test_the_contracts_jobs_match_the_code() -> None:
     labels = list(report.metadata())
     record = {
         "tag": STARTABLE,
-        "metadata": {dbt_check.JOB_NAME: labels, dbt_rules.JOB_NAME: labels},
+        "metadata": {
+            dbt_build.JOB_NAME: [build_evidence.LABEL],
+            dbt_check.JOB_NAME: labels,
+            dbt_rules.JOB_NAME: labels,
+        },
+        "model_results": build_evidence.contract(),
         "jobs": jobs(),
     }
     hold(dbt_jobs=record)

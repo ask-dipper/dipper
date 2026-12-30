@@ -788,6 +788,43 @@ without it the sensor ships stopped, and `dbt_build` runs only when started by
 hand or when the sensor is turned on in Dagster. A successful load still
 counts even if the source had nothing new to send.
 
+### What a build did to each model
+
+A successful run does not mean every model was built, so each run says what it
+did in one JSON metadata entry, `model_results`
+([ADR 0122](../../docs/adrs/0122-report-what-each-build-did-to-each-model.md)).
+It is on the step's output when the build passes and on its failure when it
+doesn't. `contract.json` publishes its format and codes under
+`dbt_jobs.model_results`.
+
+| Field | Says |
+| --- | --- |
+| `scope` | why the run built what it did: `changed_inputs`, `first_of_day`, `manual`, `commit`, `history_refresh`, `nothing_to_compare`, or `not_started` when it failed before dbt ran a model |
+| `read_at` | when it began to read what had changed |
+| `complete` | false when dbt stopped before it reported every model |
+| `models` | each model, seed and snapshot dbt ran: `built`, `failed` or `skipped` after a failure, its `started_at`, `ended_at` and `seconds`, and `why` |
+| `unchanged` | the ones left in place |
+| `not_loaded` | toolkit staging left out, since its raw tables have never loaded |
+| `last_built` | when each stored model this run didn't build last was |
+| `tests` | counts only: a test is not a build |
+| `loads` | loads that ended between `loads_since` and `read_at` |
+
+A model's `inputs` are the raw datasets it reads that changed since its own last
+successful build, which read them at `since`. A load of one of those datasets
+that ended after `since` is one the model is the first to include. Nothing else
+links a load to a model: two that ran close together are not evidence.
+
+What the entry doesn't know, it says: `inputs` is null when an input can't be
+compared, `since` when no earlier build is on record, and a time or duration
+when dbt gave none. It never holds SQL, rows or dbt's messages. A run that is
+killed reports nothing. Runs before this version have no entry.
+
+The history is the instance's own: it lasts as long as Dagster keeps the run,
+and later builds don't change it. When each model was last built, and from
+which inputs, is in `models.json` beside the kept build in
+`ANALYTICS_DBT_STATE_PATH`. A failed build doesn't clear it. Without that
+folder, or after deleting it, `since` and `last_built` start again as unknown.
+
 ### Where a run reads the project
 
 `dbt_build` reads the client's project from the image, at `DBT_PROJECT_DIR`,
