@@ -9,6 +9,8 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 - The spec is [CONCEPT.md](CONCEPT.md) and [concept/](concept/), in the words of [GLOSSARY.md](GLOSSARY.md).
   Read the parts your task touches before you change code. Change the spec only when the user
   agrees the design changed; never rewrite it to match the code. *(advice)*
+- Extend what Dipper has before building new. Search the commands, [concept/](concept/) and the code, not memory, and take the first that fits: people can do it already (fix the guide or the agent's guidance); it works in one place but not another (carry it across); a limit stops it (learn what the limit protects before raising it); it fits a slot such as a function, connection, skill or template (add one).
+  If none fits, build the smallest general part, with two unrelated uses for it. A proposal says what exists today, what stops it here, why, and the smallest change that fixes it. *(advice)*
 - Scope work to one agent session with a tangible, completed outcome. For larger requests,
   propose splitting the work and do the first finishable piece. *(advice)*
 - [README.md](README.md) maps the folder. Each package and top-level folder has an `AGENTS.md` (its
