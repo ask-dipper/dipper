@@ -36,6 +36,7 @@ from analytics_client_config import load
 from analytics_client_config.run_tags import (
     AFTER_LOADS,
     DBT_PROJECT,
+    DBT_SCOPE,
     HISTORY_REFRESH,
     WORK_LANE,
     startable_tags,
@@ -53,7 +54,6 @@ from analytics_transformations.dbt_after_loads import (
     read_inputs,
 )
 from analytics_transformations.dbt_runs import (
-    DBT_SCOPE,
     Unloaded,
     Where,
     dbt_build,

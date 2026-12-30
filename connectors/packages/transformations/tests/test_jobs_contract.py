@@ -12,11 +12,16 @@ regenerate with::
 
 from typing import cast
 
-from analytics_client_config.run_tags import JOB_ROLE, LOADS_RAW, RUN_LANE, STARTABLE
+from analytics_client_config.run_tags import (
+    DBT_SCOPE,
+    JOB_ROLE,
+    LOADS_RAW,
+    RUN_LANE,
+    STARTABLE,
+)
 from dagster._config import ConfigType, ConfigTypeKind
 from dagster._config import Field as DagsterField
 
-from analytics_transformations.dbt_runs import DBT_SCOPE
 from analytics_transformations.definitions import defs
 from analytics_transformations.defs import (
     dbt_check,

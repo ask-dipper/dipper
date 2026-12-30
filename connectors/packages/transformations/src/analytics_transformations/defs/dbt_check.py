@@ -43,7 +43,12 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import dagster as dg
-from analytics_client_config.run_tags import CHECK_LANE, DBT_PROJECT, startable_tags
+from analytics_client_config.run_tags import (
+    CHECK_LANE,
+    DBT_PROJECT,
+    DBT_SCOPE,
+    startable_tags,
+)
 from pydantic import Field
 
 from analytics_transformations.client_project import client_project
@@ -54,7 +59,6 @@ from analytics_transformations.dbt_draft import (
     seeds_compared,
 )
 from analytics_transformations.dbt_runs import (
-    DBT_SCOPE,
     EVERYTHING,
     BuiltRelation,
     Narrowing,
@@ -367,7 +371,7 @@ job = dg.JobDefinition(
         "Check a draft of the client's dbt project from a branch or commit of "
         "its repository: parse it, run the toolkit's model checks, and build "
         "the changes and their downstream tests in scratch. "
-        "Use analytics/dbt-scope=project for the entire project. "
+        f"Use {DBT_SCOPE}=project for the entire project. "
         "Reports each model's and test's outcome, never a row. Needs the "
         "client repository mounted."
     ),
