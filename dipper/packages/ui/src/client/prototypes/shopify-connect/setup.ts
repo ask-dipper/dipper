@@ -84,7 +84,7 @@ export type Outcome = (typeof OUTCOMES)[number];
 
 export type StepId = "data" | "app" | "customer" | "install" | "connect";
 
-export interface Check {
+interface Check {
   readonly label: string;
   readonly state: "passed" | "failed" | "waiting";
   /** What to do about a failed check, and the step that does it. */
@@ -131,7 +131,7 @@ export const STORE_FIELD: KeyEntryField = {
 };
 
 /** The myshopify.com address in whatever the person pasted, or undefined. */
-export function storeAddress(text: string): string | undefined {
+function storeAddress(text: string): string | undefined {
   const clean = text.trim().toLowerCase();
   const name =
     /admin\.shopify\.com\/store\/([a-z0-9][a-z0-9-]*)/u.exec(clean)?.[1] ??
