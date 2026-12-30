@@ -11,6 +11,8 @@ const cube = fakeCube((fake) => {
     { name: "ads.platform", kind: "dimension", type: "string" },
     { name: "ads.buyer_email", kind: "dimension", type: "string", meta: { pii: true } },
     { name: "ads.day", kind: "dimension", type: "time" },
+    { name: "ads.last_buyer", kind: "measure", meta: { pii: true } },
+    { name: "ads.buyer_birthday", kind: "dimension", type: "time", meta: { pii: true } },
   ]);
   fake.replies.push({
     annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
@@ -76,5 +78,32 @@ describe("rows that tie in a dataset's order", () => {
       order: [],
     };
     expect(await orderAsked(dataset)).toEqual([]);
+  });
+});
+
+describe("a dataset with no order never comes back in the order of data the person can't see", () => {
+  it.each<[string, CubeDataset, unknown]>([
+    [
+      "a hidden first dimension",
+      { dimensions: ["ads.buyer_email", "ads.platform"] },
+      [["ads.platform", "asc"]],
+    ],
+    [
+      "a hidden first measure",
+      { measures: ["ads.last_buyer", "ads.spend"], dimensions: ["ads.platform"] },
+      [["ads.platform", "asc"]],
+    ],
+    [
+      "a hidden date",
+      {
+        measures: ["ads.spend"],
+        dimensions: ["ads.platform"],
+        timeDimension: { dimension: "ads.buyer_birthday", granularity: "month" },
+      },
+      [["ads.platform", "asc"]],
+    ],
+    ["nothing visible to group by", { dimensions: ["ads.buyer_email"] }, []],
+  ])("with %s", async (_name, dataset, order) => {
+    expect(await orderAsked(dataset)).toEqual(order);
   });
 });
