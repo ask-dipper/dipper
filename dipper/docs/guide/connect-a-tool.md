@@ -50,13 +50,17 @@ Dipper Connectors first.
 1. In the [Dev Dashboard](https://shopify.dev/docs/apps/build/dev-dashboard/create-apps-using-dev-dashboard),
    open the organization that owns your store and create an app there.
 2. Choose the [read permissions](https://github.com/ask-dipper/dipper/blob/main/connectors/packages/ingestion/docs/credentials/shopify.md#scopes)
-   for the data you want, then release the version.
-3. For orders, customers or reports such as sessions, open the app’s **Settings →
+   for the data you want. Leave out `read_all_orders` for now, since Shopify
+   refuses it while you create an app.
+3. If you want orders, create a second version of the app. Use the same
+   permissions plus `read_all_orders`, then release it.
+4. For orders, customers or reports such as sessions, open the app’s **Settings →
    Access requests**. Under **Protected customer data access**, choose **Manage**,
    select the customer data with its name, email, phone and address fields, and
    choose **Request access**. Shopify grants it right away.
-4. Install the app on your store.
-5. Ask Dipper to open the Shopify key form. Enter the store’s
+5. Install the app on your store. If you had already installed it, approve the
+   new permissions in your Shopify admin.
+6. Ask Dipper to open the Shopify key form. Enter the store’s
    `myshopify.com` address and the client ID and client secret from the app’s
    settings. Leave the Admin API access token empty.
 
