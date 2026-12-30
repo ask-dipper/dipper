@@ -128,7 +128,7 @@ async function checkFunctionRun(context: Context, input: FunctionRunInput): Prom
   checkCode(name, code, bundle.sources);
 }
 
-/** Refuses a function that isn't there, and one whose changes aren't what its owner was shown. */
+/** Refuses a function that isn't there, and one with other code than its owner allows. */
 async function checkFunctionTask(
   context: Context,
   commands: Commands,
@@ -139,12 +139,6 @@ async function checkFunctionTask(
     await checkFunctionRun(context, input);
   }
   if (name === APPLY && Value.Check(ApplyInput, input)) {
-    if (input.seen !== undefined) {
-      throw new CommandError(
-        "invalid_input",
-        "Leave out seen: each run of the routine has its own list. Its code and limit are what you allow.",
-      );
-    }
     await proposedNow(commands, context, input);
   }
 }

@@ -26,6 +26,11 @@ export const CODE = "from dipper_data_core.sandbox.function_run import main\nmai
 /** Room for several tables of 10,000 rows. */
 const BYTES_OUT = 32 * 1024 * 1024;
 export const READING: Limits = { ...LIMITS, bytesOut: BYTES_OUT };
+/**
+ * For a run that makes changes, which waits for the other tool's answer to each: time for 50 of
+ * them, and calls enough to read first and make them.
+ */
+export const CHANGING: Limits = { ...READING, ms: 5 * 60_000, calls: 200 };
 export const PURE: Limits = { ...READING, waitMs: 0, calls: 0, bytesIn: 0 };
 
 /** What the sandbox answers (dipper_data_core.sandbox.function_run.Returned). */
@@ -36,6 +41,7 @@ const Returned = Type.Object({
   tables: Type.Record(Type.String(), Type.Omit(QueryResult, ["truncated"])),
   cut: Type.Array(Type.String()),
   problem: Type.Union([Type.String(), Type.Null()]),
+  waits: Type.Boolean(),
 });
 type Returned = Type.Static<typeof Returned>;
 

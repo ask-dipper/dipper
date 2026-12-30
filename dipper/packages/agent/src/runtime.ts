@@ -26,6 +26,8 @@ export interface WritePreview {
   readonly refusal?: string;
   /** For a call to an MCP server, where it goes and as whom, in full. */
   readonly server?: string;
+  /** For a function that changes other tools, which ones and whether its list stops early. */
+  readonly changes?: { readonly tools?: readonly string[]; readonly waits?: true };
   readonly retryNote?: boolean;
   readonly noteEvidence?: string;
 }
@@ -58,6 +60,7 @@ type CallContext = Pick<
   | "approvedBy"
   | "approvedEvidence"
   | "confirmed"
+  | "lastingYes"
 >;
 
 /** What the agent uses of a person's context. Its command and prompt readers are bound to them. */
@@ -68,6 +71,8 @@ export type AgentContext = Pick<
   CallContext & {
     /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
     readonly addressRequest?: (input: unknown) => Promise<unknown>;
+    /** Whether the person lets this function.apply run unasked. Left out, each asks. */
+    readonly runsAllowed?: (input: unknown) => Promise<boolean>;
     readonly mcpCallFirst?: (input: unknown) => Promise<McpCallFirst>;
     readonly run: (
       name: string,

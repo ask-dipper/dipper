@@ -31,7 +31,7 @@ to schedule or pause data loads—use `load.schedule.preview` and `load.schedule
   check turns true; counts toward the 25 non-AI routines limit.
 - **Deterministic code (`task`, no AI):** pass `task: { name, input }` with
   `function:<name>` or `command:<name>` (such as `command:function.apply` with reviewed
-  `code`, no `seen`, and an explicit `limit`). Runs with no AI model or cost. Creating
+  `code` and an explicit `limit`). Runs with no AI model or cost. Creating
   an action task routine is the standing permission for that exact call (Dipper chat
   only, not external MCP).
 - **AI (`prompt` and/or `skill`):** runs in a dedicated conversation (counts toward the

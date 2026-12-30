@@ -183,7 +183,7 @@ describe("a function that reads an outside API", () => {
     world.requests = [
       { connection: "mail", method: "POST", path: "/campaigns", json: { name: "New" } },
     ];
-    expect(said(await campaigns("omar"))).toBe("It ran.");
+    expect(said(await campaigns("omar"))).toStartWith("invalid_input");
     expect(world.told).toContain("only reads, so it can't POST to /campaigns");
     expect(world.asked).toEqual([]);
   });

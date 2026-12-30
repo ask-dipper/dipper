@@ -43,7 +43,10 @@ export function refusedAnswer(asked: AskedWrite, answers: readonly Answer[]): st
   return noted(asked, "Not allowed", note)(typed);
 }
 
-function permissionScopeNote(grant: PendingGrant | undefined): string {
+function permissionScopeNote(call: CommandCall, grant: PendingGrant | undefined): string {
+  if (call.lasting === true) {
+    return "They also let this function run without asking until its code changes, up to that limit. function.approval.revoke takes that back.";
+  }
   return grant === undefined
     ? "Their permission covered that one call, never a later or changed one."
     : `Dipper also saved standing permission for this routine (${escapeClosingTag(grant.label, "dipper-note")}).`;
@@ -77,7 +80,7 @@ export function allowedAnswer(asked: AskedWrite, ran: readonly Ended[]): string 
       "why" in first || first.testRunNote === undefined
         ? ""
         : ` ${escapeClosingTag(first.testRunNote, "dipper-note")}`;
-    const note = `The person allowed ${whatOf(only)}. Don't run it again: say how it went. ${permissionScopeNote(asked.grant)}${extra} ${outcome(only.command, first)}`;
+    const note = `The person allowed ${whatOf(only)}. Don't run it again: say how it went. ${permissionScopeNote(only, asked.grant)}${extra} ${outcome(only.command, first)}`;
     return noted(asked, "Allowed", note)();
   }
   const each = asked.calls.map(

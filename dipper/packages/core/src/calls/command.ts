@@ -197,6 +197,7 @@ const MADE_BY_PEOPLE = new Set([
   "app.custom.create",
   "app.workbook.create",
   "function.apply",
+  "function.approval.revoke",
   "mcp.choice.set",
   "skill.copy",
   "skill.create",

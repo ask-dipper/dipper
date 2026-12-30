@@ -39,6 +39,7 @@ export function returnedFixture(
     ),
     cut: [],
     problem: null,
+    waits: false,
   };
 }
 

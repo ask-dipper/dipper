@@ -65,20 +65,40 @@ describe("a routine that makes a function's changes", () => {
     expect(apis.sent()).toHaveLength(4);
   });
 
-  it("changes nothing over its limit", async () => {
+  it("stops at its limit, says what it changed, and pauses before it would do so again", async () => {
     const id = await created({ limit: 2 });
-    expect((await nextDay(id)).told).toContain("asked for 3 changes, and its limit is 2");
-    expect(apis.sent()).toEqual([]);
+    const { state, told } = await nextDay(id);
+    expect(told).toContain("2 changes already went through");
+    expect(told).toContain("reached its limit of 2 changes");
+    expect(state).toBe("paused");
+    await nextDay(id);
+    expect(apis.sent()).toHaveLength(2);
   });
 
-  it("pauses once the function changes, and shows what it would do now", async () => {
+  it("uses one change's reply in the next", async () => {
+    apis.world.play = async (ask) => {
+      const { text } = await ask(pauseAd(1));
+      await ask({ ...pauseAd(2), json: { after: text } });
+    };
+    const id = await created();
+    expect((await nextDay(id)).told).toContain("Made 2 changes");
+    expect(await apis.world.asked[1]?.json()).toEqual({ after: '{"data":[]}' });
+  });
+
+  it("pauses once the function changes, until its owner lets the new code run", async () => {
     const id = await created();
     await apis.publish("pause", `${PAUSE}    # And more.\n`);
     const { state, told } = await nextDay(id);
     expect(state).toBe("paused");
-    expect(told).toContain("workspace.pause was changed since someone allowed this");
-    expect(told).toContain("- ads PATCH /ads/1");
+    expect(told).toContain("was changed since someone allowed this");
     expect(apis.sent()).toEqual([]);
+    const { code } = await apis.shown();
+    await stores.functionApprovals.set("omar@acme.com", {
+      ...{ function: "workspace.pause", code, limit: 25, dataWithinHours: 48 },
+      at: new Date(at).toISOString(),
+    });
+    await apis.run("omar", "routine.resume", { id }, more());
+    expect((await nextDay(id)).told).toContain("Made 3 changes");
   });
 
   it("pauses after a change the tool never answered, and never sends it again", async () => {
@@ -88,7 +108,9 @@ describe("a routine that makes a function's changes", () => {
     };
     const { state, told } = await nextDay(id);
     expect(state).toBe("paused");
-    expect(told).toContain("can't tell whether it happened: ads PATCH /ads/1");
+    expect(told).toContain(
+      "can't tell whether it happened, so it sent nothing more: ads PATCH /ads/1",
+    );
     await nextDay(id);
     expect(apis.sent()).toHaveLength(1);
   });
@@ -106,6 +128,5 @@ describe("a routine that makes a function's changes", () => {
   it("is set up only by who may use the connection, for the code they saw", async () => {
     expect(said(await create({}, "ana"))).toStartWith("forbidden");
     expect(said(await create({ code: "another" }))).toContain("was changed since");
-    expect(said(await create({ seen: "a list" }))).toContain("Leave out seen");
   });
 });

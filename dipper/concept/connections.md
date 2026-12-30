@@ -57,17 +57,39 @@ def run(roas: float):
             ads.patch(f"/ads/{ad['id']}", json={"status": "PAUSED"})
 ```
 
-- **A change waits until the function has ended.** Through such a connection a `GET` is answered at once, as is a `POST` to a path listed as only reading. Any other `POST`, `PUT`, `PATCH`, or `DELETE` isn't sent: Dipper keeps it in order and gives the function nothing back, so a function works out every change from what it read first. One that fails halfway changes nothing.
-- **`function.run` lists the changes and makes none.** The list is written from the requests themselves, never from what the function or an AI model says of them. A long list inside a request is given as how many it holds.
-- **`function.apply` makes them, after a person's yes to that very list.** It runs the function again, and sends nothing when the code or the list is different by then. The question shows every change, in every [approval mode](commands.md), and never shares a card with another.
-- **A limit.** A run that asks for more than its limit makes none of them: 25 unless the call says, and at most 50.
-- **Not on old data.** When the tables a function was given are complete only up to a time more than 48 hours ago, or the hours the call says, nothing is sent. What a function reads for itself has no known time, so it checks that itself.
-- **Each change is sent once.** A tool that refuses one doesn't stop the rest. One that asks to slow down does, and the result says how many weren't sent. When a tool never answers, or answers that it failed, the change may have happened: Dipper sends none of the rest, never sends it again by itself, and asks the person to look in the tool.
+A change is sent as the function makes it and answers like any request, so a later step can use the reply:
+
+```python
+"""Orders each SKU from the supplier."""
+
+import dipper
+
+
+def run(skus: list[str]):
+    shop = dipper.http("supplier")
+    order = shop.post("/orders", json={"customer": 7})
+    if not order.ok:
+        return {"summary": f"The supplier said no: {order.text}"}
+    order_id = order.json()["id"]
+    for sku in skus:
+        shop.post(f"/orders/{order_id}/lines", json={"sku": sku}).check()
+    return {"summary": f"Order {order_id} has {len(skus)} lines."}
+```
+
+- **`function.run` lists the changes and makes none.** The list is written from the requests themselves, never from what the function or an AI model says of them. A `GET` is answered, as is a `POST` to a path listed as only reading. When the function reads the reply to a change, the run ends there without an error, and the list says that later steps depend on that reply. A long list inside a request is given as how many it holds.
+- **`function.apply` runs the function for real.** Each `POST`, `PUT`, `PATCH`, or `DELETE` is sent when the function makes it. A refusal, such as a 404 or a 422, comes back as an answer the function can act on.
+- **A person allows it once, until its code changes.** The first time, the chat asks, in every [approval mode](commands.md) and on a card of its own. The question names the function, the tools it can change, and the limit, and lists what `function.run` lists. "Allow until its code changes" lets it run again without asking, in chat or on a schedule, with any inputs, so the person doesn't see those later changes before they are sent. "Allow once" covers that one run.
+- **What a yes covers.** Only the runs of the person who gave it, the code of the function and of every function it uses, and the limit and data age they saw. Other code, a higher limit, or older data asks again. A turn that an outside message started always asks. `function.approval.list` shows a person's own, and `function.approval.revoke` takes one back.
+- **A limit.** 25 changes a run unless the call says, and at most 50. Dipper refuses the next one and stops the run. When the list is already over the limit, Dipper doesn't ask.
+- **Not on old data.** When the tables a function was given are complete only up to a time more than 48 hours ago, or the hours the call says, the function doesn't start. What a function reads for itself has no known time, so it checks that itself.
+- **Each change is sent once.** When a tool never answers, or answers that it failed, the change may have happened. After that, and after a tool asks to slow down, Dipper sends nothing more in that run, even when the function catches the error. It never sends a change again by itself, and asks the person to look in the tool.
+- **What was changed stays.** A run that stops partway, at the limit or on an error, undoes nothing. Its result says which changes went through, in chat and in a routine's report. A new run would start from the beginning, so a routine pauses until its owner has looked.
 - **On a schedule,** a [routine without AI](routines.md#a-routine-without-ai) runs `function.apply`.
+- **Up to 5 minutes and 200 calls a run,** more than another function gets, since it waits for each answer. A whole number too long for Dipper to pass on exactly is refused: send such an ID as text.
 
 **Who may use one:** developers and admins, and the people and groups an admin names with `connection.share`. Being able to run a function isn't enough, since the function would change something as the company. Dipper checks at each run, in a routine as its owner, so taking someone off the list stops their routines too.
 
-**Customers' contact details** go out only from the run of someone who [may see them](privacy-and-retention.md#what-reaches-an-ai-model). For anyone else a function gets them blanked out, and Dipper refuses to send what it blanked out.
+**Customers' contact details** go out only from the run of someone who [may see them](privacy-and-retention.md#what-reaches-an-ai-model). For anyone else a function gets them blanked out. Dipper checks each change before it sends it, and stops the run at one that holds what it blanked out.
 
 Claude and ChatGPT can't make changes this way, since Dipper can't see what the person was asked there.
 
@@ -109,9 +131,10 @@ Connections, [AI providers' keys](models-and-usage.md#providers-and-keys), and w
 | `connection.key.form` | Developers and admins, in chat | Shows the form for a key, filled in |
 | `connection.save`, `connection.remove` | Developers and admins, in person | Saves or forgets one |
 | `connection.share` | Admins | Names the people and groups who may use one that makes changes |
-| `connection.request` | A published function's run, and developers and admins, in chat too | One request that reads. A function's change waits |
+| `connection.request` | A published function's run, and developers and admins, in chat too | One request that reads, or a change for a function that `function.apply` runs |
 | `connection.changes` | Developers and admins | What functions changed in other tools |
-| `function.apply` | Whoever may use the connection | Runs a function and makes the changes it asked for |
+| `function.apply` | Whoever may use the connection | Runs a function and makes its changes as it goes |
+| `function.approval.list`, `function.approval.revoke` | Everyone, for their own | Which functions run without asking them, and taking that back |
 
 ## Later
 

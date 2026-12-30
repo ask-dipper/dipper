@@ -176,6 +176,10 @@ it("clears Home, Pulse, MCP tool choices, and personal routines on remove and be
     chosen: true,
   });
   await stores.pulse.set(SAM, { mode: "custom", period: "7d", metrics: ["orders.count"] }, now);
+  await stores.functionApprovals.set(SAM, {
+    ...{ function: "workspace.pause", code: "c0de", limit: 25, dataWithinHours: 48 },
+    at: now,
+  });
   await stores.mcpChoices.set(SAM, {
     server: "slack",
     uses: { reads: "ask", changes: "ask", tools: {} },
@@ -223,6 +227,7 @@ it("clears Home, Pulse, MCP tool choices, and personal routines on remove and be
     homeDesks: stores.homeDesks,
     pulse: stores.pulse,
     mcpChoices: stores.mcpChoices,
+    functionApprovals: stores.functionApprovals,
     routines: stores.routines,
     work: stores.work,
     inbox: stores.inbox,
@@ -235,6 +240,7 @@ it("clears Home, Pulse, MCP tool choices, and personal routines on remove and be
   expect(await stores.homeDesks.get(SAM)).toBeUndefined();
   expect(await stores.pulse.get(SAM)).toBeUndefined();
   expect((await stores.mcpChoices.list(SAM)).size).toBe(0);
+  expect(await stores.functionApprovals.list(SAM)).toEqual([]);
   expect(await stores.routines.list({ owner: SAM })).toEqual([]);
   // Workspace-owned routines stay intact.
   expect((await stores.routines.get("r-ws"))?.name).toBe("Workspace brief");

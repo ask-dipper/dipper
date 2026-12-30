@@ -223,7 +223,15 @@ export { KNOWN_MCP_SERVERS, withClientOf } from "./mcp/known.ts";
 export { readMcpServers, whereOf, type McpServer } from "./mcp/file.ts";
 export { clientDocument, MCP_CLIENT_PATH } from "./mcp/oauth.ts";
 export { openConnections } from "./connections/service.ts";
-export { ApplyInput, applyWords, dataHoursOf } from "./connections/apply.ts";
+export {
+  APPLY,
+  ApplyInput,
+  applyWords,
+  dataHoursOf,
+  limitOf,
+  runsAllowed,
+} from "./connections/apply.ts";
+export { LATER_STEPS } from "./functions/schema.ts";
 export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";

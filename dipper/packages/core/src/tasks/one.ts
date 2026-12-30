@@ -21,13 +21,19 @@ export const OneResult = Type.Union([
   Type.Object({ text: Type.String() }),
   Type.Object({
     error: Type.String(),
-    fatal: Type.Boolean({ description: "Whether it would fail the same way every time." }),
+    fatal: Type.Boolean({ description: "Whether it shouldn't run again before someone looks." }),
   }),
 ]);
 export type OneResult = Static<typeof OneResult>;
 
-/** What is wrong is who asks or what they ask for, not how things are now. */
-const FATAL: ReadonlySet<string> = new Set(["unknown_command", "forbidden", "not_found"]);
+/** What is wrong is who asks or what they ask for, not how things are now, unless one says why. */
+const FATAL: ReadonlySet<string> = new Set([
+  "unknown_command",
+  "forbidden",
+  "not_found",
+  // Doing it again would make the same changes twice.
+  "partway",
+]);
 
 interface OneParts<C extends CallContext> {
   readonly commands: Commands<C>;

@@ -1,5 +1,6 @@
 // Shared store scenarios for pins, Home choices, and MCP servers: unit tests check memory stores against them,
 // and sql.stack.test.ts holds Postgres to the same answers.
+import type { FunctionApproval, FunctionApprovalStore } from "../connections/approvals.ts";
 import type { CustomAppStateStore } from "../apps/custom/state-store.ts";
 import type { FluencyStore } from "../access/fluency.ts";
 import { STARTER, type HomeDeskStore, type Saved } from "../home/desk-store.ts";
@@ -251,5 +252,29 @@ export async function playDesks(store: HomeDeskStore): Promise<unknown> {
     rows: (await store.all()).length,
     mine: await store.get(SAM),
     other: await store.get(MAYA),
+  };
+}
+
+/** Two people's yeses for functions: a newer one for the same function, one taken back, and a leaver's. */
+export async function playApprovals(store: FunctionApprovalStore): Promise<unknown> {
+  const yes = (name: string, code: string, limit = 25): FunctionApproval => ({
+    ...{ function: name, code, limit, dataWithinHours: 48 },
+    at: "2026-11-18T14:00:00.000Z",
+  });
+  await store.set("maya@acme.com", yes("workspace.pause", "a"));
+  await store.set("maya@acme.com", yes("workspace.order", "a"));
+  await store.set("maya@acme.com", yes("workspace.pause", "b", 40));
+  await store.set("sam@acme.com", yes("workspace.pause", "a"));
+  const maya = await store.list("maya@acme.com");
+  const removed = [
+    await store.remove("maya@acme.com", "workspace.order"),
+    await store.remove("maya@acme.com", "workspace.order"),
+  ];
+  await store.forgetPerson("sam@acme.com");
+  return {
+    maya,
+    removed,
+    left: await store.list("maya@acme.com"),
+    sam: await store.list("sam@acme.com"),
   };
 }
