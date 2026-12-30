@@ -1,9 +1,10 @@
 // What a run of a routine's check calls for (concept/alerts.md#sending, #failed-runs).
 // The scheduler records whether a requested message actually went out.
 import type { FailureSettings } from "../../client-config/file.ts";
+import { failedForDays } from "../../schedule/failing.ts";
 import type { CheckRun, CheckStanding, Finding, RoutineCheck } from "./schema.ts";
 
-export type CheckMessageKind = "triggered" | "still_true" | "cleared";
+export type CheckMessageKind = "triggered" | "new_data" | "still_true" | "cleared";
 export type ProblemMessageKind = "failing" | "paused";
 
 /** What a run found: the check's result, or why it had none. */
@@ -31,6 +32,8 @@ export type Decision =
 
 export interface Situation {
   readonly options: RoutineCheck["options"];
+  /** Whether the check is true each time new data comes in, so every true run is news. */
+  readonly newData: boolean;
   /** Where the check stood before this run. */
   readonly standing: CheckStanding;
   readonly now: Date;
@@ -40,7 +43,6 @@ export interface Situation {
 }
 
 const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
 /** Whether a true check whose owner was told is due its reminder. */
 function reminderDue({ options, standing, now }: Situation): boolean {
@@ -53,16 +55,16 @@ function reminderDue({ options, standing, now }: Situation): boolean {
 }
 
 function checked(situation: Situation, outcome: Checked): Decision {
-  const { options, standing } = situation;
+  const { options, standing, newData } = situation;
   if (!outcome.check.triggered) {
     const clear = options.notifyWhenClear === true && standing.answer === "true";
     return { ...outcome, message: clear ? "cleared" : undefined };
   }
   // A message that couldn't be sent told nobody, so the next true run sends it.
-  if (standing.toldAt === null) {
+  if (newData || standing.toldAt === null) {
     return {
       ...outcome,
-      message: "triggered",
+      message: newData ? "new_data" : "triggered",
       ...(options.expireAfterSending === true
         ? { state: { state: "completed", pausedReason: null } }
         : {}),
@@ -75,7 +77,7 @@ function failed(situation: Situation, outcome: Failed): Decision {
   const { standing, now, intraday, failures } = situation;
   const { failing } = standing;
   const days = failures.pauseAfterDays;
-  if (failing !== null && now.getTime() - new Date(failing.since).getTime() >= days * DAY_MS) {
+  if (failing !== null && failedForDays(failing, now, days)) {
     const reason = `Its check failed on every run for ${String(days)} days. The last failure: ${outcome.error}`;
     return {
       ...outcome,

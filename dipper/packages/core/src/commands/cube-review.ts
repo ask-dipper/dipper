@@ -19,7 +19,7 @@ import { draftShapes, keptKind, type KeptKind } from "../drafts/kind.ts";
 import { Version } from "../drafts/schemas.ts";
 import { readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import { publishChecked } from "../model/publish.ts";
+import { ownCheck, publishSteps } from "../model/publish.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const { Drafted, Named, Kept } = draftShapes(
@@ -49,6 +49,22 @@ export const cubeReview: Command = defineCommand({
     const version = await saveDraft(REVIEW_DRAFTS, context, { definition, expected });
     return { result: { ...toldOf(plan), version } };
   },
+});
+
+const publishing = publishSteps(ReviewChange, {
+  drafts: REVIEW_DRAFTS,
+  plan: planReview,
+  first: async (context, planned) => {
+    const repeated = repeatedIn(await countReview(context, planned), planned.name);
+    if (repeated.length > 0) {
+      throw new CommandError("conflict", repeated.join(" "));
+    }
+  },
+  check: ownCheck,
+  commit: (_, planned) => ({
+    message: `Review the columns of cube "${planned.name}"`,
+    result: toldOf(planned),
+  }),
 });
 
 /** What is known of a cube's columns, as the draft.* commands take it. */
@@ -85,27 +101,5 @@ export const cubeReviewKept: KeptKind = {
       };
     },
   },
-  publish: {
-    output: ReviewChange,
-    run: async ({ name, version }, context) =>
-      publishChecked(
-        context,
-        REVIEW_DRAFTS,
-        { name, version },
-        {
-          plan: planReview,
-          first: async (planned) => {
-            const repeated = repeatedIn(await countReview(context, planned), planned.name);
-            if (repeated.length > 0) {
-              throw new CommandError("conflict", repeated.join(" "));
-            }
-          },
-          check: ({ check: query, name: what }) => query && { what, query },
-          commit: (planned) => ({
-            message: `Review the columns of cube "${name}"`,
-            result: toldOf(planned),
-          }),
-        },
-      ),
-  },
+  ...publishing,
 };

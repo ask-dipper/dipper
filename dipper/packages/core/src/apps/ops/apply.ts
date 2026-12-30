@@ -102,22 +102,22 @@ export function reapplyOp(
 }
 
 type EntryOp = Extract<AppOp, { op: `dataset.${string}` | `input.${string}` }>;
-type LayoutOp = Exclude<
-  AppOp,
-  EntryOp | { op: "component.code" } | { op: `driver_tree.node.${string}` }
->;
+/** Code is in files of its own (components/code.ts), not in app.yaml. */
+type CodeOp = Extract<AppOp, { op: "component.code" | "app.code" }>;
+type LayoutOp = Exclude<AppOp, EntryOp | CodeOp | { op: `driver_tree.node.${string}` }>;
 
 function isEntryOp(op: AppOp): op is EntryOp {
   return op.op.startsWith("dataset.") || op.op.startsWith("input.");
 }
+
+const isCodeOp = (op: AppOp): op is CodeOp => op.op === "component.code" || op.op === "app.code";
 
 function edit(doc: Document, op: AppOp): void {
   if (isDriverTreeOp(op)) {
     editDriverTree(doc, op);
   } else if (isEntryOp(op)) {
     editEntry(doc, op);
-  } else if (op.op !== "component.code") {
-    // A component's code is in its own files (components/code.ts), not in app.yaml.
+  } else if (!isCodeOp(op)) {
     editLayout(doc, op);
   }
 }

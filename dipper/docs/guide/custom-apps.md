@@ -20,7 +20,7 @@ signatures, table schema format, and Python contract in the
 [Custom app SDK](custom-app-sdk.md) guide.
 
 To give one card of an ordinary dashboard its own code, use a
-[custom component](custom-components.md) instead.
+[custom component](custom-components.md) instead. It can save records, run Python and ask for actions too.
 
 **Who can do this:** Viewers can open custom apps shared with them, interact
 with controls, save their own personal preferences, and run allowed Python

@@ -187,6 +187,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "mcp.server.add": JUDGE,
   // Another address or way of signing in ends the keys and sign-ins saved for the old one.
   "mcp.server.edit": (fields) => onlyThese([...fields.keys()], new Set(["server", "title"])),
+  "mcp.server.share": JUDGE,
   "mcp.limit.set": keepsToolsAsking,
   "mcp.choice.set": keepsToolsAsking,
   // The person's own name, inbox, and what Dipper remembers of them.
@@ -205,6 +206,7 @@ const WHO_SEES = new Set([
   "access.edit",
   "connection.share",
   "event.publish",
+  "mcp.server.share",
   "skill.publish",
   "skill.share",
 ]);

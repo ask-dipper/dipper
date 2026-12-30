@@ -2,6 +2,7 @@
 // and shows the first rows of a table.
 import { columnLabel, counted, formatCell, nameInWords } from "@dipper/contracts";
 import { Value } from "typebox/value";
+import { DynamicSummaryResult } from "../apps/summary-result.ts";
 import { QueryResult } from "../cube/schema.ts";
 import { AppliedResult } from "../connections/schema.ts";
 import { changeLines, proposedLines } from "../connections/propose.ts";
@@ -77,14 +78,26 @@ function didWords({ command, input }: OneCall, result: unknown): string {
   return action === undefined ? `${command} ran.` : `Done: ${action}.`;
 }
 
+/** An app's summary, and why it isn't newer when it couldn't be written again. */
+function summaryWords({ text, updatedAt, problem }: DynamicSummaryResult): string[] {
+  if (text === null) {
+    return [`The summary has no text yet. ${problem ?? "Nobody has asked for it."}`];
+  }
+  return problem === undefined
+    ? [text]
+    : [text, `This is the last one, from ${updatedAt ?? "earlier"}. ${problem}`];
+}
+
 export function reportOf(call: OneCall, result: unknown): string {
   const parts = Value.Check(FunctionResult, result)
     ? functionWords(result)
     : Value.Check(AppliedResult, result)
       ? appliedWords(result)
-      : Value.Check(QueryResult, result)
-        ? [rowLines(result).join("\n")]
-        : [didWords(call, result)];
+      : Value.Check(DynamicSummaryResult, result)
+        ? summaryWords(result)
+        : Value.Check(QueryResult, result)
+          ? [rowLines(result).join("\n")]
+          : [didWords(call, result)];
   const text = parts.filter((part) => part !== "").join("\n\n");
   return text === ""
     ? `${call.command} ran.`

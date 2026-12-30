@@ -12,7 +12,7 @@ import { planAudience, type AudiencePlan } from "../cubes/audience.ts";
 import { AUDIENCE_DRAFTS } from "../cubes/stored.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { readDraft, saveDraft } from "../drafts/versioned.ts";
-import { publishChecked } from "../model/publish.ts";
+import { ownCheck, publishSteps } from "../model/publish.ts";
 import { keptKind, type DraftStep, type KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
@@ -56,6 +56,17 @@ const cubeAccessPreview: DraftStep = {
   },
 };
 
+const publishing = publishSteps(AudienceChange, {
+  drafts: AUDIENCE_DRAFTS,
+  plan: planAudience,
+  // Cube runs the cube with its new policy, when it has a metric to run.
+  check: ownCheck,
+  commit: (_, planned) => ({
+    message: `Change who sees cube "${planned.name}"`,
+    result: plannedOf(planned),
+  }),
+});
+
 /**
  * Who sees a cube, as the draft.* commands take it. Admins may preview and publish it too. What
  * uses the cube stays as it is, and shows nothing from it to people who no longer see it.
@@ -77,22 +88,5 @@ export const cubeAccessKept: KeptKind = {
     listed: { fields: { groups: Groups }, of: ({ groups }) => ({ groups }) },
   }),
   preview: cubeAccessPreview,
-  publish: {
-    output: AudienceChange,
-    run: async ({ name, version }, context) =>
-      publishChecked(
-        context,
-        AUDIENCE_DRAFTS,
-        { name, version },
-        {
-          plan: planAudience,
-          // Cube runs the cube with its new policy, when it has a metric to run.
-          check: ({ check: query, name: what }) => query && { what, query },
-          commit: (planned) => ({
-            message: `Change who sees cube "${name}"`,
-            result: plannedOf(planned),
-          }),
-        },
-      ),
-  },
+  ...publishing,
 };

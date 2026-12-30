@@ -16,7 +16,7 @@ import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { memoryLedger } from "../usage/memory.ts";
-import { commitAll } from "../test/client-repo.ts";
+import { commitAll, logOf } from "../test/client-repo.ts";
 import { matching } from "../test/matching.ts";
 import { authorIn, BIG, ordersIn, repoWithModel, reviewed } from "../test/metric-repo.ts";
 
@@ -198,6 +198,76 @@ describe("an app's draft over open Cube drafts", () => {
     await ok(OMAR, "dataset.run", { app: "check", dataset: "drafted", draft: true });
     expect(loads.every((load) => load.draft === undefined)).toBe(true);
     await ok(OMAR, "app.publish", { app: "check" });
+  });
+
+  const TOGETHER = [
+    { kind: "app", name: "check", version: 1 },
+    { kind: "cube.edit", name: "orders", version: 1 },
+  ];
+
+  it("publishes an app and the cube it needs in one commit", async () => {
+    await ok(OMAR, "cube.edit", ADD_VALUE);
+    await ok(OMAR, "app.edit", { app: "check", ops: SCATTER });
+    const before = await logOf(repoDir);
+    expect(await run(OMAR, "draft.publish", { drafts: TOGETHER })).toMatchObject({
+      ok: true,
+      result: { published: [{ name: "orders" }, { app: "check", title: "Check" }] },
+    });
+    expect(await ordersIn(repoDir)).toContain("name: value");
+    expect(await readFile(join(repoDir, "apps/check/app.yaml"), "utf8")).toContain("orders.value");
+    expect((await logOf(repoDir)).slice(1)).toEqual(before);
+    expect(await ok(OMAR, "draft.list", {})).toMatchObject({ result: [] });
+    expect(await run(OMAR, "app.draft.get", { app: "check" })).toMatchObject({
+      error: { code: "not_found" },
+    });
+  });
+
+  it("publishes neither when the app has a problem or its draft moved on", async () => {
+    await ok(OMAR, "cube.edit", ADD_VALUE);
+    await ok(OMAR, "app.edit", { app: "check", ops: SCATTER });
+    const [before, model] = [await logOf(repoDir), await ordersIn(repoDir)];
+    const seen = fake.draftMembers.get("everyone") ?? [];
+    fake.draftMembers.set("everyone", seen.slice(0, 2));
+    expect(await run(OMAR, "draft.publish", { drafts: TOGETHER })).toMatchObject({
+      error: { message: matching(/orders\.value isn't in the Cube model/) },
+    });
+    fake.draftMembers.set("everyone", seen);
+    await startAppDraft();
+    expect(await run(OMAR, "draft.publish", { drafts: TOGETHER })).toMatchObject({
+      error: { code: "conflict" },
+    });
+    expect(await logOf(repoDir)).toEqual(before);
+    expect(await ordersIn(repoDir)).toBe(model);
+    expect(await ok(OMAR, "draft.list", {})).toMatchObject({ result: [{ name: "orders" }] });
+  });
+
+  it("names only the drafts the app needs, to those who may publish them", async () => {
+    await reviewed(repoDir, "orders", [{ name: "order_value", pii: false }]);
+    await ok(OMAR, "metric.draft", BIG);
+    await ok(OMAR, "cube.edit", ADD_VALUE);
+    await ok(OMAR, "app.edit", { app: "check", ops: SCATTER });
+    const needed = [{ kind: "cube.edit", name: "orders", version: 1 }];
+    expect(await ok(OMAR, "app.draft.get", { app: "check" })).toMatchObject({
+      result: { draws: true, cubeDrafts: { needed } },
+    });
+    const li = as(LI);
+    const analyst = { ...li, person: { ...li.person, scopes: ["warehouse"] } };
+    const view = await runCommand("app.draft.get", { app: "check" }, analyst);
+    expect(view).not.toHaveProperty("result.cubeDrafts.needed");
+    // An app the published model already serves needs none, whatever else is drafted.
+    await ok(OMAR, "app.discard", { app: "check" });
+    await startAppDraft();
+    const plain = await ok(OMAR, "app.draft.get", { app: "check" });
+    expect(plain).toMatchObject({ result: { problems: [] } });
+    expect(plain).not.toHaveProperty("result.cubeDrafts.needed");
+  });
+
+  it("needs the role of the strictest draft in it", async () => {
+    await ok(OMAR, "cube.edit", ADD_VALUE);
+    await ok(OMAR, "app.edit", { app: "check", ops: SCATTER });
+    expect(await run(LI, "draft.publish", { drafts: TOGETHER })).toMatchObject({
+      error: { code: "forbidden" },
+    });
   });
 
   it("keeps the published app, and a draft read as a publish checks it, on the live model", async () => {

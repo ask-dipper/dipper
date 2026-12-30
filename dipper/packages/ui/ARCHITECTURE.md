@@ -228,7 +228,9 @@ What this says:
   `data/app-edit.ts`. Error feedback belongs to `states/`, which the components can render.
 - **Shared parts lean one way.** `custom-app/` uses `drafts/` and `components/`, `drafts/` uses
   `components/`, and `components/` uses `inputs/`. None of them imports back. What the frames of
-  custom apps and custom components share is below them all, in `browser/sandbox-events.ts`.
+  custom apps and custom components share is below them all: their errors and keys in
+  `browser/sandbox-events.ts`, and in `custom-code/` the calls their code makes to Dipper. A card's calls are first held to its own `capabilities`, in
+  `components/kinds/custom/card-requests.ts`.
 - **Some tiles compose page services.** The card frame uses page data and chat actions, and
   the driver tree can load splits. Their chart and layout primitives can be used without those
   services.

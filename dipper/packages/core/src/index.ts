@@ -224,6 +224,7 @@ export { mcpIconOf } from "./commands/mcp-servers.ts";
 export { mcpUseOf } from "./commands/mcp-tools.ts";
 export { KNOWN_MCP_SERVERS, withClientOf } from "./mcp/known.ts";
 export { readMcpServers, whereOf, type McpServer } from "./mcp/file.ts";
+export { mcpServersFor } from "./mcp/users.ts";
 export { clientDocument, MCP_CLIENT_PATH } from "./mcp/oauth.ts";
 export { openConnections } from "./connections/service.ts";
 export {
@@ -247,6 +248,7 @@ export { DraftPreview } from "./model/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
 export { memoryKeychain, type Keychain } from "./keychain/store.ts";
+export { memoryAppDrafts } from "./apps/drafts/draft.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";

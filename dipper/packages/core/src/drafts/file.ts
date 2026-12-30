@@ -9,12 +9,13 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { privateDirectory, readPrivateText } from "../private-files.ts";
 import { ifMissing } from "../errors.ts";
-import type { Store, Stored } from "./store.ts";
+import { earlierAfter, type Store, type Stored } from "./store.ts";
 
 /** A draft file. A discarded or published draft leaves its version behind, with no draft. */
 const DraftFile = Type.Object({
   version: Type.Integer({ minimum: 1 }),
   draft: Type.Unknown(),
+  earlier: Type.Optional(Type.Array(Type.Unknown())),
 });
 
 /** Whether a value is what this store's drafts hold. */
@@ -38,7 +39,10 @@ async function readStored<B>(path: string, isBody: IsBody<B>): Promise<Stored<B>
   if (!isBody(draft)) {
     throw new Error(`${path} isn't a draft Dipper wrote.`);
   }
-  return { version, draft };
+  // An earlier version from before its kind changed shape can't be put back, nor can those under it.
+  const { earlier = [] } = parsed;
+  const from = earlier.findLastIndex((each) => !isBody(each)) + 1;
+  return { version, draft, earlier: earlier.slice(from).filter(isBody) };
 }
 
 /** Told of a draft file the list skipped because it couldn't be read. */
@@ -59,12 +63,14 @@ async function readOrSkip<B>(path: string, isBody: IsBody<B>, report: Report): P
 
 /**
  * Drafts in the folder, which is made when first needed. A file the list can't read is left out
- * and told to `report`, so one bad file doesn't hide everyone's drafts.
+ * and told to `report`, so one bad file doesn't hide everyone's drafts. With `undoes`, a draft keeps
+ * its earlier versions beside it.
  */
 export function fileStore<B>(
   dir: string,
   isBody: IsBody<B>,
   report: Report = () => undefined,
+  undoes = false,
 ): Store<B> {
   const pathOf = (name: string): string => {
     if (name.includes("/") || name.includes("\\")) {
@@ -92,14 +98,21 @@ export function fileStore<B>(
         draft === undefined ? [] : [{ ...draft, version }],
       );
     },
-    update: async (name, expected, next) => {
+    update: async (name, expected, next, change = "add") => {
       await privateDirectory(dir);
-      const { version } = await readStored(pathOf(name), isBody);
+      const stored = await readStored(pathOf(name), isBody);
+      const { version } = stored;
       if (version !== expected) {
         return undefined;
       }
+      const earlier = undoes ? earlierAfter(stored, next, change) : [];
+      const file = {
+        version: version + 1,
+        draft: next,
+        ...(earlier.length === 0 ? {} : { earlier }),
+      };
       const aside = join(dir, `.${name}.${randomUUID()}.tmp`);
-      await writeFile(aside, JSON.stringify({ version: version + 1, draft: next }), {
+      await writeFile(aside, JSON.stringify(file), {
         flag: "wx",
         mode: 0o600,
       });

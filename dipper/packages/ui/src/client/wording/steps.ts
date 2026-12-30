@@ -85,6 +85,8 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "app.component.shared": ["Read a shared component", "Reading a shared component"],
   "app.component.share": ["Drafted a shared component", "Drafting a shared component"],
   "app.component.unshare": ["Removed a shared component", "Removing a shared component"],
+  "app.summary": ["Read an app's summary", "Reading an app's summary"],
+  "app.summary.get": ["Read an app's summary", "Reading an app's summary"],
   "app.table.find": ["Looked up app records", "Looking up app records"],
   "app.table.restore": ["Restored draft records", "Restoring draft records"],
   "app.workbook.create": ["Created a spreadsheet", "Creating a spreadsheet"],
@@ -116,6 +118,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "draft.check.get": ["Read a draft's check", "Reading a draft's check"],
   "draft.preview": ["Previewed a draft", "Previewing a draft"],
   "draft.publish": ["Published a draft", "Publishing a draft"],
+  "draft.undo": ["Undid a draft change", "Undoing a draft change"],
   "draft.discard": ["Discarded a draft", "Discarding a draft"],
   "metric.draft": ["Saved a metric's draft", "Saving a metric's draft"],
   "metric.history": ["Read a metric's history", "Reading a metric's history"],
@@ -370,6 +373,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "mcp.server.add": ["Added an MCP server", "Adding an MCP server"],
   "mcp.server.edit": ["Changed an MCP server", "Changing an MCP server"],
   "mcp.server.remove": ["Removed an MCP server", "Removing an MCP server"],
+  "mcp.server.share": ["Changed who may use an MCP server", "Changing who may use an MCP server"],
   "mcp.limit.set": [
     "Changed what an MCP server's tools may do",
     "Changing what an MCP server's tools may do",
@@ -504,6 +508,10 @@ const PLAIN: Readonly<Record<string, Words>> = {
   "mcp.server.add": ["Connected a tool", "Connecting a tool"],
   "mcp.server.edit": ["Changed a connected tool", "Changing a connected tool"],
   "mcp.server.remove": ["Removed a connected tool", "Removing a connected tool"],
+  "mcp.server.share": [
+    "Changed who may use a connected tool",
+    "Changing who may use a connected tool",
+  ],
   "mcp.limit.set": [
     "Changed what a connected tool may do",
     "Changing what a connected tool may do",

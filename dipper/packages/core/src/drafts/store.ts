@@ -11,6 +11,36 @@ import { CommandError, required } from "../errors.ts";
 export interface Stored<B> {
   readonly version: number;
   readonly draft: B | undefined;
+  /** The draft as it was before each of its last changes, oldest first, where the store keeps them. */
+  readonly earlier?: readonly B[];
+}
+
+/**
+ * What a change does to the earlier versions kept: adds the one it replaces, takes out the last,
+ * which it puts back, leaves them, or drops them all, since none would still fit.
+ */
+type Earlier = "add" | "undo" | "leave" | "drop";
+
+/** How many earlier versions a draft keeps, and how much text, past the last one. */
+const EARLIER_CAP = 20;
+const EARLIER_TEXT_CAP = 2_000_000;
+
+/** The earlier versions kept after a change. A discard or a publish keeps none. */
+export function earlierAfter<B>(
+  { draft, earlier = [] }: Omit<Stored<B>, "version">,
+  next: B | null,
+  change: Earlier,
+): readonly B[] {
+  if (next === null || draft === undefined || change === "drop") {
+    return [];
+  }
+  if (change !== "add") {
+    return change === "undo" ? earlier.slice(0, -1) : earlier;
+  }
+  const all = [...earlier, draft].slice(-EARLIER_CAP);
+  let room = EARLIER_TEXT_CAP;
+  const first = all.findLastIndex((each) => (room -= JSON.stringify(each).length) < 0);
+  return all.slice(Math.min(first + 1, all.length - 1));
 }
 
 /**
@@ -26,7 +56,12 @@ export interface Store<B> {
    * `expected`. Returns the new version, or undefined when someone changed it first. Callers hold
    * the client repo's write lock so no one else writes meanwhile.
    */
-  readonly update: (name: string, expected: number, next: B | null) => Promise<number | undefined>;
+  readonly update: (
+    name: string,
+    expected: number,
+    next: B | null,
+    earlier?: Earlier,
+  ) => Promise<number | undefined>;
 }
 
 /** The store drafts live in. Throws where the surface has none. */
@@ -112,12 +147,14 @@ export function memoryDrafts<B>(): Store<B> {
           draft === undefined || (only && !only.has(name)) ? [] : [{ ...draft, version }],
         ),
       ),
-    update: async (name, expected, next) => {
-      const version = kept.get(name)?.version ?? 0;
+    update: async (name, expected, next, change = "add") => {
+      const stored = kept.get(name) ?? { version: 0, draft: undefined };
+      const { version } = stored;
       if (version !== expected) {
         return Promise.resolve(undefined);
       }
-      kept.set(name, { version: version + 1, draft: next ?? undefined });
+      const earlier = earlierAfter(stored, next, change);
+      kept.set(name, { version: version + 1, draft: next ?? undefined, earlier });
       return Promise.resolve(version + 1);
     },
   };

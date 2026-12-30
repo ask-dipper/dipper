@@ -124,8 +124,10 @@ describe("model.rename and Python", () => {
       result: { also: ["the draft of the function workspace.margin"] },
     });
     const source = ltv("orders.cost");
+    // Nothing to undo: an earlier version would still hold the old name.
     expect(await store?.get(DRAFTED.name)).toEqual({
       version: 2,
+      earlier: [],
       draft: { ...DRAFTED, definition: { ...DRAFTED.definition, source } },
     });
   });

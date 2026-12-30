@@ -17,14 +17,31 @@ import {
 import { fits } from "../../drafts/stores.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
-import { repoText } from "../../repo/files.ts";
-import { withWriteLock } from "../../repo/lock.ts";
-import { customCards, replayCode, sameCode, usedCode, type CodeFiles } from "../components/code.ts";
+import { repoText, type RepoChange } from "../../repo/files.ts";
+import { withWriteLock, type Held } from "../../repo/lock.ts";
+import {
+  customCards,
+  folderIn,
+  replayCode,
+  sameCode,
+  usedCode,
+  type CodeFiles,
+} from "../components/code.ts";
 import { drawProblems } from "../components/draw.ts";
 import { publishedCode, visibleCode } from "../components/shared.ts";
+import { reviewCards } from "../components/capabilities.ts";
 import { readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { rowsToPublish } from "../analysis/kept.ts";
+import { hasCapabilities } from "../capabilities.ts";
+import {
+  draftRecords,
+  keepDiscarded,
+  recordsToDiscard,
+  tablesToCopy,
+  withRecords,
+  type RecordsChoice,
+} from "../custom/draft-records.ts";
 import { appFile, folderProblems, openApp, openAppFile } from "../files.ts";
 import { firstPublication, linkOpenedApp } from "../subjects.ts";
 import { requireDashboard } from "../workbook.ts";
@@ -34,6 +51,7 @@ import {
   AppOp,
   type App,
   type CustomComponent,
+  type CustomReview,
   listed,
   shrunkTooFar,
 } from "@dipper/contracts";
@@ -56,6 +74,7 @@ import {
 import {
   DraftBody,
   type AppDraftStore,
+  type DiscardedRecords,
   type DraftChange,
   type DraftEntry,
   type DraftView,
@@ -195,11 +214,16 @@ function draftIn(opened: OpenedAppDraft): DraftBody {
   return draft;
 }
 
+interface ReviewedState extends DraftState {
+  /** What the app's cards may do besides draw. Unset when they only draw. */
+  readonly cards?: CustomReview;
+}
+
 async function stateOf(
   context: Context,
   opened: OpenedAppDraft,
   draft: DraftBody,
-): Promise<DraftState> {
+): Promise<ReviewedState> {
   const state = draftState(draft, opened, context.weekStart);
   if (state.app === undefined) {
     return state;
@@ -210,8 +234,10 @@ async function stateOf(
     ...(await visibleCode(context, state.app)),
     ...state.files,
   });
-  const more = [...own, ...small, ...code];
-  return more.length === 0 ? state : { ...state, problems: [...state.problems, ...more] };
+  const { app, files, published } = state;
+  const cards = reviewCards({ app, files }, published && { app: published, files: opened.code });
+  const problems = [...state.problems, ...own, ...small, ...code, ...(cards?.problems ?? [])];
+  return { ...state, problems, ...(cards === undefined ? {} : { cards: cards.review }) };
 }
 
 function changesOf(draft: DraftBody, state: DraftState): DraftChange[] {
@@ -247,12 +273,19 @@ function driverTreesOf(app: App | undefined): DraftView["driverTrees"] {
   return trees.length > 0 ? trees : undefined;
 }
 
+/** The functions' and tables' files the card's code may use. */
+const capabilityFiles = ({ capabilities = {} }: CustomComponent): string[] => [
+  ...(capabilities.functions ?? []).map((name) => `functions/${name}.py`),
+  ...(capabilities.tables ?? []).map((name) => `tables/${name}.yaml`),
+];
+
 /** The components the draft changed, with those whose code it changed. */
 function changedIn(draft: DraftBody, state: DraftState, code: CodeFiles): string[] {
   const changed = new Set(changedComponents(state.published, state.app, placedBy(draft)));
   const folders = changedFolders(code, state.files);
+  const differs = (path: string): boolean => code[path] !== state.files[path];
   for (const { card, folder } of state.app === undefined ? [] : customCards(state.app)) {
-    if (folder !== undefined && folders.has(folder)) {
+    if ((folder !== undefined && folders.has(folder)) || capabilityFiles(card).some(differs)) {
       changed.add(card.id);
     }
   }
@@ -285,6 +318,23 @@ export async function readDraftView(context: Context, id: string): Promise<Draft
   return { ...review, version: opened.stored.version };
 }
 
+/** What the cards may do besides draw, and what becomes of the records saved while trying them. */
+async function cardsReview(
+  context: Context,
+  { app, cards }: ReviewedState,
+  published: boolean,
+): Promise<Pick<DraftView, "customReview" | "discard">> {
+  if (app === undefined || cards === undefined) {
+    return {};
+  }
+  const discard =
+    app.analysis === true ? undefined : await recordsToDiscard(context, app.id, published);
+  return {
+    customReview: withRecords(cards, await draftRecords(context, app, !published)),
+    ...(discard === undefined ? {} : { discard }),
+  };
+}
+
 async function reviewOf(
   context: Context,
   opened: OpenedAppDraft,
@@ -305,6 +355,7 @@ async function reviewOf(
     changes: changesOf(draft, state),
     changed: changedIn(draft, state, opened.code),
     ...(code.length === 0 ? {} : { code }),
+    ...(await cardsReview(context, state, opened.text !== undefined)),
     drift: state.drift,
     problems: [...state.problems],
     ...(driverTrees === undefined ? {} : { driverTrees }),
@@ -466,13 +517,18 @@ export async function discardAppDraft(
   context: Context,
   app: string,
   version?: number,
-): Promise<void> {
-  await withEditableDraft(context, app, version, async (opened) => {
-    draftIn(opened);
-    await save(context, app, opened, null);
+): Promise<DiscardedRecords | undefined> {
+  return withEditableDraft(context, app, version, async (opened) => {
+    const draft = draftIn(opened);
+    const dropped = await save(context, app, opened, null);
+    if (opened.app.analysis === true) {
+      // What a notebook's steps returned goes with it, so a later one of its id never shows them.
+      await context.customState?.clearDraftScope(app);
+      return undefined;
+    }
+    const published = opened.text !== undefined;
+    return keepDiscarded(context, { app: opened.app, published, draft, version: dropped });
   });
-  // What a notebook's steps returned goes with it, so a later one of its id never shows them.
-  await context.customState?.clearDraftScope(app);
 }
 
 /** The ops as changes the person made now. */
@@ -608,13 +664,18 @@ function requireChanges({ app, text }: OpenedAppDraft, draft: DraftBody): void {
   }
 }
 
+const isCodeChange = (entry: DraftEntry): boolean =>
+  entry.kind === "op" && (entry.op.op === "component.code" || entry.op.op === "app.code");
+
 /** Refuses a draft that holds only code no card uses, since a publish would save none of it. */
 function requireUse(draft: DraftBody, all: CodeFiles, used: CodeFiles, before: CodeFiles): void {
-  const coded = draft.entries.flatMap((entry) =>
-    entry.kind === "op" && entry.op.op === "component.code" ? [entry.op.name] : [],
+  const extra = Object.keys(all).filter(
+    (path) => !Object.hasOwn(used, path) && all[path] !== before[path],
   );
-  const unused = [...changedFolders(used, all)].filter((folder) => coded.includes(folder));
-  if (unused.length > 0 && coded.length === draft.entries.length && sameCode(used, before)) {
+  const unused = [
+    ...new Set(extra.map((path) => (path.startsWith("components/") ? folderIn(path) : path))),
+  ];
+  if (unused.length > 0 && draft.entries.every(isCodeChange) && sameCode(used, before)) {
     throw new CommandError(
       "invalid_input",
       `No card uses the code of ${listed(unused)}. Add a card that draws it, or discard the draft.`,
@@ -637,38 +698,88 @@ async function checkedState(context: Context, checked: OpenedAppDraft, draft: Dr
 }
 
 /**
- * Checks the draft against Cube before taking the repo lock. Under the lock, checks the same
- * draft version and published text still stand before noting, writing, and clearing the draft.
+ * Where the records saved in the draft go: a table's to the live app on its first publish, unless the
+ * person said not to, and the rest aside. Undefined when the draft could hold none.
  */
-export async function publishAppDraft(
+async function copiedRecords(
+  context: Context,
+  app: App,
+  { text, app: opened }: OpenedAppDraft,
+  choice: RecordsChoice | undefined,
+): Promise<string[] | undefined> {
+  if (app.analysis === true) {
+    return undefined;
+  }
+  const saves =
+    hasCapabilities(app) ||
+    hasCapabilities(opened) ||
+    ((await context.customState?.countRecords(app.id, "draft")) ?? []).length > 0;
+  return saves ? [...tablesToCopy(app, text === undefined, choice)] : undefined;
+}
+
+/** What a publish of the draft takes besides the version read. */
+interface PublishChoices {
+  /** The model its data is checked against: the published one, or the one published with it. */
+  readonly over?: Context | undefined;
+  readonly records?: RecordsChoice | undefined;
+}
+
+/** A checked draft, ready to write under the repo lock, on its own or with the model it reads. */
+export interface AppPublication {
+  readonly app: App;
+  readonly message: string;
+  readonly files: readonly RepoChange[];
+  /** Refuses when the draft or the published app changed since it was checked. */
+  readonly verify: (held: Held) => Promise<void>;
+  /** Notes the commit about to be made, so an interrupted publish can be finished. */
+  readonly mark: () => Promise<void>;
+  /** Clears the draft once the commit is made. */
+  readonly release: () => Promise<Released>;
+}
+
+export async function prepareAppPublish(
   context: Context,
   id: string,
-  expected?: number,
-): Promise<PublishedApp> {
+  expected: number | undefined,
+  { over = context, records }: PublishChoices = {},
+): Promise<AppPublication> {
   const checked = await openAppDraft(context, id, { change: true });
   mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
   const draft = draftIn(checked);
   requireChanges(checked, draft);
-  const { state, app, text, files } = await checkedState(context, checked, draft);
-  const publishRows = app.analysis === true ? await rowsToPublish(context, app) : undefined;
+  const { state, app, text, files } = await checkedState(over, checked, draft);
   requireUse(draft, state.files, files, checked.code);
   const all = { ...(await publishedCode(context.repoDir, app)), ...files };
-  const undrawn = await drawProblems(context, app, all, {
+  const undrawn = await drawProblems(over, app, all, {
     draft: true,
     only: toDraw(draft, state, app, checked.code),
   });
   if (undrawn.length > 0) {
     throw unpublishable(undrawn);
   }
-  const message = publishMessage(
-    app.title,
-    draft.entries,
-    titlesIn(state.published, app),
-    checked.text === undefined,
-  );
-  return withWriteLock(
-    context.repoDir,
-    async (held) => {
+  const changes = [
+    ...(await firstPublication(context, id, checked.text)),
+    ...publishChanges(id, text, files, checked),
+  ];
+  const copyRecords = await copiedRecords(context, app, checked, records);
+  const sending: DraftBody = {
+    ...draft,
+    sent: {
+      ...publishMarker(draft, text, sameCode(files, checked.code) ? undefined : files),
+      ...(copyRecords === undefined ? {} : { copyRecords }),
+    },
+  };
+  let marked = checked.stored.version;
+  return {
+    app,
+    message: publishMessage(
+      app.title,
+      draft.entries,
+      titlesIn(state.published, app),
+      checked.text === undefined,
+    ),
+    files: changes.map(({ file, text: next }) => ({ file, text: next })),
+    verify: async (held) => {
       const opened = await openAppDraft(context, id, { change: true, held });
       if (
         !isVersion(opened.stored, checked.stored.version) ||
@@ -677,19 +788,44 @@ export async function publishAppDraft(
       ) {
         throw publishConflict(id);
       }
-      const store = draftsOf(context);
-      const changes = [
-        ...(await firstPublication(context, id, opened.text)),
-        ...publishChanges(id, text, files, opened),
-      ];
-      const sent = publishMarker(draft, text, sameCode(files, opened.code) ? undefined : files);
-      const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
+    },
+    mark: async () => {
+      marked = written(await draftsOf(context).update(id, marked, sending), id);
+    },
+    release: async () => releaseDraft(context, sending, marked),
+  };
+}
+
+/**
+ * Checks the draft against Cube before taking the repo lock. Under the lock, checks the same
+ * draft version and published text still stand before noting, writing, and clearing the draft.
+ */
+export async function publishAppDraft(
+  context: Context,
+  id: string,
+  expected?: number,
+  { records }: Pick<PublishChoices, "records"> = {},
+): Promise<PublishedApp> {
+  const publication = await prepareAppPublish(context, id, expected, { records });
+  const { app, message, files } = publication;
+  const publishRows = app.analysis === true ? await rowsToPublish(context, app) : undefined;
+  return withWriteLock(
+    context.repoDir,
+    async (held) => {
+      await publication.verify(held);
+      const changes = await Promise.all(
+        files.map(async (change) => ({
+          ...change,
+          before: await repoText(context.repoDir, change.file),
+        })),
+      );
+      await publication.mark();
       if (changes.length > 0) {
         await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
       await publishRows?.();
       await linkOpenedApp(context, app, "published");
-      return { app, message, ...(await releaseDraft(context, draft, marked)) };
+      return { app, message, ...(await publication.release()) };
     },
     { signal: context.signal },
   );

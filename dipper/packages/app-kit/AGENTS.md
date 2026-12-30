@@ -7,12 +7,15 @@ Browser code that runs inside a custom component's sandboxed frame
 ## Where things are
 
 - `src/component-sdk.ts` is `@dipper/component-sdk`, what a component's code imports from Dipper:
-  its types, `setInput`, `offerDownload` and `holdReady`.
+  its types, `setInput`, `offerDownload`, `holdReady` and `dipper`.
 - `src/kit.tsx` is `@dipper/kit`, and `src/kit/` its parts: tooltip, legend, change, empty state,
   slider, readable text colors, and line and bar charts.
 - `src/types.ts` holds the props the code receives and the message the page sends the frame.
 - `src/frame.ts` is the frame's side of the messages. The page's side is
   `packages/ui/src/client/components/kinds/custom/`. Change both together.
+- `src/dipper.ts` is what a card with `capabilities` may ask for: records, preferences, functions and
+  actions. It speaks the messages custom apps do, and
+  `packages/ui/src/client/custom-code/bridge.ts` answers both.
 - `src/mount.tsx` draws the code and says when it has drawn. `src/plain-errors.ts` puts its errors
   in plain words, and `src/loop-guard.ts` is what the compiler adds to loops.
 - `packages/server/src/custom-packages.ts` hands these files to the compiler, and

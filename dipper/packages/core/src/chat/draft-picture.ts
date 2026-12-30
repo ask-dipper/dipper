@@ -16,11 +16,24 @@ export interface Look {
   readonly component?: string;
 }
 
+interface Touched {
+  readonly folder?: string;
+  readonly card?: string;
+  /** The functions and tables it writes, by name. */
+  readonly uses?: readonly string[];
+}
+
+const FILE_NAME = /^(?:functions|tables)\/([a-z0-9_]+)\./;
+
 /**
  * What the op says about code: the folder it writes, or the card it adds or changes. Nothing for a
  * copy, which never brings a card drawn by code.
  */
-function touched(op: AppEditOp): { readonly folder?: string; readonly card?: string } {
+function touched(op: AppEditOp): Touched {
+  if (op.op === "app.code") {
+    const paths = [...Object.keys(op.files ?? {}), ...(op.patches ?? []).map(({ path }) => path)];
+    return { uses: paths.flatMap((path) => FILE_NAME.exec(path)?.[1] ?? []) };
+  }
   if (op.op === "component.code") {
     return { folder: op.name };
   }
@@ -34,11 +47,15 @@ function touched(op: AppEditOp): { readonly folder?: string; readonly card?: str
 function changedCards(app: App, ops: readonly AppEditOp[]): string[] {
   const changes = ops.map(touched);
   return customCards(app)
-    .filter(({ card: { id }, folder }) =>
-      changes.some(
-        (change) => change.card === id || (folder !== undefined && change.folder === folder),
-      ),
-    )
+    .filter(({ card: { id, capabilities = {} }, folder }) => {
+      const uses = [...(capabilities.functions ?? []), ...(capabilities.tables ?? [])];
+      return changes.some(
+        (change) =>
+          change.card === id ||
+          (folder !== undefined && change.folder === folder) ||
+          change.uses?.some((name) => uses.includes(name)) === true,
+      );
+    })
     .map(({ card }) => card.id);
 }
 

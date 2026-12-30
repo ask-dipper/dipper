@@ -14,6 +14,7 @@ import { clientRepoWith } from "../../test/client-repo.ts";
 import { fakeCube } from "../../test/fake-cube.ts";
 import { fakeRunner } from "../../test/routines.ts";
 import type { RoutineRunner } from "../runner.ts";
+import { NEW_DATA_SQL } from "./new-data.ts";
 import { addCheckRun, alertRoutine } from "../scenario.ts";
 import type { RoutineRun, StoredRoutine } from "../schema.ts";
 import type { RoutineCheck } from "./schema.ts";
@@ -44,7 +45,7 @@ afterEach(() => {
 });
 
 interface Life {
-  readonly alert: Partial<StoredRoutine> & { readonly options?: RoutineCheck["options"] };
+  readonly alert: Partial<StoredRoutine> & Partial<Pick<RoutineCheck, "options" | "newData">>;
   readonly hours: number;
   /** How many orders there are in this hour, or undefined when Cube is down. */
   readonly orders: (hour: number) => number | undefined;
@@ -86,6 +87,12 @@ const hourOf = (at: string | number): string => {
   return `day ${String(Math.floor(hour / 24))} ${String(hour % 24).padStart(2, "0")}h`;
 };
 
+function lowAlert({ options = {}, newData, ...over }: Life["alert"], at: string): StoredRoutine {
+  const low = alertRoutine("low", OWNER, at, { name: "Low", ...over });
+  const onNewData = newData && { newData, sql: NEW_DATA_SQL };
+  return { ...low, check: { ...low.check, options, ...onNewData } };
+}
+
 /** Plays it, and gives what was sent and what each run came to, oldest first. */
 async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state: unknown }> {
   const config = `timezone: America/New_York\nweek_start: monday\n${life.config ?? ""}`;
@@ -95,9 +102,7 @@ async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state
     fake.cubeMeta.set("coverage", { report_coverage: true });
   }
   const at = new Date(START).toISOString();
-  const { options = {}, ...over } = life.alert;
-  const low = alertRoutine("low", OWNER, at, { name: "Low", ...over });
-  await stores.routines.create({ ...low, check: { ...low.check, options } });
+  await stores.routines.create(lowAlert(life.alert, at));
   const sent: string[] = [];
   let hour = 0;
   const schedule = openSchedule({ repoDir, cube: fake.cube }, stores, {
@@ -490,7 +495,10 @@ it("sends nothing again from data that has stood still, however long it does", a
 async function createTellingBoth(): Promise<void> {
   const at = new Date(START).toISOString();
   const low = alertRoutine("low", OWNER, at, { name: "Low", ...HOURLY });
-  await stores.routines.create({ ...low, check: { ...low.check, channel: "both" } });
+  await stores.routines.create({
+    ...low,
+    check: { ...low.check, channel: "both" },
+  });
 }
 const inboxMessages = async () => (await stores.inbox.get(OWNER, "alert-low"))?.messages;
 
@@ -642,5 +650,39 @@ it("goes by the runs an alert already has when Dipper is updated", async () => {
       // Its owner changed it on day 0, after a week of failures, so it starts that count again.
       hour === 0 ? earlier(told, { ...failed, at: ago(9) }, { ...failed, at: ago(1) }) : undefined,
   });
+  expect(sent).toEqual(["day 0 03h Alert not running: Low"]);
+});
+
+it("tells of each load of new data once, and never of what was there when it was made", async () => {
+  // The data is loaded each day at 6 AM, and goes up to midnight.
+  const loaded = (hour: number) => new Date(START + (day(hour - 6) - 1) * 24 * HOUR).toISOString();
+  const alert = { ...HOURLY, newData: { since: loaded(0) } };
+  expect(await play({ alert, hours: 60, orders: () => 50, until: loaded })).toMatchObject({
+    runs: [
+      "day 0 01h false",
+      "day 0 02h skipped x4",
+      "day 0 06h true sent",
+      "day 0 07h skipped x23",
+      "day 1 06h true sent",
+      "day 1 07h skipped x23",
+      "day 2 06h true sent",
+      "day 2 07h skipped x5",
+    ],
+    sent: ["day 0 06h New data: Low", "day 1 06h New data: Low", "day 2 06h New data: Low"],
+  });
+});
+
+it("starts a prompt's routine on new data, and not on the clock", async () => {
+  const { started, runner } = countingRunner();
+  const loaded = (hour: number) => new Date(START + (day(hour - 6) - 1) * 24 * HOUR).toISOString();
+  const alert = { ...HOURLY, prompt: "Brief me.", newData: { since: loaded(0) } };
+  await play({ alert, hours: 60, orders: () => 50, until: loaded, runner });
+  expect(started).toEqual(["day 0 06h", "day 1 06h", "day 2 06h"]);
+});
+
+it("fails, and says why, when nobody knows when its data last changed", async () => {
+  const alert = { ...HOURLY, newData: { since: new Date(START).toISOString() } };
+  const { runs, sent } = await play({ alert, hours: 6, orders: () => 50 });
+  expect(runs).toEqual(["day 0 01h failed x2", "day 0 03h failed sent", "day 0 04h failed x2"]);
   expect(sent).toEqual(["day 0 03h Alert not running: Low"]);
 });

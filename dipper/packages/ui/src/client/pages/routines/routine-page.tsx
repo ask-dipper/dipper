@@ -193,6 +193,9 @@ const canMove = (routine: RoutineView): boolean =>
   !routine.check &&
   !(routine.task && callOf(routine.task).command === "function.apply");
 
+const whenItWorks = (check: RoutineView["check"]): string =>
+  check?.newData ? "When new data comes in" : check ? "When the check turns true" : "Each time";
+
 function About({
   api,
   routine,
@@ -242,7 +245,7 @@ function About({
         </Link>
       ) : null}
       {check ? <Check sql={check.sql} words={routine.checkInWords} /> : null}
-      <Work routine={routine} before={check ? "When the check turns true" : "Each time"} />
+      <Work routine={routine} before={whenItWorks(check)} />
     </section>
   );
 }

@@ -20,7 +20,7 @@ Anything else is refused by name, before the code runs, and the refusal says whe
 | Module | For | Holds |
 |---|---|---|
 | `@dipper/app-sdk` | Custom apps | Queries, datasets, saved records, Python, and actions |
-| `@dipper/component-sdk` | Custom components | The types of its props, and `setInput`, `offerDownload`, and `holdReady` |
+| `@dipper/component-sdk` | Custom components | The types of its props, `setInput`, `offerDownload`, and `holdReady`, and `dipper` for saved records, preferences, Python, and actions |
 | `@dipper/kit` | Both | A tooltip, a legend, a number with its change, an empty state, line and bar charts, and helpers for the tokens |
 
 ## Styles

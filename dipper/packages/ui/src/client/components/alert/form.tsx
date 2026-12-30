@@ -5,6 +5,7 @@ import {
   COMPARISONS,
   pathOf,
   presetName,
+  type CheckReads,
   type CheckStart,
   type Comparison,
   type Finding,
@@ -123,6 +124,10 @@ function WhenAndWhere({
   );
 }
 
+/** What the check reads: the query, or the copied data, that the form was started with. */
+const readsOf = ({ query, data }: CheckStart): CheckReads =>
+  data === undefined ? { query } : { data };
+
 /** The form's draft, and what its buttons do with it. */
 function useAlertDraft({ api, start, app, shows = [] }: AlertFormProps) {
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -160,7 +165,7 @@ function useAlertDraft({ api, start, app, shows = [] }: AlertFormProps) {
     make: () => {
       withPreset(async (chosen) => {
         const note = draft.note.trim();
-        const check = { query: start.query, preset: chosen, channel: draft.channel, app };
+        const check = { ...readsOf(start), preset: chosen, channel: draft.channel, app };
         setMade(
           await api.createAlert({
             name: draft.name ?? name,
@@ -172,7 +177,7 @@ function useAlertDraft({ api, start, app, shows = [] }: AlertFormProps) {
     },
     check: () => {
       withPreset(async (chosen) => {
-        setPreview(previewWords(await api.previewCheck(start.query, chosen)));
+        setPreview(previewWords(await api.previewCheck(readsOf(start), chosen)));
       });
     },
   };

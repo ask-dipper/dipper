@@ -1,8 +1,8 @@
 // A check's values as a person reads them (concept/alerts.md#sending), in the form's preview, the
 // alert's page and its messages alike.
 import { formatNumber, MOST_DECIMALS, type Column, type NumberFormat } from "@dipper/contracts";
-import { percentOf, presetIn, TRIGGERED } from "./preset.ts";
-import type { CheckRun, RoutineCheck } from "./schema.ts";
+import { columnsIn, percentOf, presetIn, TRIGGERED } from "./preset.ts";
+import type { CheckReads, CheckRun } from "./schema.ts";
 
 type Row = NonNullable<CheckRun["row"]>;
 type Written = Pick<Column, "name" | "format">;
@@ -19,10 +19,10 @@ const isPercent = ({ format }: Written): boolean => format === "percent";
  */
 export function withLimitFormat(
   columns: readonly Column[],
-  { sql, query }: Pick<RoutineCheck, "sql" | "query">,
+  { sql, query }: Pick<CheckReads, "query"> & { readonly sql: string },
 ): Column[] {
   const percent = columns.some((column) => column.name === "value" && isPercent(column));
-  return percent && presetIn(sql, query.measures) !== undefined
+  return percent && presetIn(sql, query?.measures ?? columnsIn(sql)) !== undefined
     ? columns.map((column) =>
         column.name === "threshold" ? { ...column, format: "percent" } : column,
       )

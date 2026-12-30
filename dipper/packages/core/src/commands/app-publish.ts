@@ -10,6 +10,7 @@ import Type from "typebox";
 import { withEntries } from "../apps/drafts/draft.ts";
 import { RecordsChoice } from "../apps/custom/draft-records.ts";
 import { appDraftKind } from "./app-draft-kind.ts";
+import { restoredFiles } from "../apps/custom/restored-tables.ts";
 import { codeAt } from "../apps/components/files.ts";
 import {
   DraftView,
@@ -33,7 +34,7 @@ export const appPublish = defineCommand({
   summary: "Publishes an app's draft and commits it to the workspace repo.",
   example: { app: "weekly-sales", version: 3 },
   description:
-    "Publishes an app's whole draft for any app kind (dashboard, document, spreadsheet, or custom app): checks it, writes the app file, and commits it as the person with a message made from the changes. A draft with problems isn't published, and the error lists them. Nor is a published app's draft with no changes left. Where the app file changed outside the draft since it began, publishing replaces those changes with the draft, keeping only the file's settings; app.draft.get says so under drift. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked. A custom app with saved checks also needs a passing app.custom.test run on this exact version. A custom app's first publish copies the records entered in its draft to the live app unless records is \"keep\"; a later publish leaves them out and keeps them for 30 days. Personal preferences set in the draft are cleared.",
+    "Publishes an app's whole draft for any app kind (dashboard, document, spreadsheet, or custom app): checks it, writes the app file, and commits it as the person with a message made from the changes. A draft with problems isn't published, and the error lists them. Nor is a published app's draft with no changes left. Where the app file changed outside the draft since it began, publishing replaces those changes with the draft, keeping only the file's settings; app.draft.get says so under drift. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked. A custom app with saved checks also needs a passing app.custom.test run on this exact version. The first publish of an app whose own code saves records copies those entered in its draft to the live app unless records is \"keep\"; a later publish leaves them out and keeps them for 30 days. Personal preferences set in the draft are cleared.",
   input: Type.Object(
     {
       app: AppId,
@@ -152,7 +153,8 @@ export const appRestoreVersion = defineCommand({
         const commit = await restoreCommit(context, app, requested);
         const text = await versionAt(context.repoDir, id, commit);
         mustRestore(app, text, context.person);
-        const files = await codeAt(context.repoDir, id, commit);
+        const earlier = await codeAt(context.repoDir, id, commit);
+        const { files } = restoredFiles(code, earlier, commit.slice(0, 7));
         const entry: DraftEntry = {
           kind: "restore",
           id: randomUUID(),

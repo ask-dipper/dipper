@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { filesAt, filesUnder } from "../custom/files.ts";
 import { isCode, type CodeFiles } from "./code.ts";
 
-/** The published code of the app's components. */
+/** The published code of the app's components, with the functions and tables they use. */
 export async function readCode(repoDir: string, id: string): Promise<CodeFiles> {
-  return filesUnder(join(repoDir, "apps", id), ["components"], isCode);
+  return filesUnder(join(repoDir, "apps", id), ["components", "functions", "tables"], isCode);
 }
 
 /** The code as it was at a commit. */

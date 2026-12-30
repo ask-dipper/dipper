@@ -1,6 +1,7 @@
 // The shapes MCP servers have on every surface (concept/mcp-servers.md). Browser-safe: it reaches
 // no Node module and no MCP library.
 import Type, { type Static } from "typebox";
+import { NamedUsers } from "../access/named-users.ts";
 
 /** What may happen when the chat wants to call a tool, from the freest to the strictest. */
 export const McpUse = Type.Union(
@@ -122,6 +123,8 @@ export const McpServerView = Type.Object({
   limits: McpUses,
   /** This person's own settings, which only ever tighten the limits. */
   mine: McpUses,
+  /** Who may use it, beside developers and admins. Left out, everyone may. */
+  users: Type.Optional(NamedUsers),
   status: McpStatus,
   setup: Type.Optional(McpSetup),
 });
