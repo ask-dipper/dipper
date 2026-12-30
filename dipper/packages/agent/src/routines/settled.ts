@@ -15,7 +15,7 @@ import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
 import { lastModelMessage } from "../conversations/latest.ts";
 import { messageText } from "../content/blocks.ts";
-import { MAX_TURNS } from "../hooks/run-limits.ts";
+import { MAX_TURNS, stoppedAtLimit } from "../hooks/run-limits.ts";
 import {
   ROUTINE_OUTCOME_ENTRY,
   routineInfoOf,
@@ -120,19 +120,24 @@ async function applySettledOutcome(
 }
 
 /** What the owner reads of a run cut off partway, which would otherwise look finished. */
-const STOPPED = `This run stopped before it finished, by hand or at its limit of ${String(MAX_TURNS)} steps. Open its chat to see what it found and ask it to go on, or give it less to do at once.`;
+const AT_LIMIT = `Dipper stopped this run at its limit of ${String(MAX_TURNS)} steps, before it finished. Open its chat to see what it found and ask it to go on, or give it less to do at once.`;
+const CUT_OFF =
+  "This run stopped before it finished. Open its chat to see what it found and ask it to go on.";
 
-/**
- * What a run left as its last message. Nothing answers a tool result once a run is stopped at its
- * limit, so one that comes last means the run never got to its report. Counting the steps again
- * wouldn't say so, since a summary of a long run starts the count over.
- */
-function howItEnded(last: Awaited<ReturnType<typeof lastModelMessage>>): {
+/** What a run left as its last message. */
+interface Ending {
   readonly text: string;
   readonly error: string | null;
-} {
+}
+
+/**
+ * Nothing answers a tool result once a run stops, at its limit, by hand, or because its chat
+ * couldn't be summarized, so one that comes last means the run never got to its report.
+ */
+async function endingOf(conversation: Conversation): Promise<Ending> {
+  const last = await lastModelMessage(conversation);
   if (last?.role === "toolResult") {
-    return { text: "", error: STOPPED };
+    return { text: "", error: (await stoppedAtLimit(conversation)) ? AT_LIMIT : CUT_OFF };
   }
   if (last?.role !== "assistant") {
     return { text: "", error: null };
@@ -146,7 +151,7 @@ function howItEnded(last: Awaited<ReturnType<typeof lastModelMessage>>): {
 
 async function classifySettled(input: SettledInput) {
   const { conversation, routine } = input;
-  const { text, error } = howItEnded(await lastModelMessage(conversation));
+  const { text, error } = await endingOf(conversation);
   if (error !== null) {
     return { outcome: "failed" as const, summary: null, error };
   }

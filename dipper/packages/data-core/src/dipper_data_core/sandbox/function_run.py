@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter, ValidationEr
 from dipper_data_core.functions import library
 from dipper_data_core.functions.support import InputProblemError
 from dipper_data_core.sandbox import client
+from dipper_data_core.sandbox.outside import ReplyNeededError
 from dipper_data_core.sandbox.pipe import Cell, Column, Table
 
 if TYPE_CHECKING:
@@ -54,6 +55,8 @@ class Returned(BaseModel):
     cut: list[str] = []
     # What the caller got wrong, in place of a result.
     problem: str | None = None
+    # A dry run stopped where the function needs the reply to a change it didn't send.
+    waits: bool = False
 
 
 # The most rows of one table that go back. A pipeline of functions passes whole tables on.
@@ -169,6 +172,8 @@ def execute(given: Given) -> Returned:
         return returned(result, getattr(module, "RETURNS", None))
     except InputProblemError as error:
         return Returned(problem=str(error))
+    except ReplyNeededError:
+        return Returned(waits=True)
 
 
 def main() -> None:

@@ -82,6 +82,7 @@ export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
 export type { ScheduleServices } from "./passes/setting.ts";
 export { chatTasks, wordsOf } from "./chat/allowed.ts";
+export { buildsOn } from "./chat/builds-on.ts";
 export {
   CommandCall,
   PendingGrant,
@@ -225,7 +226,15 @@ export { KNOWN_MCP_SERVERS, withClientOf } from "./mcp/known.ts";
 export { readMcpServers, whereOf, type McpServer } from "./mcp/file.ts";
 export { clientDocument, MCP_CLIENT_PATH } from "./mcp/oauth.ts";
 export { openConnections } from "./connections/service.ts";
-export { ApplyInput, applyWords, dataHoursOf } from "./connections/apply.ts";
+export {
+  APPLY,
+  ApplyInput,
+  applyWords,
+  dataHoursOf,
+  limitOf,
+  runsAllowed,
+} from "./connections/apply.ts";
+export { LATER_STEPS, type Proposed } from "./functions/schema.ts";
 export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";
@@ -308,7 +317,7 @@ export type {
 } from "./chat/conversations.ts";
 export { chatFileIn } from "./chat/conversations.ts";
 
-export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
+export { AI_NOTE, FunctionResult, type StartedFunction } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export type { ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";

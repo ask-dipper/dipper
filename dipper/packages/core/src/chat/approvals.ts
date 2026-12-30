@@ -12,6 +12,8 @@ export const CommandCall = Type.Object({
   noteEvidence: Type.Optional(Type.String()),
   /** For a call to an MCP server, where it goes and as whom, as the question said (mcp-servers.ts). */
   server: Type.Optional(Type.String()),
+  /** For function.apply, a yes that lasts until the function's code changes, as the person chose. */
+  lasting: Type.Optional(Type.Literal(true)),
   /** The input as canonical JSON, so the same input always gives the same text. */
   input: Type.String(),
 });

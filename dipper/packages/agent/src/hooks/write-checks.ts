@@ -3,6 +3,7 @@ import {
   asksFirst,
   canonical,
   batchRefusal,
+  buildsOn,
   commandsOn,
   mayRun,
   unreadVersion,
@@ -41,24 +42,14 @@ export const TogetherInput = Type.Object(
   { additionalProperties: false },
 );
 
-/** The loads these calls of one command name. */
-function loadsOf(asks: readonly RunAsk[], command: string): string[] {
-  return asks.flatMap((ask) => {
-    const load = ask.command === command ? fieldsOf(ask.input).get("load") : undefined;
-    return typeof load === "string" ? [load] : [];
-  });
-}
-
-/**
- * Why a load's history start can't move back and its backfill start under one yes, if the calls do
- * both: the person confirms the new start date before any days load.
- */
-function extendedAndStarted(asks: readonly RunAsk[]): string | undefined {
-  const started = loadsOf(asks, "load.history.start");
-  const both = loadsOf(asks, "load.history.extend").find((load) => started.includes(load));
-  return both === undefined
+/** Why calls are in the wrong order, if they are: one builds on another that comes after it. */
+function outOfOrder(asks: readonly RunAsk[]): string | undefined {
+  const early = asks.find((ask, index) =>
+    asks.slice(index + 1).some((later) => buildsOn(ask, later)),
+  );
+  return early === undefined
     ? undefined
-    : `Moving the history start of ${both} back and loading those days need separate answers. Ask about load.history.extend first, then load.history.start once it worked.`;
+    : "List load.history.extend before load.history.start for the same load, so the days load only once the new date is saved.";
 }
 
 /** Why the call can't be asked about with the others, if it can't. */
@@ -102,9 +93,7 @@ export function batchProblem(
     return [...new Set(problems)].join("\n");
   }
   const keys = asks.map(({ command, input }) => `${command} ${canonical(input)}`);
-  return new Set(keys).size !== asks.length
-    ? "List each change only once."
-    : extendedAndStarted(asks);
+  return new Set(keys).size !== asks.length ? "List each change only once." : outOfOrder(asks);
 }
 
 /** Check every proposed edit against the selection captured with the person's message. */

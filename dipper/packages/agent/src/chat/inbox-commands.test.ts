@@ -210,7 +210,7 @@ type Reply = ReturnType<typeof fauxAssistantMessage>;
 async function runOnce(when: object, answer: (turn: number) => Reply, summary: Reply) {
   let turns = 0;
   const session = await open({
-    responses: Array.from({ length: 80 }, () => ({ messages }: PiContext) => {
+    responses: Array.from({ length: 250 }, () => ({ messages }: PiContext) => {
       if (JSON.stringify(messages.at(-1)).includes("<conversation>")) {
         return summary;
       }
@@ -240,21 +240,29 @@ const list = fauxAssistantMessage(fauxToolCall("run_command", { command: "app.li
   stopReason: "toolUse",
 });
 
-it("tells the owner when a routine stopped partway, and doesn't call it done", async () => {
-  // A summary that fails, as a tool call for one does, leaves the count of steps as it was.
-  const once = { runAt: "2099-12-31T09:00:00Z" };
-  const { turns, told, runs, state } = await runOnce(once, () => list, list);
-  expect(turns).toBe(25);
-  expect(told).toContain("This run stopped before it finished");
+const ONCE = { runAt: "2099-12-31T09:00:00Z" };
+const SUMMARY = fauxAssistantMessage("So far, it listed the apps.");
+
+it("tells the owner when a routine hit its step limit, and doesn't call it done", async () => {
+  const { turns, told, runs, state } = await runOnce(ONCE, () => list, SUMMARY);
+  expect(turns).toBe(100);
+  expect(told).toContain("Dipper stopped this run at its limit of 100 steps");
   expect(runs).toMatchObject({ result: [{ outcome: "failed", summary: null }] });
   expect(state).toBe("paused");
+});
+
+it("tells the owner when a routine stopped early because its chat couldn't be summarized", async () => {
+  // A summary can't be a tool call, so each try at one fails.
+  const { told, runs } = await runOnce(ONCE, () => list, list);
+  expect(told).toStartWith("This run stopped before it finished.");
+  expect(runs).toMatchObject({ result: [{ outcome: "failed", summary: null }] });
 });
 
 it("reports a long routine that finished, though Dipper summarized its chat meanwhile", async () => {
   const { told, runs, state } = await runOnce(
     { schedule: "0 9 * * 1" },
     (turn) => (turn < 20 ? list : fauxAssistantMessage("Every app is fine.")),
-    fauxAssistantMessage("So far, it listed the apps."),
+    SUMMARY,
   );
   expect(told).toContain("Every app is fine.");
   expect(runs).toMatchObject({ result: [{ outcome: "ran", error: null }] });

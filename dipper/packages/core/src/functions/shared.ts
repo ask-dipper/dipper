@@ -133,9 +133,9 @@ export interface Bundle {
   readonly sources: Readonly<Record<string, string>>;
   /** Whether any of them reads through commands. */
   readonly reads: boolean;
-  /** The connections any of them reads outside APIs through (concept/connections.md). */
+  /** The connections any of them reaches outside APIs through (concept/connections.md). */
   readonly connections: readonly string[];
-  /** The MCP servers any of them reads through (concept/mcp-servers.md#in-a-function). */
+  /** The MCP servers any of them uses (concept/mcp-servers.md#in-a-function). */
   readonly servers: readonly string[];
   /** Those that are drafts, which nobody has published. */
   readonly drafts: readonly string[];

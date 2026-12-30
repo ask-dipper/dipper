@@ -153,7 +153,7 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
   "load.history.extend": always(
     (fields) =>
       `Move the history start for ${String(fields.get("load"))} back to ${String(fields.get("from"))}?`,
-    "Older days become available to load. Nothing loads yet, nothing is deleted, and no schedule changes.",
+    "Older days become available to load. This step loads nothing, deletes nothing, and changes no schedule.",
   ),
   "load.history.start": historyWording,
   "load.history.adopt.apply": adoptWording,

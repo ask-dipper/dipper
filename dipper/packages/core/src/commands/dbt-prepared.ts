@@ -24,7 +24,7 @@ export const dbtProjectCheck = defineCommand({
   description:
     "Checks a prepared dbt project commit in scratch schemas without publishing it, for developers. Uses the current source settings and runs the project's model checks and tests. Returns the run, commit and scratch name.",
   guidance:
-    "Use for a whole project prepared for review, not an open draft. Read projectCommit on Build models in load.list. Confirm that commit with the person first. If the commit changes, ask again. Follow the run with run.wait. A passing check does not publish it.",
+    "Use for a whole project prepared for review, not an open draft. Read projectCommit on Build models in load.list. Name that commit to the person. Follow the run with run.wait. A passing check does not publish it.",
   input: Type.Object(
     {
       commit: ProjectCommit,
@@ -56,7 +56,7 @@ export const dbtProjectPublish = defineCommand({
   description:
     "Makes the checked project commit live and requests a build of the live models. Requires a single reviewed dbt commit directly on top of main, with no local changes to the project or source settings.",
   guidance:
-    "Only after the person has reviewed the scratch results and explicitly confirmed publishing this commit. Read projectCommit and projectCheck on Build models in load.list. If either changed, ask again. A buildProblem means it is already live: start Build models, do not republish.",
+    "Only after the person has reviewed the scratch results and asked to publish this commit. The chat asks them to confirm. Read projectCommit and projectCheck on Build models in load.list. If either changed, show the new results first. A buildProblem means it is already live: start Build models, do not republish.",
   input: Type.Object(
     {
       commit: ProjectCommit,

@@ -6,7 +6,7 @@ import type { Envelope } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { hearingWaits } from "../gate.ts";
 import { startClock } from "./clock.ts";
-import { LIMITS, type Limits } from "./limits.ts";
+import { CONTAINER, LIMITS, type Limits } from "./limits.ts";
 import { linesOf } from "./lines.ts";
 import { RunLine, type RunDone } from "./protocol.ts";
 import type { Sandbox, SandboxProcess } from "./sandbox.ts";
@@ -119,7 +119,11 @@ export async function converse(sandbox: Sandbox, talk: Talk): Promise<Finished> 
       child.stdin.write(reply);
     }
     stop.signal.throwIfAborted();
-    throw new CommandError("upstream", `The run ended without finishing. ${stderr()}`.trim());
+    // Docker says nothing of a container that ran out of memory.
+    const why =
+      stderr() ||
+      `It may have needed more than its ${CONTAINER.memory.replace("g", " GB")} of memory.`;
+    throw new CommandError("upstream", `The run ended without finishing. ${why}`);
   } catch (error) {
     // Once the run is stopped, its reason is why everything after failed.
     if (stop.signal.aborted && stop.signal.reason instanceof CommandError) {

@@ -1,11 +1,12 @@
 // What Dipper adds to a conversation when a run it follows ends (concept/agent-runtime.md#turns-dipper-starts):
 // a note the AI model reads as Dipper's, never the person's, with what the run reported as a
 // labeled result, and the one line the chat shows as Dipper's.
-import type { Followed, FollowedEnd } from "@dipper/core";
+import { FunctionResult, type Followed, type FollowedEnd } from "@dipper/core";
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
 import { labeled } from "../content/result-label.ts";
 import { textBlocks } from "../content/blocks.ts";
+import { card } from "../conversations/script-cards.ts";
 import { RUN_COMMAND } from "../content/command-names.ts";
 import { FollowedEntryData, FOLLOWED_ENTRY } from "../conversations/followed-entry-data.ts";
 
@@ -14,6 +15,12 @@ export interface Told {
   readonly run: Followed;
   readonly line: string;
   readonly report: FollowedEnd["report"] | undefined;
+}
+
+/** What a function's run worked out, as its card shows it. */
+export function analysisOf(report: Told["report"]): { analysis?: FunctionResult } {
+  const found = report !== undefined && "returned" in report ? report.returned.result : undefined;
+  return Value.Check(FunctionResult, found) ? { analysis: card(found) } : {};
 }
 
 /** What the chat shows when the agent doesn't carry on: how the person makes it go on. */
@@ -44,7 +51,9 @@ export function followedNote(told: Told, carries: boolean): string {
 }
 
 /** What the chat shows of an entry Dipper added for a run that ended, or undefined. */
-export function followedOf(entry: EntryRecord | undefined): string | undefined {
+export function followedOf(
+  entry: EntryRecord | undefined,
+): { text: string; analysis?: FunctionResult } | undefined {
   if (entry?.kind !== FOLLOWED_ENTRY) {
     return undefined;
   }
@@ -52,5 +61,7 @@ export function followedOf(entry: EntryRecord | undefined): string | undefined {
   if (!Value.Check(FollowedEntryData, data)) {
     return undefined;
   }
-  return data.carried || data.capped === true ? data.line : `${data.line} ${GO_ON}`;
+  const { line, analysis } = data;
+  const text = data.carried || data.capped === true ? line : `${line} ${GO_ON}`;
+  return { text, ...(analysis === undefined ? {} : { analysis }) };
 }

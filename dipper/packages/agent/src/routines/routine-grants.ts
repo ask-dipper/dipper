@@ -29,6 +29,16 @@ export async function recurringRoutineFor(
   return matches.find(({ kind }) => kind === "recurring");
 }
 
+/** Whether a stranger's message started the turn, or a recurring routine, which keep every question. */
+export async function keepsQuestions(
+  as: AgentContext,
+  conversationId: ConversationId,
+): Promise<boolean> {
+  return (
+    as.origin?.fromMessage === true || (await recurringRoutineFor(as, conversationId)) !== undefined
+  );
+}
+
 /** Letting a recurring routine make this call without asking again: the choice, and what it saves. */
 interface GrantOffer {
   readonly option: Question["options"][number];

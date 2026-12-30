@@ -3,6 +3,7 @@
 // read again every few seconds, and nothing once every run has ended.
 import {
   historyGoing,
+  isWork,
   loadTitle,
   pathOf,
   type HistoryLoad,
@@ -162,10 +163,15 @@ export function WaitingLine({ runs, api, onEnded }: WaitingLineProps): ReactNode
           ))}
         </ul>
         <p className="text-caption wrap-anywhere text-fg-3">
-          {shown.length === 1 ? "Dipper picks up when it ends." : "Dipper picks up when they end."}{" "}
-          <Link href={pathOf({ page: "data-health" })} className="underline">
-            See it in Data health
-          </Link>
+          {shown.length === 1 ? "Dipper picks up when it ends." : "Dipper picks up when they end."}
+          {shown.every(({ key }) => isWork(key)) ? null : (
+            <>
+              {" "}
+              <Link href={pathOf({ page: "data-health" })} className="underline">
+                See it in Data health
+              </Link>
+            </>
+          )}
         </p>
       </div>
     </div>

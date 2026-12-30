@@ -5,35 +5,58 @@
 // opens a question or hits the limit only says so in its result, and never sets `terminate`, which
 // ends a round only when every call in it asks to.
 import type { Context as PiContext } from "@earendil-works/chord/context";
-import type { Message } from "@earendil-works/pi-ai";
-import type { ConversationId, HookApi, ToolExecutionResult } from "@earendil-works/pi-durable";
+import {
+  CompactionEntry,
+  type ConversationId,
+  type HookApi,
+  type ToolExecutionResult,
+} from "@earendil-works/pi-durable";
 import { withText } from "../content/blocks.ts";
+import { newestFirst, type Transcript } from "../content/transcript.ts";
 import { askedInRun } from "../conversations/questions-state.ts";
 import type { Runtime } from "../runtime.ts";
 
 /** A run stops after this many turns, so one looping conversation can't use up the month. */
-export const MAX_TURNS = 25;
+export const MAX_TURNS = 100;
 
-type MessageRole = Pick<Message, "role">;
+/** A reply that failed or was stopped isn't a turn: Pi leaves it out of what the model reads. */
+const UNFINISHED = new Set(["aborted", "error", "deferred"]);
 
-/** Count only the model's turns since the person last wrote. Older messages do not matter. */
-function atLimit(messages: readonly MessageRole[]): boolean {
+/**
+ * Whether the model has had all its turns since the person last wrote. This counts the transcript,
+ * not what the model reads, since a long run is compacted partway and its summary isn't a message
+ * of the person's.
+ */
+async function atLimit(conversation: Transcript): Promise<boolean> {
   let turns = 0;
-  for (let i = messages.length - 1; i >= 0 && turns < MAX_TURNS; i -= 1) {
-    const role = messages[i]?.role;
-    if (role === "user") {
-      break;
+  for await (const { kind, model = [] } of newestFirst(conversation)) {
+    if (kind === CompactionEntry.kind) {
+      continue;
     }
-    if (role === "assistant") {
-      turns += 1;
+    for (const message of model.toReversed()) {
+      if (message.role === "user") {
+        return false;
+      }
+      if (message.role === "assistant" && !UNFINISHED.has(message.stopReason)) {
+        turns += 1;
+      }
+    }
+    if (turns >= MAX_TURNS) {
+      return true;
     }
   }
-  return turns >= MAX_TURNS;
+  return false;
 }
 
 /** A final answer on the last allowed turn is still a normal finish. */
-export function stoppedAtLimit(messages: readonly MessageRole[]): boolean {
-  return messages.at(-1)?.role === "toolResult" && atLimit(messages);
+export async function stoppedAtLimit(conversation: Transcript): Promise<boolean> {
+  for await (const { kind, model = [] } of newestFirst(conversation)) {
+    const last = kind === CompactionEntry.kind ? undefined : model.at(-1);
+    if (last !== undefined) {
+      return last.role === "toolResult" && (await atLimit(conversation));
+    }
+  }
+  return false;
 }
 
 /** The same turn boundary controls the tool notice and the end of a round. */
@@ -43,8 +66,7 @@ export async function runAtLimit(
   context: PiContext,
 ): Promise<boolean> {
   const conversation = await runtime.harness().conversation(conversationId, context);
-  const messages = conversation === undefined ? [] : (await conversation.context(context)).messages;
-  return atLimit(messages);
+  return conversation !== undefined && atLimit(conversation);
 }
 
 /** Tell the model why the run will end. Only afterRound stops it. */

@@ -9,6 +9,8 @@ export const ALLOW = "Allow";
 export const ALLOW_ONCE = "Allow once";
 /** Saves a target-scoped permission grant for future runs of the same routine. */
 export const ALLOW_ALWAYS_ROUTINE = "Allow always for this routine";
+/** Lets a function make changes in other tools, now and unasked until its code changes. */
+export const ALLOW_FUNCTION = "Allow until its code changes";
 /** Creates a recurring routine, opens its conversation, and runs it now to teach grants. */
 export const CREATE_AND_TEST = "Create & test now";
 /** Creates a recurring routine on its schedule without running it immediately. */
@@ -18,6 +20,7 @@ const ALLOWING_CHOICES: ReadonlySet<string> = new Set([
   ALLOW,
   ALLOW_ONCE,
   ALLOW_ALWAYS_ROUTINE,
+  ALLOW_FUNCTION,
   CREATE_AND_TEST,
   CREATE_ONLY,
 ]);
@@ -26,6 +29,8 @@ export interface PermissionAnswer {
   readonly answers: readonly Answer[];
   readonly allowed: boolean;
   readonly alwaysForRoutine: boolean;
+  /** Whether a function may go on until its code changes. */
+  readonly untilCodeChanges: boolean;
   readonly wantsTestRun: boolean;
 }
 
@@ -36,6 +41,7 @@ export function permissionAnswer(answers: readonly Answer[]): PermissionAnswer {
     answers,
     allowed: picked.some((label) => ALLOWING_CHOICES.has(label)),
     alwaysForRoutine: picked.includes(ALLOW_ALWAYS_ROUTINE),
+    untilCodeChanges: picked.includes(ALLOW_FUNCTION),
     wantsTestRun: picked.includes(CREATE_AND_TEST),
   };
 }

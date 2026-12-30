@@ -11,6 +11,7 @@ import type {
   ToolHookCall,
 } from "@earendil-works/pi-durable";
 import {
+  APPLY,
   CommandError,
   asksFirst,
   canonical,
@@ -29,8 +30,10 @@ import {
 import { Value } from "typebox/value";
 import { noteCard } from "../note-cards.ts";
 import type { Question } from "../browser.ts";
-import { withText } from "../content/blocks.ts";
+import { textBlocks, withText } from "../content/blocks.ts";
+import { labeledOutput } from "../content/result-label.ts";
 import { turnEntry } from "../conversations/activity.ts";
+import { keepStarted } from "../conversations/followed-runs.ts";
 import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions, summarizeQuestion } from "../conversations/questions-state.ts";
 import type { OpenSet } from "../conversations/docs.ts";
@@ -49,8 +52,9 @@ import {
   type WritePreview,
 } from "../runtime.ts";
 import { CODE_RUN, inputOf, sourceOf } from "../content/command-names.ts";
-import { runsUnasked } from "./auto-allow.ts";
-import { routineCreateQuestion, runQuestion, writeQuestion } from "./wordings.ts";
+import { inAuto, runsUnasked } from "./auto-allow.ts";
+import { routineCreateQuestion, runQuestion, togetherQuestion, writeQuestion } from "./wordings.ts";
+import { ranTogether } from "../tools/run-together.ts";
 
 interface Write {
   readonly command: Command;
@@ -96,13 +100,16 @@ async function triggered({ command, input, as }: Write): Promise<McpCallFirst> {
   return "ask";
 }
 
-/** What happens before the call. A tool of an MCP server may be set to run without asking. */
+/** What happens before the call. A tool or a function may be set to run without asking. */
 async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
   if (as.origin?.fromMessage === true) {
     return triggered({ command, input, as });
   }
   if (!asksFirst(command, input)) {
     return "run";
+  }
+  if (command.name === APPLY) {
+    return (await as.runsAllowed?.(input)) === true ? "run" : "ask";
   }
   return command.name === "mcp.call" ? ((await as.mcpCallFirst?.(input)) ?? "ask") : "ask";
 }
@@ -208,16 +215,6 @@ export async function checkWrite(
   }
 }
 
-/** Whether a stranger's message started the turn, or a recurring routine, which keep every question. */
-export async function keepsQuestions(
-  as: AgentContext,
-  conversation: ConversationId,
-): Promise<boolean> {
-  return (
-    as.origin?.fromMessage === true || (await recurringRoutineFor(as, conversation)) !== undefined
-  );
-}
-
 async function permissionRoutine(as: AgentContext, conversation: ConversationId) {
   if (as.origin?.fromMessage === true) {
     return undefined;
@@ -248,13 +245,26 @@ async function unattendedOf(
   return { routine, standing: warning === undefined ? routine : undefined, warning };
 }
 
+/** What the question would show. When that is still being worked out, the chat follows its run. */
+async function previewed(
+  runtime: Runtime,
+  as: AgentContext,
+  { command, input }: RunAsk,
+  signal: AbortSignal | undefined,
+): Promise<WritePreview> {
+  const shown = await as.preview(command, input, "full", signal);
+  if (shown.started !== undefined) {
+    const envelope = { ok: true, result: shown.started } as const;
+    await keepStarted(runtime.harness(), { name: "function.run", input, as, envelope });
+  }
+  return shown;
+}
+
 /** What the call does, with the warning before the rest. */
-async function shownWith(write: Write, warning: string | undefined): Promise<WritePreview> {
-  const shown = await write.as.preview(write.command.name, write.input);
-  return warning === undefined
+const warned = (shown: WritePreview, warning: string | undefined): WritePreview =>
+  warning === undefined
     ? shown
     : { ...shown, summary: [warning, shown.summary].filter(Boolean).join(" ") };
-}
 
 /** Asks the person about the call, unless a routine's grant or the approval mode answers for them. */
 async function askFirst(
@@ -275,7 +285,7 @@ async function askFirst(
   if (standing?.grants.some((g) => grantMatches(g, key.command, write.input)) === true) {
     return undefined;
   }
-  const shown = await shownWith(write, warning);
+  const shown = warned(await previewed(runtime, write.as, ask, context.abortSignal), warning);
   const spec = writeOpenSpec(key, write.input, shown, standing);
   if ("block" in spec) {
     return spec;
@@ -299,6 +309,10 @@ interface AskingCall {
   readonly callId: string;
 }
 
+/** A note has its own card. A function's yes can last, so Dipper's own words say what it means. */
+const inOwnWords = (call: CommandCall | undefined): boolean =>
+  call?.command === APPLY || noteCard(call?.command) !== undefined;
+
 /**
  * Asks the person, then has a fast AI model sum up a long question for them. The question can be
  * answered the whole time: the summary only joins it when it is ready (concept/commands.md).
@@ -314,8 +328,7 @@ async function openWrite(
   const said = conversation && (await turnEntry(conversation))?.id;
   const { effect = "", details = "", sends = "" } = question;
   const asked = { question: question.question, effect, details: detailsOf(details, sends) };
-  const explain =
-    noteCard(set.call?.command) === undefined && worthExplaining(asked) ? as.explain : undefined;
+  const explain = !inOwnWords(set.call) && worthExplaining(asked) ? as.explain : undefined;
   await runtime.harness().commit(async (tx) => {
     await openQuestions(tx, conversationId, {
       ...set,
@@ -355,14 +368,41 @@ export async function keepBatch(
   await openWrite(runtime, { conversationId, callId, as }, { calls, question }, context);
 }
 
-/** Scripted writes always wait for an answer, even when a routine has a grant. */
+/**
+ * Runs the changes a script lists as a run_command batch would (tools/run-together.ts): unasked
+ * only when each may and each is a clear yes. Undefined when the person is to be asked.
+ */
+async function ranScript(
+  runtime: Runtime,
+  call: ToolHookCall,
+  { as, asks }: { readonly as: AgentContext; readonly asks: readonly RunAsk[] },
+  api: HookApi,
+  context: PiContext,
+): Promise<ToolExecutionResult | undefined> {
+  if (!(await inAuto(runtime, api, context))) {
+    return undefined;
+  }
+  const together = await togetherQuestion(as, asks);
+  if ("refused" in together) {
+    return undefined;
+  }
+  const { question, changes } = together;
+  const from = { conversationId: api.conversationId, callId: call.id, taskId: api.taskId };
+  const listed = { as, question: question.question, changes, asks };
+  return ranTogether(runtime, listed, from, context);
+}
+
+/**
+ * What the AI model reads of the changes a script lists: how each went when they ran unasked, or
+ * that the person was asked. A recurring routine's always ask, even when it has a grant.
+ */
 async function askScript(
   runtime: Runtime,
   call: ToolHookCall,
   asks: readonly RunAsk[],
   api: HookApi,
   context: PiContext,
-): Promise<string> {
+): Promise<string | ToolExecutionResult> {
   const rules = await checkSetRules(runtime, call, api, context, asks);
   if (rules !== undefined) {
     return `No changes listed under asks were queued for approval. ${rules.block}`;
@@ -377,16 +417,23 @@ async function askScript(
   const asking = { conversationId: api.conversationId, callId: call.id };
   const [only] = asks;
   if (only !== undefined && asks.length === 1) {
-    const { command, input } = only;
     const key = await keptCall(as, only);
-    const shown = await as.preview(command, input);
+    const shown = await previewed(runtime, as, only, context.abortSignal);
     // A script can neither use nor create a standing grant.
-    const spec = writeOpenSpec(key, input, shown, undefined);
+    const spec = writeOpenSpec(key, only.input, shown, undefined);
     if ("block" in spec) {
       return spec.block;
     }
+    const ran = await ranScript(runtime, call, { as, asks }, api, context);
+    if (ran !== undefined) {
+      return ran;
+    }
     await openWrite(runtime, { ...asking, as }, spec, context);
   } else {
+    const ran = await ranScript(runtime, call, { as, asks }, api, context);
+    if (ran !== undefined) {
+      return ran;
+    }
     const question = await runQuestion(as, asks);
     if ("refused" in question) {
       return `No changes listed under asks were queued for approval. ${question.refused}`;
@@ -412,5 +459,7 @@ export async function askBatch(
     return shown;
   }
   const note = await askScript(runtime, call, asks, api, context);
-  return withText(shown, note);
+  return typeof note === "string"
+    ? withText(shown, note)
+    : withText(shown, ...textBlocks(labeledOutput({ source: CODE_RUN }, note.output ?? [])));
 }

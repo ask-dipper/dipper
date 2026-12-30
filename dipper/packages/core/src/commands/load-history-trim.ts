@@ -74,7 +74,7 @@ export const loadHistoryTrimPreview = defineCommand({
   description:
     "Reviews what a supported source’s history trim would remove, without changing data or reports.",
   guidance:
-    "Use for a Developer who wants to remove date-based source data and preserve models. Explain any refusal. Wait for both runs, then read counts and calendar with load.history.trim.status. Show the exact source, cutoff, reporting time zone, counts, and warnings. Ask for confirmation before apply.",
+    "Use for a Developer who wants to remove date-based source data and preserve models. Explain any refusal. Wait for both runs, then read counts and calendar with load.history.trim.status. Show the exact source, cutoff, reporting time zone, counts, and warnings before apply. The chat asks them to confirm it.",
   input: Type.Object(Inputs, { additionalProperties: false }),
   output: TrimPreview,
   effects: "write",
@@ -176,7 +176,7 @@ export const loadHistoryTrimApply = defineCommand({
   name: "load.history.trim.apply",
   description: "Applies a confirmed preview and removes older rows from the current warehouse.",
   guidance:
-    "Ask explicitly first. Name the source, cutoff, time zone, rows and reporting consequences. Dipper starts the linked reporting build after the trim succeeds. Do not say reports have changed until that build succeeds.",
+    "Only after the person has seen the preview and asked for the removal. The chat asks them to confirm; anywhere else, ask explicitly first. Name the source, cutoff, time zone, rows and reporting consequences. Dipper starts the linked reporting build after the trim succeeds. Do not say reports have changed until that build succeeds.",
   input: Type.Object(
     { ...Inputs, preview: Type.String(), projectCheck: Type.String() },
     { additionalProperties: false },

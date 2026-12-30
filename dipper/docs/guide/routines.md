@@ -74,6 +74,10 @@ When the job is the same every time, such as starting a load each Monday, ask fo
 routine that just does that. It uses no AI. Dipper shows you exactly what it will do and
 when, and your yes lets it do that every time. Changing what it does asks you again.
 
+A saved function runs the same way for a routine as it does in chat, and can take up to
+10 minutes. When several slow ones are due together, some wait for their turn. Quick ones and
+chat aren’t held up.
+
 Tools of [outside services](mcp-servers.md) follow their own settings: one set to
 **Always allow** runs without asking in a routine too, and one set to **Ask first**
 waits for you every time.

@@ -332,7 +332,7 @@ export const commands: readonly Command[] = [
   answerChart,
   appAddAnswer,
   ...componentCommands,
-  ...functionCommands({ run: async (...input) => runCommand(...input) }),
+  ...functionCommands(everyCommand),
   metricList,
   ...draftKeptCommands,
   metricDraft,

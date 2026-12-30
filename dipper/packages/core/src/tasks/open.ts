@@ -7,12 +7,15 @@ import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
 import type { CallContext, Surface } from "../calls/caller.ts";
 import { feedsModel } from "../surface.ts";
-import { newBell } from "../kernel/bell.ts";
+import { newBell, type Bell } from "../kernel/bell.ts";
 import type { WorkStore } from "../kernel/store.ts";
 import { Refused, type Caller, type Kernel, type Task } from "../kernel/types.ts";
 
 /** How long a process may be silent before another takes its work. */
 const LEASE_MS = 60_000;
+
+/** One bell a store, so work a command starts is taken at once by this process's worker. */
+const bells = new WeakMap<WorkStore, Bell>();
 
 export interface WorkPlace {
   readonly repoDir: string;
@@ -22,8 +25,11 @@ export interface WorkPlace {
 
 /** The kernel over the client's people, for the tasks this process can do. */
 export function openWork({ repoDir, work, now }: WorkPlace, tasks: readonly Task[]): Kernel {
+  const store = kept(work, "Work that waits is");
+  const bell = bells.get(store) ?? newBell();
+  bells.set(store, bell);
   return {
-    store: kept(work, "Work that waits is"),
+    store,
     tasks: new Map(tasks.map((task) => [task.name, task])),
     person: async (id) => {
       const { people, routines } = parseAccess(await readAccessFile(repoDir));
@@ -32,7 +38,7 @@ export function openWork({ repoDir, work, now }: WorkPlace, tasks: readonly Task
     },
     now,
     leaseMs: LEASE_MS,
-    bell: newBell(),
+    bell,
   };
 }
 
