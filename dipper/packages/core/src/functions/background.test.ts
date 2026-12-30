@@ -469,6 +469,27 @@ describe("the changes a person is asked about", () => {
     expect(times).toBe(2);
   });
 
+  it("are never read in a shared chat with what only a private one may read", async () => {
+    apis.world.play = async (each, _use, call) => {
+      await call("memory.list", {});
+      await each(pauseAd(1));
+    };
+    const inChat = async (shared: boolean) =>
+      over(
+        run(
+          "function.run",
+          { name: NAME },
+          {
+            origin: { conversation: "c1", ...(shared && { shared: true as const }) },
+            recentRun: true,
+          },
+        ),
+      );
+    // It gets as far as the memory, which this workspace hasn't set up.
+    expect(said(await inChat(false))).toContain("before using personal memory");
+    expect(said(await inChat(true))).toContain("Use a private chat");
+  });
+
   it("are never none because the dry run failed or was stopped", async () => {
     apis.world.play = async () => Promise.reject(new Error("no such ad"));
     expect(await ending("function.run", { name: NAME })).toContain("no such ad");

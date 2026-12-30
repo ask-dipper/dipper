@@ -241,13 +241,13 @@ function batchCommitMessage(entries: readonly { loaded: LoadedDraft; plan: Plan 
 }
 
 /** The first cube file, with every other changed cube and any term removals beside it. */
-async function batchFiles(context: Context, ordered: readonly LoadedDraft[]) {
+async function batchFiles(ordered: readonly LoadedDraft[]) {
   const { edits, entries, retires } = await planOrderedBatch(ordered);
   const [first, ...rest] = [...edits].map(([file, text]) => ({ file, text }));
   if (first === undefined) {
     throw new CommandError("invalid_input", "No drafts to publish.");
   }
-  return { ...first, entries, also: [...rest, ...(await withoutTerms(context, retires))] };
+  return { ...first, entries, also: [...rest, ...withoutTerms(retires)] };
 }
 
 /**
@@ -276,7 +276,7 @@ export async function publishDraftBatch(
     context,
     {
       done: "published",
-      plan: async () => batchFiles(context, ordered),
+      plan: async () => batchFiles(ordered),
       check:
         ({ entries }) =>
         async (cube) => {

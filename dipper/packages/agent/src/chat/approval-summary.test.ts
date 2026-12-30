@@ -24,7 +24,7 @@ async function asking() {
   const summary = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>();
   const publish = fauxToolCall("run_command", {
     command: "brand.publish",
-    input: { text: TEXT },
+    input: { title: "About Acme", text: TEXT },
   });
   const turns = [
     // The first call only gets the command set's rules back.

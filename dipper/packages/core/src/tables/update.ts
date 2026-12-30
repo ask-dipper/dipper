@@ -3,6 +3,7 @@
 // isn't behind the code.
 import Type, { type Static } from "typebox";
 import { CHANGES, type Moved } from "./changes.ts";
+import { ContextCheck } from "./check-context.ts";
 import { rowsOf, type Queries, type Sql } from "../db/sql.ts";
 
 /** Any fixed number: it names the lock that has two processes updating at once take turns. */
@@ -36,6 +37,7 @@ export const SchemaUpdate = Type.Object({
     description: "The change the database was at. 0 for one with no tables.",
   }),
   to: Type.Integer({ description: "The change it is at now." }),
+  context: Type.Optional(ContextCheck),
 });
 export type SchemaUpdate = Static<typeof SchemaUpdate>;
 

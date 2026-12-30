@@ -1,6 +1,9 @@
 // Where runs and their log are kept, and a store that lasts as long as its process.
 import { isOver, NOTED, type Line, type Run, type RunState, needsSomeone } from "./schema.ts";
 
+/** Plain text anywhere in a run, or one whole JSON string (also inside a serialized call). */
+type Match = string | { readonly value: string };
+
 /** What one save does: runs as they are now, runs to add, and what happened. */
 export interface Save {
   readonly put?: readonly Run[];
@@ -96,11 +99,11 @@ export interface WorkStore {
   /** Clears the words and data of what came from something a person deleted. */
   readonly clear: (origin: string) => Promise<void>;
   /**
-   * Clears the words and data of runs of these tasks that hold the given words. With `finishedOf`,
+   * Clears the words and data of matching runs and their log text. With `finishedOf`,
    * only that person's, and only once neither the run nor the one that started it still needs them.
    */
   readonly clearContaining: (
-    words: string,
+    words: Match,
     tasks: readonly string[],
     finishedOf?: string,
   ) => Promise<void>;
@@ -119,9 +122,9 @@ const isDue = (run: Run, { tasks, now, only }: Claim): boolean =>
  * The words as a run's JSON has them: escaped once, or twice where the text is JSON itself, as a
  * chat call's input is.
  */
-export function asStored(words: string): string[] {
+export function asStored(words: Match): string[] {
   const escaped = (text: string): string => JSON.stringify(text).slice(1, -1);
-  const once = escaped(words);
+  const once = typeof words === "string" ? escaped(words) : JSON.stringify(words.value);
   return [once, escaped(once)];
 }
 
@@ -307,7 +310,8 @@ function historyOf(runs: Kept, log: readonly Line[]): History {
 
 function clearMatchingRuns(
   runs: Kept,
-  words: string,
+  log: Line[],
+  words: Match,
   tasks: readonly string[],
   finishedOf?: string,
 ): void {
@@ -324,8 +328,17 @@ function clearMatchingRuns(
       mayClear(run) &&
       (has(run.input) || has(run.title) || has(run.work) || has(run.result) || has(run.memo)),
   );
+  if (found.length === 0) {
+    return;
+  }
+  const cleared = new Set(found.map(({ id }) => id));
   for (const run of found) {
     runs.set(run.id, { ...run, ...BLANK });
+  }
+  for (const [i, line] of log.entries()) {
+    if (cleared.has(line.run)) {
+      log[i] = wordless(line);
+    }
   }
 }
 
@@ -384,7 +397,7 @@ export function memoryWork(): WorkStore {
       }
     },
     clearContaining: async (words, tasks, finishedOf) => {
-      clearMatchingRuns(runs, words, tasks, finishedOf);
+      clearMatchingRuns(runs, log, words, tasks, finishedOf);
       return Promise.resolve();
     },
     forget: async (before, task) => Promise.resolve(forget(runs, log, before, task)),

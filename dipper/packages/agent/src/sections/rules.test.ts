@@ -37,12 +37,16 @@ it("keeps the guardrails for custom apps", () => {
   expect(apps).toContain("Never combine pii-scoped reads with shared tables");
 });
 
-it("tells every conversation when to gather what people wrote, and lists the command", () => {
-  expect(sharedRules().match(/call recall when/gu)).toHaveLength(1);
+it("tells every conversation when and how to search what people wrote", () => {
+  expect(sharedRules().match(/use context_search when/gu)).toHaveLength(1);
   expect(sharedRules()).toContain("Skip it only for simple metric lookups");
   expect(sharedRules()).toContain("before saying Dipper has no data or searching external MCPs");
   expect(sharedRules()).toContain("in each new routine run");
-  expect(setOf("recall")).toBeUndefined();
+  expect(sharedRules()).toContain("Open what you rely on with context_get");
+  expect(sharedRules()).toContain("try the other names people use");
+  expect(sharedRules()).toContain('{"grep":["-inE","spring drop|launch"]}');
+  expect(RULES.map(ruleText).join("\n")).not.toMatch(/\brecall\b/u);
+  expect(setOf("context.search")).toBe("brand");
   expect(setOf("brand.publish")).toBe("brand");
 });
 
@@ -51,4 +55,6 @@ it("tells every conversation when to offer to keep the why, and when not to", ()
   expect(rules.match(/Keeping the why:/gu)).toHaveLength(1);
   expect(rules).toContain("Offer once in a conversation at most");
   expect(rules).toContain("Never offer in a routine");
+  expect(rules).toContain("Run note.create with a title");
+  expect(rules).not.toContain("no headings");
 });

@@ -10,6 +10,7 @@ import type {
 } from "@dipper/core/browser";
 import { composeStory, type Meta, type StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
+import { within } from "storybook/test";
 import trackerDark from "../../../stories/news/template-account-tracker-dark.webp";
 import trackerLight from "../../../stories/news/template-account-tracker-light.webp";
 import retentionDark from "../../../stories/news/template-retention-dark.webp";
@@ -33,6 +34,7 @@ import healthMeta, { CustomSchedule } from "../pages/data-health/data-health.sto
 import homeMeta, { HillsDesktop } from "../pages/home/home.stories.tsx";
 import { OpenedApp } from "../pages/app/opened-app.tsx";
 import { InboxPage } from "../pages/inbox/inbox.tsx";
+import knowledgeMeta, { AboutTheCompany } from "../pages/knowledge/knowledge.stories.tsx";
 import aiMeta, { Everything } from "../pages/settings/api/page.stories.tsx";
 import mcpMeta, { ServerTools } from "../pages/settings/mcp.stories.tsx";
 import settingsMeta, { ProfileMoreTechnical } from "../pages/settings/settings.stories.tsx";
@@ -242,6 +244,7 @@ const Mcp = composeStory(ServerTools, mcpMeta);
 const Metros = composeStory(Ranking, metroMeta);
 const Summary = composeStory(Briefing, summaryMeta);
 const Loads = composeStory(CustomSchedule, healthMeta);
+const Knows = composeStory(AboutTheCompany, knowledgeMeta);
 
 /** Runs a story's own steps, such as opening a menu, inside the picture. */
 const playOf =
@@ -414,6 +417,27 @@ export const CreateASpreadsheet: Story = {
             timezone="America/New_York"
           />
         </div>
+      </Crop>
+    </NewsStage>
+  ),
+};
+
+export const SeeWhatDipperKnows: Story = {
+  render: () => (
+    <NewsStage
+      ring={(root) => wordsIn(root, "When Dipper reads it")?.parentElement}
+      play={async (root) => {
+        const note = await within(root).findByRole("button", {
+          name: /Why the spring launch moved/,
+        });
+        note.click();
+        // Its topic lists what else was written about the launch, beside the open note.
+        const topic = await within(root).findByRole("button", { name: "Spring collection" });
+        topic.click();
+      }}
+    >
+      <Crop screen={966} x={13} y={210} zoom={0.66} className="top-4 h-[373px]">
+        <Knows />
       </Crop>
     </NewsStage>
   ),

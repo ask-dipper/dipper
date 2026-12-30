@@ -30,6 +30,10 @@ export const Asked = Type.Object(
     input: Type.Record(Type.String(), Type.Unknown()),
     /** Where it was asked for, whose rules hold for what it reads. A routine's has none. */
     surface: Type.Optional(Type.Unsafe<Surface>(Type.Object({ name: Type.String() }))),
+    /** The chat it was asked in, since a shared one may read less. */
+    origin: Type.Optional(
+      Type.Unsafe<NonNullable<Context["origin"]>>(Type.Object({ conversation: Type.String() })),
+    ),
   },
   strict,
 );
@@ -102,8 +106,8 @@ async function runOnce(
   const { command, input } = asked;
   const context = await contextOf(person, id);
   const watch = watched(call, context);
-  const { surface = context.surface } = asked;
-  const as = { ...context, surface, functionRun: watch.run };
+  const { surface = context.surface, origin } = asked;
+  const as = { ...context, surface, origin, functionRun: watch.run };
   const reply = await commands.run(command, input, as).finally(watch.done);
   if (reply.ok) {
     const { result, asOf } = reply;

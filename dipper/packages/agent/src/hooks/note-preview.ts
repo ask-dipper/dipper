@@ -7,10 +7,17 @@ import { Value } from "typebox/value";
 const Attribution = {
   id: Type.String(),
   revision: Type.String(),
+  title: Type.String(),
   author: Type.String(),
   publishedAt: Type.String(),
 };
-const Named = Type.Object({ ...Attribution, state: Type.String(), text: Type.String() });
+const Words = {
+  title: Type.String(),
+  topics: Type.Optional(Type.Array(Type.String())),
+  aliases: Type.Optional(Type.Array(Type.String())),
+  text: Type.String(),
+};
+const Named = Type.Object({ ...Attribution, ...Words, state: Type.String() });
 const Shown = Type.Object({
   corrects: Type.Optional(
     Type.Object({
@@ -22,7 +29,9 @@ const Shown = Type.Object({
   correctedBy: Type.Optional(Type.Array(Type.Object(Attribution))),
   revision: Type.String(),
   state: Type.String(),
-  text: Type.String(),
+  ...Words,
+  /** A draft from before notes had titles, which can't be published until it has one. */
+  titleDerived: Type.Optional(Type.Boolean()),
   evidenceLabels: Type.Optional(Type.Array(Type.String())),
   evidence: Type.Optional(
     Type.Array(
@@ -50,6 +59,17 @@ function days({ from, to }: { readonly from?: string; readonly to?: string }): s
   return said.length === 0 ? [] : [`Days: ${said.join(" ")}`];
 }
 
+type Words = Pick<Static<typeof Named>, keyof typeof Words>;
+
+/** What people find a note by: its title, then its topics and the other names it goes by. */
+function headed({ title, topics = [], aliases = [] }: Words): string[] {
+  return [
+    `Title: ${title}`,
+    ...(topics.length === 0 ? [] : [`Topics: ${topics.join(", ")}`]),
+    ...(aliases.length === 0 ? [] : [`Also called: ${aliases.join(", ")}`]),
+  ];
+}
+
 /** Only a note that was published before has anything to say of it. */
 function replacing(state: string, published: boolean): string[] {
   if (state === "published") {
@@ -75,11 +95,11 @@ async function about(as: Context, { kind, name }: Subject): Promise<string> {
 function corrections({ corrects, correctedBy }: Static<typeof Shown>): string[] {
   const lines = (correctedBy ?? []).map(
     (link) =>
-      `Corrected by ${link.author}, ${link.publishedAt} (${link.id}, revision ${link.revision})`,
+      `Corrected by ${link.author}, ${link.publishedAt}: ${link.title} (${link.id}, revision ${link.revision})`,
   );
   if (corrects) {
     lines.unshift(
-      `Corrects: ${corrects.author}, ${corrects.publishedAt} (${corrects.id}, revision ${corrects.revision})`,
+      `Corrects: ${corrects.author}, ${corrects.publishedAt}: ${corrects.title} (${corrects.id}, revision ${corrects.revision})`,
       ...(corrects.newer === true ? ["A newer version of the original exists."] : []),
       `Original excerpt: ${JSON.stringify(corrects.excerpt)}`,
       "Your correction:",
@@ -101,7 +121,9 @@ function noteLines(
   subjects: readonly string[],
   published: boolean,
 ): string[] {
+  const head = headed(note);
   return [
+    ...head,
     `About: ${subjects.join(", ")}`,
     ...days(note.effective ?? {}),
     ...(note.evidence ?? []).map(
@@ -113,7 +135,7 @@ function noteLines(
     ),
     ...replacing(note.state, published),
     ...corrections(note),
-    ...(hasContactMask(note.text)
+    ...(hasContactMask([...head, note.text].join("\n"))
       ? ["Contact details are hidden here. People allowed to see them will."]
       : []),
     "",
@@ -158,12 +180,23 @@ export async function noteShown(as: Context, input: unknown): Promise<Preview> {
       refusal: "This version was replaced. Revise the current version before publishing.",
     };
   }
+  if (note.state === "draft" && note.titleDerived === true) {
+    return {
+      summary: undefined,
+      refusal:
+        "This draft was written before notes had titles. Revise it with a title before publishing.",
+    };
+  }
   if (noteEvidence === undefined) {
     return { summary: undefined };
   }
   const subjects = await Promise.all(note.subjects.map(async (subject) => about(as, subject)));
   return { noteEvidence, summary: noteLines(note, subjects, published).join("\n") };
 }
+
+/** A published note in full: whose it is, what it is called and what it says. */
+const inFull = (note: Static<typeof Named>): string =>
+  [`${note.author}, ${note.publishedAt}`, ...headed(note), "", note.text].join("\n");
 
 /** Both notes in full, since the person says that one takes the other's place. */
 export async function replacementShown(as: Context, input: unknown): Promise<Preview> {
@@ -173,10 +206,7 @@ export async function replacementShown(as: Context, input: unknown): Promise<Pre
     const [id, revision] = [exact.get("id"), exact.get("revision")];
     const reply = await runCommand("note.get", { id, revision }, as);
     return typeof revision === "string" && reply.ok && Value.Check(Named, reply.result)
-      ? {
-          revision,
-          told: `${reply.result.author}, ${reply.result.publishedAt}\n${reply.result.text}`,
-        }
+      ? { revision, told: inFull(reply.result) }
       : undefined;
   };
   const [original, replacement] = await Promise.all([read("original"), read("replacement")]);
@@ -207,7 +237,7 @@ export async function withdrawalShown(as: Context, input: unknown): Promise<Prev
     return { summary: undefined };
   }
   return {
-    summary: `${reply.result.author}, ${reply.result.publishedAt}\n${reply.result.text}`,
+    summary: inFull(reply.result),
     noteEvidence: revision,
   };
 }

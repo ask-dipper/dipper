@@ -1,110 +1,34 @@
 // Resolve only through the owning domain, using today's access even for an old reference.
 // A lookup never writes, and a missing ID never falls back to a name.
-import type { App } from "@dipper/contracts";
-import Type, { type Static } from "typebox";
+import Type from "typebox";
 import { builds } from "../access/access.ts";
-import { isGitRoot } from "../repo/git.ts";
+import { currentViewer, prepareAccessSubjects } from "../access/subjects.ts";
+import { appSubjects, prepareAppSubjects, storedAppIds, subjectFile } from "../apps/subjects.ts";
 import {
-  currentAccount,
-  currentViewer,
-  prepareAccessSubjects,
-  type CurrentAccount,
-} from "../access/subjects.ts";
-import {
-  appSubjects,
-  appsWithSubjects,
-  prepareAppSubjects,
-  storedAppIds,
-  subjectFile,
-} from "../apps/subjects.ts";
-import { eventSubjects } from "../events/subjects.ts";
+  ResolvedSubject,
+  subjectResolver,
+  subjectsFor,
+  type SubjectResolver,
+} from "../apps/subject-directory.ts";
 import { type Context, defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { withRepoChange } from "../model/change-repo.ts";
 import { readableModel } from "../model/model.ts";
-import { memberSubjects, prepareMemberSubjects, storedMemberIds } from "../model/subjects.ts";
-import {
-  subjectIndex,
-  SubjectKind,
-  SubjectRef,
-  type SubjectIndex,
-  type SubjectLookup,
-} from "../repo/subject.ts";
-import { prepareSourceSubjects, sourceSubjects } from "../pipes/subjects.ts";
+import { prepareMemberSubjects, storedMemberIds } from "../model/subjects.ts";
+import { SubjectKind, SubjectRef, type SubjectLookup } from "../repo/subject.ts";
+import { prepareSourceSubjects } from "../pipes/subjects.ts";
 import { refuseDamagedIds } from "../repo/subject-check.ts";
 import { storedSourceIds } from "../sources/subjects.ts";
 import { NOTHING, strict } from "../strict.ts";
 
-type ResolvedSubject = Static<typeof ResolvedSubject>;
-export type SubjectResolver = (lookup: SubjectLookup) => Promise<ResolvedSubject | undefined>;
-
-/**
- * Resolves many references against one reading of today's access and definitions. Keep it only for
- * the call it was made for: a later one could answer from access the person has since lost.
- */
-export async function subjectResolver(context: Context): Promise<SubjectResolver> {
-  return subjectsFor(await currentAccount(context)).resolve;
-}
-
-/** For a command that has just checked the caller and needs their identity too. */
-export function subjectsFor({ viewer, access }: CurrentAccount): {
-  readonly resolve: SubjectResolver;
-  readonly preload: (kind: SubjectKind) => Promise<true>;
-  readonly apps: () => Promise<App[]>;
-} {
-  let visibleApps: App[] = [];
-  async function identities() {
-    const { entries, visible } = await appsWithSubjects(viewer);
-    visibleApps = visible;
-    return entries;
-  }
-  const owners = {
-    person: access,
-    group: access,
-    workspace: access,
-    app: identities,
-    analysis: identities,
-    member: memberSubjects,
-    source: sourceSubjects,
-    event: eventSubjects,
-  };
-  const indexes = new Map<(typeof owners)[SubjectKind], Promise<SubjectIndex>>();
-  async function indexOf(kind: SubjectKind) {
-    const owner = owners[kind];
-    const index = indexes.get(owner) ?? Promise.resolve(owner(viewer)).then(subjectIndex);
-    indexes.set(owner, index);
-    return index;
-  }
-  let git: Promise<boolean> | undefined;
-  const resolve: SubjectResolver = async (lookup) => {
-    const find = await indexOf(lookup.kind);
-    const resolved = find(lookup);
-    if (!resolved) {
-      return undefined;
-    }
-    const versioned = lookup.kind === "app" || lookup.kind === "analysis";
-    const hasVersions = versioned && (await (git ??= isGitRoot(viewer.repoDir)));
-    return { ...resolved, history: hasVersions ? "app.history" : "current" };
-  };
-  return {
-    resolve,
-    apps: async () => {
-      await indexOf("app");
-      return visibleApps;
-    },
-    preload: async (kind) => {
-      await indexOf(kind);
-      return true;
-    },
-  };
-}
+export { ResolvedSubject, subjectResolver, subjectsFor, type SubjectResolver };
 
 /** A stored link is always a SubjectRef. Only the initial acquisition can use a name. */
 export async function resolveSubject(
   context: Context,
   lookup: SubjectLookup,
-): Promise<ResolvedSubject | undefined> {
+): Promise<Awaited<ReturnType<SubjectResolver>>> {
   return (await subjectResolver(context))(lookup);
 }
 
@@ -112,20 +36,6 @@ export const SubjectName = Type.Object(
   { kind: SubjectKind, name: Type.String({ minLength: 1, maxLength: 320 }) },
   strict,
 );
-export const ResolvedSubject = Type.Object(
-  {
-    ...SubjectRef.properties,
-    name: Type.String(),
-    revision: Type.Optional(Type.String()),
-    archived: Type.Optional(Type.Boolean()),
-    history: Type.Enum(["current", "app.history"], {
-      description:
-        "Only the current definition, or the command that lists available published versions.",
-    }),
-  },
-  strict,
-);
-
 export const subjectResolve = defineCommand({
   name: "subject.resolve",
   description:

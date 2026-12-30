@@ -26,7 +26,7 @@ description: Interview an admin about the brand and draft its brand context. Add
 4. Draft the brand context in Markdown from the answers. Open with what the company is and
    sells, not its story. Then its seasons and channels, and the words its team uses. Name
    metrics, never their values, and write no percentages or amounts. Show the admin the whole text, then publish it with
-   `brand.publish` once they agree.
+   `brand.publish` with the title and full text once they agree.
 5. If you can save events here, check each with `event.preview`, with its dates and what it
    covered, and publish the ones the admin agrees with `event.publish`.
 6. If you can save terms here, check each with `term.preview`, and publish the ones the admin

@@ -34,7 +34,7 @@ interface World {
   requests: readonly object[];
   told: string;
   /** Plays the function's own code in place of `requests`. What it throws is the function's error. */
-  play?: ((ask: Ask, use: UseTool) => Promise<void>) | undefined;
+  play?: ((ask: Ask, use: UseTool, call: CallCommand) => Promise<void>) | undefined;
 }
 
 /** What `dipper.http` gives a function: the answer, or the error it can catch. */
@@ -44,6 +44,8 @@ const ToolAnswer = Type.Object({ text: Type.String(), data: Type.Unknown() });
 type ToolAnswer = Type.Static<typeof ToolAnswer>;
 /** What `dipper.mcp` gives a function, by server, tool and arguments. */
 type UseTool = (server: string, tool: string, input: object) => Promise<ToolAnswer>;
+/** What `dipper.call` gives a function. */
+type CallCommand = (command: string, input: object) => Promise<unknown>;
 
 const Told = Type.Object({
   envelope: Type.Union([
@@ -118,7 +120,7 @@ const playing = (world: World) =>
       }
     };
     try {
-      await (world.play ?? all)(ask, use);
+      await (world.play ?? all)(ask, use, told);
       side.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
     } catch (error) {
       side.write(

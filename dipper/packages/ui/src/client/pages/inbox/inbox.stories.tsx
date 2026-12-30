@@ -81,6 +81,56 @@ const items = (): InboxItem[] => [
   }),
 ];
 
+const EVIDENCE = {
+  count: 5,
+  dates: ["2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09"],
+};
+const PATTERN = { ...EVIDENCE, title: "Returns check", commands: ["analysis.run"] };
+
+function suggested(
+  id: string,
+  subject: string,
+  suggestion: NonNullable<InboxItem["suggestion"]>,
+): InboxItem {
+  const said = {
+    open: "Only you see this.",
+    taken: "You took this up.",
+    declined: "You turned this down.",
+    gone: "This suggestion is no longer available.",
+  };
+  const words = { source: "suggestion", text: said[suggestion.state] } as const;
+  return { ...sample({ id, subject, ...words, hoursAgo: 1, unread: true }), suggestion };
+}
+
+/** One of each private suggestion, and one that can't be shown any more. */
+const suggestions = (): InboxItem[] => [
+  suggested("a-routine", "You keep coming back to Returns check", {
+    state: "open",
+    pattern: { ...PATTERN, kind: "routine", schedule: "Every Monday morning" },
+  }),
+  suggested("a-skill", "You keep coming back to Late orders by store", {
+    state: "open",
+    pattern: {
+      ...{ ...PATTERN, kind: "skill", title: "Late orders by store" },
+      summary: "You compare late orders across stores, then open the slowest one.",
+    },
+  }),
+  suggested("a-choice", "Use this by default?", {
+    state: "open",
+    preference: {
+      count: 3,
+      dates: EVIDENCE.dates.slice(0, 3),
+      category: "split",
+      value: "Split sales by channel",
+    },
+  }),
+  suggested("taken", "You keep coming back to Weekly margin", {
+    state: "taken",
+    pattern: { ...PATTERN, kind: "routine", title: "Weekly margin" },
+  }),
+  suggested("gone", "A suggestion for you", { state: "gone" }),
+];
+
 /** All that's new now, as a person who can use every piece of it would have it. */
 const everything = (): InboxItem[] =>
   NEWS.map((news, index) => {
@@ -120,6 +170,16 @@ function mailbox(held: readonly InboxItem[]): Mailbox {
     inboxMark: async ({ id, done, unread }) => {
       const old = get(id);
       const item = { ...old, done: done ?? old.done, unread: unread ?? old.unread };
+      kept.set(id, item);
+      return Promise.resolve(item);
+    },
+    inboxAnswer: async ({ id, decision }) => {
+      const { suggestion, ...old } = get(id);
+      const item: InboxItem = {
+        ...{ ...old, done: true },
+        suggestion:
+          decision === "allow" ? { ...suggestion, state: "taken" } : { state: "declined" },
+      };
       kept.set(id, item);
       return Promise.resolve(item);
     },
@@ -163,3 +223,18 @@ export const NewsWithoutAButton: Story = { args: { first: "routine" } };
 
 /** News whose button sends words to the chat. */
 export const NewsThatAsksTheChat: Story = { args: { first: "chart" } };
+
+/** Work the person repeats, which Dipper offers to do for them. */
+export const SuggestedRoutine: Story = { args: { first: "a-routine", held: suggestions } };
+
+/** Work with no regular day, offered as a skill. */
+export const SuggestedSkill: Story = { args: { first: "a-skill", held: suggestions } };
+
+/** A lasting choice, in words the person can change before they keep it. */
+export const SuggestedPreference: Story = { args: { first: "a-choice", held: suggestions } };
+
+/** One taken up, which can still be asked for again. */
+export const SuggestionTakenUp: Story = { args: { first: "taken", held: suggestions } };
+
+/** One whose notebook the person can't read now, or that is out of date. */
+export const SuggestionGone: Story = { args: { first: "gone", held: suggestions } };

@@ -1,5 +1,5 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
-// or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
+// or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms,
 // mcp.yaml, skills, functions, shared components, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
@@ -30,7 +30,7 @@ import { EVENTS_FILE, hasOldEventsFile } from "./events/file.ts";
 import { validateComponents } from "./apps/components/shared.ts";
 import { validateFunctions } from "./functions/validate.ts";
 import { validateSkills } from "./skills/repo.ts";
-import { checkTermsFile, clashesWithCubeModel, TERMS_FILE } from "./terms/file.ts";
+import { checkTerms, clashesWithCubeModel, termFile } from "./terms/file.ts";
 import { validateTheme } from "./theme/load.ts";
 
 /**
@@ -144,21 +144,19 @@ async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
 }
 
 /**
- * Checks terms.yml, then warns about each term name a metric or dimension also has. Every group in
- * access.yaml together sees every member in the model.
+ * Checks each term, then warns about each of its names a metric or dimension also has. Every group
+ * in access.yaml together sees every member in the model.
  */
 async function validateTerms({ repoDir, cube, groups }: Repo): Promise<FileReport[]> {
-  const checked = await checkTermsFile(repoDir);
-  if (checked === undefined) {
-    return [];
-  }
-  if ("problems" in checked) {
-    return [{ file: TERMS_FILE, problems: checked.problems }];
-  }
-  if (checked.value.length === 0) {
-    return [{ file: TERMS_FILE, problems: [] }];
+  const { terms, reports } = await checkTerms(repoDir);
+  if (terms.length === 0 || reports.some(({ problems }) => problems.length > 0)) {
+    return [...reports];
   }
   const members = definitionsOf(await loadMeta(cube, groups));
-  const warnings = clashesWithCubeModel(checked.value, members);
-  return [{ file: TERMS_FILE, problems: [], ...(warnings.length === 0 ? {} : { warnings }) }];
+  const byFile = new Map(terms.map((term) => [termFile(term.id), term]));
+  return reports.map((report) => {
+    const term = byFile.get(report.file);
+    const warnings = term === undefined ? [] : clashesWithCubeModel([term], members);
+    return warnings.length === 0 ? report : { ...report, warnings };
+  });
 }

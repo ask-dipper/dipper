@@ -41,7 +41,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 |---|---|---|
 | Inbox notices, approval items, receipts and each person's read and Done state | The contract term | Marking Done changes only the reader's view |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
-| [Notes](business-context.md#notes), including private drafts, every published version, corrections and evidence links | The contract term | An author or admin with access can withdraw a published note from current answers while keeping its permitted history. An admin can irreversibly erase a note's text, effective days, evidence links and stored work copies across every version, leaving a content-free record ([below](#note-erasure)). Removing a subject the note describes hides the note, its corrections and their histories; removing evidence hides just that link. Neither deletes the record |
+| [Notes](business-context.md#notes), including private drafts, every published version, corrections and evidence links | The contract term | An author or admin with access can withdraw a published note from current answers while keeping its permitted history. An admin can irreversibly erase a note's title, topics, aliases, text, effective days, evidence links and stored work copies across every version, leaving a content-free record ([below](#note-erasure)). Removing a subject the note describes hides the note, its corrections and their histories; removing evidence hides just that link. Neither deletes the record |
 | The [brand context](business-context.md#brand-context), with every earlier version | The contract term | An admin replaces the text. Earlier versions stay for admins to read, so it is no place for private details |
 | [Personal preferences](business-context.md#personal-preferences) (private per person) and do-not-learn category settings | Until edited, undone or forgotten, or the contract term | On until the person switches it off, which they can do at any time without affecting suggestions about repeated work. Forgetting removes the value from current memory, revisions, previews, receipts, logs and derived work copies, keeping only a visible, removable do-not-learn setting for the category without the forgotten value ([below](#personal-preferences)) |
 | Each person's [Home](interface.md#home) layout, with its pins, metrics, Home notes, links, and filter values | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
@@ -65,6 +65,12 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | Decision requests to TypeSafe, only with its key set. For a write in a conversation in Auto: up to 8 of the person's recent typed messages, the agent's message before each, the proposed call, and, for a publish, Dipper's description of what it changes, which can hold model definitions such as a metric's SQL and the names of groups ([commands](commands.md)); Manual sends nothing about a write. Separately, in any approval mode, when the client has turned on first-message model routing: the conversation's opening message and the person's role | No fixed period: TypeSafe keeps them as long as it needs to provide the service, and deletes them as soon as it answers once zero data retention is on for the account. It doesn't train on them | Deleted by TypeSafe, or on request |
 | Emails and attachments at Postmark | 7 days, set below Postmark's 45-day default | Deleted by Postmark |
 
+### Suggestions about repeated work
+
+Only a person's own, later activity can earn them a [suggestion](inbox.md#suggestions). The check uses the commands, times and subjects of separate requests. It doesn't read their messages. The workspace can allow the fast model to group similar work on the same terms. A suggestion never changes what Dipper remembers about a person.
+
+Inbox keeps a reference and checks the proposal again when the person opens it. The evidence days expire with the underlying usage. Turning off suggestions withdraws outstanding offers and erases their evidence. Dipper remembers a no while the pattern continues, then for up to 90 days. Only the person sees these choices.
+
 ### Personal preferences
 
 Personal memory is on for everyone and has its own switch on the page
@@ -72,21 +78,25 @@ Personal memory is on for everyone and has its own switch on the page
 which are off until a person says yes. While memory is off, Dipper stores no new preferences and
 uses none it had. A person can edit a preference, undo the latest change, or forget a category at
 any time. While memory is on, what a person prefers is part of what their own conversations and
-routines send to the AI model. A shared chat sends none.
+personal routines send to the AI model. A shared chat sends none, even if the last guest has left.
+Routines can't teach Dipper a preference. Undo clears the saved value from the person's finished
+chat work when it appears there as a stored value, before the revision is lost.
 
-Forgetting removes the preference value from current state, all memory revisions, previews,
-receipts, logs and stored chat-work copies, and keeps only a visible, removable do-not-learn
-setting for the category name without the forgotten value. Expanding an older receipt after a
+Forgetting removes the preference document from current state, all memory revisions, previews
+and receipts. It clears the person's finished chat work that holds the full stored value or names
+the category in a call, including the words of those log entries. Who did what and when stays.
+Memory keeps only a visible, removable do-not-learn setting for the category name without the
+forgotten value. Expanding an older receipt after a
 preference is forgotten cannot recover erased content, and Dipper never rebuilds forgotten
 preferences by reading old transcripts. As with [deleted conversations](#deleted-conversations),
 a person's original words may still remain in append-only chat transcripts, backups and outside
-AI providers' retention windows.
+AI providers' retention windows. It doesn't find a title or topic quoted on its own in unrelated work.
 
 ### Note erasure
 
 An admin can run `note.erase` from the CLI or a signed-in web session (never from chat, MCP or a
-routine) with `confirm: true` to irreversibly erase a note's text, effective days, evidence links
-and stored chat-work copies across every version, including private drafts. The database keeps a
+routine) with `confirm: true` to irreversibly erase a note's title, topics, aliases, text, effective days,
+evidence links and stored chat-work copies across every version, including private drafts. The database keeps a
 content-free record of the note's IDs, timestamps, attribution and erasure action so history stays
 auditable without the sensitive words. Direct edits or deletes on note history remain blocked by
 the database trigger.

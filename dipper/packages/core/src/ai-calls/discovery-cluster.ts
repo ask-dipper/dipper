@@ -1,18 +1,20 @@
 // Opt-in AI clustering over a person's unclustered post-consent workflows.
 // Uses the metered fast model (askQuick) over sanitized command+subject metadata only.
-import { createHash } from "node:crypto";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { classifyPattern, inferCadence, localPartsOf } from "../discovery/cadence.ts";
 import type { DiscoveryConfig, SuggestionKind } from "../discovery/settings.ts";
+import type { SubjectRef } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
 import { chatOffNow } from "./chat-off.ts";
 import { withWriter } from "./generation.ts";
 import { askQuick } from "./quick.ts";
 
 export interface ClusterableWorkflow {
-  readonly rootId: string;
+  readonly subjects: readonly SubjectRef[];
+  /** The same for each request that ran the same commands on the same things. */
+  readonly print: string;
   readonly at: string;
   readonly commands: readonly string[];
   readonly labels: readonly string[];
@@ -28,6 +30,8 @@ export interface ClusterCandidate {
   readonly dates: readonly string[];
   readonly schedule?: string;
   readonly commands: readonly string[];
+  /** Everything the title and summary may name. Neither is shown to someone who can't read it all. */
+  readonly subjects: readonly SubjectRef[];
 }
 
 const ClusterAnswer = Type.Object(
@@ -56,16 +60,34 @@ Group rows ONLY when they clearly represent the same recurring kind of work (for
 Do not invent patterns from unrelated commands. Return an empty clusters array when nothing clearly repeats.
 Give each cluster a short, plain title (no command names or IDs) and a one-sentence summary of the repeated work.`;
 
-function clusterKey(title: string, commands: readonly string[]): string {
-  const norm = `${title.toLowerCase().trim()}|${commands.join(",")}`;
-  return `cluster:${createHash("sha256").update(norm).digest("hex").slice(0, 16)}`;
+const CLUSTER = "cluster:";
+const printsIn = (key: string): string[] =>
+  key.startsWith(CLUSTER) ? key.slice(CLUSTER.length).split(".") : [];
+
+/**
+ * Names a group by the work in it, since the AI words the same group differently each time. One
+ * that shares half its kinds of work with a group already known is that group, so it isn't
+ * suggested again under a new name.
+ */
+function clusterKey(picked: readonly ClusterableWorkflow[], known: readonly string[]): string {
+  const prints = [...new Set(picked.map(({ print }) => print.slice(0, 8)))].toSorted();
+  const same = known.find((key) => {
+    const old = printsIn(key);
+    const shared = old.filter((print) => prints.includes(print)).length;
+    return shared > 0 && shared * 2 >= Math.min(old.length, prints.length);
+  });
+  return same ?? `${CLUSTER}${prints.join(".")}`;
+}
+
+function subjectsOf(picked: readonly ClusterableWorkflow[]): SubjectRef[] {
+  const all = picked.flatMap(({ subjects }) => subjects);
+  return [...new Map(all.map((ref) => [`${ref.kind}:${ref.id}`, ref])).values()];
 }
 
 function toClusterCandidates(
   raw: Static<typeof ClusterAnswer>,
   items: readonly ClusterableWorkflow[],
-  timezone: string,
-  config: DiscoveryConfig,
+  { timezone, config, known }: { timezone: string } & Grouping,
 ): ClusterCandidate[] {
   const found: ClusterCandidate[] = [];
   for (const cluster of raw.clusters) {
@@ -84,7 +106,7 @@ function toClusterCandidates(
     const commands = [...new Set(picked.flatMap((item) => item.commands))].toSorted();
     const dates = [...new Set(instants.map((iso) => localPartsOf(iso, timezone).day))].toSorted();
     found.push({
-      patternKey: clusterKey(cluster.title, commands),
+      patternKey: clusterKey(picked, known),
       kind: classified.kind,
       source: "ai_cluster",
       title: cluster.title.trim(),
@@ -93,9 +115,16 @@ function toClusterCandidates(
       dates,
       ...(classified.schedule === undefined ? {} : { schedule: classified.schedule }),
       commands,
+      subjects: subjectsOf(picked),
     });
   }
   return found;
+}
+
+interface Grouping {
+  readonly config: DiscoveryConfig;
+  /** The keys of suggestions already kept, so a group keeps the one it had. */
+  readonly known: readonly string[];
 }
 
 /**
@@ -105,7 +134,7 @@ function toClusterCandidates(
 export async function clusterWorkflows(
   ctx: Context,
   workflows: readonly ClusterableWorkflow[],
-  config: DiscoveryConfig,
+  { config, known }: Grouping,
 ): Promise<ClusterCandidate[]> {
   if (
     !config.aiClustering ||
@@ -148,5 +177,5 @@ export async function clusterWorkflows(
   if (!("value" in reply)) {
     return [];
   }
-  return toClusterCandidates(reply.value, items, ctx.timezone, config);
+  return toClusterCandidates(reply.value, items, { timezone: ctx.timezone, config, known });
 }

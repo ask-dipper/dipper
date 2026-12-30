@@ -167,8 +167,10 @@ async function originOf(context: Context, { command, input }: ApartCall): Promis
   const { sources } = await bundleOf(context, await findFunction(context, name, draft), draft);
   checkCode(name, code, sources);
   const from = [personOf(context), context.surface.name, command, codeName(sources), draft];
+  // A shared chat may read less than a private one.
+  const shared = context.origin?.shared === true;
   return `function:${createHash("sha256")
-    .update(canonical([...from, name, tables, params]))
+    .update(canonical([...from, shared, name, tables, params]))
     .digest("hex")}`;
 }
 
@@ -196,9 +198,14 @@ async function started(
   const k = kernelFor(context, commands);
   const key = randomUUID();
   await linkWork(context, runId(key));
-  const { surface } = context;
+  const { surface, origin: chat } = context;
   const id = await start(k, callerOf(context), {
-    ...{ task: FUNCTION_TASK, input: { ...call, surface }, key, origin },
+    ...{
+      task: FUNCTION_TASK,
+      input: { ...call, surface, ...(chat && { origin: chat }) },
+      key,
+      origin,
+    },
     // A change was allowed before its command ran.
     allowed: "They ran it.",
   });

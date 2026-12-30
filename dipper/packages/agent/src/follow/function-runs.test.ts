@@ -10,6 +10,8 @@ import { MAYA } from "../test/conversation.ts";
 import { testAgent } from "../test/fixtures.ts";
 
 const NAME = "builtins.stats.trend";
+/** What Dipper names the code of a function that uses none of the workspace's. */
+const BUILTIN = "44136fa355b3678a";
 const SECOND = 1000;
 const result = analysisFixture();
 
@@ -43,7 +45,7 @@ async function over<T>(work: Promise<T>): Promise<T> {
 }
 
 /** A chat in which the agent has started a function that a server is still to finish. */
-async function waiting(file: string) {
+async function waiting(file: string, command = "function.run", input: object = { name: NAME }) {
   const repoDir = await fixtureRepo();
   const opened = memoryStores((error) => {
     throw error;
@@ -60,12 +62,18 @@ async function waiting(file: string) {
     },
   }).startWork();
   const start = async (...said: string[]) => {
-    const run = fauxToolCall("run_command", { command: "function.run", input: { name: NAME } });
+    // It reads how a command works before it runs one.
+    const calls = [
+      fauxToolCall("run_command", { command: "command.describe", input: { name: command } }),
+      fauxToolCall("run_command", { command, input }),
+    ];
     const { agent, faux } = await testAgent({
       ...{ repoDir, file, apiUrl: config.cube.apiUrl },
       captureContext: async (email) => contextFor(config, email, { name: "chat" }, { stores }),
       responses: [
-        ...(said.length > 1 ? [fauxAssistantMessage(run, { stopReason: "toolUse" })] : []),
+        ...(said.length > 1 ? calls : []).map((call) =>
+          fauxAssistantMessage(call, { stopReason: "toolUse" }),
+        ),
         ...said.map((text) => fauxAssistantMessage(text)),
       ],
     });
@@ -73,13 +81,14 @@ async function waiting(file: string) {
   };
   const first = await start("It is still running.", "Sure.", "Sales go up.");
   const { id } = await over(first.agent.create(MAYA));
+  const send = async (text: string) => over(first.agent.send(MAYA, id, { text }));
   const say = async (text: string): Promise<void> => {
-    await over(first.agent.send(MAYA, id, { text }));
+    await send(text);
     await over(first.agent.idle(MAYA, id));
   };
-  await say("Is there a trend?");
+  await (command === "function.run" ? say : send)("Is there a trend?");
   return {
-    ...{ ...first, id, say, start },
+    ...{ ...first, id, say, start, runs: async () => stores.work.list() },
     /** The function's run ends on the server that has it. */
     end: async () => {
       const [run] = await stores.work.list();
@@ -150,6 +159,21 @@ it("tells nobody once the person has deleted the chat", async () => {
   await pass(60 * SECOND);
   expect(await over(agent.get(MAYA, id))).toBeUndefined();
   expect(left()).toBe(before);
+  await close();
+  await stop();
+});
+
+it("ends the run that works out what to ask, when the person presses Stop", async () => {
+  await using folder = await mkdtempDisposable(join(tmpdir(), "function-runs-"));
+  const input = { name: NAME, code: BUILTIN };
+  const file = join(folder.path, "chat.sqlite");
+  const { agent, id, runs, close, stop } = await waiting(file, "function.apply", input);
+  await pass(5 * SECOND);
+  expect(await runs()).toMatchObject([{ ended: null }]);
+  await over(agent.abort(MAYA, id));
+  await over(agent.idle(MAYA, id));
+  await pass(2 * SECOND);
+  expect(await runs()).toMatchObject([{ state: "stopped" }]);
   await close();
   await stop();
 });

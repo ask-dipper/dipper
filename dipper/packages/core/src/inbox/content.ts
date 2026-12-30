@@ -84,6 +84,13 @@ export const InboxAnswer = Type.Object(
     id: Type.String(),
     version: Type.Integer({ minimum: 1 }),
     decision: Type.Enum(["allow", "decline"]),
+    value: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 500,
+        description: "For a suggested preference, your own words to save in place of Dipper's.",
+      }),
+    ),
   },
   strict,
 );

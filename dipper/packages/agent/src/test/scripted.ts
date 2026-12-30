@@ -22,7 +22,15 @@ export type ScriptedReply =
 
 export interface ScriptedAgentOptions extends Pick<
   TestAgentOptions,
-  "repoDir" | "apiUrl" | "cube" | "dataDir" | "onCommand" | "routines" | "captureContext"
+  | "repoDir"
+  | "apiUrl"
+  | "cube"
+  | "dataDir"
+  | "file"
+  | "now"
+  | "onCommand"
+  | "routines"
+  | "captureContext"
 > {
   /** Deferred calls let a test use an id or preview the preceding command just returned. */
   readonly replies: readonly (ScriptedReply | (() => ScriptedReply))[];

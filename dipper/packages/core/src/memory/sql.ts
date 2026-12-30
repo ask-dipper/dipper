@@ -1,12 +1,14 @@
 // Postgres storage for private personal preferences, Undo revisions, and do-not-learn blocks.
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
+import { preferenceDocument, savedPreference } from "./document.ts";
 import {
   DoNotLearnEntry,
-  Preference,
+  type Preference,
   PreferenceReceipt,
   type ForgetOutcome,
   type MemoryStore,
+  type SaveOptions,
   type SaveOutcome,
   type UndoOutcome,
 } from "./store.ts";
@@ -41,10 +43,37 @@ export const MEMORY_TABLES: string[] = [
   )`,
 ];
 
-const ValueRow = Type.Object({
+/**
+ * Each preference's Markdown, the only copy of its words. The older columns can't be null, so they
+ * are empty beside one. Null in those from before. Forgetting deletes the rows, and this with them.
+ */
+export const MEMORY_DOCUMENTS: string[] = [
+  "ALTER TABLE personal_preference ADD COLUMN IF NOT EXISTS document text",
+  "ALTER TABLE personal_preference_revision ADD COLUMN IF NOT EXISTS document text",
+];
+
+const Document = Type.Union([Type.String(), Type.Null()]);
+const PreferenceRow = Type.Object({
+  category: Type.String(),
   value: Type.String(),
-  previousValue: Type.Union([Type.String(), Type.Null()]),
+  document: Document,
+  revision: Type.Integer(),
+  updatedAt: Type.String(),
 });
+// The title comes from the Markdown, not a column on the row.
+const ReceiptRow = Type.Object({
+  ...Type.Omit(PreferenceReceipt, ["title"]).properties,
+  document: Document,
+});
+
+const SELECT = `SELECT category, value, document, revision, ${instant("updated_at")} AS "updatedAt"
+  FROM personal_preference`;
+
+const preferencesOf = (rows: readonly unknown[]): Preference[] =>
+  rowsOf(PreferenceRow, rows).map(({ document, value, ...row }) => ({
+    ...row,
+    ...savedPreference(document, row.category, value),
+  }));
 
 async function saveSql(
   sql: Sql,
@@ -53,15 +82,17 @@ async function saveSql(
   category: string,
   value: string,
   at: string,
-  explicit: boolean,
+  { explicit, ...labels }: SaveOptions,
 ): Promise<SaveOutcome> {
+  const document = preferenceDocument(category, value, labels);
+  const { title } = savedPreference(document, category, "");
   return sql.transaction(async (tx) => {
     const blocked = await tx.query(
       "SELECT 1 FROM personal_preference_block WHERE workspace = $1 AND person = $2 AND category = $3",
       [workspace, person, category],
     );
     if (blocked.rows.length > 0) {
-      if (!explicit) {
+      if (explicit !== true) {
         return { saved: false, reason: "blocked" };
       }
       await tx.query(
@@ -69,37 +100,57 @@ async function saveSql(
         [workspace, person, category],
       );
     }
-    const existing = rowsOf(
-      Preference,
+    const existing = preferencesOf(
       (
-        await tx.query(
-          `SELECT category, value, revision, ${instant("updated_at")} AS "updatedAt"
-           FROM personal_preference WHERE workspace = $1 AND person = $2 AND category = $3`,
-          [workspace, person, category],
-        )
+        await tx.query(`${SELECT} WHERE workspace = $1 AND person = $2 AND category = $3`, [
+          workspace,
+          person,
+          category,
+        ])
       ).rows,
     )[0];
     const revision = (existing?.revision ?? 0) + 1;
     const action = existing === undefined ? "added" : "updated";
     const previousValue = existing?.value ?? null;
     await tx.query(
-      `INSERT INTO personal_preference (workspace, person, category, value, revision, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6::timestamptz)
+      `INSERT INTO personal_preference (workspace, person, category, value, revision, updated_at, document)
+       VALUES ($1, $2, $3, '', $4, $5::timestamptz, $6)
        ON CONFLICT (workspace, person, category) DO UPDATE SET
-         value = EXCLUDED.value, revision = EXCLUDED.revision, updated_at = EXCLUDED.updated_at`,
-      [workspace, person, category, value, revision, at],
+         value = EXCLUDED.value, revision = EXCLUDED.revision, updated_at = EXCLUDED.updated_at,
+         document = EXCLUDED.document`,
+      [workspace, person, category, revision, at, document],
     );
     await tx.query(
       `INSERT INTO personal_preference_revision
-         (workspace, person, category, revision, action, previous_value, value, at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz)`,
-      [workspace, person, category, revision, action, previousValue, value, at],
+         (workspace, person, category, revision, action, value, at, document)
+       VALUES ($1, $2, $3, $4, $5, '', $6::timestamptz, $7)`,
+      [workspace, person, category, revision, action, at, document],
     );
     return {
       saved: true,
-      receipt: { action, category, value, previousValue, revision, at },
+      receipt: { action, category, title, value, previousValue, revision, at },
     };
   });
+}
+
+/** The newest changes to a preference that is still there, or all of them, the newest first. */
+async function changesOf(
+  sql: Queries,
+  [workspace, person, category]: readonly [string, string, string],
+  most: number | null,
+) {
+  const { rows } = await sql.query(
+    `SELECT action, category, value, previous_value AS "previousValue", revision, document,
+       ${instant("at")} AS at
+     FROM personal_preference_revision
+     WHERE workspace = $1 AND person = $2 AND category = $3
+     ORDER BY revision DESC LIMIT $4`,
+    [workspace, person, category, most],
+  );
+  return rowsOf(ReceiptRow, rows).map((row) => ({
+    ...row,
+    ...savedPreference(row.document, category, row.value),
+  }));
 }
 
 /** The latest change to a preference that is still there. */
@@ -109,14 +160,17 @@ async function latestOf(
   person: string,
   category: string,
 ): Promise<PreferenceReceipt | undefined> {
-  const { rows } = await sql.query(
-    `SELECT action, category, value, previous_value AS "previousValue", revision, ${instant("at")} AS at
-     FROM personal_preference_revision
-     WHERE workspace = $1 AND person = $2 AND category = $3
-     ORDER BY revision DESC LIMIT 1`,
-    [workspace, person, category],
-  );
-  return rowsOf(PreferenceReceipt, rows)[0];
+  const [latest, before] = await changesOf(sql, [workspace, person, category], 2);
+  if (latest === undefined) {
+    return undefined;
+  }
+  const { action, title, value, revision, at, document } = latest;
+  // A change kept as a document leaves the value it replaced to the change before it.
+  const replaced = document === null ? latest.previousValue : before?.value;
+  if (action === "updated" && typeof replaced !== "string") {
+    throw new Error("The preference's change before this one is missing.");
+  }
+  return { action, category, title, value, previousValue: replaced ?? null, revision, at };
 }
 
 async function undoSql(
@@ -141,14 +195,21 @@ async function undoSql(
         "DELETE FROM personal_preference WHERE workspace = $1 AND person = $2 AND category = $3",
         [workspace, person, category],
       );
-      return { undone: true, action: "removed", value: null };
+      return { undone: true, action: "removed", value: null, erasedValue: latest.value };
     }
     await tx.query(
-      `UPDATE personal_preference SET value = $4, revision = $5, updated_at = $6::timestamptz
+      `UPDATE personal_preference SET revision = $4, updated_at = $5::timestamptz,
+         (value, document) = (SELECT value, document FROM personal_preference_revision
+           WHERE workspace = $1 AND person = $2 AND category = $3 AND revision = $4)
        WHERE workspace = $1 AND person = $2 AND category = $3`,
-      [workspace, person, category, latest.previousValue, Math.max(1, latest.revision - 1), at],
+      [workspace, person, category, latest.revision - 1, at],
     );
-    return { undone: true, action: "restored", value: latest.previousValue };
+    return {
+      undone: true,
+      action: "restored",
+      value: latest.previousValue,
+      erasedValue: latest.value,
+    };
   });
 }
 
@@ -160,21 +221,11 @@ async function forgetSql(
   at: string,
 ): Promise<ForgetOutcome> {
   return sql.transaction(async (tx) => {
-    const revRows = rowsOf(
-      ValueRow,
-      (
-        await tx.query(
-          `SELECT value, previous_value AS "previousValue"
-           FROM personal_preference_revision WHERE workspace = $1 AND person = $2 AND category = $3`,
-          [workspace, person, category],
-        )
-      ).rows,
-    );
     const erased = new Set<string>();
-    for (const r of revRows) {
-      erased.add(r.value);
-      if (r.previousValue !== null) {
-        erased.add(r.previousValue);
+    for (const change of await changesOf(tx, [workspace, person, category], null)) {
+      erased.add(change.value);
+      if (change.previousValue !== null) {
+        erased.add(change.previousValue);
       }
     }
     await tx.query(
@@ -199,11 +250,10 @@ export function sqlPreferences(sql: Sql): MemoryStore {
   return {
     list: async (workspace, person) => {
       const [prefs, blocks] = await Promise.all([
-        sql.query(
-          `SELECT category, value, revision, ${instant("updated_at")} AS "updatedAt"
-           FROM personal_preference WHERE workspace = $1 AND person = $2 ORDER BY category`,
-          [workspace, person],
-        ),
+        sql.query(`${SELECT} WHERE workspace = $1 AND person = $2 ORDER BY category`, [
+          workspace,
+          person,
+        ]),
         sql.query(
           `SELECT category, ${instant("blocked_at")} AS "blockedAt"
            FROM personal_preference_block WHERE workspace = $1 AND person = $2 ORDER BY category`,
@@ -211,24 +261,23 @@ export function sqlPreferences(sql: Sql): MemoryStore {
         ),
       ]);
       return {
-        preferences: rowsOf(Preference, prefs.rows),
+        preferences: preferencesOf(prefs.rows),
         blockedCategories: rowsOf(DoNotLearnEntry, blocks.rows),
       };
     },
     get: async (workspace, person, category) =>
-      rowsOf(
-        Preference,
+      preferencesOf(
         (
-          await sql.query(
-            `SELECT category, value, revision, ${instant("updated_at")} AS "updatedAt"
-             FROM personal_preference WHERE workspace = $1 AND person = $2 AND category = $3`,
-            [workspace, person, category],
-          )
+          await sql.query(`${SELECT} WHERE workspace = $1 AND person = $2 AND category = $3`, [
+            workspace,
+            person,
+            category,
+          ])
         ).rows,
       )[0],
     receipt: async (workspace, person, category) => latestOf(sql, workspace, person, category),
     save: async (workspace, person, category, value, at, options) =>
-      saveSql(sql, workspace, person, category, value, at, options?.explicit === true),
+      saveSql(sql, workspace, person, category, value, at, options ?? {}),
     undo: async (workspace, person, category, at) => undoSql(sql, workspace, person, category, at),
     forget: async (workspace, person, category, at) =>
       forgetSql(sql, workspace, person, category, at),

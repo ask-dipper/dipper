@@ -48,13 +48,12 @@ export type TranscriptApi = Pick<
   | "setSourceKey"
   | "saveConnection"
   | "tryConnection"
+  | "getMemory"
   | "memoryReceipt"
   | "editMemory"
   | "undoMemory"
   | "getConsent"
   | "setConsent"
-  | "listSuggestions"
-  | "dismissSuggestion"
 >;
 
 interface RowViewProps {

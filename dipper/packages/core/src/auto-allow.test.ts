@@ -46,6 +46,7 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "skill.edit": "a personal skill keeps no earlier text",
   "note.supersede": "can't be undone",
   "note.withdraw": "can't be undone",
+  "context.upgrade": "rewrites many files at once, so a person looks at its preview first",
   "stack.migrate": "has no way back to the old tables",
   // Sends something outside Dipper or to someone.
   "access.person.invite": "emails the person",

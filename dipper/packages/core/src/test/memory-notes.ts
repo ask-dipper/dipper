@@ -1,9 +1,20 @@
 // Notes held in memory, for unit tests. It is here and not beside the Postgres store so that no
 // running Dipper can ever keep notes this way.
+import { readBody, writeBody } from "../notes/document.ts";
 import type { NoteFilter, NoteRecord, NoteStore, NoteSave } from "../notes/store.ts";
+import { inWindow, type DocumentWindow } from "../schema/document.ts";
 
-function matches(note: NoteRecord, { ids, subjects, correcting }: NoteFilter): boolean {
+function publishedIn(note: NoteRecord, window: DocumentWindow): boolean {
+  return note.actions.some(({ at, revision }) => {
+    const found = note.revisions.find((item) => item.id === revision);
+    const { from, to } = found?.body.effective ?? {};
+    return found !== undefined && inWindow(window, from, to, at);
+  });
+}
+
+function matches(note: NoteRecord, { ids, subjects, correcting, published }: NoteFilter): boolean {
   return (
+    (published === undefined || publishedIn(note, published)) &&
     (correcting === undefined ||
       (note.corrects !== undefined &&
         correcting.includes(note.corrects.id) &&
@@ -68,7 +79,9 @@ function saveNote(notes: Map<string, NoteRecord>, save: NoteSave, clock: () => D
   notes.set(note.id, {
     ...before,
     version: note.version + 1,
-    revisions: before.revisions.concat(revision ? { ...revision, at } : []),
+    revisions: before.revisions.concat(
+      revision ? { ...revision, at, body: readBody(writeBody(revision.body)) } : [],
+    ),
     actions: before.actions.concat(action ? { ...action, at } : []),
   });
   return true;

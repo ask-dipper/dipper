@@ -1,5 +1,5 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import { CommandError } from "@dipper/core";
+import { CommandError, sharedChatProblem } from "@dipper/core";
 import type {
   Asked,
   Context,
@@ -250,6 +250,19 @@ export async function personIn(
     : {};
   return {
     ...as,
-    origin: { conversation, ...source, ...(info.investigation ? { fromMessage: true } : {}) },
+    // The preview reads as this person, outside the command's execution context.
+    preview: async (name, input, detail, signal) => {
+      const refusal =
+        info.shared === true ? sharedChatProblem(name, as.person.routine !== undefined) : undefined;
+      return refusal !== undefined
+        ? { title: undefined, summary: undefined, refusal }
+        : as.preview(name, input, detail, signal);
+    },
+    origin: {
+      conversation,
+      ...source,
+      ...(info.shared === true && { shared: true as const }),
+      ...(info.investigation ? { fromMessage: true } : {}),
+    },
   };
 }

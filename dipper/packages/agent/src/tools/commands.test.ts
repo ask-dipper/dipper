@@ -29,7 +29,8 @@ it("exposes the rebuilt top-level tool surface without removed tools", async () 
     await agent.send(email, id, { text: "Hello" });
     expect(await seen.promise).toEqual([
       "discover",
-      "recall",
+      "context_search",
+      "context_get",
       "query_run",
       "code_run",
       "run_command",
