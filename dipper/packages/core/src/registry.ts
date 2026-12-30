@@ -298,7 +298,7 @@ import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { analysisRun } from "./commands/analysis.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { markCrash } from "./crash.ts";
-import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
+import { browsableOn, forPerson, inTheirWords, refusal, unknownCommand } from "./surface.ts";
 import { recorded } from "./usage-record.ts";
 
 /** Every command, for one that runs others, and for work that runs them later. */
@@ -693,9 +693,11 @@ export async function downloadDataset(
   context: Context,
   delivery?: "response",
 ): Promise<{ readonly ok: true; readonly download: DatasetDownload } | Failure> {
-  return call({ name: exportDataset.name, input, context }, async (_command, current) =>
-    openDatasetDownload(input, current, delivery),
+  const opened = await call(
+    { name: exportDataset.name, input, context },
+    async (_command, current) => openDatasetDownload(input, current, delivery),
   );
+  return opened.ok ? opened : inTheirWords(opened, context);
 }
 
 /**

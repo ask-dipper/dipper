@@ -98,7 +98,7 @@ Until someone picks, a person who builds has Data engineer and everyone else has
 
 The names of places, such as Data health and MCP servers, stay the same at every level, so people can point each other to a page and the [docs](../docs/guide/) match what they see.
 
-Pages follow the level too. Text the server writes, such as why a command was refused, still reads the same at each level.
+Why a command failed follows the level too, for the failures anyone can meet: the numbers or the loads didn't answer, this Dipper isn't set up for something, or the person may not do or see it. A page says those in everyday words below Technical. Failures of the tools that build data, such as editing a cube, keep exact words. Agents, the CLI and programs always get exact words, since they act on them.
 
 ## Asking questions
 

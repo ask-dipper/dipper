@@ -3,8 +3,10 @@
 import {
   createRegister,
   defineRegister,
+  type Args,
   type MessageDef,
   type Register,
+  type VarsOf,
   type Voice,
 } from "@db-lyon/j11n";
 import { lint } from "@db-lyon/j11n/lint";
@@ -40,6 +42,9 @@ export function wording<const M extends Texts>(messages: M): Wording<M> {
     }),
   );
 }
+
+/** The values a text takes, for a function that says one text at several levels. */
+export type ValuesOf<M, Name extends keyof M> = Args<VarsOf<M[Name], never, NoTerms>>;
 
 /** What is wrong with a screen's texts, such as jargon in a plain one, one line each. */
 export function wordingProblems<M>(texts: Wording<M>): string[] {

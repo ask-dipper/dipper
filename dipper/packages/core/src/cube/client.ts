@@ -24,6 +24,7 @@ import { isTimeout, noReply, within, type Upstream } from "../upstream.ts";
 import type { Warehouse } from "../warehouse-settings.ts";
 import { sharedReads } from "./shared-reads.ts";
 import { inCubeTurn } from "./turns.ts";
+import { said } from "../failure-words.ts";
 
 export type { Loaded } from "./load-result.ts";
 
@@ -442,7 +443,7 @@ async function fetchMeta(
 ): Promise<MemberList> {
   const meta = await call(cube, { path: "/meta", groups, signal });
   if (!metaResponse.Check(meta)) {
-    throw new CommandError("upstream", "Cube sent a member list Dipper can't read.");
+    throw new CommandError("upstream", said("cubeMembersUnreadable"));
   }
   deepFreeze(meta);
   return memberList(meta, groups);
@@ -517,10 +518,7 @@ function probedMembers(query: CubeQuery): string[] {
 /** The model has the members, but the caller's groups can't query them. */
 function refusal(members: readonly string[]): CommandError {
   const it = members.length === 1 ? "It is" : "They are";
-  return new CommandError(
-    "restricted",
-    `You can't query ${members.join(", ")}. ${it} hidden from your groups.`,
-  );
+  return new CommandError("restricted", said("hiddenMembers", { members: members.join(", "), it }));
 }
 
 function cubeDateHint({ name, meta, dimensions }: Meta["cubes"][number]): string[] {
@@ -554,7 +552,7 @@ function notInModel(members: readonly string[], query: CubeQuery, meta: Meta): C
   const suffix = hints.length > 0 ? ` ${hints.join(" ")}` : "";
   return new CommandError(
     "invalid_input",
-    `${members.join(", ")} ${isNot} in the Cube model.${suffix}`,
+    said("notInModel", { members: members.join(", "), isNot, suffix }),
   );
 }
 
@@ -598,7 +596,7 @@ class Reply {
 }
 
 function invalidJson(status: number, cause: unknown): CommandError {
-  return new CommandError("upstream", `Cube sent a reply that isn't JSON (${String(status)}).`, {
+  return new CommandError("upstream", said("cubeNotJson", { status: String(status) }), {
     cause,
   });
 }
@@ -693,23 +691,23 @@ async function send(
 function cubeUpstream(cube: CubeConnection): Upstream {
   return {
     name: "Cube",
-    timedOut: "Cube didn't answer within 2 minutes.",
-    unreachable: `Can't reach Cube at ${cube.apiUrl}.`,
+    timedOut: said("cubeTimedOut"),
+    unreachable: said("cubeUnreachable", { url: cube.apiUrl }),
   };
 }
 
 function failureFor(status: number, body: unknown): CommandError {
   const message = Value.Check(ErrorResponse, body) ? body.error.replace(/^Error: /, "") : "";
   if (status === 400) {
-    return new CommandError("invalid_input", message);
+    return new CommandError("invalid_input", said("cubeRefusedQuery", { message }));
   }
   if (status === 401 || status === 403) {
-    return new CommandError(
-      "upstream",
-      "Cube refused Dipper's token. Check that DIPPER_CUBE_SECRET matches the stack's Cube secret and that this machine's clock is right.",
-    );
+    return new CommandError("upstream", said("cubeRefusedToken"));
   }
-  const failed = new CommandError("upstream", `Cube failed (${String(status)}): ${message}`);
+  const failed = new CommandError(
+    "upstream",
+    said("cubeFailed", { status: String(status), message }),
+  );
   FAILED_QUERIES.set(failed, status);
   return failed;
 }

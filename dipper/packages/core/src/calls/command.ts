@@ -4,9 +4,10 @@
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { hasRole, readsWarehouse, type Person, type Role } from "../access/access.ts";
-import { CommandError, type ErrorCode } from "../errors.ts";
+import { CommandError, type ErrorCode, type Explained } from "../errors.ts";
 import { describeErrors, describeKeys } from "../schema/describe.ts";
 import type { CallContext, McpProfile } from "./caller.ts";
+import { said } from "../failure-words.ts";
 
 /** Read commands are safe to replay. Write and external commands never replay. */
 type Effects = "read" | "write" | "external";
@@ -17,7 +18,15 @@ type Effects = "read" | "write" | "external";
  */
 export type Envelope =
   | { readonly ok: true; readonly result: unknown; readonly asOf?: string | null }
-  | { readonly ok: false; readonly error: { readonly code: ErrorCode; readonly message: string } };
+  | {
+      readonly ok: false;
+      readonly error: {
+        readonly code: ErrorCode;
+        readonly message: string;
+        /** The message in everyday words. forPerson picks one, so no surface sees this. */
+        readonly plain?: string;
+      };
+    };
 
 /** What a command's run function returns. */
 interface Outcome<T> {
@@ -133,13 +142,22 @@ export type Failure = Extract<Envelope, { ok: false }>;
 /** The result a command gave, or the refusal it answered with, thrown. */
 export function resultOf(envelope: Envelope): unknown {
   if (!envelope.ok) {
-    throw new CommandError(envelope.error.code, envelope.error.message);
+    const { code, message, plain } = envelope.error;
+    throw new CommandError(code, plain === undefined ? message : { message, plain });
   }
   return envelope.result;
 }
 
-export function failure(code: ErrorCode, message: string): Failure {
-  return { ok: false, error: { code, message } };
+export function failure(code: ErrorCode, why: string | Explained): Failure {
+  return {
+    ok: false,
+    error: typeof why === "string" ? { code, message: why } : { code, ...why },
+  };
+}
+
+/** The failure an expected error is, with its plain words where it has them. */
+function failureOf({ code, message, plain }: CommandError): Failure {
+  return failure(code, plain === undefined ? message : { message, plain });
 }
 
 /** What decides who may run a command. */
@@ -208,23 +226,15 @@ type Checks<I extends TSchema> = Pick<
 >;
 
 /** The role a command needs, and who else it lets in. */
-function whoRuns({
-  name,
-  role,
-  orAdmin,
-  orSupport,
-  orWarehouse,
-}: Pick<Gate, "role" | "orAdmin" | "orSupport" | "orWarehouse"> & {
-  readonly name: string;
-}): string {
+function whoRuns({ role, orAdmin, orSupport, orWarehouse }: Gate, warehouse: string): string {
   const others = [
     ...(orAdmin === true ? ["an admin"] : []),
     ...(orSupport === true ? ["Dipper's support account"] : []),
-    ...(orWarehouse === true ? ["the warehouse scope"] : []),
+    ...(orWarehouse === true ? [warehouse] : []),
   ];
   const last = others.pop();
   const listed = others.map((each) => `, ${each}`).join("");
-  return `${name} needs the ${role} role or higher${listed}${last === undefined ? "" : `, or ${last}`}.`;
+  return `the ${role} role or higher${listed}${last === undefined ? "" : `, or ${last}`}`;
 }
 
 /**
@@ -243,17 +253,25 @@ function checkCall<I extends TSchema>(
     );
   }
   if (!hasRoleFor(person, spec)) {
-    return failure("forbidden", whoRuns(spec));
+    return failure(
+      "forbidden",
+      said("roleTooLow", {
+        command: spec.name,
+        needs: whoRuns(spec, "the warehouse scope"),
+        needed: whoRuns(spec, "access to the original data"),
+      }),
+    );
   }
   if (!mayRun(person, spec)) {
     const who = spec.admin === true && !person.admin ? "admins only" : "Dipper's support account";
-    return failure("forbidden", `${spec.name} is for ${who}.`);
+    return failure("forbidden", said("notForThem", { command: spec.name, who }));
   }
   if (!Value.Check(spec.input, input)) {
     // The schema's own words can name a wrong key without naming the right one, so the keys follow.
     const keys = describeKeys(spec.input, input);
     const takes = keys === undefined ? "" : `. ${spec.name}'s input takes ${keys}.`;
-    return failure("invalid_input", `${describeErrors(spec.input, input)}${takes}`);
+    const problems = describeErrors(spec.input, input);
+    return failure("invalid_input", said("wrongInput", { problems, takes }));
   }
   return { ok: true, input };
 }
@@ -276,7 +294,7 @@ export async function checkedCall<I extends TSchema, T>(
     return await run(checked.input);
   } catch (error) {
     if (error instanceof CommandError) {
-      return failure(error.code, error.message);
+      return failureOf(error);
     }
     throw error;
   }

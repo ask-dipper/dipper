@@ -13,6 +13,7 @@ import {
 } from "./history-settings.ts";
 import { historyReload } from "./history-reload.ts";
 import type { Load } from "./runner.ts";
+import { said } from "../failure-words.ts";
 
 interface Extension extends HistorySetting {
   readonly load: Load;
@@ -38,7 +39,7 @@ async function extend(context: Context, edit: Extension): Promise<LoadHistory> {
     `Dagster couldn’t verify the new history start for ${source.label}`,
   );
   if (changed === undefined) {
-    throw new CommandError("not_set_up", "Loads aren’t set up here. Set DIPPER_DAGSTER_URL.");
+    throw new CommandError("not_set_up", said("noLoads"));
   }
   const { retainFrom } = edit;
   return {

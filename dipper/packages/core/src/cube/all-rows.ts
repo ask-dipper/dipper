@@ -7,6 +7,7 @@ import { load, loadQuery, type CubeConnection, type LoadRequest } from "./client
 import { appendTo, columnReader, firstColumnReader, type SqlPage } from "./column-page.ts";
 import { checkedPaging, PAGE_SIZE } from "./download.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "./schema.ts";
+import { said } from "../failure-words.ts";
 
 /** The longest reading a query's rows for SQL may take, each page's wait for its turn included. */
 export const SQL_READ_TIME_LIMIT_MS = 2 * 60_000;
@@ -46,10 +47,7 @@ export function checkSqlColumns(columns: QueryResult["columns"], page: SqlPage):
     received.size !== columns.length ||
     columns.some((column) => !Value.Equal(column, received.get(column.name)))
   ) {
-    throw new CommandError(
-      "upstream",
-      "Cube's columns changed while reading the rows for SQL. Try again.",
-    );
+    throw new CommandError("upstream", said("columnsChanged"));
   }
 }
 
@@ -141,11 +139,7 @@ async function* everyPage(
   } catch (error) {
     if (timeUp.aborted) {
       const seconds = String(SQL_READ_TIME_LIMIT_MS / 1000);
-      throw new CommandError(
-        "upstream",
-        `Reading the rows for the SQL took longer than ${seconds} seconds. Narrow the query, or group it more coarsely.`,
-        { cause: error },
-      );
+      throw new CommandError("upstream", said("sqlRowsTooSlow", { seconds }), { cause: error });
     }
     throw error;
   }

@@ -323,7 +323,7 @@ export {
   missingGranularity,
 } from "./dates/grain.ts";
 export { CommandError, invalidInput } from "./errors.ts";
-export type { ErrorCode } from "./errors.ts";
+export type { ErrorCode, Explained } from "./errors.ts";
 export { counted, listed } from "./listed.ts";
 export { NOTHING, SAME_AS, strict } from "./strict.ts";
 

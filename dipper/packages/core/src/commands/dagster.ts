@@ -9,9 +9,10 @@ import { DagsterAsset, DagsterJob, DagsterSensor, type DagsterReads } from "../d
 import { required } from "../errors.ts";
 import { NOTHING } from "../strict.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
+import { said } from "../failure-words.ts";
 
 function readsOf(context: Context): DagsterReads {
-  return required(context.dagster, "Dagster isn't set up here. Set DIPPER_DAGSTER_URL.");
+  return required(context.dagster, said("noDagster"));
 }
 
 const AS_DATA =

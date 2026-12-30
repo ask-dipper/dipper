@@ -4,13 +4,11 @@ import { dirname, resolve, sep } from "node:path";
 import { ifMissing, CommandError, required } from "../errors.ts";
 import type { Context } from "../command.ts";
 import type { SourceSetup } from "../config.ts";
+import { said } from "../failure-words.ts";
 
 /** The library and settings folder, or not_set_up where there are none. */
 export function sourcesOf(context: Context): SourceSetup {
-  return required(
-    context.sources,
-    "Sources aren't set up here. Set DIPPER_CONNECTORS_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR.",
-  );
+  return required(context.sources, said("noSources"));
 }
 
 /** Check the nearest existing ancestor before creating or modifying anything in the settings folder. */
