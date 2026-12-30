@@ -51,6 +51,34 @@ export function renamePersonal(ctx: Context, swap: (text: string) => string): Pe
   );
 }
 
+/**
+ * Keeps the skills of someone who left under another name, still shared as they were, and takes the
+ * person out of those shared with them. Each has a new version, so no open edit undoes it.
+ */
+export function retirePersonal(
+  ctx: Pick<Context, "libraryDir">,
+  person: string,
+  former: string,
+): void {
+  if (ctx.libraryDir === undefined) {
+    return;
+  }
+  changeLibrary(ctx, (db) => {
+    for (const row of personalSkills.all(db)) {
+      const { owner, audience } = row;
+      if (owner !== person && !audience.people.includes(person)) {
+        continue;
+      }
+      personalSkills.put(db, row.id, {
+        ...row,
+        owner: owner === person ? former : owner,
+        audience: { ...audience, people: audience.people.filter((each) => each !== person) },
+        version: row.version + 1,
+      });
+    }
+  });
+}
+
 export function personalMethods(ctx: Pick<Context, "person" | "libraryDir">): Skill[] {
   return personalSkills
     .list(ctx)

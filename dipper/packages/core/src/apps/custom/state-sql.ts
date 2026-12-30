@@ -30,6 +30,14 @@ const SET_PREF = `INSERT INTO custom_apps.preference (app_id, scope, person, pre
 const DELETE_PREF = `DELETE FROM custom_apps.preference
   WHERE app_id = $1 AND scope = $2 AND person = $3 AND pref_key = $4`;
 
+const FORGET_PREFS = `DELETE FROM custom_apps.preference
+  WHERE scope = 'live' AND lower(person) = $1`;
+
+/** The email keeps its case ahead of what the new name adds, so two cases of it never collide. */
+const RETIRE_DRAFT_PREFS = `UPDATE custom_apps.preference
+  SET person = person || substr($2::text, length($1::text) + 1)
+  WHERE scope = 'draft' AND lower(person) = $1`;
+
 const FIND_RECORDS = `SELECT ${RECORD_COLUMNS} FROM custom_apps.record
   WHERE app_id = $1 AND scope = $2 AND table_name = $3
     AND ($4::jsonb IS NULL OR data @> $4::jsonb)
@@ -138,6 +146,14 @@ async function updateSqlRecord(sql: Sql, input: UpdateRecordInput): Promise<Upda
   return exists.length > 0 ? { status: "conflict" } : { status: "not_found" };
 }
 
+const retireIn =
+  (sql: Sql): CustomAppStateStore["retirePerson"] =>
+  async (person, former) =>
+    sql.transaction(async (tx) => {
+      await tx.query(FORGET_PREFS, [person]);
+      await tx.query(RETIRE_DRAFT_PREFS, [person, former]);
+    });
+
 /** Custom app state store backed by the stack's Postgres database. */
 export function sqlCustomState(sql: Sql): CustomAppStateStore {
   return {
@@ -151,6 +167,7 @@ export function sqlCustomState(sql: Sql): CustomAppStateStore {
     deletePreference: async ({ appId, scope, person, key }) => {
       await sql.query(DELETE_PREF, [appId, scope, person, key]);
     },
+    retirePerson: retireIn(sql),
     findRecords: async ({ appId, scope, table, filter, limit }) =>
       rowsOf(
         CustomRecord,

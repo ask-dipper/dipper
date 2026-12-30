@@ -83,6 +83,11 @@ export interface CustomAppStateStore {
   readonly getPreference: (key: PrefKey) => Promise<unknown>;
   readonly setPreference: (key: PrefKey, value: unknown, at: string) => Promise<void>;
   readonly deletePreference: (key: PrefKey) => Promise<void>;
+  /**
+   * Deletes the preferences of someone who left, whatever case their email was in, and keeps those
+   * of drafts, which hold a notebook's results, under another name.
+   */
+  readonly retirePerson: (person: string, former: string) => Promise<void>;
   readonly findRecords: (query: RecordQuery) => Promise<CustomRecord[]>;
   readonly getRecord: (ref: RecordRef) => Promise<CustomRecord | undefined>;
   readonly insertRecord: (input: InsertRecordInput) => Promise<CustomRecord>;
@@ -172,6 +177,21 @@ function updateInMemory(
   };
   rowsFor(tables, input).set(input.id, next);
   return { status: "ok", record: cloneRecord(next) };
+}
+
+/** Drops the person's live preferences, and moves those of drafts to the other name. */
+function retireInMemory(prefs: Map<string, unknown>, person: string, former: string): void {
+  for (const [id, value] of [...prefs]) {
+    const [appId = "", scope, owner = "", ...key] = id.split("\0");
+    if (owner.toLowerCase() !== person) {
+      continue;
+    }
+    prefs.delete(id);
+    if (scope === "draft") {
+      const kept = `${owner}${former.slice(person.length)}`;
+      prefs.set(prefId({ appId, scope, person: kept, key: key.join("\0") }), value);
+    }
+  }
 }
 
 function deleteByPrefix(map: Map<string, unknown>, prefix: string): void {
@@ -289,6 +309,10 @@ export function memoryCustomState(): CustomAppStateStore {
     },
     deletePreference: async (key) => {
       prefs.delete(prefId(key));
+      return Promise.resolve();
+    },
+    retirePerson: async (person, former) => {
+      retireInMemory(prefs, person, former);
       return Promise.resolve();
     },
     findRecords: async ({ appId, scope, table, filter, limit }) =>

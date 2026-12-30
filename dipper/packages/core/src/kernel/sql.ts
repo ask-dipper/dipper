@@ -196,6 +196,16 @@ function sqlHistory(
   };
 }
 
+const RETIRE = `UPDATE run SET person = CASE WHEN person = $1 THEN $2 ELSE person END,
+    asked_by = CASE WHEN asked_by = $1 THEN $2 ELSE asked_by END
+  WHERE $1 IN (person, asked_by)`;
+
+const retireIn =
+  (sql: Sql): WorkStore["retirePerson"] =>
+  async (person, former) => {
+    await sql.query(RETIRE, [person, former]);
+  };
+
 const CLEAR_CONTAINING = `UPDATE run SET input = 'null', title = NULL, work = NULL, memo = NULL, result = NULL, question = NULL, error = NULL
   WHERE task = ANY($1)
     AND ($3::text IS NULL OR (person = $3 AND ended IS NOT NULL AND NOT ${PARENT_OPEN}))
@@ -251,6 +261,7 @@ export function sqlWork(sql: Sql): WorkStore {
         return made !== undefined;
       }),
     ...sqlHistory(sql, runs),
+    retirePerson: retireIn(sql),
     clear: async (origin) =>
       sql.transaction(async (tx) => {
         await tx.query(

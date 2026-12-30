@@ -107,11 +107,17 @@ export async function playMcpChoices(store: McpChoiceStore): Promise<unknown> {
   return { before, sam: [...(await store.list(SAM))], maya: [...(await store.list(MAYA))] };
 }
 
-/** One person picks twice, and another never does. */
+/** One person picks twice and another never does, then a third picks and is forgotten. */
 export async function playFluency(store: FluencyStore): Promise<unknown> {
   await store.set(SAM, "data");
   await store.set(SAM, "technical");
-  return { sam: await store.get(SAM), maya: await store.get(MAYA) };
+  await store.set("ana@acme.com", "plain");
+  await store.forgetPerson("ana@acme.com");
+  return {
+    sam: await store.get(SAM),
+    maya: await store.get(MAYA),
+    ana: await store.get("ana@acme.com"),
+  };
 }
 
 /** Three changes in other tools, one of them answered, then the words of the oldest cleared. */
@@ -206,6 +212,27 @@ export async function playCustomRecords(store: CustomAppStateStore): Promise<unk
     otherApp: await store.countRecords("ideas-2", "draft"),
   };
 }
+
+/** Sam leaves, with preferences saved in two cases of the address, one of them a draft's. */
+export async function playPreferences(store: CustomAppStateStore): Promise<unknown> {
+  const at = "2026-12-01T10:00:00.000Z";
+  const live = { appId: "ideas", scope: "live", person: "Sam@acme.com", key: "sort" } as const;
+  const draft = { ...live, scope: "draft" } as const;
+  const maya = { ...live, person: MAYA };
+  for (const key of [live, draft, maya, { ...draft, person: SAM }]) {
+    await store.setPreference(key, key.person, at);
+  }
+  await store.retirePerson(SAM, `${SAM} (former)`);
+  return Promise.all(
+    [
+      ...[live, draft, { ...draft, person: SAM }, maya],
+      ...[draft.person, SAM].map((person) => ({ ...draft, person: `${person} (former)` })),
+    ].map(async (key) => store.getPreference(key)),
+  );
+}
+
+/** What playPreferences answers. */
+export const PREFERENCE_ANSWERS = [null, null, null, MAYA, "Sam@acme.com", SAM];
 
 /** What playCustomRecords answers, besides the records themselves. */
 export const CUSTOM_RECORD_ANSWERS = {

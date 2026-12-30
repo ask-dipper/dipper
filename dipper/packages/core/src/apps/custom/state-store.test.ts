@@ -2,7 +2,12 @@
 import { describe, expect, it } from "bun:test";
 import type { Queries, Sql } from "../../db/sql.ts";
 import { sqlCustomState } from "./state-sql.ts";
-import { CUSTOM_RECORD_ANSWERS, playCustomRecords } from "../../test/store-scenarios.ts";
+import {
+  CUSTOM_RECORD_ANSWERS,
+  playCustomRecords,
+  playPreferences,
+  PREFERENCE_ANSWERS,
+} from "../../test/store-scenarios.ts";
 import { memoryCustomState } from "./state-store.ts";
 
 describe("memoryCustomState", () => {
@@ -111,4 +116,8 @@ describe("sqlCustomState", () => {
       "DELETE FROM custom_apps.record WHERE app_id = $1",
     ]);
   });
+});
+
+it("clears a person's preferences and keeps those of drafts under another name", async () => {
+  expect(await playPreferences(memoryCustomState())).toEqual(PREFERENCE_ANSWERS);
 });

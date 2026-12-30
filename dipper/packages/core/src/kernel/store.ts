@@ -76,6 +76,11 @@ export interface WorkStore {
     origins: readonly string[],
     field: string,
   ) => Promise<ReadonlyMap<string, number>>;
+  /**
+   * Keeps the runs of someone who left, and those they asked for, under another name. Their log
+   * stays as it is, since it is read only through its run.
+   */
+  readonly retirePerson: (person: string, former: string) => Promise<void>;
   /** Clears the words and data of what came from something a person deleted. */
   readonly clear: (origin: string) => Promise<void>;
   /**
@@ -209,6 +214,16 @@ const numberIn = (value: unknown, field: string): number | undefined => {
 
 type History = Pick<WorkStore, "from" | "newest" | "needing" | "list" | "total">;
 
+const retireIn =
+  (runs: Kept): WorkStore["retirePerson"] =>
+  async (person, former) => {
+    const nameOf = (name: string): string => (name === person ? former : name);
+    for (const run of [...runs.values()]) {
+      runs.set(run.id, { ...run, person: nameOf(run.person), askedBy: nameOf(run.askedBy) });
+    }
+    return Promise.resolve();
+  };
+
 function historyOf(runs: Kept, log: readonly Line[]): History {
   const from = (origin: string): Run[] =>
     structuredClone([...runs.values()].filter((run) => run.origin === origin));
@@ -330,6 +345,7 @@ export function memoryWork(): WorkStore {
       return Promise.resolve(made !== undefined);
     },
     ...historyOf(runs, log),
+    retirePerson: retireIn(runs),
     clear: async (origin) => {
       for (const run of await some((each) => each.origin === origin)) {
         runs.set(run.id, { ...run, ...BLANK });
