@@ -1,6 +1,8 @@
 // Routines in the stack's Postgres (tables/changes.ts).
+import Type from "typebox";
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
 import { sqlItemStore } from "../schedule/store.ts";
+import { SavedStanding } from "./checks/schema.ts";
 import { StoredRoutine } from "./schema.ts";
 import type { RoutineTable } from "./store.ts";
 
@@ -43,6 +45,10 @@ const LIST = `SELECT ${COLUMNS} FROM routine rt
   WHERE ($1::text IS NULL OR rt.owner = $1)
     AND ($2::text IS NULL OR rt.conversation = $2)
   ORDER BY rt.created_at, rt.id COLLATE "C"`;
+
+const STANDING = `SELECT standing FROM routine WHERE id = $1 AND standing IS NOT NULL`;
+const Standing = Type.Object({ standing: SavedStanding });
+const SET_STANDING = `UPDATE routine SET standing = $2::jsonb WHERE id = $1`;
 
 const REMOVE = `DELETE FROM routine WHERE id = $1`;
 
@@ -137,6 +143,11 @@ export function sqlRoutines(sql: Sql): RoutineTable {
       return rows.length > 0;
     },
     forgetCopied: async (before) => (await sql.query(FORGET_COPIED, [before])).rows.length,
+    standing: async (id) =>
+      rowsOf(Standing, (await sql.query(STANDING, [id])).rows).at(0)?.standing,
+    setStanding: async (id, standing) => {
+      await sql.query(SET_STANDING, [id, JSON.stringify(standing)]);
+    },
     ...sqlRoutineEdits(sql),
   };
 }
