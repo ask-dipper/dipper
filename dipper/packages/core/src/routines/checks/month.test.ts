@@ -14,7 +14,7 @@ import { clientRepoWith } from "../../test/client-repo.ts";
 import { fakeCube } from "../../test/fake-cube.ts";
 import { fakeRunner } from "../../test/routines.ts";
 import type { RoutineRunner } from "../runner.ts";
-import { alertRoutine } from "../scenario.ts";
+import { addCheckRun, alertRoutine } from "../scenario.ts";
 import type { RoutineRun, StoredRoutine } from "../schema.ts";
 import type { RoutineCheck } from "./schema.ts";
 
@@ -615,4 +615,23 @@ it("sends a message once when the database is away for a moment as its run is sa
   await server.onTimer("checks", { now });
   expect(failures).toBe(1);
   expect(sent).toEqual(["Alert: Low"]);
+});
+
+it("goes by the runs an alert already has when Dipper is updated", async () => {
+  const none = { row: null, asOf: null } as const;
+  const ago = (days: number) => new Date(START - days * 24 * HOUR).toISOString();
+  const earlier = async (...runs: Parameters<typeof addCheckRun>[2][]) => {
+    for (const run of runs) {
+      await addCheckRun(stores.work, "low", run);
+    }
+  };
+  const told = { ...none, at: ago(80), outcome: "true", error: null, sent: true } as const;
+  const failed = { ...none, outcome: "failed", error: "Cube is down.", sent: false } as const;
+  const { sent } = await play({
+    ...{ alert: HOURLY, hours: 6, orders: (hour) => (hour < 4 ? undefined : 3) },
+    meanwhile: async (hour) =>
+      // Its owner changed it on day 0, after a week of failures, so it starts that count again.
+      hour === 0 ? earlier(told, { ...failed, at: ago(9) }, { ...failed, at: ago(1) }) : undefined,
+  });
+  expect(sent).toEqual(["day 0 03h Alert not running: Low"]);
 });

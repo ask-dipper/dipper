@@ -10,7 +10,6 @@ import type { WorkStore } from "../../kernel/store.ts";
 import { runCheck, type Covered } from "./check.ts";
 import { isIntraday, readableCron, type Quiet } from "../../schedule/cron.ts";
 import {
-  answered,
   decide,
   recordedRun,
   type CheckMessageKind,
@@ -19,13 +18,10 @@ import {
   type ProblemMessageKind,
 } from "./decide.ts";
 import type { FailureSettings } from "../../client-config/file.ts";
-import { checkRuns } from "../history.ts";
 import { doesWork, type Checking, type StoredRoutine } from "../schema.ts";
 import type { RoutineStore } from "../store.ts";
-import type { CheckResult, CheckRun, Finding, RoutineCheck } from "./schema.ts";
-
-/** Enough of a check's runs to see a week of failures at one run an hour. */
-const HISTORY = 250;
+import type { CheckResult, CheckStanding, Finding, RoutineCheck } from "./schema.ts";
+import { afterRun, standingBefore } from "./standing.ts";
 
 /** A channel gets a reason or the check's shareable result. Personal values stay in run history. */
 export type AlertMessage = {
@@ -41,7 +37,7 @@ export type AlertMessage = {
 );
 
 export interface CheckParts {
-  readonly store: Pick<RoutineStore, "get" | "list" | "setState">;
+  readonly store: Pick<RoutineStore, "get" | "list" | "setState" | "standing" | "setStanding">;
   readonly work: WorkStore;
   /** The workspace's settings, read on every pass, so a change to them needs no restart. */
   readonly settings: () => Promise<{
@@ -60,6 +56,8 @@ export interface CheckParts {
 export type RunParts = CheckParts & {
   /** When the run started. */
   readonly at: Date;
+  /** The kernel's ID of the run, which it keeps when it is done again after a failed save. */
+  readonly run: string;
   /**
    * True when a person asked for this run (routine.run). It then checks data that hasn't changed,
    * and sends whenever the check is true, even if the owner was already told.
@@ -107,7 +105,11 @@ async function readsPersonal({ query }: RoutineCheck, context: Context): Promise
  * Sets the state of the routine the pass read, and says whether it did. One its owner changed
  * since then keeps their change, and one that is off stays as it is.
  */
-async function setState(parts: RunParts, routine: Checking, state: NewState): Promise<boolean> {
+async function setState(
+  parts: Pick<RunParts, "store" | "at">,
+  routine: Checking,
+  state: NewState,
+): Promise<boolean> {
   if (routine.state !== "active") {
     return false;
   }
@@ -122,10 +124,9 @@ export async function pause(
   parts: RunParts,
   routine: Checking,
   reason: string,
-  tell = true,
 ): Promise<CheckResult> {
   const state = { state: "paused", pausedReason: reason } as const;
-  if ((await setState(parts, routine, state)) && tell) {
+  if (await setState(parts, routine, state)) {
     await send(parts, { kind: "paused", alert: messageAlert(routine, state.state), reason });
   }
   return { run: null, stopped: reason, message: false };
@@ -174,17 +175,20 @@ interface Checked {
 }
 
 /** Whether the data the check reads is known to be no newer than at its last run. */
-function noNewData(coverage: Coverage, history: readonly CheckRun[]): boolean {
-  const last = answered(history)[0];
+function noNewData(coverage: Coverage, { asOf }: CheckStanding): boolean {
   // A coverage that couldn't be read skips nothing: the check's run says why.
-  return (
-    last !== undefined && last.asOf !== null && "asOf" in coverage && coverage.asOf === last.asOf
-  );
+  return asOf !== null && "asOf" in coverage && coverage.asOf === asOf;
 }
 
 /** Pauses one whose owner has left. Nobody is told. */
-export const pauseLeft = async (parts: RunParts, routine: Checking): Promise<CheckResult> =>
-  pause(parts, routine, "Its owner is no longer listed in access.yaml.", false);
+export async function pauseLeft(
+  parts: Pick<RunParts, "store" | "at">,
+  routine: Checking,
+): Promise<CheckResult> {
+  const stopped = "Its owner is no longer listed in access.yaml.";
+  await setState(parts, routine, { state: "paused", pausedReason: stopped });
+  return { run: null, stopped, message: false };
+}
 
 /** Runs a routine's check, and does what follows from it. The kernel keeps what it gives. */
 export async function runRoutineCheck(parts: RunParts, routine: Checking): Promise<CheckResult> {
@@ -194,9 +198,9 @@ export async function runRoutineCheck(parts: RunParts, routine: Checking): Promi
   if (context === undefined) {
     return pauseLeft(parts, routine);
   }
-  const history = await checkRuns(parts.work, routine.id, HISTORY);
+  const standing = await standingBefore(parts, routine);
   const coverage = await coverageFor(check, context);
-  if (parts.asked !== true && noNewData(coverage, history)) {
+  if (parts.asked !== true && noNewData(coverage, standing)) {
     const error = "No new data since the last run.";
     const skipped = { outcome: "skipped", row: null, asOf: null, error, sent: false } as const;
     return { run: { at: at.toISOString(), ...skipped }, stopped: null, message: false };
@@ -211,13 +215,16 @@ export async function runRoutineCheck(parts: RunParts, routine: Checking): Promi
   const cron = readableCron(routine.schedule ?? "");
   const situation = {
     options: check.options,
-    history,
+    standing,
     now: at,
     intraday: cron !== undefined && isIntraday(cron),
     failures: (await parts.settings()).failures,
   };
   const decision = decide(situation, outcome);
-  return conclude(parts, routine, context, parts.asked === true ? askedFor(decision) : decision);
+  return conclude(parts, routine, {
+    ...{ context, standing },
+    decision: parts.asked === true ? askedFor(decision) : decision,
+  });
 }
 
 /** What a person's own run sends: a true check, even one the owner was already told of. */
@@ -256,12 +263,21 @@ async function sendDecision(
 async function conclude(
   parts: RunParts,
   routine: Checking,
-  context: Context,
-  decision: Decision,
+  {
+    context,
+    standing: before,
+    decision,
+  }: {
+    readonly context: Context;
+    readonly standing: CheckStanding;
+    readonly decision: Decision;
+  },
 ): Promise<CheckResult> {
   const { state } = decision;
   const sent = await sendDecision(parts, routine, context, decision);
   const run = recordedRun(decision, parts.at, sent);
+  const after = afterRun(before, run);
+  await parts.store.setStanding(routine.id, { run: parts.run, before, after });
   // One that ends after sending stays active until its message has gone out.
   if (state !== undefined && (sent || state.state !== "completed")) {
     await setState(parts, routine, state);

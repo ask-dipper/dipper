@@ -91,14 +91,10 @@ export function checkRunView(
   };
 }
 
-/** The check's newest runs, newest first. */
-export async function checkRuns(
-  work: WorkStore,
-  routine: string,
-  limit: number,
-): Promise<CheckRun[]> {
-  const runs = await work.newest([originOf(routine)], limit + STARTING);
-  return runs.flatMap((run) => checkOf(run) ?? []).slice(0, limit);
+/** The check's runs, newest first. */
+export async function checkRuns(work: WorkStore, routine: string): Promise<CheckRun[]> {
+  const runs = await work.newest([originOf(routine)], ALL);
+  return runs.flatMap((run) => checkOf(run) ?? []);
 }
 
 /** The runs of the routine's check that are still going, newest first. */
