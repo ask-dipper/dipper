@@ -121,9 +121,9 @@ const RefreshEffect = Type.Object({
   title: Type.String(),
   layer: LineageLayer,
   consumerKind: Type.Optional(LineageConsumerKind),
-  change: Type.Enum(["less_often", "more_often", "mixed", "unknown"], {
+  change: Type.Enum(["less_often", "more_often", "older", "newer", "mixed", "unknown"], {
     description:
-      "mixed: one load's data would reach it at two ages, by two paths. unknown: a schedule it depends on isn't known.",
+      "older and newer: as often as now, but later or sooner after each load. mixed: one load's data would reach it at two ages, by two paths. unknown: a schedule it depends on isn't known.",
   }),
   reason: Type.String(),
   path: Type.Array(Type.String(), {

@@ -25,6 +25,8 @@ const LEVEL: Readonly<Record<RefreshFinding["level"], { word: string; tone: stri
 const CHANGE: Readonly<Record<RefreshEffect["change"], { word: string; tone: string }>> = {
   mixed: { word: "Two ages", tone: "bg-warning-bg text-warning" },
   less_often: { word: "Less often", tone: "bg-sunken text-fg-2" },
+  older: { word: "Older", tone: "bg-sunken text-fg-2" },
+  newer: { word: "Newer", tone: "bg-good-bg text-good" },
   more_often: { word: "More often", tone: "bg-good-bg text-good" },
   unknown: { word: "Not known", tone: "bg-sunken text-fg-2" },
 };

@@ -10,13 +10,14 @@ import { clockOf } from "../loads/preset.ts";
 import { isAudit, startsLoad, type Load, type LoadSchedule } from "../loads/runner.ts";
 import { nextRun, readableCron } from "../schedule/cron.ts";
 import { DAY_MS, formatter, MINUTE_MS, wall } from "../schedule/local-time.ts";
-import type { Pace } from "./refresh-pace.ts";
+import { dueOnce, MOST_STARTS, type DueTimes, type Pace } from "./refresh-age.ts";
 import type { RefreshLoad } from "./refresh-schema.ts";
 
 const DAY = DAY_MS / MINUTE_MS;
 /** Far enough for two monthly starts, or a week of a start every five minutes. */
 const AHEAD_MS = 63 * DAY_MS;
-const MOST_STARTS = 2100;
+/** A clock change can move a daily start across midnight, so a year of dates is looked at. */
+const YEAR_STARTS = 370;
 
 /** The load's regular refresh, as a rule sees it. */
 export interface Regular {
@@ -28,6 +29,8 @@ export interface Regular {
   readonly pace: Pace;
   /** Whether it starts at most once on any date. Undefined where that can't be told. */
   readonly daily: boolean | undefined;
+  /** Whether only a clock change gives one of its dates two starts, or none. */
+  readonly drifts: boolean;
 }
 
 /** A clock change moves a daily start by an hour, which is no change in how often it runs. */
@@ -63,12 +66,11 @@ function cronStarts({ cron, zone }: CalendarTiming, now: Date): string[] {
   return starts;
 }
 
-function startsOf(schedule: LoadSchedule, now: Date): string[] {
+function startsOf(schedule: LoadSchedule, now: Date, count = MOST_STARTS): string[] {
   const clock = clockOf(schedule);
   const timing = { ...clock, cron: clock.cron.replace(/^\*\//u, "0-59/") };
   try {
-    const found = possibleStarts(timing, now, MOST_STARTS);
-    return found.filter((at) => Date.parse(at) < now.getTime() + AHEAD_MS);
+    return possibleStarts(timing, now, count);
   } catch (error) {
     if (error instanceof CommandError) {
       return cronStarts(timing, now);
@@ -76,6 +78,10 @@ function startsOf(schedule: LoadSchedule, now: Date): string[] {
     throw error;
   }
 }
+
+/** How many dates have more than one of the starts. */
+const repeats = (starts: readonly string[], timezone: string): number =>
+  starts.length - new Set(starts.map((at) => dateIn(at, timezone))).size;
 
 export function regularOf(
   load: Load,
@@ -85,15 +91,27 @@ export function regularOf(
   const schedule =
     schedules.find(({ role }) => role === "refresh") ?? schedules.find((each) => !isAudit(each));
   if (schedule === undefined) {
-    return { load, schedule, on: false, starts: [], pace: undefined, daily: undefined };
+    return {
+      load,
+      schedule,
+      on: false,
+      starts: [],
+      pace: undefined,
+      daily: undefined,
+      drifts: false,
+    };
   }
   const on = startsLoad(schedule, schedules);
   if (clockOf(schedule).value.after !== undefined) {
     // It runs once a day, when the loads it follows are in.
-    return { load, schedule, on, starts: [], pace: DAY, daily: true };
+    return { load, schedule, on, starts: [], pace: DAY, daily: true, drifts: false };
   }
-  const starts = startsOf(schedule, now());
-  const dates = new Set(starts.map((at) => dateIn(at, timezone)));
+  const starts = startsOf(schedule, now()).filter(
+    (at) => Date.parse(at) < now().getTime() + AHEAD_MS,
+  );
+  const often = starts.length * DAY_MS > 1.1 * AHEAD_MS;
+  const year = often ? starts : startsOf(schedule, now(), YEAR_STARTS);
+  const twice = repeats(year, timezone);
   return {
     load,
     schedule,
@@ -102,7 +120,8 @@ export function regularOf(
     pace: on
       ? longestGap(starts, schedule.calendar?.value.zone ?? clockOf(schedule).zone)
       : undefined,
-    daily: starts.length === 0 ? undefined : dates.size === starts.length,
+    daily: starts.length === 0 ? undefined : twice === 0,
+    drifts: twice > 0 && twice <= 2,
   };
 }
 
@@ -140,11 +159,17 @@ export function refreshLoadOf(regular: Regular, now: Date): RefreshLoad {
   };
 }
 
-/** When a rule is next met, and how long it can go between times. */
-export interface Due {
+/** When a rule is met, and how long it can go between times. */
+export interface Due extends DueTimes {
+  /** The next few times, as people see them. */
   readonly next: readonly string[];
-  readonly pace: Pace;
 }
+
+const timesOf = (starts: readonly string[], pace: Pace, followed: boolean): Due => ({
+  next: starts.slice(0, 3),
+  pace,
+  at: starts.map((at) => (followed ? dueOnce(Date.parse(at)) : Date.parse(at))),
+});
 
 /** The dates every load starts on, each with its last load's start. */
 function sharedStarts(loads: readonly Regular[], timezone: string): string[] {
@@ -161,17 +186,17 @@ function sharedStarts(loads: readonly Regular[], timezone: string): string[] {
 export function dueAfter(loads: readonly Regular[], timezone: string): Due {
   const [only] = loads;
   if (loads.length === 1 && only !== undefined) {
-    return { next: only.starts.slice(0, 3), pace: only.pace };
+    return { ...timesOf(only.starts, only.pace, true), follows: only.load.name };
   }
   if (loads.some(({ starts }) => starts.length === 0)) {
     // One that follows other loads has no times, but runs once a day all the same.
     const known = loads.every(({ daily }) => daily === true);
-    return { next: [], pace: known ? DAY : undefined };
+    return timesOf([], known ? DAY : undefined, true);
   }
   const shared = sharedStarts(loads, timezone);
   // Where one load runs later on some days, dates still come a day apart.
   const days = shared.map((at) => `${dateIn(at, timezone)}T00:00:00.000Z`);
-  return { next: shared.slice(0, 3), pace: longestGap(days, "UTC") };
+  return timesOf(shared, longestGap(days, "UTC"), true);
 }
 
 export function dueAt(
@@ -181,11 +206,11 @@ export function dueAt(
 ): Due {
   const cron = `${String(Number(at.slice(3)))} ${String(Number(at.slice(0, 2)))} * * *`;
   // The regular clock, not a custom window, so a time the clocks skip falls right after.
-  const starts = possibleStarts({ cron, zone: timezone, value: {} }, now(), 28);
+  const starts = possibleStarts({ cron, zone: timezone, value: {} }, now(), AHEAD_MS / DAY_MS);
   const wanted = starts.filter((start) => {
     const day = new Date(`${dateIn(start, timezone)}T00:00:00.000Z`).getUTCDay();
     return weekdays?.includes(day === 0 ? 7 : day) ?? true;
   });
   const days = wanted.map((start) => `${dateIn(start, timezone)}T00:00:00.000Z`);
-  return { next: wanted.slice(0, 3), pace: longestGap(days, "UTC") };
+  return timesOf(wanted, longestGap(days, "UTC"), false);
 }

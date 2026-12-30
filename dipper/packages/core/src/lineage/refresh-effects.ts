@@ -9,7 +9,7 @@ import type {
   RefreshPreview,
   RefreshRule,
 } from "./refresh-schema.ts";
-import { named, paceWords } from "./refresh-words.ts";
+import { ageWords, named, paceWords } from "./refresh-words.ts";
 import type { LineageGraph, LineageNode } from "./schema.ts";
 
 export interface Compared {
@@ -27,11 +27,13 @@ interface Change {
   readonly after: Reach;
 }
 
-const NONE: Reach = { fastest: undefined, slowest: undefined };
+const NONE: Reach = { fastest: undefined, slowest: undefined, age: undefined, mixed: false };
 const same = (one: Reach, other: Reach): boolean =>
-  one.fastest === other.fastest && one.slowest === other.slowest;
+  one.fastest === other.fastest &&
+  one.slowest === other.slowest &&
+  one.age === other.age &&
+  one.mixed === other.mixed;
 const isUnknown = ({ slowest }: Reach): boolean => slowest === undefined;
-const isMixed = ({ fastest, slowest }: Reach): boolean => fastest !== slowest;
 
 /** After a model whose rule changes, a load at unknown times changes too, by an unknown amount. */
 const changesIn = (
@@ -48,42 +50,64 @@ const changesIn = (
     return kept || !after.has(load) ? [] : [change];
   });
 
-const slower = ({ before, after }: Change): boolean => (after.slowest ?? 0) > (before.slowest ?? 0);
+/** Whether something waits longer than before. Data that comes no later may still come less often. */
+const grew = (before: Reach, after: Reach, part: "fastest" | "slowest" | "age"): boolean =>
+  (after[part] ?? 0) > (before[part] ?? 0);
+const isSlower = ({ before, after }: Change): boolean =>
+  grew(before, after, "slowest") || grew(before, after, "fastest");
+const isFaster = ({ before, after }: Change): boolean =>
+  grew(after, before, "slowest") || grew(after, before, "fastest");
+const isOlder = ({ before, after }: Change): boolean => grew(before, after, "age");
 
 function changeOf(changes: readonly Change[]): RefreshEffect["change"] {
   const known = changes.filter(({ before, after }) => !isUnknown(before) && !isUnknown(after));
-  if (known.some(({ before, after }) => isMixed(after) && !isMixed(before))) {
+  if (known.some(({ before, after }) => after.mixed && !before.mixed)) {
     return "mixed";
   }
   if (known.length === 0) {
     return "unknown";
   }
-  return known.some((change) => slower(change)) ? "less_often" : "more_often";
+  if (known.some((change) => isSlower(change))) {
+    return "less_often";
+  }
+  if (known.some((change) => isOlder(change))) {
+    return "older";
+  }
+  return known.some((change) => isFaster(change)) ? "more_often" : "newer";
 }
 
-const reachWords = (reach: Reach): string =>
-  isMixed(reach)
-    ? `${paceWords(reach.fastest)} by one path, ${paceWords(reach.slowest)} by another`
-    : paceWords(reach.slowest);
+function reachWords({ fastest, slowest, age, mixed }: Reach): string {
+  const pace =
+    fastest === slowest
+      ? paceWords(slowest)
+      : `${paceWords(fastest)} by one path, ${paceWords(slowest)} by another`;
+  const waits = age !== undefined && slowest !== undefined && age > slowest;
+  return `${pace}${waits ? `, ${ageWords(age)}` : ""}${mixed && fastest === slowest ? ", at two ages" : ""}`;
+}
+
+const ARRIVES: Readonly<Record<"less_often" | "older" | "more_often" | "newer", string>> = {
+  less_often: "less often",
+  older: "as often, but later",
+  more_often: "more often",
+  newer: "as often, but sooner",
+};
 
 function reasonOf(
   change: RefreshEffect["change"],
   { model }: Compared,
-  own: boolean,
-  loads: readonly string[],
+  { own, mixed, loads }: { own: boolean; mixed: boolean; loads: readonly string[] },
 ): string {
   const through = own ? "" : ` through ${model.title}`;
   const what = named(loads);
-  switch (change) {
-    case "mixed":
-      return `Reads ${what} both${through} and by a faster path, so one view can show two ages of the same data. Totals may not agree until ${model.title} is built again.`;
-    case "less_often":
-      return `Gets new data from ${what} less often${through}.`;
-    case "more_often":
-      return `Gets new data from ${what} more often${through}.`;
-    case "unknown":
-      return `Reads ${what}${through}, and how often it would be refreshed isn't known.`;
+  if (change === "mixed") {
+    return `Reads ${what} both${through} and by another path, so one view can show two ages of the same data. Totals may not agree until every table it reads is built again.`;
   }
+  if (change === "unknown") {
+    return what === ""
+      ? `Reads ${own ? "loads" : model.title}, and which loads feed ${own ? "it" : "that"} isn't known, so what would change isn't either.`
+      : `Reads ${what}${through}, and how often it would be refreshed isn't known.`;
+  }
+  return `Gets new data from ${what} ${ARRIVES[change]}${through}.${mixed ? " It still reads two ages of the same data." : ""}`;
 }
 
 /** The loads one change is about, by title. */
@@ -94,7 +118,7 @@ const spoken = (
 ): string[] =>
   changes
     .filter(({ after }) =>
-      change === "mixed" ? isMixed(after) : isUnknown(after) === (change === "unknown"),
+      change === "mixed" ? after.mixed : isUnknown(after) === (change === "unknown"),
     )
     .map(({ load }) => titles.get(load) ?? load);
 
@@ -107,36 +131,53 @@ export interface Effects {
 
 const SHOWN: ReadonlySet<string> = new Set(["intermediate", "model", "cube", "consumer"]);
 
+function effectOn(
+  { id, title, layer, consumerKind }: LineageNode,
+  compared: Compared,
+  { changes, path }: { readonly changes: readonly Change[]; readonly path: string[] },
+): RefreshEffect {
+  const { model, titles } = compared;
+  const change = changeOf(changes);
+  return {
+    node: id,
+    title,
+    layer,
+    ...(consumerKind === undefined ? {} : { consumerKind }),
+    change,
+    reason: reasonOf(change, compared, {
+      own: id === model.id,
+      mixed: changes.some((each) => each.after.mixed),
+      loads: spoken(change, changes, titles),
+    }),
+    path,
+    loads: changes.map((each) => ({
+      load: each.load,
+      title: titles.get(each.load) ?? each.load,
+      before: reachWords(each.before),
+      after: reachWords(each.after),
+    })),
+  };
+}
+
 export function effectsOf(compared: Compared): Effects {
-  const { graph, model, titles, before, after } = compared;
+  const { graph, model, before, after } = compared;
   const [was, would] = [reachesOf(graph, before), reachesOf(graph, after)];
   const loads = loadsBehind(graph, model.id);
   const paths = pathsFrom(graph.edges, model.id);
   const titleOf = new Map(graph.nodes.map(({ id, title }) => [id, title]));
   const effects: RefreshEffect[] = [];
   const unchanged: RefreshPreview["unchanged"] = [];
+  const isChanged =
+    JSON.stringify(before.rules.get(model.id)) !== JSON.stringify(after.rules.get(model.id));
   for (const node of graph.nodes) {
-    const { id, title, layer, consumerKind } = node;
+    const { id, title, layer } = node;
     const path = paths.get(id);
-    const held = path !== undefined && before.rules.get(model.id) !== after.rules.get(model.id);
+    const held = path !== undefined && isChanged;
     const changes = changesIn(loads, { before: was(id), after: would(id), held });
-    if (path !== undefined && changes.length > 0) {
-      const change = changeOf(changes);
-      effects.push({
-        node: id,
-        title,
-        layer,
-        ...(consumerKind === undefined ? {} : { consumerKind }),
-        change,
-        reason: reasonOf(change, compared, id === model.id, spoken(change, changes, titles)),
-        path: path.map((each) => titleOf.get(each) ?? each),
-        loads: changes.map((each) => ({
-          load: each.load,
-          title: titles.get(each.load) ?? each.load,
-          before: reachWords(each.before),
-          after: reachWords(each.after),
-        })),
-      });
+    // With no load known to feed the model, nobody can say what a rule does to what reads it.
+    if (path !== undefined && (changes.length > 0 || (held && loads.length === 0))) {
+      const shown = path.map((each) => titleOf.get(each) ?? each);
+      effects.push(effectOn(node, compared, { changes, path: shown }));
     } else if (SHOWN.has(layer) && id !== model.id && loads.some((load) => would(id).has(load))) {
       unchanged.push({ node: id, title, layer, reason: keptWords(path !== undefined, model) });
     }
@@ -167,22 +208,22 @@ export function ageConflicts(
   const touched = new Set([model.id, ...effects.map(({ node }) => node)]);
   return graph.nodes.flatMap(({ id, name, title }) => {
     const limit = touched.has(id) ? stated.get(name)?.maxAgeHours : undefined;
-    const waits = [...reaches(id).values()].map(({ slowest }) => slowest);
-    const worst = Math.max(...waits.map((pace) => pace ?? 0));
-    return limit === undefined || worst < limit * 60
+    const ages = [...reaches(id).values()].map(({ age }) => age ?? 0);
+    const oldest = Math.max(0, ...ages);
+    return limit === undefined || oldest < limit * 60
       ? []
       : [
           {
             level: "conflict" as const,
             code: "older_than_stated",
             node: id,
-            text: `${title}'s data may be at most ${String(limit)} hours old, and it would reach it ${paceWords(worst)}.`,
+            text: `${title}'s data may be at most ${String(limit)} hours old, and it would get ${ageWords(oldest)}.`,
           },
         ];
   });
 }
 
-/** A routine that runs more often than its data changes reads the same numbers again. */
+/** A routine that runs more often than any of its data changes reads the same numbers again. */
 export function routineFindings(
   { graph }: Compared,
   { effects, reaches }: Effects,
@@ -192,8 +233,8 @@ export function routineFindings(
     if (runsEvery === undefined || !touched.has(id)) {
       return [];
     }
-    const worst = Math.max(...[...reaches(id).values()].map(({ slowest }) => slowest ?? 0));
-    return runsEvery >= worst
+    const paces = [...reaches(id).values()].map(({ fastest }) => fastest ?? 0);
+    return paces.length === 0 || runsEvery >= Math.min(...paces)
       ? []
       : [
           {
@@ -201,6 +242,48 @@ export function routineFindings(
             code: "runs_more_often",
             node: id,
             text: `${title} runs ${paceWords(runsEvery)} and would often read the same numbers again. That doesn't show it needs newer data: ask its owner.`,
+          },
+        ];
+  });
+}
+
+const DAY = 24 * 60;
+
+/** An incremental model reads only recent rows, so data that reaches it late can be left out. */
+export function incrementalFindings(
+  { graph, model }: Compared,
+  {
+    kinds,
+    rules,
+  }: {
+    readonly kinds: ReadonlyMap<string, string>;
+    readonly rules: ReadonlyMap<string, RefreshRule>;
+  },
+  { effects, reaches }: Effects,
+): RefreshFinding[] {
+  const later = new Set(
+    effects.flatMap(({ node, change }) =>
+      node === model.id || change === "more_often" || change === "newer" ? [] : [node],
+    ),
+  );
+  return graph.nodes.flatMap(({ id, name, title }) => {
+    const kind = later.has(id) ? kinds.get(id) : undefined;
+    if (kind !== "incremental" && kind !== "microbatch") {
+      return [];
+    }
+    const ages = [...reaches(id).values()].map(({ age }) => age);
+    const oldest = ages.some((age) => age === undefined)
+      ? Infinity
+      : Math.max(0, ...ages.map((age) => age ?? 0));
+    const reread = kind === "incremental" ? rules.get(name)?.rereadDays : undefined;
+    return (reread ?? 0) * DAY > oldest
+      ? []
+      : [
+          {
+            level: "warning" as const,
+            code: "incremental_after",
+            node: id,
+            text: `${title} is incremental and would get rows from ${model.title} later than now. If its SQL reads only recent days, rows that arrive after that are left out. Check how far back it reads first.`,
           },
         ];
   });

@@ -10,7 +10,7 @@ import pytest
 from analytics_client_config.model_refresh import AtTime, model_refresh
 from analytics_client_config.reader import Reader
 
-from analytics_transformations.refresh_rules import Arrival, due_at, verdict
+from analytics_transformations.refresh_rules import Arrival, Now, due_at, verdict
 
 NEW_YORK = ZoneInfo("America/New_York")
 
@@ -48,8 +48,7 @@ def test_a_published_example_is_what_a_build_decides(case: Case) -> None:
 
     found = verdict(
         rule,
-        ZoneInfo(case["zone"]),
-        datetime.fromisoformat(case["now"]),
+        Now(datetime.fromisoformat(case["now"]), ZoneInfo(case["zone"])),
         [
             Arrival(
                 each["load"],

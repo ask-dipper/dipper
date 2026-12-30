@@ -95,7 +95,12 @@ describe("lineage.refresh.preview", () => {
     });
     expect(found.effects.at(-1)?.path.slice(0, 2)).toEqual(["fct_attribution", "fct_combined"]);
     expect(found.effects[0]?.loads).toEqual([
-      { load: "orders_load", title: "Orders", before: "every 15 minutes", after: "daily" },
+      {
+        load: "orders_load",
+        title: "Orders",
+        before: "every 15 minutes",
+        after: "daily, up to 25 hours old",
+      },
     ]);
     const unchanged = found.unchanged.map(({ node }) => node);
     for (const node of ["model:fct_sales", "cube:sales", "consumer:app:sales-only"]) {
@@ -135,13 +140,13 @@ describe("lineage.refresh.preview", () => {
         load: "stock_load",
         title: "Live stock",
         before: "every 15 minutes",
-        after: "every 3 days or less",
+        after: "every 3 days or less, up to 73 hours old",
       },
       {
         load: "suppliers_load",
         title: "Supplier file",
         before: "daily",
-        after: "every 3 days or less",
+        after: "every 3 days or less, up to 74 hours old",
       },
     ]);
   });
@@ -261,7 +266,7 @@ describe("lineage.refresh.preview", () => {
         level: "conflict",
         code: "older_than_stated",
         node: "model:fct_channel_summary",
-        text: "fct_channel_summary's data may be at most 6 hours old, and it would reach it daily.",
+        text: "fct_channel_summary's data may be at most 6 hours old, and it would get up to 25 hours old.",
       },
     ]);
   });
@@ -369,6 +374,125 @@ describe("lineage.refresh.preview", () => {
   });
 });
 
+describe("how old data gets", () => {
+  const SUPPLIED = {
+    "transform/models/marts/fct_supplied.sql":
+      "{{ config(materialized='table') }}\nselect * from {{ source('raw', 'suppliers') }}",
+    "transform/models/marts/fct_supplied_too.sql":
+      "{{ config(materialized='table') }}\nselect * from {{ ref('fct_supplied') }} cross join {{ source('raw', 'suppliers') }}",
+  };
+  const supplied = async () =>
+    refreshContext(fake, await writeRefreshRepo(await tempFolder(), SUPPLIED));
+
+  it("counts from when the load runs: an hour before it is nearly two days", async () => {
+    const context = await supplied();
+    const early = await preview("fct_supplied", { at: "05:00", maxAgeHours: 30 }, context);
+    expect(codes(early)).toEqual(["too_old"]);
+    expect(early.findings[0]?.text).toContain("up to 47 hours old");
+    expect((await preview("fct_supplied", { at: "07:00", maxAgeHours: 30 }, context)).ok).toBe(
+      true,
+    );
+  });
+
+  it("finds two ages between tables that are both daily", async () => {
+    const found = await preview("fct_supplied", { at: "05:00" }, await supplied());
+    expect(changes(found)).toMatchObject({
+      "model:fct_supplied": "older",
+      "model:fct_supplied_too": "mixed",
+    });
+    expect(found.unchanged.map(({ node }) => node)).toEqual(["model:fct_plan"]);
+
+    const dir = await withClient("    fct_sales: { at: '18:00' }\n");
+    const rule = { after: ["touchpoints_load"] };
+    const both = await preview("fct_attribution", rule, refreshContext(fake, dir));
+    expect(changes(both)["model:fct_combined"]).toBe("less_often");
+    expect(both.effects.find(({ node }) => node === "model:fct_combined")?.reason).toContain(
+      "still reads two ages",
+    );
+  });
+
+  it("warns of an incremental model further down, unless it reads far enough back", async () => {
+    const files = {
+      "transform/models/marts/fct_down.sql":
+        "{{ config(pre_hook=my_hook(), materialized='incremental') }}\nselect * from {{ ref('fct_attribution') }}",
+    };
+    const weekly: RefreshRule = { at: "06:00", weekdays: [1] };
+    const found = await preview(
+      "fct_attribution",
+      weekly,
+      refreshContext(fake, await writeRefreshRepo(await tempFolder(), files)),
+    );
+    expect(found.findings.find(({ code }) => code === "incremental_after")).toMatchObject({
+      level: "warning",
+      node: "model:fct_down",
+    });
+    const rule = "    fct_down: { after: [orders_load], reread_days: 30 }\n";
+    const client = CLIENT.replace("sources:", `  model_refresh:\n${rule}sources:`);
+    const dir = await writeRefreshRepo(await tempFolder(), { ...files, "client.yaml": client });
+    const safe = await preview("fct_attribution", weekly, refreshContext(fake, dir));
+    expect(codes(safe, "warning")).not.toContain("incremental_after");
+  });
+
+  it("never takes an incremental model for a table", async () => {
+    const report = reportWith({ models: [built("model.acme.fct_sales", { kind: "incremental" })] });
+    const context = refreshContext(fake, repoDir, {
+      builds: { runs: [buildRun("a", { report })], truncated: false },
+    });
+    expect(codes(await preview("fct_sales", { at: "06:00" }, context))).toEqual(["reread_unknown"]);
+
+    const dir = await writeRefreshRepo(await tempFolder(), {
+      "transform/models/marts/schema.yml":
+        "models:\n  - name: fct_unsaid\n    config: { materialized: incremental }\n",
+    });
+    expect(codes(await preview("fct_unsaid", { at: "06:00" }, refreshContext(fake, dir)))).toEqual([
+      "reread_unknown",
+    ]);
+  });
+
+  it("says nothing of what changes is known while Dagster is away, not that nothing changes", async () => {
+    const { loads: _, dagster: __, ...away } = refreshContext(fake, repoDir);
+    const found = await preview("fct_attribution", { at: "06:00", weekdays: [1] }, away);
+
+    expect(codes(found, "gap")).toEqual(["loads_unknown", "others_unseen"]);
+    expect(changes(found)).toMatchObject({
+      "model:fct_combined": "unknown",
+      "consumer:app:board": "unknown",
+    });
+  });
+
+  it("warns of a repeated alert only when none of its data is newer", async () => {
+    const dir = await withClient("    fct_attribution: { after: [touchpoints_load] }\n");
+    const routines = withRuns(memoryRoutines(), memoryWork());
+    const alert = alertRoutine("credit-check", "omar@acme.com", "2026-11-01T00:00:00.000Z");
+    await routines.create({
+      ...{ ...alert, schedule: "0 * * * *" },
+      check: { ...alert.check, sql: "select 1", query: { measures: ["attribution.count"] } },
+    });
+    const found = await preview("fct_attribution", {}, { ...refreshContext(fake, dir), routines });
+    expect(changes(found)["consumer:routine:credit-check"]).toBe("more_often");
+    expect(codes(found, "warning")).toEqual([]);
+  });
+
+  it.each(["2026-08-18", "2026-10-18", "2027-02-18"])(
+    "judges a load near midnight the same way in any season: %s",
+    async (day) => {
+      const suppliers = loadOf("suppliers_load", "Supplier file", [
+        ...SUPPLIERS.schedules.map((each) => ({ ...each, cron: "30 4 * * *", timeZone: "UTC" })),
+      ]);
+      const stock = loadOf("stock_load", "Live stock", [
+        ...SUPPLIERS.schedules.map((each) => ({ ...each, cron: "0 21 * * *" })),
+      ]);
+      const context = {
+        ...refreshContext(fake, repoDir, { loads: [ORDERS, stock, suppliers, BUILD] }),
+        now: () => new Date(`${day}T15:00:00.000Z`),
+      };
+      const found = await preview("fct_plan", { after: ["stock_load", "suppliers_load"] }, context);
+      expect(codes(found)).toEqual(["ambiguous_date"]);
+      expect(found.findings[0]?.text).toContain("clocks change");
+    },
+  );
+});
+
 describe("lineage.refresh.get", () => {
   it("gives the rule now and the loads one could follow", async () => {
     const dir = await withClient(
@@ -404,9 +528,16 @@ describe("lineage.refresh.get", () => {
     });
 
     const wrong = refreshContext(fake, await withClient("    fct_sales: { every: 5 }\n"));
-    expect(await refusal("lineage.refresh.get", { model: "fct_sales" }, wrong)).toContain(
-      "dbt.model_refresh.fct_sales",
-    );
     expect(await runCommand("lineage.get", {}, wrong)).toMatchObject({ ok: true });
   });
+
+  it.each(["{ every: 5 }", "{ at: 10:30 }", "{ maxAgeHours: 30 }", "{}"])(
+    "refuses what Dipper Connectors would: %s",
+    async (entry) => {
+      const wrong = refreshContext(fake, await withClient(`    fct_sales: ${entry}\n`));
+      expect(await refusal("lineage.refresh.get", { model: "fct_sales" }, wrong)).toContain(
+        "dbt.model_refresh.fct_sales",
+      );
+    },
+  );
 });

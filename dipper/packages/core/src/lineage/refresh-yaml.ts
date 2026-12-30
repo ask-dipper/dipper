@@ -1,6 +1,7 @@
 // Each model's refresh rule as client.yaml holds it, under dbt.model_refresh, in the shape Dipper
 // Connectors publishes as client_yaml.model_refresh (concept/data-stack.md#refresh-rules).
 import { Value } from "typebox/value";
+import { parseDocument } from "yaml";
 import { CommandError } from "../errors.ts";
 import { isRecord } from "../json.ts";
 import { CLIENT_YAML } from "../loads/client-yaml.ts";
@@ -39,11 +40,13 @@ export function ruleProblem(rule: RefreshRule): string | undefined {
 }
 
 function ruleOf(model: string, entry: unknown): RefreshRule {
-  const rule = isRecord(entry)
-    ? Object.fromEntries(
-        Object.entries(entry).map(([name, value]) => [FIELDS.get(name) ?? name, value]),
-      )
-    : undefined;
+  const names = isRecord(entry) ? Object.keys(entry) : [];
+  const rule =
+    isRecord(entry) && names.length > 0 && names.every((name) => FIELDS.has(name))
+      ? Object.fromEntries(
+          Object.entries(entry).map(([name, value]) => [FIELDS.get(name) ?? name, value]),
+        )
+      : undefined;
   if (!Value.Check(RefreshRule, rule) || ruleProblem(rule) !== undefined) {
     throw new CommandError(
       "invalid_file",
@@ -55,7 +58,8 @@ function ruleOf(model: string, entry: unknown): RefreshRule {
 
 /** Every rule client.yaml gives, by model. A model without one is Automatic. */
 export function rulesIn(yaml: string | undefined): ReadonlyMap<string, RefreshRule> {
-  const blocks = clientBlocks(yaml);
+  // Dipper Connectors reads YAML 1.1, where an unquoted 10:30 is a number and not a time.
+  const blocks = clientBlocks(yaml === undefined ? yaml : parseDocument(yaml, { version: "1.1" }));
   return new Map(
     blocks
       .namesUnder(RULES)

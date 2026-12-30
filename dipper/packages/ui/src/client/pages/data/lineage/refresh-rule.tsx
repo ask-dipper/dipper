@@ -1,7 +1,7 @@
 // Under a picked model in Lineage's Refresh view: what makes it due for a build, and a preview of
 // another rule. A load's own schedule is set on Data health, never here.
 import { pathOf, type LineageNode, type RefreshChoices } from "@dipper/core/browser";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
 import type { Api } from "../../../api.ts";
 import { StatusChip } from "../../../components/status-chip.tsx";
@@ -54,9 +54,15 @@ function Trial({
 }: RuleProps & { readonly choices: RefreshChoices; readonly close: () => void }): ReactNode {
   const { form, change, ask, preview, reset } = useTrial(rule, choices);
   const missing = missingIn(form);
+  const formRef = useRef<HTMLFormElement>(null);
+  // The button that opened the form is gone, so the keyboard goes on from its first choice.
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLElement>("input:checked")?.focus();
+  }, []);
   return (
     <div className="grid gap-x-8 gap-y-4 xl:grid-cols-[minmax(280px,360px)_1fr]">
       <form
+        ref={formRef}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
@@ -105,6 +111,7 @@ function RuleNow({
   ...rule
 }: RuleProps & { readonly choices: RefreshChoices }): ReactNode {
   const [open, setOpen] = useState(false);
+  const closedRef = useRef(false);
   const { words, problem, activation, rule: now } = choices;
   return (
     <>
@@ -127,12 +134,19 @@ function RuleNow({
           {...rule}
           choices={choices}
           close={() => {
+            closedRef.current = true;
             setOpen(false);
           }}
         />
       ) : null}
       {open || problem !== undefined ? null : (
         <Button
+          ref={(button) => {
+            if (closedRef.current) {
+              closedRef.current = false;
+              button?.focus();
+            }
+          }}
           type="button"
           size="sm"
           variant="outline"

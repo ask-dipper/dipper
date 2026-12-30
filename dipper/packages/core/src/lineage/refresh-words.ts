@@ -1,6 +1,6 @@
 // Refresh rules and how often data arrives, in words. The chat and the app say the same ones.
 import { clockTime } from "../schedule/clock.ts";
-import type { Pace } from "./refresh-pace.ts";
+import type { Pace } from "./refresh-age.ts";
 import type { RefreshRule } from "./refresh-schema.ts";
 
 const HOUR = 60;
@@ -39,6 +39,14 @@ export function paceWords(pace: Pace): string {
     ? `every ${counted(Math.ceil(pace / HOUR), "hour")} or less`
     : `every ${counted(Math.ceil(pace / DAY), "day")} or less`;
 }
+
+/** How old data gets, such as "up to 25 hours old". */
+export const ageWords = (age: number): string =>
+  `up to ${
+    age <= 4 * DAY
+      ? counted(Math.ceil(age / HOUR), "hour").replace(/^hour$/u, "an hour")
+      : `${String(Math.ceil(age / DAY))} days`
+  } old`;
 
 function daysWords(weekdays: readonly number[] = []): string {
   const days = weekdays.toSorted((one, other) => one - other);

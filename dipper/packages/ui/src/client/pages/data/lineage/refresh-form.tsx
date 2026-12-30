@@ -122,14 +122,38 @@ function LoadChoice({
   );
 }
 
+/** The loads to pick from: those it reads, then any the rule names that it no longer does. */
+function listedLoads(choices: RefreshChoices): RefreshLoad[] {
+  const known = new Set(choices.loads.map(({ load }) => load));
+  const gone = (choices.rule.after ?? []).filter((load) => !known.has(load));
+  return [
+    ...choices.loads,
+    ...gone.map((load) => ({
+      load,
+      title: load,
+      when: "",
+      on: false,
+      problem: "This model no longer reads it, or Dipper can’t find it. Take it out.",
+    })),
+  ];
+}
+
 function LoadChoices({ choices, form, change }: FormProps): ReactNode {
+  const loads = listedLoads(choices);
+  if (loads.length === 0) {
+    return (
+      <p className="ml-6.5 text-caption text-fg-2">
+        Dipper can’t find a load this model reads. Check that Dagster is connected.
+      </p>
+    );
+  }
   return (
     <fieldset className="ml-6.5 flex flex-col gap-2">
       <legend className="mb-1.5 text-caption text-fg-2">
         With more than one, all must succeed for the same date.
       </legend>
       <ul className="flex flex-col gap-2">
-        {choices.loads.map((load) => (
+        {loads.map((load) => (
           <LoadChoice
             key={load.load}
             load={load}

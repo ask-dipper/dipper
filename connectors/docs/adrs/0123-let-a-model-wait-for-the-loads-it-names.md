@@ -64,7 +64,8 @@ each must refresh at most once a date. For a time of day, it is one date. A
 refresh belongs to the time it was scheduled for: a success after midnight, by a
 retry, still completes the day before. The first success counts, and running
 the same refresh again adds nothing. Only the load's regular refresh counts:
-not an audit, a repair, a history load or a run a person started.
+not an audit, a repair, a history load or a new load a person started. Running
+a failed refresh again does count, for the time it was scheduled.
 
 **A model is due while a period was met after its last successful build began
 to read.** So the only progress to remember is that instant for each model. It
@@ -77,7 +78,8 @@ follows that:
 - a read nobody recorded makes the last met period due, since one build too
   many loses no data.
 
-A load that arrives more than 14 days after its scheduled time meets nothing.
+A load that succeeds more than 14 days after its scheduled time meets nothing.
+A period that was met stays due however long its builds then fail.
 
 **Clock changes follow Dagster's schedules.** A time of day the clocks skip is
 due at the first minute after. One they repeat is due once, at its second pass.

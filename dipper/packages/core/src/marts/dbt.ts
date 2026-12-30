@@ -13,7 +13,7 @@ import { checkYaml } from "../parse.ts";
 import { modelFeeds, type Feeds } from "./feeds.ts";
 import { layerOf, readLayerFolders, type Layer, type LayerFolders } from "./layer.ts";
 import type { ModelColumn } from "./results.ts";
-import { materializedOf, schemaOf } from "./schema.ts";
+import { schemaOf, storedAs } from "./schema.ts";
 
 /** Where a client repo keeps its dbt project (concept/hosting.md). */
 const DBT_DIR = "transform";
@@ -525,24 +525,37 @@ async function catalogFiles(repoDir: string) {
   return { config: project.config, models, built, entries };
 }
 
-/**
- * How the project's files say dbt stores a model: table, incremental, view, or microbatch for an
- * incremental one built by batches of time. Undefined where neither its SQL nor dbt_project.yml says.
- */
-export async function readMaterialized(
+const Configured = Type.Object({ name: Type.String(), config: Type.Unknown() });
+const ConfiguredFile = Type.Object({ models: Type.Array(Type.Unknown()) });
+
+/** The config a YAML file gives each model, such as its materialized. */
+const configsIn = perFile(({ file, text }): [string, unknown][] => {
+  const { value } = modelFile(file, text);
+  return Value.Check(ConfiguredFile, value)
+    ? value.models.flatMap((model): [string, unknown][] =>
+        Value.Check(Configured, model) ? [[model.name, model.config]] : [],
+      )
+    : [];
+});
+
+/** How the project's files say dbt stores each of these models. One they don't say it of is left out. */
+export async function readStored(
   repoDir: string,
-  model: string,
-): Promise<string | undefined> {
-  const { config, sql } = await martProject(repoDir);
-  const files = sql.filter(({ file }) => basename(file, ".sql") === model);
-  const [found] = await withText(repoDir, files);
-  if (found === undefined) {
-    return undefined;
-  }
-  const { inFolder, entry } = found;
-  const path = inFolder.replace(/\.sql$/, "").split(sep);
-  const stored = materializedOf(config, path, entry.text);
-  return stored === "incremental" && /['"]microbatch['"]/u.test(entry.text) ? "microbatch" : stored;
+  models: readonly string[],
+): Promise<Map<string, string>> {
+  const { config, sql, yaml } = await martProject(repoDir);
+  const wanted = new Set(models);
+  const files = sql.filter(({ file }) => wanted.has(basename(file, ".sql")));
+  const [texts, described] = await Promise.all([withText(repoDir, files), withText(repoDir, yaml)]);
+  const configs = new Map(described.flatMap(({ entry }) => configsIn(entry)));
+  return new Map(
+    texts.flatMap(({ inFolder, entry }) => {
+      const path = inFolder.replace(/\.sql$/, "").split(sep);
+      const name = path.at(-1) ?? "";
+      const stored = storedAs(config, { path, sql: entry.text, yaml: configs.get(name) });
+      return stored === undefined ? [] : [[name, stored] as const];
+    }),
+  );
 }
 
 /** Models, seeds and snapshots with the dependencies of this same set of SQL files. */

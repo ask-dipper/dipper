@@ -161,3 +161,37 @@ test("someone who may not set rules sees no rule", async () => {
     expect(screen.queryByRole("region", { name: "What makes it due" })).toBeNull();
   });
 });
+
+test("a load the model no longer reads can be taken out of its rule", async () => {
+  const choices = { ...SAMPLE_CHOICES, rule: { after: ["gone_load"] } };
+  const { previewRefreshRule } = open({ getRefreshRule: async () => Promise.resolve(choices) });
+  const rule = await part();
+  await rule.findByText("Preview only");
+  press("Try another rule");
+  expect(rule.getByText(/^This model no longer reads it/)).not.toBeNull();
+  fireEvent.click(rule.getByLabelText("gone_load"));
+  fireEvent.click(rule.getByLabelText("Ad touchpoints"));
+  press("See what would change");
+  await waitFor(() => {
+    expect(askedFor(previewRefreshRule)).toEqual({ after: ["touchpoints_load"] });
+  });
+});
+
+test("says why there is no load to pick", async () => {
+  open({ getRefreshRule: async () => Promise.resolve({ ...SAMPLE_CHOICES, loads: [] }) });
+  const rule = await part();
+  await rule.findByText("Preview only");
+  press("Try another rule");
+  fireEvent.click(rule.getByLabelText(/^After the loads you pick/));
+  expect(rule.getByText(/Check that Dagster is connected/)).not.toBeNull();
+});
+
+test("the keyboard goes into the form, and back to the button on Cancel", async () => {
+  open();
+  const rule = await part();
+  await rule.findByText("Preview only");
+  press("Try another rule");
+  expect(document.activeElement).toBe(rule.getByLabelText(/^After any load it reads/));
+  press("Cancel");
+  expect(document.activeElement).toBe(rule.getByRole("button", { name: "Try another rule" }));
+});

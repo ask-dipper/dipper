@@ -3,9 +3,10 @@
 import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import type { LineageNode } from "./schema.ts";
 import { dueAfter, dueAt, loadProblem, type Due, type Regular } from "./refresh-loads.ts";
-import type { Pace } from "./refresh-pace.ts";
+import type { Pace } from "./refresh-age.ts";
+import type { Reaches } from "./refresh-pace.ts";
 import type { RefreshFinding, RefreshRule } from "./refresh-schema.ts";
-import { isAutomatic, named, paceWords } from "./refresh-words.ts";
+import { ageWords, isAutomatic, named, paceWords } from "./refresh-words.ts";
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
@@ -21,6 +22,8 @@ export interface Proposal {
   readonly upstream: readonly string[];
   readonly timezone: string;
   readonly now: () => Date;
+  /** How the loads' data would reach the model under the rule. */
+  readonly reaches: Reaches;
 }
 
 type Level = RefreshFinding["level"];
@@ -43,7 +46,7 @@ export function dueOf(timed: Timed): Due {
   return loads.length === 0 ||
     loads.length < (rule.after?.length ?? 0) ||
     loads.some((load) => loadProblem(load) !== undefined)
-    ? { next: [], pace: undefined }
+    ? { next: [], pace: undefined, at: [] }
     : dueAfter(loads, timezone);
 }
 
@@ -58,10 +61,15 @@ const KINDS: Readonly<Record<string, string>> = {
     "is built in batches of time, and one build after a long wait would leave batches out",
 };
 
+/** The names Dipper Connectors takes a rule for. */
+const RULE_MODEL = /^[A-Za-z_]\w*$/u;
+
 /** Why the model can't take a rule, whatever the rule says. */
 export function targetProblem(name: string, kind: string | undefined): string | undefined {
-  if (!/^\w+$/u.test(name)) {
-    return `${name} is one version of a model, and a rule can only name a whole model.`;
+  if (!RULE_MODEL.test(name)) {
+    return /^\w+$/u.test(name)
+      ? `${name} starts with a number, and client.yaml can only name a model that starts with a letter.`
+      : `${name} is one version of a model, and a rule can only name a whole model.`;
   }
   if (kind === "table" || kind === "incremental") {
     return undefined;
@@ -119,6 +127,13 @@ function followedFindings(proposal: Proposal): RefreshFinding[] {
 function dateFindings(proposal: Proposal, pace: Pace): RefreshFinding[] {
   const loads = followed(proposal);
   const often = loads.filter(({ daily }) => daily === false).map(({ load }) => load.title);
+  const drifting = loads.filter(({ drifts }) => drifts).map(({ load }) => load.title);
+  if (loads.length > 1 && often.length > 0 && drifting.length === often.length) {
+    return block(
+      "ambiguous_date",
+      `${named(often)} starts near midnight in ${proposal.timezone}. When the clocks change it moves to another date, so one date would have two refreshes or none. Move it an hour or more from midnight, or follow one load.`,
+    );
+  }
   if (loads.length > 1 && often.length > 0) {
     return block(
       "ambiguous_date",
@@ -140,14 +155,23 @@ function dateFindings(proposal: Proposal, pace: Pace): RefreshFinding[] {
       );
 }
 
-function ageFindings({ model, rule: { maxAgeHours } }: Proposal, pace: Pace): RefreshFinding[] {
-  if (maxAgeHours === undefined || pace === undefined || maxAgeHours * HOUR > pace) {
+/** A limit the rule breaks. One that a load's own schedule breaks is no fault of the rule's. */
+function ageFindings({ model, rule, reaches, loads }: Proposal, pace: Pace): RefreshFinding[] {
+  const { maxAgeHours } = rule;
+  if (maxAgeHours === undefined || pace === undefined) {
     return [];
   }
-  return block(
-    "too_old",
-    `${model.name}'s data may be at most ${String(maxAgeHours)} hours old, and this rule builds it ${paceWords(pace)}. Refresh it more often or change the limit.`,
+  const limit = maxAgeHours * HOUR;
+  const ages = [...reaches].flatMap(([load, { age }]) =>
+    age !== undefined && (loads?.get(load)?.pace ?? Infinity) < limit ? [age] : [],
   );
+  const oldest = Math.max(pace, ...ages);
+  return oldest < limit
+    ? []
+    : block(
+        "too_old",
+        `${model.name}'s data may be at most ${String(maxAgeHours)} hours old, and this rule builds it ${paceWords(pace)}, with data ${ageWords(oldest)}. Refresh it more often, build it sooner after its loads, or change the limit.`,
+      );
 }
 
 /** An incremental model reads again only so far back, so a longer wait would leave rows out. */

@@ -6,15 +6,22 @@ import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError, ifRefused } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { loadsShown } from "../loads/shown.ts";
-import { readMaterialized } from "../marts/dbt.ts";
+import { readStored } from "../marts/dbt.ts";
 import { DAY_MS } from "../schedule/local-time.ts";
 import { buildLineage } from "./build.ts";
 import { nodeOfDbt } from "./dbt-node.ts";
 import { findLineageNodeId } from "./graph.ts";
 import { dueOf, ruleFindings, targetProblem } from "./refresh-checks.ts";
-import { ageConflicts, effectsOf, routineFindings, type Compared } from "./refresh-effects.ts";
+import {
+  ageConflicts,
+  effectsOf,
+  incrementalFindings,
+  routineFindings,
+  type Compared,
+} from "./refresh-effects.ts";
 import { refreshLoadOf, regularOf, scheduleWords, type Regular } from "./refresh-loads.ts";
-import { loadsBehind, pathsFrom, type Pace, type Paces } from "./refresh-pace.ts";
+import type { DueTimes, Times } from "./refresh-age.ts";
+import { loadsBehind, pathsFrom, type Paces } from "./refresh-pace.ts";
 import type {
   Activation,
   RefreshChoices,
@@ -41,6 +48,8 @@ interface Known {
   readonly graph: LineageGraph;
   readonly model: LineageNode;
   readonly kind: string | undefined;
+  /** How dbt stores each model that is the model or after it, by node, where known. */
+  readonly kinds: ReadonlyMap<string, string>;
   readonly text: string | undefined;
   readonly rules: ReadonlyMap<string, RefreshRule>;
   /** Undefined where Dagster can't list them. */
@@ -77,26 +86,48 @@ async function readRegular(context: Context): Promise<ReadonlyMap<string, Regula
   return new Map(shown.map((load) => [load.name, regularOf(load, context)]));
 }
 
-/** What the last builds said, for a model whose files don't say, such as a connector's own. */
-async function builtKind(context: Context, node: string): Promise<string | undefined> {
+/** What the last builds said of each model, by node. */
+async function builtKinds(context: Context): Promise<Map<string, string>> {
   const now = context.now().getTime();
   const since = new Date(now - BUILDS_MS).toISOString();
   const found = await context.dagster
     ?.builds({ since, until: new Date(now).toISOString() }, context.signal)
     .catch(ifRefused(undefined, "upstream"));
-  return found?.runs
-    .flatMap(({ report }) => report?.models ?? [])
-    .find(({ id }) => nodeOfDbt(id) === node)?.kind;
+  const kinds = new Map<string, string>();
+  for (const { id, kind } of found?.runs.flatMap(({ report }) => report?.models ?? []) ?? []) {
+    const node = nodeOfDbt(id);
+    if (!kinds.has(node)) {
+      kinds.set(node, kind);
+    }
+  }
+  return kinds;
 }
 
-async function kindOf(context: Context, model: LineageNode): Promise<string | undefined> {
-  if (model.resource === "seed" || model.resource === "snapshot") {
-    return model.resource;
-  }
-  const inFiles = await readMaterialized(context.repoDir, model.name).catch(
-    ifRefused(undefined, "not_found"),
+/**
+ * How dbt stores a model, by its files and its last build. Where they differ, one was edited since
+ * or Dipper misread it. An incremental model needs the most care, so that answer wins, and then
+ * what dbt did.
+ */
+const CAREFUL = ["microbatch", "incremental"];
+const storedBy = (files: string | undefined, built: string | undefined): string | undefined =>
+  CAREFUL.find((kind) => kind === files || kind === built) ?? files ?? built;
+
+async function kindsOf(
+  context: Context,
+  models: readonly LineageNode[],
+): Promise<Map<string, string>> {
+  const names = models.map(({ name }) => name);
+  const [files, built] = await Promise.all([
+    readStored(context.repoDir, names).catch(ifRefused(new Map<string, string>(), "not_found")),
+    builtKinds(context),
+  ]);
+  return new Map(
+    models.flatMap(({ id, name, resource }) => {
+      const isFile = resource === "seed" || resource === "snapshot";
+      const kind = isFile ? resource : storedBy(files.get(name), built.get(id));
+      return kind === undefined ? [] : [[id, kind] as const];
+    }),
   );
-  return inFiles ?? (await builtKind(context, model.id));
 }
 
 async function read(context: Context, name: string): Promise<Known> {
@@ -106,10 +137,14 @@ async function read(context: Context, name: string): Promise<Known> {
     readRegular(context),
   ]);
   const model = modelIn(graph, name);
+  const after = pathsFrom(graph.edges, model.id);
+  const models = graph.nodes.filter(({ id }) => after.has(id) && id.startsWith("model:"));
+  const kinds = await kindsOf(context, models);
   return {
     graph,
     model,
-    kind: await kindOf(context, model),
+    kind: kinds.get(model.id),
+    kinds,
     text,
     rules: rulesIn(text),
     loads,
@@ -155,11 +190,16 @@ function pacesOf(
 ): Paces {
   const held = [...rules].filter(([, rule]) => !isAutomatic(rule));
   return {
-    loads: new Map([...(loads ?? [])].map(([name, { pace }]) => [name, pace])),
+    loads: new Map(
+      [...(loads ?? [])].map(([name, { pace, starts }]): [string, Times] => [
+        name,
+        { pace, at: pace === undefined ? [] : starts.map((at) => Date.parse(at)) },
+      ]),
+    ),
     rules: new Map(
-      held.map(([name, rule]): [string, Pace] => [
+      held.map(([name, rule]): [string, DueTimes] => [
         `model:${name}`,
-        dueOf({ rule, loads, timezone, now }).pace,
+        dueOf({ rule, loads, timezone, now }),
       ]),
     ),
   };
@@ -212,7 +252,15 @@ function gapsOf({ upstream, loads, graph }: Known): RefreshFinding[] {
           ),
         ]
       : []),
-    ...(upstream.length === 0
+    ...(loads === undefined
+      ? [
+          gap(
+            "loads_unknown",
+            "Dipper can't list the loads right now, so it can't say how often data arrives or how old it would get. Reconnect Dagster and try again.",
+          ),
+        ]
+      : []),
+    ...(loads !== undefined && upstream.length === 0
       ? [
           gap(
             "no_loads",
@@ -244,7 +292,7 @@ export async function refreshPreview(
 ): Promise<RefreshPreview> {
   checked(rule);
   const known = await read(context, name);
-  const { graph, model, kind, loads, upstream, text = "" } = known;
+  const { graph, model, kind, kinds, loads, upstream, text = "" } = known;
   const { timezone, now } = context;
   const next = new Map([...known.rules, [model.name, rule]]);
   const compared: Compared = {
@@ -254,16 +302,18 @@ export async function refreshPreview(
     before: pacesOf(known, known.rules, context),
     after: pacesOf(known, next, context),
   };
-  const own = ruleFindings({ model, kind, rule, loads, upstream, timezone, now });
+  const found = effectsOf(compared);
+  const reaches = found.reaches(model.id);
+  const own = ruleFindings({ model, kind, rule, loads, upstream, timezone, now, reaches });
   const due = dueOf({ rule, loads, timezone, now });
   // A rule that is never met has no effects to compare.
   const usable = isAutomatic(rule) || due.pace !== undefined;
-  const found = effectsOf(compared);
   const { effects, unchanged } = usable ? found : { effects: [], unchanged: [] };
   const findings = [
     ...own,
     ...(usable && !own.some(isBlocker) ? ageConflicts(compared, next, found) : []),
     ...(usable ? routineFindings(compared, found) : []),
+    ...(usable ? incrementalFindings(compared, { kinds, rules: next }, found) : []),
     ...chainFindings(known, rule),
     ...gapsOf(known),
   ];

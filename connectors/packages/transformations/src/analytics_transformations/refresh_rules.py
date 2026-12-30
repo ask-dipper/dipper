@@ -18,8 +18,8 @@ from zoneinfo import ZoneInfo
 
 from analytics_client_config.model_refresh import AfterLoads, AtTime
 
-# A load that arrives longer after its scheduled time than this meets nothing:
-# Dagster is asked for no older run. A person starts that build.
+# A load that succeeds longer after its scheduled time than this meets nothing.
+# A period that was met stays met however long its build then fails.
 LOOKBACK = timedelta(days=14)
 _MINUTE = timedelta(minutes=1)
 _DAY = timedelta(days=1)
@@ -32,6 +32,14 @@ class Arrival:
     job: str
     scheduled: datetime
     ended: datetime
+
+
+@dataclass(frozen=True)
+class Now:
+    """The instant a build decides at, and the reporting time zone."""
+
+    at: datetime
+    zone: ZoneInfo
 
 
 @dataclass(frozen=True)
@@ -69,26 +77,26 @@ def due_at(day: date, rule: AtTime, zone: ZoneInfo) -> datetime:
         local += _MINUTE
 
 
-def _last_due(rule: AtTime, zone: ZoneInfo, now: datetime) -> Period:
-    day = now.astimezone(zone).date()
-    while day.isoweekday() not in rule.weekdays or due_at(day, rule, zone) > now:
+def _last_due(rule: AtTime, now: Now) -> Period:
+    day = now.at.astimezone(now.zone).date()
+    while day.isoweekday() not in rule.weekdays or due_at(day, rule, now.zone) > now.at:
         day -= _DAY
-    return Period(day.isoformat(), due_at(day, rule, zone))
+    return Period(day.isoformat(), due_at(day, rule, now.zone))
 
 
 def _first_arrivals(
-    rule: AfterLoads, zone: ZoneInfo, now: datetime, arrivals: Iterable[Arrival]
+    rule: AfterLoads, now: Now, arrivals: Iterable[Arrival]
 ) -> dict[str, dict[str, datetime]]:
     """When each load first arrived, by period and then by job."""
     found: dict[str, dict[str, datetime]] = {}
     for each in arrivals:
-        old = each.scheduled <= now - LOOKBACK
-        if each.job not in rule.jobs or each.ended > now or old:
+        late = each.ended - each.scheduled > LOOKBACK
+        if each.job not in rule.jobs or each.ended > now.at or late:
             continue
         key = (
             each.scheduled.astimezone(UTC).isoformat()
             if len(rule.jobs) == 1
-            else each.scheduled.astimezone(zone).date().isoformat()
+            else each.scheduled.astimezone(now.zone).date().isoformat()
         )
         first = found.setdefault(key, {})
         first[each.job] = min(first.get(each.job, each.ended), each.ended)
@@ -117,8 +125,7 @@ def _missing(
 
 def verdict(
     rule: AfterLoads | AtTime,
-    zone: ZoneInfo,
-    now: datetime,
+    now: Now,
     arrivals: Iterable[Arrival],
     read: datetime | None,
 ) -> Verdict:
@@ -126,9 +133,9 @@ def verdict(
     read its inputs. None is a read nobody recorded: the last period met is
     then due, since one build too many loses nothing."""
     if isinstance(rule, AtTime):
-        last = _last_due(rule, zone, now)
+        last = _last_due(rule, now)
         return Verdict((last,)) if read is None or last.met > read else Verdict()
-    found = _first_arrivals(rule, zone, now, arrivals)
+    found = _first_arrivals(rule, now, arrivals)
     met = sorted(
         (
             Period(key, max(first.values()))
