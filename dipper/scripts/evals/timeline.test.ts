@@ -60,16 +60,20 @@ const SAM = "sam@acme.com";
 
 const stepOf = (steps: readonly StepReport[], id: string) => steps.find((step) => step.id === id);
 
-it("scores what the commands returned apart from what was said of it", async () => {
+it("passes a step whose command returned the event and whose reply told it", async () => {
   const good = stepOf((await replay(sale(SAM, listing("sale")))).steps, "ask");
   expect(good).toMatchObject({
     checks: { found: "pass", returned: "pass", used: "pass", refrained: "pass", hidden: "pass" },
     calls: [{ command: "event.list", ok: true, read: ["sale@2"], others: 0 }],
   });
-  // The command returned the sale, but the reply told something else.
+});
+
+it("fails only the reply when the command returned the event but the reply told another", async () => {
   const unused = stepOf((await replay(sale(SAM, listing("secret")))).steps, "ask");
   expect(unused?.checks).toMatchObject({ found: "pass", returned: "pass", used: "fail" });
-  // The command never returned it, so the reply couldn't.
+});
+
+it("fails the reply too when no command returned the event", async () => {
   const missed = listing("sale", "{ to: 2027-03-01 }");
   const unread = stepOf((await replay(sale(SAM, missed))).steps, "ask");
   expect(unread).toMatchObject({
