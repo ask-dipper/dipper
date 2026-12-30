@@ -99,7 +99,7 @@ export function SankeyContent({
   return <CompleteFlow slotMap={slotMap} c={c} links={flow.links} result={result} />;
 }
 function flowColors(c: SankeyComponent, links: SankeyLink[], slotMap: Page["slotMap"]) {
-  const { series } = assignSlots(
+  const series = assignSlots(
     links.flatMap(({ source, target }) => [source, target]),
     { ...slotMap[c.target], ...slotMap[c.source] },
   );
