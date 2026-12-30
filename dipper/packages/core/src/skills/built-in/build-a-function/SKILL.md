@@ -44,7 +44,7 @@ should stay up to date in the warehouse belongs in a load instead.
    - For outside API changes, call `.post()`, `.patch()`, `.put()`, or `.delete()`.
      `function.apply` sends each as the function makes it and returns the tool's answer,
      so a later step can use a reply: `order.json()["id"]`. Check `.ok`, or call
-     `.check()` to stop on a refusal. Changes already made stay if the function fails
+     `.check()` to stop on a refusal, which a dry run takes as accepted. Changes already made stay if the function fails
      halfway, so read and check everything you can before the first one, and make a second
      run harmless where the tool allows it. Send IDs too long for JavaScript as text.
    - Inside a Dipper run (such as a scheduled routine or long-running work), call

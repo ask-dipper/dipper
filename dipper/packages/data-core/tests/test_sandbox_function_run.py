@@ -298,6 +298,19 @@ def run(skus: list[str]):
     return {"summary": f"{sum(line.status == 201 for line in lines)} lines on {order_id}"}
 """
 
+CHECKED = """
+import dipper
+
+def run():
+    ads = dipper.http("ads")
+    try:
+        for ad in (1, 2):
+            ads.patch(f"/ads/{ad}", json={"live": False}).check()
+    except RuntimeError as error:
+        return {"summary": str(error)}
+    return {"summary": ads.patch("/ads/3").check().text}
+"""
+
 HELD = json.dumps({"envelope": {"ok": True, "result": {"held": True}}})
 
 
@@ -328,6 +341,18 @@ def test_a_dry_run_goes_on_while_nothing_reads_a_reply(tmp_path: Path) -> None:
         ("DELETE", "/ads/3"),
     ]
     assert sent[0]["json"] == {"status": "PAUSED"}
+
+
+def test_check_stops_at_a_refusal_and_lets_a_dry_run_go_on(tmp_path: Path) -> None:
+    returned, sent = _ran(tmp_path, CHECKED, [HELD] * 3)
+    assert returned == Returned(waits=True)
+    assert [each["path"] for each in sent] == ["/ads/1", "/ads/2", "/ads/3"]
+    fine = _answer("Done", 200)
+    returned, _ = _ran(tmp_path, CHECKED, [fine] * 3)
+    assert returned.summary == "Done"
+    returned, sent = _ran(tmp_path, CHECKED, [fine, _answer("No such ad", 404)])
+    assert returned.summary == "The tool refused this with status 404: No such ad"
+    assert [each["path"] for each in sent] == ["/ads/1", "/ads/2"]
 
 
 def test_a_dry_run_ends_without_an_error_where_a_reply_is_read(tmp_path: Path) -> None:

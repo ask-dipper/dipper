@@ -10,7 +10,7 @@ ends the run, and Dipper lists the changes up to there.
 
 import json
 from collections.abc import Callable, Mapping, Sequence
-from typing import Literal, cast, override
+from typing import Literal, Self, cast, override
 
 from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter
 
@@ -86,6 +86,13 @@ class Response:
     def ok(self) -> bool:
         """Whether the status is below 400."""
         return self.status < BAD_STATUS
+
+    def check(self) -> Self:
+        """Stop on a refusal, and give this response back. A dry run takes a change as accepted."""
+        if self._answer is not None and not self.ok:
+            msg = f"The tool refused this with status {self.status}: {self.text}"
+            raise RuntimeError(msg)
+        return self
 
     def json(self) -> JsonValue:
         """The text parsed as JSON."""

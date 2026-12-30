@@ -93,8 +93,22 @@ async function codeNow(): Promise<string> {
   return (await run("function.run", { name: NAME }, Shown)).changes.code;
 }
 
-/** Chats in which the agent runs function.apply once, with each of these inputs in turn. */
-async function chats(...inputs: { code: string; limit?: number }[]) {
+/** A change to a setting, which Auto may make unasked when the person asked for it. */
+const quietHours = fauxAssistantMessage(
+  fauxToolCall("run_command", {
+    command: "settings.set",
+    input: { settings: { "alerts.quiet.start": "22:00", "alerts.quiet.end": "06:00" } },
+  }),
+  { stopReason: "toolUse" },
+);
+
+/**
+ * Chats in which the agent runs function.apply once, with each of these inputs in turn, and then
+ * sets the quiet hours where it says so.
+ */
+async function chats(...inputs: { code: string; limit?: number; thenHours?: boolean }[]) {
+  /** What the person had asked for, each time Auto was consulted about a change. */
+  const judged: string[] = [];
   /** All that the AI model has read as it says it is done. */
   let read = "";
   const done = (context: unknown) => {
@@ -108,10 +122,14 @@ async function chats(...inputs: { code: string; limit?: number }[]) {
   const { agent, as } = await open({
     repoDir,
     ports,
-    judge: async () => Promise.resolve({ allow: true }),
-    responses: inputs.flatMap((input) => [
+    judge: async ({ person }) => {
+      judged.push(person);
+      return Promise.resolve({ allow: true });
+    },
+    responses: inputs.flatMap(({ thenHours = false, ...input }) => [
       command("command.describe", { name: "function.apply" }),
       command("function.apply", { name: NAME, ...input }),
+      ...(thenHours ? [command("command.describe", { name: "settings.set" }), quietHours] : []),
       done,
     ]),
   });
@@ -126,9 +144,14 @@ async function chats(...inputs: { code: string; limit?: number }[]) {
       await agent.answer(person, id, set.id, [{ question: 0, picked: [picked] }]);
       await agent.idle(person, id);
     }
-    return { question: set?.questions[0], before };
+    return { id, question: set?.questions[0], before };
   };
-  return { chat, as, told: () => read };
+  /** What the chat asks now, after the person's answer. */
+  const asksNow = async (id: string) => {
+    const questions = (await agent.get(MAYA, id))?.questions ?? [];
+    return questions.at(-1)?.questions[0]?.question;
+  };
+  return { chat, asksNow, as, judged, told: () => read };
 }
 
 const ORDER = ["/orders", "/orders/A7/lines"];
@@ -192,4 +215,27 @@ it("tells the agent what was changed when the run stops partway, and what is in 
   await chat(MAYA, "Allow once");
   expect(told()).toContain("can't tell whether it happened, so it sent nothing more: shop POST");
   expect(told()).toContain("1 change already went through");
+});
+
+it("goes on in Auto with what the person asked for before their yes", async () => {
+  const code = await codeNow();
+  const { chat, asksNow, judged } = await chats(
+    { code, thenHours: true },
+    { code, thenHours: true },
+  );
+  for (const yes of ["Allow once", UNTIL]) {
+    const { id, question } = await chat(MAYA, yes);
+    expect(question?.question).toBe("Let workspace.order make changes in Shop?");
+    expect(await asksNow(id)).toBeUndefined();
+  }
+  expect(judged).toEqual(["Order mugs.", "Order mugs."]);
+});
+
+it("stops in Auto at a function the person didn't allow, and asks about what follows", async () => {
+  const code = await codeNow();
+  const { chat, asksNow, judged } = await chats({ code, thenHours: true });
+  const { id } = await chat(MAYA, "Don't allow");
+  expect(await asksNow(id)).toContain("quiet");
+  expect(judged).toEqual([]);
+  expect(sent).toEqual([]);
 });
