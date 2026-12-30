@@ -8,6 +8,7 @@ import type {
   BarSelection,
   ConversationSummary,
   CsvFile,
+  CustomAppError,
   DriverNodeSelection,
 } from "@dipper/agent/browser";
 
@@ -22,6 +23,8 @@ export interface Message {
   readonly files?: readonly CsvFile[];
   readonly bar?: BarSelection;
   readonly node?: DriverNodeSelection;
+  /** The custom app's error the message is about: untrusted data, never part of the text. */
+  readonly appError?: CustomAppError;
 }
 
 /** A component a question can name. */

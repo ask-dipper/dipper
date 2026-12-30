@@ -242,7 +242,7 @@ describe("app commands against Cube", () => {
     expect(await runAs("sam@acme.com", "export.dataset", input)).toMatchObject({
       result: {
         filename: "weekly-sales-by_channel.csv",
-        csv: "Sales Sales channel,Sales Net revenue,Sales Refunds\r\nweb,2436.5,333.75\r\npos,47,6\r\n",
+        csv: "Sales channel,Net revenue,Refunds\r\nweb,2436.5,333.75\r\npos,47,6\r\n",
       },
     });
   });
@@ -289,7 +289,7 @@ describe("dipper validate against Cube", () => {
         "hubs/sales.yaml",
         "themes/acme.yaml",
         "colors.yaml",
-        "terms.yml",
+        "terms/wholesale_account.md",
         "events.yaml",
         "context.md",
         "skills/promotion-recap/SKILL.md",

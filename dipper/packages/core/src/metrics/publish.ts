@@ -70,11 +70,11 @@ export async function publishDraft<D extends { readonly cube: string; readonly t
         return Promise.resolve();
       },
       check: (planned) => ({ what: planned.name, query: check(planned) }),
-      commit: async (planned, definition) => {
+      commit: (planned, definition) => {
         const replaced = planned.retires.map((term) => `"${term.title}"`).join(", ");
         const added = `${planned.changes ? "Change" : "Add"} ${drafts.noun} "${definition.title}"`;
         return {
-          also: await withoutTerms(context, planned.retires),
+          also: withoutTerms(planned.retires),
           message: replaced === "" ? added : `${added}, in place of the term ${replaced}`,
           result: plannedOf(planned),
         };

@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Label } from "../../../vendor/shadcn/label.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
+import { NeedsChat } from "../../components/chat-off.tsx";
 import { ActionDialog } from "../../components/action-dialog.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
@@ -149,7 +150,7 @@ interface StartBlankProps {
 
 /**
  * Dashboard, Driver tree and Custom app start a conversation with the agent. Spreadsheet and
- * Notebook open a dialog that creates a blank draft, so without a chat only they show.
+ * Notebook open a dialog that creates a blank draft, so without a chat only they show, with why.
  */
 export function StartBlank({ api, makesAnalyses }: StartBlankProps): ReactNode {
   const ask = usePageChat()?.ask;
@@ -182,6 +183,9 @@ export function StartBlank({ api, makesAnalyses }: StartBlankProps): ReactNode {
           </li>
         ))}
       </ul>
+      {ask === undefined ? (
+        <NeedsChat needs="Dashboards, driver trees, custom apps and templates need AI chat." />
+      ) : null}
       {naming === undefined ? null : (
         <BlankDialog
           blank={naming}

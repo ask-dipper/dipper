@@ -11,6 +11,7 @@ import { Frame } from "../../frame.tsx";
 import { useLoad, type Load } from "../../../data/load.ts";
 import { useReportDrawn } from "../../../data/ready.tsx";
 import { useSearch } from "../../../navigation/location.tsx";
+import { errorMessage } from "../../../custom-app/error-message.ts";
 import { usePageChat } from "../../../page-chat.ts";
 import { usePage } from "../../../page.ts";
 import { Block, Shape } from "../../../states/skeleton.tsx";
@@ -105,9 +106,8 @@ function CodeError({
           size="sm"
           data-export-hidden
           onClick={() => {
-            ask({
-              text: `The custom component “${title}” (${id}) shows an error. Can you look into it and fix it?\n\n${message}`,
-            });
+            const failed = heading === "componentBuild" ? "build" : "runtime";
+            ask(errorMessage({ title, component: id, failed, message }));
           }}
         >
           <MessageCircleIcon aria-hidden="true" /> Send to Dipper

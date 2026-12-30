@@ -3,7 +3,7 @@
 // its place.
 import { availableParallelism, totalmem } from "node:os";
 import { createGate, type Gate } from "../gate.ts";
-import { createRoom } from "../kernel/room.ts";
+import { createRoom, type Room } from "../kernel/room.ts";
 import { converse, type Finished, type Talk } from "./converse.ts";
 import type { Sandbox } from "./sandbox.ts";
 
@@ -15,11 +15,11 @@ export function containerSlots(cores = availableParallelism(), memory = totalmem
   return Math.max(1, Math.min(Math.floor(cores / 2), Math.floor(memory / MEMORY_EACH)));
 }
 
-/** How many functions routines may run at a time, beside what people wait for. */
-export const routineSlots = (slots = containerSlots()): number => (slots >= 4 ? 2 : 1);
+/** How many saved functions may run for more than a minute at a time, beside everything else. */
+export const longSlots = (slots = containerSlots()): number => (slots >= 4 ? 2 : 1);
 
-/** Where a routine's functions run, for up to 10 minutes each. The rest wait as work not yet begun. */
-export const routineRoom = createRoom(routineSlots());
+/** Where a saved function goes on once it has run for a minute (functions/background.ts). */
+export const longRoom = createRoom(longSlots());
 
 const containers = (name: string, waitingPerOwner: number) =>
   createGate({
@@ -36,6 +36,8 @@ const containers = (name: string, waitingPerOwner: number) =>
 // A script holds its slot while it waits for a command it calls, and that command may need a
 // container too. With one gate for both, scripts could fill it and wait for each other forever.
 const scripts = containers("code runs", 4);
+/** Where a saved function starts: in the scripts' places, so there are no more containers for it. */
+export const quickRoom: Room = { take: scripts.take };
 // An app's page may ask for several at once.
 const calculations = containers("calculations", 16);
 

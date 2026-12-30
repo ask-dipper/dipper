@@ -23,7 +23,7 @@ const named = (name: string): (typeof commands)[number] => {
 
 const asks = (command: (typeof commands)[number]): boolean =>
   asksFirst(command, {}) ||
-  (command.name === "app.restore_version" && asksFirst(command, { replace: true }));
+  (command.name.endsWith(".restore_version") && asksFirst(command, { replace: true }));
 
 /** Every command the agent may run that always asks, whatever the input, with why. */
 const ALWAYS_ASKS: Readonly<Record<string, string>> = {
@@ -46,6 +46,7 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "skill.edit": "a personal skill keeps no earlier text",
   "note.supersede": "can't be undone",
   "note.withdraw": "can't be undone",
+  "context.upgrade": "rewrites many files at once, so a person looks at its preview first",
   "stack.migrate": "has no way back to the old tables",
   // Sends something outside Dipper or to someone.
   "access.person.invite": "emails the person",
@@ -225,6 +226,10 @@ describe("batchRefusal", () => {
 
 describe("changesWhoSees", () => {
   it.each([
+    ["draft.publish", { kind: "metric", name: "orders.aov", version: 1 }],
+    ["draft.publish", { kind: "segment", name: "orders.big", version: 1 }],
+    ["draft.publish", { kind: "dimension", name: "orders.email", version: 1 }],
+    ["draft.publish", { kind: "cube.view", name: "sales", version: 1 }],
     ["draft.publish", { kind: "cube.access", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.edit", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.review", name: "orders", version: 1 }],

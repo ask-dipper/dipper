@@ -2,7 +2,12 @@
 import { describe, expect, it } from "bun:test";
 import type { Queries, Sql } from "../../db/sql.ts";
 import { sqlCustomState } from "./state-sql.ts";
-import { CUSTOM_RECORD_ANSWERS, playCustomRecords } from "../../test/store-scenarios.ts";
+import {
+  CUSTOM_RECORD_ANSWERS,
+  playCustomRecords,
+  playPreferences,
+  PREFERENCE_ANSWERS,
+} from "../../test/store-scenarios.ts";
 import { memoryCustomState } from "./state-store.ts";
 
 describe("memoryCustomState", () => {
@@ -105,10 +110,13 @@ describe("sqlCustomState", () => {
     expect(calls.some((c) => c.text.includes("DELETE FROM custom_apps.record"))).toBe(true);
 
     calls.length = 0;
-    await store.clearApp("crm");
-    expect(calls.map((c) => c.text)).toEqual([
-      "DELETE FROM custom_apps.preference WHERE app_id = $1",
-      "DELETE FROM custom_apps.record WHERE app_id = $1",
-    ]);
+    await store.clearApp("crm", "maya@acme.com");
+    expect(calls[0]?.text).toBe("DELETE FROM custom_apps.preference WHERE app_id = $1");
+    expect(calls[1]?.text).toStartWith("DELETE FROM custom_apps.record");
+    expect(calls.map((c) => c.values)).toEqual([["crm"], ["crm", "maya@acme.com"]]);
   });
+});
+
+it("clears a person's preferences and keeps those of drafts under another name", async () => {
+  expect(await playPreferences(memoryCustomState())).toEqual(PREFERENCE_ANSWERS);
 });

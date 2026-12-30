@@ -23,6 +23,8 @@ import {
   playChanges,
   playFluency,
   playApprovals,
+  playPreferences,
+  PREFERENCE_ANSWERS,
   playMcpChoices,
   playKeychain,
   playPins,
@@ -131,6 +133,12 @@ it("keeps how technical Dipper talks with each person as the store in memory doe
   const kept = await playFluency(sqlFluency(sql));
   expect(kept).toEqual(await playFluency(memoryFluency()));
   expect(kept).toEqual({ sam: "technical", maya: undefined });
+});
+
+it("takes a custom app's preferences from someone who left as the store in memory does", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE custom_apps.preference, custom_apps.record");
+  expect(await playPreferences(sqlCustomState(sql))).toEqual(PREFERENCE_ANSWERS);
 });
 
 it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory do", async () => {

@@ -19,6 +19,7 @@ import type {
   BarSelection,
   ContextRead,
   CustomAppPreview,
+  CustomAppError,
   DriverNodeSelection,
   FileRef,
   FollowedRun,
@@ -43,8 +44,6 @@ export interface Step {
   readonly unasked?: string | undefined;
   /** The MCP server's tool it calls. */
   readonly mcp?: McpToolUsed | undefined;
-  /** Set while Dipper may try out what a routine's function would change, before it asks. */
-  readonly tries?: true | undefined;
 }
 
 export type Row =
@@ -79,6 +78,7 @@ export type Row =
       readonly files?: readonly FileRef[];
       readonly bar?: BarSelection;
       readonly node?: DriverNodeSelection;
+      readonly appError?: CustomAppError;
       readonly waiting?: string;
       readonly requestId?: string;
       /** Who wrote it, in a shared chat. None for one the page still has, which is the person's. */
@@ -119,7 +119,13 @@ export type Row =
   /** The runs Dipper waits on while the agent isn't working (concept/chat.md#a-followed-run). */
   | { readonly kind: "waiting"; readonly runs: readonly FollowedRun[] }
   /** Dipper's own line, such as when a run the agent started ended (concept/chat.md#a-followed-run). */
-  | { readonly kind: "dipper"; readonly text: string; readonly inbox?: string | undefined }
+  | {
+      readonly kind: "dipper";
+      readonly text: string;
+      readonly inbox?: string | undefined;
+      /** What a function's run that ended worked out. */
+      readonly analysis?: FunctionResult | undefined;
+    }
   /** Scheduled routine run start divider (concept/routines.md#runs-and-memory). */
   | {
       readonly kind: "divider";
@@ -255,12 +261,14 @@ interface PersonParts {
   readonly files: readonly FileRef[];
   readonly bar: BarSelection | undefined;
   readonly node: DriverNodeSelection | undefined;
+  readonly appError?: CustomAppError | undefined;
   readonly requestId: string | undefined;
   readonly by?: string | undefined;
 }
 
 /** A person's row, with its images and files when it has any. */
-function personRow({ text, images, files, bar, node, requestId, by }: PersonParts): PersonRow {
+function personRow(parts: PersonParts): PersonRow {
+  const { text, images, files, bar, node, appError, requestId, by } = parts;
   return {
     kind: "person",
     text,
@@ -268,6 +276,7 @@ function personRow({ text, images, files, bar, node, requestId, by }: PersonPart
     ...(files.length === 0 ? {} : { files }),
     ...(bar === undefined ? {} : { bar }),
     ...(node === undefined ? {} : { node }),
+    ...(appError === undefined ? {} : { appError }),
     ...(requestId === undefined ? {} : { requestId }),
     ...(by === undefined ? {} : { by }),
   };
@@ -275,7 +284,7 @@ function personRow({ text, images, files, bar, node, requestId, by }: PersonPart
 
 /** The row of a message the page still has, whose images it draws itself. */
 const sentRow = (
-  { text, images = [], files = [], bar, node }: Message,
+  { text, images = [], files = [], bar, node, appError }: Message,
   requestId: string,
 ): PersonRow =>
   personRow({
@@ -284,6 +293,7 @@ const sentRow = (
     files: files.map((file) => ({ name: file.name, bytes: bytesOf(file) })),
     bar,
     node,
+    appError,
     requestId,
   });
 
@@ -306,7 +316,7 @@ function dipperRow(item: Extract<HistoryItem, { readonly type: "dipper" }>): Row
       ? { inbox: item.inbox + (item.message !== undefined ? `#${item.message}` : "") }
       : {};
   return item.at === undefined
-    ? { kind: "dipper", text: item.text, ...source }
+    ? { kind: "dipper", text: item.text, analysis: item.analysis, ...source }
     : {
         kind: "divider",
         ...source,
@@ -336,6 +346,7 @@ export function historyRows(history: readonly HistoryItem[], conversation: strin
             files: item.files ?? [],
             bar: item.bar,
             node: item.node,
+            appError: item.appError,
             requestId: item.requestId,
             by: item.by,
           }),
@@ -352,7 +363,6 @@ export function historyRows(history: readonly HistoryItem[], conversation: strin
           ok: undefined,
           unasked: item.unasked,
           mcp: item.mcp,
-          tries: item.tries,
         });
         break;
       case "tool_result":
@@ -380,7 +390,7 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
     } else if (segment.kind === "item") {
       rows.push(...historyRows([segment.item], conversation));
     } else if (segment.kind === "dipper") {
-      rows.push({ kind: "dipper", text: segment.text });
+      rows.push(segment);
     } else {
       const ok = segment.state === "running" ? undefined : segment.state === "ok";
       transcript.addStep({
@@ -389,7 +399,6 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
         ok,
         unasked: segment.unasked,
         mcp: segment.mcp,
-        tries: segment.tries,
       });
       transcript.result(segment, conversation);
     }
@@ -670,7 +679,10 @@ function lastLine(view: ChatView, live: readonly Row[], level: Level): Row | und
 }
 
 const personIdentity = (row: PersonRow): string =>
-  JSON.stringify([row.kind, row.requestId ?? [row.text, row.images, row.files, row.bar, row.node]]);
+  JSON.stringify([
+    row.kind,
+    row.requestId ?? [row.text, row.images, row.files, row.bar, row.node, row.appError],
+  ]);
 
 const activityIdentity = (row: Extract<Row, { kind: "steps" }>): string =>
   JSON.stringify([row.kind, row.steps[0]?.callId]);

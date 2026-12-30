@@ -8,6 +8,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { modelGroups } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { CommandError, required } from "../errors.ts";
+import { eventDocument, wordsOf, type EventBody } from "../events/document.ts";
 import { Event, EventDraft, EventType } from "../events/event.ts";
 import { SubjectId } from "../repo/subject.ts";
 import {
@@ -21,18 +22,15 @@ import { scopeProblems } from "../events/scope.ts";
 import { eventViewOf, type EventRecord } from "../events/store.ts";
 import { risksReplacingContacts } from "../surface.ts";
 
-const eventText = (event: Pick<EventDraft, "title" | "link" | "scope">): string =>
-  [event.title, event.link ?? "", ...Object.values(event.scope ?? {}).flat()].join("\n");
-
 function guardEventContacts(
   surface: Context["surface"],
   current: EventRecord | undefined,
-  body: Pick<EventDraft, "title" | "link" | "scope">,
+  body: EventBody,
 ): void {
   if (
     current?.body !== undefined &&
     current.body !== null &&
-    risksReplacingContacts(surface, eventText(current.body), eventText(body))
+    risksReplacingContacts(surface, wordsOf(current.body), wordsOf(body))
   ) {
     throw new CommandError(
       "conflict",
@@ -119,7 +117,7 @@ function targetEvent(
 export const eventPublish = defineCommand({
   name: "event.publish",
   description:
-    "Adds the event, or changes the one with its id, and saves it in the database. Check it with event.preview first.",
+    "Adds the event, or replaces the one with its id, and saves it in the database. Include the topics, aliases, and text it already has, or they go. Check it with event.preview first.",
   input: EventDraft,
   output: Event,
   effects: "write",
@@ -159,8 +157,11 @@ export const eventPublish = defineCommand({
  * would hide it from the person, or a scope the model doesn't have, which asks Cube.
  */
 async function checkDraft(context: Context, draft: EventDraft): Promise<void> {
+  const { id: _id, revision: _revision, ...body } = draft;
+  const written = eventDocument(body);
   const problems = [
     ...eventProblems(draft),
+    ...("problems" in written ? written.problems : []),
     ...unknownGroups([draft], await groupsIn(context.repoDir)),
     ...(canSeeEvent(context.person, draft)
       ? []

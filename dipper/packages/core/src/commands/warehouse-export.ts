@@ -35,7 +35,12 @@ async function* csvPieces(
       return;
     }
     if (columns === undefined) {
-      columns = Object.keys(row).map((name) => ({ name, title: name, type: "string" }));
+      columns = Object.keys(row).map((name) => ({
+        name,
+        title: name,
+        shortTitle: name,
+        type: "string",
+      }));
       yield csvHeader(columns, false);
     }
     const cells = page.map((each) =>

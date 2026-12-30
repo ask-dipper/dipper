@@ -32,6 +32,7 @@ const VIEW_BUTTON = "flex h-7 items-center rounded-chip px-3 text-caption font-m
 const RANGE_BUTTON =
   "h-[26px] rounded-chip px-2.5 text-caption font-medium whitespace-nowrap transition-colors";
 const UNSELECTED = "text-fg-2 hover:text-foreground";
+const OFF = "cursor-not-allowed opacity-45 hover:text-fg-2";
 
 const viewLook = (selected: boolean): string =>
   selected ? "bg-card text-foreground shadow-card dark:bg-hover" : UNSELECTED;
@@ -49,7 +50,7 @@ function Ranges<T extends string>({
       value={value}
       onValueChange={(next) => {
         const picked = choices.find((choice) => choice.value === next);
-        if (picked !== undefined) {
+        if (picked !== undefined && picked.off === undefined) {
           onChange(picked.value);
         }
       }}
@@ -58,9 +59,12 @@ function Ranges<T extends string>({
         <RadioGroup.Item
           key={choice.value}
           value={choice.value}
+          title={choice.off}
+          aria-disabled={choice.off === undefined ? undefined : true}
           className={cn(
             RANGE_BUTTON,
             value === choice.value ? "bg-card text-foreground dark:bg-hover" : UNSELECTED,
+            choice.off === undefined ? "" : OFF,
           )}
         >
           {choice.label}
@@ -92,7 +96,7 @@ export function Segmented<T extends string>(props: SegmentedProps<T>): ReactNode
           className={cn(
             look === "edit" ? TOGGLE : VIEW_BUTTON,
             look === "edit" ? "" : viewLook(choice.value === value),
-            choice.off === undefined ? "" : "cursor-not-allowed opacity-45 hover:text-fg-2",
+            choice.off === undefined ? "" : OFF,
           )}
           onClick={() => {
             if (choice.off === undefined) {

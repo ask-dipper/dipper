@@ -4,6 +4,7 @@ import { CustomCalculation } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
 import { draftBody } from "../drafts/schemas.ts";
+import { OneRun } from "../loads/run-reader.ts";
 import { strict } from "../strict.ts";
 
 const PART = "[a-z][a-z0-9_]{0,63}";
@@ -25,7 +26,7 @@ export const FunctionName = Type.String({
 });
 
 /** Rows Dipper reads for a function, through the same model and access as query.run. */
-const FunctionTable = Type.Object(
+export const FunctionTable = Type.Object(
   {
     query: Type.Omit(QueryInput, ["sql", "total"]),
     includeIncomplete: Type.Optional(
@@ -130,6 +131,16 @@ export const FunctionResult = Type.Object(
 );
 export type FunctionResult = Static<typeof FunctionResult>;
 
+/** What a function's command gives for one still going: its run, which goes on by itself. */
+export const StartedFunction = Type.Object(
+  { run: OneRun },
+  {
+    description:
+      "It is still going after 20 seconds, so it goes on by itself. run.get has its result once it ends.",
+  },
+);
+export type StartedFunction = Static<typeof StartedFunction>;
+
 /** The most of one function's source. */
 const SOURCE_LIMIT = 100_000;
 
@@ -140,7 +151,7 @@ export const FunctionDraft = Type.Object(
       minLength: 1,
       maxLength: SOURCE_LIMIT,
       description:
-        'The whole Python file. It opens with a docstring that says what the function answers, its first line a summary, then defines run(...) with a type on every argument: pd.DataFrame for a table, and str, int, bool, list[str] and so on for the rest. A column is named by an argument, never written in. run returns a DataFrame, or a dict of summary, warnings, any values, and any DataFrames by name. RETURNS = {"rows": ["cluster"]} lists the columns each table must have. dipper.function("builtins.stats.trend") returns another function to call: write its name out. pandas, NumPy, SciPy, statsmodels, scikit-learn and DuckDB are installed. Read a built-in with function.get for how a good one is made.',
+        'The whole Python file. It opens with a docstring that says what the function answers, its first line a summary, then defines run(...). Give each argument a type: pd.DataFrame for a table, and str, int, bool, list[str] and so on for the rest. Dipper refuses a value that does not fit its type, and an argument without a type takes any value. A column is named by an argument, never written in. run returns a DataFrame, or a dict of summary, warnings, any values, and any DataFrames by name. RETURNS = {"rows": ["cluster"]} lists the columns each table must have. dipper.function("builtins.stats.trend") returns another function to call: write its name out. pandas, NumPy, SciPy, statsmodels, scikit-learn and DuckDB are installed. Read a built-in with function.get for how a good one is made.',
     }),
   },
   strict,
@@ -149,3 +160,11 @@ export type FunctionDraft = Static<typeof FunctionDraft>;
 
 export const FunctionDraftBody = draftBody(FunctionDraft);
 export type FunctionDraftBody = Static<typeof FunctionDraftBody>;
+
+/** Set on the context of a function's own run. */
+export interface FunctionRun {
+  /** Fires when it should end: someone stopped it, the server stops, or it has to wait its turn. */
+  readonly signal: AbortSignal;
+  /** Whether it may have changed something in another tool, so it can't start over. */
+  changing: boolean;
+}

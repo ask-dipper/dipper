@@ -200,6 +200,18 @@ export const pictureOf = ({ id, picture }: News): NewsPicture => ({ name: id, al
  */
 export const NEWS: readonly News[] = [
   {
+    id: "see-what-dipper-knows",
+    added: "2026-12-30",
+    role: "viewer",
+    title: "See what Dipper knows",
+    about:
+      "Find what your team wrote about a topic. Open a note to see when Dipper uses it or add a correction.",
+    label: "See what Dipper knows",
+    page: "/knowledge",
+    picture:
+      "What Dipper knows, showing a note and an event about the spring collection. The note is open, with when Dipper reads it marked.",
+  },
+  {
     id: "start-an-app-from-a-template",
     added: "2026-12-28",
     role: "editor",

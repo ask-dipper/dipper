@@ -108,6 +108,7 @@ export { SKIPPED_AT } from "./routines/decide.ts";
 export { type RoutineStore } from "./routines/store.ts";
 export { routineAction } from "./routines/calls.ts";
 export { callOf, TaskCall, type StoredRoutine } from "./routines/schema.ts";
+export { unflaggedWarning } from "./dbt/unflagged.ts";
 export { grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
@@ -171,6 +172,7 @@ export {
   commandDefinition,
   commands,
   commandsFor,
+  requireTheirs,
   commandsOn,
   downloadDataset,
   downloadWarehouse,
@@ -295,6 +297,7 @@ export { guidanceFor, type Guidance } from "./commands/skill-guidance.ts";
 export { MemoryLearned } from "./commands/memory.ts";
 export { inTurn } from "./in-turn.ts";
 export { isRoutineKey, personKey } from "./access/person.ts";
+export { sharedChatProblem } from "./surface.ts";
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";
@@ -314,7 +317,7 @@ export type {
 } from "./chat/conversations.ts";
 export { chatFileIn } from "./chat/conversations.ts";
 
-export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
+export { AI_NOTE, FunctionResult, type StartedFunction } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export type { ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";

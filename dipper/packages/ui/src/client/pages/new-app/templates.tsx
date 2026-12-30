@@ -1,8 +1,9 @@
 // The templates on the New app page, and the picture each one has.
-import type { TemplateSummary } from "@dipper/core/browser";
-import { useCallback, type ReactNode } from "react";
+import { TEMPLATE_TEAMS, type TemplateSummary, type TemplateTeam } from "@dipper/core/browser";
+import { useCallback, useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api } from "../../api.ts";
+import { Segmented, type Choice } from "../../components/segmented.tsx";
 import { useLoad, type Load } from "../../data/load.ts";
 import { Link } from "../../navigation/router.tsx";
 import { CardError } from "../../states/tile-states.tsx";
@@ -70,6 +71,48 @@ function TemplateCard({
   );
 }
 
+const TEAMS: Readonly<Record<TemplateTeam, string>> = {
+  leadership: "Leadership",
+  finance: "Finance",
+  marketing: "Marketing",
+  operations: "Operations",
+  sales: "Sales and support",
+};
+
+/** Narrows the gallery to one team. A template can suit several, and shows under each. */
+function Gallery({
+  api,
+  templates,
+  words,
+}: {
+  readonly api: TemplatesApi;
+  readonly templates: readonly TemplateSummary[];
+  readonly words: string;
+}): ReactNode {
+  const [team, setTeam] = useState<TemplateTeam | "all">("all");
+  const choices: Choice<TemplateTeam | "all">[] = [
+    { value: "all", label: "All" },
+    ...TEMPLATE_TEAMS.filter((each) => templates.some(({ teams }) => teams.includes(each))).map(
+      (value) => ({ value, label: TEAMS[value] }),
+    ),
+  ];
+  const shown = templates.filter(({ teams }) => team === "all" || teams.includes(team));
+  return (
+    <>
+      <div>
+        <Segmented label="Team" look="range" choices={choices} value={team} onChange={setTeam} />
+      </div>
+      <ul aria-label="Templates" className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+        {suggested(shown, words).map((template) => (
+          <li key={template.id}>
+            <TemplateCard api={api} template={template} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** The gallery. As the person types what they want, the closest templates come forward. */
 export function Templates({
   api,
@@ -94,13 +137,7 @@ export function Templates({
           heading="Couldn’t load the templates."
         />
       ) : (
-        <ul aria-label="Templates" className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
-          {suggested(load.value, words).map((template) => (
-            <li key={template.id}>
-              <TemplateCard api={api} template={template} />
-            </li>
-          ))}
-        </ul>
+        <Gallery api={api} templates={load.value} words={words} />
       )}
     </section>
   );

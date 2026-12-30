@@ -2,6 +2,7 @@
 // so only db/postgres.ts knows the driver.
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
+import type { DocumentWindow } from "../schema/document.ts";
 
 /** A query on a database. Rows come back unchecked. */
 export interface Queries {
@@ -29,6 +30,14 @@ export interface Sql extends Queries {
 /** An instant as text, in the form JavaScript writes one. */
 export const instant = (column: string): string =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+/** Inclusive bounds for the notes and calendar queries. Each missing end stays open. */
+export const windowBounds = ({ from, to, since, until }: DocumentWindow): (string | null)[] => [
+  from ?? null,
+  to ?? null,
+  since ?? null,
+  until ?? null,
+];
 
 /** The rows, each checked against the schema and stripped of anything else. */
 export function rowsOf<T extends TSchema>(schema: T, rows: readonly unknown[]): Static<T>[] {

@@ -1,18 +1,22 @@
 // function.list, function.get, and function.run (concept/functions.md): saved Python functions over
 // governed data. The rest of function.* is beside them (function-drafts.ts, function-apply.ts).
 import Type from "typebox";
-import { defineCommand, type Command, type Context } from "../command.ts";
-import { appFunctions, bundleOf, findFunction } from "../apps/functions.ts";
-import { CommandError } from "../errors.ts";
-import { codeName } from "../functions/code.ts";
-import { FunctionName, FunctionResult, FunctionRunInput } from "../functions/schema.ts";
+import { defineCommand, type Command, type Commands } from "../command.ts";
+import { appFunctions, findFunction } from "../apps/functions.ts";
+import { runApart, runsApart } from "./run-apart.ts";
+import {
+  FunctionName,
+  FunctionResult,
+  FunctionRunInput,
+  StartedFunction,
+} from "../functions/schema.ts";
 import { builtInFunctions, workspaceFunctions, type Found } from "../functions/shared.ts";
 import { connectionsIn, describeSource, serversIn, usesOf } from "../functions/source.ts";
 import { functionUserNames } from "../model-use-names.ts";
 import { functionApply } from "./function-apply.ts";
 import { functionApprovalList, functionApprovalRevoke } from "./function-approvals.ts";
 import { functionDraft, functionRemove } from "./function-drafts.ts";
-import { runDry, type RunCommand } from "./function-run.ts";
+import { runDry } from "./function-run.ts";
 
 const Problems = Type.Optional(
   Type.Array(Type.String(), { description: "Why it can't run, when its file is wrong." }),
@@ -30,18 +34,6 @@ function listed({ name, source }: Found): Type.Static<typeof Listed> {
   return "problems" in found
     ? { name, summary: "", signature: "", problems: found.problems }
     : { name, summary: found.summary, signature: found.signature };
-}
-
-/** Names the function's code with all it uses, or undefined when something it uses is gone. */
-async function codeOf(context: Context, found: Found): Promise<string | undefined> {
-  try {
-    return codeName((await bundleOf(context, found)).sources);
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return undefined;
-    }
-    throw error;
-  }
 }
 
 const functionList = defineCommand({
@@ -81,12 +73,6 @@ const functionGet = defineCommand({
     servers: Type.Array(Type.String(), {
       description: "The MCP servers its own source uses, as whoever runs it.",
     }),
-    code: Type.Optional(
-      Type.String({
-        description:
-          "Names its code as it is now, with all it uses, for a routine that runs function.apply. function.run gives the same in changes.code.",
-      }),
-    ),
     problems: Problems,
   }),
   effects: "read",
@@ -94,16 +80,12 @@ const functionGet = defineCommand({
   role: "viewer",
   example: { name: "builtins.stats.trend" },
   run: async ({ name }, context) => {
-    const saved = await findFunction(context, name);
-    const { source } = saved;
+    const { source } = await findFunction(context, name);
     const found = describeSource(source);
     const problems = "problems" in found ? { problems: found.problems } : {};
     const { description, signature } =
       "problems" in found ? { description: "", signature: "" } : found;
-    const [usedBy, code] = await Promise.all([
-      functionUserNames(context, name),
-      codeOf(context, saved),
-    ]);
+    const usedBy = await functionUserNames(context, name);
     return {
       result: {
         name,
@@ -114,7 +96,6 @@ const functionGet = defineCommand({
         usedBy,
         connections: connectionsIn(source),
         servers: serversIn(source),
-        ...(code === undefined ? {} : { code }),
         ...problems,
       },
     };
@@ -122,18 +103,20 @@ const functionGet = defineCommand({
 });
 
 /** Every function.* command. `run` is the registry's, for a function that reads as it goes. */
-export function functionCommands({ run }: { readonly run: RunCommand }): Command[] {
+export function functionCommands(commands: Commands): Command[] {
+  const { run } = commands;
   return [
     functionList,
     functionGet,
     defineCommand({
       name: "function.run",
       description:
-        "Runs one saved Python function over rows Dipper reads as you, and returns its summary, values, and tables, labeled Custom calculation. Give each table a query as query.run takes it, and name columns in params as the query names them. Unfinished periods are left out, and a series with a missing period is refused. One that makes changes in another tool makes none here: they are listed under changes, for function.apply, up to where it needs a reply to one.",
+        "Runs one saved Python function over rows Dipper reads as you, and returns its summary, values, and tables, labeled Custom calculation. Give each table a query as query.run takes it, and name columns in params as the query names them. Unfinished periods are left out, and a series with a missing period is refused. One that makes changes in another tool makes none here: they are listed under changes, for function.apply, up to where it needs a reply to one. One that takes longer than 20 seconds goes on by itself for up to 10 minutes and gives its run instead: run.get has the result once it ends, and run.cancel stops it.",
       guidance:
-        "Use for a question a query alone can't answer: a trend, unusual periods, whether groups differ, what explains a change, or customer groups. Read function.list first for the names and arguments.",
+        "Use for a question a query alone can't answer: a trend, unusual periods, whether groups differ, what explains a change, or customer groups. Read function.list first for the names and arguments. When it gives a run, don't run it again. Dipper's chat follows it: say it is running and end your turn. Elsewhere, wait with run.wait.",
       input: FunctionRunInput,
-      output: FunctionResult,
+      output: Type.Union([FunctionResult, StartedFunction]),
+      starts: "run",
       effects: "read",
       mcp: "analyst",
       role: "viewer",
@@ -156,11 +139,14 @@ export function functionCommands({ run }: { readonly run: RunCommand }): Command
         params: { value: "orders.net_revenue", time: "orders.ordered_at.week" },
       },
       run: async (input, context) => {
+        if (runsApart(context)) {
+          return runApart(context, commands, { command: "function.run", input }, FunctionResult);
+        }
         const { result, asOf } = await runDry(run, context, input);
         return { result, asOf };
       },
     }),
-    functionApply(run),
+    functionApply(commands),
     functionApprovalList,
     functionApprovalRevoke,
     functionDraft,

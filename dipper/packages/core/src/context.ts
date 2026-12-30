@@ -167,6 +167,7 @@ function servicesOf(
   | "web"
   | "mcp"
   | "connections"
+  | "keepsConnections"
   | "routineRunner"
   | "conversations"
   | "heldAnswers"
@@ -178,8 +179,12 @@ function servicesOf(
   const reader =
     web ??
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
+  const keychain = stores?.keychain;
   return {
     ...availableStores(stores, readOnlyHome),
+    ...(keychain === undefined
+      ? {}
+      : { keepsConnections: async () => (await keychain.list("connection")).length > 0 }),
     ...signInOf(config, signIn),
     web: reader,
     mcp,

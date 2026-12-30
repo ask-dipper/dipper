@@ -16,6 +16,7 @@ import { McpServerId, McpToolName } from "../mcp/schema.ts";
 import { CodeResult } from "../sandbox/protocol.ts";
 import { KeyForm } from "../sources/schemas.ts";
 import { BarSelection } from "./bar-selection.ts";
+import { CustomAppError } from "./app-error.ts";
 import { DriverNodeSelection } from "./node-selection.ts";
 import { PlanStatus } from "./plan-status.ts";
 
@@ -170,7 +171,7 @@ export const ToolDisplay = Type.Object({
   keyForm: Type.Optional(KeyForm),
   /** An outside API's key form, from connection.key.form (concept/connections.md#saving-one). */
   connectionForm: Type.Optional(ConnectionKeyForm),
-  /** What people wrote that the agent read, from recall (concept/chat.md#a-run-in-progress). */
+  /** What the agent found or opened (concept/chat.md#a-run-in-progress). */
   context: Type.Optional(ContextRead),
   /**
    * A preference Dipper saved, from memory.learn (concept/business-context.md#personal-preferences).
@@ -223,6 +224,7 @@ export const HistoryItem = Type.Union([
     files: Type.Optional(Type.Array(FileRef)),
     bar: Type.Optional(BarSelection),
     node: Type.Optional(DriverNodeSelection),
+    appError: Type.Optional(CustomAppError),
   }),
   Type.Object({
     type: Type.Literal("agent"),
@@ -235,8 +237,6 @@ export const HistoryItem = Type.Union([
     callId: Type.String(),
     tool: Type.String(),
     mcp: Type.Optional(McpToolUsed),
-    /** Set while Dipper may try out what a routine's function would change, before it asks. */
-    tries: Type.Optional(Type.Literal(true)),
     /** The activity line for a write Dipper ran without asking. */
     unasked: Type.Optional(Type.String()),
   }),
@@ -258,6 +258,7 @@ export const HistoryItem = Type.Union([
     inbox: Type.Optional(Type.String()),
     message: Type.Optional(Type.String()),
     text: Type.String(),
+    analysis: Type.Optional(FunctionResult),
     at: Type.Optional(Type.String()),
     quiet: Type.Optional(Type.Boolean()),
   }),
@@ -361,6 +362,7 @@ export const NewMessage = Type.Object(
     files: Type.Optional(Type.Array(CsvFile, { maxItems: MAX_FILES })),
     bar: Type.Optional(BarSelection),
     node: Type.Optional(DriverNodeSelection),
+    appError: Type.Optional(CustomAppError),
     page: Type.Optional(PageContext),
     requestId: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
   },

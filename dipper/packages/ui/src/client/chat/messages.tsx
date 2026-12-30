@@ -29,11 +29,12 @@ import type { Step } from "./rows.ts";
 import { skillRun, skillTitle } from "./skills.ts";
 import { activityLines } from "./steps.ts";
 import { useLevel } from "../wording/level.tsx";
-import { BarChip, NodeChip } from "./selection-chip.tsx";
+import { BarChip, ErrorChip, NodeChip } from "./selection-chip.tsx";
 import { FileChip } from "./attachments.tsx";
 import type {
   BarSelection,
   ContextRead,
+  CustomAppError,
   DriverNodeSelection,
   FileRef,
   Script,
@@ -67,6 +68,7 @@ interface PersonBubbleProps {
   readonly files?: readonly FileRef[] | undefined;
   readonly bar?: BarSelection | undefined;
   readonly node?: DriverNodeSelection | undefined;
+  readonly appError?: CustomAppError | undefined;
   /** Who wrote it, in a shared chat. */
   readonly author?: ReactNode;
   /** Whether someone else wrote it. */
@@ -146,13 +148,14 @@ type BubbleParts = Omit<PersonBubbleProps, "author" | "waits" | "onRemove">;
 
 /** What the message holds, over its words. */
 function BubbleParts(props: BubbleParts): ReactNode {
-  const { children, images = [], files = [], bar, node, theirs = false } = props;
+  const { children, images = [], files = [], bar, node, appError, theirs = false } = props;
   return (
     <>
       {images.length === 0 ? null : <SentImages images={images} />}
       {files.length === 0 ? null : <SentFiles files={files} />}
       {bar === undefined ? null : <BarChip bar={bar} />}
       {node === undefined ? null : <NodeChip node={node} />}
+      {appError === undefined ? null : <ErrorChip error={appError} />}
       {children === "" ? null : <PersonWords theirs={theirs}>{children}</PersonWords>}
     </>
   );
@@ -372,21 +375,30 @@ export function ProgressLine({ text }: { readonly text: string }): ReactNode {
 export function DipperLine({
   text,
   inbox,
+  analysis,
 }: {
   readonly text: string;
+  readonly analysis?: FunctionResult | undefined;
   readonly inbox?: string | undefined;
 }): ReactNode {
   return (
     <div className="flex min-w-0 items-start gap-2.5 text-label text-fg-2">
       <Bird size={24} title="Dipper" />
-      <p className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">
-        {text}
-        {inbox !== undefined ? (
-          <Link className="ml-2 text-brand-strong hover:underline" href={`/inbox/${inbox}`}>
-            View in Inbox
-          </Link>
-        ) : null}
-      </p>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="wrap-anywhere whitespace-pre-wrap">
+          {text}
+          {inbox !== undefined ? (
+            <Link className="ml-2 text-brand-strong hover:underline" href={`/inbox/${inbox}`}>
+              View in Inbox
+            </Link>
+          ) : null}
+        </p>
+        {analysis === undefined ? null : (
+          <Suspense fallback={null}>
+            <FunctionCard result={analysis} />
+          </Suspense>
+        )}
+      </div>
     </div>
   );
 }

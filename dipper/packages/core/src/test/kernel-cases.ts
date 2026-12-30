@@ -746,6 +746,33 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
       await store.clearContaining(words, ["command:list.add"]);
       expect(await runOf(k, bens)).toMatchObject({ input: null });
     },
+  "keeps who agreed but removes the approval words with a forgotten work copy": async (store) => {
+    const title = "Private preference";
+    const k = kitchen(store, [changing([], { target: () => title })]);
+    const id = await go(k, "command:list.add", { input: { title } });
+    await drain(k);
+    await yes(k, id);
+    const before = await store.lines(id);
+    expect(before.some((line) => line.target === title)).toBe(true);
+    await store.clearContaining({ value: title }, ["command:list.add"], "ana");
+    const after = await store.lines(id);
+    expect(after.map(({ what, by }) => [what, by])).toEqual(
+      before.map(({ what, by }) => [what, by]),
+    );
+    expect(after.every((line) => line.shown === null && line.target === null)).toBe(true);
+  },
+  "matches a whole string in a serialized call without clearing part matches": async (store) => {
+    const k = kitchen(store, [changing([])]);
+    const words = 'the "US" store';
+    const input = { input: JSON.stringify({ text: `Show ${words}` }) };
+    const id = await go(k, "command:list.add", { input, allowed: "test" }, ANA);
+    await drain(k);
+    const tasks = ["command:list.add"];
+    await store.clearContaining({ value: words }, tasks, "ana");
+    expect((await runOf(k, id)).input).toEqual(input);
+    await store.clearContaining({ value: `Show ${words}` }, tasks, "ana");
+    expect(await runOf(k, id)).toMatchObject({ input: null, result: null });
+  },
   "keeps a finished step's words while the run that waits for it still needs them": async (
     store,
   ) => {
@@ -758,6 +785,18 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     expect(await runOf(k, id)).toMatchObject({ result: ["done", 1] });
     await store.clearContaining("{", ["command:list.add"], "ana");
     expect(await runOf(k, `${id}.a`)).toMatchObject({ input: null });
+  },
+  "keeps the runs of someone who left, and their log, under another name": async (store) => {
+    const k = kitchen(store, [changing([])]);
+    const own = await go(k, "command:list.add");
+    const other = await go(k, "command:list.add", {}, { ...ANA, person: "ben" });
+    const log = await store.lines(own);
+    await store.retirePerson("ana", "ana (former)");
+    await store.retirePerson("ana", "ana (former again)");
+    expect(await store.list({ of: "ana" })).toEqual([]);
+    expect(await runOf(k, own)).toMatchObject({ person: "ana (former)", askedBy: "ana (former)" });
+    expect(await runOf(k, other)).toMatchObject({ person: "ben" });
+    expect(await store.lines(own)).toEqual(log);
   },
   "does a yes at once on a server, beside slow work, and stops without waiting for it": async (
     store,
@@ -825,17 +864,6 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
       await Bun.sleep(5);
     }
     await worker.stop(20);
-  },
-  "gives the last place in a room to whichever of its tasks has work": async (store) => {
-    const room = createRoom(1);
-    const idle = taskFor("command:idle", async () => Promise.resolve({ result: 1 }), { room });
-    const long = taskFor("command:long", async () => Promise.resolve({ result: 2 }), { room });
-    const k = kitchen(store, [idle, long]);
-    const ids = [await go(k, "command:long"), await go(k, "command:long")];
-    await drain(k);
-    for (const id of ids) {
-      expect(await stateOf(k, id)).toBe("done");
-    }
   },
   "tells long work that the server is stopping, and does it again later when it did nothing":
     async (store) => {

@@ -70,9 +70,11 @@ export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
   await harness.commit(async (tx) => {
     const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
     const kept = doc.conversations[conversation];
+    const others = (kept?.runs ?? []).filter((run) => !runs.some((each) => sameRun(each, run)));
     doc.conversations[conversation] = {
       owner: kept?.owner ?? starter,
-      runs: [...(kept?.runs ?? []), ...runs],
+      // A dry run a question waits for can be named again while it goes on.
+      runs: [...others, ...runs],
       quiet: kept?.quiet ?? 0,
       by: { ...kept?.by, ...Object.fromEntries(runs.map((run) => [runKey(run), starter])) },
       ...withSaid(kept?.said, runs, said),

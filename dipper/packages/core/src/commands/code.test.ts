@@ -1,6 +1,6 @@
 // code.run and code.read (concept/sandbox.md): what a script may call from each surface, and which
 // rows stay governed. A stand-in plays the container.
-import Type from "typebox";
+import Type, { type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
@@ -179,7 +179,9 @@ describe("commands the chat follows with a step of its own", () => {
     expect(CHAT_STEPS).toEqual({
       "answer.show": "alone",
       "connection.key.form": "alone",
-      recall: "alone",
+      "context.search": "alone",
+      "context.get": "alone",
+      "context.history": "alone",
       "draft.preview": "alone",
       "source.key.form": "alone",
       "view.open": "alone",
@@ -213,7 +215,12 @@ describe("commands the chat follows with a step of its own", () => {
       ],
     ]);
     const chat = commandsOn({ name: "sandbox", within: CHAT });
-    const shown = chat.filter(({ output }) => shows.has(output)).map(({ name }) => name);
+    // One that can also answer with a run counts by what it gives otherwise.
+    const kinds = (output: TSchema): readonly TSchema[] =>
+      Type.IsUnion(output) ? output.anyOf : [output];
+    const shown = chat
+      .filter(({ output }) => kinds(output).some((kind) => shows.has(kind)))
+      .map(({ name }) => name);
     expect(shown).toContain("app.edit");
     expect(shown).toContain("function.run");
     expect(shown.filter((name) => !Object.hasOwn(CHAT_STEPS, name))).toEqual([]);

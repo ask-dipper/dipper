@@ -117,7 +117,7 @@ it("won't let an admin with pii publish the masked brief from local instructions
   const publish = async (text: string) =>
     request("tools/call", {
       name: "run_write_command",
-      arguments: { command: "brand.publish", input: { text } },
+      arguments: { command: "brand.publish", input: { title: "Acme", text } },
     });
   const before = await saved();
   const extra = " We sell tents.";

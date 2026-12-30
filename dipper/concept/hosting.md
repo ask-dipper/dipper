@@ -44,6 +44,7 @@ Nothing outside Dipper wakes it, so the app server makes a pass over each kind o
 | `usage_rollup` | Hourly, with work once a UTC day | Totals the day's [usage](measurement.md#usage-events) and deletes named events past 90 days |
 | `retention` | Each minute | Deletes finished work, such as routine runs and checks, past their [time](privacy-and-retention.md#retention), with or without an AI model |
 | `work` | Each minute | Does [work](work.md) that is due and that the app server, which looks each second, has missed |
+| `suggestions` | Every five minutes | Checks for [repeated work](business-context.md#repeated-work) after new activity and delivers private suggestions |
 | `news` | Hourly | Sends what a release added to the [Inbox](inbox.md#reading-and-answering) of each person who can use it, once |
 
 - **Every pass is a command.** `schedule.run` makes one now, and `schedule.status` says when each last started, ended, did something, and failed, when it is next due, and whether it is late. Both are for developers and admins. An error shows by its kind, since its words may hold a person's data.
@@ -76,7 +77,7 @@ acme-dipper/     one repo per client
   transform/     dbt project: marts over Dipper Connectors staging
   cube.js        Cube's configuration: the warehouse it attaches and how it reads groups
   model/         Cube: cubes/, dimensions.yml
-  terms.yml      business terms with no data yet
+  terms/         one Markdown file per business term with no data yet
   apps/<id>/     app.yaml, *.md
   hubs/          <id>.yaml
   themes/        <name>.yaml, fonts/, logos/

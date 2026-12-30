@@ -24,7 +24,9 @@ import {
   RoutineView,
   type Routine,
 } from "../routines/schema.ts";
-import { viewOfRoutine } from "../routines/validate.ts";
+import { emailOff } from "../routines/email.ts";
+import { checkInWords } from "../routines/checks/settings.ts";
+import { chatWait, viewOfRoutine } from "../routines/validate.ts";
 import { keeperOf, lendRoutine, takeRoutine, transferRoutine } from "../routines/workspace.ts";
 import { parseInstant } from "../schedule/cron.ts";
 import { routineRunCommand } from "./routine-checks.ts";
@@ -33,7 +35,11 @@ const OneRoutine = Type.Object({ id: Type.String() }, { additionalProperties: fa
 const MAX_RUNS = 500;
 
 const viewed = async (context: Context, routine: Routine): Promise<RoutineView> =>
-  viewOfRoutine(context, await keeperOf(context), routine);
+  viewOfRoutine(context, await keeperOf(context), routine, {
+    waiting: await chatWait(context, [routine]),
+    checkInWords: routine.check ? await checkInWords(context, routine.check) : undefined,
+    emailOff: emailOff(context),
+  });
 
 export const routineList = defineCommand({
   name: "routine.list",
@@ -65,11 +71,12 @@ export const routineList = defineCommand({
       );
     }
     const keeper = await keeperOf(context);
-    const list = await routinesOf(context).list({ conversation });
+    const list = (await routinesOf(context).list({ conversation })).filter(
+      (routine) => everyone || keeper.has(routine),
+    );
+    const waiting = await chatWait(context, list);
     return {
-      result: list
-        .filter((routine) => everyone || keeper.has(routine))
-        .map((routine) => viewOfRoutine(context, keeper, routine)),
+      result: list.map((routine) => viewOfRoutine(context, keeper, routine, { waiting })),
     };
   },
 });
@@ -265,7 +272,7 @@ export function routineTaskCommands(commands: Commands): Command[] {
   const routineCreate = defineCommand({
     name: "routine.create",
     description:
-      "Makes something Dipper does for you by itself. Give schedule for a recurring time, or runAt for once. Give what it does: a prompt, a skill, or both, which run in a chat, or a task, which runs one function or command with no chat and no AI model. With check, a query and a condition on its rows, it does that only when the check turns true. A check alone is an alert: it tells you, in Inbox and by email, such as when net revenue goes above 50,000. A new check runs once first, as you, and one that fails is refused. Use routine.preview to see what a check finds before making it.",
+      "Makes something Dipper does for you by itself. Give schedule for a recurring time, or runAt for once. Give what it does: a prompt, a skill, or both, which run in a chat, or a task, which runs one function or command with no chat and no AI model. With check, a query and a condition on its rows, it does that only when the check turns true. A check alone is an alert: it tells you, in Inbox and by email where email is set up, such as when net revenue goes above 50,000. A new check runs once first, as you, and one that fails is refused. Use routine.preview to see what a check finds before making it.",
     example: {
       check: {
         query: {

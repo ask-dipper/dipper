@@ -22,12 +22,13 @@ import { DraftRecordsSection } from "./draft-records.tsx";
 import { SavedChecksSection } from "./saved-checks.tsx";
 import { FileDiff } from "./file-diff.tsx";
 import type { DraftActions } from "./use-draft.ts";
+import { Unchecked } from "./unchecked.tsx";
 
 const HEADING = "text-caption font-semibold tracking-tight text-fg-2";
 
-/** Whether Publish can run: the person may publish, and nothing is left to fix. */
+/** Whether Publish can run: the person may publish, there is something to, and nothing to fix. */
 export const publishable = (view: DraftView): boolean =>
-  view.can.edit && view.problems.length === 0;
+  view.can.edit && view.problems.length === 0 && (!view.published || view.changes.length > 0);
 
 interface ReviewProps {
   readonly view: DraftView;
@@ -152,8 +153,15 @@ function Changes({ changes, timezone, onUndo, busy }: ChangesProps): ReactNode {
   );
 }
 
+interface DiscardProps {
+  readonly actions: DraftActions;
+  readonly count: number;
+  /** What becomes of the records entered in the draft, when it holds any. */
+  readonly records: string | undefined;
+}
+
 /** Discard asks once more, since it drops every change. */
-function Discard({ actions, count }: { actions: DraftActions; count: number }): ReactNode {
+function Discard({ actions, count, records }: DiscardProps): ReactNode {
   return (
     <ConfirmAction
       className="flex items-center gap-2 text-label"
@@ -167,7 +175,14 @@ function Discard({ actions, count }: { actions: DraftActions; count: number }): 
         </Button>
       )}
     >
-      Drop {count === 1 ? "the change" : `all ${String(count)} changes`}?
+      <span className="flex min-w-0 flex-col">
+        <span>
+          {count === 0
+            ? "This draft has no changes. Discard it?"
+            : `Drop ${count === 1 ? "the change" : `all ${String(count)} changes`}?`}
+        </span>
+        {records === undefined ? null : <span className="text-fg-2">{records}</span>}
+      </span>
     </ConfirmAction>
   );
 }
@@ -285,6 +300,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
         </DialogHeader>
         <div className="-m-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto p-1">
           <Problems view={view} title={title} onClose={onClose} />
+          <Unchecked text={view.unchecked} />
           <Drift view={view} />
           <CustomSections {...{ view, timezone, actions, acceptance, choice }} />
           <Changes
@@ -297,8 +313,8 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
         </div>
         <Problem text={actions.problem} className="text-body" />
         {canEdit ? (
-          <DialogFooter className="sm:justify-between">
-            <Discard actions={actions} count={view.changes.length} />
+          <DialogFooter className="sm:items-center sm:justify-between">
+            <Discard actions={actions} count={view.changes.length} records={view.discard?.says} />
             <PublishButton {...{ view, actions, acceptance, choice }} />
           </DialogFooter>
         ) : null}

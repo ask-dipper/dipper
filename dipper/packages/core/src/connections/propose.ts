@@ -4,6 +4,7 @@ import { listed } from "@dipper/contracts";
 import { codeName } from "../functions/code.ts";
 import type { Proposed } from "../functions/schema.ts";
 import type { WantedChange } from "./wanted.ts";
+import { shortWords } from "./words.ts";
 
 /** The tools a function names in its source, by title. */
 export interface Reached {
@@ -53,3 +54,7 @@ export function changeLines(requests: readonly string[]): string {
     ...(more > 0 ? [`- And ${String(more)} more.`] : []),
   ].join("\n");
 }
+
+/** What it would change, for a message, with the start of each. */
+export const proposedLines = ({ requests }: Pick<Proposed, "requests">): string =>
+  changeLines(requests.map(shortWords));

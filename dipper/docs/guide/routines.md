@@ -1,7 +1,7 @@
 ---
 title: Schedule a routine in chat
 for: everyone
-commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.preview, routine.trial, routine.grant.add, routine.grant.revoke, routine.remove, routine.transfer, routine.take, routine.lend, skill.list]
+commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.preview, routine.grant.add, routine.grant.revoke, routine.remove, routine.transfer, routine.take, routine.lend, skill.list]
 ---
 
 # Schedule a routine in chat
@@ -74,13 +74,9 @@ When the job is the same every time, such as starting a load each Monday, ask fo
 routine that just does that. It uses no AI. Dipper shows you exactly what it will do and
 when, and your yes lets it do that every time. Changing what it does asks you again.
 
-A saved function that a routine runs this way can take up to 10 minutes, where one you run in
-chat gets a minute, so it can read far more. Only one or two run at a time. Others wait for their
-turn, and chat isn’t held up.
-
-If that function changes another tool, Dipper first tries it out without changing anything, so it
-can show you what it would do. The chat says it is checking. That can take 10 minutes, or longer
-when others are waiting, and you can press Stop. Your other chats carry on as usual.
+A saved function runs the same way for a routine as it does in chat, and can take up to
+10 minutes. When several slow ones are due together, some wait for their turn. Quick ones and
+chat aren’t held up.
 
 Tools of [outside services](mcp-servers.md) follow their own settings: one set to
 **Always allow** runs without asking in a routine too, and one set to **Ask first**

@@ -1,11 +1,11 @@
 // AI and API keys (concept/settings.md#workspace): the models Dipper answers with, the keys it
 // uses for AI and to reach other tools, and what it may spend. An admin changes each in place,
-// with the command that commits it. No key ever comes back to the page.
+// with the command that commits it. No key ever comes back to the page. A developer who isn't an
+// admin gets only the keys to other tools (tool-keys.tsx).
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "../../../api.ts";
 import { useToast } from "../../../components/toast.tsx";
 import { useAnswers } from "../../../data/change-signal.ts";
-import { useClock } from "../../../data/clock.ts";
 import { isDeveloper } from "../../../data/person.ts";
 import { useHash } from "../../../navigation/router.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
@@ -20,7 +20,9 @@ import { onHostKey } from "./names.ts";
 import { useOpened } from "./opened.ts";
 import { followedByChat, type ApiSettingsApi } from "./page-state.ts";
 import { ProvidersSection } from "./providers.tsx";
+import { useReader } from "./use-reader.ts";
 import { LoadingAi } from "./loading.tsx";
+import { ToolKeys } from "./tool-keys.tsx";
 import { TopLine, type TopLineProps } from "./top-line.tsx";
 
 interface ApiSettingsProps {
@@ -58,7 +60,12 @@ function useSpent(): number {
   return read;
 }
 
-export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): ReactNode {
+/** The page this person may see. Everything about AI is read only for an admin. */
+export function ApiSettingsSection(props: ApiSettingsProps): ReactNode {
+  return props.session.admin ? <EverySetting {...props} /> : <ToolKeys {...props} />;
+}
+
+function EverySetting({ api: calls, session }: ApiSettingsProps): ReactNode {
   const api = useMemo(() => followedByChat(calls), [calls]);
   const { load, keep, refresh } = useFresh(useCallback(async () => api.getAiSettings(), [api]));
   const usage = useFresh(
@@ -67,13 +74,9 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
       again: useSpent(),
     },
   );
-  const clock = useClock(api);
+  const reader = useReader(api, session);
   const opened = useOpened();
   const [shown, toast] = useToast();
-  const reader = useMemo(
-    () => (clock === undefined ? undefined : { ...clock, email: session.current }),
-    [clock, session],
-  );
   const spent = usage.load.state === "loaded" ? usage.load.value : undefined;
   const settings = load.state === "loaded" ? load.value : undefined;
   useJump(load.state === "loaded" && usage.load.state !== "loading" && reader !== undefined);
@@ -107,6 +110,7 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
           </div>
           <div data-part="keys" className="scroll-mt-20">
             <KeysSection
+              title="Keys to your tools"
               {...{ api, opened, reader, toast }}
               canEnter={session.signedIn && !session.picked}
               builds={isDeveloper(session)}

@@ -26,7 +26,6 @@ import {
   DbtModelName,
   DbtModelPreview,
   DEFAULT_CUBE_ICON,
-  DraftNamed,
   DraftSummary,
   GroupMembers,
   HistoryCanceled,
@@ -66,6 +65,7 @@ import {
   PipeCheckNow,
   QueryResult,
   type PlainSchedule,
+  PublishedVersion,
   type Preset,
   type QueryInput,
   RawTables,
@@ -78,6 +78,7 @@ import {
   type RoutineTransferInput,
   RunCanceled,
   RunHistory,
+  RunLog,
   ScopeMembers,
   ReviewPreviewResult,
   SegmentPreviewResult,
@@ -116,6 +117,10 @@ interface NewAlert {
     readonly app?: string;
   };
 }
+
+/** What the page reads of a restore: what the draft holds that the earlier version didn't. */
+const RestoredMetric = Type.Object({ notes: Type.Array(Type.String()) });
+type RestoredMetric = Static<typeof RestoredMetric>;
 
 /** A draft at the version the page showed: its kind, such as metric, and the name it is kept by. */
 export interface SeenDraft {
@@ -162,6 +167,12 @@ export interface Holding extends Named {
   readonly groups?: readonly string[];
 }
 
+/**
+ * A reply whose fields the page doesn't use. Each kind of draft answers a publish and a discard its
+ * own way, and by then the write is done, so no reply may read as a failure.
+ */
+const NOTHING_READ = Type.Unknown();
+
 /** How many rows the Models and Raw tables layers read: the most their commands give. */
 const ROWS_SHOWN = 50;
 
@@ -201,6 +212,21 @@ function metricAndDraftCommands(run: Run) {
     setMetricWording: async (
       wording: Omit<MetricWording, "file" | "warnings">,
     ): Promise<MetricWording> => run("metric.set_wording", wording, MetricWording),
+    /** Each published version of a metric, newest first. */
+    metricHistory: async (metric: string): Promise<PublishedVersion[]> =>
+      run("metric.history", { metric }, Type.Array(PublishedVersion)),
+    /**
+     * Puts an earlier version into the metric's draft. `replacing` is the version of the draft the
+     * person agreed to discard first. A draft that changed since is refused.
+     */
+    restoreMetricVersion: async (
+      metric: string,
+      commit: string,
+      replacing?: number,
+    ): Promise<RestoredMetric> => {
+      const over = replacing === undefined ? {} : { replace: true, version: replacing };
+      return run("metric.restore_version", { metric, commit, ...over }, RestoredMetric);
+    },
     /** A metric's draft run in Cube beside the nearest metrics, for the people who may publish it. */
     previewMetricDraft: async (name: string): Promise<MetricPreviewResult> =>
       run("draft.preview", { kind: "metric", name }, MetricPreviewResult),
@@ -211,10 +237,10 @@ function metricAndDraftCommands(run: Run) {
     keptDraftSummary: async (draft: SeenDraft): Promise<DraftSummary> =>
       run("draft.summary", draft, DraftSummary),
     publishKeptDraft: async (draft: PublishedDraft): Promise<void> => {
-      await run("draft.publish", draft, DraftNamed);
+      await run("draft.publish", draft, NOTHING_READ);
     },
     discardKeptDraft: async (draft: SeenDraft): Promise<void> => {
-      await run("draft.discard", draft, DraftNamed);
+      await run("draft.discard", draft, NOTHING_READ);
     },
   };
 }
@@ -349,6 +375,8 @@ function healthCommands(run: Run) {
       run("run.history", { since }, RunHistory, signal),
     /** One run, with Dagster's reason when it failed and how long its job usually takes. */
     getRun: async (id: string): Promise<OneRun> => run("run.get", { run: id }, OneRun),
+    /** The end of a run's log, for developers. */
+    runLog: async (id: string): Promise<RunLog> => run("run.logs", { run: id, lines: 200 }, RunLog),
     /** Cancels a queued or running run, and answers with the run as it then stands. */
     cancelRun: async (id: string): Promise<OneRun> =>
       (await run("run.cancel", { run: id }, RunCanceled)).run,

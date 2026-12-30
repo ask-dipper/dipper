@@ -49,6 +49,14 @@ export const OneRun = Type.Object({
   ),
   ...FACTS,
   queuedAt: Type.String({ description: "When it was asked for, as an ISO instant." }),
+  returned: Type.Optional(
+    Type.Object(
+      { result: Type.Unknown(), asOf: Type.Union([Type.String(), Type.Null()]) },
+      {
+        description: "For a function's run that worked, what function.run or function.apply gives.",
+      },
+    ),
+  ),
   usualSeconds: ActiveRun.properties.usualSeconds,
   eventsTruncated: Type.Optional(
     Type.Literal(true, {

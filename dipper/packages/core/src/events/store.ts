@@ -1,23 +1,10 @@
 // Structured business events in the workspace's database (concept/business-context.md#events).
 // Each event has a permanent UUID (for notes and subjects), a human-readable slug, append-only
 // revisions, and distinct reporter vs actor attribution.
-import Type, { type Static } from "typebox";
 import { newSubjectId } from "../repo/subject.ts";
-import { strict } from "../strict.ts";
-import { EventDates, EventDraft, EventType, type Event } from "./event.ts";
-
-export const EventBody = Type.Object(
-  {
-    type: EventType,
-    title: EventDraft.properties.title,
-    dates: EventDates,
-    scope: EventDraft.properties.scope,
-    link: EventDraft.properties.link,
-    access: EventDraft.properties.access,
-  },
-  strict,
-);
-export type EventBody = Static<typeof EventBody>;
+import { asSaved, type EventBody } from "./document.ts";
+import { lastDay, type Event } from "./event.ts";
+import { inWindow, type DocumentWindow } from "../schema/document.ts";
 
 export interface EventRecord {
   readonly id: string;
@@ -26,6 +13,8 @@ export interface EventRecord {
   readonly removed: boolean;
   readonly revision: string;
   readonly body: EventBody | null;
+  /** The title from before documents didn't fit on one line, so what shows is made from it. */
+  readonly titleDerived?: true;
   readonly reporter: {
     readonly person: string | null;
     readonly email: string;
@@ -76,8 +65,21 @@ export interface EventRemoveSave {
   readonly operation: string | null;
 }
 
+interface EventHistory {
+  readonly history: true;
+  /** The event's permanent ID. Leave out for every event. */
+  readonly id?: string;
+}
+
+type EventSelection = EventHistory | { readonly history?: false; readonly window: DocumentWindow };
+
 export interface EventStore {
-  readonly list: () => Promise<EventRecord[]>;
+  /**
+   * The active events. With `history`, every version of every event or of the one named, the newest
+   * first, removals included. Each version names the groups it had then, and a removal names none,
+   * so check who may read them version by version.
+   */
+  readonly list: (which?: EventSelection) => Promise<EventRecord[]>;
   readonly save: (save: EventSave) => Promise<EventRecord | undefined>;
   readonly remove: (save: EventRemoveSave) => Promise<EventRecord | undefined>;
 }
@@ -113,7 +115,7 @@ function saveMemoryEvent(
       version: 1,
       removed: false,
       revision: newSubjectId(),
-      body: save.body,
+      body: asSaved(save.body, save.slug),
       reporter: save.reporter,
       actor: { ...save.actor, at: now },
     };
@@ -133,7 +135,7 @@ function saveMemoryEvent(
     ...before,
     version: before.version + 1,
     revision: newSubjectId(),
-    body: save.body,
+    body: asSaved(save.body, save.slug),
     actor: { ...save.actor, at: now },
   };
   table.set(next.id, next);
@@ -166,12 +168,30 @@ function removeMemoryEvent(
   return next;
 }
 
+export function inCalendar({ body, actor }: EventRecord, window: DocumentWindow): boolean {
+  return body !== null && inWindow(window, body.dates.start, lastDay(body), actor.at);
+}
+
 /** In-memory event store for a Dipper with no database and for tests. */
 export function memoryEvents(clock: () => Date = () => new Date()): EventStore {
   const table = new Map<string, EventRecord>();
+  const versions: EventRecord[] = [];
+  const keep = (record: EventRecord | undefined): EventRecord | undefined => {
+    if (record !== undefined) {
+      versions.unshift(record);
+    }
+    return record;
+  };
   return {
-    list: async () => Promise.resolve([...table.values()].filter((record) => !record.removed)),
-    save: async (save) => Promise.resolve(saveMemoryEvent(table, save, clock().toISOString())),
-    remove: async (save) => Promise.resolve(removeMemoryEvent(table, save, clock().toISOString())),
+    list: async (which) =>
+      Promise.resolve(
+        which?.history === true
+          ? versions.filter(({ id }) => which.id === undefined || id === which.id)
+          : [...table.values()].filter((record) => inCalendar(record, which?.window ?? {})),
+      ),
+    save: async (save) =>
+      Promise.resolve(keep(saveMemoryEvent(table, save, clock().toISOString()))),
+    remove: async (save) =>
+      Promise.resolve(keep(removeMemoryEvent(table, save, clock().toISOString()))),
   };
 }

@@ -5,8 +5,10 @@
 import { firstSentence } from "../listed.ts";
 import Type, { IsObject } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import { mayCall } from "../calls/command.ts";
+import { mayCall, resultOf, whyNotTheirs } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
+import { said } from "../failure-words.ts";
+import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";
 import { draft2020 } from "./json-schema.ts";
 import { browsableOn, connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
@@ -71,7 +73,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     draft: "Inspect, preview, publish, and discard versioned drafts.",
     term: "List the brand's own words and what they mean.",
     event: "List, preview, publish, and remove brand events on the calendar.",
-    context: "Read and update the brand context, and gather what people wrote.",
+    brand: "Read and update the brand context.",
+    context: "Search and open what people wrote, and see what changed.",
     note: "Write down what someone observed or decided and why, publish it, and read it back.",
     workspace: "Check the workspace's own files for problems.",
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
@@ -237,19 +240,38 @@ export type CatalogContext = Pick<
   | "pipeChecks"
   | "drops"
   | "webUrl"
+  | "sandboxUnavailable"
 >;
 
-type Ready = (context: CatalogContext) => boolean;
+/** A part of the workspace's setup that commands are offered with. */
+interface Need {
+  readonly ready: (context: CatalogContext) => boolean;
+  /** Why the command isn't offered while the part is missing. */
+  readonly missing: (command: string, context: CatalogContext) => CommandError;
+}
 
-const sandbox: Ready = (context) => context.sandbox !== undefined;
-const dbtChecks: Ready = (context) => context.dbtChecks !== undefined;
-const anyChecks: Ready = (context) =>
-  context.dbtChecks !== undefined || context.pipeChecks !== undefined;
-const browser: Ready = ({ surface, webUrl }) =>
-  connectionOf(surface).name !== "mcp" || webUrl !== undefined;
+const dagsterNeed = (ready: Need["ready"]): Need => ({
+  ready,
+  missing: (command) => new CommandError("not_set_up", said("notOffered", { command })),
+});
+
+const sandbox: Need = {
+  ready: (context) => context.sandbox !== undefined,
+  missing: (command, context) => sandboxUnavailableError(context, command),
+};
+const dbtChecks = dagsterNeed((context) => context.dbtChecks !== undefined);
+const anyChecks = dagsterNeed(
+  (context) => context.dbtChecks !== undefined || context.pipeChecks !== undefined,
+);
+const histories = dagsterNeed((context) => context.histories !== undefined);
+const browser: Need = {
+  ready: ({ surface, webUrl }) => connectionOf(surface).name !== "mcp" || webUrl !== undefined,
+  missing: (command) =>
+    new CommandError("not_set_up", `${command} needs Dipper's web server (DIPPER_WEB_URL).`),
+};
 
 /** What a command, or every command of a group, needs the workspace to have configured. */
-const NEEDS: ReadonlyMap<string, Ready> = new Map([
+const NEEDS: ReadonlyMap<string, Need> = new Map([
   ["function.run", sandbox],
   ["function.draft", sandbox],
   ["code.run", sandbox],
@@ -265,38 +287,40 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
   ["dbt.project.edit", dbtChecks],
   ["dbt.project.check", dbtChecks],
   ["dbt.project.publish", dbtChecks],
-  ["dbt.cleanup", ({ drops }) => drops !== undefined],
+  ["dbt.cleanup", dagsterNeed(({ drops }) => drops !== undefined)],
   ["draft.check", anyChecks],
   ["draft.check.get", anyChecks],
-  ["load", offersLoads],
-  ["run", ({ runs }) => runs !== undefined],
-  ["dagster", ({ dagster }) => dagster !== undefined],
+  ["load", dagsterNeed(offersLoads)],
+  ["run", dagsterNeed(({ runs }) => runs !== undefined)],
+  ["dagster", dagsterNeed(({ dagster }) => dagster !== undefined)],
   ["view.screenshot", browser],
   ["app.custom.interact", browser],
   ["app.custom.test", browser],
 ]);
 
-/** Advertise only commands whose backing runtime integration is configured on this workspace. */
-function connected(name: string, context: CatalogContext): boolean {
-  if (name.startsWith("load.history") && context.histories === undefined) {
-    return false;
-  }
-  const ready = NEEDS.get(name) ?? NEEDS.get(commandGroup(name));
-  return ready?.(context) ?? true;
+/** The parts a command needs that this workspace doesn't have. */
+function lacking(name: string, context: CatalogContext): Need | undefined {
+  const needs = [
+    ...(name.startsWith("load.history") ? [histories] : []),
+    NEEDS.get(name) ?? NEEDS.get(commandGroup(name)),
+  ];
+  return needs.find((need) => need?.ready(context) === false);
 }
+
+/** Whether the surface, the person's role and their credential let them run the command. */
+const allowed = (command: Command, { surface, person }: CatalogContext): boolean =>
+  browsableOn(surface, command) &&
+  mayCall(person, command) &&
+  (command.effects === "read" || credentialAllowsWrite(connectionOf(surface)));
 
 /**
  * The commands this person may run from this surface. A script that only reads still learns of the
- * writes its connection may make outside it.
+ * writes its connection may make outside it. A command is offered only where the workspace has the
+ * parts it needs.
  */
 export function availableCommands(all: readonly Command[], context: CatalogContext): Command[] {
-  const { surface, person } = context;
   return all.filter(
-    (command) =>
-      browsableOn(surface, command) &&
-      mayCall(person, command) &&
-      connected(command.name, context) &&
-      (command.effects === "read" || credentialAllowsWrite(connectionOf(surface))),
+    (command) => allowed(command, context) && lacking(command.name, context) === undefined,
   );
 }
 
@@ -430,6 +454,7 @@ function listGroupCommands(
     ({ name }) => commandGroup(name) === group,
   );
   if (matched.length === 0) {
+    mustBeTheirs(all, group, context);
     throw new CommandError("not_found", `There is no command group named ${group}.`);
   }
   return matched.map((command) => {
@@ -494,6 +519,33 @@ function describeBatch(all: readonly Command[], names: readonly string[], contex
   return missing.length === 0 ? { commands } : { commands, missing };
 }
 
+/**
+ * Throws why help can't show a command or a group that Dipper has, so it doesn't tell someone that
+ * a command they hear of elsewhere isn't there: what running it says when their role or account
+ * can't, or else what this workspace lacks for it.
+ */
+export function mustBeTheirs(all: readonly Command[], name: string, context: CatalogContext): void {
+  const { surface, person } = context;
+  const command = all.find((each) => each.name === name);
+  const refused =
+    command !== undefined && browsableOn(surface, command)
+      ? whyNotTheirs(person, command)
+      : undefined;
+  if (refused !== undefined) {
+    resultOf(refused);
+  }
+  const theirs = all.filter(
+    (each) => (each.name === name || commandGroup(each.name) === name) && allowed(each, context),
+  );
+  const needs = theirs.map((each) => lacking(each.name, context));
+  if (needs.every((need) => need !== undefined)) {
+    const [missing] = needs;
+    if (missing !== undefined) {
+      throw missing.missing(name, context);
+    }
+  }
+}
+
 function describeSingle(
   all: readonly Command[],
   { name, op, type, field }: { name: string } & HelpSelector,
@@ -501,6 +553,7 @@ function describeSingle(
 ) {
   const command = availableCommands(all, context).find((each) => each.name === name);
   if (command === undefined) {
+    mustBeTheirs(all, name, context);
     throw new CommandError("not_found", `There is no command named ${name} that you can run.`);
   }
   return describeForHelp(all, command, { op, type, field });

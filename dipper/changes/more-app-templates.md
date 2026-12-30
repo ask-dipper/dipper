@@ -1,0 +1,4 @@
+- New app has nine more templates, such as **Reorder planner**, **Budget vs actual** and **Decision log**, and you can narrow the gallery to a team. Upgrade step: none.
+- When a template needs data you don't have yet, Dipper asks where it lives and helps bring it in, or starts with what you have. It estimates what's missing or uses the closest thing, and says so beside the number. Upgrade step: none.
+- A custom app can save a CSV or plain text file in any layout, such as an order your purchasing tool imports. Ask Dipper to match a file you already use. Upgrade step: none.
+- When you build from a template, Dipper asks how your team does the job today and works out the app's buttons with you. Upgrade step: none.

@@ -29,7 +29,7 @@ export type Envelope =
     };
 
 /** What a command's run function returns. */
-interface Outcome<T> {
+export interface Outcome<T> {
   readonly result: T;
   readonly asOf?: string | null;
 }
@@ -238,15 +238,11 @@ function whoRuns({ role, orAdmin, orSupport, orWarehouse }: Gate, warehouse: str
   return `the ${role} role or higher${listed}${last === undefined ? "" : `, or ${last}`}`;
 }
 
-/**
- * The checks every command runs first: the caller's role and required account flags, then the
- * input.
- */
-function checkCall<I extends TSchema>(
-  spec: Checks<I>,
-  input: unknown,
-  { person }: Pick<CallContext, "person">,
-): { readonly ok: true; readonly input: Static<I> } | Failure {
+/** Why this caller may not run the command, as running it says, or undefined when they may. */
+export function whyNotTheirs(
+  person: Person,
+  spec: Gate & Pick<Command, "name" | "effects">,
+): Failure | undefined {
   if (person.routine !== undefined && forPeople(spec)) {
     return failure(
       "forbidden",
@@ -266,6 +262,22 @@ function checkCall<I extends TSchema>(
   if (!mayRun(person, spec)) {
     const who = spec.admin === true && !person.admin ? "admins only" : "Dipper's support account";
     return failure("forbidden", said("notForThem", { command: spec.name, who }));
+  }
+  return undefined;
+}
+
+/**
+ * The checks every command runs first: the caller's role and required account flags, then the
+ * input.
+ */
+function checkCall<I extends TSchema>(
+  spec: Checks<I>,
+  input: unknown,
+  { person }: Pick<CallContext, "person">,
+): { readonly ok: true; readonly input: Static<I> } | Failure {
+  const notTheirs = whyNotTheirs(person, spec);
+  if (notTheirs !== undefined) {
+    return notTheirs;
   }
   if (!Value.Check(spec.input, input)) {
     // The schema's own words can name a wrong key without naming the right one, so the keys follow.

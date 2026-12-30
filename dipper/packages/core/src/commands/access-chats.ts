@@ -1,20 +1,27 @@
-// Ends people's part in others' shared chats when they leave, and again before their address is
-// listed for someone new, which also covers a removal made by hand in Git
-// (concept/chat.md#shared-chats). The access.edit that does it is what the audit keeps.
+// Ends people's part in others' shared chats when they leave, and takes what else they left from
+// their address, and again before the address is listed for someone new, which also covers a
+// removal made by hand in Git (concept/chat.md#shared-chats). The access.edit that does it is what
+// the audit keeps.
 import { stat } from "node:fs/promises";
-import { parse } from "yaml";
+import { accessLacks } from "../access/file.ts";
 import { groupFiles } from "../access/group-files.ts";
-import { personKey } from "../access/person.ts";
+import { formerKey, personKey } from "../access/person.ts";
+import { ownerOf, retireOwner } from "../apps/drafts/retire.ts";
 import { editYaml } from "../apps/edit.ts";
 import type { Context } from "../command.ts";
+import type { Connections } from "../connections/service.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { untilAborted } from "../in-turn.ts";
 import { forgetFrom } from "../kernel/runs.ts";
 import { needsWebServer } from "../kept.ts";
 import { listed } from "../listed.ts";
 import type { RepoChange } from "../repo/files.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import { originOf } from "../routines/history.ts";
+import { retireLender } from "../routines/workspace.ts";
+import { retirePersonal } from "../skills/personal.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
+import { KINDS } from "./draft.ts";
 
 /**
  * How long to wait in all. Ending someone's part waits for a turn of theirs to stop, and that turn
@@ -56,9 +63,27 @@ async function forgetRoutines(context: Context, person: string): Promise<void> {
   }
 }
 
+/**
+ * The connections whose users a change to people or groups clears, or undefined where there are
+ * none. Throws where some are kept that this process can't open, since they may name someone.
+ */
+export async function sharedConnections(
+  context: Context,
+  what: string,
+): Promise<Connections | undefined> {
+  if (context.connections === undefined && (await context.keepsConnections?.()) === true) {
+    throw needsWebServer(
+      context,
+      what,
+      `${what} needs the server's sign-in secret, which isn't set.`,
+    );
+  }
+  return context.connections;
+}
+
 async function forgetConnections(context: Context, people: ReadonlySet<string>): Promise<void> {
-  const { connections } = context;
-  if (connections === undefined || people.size === 0) {
+  const connections = await sharedConnections(context, "Clearing who may use a connection");
+  if (connections === undefined) {
     return;
   }
   const { connections: saved } = await connections.list();
@@ -71,18 +96,6 @@ async function forgetConnections(context: Context, people: ReadonlySet<string>):
       await connections.share(id, { people: remaining, groups: users.groups });
     }),
   );
-}
-
-function ownerOf(text: string): string | undefined {
-  try {
-    const parsed: unknown = parse(text);
-    if (typeof parsed === "object" && parsed !== null && "owner" in parsed) {
-      return typeof parsed.owner === "string" ? parsed.owner : undefined;
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
 }
 
 /** App files whose `owner` matches any of `emails`, rewritten without `owner`. */
@@ -109,20 +122,36 @@ export async function clearAppOwners(
   return changes;
 }
 
+/**
+ * Takes what these people left from their addresses. Their work, skills, unpublished apps, and
+ * drafts stay, under a name nobody signs in with (formerKey), and so does what they spent.
+ * Everything else that was theirs is cleared. Doing it again changes nothing more. Callers hold the
+ * client repo's write lock, which drafts change under.
+ */
 async function forgetPersonState(context: Context, emails: ReadonlySet<string>): Promise<void> {
   if (emails.size === 0) {
     return;
   }
+  const at = context.now();
   const keys = new Set([...emails].map(personKey));
   await Promise.all([
     forgetConnections(context, keys),
     ...[...keys].map(async (person) => {
+      const former = formerKey(person, at);
+      retirePersonal(context, person, former);
       await Promise.all([
         context.inbox?.forgetPerson(person),
         context.homeDesks?.forgetPerson(person),
         context.pulse?.forgetPerson(person),
         context.mcpChoices?.forgetPerson(person),
         context.functionApprovals?.forgetPerson(person),
+        context.fluency?.forgetPerson(person),
+        context.customState?.retirePerson(person, former),
+        context.ledger?.retirePerson(person, former),
+        context.work?.retirePerson(person, former),
+        retireOwner(context.drafts, person, former),
+        ...KINDS.map(async (kind) => kind.retire(context, person, former)),
+        retireLender(context, person, former),
         forgetRoutines(context, person),
       ]);
     }),
@@ -140,22 +169,30 @@ export async function freeAddresses(context: Context, emails: ReadonlySet<string
     }
     throw new CommandError(
       "upstream",
-      `Dipper couldn't make sure ${listed([...emails])} starts without the shared chats of whoever had the address before, so access.yaml didn't change. Try again shortly.`,
+      `Dipper couldn't make sure ${listed([...emails])} starts without what whoever had the address before left, such as shared chats, so access.yaml didn't change. Try again shortly.`,
       { cause: error },
     );
   }
 }
 
-/** After the emails were taken off. Never throws: a removal stands, and this says what is left. */
+/**
+ * After the emails were taken off. Never throws: a removal stands, and this says what is left.
+ * Someone listed again meanwhile is left alone, since listing them cleared what was left.
+ */
 export async function endChatsOf(
   context: Context,
   emails: ReadonlySet<string>,
 ): Promise<string | undefined> {
+  if (emails.size === 0) {
+    return undefined;
+  }
   try {
     await leaveChats(context, emails);
-    await forgetPersonState(context, emails);
+    await withWriteLock(context.repoDir, async () =>
+      forgetPersonState(context, new Set(await accessLacks(context.repoDir, [...emails]))),
+    );
     return undefined;
   } catch {
-    return `Dipper couldn't take ${listed([...emails])} out of the shared chats others invited them to. They can't open them while they are off access.yaml. Adding the address again through Dipper takes it out of them first, but adding it by hand in Git gives them back.`;
+    return `Dipper couldn't clear everything ${listed([...emails])} left, such as their part in shared chats. They can't open any of it while they are off access.yaml. Adding the address again through Dipper clears it first, but adding it by hand in Git gives it back.`;
   }
 }

@@ -1,5 +1,5 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import { CommandError } from "@dipper/core";
+import { CommandError, sharedChatProblem } from "@dipper/core";
 import type {
   Asked,
   Context,
@@ -7,6 +7,7 @@ import type {
   Fluency,
   Guidance,
   Proposed,
+  StartedFunction,
   Remembered,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
@@ -38,6 +39,8 @@ export interface WritePreview {
   readonly server?: string;
   /** For a function that changes other tools, which ones, and whether its list stops early. */
   readonly changes?: Partial<Pick<Proposed, "passes" | "tools" | "waits">>;
+  /** The run that works out what to ask about, when the refusal is that it goes on. */
+  readonly started?: StartedFunction;
   readonly retryNote?: boolean;
   readonly noteEvidence?: string;
 }
@@ -247,6 +250,19 @@ export async function personIn(
     : {};
   return {
     ...as,
-    origin: { conversation, ...source, ...(info.investigation ? { fromMessage: true } : {}) },
+    // The preview reads as this person, outside the command's execution context.
+    preview: async (name, input, detail, signal) => {
+      const refusal =
+        info.shared === true ? sharedChatProblem(name, as.person.routine !== undefined) : undefined;
+      return refusal !== undefined
+        ? { title: undefined, summary: undefined, refusal }
+        : as.preview(name, input, detail, signal);
+    },
+    origin: {
+      conversation,
+      ...source,
+      ...(info.shared === true && { shared: true as const }),
+      ...(info.investigation ? { fromMessage: true } : {}),
+    },
   };
 }

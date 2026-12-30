@@ -134,6 +134,42 @@ test("--wait is refused for a command that starts no run", async () => {
   expect((await run([...AS_SAM, "calendar.get", "--wait"])).err).toContain("starts none");
 });
 
+test("help says who may run a command, as running it does", async () => {
+  const { run } = await stack();
+  for (const [name, why] of [
+    ["app.publish", "app.publish needs the editor role or higher."],
+    ["ai.key.set", "ai.key.set is for admins only."],
+  ] as const) {
+    const help = await run([...AS_SAM, "help", name]);
+    expect(help).toMatchObject({ code: 1, err: `dipper: ${why}` });
+    expect(printed(await run([...AS_SAM, "--local", name, "{}"]))).toMatchObject({
+      ok: false,
+      error: { code: "forbidden", message: why },
+    });
+  }
+  expect((await run([...AS_SAM, "help", "app.nothing"])).err).toContain("There is no CLI command");
+});
+
+test("help says what a command needs that isn't set up here, only to someone who may run it", async () => {
+  const { run } = await stack();
+  const dagster = (name: string) =>
+    `dipper: ${name} isn't offered here, because Dagster isn't connected. Set DIPPER_DAGSTER_URL.`;
+  const dev = ["--as", "dev@acme.com", "help"];
+  for (const name of ["dbt.draft", "load.list", "load"]) {
+    expect(await run([...dev, name])).toMatchObject({ code: 1, err: dagster(name) });
+  }
+  expect((await run([...dev, "function.draft"])).err).toContain("Set DIPPER_SANDBOX_IMAGE.");
+  expect(await run([...AS_SAM, "help", "dbt.draft"])).toMatchObject({
+    code: 1,
+    err: "dipper: dbt.draft needs the developer role or higher, or Dipper's support account.",
+  });
+  // Set up, it is the help, though nothing answers there.
+  const connected = await stack({ DIPPER_DAGSTER_URL: "http://127.0.0.1:1" });
+  expect((await connected.run([...dev, "dbt.draft"])).out).toContain(
+    "dbt.draft  (write, developer)",
+  );
+});
+
 test("help lists the registry's commands without a sign-in", async () => {
   const { run } = await stack();
   expect((await run([])).out).toContain("Topics (use dipper help <namespace> to browse)");

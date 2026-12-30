@@ -20,7 +20,6 @@ import {
   routineTake,
   routineTaskCommands,
 } from "./commands/routines.ts";
-import { routineTrialCommand } from "./commands/routine-trial.ts";
 import {
   conversationInvite,
   conversationLeave,
@@ -107,10 +106,21 @@ import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publis
 import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
-import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
+import {
+  type CatalogContext,
+  availableCommands,
+  catalogCommands,
+  mustBeTheirs,
+} from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
 import { contextGet, contextHistory, contextPublish } from "./commands/context.ts";
-import { contextAssemble } from "./commands/context-assemble.ts";
+import {
+  contextOpen,
+  contextSearch,
+  contextVersions,
+  contextChanges,
+} from "./commands/context-search.ts";
+import { contextUpgrade, contextUpgradePreview } from "./commands/context-upgrade.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
   datasetDimensions,
@@ -127,6 +137,7 @@ import { hubGet, hubHistory, hubList, hubRemove, hubRestore, hubSave } from "./c
 import { inputOptions } from "./commands/inputs.ts";
 import { metricList } from "./commands/metrics.ts";
 import { metricDraft } from "./commands/metric-drafts.ts";
+import { metricHistory, metricRestoreVersion } from "./commands/metric-history.ts";
 import { draftKeptCommands } from "./commands/draft.ts";
 import { martCommands } from "./commands/marts.ts";
 import { lineageGet } from "./commands/lineage.ts";
@@ -321,10 +332,12 @@ export const commands: readonly Command[] = [
   answerChart,
   appAddAnswer,
   ...componentCommands,
-  ...functionCommands({ run: async (...input) => runCommand(...input) }),
+  ...functionCommands(everyCommand),
   metricList,
   ...draftKeptCommands,
   metricDraft,
+  metricHistory,
+  metricRestoreVersion,
   segmentDraft,
   ...modelRemoves,
   cubeAccessDraft,
@@ -366,7 +379,12 @@ export const commands: readonly Command[] = [
   eventPreview,
   eventPublish,
   eventRemove,
-  contextAssemble,
+  contextOpen,
+  contextSearch,
+  contextVersions,
+  contextChanges,
+  contextUpgradePreview,
+  contextUpgrade,
   contextGet,
   contextHistory,
   contextPublish,
@@ -452,7 +470,6 @@ export const commands: readonly Command[] = [
   routineList,
   routineGet,
   ...routineTaskCommands(everyCommand),
-  routineTrialCommand(everyCommand),
   routinePause,
   routineResume,
   routineRemove,
@@ -669,6 +686,11 @@ export function commandsFor(context: CatalogContext): readonly Command[] {
   return availableCommands(commands, context);
 }
 
+/** Throws why this person can't be shown the command: their role or account, or what isn't set up. */
+export function requireTheirs(name: string, context: CatalogContext): void {
+  mustBeTheirs(commands, name, context);
+}
+
 /** Runs a command by name with unchecked input, as every surface does. */
 export async function runCommand(
   name: string,
@@ -741,7 +763,7 @@ async function call<T extends { readonly ok: boolean }>(
   try {
     return await recorded<T | Failure>(
       { command: name, input, context },
-      async (current) => refusal(command, current.surface, input) ?? run(command, current),
+      async (current) => refusal(command, current, input) ?? run(command, current),
     );
   } catch (error) {
     markCrash(name, error);

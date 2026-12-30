@@ -3,6 +3,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { failing, never } from "../../../../test/client/fake-api.ts";
+import { ApiError } from "../../api.ts";
 import { atAddress } from "../../../../stories/address.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
 import {
@@ -117,6 +118,60 @@ export const ChangeOpened: Story = {
   },
 };
 
+const VERSIONS = [
+  {
+    commit: "c3a91f0",
+    at: "2026-11-09T15:00:00.000Z",
+    by: "maya@acme.com",
+    message: "Changed the calculation",
+  },
+  {
+    commit: "b27e4d1",
+    at: "2026-11-03T15:00:00.000Z",
+    by: "li@acme.com",
+    message: "Changed the title and the description",
+  },
+  {
+    commit: "a18c2b9",
+    at: "2026-10-28T15:00:00.000Z",
+    by: "li@acme.com",
+    message: "Added the metric",
+  },
+];
+
+/** A metric's published versions. Restore puts one into the metric's draft. */
+export const History: Story = {
+  args: { api: { ...withDrafts, metricHistory: async () => Promise.resolve(VERSIONS) } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole("button", { name: "History" }));
+  },
+};
+
+/** Restoring over a draft asks first. */
+export const HistoryOverDraft: Story = {
+  args: {
+    api: {
+      ...withDrafts,
+      metricHistory: async () => Promise.resolve(VERSIONS),
+      // The first metric on the page is the one shown, so its draft is the one in the way.
+      listKeptDrafts: async () =>
+        Promise.resolve(
+          ACME_METRICS.metrics.slice(0, 1).map(({ name }) => ({ ...ORDERS_COUNT_DRAFT, name })),
+        ),
+      restoreMetricVersion: async () =>
+        Promise.reject(new ApiError("The metric already has a draft.", { code: "conflict" })),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole("button", { name: "History" }));
+    const dialog = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await dialog.findByRole("button", { name: "Restore: Added the metric" }));
+    await dialog.findByRole("button", { name: "Discard them and restore" });
+  },
+};
+
 /** The search matches nothing. */
 export const NoMatches: Story = {
   play: async ({ canvasElement }) => {
@@ -136,7 +191,7 @@ export const NoMetrics: Story = {
 
 /** The terms fail, and the metrics still show. */
 export const TermsFail: Story = {
-  args: { api: sampleApi({ listTerms: failing("Dipper couldn't read terms.yml.") }) },
+  args: { api: sampleApi({ listTerms: failing("Dipper couldn't read the terms.") }) },
 };
 
 /** Nothing has answered yet. */

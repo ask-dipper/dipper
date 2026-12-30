@@ -22,9 +22,7 @@ export type ErrorCode =
   /** A change in another tool may or may not have happened. Someone has to look before trying again. */
   | "unsure"
   /** A run stopped after it changed another tool. A new one would start over, so look there first. */
-  | "partway"
-  /** Dipper is still trying out what the command would do. The same command again goes on from there. */
-  | "still_checking";
+  | "partway";
 
 /** Why something failed, in exact words and in words for someone who isn't technical. */
 export interface Explained {

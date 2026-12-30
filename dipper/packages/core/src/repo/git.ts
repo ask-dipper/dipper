@@ -318,6 +318,53 @@ export async function fileAt(
   }
 }
 
+/**
+ * The text of each file at its commit, asked for as "<commit>:<path>", in the same order, with
+ * undefined where there is none. One git call reads them all, so a long history stays quick.
+ */
+export async function filesAt(
+  repoDir: string,
+  names: readonly string[],
+): Promise<(string | undefined)[]> {
+  if (names.length === 0) {
+    return [];
+  }
+  const reading = run("git", ["cat-file", "--batch"], {
+    cwd: repoDir,
+    env: toolEnv("git"),
+    timeout: TIMEOUT_MS,
+    maxBuffer: MAX_OUTPUT,
+    encoding: "buffer",
+  });
+  // Git closes its input when it fails, and the call's own error then says why.
+  reading.child.stdin?.on("error", () => undefined);
+  reading.child.stdin?.end(names.map((name) => `${name}\n`).join(""));
+  try {
+    const { stdout } = await reading;
+    return batchedTexts(stdout, names.length);
+  } catch (error) {
+    throw readable(error, "git cat-file");
+  }
+}
+
+/** Each answer is a line, "<id> <type> <bytes>", then that many bytes and a line end, or one line alone. */
+function batchedTexts(printed: Buffer, count: number): (string | undefined)[] {
+  const texts: (string | undefined)[] = [];
+  let at = 0;
+  while (texts.length < count) {
+    const end = printed.indexOf("\n", at);
+    const bytes = / blob (\d+)$/u.exec(printed.toString("utf8", at, end))?.[1];
+    at = end + 1;
+    if (bytes === undefined) {
+      texts.push(undefined);
+    } else {
+      texts.push(printed.toString("utf8", at, at + Number(bytes)));
+      at += Number(bytes) + 1;
+    }
+  }
+  return texts;
+}
+
 /** False in a repo made a moment ago, where git log fails instead of listing nothing. */
 async function hasCommits(repoDir: string): Promise<boolean> {
   return (await headCommit(repoDir)) !== undefined;

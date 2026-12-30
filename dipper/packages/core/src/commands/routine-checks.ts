@@ -9,7 +9,7 @@ import { appToRead } from "../apps/drafts/draft.ts";
 import { AppId, Name } from "@dipper/contracts";
 import { defineCommand, type Command, type Commands, type Context } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
-import { titleOf } from "../cube/wording.ts";
+import { formatOf, titleOf } from "../cube/wording.ts";
 import { CommandError } from "../errors.ts";
 import { runCheck } from "../routines/checks/check.ts";
 import { checkQueryOf } from "../routines/checks/from-dataset.ts";
@@ -25,6 +25,7 @@ import { refuseMoreThanAlerts } from "../routines/calls.ts";
 import { workKey } from "../routines/due.ts";
 import { checkRunView } from "../routines/history.ts";
 import { ownedRoutine, routinesOf } from "../routines/lifecycle.ts";
+import { emailOff } from "../routines/email.ts";
 import { runRoutineNow } from "../routines/manual.ts";
 import {
   doesWork,
@@ -94,9 +95,14 @@ export const routineFromDataset = defineCommand({
     );
     const measures = (query.measures ?? []).map((name) => {
       const measure = known.get(name);
-      return { name, title: measure === undefined ? name : titleOf(measure) };
+      if (measure === undefined) {
+        return { name, title: name };
+      }
+      const format = formatOf(measure);
+      return { name, title: titleOf(measure), ...(format === undefined ? {} : { format }) };
     });
-    return { result: { query, measures } };
+    const off = emailOff(context);
+    return { result: { query, measures, ...(off === undefined ? {} : { emailOff: off }) } };
   },
 });
 
@@ -116,40 +122,15 @@ async function runnable(
     : { routine: await ownedRoutine(context, id, "run it"), mine: true };
 }
 
-/** Why a message that was due didn't go out, if one didn't. */
-async function unsent(
-  context: Context,
-  { check: { channel } }: Checking,
-  { run, message }: CheckResult,
-): Promise<string | undefined> {
-  if (!message || run?.sent === true) {
-    return undefined;
-  }
-  // Only a true check is told again: a message that it cleared or failed goes out once or never.
-  const again = run?.outcome === "true" ? " It tries again the next time the check is true." : "";
-  if (channel !== "email") {
-    return `The message couldn't be delivered.${again}`;
-  }
-  const { email } = await scheduleOf(context).status();
-  if (!email) {
-    return "This Dipper has no email set up, so nothing was sent. stack.config names the settings.";
-  }
-  return `The email couldn't be sent.${again}`;
-}
-
 /** What the check came to, as the person may see it: only its owner sees what it read. */
-async function shownTo(
-  context: Context,
-  routine: Checking,
-  mine: boolean,
-  ran: CheckResult,
-): Promise<Pick<RoutineRunStarted, "checked" | "problem">> {
+function shownTo(mine: boolean, ran: CheckResult): Pick<RoutineRunStarted, "checked" | "problem"> {
   if (ran.run === null) {
     const why = mine ? ran.stopped : null;
     return { checked: null, problem: why ?? "The check can't run as its owner. They can see why." };
   }
-  const seen = mine ? ran.run : { ...ran.run, row: null, error: null };
-  const problem = await unsent(context, routine, ran);
+  const { columns: _columns, ...unread } = ran.run;
+  const seen = mine ? ran.run : { ...unread, row: null, error: null };
+  const problem = ran.run.unsent;
   return {
     checked: checkRunView(seen, ran.message),
     ...(problem === undefined ? {} : { problem }),
@@ -168,7 +149,7 @@ async function checkThenRun(
   if (ran === "running") {
     throw new CommandError("conflict", "Its check is running now. routine.runs shows its result.");
   }
-  const shown = await shownTo(context, routine, mine, ran);
+  const shown = shownTo(mine, ran);
   if (ran.id !== undefined && ran.run?.outcome === "true" && doesWork(routine)) {
     return { ...(await runRoutineNow(context, commands, routine, workKey(id, ran.id))), ...shown };
   }

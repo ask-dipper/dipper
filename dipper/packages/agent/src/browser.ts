@@ -3,6 +3,7 @@
 // (packages/core/src/chat/conversation-schema.ts). The events are the agent's, here. Browser code
 // imports this entry, so it reaches nothing but @dipper/core/browser and TypeBox: no Pi and no Node.
 import {
+  FunctionResult,
   HistoryItem,
   McpToolUsed,
   OpenQuestions,
@@ -29,6 +30,7 @@ export {
   ContextRead,
   ConversationSummary,
   CsvFile,
+  CustomAppError,
   CustomAppPreview,
   FileRef,
   FollowedRun,
@@ -38,6 +40,7 @@ export {
   MAX_FILE_BYTES,
   MAX_IMAGES,
   MAX_IMAGE_BYTES,
+  MOST_ERROR_CHARACTERS,
   McpToolUsed,
   type MemorySaved,
   OpenQuestions,
@@ -68,8 +71,6 @@ export const AgentEvent = Type.Union([
     callId: Type.String(),
     tool: Type.String(),
     mcp: Type.Optional(McpToolUsed),
-    /** Set while Dipper may try out what a routine's function would change, before it asks. */
-    tries: Type.Optional(Type.Literal(true)),
   }),
   Type.Object({
     type: Type.Literal("tool_end"),
@@ -108,7 +109,11 @@ export const AgentEvent = Type.Union([
   /** Dipper let the write with this call ID run without asking. `text` is what the chat says. */
   Type.Object({ type: Type.Literal("unasked"), callId: Type.String(), text: Type.String() }),
   /** Dipper added its own line, such as when a run the agent started ended. */
-  Type.Object({ type: Type.Literal("dipper"), text: Type.String() }),
+  Type.Object({
+    type: Type.Literal("dipper"),
+    text: Type.String(),
+    analysis: Type.Optional(FunctionResult),
+  }),
   /** In a shared chat, a message or answers someone sent, or Dipper's line of who came and went. */
   Type.Object({ type: Type.Literal("item"), item: HistoryItem }),
   /** Who is in a shared chat, whom Dipper answers, and who waits, whenever it changes. */

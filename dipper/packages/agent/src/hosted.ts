@@ -59,11 +59,7 @@ export function hostedBackend(
                 .join("\n\n"),
             };
           }
-          const as = {
-            ...owner,
-            ...(conversation === undefined ? {} : { origin: { conversation } }),
-            ...(signal === undefined ? {} : { signal }),
-          };
+          const as = signal === undefined ? owner : { ...owner, signal };
           return writePreview(as, name, input, detail);
         },
       };

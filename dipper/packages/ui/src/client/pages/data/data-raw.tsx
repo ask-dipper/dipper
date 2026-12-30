@@ -15,13 +15,16 @@ import { LayerLoading, LayerLine, LayerOf, LayersKnown, type LayersApi } from ".
 import type { LineagePanelApi } from "./lineage/lineage-panel.tsx";
 import { isLineageSearch } from "./lineage/lineage-view-url.ts";
 import { RawFrame, RawTableView, type Picking } from "./raw-browse.tsx";
-import { rawLoads, rawPath, tableIn, type RawLoad } from "./raw-view.ts";
+import { ownFirst, rawLoads, rawPath, tableIn, type RawLoad } from "./raw-view.ts";
 import { useReadOnceOpen } from "./use-read-once-open.ts";
-import { useWording } from "../../wording/level.tsx";
+import { TechnicalOnly, useWording } from "../../wording/level.tsx";
 import { DATA } from "../../wording/data.ts";
 
 /** The commands the layer runs. Tests and stories pass their own. */
 type RawApi = Pick<Api, "listLoads" | "lookAtRaw"> & LayersApi & LineagePanelApi;
+
+/** Reading the loads again can't help where nothing here brings data in. */
+const NOT_SET_UP = "not_set_up";
 
 interface TableShownProps {
   readonly picking: Picking;
@@ -42,7 +45,7 @@ function TableShown({ picking, table, api }: TableShownProps): ReactNode {
 interface LoadShownProps {
   readonly load: RawLoad;
   readonly loads: readonly RawLoad[];
-  /** The table in the address. Without one, the load opens on its first table. */
+  /** The table in the address. Without one, the load opens on the first of its source's own. */
   readonly named: string | undefined;
   readonly api: RawApi;
 }
@@ -50,7 +53,7 @@ interface LoadShownProps {
 /** A load's tables, opened on the one in the address. */
 function LoadShown({ load, loads, named, api }: LoadShownProps): ReactNode {
   const listed = useLoad(useCallback(async () => api.lookAtRaw(load.name), [api, load.name]));
-  const tables = listed.state === "loaded" ? listed.value : [];
+  const tables = listed.state === "loaded" ? ownFirst(listed.value) : [];
   const picking = { load, loads, tables };
   const table = named === undefined ? tables[0] : tableIn(tables, named);
   if (table !== undefined) {
@@ -100,6 +103,16 @@ function Loads({ load: named, table, api = dipperApi }: RawPageProps): ReactNode
     return <LayerLoading layer="raw" />;
   }
   if (list.state === "failed") {
+    if (list.code === NOT_SET_UP) {
+      return (
+        <LayerLine layer="raw">
+          <p className="text-body text-fg-2">{say("rawNotSetUp")}</p>
+          <TechnicalOnly>
+            <p className="pt-1 text-caption text-fg-3">{list.message}</p>
+          </TechnicalOnly>
+        </LayerLine>
+      );
+    }
     return (
       <LayerLine layer="raw">
         <CardError heading="Couldn’t load the loads." message={list.message} onRetry={list.retry} />

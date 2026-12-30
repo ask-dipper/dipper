@@ -35,7 +35,7 @@ def run(days: int):
 **A key saved for reading can't make a change through Dipper.** So nobody who can run a function, or write one, can use its key to change something in the tool.
 
 - **GET, and nothing else.** A `POST` goes only to a path that whoever saved the connection listed as only reading, such as a search or a report. Every other request is refused.
-- **No way around it.** Dipper refuses a request that names another method in its headers, its parameters, or its body, as some APIs allow, and one that asks a GraphQL API for a mutation.
+- **No way around it.** Dipper refuses a request that names another method in its headers, its parameters, or its body, as some APIs allow, and one that asks a GraphQL API for a mutation, in its address or its body. It also refuses one that names a saved GraphQL query by its ID without the query's text, since Dipper can't tell what that does.
 - **Only at its own address.** A request outside the saved address is refused, `..` included. The key goes in the header it was saved for, and a function can't set that header.
 - **The tool's own limit comes first.** Dipper can't know that an API keeps its GETs harmless. The form asks for a key that is read-only in the tool too.
 
@@ -76,7 +76,7 @@ def run(skus: list[str]):
     return {"summary": f"Order {order_id} has {len(skus)} lines."}
 ```
 
-- **`function.run` lists the changes and makes none.** The list is written from the requests themselves, never from what the function or an AI model says of them. A `GET` is answered, as is a `POST` to a path listed as only reading. `.check()` takes a change as accepted. When the function reads the reply to one, the run ends there without an error, and the list says that later steps depend on that reply. A long list inside a request is given as how many it holds.
+- **`function.run` lists the changes and makes none.** The list is written from the requests themselves, never from what the function or an AI model says of them. A `GET` is answered, as is a `POST` to a path listed as only reading. `.check()` takes a change as accepted. When the function reads the reply to one, the run ends there without an error, and the list says that later steps depend on that reply. A long list inside a request is given as how many it holds. Each change is shown whole, and one over 10,000 characters is refused, not cut. A scheduled routine, whose owner allowed the code and a limit, may still send one, and so may a function a person already allowed until its code changes.
 - **`function.apply` runs the function for real.** Each `POST`, `PUT`, `PATCH`, or `DELETE` is sent when the function makes it. A refusal, such as a 404 or a 422, comes back as an answer the function can act on, and `.check()` stops the function at one.
 - **A person allows it once, until its code changes.** The first time, the chat asks, in every [approval mode](commands.md) and on a card of its own. The question names the function, the tools it can change, [MCP servers](mcp-servers.md#in-a-function) among them, and the limit, and lists what `function.run` lists. For a function that uses more than one tool, it says that the function can pass what your sign-in can read in one to the others. "Allow until its code changes" lets it run again without asking, in chat or on a schedule, with any inputs, so the person doesn't see those later changes before they are sent. "Allow once" covers that one run.
 - **What a yes covers.** Only the runs of the person who gave it, the code of the function and of every function it uses, and the limit and data age they saw. Other code, a higher limit, or older data asks again. A turn that an outside message started always asks. `function.approval.list` shows a person's own, and `function.approval.revoke` takes one back.
@@ -85,7 +85,8 @@ def run(skus: list[str]):
 - **Each change is sent once.** When a tool never answers, or answers that it failed, the change may have happened. After that, and after a tool asks to slow down, Dipper sends nothing more in that run, even when the function catches the error. It never sends a change again by itself, and asks the person to look in the tool.
 - **What was changed stays.** A run that stops partway, at the limit or on an error, undoes nothing. Its result says which changes went through, in chat and in a routine's report. A new run would start from the beginning, so a routine pauses until its owner has looked.
 - **On a schedule,** a [routine without AI](routines.md#a-routine-without-ai) runs `function.apply`.
-- **Up to 5 minutes and 200 calls a run in chat,** more than another function gets there, since it waits for each answer. In a routine it has [as much as any function](routines.md#a-routine-without-ai): 10 minutes and 1,000 calls. The list a person sees before they allow `function.apply` in chat comes from a run with chat's usual minute and 100 calls, and the one for a routine from [a trial with the routine's room](routines.md#a-routine-without-ai). A whole number too long for Dipper to pass on exactly is refused: send such an ID as text.
+- **The list a person sees** before they allow it, in chat or for a routine, is the result of a `function.run` of their own: the one from the last 10 minutes, when it was of the same published code with the same inputs, or else a new one. When that takes longer than [20 seconds](functions.md#where-it-runs), Dipper asks nothing yet. The agent says it is still working out what would change, and asks once the run has ended. A run that failed or was stopped is no list, so the question isn't asked and the agent says why.
+- **A whole number too long** for Dipper to pass on exactly is refused: send such an ID as text.
 
 **Who may use one:** developers and admins, and the people and groups an admin names with `connection.share`. Being able to run a function isn't enough, since the function would change something as the company. Dipper checks at each run, in a routine as its owner, so taking someone off the list stops their routines too.
 
@@ -99,7 +100,7 @@ Dipper writes down each change before it sends it, as one that may or may not ha
 
 ## Saving one
 
-- **Developers and admins** save, change, and remove connections: in the form chat shows ([below](#from-chat)), in Settings → AI and API keys ([settings](settings.md#workspace)), or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. The agent itself never saves one, nor does MCP, a script, or an API token.
+- **Developers and admins** save, change, and remove connections: in the form chat shows ([below](#from-chat)), in Settings → Keys to your tools (part of AI and API keys for an admin) ([settings](settings.md#workspace)), or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. The agent itself never saves one, nor does MCP, a script, or an API token.
 - **What is saved:** what the key is for, a name, an https address, the header that carries the key (`Authorization: Bearer {key}` unless the API wants another), other headers every request carries, such as the API's version, the paths where a `POST` only reads, and the key.
 - **A change needs the key again,** so nobody can point a saved key at another address.
 - **Removing one** makes the functions that use it fail from then on. It doesn't end the key in the tool.

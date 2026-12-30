@@ -281,7 +281,10 @@ async function runStep(context: Context, step: "preview" | "publish", raw: unkno
   const { kind: noun, name, version, ...extra } = raw;
   const kind = kindOf(context, noun, name, step === "publish" ? mayPublish : maySee);
   checkExtra(step, kind, extra);
-  return { result: await stepOf(kind, step).run({ name, version, extra }, context) };
+  const unpreviewed = kind.preview === undefined;
+  return {
+    result: await stepOf(kind, step).run({ name, version, extra, unpreviewed }, context),
+  };
 }
 
 const BatchKind = Type.Enum(["metric", "segment", "dimension"], {

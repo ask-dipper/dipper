@@ -13,6 +13,8 @@ export interface DetectOptions {
   readonly timezone: string;
   readonly now: string;
   readonly config: DiscoveryConfig;
+  /** Leaves out work with a step after this instant, which may still be going. */
+  readonly settledBefore?: string | undefined;
 }
 
 export interface PatternCandidate {
@@ -37,6 +39,13 @@ export interface WorkflowOccurrence {
   readonly app?: string;
 }
 
+/** How long after its last step a request counts as finished. An agent's turn has many. */
+const SETTLE_MS = 10 * 60_000;
+
+/** The instant a request's last step must be before, for it to count as finished at `now`. */
+export const settledBefore = (now: Date): string =>
+  new Date(now.getTime() - SETTLE_MS).toISOString();
+
 export interface DetectionResult {
   readonly candidates: readonly PatternCandidate[];
   readonly unclustered: readonly WorkflowOccurrence[];
@@ -56,6 +65,7 @@ function isIgnoredCommand(command: string): boolean {
   return (
     IGNORED_COMMANDS.has(command) ||
     command.startsWith("discovery.") ||
+    command.startsWith("inbox.") ||
     command.startsWith("memory.") ||
     command.startsWith("conversation.")
   );
@@ -240,7 +250,8 @@ function collectWorkflowOccurrences(
   }));
 }
 
-function fingerprintOf(occurrence: WorkflowOccurrence): string {
+/** What makes two requests the same work: the commands, and what they were about. */
+export function fingerprintOf(occurrence: WorkflowOccurrence): string {
   const parts = [
     ...occurrence.commands,
     "|",
@@ -298,18 +309,49 @@ function detectWorkflowPatterns(
   return { candidates, unclustered };
 }
 
+function unfinishedRoots(events: readonly UsageEvent[], before: string | undefined): Set<string> {
+  return new Set(
+    before === undefined
+      ? []
+      : events.flatMap(({ at, activity }) =>
+          activity !== undefined && at >= before ? [activity.rootId] : [],
+        ),
+  );
+}
+
+/** A delegated request and an old chat without a privacy marker are not personal evidence. */
+function personal({ activity, person, surface }: UsageEvent): boolean {
+  if (activity?.initiator !== person) {
+    return false;
+  }
+  return activity.privateChat === true || (surface === "web" && activity.executor === "caller");
+}
+
+/** Whether the person did anything a pattern could be made of, so a look is worth making. */
+export const hasEligibleWork = (events: readonly UsageEvent[], principalId: string): boolean =>
+  events.some(
+    (event) =>
+      personal(event) &&
+      (isEligibleWorkflowEvent(event, "", principalId) ||
+        isHumanPublishedAnalysis(event, "", principalId) !== undefined),
+  );
+
 /**
  * Detects repeated work (published notebook refreshes and command+subject workflows) inside the
  * configured rolling window after consent, classifying ad-hoc repetition as skills and regular
  * cadences as routines. Returns unclustered occurrences for optional AI clustering.
  */
 export function detectPatterns(
-  events: readonly UsageEvent[],
+  recorded: readonly UsageEvent[],
   opts: DetectOptions,
 ): DetectionResult {
   if (!opts.config.enabled) {
     return { candidates: [], unclustered: [] };
   }
+  const unfinished = unfinishedRoots(recorded, opts.settledBefore);
+  const events = recorded.filter(
+    (event) => personal(event) && !unfinished.has(event.activity?.rootId ?? ""),
+  );
   const since = effectiveSinceOf(opts.consentedAt, opts.now, opts.config.windowDays);
   const analysis = detectAnalysisPatterns(events, since, opts);
   const occurrences = collectWorkflowOccurrences(

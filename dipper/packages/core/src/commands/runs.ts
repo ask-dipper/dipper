@@ -6,6 +6,7 @@ import Type from "typebox";
 import { defineCommand, type Command } from "../command.ts";
 import { mayRun } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
+import { functionRunOf, waitForFunction } from "./run-apart.ts";
 import { readRun, runEnded, runsOf, waitForRun } from "../loads/waiting.ts";
 import { HISTORY_DAYS, withinHistory } from "../dagster/run-window.ts";
 import { mustCancelRun } from "../loads/connection-allows.ts";
@@ -160,7 +161,9 @@ const runGet = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async ({ run }, context) => ({
-    result: isWork(run) ? await readWork(context, run) : await readRun(context, run),
+    result: isWork(run)
+      ? ((await functionRunOf(context, run)) ?? (await readWork(context, run)))
+      : await readRun(context, run),
   }),
 });
 
@@ -190,33 +193,40 @@ const runWait = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async ({ run: id, seconds = WAIT.usual }, context) => ({
-    result: await waitForRun(context, id, seconds),
+    result:
+      (isWork(id) ? await waitForFunction(context, id, seconds) : undefined) ??
+      (await waitForRun(context, id, seconds)),
   }),
 });
 
 const runCancel = defineCommand({
   name: "run.cancel",
   description:
-    "Cancels one run that is queued or running, for developers: a queued run never starts, and a running one is stopped where it is, so what it had loaded so far may stay. Any job's run, including one Dipper didn't start, such as a history backfill's. Returns the run as it then stands. A run that has ended is refused, and so is one with cancelable false. An id that starts r_ is Dipper's own work: you can cancel yours, what you asked for, or any as an admin, who needs no developer role for it.",
+    "Cancels one run that is queued or running, for developers: a queued run never starts, and a running one is stopped where it is, so what it had loaded so far may stay. Any job's run, including one Dipper didn't start, such as a history backfill's. Returns the run as it then stands. A run that has ended is refused, and so is one with cancelable false. An id that starts r_ is Dipper's own work: a developer can cancel theirs and what they asked for, an admin any, and anyone a function they ran.",
   guidance:
     "Name the run's job and what it is for when you ask, and say that a running load stops partway. Never cancel a run to move another one along unless the person asked for that.",
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
   output: Type.Object({ run: Type.Union([OneRun, WorkRun]) }),
   effects: "write",
-  ...FOR_DEVELOPERS,
-  orAdmin: true,
+  role: "viewer",
+  mcp: "developer",
   run: async ({ run: id }, context) => {
+    // Anyone can stop a function they ran. The rest is as it is for any other run.
+    const own = await functionRunOf(context, id);
+    const gate = isWork(id) ? { ...FOR_DEVELOPERS, orAdmin: true as const } : FOR_DEVELOPERS;
+    if (own === undefined && !mayRun(context.person, gate)) {
+      throw new CommandError(
+        "forbidden",
+        "Canceling this run needs the developer role. Without it you can stop a function you ran, and an admin can stop any work of Dipper's own, whose id starts r_.",
+      );
+    }
     if (isWork(id)) {
       const k = openWork(context, []);
       await refusing(stop(k, callerOf(context), id));
       await noteAnswer(context, await k.store.read(id));
-      return { result: { run: await readWork(context, id) } };
-    }
-    if (!mayRun(context.person, FOR_DEVELOPERS)) {
-      throw new CommandError(
-        "forbidden",
-        "Canceling this run needs the developer role. An admin can stop only Dipper's own work, whose id starts r_.",
-      );
+      return {
+        result: { run: (await functionRunOf(context, id)) ?? (await readWork(context, id)) },
+      };
     }
     const before = await readRun(context, id);
     if (runEnded(before)) {

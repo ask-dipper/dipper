@@ -59,6 +59,7 @@ export const dipper = {
     current: () => invoke("user.current", {}),
   },
   navigate: (path) => invoke("navigate", { path }),
+  download: (file) => invoke("download", file),
   preferences: {
     get: (key) => invoke("preferences.get", { key }),
     set: (key, value) => invoke("preferences.set", { key, value }),

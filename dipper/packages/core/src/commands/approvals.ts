@@ -2,23 +2,26 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { Value } from "typebox/value";
-import { recordsInDraft } from "../apps/custom/draft-records.ts";
+import { discardOfDraft, recordsInDraft } from "../apps/custom/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
+import { restoresOverDraft } from "../asks.ts";
 import type { Commands, Context } from "../command.ts";
-import { resultOf } from "../calls/command.ts";
 import {
   APPLY,
   ApplyInput,
+  changesNothing,
   limitOf,
   nowWords,
   overLimit,
-  proposedNow,
+  runOf,
 } from "../connections/apply.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import { Proposed } from "../functions/schema.ts";
+import { resultOf } from "../calls/command.ts";
+import { FunctionResult, StartedFunction, type Proposed } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
+import { metricDraftSummary } from "../metrics/summary.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
 import { KINDS } from "./draft.ts";
 
@@ -68,25 +71,39 @@ export function draftPublishApproval(
 }
 
 /**
- * Whether the call throws away the changes in an app's draft: a discard, or a restore that
- * replaces them (concept/edit-lifecycle.md, "Discard names the version too").
+ * Whether the call throws away the changes in an app's or a metric's draft: a discard, or a restore
+ * that replaces them (concept/edit-lifecycle.md, "Discard names the version too").
  */
-function discardsAppDraft(name: string, input: unknown): boolean {
-  return (
-    name === "app.discard" ||
-    (name === "app.restore_version" && fieldsOf(input).get("replace") === true)
-  );
-}
+const discardsChanges = (name: string, input: unknown): boolean =>
+  name === "app.discard" || restoresOverDraft(name, input);
 
-/** The changes a discard of an app's draft throws away, when it names the version that holds them. */
-async function discardSummary(as: Context, input: unknown): Promise<string | undefined> {
+/**
+ * The changes a discard of an app's or a metric's draft throws away, when it names the version that holds them,
+ * and what becomes of the records entered in it. A restore leaves those in the draft.
+ */
+async function discardSummary(
+  as: Context,
+  name: string,
+  input: unknown,
+): Promise<string | undefined> {
   const fields = fieldsOf(input);
-  const [app, version] = [fields.get("app"), fields.get("version")];
+  const [app, metric, version] = ["app", "metric", "version"].map((key) => fields.get(key));
+  if (typeof metric === "string" && typeof version === "number") {
+    const { summary } = (await metricDraftSummary(as, metric, version)) ?? {};
+    return summary === undefined
+      ? undefined
+      : `Throws away the metric's draft, which says: ${summary}`;
+  }
   if (typeof app !== "string" || typeof version !== "number") {
     return undefined;
   }
   const changes = await draftSummary(as, app, version);
-  return changes === undefined ? undefined : `Throws away these changes: ${changes.summary}`;
+  if (changes === undefined) {
+    return undefined;
+  }
+  const lost = `Throws away these changes: ${changes.summary}`;
+  const records = name === "app.discard" ? await discardOfDraft(as, app) : undefined;
+  return records === undefined ? lost : `${lost}. ${records.says}`;
 }
 
 /**
@@ -98,8 +115,8 @@ export async function removeSummary(
   name: string,
   input: unknown,
 ): Promise<string | undefined> {
-  if (discardsAppDraft(name, input)) {
-    return discardSummary(as, input);
+  if (discardsChanges(name, input)) {
+    return discardSummary(as, name, input);
   }
   const snapshot = name === "dbt.snapshot.remove" ? fieldsOf(input).get("snapshot") : undefined;
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;
@@ -111,7 +128,13 @@ interface ChangesShown {
   readonly changes?: Pick<Proposed, "passes" | "tools" | "waits">;
 }
 
-type Asked = ChangesShown | { readonly refusal: string };
+/** Why it isn't asked about now, with the run that works out what to ask, if it still goes on. */
+interface NotYet {
+  readonly refusal: string;
+  readonly started?: StartedFunction;
+}
+
+type Asked = ChangesShown | NotYet;
 
 /** The changes a run in chat would make now, or why there is nothing to ask. */
 function toMakeNow(now: Proposed, input: ApplyInput): Asked {
@@ -122,6 +145,25 @@ function toMakeNow(now: Proposed, input: ApplyInput): Asked {
   return over === undefined
     ? { summary: now.requests.join("\n"), changes: now }
     : { refusal: `${over} Give a higher limit, up to 50, or have it do less.` };
+}
+
+/** What a run of exactly this code would change now, or that Dipper is still working that out. */
+async function proposedNow(
+  run: Commands["run"],
+  context: Context,
+  input: ApplyInput,
+): Promise<Proposed | NotYet> {
+  const { name } = input;
+  const as = { ...context, recentRun: true };
+  const result = resultOf(await run("function.run", runOf(input), as));
+  if (Value.Check(StartedFunction, result)) {
+    const refusal = `The person can't be asked yet: Dipper is still working out what ${name} would change, as run ${result.run.id}. Say so and end your turn. Once it ends, run this again with the same input, and Dipper asks them.`;
+    return { refusal, started: result };
+  }
+  if (!Value.Check(FunctionResult, result) || result.changes === undefined) {
+    throw changesNothing(name);
+  }
+  return result.changes;
 }
 
 /**
@@ -147,17 +189,13 @@ export async function changesShown(
     return { refusal: `Run ${name} by itself, so the person sees each change.` };
   }
   try {
-    if (name === APPLY) {
-      return toMakeNow(await proposedNow({ run }, as, call.input), call.input);
+    const now = await proposedNow(run, as, call.input);
+    if ("refusal" in now) {
+      return now;
     }
-    const { name: tried, tables, params, code } = call.input;
-    // Dipper runs it for the person, with their chat's origin and its Stop.
-    const own: Context = { ...as, surface: { name: "schedule" } };
-    const now = resultOf(await run("routine.trial", { name: tried, tables, params, code }, own));
-    if (!Value.Check(Proposed, now)) {
-      throw new Error("routine.trial gave something else than what the function would change.");
-    }
-    return { summary: nowWords(now, limitOf(call.input)) };
+    return name === APPLY
+      ? toMakeNow(now, call.input)
+      : { summary: nowWords(now, limitOf(call.input)) };
   } catch (error) {
     if (error instanceof CommandError) {
       return { refusal: error.message };
@@ -189,16 +227,17 @@ function unreadPublish(name: string, input: unknown): string | undefined {
 }
 
 /**
- * Why the call can't be asked about, when it throws away an app's draft without naming the version
+ * Why the call can't be asked about, when it throws away an app's or a metric's draft without naming the version
  * of it the AI model read. As with a publish, only an input that names the version ties the
  * person's Allow to the draft as it was: a change someone made after the question then refuses the
  * discard as a conflict, and the draft is kept.
  */
 function unreadDiscard(name: string, input: unknown): string | undefined {
-  if (!discardsAppDraft(name, input) || typeof fieldsOf(input).get("version") === "number") {
+  if (!discardsChanges(name, input) || typeof fieldsOf(input).get("version") === "number") {
     return undefined;
   }
-  return `Discarding a draft's changes needs the draft's version. Read the draft with app.draft.get, tell the person what would be thrown away, then run ${name} with that version.`;
+  const read = name === "metric.restore_version" ? "draft.get" : "app.draft.get";
+  return `Discarding a draft's changes needs the draft's version. Read the draft with ${read}, tell the person what would be thrown away, then run ${name} with that version.`;
 }
 
 /**

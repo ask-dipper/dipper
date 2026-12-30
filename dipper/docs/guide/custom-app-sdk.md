@@ -1,7 +1,7 @@
 ---
 title: Custom app SDK
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.publish, app.table.insert, app.table.insert_many, app.table.restore, app.table.update, app.table.delete, view.screenshot]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.publish, app.table.insert, app.table.insert_many, app.table.restore, app.table.update, app.table.delete, view.screenshot]
 ---
 
 # Custom app SDK
@@ -62,6 +62,18 @@ mutating methods reject with an error so capturing an image never writes data.
   - Returns `Promise<{ path: string }>`.
   - Blocked in read-only screenshots.
 
+### Files to download
+
+- **`dipper.download({ name, rows, separator? })`**
+  - Saves a text file to the person's computer, such as an order in the layout a supplier's tool imports.
+  - `rows` is every line of the file in order, each a list of cells: `[["SKU", "Qty"], ["TOTE-01", 600]]`. Headings are a row like any other, so leave them out, or put lines above them, when the format needs that. A cell is text, a number, `true`, `false` or `null` for empty.
+  - `name` ends in `.csv`, `.tsv` or `.txt`. Dipper adds `.csv` to any other name, and puts a dash in place of a character a file name can't hold.
+  - `separator` is `","` unless you give `";"`, `"\t"` or `"|"`. Dipper adds the quotes.
+  - Text that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, so a spreadsheet doesn't run it. Pass numbers as numbers, not text. Give a date as text in the format the other tool wants.
+  - Holds 10,000 rows of 200 cells. Requires no capability entry, and works in drafts. Dipper logs who downloaded and how many rows, never what was in them.
+  - Returns `Promise<{ name: string; rows: number }>` once the browser has the file. Call it from a click.
+  - In a screenshot or `app.custom.interact` it checks the rows and saves nothing. The result lists a `download` read with its row count, or the problem with the file, so a check can prove the button works.
+
 ### Personal preferences
 
 Per-user preferences are private to the signed-in person and isolated between
@@ -87,8 +99,10 @@ An app's first `app.publish` copies the draft's records to the live tables,
 unless you pass `records: "keep"`. Every later publish leaves them out. Dipper
 keeps the records a publish leaves out for 30 days: read them with
 `app.table.find` and `kept: true`, and add them to the live table with
-`app.table.restore`. `app.custom.check` with `draft: true` counts the draft's
-records under `review.records`. Draft preferences are cleared by every publish.
+`app.table.restore`. Discarding a draft keeps its records for 30 days too. Pass
+`draft: true` to `app.table.restore` to add them to a draft, for an app that was
+never published or a table the live app doesn't have. `app.custom.check` with `draft: true` counts the draft's
+records under `review.records`. Draft preferences are cleared by every publish and discard.
 
 To load several records at once from the CLI or an MCP client, use
 `app.table.insert_many`, which takes up to 500 and inserts all of them or none.
@@ -119,7 +133,7 @@ All table methods require `capabilities.tables: [<table>]` and a matching
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.update(table, id, patch, options?: { version?: number })`**
-  - Merges column updates. Pass `version` for optimistic concurrency; stale versions fail with a conflict.
+  - Merges column updates into the record as it is now, so two people changing different columns at once both keep their changes. Pass `version` to refuse instead when the record changed since; a stale version fails with a conflict.
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.delete(table, id)`**
@@ -178,8 +192,9 @@ enums, or add required columns without a default.
 ## Python function contract
 
 An app's function is written like any saved function. Place it at
-`functions/<name>.py`, open it with a docstring, and define `run(...)` with a
-type on every argument. A DataFrame it returns comes back under `tables`, and
+`functions/<name>.py`, open it with a docstring, and define `run(...)`. Give each
+argument a type: a value that doesn't fit its type is refused, and an argument without a
+type takes any value. A DataFrame it returns comes back under `tables`, and
 anything else under `values`. A number that isn't finite comes back as null.
 
 ```python

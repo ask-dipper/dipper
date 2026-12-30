@@ -6,8 +6,7 @@ import { asksFirst } from "../asks.ts";
 import type { CallContext } from "../calls/caller.ts";
 import type { Command, Commands } from "../calls/command.ts";
 import { strict } from "../strict.ts";
-import type { Room } from "../kernel/room.ts";
-import { defineTask, Later, type Task, type TaskName } from "../kernel/types.ts";
+import { defineTask, type Task } from "../kernel/types.ts";
 
 export const ONE_TASK = "command:one";
 
@@ -28,7 +27,7 @@ export const OneResult = Type.Union([
 export type OneResult = Static<typeof OneResult>;
 
 /** What is wrong is who asks or what they ask for, not how things are now, unless one says why. */
-const FATAL: ReadonlySet<string> = new Set([
+export const FATAL: ReadonlySet<string> = new Set([
   "unknown_command",
   "forbidden",
   "not_found",
@@ -38,39 +37,24 @@ const FATAL: ReadonlySet<string> = new Set([
 
 interface OneParts<C extends CallContext> {
   readonly commands: Commands<C>;
-  readonly name?: TaskName;
-  /** The places it has, when the command takes long. */
-  readonly room?: Room;
-  /** The person's context as they are now. The signal fires when the server stops. */
-  readonly contextOf: (person: string, id: string, stopping: AbortSignal) => Promise<C>;
+  /** The person's context as they are now. */
+  readonly contextOf: (person: string, id: string) => Promise<C>;
   /** The result in words, for the person it ran as. */
   readonly report: (call: OneCall, result: unknown) => string;
 }
 
-export function oneTask<C extends CallContext>({
-  name = ONE_TASK,
-  room,
-  commands,
-  contextOf,
-  report,
-}: OneParts<C>): Task {
+export function oneTask<C extends CallContext>({ commands, contextOf, report }: OneParts<C>): Task {
   const asks = ({ command, input }: OneCall, found: Command<C> | undefined): boolean =>
     found === undefined || asksFirst({ ...found, name: command }, input);
   return defineTask({
-    name,
-    room,
+    name: ONE_TASK,
     input: Call,
     output: OneResult,
     changes: (call) => asks(call, commands.find(call.command)),
     barred: async () => Promise.resolve(undefined),
     look: async ({ command }) => Promise.resolve({ words: `Run ${command}`, target: "" }),
-    run: async (call, { person, id, stopping }) => {
-      const context = await contextOf(person, id, stopping);
-      const reply = await commands.run(call.command, call.input, context);
-      // Long work that the stop ended before it changed anything. The next server starts it again.
-      if (!reply.ok && room !== undefined && stopping.aborted && reply.error.code === "upstream") {
-        throw new Later("Dipper stopped while it ran.", 0);
-      }
+    run: async (call, { person, id }) => {
+      const reply = await commands.run(call.command, call.input, await contextOf(person, id));
       if (!reply.ok && reply.error.code === "unsure") {
         // The work then ends as unknown, so nobody repeats it and an admin hears of it.
         throw new Error(reply.error.message);

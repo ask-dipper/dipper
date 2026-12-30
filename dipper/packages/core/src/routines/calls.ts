@@ -7,14 +7,13 @@ import type { Command, Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkedCall } from "../calls/command.ts";
 import { APPLY, ApplyInput, applyWords } from "../connections/apply.ts";
+import { checkApply } from "../connections/reach.ts";
 import { checkCode } from "../functions/code.ts";
 import { FunctionRunInput } from "../functions/schema.ts";
 import { LENT_TO_FUNCTION, readMcpServers } from "../mcp/file.ts";
 import { offers, unknownCommand } from "../surface.ts";
-import { canonical } from "../json.ts";
 import { grantTargetOf } from "./grants.ts";
 import { callOf, usesAi, type StoredRoutine, type TaskCall } from "./schema.ts";
-import { triedOut } from "./trial.ts";
 
 /** What the task does beyond reading, such as "Pin app sales", or undefined when it only reads. */
 export function routineAction(task: TaskCall): string | undefined {
@@ -67,15 +66,11 @@ const runsAlone = (command: Command): boolean =>
   (command.effects !== "external" || command.name === APPLY) &&
   !(command.name.startsWith("routine.") && command.effects !== "read");
 
-/**
- * Refuses a task the person couldn't run themselves from here, and one that must ask each time. A
- * function that makes changes is tried out first, unless the routine has this task already.
- */
+/** Refuses a task the person couldn't run themselves from here, and one that must ask each time. */
 export async function checkTask(
   context: Context,
   commands: Commands,
   task: TaskCall,
-  had?: TaskCall | null,
 ): Promise<void> {
   refuseOutside(context, task);
   const { command: name, input } = callOf(task);
@@ -96,9 +91,7 @@ export async function checkTask(
   if (routineAction(task) === undefined && asksFirst(command, input)) {
     throw new CommandError("forbidden", `A routine can't run ${name}, which asks each time.`);
   }
-  // Each run checks the code again, so changes the routine already makes need no trial.
-  const same = name === APPLY && canonical(task) === canonical(had);
-  await (same ? undefined : checkFunctionTask(context, commands, name, input));
+  await checkFunctionTask(context, name, input);
 }
 
 /** A routine of the workspace's has no sign-in of its own, and a function can't use a lent one. */
@@ -136,10 +129,9 @@ async function checkFunctionRun(context: Context, input: FunctionRunInput): Prom
   checkCode(name, code, bundle.sources);
 }
 
-/** Refuses a function that isn't there, and one that couldn't run or has other code than allowed. */
+/** Refuses a function that isn't there, and one with other code than its owner allows. */
 async function checkFunctionTask(
   context: Context,
-  commands: Commands,
   name: string,
   input: Record<string, unknown>,
 ): Promise<void> {
@@ -147,6 +139,8 @@ async function checkFunctionTask(
     await checkFunctionRun(context, input);
   }
   if (name === APPLY && Value.Check(ApplyInput, input)) {
-    await triedOut(commands, context, input, { now: false });
+    const bundle = await bundleOf(context, await findFunction(context, input.name));
+    checkCode(input.name, input.code, bundle.sources);
+    await checkApply(context, input.name, bundle);
   }
 }

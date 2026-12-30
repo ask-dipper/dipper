@@ -35,6 +35,8 @@ const DEFERRED = new Set([
   "conversation.leave",
   "conversation.remove",
   "function.draft",
+  // Its own run records it, as it asks for its first change (function-apply.ts).
+  "function.apply",
   "app.component.share",
   "app.edit",
   "app.custom.edit",
