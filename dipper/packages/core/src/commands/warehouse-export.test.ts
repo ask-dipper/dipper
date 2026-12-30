@@ -116,6 +116,26 @@ it("fails when a page is of a result that changed since the first", async () => 
   expect(failure).toMatchObject({ code: "conflict", message: matching(/rows changed/) });
 });
 
+it("fails when the rows run out before the first page's count", async () => {
+  // Cube answers a page past the end of a shorter result with no rows, so nothing on it differs.
+  warehouseReturns([{ i: 1 }, { i: 2 }], { total: 3 });
+  warehouseReturns([], { total: 0 });
+  const { pages, close } = await openAllRows(li("warehouse"), SQL, { pageSize: 2 });
+  const rows: unknown[] = [];
+  let failure: unknown;
+  try {
+    for await (const page of pages) {
+      rows.push(...page);
+    }
+  } catch (error) {
+    failure = error;
+  } finally {
+    await close();
+  }
+  expect(rows).toHaveLength(2);
+  expect(failure).toMatchObject({ code: "conflict", message: matching(/rows changed/) });
+});
+
 it("streams, and keeps its draft only until the file is delivered", async () => {
   warehouseReturns([{ i: 1 }]);
   const opened = await downloadWarehouse({ sql: SQL }, li("warehouse"), "response");

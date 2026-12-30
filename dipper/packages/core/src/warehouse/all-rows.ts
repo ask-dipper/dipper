@@ -3,9 +3,10 @@
 // Each page runs the query again, so the rows could change, or tie and swap places, between two.
 // Every page therefore carries a fingerprint of the whole numbered result, and one that differs
 // from the first page's stops the download before a file is left with rows repeated or missing.
+// A page past the end of a result that shrank has no rows to carry one, so the rows are counted too.
 import type { Context } from "../command.ts";
 import type { Loaded } from "../cube/client.ts";
-import { PAGE_SIZE, startDownload } from "../cube/download.ts";
+import { PAGE_SIZE, startDownload, type OpenedQuery } from "../cube/download.ts";
 import { modelGroups } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
 import { openStandaloneCube } from "../model/cube-draft.ts";
@@ -55,13 +56,16 @@ async function inWarehouse<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+const changed = (): CommandError =>
+  new CommandError(
+    "conflict",
+    "The rows changed or came in another order while they were being saved, so there is no whole file. Sort the query by columns that give each row its own place, such as an ID, and try again.",
+  );
+
 /** A page's rows, once it is known to be of the same result as the first page. */
 function rowsOf(page: Loaded, whole: unknown): Record<string, unknown>[] {
   if (page.rows.some((row) => row[WHOLE] !== whole)) {
-    throw new CommandError(
-      "conflict",
-      "The rows changed or came in another order while they were being saved, so there is no whole file. Sort the query by columns that give each row its own place, such as an ID, and try again.",
-    );
+    throw changed();
   }
   return page.rows.map((row) => unpack(row[ROW]));
 }
@@ -83,20 +87,23 @@ export async function openAllRows(
       signal: context.signal,
       modelGroups: async () => Promise.resolve(groups),
     };
-    const { first, rest } = await inWarehouse(async () =>
-      startDownload(most, pageSize)(cube, request),
-    );
-    return { pages: pagesOf(first, rest), close };
+    const opened = await inWarehouse(async () => startDownload(most, pageSize)(cube, request));
+    return { pages: pagesOf(opened), close };
   } catch (error) {
     await close();
     throw error;
   }
 }
 
-async function* pagesOf(first: Loaded, rest: AsyncIterable<Loaded>) {
+async function* pagesOf({ first, complete, rest }: OpenedQuery) {
   const whole = first.rows[0]?.[WHOLE];
   yield rowsOf(first, whole);
+  let count = first.rows.length;
   for await (const page of rest) {
+    count += page.rows.length;
     yield rowsOf(page, whole);
+  }
+  if (!complete && count !== first.total) {
+    throw changed();
   }
 }

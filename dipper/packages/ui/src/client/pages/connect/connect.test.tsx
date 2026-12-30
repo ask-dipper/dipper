@@ -1,6 +1,6 @@
 // The steps to a tool's key: which ones the chosen data takes, what each has the person paste, and
 // what the test of the key leads to.
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it } from "bun:test";
 import { sampleAi } from "../../../../stories/sample-ai.ts";
 import { SHOPIFY_FORM } from "../../../../stories/sample-setup.ts";
@@ -165,4 +165,57 @@ it("tells an admin who isn't a developer who does the rest", async () => {
   await enterKey();
   await press("Test connection");
   expect(await screen.findByText(/a developer turns the data on/u)).toBeTruthy();
+});
+
+it("drops what a test found once the data it was for has changed", async () => {
+  const waiting = Promise.withResolvers<Awaited<ReturnType<Api["checkSourceKey"]>>>();
+  let saves = 0;
+  open({
+    setSourceKey: async (source) => {
+      saves += 1;
+      return Promise.resolve({ source, key: { set: true }, reloaded: false });
+    },
+    checkSourceKey: async () => waiting.promise,
+  });
+  await pick(/^Orders/u);
+  await enterKey();
+  await press("Test connection");
+  await screen.findByText(/^Testing the connection/u);
+  await press(/Choose your data$/u);
+  await pick(/^Customers/u);
+  await act(async () => {
+    waiting.resolve({ source: "shopify_customers", run: RUN, checks: [PASSED] });
+    await waiting.promise;
+  });
+  await press(/Connect and test$/u);
+  expect(screen.queryByText("Shopify is connected")).toBeNull();
+  expect(await screen.findByRole("button", { name: "Test connection" })).toBeTruthy();
+  expect(saves).toBe(1);
+});
+
+it("saves a key changed while the one before it was being saved", async () => {
+  const saving = Promise.withResolvers<undefined>();
+  const saved: unknown[] = [];
+  open({
+    setSourceKey: async (source, values) => {
+      saved.push(values["client_id"]);
+      await saving.promise;
+      return { source, key: { set: true }, reloaded: false };
+    },
+  });
+  await pick(/^Orders/u);
+  await enterKey();
+  await press("Test connection");
+  await screen.findByRole("button", { name: "Saving…" });
+  await press(/Choose your data$/u);
+  await pick(/^Customers/u);
+  await press(/Connect and test$/u);
+  await type("Client ID", "another-id");
+  await act(async () => {
+    saving.resolve(undefined);
+    await saving.promise;
+  });
+  await press("Test connection");
+  expect(await screen.findByText("Shopify is connected")).toBeTruthy();
+  expect(saved).toEqual(["made-up-id", "another-id"]);
 });
