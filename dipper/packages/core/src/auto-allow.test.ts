@@ -44,6 +44,8 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "mcp.server.remove": "deletes the server's key and sign-ins",
   "skill.delete": "keeps no copy",
   "skill.edit": "a personal skill keeps no earlier text",
+  "app.slides.brand.save": "replaces the brand library, with no earlier version kept",
+  "app.slides.comments.save": "replaces a deck's comments, with no earlier version kept",
   "note.supersede": "can't be undone",
   "note.withdraw": "can't be undone",
   "context.upgrade": "rewrites many files at once, so a person looks at its preview first",
