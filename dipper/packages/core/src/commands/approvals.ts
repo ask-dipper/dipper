@@ -2,14 +2,16 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { Value } from "typebox/value";
-import { recordsInDraft } from "../apps/custom/draft-records.ts";
+import { discardOfDraft, recordsInDraft } from "../apps/custom/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
+import { restoresOverDraft } from "../asks.ts";
 import type { Commands, Context } from "../command.ts";
 import { APPLY, ApplyInput, nowWords, proposedNow } from "../connections/apply.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
+import { metricDraftSummary } from "../metrics/summary.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
 import { KINDS } from "./draft.ts";
 
@@ -59,25 +61,37 @@ export function draftPublishApproval(
 }
 
 /**
- * Whether the call throws away the changes in an app's draft: a discard, or a restore that
- * replaces them (concept/edit-lifecycle.md, "Discard names the version too").
+ * Whether the call throws away the changes in an app's or a metric's draft: a discard, or a restore
+ * that replaces them (concept/edit-lifecycle.md, "Discard names the version too").
  */
-function discardsAppDraft(name: string, input: unknown): boolean {
-  return (
-    name === "app.discard" ||
-    (name === "app.restore_version" && fieldsOf(input).get("replace") === true)
-  );
-}
+const discardsChanges = (name: string, input: unknown): boolean =>
+  name === "app.discard" || restoresOverDraft(name, input);
 
-/** The changes a discard of an app's draft throws away, when it names the version that holds them. */
-async function discardSummary(as: Context, input: unknown): Promise<string | undefined> {
+/**
+ * The changes a discard of an app's or a metric's draft throws away, when it names the version that holds them,
+ * and what becomes of the records entered in it. A restore leaves those in the draft.
+ */
+async function discardSummary(
+  as: Context,
+  name: string,
+  input: unknown,
+): Promise<string | undefined> {
   const fields = fieldsOf(input);
-  const [app, version] = [fields.get("app"), fields.get("version")];
+  const [app, metric, version] = ["app", "metric", "version"].map((key) => fields.get(key));
+  if (typeof metric === "string" && typeof version === "number") {
+    const draft = await metricDraftSummary(as, metric, version);
+    return draft && `Throws away the metric's draft, which says: ${draft.summary}`;
+  }
   if (typeof app !== "string" || typeof version !== "number") {
     return undefined;
   }
   const changes = await draftSummary(as, app, version);
-  return changes === undefined ? undefined : `Throws away these changes: ${changes.summary}`;
+  if (changes === undefined) {
+    return undefined;
+  }
+  const lost = `Throws away these changes: ${changes.summary}`;
+  const records = name === "app.discard" ? await discardOfDraft(as, app) : undefined;
+  return records === undefined ? lost : `${lost}. ${records.says}`;
 }
 
 /**
@@ -89,8 +103,8 @@ export async function removeSummary(
   name: string,
   input: unknown,
 ): Promise<string | undefined> {
-  if (discardsAppDraft(name, input)) {
-    return discardSummary(as, input);
+  if (discardsChanges(name, input)) {
+    return discardSummary(as, name, input);
   }
   const snapshot = name === "dbt.snapshot.remove" ? fieldsOf(input).get("snapshot") : undefined;
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;
@@ -157,16 +171,17 @@ function unreadPublish(name: string, input: unknown): string | undefined {
 }
 
 /**
- * Why the call can't be asked about, when it throws away an app's draft without naming the version
+ * Why the call can't be asked about, when it throws away an app's or a metric's draft without naming the version
  * of it the AI model read. As with a publish, only an input that names the version ties the
  * person's Allow to the draft as it was: a change someone made after the question then refuses the
  * discard as a conflict, and the draft is kept.
  */
 function unreadDiscard(name: string, input: unknown): string | undefined {
-  if (!discardsAppDraft(name, input) || typeof fieldsOf(input).get("version") === "number") {
+  if (!discardsChanges(name, input) || typeof fieldsOf(input).get("version") === "number") {
     return undefined;
   }
-  return `Discarding a draft's changes needs the draft's version. Read the draft with app.draft.get, tell the person what would be thrown away, then run ${name} with that version.`;
+  const read = name === "metric.restore_version" ? "draft.get" : "app.draft.get";
+  return `Discarding a draft's changes needs the draft's version. Read the draft with ${read}, tell the person what would be thrown away, then run ${name} with that version.`;
 }
 
 /**

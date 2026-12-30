@@ -742,4 +742,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
   // What a check's next run needs to know of its earlier ones, which are deleted after 90 days
   // (routines/checks/standing.ts).
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS standing jsonb"],
+  // Who owned an app that was never published when its draft was discarded. No app says who may see
+  // the records that draft held, so only this person and admins do.
+  ["ALTER TABLE custom_apps.record ADD COLUMN IF NOT EXISTS kept_for text"],
 ];

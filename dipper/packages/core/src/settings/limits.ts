@@ -12,6 +12,7 @@ import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import { printYaml } from "../repo/yaml-print.ts";
 import { personKey } from "../access/person.ts";
+import { repoText, type RepoChange } from "../repo/files.ts";
 import type { UsageLimitsInput } from "../usage/status.ts";
 
 /** Sets the amount at the path, or removes it for null. True when that changed anything. */
@@ -41,6 +42,34 @@ function setPerson(doc: Document, email: string, usd: number | null): boolean {
   const [kept = key, ...repeats] = namedIn(doc).filter((name) => personKey(name) === key);
   const dropped = repeats.map((name) => setAmount(doc, ["usage", "people", name], null));
   return setAmount(doc, ["usage", "people", kept], usd) || dropped.length > 0;
+}
+
+/** Drops the map of people's own limits once it names nobody. */
+function dropEmptyPeople(doc: Document): void {
+  if (doc.hasIn(["usage", "people"]) && namedIn(doc).length === 0) {
+    doc.deleteIn(["usage", "people"]);
+  }
+}
+
+/** dipper.config.yaml without these people's own limits, or nothing when it names none of them. */
+export async function clearLimitsOf(
+  repoDir: string,
+  people: ReadonlySet<string>,
+): Promise<RepoChange[]> {
+  const doc = parseDocument((await repoText(repoDir, CONFIG_FILE)) ?? "");
+  // A file with a mistake in it can't be written back, and that mustn't keep someone's access.
+  if (doc.errors.length > 0) {
+    return [];
+  }
+  const named = namedIn(doc).filter((name) => people.has(personKey(name)));
+  if (named.length === 0) {
+    return [];
+  }
+  for (const name of named) {
+    setAmount(doc, ["usage", "people", name], null);
+  }
+  dropEmptyPeople(doc);
+  return [{ file: CONFIG_FILE, text: printYaml(doc) }];
 }
 
 /** Refuses a person access.yaml doesn't list, or one named twice. */
@@ -96,8 +125,8 @@ function applyLimits(
     ...people.map(({ email, usd }) => setPerson(doc, email, usd)),
     ...gone.map((name) => setAmount(doc, ["usage", "people", name], null)),
   ].includes(true);
-  if (changed && doc.hasIn(["usage", "people"]) && namedIn(doc).length === 0) {
-    doc.deleteIn(["usage", "people"]);
+  if (changed) {
+    dropEmptyPeople(doc);
   }
   return changed;
 }

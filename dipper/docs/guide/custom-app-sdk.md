@@ -87,8 +87,10 @@ An app's first `app.publish` copies the draft's records to the live tables,
 unless you pass `records: "keep"`. Every later publish leaves them out. Dipper
 keeps the records a publish leaves out for 30 days: read them with
 `app.table.find` and `kept: true`, and add them to the live table with
-`app.table.restore`. `app.custom.check` with `draft: true` counts the draft's
-records under `review.records`. Draft preferences are cleared by every publish.
+`app.table.restore`. Discarding a draft keeps its records for 30 days too. Pass
+`draft: true` to `app.table.restore` to add them to a draft, for an app that was
+never published or a table the live app doesn't have. `app.custom.check` with `draft: true` counts the draft's
+records under `review.records`. Draft preferences are cleared by every publish and discard.
 
 To load several records at once from the CLI or an MCP client, use
 `app.table.insert_many`, which takes up to 500 and inserts all of them or none.
@@ -119,7 +121,7 @@ All table methods require `capabilities.tables: [<table>]` and a matching
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.update(table, id, patch, options?: { version?: number })`**
-  - Merges column updates. Pass `version` for optimistic concurrency; stale versions fail with a conflict.
+  - Merges column updates into the record as it is now, so two people changing different columns at once both keep their changes. Pass `version` to refuse instead when the record changed since; a stale version fails with a conflict.
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.delete(table, id)`**
@@ -178,8 +180,9 @@ enums, or add required columns without a default.
 ## Python function contract
 
 An app's function is written like any saved function. Place it at
-`functions/<name>.py`, open it with a docstring, and define `run(...)` with a
-type on every argument. A DataFrame it returns comes back under `tables`, and
+`functions/<name>.py`, open it with a docstring, and define `run(...)`. Give each
+argument a type: a value that doesn't fit its type is refused, and an argument without a
+type takes any value. A DataFrame it returns comes back under `tables`, and
 anything else under `values`. A number that isn't finite comes back as null.
 
 ```python

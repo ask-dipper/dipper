@@ -1,7 +1,7 @@
 // Revoke browser sessions, app grants, API tokens and MCP sign-ins when someone joins or leaves. Removing
 // access takes effect at once. Listing an address again also clears credentials that a direct
 // edit of access.yaml could have left behind (concept/access.md, API tokens).
-import { checkedAccess } from "../access/access.ts";
+import { checkedAccess, parseAccess, type Access } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import type { SignInsEnded } from "../access/result.ts";
 import { CommandError } from "../errors.ts";
@@ -12,10 +12,15 @@ import type { Editor } from "./access-change.ts";
 const listedIn = (text: string): Map<string, string> =>
   new Map(checkedAccess(text).file.people.map(({ email, id = "" }) => [email.toLowerCase(), id]));
 
+const namesIn = ({ groups, scopes }: Access): string[] =>
+  [...groups, ...scopes].map(({ name }) => name);
+
 /** The emails, in lowercase, that a change puts on access.yaml and takes off it. */
 export interface Moves {
   readonly joined: Set<string>;
   readonly left: Set<string>;
+  /** The groups and scopes it adds. */
+  readonly named: Set<string>;
 }
 
 /**
@@ -23,7 +28,7 @@ export interface Moves {
  * list it again in one change: what the old person had is cleared before the change is written, so
  * a write that failed would cost someone who is still listed.
  */
-export function noteMoves<T>(editor: Editor<T>, { joined, left }: Moves): Editor<T> {
+export function noteMoves<T>(editor: Editor<T>, { joined, left, named }: Moves): Editor<T> {
   return (text, access) => {
     const edit = editor(text, access);
     const was = listedIn(text);
@@ -37,6 +42,12 @@ export function noteMoves<T>(editor: Editor<T>, { joined, left }: Moves): Editor
           "invalid_input",
           `Remove ${email} in an access.edit of its own, then add the address again in another. Nothing changed.`,
         );
+      }
+    }
+    const before = new Set(namesIn(access));
+    for (const name of namesIn(parseAccess(edit.text))) {
+      if (!before.has(name)) {
+        named.add(name);
       }
     }
     for (const email of was.keys()) {

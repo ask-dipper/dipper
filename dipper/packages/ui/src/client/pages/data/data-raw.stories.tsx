@@ -42,6 +42,15 @@ export const Failed: Story = {
   },
 };
 
+/** Nothing here loads data, so there are no raw tables to show. */
+export const NotSetUp: Story = {
+  args: {
+    api: api({
+      listLoads: failing("Loads aren't set up here. Set DIPPER_DAGSTER_URL.", "not_set_up"),
+    }),
+  },
+};
+
 /** A load that is switched on and has written nothing yet. */
 export const NothingLoaded: Story = { args: { load: "klaviyo_load" } };
 

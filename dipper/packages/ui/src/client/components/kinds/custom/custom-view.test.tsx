@@ -134,8 +134,18 @@ it("shows an error on the card, which an editor can send to Dipper", async () =>
     expect(drawn).toContain(true);
   });
   fireEvent.click(screen.getByRole("button", { name: "Send to Dipper" }));
-  expect(asked[0]).toContain("“Order ring” (ring) shows an error");
-  expect(asked[0]).toContain("x is undefined");
+  // Only Dipper's sentence is the person's: the code wrote the error, and an editor the title.
+  expect(asked).toEqual([
+    {
+      text: "This custom component stopped with an error. Can you look into it and fix it?",
+      appError: {
+        title: "Order ring",
+        component: "ring",
+        failed: "runtime",
+        message: "x is undefined",
+      },
+    },
+  ]);
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(document.querySelector("[data-code-error]")).toBeNull();
   expect(await screen.findByTitle("Order ring")).not.toBe(element);

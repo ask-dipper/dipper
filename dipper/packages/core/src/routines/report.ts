@@ -4,7 +4,7 @@ import { columnLabel, counted, formatCell, nameInWords } from "@dipper/contracts
 import { Value } from "typebox/value";
 import { QueryResult } from "../cube/schema.ts";
 import { AppliedResult } from "../connections/schema.ts";
-import { changeLines } from "../connections/propose.ts";
+import { changeLines, proposedLines } from "../connections/propose.ts";
 import { refusalLine } from "../connections/words.ts";
 import { FunctionResult } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
@@ -64,7 +64,7 @@ function functionWords({ summary, warnings, values, tables, changes }: FunctionR
     ),
     changes === undefined || changes.requests.length === 0
       ? ""
-      : `It would make ${counted(changes.requests.length, "change")}, and made none:\n${changeLines(changes.requests)}`,
+      : `It would make ${counted(changes.requests.length, "change")}, and made none:\n${proposedLines(changes)}`,
     warnings.join("\n"),
   ];
 }

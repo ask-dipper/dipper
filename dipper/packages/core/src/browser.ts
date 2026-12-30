@@ -154,7 +154,7 @@ export {
   Published,
   PublishedVersion,
 } from "./apps/drafts/schema.ts";
-export { DraftNamed, DraftSummary, ListedDraft } from "./drafts/schemas.ts";
+export { DraftSummary, ListedDraft } from "./drafts/schemas.ts";
 export { DbtModelPreview } from "./dbt/previewed.ts";
 export {
   KeptModelDraft,
@@ -263,7 +263,8 @@ export {
   type HomeStep,
   type HomeStepButton,
 } from "./home/steps.ts";
-export { CheckQuery, checkValues, CheckStart, Finding } from "./routines/checks/schema.ts";
+export { CheckQuery, CheckStart, Finding } from "./routines/checks/schema.ts";
+export { checkValues } from "./routines/checks/values.ts";
 export {
   callOf,
   hasRunOnce,
@@ -316,14 +317,14 @@ export { EmptyPreview, EmptyStatus } from "./loads/table-empty.ts";
 export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
-export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
+export { OneRun, RunCanceled, RunHistory, RunLog } from "./loads/run-reader.ts";
 export { WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
 export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
 export { ModelRows } from "./warehouse/mart-rows-result.ts";
 export { CleanedTables } from "./sources/tables-result.ts";
-export { RawTables, type RawTable } from "./sources/raw-result.ts";
+export { isBookkeeping, RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
 export {
@@ -356,6 +357,7 @@ export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
 export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./ai/thinking.ts";
 export { BarSelection } from "./chat/bar-selection.ts";
+export { CustomAppError, MOST_ERROR_CHARACTERS } from "./chat/app-error.ts";
 export { DriverNodeSelection } from "./chat/node-selection.ts";
 export { PlanStatus, statusFrom, type RunStatus } from "./chat/plan-status.ts";
 export {

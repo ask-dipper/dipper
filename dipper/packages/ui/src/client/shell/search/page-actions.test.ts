@@ -42,6 +42,21 @@ describe("pageActions", () => {
     expect(idsOf(actions)).toContain("settings:tokens");
   });
 
+  it("finds the keys by the name the person sees them under, for admins and developers only", () => {
+    const keysFor = (more: Parameters<typeof sampleSession>[0]) =>
+      pageActions(sampleSession(more)).flatMap(({ id, title }) =>
+        id === "settings:api" ? [title] : [],
+      );
+    expect(keysFor({ role: "viewer", admin: true })).toEqual(["AI and API keys"]);
+    expect(keysFor({ role: "developer", admin: true })).toEqual(["AI and API keys"]);
+    expect(keysFor({ role: "developer" })).toEqual(["Keys to your tools"]);
+    expect(keysFor({ role: "editor" })).toEqual([]);
+    expect(keysFor({ role: "viewer" })).toEqual([]);
+    const developer = pageActions(sampleSession({ role: "developer" }));
+    expect(matchIds(developer, "keys to your tools")[0]).toBe("settings:api");
+    expect(matchIds(developer, "llm")).not.toContain("settings:api");
+  });
+
   it("includes Data and admin Settings sections for an admin without warehouse access", () => {
     const actions = pageActions(sampleSession({ role: "editor", admin: true, groups: [] }));
     expect(browseIds(actions)).toContain("data");

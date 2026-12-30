@@ -16,6 +16,7 @@ import {
   type Decision,
   type Outcome,
   type ProblemMessageKind,
+  type Told,
 } from "./decide.ts";
 import type { FailureSettings } from "../../client-config/file.ts";
 import { doesWork, type Checking, type StoredRoutine } from "../schema.ts";
@@ -47,8 +48,11 @@ export interface CheckParts {
   }>;
   /** The context a check runs in, as its owner, or undefined when they aren't listed. */
   readonly contextOf: (owner: string) => Promise<Context | undefined>;
-  /** Sends a message to the routine's owner. Unset, a message that is due isn't sent. */
-  readonly deliver?: (message: AlertMessage, by: SentBy) => Promise<void>;
+  /**
+   * Sends a message to the routine's owner, and says which channel it missed when only one of two
+   * took it. Unset, a message that is due isn't sent.
+   */
+  readonly deliver?: (message: AlertMessage, by: SentBy) => Promise<string | undefined>;
   /** Told of a failure that isn't a check's own, such as a message that couldn't be sent. */
   readonly report: (error: unknown) => void;
 }
@@ -78,17 +82,31 @@ function messageAlert(
   return { id, owner, name, note, channel, app, state };
 }
 
+/** Why the message didn't go out, for its owner. Only a true check is told again. */
+function whyUnsent({ alert, kind }: AlertMessage, error: unknown): string {
+  if (error instanceof CommandError) {
+    return error.message;
+  }
+  const what =
+    alert.channel === "email"
+      ? "The email couldn't be sent."
+      : "The message couldn't be delivered.";
+  return kind === "triggered" || kind === "still_true"
+    ? `${what} It tries again the next time the check is true.`
+    : what;
+}
+
 /** Sends the message, and says whether it went out. A message that can't be sent is reported. */
-async function send(parts: RunParts, message: AlertMessage): Promise<boolean> {
+async function send(parts: RunParts, message: AlertMessage): Promise<Told> {
   if (parts.deliver === undefined) {
-    return false;
+    return { sent: false, unsent: whyUnsent(message, undefined) };
   }
   try {
-    await parts.deliver(message, { at: parts.at, run: parts.run });
-    return true;
+    const missed = await parts.deliver(message, { at: parts.at, run: parts.run });
+    return missed === undefined ? { sent: true } : { sent: true, unsent: missed };
   } catch (error) {
     parts.report(error);
-    return false;
+    return { sent: false, unsent: whyUnsent(message, error) };
   }
 }
 
@@ -248,12 +266,12 @@ async function sendDecision(
   source: Checking,
   context: Context,
   decision: Decision,
-): Promise<boolean> {
+): Promise<Told> {
   if (decision.message === undefined) {
-    return false;
+    return { sent: false };
   }
   if (startsWork(source, decision)) {
-    return true;
+    return { sent: true };
   }
   const alert = messageAlert(source, decision.state?.state ?? source.state);
   if (decision.kind === "failed") {
@@ -279,12 +297,12 @@ async function conclude(
   },
 ): Promise<CheckResult> {
   const { state } = decision;
-  const sent = await sendDecision(parts, routine, context, decision);
-  const run = recordedRun(decision, parts.at, sent);
+  const told = await sendDecision(parts, routine, context, decision);
+  const run = recordedRun(decision, parts.at, told);
   const after = afterRun(before, run);
   await parts.store.setStanding(routine.id, { run: parts.run, before, after });
   // One that ends after sending stays active until its message has gone out.
-  if (state !== undefined && (sent || state.state !== "completed")) {
+  if (state !== undefined && (told.sent || state.state !== "completed")) {
     await setState(parts, routine, state);
   }
   return { run, stopped: null, message: decision.message !== undefined };

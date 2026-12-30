@@ -5,7 +5,7 @@ import { AppId } from "@dipper/contracts";
 import { Cell, QueryInput, QueryResult } from "../../cube/schema.ts";
 import { DateRangeValue } from "../../dates/expression.ts";
 import { SAME_AS } from "../../strict.ts";
-import { Preset, TRIGGERED } from "./preset.ts";
+import { Preset } from "./preset.ts";
 
 /**
  * A date filter Dipper works out again at each run, in the client's calendar, so "the last 7
@@ -39,9 +39,29 @@ export const CheckQuery = Type.Object(
 export type CheckQuery = Static<typeof CheckQuery>;
 
 /** A measure a check can watch, with its title for a person. */
-const Checkable = Type.Object({ name: Type.String(), title: Type.String() });
+const Checkable = Type.Object({
+  name: Type.String(),
+  title: Type.String(),
+  format: Type.Optional(
+    Type.String({
+      description: "Such as percent, whose values are fractions: 0.02 is 2%.",
+    }),
+  ),
+});
 
-export const CheckStart = Type.Object({ query: CheckQuery, measures: Type.Array(Checkable) });
+/** Why nothing can go out by email, for whoever picks where messages go. */
+export const EmailOff = Type.Optional(
+  Type.String({
+    description:
+      "Why messages can only go to Inbox, where this Dipper has no email set up. Tell the person when they expect an email. Left out where email works.",
+  }),
+);
+
+export const CheckStart = Type.Object({
+  query: CheckQuery,
+  measures: Type.Array(Checkable),
+  emailOff: EmailOff,
+});
 export type CheckStart = Static<typeof CheckStart>;
 
 /** When a check tells beyond the turn to true (concept/alerts.md#sending). Each is off unset. */
@@ -96,7 +116,7 @@ const SETTINGS = {
 export const CheckInput = Type.Object(SETTINGS, {
   additionalProperties: false,
   description:
-    "A condition on data, looked at on the schedule. The routine does its prompt, skill or task only when the check turns true. With none of those it is an alert: it sends you a message then, on channel, which is both Inbox and email unless set.",
+    "A condition on data, looked at on the schedule. The routine does its prompt, skill or task only when the check turns true. With none of those it is an alert: it sends you a message then, on channel, which is both Inbox and email unless set, or Inbox alone where no email is set up.",
 });
 export type CheckInput = Static<typeof CheckInput>;
 export const CheckChanges = Type.Object(Type.Partial(CheckInput).properties, {
@@ -125,12 +145,21 @@ export const CheckRun = Type.Object({
   outcome: Type.Enum(["true", "false", "skipped", "failed"]),
   /** The row the check returned, when it returned one. */
   row: Type.Union([Row, Type.Null()]),
+  /** The row's columns, with their formats. Runs kept before Dipper recorded them have none. */
+  columns: Type.Optional(QueryResult.properties.columns),
   /** How far the data was known complete when the check ran. Null when unknown, or it didn't run. */
   asOf: Type.Union([Type.String(), Type.Null()]),
   /** Why a failed run failed, or a skipped run was skipped. */
   error: Type.Union([Type.String(), Type.Null()]),
   /** Whether a message went out, or the routine's own work is what tells of it. */
   sent: Type.Boolean(),
+  /** Runs kept before Dipper recorded it have none. */
+  unsent: Type.Optional(
+    Type.String({
+      description:
+        "Why a message that was due didn't go out, or with sent true, which of its two channels it missed.",
+    }),
+  ),
 });
 export type CheckRun = Static<typeof CheckRun>;
 
@@ -167,7 +196,7 @@ export const CheckFound = Type.Object({
   triggered: Type.Union([Type.Boolean(), Type.Null()], {
     description: "Whether the check was true. Null when it had no answer.",
   }),
-  ...Type.Pick(CheckRun, ["row", "asOf", "sent"]).properties,
+  ...Type.Pick(CheckRun, ["row", "columns", "asOf", "sent", "unsent"]).properties,
 });
 
 /** What a check's run came to: its record, or null when the routine was paused or changed first. */
@@ -179,21 +208,6 @@ export const CheckResult = Type.Object({
   message: Type.Boolean(),
 });
 export type CheckResult = Static<typeof CheckResult>;
-
-/**
- * The check's values as the app writes them, each with its column's name, without the column
- * that says true or false. A missing value is a dash.
- */
-export function checkValues(
-  row: Readonly<Record<string, Static<typeof Cell>>>,
-): [name: string, text: string][] {
-  return Object.entries(row)
-    .filter(([name]) => name !== TRIGGERED)
-    .map(([name, value]) => {
-      const written = typeof value === "number" ? value.toLocaleString("en-US") : String(value);
-      return [name, value === null ? "–" : written];
-    });
-}
 
 /** What a check finds on current data. */
 export const Finding = Type.Object({

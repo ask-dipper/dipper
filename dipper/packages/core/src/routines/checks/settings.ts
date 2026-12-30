@@ -2,10 +2,10 @@
 // (concept/alerts.md#the-check).
 import type { Context } from "../../command.ts";
 import { visibleMeta } from "../../cube/request.ts";
-import { titleOf } from "../../cube/wording.ts";
-import { CommandError } from "../../errors.ts";
+import { formatOf, titleOf } from "../../cube/wording.ts";
+import { CommandError, ifRefused } from "../../errors.ts";
 import { runCheck } from "./check.ts";
-import { presetName, presetSql, type Preset } from "./preset.ts";
+import { presetIn, presetName, presetSql, type Preset } from "./preset.ts";
 import type { CheckChanges, CheckQuery, RoutineCheck } from "./schema.ts";
 
 /**
@@ -66,12 +66,27 @@ export async function validCheck(
   return { ...kept, query, sql };
 }
 
-/** What a routine with the preset is called when nobody named it, in the measure's own title. */
-export async function nameFrom(context: Context, preset: Preset): Promise<string> {
+/** The preset as a sentence in the measure's own title and format, or undefined when Cube has no such measure. */
+async function presetWords(context: Context, preset: Preset): Promise<string | undefined> {
   const { cubes } = await visibleMeta(context);
   const measure = cubes.flatMap((cube) => cube.measures).find((m) => m.name === preset.measure);
-  return presetName(preset, measure === undefined ? preset.measure : titleOf(measure)).slice(
-    0,
-    120,
-  );
+  return measure && presetName(preset, titleOf(measure), formatOf(measure));
+}
+
+/** What a routine with the preset is called when nobody named it. */
+export async function nameFrom(context: Context, preset: Preset): Promise<string> {
+  const words = await presetWords(context, preset);
+  return (words ?? presetName(preset, preset.measure)).slice(0, 120);
+}
+
+/**
+ * What a check watches for in words, such as "Conversion rate falls below 2%". Undefined for SQL
+ * somebody wrote, and when Cube can't be asked, so a routine can always be read.
+ */
+export async function checkInWords(
+  context: Context,
+  { sql, query }: Pick<RoutineCheck, "sql" | "query">,
+): Promise<string | undefined> {
+  const preset = presetIn(sql, query.measures);
+  return preset && presetWords(context, preset).catch(ifRefused(undefined, "upstream"));
 }

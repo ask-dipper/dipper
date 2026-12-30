@@ -7,6 +7,7 @@ import {
   CustomRecord,
   type CustomAppStateStore,
   type InsertRecordInput,
+  type KeptAccess,
   type UpdateRecordInput,
   type UpdateRecordResult,
 } from "./state-store.ts";
@@ -30,9 +31,33 @@ const SET_PREF = `INSERT INTO custom_apps.preference (app_id, scope, person, pre
 const DELETE_PREF = `DELETE FROM custom_apps.preference
   WHERE app_id = $1 AND scope = $2 AND person = $3 AND pref_key = $4`;
 
+const FORGET_PREFS = `DELETE FROM custom_apps.preference
+  WHERE scope = 'live' AND lower(person) = $1`;
+
+/** The email keeps its case ahead of what the new name adds, so two cases of it never collide. */
+const RETIRE_DRAFT_PREFS = `UPDATE custom_apps.preference
+  SET person = person || substr($2::text, length($1::text) + 1)
+  WHERE scope = 'draft' AND lower(person) = $1`;
+
+const RETIRE_KEPT = `UPDATE custom_apps.record SET kept_for = $2
+  WHERE scope = 'kept' AND lower(kept_for) = $1`;
+
+/** Whether the person may use a kept record, given admin, their email, and published from `first`. */
+const mayUse = (first: number): string => `($${String(first)}::boolean
+    OR lower(kept_for) = lower($${String(first + 1)}::text)
+    OR (kept_for IS NULL AND $${String(first + 2)}::boolean))`;
+
+/** The access a kept record needs, as mayUse reads it. Without any, no kept record is found. */
+const accessParams = (access: KeptAccess | undefined) => [
+  access?.admin ?? false,
+  access?.person ?? null,
+  access?.published ?? false,
+];
+
 const FIND_RECORDS = `SELECT ${RECORD_COLUMNS} FROM custom_apps.record
   WHERE app_id = $1 AND scope = $2 AND table_name = $3
     AND ($4::jsonb IS NULL OR data @> $4::jsonb)
+    AND (scope <> 'kept' OR ${mayUse(6)})
   ORDER BY updated_at DESC, id DESC
   LIMIT $5`;
 
@@ -61,6 +86,10 @@ const COUNT_RECORDS = `SELECT table_name AS "table", count(*)::integer AS count
   FROM custom_apps.record WHERE app_id = $1 AND scope = $2
   GROUP BY table_name ORDER BY table_name`;
 
+const COUNT_KEPT = `SELECT table_name AS "table", count(*)::integer AS count
+  FROM custom_apps.record WHERE app_id = $1 AND scope = 'kept' AND ${mayUse(2)}
+  GROUP BY table_name ORDER BY table_name`;
+
 /** Wraps an update that returns table_name, to count what it moved from each table. */
 const countMoved = (update: string): string => `WITH moved AS (${update} RETURNING table_name)
   SELECT table_name AS "table", count(*)::integer AS count
@@ -69,11 +98,13 @@ const countMoved = (update: string): string => `WITH moved AS (${update} RETURNI
 const COPY_DRAFT_RECORDS = countMoved(`UPDATE custom_apps.record SET scope = 'live'
   WHERE app_id = $1 AND scope = 'draft' AND table_name = ANY($2::text[])`);
 
-const KEEP_DRAFT_RECORDS = countMoved(`UPDATE custom_apps.record SET scope = 'kept', kept_at = $2
+const KEEP_DRAFT_RECORDS =
+  countMoved(`UPDATE custom_apps.record SET scope = 'kept', kept_at = $2, kept_for = $3
   WHERE app_id = $1 AND scope = 'draft'`);
 
-const RESTORE_KEPT = countMoved(`UPDATE custom_apps.record SET scope = 'live', kept_at = NULL
-  WHERE app_id = $1 AND scope = 'kept' AND table_name = $2`);
+const RESTORE_KEPT =
+  countMoved(`UPDATE custom_apps.record SET scope = $3, kept_at = NULL, kept_for = NULL
+  WHERE app_id = $1 AND scope = 'kept' AND table_name = $2 AND ${mayUse(4)}`);
 
 const FORGET_KEPT = `DELETE FROM custom_apps.record
   WHERE scope = 'kept' AND kept_at < $1
@@ -82,7 +113,8 @@ const FORGET_KEPT = `DELETE FROM custom_apps.record
 const CLEAR_DRAFT_PREFS = `DELETE FROM custom_apps.preference WHERE app_id = $1 AND scope = 'draft'`;
 const CLEAR_DRAFT_RECORDS = `DELETE FROM custom_apps.record WHERE app_id = $1 AND scope = 'draft'`;
 const CLEAR_APP_PREFS = `DELETE FROM custom_apps.preference WHERE app_id = $1`;
-const CLEAR_APP_RECORDS = `DELETE FROM custom_apps.record WHERE app_id = $1`;
+const CLEAR_APP_RECORDS = `DELETE FROM custom_apps.record
+  WHERE app_id = $1 AND (kept_for IS NULL OR lower(kept_for) = lower($2::text))`;
 
 function filterJson(filter?: Readonly<Record<string, unknown>>): string | null {
   if (filter === undefined || Object.keys(filter).length === 0) {
@@ -138,6 +170,43 @@ async function updateSqlRecord(sql: Sql, input: UpdateRecordInput): Promise<Upda
   return exists.length > 0 ? { status: "conflict" } : { status: "not_found" };
 }
 
+const retireIn =
+  (sql: Sql): CustomAppStateStore["retirePerson"] =>
+  async (person, former) =>
+    sql.transaction(async (tx) => {
+      await tx.query(FORGET_PREFS, [person]);
+      await tx.query(RETIRE_DRAFT_PREFS, [person, former]);
+      await tx.query(RETIRE_KEPT, [person, former]);
+    });
+
+/** What becomes of a draft's records once it is published or discarded. */
+function draftRecordsInSql(
+  sql: Sql,
+): Pick<
+  CustomAppStateStore,
+  "countRecords" | "countKept" | "settleDraft" | "restoreKept" | "forgetKept"
+> {
+  return {
+    countRecords: async (appId, scope) =>
+      rowsOf(TableCount, (await sql.query(COUNT_RECORDS, [appId, scope])).rows),
+    countKept: async (appId, access) =>
+      rowsOf(TableCount, (await sql.query(COUNT_KEPT, [appId, ...accessParams(access)])).rows),
+    settleDraft: async ({ appId, copy, at, keptFor }) =>
+      sql.transaction(async (tx) => {
+        const copied = await tx.query(COPY_DRAFT_RECORDS, [appId, copy]);
+        const kept = await tx.query(KEEP_DRAFT_RECORDS, [appId, at, keptFor ?? null]);
+        await tx.query(CLEAR_DRAFT_PREFS, [appId]);
+        return { copied: rowsOf(TableCount, copied.rows), kept: rowsOf(TableCount, kept.rows) };
+      }),
+    restoreKept: async ({ appId, table, to, access }) => {
+      const params = [appId, table, to, ...accessParams(access)];
+      return rowsOf(TableCount, (await sql.query(RESTORE_KEPT, params)).rows)[0]?.count ?? 0;
+    },
+    forgetKept: async (before) =>
+      rowsOf(ExistsRow, (await sql.query(FORGET_KEPT, [before])).rows).length,
+  };
+}
+
 /** Custom app state store backed by the stack's Postgres database. */
 export function sqlCustomState(sql: Sql): CustomAppStateStore {
   return {
@@ -151,11 +220,11 @@ export function sqlCustomState(sql: Sql): CustomAppStateStore {
     deletePreference: async ({ appId, scope, person, key }) => {
       await sql.query(DELETE_PREF, [appId, scope, person, key]);
     },
-    findRecords: async ({ appId, scope, table, filter, limit }) =>
-      rowsOf(
-        CustomRecord,
-        (await sql.query(FIND_RECORDS, [appId, scope, table, filterJson(filter), limit])).rows,
-      ),
+    retirePerson: retireIn(sql),
+    findRecords: async ({ appId, scope, table, filter, limit, access }) => {
+      const params = [appId, scope, table, filterJson(filter), limit, ...accessParams(access)];
+      return rowsOf(CustomRecord, (await sql.query(FIND_RECORDS, params)).rows);
+    },
     getRecord: async ({ appId, scope, table, id }) =>
       rowsOf(CustomRecord, (await sql.query(GET_RECORD, [appId, scope, table, id])).rows)[0],
     insertRecord: async (input) => insertSqlRecord(sql, input),
@@ -167,19 +236,7 @@ export function sqlCustomState(sql: Sql): CustomAppStateStore {
         }
         return inserted;
       }),
-    countRecords: async (appId, scope) =>
-      rowsOf(TableCount, (await sql.query(COUNT_RECORDS, [appId, scope])).rows),
-    settleDraft: async ({ appId, copy, at }) =>
-      sql.transaction(async (tx) => {
-        const copied = await tx.query(COPY_DRAFT_RECORDS, [appId, copy]);
-        const kept = await tx.query(KEEP_DRAFT_RECORDS, [appId, at]);
-        await tx.query(CLEAR_DRAFT_PREFS, [appId]);
-        return { copied: rowsOf(TableCount, copied.rows), kept: rowsOf(TableCount, kept.rows) };
-      }),
-    restoreKept: async (appId, table) =>
-      rowsOf(TableCount, (await sql.query(RESTORE_KEPT, [appId, table])).rows)[0]?.count ?? 0,
-    forgetKept: async (before) =>
-      rowsOf(ExistsRow, (await sql.query(FORGET_KEPT, [before])).rows).length,
+    ...draftRecordsInSql(sql),
     updateRecord: async (input) => updateSqlRecord(sql, input),
     deleteRecord: async ({ appId, scope, table, id }) =>
       rowsOf(ExistsRow, (await sql.query(DELETE_RECORD, [appId, scope, table, id])).rows).length >
@@ -190,10 +247,10 @@ export function sqlCustomState(sql: Sql): CustomAppStateStore {
         await tx.query(CLEAR_DRAFT_RECORDS, [appId]);
       });
     },
-    clearApp: async (appId) => {
+    clearApp: async (appId, owner) => {
       await sql.transaction(async (tx) => {
         await tx.query(CLEAR_APP_PREFS, [appId]);
-        await tx.query(CLEAR_APP_RECORDS, [appId]);
+        await tx.query(CLEAR_APP_RECORDS, [appId, owner ?? null]);
       });
     },
   };

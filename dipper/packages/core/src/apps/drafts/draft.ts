@@ -598,6 +598,16 @@ export function publishConflict(id: string): CommandError {
 const unpublishable = (problems: readonly string[]): CommandError =>
   new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
 
+/** Refuses a published app's draft with no changes left. A new app may be published empty. */
+function requireChanges({ app, text }: OpenedAppDraft, draft: DraftBody): void {
+  if (text !== undefined && draft.entries.length === 0) {
+    throw new CommandError(
+      "invalid_input",
+      `The draft of ${app.title} has no changes to publish. Make a change first, or discard the draft.`,
+    );
+  }
+}
+
 /** Refuses a draft that holds only code no card uses, since a publish would save none of it. */
 function requireUse(draft: DraftBody, all: CodeFiles, used: CodeFiles, before: CodeFiles): void {
   const coded = draft.entries.flatMap((entry) =>
@@ -638,6 +648,7 @@ export async function publishAppDraft(
   const checked = await openAppDraft(context, id, { change: true });
   mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
   const draft = draftIn(checked);
+  requireChanges(checked, draft);
   const { state, app, text, files } = await checkedState(context, checked, draft);
   const publishRows = app.analysis === true ? await rowsToPublish(context, app) : undefined;
   requireUse(draft, state.files, files, checked.code);

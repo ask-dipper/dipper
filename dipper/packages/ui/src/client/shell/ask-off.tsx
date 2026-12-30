@@ -5,15 +5,8 @@ import { MessageCircleIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import type { Session } from "../api.ts";
+import { ChatOn } from "../components/chat-off.tsx";
 import { WHY_NO_CHAT } from "../data/chat-off.ts";
-import { adminsCan } from "../data/person.ts";
-import { Link } from "../navigation/router.tsx";
-
-/** What the popover adds to each reason: an admin's link, and what an admin can do. */
-const WORDS: Readonly<Record<ChatOffReason, { link: string; can: string }>> = {
-  not_set_up: { link: "Set up AI chat", can: "set it up" },
-  off: { link: "Open AI settings", can: "turn it on" },
-};
 
 export interface AskOffState {
   readonly reason: ChatOffReason;
@@ -50,7 +43,6 @@ interface AskOffProps extends AskOffState {
 }
 
 export function AskOff({ reason, open, onOpenChange, session }: AskOffProps): ReactNode {
-  const { link, can } = WORDS[reason];
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
@@ -70,19 +62,14 @@ export function AskOff({ reason, open, onOpenChange, session }: AskOffProps): Re
         className="flex w-72 flex-col gap-2 text-label"
       >
         <p className="font-medium text-foreground">{WHY_NO_CHAT[reason]}</p>
-        {session.admin ? (
-          <Link
-            href="/settings/api"
-            className="self-start font-medium text-brand-strong hover:underline"
-            onClick={() => {
-              onOpenChange(false);
-            }}
-          >
-            {link}
-          </Link>
-        ) : (
-          <p className="wrap-anywhere text-fg-2">{adminsCan(can, session.admins)}</p>
-        )}
+        <ChatOn
+          reason={reason}
+          admin={session.admin}
+          admins={session.admins}
+          onLeave={() => {
+            onOpenChange(false);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );

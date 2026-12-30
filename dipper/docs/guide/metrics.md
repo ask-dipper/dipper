@@ -1,7 +1,7 @@
 ---
 title: Check what a metric counts
 for: everyone
-commands: [metric.list, discover, term.list, view.open, freshness.list, query.run]
+commands: [metric.list, metric.history, metric.restore_version, discover, term.list, view.open, freshness.list, query.run]
 ---
 
 # Check what a metric counts
@@ -42,6 +42,35 @@ dashboard, hover over a highlighted metric name to read the same definition.
 
 Once a developer publishes a change to a metric’s definition, the new calculation
 applies everywhere at once — in chat, on dashboards and in alerts.
+
+## See and restore earlier versions
+
+If a number changed and you want the old calculation back, the people who may draft
+a metric can do it from its history: developers, and editors who have the
+`warehouse` scope.
+
+1. Open the metric on the **Metrics** page and choose **History**. It lists each time
+   this metric was changed, newest first, with who changed it, when and which parts
+   changed. Changes to other metrics in the same area aren’t listed.
+2. Choose **Restore** beside a version. Dipper puts it in the metric’s draft, and nothing
+   changes for anyone yet. If the metric already has a draft, Dipper asks before
+   discarding it.
+3. Check the draft’s numbers beside today’s, then choose **Publish**. An editor leaves
+   that to a developer.
+
+In chat, you can ask for the same thing:
+
+> What changed in net revenue this month? Put the version from before Tuesday in a draft.
+
+Restoring changes only how that one metric is defined. The name used in queries stays
+as it is now, and nobody gains access to the metric. If a group that sees it today
+can’t see everything the old version uses, that group is left out.
+
+Some versions can’t be restored, and Dipper says why. The old version may use a metric that is
+gone or a column now marked as personal data, or have a setting that only a developer can
+change in the model. History follows a metric when its name in queries changes. It
+stops where the metric was removed or replaced, or where Dipper can’t tell it is the
+same one.
 
 ## Troubleshooting
 

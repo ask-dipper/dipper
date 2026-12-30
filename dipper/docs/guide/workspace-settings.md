@@ -10,13 +10,15 @@ Settings is split into two halves: **Your account**, where anyone updates their
 own name, appearance, personal API tokens, connected apps and sign-ins to outside services, and
 **Workspace**, where admins manage people, groups, scopes, AI models, API keys, routines, MCP servers
 and monthly AI
-spend.
+spend. Developers find a few pages there too.
 
 **Who can do this:** Everyone can open **Settings** from the account menu to
 manage **Profile**, **Appearance**, **Tokens**, **Apps and devices** and **MCP sign-ins**. The
 **Workspace** pages (**People**, **Groups and scopes**, **AI and API keys**, **All tokens**,
 **All apps and devices**, **All routines** and **Usage**) are for admins. Developers and admins can
-also open **MCP servers** and **Stack**.
+also open **MCP servers** and **Stack**. Developers who aren’t admins get **Keys to your tools**
+in place of **AI and API keys**: the
+[keys to your other tools](#add-keys-to-your-other-tools), and nothing about AI models or spending.
 
 ## Your account settings
 
@@ -71,7 +73,7 @@ Admins control who can sign in and what they can see under **Workspace**:
 
 ## Choose AI models and enter keys
 
-Open **Settings → AI and API keys**. While chat can’t answer, a line at the top
+Admins open **Settings → AI and API keys**. While chat can’t answer, a line at the top
 says why, with a button for the next step.
 
 1. **Add a provider’s key.** Under **AI providers**, choose **Add provider** and
@@ -111,7 +113,8 @@ and addresses change only on this page.
 
 ### Add keys to your other tools
 
-**Keys to your tools** on the same page lists every key Dipper uses to reach
+**Keys to your tools** is for admins and developers. Admins find it on the same page, and
+developers who aren’t admins open **Settings → Keys to your tools**. It lists every key Dipper uses to reach
 another tool, such as Shopify or Klaviyo, with who entered it and when. Choose
 **Add key**, then say what the key is for:
 

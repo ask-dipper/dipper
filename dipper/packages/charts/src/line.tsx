@@ -4,6 +4,7 @@ import { curveNatural } from "@visx/curve";
 import { LinePath } from "@visx/shape";
 import { type ComponentProps, type ReactNode, useCallback } from "react";
 import { chartCssVars, useChartStable, useYScale } from "./chart-context.tsx";
+import { standsAlone } from "./lone-points.ts";
 import { useSeriesFade } from "./series-fade.tsx";
 
 type CurveFactory = ComponentProps<typeof LinePath>["curve"];
@@ -43,12 +44,14 @@ export function Line({
     [dataKey, yScale],
   );
 
+  const defined = (row: Record<string, unknown>): boolean => Number.isFinite(getY(row));
+
   return (
     <g {...fade}>
       <LinePath
         curve={curve}
         data={data}
-        defined={(d) => Number.isFinite(getY(d))}
+        defined={defined}
         stroke={stroke}
         strokeDasharray={dashArray}
         strokeLinecap="round"
@@ -56,6 +59,20 @@ export function Line({
         x={x.at}
         y={getY}
       />
+      {data.map((row, index) =>
+        standsAlone(data, index, defined) ? (
+          <circle
+            cx={x.at(row)}
+            cy={getY(row)}
+            fill={stroke}
+            // Two rows can share a date or label, so a dot is known by its row.
+            key={index}
+            r={strokeWidth + 2}
+            stroke={chartCssVars.background}
+            strokeWidth={2}
+          />
+        ) : null,
+      )}
     </g>
   );
 }

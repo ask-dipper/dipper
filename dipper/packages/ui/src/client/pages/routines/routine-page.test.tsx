@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { RoutineTransferInput, RoutineView } from "@dipper/core/browser";
+import type { RoutineRun, RoutineTransferInput, RoutineView } from "@dipper/core/browser";
 import { CALENDAR, fakeApi } from "../../../../test/client/fake-api.ts";
 import { KEEPER } from "../../../../test/client/chat/sample-keeper.ts";
 import { RoutinePage } from "./routine-page.tsx";
@@ -37,7 +37,7 @@ const click = async (name: string): Promise<void> => {
   });
 };
 
-function open(initial: RoutineView) {
+function open(initial: RoutineView, runs: RoutineRun[] = []) {
   let current = initial;
   const asked: unknown[] = [];
   const api = fakeApi({
@@ -45,7 +45,7 @@ function open(initial: RoutineView) {
     whoami: async () => Promise.resolve(KEEPER),
     listMcpServers: async () => Promise.resolve({ servers: [], known: [] }),
     getRoutine: async () => Promise.resolve(current),
-    routineRuns: async () => Promise.resolve([]),
+    routineRuns: async () => Promise.resolve(runs),
     transferRoutine: async (input: RoutineTransferInput) => {
       asked.push(["transfer", input]);
       current = {
@@ -113,4 +113,61 @@ it("hides the owner menu for a routine that cannot move to the workspace", async
   await screen.findByText("Pause campaigns");
   expect(screen.queryByRole("button", { name: "Owned by you" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Owned by the workspace" })).toBeNull();
+});
+
+const { task: _task, ...NO_TASK } = TASK_ROUTINE;
+const SQL = "SELECT rate AS value,\n  0.02 AS threshold,\n  rate < 0.02 AS triggered\nFROM result";
+const ALERT: RoutineView = {
+  ...NO_TASK,
+  check: {
+    query: { measures: ["visits.rate"] },
+    sql: SQL,
+    ...{ channel: "inbox", note: null, options: {}, app: null },
+  },
+};
+
+it("says what an alert watches for in words, and keeps its SQL a press away", async () => {
+  open({ ...ALERT, checkInWords: "Conversion rate falls below 2%" });
+  await screen.findByText("Conversion rate falls below 2%");
+  expect(screen.queryByText(/AS triggered/u)).toBeNull();
+  await click("Show technical details");
+  expect(screen.getByText(/AS triggered/u).textContent).toBe(SQL);
+});
+
+it("says that a check somebody wrote is code", async () => {
+  open(ALERT);
+  await screen.findByText("Its condition is written as code.");
+  expect(screen.queryByText(/AS triggered/u)).toBeNull();
+});
+
+it("says why a routine waits for chat", async () => {
+  open({ ...NO_TASK, prompt: "Sum up sales.", waiting: "Its AI work waits until chat is on." });
+  expect(await screen.findByText("Its AI work waits until chat is on.")).toBeTruthy();
+});
+
+it("says why an alert that came true told nobody, and that email can't be picked", async () => {
+  const run = (hour: number, check: Partial<NonNullable<RoutineRun["check"]>>): RoutineRun => ({
+    ...{ at: `2026-11-05T1${String(hour)}:00:00.000Z`, outcome: "ran" as const },
+    ...{ summary: null, error: null, conversation: null, costUsd: null },
+    check: { triggered: true, row: null, asOf: null, sent: false, ...check },
+  });
+  const emailOff = "Email isn't set up for this Dipper.";
+  const kept = ALERT.check ? { ...ALERT.check, channel: "email" as const } : null;
+  open({ ...ALERT, owner: KEEPER.email, check: kept, emailOff }, [
+    run(4, { unsent: "The email couldn't be sent." }),
+    // One kept before Dipper recorded why.
+    run(3, {}),
+    run(2, { sent: true }),
+    run(1, { sent: true, unsent: "It's in Inbox, but the email couldn't be sent." }),
+  ]);
+  expect(await screen.findByText(emailOff)).toBeTruthy();
+  expect(screen.getByRole("radio", { name: "Email" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("radio", { name: "Both" }).getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getAllByRole("row").map((row) => row.lastElementChild?.textContent)).toEqual([
+    "Told you",
+    "No. The email couldn't be sent.",
+    "No",
+    "Yes",
+    "Yes. It's in Inbox, but the email couldn't be sent.",
+  ]);
 });

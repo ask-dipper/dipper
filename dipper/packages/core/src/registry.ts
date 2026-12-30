@@ -106,7 +106,12 @@ import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publis
 import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
-import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
+import {
+  type CatalogContext,
+  availableCommands,
+  catalogCommands,
+  mustBeTheirs,
+} from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
 import { contextGet, contextHistory, contextPublish } from "./commands/context.ts";
 import { contextAssemble } from "./commands/context-assemble.ts";
@@ -126,6 +131,7 @@ import { hubGet, hubHistory, hubList, hubRemove, hubRestore, hubSave } from "./c
 import { inputOptions } from "./commands/inputs.ts";
 import { metricList } from "./commands/metrics.ts";
 import { metricDraft } from "./commands/metric-drafts.ts";
+import { metricHistory, metricRestoreVersion } from "./commands/metric-history.ts";
 import { draftKeptCommands } from "./commands/draft.ts";
 import { martCommands } from "./commands/marts.ts";
 import { lineageGet } from "./commands/lineage.ts";
@@ -324,6 +330,8 @@ export const commands: readonly Command[] = [
   metricList,
   ...draftKeptCommands,
   metricDraft,
+  metricHistory,
+  metricRestoreVersion,
   segmentDraft,
   ...modelRemoves,
   cubeAccessDraft,
@@ -665,6 +673,11 @@ export function commandsOn(surface: Surface): readonly Command[] {
 /** The catalog for a particular person and their connection. */
 export function commandsFor(context: CatalogContext): readonly Command[] {
   return availableCommands(commands, context);
+}
+
+/** Throws why this person can't be shown the command: their role or account, or what isn't set up. */
+export function requireTheirs(name: string, context: CatalogContext): void {
+  mustBeTheirs(commands, name, context);
 }
 
 /** Runs a command by name with unchecked input, as every surface does. */
