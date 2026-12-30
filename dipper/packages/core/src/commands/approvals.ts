@@ -106,8 +106,8 @@ export async function removeSummary(
 
 interface ChangesShown {
   readonly summary: string;
-  /** For a function run now, the tools it can change and whether the list stops early. */
-  readonly changes?: Pick<Proposed, "tools" | "waits">;
+  /** For a function run now, the tools it uses and whether the list stops early. */
+  readonly changes?: Pick<Proposed, "passes" | "tools" | "waits">;
 }
 
 type Asked = ChangesShown | { readonly refusal: string };

@@ -1,6 +1,14 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
 import { CommandError } from "@dipper/core";
-import type { Asked, Context, Envelope, Fluency, Guidance, Remembered } from "@dipper/core";
+import type {
+  Asked,
+  Context,
+  Envelope,
+  Fluency,
+  Guidance,
+  Proposed,
+  Remembered,
+} from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
@@ -28,8 +36,8 @@ export interface WritePreview {
   readonly refusal?: string;
   /** For a call to an MCP server, where it goes and as whom, in full. */
   readonly server?: string;
-  /** For a function that changes other tools, which ones and whether its list stops early. */
-  readonly changes?: { readonly tools?: readonly string[]; readonly waits?: true };
+  /** For a function that changes other tools, which ones, and whether its list stops early. */
+  readonly changes?: Partial<Pick<Proposed, "passes" | "tools" | "waits">>;
   readonly retryNote?: boolean;
   readonly noteEvidence?: string;
 }

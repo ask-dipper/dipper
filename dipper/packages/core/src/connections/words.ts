@@ -2,6 +2,7 @@
 // (concept/connections.md#making-changes). The words are made from the request itself, never from
 // what the function says of it.
 import { maskContacts } from "../privacy/mask.ts";
+import type { McpCall } from "../mcp/service.ts";
 import type { ApiRequest, MadeChange } from "./schema.ts";
 
 /** A list longer than this is given as how many it holds, so a list of customers isn't written out. */
@@ -30,13 +31,20 @@ export function changeWords(request: ApiRequest): string {
     headers === undefined ? "" : `headers ${jsonOf(headers)}`,
     json === undefined ? "" : jsonOf(json),
   ];
-  return cut(
+  return lineOf(parts);
+}
+
+const lineOf = (parts: readonly string[]): string =>
+  cut(
     parts
       .filter((part) => part !== "")
       .join(" ")
       .replaceAll(UNSEEN, "?"),
   );
-}
+
+/** The same for an MCP server's tool, such as `helpdesk reply_ticket {"text":"Hi"}`. */
+export const toolWords = (server: string, { tool, arguments: input }: McpCall): string =>
+  lineOf([server, tool, jsonOf(input)]);
 
 /** The same for the record, which keeps nobody's contact details. */
 export const recorded = (text: string): string =>

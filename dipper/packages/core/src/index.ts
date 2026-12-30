@@ -232,7 +232,7 @@ export {
   limitOf,
   runsAllowed,
 } from "./connections/apply.ts";
-export { LATER_STEPS } from "./functions/schema.ts";
+export { LATER_STEPS, type Proposed } from "./functions/schema.ts";
 export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";

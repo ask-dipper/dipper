@@ -4,32 +4,15 @@
 import { randomUUID } from "node:crypto";
 import { counted } from "@dipper/contracts";
 import { CommandError } from "../errors.ts";
-import { fieldsOf, parsedJson } from "../json.ts";
 import { hasContactMask } from "../privacy/mask.ts";
 import type { AuditStore, ChangeEnd, NewChange } from "../usage/audit.ts";
-import type { ApiAnswer, ApiRequest, MadeChange } from "./schema.ts";
-import type { Connections } from "./service.ts";
-import { answerLine, changeWords, recorded } from "./words.ts";
+import type { MadeChange } from "./schema.ts";
+import type { Sent, WantedChange } from "./wanted.ts";
+import { answerLine, recorded } from "./words.ts";
 
 const TOO_MANY = 429;
 
-/** Whether a GraphQL API refused a request it answered with a success, as they do. */
-function refusedInside(text: string): boolean {
-  const fields = fieldsOf(parsedJson(text));
-  const errors = fields.get("errors");
-  return Array.isArray(errors) && errors.length > 0 && (fields.get("data") ?? null) === null;
-}
-
-function stateOf({ status, text }: ApiAnswer): MadeChange["state"] {
-  // Some tools send a redirect once they have made the change, and some instead of making it.
-  if (status >= 500 || (status >= 300 && status < 400)) {
-    return "unknown";
-  }
-  return status >= 200 && status < 300 && !refusedInside(text) ? "done" : "failed";
-}
-
 interface Maker {
-  readonly connections: Connections;
   readonly store: Pick<AuditStore, "addChange" | "endChange">;
   /** Whom the changes are made as, by which function, and as part of which command. */
   readonly by: Pick<NewChange, "person" | "function" | "surface" | "partOf">;
@@ -40,11 +23,6 @@ interface Maker {
   readonly limit: number;
 }
 
-/** How one change ended, with the answer the function gets, or why it gets none. */
-type Sent = { readonly end: ChangeEnd } & (
-  { readonly answer: ApiAnswer } | { readonly refusal: CommandError }
-);
-
 const UNKNOWN: ChangeEnd = { state: "unknown", status: null, answer: null };
 
 const unsure = (request: string) =>
@@ -53,26 +31,24 @@ const unsure = (request: string) =>
     `Dipper sent this and can't tell whether it happened, so it sent nothing more: ${request}`,
   );
 
-async function send(maker: Maker, request: ApiRequest): Promise<Sent> {
+async function send<T>({ signal }: Maker, wanted: WantedChange<T>): Promise<Sent<T>> {
   try {
-    const answer = await maker.connections.change(request, maker.signal);
-    const end = { state: stateOf(answer), status: answer.status, answer: recorded(answer.text) };
-    return { end, answer };
+    return await wanted.send(signal);
   } catch (error) {
     // Refused before it was sent, as when the connection was removed meanwhile.
     if (error instanceof CommandError && error.code !== "upstream") {
       const end = { state: "failed", status: null, answer: recorded(error.message) } as const;
       return { end, refusal: error };
     }
-    return { end: UNKNOWN, refusal: unsure(changeWords(request)) };
+    return { end: UNKNOWN, refusal: unsure(wanted.words) };
   }
 }
 
 /** Why the next change isn't sent, or undefined when it may be. */
 function refusalOf(
   { limit, by }: Maker,
-  made: readonly MadeChange[],
-  request: ApiRequest,
+  { made, tool }: { readonly made: readonly MadeChange[]; readonly tool: string },
+  { refusal, sends }: WantedChange<unknown>,
 ): CommandError | undefined {
   const last = made.at(-1);
   if (last?.state === "unknown") {
@@ -81,7 +57,7 @@ function refusalOf(
   if (last?.status === TOO_MANY) {
     return new CommandError(
       "upstream",
-      `${request.connection} asked Dipper to slow down (429), so Dipper sent nothing more.`,
+      `${tool} asked Dipper to slow down (429), so Dipper sent nothing more.`,
     );
   }
   if (made.length >= limit) {
@@ -90,8 +66,11 @@ function refusalOf(
       `${by.function} reached its limit of ${counted(limit, "change")}, so Dipper sent nothing more.`,
     );
   }
+  if (refusal !== undefined) {
+    return refusal;
+  }
   // The function saw [email] where a customer's address was.
-  return hasContactMask(JSON.stringify(request))
+  return hasContactMask(JSON.stringify(sends))
     ? new CommandError(
         "forbidden",
         "The function would send customers' contact details, which Dipper hides from you. Someone who may see them has to run it.",
@@ -102,7 +81,7 @@ function refusalOf(
 /** What one run changes in other tools, as it goes. */
 export interface LiveChanges {
   /** Sends one change and gives its answer. Throws once the run may send nothing more. */
-  readonly make: (request: ApiRequest) => Promise<ApiAnswer>;
+  readonly make: <T>(wanted: WantedChange<T>) => Promise<T>;
   readonly made: readonly MadeChange[];
   /** Why the run may send nothing more, once it asked for a change that wasn't sent. */
   readonly stop: () => CommandError | undefined;
@@ -111,24 +90,26 @@ export interface LiveChanges {
 export function liveChanges(maker: Maker): LiveChanges {
   const { store, by, now } = maker;
   const made: MadeChange[] = [];
+  /** The tool the last one went to. */
+  let last = "";
   let stopped: CommandError | undefined;
   return {
     made,
     stop: () => stopped,
-    make: async (request) => {
-      stopped ??= refusalOf(maker, made, request);
+    make: async (wanted) => {
+      stopped ??= refusalOf(maker, { made, tool: last }, wanted);
       if (stopped !== undefined) {
         throw stopped;
       }
-      const words = changeWords(request);
+      const { tool, words } = wanted;
       const id = randomUUID();
-      const { connection } = request;
       // Holds until this one is written down with its answer, so nothing follows one that isn't.
       stopped = new CommandError("upstream", `Dipper couldn't record a change: ${words}`);
       const at = now().toISOString();
-      await store.addChange({ ...by, id, at, connection, request: recorded(words) });
-      const sent = await send(maker, request);
+      await store.addChange({ ...by, id, at, connection: tool, request: recorded(words) });
+      const sent = await send(maker, wanted);
       made.push({ request: words, ...sent.end });
+      last = tool;
       const unknown = sent.end.state === "unknown" ? unsure(words) : undefined;
       stopped = unknown ?? stopped;
       await store.endChange(id, now().toISOString(), sent.end);

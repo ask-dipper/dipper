@@ -106,7 +106,7 @@ async function refuseLent({ person, repoDir }: Context, used: readonly string[])
 
 /**
  * Refuses a function the routine couldn't run. A draft can change at any time, so the routine keeps
- * to the code its owner saw. An outside AI app can't run a function that reads MCP servers, so it
+ * to the code its owner saw. An outside AI app can't run a function that uses MCP servers, so it
  * can't have a routine do it either (concept/mcp-servers.md#in-a-function).
  */
 async function checkFunctionRun(context: Context, input: FunctionRunInput): Promise<void> {
@@ -115,7 +115,7 @@ async function checkFunctionRun(context: Context, input: FunctionRunInput): Prom
   if (context.surface.name === "mcp" && bundle.servers.length > 0) {
     throw new CommandError(
       "forbidden",
-      `${name} reads through an MCP server, so set this routine up in Dipper's chat.`,
+      `${name} uses an MCP server, so set this routine up in Dipper's chat.`,
     );
   }
   await refuseLent(context, bundle.servers);

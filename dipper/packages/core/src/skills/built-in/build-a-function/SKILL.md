@@ -6,7 +6,8 @@ description: Write a reusable Python function, connect an outside API, or wire s
 A saved function (`workspace.<name>`) is Python that runs in Dipper's sandbox, takes
 governed Cube tables and typed arguments, and returns a DataFrame or a structured
 result (`summary`, `warnings`, `values`, `tables`). Functions can call other functions
-with `dipper.function("...")` and outside APIs with `dipper.http("<connection>")`.
+with `dipper.function("...")`, outside APIs with `dipper.http("<connection>")`, and MCP
+servers' tools with `dipper.mcp("<server>")`, together in one function where it helps.
 
 Check `function.list` first so you don't duplicate a built-in (`builtins.stats.*`) or
 existing workspace function. Read a close built-in with `function.get` as a structural
@@ -47,6 +48,10 @@ should stay up to date in the warehouse belongs in a load instead.
      `.check()` to stop on a refusal, which a dry run takes as accepted. Changes already made stay if the function fails
      halfway, so read and check everything you can before the first one, and make a second
      run harmless where the tool allows it. Send IDs too long for JavaScript as text.
+   - For an MCP server, use `dipper.mcp("<id>").call("<tool>", {...})`, then `.json()` or
+     `.text`. Only tools set to Always allow work, for whoever runs it. One that can make
+     changes is listed by `function.run` and called by `function.apply`, like a change
+     through a connection. A tool that answers that it failed raises an error.
    - Inside a Dipper run (such as a scheduled routine or long-running work), call
      `dipper.note(markdown)` (or `dipper.note(markdown, run="r_...")`) to append short
      progress notes, row counts, or warnings to the run's log.

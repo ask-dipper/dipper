@@ -17,6 +17,15 @@ import { ALLOW_FUNCTION, ALLOW_ONCE } from "../conversations/permission-choices.
 import type { WritePreview } from "../runtime.ts";
 import { textsOf, type Wording } from "./approval.ts";
 
+/** What becomes of the changes listed, a line each, once the person allows them. */
+function nowWording(list: string, waits = false): string {
+  const count = list.split("\n").length;
+  const changes = count === 1 ? "the change" : `the ${counted(count, "change")}`;
+  return waits
+    ? `Starts with ${changes} shown. ${LATER_STEPS}`
+    : `Makes ${changes} shown, and they take effect there straight away.`;
+}
+
 /** What a routine that applies a function's changes does each time, or what a yes in chat allows. */
 function applyWording(input: unknown, shown?: WritePreview): Wording | undefined {
   if (!Value.Check(ApplyInput, input)) {
@@ -32,17 +41,12 @@ function applyWording(input: unknown, shown?: WritePreview): Wording | undefined
     const old = `It makes none if its data is more than ${String(dataHoursOf(input))} hours old.`;
     return { question: `${applyWords(input)}?`, effect: `${withInput}${stops} ${old}` };
   }
-  const { tools = [], waits } = shown.changes ?? {};
-  const count = shown.summary.split("\n").length;
-  const changes = count === 1 ? "the change" : `the ${counted(count, "change")}`;
-  const now =
-    waits === true
-      ? `Starts with ${changes} shown. ${LATER_STEPS}`
-      : `Makes ${changes} shown, and they take effect there straight away.`;
+  const { passes, tools = [], waits } = shown.changes ?? {};
   return {
     question: `Let ${input.name} make changes in ${tools.length === 0 ? "other tools" : listed(tools)}?`,
     effect: [
-      `${withInput}${now} ${stops}`,
+      `${withInput}${nowWording(shown.summary, waits)} ${stops}`,
+      ...(passes === undefined ? [] : [passes]),
       `“${ALLOW_FUNCTION}” also lets it run again as you without asking, in chat or on a schedule, with any inputs and up to ${most} each time. You won’t see those changes before they’re sent.`,
     ].join("\n\n"),
     sends: shown.summary,

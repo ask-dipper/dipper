@@ -23,7 +23,7 @@ Business intelligence is one use: orders come in, become models and metrics, and
 | Bring in | [Connectors](concept/connectors.md), a client's own pipes, [tables a client already has](concept/data-stack.md#who-runs-the-stack), and a function that reads an [outside API](concept/connections.md) | Files from chat as data, and pushed data |
 | Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
 | Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
-| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes), up to 50 a run, each able to use the last one's reply, on a schedule too | Sending a large table's rows, such as every customer's score |
+| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes) in one or several of them, up to 50 a run, each able to use the last one's reply, on a schedule too | Sending a large table's rows, such as every customer's score |
 
 So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
 
