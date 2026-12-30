@@ -216,7 +216,7 @@ Tailwind classes work, with names for Dipper's tokens such as `bg-card`,
 `text-ink-2`, and `text-good`.
 
 Relative imports (`./`, `../`) within the app folder are supported. External
-URLs, CSS `@import`, `import.meta.url`, `fetch`, `WebSocket`, `EventSource`,
+URLs, CSS `@import`, `import.meta.url`, `import.meta.glob`, `fetch`, `WebSocket`, `EventSource`,
 `localStorage`, `sessionStorage`, `document.cookie`, `window.parent`, and `eval`
 are blocked.
 
