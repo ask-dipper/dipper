@@ -403,6 +403,13 @@ const setApp = async (app: string, settings: object): Promise<AppSummary> =>
   run("app.set", { app, ...settings }, AppSettingsResult);
 
 /** One value a custom app keeps for the person. */
+/** The reply of a publish of several drafts: what is said of an app among them. */
+const PublishedTogether = Type.Object({
+  published: Type.Array(
+    Type.Object({ app: Type.Optional(Type.String()), warning: Type.Optional(Type.String()) }),
+  ),
+});
+
 const CustomPref = Type.Object({ key: Type.String(), value: Type.Unknown() });
 
 const PINS = Type.Array(PinnedApp);
@@ -574,27 +581,30 @@ export const api = {
     options?: {
       readonly filter?: Readonly<Record<string, unknown>>;
       readonly limit?: number;
+      readonly offset?: number;
       readonly draft?: boolean;
     },
-  ): Promise<CustomRecord[]> =>
-    (
-      await run(
-        "app.table.find",
-        {
-          app,
-          table,
-          filter: options?.filter,
-          limit: options?.limit,
-          ...from(options?.draft),
-        },
-        Type.Object({
-          app: Type.String(),
-          table: Type.String(),
-          scope: Type.Enum(["live", "draft"]),
-          records: Type.Array(CustomRecord),
-        }),
-      )
-    ).records,
+  ): Promise<{ readonly records: CustomRecord[]; readonly total: number }> => {
+    const { records, total } = await run(
+      "app.table.find",
+      {
+        app,
+        table,
+        filter: options?.filter,
+        limit: options?.limit,
+        offset: options?.offset,
+        ...from(options?.draft),
+      },
+      Type.Object({
+        app: Type.String(),
+        table: Type.String(),
+        scope: Type.Enum(["live", "draft"]),
+        records: Type.Array(CustomRecord),
+        total: Type.Integer(),
+      }),
+    );
+    return { records, total };
+  },
   insertAppRecord: async (
     app: string,
     table: string,
@@ -698,6 +708,16 @@ export const api = {
       },
       Published,
     ),
+  /** Publishes the draft in one commit with the cube drafts it needs, each at the version shown. */
+  publishWithDrafts: async (
+    app: string,
+    version: number,
+    needed: NonNullable<NonNullable<DraftView["cubeDrafts"]>["needed"]>,
+  ): Promise<{ warning?: string | undefined }> => {
+    const drafts = [...needed, { kind: "app", name: app, version }];
+    const { published } = await run("draft.publish", { drafts }, PublishedTogether);
+    return { warning: published.find((each) => each.app === app)?.warning };
+  },
   /** Runs a custom app's saved checks on the draft version the person sees, then reads it again. */
   testDraft: async (app: string, version: number): Promise<DraftView> => {
     // The checks run one after another, and may wait for a browser like a file does.
@@ -812,6 +832,23 @@ export const api = {
 
 export type Api = Readonly<typeof api>;
 
+/** What custom code may ask Dipper for, a custom app's or a card's. */
+export type BridgeApi = Pick<
+  Api,
+  | "runCustomDataset"
+  | "runCustomQuery"
+  | "runCustomFunction"
+  | "previewCustomAction"
+  | "runCustomAction"
+  | "getCustomPref"
+  | "setCustomPref"
+  | "findAppRecords"
+  | "insertAppRecord"
+  | "updateAppRecord"
+  | "deleteAppRecord"
+  | "session"
+>;
+
 /**
  * The commands an app draws with. A view in a chat has no exports, so it shows no buttons. Without
  * listEvents, charts mark no events.
@@ -832,8 +869,11 @@ export type AppApi = Pick<Api, "runDataset" | "options"> &
       | "listSplitDimensions"
       | "bundleComponent"
     > &
+      BridgeApi &
       AlertStartCommands
   > & {
+    /** What cards' code asks through while a draft wraps the published reads. */
+    readonly bridge?: BridgeApi;
     /** The underlying API when a draft wraps published reads on the same app page. */
     readonly datasetSource?: AppApi;
   };

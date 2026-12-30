@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
-import { ApprovalDetails } from "../components/approval-words.tsx";
+import { ApprovalDetails } from "./approval-words.tsx";
 
 interface ActionApprovalDialogProps {
   readonly preview: CustomActionPreview | null;

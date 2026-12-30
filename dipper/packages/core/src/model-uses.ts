@@ -289,8 +289,8 @@ const routineText = ({ prompt, skillInputs }: StoredRoutine): string[] => [
 const taskSql = (task: TaskCall): SqlContext => ({ source: JSON.stringify(task) });
 
 /** What a check's SQL reads its columns from. */
-const checkSqlContext = ({ query }: RoutineCheck): SqlContext => ({
-  source: JSON.stringify(query),
+const checkSqlContext = ({ query, data }: RoutineCheck): SqlContext => ({
+  source: JSON.stringify(query ?? data),
 });
 
 /** Whether what a routine looks at or runs, beside its words, holds a reference. */

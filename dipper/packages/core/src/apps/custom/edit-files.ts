@@ -2,7 +2,8 @@ import { CommandError } from "../../errors.ts";
 import type { CustomFilePatch, EditCustomInput } from "./input.ts";
 
 export type FileEdit = Pick<EditCustomInput, "files" | "patches">;
-type Target = "app" | { readonly component: string };
+/** A custom app's files, or those of what `owner` names, such as "The component bubbles". */
+type Target = "app" | { readonly owner: string };
 
 function patched(
   text: string | undefined,
@@ -14,7 +15,7 @@ function patched(
       "invalid_input",
       target === "app"
         ? `Cannot patch ${path}: file does not exist in this app.`
-        : `The component ${target.component} has no file ${path}.`,
+        : `${target.owner} has no file ${path}.`,
     );
   }
   const parts = text.split(find);

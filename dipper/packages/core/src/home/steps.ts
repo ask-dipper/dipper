@@ -212,6 +212,17 @@ export const NEWS: readonly News[] = [
       "What Dipper knows, showing two notes included in every answer and their estimated token count.",
   },
   {
+    id: "edit-dbt-templates",
+    added: "2026-12-30",
+    role: "developer",
+    title: "Keep more of your dbt templates",
+    about:
+      "Edit a model without first rewriting its nested macros, simple variables, list loops or target conditions.",
+    label: "See how to edit a table",
+    page: "/docs/shape-tables.html",
+    picture: "A model’s SQL with the list of columns ringed above a loop that sums each one.",
+  },
+  {
     id: "see-what-dipper-knows",
     added: "2026-12-30",
     role: "viewer",

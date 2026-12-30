@@ -1,7 +1,7 @@
 ---
 title: Build a connector
 for: developers
-commands: [source.pipe.draft, source.pipe.test, source.key.form, draft.check, draft.check.get, draft.publish, draft.discard, source.pipe.get, source.pipe.diagnose, source.pipe.diagnose.get, source.pipe.remove, run.wait, run.cancel]
+commands: [source.pipe.draft, source.pipe.test, source.key.form, draft.check, draft.check.get, draft.publish, draft.undo, draft.discard, source.pipe.get, source.pipe.diagnose, source.pipe.diagnose.get, source.pipe.remove, run.wait, run.cancel]
 ---
 
 # Build a connector

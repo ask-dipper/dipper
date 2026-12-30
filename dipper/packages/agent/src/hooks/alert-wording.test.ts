@@ -40,3 +40,13 @@ it("says what runs once the check turns true, in a chat or without one", () => {
     "Each time orders.count falls below 50 turns true: Start the load shopify.",
   );
 });
+
+it("says a routine on new data waits for that, and how often it looks", () => {
+  const check = { query, newData: true };
+  const briefing = { name: "Orders are in", check, prompt: "Brief me." };
+  expect(writeQuestion("routine.create", briefing, SHOWN).effect).toBe(
+    "Every hour at :00 · workspace time\nLooks at the data then, and runs only when new data comes in.\nWhen it does, it is asked: Brief me.",
+  );
+  const alert = writeQuestion("routine.create", { name: "Orders are in", check }, SHOWN);
+  expect(alert.effect).toContain("Watches for new data.");
+});

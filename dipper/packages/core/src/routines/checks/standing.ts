@@ -2,6 +2,7 @@
 // how long it has failed. Its routine keeps this, as the runs themselves are deleted after 90 days
 // (concept/alerts.md#history).
 import type { WorkStore } from "../../kernel/store.ts";
+import { failedAgain } from "../../schedule/failing.ts";
 import { checkRuns } from "../history.ts";
 import type { StoredRoutine } from "../schema.ts";
 import type { RoutineStore } from "../store.ts";
@@ -15,10 +16,8 @@ export function afterRun(before: CheckStanding, run: CheckRun): CheckStanding {
   switch (outcome) {
     case "skipped":
       return before;
-    case "failed": {
-      const { since, count } = before.failing ?? { since: at, count: 0 };
-      return { ...before, failing: { since, count: count + 1 } };
-    }
+    case "failed":
+      return { ...before, failing: failedAgain(before.failing, at) };
     case "false":
       return { answer: outcome, asOf, toldAt: null, failing: null };
     case "true":

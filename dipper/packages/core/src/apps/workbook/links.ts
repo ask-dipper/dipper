@@ -3,6 +3,7 @@ import {
   addresses,
   position,
   rectangle,
+  troubleWith,
   type App,
   type NamedRange,
   type Workbook,
@@ -124,15 +125,24 @@ async function sourceBook(context: Context, id: string): Promise<App> {
 }
 
 export function warningsFor(book: Workbook): string[] {
-  return book.sheets.flatMap((sheet) => {
-    const message =
-      sheet.kind === "warehouse"
-        ? sheet.status?.stale
-        : sheet.kind === "output"
-          ? sheet.stale
-          : undefined;
-    return message === undefined ? [] : [`${sheet.name} · ${message}`];
+  return book.sheets.flatMap((sheet) =>
+    troubleWith(sheet).map((message) => `${sheet.name} · ${message}`),
+  );
+}
+
+const STALE = "A linked source is stale. Showing the last successful values.";
+const CUT = "A linked source has no room for some of its rows, so these values may miss them.";
+
+/** What a link to this workbook's values says, naming none of the source's tabs. */
+function linkTrouble({ sheets }: Workbook): string | undefined {
+  const troubles = sheets.flatMap((sheet) => {
+    const [first] = troubleWith(sheet);
+    if (first === undefined || sheet.kind !== "warehouse") {
+      return first ?? [];
+    }
+    return first === sheet.status?.stale ? STALE : CUT;
   });
+  return troubles.includes(STALE) ? STALE : troubles[0];
 }
 
 async function linked(context: Context, sheet: Linked, visited: string[]): Promise<WorkbookSheet> {
@@ -152,12 +162,10 @@ async function linked(context: Context, sheet: Linked, visited: string[]): Promi
     );
   }
   const resolved = await materialize(context, source.app, workbook, visited);
-  const warnings = warningsFor(resolved);
+  const trouble = linkTrouble(resolved);
   return {
     ...sheet,
-    ...(warnings.length
-      ? { stale: "A linked source is stale. Showing the last successful values." }
-      : {}),
+    ...(trouble === undefined ? {} : { stale: trouble }),
     label: `${title} · ${named.name}`,
     cells: readRange(await evaluate(context, resolved), named),
   };

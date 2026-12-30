@@ -18,6 +18,7 @@ it("lets a slow draft read finish before refreshing again", async () => {
     undoChange: never,
     editApp: never,
     publishDraft: never,
+    publishWithDrafts: never,
     discardDraft: never,
   };
   const { result, unmount } = renderHook(() =>
@@ -47,6 +48,7 @@ it("says when an edit is refused", async () => {
     undoChange: refuse,
     editApp: vi.fn(refuse),
     publishDraft: refuse,
+    publishWithDrafts: refuse,
     discardDraft: refuse,
   };
   const options = { api, app: "notes", start: undefined, editor: false, onEnd: () => undefined };
@@ -66,6 +68,7 @@ it("sends an edit made as the page closes", () => {
     undoChange: never,
     editApp,
     publishDraft: never,
+    publishWithDrafts: never,
     discardDraft: never,
   };
   const options = { api, app: "notes", start: undefined, editor: false, onEnd: () => undefined };

@@ -17,7 +17,7 @@ import { askedInRun } from "../conversations/questions-state.ts";
 import type { Runtime } from "../runtime.ts";
 
 /** A run stops after this many turns, so one looping conversation can't use up the month. */
-const MAX_TURNS = 100;
+export const MAX_TURNS = 100;
 
 /** A reply that failed or was stopped isn't a turn: Pi leaves it out of what the model reads. */
 const UNFINISHED = new Set(["aborted", "error", "deferred"]);

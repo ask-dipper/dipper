@@ -1,0 +1,1 @@
+- `draft.undo` takes the last change out of a draft of a metric, cube, view, dbt model, pipe, function or component, as undo already did for an app's draft. Ask for it in chat, and run it again to go back up to 20 changes. Upgrade step: none.

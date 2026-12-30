@@ -42,6 +42,10 @@ const TableFindResult = Type.Object(
     table: Name,
     scope: Type.Enum(["live", "draft", "kept"]),
     records: Type.Array(CustomRecord),
+    total: Type.Integer({
+      minimum: 0,
+      description: "Every record that matches, including those past this page.",
+    }),
   },
   strict,
 );
@@ -50,7 +54,7 @@ export const appCustomPrefGet = defineCommand({
   name: "app.custom.pref.get",
   summary: "Reads one personal preference for a custom app.",
   description:
-    "Returns one per-user preference saved by the signed-in person for a custom app whose capabilities.preferences is true, or null when unset. Draft previews read isolated draft preferences.",
+    "Returns one per-user preference saved by the signed-in person for an app whose code has the preferences capability, or null when unset. Draft previews read isolated draft preferences.",
   input: Type.Object({ app: AppId, key: PrefKey, draft: FromDraft }, strict),
   output: PrefResult,
   effects: "read",
@@ -64,7 +68,7 @@ export const appCustomPrefSet = defineCommand({
   name: "app.custom.pref.set",
   summary: "Saves or clears one personal preference for a custom app.",
   description:
-    "Saves a per-user preference for the signed-in person in a custom app whose capabilities.preferences is true. Pass null to clear it. Draft previews write only to isolated draft preferences.",
+    "Saves a per-user preference for the signed-in person in an app whose code has the preferences capability. Pass null to clear it. Draft previews write only to isolated draft preferences.",
   input: Type.Object({ app: AppId, key: PrefKey, value: Type.Unknown(), draft: FromDraft }, strict),
   output: PrefResult,
   effects: "write",
@@ -79,15 +83,18 @@ export const appTableFind = defineCommand({
   summary: "Queries records stored in a custom app's operational table.",
   example: { app: "customer-workbench", table: "winback_notes", limit: 25 },
   description:
-    "Reads typed operational records stored by a custom app (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Enforces the caller's access to the app; draft: true reads isolated draft scratch records. kept: true reads the draft records a publish left out of the live app or a discard dropped, which Dipper keeps for 30 days. For an app that was never published, only its owner and admins can read them.",
+    "Reads typed operational records stored by a custom app or a dashboard's custom cards (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Returns the newest 100 unless limit says otherwise, and total says how many match in all: raise limit or pass offset to read the rest. Enforces the caller's access to the app; draft: true reads isolated draft scratch records. kept: true reads the draft records a publish left out of the live app or a discard dropped, which Dipper keeps for 30 days. For an app that was never published, only its owner and admins can read them.",
   guidance:
-    "Use when a person asks about live operational records kept inside a custom app (notes, owners, stages, saved segments, or scenarios) alongside Cube metrics.",
+    "Use when a person asks about live operational records kept inside a custom app or a dashboard's custom cards (notes, owners, stages, saved segments, or scenarios) alongside Cube metrics.",
   input: Type.Object(
     {
       app: AppId,
       table: Name,
       filter: Type.Optional(RecordFields),
-      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
+      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 10_000 })),
+      offset: Type.Optional(
+        Type.Integer({ minimum: 0, description: "How many of the newest records to skip." }),
+      ),
       draft: FromDraft,
       kept: Type.Optional(
         Type.Boolean({
@@ -163,7 +170,7 @@ export const appTableRestore = defineCommand({
   description:
     "Moves every kept draft record of one table into the live app, with who wrote each and when: those a publish left out, and those of a discarded draft. Dipper keeps them for 30 days after that. draft: true moves them into the app's draft instead, for an app that was never published or a table the live app doesn't have. For an app whose only draft was discarded, first create it again with app.custom.create, the same ID and the same tables. Only its owner and admins can restore those. Records already in the table stay. Nothing moves when a record doesn't fit the table's columns. Read them first with app.table.find and kept: true. Follows the table's write policy.",
   guidance:
-    "Use when records entered in a custom app's draft are missing after it was published or discarded. Tell the person how many there are before restoring them.",
+    "Use when records saved in an app's draft are missing after it was published or discarded. Tell the person how many there are before restoring them.",
   input: Type.Object({ app: AppId, table: Name, draft: FromDraft }, strict),
   output: Type.Object({ app: AppId, table: Name, restored: Type.Integer({ minimum: 1 }) }, strict),
   effects: "write",
@@ -211,14 +218,14 @@ export const appTableUpdate = defineCommand({
 
 export const appTableDelete = defineCommand({
   name: "app.table.delete",
-  summary: "Deletes a record from a custom app's operational table.",
+  summary: "Deletes a record from an app's operational table.",
   example: {
     app: "customer-workbench",
     table: "winback_notes",
     id: "00000000-0000-4000-8000-000000000001",
   },
   description:
-    "Removes one record from a custom app's operational table, honoring the table's write policy and draft isolation.",
+    "Removes one record from an app's operational table, honoring the table's write policy and draft isolation.",
   input: Type.Object({ app: AppId, table: Name, id: RecordId, draft: FromDraft }, strict),
   output: Type.Object({ deleted: Type.Literal(true), id: RecordId }, strict),
   effects: "write",

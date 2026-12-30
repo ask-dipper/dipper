@@ -1,7 +1,7 @@
 ---
 title: Use other services in chat
 for: everyone
-commands: [mcp.list, mcp.server.add, mcp.server.edit, mcp.server.remove, mcp.limit.set, mcp.choice.set]
+commands: [mcp.list, mcp.server.add, mcp.server.edit, mcp.server.remove, mcp.server.share, mcp.limit.set, mcp.choice.set]
 ---
 
 # Use other services in chat
@@ -214,12 +214,19 @@ ask for a summary too. It can make several calls and use more than one service.
 - A routine handed to the workspace can’t use a person’s sign-in this way. One shared
   key works.
 
+## Keep a service to some people
+
+Everyone can use a server until a developer or an admin says otherwise. Ask in chat, such
+as “only the support group may use the helpdesk”. Developers and admins can always use it,
+and nobody else sees it any more. Ask to open it to everyone again to undo it.
+
 ## What the service and the AI model see
 
 What Dipper sends a tool goes to that service, and what the tool answers goes to
 the AI model. If you don’t have the `pii` scope, Dipper hides email addresses and
 phone numbers in the answers, but not names or what people wrote. Answers stay in
-your conversation like any other result.
+your conversation like any other result. Developers and admins can list the changes Dipper
+made in other services. With your own sign-in, that list names the tool, not what you sent.
 
 ## Troubleshooting
 

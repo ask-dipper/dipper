@@ -9,14 +9,15 @@ import { Dipping } from "../states/dipping.tsx";
 import { Value } from "typebox/value";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import type { Api } from "../api.ts";
+import type { Api, BridgeApi } from "../api.ts";
 import { useFrameTheme } from "../browser/frame-theme.ts";
 import { pressOnPage, SandboxErrorEvent, SandboxKeyEvent } from "../browser/sandbox-events.ts";
 import { useLoad } from "../data/load.ts";
 import { navigate } from "../navigation/router.tsx";
-import { ActionApprovalDialog } from "./action-approval-dialog.tsx";
+import { ActionApprovalDialog } from "../components/action-approval-dialog.tsx";
+import { useActionConfirmation } from "../custom-code/action-confirmation.ts";
 import { AppError } from "./app-error.tsx";
-import { captureRead, dispatchBridgeCall, SandboxRequest, type BridgeApi } from "./bridge.ts";
+import { captureRead, dispatchBridgeCall, SandboxRequest } from "../custom-code/bridge.ts";
 
 export type SandboxApi = BridgeApi & Pick<Api, "bundleCustomApp">;
 
@@ -30,11 +31,6 @@ export interface SandboxFrameProps {
   readonly onNavigate?: ((path: string) => void) | undefined;
   readonly capture?: boolean;
   readonly className?: string | undefined;
-}
-
-interface PendingAction {
-  readonly preview: CustomActionPreview;
-  readonly resolve: (approved: boolean) => void;
 }
 
 /** Wait for the frame and its initial SDK reads, including reads chained off earlier results. */
@@ -185,39 +181,6 @@ function useFrameLoad(
     postTheme();
     onCaptureLoad?.();
   };
-}
-
-function useActionConfirmation(): {
-  readonly preview: CustomActionPreview | null;
-  readonly confirm: (preview: CustomActionPreview) => Promise<boolean>;
-  readonly finish: (approved: boolean) => void;
-} {
-  const [pending, setPending] = useState<PendingAction | null>(null);
-  const pendingRef = useRef<PendingAction | null>(null);
-  const confirm = useCallback(async (preview: CustomActionPreview): Promise<boolean> => {
-    if (pendingRef.current !== null) {
-      throw new Error("Another action confirmation is already open.");
-    }
-    return new Promise<boolean>((resolve) => {
-      const next: PendingAction = { preview, resolve };
-      pendingRef.current = next;
-      setPending(next);
-    });
-  }, []);
-  const finish = useCallback((approved: boolean): void => {
-    const current = pendingRef.current;
-    pendingRef.current = null;
-    setPending(null);
-    current?.resolve(approved);
-  }, []);
-  useEffect(
-    () => () => {
-      pendingRef.current?.resolve(false);
-      pendingRef.current = null;
-    },
-    [],
-  );
-  return { preview: pending?.preview ?? null, confirm, finish };
 }
 
 /** The error the app reported, and a reload that starts its frame again from the top. */

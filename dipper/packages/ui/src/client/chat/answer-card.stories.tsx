@@ -25,7 +25,6 @@ const answer: ShownAnswer = {
     },
     datasets: {
       answer: {
-        limit: 500,
         measures: [REVENUE],
         timeDimension: {
           dimension: "sales.happened_at",
@@ -102,6 +101,26 @@ export const LongTable: Story = {
         current: {
           ...answer.result.current,
           rows: Array.from({ length: 60 }, (_, index) => ({
+            [WEEK]: `2026-0${String(1 + (index % 9))}-1${String(index % 10)}`,
+            [REVENUE]: 30_000 + index * 517,
+          })),
+        },
+      },
+    },
+  },
+};
+
+/** More rows than an answer shows, so it says how many it has and how to get the rest. */
+export const RowsLeftOut: Story = {
+  args: {
+    answer: {
+      ...shownAs({ fill: { type: "table", id: "answer", dataset: "answer" } }),
+      result: {
+        ...answer.result,
+        current: {
+          dates: null,
+          truncated: true,
+          rows: Array.from({ length: 500 }, (_, index) => ({
             [WEEK]: `2026-0${String(1 + (index % 9))}-1${String(index % 10)}`,
             [REVENUE]: 30_000 + index * 517,
           })),

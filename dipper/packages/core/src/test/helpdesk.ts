@@ -8,7 +8,7 @@ import { memoryMcpChoices } from "../mcp/choices.ts";
 import { mcpAddresses } from "../mcp/oauth.ts";
 import { mcpRecords } from "../mcp/records.ts";
 import { liveMcpServers } from "../mcp/service.ts";
-import { HELPDESK, Helpdesk } from "./mcp.ts";
+import { HELPDESK, Helpdesk, type HelpdeskOptions } from "./mcp.ts";
 import { said, type Apis } from "./outside-apis.ts";
 
 interface WithHelpdesk {
@@ -23,8 +23,9 @@ interface WithHelpdesk {
 export async function withHelpdesk(
   apis: Apis,
   given: Partial<Context> = {},
+  options: HelpdeskOptions = {},
 ): Promise<WithHelpdesk> {
-  const desk = new Helpdesk({});
+  const desk = new Helpdesk(options);
   const mcp = liveMcpServers({
     records: mcpRecords(memoryKeychain(), sealWith("a secret only this test uses, 32 chars")),
     fetch: desk.fetch,

@@ -83,6 +83,23 @@ A new server starts with reads on Always allow and changes on Ask first.
 
 **What a server's marks are worth.** Dipper takes a tool's read-only mark (`readOnlyHint`) as the server gives it. It reads a server's tools again when its last copy is over five minutes old, so a mark that changes counts within that time. Dipper can't check that a mark is true, and doesn't notice when a tool keeps its name and starts to do something else. For a server the workspace doesn't trust, set both groups to Ask first or Never allow.
 
+## Who may use one
+
+Everyone in the workspace, until a developer or an admin names people and groups with `mcp.server.share`. Then only those may, beside developers and admins, who always may. It is the rule [connections that make changes](connections.md#making-changes) have, kept as `users` under the server in `mcp.yaml`:
+
+```yaml
+helpdesk:
+  title: Helpdesk
+  url: https://mcp.helpdesk.example/mcp
+  sign_in: person
+  users:
+    people: [sam@acme.com]
+    groups: [support]
+```
+
+- **It holds at the next call,** in chat, in a function, and in a routine as its owner. A routine the workspace owns needs a group that is named, and pauses when whoever lent it a sign-in may no longer use the server.
+- **For anyone else the server isn't there.** `mcp.list` and the agent's prompt leave it out. A sign-in they already have stays until they end it, which they still can.
+
 ## Signing in
 
 With `sign_in: person`, each person signs in to the server's provider as themselves, with OAuth. The service then sees that person, and lets them do what their account there may do. Nobody uses anyone else's sign-in, except a routine someone [lends theirs](#a-lent-sign-in).
@@ -139,7 +156,7 @@ The agent sees the servers' names in its prompt. It finds a tool with `mcp.tool.
 - **Contact masking.** For a person without the `pii` scope, email addresses and phone numbers in an answer are masked before the AI model sees them, as in any result ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)). Names, street addresses, and the text of messages are not. A call whose arguments hold a mask, such as `[email]`, is refused, so the mask is never sent as if it were an address.
 - **Limits.** Dipper waits up to 60 seconds for an answer and keeps the first 30,000 characters, or 45 KB in a script that takes more bytes than English, saying when it cut the rest. Data an answer holds beside its text is added to the text. Pictures, sound, and files come back as a line that says one was there.
 - **No retry.** A call that fails or runs out of time isn't sent again, since it may have worked. The agent checks first.
-- **Usage events** ([measurement](measurement.md#usage-events)) record that `mcp.call` ran: who ran it, when, how long it took, and whether it worked. They don't record the server, the tool, what was sent, or the answer. The conversation holds those.
+- **Usage events** ([measurement](measurement.md#usage-events)) record that `mcp.call` ran: who ran it, when, how long it took, and whether it worked. They don't record the server, the tool, what was sent, or the answer. The conversation holds those, and a change is also in [the record](connections.md#the-record).
 
 ## In a function
 
@@ -172,6 +189,7 @@ def run(query: str):
 |---|---|---|
 | `mcp.list` | Everyone | The servers, whether the person is signed in, and the limits. Developers and admins also see each server's setup and the known servers not added yet |
 | `mcp.server.add`, `mcp.server.edit`, `mcp.server.remove` | Developers and admins | Change `mcp.yaml` |
+| `mcp.server.share` | Developers and admins | Names who may use a server, or opens it to everyone |
 | `mcp.limit.set` | Developers and admins | The workspace's limits |
 | `mcp.choice.set` | Everyone | The person's own settings |
 | `mcp.tool.list` | Everyone | Every tool, for Settings. Not in the chat |
@@ -184,8 +202,7 @@ None has an adapter for the external MCP, on either profile.
 
 ## Deferred
 
-- Limiting a server to some groups. Today everyone in the workspace can use every server.
 - Apps that call tools. An app would read with a sign-in someone lends it. Before it is shared, that person confirms the servers and tools it reads, that it uses their account, who will see the results, and each input viewers may change, with a stronger warning for free text. The loan covers the published code, so it ends when someone else changes that code, and sharing the app more widely asks again.
-- An audit log of calls.
+- A log of calls that only read. Changes are in [the record](connections.md#the-record).
 - Servers' own forms, which ask the person something in the middle of a call (elicitation).
 - Sending mail from Gmail, which needs those forms.

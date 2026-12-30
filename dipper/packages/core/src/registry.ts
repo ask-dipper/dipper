@@ -194,6 +194,7 @@ import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
 import {
   mcpChoiceSet,
   mcpLimitSet,
+  mcpServerShare,
   mcpList,
   mcpServerAdd,
   mcpServerEdit,
@@ -527,6 +528,7 @@ export const commands: readonly Command[] = [
   mcpServerEdit,
   mcpServerRemove,
   mcpLimitSet,
+  mcpServerShare,
   mcpChoiceSet,
   mcpToolList,
   mcpToolFind,

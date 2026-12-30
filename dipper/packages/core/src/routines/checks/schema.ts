@@ -1,9 +1,18 @@
 // A routine's check on data (concept/alerts.md): the condition that decides whether the routine does
 // anything. This is what the commands take and return, and what the store keeps.
 import Type, { type Static } from "typebox";
-import { AppId } from "@dipper/contracts";
+import {
+  AppId,
+  CubeDataset,
+  FunctionDataset,
+  Input,
+  Name,
+  SqlDataset,
+  Ungoverned,
+} from "@dipper/contracts";
 import { Cell, QueryInput, QueryResult } from "../../cube/schema.ts";
 import { DateRangeValue } from "../../dates/expression.ts";
+import { Failing } from "../../schedule/failing.ts";
 import { SAME_AS } from "../../strict.ts";
 import { Preset } from "./preset.ts";
 
@@ -38,6 +47,51 @@ export const CheckQuery = Type.Object(
 );
 export type CheckQuery = Static<typeof CheckQuery>;
 
+/** The most datasets a check copies. An app's calculation reads a handful. */
+const MOST_COPIED = 20;
+
+/**
+ * An app's dataset copied into a check, with every dataset it reads and the inputs those name, each
+ * holding the value it had as its default (concept/alerts.md#from-a-component). A notebook's own
+ * steps aren't among them, so a check never reads the warehouse's tables or holds Python.
+ */
+export const CheckData = Type.Object(
+  {
+    dataset: Type.Unsafe<string>({
+      ...Name,
+      description: "The dataset whose rows the check reads.",
+    }),
+    datasets: Type.Record(Type.String(), Type.Union([CubeDataset, SqlDataset, FunctionDataset]), {
+      minProperties: 1,
+      maxProperties: MOST_COPIED,
+      description:
+        "That dataset and those it reads, each declared after the ones it reads, as in an app file.",
+    }),
+    inputs: Type.Optional(
+      Type.Record(Type.String(), Input, {
+        description:
+          "The inputs the datasets name, each with the value to use as its default. A relative date range moves with time.",
+      }),
+    ),
+  },
+  {
+    additionalProperties: false,
+    description:
+      "In place of query: a copy of an app's dataset that SQL or a saved function works out, from routine.from_dataset. The condition reads its rows as the table result.",
+  },
+);
+export type CheckData = Static<typeof CheckData>;
+
+/** What a check reads: a Cube query, or a copied dataset. Exactly one is given. */
+export const CheckReads = {
+  query: Type.Optional(CheckQuery),
+  data: Type.Optional(CheckData),
+};
+export interface CheckReads {
+  readonly query?: CheckQuery | undefined;
+  readonly data?: CheckData | undefined;
+}
+
 /** A measure a check can watch, with its title for a person. */
 const Checkable = Type.Object({
   name: Type.String(),
@@ -58,8 +112,13 @@ export const EmailOff = Type.Optional(
 );
 
 export const CheckStart = Type.Object({
-  query: CheckQuery,
-  measures: Type.Array(Checkable),
+  ...CheckReads,
+  measures: Type.Array(Checkable, { description: "What a preset can watch, one row's numbers." }),
+  noPreset: Type.Optional(
+    Type.String({
+      description: "Why a preset can't watch it, so its condition has to be written as sql.",
+    }),
+  ),
   emailOff: EmailOff,
 });
 export type CheckStart = Static<typeof CheckStart>;
@@ -85,21 +144,27 @@ const CheckOptions = Type.Object(
 
 export const CheckChannel = Type.Enum(["inbox", "email", "both"]);
 
-/** The two ways to give the condition itself. Exactly one is given. */
+/** The three ways to give the condition itself. Exactly one is given. */
 export const CheckCondition = {
   preset: Type.Optional(Preset),
   sql: Type.Optional(
     Type.String({
       minLength: 1,
       description:
-        "The check in place of a preset: one DuckDB SELECT over the query's rows, as the table result, with dots in member names as underscores. It returns exactly one row with a boolean column triggered, and any other columns the message should quote, such as value and threshold.",
+        "The check in place of a preset: one DuckDB SELECT over the rows of the query or data, as the table result, with dots in member names as underscores. It returns exactly one row with a boolean column triggered, and any other columns the message should quote, such as value and threshold.",
+    }),
+  ),
+  newData: Type.Optional(
+    Type.Literal(true, {
+      description:
+        "In place of a condition on the numbers: true each time new data has come in for what the query or data reads. When several sources feed it, that is once all of them have more. Refused where Dipper can't tell when the data last changed.",
     }),
   ),
 };
 
-/** What a person sets on a check. Its condition is a preset or sql. */
+/** What a person sets on a check. Its condition is a preset, sql or newData. */
 const SETTINGS = {
-  query: CheckQuery,
+  ...CheckReads,
   ...CheckCondition,
   channel: Type.Optional(CheckChannel),
   note: Type.Optional(
@@ -127,8 +192,17 @@ export type CheckChanges = Static<typeof CheckChanges>;
 
 /** A check as its routine keeps it. */
 export const RoutineCheck = Type.Object({
-  query: CheckQuery,
+  ...CheckReads,
   sql: Type.String(),
+  newData: Type.Optional(
+    Type.Object(
+      { since: Type.String() },
+      {
+        description:
+          "Set on a check that is true each time new data comes in, with how far the data went when it was made.",
+      },
+    ),
+  ),
   channel: CheckChannel,
   note: Type.Union([Type.String(), Type.Null()]),
   options: CheckOptions,
@@ -175,7 +249,7 @@ export const CheckStanding = Type.Object({
   /** When its owner was last told of the turn to true it is still in, or null when they weren't. */
   toldAt: Type.Union([Type.String(), Type.Null()]),
   /** The failed runs in a row it is in: when the first was, and how many. */
-  failing: Type.Union([Type.Object({ since: Type.String(), count: Type.Integer() }), Type.Null()]),
+  failing: Type.Union([Failing, Type.Null()]),
 });
 export type CheckStanding = Static<typeof CheckStanding>;
 
@@ -215,5 +289,7 @@ export const Finding = Type.Object({
   columns: QueryResult.properties.columns,
   /** The check's one row, with triggered and the values a message quotes. */
   row: Row,
+  /** Set when Python worked the rows out, so a message can say the numbers aren't governed. */
+  ungoverned: Type.Optional(Ungoverned),
 });
 export type Finding = Static<typeof Finding>;

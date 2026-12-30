@@ -36,9 +36,10 @@ second app to make a small change to an existing one.
    with `component.update` or `app.draft.undo`. Review warnings (raw labels, excessive
    precision, cut-off table headers, stacked full-width charts, uneven neighbors, orphan
    headings) while keeping layouts or formats the person explicitly requested.
-   - Read `app.draft.get` so `problems` is empty and you have the current `version`.
+   - Read `app.draft.get` so `problems` is empty, or `cubeDrafts.needed` is all that is
+     left, and you have the current `version`.
      If `cubeDrafts` is present, tell the person which unpublished cube drafts are used
-     and publish needed cube changes before the app.
+     and that `cubeDrafts.needed`, if set, publishes with the app.
    - Verify numbers independently before reporting a match: run `app.check` with
      `draft: true`, the same inputs, and unrounded `expected` values (for example
      `[{"component":"headline","current":60,"comparison":45}]`), and inspect chart rows
@@ -48,6 +49,8 @@ second app to make a small change to an existing one.
    `draft: true` (if unavailable, ask the person for a screenshot). Fix clipped labels,
    crowded legends, empty tiles, or awkward gaps. Publish only when asked.
 8. **Publish, open, and recheck.** Publish with `app.publish` and the reviewed `version`.
+   With `cubeDrafts.needed`, use one `draft.publish` with `drafts` instead, holding each of
+   those and `{ kind: app, name, version }`.
    Open with `view.open` (`page: "app"`, or share the returned link outside chat). In
    Dipper chat, take a final `view.screenshot` on the published app (omit `inputs` unless
    the open page matches this app). Once happy, offer to share with `app.set`.

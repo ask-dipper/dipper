@@ -2,7 +2,10 @@
 // mcp.server.*, mcp.limit.set, and mcp.choice.set (concept/mcp-servers.md).
 import Type, { type Static } from "typebox";
 import { defineCommand, type Context } from "../command.ts";
+import { NamedUsers } from "../access/named-users.ts";
 import { mayRun } from "../calls/command.ts";
+import { mayUseServer } from "../mcp/users.ts";
+import { checkAudience } from "../library/audience.ts";
 import { CommandError } from "../errors.ts";
 import { inTurn } from "../in-turn.ts";
 import {
@@ -11,6 +14,7 @@ import {
   limitMcpServer,
   type McpServerFields,
   removeMcpServer,
+  shareMcpServer,
 } from "../mcp/edit.ts";
 import { type McpServer, readMcpServers } from "../mcp/file.ts";
 import type { McpIcon } from "../mcp/icon.ts";
@@ -83,7 +87,7 @@ async function viewOf(
   server: McpServer,
   servers: readonly McpServer[],
 ): Promise<McpServerView> {
-  const { id, title, url, signIn, limits } = server;
+  const { id, title, url, signIn, limits, users } = server;
   const signer = (await mcpSigner(context, server)) ?? mcpPerson(context);
   return {
     id,
@@ -91,6 +95,7 @@ async function viewOf(
     url,
     signIn,
     limits,
+    ...(users === undefined ? {} : { users }),
     mine: (await mcpChoicesOf(context, signer)).get(id) ?? NO_CHOICES,
     status: (await context.mcp?.status(server, signer)) ?? { state: "unavailable" },
     ...(mayRun(context.person, MCP_MANAGERS)
@@ -129,7 +134,11 @@ export const mcpList = defineCommand({
     const redirectUrl = manages ? context.mcp?.redirectUrl : undefined;
     return {
       result: {
-        servers: await Promise.all(servers.map(async (each) => viewOf(context, each, servers))),
+        servers: await Promise.all(
+          servers
+            .filter((each) => mayUseServer(context.person, each))
+            .map(async (each) => viewOf(context, each, servers)),
+        ),
         known: manages
           ? KNOWN_MCP_SERVERS.filter(({ id, url }) => !added.has(id) && !added.has(url)).map(
               (known) => knownHere(context, known, servers),
@@ -286,6 +295,36 @@ export const mcpServerRemove = defineCommand({
     await removeMcpServer(context, id);
     await forgetServer(context, server);
     return { result: { server: id } };
+  },
+});
+
+export const mcpServerShare = defineCommand({
+  name: "mcp.server.share",
+  description:
+    "Sets which people and groups may use an MCP server, beside developers and admins, who always may. Replaces whoever was named before. With everyone: true, the whole workspace may, as for a new server. Holds from the next call, in routines too.",
+  guidance:
+    "Use when a service should be for one team, such as a helpdesk for support. Read mcp.list first for who may use it now.",
+  example: { server: "helpdesk", people: [], groups: ["support"] },
+  input: Type.Union([
+    Type.Object({ server: McpServerId, ...NamedUsers.properties }, { additionalProperties: false }),
+    Type.Object(
+      { server: McpServerId, everyone: Type.Literal(true) },
+      { additionalProperties: false },
+    ),
+  ]),
+  output: McpChanged,
+  effects: "write",
+  ...MCP_MANAGERS,
+  run: async (input, context) => {
+    const { server } = input;
+    if ("everyone" in input) {
+      await shareMcpServer(context, server, null);
+      return { result: { server } };
+    }
+    const { people, groups } = input;
+    const named = await checkAudience(context, { people, groups, workspace: false });
+    await shareMcpServer(context, server, { people: named.people, groups: named.groups });
+    return { result: { server } };
   },
 });
 

@@ -1,13 +1,14 @@
-// The records people enter while trying a custom app's draft, and what a publish does with them: a
+// The records people enter while trying the draft of an app whose code saves them, and what a publish does with them: a
 // first publish can copy them to the live app, and any it leaves out can be restored for a while, as
 // can those of a discarded draft.
 import type { App, CustomDraftRecords, CustomReview, TableCount } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
-import { checkedFile } from "../files.ts";
+import { capabilitiesOf } from "../capabilities.ts";
 import { listed } from "../../listed.ts";
-import type { DiscardedRecords, DiscardRecords } from "../drafts/schema.ts";
+import { storeOf } from "../../drafts/store.ts";
+import type { DiscardedRecords, DiscardRecords, DraftBody } from "../drafts/schema.ts";
 
 /** How long Dipper keeps the draft records a publish left out or a discard dropped. */
 export const KEPT_RECORD_DAYS = 30;
@@ -19,7 +20,7 @@ export const keptUntil = (now: Date): string =>
   new Date(now.getTime() + KEPT_RECORD_DAYS * DAY_MS).toISOString();
 
 export const RecordsChoice = Type.Enum(["copy", "keep"], {
-  description: `Custom apps only: what happens to the records entered in the draft, counted in app.draft.get and app.custom.check under records. "copy" moves them to the live app, on the app's first publish only, and is what a first publish does when this is left out. "keep" leaves them out of the live app and keeps them ${String(KEPT_RECORD_DAYS)} days, readable with app.table.find and kept: true and restorable with app.table.restore. Every later publish does that.`,
+  description: `What happens to the records an app's own code saved in the draft, counted in app.draft.get and app.custom.check under records. "copy" moves them to the live app, on the app's first publish only, and is what a first publish does when this is left out. "keep" leaves them out of the live app and keeps them ${String(KEPT_RECORD_DAYS)} days, readable with app.table.find and kept: true and restorable with app.table.restore. Every later publish does that.`,
 });
 export type RecordsChoice = Static<typeof RecordsChoice>;
 
@@ -40,7 +41,7 @@ export async function draftRecords(
   app: App,
   firstPublish: boolean,
 ): Promise<CustomDraftRecords | undefined> {
-  const declared = app.custom?.capabilities.tables ?? [];
+  const declared = capabilitiesOf(app).tables ?? [];
   if (declared.length === 0 || context.customState === undefined) {
     return undefined;
   }
@@ -73,22 +74,7 @@ export function tablesToCopy(
       `${app.title} is already published, and only an app's first publish can copy its draft's records. Publish without copying them, then add them with app.table.restore.`,
     );
   }
-  return firstPublish && choice !== "keep" ? (app.custom?.capabilities.tables ?? []) : [];
-}
-
-/** The records in an app's draft as it stands, or undefined when it holds none. */
-export async function recordsInDraft(
-  context: Context,
-  id: string,
-): Promise<CustomDraftRecords | undefined> {
-  const draft = (await context.drafts?.get(id))?.draft;
-  const checked =
-    draft?.custom === undefined
-      ? undefined
-      : checkedFile(id, draft.custom.appYaml, context.weekStart);
-  return draft !== undefined && checked?.ok === true
-    ? draftRecords(context, checked.app, draft.base.hash === null)
-    : undefined;
+  return firstPublish && choice !== "keep" ? (capabilitiesOf(app).tables ?? []) : [];
 }
 
 /** The records a discard of the app's draft would keep, or undefined when the draft holds none. */
@@ -110,19 +96,8 @@ export async function recordsToDiscard(
   };
 }
 
-/** The same, for the draft as it stands. */
-export async function discardOfDraft(
-  context: Context,
-  id: string,
-): Promise<DiscardRecords | undefined> {
-  const draft = (await context.drafts?.get(id))?.draft;
-  return draft?.custom === undefined
-    ? undefined
-    : recordsToDiscard(context, id, draft.base.hash !== null);
-}
-
 /** What a discard says of the records it kept, or undefined when there were none. */
-export function discardedRecords(
+function discardedRecords(
   kept: readonly TableCount[],
   now: Date,
   published: boolean,
@@ -138,4 +113,39 @@ export function discardedRecords(
       ? `${held} Read them with app.table.find and kept: true, and restore them with app.table.restore. For a table the live app doesn't have, add it to a draft and restore with draft: true.`
       : `${held} The app's owner or an admin can read them with app.table.find and kept: true. To restore them, create the app again with app.custom.create, the same ID and the same tables, then run app.table.restore with draft: true.`,
   };
+}
+
+interface Discarded {
+  readonly app: App;
+  readonly published: boolean;
+  readonly draft: DraftBody | undefined;
+  /** The store's version once the draft was dropped. */
+  readonly version: number;
+}
+
+/**
+ * Sets a discarded draft's records aside and clears its preferences. When that fails the draft comes
+ * back, so its records never wait for whoever next uses the ID.
+ */
+export async function keepDiscarded(
+  context: Context,
+  { app, published, draft, version }: Discarded,
+): Promise<DiscardedRecords | undefined> {
+  if (context.customState === undefined) {
+    return undefined;
+  }
+  const now = context.now();
+  try {
+    const { kept } = await context.customState.settleDraft({
+      appId: app.id,
+      copy: [],
+      at: now.toISOString(),
+      // No app is left to say who may see them.
+      keptFor: published ? undefined : (app.owner ?? context.person.email),
+    });
+    return discardedRecords(kept, now, published);
+  } catch (error) {
+    await storeOf(context.drafts).update(app.id, version, draft ?? null);
+    throw error;
+  }
 }

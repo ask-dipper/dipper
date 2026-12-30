@@ -48,7 +48,7 @@ async function warm(
     if (context === undefined) {
       return "stopped";
     }
-    const result = await dynamicResult(context, at, "open");
+    const result = await dynamicResult(context, at, "clock");
     return writtenSince(result, start) ? "written" : "unchanged";
   } catch (error) {
     pass.report(error);

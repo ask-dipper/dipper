@@ -111,6 +111,17 @@ const Sheet = Type.Union([
 ]);
 export type WorkbookSheet = Static<typeof Sheet>;
 
+/** What a tab says is wrong with its values: they are out of date, or rows didn't fit. */
+export function troubleWith(sheet: WorkbookSheet): string[] {
+  const said =
+    sheet.kind === "warehouse"
+      ? [sheet.status?.stale, sheet.status?.cut]
+      : sheet.kind === "output"
+        ? [sheet.stale]
+        : [];
+  return said.filter((message) => message !== undefined);
+}
+
 const RangeFields = {
   id: SheetId,
   sheetId: SheetId,

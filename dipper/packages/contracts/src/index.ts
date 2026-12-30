@@ -229,6 +229,8 @@ export {
   MAX_CUSTOM_TOTAL_BYTES,
   CapabilityListDiff,
   CustomApp,
+  AppCodePath,
+  CardCapabilities,
   CustomCapabilities,
   CustomCheckItem,
   CustomDraftRecords,
@@ -270,6 +272,7 @@ export {
   MAX_WORKBOOK_CELLS,
   MAX_WORKBOOK_BYTES,
   type WorkbookSheet,
+  troubleWith,
 } from "./apps/workbook.ts";
 export { position, addressOf, rectangle, addresses, definedReference } from "./apps/coordinates.ts";
 export { COMPONENT_TYPES, shrunkTooFar, smallestSize, usualSizeOf } from "./apps/sizes.ts";
@@ -347,7 +350,7 @@ export {
   custom,
   CodeName,
   CodePath,
-  ComponentFilePath,
+  CardFilePath,
   ComponentOption,
   ComponentOptions,
   OPTIONS_FILE,

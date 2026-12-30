@@ -3,6 +3,7 @@
 // doesn't takes the last one back.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { SandboxRequest } from "../../../custom-code/bridge.ts";
 import { SandboxErrorEvent, SandboxKeyEvent } from "../../../browser/sandbox-events.ts";
 
 /** The most rows "Export what's shown" holds. packages/app-kit/src/offer.ts has the same limits. */
@@ -49,6 +50,7 @@ const FrameMessage = Type.Union([
     value: Type.Unknown(),
   }),
   Type.Object({ type: Type.Literal("dipper:offer"), offer: Type.Union([Offer, Type.Null()]) }),
+  SandboxRequest,
 ]);
 export type FrameMessage = Static<typeof FrameMessage>;
 

@@ -40,16 +40,25 @@ type ScheduleChoice =
       readonly delivery: "always";
     };
 
+/** How often a check on new data looks when nobody says: as often as a schedule may. */
+const HOURLY = cronLine({ every: "hour" });
+
+const whenUnsaid = (
+  check: RoutineCreateInput["check"] | undefined,
+  runAt: string | undefined,
+): string | undefined => (check?.newData === true && runAt === undefined ? HOURLY : undefined);
+
 /** A cron schedule makes a recurring routine. A future instant makes a one-off. */
 export function validateTiming(
   {
-    schedule,
     runAt,
     check,
+    schedule: asked,
     delivery = "always",
   }: Pick<RoutineCreateInput, "schedule" | "runAt" | "check" | "delivery">,
   now: Date,
 ): ScheduleChoice {
+  const schedule = asked ?? whenUnsaid(check, runAt);
   if (schedule !== undefined && runAt === undefined) {
     const { source } = parseCron(cronLine(schedule));
     return { kind: "recurring", schedule: source, runAt: null, delivery };

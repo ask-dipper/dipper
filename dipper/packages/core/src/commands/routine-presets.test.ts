@@ -125,7 +125,7 @@ describe("a check's preset", () => {
   });
 
   it.each([
-    [{ preset, sql: "SELECT true AS triggered" }, /as preset or as sql, not both/u],
+    [{ preset, sql: "SELECT true AS triggered" }, /one of preset, sql or newData, not more/u],
     [{}, /Give the check a condition/u],
     [{ sql: "SELECT true AS triggered" }, /Give the routine a name/u],
     [{ preset: { ...preset, measure: "orders.cogs" } }, /isn't in the query's measures/u],

@@ -24,7 +24,7 @@ export const apiChange = (
   connections: Pick<Connections, "change">,
   request: ApiRequest,
 ): WantedChange<ApiAnswer> => ({
-  tool: request.connection,
+  ...{ tool: request.connection, service: "connection" },
   words: changeWords(request),
   sends: request,
   send: async (signal) => {

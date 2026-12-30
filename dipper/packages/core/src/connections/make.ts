@@ -1,4 +1,5 @@
-// Makes the changes a function asks for while it runs, each as it asks and once
+// Makes the changes a function asks for while it runs, each as it asks and once, and one the chat
+// makes by itself through an MCP server's tool
 // (concept/connections.md#making-changes). Each is written down before it is sent. Once one is
 // unsure, or a rule stops the run, nothing more is sent, whatever the function does about it.
 import { randomUUID } from "node:crypto";
@@ -12,13 +13,17 @@ import { answerLine, recorded, shortWords, tooLongToShow } from "./words.ts";
 
 const TOO_MANY = 429;
 
-interface Maker {
+interface Recorder {
   readonly store: Pick<AuditStore, "addChange" | "endChange">;
   /** Whom the changes are made as, by which function, and as part of which command. */
   readonly by: Pick<NewChange, "person" | "function" | "surface" | "partOf">;
   readonly now: () => Date;
   /** The person's own stop. The run's time limit lets a change under way finish. */
   readonly signal: AbortSignal | undefined;
+}
+
+interface Maker extends Recorder {
+  readonly by: Recorder["by"] & { readonly function: string };
   /** The most changes one run makes. */
   readonly limit: number;
   /** Whether a yes that lasts covers changes nobody is shown, so one may be too long to show. */
@@ -33,7 +38,7 @@ const unsure = (request: string) =>
     `Dipper sent this and can't tell whether it happened, so it sent nothing more: ${request}`,
   );
 
-async function send<T>({ signal }: Maker, wanted: WantedChange<T>): Promise<Sent<T>> {
+async function send<T>({ signal }: Recorder, wanted: WantedChange<T>): Promise<Sent<T>> {
   try {
     return await wanted.send(signal);
   } catch (error) {
@@ -44,6 +49,32 @@ async function send<T>({ signal }: Maker, wanted: WantedChange<T>): Promise<Sent
     }
     return { end: UNKNOWN, refusal: unsure(shortWords(wanted.words)) };
   }
+}
+
+/** Writes a change down before it is sent, and gives what writes down how it ended. */
+async function written(
+  { store, by, now }: Recorder,
+  { tool, service, words, keeps }: WantedChange<unknown>,
+): Promise<(end: ChangeEnd) => Promise<void>> {
+  const id = randomUUID();
+  const at = now().toISOString();
+  const request = recorded(keeps ?? words);
+  await store.addChange({ ...by, id, at, connection: tool, service, request });
+  return async (end) => {
+    const kept = keeps === undefined ? end : { ...end, answer: null };
+    await store.endChange(id, now().toISOString(), kept);
+  };
+}
+
+/** Makes one change nobody's function asked for, and gives its answer. */
+export async function makeRecorded<T>(recorder: Recorder, wanted: WantedChange<T>): Promise<T> {
+  const ended = await written(recorder, wanted);
+  const sent = await send(recorder, wanted);
+  await ended(sent.end);
+  if ("refusal" in sent) {
+    throw sent.refusal;
+  }
+  return sent.answer;
 }
 
 /** Why the next change isn't sent, or undefined when it may be. */
@@ -91,7 +122,6 @@ export interface LiveChanges {
 }
 
 export function liveChanges(maker: Maker): LiveChanges {
-  const { store, by, now } = maker;
   const made: MadeChange[] = [];
   /** The tool the last one went to. */
   let last = "";
@@ -106,17 +136,15 @@ export function liveChanges(maker: Maker): LiveChanges {
       }
       const { tool, words } = wanted;
       const request = shortWords(words);
-      const id = randomUUID();
       // Holds until this one is written down with its answer, so nothing follows one that isn't.
       stopped = new CommandError("upstream", `Dipper couldn't record a change: ${request}`);
-      const at = now().toISOString();
-      await store.addChange({ ...by, id, at, connection: tool, request: recorded(words) });
+      const ended = await written(maker, wanted);
       const sent = await send(maker, wanted);
       made.push({ request, ...sent.end });
       last = tool;
       const unknown = sent.end.state === "unknown" ? unsure(request) : undefined;
       stopped = unknown ?? stopped;
-      await store.endChange(id, now().toISOString(), sent.end);
+      await ended(sent.end);
       stopped = unknown;
       if (unknown !== undefined) {
         throw unknown;

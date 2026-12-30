@@ -71,6 +71,13 @@ export const dipper = {
         ...(filter === undefined ? {} : { filter }),
         ...(options?.limit === undefined ? {} : { limit: options.limit }),
       }),
+    page: (table, filter, options) =>
+      invoke("tables.page", {
+        table,
+        ...(filter === undefined ? {} : { filter }),
+        ...(options?.limit === undefined ? {} : { limit: options.limit }),
+        ...(options?.offset === undefined ? {} : { offset: options.offset }),
+      }),
     insert: (table, record) => invoke("tables.insert", { table, record }),
     update: (table, id, patch, options) =>
       invoke("tables.update", {

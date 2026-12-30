@@ -23,7 +23,7 @@ import {
 /** The name of an answer's dataset and of its component, in the app that holds them. */
 export const ANSWER = "answer";
 
-/** The rows an answer's dataset returns when it sets no limit. A chat shows no more. */
+/** The rows an answer shows when its dataset sets no limit. It says when there are more. */
 export const ANSWER_ROWS = 500;
 
 const line = Type.String({

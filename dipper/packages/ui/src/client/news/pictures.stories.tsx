@@ -31,6 +31,7 @@ import summaryMeta, { Briefing } from "../components/kinds/dynamic-summary.stori
 import metroMeta, { Ranking } from "../components/map.stories.tsx";
 import appMeta, { EditingADraft } from "../pages/app/app-page.stories.tsx";
 import healthMeta, { CustomSchedule } from "../pages/data-health/data-health.stories.tsx";
+import { SqlSource } from "../pages/data/sql-source.tsx";
 import homeMeta, { HillsDesktop } from "../pages/home/home.stories.tsx";
 import { OpenedApp } from "../pages/app/opened-app.tsx";
 import { InboxPage } from "../pages/inbox/inbox.tsx";
@@ -422,6 +423,33 @@ export const CreateASpreadsheet: Story = {
           />
         </div>
       </Crop>
+    </NewsStage>
+  ),
+};
+
+export const EditDbtTemplates: Story = {
+  render: () => (
+    <NewsStage ring={(root) => root.querySelector("code span.text-look-plum")}>
+      <div className="absolute inset-x-12 top-10">
+        <SqlSource
+          fromConnectors={false}
+          source={{
+            state: "loaded",
+            value: {
+              file: "models/marts/fct_daily_orders.sql",
+              sql: `{% set fields = ['sales', 'tax', 'shipping'] %}
+
+select
+    order_date
+    {% for field in fields %}
+    , sum({{ field }}) as total_{{ field }}
+    {% endfor %}
+from {{ ref('orders') }}
+group by order_date`,
+            },
+          }}
+        />
+      </div>
     </NewsStage>
   ),
 };

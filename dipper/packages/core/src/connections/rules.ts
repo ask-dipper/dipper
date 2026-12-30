@@ -3,6 +3,7 @@
 // changes tells such a request apart, so it can wait. Either way the key goes only under the address
 // it was saved with.
 import type { Person } from "../access/access.ts";
+import { isNamed } from "../access/named-users.ts";
 import { mayRun } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
@@ -20,12 +21,7 @@ export function mayUse(
   { changes, users }: Pick<Connection, "changes" | "users">,
   person: Person,
 ): boolean {
-  return (
-    changes !== true ||
-    mayRun(person, SAVERS) ||
-    users?.people.includes(person.email.toLowerCase()) === true ||
-    person.groups.some((group) => users?.groups.includes(group) === true)
-  );
+  return changes !== true || mayRun(person, SAVERS) || isNamed(users, person);
 }
 
 /** The header's name, and what comes before the key in it. */

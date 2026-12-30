@@ -141,7 +141,10 @@ type Authorization = Omit<Static<typeof AuditBase>, "finished" | "outcome" | "ap
 type Outcome = NonNullable<AuditAction["outcome"]>;
 
 /** A change in another tool, before it is sent. */
-export type NewChange = Pick<OutsideChange, "id" | "at" | "person" | "function" | "connection"> & {
+export type NewChange = Pick<
+  OutsideChange,
+  "id" | "at" | "person" | "function" | "connection" | "service"
+> & {
   readonly request: string;
   readonly surface: AuditAction["surface"];
   /** The operation of the command that makes it. */

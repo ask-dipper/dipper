@@ -13,7 +13,8 @@ import { CommandError } from "../errors.ts";
 import { forgetFrom } from "../kernel/runs.ts";
 import type { Caller } from "../kernel/types.ts";
 import { kept } from "../kept.ts";
-import { readMcpServers } from "../mcp/file.ts";
+import { readMcpServers, type McpServer } from "../mcp/file.ts";
+import { mayUseServer } from "../mcp/users.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
 import { savedRoutineSkill } from "../skills/repo.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
@@ -188,6 +189,9 @@ async function checkCanLend(context: Context, servers: readonly string[]): Promi
     if (server?.signIn !== "person") {
       throw new CommandError("invalid_input", `${id} has no sign-in of yours to lend.`);
     }
+    if (!mayUseServer(context.person, server)) {
+      throw new CommandError("forbidden", `Only some people here may use ${server.title}.`);
+    }
     if ((await context.mcp?.status(server, personOf(context)))?.state !== "ready") {
       throw new CommandError("not_set_up", `Sign in to ${server.title} first, in Settings.`);
     }
@@ -346,6 +350,19 @@ export async function endAccess(context: Context, routine: Routine): Promise<voi
   }
 }
 
+/** Whether the lender is still here, may still use the server, and is signed in to it. */
+async function stillLends(
+  { repoDir, mcp }: Pick<Context, "repoDir" | "mcp">,
+  server: McpServer,
+  by: string,
+): Promise<boolean> {
+  if (!(await accessLists(repoDir, by))) {
+    return false;
+  }
+  const lender = findPerson(await readAccessFile(repoDir), by);
+  return mayUseServer(lender, server) && (await mcp?.status(server, by))?.state !== "sign_in";
+}
+
 /**
  * Why the routine can't go on with a sign-in it was lent, once its lender signed out or left. A
  * server that was removed, or that signs in another way now, is no longer waited for.
@@ -361,7 +378,7 @@ export async function lenderGone(
     if (server === undefined) {
       continue;
     }
-    if (!(await accessLists(repoDir, by)) || (await mcp?.status(server, by))?.state === "sign_in") {
+    if (!(await stillLends({ repoDir, mcp }, server, by))) {
       return `It read ${server.title} with ${by}'s sign-in, which has ended. Lend it yours in its chat, then turn it on again.`;
     }
   }

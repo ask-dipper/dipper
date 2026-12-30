@@ -1,7 +1,14 @@
 // The box every component draws in: its title, hover actions menu, a notice when its dataset has
 // rows left out, and its own loading, error, and restricted states, so one failed dataset leaves
 // the rest of the page working (concept/interface.md#shared-states).
-import { placedComponents, ROW_LIMIT, type Component } from "@dipper/core/browser";
+import {
+  isDerived,
+  placedComponents,
+  ROW_LIMIT,
+  type App,
+  type Component,
+  type DatasetResult,
+} from "@dipper/core/browser";
 import { SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatCount } from "../data/format.ts";
@@ -12,14 +19,13 @@ import { CardTitle } from "./edit/card-title.tsx";
 import { CardMenu } from "./edit/menu.tsx";
 import { measuresShown } from "./edit/fields.ts";
 import { useEdit } from "../data/app-edit.ts";
-import { usePage } from "../page.ts";
+import { usePage, type Page } from "../page.ts";
 import { CardMapping } from "../inputs/card-mapping.tsx";
 import { CardFilters, useFilterHighlight } from "../inputs/coverage.tsx";
 import { CardActions, type CustomMenu } from "./card-actions.tsx";
 
 const cutNotice = (name: string): string =>
   `Showing the first ${formatCount(ROW_LIMIT)} rows of ${name}.`;
-const CUT_NOTICE = `Showing the first ${formatCount(ROW_LIMIT)} rows. Download the CSV for all of them.`;
 
 interface FrameProps {
   readonly id: string;
@@ -47,6 +53,34 @@ function isCut(load: DatasetLoad | undefined): boolean {
     load?.state === "loaded" &&
     (load.value.current.truncated || load.value.comparison?.truncated === true)
   );
+}
+
+/** What a chat answer says, whose CSV has the rows its conversation saved and no more. */
+function savedNotice({ current, comparison }: DatasetResult): string {
+  const shown = Math.max(current.rows.length, comparison?.rows.length ?? 0);
+  const more = shown < ROW_LIMIT ? ` Ask for more to see up to ${formatCount(ROW_LIMIT)}.` : "";
+  return `Showing the first ${formatCount(shown)} rows, and the CSV has only these.${more}`;
+}
+
+/** Whether a CSV has every row. A calculated dataset's holds what the card does, and refuses more. */
+function hasWholeCsv({ analysis, datasets }: App, name: string): boolean {
+  const dataset = datasets?.[name];
+  return analysis !== true && (dataset === undefined || !isDerived(dataset));
+}
+
+/** What was left out of the dataset the card draws, and where the rest is, if it is anywhere. */
+function cutNoticeOn({ app, datasets, saved }: Page, name: string): string | undefined {
+  const load = datasets.get(name);
+  if (load?.state !== "loaded" || !isCut(load)) {
+    return undefined;
+  }
+  if (saved === true) {
+    return savedNotice(load.value);
+  }
+  const rest = hasWholeCsv(app, name)
+    ? "Download the CSV for all of them."
+    : "Narrow it to see others.";
+  return `Showing the first ${formatCount(ROW_LIMIT)} rows. ${rest}`;
 }
 
 const HEADING = "min-w-0 flex-1 py-0.5 text-body font-semibold wrap-anywhere text-foreground";
@@ -163,12 +197,14 @@ function Notices({
   dataset,
   also = [],
 }: Pick<FrameProps, "id" | "dataset" | "also">): ReactNode {
-  const { datasets } = usePage();
+  const page = usePage();
+  const { datasets } = page;
   const card = useCard(id);
+  const notice = dataset === undefined ? undefined : cutNoticeOn(page, dataset);
   const cut = (name: string): boolean => isCut(datasets.get(name));
   return (
     <>
-      {dataset !== undefined && cut(dataset) ? <p>{CUT_NOTICE}</p> : null}
+      {notice === undefined ? null : <p>{notice}</p>}
       {also
         .filter((name) => name !== dataset && cut(name))
         .map((name) => (

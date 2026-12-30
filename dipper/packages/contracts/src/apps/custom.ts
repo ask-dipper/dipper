@@ -52,10 +52,20 @@ export const CustomSavedPath = Type.String({
     "A saved check in this app, such as tests/margin.test.ts or tests/period.interaction.json.",
 });
 
+/** What names a function or a table in the app's folder. */
+export const APP_CODE = "functions/[a-z][a-z0-9_]{0,63}\\.py|tables/[a-z][a-z0-9_]{0,63}\\.yaml";
+/** A function or a table in the app's folder, which a custom app and a custom card share. */
+export const AppCodePath = Type.String({
+  maxLength: 80,
+  pattern: `^(?:${APP_CODE})$`,
+  description:
+    "A Python function or a table's columns in the app's folder, such as functions/score.py or tables/notes.yaml.",
+});
+
 /** Any package file stored alongside app.yaml in apps/<id>/. */
 export const CustomFilePath = Type.String({
   maxLength: 180,
-  pattern: `^(?:src/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.(?:tsx|ts|jsx|js|css|json)|functions/[a-z][a-z0-9_]{0,63}\\.py|tables/[a-z][a-z0-9_]{0,63}\\.yaml|${testPath}|${interactionPath})$`,
+  pattern: `^(?:src/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.(?:tsx|ts|jsx|js|css|json)|${APP_CODE}|${testPath}|${interactionPath})$`,
   description: "Relative file path under src/, functions/, tables/, or tests/.",
 });
 export type CustomFilePath = Static<typeof CustomFilePath>;
@@ -163,6 +173,22 @@ export const CustomCapabilities = Type.Object(
   strict,
 );
 export type CustomCapabilities = Static<typeof CustomCapabilities>;
+
+/**
+ * What the code of a card on a grid app may do besides drawing its datasets, reviewed on every
+ * publish as a custom app's capabilities are. The card names its datasets itself.
+ */
+export const CardCapabilities = Type.Pick(
+  CustomCapabilities,
+  ["preferences", "tables", "functions", "actions"],
+  {
+    ...strict,
+    minProperties: 1,
+    description:
+      "What the code may do besides drawing, through dipper from @dipper/component-sdk: keep each person's preferences, save records in the app's tables, run the app's own Python functions, and ask the person to allow a Dipper action. Only for the app's own code, not a shared component. Write its functions/<name>.py and tables/<name>.yaml with app.code first in the same edit.",
+  },
+);
+export type CardCapabilities = Static<typeof CardCapabilities>;
 
 /** Manifest block stored under `custom` in apps/<id>/app.yaml. */
 export const CustomApp = Type.Object(

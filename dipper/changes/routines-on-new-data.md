@@ -1,0 +1,1 @@
+- A routine or alert can start each time new data comes in, in place of a set time or a limit on a number: ask in chat, or give its check `newData: true`. Dipper refuses where it can't tell when the data last changed. Upgrade step: none.

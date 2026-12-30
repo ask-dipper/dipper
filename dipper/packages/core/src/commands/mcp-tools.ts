@@ -4,12 +4,8 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { Held } from "../connections/schema.ts";
-import type { WantedChange } from "../connections/wanted.ts";
-import { recorded, toolWords } from "../connections/words.ts";
-import type { McpAnswer, McpTool } from "../mcp/client.ts";
 import { MCP_SIGN_INS } from "../mcp/failures.ts";
 import { LENT_TO_FUNCTION, type McpServer, whereOf } from "../mcp/file.ts";
-import { stricterOf, useFor, useIn } from "../mcp/policy.ts";
 import {
   McpServerId,
   McpToolKind,
@@ -17,14 +13,19 @@ import {
   McpToolName,
   type McpToolView,
   McpUse,
-  type McpUses,
 } from "../mcp/schema.ts";
-import type { McpCall } from "../mcp/service.ts";
-import { hasContactMask } from "../privacy/mask.ts";
 import { maskFor } from "../surface.ts";
-import { parsedJson } from "../json.ts";
 import { textRank, words } from "../text-rank.ts";
-import { borrows, callsMcp, liveMcp, mcpServer, mcpSignerOf, mcpUsesOf } from "./mcp-access.ts";
+import { borrows, callsMcp, liveMcp, mcpServer } from "./mcp-access.ts";
+import { changeFromChat, dataOf, refusedBy, ToolAnswer, toolChange } from "./mcp-changes.ts";
+import {
+  checkNamed,
+  refuseMasked,
+  toolNamed,
+  toolsNow,
+  toolsOf,
+  toolView,
+} from "./mcp-tool-use.ts";
 
 /** How many tools a search gives, and how much of each one's description. */
 const FOUND = 25;
@@ -50,47 +51,6 @@ function fitted(text: string, length: number): string {
 
 const cut = (text: string, length: number): string =>
   text.length <= length ? text : `${text.slice(0, length)}…`;
-
-interface ServerTools {
-  readonly server: McpServer;
-  /** Whose sign-in the calls use. */
-  readonly signer: string;
-  /** Whether the caller is a routine, which only reads with a sign-in that isn't its own. */
-  readonly borrowed: boolean;
-  readonly limits: McpUses;
-  readonly mine: McpUses;
-  readonly tools: readonly McpTool[];
-}
-
-async function toolsOf(context: Context, id: string): Promise<ServerTools> {
-  const server = await mcpServer(context, id);
-  const signer = await mcpSignerOf(context, server);
-  const uses = await mcpUsesOf(context, server, signer);
-  const caller = { person: signer, signal: context.signal };
-  const from = { server, signer, borrowed: borrows(context, server) };
-  return { ...from, ...uses, tools: await liveMcp(context).tools(server, caller) };
-}
-
-function toolNamed({ server, tools }: ServerTools, name: string): McpTool {
-  const tool = tools.find((each) => each.name === name);
-  if (tool === undefined) {
-    throw new CommandError("not_found", `${server.title} has no tool ${name}.`);
-  }
-  return tool;
-}
-
-function toolView({ borrowed, limits, mine }: ServerTools, tool: McpTool): McpToolView {
-  const { name, title, description, kind } = tool;
-  const use = useFor(limits, mine, tool);
-  return {
-    name,
-    ...(title === undefined ? {} : { title }),
-    description,
-    kind,
-    limit: useIn(limits, tool),
-    use: borrowed && kind !== "reads" ? stricterOf(use, "ask") : use,
-  };
-}
 
 export const mcpToolList = defineCommand({
   name: "mcp.tool.list",
@@ -225,29 +185,6 @@ export async function mcpUseOf(
   return { use, kind };
 }
 
-/**
- * The tools as they were just listed, with the server and the settings read again, since listing
- * can take a while and a limit holds at once.
- */
-async function toolsNow(context: Context, id: string): Promise<ServerTools> {
-  const { server: before, tools, signer } = await toolsOf(context, id);
-  const server = await mcpServer(context, id);
-  if (whereOf(server) !== whereOf(before)) {
-    throw new CommandError(
-      "conflict",
-      `${server.title} changed just now. Look for the tool again.`,
-    );
-  }
-  if ((await mcpSignerOf(context, server)) !== signer) {
-    throw new CommandError(
-      "conflict",
-      `Whose sign-in ${server.title} is read with changed just now.`,
-    );
-  }
-  const from = { server, signer, borrowed: borrows(context, server) };
-  return { ...from, tools, ...(await mcpUsesOf(context, server, signer)) };
-}
-
 /** A CLI flag is never a substitute for the chat's approval of this exact server and call. */
 function refuseUse(
   use: McpUse,
@@ -284,14 +221,11 @@ function refuseUse(
   }
 }
 
-/** A masked contact in the arguments would send the placeholder itself, such as to "[email]". */
-function refuseMasked(input: Readonly<Record<string, unknown>>): void {
-  if (hasContactMask(JSON.stringify(input))) {
-    throw new CommandError(
-      "invalid_input",
-      "The arguments hold a masked email address or phone number. Ask the person for the real one.",
-    );
-  }
+/** The answer as the chat reads it, with the end of a long one left out. */
+async function shown(context: Context, answer: string) {
+  const seen = (await maskFor(context))(answer);
+  const text = fitted(seen, ANSWER_LENGTH);
+  return { text, complete: text === seen };
 }
 
 export const mcpCall = defineCommand({
@@ -331,27 +265,26 @@ export const mcpCall = defineCommand({
     const tool = toolNamed(found, name);
     const { server, signer } = found;
     refuseUse(toolView(found, tool).use, server, context, confirm);
+    const call = { tool: name, arguments: input };
+    if (tool.kind === "changes") {
+      const { text } = await changeFromChat(context, { server, signer, call });
+      return { result: await shown(context, text) };
+    }
     const caller = { person: signer, signal: context.signal };
-    const answer = await liveMcp(context).call(server, caller, { tool: name, arguments: input });
+    const answer = await liveMcp(context).call(server, caller, call);
     if (answer.failed) {
       throw await refusedBy(context, server, answer.text);
     }
-    const seen = (await maskFor(context))(answer.text);
-    const text = fitted(seen, ANSWER_LENGTH);
-    return { result: { text, complete: text === seen } };
+    return { result: await shown(context, answer.text) };
   },
 });
 
 /** Refuses a read by anything but a saved function whose source names the server, or the CLI. */
-function checkReader({ surface }: Context, id: string): void {
+function checkReader(context: Context, id: string): void {
+  const { surface } = context;
   if (surface.name === "sandbox" && surface.servers !== undefined) {
-    if (surface.servers.includes(id)) {
-      return;
-    }
-    throw new CommandError(
-      "forbidden",
-      `Write the server's ID out in the function, as dipper.mcp("${id}"), so people see what it reaches.`,
-    );
+    checkNamed(context, id);
+    return;
   }
   if (surface.name !== "cli" || !callsMcp(surface)) {
     throw new CommandError(
@@ -378,37 +311,6 @@ function notAlways(server: McpServer, { name, limit, use }: McpToolView): Comman
     `${name} on ${server.title} is set to ${use === "ask" ? "Ask first" : "Never allow"}, and a function uses only tools set to Always allow. ${where}`,
   );
 }
-
-const ToolAnswer = Type.Object({
-  text: Type.String(),
-  data: Type.Unknown({ description: "The answer as data, or null when it is only words." }),
-});
-type ToolAnswer = Type.Static<typeof ToolAnswer>;
-
-const refusedBy = async (context: Context, { title }: McpServer, text: string) =>
-  new CommandError("upstream", `${title} answered: ${cut((await maskFor(context))(text), 2000)}`);
-
-const dataOf = ({ text, data = parsedJson(text) ?? null }: McpAnswer): ToolAnswer => ({
-  text,
-  data,
-});
-
-/** A call that can change something, for function.apply to make. */
-const toolChange = (
-  context: Context,
-  { server, signer }: ServerTools,
-  { call, refusal }: Pick<WantedChange<unknown>, "refusal"> & { readonly call: McpCall },
-): WantedChange<ToolAnswer> => ({
-  ...{ tool: server.id, words: toolWords(server.id, call), sends: call.arguments, refusal },
-  send: async (signal) => {
-    const answer = await liveMcp(context).call(server, { person: signer, signal }, call);
-    const state = answer.failed ? "failed" : "done";
-    const end = { state, status: null, answer: recorded(answer.text) } as const;
-    return answer.failed
-      ? { end, refusal: await refusedBy(context, server, answer.text) }
-      : { end, answer: dataOf(answer) };
-  },
-});
 
 export const mcpRead = defineCommand({
   name: "mcp.read",
@@ -450,7 +352,9 @@ export const mcpRead = defineCommand({
           `${name} on ${server.title} can make changes, which only a function does, with function.apply. Use mcp.call for it.`,
         );
       }
-      return { result: await context.onChange(toolChange(context, found, { call, refusal })) };
+      return {
+        result: await context.onChange(toolChange(context, { server, signer, call, refusal })),
+      };
     }
     if (refusal !== undefined) {
       throw refusal;

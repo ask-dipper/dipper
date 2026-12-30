@@ -88,7 +88,7 @@ def run(skus: list[str]):
 - **The list a person sees** before they allow it, in chat or for a routine, is the result of a `function.run` of their own: the one from the last 10 minutes, when it was of the same published code with the same inputs, or else a new one. When that takes longer than [20 seconds](functions.md#where-it-runs), Dipper asks nothing yet. The agent says it is still working out what would change, and asks once the run has ended. A run that failed or was stopped is no list, so the question isn't asked and the agent says why.
 - **A whole number too long** for Dipper to pass on exactly is refused: send such an ID as text.
 
-**Who may use one:** developers and admins, and the people and groups an admin names with `connection.share`. Being able to run a function isn't enough, since the function would change something as the company. Dipper checks at each run, in a routine as its owner, so taking someone off the list stops their routines too.
+**Who may use one:** developers and admins, and the people and groups an admin names with `connection.share`. Being able to run a function isn't enough, since the function would change something as the company. Dipper checks at each run, in a routine as its owner, so taking someone off the list stops their routines too. [MCP servers](mcp-servers.md#who-may-use-one) have the same rule, though they start open to everyone.
 
 **Customers' contact details** go out only from the run of someone who [may see them](privacy-and-retention.md#what-reaches-an-ai-model). For anyone else a function gets them blanked out. Dipper checks each change before it sends it, and stops the run at one that holds what it blanked out.
 
@@ -96,7 +96,7 @@ Claude and ChatGPT can't make changes this way, since Dipper can't see what the 
 
 ### The record
 
-Dipper writes down each change before it sends it, as one that may or may not have happened, and then what the tool answered. So a server that stops halfway loses none. `connection.changes` lists them for developers and admins: when, as whom, which function, what was sent, and the start of the answer, with contact details left out. They are lines of the [action log](measurement.md#the-action-log). What was sent and answered is cleared after [365 days](privacy-and-retention.md), and the rest stays.
+Dipper writes down each change before it sends it, as one that may or may not have happened, and then what the tool answered. So a server that stops halfway loses none. `connection.changes` lists them for developers and admins: when, as whom, which function, what was sent, and the start of the answer, with contact details left out. Changes made through an [MCP server](mcp-servers.md)'s tools are in the same list, by a function or straight from chat. For one made with a person's own sign-in it names only the tool, since what they sent and were told is theirs. They are lines of the [action log](measurement.md#the-action-log). What was sent and answered is cleared after [365 days](privacy-and-retention.md), and the rest stays.
 
 ## Saving one
 
@@ -133,8 +133,8 @@ Connections, [AI providers' keys](models-and-usage.md#providers-and-keys), and w
 | `connection.save`, `connection.remove` | Developers and admins, in person | Saves or forgets one |
 | `connection.share` | Admins | Names the people and groups who may use one that makes changes |
 | `connection.request` | A published function's run, and developers and admins, in chat too | One request that reads, or a change for a function that `function.apply` runs |
-| `connection.changes` | Developers and admins | What functions changed in other tools |
-| `function.apply` | Whoever may use the connection | Runs a function and makes its changes as it goes |
+| `connection.changes` | Developers and admins | What Dipper changed in other tools, through a connection or an MCP server |
+| `function.apply` | Whoever may use the connection or the MCP server | Runs a function and makes its changes as it goes |
 | `function.approval.list`, `function.approval.revoke` | Everyone, for their own | Which functions run without asking them, and taking that back |
 
 ## Later

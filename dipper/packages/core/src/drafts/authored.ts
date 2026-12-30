@@ -29,7 +29,8 @@ export interface Authored<D extends object> {
   readonly every: (context: Context, only?: ReadonlySet<string>) => Promise<Kept<D>[]>;
   /**
    * Rewrites every draft, still as its author's, and returns the names of those that changed. Each
-   * then has a new version, so nobody publishes one they read before.
+   * then has a new version, so nobody publishes one they read before, and nothing to undo, since
+   * its earlier versions aren't rewritten.
    */
   readonly rewrite: (context: Context, change: (definition: D) => D) => Promise<string[]>;
 }
@@ -47,7 +48,7 @@ async function rewriteAll<D extends object>(
     if (JSON.stringify(next.definition) === JSON.stringify(definition) || !isBody(next)) {
       continue;
     }
-    if ((await store.update(name, version, next)) === undefined) {
+    if ((await store.update(name, version, next, "drop")) === undefined) {
       throw stale(name);
     }
     changed.push(name);
@@ -67,7 +68,8 @@ export async function retireAuthor<D extends object>(
   for (const { version, name, definition, by, at } of (await store?.list()) ?? []) {
     if (
       personKey(by) === person &&
-      (await store?.update(name, version, { name, definition, by: former, at })) === undefined
+      (await store?.update(name, version, { name, definition, by: former, at }, "leave")) ===
+        undefined
     ) {
       throw stale(name);
     }

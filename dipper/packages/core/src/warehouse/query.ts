@@ -96,11 +96,17 @@ function cut(value: unknown): unknown {
     : value;
 }
 
+interface Asked {
+  readonly most?: number;
+  /** Keeps long text whole, for a caller that works on the rows rather than sends them to an AI model. */
+  readonly whole?: boolean;
+}
+
 /** Check every SELECT before creating a draft. Cube runs it as Dipper with every group. */
 export async function queryWarehouse(
   context: Context,
   sql: string,
-  most = MOST_ROWS,
+  { most = MOST_ROWS, whole = false }: Asked = {},
 ): Promise<Queried> {
   const checked = await checkedSql(context, sql, most);
   const n = `${CUBE}.dipper_n`;
@@ -116,8 +122,10 @@ export async function queryWarehouse(
       ),
   );
   const rows = found.rows.slice(0, most).map((row) => {
-    const values = Object.entries(unpack(row[`${CUBE}.dipper_row`]));
-    return Object.fromEntries(values.map(([column, value]) => [column, cut(value)]));
+    const values = unpack(row[`${CUBE}.dipper_row`]);
+    return whole
+      ? values
+      : Object.fromEntries(Object.entries(values).map(([column, value]) => [column, cut(value)]));
   });
   return { rows, truncated: found.truncated || found.rows.length > most };
 }

@@ -109,6 +109,7 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
       datasets: new Map([[ANSWER, { state: "loaded", value: markedResult(answer) }]]),
       weekStart,
       timezone,
+      saved: true,
       savedGrouping: answer.analysis?.grouping,
     }),
     [answer, component, bundleShared, theme.colors, weekStart, timezone],

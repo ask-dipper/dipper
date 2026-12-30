@@ -4,7 +4,7 @@ import type { Context } from "../../command.ts";
 import { openApp } from "../files.ts";
 import { mustReadCode } from "../permissions.ts";
 import { requireDashboard } from "../workbook.ts";
-import { filesIn } from "../components/code.ts";
+import { appCodeIn, filesIn, folderIn } from "../components/code.ts";
 import { readCode } from "../components/files.ts";
 import { createAppDraft, entriesOf } from "./draft.ts";
 import type { DraftEntry } from "./schema.ts";
@@ -47,9 +47,16 @@ export async function copyAppDraft(
 /** The code of the app's components, as the first changes of its copy. */
 async function copiedCode(context: Context, from: string): Promise<DraftEntry[]> {
   const files = await readCode(context.repoDir, from);
-  const folders = [...new Set(Object.keys(files).map((path) => path.split("/")[1] ?? ""))];
-  return entriesOf(
-    context,
-    folders.map((name) => ({ op: "component.code", name, files: filesIn(files, name) })),
+  const folders = new Set(
+    Object.keys(files).flatMap((path) => (path.startsWith("components/") ? folderIn(path) : [])),
   );
+  const shared = appCodeIn(files);
+  return entriesOf(context, [
+    ...[...folders].map((name) => ({
+      op: "component.code" as const,
+      name,
+      files: filesIn(files, name),
+    })),
+    ...(Object.keys(shared).length === 0 ? [] : [{ op: "app.code" as const, files: shared }]),
+  ]);
 }

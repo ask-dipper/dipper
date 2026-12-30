@@ -113,6 +113,11 @@ Dipper checks the card’s unrounded values against a separate calculation with
 the same dates and filters. It can report a difference or tell you what it
 couldn’t check without publishing the draft.
 
+A chart can use a metric or cube change that nobody has published yet. When
+that’s all your draft is waiting for and you may publish it, Review names the
+change and its button reads **Publish together**. Both go live at once, or
+neither does. If you can’t publish it, ask a developer to.
+
 Publishing doesn’t change who can open the app. If you have several related
 dashboards — such as orders, returns and marketing — you can also
 [group them into a hub](hubs.md) with shared filters.

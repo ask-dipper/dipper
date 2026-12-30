@@ -39,11 +39,21 @@ export async function runQuery(
 }
 
 /**
- * The query's rows alone. Use runQuery to pair them with their coverage.
+ * The most rows Dipper hands to Python at once: a function's table, or a query a script runs. More
+ * would not fit the sandbox beside pandas.
+ */
+export const PYTHON_ROWS = 200_000;
+
+/**
+ * The query's rows alone. Use runQuery to pair them with their coverage. A script calculates over
+ * what it gets, so it gets every row, not the first ones a page or an AI model reads.
  */
 async function queryRows(input: QueryInput, context: Context): Promise<QueryResult> {
   const { sql, total, ...query } = input;
   const counted = total === true ? { total } : {};
+  if (sql === undefined && context.surface.name === "sandbox") {
+    return stacked(await everyRange(query, context, { ...counted, most: PYTHON_ROWS }));
+  }
   if (!hasCompare(query)) {
     const request = requestFor(context, withoutCompare(query));
     if (sql === undefined) {
@@ -75,11 +85,18 @@ export interface RangeRows {
  * with more is marked truncated.
  */
 export async function everyRow(input: Query, context: Context, most: number): Promise<RangeRows[]> {
-  const query = await withCalendarSwitch(input, context);
-  const budget = { remaining: most };
+  return everyRange(await withCalendarSwitch(input, context), context, { most });
+}
+
+async function everyRange(
+  query: Query,
+  context: Context,
+  { most, ...counted }: { readonly most: number; readonly total?: boolean },
+): Promise<RangeRows[]> {
+  const options = { ...counted, budget: { remaining: most } };
   const read = async (range?: DateRange): Promise<RangeRows> => {
     const each = withoutCompare(query, range);
-    const result = await loadForSql(context.cube, requestFor(context, each), { budget });
+    const result = await loadForSql(context.cube, requestFor(context, each), options);
     return {
       range: range ?? query.timeDimensions?.find((time) => time.dateRange !== undefined)?.dateRange,
       ...(range === undefined ? {} : { label: rangeName(range) }),
@@ -88,6 +105,20 @@ export async function everyRow(input: Query, context: Context, most: number): Pr
     };
   };
   return hasCompare(query) ? Promise.all(checkedRanges(query).map(read)) : [await read()];
+}
+
+/** Every range's rows as one table, in the order asked, each naming its range when there are several. */
+function stacked(ranges: readonly RangeRows[]): QueryResult {
+  const [first] = ranges;
+  return {
+    columns:
+      first?.label === undefined ? (first?.result.columns ?? []) : rangeColumns(first.result),
+    rows: ranges.flatMap(({ label, result: { rows } }) =>
+      label === undefined ? rows : rows.map((row) => ({ [RANGE_COLUMN]: label, ...row })),
+    ),
+    truncated: ranges.some(({ result }) => result.truncated),
+    ...combinedTotal(ranges.map(({ result }) => result.total)),
+  };
 }
 
 function callerOf({ person, signal }: Context): SqlCaller {

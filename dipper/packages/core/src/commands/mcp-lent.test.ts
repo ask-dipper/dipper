@@ -1,6 +1,6 @@
 // A sign-in lent to a routine the workspace owns (concept/mcp-servers.md#a-lent-sign-in): it reads
 // with it, changes things only as whoever says yes, and stops as its lender or its work changes.
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
 import { identityIn } from "../access/access.ts";
@@ -129,5 +129,22 @@ it("knows when its lender signed out", async () => {
   };
   expect(await gone()).toBeUndefined();
   await run(OMAR, "mcp.signout", { server: "helpdesk" });
+  expect(await gone()).toContain("Lend it yours in its chat");
+});
+
+it("knows when its lender may no longer use the server", async () => {
+  const { handOver, id, mcp, repoDir, stores } = await setup();
+  await handOver(["helpdesk"]);
+  const file = join(repoDir, "mcp.yaml");
+  const access = join(repoDir, "access.yaml");
+  await writeFile(file, `${await readFile(file, "utf8")}  users: { people: [], groups: [] }\n`);
+  const routine = await stores.routines.get(id);
+  const gone = async () => routine && lenderGone({ repoDir, mcp }, routine);
+  // Omar is a developer, who always may.
+  expect(await gone()).toBeUndefined();
+  const text = await readFile(access, "utf8");
+  const lower = text.replace(/(omar@acme\.com[\s\S]*?role: )developer/u, "$1editor");
+  expect(lower).not.toBe(text);
+  await writeFile(access, lower);
   expect(await gone()).toContain("Lend it yours in its chat");
 });

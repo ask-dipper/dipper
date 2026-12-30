@@ -1,7 +1,7 @@
 ---
 title: Custom component SDK
 for: everyone
-commands: [app.edit, app.component.get, app.component.list, app.component.share, dataset.run, theme.series.set]
+commands: [app.edit, app.component.get, app.component.list, app.component.share, dataset.run, theme.series.set, app.create, routine.create, dbt.draft, metric.draft]
 ---
 
 # Custom component SDK
@@ -77,6 +77,84 @@ function holdReady(): () => void;
 - **`setInput`** changes a filter for the whole app. The card must list the input in `sets`. It works only right after a click, drag, or key press in the card, never on load. Send text, a number, a list for multi-select, or `null` to clear. Dates use `{ operator: "on", date: "2026-11-05" }` or `{ operator: "between", start: "2026-11-01", end: "2026-11-30" }`. For missing values, disable the click or send `{ op: "notSet", args: [] }` (refused by SQL filters).
 - **`offerDownload`** adds "Export what's shown" to the card's menu for derived rows (up to 10,000 rows; cells must be string, number, boolean, or null). Call it in an effect, or with `null` to remove it.
 - **`holdReady`** makes exports wait up to 20 seconds until you call its returned release function. Use only for animations or work that starts after a pause.
+
+## Saving, running code and asking for actions
+
+A card can do more than draw when its `capabilities` in `app.yaml` say so. Add them with
+`app.edit`, and write the files behind them with its `app.code` op:
+
+```json
+[
+  {
+    "op": "app.code",
+    "files": {
+      "tables/notes.yaml": "name: notes\nwrite: viewers\ncolumns:\n  - name: channel\n    type: text\n    required: true\n  - name: text\n    type: text\n    required: true\n",
+      "functions/forecast.py": "\"\"\"Projects the next week.\"\"\"\n\n\ndef run(rows: list[dict]):\n    return {\"next\": len(rows)}\n"
+    }
+  },
+  {
+    "op": "component.update",
+    "id": "channels",
+    "set": {
+      "capabilities": { "tables": ["notes"], "functions": ["forecast"], "preferences": true }
+    }
+  }
+]
+```
+
+```ts
+type Viewer = { email: string; name: string; role: string };
+type SavedRecord = {
+  id: string;
+  version: number; // up by one with each change
+  data: Record<string, unknown>; // the table's columns
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string;
+  updatedAt: string;
+};
+type FunctionResult = {
+  label: string; // "Custom calculation", which the card should say
+  function: string;
+  summary?: string;
+  warnings: readonly string[];
+  values: Record<string, unknown>;
+  tables: Record<string, { columns: readonly unknown[]; rows: readonly Row[]; truncated: boolean }>;
+};
+type Dipper = {
+  user: { current: () => Promise<Viewer> }; // who is looking
+  preferences: {
+    get: (key: string) => Promise<unknown>; // null when unset
+    set: (key: string, value: unknown) => Promise<unknown>;
+  };
+  tables: {
+    find: (
+      table: string,
+      filter?: Record<string, unknown>, // exact matches
+      options?: { limit?: number },
+    ) => Promise<SavedRecord[]>;
+    insert: (table: string, record: Record<string, unknown>) => Promise<SavedRecord>;
+    update: (
+      table: string,
+      id: string,
+      patch: Record<string, unknown>,
+      options?: { version?: number }, // refuses when the record changed since
+    ) => Promise<SavedRecord>;
+    delete: (table: string, id: string) => Promise<{ deleted: true; id: string }>;
+  };
+  function: (name: string, params?: Record<string, unknown>) => Promise<FunctionResult>;
+  actions: { request: (command: string, payload?: Record<string, unknown>) => Promise<unknown> };
+};
+const dipper: Dipper;
+```
+
+- **What each needs.** `preferences: true`, the table's name in `tables`, the function's in `functions`, or the command in `actions` (`app.create`, `routine.create`, `dbt.draft`, or `metric.draft`). `user.current` needs any one of them. A call for anything else is refused.
+- **Tables and functions** are written as a [custom app's](custom-app-sdk.md#operational-table-schemas) are, and belong to the app, so two cards can share one. A table's `write` says who may save: `editors` unless you set `viewers` or `owner`.
+- **In a draft**, records and preferences are kept apart from the live ones, and actions are refused. The first publish copies the draft's records unless the person says not to. In a screenshot only reads work.
+- **`actions.request`** shows Dipper's own question first, and rejects when the person says no.
+- **No `<form>`.** The frame can't submit one, so its `onSubmit` never runs. Save from a button's `onClick`.
+- **Data** still comes from the card's `dataset` and `also`, never from a call.
+- Only the app's own components can have capabilities, not one everyone here shares, and not in a notebook.
 
 ## Components and helpers
 
@@ -231,6 +309,58 @@ export default function RevenueByDay(props: ComponentProps) {
       formatX={(value) => format(value, day)}
       formatY={(value) => format(value, revenue)}
     />
+  );
+}
+```
+
+A card that saves a note, for one with `capabilities: { tables: [notes] }`:
+
+```tsx
+import { useEffect, useState } from "react";
+import { dipper, type SavedRecord } from "@dipper/component-sdk";
+
+const words = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+export default function Notes() {
+  const [notes, setNotes] = useState<SavedRecord[]>([]);
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState("");
+
+  useEffect(() => {
+    dipper.tables.find("notes").then(setNotes, (error: unknown) => setProblem(words(error)));
+  }, []);
+
+  const save = async () => {
+    try {
+      const saved = await dipper.tables.insert("notes", { channel: "Web", text });
+      setNotes((before) => [saved, ...before]);
+      setText("");
+      setProblem("");
+    } catch (error) {
+      setProblem(words(error));
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col gap-2 text-body">
+      <div className="flex gap-2">
+        <input
+          aria-label="Note"
+          className="grow rounded-chip border bg-card px-2"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <button type="button" disabled={text === ""} onClick={() => void save()}>
+          Save
+        </button>
+      </div>
+      <ul className="overflow-y-auto">
+        {notes.map((note) => (
+          <li key={note.id}>{String(note.data["text"])}</li>
+        ))}
+      </ul>
+      <p className="text-caption text-fg-3">{problem}</p>
+    </div>
   );
 }
 ```
