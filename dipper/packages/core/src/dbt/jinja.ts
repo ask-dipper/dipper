@@ -1,6 +1,6 @@
 // Safe dbt Jinja expressions inside {{ ... }} (concept/data-stack.md#changing-dbt-models):
 // ref('model'), ref('package', 'model'), source('source', 'table'), this, config(...) without
-// SQL hooks, and dbt/package/client macros with literal or relation arguments. Unsafe dbt and
+// SQL hooks, and dbt/package/client macros with checked arguments. Unsafe dbt and
 // Jinja builtins that can execute arbitrary SQL or read environment secrets are refused.
 
 import { WRITING_MACRO } from "./writing-macros.ts";
@@ -20,7 +20,7 @@ type Token =
   | { readonly kind: "ident"; readonly value: string }
   | { readonly kind: "punct"; readonly value: string };
 
-const PUNCT = new Set(["(", ")", "[", "]", "{", "}", ",", ":", "=", "."]);
+const PUNCT = new Set(["(", ")", "[", "]", "{", "}", ",", ":", "=", ".", "~"]);
 const LITERALS = new Set(["true", "false", "True", "False", "none", "None"]);
 const SAFE_NAME = /^[A-Za-z0-9_]+$/;
 
@@ -68,6 +68,10 @@ const FORBIDDEN_CALLS = new Set([
 ]);
 
 const FORBIDDEN_NAMESPACES = new Set([
+  "config",
+  "target",
+  "loop",
+  "invocation_args_dict",
   "adapter",
   "exceptions",
   "modules",
@@ -75,7 +79,6 @@ const FORBIDDEN_NAMESPACES = new Set([
   "graph",
   "flags",
   "context",
-  "invocation_args_dict",
 ]);
 
 /** Reads a single- or double-quoted string starting at `start`, or undefined when unclosed. */
@@ -86,7 +89,8 @@ function readString(src: string, start: number): { value: string; next: number }
   while (i < src.length) {
     const ch = src.charAt(i);
     if (ch === "\\" && i + 1 < src.length) {
-      value += src.charAt(i + 1);
+      // Preserve escapes so a relation name cannot look literal after tokenization.
+      value += src.slice(i, i + 2);
       i += 2;
       continue;
     }
@@ -108,7 +112,7 @@ function readToken(src: string, start: number): { token: Token; next: number } |
       ? undefined
       : { token: { kind: "string", value: str.value }, next: str.next };
   }
-  if (PUNCT.has(ch)) {
+  if (PUNCT.has(ch) || /^-[a-zA-Z]/.test(src.slice(start, start + 2))) {
     return { token: { kind: "punct", value: ch }, next: start + 1 };
   }
   const num = /^-?\d+(?:\.\d+)?/.exec(src.slice(start));
@@ -141,14 +145,22 @@ function tokenize(src: string): Token[] | undefined {
   return tokens;
 }
 
+interface Locals {
+  readonly integers: ReadonlySet<string>;
+  isLocal(name: string): boolean;
+}
+
 class Parser {
   readonly refs: string[] = [];
   readonly sources: string[] = [];
   private readonly tokens: readonly Token[];
   private pos = 0;
 
-  constructor(tokens: readonly Token[]) {
+  readonly locals: Locals | undefined;
+
+  constructor(tokens: readonly Token[], locals?: Locals) {
     this.tokens = tokens;
+    this.locals = locals;
   }
 
   peek(offset = 0): Token | undefined {
@@ -174,9 +186,17 @@ class Parser {
     return false;
   }
 
+  // Only literal concatenations have a single dependency we can prove without running dbt.
   readSafeString(): string | undefined {
-    const token = this.next();
-    return token?.kind === "string" && SAFE_NAME.test(token.value) ? token.value : undefined;
+    let name = "";
+    do {
+      const token = this.next();
+      if (token?.kind !== "string" || !SAFE_NAME.test(token.value)) {
+        return undefined;
+      }
+      name += token.value;
+    } while (this.eatPunct("~"));
+    return name;
   }
 
   parseRef(): boolean {
@@ -187,8 +207,9 @@ class Parser {
     if (first === undefined) {
       return false;
     }
-    const second = this.eatPunct(",") ? this.readSafeString() : undefined;
-    if ((second === undefined && this.peek()?.value !== ")") || !this.eatPunct(")")) {
+    const qualified = this.eatPunct(",");
+    const second = qualified ? this.readSafeString() : undefined;
+    if ((qualified && second === undefined) || !this.eatPunct(")")) {
       return false;
     }
     this.refs.push(second ?? first);
@@ -211,7 +232,22 @@ class Parser {
     return true;
   }
 
+  private depth = 0;
+
   parseValue(allowRefs: boolean): boolean {
+    if (this.depth >= 32) {
+      return false;
+    }
+    this.depth += 1;
+    let ok = this.parseAtom(allowRefs);
+    while (ok && allowRefs && this.eatPunct("~")) {
+      ok = this.parseAtom(true);
+    }
+    this.depth -= 1;
+    return ok;
+  }
+
+  private parseAtom(allowRefs: boolean): boolean {
     const token = this.peek();
     if (token === undefined) {
       return false;
@@ -223,19 +259,36 @@ class Parser {
     if (token.kind === "ident") {
       return this.parseIdentValue(token.value, allowRefs);
     }
+    if (allowRefs && this.eatPunct("-")) {
+      const local = this.next();
+      return local?.kind === "ident" && this.locals?.integers.has(local.value) === true;
+    }
     return this.parseCollection(token.value, allowRefs);
   }
 
   private parseIdentValue(name: string, allowRefs: boolean): boolean {
-    if (LITERALS.has(name) || (allowRefs && name === "this")) {
+    if (
+      LITERALS.has(name) ||
+      (allowRefs && (name === "this" || this.locals?.integers.has(name) === true))
+    ) {
       this.pos += 1;
       return true;
     }
-    if (allowRefs && (name === "ref" || name === "source") && this.peek(1)?.value === "(") {
-      this.pos += 1;
-      return name === "ref" ? this.parseRef() : this.parseSource();
+    return allowRefs && this.parseNestedCall();
+  }
+
+  private parseNestedCall(): boolean {
+    const call = readCallName(this);
+    if (call === undefined || isForbiddenCall(call) || WRITING_MACRO.test(call.name)) {
+      return false;
     }
-    return false;
+    if (call.name === "ref") {
+      return call.pkg === undefined && this.parseRef();
+    }
+    if (call.name === "source") {
+      return call.pkg === undefined && this.parseSource();
+    }
+    return call.name !== "config" && call.name !== "var" && this.parseMacroArgs();
   }
 
   private parseCollection(open: string, allowRefs: boolean): boolean {
@@ -251,7 +304,7 @@ class Parser {
     return false;
   }
 
-  private parseList(close: string, item: () => boolean): boolean {
+  parseList(close: string, item: () => boolean): boolean {
     while (!this.eatPunct(close)) {
       if (!item()) {
         return false;
@@ -316,6 +369,79 @@ class Parser {
   }
 }
 
+/** A loop sees one scalar, a fixed-width tuple, or a record with named scalar fields. */
+export type RowShape = number | readonly string[];
+
+function plainValue(parser: Parser): boolean {
+  const token = parser.next();
+  return (
+    token?.kind === "number" ||
+    (token?.kind === "string" && /^(?:[a-zA-Z0-9_, ]+|\d{4}-\d{2}-\d{2})$/.test(token.value))
+  );
+}
+
+// In Jinja dot access checks attributes before dictionary keys.
+const METHODS = new Set([
+  "clear",
+  "copy",
+  "fromkeys",
+  "get",
+  "items",
+  "keys",
+  "pop",
+  "popitem",
+  "setdefault",
+  "update",
+  "values",
+]);
+
+function recordFields(parser: Parser): RowShape | undefined {
+  const keys = new Set<string>();
+  const ok = parser.parseList("}", () => {
+    const key = parser.readSafeString();
+    if (key === undefined || key.startsWith("_") || METHODS.has(key) || keys.has(key)) {
+      return false;
+    }
+    keys.add(key);
+    return parser.eatPunct(":") && plainValue(parser);
+  });
+  return ok && keys.size > 0 ? [...keys].sort() : undefined;
+}
+
+function row(parser: Parser): RowShape | undefined {
+  if (parser.eatPunct("{")) {
+    return recordFields(parser);
+  }
+  if (!parser.eatPunct("(")) {
+    return plainValue(parser) ? 1 : undefined;
+  }
+  let width = 0;
+  const ok = parser.parseList(")", () => {
+    width += 1;
+    return plainValue(parser);
+  });
+  return ok && width > 1 ? width : undefined;
+}
+
+/** Read only literal rows. Never expand a loop or call a macro to discover its size. */
+export function literalRows(text: string): RowShape | undefined {
+  if (!text.startsWith("[") || text.includes("\\")) {
+    return undefined;
+  }
+  const parser = new Parser(tokenize(text) ?? []);
+  let shape: RowShape | undefined;
+  let count = 0;
+  const ok =
+    parser.eatPunct("[") &&
+    parser.parseList("]", () => {
+      const next = row(parser);
+      count += 1;
+      shape ??= next;
+      return count <= 100 && next !== undefined && JSON.stringify(next) === JSON.stringify(shape);
+    });
+  return ok && parser.done() ? shape : undefined;
+}
+
 function preview(expr: string): string {
   return expr.length > 40 ? `${expr.slice(0, 40)}…` : expr;
 }
@@ -327,7 +453,7 @@ function refused(expr: string, detail?: string): JinjaExpr {
 
 function readCallName(parser: Parser): { pkg?: string; name: string } | undefined {
   const first = parser.next();
-  if (first?.kind !== "ident") {
+  if (first?.kind !== "ident" || parser.locals?.isLocal(first.value) === true) {
     return undefined;
   }
   if (!parser.eatPunct(".")) {
@@ -338,7 +464,10 @@ function readCallName(parser: Parser): { pkg?: string; name: string } | undefine
 }
 
 function isForbiddenCall(call: { pkg?: string; name: string }): boolean {
-  if (call.pkg !== undefined && FORBIDDEN_NAMESPACES.has(call.pkg)) {
+  if (
+    call.pkg !== undefined &&
+    (FORBIDDEN_NAMESPACES.has(call.pkg) || FORBIDDEN_CALLS.has(call.pkg))
+  ) {
     return true;
   }
   return FORBIDDEN_CALLS.has(call.name);
@@ -376,7 +505,7 @@ function isThis(tokens: readonly Token[]): boolean {
 }
 
 /** Parses one trimmed {{ ... }} expression, returning what it reads or why it is refused. */
-export function readExpression(expr: string): JinjaExpr {
+export function readExpression(expr: string, locals?: Locals): JinjaExpr {
   const tokens = tokenize(expr);
   if (tokens === undefined || tokens.length === 0) {
     return refused(expr);
@@ -390,7 +519,7 @@ export function readExpression(expr: string): JinjaExpr {
   if (isThis(tokens)) {
     return { kind: "relation", refs: [], sources: [] };
   }
-  const parser = new Parser(tokens);
+  const parser = new Parser(tokens, locals);
   const call = readCallName(parser);
   if (call === undefined || isForbiddenCall(call)) {
     return refused(expr);
