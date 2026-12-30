@@ -8,15 +8,23 @@ import type { Envelope } from "../calls/command.ts";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
+import { memoryAudit } from "../usage/audit.ts";
 
 const config = readTestStack();
 
-async function run(command: string, sql: string): Promise<Envelope> {
-  const context = await contextFor(config, "dev@acme.com", { name: "chat" });
-  return runCommand(command, { sql }, context);
-}
+const query = async (sql: string): Promise<Envelope> =>
+  runCommand(
+    "warehouse.query",
+    { sql },
+    await contextFor(config, "dev@acme.com", { name: "chat" }),
+  );
 
-const query = async (sql: string) => run("warehouse.query", sql);
+/** Saves a file, which only the CLI does, and only when it can be recorded. */
+async function save(sql: string): Promise<Envelope> {
+  const surface = { name: "cli", via: "process", scope: "write" } as const;
+  const context = await contextFor(config, "dev@acme.com", surface);
+  return runCommand("warehouse.export", { sql }, { ...context, audit: memoryAudit() });
+}
 
 const Counted = Type.Object({
   ok: Type.Literal(true),
@@ -63,7 +71,7 @@ describe("warehouse.query against Cube", () => {
     const sql =
       "select i, repeat('x', 300) as note from (select unnest(range(500)) as i) order by i desc";
     const rows = Array.from({ length: 500 }, (_, i) => `${String(499 - i)},${"x".repeat(300)}`);
-    expect(await run("warehouse.export", sql)).toMatchObject({
+    expect(await save(sql)).toMatchObject({
       ok: true,
       result: { csv: `${["i,note", ...rows].join("\r\n")}\r\n` },
     });
@@ -72,8 +80,8 @@ describe("warehouse.query against Cube", () => {
   it("saves a result of several pages, each row once", async () => {
     const sql = "select i from (select unnest(range(120000)) as i) order by i desc";
     const rows = Array.from({ length: 120_000 }, (_, i) => String(119_999 - i));
-    const saved = await run("warehouse.export", sql);
-    expect(saved.ok).toBe(true);
+    const saved = await save(sql);
+    expect(saved).toMatchObject({ ok: true });
     expect(Value.Parse(Saved, saved).result.csv === `${["i", ...rows].join("\r\n")}\r\n`).toBe(
       true,
     );
@@ -81,7 +89,7 @@ describe("warehouse.query against Cube", () => {
 
   it("refuses a result whose rows differ from page to page", async () => {
     const sql = "select i, random() as r from (select unnest(range(60000)) as i)";
-    expect(await run("warehouse.export", sql)).toMatchObject({
+    expect(await save(sql)).toMatchObject({
       ok: false,
       error: { code: "conflict" },
     });
