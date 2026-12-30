@@ -84,7 +84,14 @@ async function readCustomDraft(
     stored,
   } = await draftBase(context, id, change, (draft) => {
     const base = draft?.custom?.appYaml ?? draft?.base.text;
-    return base === undefined ? undefined : appIn(formatted(base), context.weekStart);
+    const drafted = base === undefined ? undefined : appIn(formatted(base), context.weekStart);
+    if (drafted === undefined || draft?.base.hash === null) {
+      return drafted;
+    }
+    // The published file was deleted by hand. The draft's copy of who it was shared with may be out
+    // of date, so only the owner and admins still open it.
+    const { access: _access, ...unshared } = drafted;
+    return unshared;
   });
   if (app.custom === undefined) {
     throw new CommandError("invalid_input", `${app.title} is not a custom app.`);
