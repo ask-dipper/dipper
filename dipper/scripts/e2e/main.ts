@@ -54,6 +54,8 @@ function optionsOf(args: readonly string[]): Options | string {
 
 async function run(options: Options): Promise<PathReport[]> {
   const kit = kitFor(dipper, options.timeoutMinutes * 60_000);
+  // A new database has no tables. Without them the action log refuses every shared change.
+  await kit.ok({ command: "stack.migrate" });
   const reports: PathReport[] = [];
   // One path at a time: Dipper Connectors runs one job at a time, and both paths commit to one repo.
   for (const name of options.paths) {

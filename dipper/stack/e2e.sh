@@ -87,7 +87,7 @@ platform() {
     ANALYTICS_ENVIRONMENT=development ANALYTICS_PROJECT="$platform_project" CLIENT_DIR="$client" \
     CLIENT_REPO_HOST_DIR="$client" SOURCE_SETTINGS_HOST_DIR="$sources" \
     SOURCE_SETTINGS_KEY_HOST_PATH="$work/private/key.pem" \
-    DAGSTER_POSTGRES_PASSWORD="$dagster_password" DAGSTER_PORT=0 \
+    DAGSTER_POSTGRES_PASSWORD="$dagster_password" DAGSTER_PORT=0 DOCKER_SOCKET_GID="$socket_group" \
     DUCKLAKE_CATALOG_PASSWORD_HOST_PATH="$work/catalog-password" \
     DUCKLAKE_READER_PASSWORD_HOST_PATH="$work/reader-password" \
     MOTHERDUCK_DATABASE="$catalog" MOTHERDUCK_TOKEN_HOST_PATH="$work/motherduck-token" \
@@ -103,9 +103,10 @@ lake=(-f "$root/stack/lake.compose.yaml")
 
 cube() {
   "${clean[@]}" DIPPER_CLIENT_DIR="$client" DIPPER_DATA_DIR="$work" DIPPER_CUBE_PORT=0 \
+    DIPPER_POSTGRES_PORT=0 DIPPER_STACK_PASSWORD_FILE="$work/postgres-password" \
     DIPPER_LAKE_VOLUME="${platform_project}_lake" DIPPER_LAKE_NETWORK="${platform_project}_network" \
     bash "$root/stack/cube-settings.sh" docker compose --env-file /dev/null -p "$cube_project" \
-    -f "$root/compose.yaml" -f - ${lake[@]+"${lake[@]}"} "$@"
+    -f "$root/compose.yaml" -f "$root/stack/postgres.compose.yaml" -f - ${lake[@]+"${lake[@]}"} "$@"
 }
 
 # Only this container and Dipper Connectors' own see the writing token, as a mounted file.
@@ -115,6 +116,9 @@ motherduck() {
     "$platform_project-ingestion:local" - "$1" "$catalog" <"$root/stack/e2e/motherduck.py"
 }
 
+# The group that owns the Docker socket in the engine's own machine, which the image says once built.
+# Dagster's containers join it to start the loads. Docker Desktop's is 0, and Colima's is not.
+socket_group=0
 platform_started=false
 cube_started=false
 database_started=false
@@ -189,6 +193,9 @@ printf '{}\n' >"$work/input/e2e_petstore.json"
 dagster_password=$("${clean[@]}" openssl rand -hex 24)
 cube_secret=$("${clean[@]}" openssl rand -hex 32)
 reader_password=$("${clean[@]}" openssl rand -hex 24)
+# Dipper's own database, which keeps the action log every shared change is written to first.
+postgres_password=$("${clean[@]}" openssl rand -hex 32)
+printf '%s\n' "$postgres_password" >"$work/postgres-password"
 "${clean[@]}" openssl rand -hex 24 >"$work/catalog-password"
 printf '%s\n' "$reader_password" >"$work/reader-password"
 "${clean[@]}" openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=petstore.e2e.test \
@@ -196,7 +203,7 @@ printf '%s\n' "$reader_password" >"$work/reader-password"
   -keyout "$work/tls/server.key" -out "$work/tls/server.crt" 2>"$work/certificate.log"
 # The containers read the mounted certificate and database password files as non-root.
 printf '%s\n' "$writer_token" >"$work/motherduck-token"
-chmod 644 "$work/motherduck-token" "$work/catalog-password" "$work/reader-password" "$work/tls/server.crt"
+chmod 644 "$work/motherduck-token" "$work/postgres-password" "$work/catalog-password" "$work/reader-password" "$work/tls/server.crt"
 {
   printf 'CUBEJS_API_SECRET=%s\n' "$cube_secret"
   if [[ $warehouse == ducklake ]]; then
@@ -230,6 +237,8 @@ platform build
 # with ingestion and give the writer only the encrypted directory and the public key.
 image=$platform_project-ingestion:local
 offline=("${clean[@]}" docker run --rm --network none --read-only)
+socket_group=$("${offline[@]}" --cap-drop ALL --entrypoint stat \
+  --mount type=bind,source=/var/run/docker.sock,target=/docker.sock,readonly "$image" -c %g /docker.sock)
 "${offline[@]}" --user 0:0 --entrypoint sh \
   --mount "type=bind,source=$work/input,target=/input" \
   --mount "type=bind,source=$work/private,target=/private" \
@@ -272,11 +281,13 @@ if [[ $warehouse == ducklake ]]; then
   platform exec -T ingestion python - <"$root/stack/e2e/snapshot.py"
 fi
 cube_started=true
-cube up --detach --wait --wait-timeout 150 cube
+cube up --detach --wait --wait-timeout 150 cube postgres
 dagster_address=$(address platform port webserver 3000)
 cube_address=$(address cube port cube 4000)
+database_address=$(address cube port postgres 5432)
 "${clean[@]}" DIPPER_REPO="$client" DIPPER_DATA_DIR="$work" \
   DIPPER_CUBE_URL="http://$cube_address/cubejs-api/v1" DIPPER_CUBE_SECRET="$cube_secret" \
+  DIPPER_AUTH_DATABASE_URL="postgres://dipper:$postgres_password@$database_address/dipper" \
   DIPPER_DAGSTER_URL="http://$dagster_address" DIPPER_CONNECTORS_CONTRACT="$connectors/contract.json" \
   DIPPER_SOURCE_SETTINGS_DIR="$sources" CUBEJS_DB_TYPE=duckdb CUBEJS_DB_NAME="$catalog" \
   CUBEJS_DB_DUCKDB_EXTENSIONS="$([[ $warehouse == ducklake ]] && echo ducklake,postgres || echo motherduck)" \
