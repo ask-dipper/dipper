@@ -1,7 +1,7 @@
 ---
 title: Custom component SDK
 for: everyone
-commands: [app.edit, app.component.get, app.component.list, app.component.share, dataset.run, theme.series.set]
+commands: [app.edit, app.component.get, app.component.list, app.component.share, dataset.run, theme.series.set, app.create, routine.create, dbt.draft, metric.draft]
 ---
 
 # Custom component SDK
