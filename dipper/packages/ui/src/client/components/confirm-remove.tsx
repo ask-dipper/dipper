@@ -7,7 +7,6 @@ interface ConfirmRemoveProps {
   readonly name: string;
   readonly action?: "Remove" | "Forget" | "Revoke" | "Turn off" | "Disconnect" | "Sign out";
   readonly variant?: "outline" | "ghost";
-  readonly disabled?: boolean;
   readonly beside?: ReactNode;
   readonly onConfirm: () => Promise<void>;
 }
@@ -17,7 +16,6 @@ export function ConfirmRemove({
   name,
   action = "Remove",
   variant = "outline",
-  disabled,
   beside,
   onConfirm,
 }: ConfirmRemoveProps): ReactNode {
@@ -39,13 +37,7 @@ export function ConfirmRemove({
       trigger={(ask) => (
         <span className="inline-flex gap-2">
           {beside}
-          <Button
-            size="sm"
-            variant={variant}
-            disabled={disabled}
-            aria-label={`${action} ${name}`}
-            onClick={ask}
-          >
+          <Button size="sm" variant={variant} aria-label={`${action} ${name}`} onClick={ask}>
             {action}
           </Button>
         </span>
