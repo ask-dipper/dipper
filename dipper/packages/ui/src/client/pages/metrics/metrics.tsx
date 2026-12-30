@@ -1,6 +1,5 @@
 // The Metrics page (concept/metrics.md, "Metrics page"), which the avatar menu and search open: a
-// reference for what each metric the person's groups can query means, and the terms that have no
-// data yet. It reads definitions only, so it loads without running a query. Search opens a metric
+// reference for what each metric the person's groups can query means. It reads definitions only, so it loads without running a query. Search opens a metric
 // at /metrics#<name>, which the page shows in full and scrolls to.
 import type { Metric, MetricList, MetricWording } from "@dipper/core/browser";
 import { Dipping } from "../../states/dipping.tsx";
@@ -18,7 +17,6 @@ import { EditWordingDialog, type WordingApi } from "./edit-wording-dialog.tsx";
 import { MetricHistoryDialog, type HistoryApi } from "./history-dialog.tsx";
 import { MetricDetail } from "./metric-detail.tsx";
 import { MetricRows, NoMatch, NoMetrics, Toolbar } from "./metric-rows.tsx";
-import { NotTrackedYet } from "./not-tracked.tsx";
 import type { DraftDetailApi } from "./draft-detail.tsx";
 import { useDrafting, type Drafting } from "./drafts.tsx";
 import { CARD } from "../../components/card-style.ts";
@@ -28,7 +26,7 @@ import { useWording } from "../../wording/level.tsx";
 import { METRICS } from "../../wording/metrics.ts";
 
 /** The commands the page reads. Tests and stories pass their own. */
-type MetricsApi = Pick<Api, "listMetrics" | "listTerms" | "listKeptDrafts"> &
+type MetricsApi = Pick<Api, "listMetrics" | "listKeptDrafts"> &
   WordingApi &
   HistoryApi &
   DraftDetailApi;
@@ -45,7 +43,6 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
   const shown = useLoad(
     useCallback(async () => api.listMetrics({ include_unlisted: true }), [api]),
   );
-  const terms = useLoad(useCallback(async () => api.listTerms(), [api]));
   const browse = useBrowse();
   const [dialog, setDialog] = useState<OpenMetricDialog>();
   const [toast, showToast] = useToast();
@@ -65,12 +62,8 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
         unlistedCount={unlistedCount(all)}
         showingUnlisted={showingUnlisted}
       />
-      {/* The same in every state, so the terms under the list stay put while it loads. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="flex min-w-0 flex-col gap-5">
-          {list}
-          <NotTrackedYet load={terms} query={browse.query} />
-        </div>
+        <div className="flex min-w-0 flex-col gap-5">{list}</div>
         {detail}
       </div>
       <MetricDialogs

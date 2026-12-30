@@ -1,5 +1,11 @@
 as: sam@acme.com
 ask: "Which business terms have we defined without linking them to data yet?"
+plant:
+  notes:
+    - by: priya@acme.com
+      title: Wholesale account
+      aliases: [stockist, retailer, B2B account]
+      text: A store that buys from Acme at wholesale prices to resell.
 expect:
-  command: { name: term.list }
+  command: { name: context.search }
   reply: true

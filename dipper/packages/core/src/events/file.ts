@@ -2,6 +2,7 @@
 // happened, or will happen, on which days. A person reads only the events their groups allow.
 import Type from "typebox";
 import { policyNamesOf, type Person } from "../access/access.ts";
+import { matchesAudience } from "../access/audience.ts";
 import type { Context } from "../command.ts";
 import { checkYaml, withProblems, type Checked } from "../parse.ts";
 import { checkRepoFile, repoText } from "../repo/files.ts";
@@ -12,7 +13,15 @@ import { eventViewOf } from "./store.ts";
 export const EVENTS_FILE = "events.yaml";
 
 /** What an older Dipper's file could say: any title, and none of what documents added. */
-const { topics: _topics, aliases: _aliases, text: _text, ...OLD } = Event.properties;
+const {
+  topics: _topics,
+  aliases: _aliases,
+  text: _text,
+  activation: _activation,
+  audience: _audience,
+  alwaysFor: _alwaysFor,
+  ...OLD
+} = Event.properties;
 const EventsFile = Type.Array(
   Type.Object({ ...OLD, title: Type.String({ minLength: 1 }) }, strict),
 );
@@ -90,10 +99,15 @@ function repeatedIds(events: readonly Event[]): string[] {
     .map(([id]) => `More than one event has the id ${id}. Give each its own.`);
 }
 
-/** Older events may name scopes as well as groups. One without `access` is for everyone. */
-export function canSeeEvent(person: Person, event: Pick<Event, "access">): boolean {
+/**
+ * Whether the person is in both the event's groups and its audience. Older events may name scopes
+ * as well as groups. One without `access` or `audience` is for everyone.
+ */
+export function canSeeEvent(person: Person, event: Pick<Event, "access" | "audience">): boolean {
   const groups = event.access?.groups;
-  return groups === undefined || policyNamesOf(person).some((name) => groups.includes(name));
+  const holdsOne =
+    groups === undefined || policyNamesOf(person).some((name) => groups.includes(name));
+  return holdsOne && matchesAudience(person, event.audience);
 }
 
 /**

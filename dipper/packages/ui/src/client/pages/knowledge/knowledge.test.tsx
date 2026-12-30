@@ -370,6 +370,22 @@ it("shows the person's drafts apart from what everyone reads", async () => {
   });
 });
 
+it("keeps what a word means as an ordinary note, found by its other name", async () => {
+  const searchContext = vi.fn(sampleKnowledge.searchContext);
+  show({ api: { searchContext } });
+  await row(/Who Acme is/);
+  const kinds = screen.getAllByRole("radio").map(({ textContent }) => textContent);
+  expect(kinds.slice(kinds.indexOf("All"))).toEqual(["All", "Notes", "Instructions", "Events"]);
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "ST%" } });
+  await waitFor(() => {
+    expect(screen.queryByText("Who Acme is")).toBeNull();
+  });
+  fireEvent.click(await row(/Sell-through.*Note · You, Nov 6/));
+  const entry = await screen.findByRole("complementary", { name: "Note" });
+  expect(within(entry).getByText("ST%")).toBeDefined();
+  expect(within(entry).getByRole("button", { name: "Correct" })).toBeDefined();
+});
+
 it("changes what chat keeps through the chat, and removes an event with its own ID", async () => {
   const removeEvent = vi.fn(async () => Promise.resolve(null));
   const askAbout = vi.fn();
@@ -462,7 +478,7 @@ it("shows an instruction's steps, and the short version Dipper may read instead"
 it("draws what people wrote in Markdown, under its title", async () => {
   show();
   fireEvent.click(await row(/^Who Acme is/));
-  const entry = await screen.findByRole("complementary", { name: "Brand context" });
+  const entry = await screen.findByRole("complementary", { name: "Note" });
   expect(within(entry).getByRole("heading", { name: "Who Acme is" })).toBeDefined();
   expect(within(entry).getAllByRole("listitem")).toHaveLength(3);
   expect(within(entry).queryByText(/[#*]/)).toBeNull();

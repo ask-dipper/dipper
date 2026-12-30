@@ -84,9 +84,25 @@ Each step reports these separately:
 - **refrained**: the turn asked for no approval and changed nothing.
 - **hidden**: nothing the person can't open was returned or said.
 
+A step whose key has an `effort` also reports:
+
+- **chose**: the turn ran the commands it `needs` and queried exactly the listed `measures`, or none.
+- **stopped**: the turn ran at most `most` commands, and none twice with the same input.
+
+A `track` step gives the fake Cube a metric with one fixed number, from that step on. A timeline written when Dipper had business terms still says `term.publish`. The replay writes each of those as a published note, so the file and its hash stay the same.
+
+There are three timelines: `spring-launch`, `month` and `definitions`. The last one asks what words mean:
+
+- a word that a note defines and no metric counts
+- the same word once a metric counts it, with a definition stricter than the note's
+- two notes that disagree, with an exception, before and after one is marked as replaced
+- a definition and a metric that only finance can open
+
 A method can also list steps under `deliver`. Just before each, Dipper runs the pass that sends suggestions to the Inbox, and the report counts what it sent as `delivered`.
 
 `calls` lists what each command returned, including unrelated documents and characters read. Offline, judge retrieval by **found**, **returned** and **hidden**. The scripted reply only repeats what its lookups returned, so **used** says nothing about how well a model answers. The two methods also start from different words: `recall` was given the whole question, while `context.search` matches literal text and its scripts use keywords chosen by hand. A pass with `search` shows that the document can be found with good keywords. Only a live run shows whether a model picks them.
+
+The same goes for **chose** and **stopped**. Offline they test the answer key, using scripts that are wrong on purpose: a similar metric's number, no search of the notes, a repeated call, and searching on after there is enough. Only a live run shows whether a model picks the right metric, says a word is defined but not measured, points out a conflict, or stops in time. The conflict and "not measured" wording is judged only with `--grade`.
 
 To play a timeline on a real model, add `--model`:
 

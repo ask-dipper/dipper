@@ -1,6 +1,6 @@
 // Publishing model edits in Auto (concept/commands.md): alone or together, they run without
 // Dipper's question when the person clearly asked for each, and are asked about otherwise.
-import { mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   authorIn,
@@ -59,7 +59,9 @@ beforeEach(async () => {
   await writeFile(join(repoDir, "transform/dbt_project.yml"), "name: acme\nprofile: dipper\n");
   const orders = "select 1 as order_id";
   await writeFile(join(repoDir, "transform/models/marts/fct_orders.sql"), orders);
-  await commitAll(repoDir, "Add totals and a dbt project");
+  const app = "apps/weekly-sales";
+  await cp(join("fixtures/client", app), join(repoDir, app), { recursive: true });
+  await commitAll(repoDir, "Add an app, totals and a dbt project");
   await reviewed(repoDir, "orders", [{ name: "order_value", pii: false }]);
   resetCube(cube);
   cube.replies.push(...Array.from({ length: 12 }, () => EMPTY));
@@ -220,19 +222,13 @@ async function metricBatch(more = ""): Promise<JsonObject> {
   };
 }
 
+const hub = (id: string, title: string) => ({
+  command: "hub.save",
+  input: { id, title, apps: ["weekly-sales"] },
+});
+
 /** Two changes one run_command batch takes. */
-const TOGETHER = {
-  calls: [
-    {
-      command: "term.publish",
-      input: { id: "stockist", title: "Stockist", description: "A shop that sells us." },
-    },
-    {
-      command: "term.publish",
-      input: { id: "whale", title: "Whale", description: "A very big customer." },
-    },
-  ],
-};
+const TOGETHER = { calls: [hub("stockists", "Stockists"), hub("whales", "Whales")] };
 
 it.each([
   ["cube.edit", cubeEdit, "orders"],
@@ -286,8 +282,8 @@ it("publishes an app in the same commit as the metrics it reads", async () => {
 
 it("makes several changes unasked through run_command batch, and says how each went", async () => {
   const ran = await chat("run_command", TOGETHER);
-  expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["term.publish"] });
-  expect(ran.told).toMatch(/1\. term\.publish.*2\. term\.publish/s);
+  expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["hub.save"] });
+  expect(ran.told).toMatch(/1\. hub\.save.*2\. hub\.save/s);
 });
 
 /** Runs a script that lists these changes under asks. */
@@ -301,15 +297,15 @@ const script = async (asks: readonly ScriptStep[], options: Options = {}) =>
 it("makes the changes a script lists unasked, judging each", async () => {
   const judge = vi.fn<Judge>(clear);
   const ran = await script(TOGETHER.calls, { judge });
-  expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["term.publish"] });
+  expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["hub.save"] });
   expect(judge.mock.calls.map(([{ input }]) => input)).toMatchObject([
-    { id: "stockist" },
-    { id: "whale" },
+    { id: "stockists" },
+    { id: "whales" },
   ]);
   expect(ran.unasked).toEqual([
-    expect.stringMatching(/^Ran without asking: Make these 2 changes: .*Stockist.*Whale/i),
+    expect.stringMatching(/^Ran without asking: Save these 2 hubs: .*Stockist.*Whale/i),
   ]);
-  expect(ran.told).toMatch(/without asking.*1\. term\.publish.*2\. term\.publish/s);
+  expect(ran.told).toMatch(/without asking.*1\. hub\.save.*2\. hub\.save/s);
 });
 
 it("makes a script's one change unasked, named as its own question names it", async () => {

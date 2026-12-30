@@ -16,6 +16,7 @@ import { fail, testDatabases } from "../test/databases.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { resetCube } from "../test/metric-repo.ts";
 import { noteCases, noteRepo, SAM, workspaceOf } from "../test/note-cases.ts";
+import { DELIVERY_CASES } from "../test/note-delivery-cases.ts";
 import { TITLE_CASES } from "../test/note-title-cases.ts";
 
 const CASES = "note_cases";
@@ -50,13 +51,14 @@ async function open(): Promise<OpenStores> {
   onTestFinished(stores.close);
   await databases
     .connect(CASES)
-    .query("TRUNCATE action_log, brand_context, business_event, business_event_revision");
+    .query("TRUNCATE action_log, business_event, business_event_revision");
   return stores;
 }
 
 noteCases(fake, open);
 noteCases(fake, open, CONTEXT_CASES);
 noteCases(fake, open, TITLE_CASES);
+noteCases(fake, open, DELIVERY_CASES);
 
 /** The schema stage 1 of the kernel shipped with. */
 const STAGE_ONE = CHANGES.indexOf(NOTE_TABLES);

@@ -11,7 +11,6 @@ import { planMetric, planSegment, type Plan } from "../metrics/plan.ts";
 import type { Publishing } from "../metrics/publish.ts";
 import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "../metrics/stored.ts";
 import { loadForPublish, type ModelDraft } from "../model/publish.ts";
-import type { Term } from "../terms/term.ts";
 
 type BatchDraftKind = "metric" | "segment" | "dimension";
 
@@ -205,7 +204,6 @@ export async function orderByDeps(
 interface BatchPlan {
   readonly edits: Map<string, string>;
   readonly entries: { readonly loaded: LoadedDraft; readonly plan: Plan }[];
-  readonly retires: Term[];
 }
 
 export async function planOrderedBatch(
@@ -214,17 +212,11 @@ export async function planOrderedBatch(
 ): Promise<BatchPlan> {
   const edits = new Map<string, string>(baseEdits);
   const entries: { loaded: LoadedDraft; plan: Plan }[] = [];
-  const retires = new Map<string, Term>();
 
   for (const loaded of ordered) {
     const plan = await loaded.plan({ edits });
     edits.set(plan.file, plan.text);
     entries.push({ loaded, plan });
-    for (const term of plan.retires) {
-      if (!retires.has(term.id)) {
-        retires.set(term.id, term);
-      }
-    }
   }
-  return { edits, entries, retires: [...retires.values()] };
+  return { edits, entries };
 }

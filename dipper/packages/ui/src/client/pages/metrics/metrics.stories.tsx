@@ -1,4 +1,4 @@
-// The Metrics page, drawn from Acme's made-up metrics and terms through a fake API
+// The Metrics page, drawn from Acme's made-up metrics through a fake API
 // (stories/sample.ts).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
@@ -30,7 +30,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Every metric, with the first shown in full, and the terms under them. */
+/** Every metric, with the first shown in full. */
 export const AllMetrics: Story = {};
 
 /** Opened from search at /metrics#customers.repeat_rate: no direction, no apps, an unknown icon. */
@@ -189,17 +189,12 @@ export const NoMetrics: Story = {
   },
 };
 
-/** The terms fail, and the metrics still show. */
-export const TermsFail: Story = {
-  args: { api: sampleApi({ listTerms: failing("Dipper couldn't read the terms.") }) },
-};
-
 /** Nothing has answered yet. */
 export const Loading: Story = {
-  args: { api: sampleApi({ listMetrics: never, listTerms: never }) },
+  args: { api: sampleApi({ listMetrics: never }) },
 };
 
-/** The metrics fail, with Retry, and the terms still show. */
+/** The metrics fail, with Retry. */
 export const MetricsFail: Story = {
   args: { api: sampleApi({ listMetrics: failing("Cube didn't answer within 2 minutes.") }) },
 };

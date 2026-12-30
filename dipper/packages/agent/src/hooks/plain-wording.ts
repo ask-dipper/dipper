@@ -45,14 +45,9 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
     () => "Change how the list of cubes is grouped?",
     `Everyone sees the new sections. The cubes themselves stay the same. ${NOW}`,
   ),
-  "brand.publish": always(
-    () => "Replace what Dipper knows about the company?",
-    `Everyone’s chats read the new text, which is under Details, in place of the old one. ${NOW}`,
-    "It is saved under your name, and earlier versions are kept.",
-  ),
   "note.publish": always(
-    () => "Save this note for everyone?",
-    "It keeps your name on it. Anyone who can open what it’s about can read it, and Dipper uses it to answer them.",
+    () => "Publish this note?",
+    "It keeps your name on it. The preview says who can read it and when Dipper includes it.",
   ),
   "discovery.consent.set": (input) => {
     const fields = fieldsOf(input);

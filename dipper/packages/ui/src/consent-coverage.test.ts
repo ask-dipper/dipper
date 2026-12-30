@@ -3,13 +3,11 @@
 import { commandsOn } from "@dipper/core";
 import { expect, test } from "bun:test";
 
-/** The kinds of thing the page says a writing app can change or start: apps, hubs, events, terms, the brand context, loads, alerts, long-running tasks, scripts, and notes. */
+/** The kinds of thing the page says a writing app can change or start: apps, hubs, events, loads, alerts, long-running tasks, scripts, and notes. */
 const DESCRIBED = new Set([
   "app",
   "hub",
   "event",
-  "term",
-  "brand",
   "load",
   // Only alerts on this profile (core's routines/calls.ts).
   "routine",

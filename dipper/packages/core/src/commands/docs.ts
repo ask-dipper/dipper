@@ -53,7 +53,7 @@ function matches(query: string, pages: GuidePage[], available: readonly Command[
     page,
   }));
   const found = searchDocs(articles, query).slice(0, MAX_HITS);
-  // Break ties in favor of this task: “publish” can apply to apps, terms, or drafts.
+  // Break ties in favor of this task: “publish” can apply to apps, notes, or drafts.
   const related = new Set(found[0]?.page.commands);
   catalog.sort((a, b) => Number(related.has(b.title)) - Number(related.has(a.title)));
   return {

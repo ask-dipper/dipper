@@ -69,7 +69,7 @@ const { dipperTitle: _dipperTitle, ...skillFields } = FrontMatter.properties;
 
 /**
  * An automatic skill's front matter. Dipper gives it to the agent without anyone asking, so it is a
- * document like a term or a note: it says its type and title, and takes no key Dipper doesn't
+ * document like a note: it says its type and title, and takes no key Dipper doesn't
  * know. The Agent Skills standard's own fields stay allowed.
  */
 const Instruction = Type.Object(

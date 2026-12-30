@@ -1,4 +1,4 @@
-<!-- A made-up client's brand context (concept/business-context.md#brand-context). -->
+<!-- An older company description, imported once as a note about Acme. -->
 
 Acme sells direct-to-consumer outdoor apparel, home goods, and curated gifts online and through
 its Brooklyn Flagship and SoHo Pop-Up retail stores, fulfilled primarily from its East Coast

@@ -26,9 +26,19 @@ const OLD_WAYS = [
     now: "Use context.search to find matches, then context.get to open each one.",
   },
   {
+    uses: "brand.get",
+    named: /(?<![\w.-])brand\.get(?![\w-])/u,
+    now: "brand.get is gone. The company description is a note. Find it with context.search, then open it with context.get.",
+  },
+  {
+    uses: "brand.history",
+    named: /(?<![\w.-])brand\.history(?![\w-])/u,
+    now: "brand.history is gone. The company description is a note, so read its versions with note.history.",
+  },
+  {
     uses: "brand.publish",
     named: /(?<![\w.-])brand\.publish(?![\w-])/u,
-    now: "brand.publish needs a title.",
+    now: "brand.publish is gone. The company description is a note that is always included. An admin changes it with note.revise, then note.publish.",
   },
   {
     uses: "memory.learn",
@@ -51,9 +61,14 @@ const OLD_WAYS = [
     now: "note.revise needs a title.",
   },
   {
+    uses: "term.*",
+    named: /(?<![\w.-])term\.(?:publish|preview|list|remove)(?![\w-])/u,
+    now: "Definitions are notes. Search context.search, then use note.create or note.revise and note.publish. A metric is authoritative for calculations.",
+  },
+  {
     uses: "terms.yml",
     named: /(?<![\w.-])terms\.yml(?![\w-])/u,
-    now: "Each term has a Markdown file of its own in terms/. Change one with term.publish.",
+    now: "The database update imports definitions as ordinary notes. Use context.search and context.get to read them and note.revise and note.publish to change them.",
   },
   {
     uses: "activation: automatic",

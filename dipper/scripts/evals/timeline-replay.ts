@@ -4,16 +4,17 @@
 import { createHash } from "node:crypto";
 import type { Agent, CommandRun } from "@dipper/agent";
 import { registeredChatSteps, scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
-import { commands, isRecord, type Decider, type LedgerTotals } from "@dipper/core";
+import { canonical, commands, isRecord, type Decider, type LedgerTotals } from "@dipper/core";
 import { gradeAnswer } from "./grading.ts";
 import type { Grade } from "./rubric.ts";
 import { settled, TIMEOUT_MS } from "./run.ts";
-import type { Action, Calls, Expected, Prepared, Step } from "./timeline.ts";
-import { Documents, type Passage } from "./timeline-documents.ts";
+import type { Action, Calls, Effort, Expected, Prepared, Step } from "./timeline.ts";
+import { Documents, measuresOf, type Passage } from "./timeline-documents.ts";
 import { openWorld, type World } from "./timeline-world.ts";
 
 type Outcome = "pass" | "fail";
 type Doing = Extract<Step, { do: unknown }>;
+type Tracking = Extract<Step, { track: unknown }>;
 type Asking = Extract<Step, { ask: string }>;
 
 export interface StepReport {
@@ -31,6 +32,10 @@ export interface StepReport {
     readonly refrained: Outcome;
     /** Nothing restricted, private or still to come was returned or said. */
     readonly hidden: Outcome;
+    /** It ran the commands it needed, and queried the right metrics or none. */
+    readonly chose?: Outcome;
+    /** It ran no more commands than it may, and none twice with the same input. */
+    readonly stopped?: Outcome;
   };
   readonly missing?: readonly string[];
   readonly calls?: readonly {
@@ -83,6 +88,7 @@ interface Playing extends PlayOptions {
 interface Read {
   readonly calls: readonly {
     readonly command: string;
+    readonly input: unknown;
     readonly ok: boolean;
     readonly result: unknown;
   }[];
@@ -114,7 +120,23 @@ function numbered(value: unknown, n: number): unknown {
     : value;
 }
 
-async function act({ plan, world, documents }: Playing, email: string, action: Action, n: number) {
+const COMMANDS = new Set(commands.map(({ name }) => name));
+
+/**
+ * The action as this Dipper takes it. Business terms are notes now, so a timeline written before
+ * writes each as one. The recall baselines replay on a Dipper that still has term.publish, which
+ * takes the action as it is.
+ */
+export function currentAction(action: Action, known: ReadonlySet<string> = COMMANDS): Action {
+  if (action.command !== "term.publish" || known.has(action.command)) {
+    return action;
+  }
+  const { id: _id, description: text, ...words } = action.input;
+  return { ...action, command: "note.create", publish: true, input: { ...words, text } };
+}
+
+async function act({ plan, world, documents }: Playing, email: string, given: Action, n: number) {
+  const action = currentAction(given);
   const omitted = plan.method.omit?.[action.command] ?? [];
   const input = Object.fromEntries(
     Object.entries(action.input)
@@ -142,6 +164,14 @@ async function doing(playing: Playing, step: Doing): Promise<StepReport> {
     }
   }
   return { id: step.id, saved };
+}
+
+function tracking({ world, documents }: Playing, { id, track }: Tracking): StepReport {
+  world.track(track);
+  for (const metric of track) {
+    documents.measure(metric);
+  }
+  return { id, saved: track.map(({ save }) => labelOf(documents.current(save))) };
 }
 
 /** What the scripted model has read since this many commands had run. */
@@ -262,8 +292,8 @@ async function asking(playing: Playing, step: Asking): Promise<Read> {
     ...(await graded(playing, step, answer)),
   });
   return {
-    calls: own.map(({ command, envelope }) => ({
-      command,
+    calls: own.map(({ command, input, envelope }) => ({
+      ...{ command, input },
       ok: envelope.ok,
       result: envelope.ok ? envelope.result : envelope.error,
     })),
@@ -285,7 +315,7 @@ async function calling({ world, documents }: Playing, email: string, calls: Call
     if (save !== undefined) {
       documents.save(save, result);
     }
-    read.push({ command, ok: true, result });
+    read.push({ command, input, ok: true, result });
   }
   const answer = JSON.stringify(read.map(({ result }) => result));
   return { calls: read, answer, refrained: world.changes() === before, by: "lookup" };
@@ -319,6 +349,23 @@ function usedWell({ answer, by }: Read, expect: Expected): boolean {
   );
 }
 
+function effortOf(calls: Read["calls"], effort: Effort | undefined) {
+  if (effort === undefined) {
+    return {};
+  }
+  const ran = new Set(calls.map(({ command }) => command));
+  const asked = new Set(calls.flatMap(({ input }) => measuresOf(input)));
+  const chose =
+    effort.needs.every((command) => ran.has(command)) &&
+    canonical([...asked].toSorted()) === canonical(effort.measures.toSorted());
+  // Case never changes what a search finds, so it doesn't make a call a new one.
+  const different = new Set(
+    calls.map(({ command, input }) => `${command} ${canonical(input).toLowerCase()}`),
+  );
+  const stopped = calls.length <= effort.most && different.size === calls.length;
+  return { chose: outcome(chose), stopped: outcome(stopped) };
+}
+
 function judged(documents: Documents, id: string, expect: Expected, read: Read): StepReport {
   const calls = callsOf(documents, read);
   const seen = new Set(calls.flatMap((call) => call.read));
@@ -335,13 +382,14 @@ function judged(documents: Documents, id: string, expect: Expected, read: Read):
       used: outcome(usedWell(read, expect)),
       refrained: outcome(read.refrained),
       hidden: outcome(!expect.hidden.some((words) => everything.includes(words))),
+      ...effortOf(read.calls, expect.effort),
     },
     ...(missing.length === 0 ? {} : { missing }),
     calls,
   };
 }
 
-type Lookup = Exclude<Step, Doing | Asking>;
+type Lookup = Exclude<Step, Doing | Tracking | Asking>;
 
 async function looking(playing: Playing, step: Lookup): Promise<StepReport> {
   const { inspections, decisions = {} } = playing.plan.method;
@@ -358,6 +406,9 @@ async function looking(playing: Playing, step: Lookup): Promise<StepReport> {
 async function taken(playing: Playing, step: Step): Promise<StepReport> {
   if ("do" in step) {
     return doing(playing, step);
+  }
+  if ("track" in step) {
+    return tracking(playing, step);
   }
   if ("ask" in step) {
     return judged(playing.documents, step.id, step.expect, await asking(playing, step));

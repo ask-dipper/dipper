@@ -30,11 +30,11 @@ async function recording() {
 it("records ordinary reads as usage without starting work", async () => {
   const { context, store, usage } = await recording();
   const added = spyOn(context.work, "add");
-  await runCommand("brand.get", {}, context);
+  await runCommand("event.list", {}, context);
   await runCommand("app.get", { app: "sales" }, context);
   await usage.settled();
   expect(store.events()).toMatchObject([
-    { command: "brand.get", ok: true },
+    { command: "event.list", ok: true },
     { command: "app.get", ok: true },
   ]);
   expect(added).not.toHaveBeenCalled();
@@ -55,7 +55,7 @@ it("one user request with retries differs from a schedule under the same princip
     workId: "r_2",
   });
   for (const activity of [human, human, schedule]) {
-    await runCommand("brand.get", {}, { ...context, activity });
+    await runCommand("event.list", {}, { ...context, activity });
   }
   await usage.settled();
   const events = store.events();
@@ -72,9 +72,9 @@ it("one user request with retries differs from a schedule under the same princip
 
 it("links child attempts to the immediate parent without mutating reusable context", async () => {
   const { context, store, usage } = await recording();
-  const outer = { command: "brand.get", input: {}, context };
-  await recorded(outer, async (child: Context) => runCommand("brand.get", {}, child));
-  await runCommand("brand.get", {}, context);
+  const outer = { command: "event.list", input: {}, context };
+  await recorded(outer, async (child: Context) => runCommand("event.list", {}, child));
+  await runCommand("event.list", {}, context);
   await usage.settled();
   const [child, parent, next] = store.events().map((e) => e.activity);
   expect(parent?.attemptId).toBeString();
@@ -101,8 +101,8 @@ it("does not infer intent from surfaces, store input, or count rendering and pol
     { app: "sensitive-guess", trigger: "human", rootId: "fake-id" },
     context,
   );
-  await runCommand("brand.get", {}, { ...context, surface: { name: "chat" } });
-  await runCommand("brand.get", {}, { ...context, surface: { name: "web", via: "token" } });
+  await runCommand("event.list", {}, { ...context, surface: { name: "chat" } });
+  await runCommand("event.list", {}, { ...context, surface: { name: "web", via: "token" } });
   await usage.settled();
   const events = store.events();
   expect(events).toHaveLength(3);
@@ -219,7 +219,7 @@ it("only marks work from a private chat as eligible for personal suggestions", a
     { conversation: "shared", shared: true as const },
     { conversation: "routine", routine: "team-weekly" },
   ]) {
-    await runCommand("brand.get", {}, { ...chat, origin, activity });
+    await runCommand("event.list", {}, { ...chat, origin, activity });
   }
   await usage.settled();
   const [own, team, routine] = store.events();
@@ -363,7 +363,7 @@ it("personal usage cannot follow a reassigned email address", async () => {
 
 it("correlations leave with named usage, not in a second permanent log", async () => {
   const { context, store, usage } = await recording();
-  await runCommand("brand.get", {}, context);
+  await runCommand("event.list", {}, context);
   await usage.settled();
   expect(store.events()[0]?.activity?.attemptId).toBeString();
   await store.rollUp("2027-02-17");

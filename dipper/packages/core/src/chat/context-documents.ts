@@ -5,15 +5,9 @@ import { Event } from "../events/event.ts";
 import { NoteView } from "../notes/schema.ts";
 import { SubjectKind } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
+import { DeliveryFields } from "../schema/document.ts";
 
-export const ContextKind = Type.Enum([
-  "note",
-  "event",
-  "brand",
-  "term",
-  "instruction",
-  "preference",
-]);
+export const ContextKind = Type.Enum(["note", "event", "instruction", "preference"]);
 export type ContextKind = Static<typeof ContextKind>;
 export const Activation = Type.Enum(["always", "automatic", "on_demand"]);
 const text = Type.String();
@@ -31,6 +25,8 @@ export const ContextItem = Type.Object(
     subjects: Type.Array(subject),
     source: text,
     activation: Activation,
+    audience: DeliveryFields.audience,
+    alwaysFor: DeliveryFields.alwaysFor,
     author: optional,
     at: optional,
     from: optional,
@@ -71,6 +67,20 @@ const paging = {
 };
 export const ContextPage = Type.Object({ items: Type.Array(ContextItem), ...paging }, strict);
 export type ContextPage = Static<typeof ContextPage>;
+
+export const ContextAlways = Type.Object(
+  {
+    items: Type.Array(ContextItem),
+    markdown: Type.Optional(Type.String()),
+    estimatedTokens: Type.Integer({
+      minimum: 0,
+      description: "Approximate tokens per conversation, based on the visible text.",
+    }),
+    unavailable: paging.unavailable,
+  },
+  strict,
+);
+export type ContextAlways = Static<typeof ContextAlways>;
 
 export const ContextChange = Type.Object(
   {
@@ -115,6 +125,9 @@ function partsOf(document: ContextDocument): Readonly<Record<string, string>> {
     to: to ?? "",
     topics: topics.join(", "),
     aliases: aliases.join(", "),
+    activation: document.activation,
+    audience: document.audience ? JSON.stringify(document.audience) : "",
+    alwaysFor: document.alwaysFor ? JSON.stringify(document.alwaysFor) : "",
     subjects: subjects.map((item) => `${item.kind} ${item.name ?? item.id}`).join(", "),
     description: description ?? "",
     summary: document.summary ?? "",

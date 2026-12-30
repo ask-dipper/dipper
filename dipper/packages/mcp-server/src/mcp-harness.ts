@@ -4,7 +4,14 @@ import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { memoryStores, type Config, type Context, type ContextOptions } from "@dipper/core";
+import {
+  contextFor,
+  memoryStores,
+  runCommand,
+  type Config,
+  type Context,
+  type ContextOptions,
+} from "@dipper/core";
 import { mcpHandler } from "./handler.ts";
 
 /** Stands in for the view's HTML, which the UI package builds. */
@@ -25,6 +32,28 @@ export function closeServers(): void {
 /** A new folder for an endpoint's drafts. */
 export async function dataDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), "dipper-mcp-data-"));
+}
+
+/** Has an admin publish an event with this text that every conversation includes. */
+export async function pinEvent(
+  config: Config,
+  stores: ContextOptions["stores"],
+  text: string,
+): Promise<void> {
+  const maya = await contextFor(
+    config,
+    "maya@acme.com",
+    { name: "web", via: "session" },
+    { stores },
+  );
+  const event = {
+    ...{ id: "tents", type: "launch", title: "Tents", text, activation: "always" },
+    dates: { start: "2026-11-10" },
+  };
+  const reply = await runCommand("event.publish", event, maya);
+  if (!reply.ok) {
+    throw new Error(reply.error.message);
+  }
 }
 
 /**

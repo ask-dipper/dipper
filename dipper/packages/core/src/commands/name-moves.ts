@@ -9,6 +9,7 @@ import { CommandError } from "../errors.ts";
 import { groupFiles, type GroupFile } from "../access/group-files.ts";
 import { namesGroup, removeGroupIn, renameGroupIn } from "../access/group-names.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
+import { checkDocumentNames } from "./document-names.ts";
 import { finishMove, readyMove } from "./access-names.ts";
 import { moveOp, type AccessOp, type Move } from "./access-change.ts";
 
@@ -93,6 +94,7 @@ export async function moveName(context: Context, move: Move): Promise<Moved> {
         return text === undefined || text === each.text ? [] : [{ file: each.file, text }];
       });
       parsed(access);
+      await checkDocumentNames(context, new Set(to === undefined ? [] : [to]), name);
       await readyMove(context, move);
       return {
         text: access,

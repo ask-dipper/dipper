@@ -6,9 +6,17 @@
 // add, rename, or retype a table, column, or index, add a change at the end.
 
 import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.ts";
-import { BRAND_DOCUMENTS, BRAND_TABLES, copyOldBrandContext } from "../brand-context.ts";
+import {
+  BRAND_DOCUMENTS,
+  BRAND_TABLES,
+  copyOldBrandContext,
+  moveBrandToNote,
+  type NoteHome,
+} from "../brand-context.ts";
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
+import type { LegacyTerm } from "../terms/history.ts";
+import { TERM_NOTES } from "./term-notes.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
 import {
   DELIVERED_SUGGESTIONS,
@@ -20,6 +28,7 @@ import { copyOldEvents, EVENT_DOCUMENTS, EVENT_TABLES, SINGLE_EVENT_HOME } from 
 import { MEMORY_DOCUMENTS, MEMORY_TABLES } from "../memory/sql.ts";
 import {
   NOTE_BRIEF,
+  NOTE_ERASURE_AUDIENCES,
   NOTE_ERASURES,
   NOTE_OPERATIONS,
   NOTE_SUPERSESSIONS,
@@ -34,8 +43,12 @@ export interface Moved {
   readonly aiKeys: () => Promise<readonly SealedRow[]>;
   /** The text of the client repo's context.md, where an earlier Dipper kept the brand context. */
   readonly brandContext: () => Promise<string | undefined>;
+  /** Who the workspace and its people are, for the notes the brand context and terms become. */
+  readonly noteHome: () => Promise<NoteHome>;
   /** The events in the client repo's events.yaml, where an earlier Dipper kept them. */
   readonly events: () => Promise<readonly Event[] | undefined>;
+  /** The terms in the client repo, where an earlier Dipper kept them, each with its versions. */
+  readonly terms: () => Promise<readonly LegacyTerm[]>;
 }
 
 type Step = string | ((tx: Queries, moved: Moved) => Promise<void>);
@@ -785,4 +798,10 @@ export const CHANGES: readonly (readonly Step[])[] = [
       PRIMARY KEY (person, function)
     )`,
   ],
+  // The brand context becomes a note that every conversation starts with, and has no other copy.
+  [async (tx, { noteHome }) => moveBrandToNote(tx, noteHome), "DROP TABLE brand_context"],
+  // Who an erased note was for, since erasing it clears the header that said so.
+  NOTE_ERASURE_AUDIENCES,
+  // Each term in the client repo becomes a note. Its file stays, and nothing reads it again.
+  TERM_NOTES,
 ];

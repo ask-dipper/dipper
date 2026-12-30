@@ -30,7 +30,7 @@ export async function replacementsFor(
       replaced.map(async ({ id, superseded: { by, email, at } }) => {
         const replacement = known.get(by.id);
         const version = replacement?.revisions.find((each) => each.id === by.revision);
-        if (replacement && version && (await desk.canOpen(replacement))) {
+        if (replacement && version && (await desk.canOpen(replacement, by.revision))) {
           const { title } = titleOf(version.body, desk.mask);
           marks.set(id, { ...by, title, markedBy: email, markedAt: at });
         }

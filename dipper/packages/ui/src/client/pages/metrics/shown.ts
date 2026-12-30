@@ -24,7 +24,7 @@ export function isUnlistedMetric(metrics: readonly Metric[], name: string | unde
   );
 }
 
-/** Anything the page's search box looks through: a metric or a term. */
+/** Anything the page's search box looks through: a metric or a draft of one. */
 interface Searchable {
   readonly title: string;
   readonly aliases?: readonly string[] | undefined;

@@ -34,7 +34,7 @@ access: { groups: [marketing, finance] }
 - **Size:** the body stays under about 2,000 words, and a client has at most 50 skills, built-in ones included, since a line about each goes into each conversation.
 - **`inputs`** (optional) lists what the skill needs to know before it runs, up to five, each with a `name` and the `prompt` the person sees. Each is required unless it says `required: false`. See [inputs](#inputs).
 - **`output`** (optional) lists the columns of the table the skill closes with. See [output](#output).
-- **No numbers Dipper can calculate**, the same rule as the [brand context](business-context.md#brand-context): a skill names metrics and steps, never values that go stale. Validation warns about percentages and amounts.
+- **No numbers Dipper can calculate**, as for a [note about the company](business-context.md#who-reads-a-document): a skill names metrics and steps, never values that go stale. Validation warns about percentages and amounts.
 
 ## Inputs
 
@@ -86,7 +86,7 @@ Anyone can write a personal skill in chat. Admins and developers manage publishe
 
 - **In Pi Durable,** a prompt section lists the skills the person can run: built-in skills by name on one line, and client skills by name with the first sentence of their description (so that sentence says what the skill does). The lines are for choosing a skill, not instructions. The agent loads the inputs and steps with `skill.get` when one fits the question, so a long skill costs nothing until it's used.
 - **In the chat,** typing `/` opens a menu of skills, and picking one runs it. When a typed slash command names a skill Dipper can't run, it loads no steps and tells the agent to say it didn't run rather than guess why. In the chat panel the menu also lists `/new` ([chat](chat.md#starters)). [Search](interface.md#search) lists skills as actions that start a new conversation.
-- **In Claude and ChatGPT,** skills available on the connection are also MCP prompts, so hosts that show prompts list them as commands. `skill.get` is reachable through `run_read_command` for hosts that don't ([external MCP](external-mcp.md)). Set up Dipper needs a connection that permits changes. Set up Dipper only covers the brand context there; use Dipper chat to draft events or terms. If the person asks for an unavailable built-in by name, `skill.get` tells them where to continue.
+- **In Claude and ChatGPT,** skills available on the connection are also MCP prompts, so hosts that show prompts list them as commands. `skill.get` is reachable through `run_read_command` for hosts that don't ([external MCP](external-mcp.md)). Set up Dipper needs a connection that permits changes. Set up Dipper can draft a description there; use Dipper chat to save it as a note or draft events. If the person asks for an unavailable built-in by name, `skill.get` tells them where to continue.
 
 ## Trust
 
@@ -103,7 +103,7 @@ Dipper ships built-in skills for common onboarding, investigation, and building 
 | `verify-a-number` | Everyone | Reconciles conflicting figures or checks a dashboard value. |
 | `automate-a-workflow` | Everyone | Sets up a scheduled check (alert), recurring report, one-off follow-up, or no-AI scheduled task. |
 | `create-a-skill` | Everyone (developer profile on MCP) | Turns a repeatable workflow or edit guideline into a personal, workspace, or automatic scoped skill. |
-| `set-up-dipper` | Admins | Interviews the admin about the brand and drafts the brand context. Drafting key events and terms in the same interview also needs the editor role. |
+| `set-up-dipper` | Admins | Interviews the admin about the brand and drafts an always-included note about the company. It also drafts notes for the words the brand uses. Drafting key events in the same interview needs the editor role. |
 | `build-a-dashboard` | Editors | Designs, drafts, and verifies a dashboard, report, or chart app, including filter and segment wiring. |
 | `build-a-driver-tree` | Editors | Decomposes a metric into a driver tree, chooses relations, and verifies contributions. |
 | `build-a-spreadsheet` | Editors | Builds or restructures a spreadsheet, links live data, and verifies formulas. |

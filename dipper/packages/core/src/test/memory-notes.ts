@@ -1,6 +1,7 @@
 // Notes held in memory, for unit tests. It is here and not beside the Postgres store so that no
 // running Dipper can ever keep notes this way.
 import { readBody, writeBody } from "../notes/document.ts";
+import { audienceOf } from "../notes/history.ts";
 import type { NoteFilter, NoteRecord, NoteStore, NoteSave } from "../notes/store.ts";
 import { inWindow, type DocumentWindow } from "../schema/document.ts";
 
@@ -98,10 +99,11 @@ function eraseNote(
     return;
   }
   const at = timeOf(before, clock);
+  const audience = audienceOf(before);
   notes.set(id, {
     ...before,
     version: before.version + 1,
-    erased: { ...by, at },
+    erased: { ...by, at, ...(audience && { audience }) },
     revisions: before.revisions.map(({ evidence: _dropped, ...revision }) => ({
       ...revision,
       body: { text: "" },

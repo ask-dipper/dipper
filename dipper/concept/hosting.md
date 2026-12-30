@@ -77,7 +77,6 @@ acme-dipper/     one repo per client
   transform/     dbt project: marts over Dipper Connectors staging
   cube.js        Cube's configuration: the warehouse it attaches and how it reads groups
   model/         Cube: cubes/, dimensions.yml
-  terms/         one Markdown file per business term with no data yet
   apps/<id>/     app.yaml, *.md
   hubs/          <id>.yaml
   themes/        <name>.yaml, fonts/, logos/

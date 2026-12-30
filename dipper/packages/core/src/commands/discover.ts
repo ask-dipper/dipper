@@ -12,17 +12,7 @@ import { CommandError } from "../errors.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { Definition, definitionsOf } from "../cube/definitions.ts";
 import { readModelReach } from "../model/view-reach.ts";
-import { Term } from "../terms/term.ts";
-import { namedTerm, readTerms } from "../terms/file.ts";
 import { keysOf, namedIn } from "../model/match-names.ts";
-
-const FoundTerm = Type.Object({
-  ...Term.properties,
-  exact: Type.Optional(
-    Type.Literal(true, { description: "The text names it by its title or an alias." }),
-  ),
-});
-type FoundTerm = Static<typeof FoundTerm>;
 
 const FoundHub = Type.Object({
   id: HubId,
@@ -44,7 +34,7 @@ export const discover = defineCommand({
   summary: "Finds metrics, dimensions, and apps by the words people use.",
   example: { text: "net revenue" },
   description:
-    "Searches Cube metrics, dimensions, and segments, the brand's terms, and the apps, hubs, and skills the person can open. Scores one point per whole word in name, title, description, aliases, or an app's component titles (singular matches plural), and less for a title spelled close to a word nothing has. Exact title or alias matches come first, then highest scores. Empty text lists everything but skills. Words naming more than one entry appear under ambiguous, and match reports exact, partial, close, or none for non-empty searches.",
+    "Searches Cube metrics, dimensions, and segments, and the apps, hubs, and skills the person can open. Scores one point per whole word in name, title, description, aliases, or an app's component titles (singular matches plural), and less for a title spelled close to a word nothing has. Exact title or alias matches come first, then highest scores. Empty text lists everything but skills. Words naming more than one entry appear under ambiguous, and match reports exact, partial, close, or none for non-empty searches.",
   input: Type.Object(
     {
       text: Type.Optional(
@@ -75,9 +65,6 @@ export const discover = defineCommand({
     definitions: Type.Array(Definition, {
       description: "The metrics, dimensions, and segments that match.",
     }),
-    terms: Type.Array(FoundTerm, {
-      description: "The terms that match: words the brand uses that have no data yet.",
-    }),
     apps: Type.Array(
       Type.Object({
         ...FoundApp.properties,
@@ -96,14 +83,14 @@ export const discover = defineCommand({
         words: Type.String({ description: "The words in the text, such as sales." }),
         names: Type.Array(Type.String(), {
           description:
-            "The metrics, dimensions, and terms they could mean, each listed in definitions (metrics and dimensions) or terms, with its meaning.",
+            "The metrics, dimensions, and segments they could mean, each listed in definitions with its meaning.",
         }),
       }),
-      { description: "Words in the text that name more than one metric, dimension, or term." },
+      { description: "Words in the text that name more than one metric, dimension, or segment." },
     ),
   }),
   guidance:
-    "Call it first when a question names a metric, a dimension, an app, or a business topic in the person's own words. It gives member names, the dates each matching metric can use, and the ids of apps, hubs, and skills. Search written context separately with context.search. Use a date from the metric's cube and respect splitsOnly. For an untracked term, say it isn't tracked yet rather than answering from a similar metric. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. When match is close, say which name you took the words to mean. To list every metric or read one's whole definition, use metric.list instead.",
+    "Call it first when a question names a metric, a dimension, an app, or a business topic in the person's own words. It gives member names, the dates each matching metric can use, and the ids of apps, hubs, and skills. Use a date from the metric's cube and respect splitsOnly. A metric's own definition decides how a number is calculated. When no metric fits, search notes for the word and its other names with context.search. Give the note's meaning and say you couldn't find a matching metric. Don't substitute a similar number or assume nobody tracks it. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. When match is close, say which name you took the words to mean. To list every metric or read one's whole definition, use metric.list instead.",
   effects: "read",
   mcp: "analyst",
   role: "viewer",
@@ -111,27 +98,21 @@ export const discover = defineCommand({
     const search = searchQuery(text, query);
     // One-letter words, such as the s in what's, appear in almost every entry.
     const words = [...new Set(keysOf(search))].filter((word) => word.length > 1);
-    const [meta, apps, hubs, skills, terms, reach] = await Promise.all([
+    const [meta, apps, hubs, skills, reach] = await Promise.all([
       visibleMeta(context),
       visibleApps(context),
       visibleHubs(context),
       skillsFor(context),
-      readTerms(context.repoDir),
       readModelReach(context.repoDir),
     ]);
     const definitions = definitionsOf(meta, { includeUnlisted: include_unlisted === true, reach });
-    // A term's id has no dot, so it never shares a name with a member.
-    const { exact, ambiguous } = namedIn(search, [...definitions, ...terms.map(namedTerm)]);
+    const { exact, ambiguous } = namedIn(search, definitions);
     const catalogs = {
       definitions: {
         entries: definitions.map((d): Definition =>
           exact.has(d.name) ? { ...d, exact: true } : d,
         ),
         nameOf: ({ name }: Definition) => name,
-      },
-      terms: {
-        entries: terms.map((t): FoundTerm => (exact.has(t.id) ? { ...t, exact: true } : t)),
-        nameOf: ({ id }: FoundTerm) => id,
       },
       apps: { entries: apps.map(searchedApp), nameOf: ({ id }: SearchedApp) => id },
       hubs: { entries: hubs.map(searchedHub), nameOf: ({ id }: Static<typeof FoundHub>) => id },
@@ -142,14 +123,12 @@ export const discover = defineCommand({
     };
     const { find, matches, onlyNear } = finder(search, words, [
       ...textsOf(catalogs.definitions),
-      ...textsOf(catalogs.terms),
       ...textsOf(catalogs.apps),
       ...textsOf(catalogs.hubs),
       ...textsOf(catalogs.skills),
     ]);
     const found = {
       definitions: find(catalogs.definitions),
-      terms: find(catalogs.terms),
       apps: find(catalogs.apps).map((app) => foundApp(app, matches)),
       hubs: find(catalogs.hubs),
       skills: find(catalogs.skills).map(({ name, does }) => ({ name, description: does })),

@@ -1,18 +1,18 @@
-// Which metrics, dimensions, and terms a question names by title or alias, and which of its words
+// Which metrics, dimensions, and segments a question names by title or alias, and which of its words
 // name more than one, so the agent asks instead of guessing (concept/metrics.md#what-uses-them).
 
 import pluralize from "pluralize";
 
-/** A metric, dimension, or term, with the names a question can call it by. */
+/** A metric, dimension, or segment, with the names a question can call it by. */
 export interface Named {
-  /** A member's name, such as orders.net_revenue, or a term's id. */
+  /** Its name in queries, such as orders.net_revenue. */
   readonly name: string;
-  readonly kind: "measure" | "dimension" | "segment" | "term";
+  readonly kind: "measure" | "dimension" | "segment";
   readonly title: string;
   readonly aliases?: readonly string[] | undefined;
 }
 
-/** Words in a question that name more than one metric, dimension, or term. */
+/** Words in a question that name more than one metric, dimension, or segment. */
 export interface Ambiguous {
   readonly words: string;
   readonly names: string[];
@@ -102,7 +102,7 @@ export function phraseOf(text: string): string {
   return keysOf(text).join(" ");
 }
 
-/** The names a member or term goes by, with its title first. */
+/** The names a member goes by, with its title first. */
 export function namesOf({ title, aliases = [] }: Pick<Named, "title" | "aliases">): string[] {
   return [title, ...aliases];
 }
@@ -188,7 +188,7 @@ function ambiguities(words: readonly string[], matches: readonly Match[]): Ambig
 }
 
 /**
- * What an entry means. A measure or a term means itself. A dimension means the same thing in
+ * What an entry means. A measure or a segment means itself. A dimension means the same thing in
  * every cube that has it (concept/metrics.md#dimensions), so orders.channel and visits.channel
  * are one.
  */
@@ -198,7 +198,7 @@ function meaningOf({ name, kind }: Named): string {
     : `${kind} ${name}`;
 }
 
-/** Words of a text that name a metric, dimension, or term, by where they are in the text. */
+/** Words of a text that name a metric, dimension, or segment, by where they are in the text. */
 interface NameSpan {
   /** The first character's place in the text, and the place after the last. */
   readonly from: number;

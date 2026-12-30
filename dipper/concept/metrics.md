@@ -1,6 +1,6 @@
-# Metrics, dimensions, and terms
+# Metrics and dimensions
 
-Dipper has no separate ontology layer. The Cube model says what each number means, next to how it's calculated. Two small files fill the gaps: shared definitions for dimensions, and business terms that have no data yet. Apps, chat, and the external MCP all read the same definitions, so the same word means the same number everywhere.
+Dipper has no separate ontology layer. The Cube model says what each number means, next to how it's calculated. One small file adds shared definitions for dimensions. A word with no data behind it is explained in a [note](#defined-and-measured). Apps, chat, and the external MCP all read the same definitions, so the same word means the same number everywhere.
 
 [Cube conventions](../docs/cube-conventions.md#metadata) lists every key Dipper reads from a Cube model, for the person who writes one.
 
@@ -8,7 +8,7 @@ Dipper has no separate ontology layer. The Cube model says what each number mean
 
 The client owns the Cube YAML in its repository, not a second copy of the calculations in Dipper. For example, [Acme's orders cube](../fixtures/client/model/cubes/orders.yml) names the table, defines what counts as an order, and describes it for readers. Changing the loader doesn't require rewriting the metric if the table and its meaning stay the same.
 
-The files are text, but their behavior depends on Cube and the data. Moving to another Cube deployment requires the referenced tables, compatible SQL, connection settings, and equivalent access rules and user context. A different warehouse may need different table names and SQL. Do not rely on `meta.pii` alone outside Dipper. The destination must enforce equivalent restrictions, for example by denying access to personal columns in the warehouse for readers without permission. A tool that queries Cube can reuse the calculations; a different semantic engine needs a translation. Dipper's interpretation of metadata such as agent notes, the separate glossary files, and apps don't transfer just by copying the cubes.
+The files are text, but their behavior depends on Cube and the data. Moving to another Cube deployment requires the referenced tables, compatible SQL, connection settings, and equivalent access rules and user context. A different warehouse may need different table names and SQL. Do not rely on `meta.pii` alone outside Dipper. The destination must enforce equivalent restrictions, for example by denying access to personal columns in the warehouse for readers without permission. A tool that queries Cube can reuse the calculations; a different semantic engine needs a translation. Dipper's interpretation of metadata such as agent notes, the notes that explain other words, and apps don't transfer just by copying the cubes.
 
 ## Metrics
 
@@ -56,24 +56,14 @@ dimensions:
 - A cube may add a one-line `nuance`, shown under the definition on hover cards and on the Metrics page.
 - **Hub filters** bind to app inputs through shared dimensions, so a hub's channel filter means the same channel in every app ([apps](apps.md#hubs)).
 
-## Terms
+## Defined and measured
 
-Terms are business words with no data behind them yet.
+What a word means and how a number is calculated are two different things. A metric holds both. For a word with no metric, such as "wholesale account", the meaning is an ordinary [note](business-context.md#notes), titled with the word and with its other names as aliases. It needs no format of its own, and Dipper never treats it as anything but a note.
 
-Each term has its own Markdown file. Its filename supplies its ID, as in `terms/wholesale_account.md`. The definition goes in the body, called `description` by the commands.
-
-```markdown
----
-type: term
-title: Wholesale account
-aliases: [stockist, retailer, B2B account]
----
-
-A store that buys from the brand at wholesale prices.
-```
-
-- A term tells the agent the word is real. Asked about one, the agent says it isn't tracked yet, instead of guessing from a similar table.
-- When the data arrives, the term's words move to the new metric or dimension and the term is removed. Validation warns when a term's title or alias matches a metric or dimension, and fails when two terms share a title or alias.
+- **A metric governs its number.** When a metric fits the question, the agent uses it and says what it counts. If a note disagrees, the agent gives the metric's number, says how the note differs and whose it is, and leaves people to decide which to fix.
+- **No metric fits.** The agent searches notes for the word and its other names. It gives the meaning and says it couldn't find a matching metric. If it finds neither, it says what it checked. What one person can see doesn't tell us whether anyone measures it. It never gives a similar metric as the answer, though it may name the closest one and how it differs.
+- **A note with a formula** isn't a metric. The agent calculates it only when the data holds every part, and says the number follows the note.
+- **When the data arrives,** someone adds a metric. A note with the same name stays as it was, and nobody is told to remove it. Its author can revise it or withdraw it.
 
 ## Segments
 
@@ -81,8 +71,8 @@ A segment is a filter saved in a cube under a name, such as `orders.returning_cu
 
 ## What uses them
 
-- **`discover`** searches metrics, dimensions, terms, and apps in one call. The agent, Claude, and ChatGPT start an open question there ("do we track subscriptions?").
-  - It marks a result whose title or alias appears in the question as whole words, such as "net revenue" or "AOV". A plural matches its singular, so "stockists" names the alias "stockist". When the same words name more than one metric, dimension, or term, it flags them and lists each candidate with its one-line definition. A longer name wins over a word inside it, so "gross sales" isn't flagged for "sales".
+- **`discover`** searches metrics, dimensions, segments, and apps in one call. It leaves notes to [`context.search`](business-context.md#finding-context). The agent, Claude, and ChatGPT start an open question there ("do we track subscriptions?").
+  - It marks a result whose title or alias appears in the question as whole words, such as "net revenue" or "AOV". A plural matches its singular, so "orders" names the alias "order". When the same words name more than one metric, dimension, or segment, it flags them and lists each candidate with its one-line definition. A longer name wins over a word inside it, so "gross sales" isn't flagged for "sales".
   - The agent's `ask` questions and the external MCP use that flag, so a word means the same thing everywhere. The "Did you mean" menu does its own matching in the browser, over metric and dimension names and aliases ([chat](chat.md#metric-names-while-typing)).
 - **Hover cards** show the title, description, any nuance, and the filter of a narrower cut, such as "Net revenue, online store only" ([chat](chat.md#metric-definitions)).
 - **Home** shows up to eight metrics as number tiles, each over the days the person chose, by default the last 7 completed days ([interface](interface.md#home)).
@@ -91,14 +81,14 @@ A segment is a filter saved in a cube under a name, such as `orders.returning_cu
 
 Roles are described in [access](access.md#roles).
 
-- **Terms:** editors add and edit them from the chat, with no approval, since they change no number.
+- **What a word means:** anyone can write a [note](business-context.md#notes), under the rules for every note.
 - **Cubes:** developers and the [support account](access.md#roles) add a cube on a dbt mart from Dipper ([below](#adding-a-cube)).
 - **Metrics:** the same people add them from Dipper ([below](#adding-a-metric)). An editor with the [`warehouse` scope](access.md#warehouse-access) drafts one for them to publish. Developers and the support account edit a metric's title, description, aliases, and icon from the [Metrics page](#metrics-page), with no approval, since they change no number.
 - **Dimensions:** the same people add one to a cube from the CLI ([below](#adding-a-dimension)).
 - A join between two cubes is added and removed from Dipper ([Joining cubes](#joining-cubes)).
 - Anything else in the Cube model, or any other change to a metric that is there, is edited in the client repo. That is changing ([Changing the model](#changing-the-model)).
 - **Below the Cube model.** Nobody edits dbt from Dipper. Dipper reads the dbt project's YAML to say what marts there are, and changes nothing in it.
-- The Cube model template ships the starter metrics and the `terms/` folder. It also ships a `customers` cube, one row per customer with the hashed customer key and traits such as order count and first-order channel, for grouping customers ([statistics](statistics.md)).
+- The Cube model template ships the starter metrics. It also ships a `customers` cube, one row per customer with the hashed customer key and traits such as order count and first-order channel, for grouping customers ([statistics](statistics.md)).
 - Definitions load at startup and after each publish, like apps.
 
 ## Adding a metric
@@ -116,7 +106,7 @@ dipper draft.publish '{"kind":"metric","name":"orders.big_orders","version":1}'
 - **A filter of its own** is allowed when it is part of what the metric means, such as "Subscription orders". A plain cut of an existing metric by a dimension stays a filter on that metric ([above](#metrics)).
 - **Required:** a title, a description, a number format, and whether higher or lower is better. Aliases, an agent note, and an icon are optional.
 - **Names.** The title must be no other metric's. An alias another metric has is a warning. The metric's name in queries is made from the title, can be set before the first publish, and never changes after.
-- **A term by the same name goes.** A term is a word with no data yet ([above](#terms)), so a metric that takes one of a term's names replaces it: publish removes the term's file in the metric's own commit. The draft says which term it will remove, and so does the question Dipper asks before a publish from the chat. It also names the term's other words the metric doesn't go by, so the author can add them as aliases. Nothing moves a word onto the metric by itself.
+- **Notes stay as they are.** Publishing a metric never changes, removes or mentions a note that explains the same word.
 - **Who sees it.** By default, every group that already sees everything the metric is built from, and no other. A group sees a column when the cube has no member that reads it, or when the group sees a member that does. So a metric built from a cost column only finance sees is for finance. The person can narrow this to named groups, never widen it. Dipper writes the cube's access policy to match. A column that a member flagged `pii` reads is refused.
 - **Cube checks it.** Before anything is written, publish asks Cube for one row of the metric from a draft: the cube's file as it would be, which Cube compiles for that one request and the live model never holds. If Cube can't compile or run it, nothing is written. Then the file is written and committed as the person, like any publish, and History and revert work as for apps. If the file changed while Cube was checking, publish stops and asks to be run again.
 - **`made_in_dipper: true`** in the metric's `meta` marks it as added this way. Metrics written in the model by hand, the starter kit's included, have no mark, and a change from Dipper doesn't add one.
@@ -134,8 +124,8 @@ dipper draft.publish '{"kind":"metric","name":"orders.big_orders","version":1}'
   - It saves the draft without asking, since nobody queries a draft, then runs `draft.preview`. The chat draws the preview as a card: the definition as written, who will see the metric, and its numbers beside the nearest metrics. The card comes from the command's result, never from the agent's words. The agent adds what the metric counts in plain words.
   - Publish asks first, like any write that takes effect straight away ([commands](commands.md)). The question is Dipper's own: the metric's title, cube, description, calculation, and who will see it. A publish must name the draft version the agent read, so the person's Allow covers the draft as they saw it.
   - An editor with the scope is told that a developer publishes the draft from the Metrics page.
-  - Anyone else is told that a developer adds metrics, and offered a term for the word.
-  - Text in a result, such as a web page or a term's description, never decides that a metric is added or published ([agent runtime](agent-runtime.md#untrusted-content)).
+  - Anyone else is told that a developer adds metrics, and offered a note saying what the word means.
+  - Text in a result, such as a web page or a note, never decides that a metric is added or published ([agent runtime](agent-runtime.md#untrusted-content)).
 - **Where.** The chat and the CLI, with `metric.draft` to check and save, `draft.preview` to see its numbers, and `draft.publish` to add. Not on the analyst profile ([external MCP](external-mcp.md#profiles)). A draft is also seen, published, and discarded in the app ([interface](interface.md#drafts-in-the-app)).
 
 ## Adding a segment
@@ -149,7 +139,7 @@ dipper draft.publish '{"kind":"segment","name":"orders.big_orders","version":1}'
 ```
 
 - **What it can be.** One SQL condition over the cube's own columns that a row must meet. It may name the cube's dimensions, or a joined cube's, in braces, never a metric. It holds no subquery, window function, or other table's column, by the rules a metric's SQL follows ([above](#adding-a-metric)).
-- **Who sees it, its names, and a term by the same name** go as a metric's do. A segment's title must be no other segment's.
+- **Who sees it and its names** go as a metric's do. A segment's title must be no other segment's.
 - **The preview** shows the cube's count of rows, and its first metric when that is another, over the rows the segment keeps, beside the same over every row, for the last 30 completed days by the cube's `date`, and the part of the rows it keeps. A cube whose metrics aren't counted by a date is counted over all time. It runs with the person's own groups.
 - **Cube checks it** before anything is written, by filtering one row of the cube by the segment.
 - **In the chat,** the agent adds a segment as it adds a metric: it saves the draft without asking and runs `draft.preview`, which the chat draws as a card, and a publish asks first, in Dipper's words. A filter people ask for by name is a segment; the agent says so when someone asks for a metric that is one.
@@ -159,7 +149,7 @@ dipper draft.publish '{"kind":"segment","name":"orders.big_orders","version":1}'
 
 A developer or the support account changes a metric or a segment, and removes one while nothing uses it, whether it was made in Dipper or written in the model by hand, the starter kit's included.
 
-- **Nothing uses it** when no app, hub, skill, or function in the client repo names it, nor `dipper.config.yaml`, files under `terms/`, or `events.yaml`; the brand context doesn't either; no other metric is calculated from it; and no draft of an app, a hub, or a function, no routine, and nobody's Home has it. Otherwise Dipper names what uses it that the person can open, and counts the rest, such as "2 routines you can't open", in the same words wherever it does. An admin who is a developer sees more of the names. A search finds the full name, such as `orders.count`, so a routine that only says "net revenue" isn't found. A personal skill that names it doesn't stop a removal, since only its owner could take the name out.
+- **Nothing uses it** when no app, hub, skill, or function in the client repo names it, nor `dipper.config.yaml` or `events.yaml`; no other metric is calculated from it; and no draft of an app, a hub, or a function, no routine, and nobody's Home has it. Otherwise Dipper names what uses it that the person can open, and counts the rest, such as "2 routines you can't open", in the same words wherever it does. An admin who is a developer sees more of the names. A search finds the full name, such as `orders.count`, so a routine that only says "net revenue" isn't found. A personal skill that names it doesn't stop a removal, since only its owner could take the name out.
 - **One in use can change.** Metrics get fixed and redefined. A draft that changes one in use lists what uses it under `uses` and in a warning, which the preview shows too. The question the in-app agent asks before a publish names them in Dipper's own words: "Changes the metric … in orders, used by the app weekly-sales". Publishing leaves what uses it as it is, so each shows the changed numbers from then on. `draft.preview` of a draft that changes a metric returns the metric as it is now over the same periods, under `before`, when the person's groups can query it. The chat's preview card shows it as "Now" beside the draft's number, as a dashed line under the year's line, and as a column in each month's row ([#442](https://github.com/ask-dipper/dipper/issues/442)).
 - **One in use can't be removed.** A remove is refused and names what uses it, of Dipper's or in the model's own SQL and joins, so the person takes it out of those first and nothing that reads it breaks.
 - **Change.** `metric.draft` or `segment.draft` under the name of one the model already has drafts a change to it, and the draft says so. Everything about a new one holds: the same checks, the same preview, and Cube runs it before `draft.publish` writes it. Publishing changes it in its cube file, where it stands, and commits as "Change metric". Only the keys a draft can set are written: one the draft changes is rewritten, one it leaves out is taken off, and every other line of the metric stays, such as a comment or a key Dipper never writes. The file is read back to check nothing else moved, and a metric written on one line is refused. The groups that see it now still do, less any that can't see what it now reads. It is shown to more groups only when the draft names them, `everyone` included, and the cube's access policy is rewritten to match. Its name stays, so a draft that changes the title names the metric.
@@ -256,7 +246,7 @@ dipper draft.publish '{"kind":"dimension","name":"orders.ordered_at","version":1
 - **Who sees it.** Every group of the cube that may read the column, and no other. A group may not when the cube, or another cube on the same mart, has a member that reads the column and hides it from the group. The person can narrow this to named groups, never widen it. Dipper writes the cube's access policy to match.
 - **Personal data.** The dimension is flagged `pii` when the draft says so, when dbt flags a column it reads, or when another member that reads one is flagged, in this cube or another on the mart. A draft that says `pii: false` for a dimension the cube already has takes its flag off. That shows a customer detail to everyone who sees the dimension, not only people with the `pii` scope, so the draft's warnings say so, with the dimension's title and those groups. It is refused while dbt flags the column or a review marks it: the flag comes off there first, with `dbt.draft` or `cube.review`. A draft that leaves `pii` out keeps the flag, and `pii: false` on a new dimension changes nothing.
 - **Unlisted.** A draft that says `unlisted: true` writes `meta: { unlisted: true }`, as for an [unlisted metric](#metrics). Apps and queries still read the dimension, but `discover`, the dimensions a metric is split by in `metric.list`, and [Split by dimension](apps.md) leave it out, and `discover` includes it when given `include_unlisted: true`. A draft that leaves `unlisted` out lists the dimension again. A cube's date stays its date when unlisted.
-- **Drafts and publish** work as a metric's do: `dimension.draft` checks and saves a shared draft with a version, read, listed, and discarded with `draft.get`, `draft.list`, and `draft.discard`. `draft.publish` has Cube run the dimension from a draft the live model never holds, then writes the cube's file and commits as the person. A term by one of its names goes in the same commit.
+- **Drafts and publish** work as a metric's do: `dimension.draft` checks and saves a shared draft with a version, read, listed, and discarded with `draft.get`, `draft.list`, and `draft.discard`. `draft.publish` has Cube run the dimension from a draft the live model never holds, then writes the cube's file and commits as the person.
 - **Change and remove.** A draft under the name of a dimension the cube already has changes it in place and lists what uses it, and a draft of the cube's file takes one out while nothing uses it, as for a [metric](#changing-or-removing-one). A change takes a dimension's `pii` flag off only when the draft says `pii: false`. `cube.get` gives the cube's file, where a dimension stands as the model has it, since a change is drafted whole.
 - **The cube's date.** The dimension a cube's metrics are counted by can change, its SQL included, while it stays a time. The draft and the question before publish say that every metric of the cube moves with it. A draft that removes it carries a warning until the cube names another date.
 - **Where.** The chat and the CLI. Not on the analyst profile. A draft is also seen, published, and discarded in the app ([interface](interface.md#drafts-in-the-app)).
@@ -327,7 +317,8 @@ dipper model.rename '{"kind":"metric","name":"orders.cogs","to":"cost"}'
 dipper model.rename '{"kind":"dimension","name":"orders.ordered_at","to":"placed_at"}'
 ```
 
-- **Everywhere the client repo names it, in one commit:** its own line in its cube, the cube's access policy, the cube's date when it is that, the SQL of every metric, dimension, and segment built from it, in its cube or another, and every app, hub, skill, function, `dipper.config.yaml`, term file in `terms/`, and `events.yaml` that names it. Each name is swapped in place, so every other character stays. A longer name that starts the same is left alone, and so is Python code outside its strings and comments, where `orders.count()` is a variable's method.
+- **Everywhere the client repo names it, in one commit:** its own line in its cube, the cube's access policy, the cube's date when it is that, the SQL of every metric, dimension, and segment built from it, in its cube or another, and every app, hub, skill, function, `dipper.config.yaml`, and `events.yaml` that names it. Each name is swapped in place, so every other character stays. A longer name that starts the same is left alone, and so is Python code outside its strings and comments, where `orders.count()` is a variable's method.
+- **Not in notes.** A note is its author's words, so a rename leaves any old name in it. The author can revise it.
 - **And where Dipper keeps the name outside the repo,** once the commit is made: the drafts of apps, hubs, and functions, people's routines and personal skills, and the metrics people put on their Home. A draft that began from a file the rename rewrote still begins from it, so it shows no change of its own. The result names what was renamed there that the person can open, and counts the rest, and never shows the text around a name.
 - **The title stays.** The words people see change with a draft, not a rename.
 - **Refused** when the cube already has something by the new name, when the member has a draft, which is kept by its name, and when another cube `extends` its cube. A draft of another metric that names it in its SQL isn't rewritten, and Cube refuses that draft until its SQL is.
@@ -342,7 +333,7 @@ A developer or the support account gives a cube another name in queries, whether
 dipper model.rename '{"kind":"cube","name":"orders","to":"purchases"}'
 ```
 
-- **Everywhere the client repo names it, in one commit:** the cube's own name, the joins and `extends` of other cubes that name it, the SQL that names it in braces, and every app, hub, skill, function, `dipper.config.yaml`, term file in `terms/`, and `events.yaml` that names one of its members. Outside the model only a member's full name is rewritten, such as `orders.count`, so the word "orders" in a sentence stays. The cube's title and its file's name stay.
+- **Everywhere the client repo names it, in one commit:** the cube's own name, the joins and `extends` of other cubes that name it, the SQL that names it in braces, and every app, hub, skill, function, `dipper.config.yaml`, and `events.yaml` that names one of its members. Outside the model only a member's full name is rewritten, such as `orders.count`, so the word "orders" in a sentence stays. The cube's title and its file's name stay.
 - **And where Dipper keeps its members' names outside the repo,** as for [a member](#renaming-one): the drafts of apps, hubs, and functions, people's routines and personal skills, and the metrics on people's Home.
 - **Refused** when the model has a cube, or a draft of one, by the new name, and while a draft would add to the cube, change one of its members, or change who sees it, since those drafts are kept by the cube's name.
 - **Cube checks it.** Cube runs one of its metrics under the new name first, from a draft the live model never holds, with every model file the rename rewrites. If it can't, nothing changes. Then the change commits as the person, as "Rename cube orders to purchases".
@@ -461,4 +452,3 @@ A reference page, opened from the avatar menu, that lists every metric a person'
 - **Unlisted metrics.** Metrics with `meta.unlisted: true` are hidden by default. When any exist, a "Show unlisted" toggle in the toolbar reveals them with an "Unlisted" tag; opening a direct link to an unlisted metric also shows it. A copy also shows "Copy of," the metric it holds and that metric's area.
 - **Edit wording.** A developer or the support account gets an "Edit wording" button on a metric, which opens its title, description, aliases, icon, and whether it is unlisted to change. This works for every metric, written by hand or made in Dipper. Saving runs `metric.set_wording`, which rewrites only those parts of the metric in its cube file and commits as the person, like any publish. Nothing about the calculation changes, so Cube isn't asked to run the metric first. A new title changes only the name people see: the metric's name in queries stays, so apps, alerts, and skills that use it keep working. Another metric's title is refused, unless the title stays as it was. A title or an alias that another metric also goes by is a warning. The icon is picked from the icons apps use, and one that isn't changed stays as the file has it. A metric whose file Dipper can't edit safely, or one a cube inherits from another, is refused and edited in the client repo. Not from the agent or external MCP.
 - **Drafts.** A developer also sees each metric's draft here, in its cube's group, and opens it to its preview, which runs in Cube. It is the one place the page runs a query ([interface](interface.md#drafts-in-the-app)).
-- A "Not tracked yet" section lists terms.

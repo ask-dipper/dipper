@@ -17,7 +17,7 @@ import { sampleHistory } from "./sample-history.ts";
 import { SAMPLE_LINEAGE } from "./sample-lineage.ts";
 import { ACME_RUNS, cancelSampleRun, getSampleRun } from "./sample-runs.ts";
 import { sampleHome } from "./sample-home-metrics.ts";
-import { ACME_METRICS, ACME_TERMS } from "./sample-metrics.ts";
+import { ACME_METRICS } from "./sample-metrics.ts";
 import { sampleModels } from "./sample-models.ts";
 import { ACME_SKILLS } from "./sample-skills.ts";
 
@@ -321,7 +321,6 @@ export function sampleApi(commands: Partial<Api> = {}): Api {
     listEvents: async () => Promise.resolve(SAMPLE_EVENTS),
     listMetrics: async () => Promise.resolve(ACME_METRICS),
     ...sampleHome(),
-    listTerms: async () => Promise.resolve(ACME_TERMS),
     listSkills: async () => Promise.resolve([...ACME_SKILLS]),
     ...sampleLoads(),
     startLoad: async () => Promise.resolve(),

@@ -51,7 +51,9 @@ const NOTHING: Moved = {
   homeMetrics: missingDefaults,
   aiKeys: async () => Promise.resolve([]),
   brandContext: async () => Promise.resolve(undefined),
+  noteHome: async () => Promise.resolve({ workspace: undefined, personOf: () => undefined }),
   events: async () => Promise.resolve(undefined),
+  terms: async () => Promise.resolve([]),
 };
 
 /** The same transaction covers both data transfers and the surrounding schema changes. */

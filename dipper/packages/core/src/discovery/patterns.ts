@@ -58,6 +58,7 @@ const IGNORED_COMMANDS = new Set([
   "person.list",
   "access.get",
   "subject.resolve",
+  "context.always",
   "settings.list",
 ]);
 

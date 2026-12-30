@@ -19,8 +19,8 @@ a question they choose.
 
 For “what data can I ask about?” go straight to `discover` with empty text.
 Use only the metrics and breakdowns returned for this person. Group them by
-business area using their titles and descriptions. Don't present a term with
-no data as a measured value. Mention delays from `freshness.list` if relevant.
+business area using their titles and descriptions. Don't present a word
+that has no data as a measured value. Mention delays from `freshness.list` if relevant.
 
 Keep the overview to one screen. Suggest a few questions pairing a visible
 metric with a compatible breakdown and recent period. Offer to answer one.
