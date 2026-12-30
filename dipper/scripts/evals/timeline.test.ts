@@ -140,12 +140,17 @@ it.each([
   60_000,
 );
 
-it.each(["spring-launch", "month"])("keeps the %s baseline's exact files", async (name) => {
-  const { texts } = await loadTimeline(name, "recall");
-  const text = await readFile(join(TIMELINES, "baselines", `${name}.recall.json`), "utf8");
-  expect(JSON.parse(text)).toMatchObject({
-    revision: "6e7889d7e1beeea56125235d1c4d957c419140ba",
-    timeline: hashOf(texts.timeline),
-    method: hashOf(texts.method),
-  });
+it.each([
+  { method: "recall", revision: "6e7889d7e1beeea56125235d1c4d957c419140ba" },
+  { method: "search", revision: "f3b29c2dea198b0788f32f5e2101bcbffbc4499f" },
+])("keeps the $method baselines' exact files", async ({ method, revision }) => {
+  for (const name of ["spring-launch", "month"]) {
+    const { texts } = await loadTimeline(name, method);
+    const text = await readFile(join(TIMELINES, "baselines", `${name}.${method}.json`), "utf8");
+    expect(JSON.parse(text)).toMatchObject({
+      revision,
+      timeline: hashOf(texts.timeline),
+      method: hashOf(texts.method),
+    });
+  }
 });
