@@ -112,11 +112,15 @@ describe("the registry's commands that start a run", () => {
     expect(unmarked.map(({ name }) => name)).toEqual([]);
   });
 
-  it("are writes that answer with a run", () => {
+  it("are writes that answer with a run, or run a saved function, which may only read", () => {
+    const effects = new Map([
+      ["function.run", "read"],
+      ["function.apply", "external"],
+    ]);
     const odd = commands.filter(
       (command) =>
         command.starts === "run" &&
-        (command.effects !== "write" ||
+        (command.effects !== (effects.get(command.name) ?? "write") ||
           !propertiesOf(command.output).some((key) => RUN_KEYS.includes(key))),
     );
     expect(odd.map(({ name }) => name)).toEqual([]);

@@ -149,7 +149,7 @@ function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
     return read === undefined ? live : [...live, { kind: "person", ...read }];
   }
   if (event.type === "dipper") {
-    return [...live, { kind: "dipper", text: event.text }];
+    return [...live, { kind: "dipper", text: event.text, analysis: event.analysis }];
   }
   if (event.type === "text") {
     return addText(live, event.delta, false);

@@ -1,6 +1,7 @@
 // A fair limit on heavy work, such as SQL in DuckDB or a headless browser. It decides only when
 // work runs, never what it reads, so nothing passes between two people through it.
 import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
 import { CommandError } from "./errors.ts";
 import { callerStopped } from "./in-turn.ts";
 import { needsMainThread } from "./main-thread.ts";
@@ -56,6 +57,8 @@ export interface Gate {
     signal: AbortSignal | undefined,
     work: () => Promise<T>,
   ) => Promise<T>;
+  /** A slot now, for nobody in particular, and how to leave it. Undefined while none is free. */
+  readonly take: () => (() => void) | undefined;
   /** How much runs and waits now. It names nobody. */
   readonly stats: () => { readonly running: number; readonly waiting: number };
 }
@@ -158,6 +161,20 @@ function stopIfAborted(signal: AbortSignal | undefined): void {
   }
 }
 
+/** A free slot as someone of its own, whom no other work counts against, and how to leave it. */
+function takenIn(line: ReturnType<typeof createLine>): (() => void) | undefined {
+  const key = randomUUID();
+  const owner = line.ownerOf(key);
+  let has = line.startNow(key, owner);
+  const leave = (): void => {
+    if (has) {
+      has = false;
+      line.end(key, owner);
+    }
+  };
+  return has ? leave : undefined;
+}
+
 /**
  * A slot that frees up goes to the waiting person with the least running, and among those to the
  * one whose last work ended longest ago. So with `perOwner` equal to `slots`, one person may use
@@ -222,6 +239,7 @@ export function createGate(limits: GateLimits): Gate {
         line.end(key, owner);
       }
     },
+    take: () => takenIn(line),
     stats: line.stats,
   };
 }

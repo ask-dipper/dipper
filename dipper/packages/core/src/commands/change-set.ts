@@ -93,7 +93,7 @@ async function addMembers(
   for (const [file, text] of edits) {
     set.files.set(file, text);
   }
-  for (const { file, text } of await withoutTerms(context, retires)) {
+  for (const { file, text } of withoutTerms(retires)) {
     set.files.set(file, text);
   }
   for (const { loaded: item, plan } of entries) {

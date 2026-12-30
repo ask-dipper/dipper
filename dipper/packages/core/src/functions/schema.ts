@@ -4,6 +4,7 @@ import { CustomCalculation } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
 import { draftBody } from "../drafts/schemas.ts";
+import { OneRun } from "../loads/run-reader.ts";
 import { strict } from "../strict.ts";
 
 const PART = "[a-z][a-z0-9_]{0,63}";
@@ -73,20 +74,38 @@ export type FunctionRunInput = Static<typeof FunctionRunInput>;
 /** Beside anything an AI model wrote part of, wherever it is shown. */
 export const AI_NOTE = "AI wrote part of this. Check it before relying on it.";
 
-/** What a function would change in other tools. None of it has happened (concept/connections.md#making-changes). */
-export const Proposed = Type.Object(
-  {
-    requests: Type.Array(Type.String(), {
-      description: "Each change it asked for, in order. None was made.",
-    }),
-    code: Type.String({
+/** What the person is told of a list that stops where the function needs a reply. */
+export const LATER_STEPS =
+  "What it does after that depends on what the tool answers, so it can’t be listed yet.";
+
+/** What a function would change in other tools, from a dry run (concept/connections.md#making-changes). */
+export const Proposed = Type.Object({
+  requests: Type.Array(Type.String(), {
+    description:
+      "Each change it asked for, in order. None was made. With none, there is nothing to apply.",
+  }),
+  code: Type.String({
+    description:
+      "Names the function's code as it ran, for function.apply. It differs once any of it changes.",
+  }),
+  tools: Type.Optional(
+    Type.Array(Type.String(), {
       description:
-        "Names the function's code as it ran, for function.apply. It differs once any of it changes.",
+        "The tools it can change: connections that make changes, and MCP servers. Chats from before this was kept have none.",
     }),
-    seen: Type.String({ description: "Names exactly this list, for function.apply." }),
-  },
-  strict,
-);
+  ),
+  passes: Type.Optional(
+    Type.String({
+      description: "That it can pass what it reads in one tool to another, when it uses several.",
+    }),
+  ),
+  waits: Type.Optional(
+    Type.Literal(true, {
+      description:
+        "The run stopped where the function needs the reply to a change it hasn't made, so later steps aren't listed. That is no error.",
+    }),
+  ),
+});
 export type Proposed = Static<typeof Proposed>;
 
 /** What function.run and ai.ask return. It is worked out from governed rows, and not governed itself. */
@@ -112,6 +131,16 @@ export const FunctionResult = Type.Object(
 );
 export type FunctionResult = Static<typeof FunctionResult>;
 
+/** What a function's command gives for one still going: its run, which goes on by itself. */
+export const StartedFunction = Type.Object(
+  { run: OneRun },
+  {
+    description:
+      "It is still going after 20 seconds, so it goes on by itself. run.get has its result once it ends.",
+  },
+);
+export type StartedFunction = Static<typeof StartedFunction>;
+
 /** The most of one function's source. */
 const SOURCE_LIMIT = 100_000;
 
@@ -131,3 +160,11 @@ export type FunctionDraft = Static<typeof FunctionDraft>;
 
 export const FunctionDraftBody = draftBody(FunctionDraft);
 export type FunctionDraftBody = Static<typeof FunctionDraftBody>;
+
+/** Set on the context of a function's own run. */
+export interface FunctionRun {
+  /** Fires when it should end: someone stopped it, the server stops, or it has to wait its turn. */
+  readonly signal: AbortSignal;
+  /** Whether it may have changed something in another tool, so it can't start over. */
+  changing: boolean;
+}

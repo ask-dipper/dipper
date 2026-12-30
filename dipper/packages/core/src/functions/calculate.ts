@@ -26,6 +26,11 @@ export const CODE = "from dipper_data_core.sandbox.function_run import main\nmai
 /** Room for several tables of 10,000 rows. */
 const BYTES_OUT = 32 * 1024 * 1024;
 export const READING: Limits = { ...LIMITS, bytesOut: BYTES_OUT };
+/** For a function's own run, which nobody waits for. 100 MB of ordinary JSON takes under 1 GB in Python. */
+export const APART: Limits = {
+  ...{ ...READING, ms: 10 * 60_000 },
+  ...{ calls: 1000, bytesIn: 100 * 1024 * 1024 },
+};
 export const PURE: Limits = { ...READING, waitMs: 0, calls: 0, bytesIn: 0 };
 
 /** What the sandbox answers (dipper_data_core.sandbox.function_run.Returned). */
@@ -36,6 +41,7 @@ const Returned = Type.Object({
   tables: Type.Record(Type.String(), Type.Omit(QueryResult, ["truncated"])),
   cut: Type.Array(Type.String()),
   problem: Type.Union([Type.String(), Type.Null()]),
+  waits: Type.Boolean(),
 });
 type Returned = Type.Static<typeof Returned>;
 
@@ -53,6 +59,12 @@ export function sandboxOf(context: Context): Sandbox {
     throw sandboxUnavailableError(context, "Functions");
   }
   return context.sandbox;
+}
+
+/** Fires when the run should end. */
+export function signalOf({ signal, functionRun }: Context): AbortSignal | undefined {
+  const signals = [signal, functionRun?.signal].filter((each) => each !== undefined);
+  return signals.length === 0 ? undefined : AbortSignal.any(signals);
 }
 
 export interface Calculated {
@@ -92,8 +104,9 @@ export async function calculated(
 ): Promise<Calculated> {
   const sandbox = sandboxOf(context);
   const { email } = context.person;
+  const { functionRun } = context;
   const day = context.now().toISOString().slice(0, 10);
-  const source = JSON.stringify([day, bundle.sources, given]);
+  const source = JSON.stringify([day, functionRun !== undefined, bundle.sources, given]);
   const key = createHash("sha256").update(source).digest("hex");
   const kept = results.get(sandbox) ?? keptFor();
   results.set(sandbox, kept);
@@ -104,13 +117,15 @@ export async function calculated(
       given,
       call: denied,
       signal,
-      limits: PURE,
+      limits: functionRun === undefined ? PURE : { ...PURE, ms: APART.ms },
     });
     return { returned: returnedBy(given.name, finished), ms: finished.ms };
   };
-  return kept.shared(JSON.stringify([email, key]), context.signal, async (signal) =>
+  return kept.shared(JSON.stringify([email, key]), signalOf(context), async (signal) =>
     kept.remembered(key, signal, {
-      turn: async (run) => inCalculationTurn(email, signal, run),
+      // A run of its own already has its place (sandbox/turns.ts).
+      turn: async (run) =>
+        functionRun === undefined ? inCalculationTurn(email, signal, run) : run(),
       compute,
     }),
   );

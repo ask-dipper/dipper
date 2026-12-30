@@ -25,11 +25,12 @@ it("links tool calls to the individual session send, never the chat or the CLI i
   spyOn(stores.usage, "record").mockImplementation((event) => {
     events.push(event);
   });
-  for (const requestId of ["private-first", "private-second", "private-third"]) {
+  // Use a marker that cannot match the privateChat metadata field.
+  for (const requestId of ["not-for-logs-first", "not-for-logs-second", "not-for-logs-third"]) {
     const result = await runCommand(
       "conversation.send",
-      { conversation, text: "private text", requestId },
-      requestId === "private-third"
+      { conversation, text: "not-for-logs text", requestId },
+      requestId === "not-for-logs-third"
         ? context
         : { ...context, surface: { name: "web", via: "session" } },
     );
@@ -60,12 +61,13 @@ it("links tool calls to the individual session send, never the chat or the CLI i
       rootId: send.rootId,
       executor: "agent",
       parentId: send.attemptId,
+      privateChat: true,
       trigger: send.trigger,
       initiator: send.initiator,
     });
   }
   expect(new Set(calls.map((call) => call.attemptId)).size).toBe(4);
-  expect(JSON.stringify(events)).not.toContain("private");
+  expect(JSON.stringify(events)).not.toContain("not-for-logs");
 });
 
 it("tells a notebook the person ran from one the agent ran in their turn, whatever the agent claims", async () => {
@@ -122,7 +124,7 @@ it("counts concurrent and later sends of the same admitted message as attempts o
   const send = async () =>
     runCommand(
       "conversation.send",
-      { conversation, text: "private message", requestId: "private-key" },
+      { conversation, text: "not-for-logs message", requestId: "not-for-logs-key" },
       { ...context, surface: { name: "web", via: "session" } },
     );
   for (const reply of await Promise.all([send(), send()])) {
@@ -138,7 +140,7 @@ it("counts concurrent and later sends of the same admitted message as attempts o
   const root = calls[0]?.activity?.rootId;
   expect(root).toBeString();
   expect(attempts.map((a) => a?.rootId)).toEqual([root, root, root]);
-  expect(JSON.stringify(events)).not.toContain("private");
+  expect(JSON.stringify(events)).not.toContain("not-for-logs");
 });
 
 it("keeps a manual routine's caller separate from its next scheduled turn", async () => {

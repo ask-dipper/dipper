@@ -3,6 +3,7 @@
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Bell } from "./bell.ts";
+import type { Room } from "./room.ts";
 import type { RunState, Via } from "./schema.ts";
 import type { WorkStore } from "./store.ts";
 
@@ -45,6 +46,10 @@ export interface Call {
   readonly memo: unknown;
   /** The runs it started, oldest first. */
   readonly runs: readonly Child[];
+  /** Fires when this server stops, for work too long to wait for. */
+  readonly stopping: AbortSignal;
+  /** Goes on in another room, leaving its own. False, changing nothing, while that one is full. */
+  readonly moveTo: (room: Room) => boolean;
 }
 
 export interface Start {
@@ -79,6 +84,8 @@ export interface Task {
   readonly changes: (input: unknown) => boolean;
   /** Whether a change does no harm if it is done again with the same `call.id`. */
   readonly safeAgain: boolean;
+  /** For work that takes long: the places it has, so it never takes a server's lanes. */
+  readonly room?: Room | undefined;
   /** Why this person may not do it now. Asked at the start, at the yes, and before each try. */
   readonly barred: (input: unknown, person: string) => Promise<string | undefined>;
   /** What to show before a yes. It may be slow, so nothing is held while it looks. */
@@ -92,6 +99,7 @@ export interface TaskParts<I extends TSchema> {
   readonly output: TSchema;
   readonly changes: (input: Static<I>) => boolean;
   readonly safeAgain?: boolean;
+  readonly room?: Room | undefined;
   readonly barred: (input: Static<I>, person: string) => Promise<string | undefined>;
   readonly look: (input: Static<I>, person: string) => Promise<Shown>;
   readonly run: (input: Static<I>, call: Call) => Promise<Answer>;
@@ -106,6 +114,7 @@ export function defineTask<I extends TSchema>(parts: TaskParts<I>): Task {
     output: parts.output,
     changes: (input) => parts.changes(read(input)),
     safeAgain: parts.safeAgain ?? false,
+    room: parts.room,
     barred: async (input, person) => parts.barred(read(input), person),
     look: async (input, person) => parts.look(read(input), person),
     run: async (input, call) => parts.run(read(input), call),

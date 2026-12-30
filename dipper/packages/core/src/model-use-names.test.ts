@@ -1,7 +1,7 @@
 // What Dipper says uses a metric, to someone who can't open all of it, and what a rename reaches
 // outside the repo (concept/metrics.md#changing-or-removing-one, #renaming-one).
 import { beforeEach, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { alertRoutine } from "./routines/scenario.ts";
@@ -131,6 +131,17 @@ describe("what uses a metric", () => {
     expect(found).toContain("the app broken");
     expect(found.filter((each) => each.includes("you can't open"))).toEqual(HIDDEN);
     expect(JSON.stringify(found)).not.toMatch(/hidden|secret|maya/i);
+  });
+
+  it("finds a term that names it, and renames it there", async () => {
+    await mkdir(join(repoDir, "terms"));
+    const file = join(repoDir, "terms/checkout.md");
+    const text = "---\ntype: term\ntitle: Checkout\n---\n\nNot in orders.count.\n";
+    await writeFile(file, text);
+    await commitAll(repoDir, "Add a term");
+    expect(await uses(omar)).toContain("the term checkout");
+    expect(await rename()).toMatchObject({ ok: true });
+    expect(await readFile(file, "utf8")).toBe(text.replace("count", "placed_count"));
   });
 
   it("checks removed and changed members against one set of uses per edit", async () => {

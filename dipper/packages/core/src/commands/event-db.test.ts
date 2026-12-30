@@ -9,7 +9,7 @@ import { EVENTS_FILE } from "../events/file.ts";
 import { NoteView } from "../notes/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
-import { TERMS_FILE } from "../terms/file.ts";
+import { termFile } from "../terms/file.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -104,7 +104,11 @@ describe("database business events", () => {
     const draft = parseNote(
       await runCommand(
         "note.create",
-        { text: "Explains the sale.", subjects: [{ kind: "event", id: first.subjectId }] },
+        {
+          title: "Why the sale",
+          text: "Explains the sale.",
+          subjects: [{ kind: "event", id: first.subjectId }],
+        },
         sam,
       ),
     );
@@ -144,6 +148,37 @@ describe("database business events", () => {
       await runCommand("event.remove", { id: current.id, revision: current.revision }, maya),
     ).toMatchObject({ ok: true, result: { id: current.id } });
     expect(await runCommand("event.list", {}, maya)).toMatchObject({ ok: true, result: [] });
+  });
+
+  it("keeps an event's topics, other names, and words, and saves nothing it couldn't read", async () => {
+    const { maya, stores } = await setup();
+    const event = {
+      ...{ id: "spring", type: "launch", title: "Spring launch", dates: { start: "2026-03-05" } },
+      ...{ topics: ["Spring collection"], aliases: ["Spring drop"], text: "# Why\n\nIt's spring." },
+    };
+    expect(await runCommand("event.preview", event, maya)).toMatchObject({
+      result: { event, replaces: null },
+    });
+    for (const bad of [
+      { title: "Two\nlines" },
+      { title: " " },
+      { text: " " },
+      { topics: [""] },
+      { scope: { sales_channel: ["x".repeat(70_000)] } },
+    ]) {
+      const refused = await runCommand("event.publish", { ...event, ...bad }, maya);
+      expect(refused).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    }
+    expect(await runCommand("event.list", {}, maya)).toMatchObject({ result: [] });
+    expect(await runCommand("event.publish", event, maya)).toMatchObject({ result: event });
+    const { subjectId = "", revision } = firstEvent(await runCommand("event.list", {}, maya));
+    const { topics: _topics, ...without } = event;
+    const changed = await runCommand("event.publish", { ...without, revision }, maya);
+    expect(changed).not.toHaveProperty("result.topics");
+    expect(await stores.events?.list({ history: true, id: subjectId })).toMatchObject([
+      { version: 2, body: { title: event.title } },
+      { version: 1, body: { topics: event.topics } },
+    ]);
   });
 
   it("refuses placeholder contact overwrites in event.publish from AI surfaces but allows web and CLI", async () => {
@@ -218,7 +253,9 @@ describe("database business events", () => {
         error: { code: "conflict", message: termMessage },
       });
     }
-    expect(await readFile(join(repoDir, TERMS_FILE), "utf8")).toContain("vip@brand.example");
+    expect(await readFile(join(repoDir, termFile(original.id)), "utf8")).toContain(
+      "vip@brand.example",
+    );
 
     expect(
       await runCommand("term.publish", masked, await as("maya@acme.com", SESSION)),

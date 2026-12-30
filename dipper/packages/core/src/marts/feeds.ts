@@ -16,15 +16,21 @@ export interface Feeds {
 
 const NAME = String.raw`['"]([A-Za-z0-9_]+)['"]`;
 /** ref('model') or ref('package', 'model'): the model is the last name. */
-const REF = new RegExp(String.raw`\bref\(\s*(?:${NAME}\s*,\s*)?${NAME}\s*\)`, "g");
+const REF = new RegExp(String.raw`\bref\s*\(\s*(?:${NAME}\s*,\s*)?${NAME}\s*\)`, "g");
 const SOURCE = new RegExp(String.raw`\bsource\s*\(\s*${NAME}\s*,\s*${NAME}\s*,?\s*\)`, "g");
+
+// Fold only quoted name pieces. Removal checks and lineage must see the same
+// literal ref/source arguments the draft parser accepts, even inside another macro.
+const PIECES =
+  /(?:'[A-Za-z0-9_]+'|"[A-Za-z0-9_]+")(?:\s*~\s*(?:'[A-Za-z0-9_]+'|"[A-Za-z0-9_]+"))+/g;
 
 /** The SQL without its comments, so a model named only in one isn't counted as read. */
 export function withoutComments(sql: string): string {
   return sql
     .replace(/--[^\n]*/g, " ")
     .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/\{#[\s\S]*?#\}/g, " ");
+    .replace(/\{#[\s\S]*?#\}/g, " ")
+    .replace(PIECES, (pieces) => `'${pieces.replace(/['"~\s]/g, "")}'`);
 }
 
 const sorted = (names: Iterable<string>): string[] => [...new Set(names)].toSorted();

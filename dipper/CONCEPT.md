@@ -23,7 +23,7 @@ Business intelligence is one use: orders come in, become models and metrics, and
 | Bring in | [Connectors](concept/connectors.md), a client's own pipes, [tables a client already has](concept/data-stack.md#who-runs-the-stack), and a function that reads an [outside API](concept/connections.md) | Files from chat as data, and pushed data |
 | Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
 | Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
-| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes), up to 50 at a time, on a schedule too | Sending a large table's rows, such as every customer's score |
+| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes) in one or several of them, up to 50 a run, each able to use the last one's reply, on a schedule too | Sending a large table's rows, such as every customer's score |
 
 So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
 
@@ -100,7 +100,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | Data | [Data stack](concept/data-stack.md) | Dipper Connectors, client dbt marts, Cube, and optional Dagster; freshness |
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
 | | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
-| | [Business context](concept/business-context.md) | Today’s events, notes, brand context and corrections as proposals |
+| | [Business context](concept/business-context.md) | Titled documents, how Dipper finds them and follows corrections, private preferences and suggestions about repeated work |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
 | | [The guide](concept/guide.md) | Public articles for people, which the agent reads too |
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |

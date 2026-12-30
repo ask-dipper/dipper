@@ -3,13 +3,8 @@
 // what the function says of it.
 import { CommandError } from "../errors.ts";
 import { maskContacts } from "../privacy/mask.ts";
-import {
-  isToolChange,
-  type ApiRequest,
-  type HeldChange,
-  type MadeChange,
-  type ToolChange,
-} from "./schema.ts";
+import type { McpCall } from "../mcp/service.ts";
+import type { ApiRequest, MadeChange } from "./schema.ts";
 
 /** A list longer than this is given as how many it holds, so a list of customers isn't written out. */
 const SHOWN = 5;
@@ -30,21 +25,8 @@ const shortened = (_key: string, value: unknown): unknown =>
 
 const jsonOf = (value: unknown): string => JSON.stringify(value, shortened);
 
-/** Which tool it calls, and where, without what is sent. */
-export const toolWords = ({ server, host, tool }: ToolChange): string =>
-  `${server} ${tool} at ${host}`;
-
-/**
- * All of it, such as `ads PATCH /campaigns/12 {"status":"PAUSED"}` or `helpdesk reply_ticket at
- * mcp.helpdesk.example {"text":"Hi"}`, for whoever allows it.
- */
-export const changeWords = (change: HeldChange): string =>
-  (isToolChange(change)
-    ? `${toolWords(change)}${change.own ? ", with your own sign-in," : ""} ${jsonOf(change.arguments)}`
-    : requestWords(change)
-  ).replaceAll(UNSEEN, "?");
-
-function requestWords(request: ApiRequest): string {
+/** All of it, such as `ads PATCH /campaigns/12 {"status":"PAUSED"}`, for whoever allows it. */
+export function changeWords(request: ApiRequest): string {
   const { connection, method = "GET", path, params, headers, json } = request;
   const parts = [
     connection,
@@ -54,26 +36,34 @@ function requestWords(request: ApiRequest): string {
     headers === undefined ? "" : `headers ${jsonOf(headers)}`,
     json === undefined ? "" : jsonOf(json),
   ];
-  return parts.filter((part) => part !== "").join(" ");
+  return lineOf(parts);
 }
 
-/** Refuses a change too long to show whole, so nobody allows one they saw only the start of. */
-export function checkShowable(requests: readonly HeldChange[]): void {
-  const long = requests.map(changeWords).find(({ length }) => length > MOST_SHOWN);
-  if (long !== undefined) {
-    throw new CommandError(
-      "invalid_input",
-      `Nothing was sent. One change is ${long.length.toLocaleString("en-US")} characters long, and Dipper shows a person at most ${MOST_SHOWN.toLocaleString("en-US")} of one, so nobody could see all of it before allowing it. Have the function send less in each change. It starts: ${shortWords(long)}`,
-    );
-  }
-}
+const lineOf = (parts: readonly string[]): string =>
+  parts
+    .filter((part) => part !== "")
+    .join(" ")
+    .replaceAll(UNSEEN, "?");
+
+/** The same for an MCP server's tool, such as `helpdesk reply_ticket {"text":"Hi"}`. */
+export const toolWords = (server: string, { tool, arguments: input }: McpCall): string =>
+  lineOf([server, tool, jsonOf(input)]);
+
+/** Why a change is too long to show whole, so nobody allows one they saw only the start of. */
+export const tooLongToShow = (words: string): CommandError | undefined =>
+  words.length <= MOST_SHOWN
+    ? undefined
+    : new CommandError(
+        "invalid_input",
+        `One change is ${words.length.toLocaleString("en-US")} characters long, and Dipper shows a person at most ${MOST_SHOWN.toLocaleString("en-US")} of one, so nobody could see all of it before allowing it. Have the function send less in each change. It starts: ${shortWords(words)}`,
+      );
 
 /** Its start for the record, which keeps nobody's contact details. */
 export const recorded = (text: string): string =>
   shortWords(maskContacts(text.slice(0, 4 * LONGEST)).replaceAll(UNSEEN, " "));
 
-/** A refused change as one line, such as `ads PATCH /campaigns/1 (403) Forbidden`. */
-export const refusalLine = ({ request, status, answer }: MadeChange): string =>
+/** A change with its answer as one line, such as `ads PATCH /campaigns/1 (403) Forbidden`. */
+export const answerLine = ({ request, status, answer }: MadeChange): string =>
   [request, status === null ? "" : `(${String(status)})`, answer ?? ""]
     .filter((part) => part !== "")
     .join(" ");

@@ -11,8 +11,8 @@ it("shows all of what a change sends", async () => {
   const apis = await adsApis();
   const json = { note: "Seasonal clean-up. ".repeat(20), status: "ACTIVE", daily_budget: 900_000 };
   apis.world.requests = [{ connection: "ads", method: "PATCH", path: "/ads/1", json }];
-  const { code, seen } = await apis.shown();
-  const input = { name: "workspace.pause", code, seen };
+  const { code } = await apis.shown();
+  const input = { name: "workspace.pause", code };
   const asked = await changesShown(runCommand, apis.as("omar", { surface: CHAT }), {
     ...{ name: "function.apply", input },
     alone: true,
@@ -49,4 +49,19 @@ it("lets a routine its owner allowed send a long one, and keeps the record short
   expect(changes[0]?.request.length).toBe(301);
   const [kept] = await apis.audit.changes({ limit: 1 });
   expect(kept?.request?.length).toBe(301);
+});
+
+it("sends a long one in chat once a person allowed the function until its code changes", async () => {
+  const apis = await adsApis();
+  const input = { name: "workspace.pause", code: (await apis.shown()).code };
+  const apply = async (extra: object = {}) =>
+    said(await apis.run("omar", "function.apply", input, { surface: CHAT, ...extra }));
+  const json = { note: "x".repeat(10_001) };
+  apis.world.requests = [{ connection: "ads", method: "PATCH", path: "/ads/1", json }];
+  // A yes to one run covers what they saw, and nobody saw all of this.
+  expect(await apply()).toContain("Dipper shows a person at most 10,000");
+  expect(apis.sent()).toEqual([]);
+  expect(await apply({ lastingYes: true })).toBe("It ran.");
+  expect(await apply()).toBe("It ran.");
+  expect(apis.sent()).toHaveLength(2);
 });

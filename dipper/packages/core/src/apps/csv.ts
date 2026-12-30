@@ -41,7 +41,7 @@ function distinctHeaders(columns: readonly Column[], taken: readonly string[]): 
  */
 export function csvHeader(columns: readonly Column[], compared: boolean): string {
   const first = compared ? [PERIOD] : [];
-  return line([...first, ...distinctHeaders(columns, first).map(field)]);
+  return line([...first, ...distinctHeaders(columns, first).map((header) => csvField(header))]);
 }
 
 /** Write about 64K characters at a time, always ending on a whole row. */
@@ -60,7 +60,7 @@ export function* csvChunks(
   for (const row of rows) {
     let i = first;
     for (const name of names) {
-      fields[i] = field(row[name] ?? null);
+      fields[i] = csvField(row[name] ?? null);
       i += 1;
     }
     const text = line(fields);
@@ -88,10 +88,10 @@ function line(fields: readonly string[]): string {
 }
 
 /**
- * Quotes a field that holds a comma, quote, or line break, doubling its quotes. Text that starts
+ * Quotes a field that holds the separator, a quote, or line break, doubling its quotes. Text that starts
  * like a formula gets a leading apostrophe, so a spreadsheet shows it instead of running it.
  */
-function field(value: Cell): string {
+export function csvField(value: Cell, separator = ","): string {
   if (value === null) {
     return "";
   }
@@ -99,5 +99,7 @@ function field(value: Cell): string {
     return String(value);
   }
   const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  return /["\r\n]/.test(text) || text.includes(separator)
+    ? `"${text.replaceAll('"', '""')}"`
+    : text;
 }

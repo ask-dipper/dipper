@@ -4,12 +4,13 @@ import Type from "typebox";
 import { personOf } from "../access/person.ts";
 import { workspaceActor } from "../access/subjects.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { required } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
+import { DocumentFields } from "../schema/document.ts";
+import { Category, PreferenceValue } from "../memory/document.ts";
 import { MemorySnapshot, PreferenceReceipt } from "../memory/store.ts";
 import { NOTHING, strict } from "../strict.ts";
+import { forgetSuggested } from "../inbox/repeated-work.ts";
 
-const Category = Type.String({ minLength: 1, maxLength: 80, pattern: "^[a-z0-9][a-z0-9._-]*$" });
-const PreferenceValue = Type.String({ minLength: 1, maxLength: 500 });
 const CHAT_WORK_TASKS = ["command:chat.call", "command:chat.allowed"] as const;
 
 async function memoryContext(context: Context) {
@@ -65,6 +66,7 @@ export const memoryLearn = defineCommand({
     {
       category: Category,
       value: PreferenceValue,
+      ...DocumentFields,
       explicit: Type.Optional(Type.Boolean()),
     },
     strict,
@@ -75,7 +77,14 @@ export const memoryLearn = defineCommand({
   unasked: true,
   mcp: false,
   role: "viewer",
-  run: async ({ category, value, explicit }, context) => {
+  run: async ({ category, value, explicit, ...labels }, context) => {
+    if (
+      context.origin?.routine !== undefined ||
+      context.activity?.trigger === "schedule" ||
+      context.surface.name === "schedule"
+    ) {
+      throw new CommandError("forbidden", "A routine can't save personal preferences.");
+    }
     const { store, workspace, person } = await memoryContext(context);
     const consent = await context.discovery?.consent(workspace, person);
     if (consent?.memoryEnabled !== true) {
@@ -87,7 +96,7 @@ export const memoryLearn = defineCommand({
       category,
       value.trim(),
       context.now().toISOString(),
-      { explicit: explicit === true },
+      { ...labels, explicit: explicit === true },
     );
     return { result: outcome };
   },
@@ -97,14 +106,14 @@ export const memoryEdit = defineCommand({
   name: "memory.edit",
   description:
     "Directly sets or corrects one of your own personal preferences. Because this is an explicit edit, it also lifts a do-not-learn block for that category.",
-  input: Type.Object({ category: Category, value: PreferenceValue }, strict),
+  input: Type.Object({ category: Category, value: PreferenceValue, ...DocumentFields }, strict),
   output: Type.Object({ receipt: PreferenceReceipt }, strict),
   effects: "write",
   // Chat changes a preference with memory.learn. This is the person's own edit on the page.
   agent: false,
   mcp: false,
   role: "viewer",
-  run: async ({ category, value }, context) => {
+  run: async ({ category, value, ...labels }, context) => {
     const { store, workspace, person } = await memoryContext(context);
     const outcome = await store.save(
       workspace,
@@ -112,7 +121,7 @@ export const memoryEdit = defineCommand({
       category,
       value.trim(),
       context.now().toISOString(),
-      { explicit: true },
+      { ...labels, explicit: true },
     );
     if (!outcome.saved) {
       throw new Error("Explicit preference edit was unexpectedly blocked.");
@@ -120,6 +129,16 @@ export const memoryEdit = defineCommand({
     return { result: { receipt: outcome.receipt } };
   },
 });
+
+/** A value can be as short as one letter. Match it as a whole stored string, only in the
+ * person's finished chat work. A phrase in someone else's work isn't a copy to erase. */
+async function clearCopies(context: Context, values: readonly string[]): Promise<void> {
+  for (const value of values) {
+    if (value.length > 0) {
+      await context.work?.clearContaining({ value }, CHAT_WORK_TASKS, personOf(context));
+    }
+  }
+}
 
 export const memoryUndo = defineCommand({
   name: "memory.undo",
@@ -140,9 +159,17 @@ export const memoryUndo = defineCommand({
   role: "viewer",
   run: async ({ category }, context) => {
     const { store, workspace, person } = await memoryContext(context);
-    return {
-      result: await store.undo(workspace, person, category, context.now().toISOString()),
-    };
+    // After Undo the store has no record of these words for a later Forget to look up.
+    const { erasedValue, ...result } = await store.undo(
+      workspace,
+      person,
+      category,
+      context.now().toISOString(),
+    );
+    if (erasedValue !== undefined) {
+      await clearCopies(context, [erasedValue]);
+    }
+    return { result };
   },
 });
 
@@ -156,13 +183,17 @@ export const memoryForget = defineCommand({
   mcp: false,
   role: "viewer",
   run: async ({ category }, context) => {
-    const { store, workspace, person } = await memoryContext(context);
+    const { store, workspace, person, email } = await memoryContext(context);
     const outcome = await store.forget(workspace, person, category, context.now().toISOString());
-    for (const value of outcome.erasedValues) {
-      if (value.length > 0) {
-        await context.work?.clearContaining(value, CHAT_WORK_TASKS, personOf(context));
-      }
-    }
+    await forgetSuggested(context, { workspace, person, email }, category);
+    // A canonical call may predate titles or already have been undone. Match its exact category
+    // field as well, not the bare name or the topics it shares with other work.
+    await context.work?.clearContaining(
+      `"category":${JSON.stringify(category)}`,
+      CHAT_WORK_TASKS,
+      personOf(context),
+    );
+    await clearCopies(context, outcome.erasedValues);
     return { result: { forgotten: true as const, category } };
   },
 });

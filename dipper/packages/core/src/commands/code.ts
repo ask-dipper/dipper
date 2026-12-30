@@ -1,8 +1,8 @@
 // code.run and code.read (concept/sandbox.md): run a Python script once in a fresh sandbox. The
 // script reads through commands, as the person who asked, with their role and groups, and computes
 // what it likes over the rows. code.run's may also edit drafts. A change that would ask the person
-// first isn't run inside the run. In the chat the run lists it, and the agent asks once for all of
-// them after the run. Over MCP the call is refused, since no one could say yes to it by name.
+// first isn't run inside the run. In the chat the run lists it, and after the run Dipper asks once for
+// all of them, or makes them in Auto when the person already asked. Over MCP the call is refused, since no one could say yes to it by name.
 // What a script works out isn't governed. Rows it shows from a query stay governed.
 import { CUSTOM_CALCULATION } from "@dipper/contracts";
 import Type from "typebox";
@@ -179,7 +179,7 @@ const CodeInput = Type.Object(
 
 /** What every script may use, however it was started. */
 const MODULE =
-  "`import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs any other command as you and returns its result, dipper.note(markdown, run=...) appends a short markdown note to a run's log, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Nothing else is governed. dipper.function(\"builtins.stats.trend\") returns a saved function to call on DataFrames in the same run: write its name out, from function.list. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
+  "`import dipper`: dipper.query(cube_query) returns every row of a query.run query as a list of dicts, and fails past 200,000 rows, or 10,000 from its sql, unless you set a limit. dipper.call(command, input) runs any other command as you and returns its result, dipper.note(markdown, run=...) appends a short markdown note to a run's log, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Nothing else is governed. dipper.function(\"builtins.stats.trend\") returns a saved function to call on DataFrames in the same run: write its name out, from function.list. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
 const RUN_LIMITS =
   "Limits: 60 seconds, not counting up to 60 more while commands it calls wait their turn or for an AI answer, 100 command calls, 10 MB of results in, 1 MB out, and 20 queries shown of 200 rows each.";
 
@@ -206,7 +206,7 @@ export function codeCommands(commands: Commands): Command[] {
   return [
     defineCommand({
       name: "code.run",
-      description: `Runs a Python script once in a sandbox with no network, which may chain any reads and draft edits, and returns what it printed and its answer. ${MODULE} A change that asks the person first, such as a publish, doesn't run in a script. In Dipper's chat the call returns {asked: true} and the result lists it under asks, and every change listed must qualify for batched approval or the list is refused. Elsewhere the call fails: make that change with a call of its own. In the chat, a command that shows the person something, such as draft.preview or view.open, fails too: call it by name. Read each set's rules first. Use web.read outside scripts. ${RUN_LIMITS}`,
+      description: `Runs a Python script once in a sandbox with no network, which may chain any reads and draft edits, and returns what it printed and its answer. ${MODULE} A change that asks the person first, such as a publish, doesn't run in a script. In Dipper's chat the call returns {asked: true} and the result lists it under asks, and every change listed must qualify for batched approval or the list is refused. After the run, Dipper asks the person once or makes them itself, and says which. Elsewhere the call fails: make that change with a call of its own. In the chat, a command that shows the person something, such as draft.preview or view.open, fails too: call it by name. Read each set's rules first. Use web.read outside scripts. ${RUN_LIMITS}`,
       input: CodeInput,
       output: CodeResult,
       // A run never replays: one interrupted is reported as possibly done. It asks nobody, since a

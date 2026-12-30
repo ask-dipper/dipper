@@ -52,6 +52,7 @@ async function started() {
   const about = async (email: string, ...named: Named[]): Promise<NoteView> => {
     const context = await workspace.as(email);
     const input = {
+      title: "A note",
       text: "Why it is so.",
       subjects: named.map(([kind, name]) => ({ kind, name })),
     };
@@ -229,7 +230,7 @@ it("closes notes about a person once they leave, and to whoever gets their addre
   await change(file("access.yaml"), SAM, "samuel@acme.com");
   await commitAll(file("."), "New address");
   expect(await reads("samuel@acme.com", note)).toBe(true);
-  const draft = { id: own.id, revision: own.revision, text: "Mine still." };
+  const draft = { id: own.id, revision: own.revision, title: "A note", text: "Mine still." };
   await must("samuel@acme.com", "note.revise", draft);
   for (const op of [
     { op: "person.remove", email: "samuel@acme.com" },
@@ -304,7 +305,7 @@ it("undoing a person's removal in Git gives back their access and notes, which o
   // They are back as they were, groups included, so what their groups open is open again.
   await must(SAM, "app.get", { app: "sales" });
   expect([await reads(SAM, concerning), await reads(SAM, own)]).toEqual(OPEN);
-  const draft = { id: own.id, revision: own.revision, text: "Still mine." };
+  const draft = { id: own.id, revision: own.revision, title: "A note", text: "Still mine." };
   await must(SAM, "note.revise", draft);
   // Git's history says who undid it. Dipper's audit covers only what is done through Dipper.
   expect((await logOf(repoDir))[0]).toMatch(/Revert/u);

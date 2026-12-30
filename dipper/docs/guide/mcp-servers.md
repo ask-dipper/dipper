@@ -206,10 +206,11 @@ ask for a summary too. It can make several calls and use more than one service.
   If its code changes, the routine pauses until you allow it again.
 - To share one, ask a developer or an admin to publish it. Anyone can then run it, and it
   always uses the sign-in of the person running it, or of the routine’s owner.
-- To look things up, it uses only tools that read and are set to **Always allow**.
-- It can make changes too, such as replying to each late ticket. Dipper shows you the whole
-  list first and sends nothing until you allow it. In a routine you allow the function and a
-  limit once, and the tool has to be set to **Always allow**.
+- It uses only tools set to **Always allow**, for the workspace and for you.
+- It can make changes too, such as replying to a ticket. Dipper first shows you what it would
+  change and asks. You can allow it once, or until its code changes.
+- One function can use several services, so it can put what it read in one into another, such as
+  a ticket’s details into an order. Dipper says so before you allow it, and names each service.
 - A routine handed to the workspace can’t use a person’s sign-in this way. One shared
   key works.
 

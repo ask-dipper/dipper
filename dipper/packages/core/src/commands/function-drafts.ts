@@ -25,7 +25,6 @@ import {
   WorkspaceFunction,
 } from "../functions/schema.ts";
 import {
-  changesServers,
   connectionsIn,
   describeSource,
   serversIn,
@@ -56,9 +55,6 @@ const Planned = {
   servers: Type.Array(Type.String(), {
     description: "The MCP servers it uses, with the sign-in of whoever runs it.",
   }),
-  changesServers: Type.Boolean({
-    description: "True when it asks one of those servers for changes, which function.apply makes.",
-  }),
   changes: Type.Boolean({ description: "True when publishing changes a published function." }),
 };
 
@@ -84,7 +80,6 @@ async function planned(context: Context, { name, source }: FunctionDraft) {
     usedBy,
     connections: connectionsIn(source),
     servers: serversIn(source),
-    changesServers: changesServers(source),
     changes: published !== undefined,
   };
 }

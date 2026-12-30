@@ -22,7 +22,8 @@ function updateFile(before: string | undefined, input: EditSkill | SwitchSkill) 
     doc.set("dipperEnabled", input.enabled);
   } else {
     const method = checkedMethod(input);
-    doc.set("dipperTitle", method.title);
+    // An automatic skill's title is a field of its document. Another's is Dipper's own addition.
+    doc.set(doc.get("type") === "instruction" ? "title" : "dipperTitle", method.title);
     doc.set("description", method.description);
     steps = `\n${method.instructions}\n`;
   }

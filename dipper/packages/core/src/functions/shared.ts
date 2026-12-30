@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Context } from "../command.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
-import { changesServers, connectionsIn, readsCommands, serversIn, usesOf } from "./source.ts";
+import { connectionsIn, readsCommands, serversIn, usesOf } from "./source.ts";
 import { functionDrafts } from "./stored.ts";
 
 const BUILT_IN = "builtins.";
@@ -133,12 +133,10 @@ export interface Bundle {
   readonly sources: Readonly<Record<string, string>>;
   /** Whether any of them reads through commands. */
   readonly reads: boolean;
-  /** The connections any of them reads outside APIs through (concept/connections.md). */
+  /** The connections any of them reaches outside APIs through (concept/connections.md). */
   readonly connections: readonly string[];
-  /** The MCP servers any of them reads through (concept/mcp-servers.md#in-a-function). */
+  /** The MCP servers any of them uses (concept/mcp-servers.md#in-a-function). */
   readonly servers: readonly string[];
-  /** Whether any of them asks one of those servers for a change. */
-  readonly changesServers: boolean;
   /** Those that are drafts, which nobody has published. */
   readonly drafts: readonly string[];
 }
@@ -156,7 +154,6 @@ function gathered({ sources, drafts }: Gathered): Bundle {
     reads: each.some(readsCommands),
     connections: [...new Set(each.flatMap(connectionsIn))],
     servers: [...new Set(each.flatMap(serversIn))],
-    changesServers: each.some(changesServers),
     drafts,
   };
 }

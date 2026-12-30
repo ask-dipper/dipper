@@ -1,4 +1,4 @@
-import { previewStructure } from "@dipper/core/browser";
+import { previewStructure, troubleWith } from "@dipper/core/browser";
 import type {
   Workbook,
   WorkbookOp,
@@ -668,30 +668,27 @@ function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid 
   );
 }
 
-function StaleSources({
+/** What is wrong with the data behind the other tabs, which this one's formulas may read. */
+function SourceTrouble({
   sheets,
   active,
 }: {
   readonly sheets: WorkbookSheet[];
   readonly active: string;
 }) {
-  return sheets.map((sheet) => {
-    const stale =
-      sheet.kind === "warehouse" && sheet.id !== active
-        ? sheet.status?.stale
-        : sheet.kind === "output"
-          ? sheet.stale
-          : undefined;
-    return stale === undefined ? null : (
+  // An open warehouse tab says its own, over its rows.
+  const others = sheets.filter(({ kind, id }) => kind !== "warehouse" || id !== active);
+  return others.flatMap((sheet) =>
+    troubleWith(sheet).map((trouble) => (
       <p
-        key={sheet.id}
+        key={`${sheet.id} ${trouble}`}
         role="status"
         className="border-b bg-muted/40 px-4 py-2 text-caption text-fg-2"
       >
-        {sheet.name} · {stale}
+        {sheet.name} · {trouble}
       </p>
-    );
-  });
+    )),
+  );
 }
 
 function SheetFooter({
@@ -762,7 +759,7 @@ function SheetSurface(props: GridProps): ReactNode {
         <Controls page={props} grid={grid} />
       </div>
       <Source page={props} grid={grid} />
-      <StaleSources sheets={grid.writer.snapshot().sheets} active={active} />
+      <SourceTrouble sheets={grid.writer.snapshot().sheets} active={active} />
       {state.status === "failed" ? (
         <SaveProblem state={state} retry={retry} reopen={reopen} />
       ) : null}

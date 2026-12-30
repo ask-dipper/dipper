@@ -1,226 +1,89 @@
-// About the company: every entry the person may read in one list, with search, a kind to pick, and
-// the open entry beside it. Developers and admins also filter by subject, person and time.
+// About the company: what the person may read, found by the same commands chat uses, with the open
+// entry beside it. The address names the open entry, so a chat answer can link to what it read.
+import type { AppSummary, ContextItem, NoteView } from "@dipper/core/browser";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api, Session } from "../../api.ts";
 import { CARD } from "../../components/card-style.ts";
-import { markdownPreview } from "../../components/markdown-preview.ts";
-import { SearchBox } from "../../components/search-box.tsx";
-import { Segmented } from "../../components/segmented.tsx";
-import { Tag } from "../../components/tag.tsx";
 import type { Clock } from "../../data/clock.ts";
-import { useLoad } from "../../data/load.ts";
-import { dayOf } from "../../data/when.ts";
-import { Choice, PillChoice } from "../../inputs/fields.tsx";
+import { knowledgeLink, linkedEntry, type KnowledgeEntry } from "../../data/knowledge-link.ts";
+import { listOf, useLoad } from "../../data/load.ts";
+import { navigate, useSearch } from "../../navigation/router.tsx";
 import { Loaded } from "../../states/loaded.tsx";
-import { Detail, type DetailApi } from "./detail.tsx";
-import {
-  isDraft,
-  isMarkdown,
-  KINDS,
-  kindsFor,
-  matching,
-  NO_FILTERS,
-  readKnown,
-  type EntriesApi,
-  type Entry,
-  type Filters,
-  type Known,
-} from "./entries.ts";
-import { useLevel } from "../../wording/level.tsx";
-import { NoteForm } from "./note-form.tsx";
+import { AddNote } from "./add-note.tsx";
+import { ChangeList } from "./change-list.tsx";
+import { Detail, DraftDetail, type DetailApi } from "./detail.tsx";
+import { draftsWith, isNarrowed, NO_FILTERS, queryOf, type Filters } from "./entries.ts";
+import { FilterBar, NOTHING_FOUND, withFound } from "./filters.tsx";
+import { DraftList, EntryList } from "./list.tsx";
+import { useListing, useSettled, type Listing } from "./listing.ts";
+import { ShowMore } from "./show-more.tsx";
 
-export type CompanyApi = EntriesApi & DetailApi & Pick<Api, "addNote" | "listApps">;
+export type CompanyApi = DetailApi &
+  Pick<Api, "searchContext" | "contextChanges" | "listDrafts" | "addNote" | "listApps">;
 
-function EntryRow({
-  entry,
-  open,
-  clock,
-  onOpen,
-}: {
-  readonly entry: Entry;
-  readonly open: boolean;
-  readonly clock: Clock;
-  readonly onOpen: () => void;
-}): ReactNode {
-  const Icon = KINDS[entry.kind].icon;
-  const day = entry.at === undefined ? undefined : dayOf(entry.at, clock.now, clock.timezone);
-  const from = [entry.by, day].filter((part) => part !== undefined).join(", ");
-  return (
-    <li>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onOpen}
-        className={cn(
-          "flex w-full items-start gap-3 px-5 py-3.5 text-left hover:bg-hover",
-          open && "bg-selected hover:bg-selected",
-        )}
-      >
-        <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-3" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="line-clamp-2 text-body wrap-anywhere text-foreground">
-            {isMarkdown(entry) ? markdownPreview(entry.text) : entry.text}
-          </span>
-          <span className="text-caption text-fg-3">
-            <span className="text-fg-2">{entry.about}</span>
-            {from === "" ? "" : ` · ${from}`}
-          </span>
-        </span>
-        {entry.kind === "instruction" ? <Tag tone="accent">Dipper follows this</Tag> : null}
-        {isDraft(entry) ? <Tag>Only you</Tag> : null}
-      </button>
-    </li>
-  );
-}
+const showEntry = (entry: KnowledgeEntry): void => {
+  navigate(knowledgeLink(entry));
+};
+const closeEntry = (): void => {
+  navigate("/knowledge", { replace: true });
+};
 
-const WHEN = [
-  { value: "", label: "Any time" },
-  { value: "7", label: "Last 7 days" },
-  { value: "30", label: "Last 30 days" },
-  { value: "90", label: "Last 90 days" },
-];
-
-/** The choices for a filter: anything, then each value some entry has. */
-function choicesOf(any: string, values: readonly (string | undefined)[]) {
-  const found = [...new Set(values)].filter((value) => value !== undefined);
-  return [
-    { value: "", label: any },
-    ...found.toSorted((a, b) => a.localeCompare(b)).map((value) => ({ value, label: value })),
-  ];
-}
-
-interface FilterBarProps {
-  readonly entries: readonly Entry[];
-  readonly builder: boolean;
+interface Asked {
+  readonly words: string;
   readonly filters: Filters;
-  readonly onChange: (filters: Filters) => void;
 }
 
-function BuilderFilters({ entries, filters, onChange }: Omit<FilterBarProps, "builder">) {
-  const abouts = useMemo(
-    () =>
-      choicesOf(
-        "Anything",
-        entries.filter(({ kind }) => kind !== "event").map((e) => e.about),
-      ),
-    [entries],
-  );
-  const people = useMemo(
-    () =>
-      choicesOf(
-        "Anyone",
-        entries.map(({ by }) => by),
-      ),
-    [entries],
-  );
+function emptyWords({ words, filters }: Asked, partial: boolean): string {
+  if (partial) {
+    return "Nothing found in what Dipper could read.";
+  }
+  if (words !== "" || isNarrowed(filters)) {
+    return "Nothing matches. Try another name for it, or fewer filters.";
+  }
+  return filters.kind === "changes"
+    ? "Nothing has changed yet."
+    : "Nothing yet. Add a note here, or tell Dipper in chat why something happened.";
+}
+
+interface ResultsProps<T> extends Asked {
+  readonly listing: Listing<T>;
+  /** Whether the workspace can keep notes. While it can't, the page says so above the list. */
+  readonly ready: boolean;
+  readonly children: (items: readonly T[]) => ReactNode;
+}
+
+/** A list's pages, and what to say when there is nothing or some of it couldn't be read. */
+function Results<T>({ listing, ready, children, ...asked }: ResultsProps<T>): ReactNode {
+  const { load, stale, more } = listing;
   return (
-    <>
-      <PillChoice
-        label="About"
-        value={filters.about}
-        options={abouts}
-        onChange={(about) => {
-          onChange({ ...filters, about });
-        }}
-      />
-      <PillChoice
-        label="By"
-        value={filters.by}
-        options={people}
-        onChange={(by) => {
-          onChange({ ...filters, by });
-        }}
-      />
-      <PillChoice
-        label="When"
-        value={filters.days}
-        options={WHEN}
-        onChange={(days) => {
-          onChange({ ...filters, days });
-        }}
-      />
-    </>
+    <Loaded load={load}>
+      {({ items, next, unavailable }) => {
+        const partial = ready && unavailable.length > 0;
+        return (
+          <div
+            aria-busy={stale}
+            className={cn("flex min-w-0 flex-col gap-3", stale && "opacity-60")}
+          >
+            {partial ? (
+              <p role="status" className="text-label text-fg-2">
+                Dipper couldn’t read everything, so something may be missing:{" "}
+                {unavailable.join(", ")}
+              </p>
+            ) : null}
+            {items.length === 0 ? (
+              <p className={cn(CARD, "px-5 py-8 text-center text-body text-fg-2")}>
+                {emptyWords(asked, partial)}
+              </p>
+            ) : (
+              <div className={cn(CARD, "divide-y overflow-hidden")}>{children(items)}</div>
+            )}
+            {next === undefined ? null : <ShowMore {...more} />}
+          </div>
+        );
+      }}
+    </Loaded>
   );
-}
-
-function FilterBar({ entries, builder, filters, onChange }: FilterBarProps): ReactNode {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <SearchBox
-        label="Search"
-        words={filters.words}
-        onWords={(words) => {
-          onChange({ ...filters, words });
-        }}
-        className="w-48"
-      />
-      <Segmented
-        look="range"
-        label="Kind"
-        value={filters.kind}
-        onChange={(kind) => {
-          onChange({ ...filters, kind });
-        }}
-        choices={[
-          { value: "all", label: "All" },
-          ...kindsFor(builder).map((value) => ({ value, label: KINDS[value].plural })),
-        ]}
-      />
-      {builder ? <BuilderFilters {...{ entries, filters, onChange }} /> : null}
-    </div>
-  );
-}
-
-function AddNote({
-  api,
-  onDone,
-}: {
-  readonly api: CompanyApi;
-  readonly onDone: (saved: boolean) => void;
-}): ReactNode {
-  const [app, setApp] = useState("");
-  const apps = useLoad(api.listApps);
-  const found = apps.state === "loaded" ? apps.value : [];
-  return (
-    <section aria-label="Add a note" className={cn(CARD, "p-5")}>
-      <NoteForm
-        label="The note"
-        placeholder="What should Dipper know? For example, why a number moved or what you decided."
-        save="Save for everyone"
-        onCancel={() => {
-          onDone(false);
-        }}
-        onSave={async (text) => {
-          await api.addNote({ text, ...(app === "" ? {} : { app }) });
-          onDone(true);
-        }}
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <Choice
-            label="About"
-            value={app}
-            options={[
-              { value: "", label: "The whole company" },
-              ...found.map(({ id, title }) => ({ value: id, label: title })),
-            ]}
-            onChange={setApp}
-          />
-          <p className="text-caption text-fg-3">
-            {app === ""
-              ? "Everyone who uses Dipper here can read it."
-              : "Anyone who can open the app can read it."}
-          </p>
-        </div>
-      </NoteForm>
-    </section>
-  );
-}
-
-function emptyWords(entries: readonly Entry[]): string {
-  return entries.length === 0
-    ? "Nothing yet. Add a note here, or tell Dipper in chat why something happened."
-    : "Nothing matches.";
 }
 
 interface CompanyProps {
@@ -229,109 +92,215 @@ interface CompanyProps {
   readonly clock: Clock;
   /** Whether the workspace can keep notes. While it can't, the page says so above the list. */
   readonly ready: boolean;
-}
-
-function Entries({
-  known,
-  onChanged,
-  ...props
-}: CompanyProps & { readonly known: Known; readonly onChanged: () => void }): ReactNode {
-  const { session, clock, ready } = props;
-  const builder = session.admin || session.role === "developer";
-  const [filters, setFilters] = useState(NO_FILTERS);
-  const [key, setKey] = useState<string>();
-  const { entries, notesProblem } = known;
-  const shown = matching(entries, filters, clock.now);
-  const open = shown.find((entry) => entry.key === key);
-  return (
-    <>
-      <FilterBar {...{ entries, builder, filters }} onChange={setFilters} />
-      {notesProblem === undefined || !ready ? null : (
-        <p className="text-label text-fg-2">Notes aren’t shown. {notesProblem}</p>
-      )}
-      <div
-        className={cn(
-          "grid items-start gap-5",
-          open !== undefined && "lg:grid-cols-[minmax(0,1fr)_360px]",
-        )}
-      >
-        {shown.length === 0 ? (
-          <p className={cn(CARD, "px-5 py-8 text-center text-body text-fg-2")}>
-            {emptyWords(entries)}
-          </p>
-        ) : (
-          <ul aria-label="What Dipper knows" className={cn(CARD, "divide-y overflow-hidden")}>
-            {shown.map((entry) => (
-              <EntryRow
-                key={entry.key}
-                entry={entry}
-                clock={clock}
-                open={entry === open}
-                onOpen={() => {
-                  setKey(entry === open ? undefined : entry.key);
-                }}
-              />
-            ))}
-          </ul>
-        )}
-        {open === undefined ? null : (
-          <Detail
-            key={open.key}
-            {...props}
-            builder={builder}
-            entry={open}
-            onChanged={onChanged}
-            onClose={() => {
-              setKey(undefined);
-            }}
-          />
-        )}
-      </div>
-    </>
-  );
-}
-
-export function Company({
-  adding,
-  onAdded,
-  ...props
-}: CompanyProps & {
   readonly adding: boolean;
-  /** The box for a new note is done with, saved or not. */
+  /** The form for a new note is done with, saved or not. */
   readonly onAdded: () => void;
-}): ReactNode {
-  const { api, session, clock } = props;
-  const [changes, setChanges] = useState(0);
-  const { current: me, admin, role } = session;
-  const builder = admin || role === "developer";
+}
+
+interface FoundProps extends Asked, Pick<CompanyProps, "api" | "session" | "clock" | "ready"> {
+  readonly apps: readonly AppSummary[];
+  /** Counts the changes made on the page, each of which reads the list again. */
+  readonly again: number;
+  /** What came back, for the filters to offer. */
+  readonly onFound: (items: readonly ContextItem[]) => void;
+}
+
+function useQuery({ words, filters, clock }: FoundProps) {
   const { now } = clock;
-  const level = useLevel();
-  const load = useLoad(
+  return useMemo(() => queryOf(words, filters, now), [words, filters, now]);
+}
+
+function FoundEntries({
+  open,
+  ...props
+}: FoundProps & { readonly open: KnowledgeEntry | undefined }): ReactNode {
+  const { api, session, clock, apps, again, filters, onFound } = props;
+  const query = useQuery(props);
+  const listing = useListing(
     useCallback(
-      async () => readKnown(api, { me, builder, now, level }),
-      [api, me, builder, now, level],
+      async (after?: string) => {
+        const page = await api.searchContext(query, after);
+        onFound(page.items);
+        return page;
+      },
+      [api, query, onFound],
     ),
-    { again: changes },
+    again,
   );
-  const changed = (): void => {
-    setChanges((count) => count + 1);
-  };
   return (
-    <>
-      {adding ? (
-        <AddNote
-          api={api}
-          onDone={(saved) => {
-            onAdded();
-            if (saved) {
-              changed();
+    <Results {...props} listing={listing}>
+      {(items) => (
+        <EntryList
+          {...{ items, open, clock, apps }}
+          topic={filters.topic}
+          me={session.current}
+          onToggle={(id) => {
+            if (id === open?.id) {
+              closeEntry();
+            } else {
+              showEntry({ id });
             }
           }}
         />
-      ) : null}
-      <Loaded load={load}>
-        {(known) => <Entries {...props} known={known} onChanged={changed} />}
-      </Loaded>
+      )}
+    </Results>
+  );
+}
+
+function FoundChanges(props: FoundProps): ReactNode {
+  const { api, session, clock, again, onFound } = props;
+  const query = useQuery(props);
+  const listing = useListing(
+    useCallback(
+      async (after?: string) => {
+        const page = await api.contextChanges(query, after);
+        onFound(page.items);
+        return page;
+      },
+      [api, query, onFound],
+    ),
+    again,
+  );
+  return (
+    <Results {...props} listing={listing}>
+      {(items) => (
+        <ChangeList
+          {...{ api, again }}
+          items={items}
+          me={session.current}
+          clock={clock}
+          onOpen={showEntry}
+        />
+      )}
+    </Results>
+  );
+}
+
+const Found = (props: FoundProps & { readonly open: KnowledgeEntry | undefined }): ReactNode =>
+  props.filters.kind === "changes" ? <FoundChanges {...props} /> : <FoundEntries {...props} />;
+
+/** The person's own unshared notes, apart from what the company's Dipper goes by. */
+function Drafts({
+  drafts,
+  open,
+  apps,
+  onToggle,
+}: {
+  readonly drafts: readonly NoteView[];
+  readonly open: NoteView | undefined;
+  readonly apps: readonly AppSummary[];
+  readonly onToggle: (draft: NoteView) => void;
+}): ReactNode {
+  return drafts.length === 0 ? null : (
+    <section aria-label="Your drafts" className="flex flex-col gap-2">
+      <h2 className="text-label font-semibold text-foreground">
+        Your drafts{" "}
+        <span className="font-normal text-fg-2">
+          Dipper doesn’t use these until you share them.
+        </span>
+      </h2>
+      <div className={cn(CARD, "overflow-hidden")}>
+        <DraftList {...{ drafts, open, apps, onToggle }} />
+      </div>
+    </section>
+  );
+}
+
+/** The person's drafts and the one that is open, which no address can link to. */
+function useDrafts(api: CompanyApi, again: number, linked: KnowledgeEntry | undefined) {
+  const drafts = listOf(useLoad(api.listDrafts, { again }));
+  const [id, setId] = useState<string>();
+  const open = linked === undefined ? drafts.find((draft) => draft.id === id) : undefined;
+  return {
+    drafts,
+    open,
+    close: () => {
+      setId(undefined);
+    },
+    onToggle: (draft: NoteView) => {
+      closeEntry();
+      setId(draft.id === open?.id ? undefined : draft.id);
+    },
+  };
+}
+
+function useFilters() {
+  const [typed, setTyped] = useState("");
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [found, setFound] = useState(NOTHING_FOUND);
+  const onFound = useCallback((items: readonly ContextItem[]) => {
+    setFound((held) => withFound(held, items));
+  }, []);
+  return {
+    bar: {
+      typed,
+      filters,
+      found,
+      onType: setTyped,
+      onChange: (part: Partial<Filters>) => {
+        setFilters((held) => ({ ...held, ...part }));
+      },
+    },
+    asked: { words: useSettled(typed).trim(), filters, onFound },
+  };
+}
+
+export function Company({ adding, onAdded, ...props }: CompanyProps): ReactNode {
+  const { api, session, clock } = props;
+  const builder = session.admin || session.role === "developer";
+  const [again, setAgain] = useState(0);
+  const { bar, asked } = useFilters();
+  const search = useSearch();
+  const open = useMemo(() => linkedEntry(search), [search]);
+  const drafts = useDrafts(api, again, open);
+  const apps = listOf(useLoad(api.listApps));
+  const { topics } = bar.found;
+  const onChanged = (): void => {
+    setAgain((count) => count + 1);
+  };
+  const added = (saved: boolean): void => {
+    onAdded();
+    if (saved) {
+      onChanged();
+    }
+  };
+  const shared = { api, session, clock, apps, again };
+  const panel = {
+    ...shared,
+    ...{ builder, topics, onChanged },
+    onOpen: showEntry,
+    onTopic: (topic: string) => {
+      bar.onChange({ ...NO_FILTERS, topic });
+    },
+  };
+  return (
+    <>
+      {adding ? <AddNote {...{ api, apps, topics }} onDone={added} /> : null}
+      <FilterBar {...bar} {...{ apps, builder }} me={session.current} />
+      <div
+        className={cn(
+          "grid items-start gap-5",
+          (open ?? drafts.open) !== undefined && "lg:grid-cols-[minmax(0,1fr)_360px]",
+        )}
+      >
+        <div className="flex min-w-0 flex-col gap-5">
+          {bar.filters.kind === "note" ? (
+            <Drafts {...drafts} drafts={draftsWith(drafts.drafts, asked.words)} apps={apps} />
+          ) : null}
+          <Found {...props} {...shared} {...asked} open={open} />
+        </div>
+        {open === undefined ? null : (
+          <Detail key={open.id} {...panel} open={open} onClose={closeEntry} />
+        )}
+        {drafts.open === undefined ? null : (
+          <DraftDetail
+            key={drafts.open.revision}
+            {...panel}
+            draft={drafts.open}
+            onClose={drafts.close}
+          />
+        )}
+      </div>
     </>
   );
 }

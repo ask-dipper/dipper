@@ -42,6 +42,10 @@ const TableFindResult = Type.Object(
     table: Name,
     scope: Type.Enum(["live", "draft", "kept"]),
     records: Type.Array(CustomRecord),
+    total: Type.Integer({
+      minimum: 0,
+      description: "Every record that matches, including those past this page.",
+    }),
   },
   strict,
 );
@@ -79,7 +83,7 @@ export const appTableFind = defineCommand({
   summary: "Queries records stored in a custom app's operational table.",
   example: { app: "customer-workbench", table: "winback_notes", limit: 25 },
   description:
-    "Reads typed operational records stored by a custom app or a dashboard's custom cards (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Enforces the caller's access to the app; draft: true reads isolated draft scratch records. kept: true reads the draft records a publish left out of the live app or a discard dropped, which Dipper keeps for 30 days. For an app that was never published, only its owner and admins can read them.",
+    "Reads typed operational records stored by a custom app or a dashboard's custom cards (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Returns the newest 100 unless limit says otherwise, and total says how many match in all: raise limit or pass offset to read the rest. Enforces the caller's access to the app; draft: true reads isolated draft scratch records. kept: true reads the draft records a publish left out of the live app or a discard dropped, which Dipper keeps for 30 days. For an app that was never published, only its owner and admins can read them.",
   guidance:
     "Use when a person asks about live operational records kept inside a custom app or a dashboard's custom cards (notes, owners, stages, saved segments, or scenarios) alongside Cube metrics.",
   input: Type.Object(
@@ -87,7 +91,10 @@ export const appTableFind = defineCommand({
       app: AppId,
       table: Name,
       filter: Type.Optional(RecordFields),
-      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
+      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 10_000 })),
+      offset: Type.Optional(
+        Type.Integer({ minimum: 0, description: "How many of the newest records to skip." }),
+      ),
       draft: FromDraft,
       kept: Type.Optional(
         Type.Boolean({

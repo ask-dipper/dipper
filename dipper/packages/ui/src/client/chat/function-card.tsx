@@ -2,6 +2,7 @@
 // values and its tables behind "How this was worked out" for whoever wants them.
 import {
   CUSTOM_CALCULATION,
+  LATER_STEPS,
   nameInWords,
   type DatasetResult,
   type FunctionResult,
@@ -60,7 +61,11 @@ function Worked({ result }: { readonly result: FunctionResult }): ReactNode {
 }
 
 /** What it would change in other tools. Dipper writes each line from the request itself. */
-function WouldChange({ requests }: { readonly requests: readonly string[] }): ReactNode {
+function WouldChange({
+  changes: { requests, waits },
+}: {
+  readonly changes: NonNullable<FunctionResult["changes"]>;
+}): ReactNode {
   const count = requests.length;
   return count === 0 ? (
     <p className="text-label text-fg-2">It would change nothing in other tools now.</p>
@@ -77,6 +82,7 @@ function WouldChange({ requests }: { readonly requests: readonly string[] }): Re
           </li>
         ))}
       </ol>
+      {waits === true ? <p className="text-fg-2">{LATER_STEPS}</p> : null}
     </div>
   );
 }
@@ -102,7 +108,7 @@ export function FunctionCard({ result }: { readonly result: FunctionResult }): R
           {warning}
         </p>
       ))}
-      {result.changes === undefined ? null : <WouldChange requests={result.changes.requests} />}
+      {result.changes === undefined ? null : <WouldChange changes={result.changes} />}
       <More label="How this was worked out">
         <Worked result={result} />
       </More>

@@ -17,7 +17,7 @@ import { SeedDrafted, SeedDraftBody, SeedName, type SeedDraft } from "../dbt/see
 import { publishedSeed, seedFilesOf, seedRemoval, type SeedFiles } from "../dbt/seed-files.ts";
 import { SEED_DRAFTS } from "../dbt/stored.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
-import { PREVIEWED, readDraft, unsummed } from "../drafts/versioned.ts";
+import { codeSummaryOf, PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
 import { developerKept, type CheckedKind } from "../loads/draft-checks.ts";
@@ -124,7 +124,7 @@ export const dbtSeedDraft = defineCommand({
 const SeedNamed = Type.Object({ seed: SeedName }, { additionalProperties: false });
 
 const storedKept = developerKept({
-  approval: { guidance: PREVIEWED, summary: unsummed },
+  approval: { guidance: PREVIEWED, summary: codeSummaryOf(SEED_DRAFTS) },
   drafts: SEED_DRAFTS,
   key: "seed",
   singular: "dbt seed",

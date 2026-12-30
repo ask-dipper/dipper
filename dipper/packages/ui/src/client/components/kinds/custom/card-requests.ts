@@ -40,6 +40,7 @@ const NEEDS = new Map<string, Need>([
   ["preferences.get", PREFERENCES],
   ["preferences.set", PREFERENCES],
   ["tables.find", TABLE],
+  ["tables.page", TABLE],
   ["tables.insert", TABLE],
   ["tables.update", TABLE],
   ["tables.delete", TABLE],

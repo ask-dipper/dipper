@@ -1,12 +1,11 @@
 // A tool of an MCP server as one person may use it now: what the workspace and they allow it, with
 // whose sign-in, and what no call may send (concept/mcp-servers.md#what-may-run).
-import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { McpTool } from "../mcp/client.ts";
-import { LENT_TO_FUNCTION, type McpServer, whereOf } from "../mcp/file.ts";
+import { type McpServer, whereOf } from "../mcp/file.ts";
 import { stricterOf, useFor, useIn } from "../mcp/policy.ts";
-import { McpServerId, McpToolName, type McpToolView, type McpUses } from "../mcp/schema.ts";
+import type { McpToolView, McpUses } from "../mcp/schema.ts";
 import { hasContactMask } from "../privacy/mask.ts";
 import { borrows, liveMcp, mcpServer, mcpSignerOf, mcpUsesOf } from "./mcp-access.ts";
 
@@ -92,35 +91,4 @@ export function checkNamed({ surface }: Context, id: string): void {
       `Write the server's ID out in the function, as dipper.mcp("${id}"), so people see what it reaches.`,
     );
   }
-}
-
-/** One call of a tool by a saved function: mcp.read or mcp.change. */
-export const FunctionToolCall = Type.Object(
-  {
-    server: McpServerId,
-    tool: McpToolName,
-    arguments: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
-  },
-  { additionalProperties: false },
-);
-
-interface FunctionTool {
-  readonly server: McpServer;
-  readonly signer: string;
-  readonly tool: McpToolView;
-}
-
-/** The tool a saved function calls, as whoever runs it may use it now. */
-export async function toolForFunction(
-  context: Context,
-  { server: id, tool: name, arguments: input = {} }: Static<typeof FunctionToolCall>,
-): Promise<FunctionTool> {
-  refuseMasked(input);
-  // Its code can change without ending the loan, which was for what the routine did then.
-  if (borrows(context, await mcpServer(context, id))) {
-    throw new CommandError("forbidden", LENT_TO_FUNCTION);
-  }
-  const found = await toolsNow(context, id);
-  const { server, signer } = found;
-  return { server, signer, tool: toolView(found, toolNamed(found, name)) };
 }

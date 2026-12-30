@@ -138,7 +138,7 @@ it("runs an action only once the person approves it", async () => {
 it("only reads while Dipper takes a picture of the page", async () => {
   navigate("/?summaryCapture=1");
   const insertAppRecord = vi.fn(async () => Promise.resolve(RECORD));
-  const findAppRecords = vi.fn(async () => Promise.resolve([RECORD]));
+  const findAppRecords = vi.fn(async () => Promise.resolve({ records: [RECORD], total: 1 }));
   const ask = await asking({ insertAppRecord, findAppRecords });
   expect(await ask("tables.find", { table: "notes" })).toMatchObject({ ok: true });
   expect(await ask("tables.insert", { table: "notes", record: {} })).toMatchObject({ ok: false });

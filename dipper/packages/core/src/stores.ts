@@ -9,6 +9,7 @@ import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryNewsSent, sqlNewsSent, type NewsSent } from "./home/news-sent.ts";
 import { memoryPulseStore, sqlPulseStore } from "./home/pulse-store.ts";
+import { memoryApprovals, sqlApprovals } from "./connections/approvals.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { memoryBrandContext, oldBrandContextFile, sqlBrandContext } from "./brand-context.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
@@ -36,6 +37,7 @@ import { sqlLedger, sqlUsage } from "./usage/sql.ts";
 import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
+import { checkContext } from "./tables/check-context.ts";
 import { checkSchema, updateSchema, type SchemaUpdate } from "./tables/update.ts";
 import type { Config } from "./config.ts";
 import { readClientConfig } from "./client-config/file.ts";
@@ -104,6 +106,7 @@ export function memoryStores(
       work: memoryWork(),
       fluency: memoryFluency(),
       mcpChoices: memoryMcpChoices(),
+      functionApprovals: memoryApprovals(),
       keychain: memoryKeychain(),
       customState: memoryCustomState(),
     },
@@ -181,6 +184,7 @@ async function sqlStores(
       work: sqlWork(sql),
       fluency: sqlFluency(sql),
       mcpChoices: sqlMcpChoices(sql),
+      functionApprovals: sqlApprovals(sql),
       keychain: sqlKeychain(sql),
       customState: sqlCustomState(sql),
     },
@@ -205,16 +209,25 @@ export async function postgresStores(
 export function storeMigration(
   workspace: Workspace,
   report: Report,
-): (() => Promise<SchemaUpdate>) | undefined {
+): ((check?: "context") => Promise<SchemaUpdate>) | undefined {
   const { databaseUrl } = workspace;
   if (databaseUrl === undefined) {
     return undefined;
   }
-  return async () => {
+  return async (check) => {
     const sql = postgres(databaseUrl, report);
     try {
+      if (check === "context") {
+        return await checkContext(sql, workspace.repoDir);
+      }
       return await upgrade(sql, workspace);
     } catch (error) {
+      if (check === "context") {
+        throw new CommandError(
+          "upstream",
+          "Dipper couldn't check stored context. Check the database version and workspace access file before upgrading.",
+        );
+      }
       const why = error instanceof Error ? error.message : "";
       throw new CommandError("upstream", `The database couldn't be updated. ${why}`.trim());
     } finally {

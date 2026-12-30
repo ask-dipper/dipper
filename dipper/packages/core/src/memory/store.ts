@@ -2,11 +2,15 @@
 // Isolated by (workspace, person), with Undo revision history and visible removable do-not-learn
 // category blocks that never store forgotten values.
 import Type, { type Static } from "typebox";
+import { DocumentFields, Title } from "../schema/document.ts";
 import { strict } from "../strict.ts";
+import { byPerson } from "./by-person.ts";
+import { preferenceDocument, savedPreference, type PreferenceLabels } from "./document.ts";
 
 export const Preference = Type.Object(
   {
     category: Type.String(),
+    ...DocumentFields,
     value: Type.String(),
     revision: Type.Integer(),
     updatedAt: Type.String(),
@@ -19,6 +23,7 @@ export const PreferenceReceipt = Type.Object(
   {
     action: Type.Enum(["added", "updated"]),
     category: Type.String(),
+    title: Title,
     value: Type.String(),
     previousValue: Type.Union([Type.String(), Type.Null()]),
     revision: Type.Integer(),
@@ -52,6 +57,8 @@ export type SaveOutcome =
 
 export interface UndoOutcome {
   readonly undone: boolean;
+  /** Only for removing finished work copies. Never returned by memory.undo. */
+  readonly erasedValue?: string;
   readonly action?: "removed" | "restored";
   readonly value?: string | null;
 }
@@ -59,6 +66,11 @@ export interface UndoOutcome {
 export interface ForgetOutcome {
   readonly forgotten: boolean;
   readonly erasedValues: readonly string[];
+}
+
+/** Labels left out go back to the usual title and no topics, since the old ones described the old value. */
+export interface SaveOptions extends PreferenceLabels {
+  readonly explicit?: boolean;
 }
 
 export interface MemoryStore {
@@ -80,7 +92,7 @@ export interface MemoryStore {
     category: string,
     value: string,
     at: string,
-    options?: { readonly explicit?: boolean },
+    options?: SaveOptions,
   ) => Promise<SaveOutcome>;
   readonly undo: (
     workspace: string,
@@ -99,7 +111,8 @@ export interface MemoryStore {
 
 interface PersonMemory {
   readonly current: Map<string, Preference>;
-  readonly receipts: Map<string, PreferenceReceipt[]>;
+  /** Each change, with the preference as it left it. */
+  readonly receipts: Map<string, { receipt: PreferenceReceipt; saved: Preference }[]>;
   readonly blocks: Map<string, DoNotLearnEntry>;
 }
 
@@ -112,49 +125,55 @@ function saveInMemory(
   category: string,
   value: string,
   at: string,
-  explicit: boolean,
+  { explicit, ...labels }: SaveOptions,
 ): SaveOutcome {
   if (bucket.blocks.has(category)) {
-    if (!explicit) {
+    if (explicit !== true) {
       return { saved: false, reason: "blocked" };
     }
     bucket.blocks.delete(category);
   }
   const prev = bucket.current.get(category);
   const revision = (prev?.revision ?? 0) + 1;
+  const words = savedPreference(preferenceDocument(category, value, labels), category, "");
   const receipt: PreferenceReceipt = {
     action: prev === undefined ? "added" : "updated",
     category,
+    title: words.title,
     value,
     previousValue: prev?.value ?? null,
     revision,
     at,
   };
-  bucket.current.set(category, { category, value, revision, updatedAt: at });
+  const saved = { category, ...words, revision, updatedAt: at };
+  bucket.current.set(category, saved);
   const history = bucket.receipts.get(category) ?? [];
-  history.push(receipt);
+  history.push({ receipt, saved });
   bucket.receipts.set(category, history);
   return { saved: true, receipt };
 }
 
 function undoInMemory(bucket: PersonMemory, category: string, at: string): UndoOutcome {
   const history = bucket.receipts.get(category);
-  const latest = history?.pop();
+  const latest = history?.pop()?.receipt;
   if (latest === undefined) {
     return { undone: false };
   }
   if (latest.previousValue === null) {
     bucket.current.delete(category);
-    return { undone: true, action: "removed", value: null };
+    return { undone: true, action: "removed", value: null, erasedValue: latest.value };
   }
-  const prevRevision = history?.at(-1)?.revision ?? Math.max(1, latest.revision - 1);
-  bucket.current.set(category, {
-    category,
+  const before = history?.at(-1)?.saved;
+  if (before === undefined) {
+    throw new Error("The preference's change before this one is missing.");
+  }
+  bucket.current.set(category, { ...before, updatedAt: at });
+  return {
+    undone: true,
+    action: "restored",
     value: latest.previousValue,
-    revision: prevRevision,
-    updatedAt: at,
-  });
-  return { undone: true, action: "restored", value: latest.previousValue };
+    erasedValue: latest.value,
+  };
 }
 
 function forgetInMemory(bucket: PersonMemory, category: string, at: string): ForgetOutcome {
@@ -163,7 +182,7 @@ function forgetInMemory(bucket: PersonMemory, category: string, at: string): For
   if (current !== undefined) {
     erased.add(current.value);
   }
-  for (const r of bucket.receipts.get(category) ?? []) {
+  for (const { receipt: r } of bucket.receipts.get(category) ?? []) {
     erased.add(r.value);
     if (r.previousValue !== null) {
       erased.add(r.previousValue);
@@ -176,13 +195,7 @@ function forgetInMemory(bucket: PersonMemory, category: string, at: string): For
 }
 
 export function memoryPreferences(): MemoryStore {
-  const people = new Map<string, PersonMemory>();
-  const bucketOf = (workspace: string, person: string): PersonMemory => {
-    const k = `${workspace}:${person}`;
-    const existing = people.get(k) ?? emptyPerson();
-    people.set(k, existing);
-    return existing;
-  };
+  const { of: bucketOf } = byPerson(emptyPerson);
   return {
     list: async (workspace, person) => {
       const b = bucketOf(workspace, person);
@@ -198,10 +211,10 @@ export function memoryPreferences(): MemoryStore {
     get: async (workspace, person, category) =>
       Promise.resolve(bucketOf(workspace, person).current.get(category)),
     receipt: async (workspace, person, category) =>
-      Promise.resolve(bucketOf(workspace, person).receipts.get(category)?.at(-1)),
+      Promise.resolve(bucketOf(workspace, person).receipts.get(category)?.at(-1)?.receipt),
     save: async (workspace, person, category, value, at, options) =>
       Promise.resolve(
-        saveInMemory(bucketOf(workspace, person), category, value, at, options?.explicit === true),
+        saveInMemory(bucketOf(workspace, person), category, value, at, options ?? {}),
       ),
     undo: async (workspace, person, category, at) =>
       Promise.resolve(undoInMemory(bucketOf(workspace, person), category, at)),

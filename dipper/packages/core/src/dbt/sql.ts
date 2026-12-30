@@ -1,10 +1,11 @@
 // The SQL a drafted dbt model may hold (concept/data-stack.md#changing-dbt-models): one select,
 // or a with that ends in one, with safe dbt Jinja — {{ ref('model') }}, {{ ref('pkg', 'model') }},
 // {{ source('source', 'table') }}, {{ this }}, {{ config(...) }} without SQL hooks, dbt/package/
-// client macros, {% if is_incremental() %} blocks, and {# comments #}. Unsafe Jinja builtins, a
+// client macros, bounded template blocks, and {# comments #}. Unsafe Jinja builtins, a
 // second statement, or a semicolon is refused, since dbt runs the model with the warehouse's write
 // login.
 import { readExpression } from "./jinja.ts";
+import { TemplateBlocks } from "./template-blocks.ts";
 
 /** What a model's SQL reads. */
 export interface Reads {
@@ -13,10 +14,6 @@ export interface Reads {
   /** The sources it names with source(), each as source.table. */
   readonly sources: readonly string[];
 }
-
-const IF_INCREMENTAL = /^if\s+(?:not\s+)?is_incremental\(\s*\)$/;
-const ELSE = /^else$/;
-const ENDIF = /^endif$/;
 
 /** What closes each Jinja opener. */
 const CLOSERS: Readonly<Record<string, string>> = { "{#": "#}", "{{": "}}", "{%": "%}" };
@@ -55,49 +52,6 @@ export function stripComments(sql: string, problems: string[]): string {
   }
 }
 
-/** Validates one {% ... %} block tag against the open-if stack. */
-function checkBlock(tag: string, stack: { hadElse: boolean }[], problems: string[]): void {
-  if (IF_INCREMENTAL.test(tag)) {
-    stack.push({ hadElse: false });
-    return;
-  }
-  if (ELSE.test(tag)) {
-    const top = stack.at(-1);
-    if (top === undefined || top.hadElse) {
-      problems.push("An {% else %} block has no matching {% if is_incremental() %}.");
-    } else {
-      top.hadElse = true;
-    }
-    return;
-  }
-  if (ENDIF.test(tag)) {
-    if (stack.pop() === undefined) {
-      problems.push("An {% endif %} block has no matching {% if is_incremental() %}.");
-    }
-    return;
-  }
-  const shown = tag.length > 40 ? `${tag.slice(0, 40)}…` : tag;
-  problems.push(
-    `{% ${shown} %} isn't allowed in a model drafted in Dipper; only {% if is_incremental() %}, {% else %}, and {% endif %} blocks are.`,
-  );
-}
-
-/** Strips allowed {% ... %} blocks, recording any disallowed or unbalanced ones. */
-function stripBlocks(sql: string, problems: string[]): string {
-  const stack: { hadElse: boolean }[] = [];
-  const out = sql.replace(/\{%-?([\s\S]*?)-?%\}/g, (_, inner: string) => {
-    checkBlock(inner.trim(), stack, problems);
-    return " ";
-  });
-  if (stack.length > 0) {
-    problems.push("An {% if is_incremental() %} block isn't closed with {% endif %}.");
-  }
-  if (/\{%|%\}/.test(out)) {
-    problems.push("The SQL has a {% block %} that isn't closed.");
-  }
-  return out;
-}
-
 /** The SQL with its comments and quoted text blanked, so only its statements are left. */
 export function statementsOf(sql: string): string {
   return sql
@@ -126,25 +80,57 @@ function shapeProblems(statements: string): string[] {
 export function readSql(sql: string): { reads: Reads } | { problems: string[] } {
   const problems: string[] = [];
   const withoutComments = stripComments(sql, problems);
-  const withoutBlocks = stripBlocks(withoutComments, problems);
-  const refs = new Set<string>();
-  const sources = new Set<string>();
-  const plain = withoutBlocks.replace(/\{\{-?([\s\S]*?)-?\}\}/g, (_, inner: string) => {
-    const read = readExpression(inner.trim());
-    if ("problem" in read) {
-      problems.push(read.problem);
-      return "relation";
-    }
-    for (const ref of read.refs) {
-      refs.add(ref);
-    }
-    for (const source of read.sources) {
-      sources.add(source);
-    }
-    return read.kind === "config" ? " " : "relation";
-  });
+  const blocks = new TemplateBlocks();
+  const { refs, sources } = blocks;
+  const plain = withoutComments.replace(
+    /\{%-?([\s\S]*?)-?%\}|\{\{-?([\s\S]*?)-?\}\}/g,
+    (_, block: string | undefined, inner: string) => {
+      if (block !== undefined) {
+        const tag = block.trim();
+        if (!blocks.accept(tag)) {
+          problems.push(
+            `Unsupported or unmatched dbt block: {% ${tag.slice(0, 40)} %}. Use literal set values, simple list loops, or incremental, target and loop conditions.`,
+          );
+        }
+        // Keep new control flow visible to the statement check: a conditional
+        // SELECT must not disguise a different leading verb in another branch.
+        if (blocks.hasControlFlow) {
+          return " branch ";
+        }
+        return " ";
+      }
+      if (blocks.displays(inner.trim())) {
+        return "value";
+      }
+      const read = readExpression(inner.trim(), blocks);
+      if ("problem" in read) {
+        problems.push(read.problem);
+        return "relation";
+      }
+      for (const ref of read.refs) {
+        refs.add(ref);
+      }
+      for (const source of read.sources) {
+        sources.add(source);
+      }
+      return read.kind === "config" ? " " : "relation";
+    },
+  );
+  if (blocks.unclosed !== undefined) {
+    problems.push(`A dbt ${blocks.unclosed} block isn't closed.`);
+  }
+  if (/\{%|%\}/.test(plain)) {
+    problems.push("The SQL has a {% block %} that isn't closed.");
+  }
   if (/\{\{|\}\}/.test(plain)) {
     problems.push("The SQL has a {{ without its }}.");
+  }
+  // Branches can open and close comments or quoted strings differently.
+  // Config and local declarations leave whitespace. Skip only leading, complete
+  // comment lines before the first SQL token or control-flow marker.
+  const body = plain.trimStart().replace(/^(?:--[^\n]*\n[ \t\r\n]*)+/, "");
+  if (blocks.hasControlFlow && body.includes(";")) {
+    problems.push("Leave semicolons out of SQL with template loops or target conditions.");
   }
   problems.push(...shapeProblems(statementsOf(plain)));
   return problems.length > 0 ? { problems } : { reads: { refs: [...refs], sources: [...sources] } };

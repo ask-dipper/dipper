@@ -179,6 +179,17 @@ describe("analysis.run", () => {
     expect(fake.queries).toHaveLength(1);
   });
 
+  it("keeps a warehouse step's text whole, so the steps below it work on all of it", async () => {
+    const page = `https://example.com/${"a".repeat(600)}`;
+    const reply = { note: "It came late. ".repeat(60) };
+    warehouseReturns({ page, reply });
+    expect(await run("refunds")).toMatchObject({ ok: true });
+    expect(await read("refunds")).toMatchObject({
+      ok: true,
+      result: { current: { rows: [{ page, reply: JSON.stringify(reply) }] } },
+    });
+  });
+
   it("gives a Python step the rows above it, by the names it takes", async () => {
     warehouseReturns({ status: "late", n: 4, first_at: null });
     const sandbox = functionSandbox(() => returnedFixture(), received);

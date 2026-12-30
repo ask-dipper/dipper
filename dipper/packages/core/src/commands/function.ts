@@ -1,15 +1,22 @@
 // function.list, function.get, and function.run (concept/functions.md): saved Python functions over
 // governed data. The rest of function.* is beside them (function-drafts.ts, function-apply.ts).
 import Type from "typebox";
-import { defineCommand, type Command } from "../command.ts";
+import { defineCommand, type Command, type Commands } from "../command.ts";
 import { appFunctions, findFunction } from "../apps/functions.ts";
-import { FunctionName, FunctionResult, FunctionRunInput } from "../functions/schema.ts";
+import { runApart, runsApart } from "./run-apart.ts";
+import {
+  FunctionName,
+  FunctionResult,
+  FunctionRunInput,
+  StartedFunction,
+} from "../functions/schema.ts";
 import { builtInFunctions, workspaceFunctions, type Found } from "../functions/shared.ts";
 import { connectionsIn, describeSource, serversIn, usesOf } from "../functions/source.ts";
 import { functionUserNames } from "../model-use-names.ts";
 import { functionApply } from "./function-apply.ts";
+import { functionApprovalList, functionApprovalRevoke } from "./function-approvals.ts";
 import { functionDraft, functionRemove } from "./function-drafts.ts";
-import { runHolding, type RunCommand } from "./function-run.ts";
+import { runDry } from "./function-run.ts";
 
 const Problems = Type.Optional(
   Type.Array(Type.String(), { description: "Why it can't run, when its file is wrong." }),
@@ -64,7 +71,7 @@ const functionGet = defineCommand({
       description: "The connections its own source reaches outside APIs through.",
     }),
     servers: Type.Array(Type.String(), {
-      description: "The MCP servers its own source reads through, as whoever runs it.",
+      description: "The MCP servers its own source uses, as whoever runs it.",
     }),
     problems: Problems,
   }),
@@ -96,18 +103,20 @@ const functionGet = defineCommand({
 });
 
 /** Every function.* command. `run` is the registry's, for a function that reads as it goes. */
-export function functionCommands({ run }: { readonly run: RunCommand }): Command[] {
+export function functionCommands(commands: Commands): Command[] {
+  const { run } = commands;
   return [
     functionList,
     functionGet,
     defineCommand({
       name: "function.run",
       description:
-        "Runs one saved Python function over rows Dipper reads as you, and returns its summary, values, and tables, labeled Custom calculation. Give each table a query as query.run takes it, and name columns in params as the query names them. Unfinished periods are left out, and a series with a missing period is refused. One that makes changes in another tool makes none here: they are listed under changes, for function.apply.",
+        "Runs one saved Python function over rows Dipper reads as you, and returns its summary, values, and tables, labeled Custom calculation. Give each table a query as query.run takes it, and name columns in params as the query names them. Unfinished periods are left out, and a series with a missing period is refused. One that makes changes in another tool makes none here: they are listed under changes, for function.apply, up to where it needs a reply to one. One that takes longer than 20 seconds goes on by itself for up to 10 minutes and gives its run instead: run.get has the result once it ends, and run.cancel stops it.",
       guidance:
-        "Use for a question a query alone can't answer: a trend, unusual periods, whether groups differ, what explains a change, or customer groups. Read function.list first for the names and arguments.",
+        "Use for a question a query alone can't answer: a trend, unusual periods, whether groups differ, what explains a change, or customer groups. Read function.list first for the names and arguments. When it gives a run, don't run it again. Dipper's chat follows it: say it is running and end your turn. Elsewhere, wait with run.wait.",
       input: FunctionRunInput,
-      output: FunctionResult,
+      output: Type.Union([FunctionResult, StartedFunction]),
+      starts: "run",
       effects: "read",
       mcp: "analyst",
       role: "viewer",
@@ -130,11 +139,16 @@ export function functionCommands({ run }: { readonly run: RunCommand }): Command
         params: { value: "orders.net_revenue", time: "orders.ordered_at.week" },
       },
       run: async (input, context) => {
-        const { result, asOf } = await runHolding(run, context, input);
+        if (runsApart(context)) {
+          return runApart(context, commands, { command: "function.run", input }, FunctionResult);
+        }
+        const { result, asOf } = await runDry(run, context, input);
         return { result, asOf };
       },
     }),
-    functionApply(run),
+    functionApply(commands),
+    functionApprovalList,
+    functionApprovalRevoke,
     functionDraft,
     functionRemove,
   ];

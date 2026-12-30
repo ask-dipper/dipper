@@ -200,6 +200,29 @@ export const pictureOf = ({ id, picture }: News): NewsPicture => ({ name: id, al
  */
 export const NEWS: readonly News[] = [
   {
+    id: "edit-dbt-templates",
+    added: "2026-12-30",
+    role: "developer",
+    title: "Keep more of your dbt templates",
+    about:
+      "Edit a model without first rewriting its nested macros, simple variables, list loops or target conditions.",
+    label: "See how to edit a table",
+    page: "/docs/shape-tables.html",
+    picture: "A model’s SQL with the list of columns ringed above a loop that sums each one.",
+  },
+  {
+    id: "see-what-dipper-knows",
+    added: "2026-12-30",
+    role: "viewer",
+    title: "See what Dipper knows",
+    about:
+      "Find what your team wrote about a topic. Open a note to see when Dipper uses it or add a correction.",
+    label: "See what Dipper knows",
+    page: "/knowledge",
+    picture:
+      "What Dipper knows, showing a note and an event about the spring collection. The note is open, with when Dipper reads it marked.",
+  },
+  {
     id: "start-an-app-from-a-template",
     added: "2026-12-28",
     role: "editor",

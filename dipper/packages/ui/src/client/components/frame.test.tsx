@@ -15,6 +15,26 @@ const tile = (value: DatasetResult, bare = false): string | null =>
     </SamplePage>,
   ).container.textContent;
 
+const CUT = { ...TOTALS, current: { ...TOTALS.current, truncated: true } };
+
+it("sends a person to the CSV for every row only where the CSV has them", () => {
+  expect(tile(CUT)).toContain("Showing the first 10,000 rows. Download the CSV for all of them.");
+  const derived: App = {
+    ...WEEKLY_SALES,
+    datasets: { totals: { source: "derived", sql: "SELECT 1 AS n" } },
+  };
+  const { container } = render(
+    <SamplePage app={derived} datasets={{ totals: { state: "loaded", value: CUT } }}>
+      <Frame id="rev" dataset="totals">
+        12
+      </Frame>
+    </SamplePage>,
+  );
+  expect(container.textContent).toContain(
+    "Showing the first 10,000 rows. Narrow it to see others.",
+  );
+});
+
 it("says which line has no number in the data it reads", () => {
   const app: App = {
     ...WEEKLY_SALES,

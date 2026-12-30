@@ -24,8 +24,9 @@ it("sends Dipper's description of a publish under a name of its own, whole", asy
   expect((await judge({ ...PUBLISH, description })).allow).toBe(true);
   const { command, input, question } = PUBLISH;
   expect(decide.mock.calls[0]?.[0].state).toEqual({
-    person_messages: [{ said: PUBLISH.person, agent_before: "" }],
-    proposed_change: { command, input, question, dipper_description: description },
+    earlier_messages: [],
+    newest_message: { said: PUBLISH.person, agent_before: "" },
+    proposed_change: { command, input, dipper_question: question, dipper_description: description },
   });
 });
 
@@ -40,4 +41,19 @@ it("sends no description for a call without one", async () => {
   const { decide, judge } = judging();
   await judge(PUBLISH);
   expect(JSON.stringify(decide.mock.calls[0]?.[0].state)).not.toContain("dipper_description");
+});
+
+it("marks an answer the person picked, so its question is read with it", async () => {
+  const decide = vi.fn<Decider>(async () => Promise.resolve({ ok: true, probabilities: {} }));
+  const answered = {
+    person: "Both",
+    agentBefore: "Which should I publish?",
+    picked: true,
+  } as const;
+  await jevJudge(decide, () => undefined)({ ...PUBLISH, ...answered, earlier: [answered] });
+  const message = { agent_before: "Which should I publish?", said: "Both", picked: true };
+  expect(decide.mock.calls[0]?.[0].state).toMatchObject({
+    earlier_messages: [message],
+    newest_message: message,
+  });
 });

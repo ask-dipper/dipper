@@ -2,6 +2,7 @@
 name: template-daily-pulse
 title: Daily pulse
 kind: dashboard
+teams: [leadership, marketing, operations]
 description: Yesterday at a glance, on one screen.
 about: A few big numbers with their recent trend. Made for a quick look, or a screen on a wall.
 ---

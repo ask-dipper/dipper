@@ -5,7 +5,7 @@ import { personOf } from "../access/person.ts";
 import { audienceFor, canRead } from "../library/audience.ts";
 import { CommandError } from "../errors.ts";
 import { builtInSkills, skillHandoff } from "./built-in.ts";
-import type { Skill } from "./file.ts";
+import { titleFromName, type Skill } from "./file.ts";
 import { readSkills, canRun } from "./repo.ts";
 import { personalSkills } from "./personal.ts";
 import type { PersonalSkill, SkillDetail } from "./personal-schema.ts";
@@ -64,7 +64,7 @@ function fromFile(ctx: Context, skill: Skill, enabled: boolean): SkillDetail[] {
       name,
       kind,
       version,
-      title: skill.title ?? name.charAt(0).toUpperCase() + name.slice(1).replaceAll("-", " "),
+      title: skill.title ?? titleFromName(name),
       description,
       instructions,
       inputs: [...(skill.inputs ?? [])],

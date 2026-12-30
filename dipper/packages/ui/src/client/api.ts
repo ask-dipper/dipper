@@ -581,27 +581,30 @@ export const api = {
     options?: {
       readonly filter?: Readonly<Record<string, unknown>>;
       readonly limit?: number;
+      readonly offset?: number;
       readonly draft?: boolean;
     },
-  ): Promise<CustomRecord[]> =>
-    (
-      await run(
-        "app.table.find",
-        {
-          app,
-          table,
-          filter: options?.filter,
-          limit: options?.limit,
-          ...from(options?.draft),
-        },
-        Type.Object({
-          app: Type.String(),
-          table: Type.String(),
-          scope: Type.Enum(["live", "draft"]),
-          records: Type.Array(CustomRecord),
-        }),
-      )
-    ).records,
+  ): Promise<{ readonly records: CustomRecord[]; readonly total: number }> => {
+    const { records, total } = await run(
+      "app.table.find",
+      {
+        app,
+        table,
+        filter: options?.filter,
+        limit: options?.limit,
+        offset: options?.offset,
+        ...from(options?.draft),
+      },
+      Type.Object({
+        app: Type.String(),
+        table: Type.String(),
+        scope: Type.Enum(["live", "draft"]),
+        records: Type.Array(CustomRecord),
+        total: Type.Integer(),
+      }),
+    );
+    return { records, total };
+  },
   insertAppRecord: async (
     app: string,
     table: string,

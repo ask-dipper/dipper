@@ -28,7 +28,8 @@ import {
   type FollowedIn,
 } from "../conversations/followed-runs.ts";
 import { FOLLOWED_ENTRY, type FollowedData } from "../conversations/followed-entry-data.ts";
-import { followedNote, type Told } from "./followed-entry.ts";
+import { objectOf } from "../conversations/message-entry.ts";
+import { analysisOf, followedNote, type Told } from "./followed-entry.ts";
 
 import { markUnrecorded } from "../conversations/usage-marks.ts";
 
@@ -98,13 +99,14 @@ async function tell(
   const instruction = carries ? saidFor(kept, told.run) : undefined;
   const data: FollowedData = {
     line: told.line,
+    ...analysisOf(told.report),
     by,
     carried: carries,
     ...(capped ? { capped } : {}),
     ...(instruction === undefined ? {} : { said: instruction }),
   };
   if (carries) {
-    const entry = { kind: FOLLOWED_ENTRY, data };
+    const entry = { kind: FOLLOWED_ENTRY, data: objectOf(data) };
     const started = await following.take(conversation, by, async () => {
       await following.beforeRun(kept.id);
       await conversation.submit(
@@ -118,7 +120,7 @@ async function tell(
     }
   } else {
     const said = { role: "user" as const, content: note, timestamp: store.now().getTime() };
-    const entry = { kind: FOLLOWED_ENTRY, model: [said], data };
+    const entry = { kind: FOLLOWED_ENTRY, model: [said], data: objectOf(data) };
     await conversation.submit({ type: "write", entry, requestId }, context);
   }
   const at = { id: kept.id, owner: by, at: store.now().toISOString() };

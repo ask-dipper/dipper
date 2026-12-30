@@ -3,7 +3,9 @@
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { type McpServer, whereOf } from "../mcp/file.ts";
+import { Held } from "../connections/schema.ts";
+import { MCP_SIGN_INS } from "../mcp/failures.ts";
+import { LENT_TO_FUNCTION, type McpServer, whereOf } from "../mcp/file.ts";
 import {
   McpServerId,
   McpToolKind,
@@ -13,15 +15,12 @@ import {
   McpUse,
 } from "../mcp/schema.ts";
 import { maskFor } from "../surface.ts";
-import { parsedJson } from "../json.ts";
 import { textRank, words } from "../text-rank.ts";
-import { callsMcp, liveMcp } from "./mcp-access.ts";
-import { callRecorded } from "./mcp-changes.ts";
+import { borrows, callsMcp, liveMcp, mcpServer } from "./mcp-access.ts";
+import { changeFromChat, dataOf, refusedBy, ToolAnswer, toolChange } from "./mcp-changes.ts";
 import {
   checkNamed,
-  FunctionToolCall,
   refuseMasked,
-  toolForFunction,
   toolNamed,
   toolsNow,
   toolsOf,
@@ -222,6 +221,13 @@ function refuseUse(
   }
 }
 
+/** The answer as the chat reads it, with the end of a long one left out. */
+async function shown(context: Context, answer: string) {
+  const seen = (await maskFor(context))(answer);
+  const text = fitted(seen, ANSWER_LENGTH);
+  return { text, complete: text === seen };
+}
+
 export const mcpCall = defineCommand({
   name: "mcp.call",
   description:
@@ -260,16 +266,16 @@ export const mcpCall = defineCommand({
     const { server, signer } = found;
     refuseUse(toolView(found, tool).use, server, context, confirm);
     const call = { tool: name, arguments: input };
-    const answer =
-      tool.kind === "changes"
-        ? await callRecorded(context, { server, signer, ...call })
-        : await liveMcp(context).call(server, { person: signer, signal: context.signal }, call);
-    const seen = (await maskFor(context))(answer.text);
-    if (answer.failed) {
-      throw new CommandError("upstream", `${server.title} answered: ${cut(seen, 2000)}`);
+    if (tool.kind === "changes") {
+      const { text } = await changeFromChat(context, { server, signer, call });
+      return { result: await shown(context, text) };
     }
-    const text = fitted(seen, ANSWER_LENGTH);
-    return { result: { text, complete: text === seen } };
+    const caller = { person: signer, signal: context.signal };
+    const answer = await liveMcp(context).call(server, caller, call);
+    if (answer.failed) {
+      throw await refusedBy(context, server, answer.text);
+    }
+    return { result: await shown(context, answer.text) };
   },
 });
 
@@ -288,49 +294,77 @@ function checkReader(context: Context, id: string): void {
   }
 }
 
-/** Nobody is there to answer a question while a function runs, so only what runs unasked may. */
-function refuseUnlessRead(server: McpServer, { name, kind, use }: McpToolView): void {
-  if (kind !== "reads") {
-    throw new CommandError(
-      "forbidden",
-      `${name} on ${server.title} can make changes. A function asks for one with .change("${name}", ...), which waits for a person's yes.`,
-    );
+/**
+ * Why a function may not use the tool. Nobody is there to answer a question while one runs, so only
+ * what runs unasked may, whatever the person allowed the function itself.
+ */
+function notAlways(server: McpServer, { name, limit, use }: McpToolView): CommandError | undefined {
+  if (use === "allow") {
+    return undefined;
   }
-  if (use !== "allow") {
-    throw new CommandError(
-      "forbidden",
-      `A function uses only tools set to Always allow, and ${name} on ${server.title} isn't. The workspace's setting and the person's own both count.`,
-    );
-  }
+  const where =
+    limit === "allow"
+      ? `Your own setting says so, in ${MCP_SIGN_INS}.`
+      : "The workspace's setting says so, and a developer or an admin can change it in Settings → MCP servers.";
+  return new CommandError(
+    "forbidden",
+    `${name} on ${server.title} is set to ${use === "ask" ? "Ask first" : "Never allow"}, and a function uses only tools set to Always allow. ${where}`,
+  );
 }
 
 export const mcpRead = defineCommand({
   name: "mcp.read",
   description:
-    "Calls a tool that only reads on one of the workspace's MCP servers, as dipper.mcp does in a function, and returns all it answered. Never asks: a tool that isn't set to Always allow is refused.",
+    "Calls a tool on one of the workspace's MCP servers, as dipper.mcp does in a function, and returns all it answered. Never asks: a tool that isn't set to Always allow is refused. One that can make changes is only for a function that function.apply runs.",
   example: { server: "helpdesk", tool: "search_tickets", arguments: { query: "refund" } },
-  input: FunctionToolCall,
-  output: Type.Object({
-    text: Type.String(),
-    data: Type.Unknown({ description: "The answer as data, or null when it is only words." }),
-  }),
+  input: Type.Object(
+    {
+      server: McpServerId,
+      tool: McpToolName,
+      arguments: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+    },
+    { additionalProperties: false },
+  ),
+  output: Type.Union([ToolAnswer, Held]),
   effects: "read",
   role: "viewer",
   mcp: false,
   agent: false,
   chatOnly: true,
-  run: async (call, context) => {
-    checkReader(context, call.server);
-    const { server, signer, tool } = await toolForFunction(context, call);
-    refuseUnlessRead(server, tool);
-    const { tool: name, arguments: input = {} } = call;
-    const caller = { person: signer, signal: context.signal };
-    const answer = await liveMcp(context).call(server, caller, { tool: name, arguments: input });
-    if (answer.failed) {
-      const seen = (await maskFor(context))(answer.text);
-      throw new CommandError("upstream", `${server.title} answered: ${cut(seen, 2000)}`);
+  run: async (
+    { server: id, tool: name, arguments: input = {} },
+    context,
+  ): Promise<{ result: ToolAnswer | Held }> => {
+    checkReader(context, id);
+    // Its code can change without ending the loan, which was for what the routine did then.
+    if (borrows(context, await mcpServer(context, id))) {
+      throw new CommandError("forbidden", LENT_TO_FUNCTION);
     }
-    const { text, data = parsedJson(text) ?? null } = answer;
-    return { result: { text, data } };
+    const found = await toolsNow(context, id);
+    const { server, signer } = found;
+    const view = toolView(found, toolNamed(found, name));
+    const refusal = notAlways(server, view);
+    const call = { tool: name, arguments: input };
+    if (view.kind === "changes") {
+      if (context.onChange === undefined) {
+        throw new CommandError(
+          "forbidden",
+          `${name} on ${server.title} can make changes, which only a function does, with function.apply. Use mcp.call for it.`,
+        );
+      }
+      return {
+        result: await context.onChange(toolChange(context, { server, signer, call, refusal })),
+      };
+    }
+    if (refusal !== undefined) {
+      throw refusal;
+    }
+    refuseMasked(input);
+    const caller = { person: signer, signal: context.signal };
+    const answer = await liveMcp(context).call(server, caller, call);
+    if (answer.failed) {
+      throw await refusedBy(context, server, answer.text);
+    }
+    return { result: dataOf(answer) };
   },
 });

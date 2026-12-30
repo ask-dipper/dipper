@@ -289,7 +289,7 @@ describe("dipper validate against Cube", () => {
         "hubs/sales.yaml",
         "themes/acme.yaml",
         "colors.yaml",
-        "terms.yml",
+        "terms/wholesale_account.md",
         "events.yaml",
         "context.md",
         "skills/promotion-recap/SKILL.md",

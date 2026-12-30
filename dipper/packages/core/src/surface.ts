@@ -36,14 +36,13 @@ function onProfile(profile: McpProfile, command: Command): boolean {
 
 /**
  * Scripts cannot start another run or bypass the question before opening a new host, and reach
- * only what the surface that started them offers. connection.request, mcp.read, and mcp.change are for a saved
+ * only what the surface that started them offers. connection.request and mcp.read are for a saved
  * function's script alone, and say so to any other.
  */
 function inSandbox(surface: Extract<Surface, { name: "sandbox" }>, command: Command): boolean {
   return (
     command.name === "connection.request" ||
     command.name === "mcp.read" ||
-    command.name === "mcp.change" ||
     (command.agent !== false &&
       command.chatOnly !== true &&
       command.agentsOnly !== true &&
@@ -172,10 +171,30 @@ function needsWritingCli(surface: Surface, command: Command): boolean {
   return surface.name === "cli" && kept && !credentialAllowsWrite(surface);
 }
 
+/** Apply the same rule to execution, previews and approvals left open when a chat was shared.
+ * A workspace routine can still publish its own drafts in its chat with its keepers. */
+export function sharedChatProblem(name: string, routine: boolean): string | undefined {
+  if (/^(memory|discovery)\./u.test(name)) {
+    return "Use a private chat for personal preferences and suggestions.";
+  }
+  if (!routine && ["note.create", "note.revise", "note.publish"].includes(name)) {
+    return "Work on your note in a private chat or What Dipper knows.";
+  }
+  return undefined;
+}
+
 /** Why the surface won't run the command for this person, if it won't. */
-export function refusal(command: Command, surface: Surface, input: unknown): Failure | undefined {
+export function refusal(
+  command: Command,
+  { surface, origin, person }: Pick<Context, "surface" | "origin" | "person">,
+  input: unknown,
+): Failure | undefined {
   if (!offers(surface, command)) {
     return unknownCommand(command.name, surface);
+  }
+  const problem = origin?.shared && sharedChatProblem(command.name, person.routine !== undefined);
+  if (problem !== undefined) {
+    return failure("forbidden", problem);
   }
   if (
     needsWritingCli(surface, command) ||

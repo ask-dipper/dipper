@@ -43,7 +43,7 @@ stack/client.sh node scripts/demo.ts "$@"
 pnpm setup:native --prebuilt || true
 
 # The demo opens without this image, and the build takes minutes the first time.
-sandbox_log=$HOME/.dipper/acme/sandbox-build.log
+sandbox_log=$(stack/client.sh printenv DIPPER_DATA_DIR)/sandbox-build.log
 stack/client.sh stack/up.sh --sandbox-only </dev/null >"$sandbox_log" 2>&1 &
 
 cat <<'EOF'

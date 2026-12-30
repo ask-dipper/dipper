@@ -59,6 +59,9 @@ export const WarehouseStatus = Type.Object(
   {
     loadedAt: Type.String(),
     truncated: Type.Boolean(),
+    cut: Type.Optional(
+      Type.String({ description: "How many rows didn't fit the tab, when some were left out." }),
+    ),
     canSnapshot: Type.Boolean(),
     stale: Type.Optional(Type.String()),
     notice: Type.Optional(Type.String()),

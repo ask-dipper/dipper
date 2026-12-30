@@ -3,12 +3,14 @@
 import {
   MAX_INTERACTION_FIELD,
   QueryInput,
+  csvField,
   type CustomActionPreview,
   type InteractionRead,
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { AppApi, BridgeApi } from "../api.ts";
+import { browserCsv } from "../browser-csv.ts";
 
 /** Whether the page can run what custom code asks for. A view in a chat can't. */
 export const canBridge = (api: AppApi | BridgeApi): api is BridgeApi =>
@@ -35,6 +37,30 @@ const NavigatePayload = Type.Object({
   path: Type.String({ minLength: 1, maxLength: 500 }),
 });
 
+const DownloadPayload = Type.Object({
+  name: Type.String({ minLength: 1, maxLength: 120 }),
+  rows: Type.Array(
+    Type.Array(Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()]), {
+      maxItems: 200,
+    }),
+    { minItems: 1, maxItems: 10_000 },
+  ),
+  separator: Type.Optional(Type.Enum([",", ";", "\t", "|"])),
+});
+
+/** The app's rows, headings included, as text another tool can read. */
+function fileText(rows: Static<typeof DownloadPayload>["rows"], separator: string): string {
+  return rows
+    .map((row) => `${row.map((cell) => csvField(cell, separator)).join(separator)}\r\n`)
+    .join("");
+}
+
+/** The file's name with nothing a file system reads as more than a name, ending as plain text does. */
+function fileName(name: string): string {
+  const plain = name.replaceAll(/[^\p{L}\p{N} ._()-]+/gu, "-").replace(/^[. ]+/u, "");
+  return /[^.]\.(?:csv|tsv|txt)$/iu.test(plain) ? plain : `${plain === "" ? "file" : plain}.csv`;
+}
+
 const PrefGetPayload = Type.Object({
   key: Type.String({ minLength: 1, maxLength: 120 }),
 });
@@ -46,10 +72,18 @@ const PrefSetPayload = Type.Object({
 
 const RecordMap = Type.Record(Type.String(), Type.Unknown());
 
+/** The most records one call reads, as app.table.find allows. */
+const MOST_RECORDS = 10_000;
+
 const TableFindPayload = Type.Object({
   table: Type.String({ minLength: 1, maxLength: 64 }),
   filter: Type.Optional(RecordMap),
-  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: MOST_RECORDS })),
+});
+
+const TablePagePayload = Type.Object({
+  ...TableFindPayload.properties,
+  offset: Type.Optional(Type.Integer({ minimum: 0 })),
 });
 
 const TableInsertPayload = Type.Object({
@@ -133,6 +167,10 @@ function querySummary({ measures = [], timeDimensions = [] }: QueryInput) {
   };
 }
 
+function fileRows(payload: unknown): { readonly rows?: number } {
+  return Value.Check(DownloadPayload, payload) ? { rows: payload.rows.length } : {};
+}
+
 /** Summarize the validated host exchange, never a success message supplied by the frame. */
 export function captureRead(request: SandboxRequest, response: BridgeResponse): InteractionRead {
   const { method, payload } = request;
@@ -154,7 +192,7 @@ export function captureRead(request: SandboxRequest, response: BridgeResponse): 
       ...(Value.Check(Rows, result) ? { rows: result.rows.length } : {}),
     };
   }
-  return status;
+  return method === "download" ? { ...status, ...fileRows(payload) } : status;
 }
 
 type MethodHandler = (call: BridgeDispatch) => Promise<unknown>;
@@ -226,6 +264,20 @@ const HANDLERS: Readonly<Record<string, MethodHandler>> = {
     onNavigate(path);
     return Promise.resolve({ path });
   }),
+  download: checked(
+    DownloadPayload,
+    "dipper.download requires { name, rows, separator? }: 1 to 10,000 rows, each a list of up to 200 cells that are text, a number, true, false or null.",
+    async ({ name, rows, separator = "," }, { appId, isDraft, capture }) => {
+      const file = fileName(name);
+      // A check proves the button works, and saves nothing.
+      if (capture !== true) {
+        await browserCsv({ app: appId, draft: isDraft }, rows.length, file, () =>
+          fileText(rows, separator),
+        );
+      }
+      return { name: file, rows: rows.length };
+    },
+  ),
   "preferences.get": checked(
     PrefGetPayload,
     "dipper.preferences.get requires { key }.",
@@ -240,10 +292,29 @@ const HANDLERS: Readonly<Record<string, MethodHandler>> = {
   "tables.find": checked(
     TableFindPayload,
     "dipper.tables.find requires { table, filter?, limit? }.",
-    async ({ table, filter, limit }, { api, appId, isDraft }) =>
+    // Without a limit the app takes this for the whole table, so part of one is refused.
+    async ({ table, filter, limit }, { api, appId, isDraft }) => {
+      const { records, total } = await api.findAppRecords(appId, table, {
+        ...(filter === undefined ? {} : { filter }),
+        limit: limit ?? MOST_RECORDS,
+        draft: isDraft,
+      });
+      if (limit === undefined && total > records.length) {
+        throw new Error(
+          `${table} has ${total.toLocaleString("en-US")} matching records, and dipper.tables.find returns at most ${MOST_RECORDS.toLocaleString("en-US")}. Pass a limit for the newest ones, or read them in pages with dipper.tables.page.`,
+        );
+      }
+      return records;
+    },
+  ),
+  "tables.page": checked(
+    TablePagePayload,
+    "dipper.tables.page requires { table, filter?, limit?, offset? }.",
+    async ({ table, filter, limit, offset }, { api, appId, isDraft }) =>
       api.findAppRecords(appId, table, {
         ...(filter === undefined ? {} : { filter }),
         ...(limit === undefined ? {} : { limit }),
+        ...(offset === undefined ? {} : { offset }),
         draft: isDraft,
       }),
   ),
@@ -291,6 +362,8 @@ const CAPTURE_READS = new Set([
   "user.current",
   "preferences.get",
   "tables.find",
+  "tables.page",
+  "download",
 ]);
 
 /** Executes one validated postMessage SDK request from a sandboxed custom app iframe. */

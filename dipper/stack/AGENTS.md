@@ -5,7 +5,11 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
 
 - `client.sh` picks the client (`DIPPER_CLIENT_DIR`, or Acme) and its ports, then runs the
   command it is given. Acme uses Cube 4000, Postgres 5432, and Smokescreen 4750;
-  another client adds its `DIPPER_PORT_OFFSET`, so stacks run side by side.
+  another client adds its `DIPPER_PORT_OFFSET`, so stacks run side by side, and so does a
+  checkout with [an Acme stack of its own](#an-acme-stack-of-your-own).
+- `down.sh` is `pnpm stack:down`: it deletes a checkout's own Acme stack and its data, and refuses
+  the shared one and every client's.
+- `scratch.sh` puts the temporary files of `test.sh` and `e2e.sh` where Docker on a Mac can read them.
 - `host.sh` refuses a client whose `dipper.env` names another machine in `DIPPER_HOST`, and warns
   when it names none. `client.sh`, `restart.sh`, and `web.sh` check it first; Acme is exempt.
 - `web-service.sh` lets `restart.sh` run a client's live web app, the systemd `--user` service
@@ -46,3 +50,22 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   `lake-bucket.compose.yaml` one kept in a bucket.
 - After changing anything here, run `pnpm test:stack`. Shell scripts must pass ShellCheck
   (`pnpm check:shell`).
+
+## An Acme stack of your own
+
+`pnpm stack` runs one Acme for the whole machine, and starting it from a second worktree replaces the
+first one's containers. To run yours beside it, pick a number from 1 to 99 that no other stack uses
+(`docker ps` shows the ports taken), then from your worktree's `dipper/`:
+
+```bash
+(umask 077 && echo DIPPER_PORT_OFFSET=7 >> .env)
+pnpm stack
+```
+
+Every `pnpm` command in that worktree then uses its stack: Compose project `dipper_acme-<worktree>`,
+data in `~/.dipper/acme-<worktree>`, and Cube on 4007, Postgres on 5439 and Smokescreen on 4757.
+Images are shared. `pnpm test:stack` needs none of this: each run has a stack of its own.
+
+Run `pnpm stack:down` when you finish, and before you remove the worktree. A stack left running keeps
+the shared VM and its memory in use, so the Mac mini stops one 4 hours after it started. Its data
+stays, and `pnpm stack` starts it again.

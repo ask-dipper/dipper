@@ -1,207 +1,257 @@
-// Changes through an MCP server's tools (concept/mcp-servers.md#in-a-function): held until a person
-// says yes, made as whoever runs the function, and written in the record connections have. And who
-// may use a server at all.
+// Functions that change something with an MCP server's tool, alone or beside a connection
+// (concept/mcp-servers.md#in-a-function): one approval, one limit and one record for both kinds, and
+// only tools set to Always allow. A made-up helpdesk and a made-up shop answer.
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { Surface } from "../calls/caller.ts";
-import { FunctionResult } from "../functions/schema.ts";
-import { HELPDESK } from "../test/mcp.ts";
-import { mcpFunctions } from "../test/mcp-functions.ts";
-import { CHAT, said, SCHEDULE } from "../test/outside-apis.ts";
+import type { Context } from "../command.ts";
+import { FunctionResult, type Proposed } from "../functions/schema.ts";
+import { runCommand } from "../registry.ts";
+import { withHelpdesk } from "../test/helpdesk.ts";
+import { ADS, CHAT, outsideApis, said, SCHEDULE } from "../test/outside-apis.ts";
 import { answer } from "../test/result.ts";
+import { changesShown } from "./approvals.ts";
 
-const NAME = "workspace.reply";
-const REPLY = `"""Replies to late orders."""
+const NAME = "workspace.tickets";
+const DESK_ONLY = `"""Answers late orders."""
 import dipper
 
 def run():
-    dipper.mcp("helpdesk").change("reply_ticket", {"text": "Hi"})
+    dipper.mcp("helpdesk").call("reply_ticket", {"text": "Hi"})
 `;
-const HI = { server: "helpdesk", tool: "reply_ticket", arguments: { text: "Hi" } };
-const LINE = 'helpdesk reply_ticket at mcp.helpdesk.example, with your own sign-in, {"text":"Hi"}';
+const BOTH = `${DESK_ONLY}    dipper.http("ads").post("/orders")\n`;
 
-let on: Awaited<ReturnType<typeof mcpFunctions>>;
+async function setup() {
+  const apis = await outsideApis();
+  const { desk, more, run, signIn } = await withHelpdesk(apis);
+  expect(said(await run("omar", "connection.save", ADS))).toBe("It ran.");
+  await apis.publish("tickets", BOTH);
+  await signIn("omar");
+  await run("omar", "mcp.limit.set", { server: "helpdesk", changes: "allow" });
+  apis.world.reply = () => Response.json({ id: 9 }, { status: 201 });
+  const dry = async (surface: Surface = CHAT) =>
+    run("omar", "function.run", { name: NAME }, { surface });
+  const shown = async (): Promise<Proposed> => {
+    const { changes } = answer(FunctionResult, await dry());
+    if (changes === undefined) {
+      throw new Error("It lists no changes.");
+    }
+    return changes;
+  };
+  const apply = async (input: object = {}, extra: Partial<Context> = {}) => {
+    const { code } = await shown();
+    return run(
+      "omar",
+      "function.apply",
+      { name: NAME, code, ...input },
+      { surface: CHAT, ...extra },
+    );
+  };
+  const tools = () => desk.calls.map(({ tool, input }) => [tool, input]);
+  const recorded = async () =>
+    (await apis.audit.changes({ limit: 50 }))
+      .toReversed()
+      .map(({ connection, state }) => [connection, state]);
+  return { ...apis, apply, desk, dry, more, recorded, run, shown, signIn, tools };
+}
+
+let on: Awaited<ReturnType<typeof setup>>;
 beforeEach(async () => {
-  on = await mcpFunctions();
-  await on.publish("reply", REPLY);
-  on.world.asks = "mcp.change";
-  on.world.calls = [HI];
+  on = await setup();
 });
 
-const runIt = async (who: string, surface: Surface = CHAT) =>
-  on.run(who, "function.run", { name: NAME }, { surface });
-const shown = async (who = "ana") => {
-  const { changes } = answer(FunctionResult, await runIt(who));
-  if (changes === undefined) {
-    throw new Error("It listed no changes.");
-  }
-  return changes;
-};
-const apply = async (who: string, input: object, surface: Surface = CHAT) =>
-  on.run(who, "function.apply", { name: NAME, ...input }, { surface });
-const record = async (input: object = {}) => on.run("omar", "connection.changes", input);
-const limit = async (uses: object) =>
-  on.run("omar", "mcp.limit.set", { server: "helpdesk", ...uses });
+const order = (json: unknown) =>
+  ({ connection: "ads", method: "POST", path: "/orders", json }) as const;
 
-describe("a change a function asks for", () => {
-  it("waits, is listed, and is made once, as whoever says yes", async () => {
-    await on.signIn("omar");
-    await on.signIn("ana");
-    const { code, seen, requests } = await shown();
-    expect(on.world.told[0]).toContain('"held":true');
-    expect(requests).toEqual([LINE]);
-    expect(on.desk.calls).toEqual([]);
-    expect(await apply("ana", { code, seen })).toMatchObject({
-      result: { changes: [{ state: "done" }], unsent: 0 },
+/** Reads tickets, places an order from them, and answers the ticket with the order's ID. */
+function playHandoff(): void {
+  on.world.play = async (ask, use) => {
+    const { text } = await use("helpdesk", "search_tickets", { query: "late" });
+    const placed = await ask(order({ why: text }));
+    const { text: reply } = await use("helpdesk", "reply_ticket", { text: placed.text });
+    await use("helpdesk", "delete_ticket", { reply });
+  };
+}
+
+describe("a function over an MCP server and a connection", () => {
+  it("passes what one says to the other, and uses each reply in the next change", async () => {
+    playHandoff();
+    expect(await on.shown()).toMatchObject({
+      requests: ['ads POST /orders {"why":"Ticket 12: Where is my order?"}'],
+      waits: true,
     });
-    expect(on.desk.calls.map(({ tool, input }) => [tool, input])).toEqual([
-      ["reply_ticket", { text: "Hi" }],
+    expect(on.world.asked).toEqual([]);
+    on.desk.calls.length = 0;
+    const applied = await on.apply();
+    expect(applied).toMatchObject({
+      result: {
+        changes: [
+          { state: "done", status: 201 },
+          { request: 'helpdesk reply_ticket {"text":"{\\"id\\":9}"}', state: "done", status: null },
+          { state: "done" },
+        ],
+      },
+    });
+    // The first search is the dry run's.
+    expect(on.tools().slice(1)).toEqual([
+      ["search_tickets", { query: "late" }],
+      ["reply_ticket", { text: '{"id":9}' }],
+      ["delete_ticket", { reply: "Ticket 12: Where is my order?" }],
     ]);
-    // Another person's yes goes out with their own sign-in.
-    const theirs = await shown("omar");
-    expect(said(await apply("omar", { code: theirs.code, seen: theirs.seen }))).toBe("It ran.");
-    const [anas, omars] = on.desk.calls.map(({ token }) => token);
-    expect(anas).not.toBe(omars);
+    expect(await on.recorded()).toEqual([
+      ["ads", "done"],
+      ["helpdesk", "done"],
+      ["helpdesk", "done"],
+    ]);
   });
 
-  it("isn't made when the list differs from what was seen", async () => {
-    await on.signIn("ana");
-    const { code, seen } = await shown();
-    on.world.calls = [{ ...HI, arguments: { text: "Bye" } }];
-    expect(said(await apply("ana", { code, seen }))).toStartWith("conflict");
+  it("names both tools in the question, and that it can pass on what the person can read", async () => {
+    on.world.play = async (_ask, use) => {
+      await use("helpdesk", "reply_ticket", { text: "Hi" });
+    };
+    const { code } = await on.shown();
+    expect(on.tools()).toEqual([]);
+    const as = on.as("omar", { ...on.more, surface: CHAT });
+    const question = { name: "function.apply", input: { name: NAME, code }, alone: true };
+    expect(await changesShown(runCommand, as, question)).toMatchObject({
+      summary: 'helpdesk reply_ticket {"text":"Hi"}',
+      changes: {
+        tools: ["Ads", "Helpdesk"],
+        passes:
+          "It uses Ads and Helpdesk, and can pass what your sign-in can read in one to the other.",
+      },
+    });
+  });
+
+  it("counts both kinds against one limit", async () => {
+    on.world.play = async (ask, use) => {
+      await use("helpdesk", "reply_ticket", { text: "1" });
+      await ask(order(2));
+      await use("helpdesk", "reply_ticket", { text: "3" });
+    };
+    const reply = said(await on.apply({ limit: 2 }));
+    expect(reply).toStartWith("partway: ");
+    expect(reply).toContain("limit of 2 changes");
+    expect(on.tools()).toEqual([["reply_ticket", { text: "1" }]]);
+    expect(on.world.asked).toHaveLength(1);
+  });
+
+  it("makes no more once a call may or may not have worked, whatever the function does", async () => {
+    on.world.play = async (ask, use) => {
+      await use("helpdesk", "reply_ticket", { text: "Hi" }).catch(() => undefined);
+      await ask(order(1)).catch(() => undefined);
+    };
+    await on.shown();
+    on.desk.status = 500;
+    expect(said(await on.apply())).toMatch(/^unsure: .*can't tell whether it happened/u);
+    expect(on.desk.calls).toHaveLength(1);
+    expect(on.world.asked).toEqual([]);
+    expect(await on.recorded()).toEqual([["helpdesk", "unknown"]]);
+  });
+
+  it("keeps a tool's own refusal as one, which the function can go on from", async () => {
+    on.world.play = async (ask, use) => {
+      await use("helpdesk", "reply_ticket", { text: "Hi" }).catch(() => undefined);
+      await ask(order(1));
+    };
+    const { code } = await on.shown();
+    on.desk.answer = { text: "No such ticket", isError: true };
+    const input = { name: NAME, code };
+    expect(await on.run("omar", "function.apply", input, { surface: CHAT })).toMatchObject({
+      result: { changes: [{ state: "failed", answer: "No such ticket" }, { state: "done" }] },
+    });
+  });
+
+  it("sends no contact detail that Dipper hid", async () => {
+    on.world.play = async (_ask, use) => {
+      await use("helpdesk", "reply_ticket", { text: "Hi [email]" }).catch(() => undefined);
+    };
+    expect(said(await on.apply())).toContain("contact details, which Dipper hides");
+    expect(on.desk.calls).toEqual([]);
+  });
+});
+
+describe("a tool's own setting", () => {
+  // The function goes on after an error, which must not hide the refusal.
+  const replies = () => {
+    on.world.play = async (_ask, use) => {
+      await use("helpdesk", "reply_ticket", { text: "Hi" }).catch(() => undefined);
+    };
+  };
+
+  it("on Ask first or Never allow refuses a dry run and a live one, and says where it is", async () => {
+    replies();
+    const { code } = await on.shown();
+    const run = async (name: string, input: object) =>
+      said(await on.run("omar", name, input, { surface: CHAT }));
+    const live = async () => run("function.apply", { name: NAME, code });
+    for (const [use, words] of [
+      ["ask", "Ask first"],
+      ["never", "Never allow"],
+    ] as const) {
+      await on.run("omar", "mcp.limit.set", { server: "helpdesk", changes: use });
+      for (const reply of [await run("function.run", { name: NAME }), await live()]) {
+        expect(reply).toStartWith("forbidden: ");
+        expect(reply).toContain(`reply_ticket on Helpdesk is set to ${words}`);
+        expect(reply).toContain("Settings → MCP servers");
+      }
+    }
+    await on.run("omar", "mcp.limit.set", { server: "helpdesk", changes: "allow" });
+    await on.run("omar", "mcp.choice.set", { server: "helpdesk", tools: { reply_ticket: "ask" } });
+    expect(await live()).toContain("Settings → MCP sign-ins");
     expect(on.desk.calls).toEqual([]);
   });
 
-  it("is refused by a limit, and for a tool that only reads", async () => {
-    await on.signIn("ana");
-    on.world.calls = [{ ...HI, tool: "search_tickets", arguments: { query: "late" } }];
-    await runIt("ana");
-    expect(on.world.told.at(-1)).toContain("only reads");
-    on.world.calls = [HI];
-    await limit({ changes: "never" });
-    await runIt("ana");
-    expect(on.world.told.at(-1)).toContain("may never run");
-    expect(on.desk.calls).toEqual([]);
-  });
-
-  it("runs in a routine only where the tool is set to Always allow", async () => {
-    await on.signIn("ana");
-    const { code } = await shown();
-    await apply("ana", { code }, SCHEDULE);
-    expect(on.world.told.at(-1)).toContain("asks first");
-    expect(on.desk.calls).toEqual([]);
-    await limit({ changes: "allow" });
-    expect(said(await apply("ana", { code }, SCHEDULE))).toBe("It ran.");
+  it("counts at each call, over an approval that lasts", async () => {
+    replies();
+    const { code } = await on.shown();
+    on.world.play = async (_ask, use) => {
+      await use("helpdesk", "reply_ticket", { text: "1" });
+      await on.run("omar", "mcp.limit.set", { server: "helpdesk", changes: "ask" });
+      await use("helpdesk", "reply_ticket", { text: "2" });
+    };
+    const lasting = { surface: CHAT, lastingYes: true };
+    const reply = said(await on.run("omar", "function.apply", { name: NAME, code }, lasting));
+    expect(reply).toContain("stopped partway");
+    expect(reply).toContain("Ask first");
     expect(on.desk.calls).toHaveLength(1);
   });
-
-  it("has to be written out in the source, server and all", async () => {
-    await on.signIn("ana");
-    await on.publish("reply", REPLY.replace("change(", "call("));
-    await runIt("ana");
-    expect(on.world.told.at(-1)).toContain("out in the function");
-    await on.publish("reply", REPLY.replace('"helpdesk"', '"other"'));
-    await runIt("ana");
-    expect(on.world.told.at(-1)).toContain("Write the server's ID out");
-  });
-
-  it("says when the server refused it, and when nobody can tell", async () => {
-    await on.signIn("ana");
-    const { code, seen } = await shown();
-    on.desk.answer = { text: "Ticket closed", isError: true };
-    expect(said(await apply("ana", { code, seen }))).toContain("refused every change");
-    on.desk.status = 500;
-    expect(said(await apply("ana", { code, seen }))).toStartWith("unsure");
-    expect(await record()).toMatchObject({
-      result: { changes: [{ state: "unknown" }, { state: "failed" }] },
-    });
-  });
 });
 
-describe("the record", () => {
-  it("holds a function's changes and the chat's in one list, and no reads", async () => {
-    await on.signIn("ana");
-    const { code, seen } = await shown();
-    await apply("ana", { code, seen });
-    const search = { ...HI, tool: "search_tickets", arguments: { query: "late" } };
-    await on.run("ana", "mcp.call", search, { surface: CHAT });
-    const confirmed = JSON.stringify([HELPDESK, "person"]);
-    expect(said(await on.run("ana", "mcp.call", HI, { surface: CHAT, confirmed }))).toBe("It ran.");
-    // What went out with someone's own sign-in is theirs, so only the tool is kept.
-    const kept = {
-      person: "ana@acme.com",
-      connection: "helpdesk",
-      service: "mcp",
-      request: "helpdesk reply_ticket at mcp.helpdesk.example",
-      state: "done",
-      answer: null,
+describe("a function that names only an MCP server", () => {
+  beforeEach(async () => {
+    await on.publish("tickets", DESK_ONLY);
+  });
+
+  it("reads with function.run and needs no approval", async () => {
+    on.world.play = async (_ask, use) => {
+      await use("helpdesk", "search_tickets", { query: "late" });
     };
-    expect(await record({ connection: "helpdesk" })).toMatchObject({
-      result: {
-        changes: [
-          { ...kept, function: null },
-          { ...kept, function: NAME },
-        ],
-      },
+    expect(await on.dry(SCHEDULE)).toMatchObject({ result: { changes: { requests: [] } } });
+    expect(on.tools()).toEqual([["search_tickets", { query: "late" }]]);
+    const as = on.as("omar", { ...on.more, surface: CHAT });
+    const { code } = await on.shown();
+    const question = { name: "function.apply", input: { name: NAME, code }, alone: true };
+    expect(await changesShown(runCommand, as, question)).toEqual({
+      refusal: `${NAME} would change nothing now.`,
     });
   });
 
-  it("keeps what was sent with the workspace's own sign-in", async () => {
-    on = await mcpFunctions({ key: "desk-key-1" });
-    await on.run("omar", "mcp.server.edit", { server: "helpdesk", signIn: "key" });
-    const key = { server: "helpdesk", secret: "desk-key-1", url: HELPDESK, signIn: "key" };
-    expect(said(await on.run("omar", "mcp.secret.set", key))).toBe("It ran.");
-    const confirmed = JSON.stringify([HELPDESK, "key"]);
-    await on.run("ana", "mcp.call", HI, { surface: CHAT, confirmed });
-    expect(await record()).toMatchObject({
-      result: {
-        changes: [
-          {
-            request: 'helpdesk reply_ticket at mcp.helpdesk.example {"text":"Hi"}',
-            answer: "Ticket 12: Where is my order?",
-          },
-        ],
-      },
-    });
+  it("makes changes with function.apply, as whoever runs it", async () => {
+    on.world.play = async (_ask, use) => {
+      await use("helpdesk", "reply_ticket", { text: "Hi" });
+    };
+    expect(await on.shown()).toMatchObject({ tools: ["Helpdesk"] });
+    expect((await on.shown()).passes).toBeUndefined();
+    expect(on.desk.calls).toEqual([]);
+    expect(said(await on.apply({}, { surface: SCHEDULE }))).toBe("It ran.");
+    expect(on.tools()).toEqual([["reply_ticket", { text: "Hi" }]]);
   });
 });
 
-describe("who may use a server", () => {
-  const share = async (who: string, input: object) =>
-    said(await on.run(who, "mcp.server.share", { server: "helpdesk", ...input }));
-  const find = async (who: string) =>
-    said(await on.run(who, "mcp.tool.find", { server: "helpdesk" }, { surface: CHAT }));
-  const listed = async (who: string) => on.run(who, "mcp.list", {});
-
-  it("is everyone, until a developer or an admin names people and groups", async () => {
-    await on.signIn("ana");
-    await on.signIn("li");
-    await on.signIn("omar");
-    expect(await find("li")).toBe("It ran.");
-    expect(await share("ana", { people: [], groups: [] })).toStartWith("forbidden");
-    expect(await share("omar", { people: ["nobody@acme.com"], groups: [] })).toStartWith(
-      "invalid_input",
-    );
-    expect(await share("omar", { people: ["ana@acme.com"], groups: [] })).toBe("It ran.");
-    expect(await find("ana")).toBe("It ran.");
-    expect(await find("omar")).toBe("It ran.");
-    expect(await find("li")).toContain("Only some people here may use Helpdesk");
-    expect(await listed("li")).toMatchObject({ result: { servers: [] } });
-    expect(await listed("ana")).toMatchObject({
-      result: { servers: [{ id: "helpdesk", users: { people: ["ana@acme.com"], groups: [] } }] },
-    });
-    // Whoever is shut out can still end their own sign-in.
-    expect(said(await on.run("li", "mcp.signout", { server: "helpdesk" }))).toBe("It ran.");
-    expect(await share("omar", { everyone: true })).toBe("It ran.");
-    expect(await listed("li")).toMatchObject({ result: { servers: [{ url: HELPDESK }] } });
-  });
-
-  it("holds in a function too, at the next run", async () => {
-    await on.signIn("li");
-    const { code, seen } = await shown("li");
-    await share("omar", { people: ["ana@acme.com"], groups: [] });
-    await runIt("li");
-    expect(on.world.told.at(-1)).toContain("Only some people here may use Helpdesk");
-    expect(said(await apply("li", { code, seen }))).toStartWith("conflict");
-    expect(on.desk.calls).toEqual([]);
-  });
+it("says in the publish question that it reaches both, and can pass on what it reads", async () => {
+  await on.run("ana", "function.draft", { name: "workspace.fresh", source: BOTH });
+  const draft = { kind: "function", name: "workspace.fresh", version: 1 };
+  expect(JSON.stringify(await on.run("omar", "draft.summary", draft))).toContain(
+    "It uses these connections: ads. It uses these MCP servers with the sign-in of whoever runs it: helpdesk. It can pass what it reads in one to the other.",
+  );
 });

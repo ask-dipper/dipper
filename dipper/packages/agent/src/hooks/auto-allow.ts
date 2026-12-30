@@ -15,7 +15,7 @@ import { detailsOf } from "./approval.ts";
 import { saidIn } from "./judged-context.ts";
 
 /** What a preview says of a change, from the exact version of a draft the call publishes. */
-export type Shown = Pick<WritePreview, "summary" | "details" | "described">;
+export type Shown = Pick<WritePreview, "summary" | "details" | "described" | "othersEdit">;
 
 /** The publishes of a draft, which can hold more than the person asked for. */
 const PUBLISHES = new Set(["draft.publish", "app.publish"]);
@@ -23,20 +23,26 @@ const PUBLISHES = new Set(["draft.publish", "app.publish"]);
 /**
  * What the judge reads of what a publish changes: all of Dipper's own description, warnings of who
  * would see more or less included. Undefined when it is missing, as when the draft moved past the
- * version the call names, so the person is asked. Empty for any other call, and for a custom app,
- * whose changes only the AI model described.
+ * version the call names, or when someone else changed what Dipper can't fully describe, so the
+ * person is asked. Empty for any other call, and for a draft Dipper can't describe, such as a custom
+ * app, a dbt model, or a function: the judge goes by the question alone.
  */
 function descriptionOf(
   name: string,
-  { summary, details, described }: Shown = { summary: undefined },
+  { summary, details, described, othersEdit = false }: Shown = { summary: undefined },
 ): { readonly description?: string } | undefined {
   if (!PUBLISHES.has(name)) {
     return {};
   }
-  if (summary === undefined) {
+  if (othersEdit) {
     return undefined;
   }
-  return described === null ? {} : { description: described ?? detailsOf(summary, details) };
+  if (described === null) {
+    return {};
+  }
+  return summary === undefined
+    ? undefined
+    : { description: described ?? detailsOf(summary, details) };
 }
 
 /** One write a judge is asked about: its command and input, and Dipper's question about it. */
@@ -111,6 +117,16 @@ async function judgedYes(
     : undefined;
 }
 
+/** Whether the conversation is in Auto, with a judge to ask. */
+export async function inAuto(
+  runtime: Unasking,
+  api: Pick<HookApi, "conversationId">,
+  context: PiContext,
+): Promise<boolean> {
+  const info = await runtime.harness().snapshot(InfoDoc, api.conversationId, context);
+  return modeOf(info, runtime.judge !== undefined) === "auto";
+}
+
 /**
  * Whether the changes may run unasked: only calls core lets run so, in Auto when the judge says the
  * person asked for each. One that must ask, or isn't a clear yes, has them all asked about. Keeps
@@ -126,27 +142,23 @@ async function runUnasked(
   if (changes.length === 0 || !changes.every((each) => mayAutoAllow(each.command, each.input))) {
     return false;
   }
-  const hasJudge = runtime.judge !== undefined;
-  const harness = runtime.harness();
-  const info = await harness.snapshot(InfoDoc, api.conversationId, context);
-  const mode = modeOf(info, hasJudge);
-  if (mode !== "auto") {
+  if (!(await inAuto(runtime, api, context))) {
     return false;
   }
   const probabilities = await judgedYes(runtime, changes, api, context);
   if (probabilities === undefined) {
     return false;
   }
-  return harness.commit(async (tx) => {
+  return runtime.harness().commit(async (tx) => {
     const now = await tx.doc(InfoDoc, api.conversationId);
-    if (modeOf(now, runtime.judge !== undefined) !== mode) {
+    if (modeOf(now, runtime.judge !== undefined) !== "auto") {
       return false;
     }
     await recordUnasked(tx, api.conversationId, {
       callId,
       line,
       probabilities: { ...probabilities },
-      mode,
+      mode: "auto",
     });
     return true;
   }, context);
@@ -171,6 +183,6 @@ export async function runTogetherUnasked(
   context: PiContext,
 ): Promise<boolean> {
   const each = changes.map((change) => change.question.replace(/\?$/, "")).join("; ");
-  const line = `${unaskedLine(question)}: ${each}`;
+  const line = changes.length === 1 ? unaskedLine(each) : `${unaskedLine(question)}: ${each}`;
   return runUnasked(runtime, { callId, line, changes }, api, context);
 }

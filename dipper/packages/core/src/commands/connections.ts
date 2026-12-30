@@ -6,6 +6,7 @@ import Type from "typebox";
 import { mayRun } from "../calls/command.ts";
 import { NamedUsers } from "../access/named-users.ts";
 import { defineCommand, type Context } from "../command.ts";
+import { apiChange } from "../connections/api-change.ts";
 import { checkedRequest, SAVERS, savedProblem } from "../connections/rules.ts";
 import {
   ApiAnswer,
@@ -274,7 +275,7 @@ async function shownIn(context: Context, answer: ApiAnswer): Promise<ApiAnswer> 
 const connectionRequest = defineCommand({
   name: "connection.request",
   description:
-    "Asks an outside API for something through a connection, as dipper.http does in a function: a GET, or a POST to a path saved as only reading. Gives the answer's status, headers and text. Saves nothing. A request that could change something is only for a function, and waits until it has ended.",
+    "Asks an outside API for something through a connection, as dipper.http does in a function: a GET, or a POST to a path saved as only reading. Gives the answer's status, headers and text. Saves nothing. A request that could change something is only for a function that function.apply runs.",
   guidance:
     "Use when a developer or an admin wants to see what another tool holds or what its answers look like, such as their email lists. Ask for a small page. Its numbers aren't governed, so say they come from the tool. For an answer that takes many requests or a calculation, or one people will want again, write a function.",
   example: { connection: "klaviyo", path: "/campaigns", params: { "page[size]": 10 } },
@@ -289,14 +290,13 @@ const connectionRequest = defineCommand({
     if (answer !== undefined) {
       return { result: await shownIn(context, answer) };
     }
-    if (context.holdChange === undefined) {
+    if (context.onChange === undefined) {
       throw new CommandError(
         "forbidden",
         "That could change something in the other tool, which only a function does, with function.apply.",
       );
     }
-    context.holdChange(request);
-    return { result: { held: true } };
+    return { result: await context.onChange(apiChange(live(context), request)) };
   },
 });
 

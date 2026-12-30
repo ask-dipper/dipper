@@ -13,8 +13,9 @@ import { markUnreadIn, type Store } from "../conversations/conversations.ts";
 import { questionSnapshot, waitingForAnswers } from "../conversations/questions-state.ts";
 import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
-import { lastAssistantMessage } from "../conversations/latest.ts";
+import { lastModelMessage } from "../conversations/latest.ts";
 import { messageText } from "../content/blocks.ts";
+import { MAX_TURNS, stoppedAtLimit } from "../hooks/run-limits.ts";
 import {
   ROUTINE_OUTCOME_ENTRY,
   routineInfoOf,
@@ -118,10 +119,26 @@ async function applySettledOutcome(
   }, bgContext);
 }
 
-function assistantFailure(last: Awaited<ReturnType<typeof lastAssistantMessage>>): {
+/** What the owner reads of a run cut off partway, which would otherwise look finished. */
+const AT_LIMIT = `Dipper stopped this run at its limit of ${String(MAX_TURNS)} steps, before it finished. Open its chat to see what it found and ask it to go on, or give it less to do at once.`;
+const CUT_OFF =
+  "This run stopped before it finished. Open its chat to see what it found and ask it to go on.";
+
+/** What a run left as its last message. */
+interface Ending {
   readonly text: string;
   readonly error: string | null;
-} {
+}
+
+/**
+ * Nothing answers a tool result once a run stops, at its limit, by hand, or because its chat
+ * couldn't be summarized, so one that comes last means the run never got to its report.
+ */
+async function endingOf(conversation: Conversation): Promise<Ending> {
+  const last = await lastModelMessage(conversation);
+  if (last?.role === "toolResult") {
+    return { text: "", error: (await stoppedAtLimit(conversation)) ? AT_LIMIT : CUT_OFF };
+  }
   if (last?.role !== "assistant") {
     return { text: "", error: null };
   }
@@ -134,7 +151,7 @@ function assistantFailure(last: Awaited<ReturnType<typeof lastAssistantMessage>>
 
 async function classifySettled(input: SettledInput) {
   const { conversation, routine } = input;
-  const { text, error } = assistantFailure(await lastAssistantMessage(conversation));
+  const { text, error } = await endingOf(conversation);
   if (error !== null) {
     return { outcome: "failed" as const, summary: null, error };
   }

@@ -4,6 +4,7 @@
 import Type, { type Static } from "typebox";
 import { Day } from "../dates/calendar.ts";
 import { SubjectId, SubjectKind, SubjectRef } from "../repo/subject.ts";
+import { DocumentFields } from "../schema/document.ts";
 import { strict } from "../strict.ts";
 
 /** A random ID, so a gap never tells a reader that a hidden draft exists. */
@@ -87,6 +88,7 @@ export const ExactVersion = Type.Object({ id: NoteId, revision: RevisionId }, st
 export type ExactVersion = Static<typeof ExactVersion>;
 const Attribution = {
   ...ExactVersion.properties,
+  title: Type.String({ description: "The note's title." }),
   author: Type.String(),
   publishedAt: Type.String(),
 };
@@ -119,7 +121,12 @@ export const NoteView = Type.Object(
     ),
     supersededBy: Type.Optional(
       Type.Object(
-        { ...ExactVersion.properties, markedBy: Type.String(), markedAt: Type.String() },
+        {
+          ...ExactVersion.properties,
+          title: Attribution.title,
+          markedBy: Type.String(),
+          markedAt: Type.String(),
+        },
         {
           ...strict,
           description:
@@ -151,6 +158,15 @@ export const NoteView = Type.Object(
       description:
         "This version's state: a draft only its author reads, published, replaced by a later version, withdrawn, or erased.",
     }),
+    title: Type.String({ description: "What the note is called." }),
+    titleDerived: Type.Optional(
+      Type.Literal(true, {
+        description:
+          "This version is from before notes had titles, so its first line stands in for one. Its author gives it a title with note.revise.",
+      }),
+    ),
+    topics: DocumentFields.topics,
+    aliases: DocumentFields.aliases,
     text: Type.String(),
     subjects: Type.Array(
       Type.Object({ kind: SubjectKind, id: SubjectId, name: Type.String() }, strict),

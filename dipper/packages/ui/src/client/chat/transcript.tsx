@@ -48,13 +48,12 @@ export type TranscriptApi = Pick<
   | "setSourceKey"
   | "saveConnection"
   | "tryConnection"
+  | "getMemory"
   | "memoryReceipt"
   | "editMemory"
   | "undoMemory"
   | "getConsent"
   | "setConsent"
-  | "listSuggestions"
-  | "dismissSuggestion"
 >;
 
 interface RowViewProps {
@@ -220,7 +219,7 @@ function LineView({
     case "progress":
       return <ProgressLine text={row.text} />;
     case "dipper":
-      return <DipperLine text={row.text} inbox={row.inbox} />;
+      return <DipperLine text={row.text} inbox={row.inbox} analysis={row.analysis} />;
     case "waiting":
       // Last in the chat, it takes the newest answer's bird.
       return <WaitingLine runs={row.runs} api={api} onEnded={onRunsEnded} />;

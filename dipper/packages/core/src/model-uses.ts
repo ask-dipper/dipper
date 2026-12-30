@@ -53,6 +53,7 @@ import { RoutineCheck } from "./routines/checks/schema.ts";
 import { hasRunOnce, Routine, TaskCall, type StoredRoutine } from "./routines/schema.ts";
 import type { RoutineText } from "./routines/store.ts";
 import { personalSkills, renamePersonal } from "./skills/personal.ts";
+import { OLD_TERMS_FILE, TERMS_DIR } from "./terms/file.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
 const FOLDERS = [
@@ -62,7 +63,7 @@ const FOLDERS = [
 ] as const;
 
 /** The files at the client repo's top that can name one. */
-const FILES = ["dipper.config.yaml", "terms.yml"];
+const FILES = ["dipper.config.yaml", OLD_TERMS_FILE];
 
 /** Member lists in Cube queries and app datasets. */
 const QUERY_ARRAYS = ["measures", "dimensions", "segments", "timeDimensions"];
@@ -114,7 +115,7 @@ export const changeFile = (file: string, text: string, change: (text: string) =>
 /** Read the workspace once, even when an edit changes many members. */
 async function referenceFiles(repoDir: string): Promise<RepoFile[]> {
   const inFolders = await Promise.all(
-    FOLDERS.map(async ([folder]) =>
+    [...FOLDERS.map(([folder]) => folder), TERMS_DIR].map(async (folder) =>
       (await filesUnder(join(repoDir, folder))).map((file) => `${folder}/${file}`),
     ),
   );
@@ -134,7 +135,7 @@ async function referenceFiles(repoDir: string): Promise<RepoFile[]> {
   return [...read, ...functions, ...components];
 }
 
-/** Every file of the apps, hubs, skills, functions, and components, and the top-level files, that matches. */
+/** Every file of the apps, hubs, skills, terms, functions, and components, and the top-level files, that matches. */
 export async function filesNaming(
   repoDir: string,
   matches: (text: string) => boolean,
@@ -144,7 +145,7 @@ export async function filesNaming(
   );
 }
 
-/** The app, hub, or skill a file belongs to, or undefined for shared code or a top-level file. */
+/** The app, hub, or skill a file belongs to, or undefined for shared code, a term, or a top-level file. */
 function placeOf(file: string) {
   // An app or a skill is a folder, and a hub is one file: either way its id comes first.
   const [folder, id = ""] = file.split("/");
@@ -152,9 +153,10 @@ function placeOf(file: string) {
   return noun === undefined ? undefined : { noun, id: id.replace(/\.ya?ml$/, "") };
 }
 
-/** Code everyone here shares, by its name, or a top-level file by its own. */
+/** Code or a term everyone here shares, by its name, or a top-level file by its own. */
 const wordsOf = (file: string): string =>
   file
+    .replace(/^terms\/(.*)\.md$/, "the term $1")
     .replace(/^functions\/(.*)\.py$/, "the function workspace.$1")
     .replace(/^components\/([^/]+)\/.*$/, "the component workspace.$1");
 

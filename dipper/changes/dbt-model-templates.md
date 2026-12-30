@@ -1,0 +1,1 @@
+- Edit dbt models with nested macros, local variables, list and range loops and target conditions without rewriting them in plain SQL first. Upgrade step: none.

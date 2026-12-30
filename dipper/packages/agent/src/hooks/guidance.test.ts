@@ -18,6 +18,8 @@ afterAll(() => {
 const EMAIL = "maya@acme.com";
 const SAYS = "Keep dashboards to six cards.";
 const SKILL = `---
+type: instruction
+title: Small dashboards
 name: small-dashboards
 description: How big a dashboard may get.
 activation: automatic

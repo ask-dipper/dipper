@@ -53,6 +53,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
         └── Narrow postMessage SDK (@dipper/app-sdk)
               ├── Governed reads through Cube (dipper.query, dipper.dataset)
               ├── Personal preferences & shared tables (dipper.preferences.*, dipper.tables.*)
+              ├── Files the page saves for the person (dipper.download)
               ├── The app's own Python functions, in the sandbox (dipper.function)
               └── Permitted Dipper commands via host confirmation (dipper.actions.request)
 ```
@@ -63,6 +64,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
   1. Dipper's platform allowlist for custom apps,
   2. the app's declared capabilities in `app.yaml`, and
   3. the signed-in person's current role, groups, and scopes ([access](access.md)).
+- **Files.** The frame can't start a download. The app hands Dipper a name and rows of cells, and Dipper's page [records the download](measurement.md), then writes a CSV or other plain text file itself. The app chooses the layout, so a file can match one another tool already imports.
 - **Host-owned confirmations.** Consequential commands (such as `app.create` or `metric.draft`) always open Dipper's own confirmation dialog outside the iframe, showing what it does and, under Details, the exact command and inputs, open from the start. Generated UI cannot approve itself, and an unpublished draft cannot run production actions or mutate live records merely by rendering.
 - **Data & safety.** A button in the app's header opens what the app may read, save, run and ask to change, and the limits above, in words that fit [how technical the person wants Dipper to be](chat.md#how-technical-it-talks). Everyone can switch it to the technical details, with the runtime, the entry file and the command names.
 - **Immersive full screen.** Any custom app can expand to fill 100% of the viewport (for wallboards, war rooms, or dense tools), leaving only a minimal host exit control to return to Dipper's shell.

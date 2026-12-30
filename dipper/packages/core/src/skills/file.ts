@@ -4,6 +4,9 @@ import Type, { type Static } from "typebox";
 import { OutputColumns, wrongColumns } from "../ai-calls/output.ts";
 import { checkYaml, MARKDOWN_PARTS } from "../parse.ts";
 import { SubjectRef } from "../repo/subject.ts";
+import { DocumentFields } from "../schema/document.ts";
+import { readDocument } from "../markdown.ts";
+import { strict } from "../strict.ts";
 import { SkillTasks, type SkillInput, type SkillOutput } from "./summary.ts";
 
 /** The longest the steps may be, since the agent reads them whole (concept/skills.md). */
@@ -59,7 +62,29 @@ const FrontMatter = Type.Object({
   output: Type.Optional(OutputColumns),
   dipperTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
   dipperEnabled: Type.Optional(Type.Boolean()),
+  type: Type.Optional(Type.Unknown()),
 });
+
+const { dipperTitle: _dipperTitle, ...skillFields } = FrontMatter.properties;
+
+/**
+ * An automatic skill's front matter. Dipper gives it to the agent without anyone asking, so it is a
+ * document like a term or a note: it says its type and title, and takes no key Dipper doesn't
+ * know. The Agent Skills standard's own fields stay allowed.
+ */
+const Instruction = Type.Object(
+  {
+    ...skillFields,
+    ...DocumentFields,
+    type: Type.Literal("instruction"),
+    activation: Type.Literal("automatic"),
+    license: Type.Optional(Type.Unknown()),
+    compatibility: Type.Optional(Type.Unknown()),
+    metadata: Type.Optional(Type.Unknown()),
+    "allowed-tools": Type.Optional(Type.Unknown()),
+  },
+  strict,
+);
 
 /** Where a skill comes from: Dipper's code, or the client repo (concept/skills.md). */
 type SkillKind = "built-in" | "client" | "personal";
@@ -72,6 +97,9 @@ export interface Skill {
   readonly name: string;
   readonly kind: SkillKind;
   readonly title?: string;
+  /** What an automatic skill is grouped under and also found by. */
+  readonly topics?: readonly string[];
+  readonly aliases?: readonly string[];
   readonly disabled?: true;
   /** Who may run a built-in skill, by the commands it needs. Undefined for a client skill. */
   readonly audience?: Audience;
@@ -106,7 +134,16 @@ export interface CheckedSkill {
   readonly skill?: Skill;
   readonly problems: readonly string[];
   readonly warnings: readonly string[];
+  /**
+   * An automatic skill from before those had a type and title, when that is all it lacks. It isn't
+   * followed until context.upgrade converts it.
+   */
+  readonly legacy?: Skill;
 }
+
+/** A skill's name as a title, such as Weekly review, for one that has none. */
+export const titleFromName = (name: string): string =>
+  name.charAt(0).toUpperCase() + name.slice(1).replaceAll("-", " ");
 
 /** A skill file's path in the client repo. */
 export function skillFile(name: string): string {
@@ -151,7 +188,43 @@ export function checkSkill(folder: string, text: string): CheckedSkill {
     text,
     instructions,
   };
-  return { skill, problems, warnings };
+  return asDocument(skill, checked.value, text, warnings);
+}
+
+const NEEDS_TYPE =
+  "An automatic skill needs type: instruction and a one-line title in its front matter. context.upgrade adds them to one written before that.";
+
+/** Holds an automatic skill to its document's fields, and leaves any other as it is. */
+function asDocument(
+  skill: Skill,
+  { type, activation }: Static<typeof FrontMatter>,
+  text: string,
+  warnings: readonly string[],
+): CheckedSkill {
+  if (activation !== "automatic") {
+    return type === "instruction"
+      ? {
+          problems: ["type: instruction is only for a skill with activation: automatic."],
+          warnings,
+        }
+      : { skill, problems: [], warnings };
+  }
+  if (type === undefined) {
+    const legacy = { ...skill, title: skill.title ?? titleFromName(skill.name) };
+    return { problems: [NEEDS_TYPE], warnings, legacy };
+  }
+  const read = readDocument(Instruction, text);
+  if ("problems" in read) {
+    return { problems: read.problems, warnings };
+  }
+  const { title, topics, aliases } = read.value.header;
+  const found = {
+    ...skill,
+    title,
+    ...(topics === undefined ? {} : { topics }),
+    ...(aliases === undefined ? {} : { aliases }),
+  };
+  return { skill: found, problems: [], warnings };
 }
 
 function declared({

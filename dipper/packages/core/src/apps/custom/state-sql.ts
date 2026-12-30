@@ -13,6 +13,7 @@ import {
 } from "./state-store.ts";
 
 const PrefRow = Type.Object({ value: Type.Unknown() });
+const Count = Type.Object({ count: Type.Integer() });
 const ExistsRow = Type.Object({ id: Type.String() });
 
 const RECORD_COLUMNS = `id, version, data, created_by AS "createdBy",
@@ -54,12 +55,16 @@ const accessParams = (access: KeptAccess | undefined) => [
   access?.published ?? false,
 ];
 
-const FIND_RECORDS = `SELECT ${RECORD_COLUMNS} FROM custom_apps.record
+const MATCHING = `FROM custom_apps.record
   WHERE app_id = $1 AND scope = $2 AND table_name = $3
     AND ($4::jsonb IS NULL OR data @> $4::jsonb)
-    AND (scope <> 'kept' OR ${mayUse(6)})
+    AND (scope <> 'kept' OR ${mayUse(5)})`;
+
+const FIND_RECORDS = `SELECT ${RECORD_COLUMNS} ${MATCHING}
   ORDER BY updated_at DESC, id DESC
-  LIMIT $5`;
+  LIMIT $8 OFFSET $9`;
+
+const COUNT_FOUND = `SELECT count(*)::integer AS count ${MATCHING}`;
 
 const GET_RECORD = `SELECT ${RECORD_COLUMNS} FROM custom_apps.record
   WHERE app_id = $1 AND scope = $2 AND table_name = $3 AND id = $4`;
@@ -121,6 +126,16 @@ function filterJson(filter?: Readonly<Record<string, unknown>>): string | null {
     return null;
   }
   return JSON.stringify(filter);
+}
+
+function matchingParams({
+  appId,
+  scope,
+  table,
+  filter,
+  access,
+}: Parameters<CustomAppStateStore["countFound"]>[0]): unknown[] {
+  return [appId, scope, table, filterJson(filter), ...accessParams(access)];
 }
 
 async function insertSqlRecord(
@@ -221,10 +236,12 @@ export function sqlCustomState(sql: Sql): CustomAppStateStore {
       await sql.query(DELETE_PREF, [appId, scope, person, key]);
     },
     retirePerson: retireIn(sql),
-    findRecords: async ({ appId, scope, table, filter, limit, access }) => {
-      const params = [appId, scope, table, filterJson(filter), limit, ...accessParams(access)];
+    findRecords: async ({ limit, offset = 0, ...query }) => {
+      const params = [...matchingParams(query), limit, offset];
       return rowsOf(CustomRecord, (await sql.query(FIND_RECORDS, params)).rows);
     },
+    countFound: async (query) =>
+      rowsOf(Count, (await sql.query(COUNT_FOUND, matchingParams(query))).rows)[0]?.count ?? 0,
     getRecord: async ({ appId, scope, table, id }) =>
       rowsOf(CustomRecord, (await sql.query(GET_RECORD, [appId, scope, table, id])).rows)[0],
     insertRecord: async (input) => insertSqlRecord(sql, input),

@@ -12,7 +12,7 @@ export const CODE_RUN = "code.run";
 export const PLAN = "plan";
 
 /** The commands loaded up front, each as its own typed tool. Evals decide what joins. */
-export const TYPED_COMMANDS = ["discover", "recall", QUERY, CODE_RUN];
+export const TYPED_COMMANDS = ["discover", "context.search", "context.get", QUERY, CODE_RUN];
 
 /** The generic runner's name. */
 export const RUN_COMMAND = "run_command";

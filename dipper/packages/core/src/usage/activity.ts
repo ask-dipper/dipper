@@ -43,6 +43,8 @@ export const Activity = Type.Object(
   {
     ...Origin.properties,
     attemptId: Type.String(),
+    /** The agent could verify this was a private chat, with no routine. No chat ID is kept. */
+    privateChat: Type.Optional(Type.Literal(true)),
     principalId: Type.Optional(SubjectId),
     subject: Type.Optional(SubjectRef),
     revision: Type.Optional(Type.String()),
