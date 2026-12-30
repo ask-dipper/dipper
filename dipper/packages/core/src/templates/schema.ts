@@ -21,7 +21,7 @@ export type TemplateTeam = (typeof TEMPLATE_TEAMS)[number];
 /** What a template's SKILL.md says for the gallery, beside a skill's own fields. */
 export const TemplateHeader = Type.Object({
   title: Type.String({ minLength: 1, maxLength: 60 }),
-  kind: Type.Enum(["dashboard", "spreadsheet", "notebook", "tree", "custom"], {
+  kind: Type.Enum(["dashboard", "spreadsheet", "notebook", "tree", "custom", "slides"], {
     description: "The kind of app it makes. tree is a full-page driver tree.",
   }),
   teams: Type.Array(Type.Enum([...TEMPLATE_TEAMS]), {

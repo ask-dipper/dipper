@@ -5,8 +5,8 @@ description: Design, build, test, and visually review a custom React app with Di
 
 Use a custom app when the interaction needs custom code: sliders, scenario simulators,
 visual segment builders, CRMs with team notes, custom charts, or bespoke tools. Keep
-standard reports as dashboards (`build-a-dashboard`) and formula models as spreadsheets
-(`build-a-spreadsheet`).
+standard reports as dashboards (`build-a-dashboard`), formula models as spreadsheets
+(`build-a-spreadsheet`), and presentations as slide decks (`build-a-deck`).
 
 For the full `@dipper/app-sdk` reference, call `docs.get` with `{ "name": "custom-app-sdk" }`.
 For allowed npm packages, call `docs.get` with `{ "name": "custom-code-packages" }`.

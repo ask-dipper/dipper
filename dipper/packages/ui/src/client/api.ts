@@ -57,12 +57,14 @@ import {
   RecentApp,
   RENDER_LIMIT_MS,
   SkillSummary,
+  SlideCommentThread,
   SplitDimensionsResult,
   StackInfo,
   TemplatePreview,
   TemplateSummary,
   ThemeResult,
   UsageStatus,
+  WorkspaceSlideLibrary,
   type Look,
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
@@ -367,8 +369,9 @@ export interface EventRange {
 interface AppExport {
   readonly app: string;
   readonly inputs: Inputs;
-  readonly format: "pdf" | "png";
+  readonly format: "pdf" | "png" | "pptx";
   readonly component?: string;
+  readonly slide?: string;
 }
 
 /** Better Auth's routes (packages/server/src/sign-in.ts). */
@@ -830,6 +833,29 @@ export const api = {
   exportDataset: downloadCsv,
   exportApp: async (request: AppExport): Promise<ExportedFile> =>
     renderedFile("/api/commands/export.app", { method: "POST", ...jsonBody(request) }),
+  getSlideBrand: async (): Promise<WorkspaceSlideLibrary> =>
+    run("app.slides.brand.get", {}, WorkspaceSlideLibrary),
+  saveSlideBrand: async (library: WorkspaceSlideLibrary): Promise<WorkspaceSlideLibrary> =>
+    run("app.slides.brand.save", { library }, WorkspaceSlideLibrary),
+  listSlideComments: async (app: string): Promise<readonly SlideCommentThread[]> =>
+    (
+      await run(
+        "app.slides.comments.list",
+        { app },
+        Type.Object({ threads: Type.Array(SlideCommentThread) }),
+      )
+    ).threads,
+  saveSlideComments: async (
+    app: string,
+    threads: readonly SlideCommentThread[],
+  ): Promise<readonly SlideCommentThread[]> =>
+    (
+      await run(
+        "app.slides.comments.save",
+        { app, threads },
+        Type.Object({ threads: Type.Array(SlideCommentThread) }),
+      )
+    ).threads,
   ...stackCommands(run),
   ...inboxCommands(run),
   ...aiCommands(run),

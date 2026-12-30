@@ -11,6 +11,7 @@ import { Color, Icon } from "./look.ts";
 import { AppId } from "./id.ts";
 import { Workbook, OutputInfo } from "./workbook.ts";
 import { CustomApp } from "./custom.ts";
+import { Slides } from "./slides.ts";
 
 // Components (concept/apps.md#components) are in kinds/, a file for each kind.
 export { Component, type DataComponent } from "./kinds/index.ts";
@@ -386,6 +387,7 @@ export const App = Type.Object(
     datasets: Type.Optional(Type.Record(Type.String(), Dataset)),
     workbook: Type.Optional(Workbook),
     custom: Type.Optional(CustomApp),
+    slides: Type.Optional(Slides),
     analysis: Type.Optional(
       Type.Literal(true, {
         description:

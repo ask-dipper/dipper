@@ -30,6 +30,9 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
     },
     [showToast],
   );
+  if (search.get("slidesExport") === "1") {
+    return <SlidesExportCapture id={id} api={api} slideId={search.get("slide") ?? undefined} />;
+  }
   if (search.get("summaryCapture") === "1" || search.get("summaryCached") === "1") {
     return (
       <SummaryCapture
@@ -53,6 +56,28 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
       <OpenedPage key={`${id}:${String(opened)}`} id={id} api={api} reopen={reopen} />
       {toast}
     </>
+  );
+}
+
+function SlidesExportCapture({
+  id,
+  api,
+  slideId,
+}: Required<AppPageProps> & { readonly slideId?: string | undefined }): ReactNode {
+  const open = useCallback(async () => {
+    const [app, { SlidesExportView }] = await Promise.all([
+      api.getApp(id),
+      import("../../slides/slides-export-view.tsx"),
+    ]);
+    return { app, SlidesExportView };
+  }, [api, id]);
+  return (
+    <Opening api={api} open={open}>
+      {({ app, SlidesExportView }) => {
+        const slides = "slides" in app ? app.slides : undefined;
+        return slides === undefined ? null : <SlidesExportView deck={slides} slideId={slideId} />;
+      }}
+    </Opening>
   );
 }
 

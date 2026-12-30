@@ -18,9 +18,13 @@ it("gives editors a built-in skill for each kind of app they can build", async (
     "build-a-custom-app",
     "build-a-custom-component",
     "build-a-dashboard",
+    "build-a-deck",
     "build-a-driver-tree",
     "build-a-spreadsheet",
+    "import-a-deck",
+    "pyramid-principle",
     "rebuild-a-tool",
+    "review-a-deck",
   ]) {
     expect(names).toContain(skill);
   }

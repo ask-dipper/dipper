@@ -135,8 +135,12 @@ export type SplitDimensionsResult = Static<typeof SplitDimensionsResult>;
 
 /** A file export.app made, ready to save or attach. */
 export const ExportedFile = Type.Object({
-  filename: Type.String({ description: "Such as weekly-sales.pdf." }),
-  type: Type.Enum(["application/pdf", "image/png"]),
+  filename: Type.String({ description: "Such as weekly-sales.pdf or monthly-review.pptx." }),
+  type: Type.Enum([
+    "application/pdf",
+    "image/png",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ]),
   base64: Type.String({ description: "The file's bytes in base64." }),
 });
 export type ExportedFile = Static<typeof ExportedFile>;

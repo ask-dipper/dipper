@@ -22,6 +22,7 @@ export function appCaptureTarget(
   inputs: Readonly<Record<string, unknown>>,
   context: Context,
   missing: string,
+  slide?: string,
 ): RenderTarget {
   if (app.workbook !== undefined) {
     throw new CommandError(
@@ -38,6 +39,12 @@ export function appCaptureTarget(
   const search = inputsToSearch(app, inputs);
   // Even the local picker must only draw saved results, never generate or open the editor's draft.
   search.set("summaryCached", "1");
+  if (app.slides !== undefined) {
+    search.set("slidesExport", "1");
+    if (slide !== undefined) {
+      search.set("slide", slide);
+    }
+  }
   return pageTarget(app, search, context, missing);
 }
 
