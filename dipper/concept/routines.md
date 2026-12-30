@@ -4,6 +4,10 @@ A routine is anything Dipper does for a person by itself: run a prompt or [skill
 
 A routine can have a **check**, some SQL over a query. With one, the prompt, skill or task runs only when the check turns true. A check on its own sends a message, and people call that routine an [alert](alerts.md).
 
+## Suggestions
+
+If a person has agreed to suggestions about [work they repeat](business-context.md#repeated-work), a regular pattern such as Monday reviews can earn a private [Inbox suggestion](inbox.md#suggestions). Dipper checks for an existing routine first. The person can discuss a schedule and adjust the work in chat. Creating a routine still takes the normal checks and approval.
+
 ## The routine
 
 - **Two shapes:**

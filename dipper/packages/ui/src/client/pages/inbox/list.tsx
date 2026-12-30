@@ -4,6 +4,7 @@ import {
   BellIcon,
   Clock3Icon,
   MailIcon,
+  RepeatIcon,
   SearchXIcon,
   SparklesIcon,
   UsersIcon,
@@ -39,6 +40,9 @@ function source(row: InboxRow, me: string) {
   if (row.source === "gap") {
     return "Missing data";
   }
+  if (row.source === "suggestion") {
+    return "Suggestion";
+  }
   if (row.source === "work") {
     return "Dipper";
   }
@@ -51,6 +55,7 @@ const ICONS: Readonly<Partial<Record<InboxRow["source"], LucideIcon>>> = {
   chat: UsersIcon,
   news: SparklesIcon,
   gap: SearchXIcon,
+  suggestion: RepeatIcon,
 };
 
 function Source({ row }: { readonly row: InboxRow }) {

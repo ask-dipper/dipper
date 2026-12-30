@@ -62,10 +62,10 @@ _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
 **Context**:
-What Dipper knows and reads before it acts: terms, events, notes, and the brand context.
-_Not_: a permission or a rule, or what an AI model can hold at once, which is its "context window"
+What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event, term, brand description, automatic instruction or personal preference.
+_Not_: a permission or the amount an AI model can hold at once, its "context window"
 _Avoid_: memory, knowledge base, profile
-_Today_: each has its own commands, and `context.*` covers only the brand context
+_Today_: `context.*` finds and opens company documents. `brand.*` manages the brand context. Private drafts and preferences have their own commands.
 
 ## Customers and people
 
@@ -138,13 +138,17 @@ A filter saved in the Cube model under a name, such as orders from returning cus
 _Avoid_: using "segment" for a group
 
 **Term**:
-A business word the brand uses that has no data behind it yet, kept in `terms.yml`.
+A business word the brand uses that has no data behind it yet, kept in its own Markdown file under `terms/`.
 _Avoid_: concept, placeholder metric
 
 **Note**:
-An attributed account of what someone saw or decided and why, about the workspace or things in it such as an app or a metric. A draft is its author's alone until they publish it.
+A titled, attributed account of what someone saw or decided and why, about the workspace or things in it such as an app or a metric. A draft is its author's alone until they publish it.
 _Not_: a **Home note**
 _Avoid_: comment, memory
+
+**Topic**:
+A name people give related context documents so they can find them together. A subject identifies the particular thing a document is about and can limit who reads it. A topic does neither.
+_Not_: an alias, another name for one entry
 
 **Home note**:
 Text a person places on their own [Home](concept/interface.md#home). Only they see it, and the `note.*` commands never read it.

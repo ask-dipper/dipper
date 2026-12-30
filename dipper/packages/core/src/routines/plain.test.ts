@@ -213,7 +213,7 @@ describe("a routine that takes an action", () => {
     const before = "Contact jules@example.org.";
     await say(before);
     const text = "Contact [email]. We sell tents.";
-    const task = { name: "command:brand.publish", input: { text } };
+    const task = { name: "command:brand.publish", input: { title: "Acme", text } };
     const created = await runCommand(
       "routine.create",
       { ...WEEKLY, task },

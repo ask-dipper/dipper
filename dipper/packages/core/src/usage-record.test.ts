@@ -206,6 +206,31 @@ it("keeps an origin it can't resolve unknown, even on a signed-in person's own s
   }
 });
 
+it("only marks work from a private chat as eligible for personal suggestions", async () => {
+  const { context, store, usage } = await recording();
+  const chat: Context = { ...context, surface: { name: "chat" } };
+  const activity = activityOrigin({
+    trigger: "human",
+    executor: "agent",
+    initiator: chat.person.email,
+  });
+  for (const origin of [
+    { conversation: "private" },
+    { conversation: "shared", shared: true as const },
+    { conversation: "routine", routine: "team-weekly" },
+  ]) {
+    await runCommand("brand.get", {}, { ...chat, origin, activity });
+  }
+  await usage.settled();
+  const [own, team, routine] = store.events();
+  expect(own?.activity).toMatchObject({ privateChat: true, trigger: "human" });
+  for (const event of [team, routine]) {
+    expect(event?.activity).not.toHaveProperty("privateChat");
+    expect(event?.activity?.trigger).toBe("human");
+  }
+  expect(JSON.stringify(store.events())).not.toContain("conversation");
+});
+
 it("still names the agent as what ran a call whose link to the message is missing", async () => {
   const { context, store, usage } = await recording();
   const chat: Context = { ...context, surface: { name: "chat" } };
@@ -270,7 +295,8 @@ it("links notes and activity to the same subjects without recording the note's w
     expect(await runCommand("subject.resolve", subject, author)).toMatchObject({ ok: true });
   }
   const text = "This dashboard was kept small on purpose.";
-  const note = await runCommand("note.create", { text, subjects }, author);
+  const title = "Kept small for a reason";
+  const note = await runCommand("note.create", { title, text, subjects }, author);
   await usage.settled();
   const refs = store
     .events()
@@ -279,6 +305,7 @@ it("links notes and activity to the same subjects without recording the note's w
   expect(refs).toMatchObject([{ kind: "app" }, { kind: "workspace" }]);
   expect(note).toMatchObject({ ok: true, result: { subjects: refs } });
   expect(JSON.stringify(store.events())).not.toContain(text);
+  expect(JSON.stringify(store.events())).not.toContain(title);
 });
 
 it("a recent app follows its identity through a rename, never a replacement with the old name", async () => {

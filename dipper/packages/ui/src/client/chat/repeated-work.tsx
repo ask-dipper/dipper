@@ -1,7 +1,6 @@
-// One small card in an empty chat about work the person repeats (concept/routines.md#suggestions).
-// Dipper asks once whether to point it out. After a yes it shows one suggestion at a time, and
-// after a no it never asks again. The page What Dipper knows has the switch.
-import type { Suggestion } from "@dipper/core/browser";
+// One small card in an empty chat, offering to look for work the person repeats (concept/routines.md#suggestions).
+// Dipper asks once whether to point it out, and never again after either answer. What it then finds
+// goes to the person's Inbox. The page What Dipper knows has the switch.
 import { RepeatIcon } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -10,34 +9,20 @@ import type { Api } from "../api.ts";
 import { CARD } from "../components/card-style.ts";
 import { useAction } from "../data/action.ts";
 import { orNone, useLoad } from "../data/load.ts";
-import { repeatedLine, setUpLabel, setUpRequest } from "../data/repeated-work.ts";
 import { Problem } from "../states/problem.tsx";
 
 /** Someone new repeats nothing yet, so the offer waits until they have had this many chats. */
 const SETTLED_CHATS = 5;
 
 interface RepeatedWorkProps {
-  readonly api: Pick<Api, "getConsent" | "setConsent" | "listSuggestions" | "dismissSuggestion">;
+  readonly api: Pick<Api, "getConsent" | "setConsent">;
   /** How many conversations the person has had. */
   readonly chats: number;
-  /** Sends a message as the person. */
-  readonly onSay: (text: string) => void;
 }
 
-/** What the slot holds: the one-time offer, a suggestion, or nothing. */
-type Slot = "offer" | Suggestion | undefined;
-
-async function slotFor(api: RepeatedWorkProps["api"], settled: boolean): Promise<Slot> {
-  const consent = await orNone(api.getConsent());
-  if (consent === undefined) {
-    return undefined;
-  }
-  if (consent.routineSuggestionsDecidedAt === null) {
-    return settled ? "offer" : undefined;
-  }
-  return consent.routineSuggestionsEnabled
-    ? (await orNone(api.listSuggestions()))?.find(({ taken }) => taken !== true)
-    : undefined;
+/** Whether to ask. Someone who answered either way is never asked again. */
+async function undecided(api: RepeatedWorkProps["api"]): Promise<boolean> {
+  return (await orNone(api.getConsent()))?.routineSuggestionsDecidedAt === null;
 }
 
 interface OfferProps {
@@ -87,46 +72,25 @@ function Offer({ title, text, yes, onYes, onNo }: OfferProps): ReactNode {
   );
 }
 
-export function RepeatedWork({ api, chats, onSay }: RepeatedWorkProps): ReactNode {
+export function RepeatedWork({ api, chats }: RepeatedWorkProps): ReactNode {
   const settled = chats >= SETTLED_CHATS;
-  const load = useLoad(useCallback(async () => slotFor(api, settled), [api, settled]));
-  const slot = load.state === "loaded" ? load.value : undefined;
-  if (slot === undefined) {
+  const load = useLoad(
+    useCallback(async () => (settled ? undecided(api) : Promise.resolve(false)), [api, settled]),
+  );
+  if (load.state !== "loaded" || !load.value) {
     return null;
   }
-  const close = (): void => {
-    load.change(() => undefined);
+  const decide = async (routineSuggestions: boolean): Promise<void> => {
+    await api.setConsent({ routineSuggestions });
+    load.change(() => false);
   };
-  if (slot === "offer") {
-    const decide = async (routineSuggestions: boolean): Promise<void> => {
-      await api.setConsent({ routineSuggestions });
-      close();
-    };
-    return (
-      <Offer
-        title="Want Dipper to point out work you repeat?"
-        text="It can then offer to do it for you. Only you see this, and nothing is set up until you say so."
-        yes="Yes, point it out"
-        onYes={async () => decide(true)}
-        onNo={async () => decide(false)}
-      />
-    );
-  }
   return (
     <Offer
-      title={repeatedLine(slot)}
-      text="Dipper can do this for you. Only you see this."
-      yes={setUpLabel(slot)}
-      onYes={async () => {
-        // Mark taken so it never reappears in an empty chat, while the agent still reads its details.
-        await api.dismissSuggestion(slot.patternKey, true);
-        close();
-        onSay(setUpRequest(slot));
-      }}
-      onNo={async () => {
-        await api.dismissSuggestion(slot.patternKey);
-        close();
-      }}
+      title="Want Dipper to point out work you repeat?"
+      text="It can then offer, in your Inbox, to do it for you. Only you see this, and nothing is set up until you say so."
+      yes="Yes, point it out"
+      onYes={async () => decide(true)}
+      onNo={async () => decide(false)}
     />
   );
 }

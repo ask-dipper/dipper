@@ -64,11 +64,14 @@ function usageEvent(opts: EventOpts): UsageEvent {
     at: opts.at,
     command: opts.command ?? "analysis.run",
     person: opts.person ?? "maya@acme.com",
-    surface: opts.surface ?? "web",
+    surface: opts.surface ?? (opts.executor === "agent" ? "chat" : "web"),
     app: opts.app === undefined ? "monday-check" : opts.app,
     ms: 42,
     ok: opts.ok ?? true,
-    activity: buildActivity(opts),
+    activity: {
+      ...buildActivity(opts),
+      ...(opts.executor === "agent" && { privateChat: true as const }),
+    },
   };
 }
 
@@ -407,7 +410,7 @@ describe("configurable repetition-first pattern discovery", () => {
     const varied: readonly (readonly [string, readonly string[]])[] = [
       ["2026-03-04T16:00:00.000Z", ["query.run", "event.list"]],
       ["2026-03-10T18:00:00.000Z", ["query.run", "note.list"]],
-      ["2026-03-18T15:00:00.000Z", ["query.run", "recall"]],
+      ["2026-03-18T15:00:00.000Z", ["query.run", "context.search"]],
     ];
     for (const [index, [at, commands]] of varied.entries()) {
       const rootId = `varied-${String(index)}`;
@@ -476,6 +479,25 @@ describe("configurable repetition-first pattern discovery", () => {
       detectPatterns(allFive, { ...opts, consentedAt: "2026-03-03T00:00:00.000Z" }).candidates,
     ).toEqual([]);
 
+    // Someone else's request, even with Maya's access, cannot earn her a suggestion.
+    const delegated = allFive.map((event) => ({
+      ...event,
+      activity: { ...buildActivity({ ...base, at: event.at }), initiator: "sam@acme.com" },
+    }));
+    const chat = allFive.map((event) => ({
+      ...event,
+      surface: "chat" as const,
+      activity: buildActivity({ ...base, at: event.at, executor: "agent" }),
+    }));
+    for (const ineligible of [delegated, chat]) {
+      expect(detectPatterns(ineligible, opts)).toEqual({ candidates: [], unclustered: [] });
+    }
+    const personal = chat.map((event) => ({
+      ...event,
+      activity: { ...event.activity, privateChat: true as const },
+    }));
+    expect(detectPatterns(personal, opts).candidates).toHaveLength(1);
+
     // Drafts, single steps, renders (app.get), unknown trigger excluded.
     const excluded = [
       usageEvent({ ...base, at: MON1, variant: "draft" }),
@@ -540,12 +562,6 @@ describe("configurable repetition-first pattern discovery", () => {
     });
 
     // 90-day rollup deletes old stored discovery rows.
-    await stores.discovery?.saveSuggestion(workspaceId, mayaId, {
-      patternKey,
-      kind: "routine",
-      dates: ["2026-03-02"],
-      detectedAt: "2026-03-30T15:00:00.000Z",
-    });
     expect(await stores.discovery?.suggestions(workspaceId, mayaId)).toHaveLength(1);
     await stores.rollUp("2026-08-01");
     expect(await stores.discovery?.suggestions(workspaceId, mayaId)).toHaveLength(0);

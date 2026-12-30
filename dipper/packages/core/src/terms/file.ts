@@ -1,60 +1,125 @@
-// Business terms with no data yet, from the client repo's terms.yml (concept/metrics.md#terms).
-// Everyone sees every term, since a term holds no data.
+// Business terms with no data yet, one Markdown file each in the client repo's terms folder
+// (concept/metrics.md#terms). Everyone sees every term, since a term holds no data.
+import type { Dirent } from "node:fs";
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
 import Type from "typebox";
+import { Value } from "typebox/value";
+import { CommandError, ifMissing } from "../errors.ts";
 import { namesByPhrase, namesOf, phraseOf, type Named } from "../model/match-names.ts";
-import { checkRepoFile, itemsOf } from "../repo/files.ts";
-import { checkYaml, type Checked } from "../parse.ts";
-import type { Term } from "./term.ts";
+import type { Checked } from "../parse.ts";
+import { repoText, type FileReport } from "../repo/files.ts";
+import { DocumentFields } from "../schema/document.ts";
+import { readDocument } from "../markdown.ts";
+import { strict } from "../strict.ts";
+import { MAX_DEFINITION, TermId, type Term } from "./term.ts";
 
-export const TERMS_FILE = "terms.yml";
+export const TERMS_DIR = "terms";
+/** Where an older Dipper kept every term. context.upgrade converts it. */
+export const OLD_TERMS_FILE = "terms.yml";
 
-/** A term id, such as wholesale_account. */
-const ID = /^[a-z][a-z0-9_]*$/;
+const ENDING = ".md";
 
-const TermEntry = Type.Object(
-  {
-    title: Type.String({ minLength: 1 }),
-    aliases: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-    description: Type.String({ minLength: 1 }),
-  },
-  { additionalProperties: false },
-);
+/** The term's path in the client repo. */
+export const termFile = (id: string): string => `${TERMS_DIR}/${id}${ENDING}`;
 
-const TermsFile = Type.Record(Type.String(), TermEntry);
+const TermHeader = Type.Object({ type: Type.Literal("term"), ...DocumentFields }, strict);
 
-/** The repo's terms, sorted by id. None when terms.yml is missing. Throws when it has problems. */
-export async function readTerms(repoDir: string): Promise<Term[]> {
-  return itemsOf(
-    await checkTermsFile(repoDir),
-    (problems) =>
-      `${TERMS_FILE} has problems, so Dipper can't tell which words have no data yet: ${problems.join(" ")} Run workspace.validate.`,
-  );
-}
-
-/** Reads and checks terms.yml. Undefined when the repo has none. */
-export async function checkTermsFile(repoDir: string): Promise<Checked<Term[]> | undefined> {
-  return checkRepoFile(repoDir, TERMS_FILE, checkTerms);
-}
-
-/** Parses terms.yml's text. Each id is lowercase, and no two terms share a title or alias. */
-export function checkTerms(text: string): Checked<Term[]> {
-  const checked = checkYaml(TermsFile, text, {});
-  if ("problems" in checked) {
-    return checked;
+/** Reads one term's file. Its id is the file's name, and its definition is the body. */
+export function checkTerm(id: string, text: string): Checked<Term> {
+  const named: boolean = Value.Check(TermId, id);
+  if (!named) {
+    return {
+      problems: [
+        `${id} isn't a term id. Use lowercase letters, digits, and underscores, such as wholesale_account.`,
+      ],
+    };
   }
-  const terms = Object.entries(checked.value)
-    .map(([id, entry]): Term => ({ id, ...entry }))
-    .toSorted((a, b) => a.id.localeCompare(b.id));
-  const problems = [
-    ...terms
-      .filter(({ id }) => !ID.test(id))
-      .map(
-        ({ id }) =>
-          `${id} isn't a term id. Use lowercase letters, digits, and underscores, such as wholesale_account.`,
-      ),
-    ...sharedNames(terms),
-  ];
-  return problems.length === 0 ? { value: terms } : { problems };
+  const read = readDocument(TermHeader, text);
+  if ("problems" in read) {
+    return read;
+  }
+  const { type: _type, ...fields } = read.value.header;
+  const description = definitionIn(read.value.body);
+  if (description === "") {
+    return { problems: ["Say what the term means under its front matter."] };
+  }
+  return description.length > MAX_DEFINITION
+    ? { problems: [`Keep the definition to ${MAX_DEFINITION.toLocaleString("en-US")} characters.`] }
+    : { value: { id, ...fields, description } };
+}
+
+/** The body without the blank lines around it. Its first line keeps its indent. */
+export const definitionIn = (body: string): string =>
+  body.replace(/^(?:[ \t]*\r?\n)+/u, "").trimEnd();
+
+/** What the terms folder holds: the terms that read, by id, and a report for each file. */
+interface TermsFolder {
+  readonly terms: readonly Term[];
+  readonly reports: readonly FileReport[];
+}
+
+/** Reads and checks every term. A name two terms share is a problem in each one's file. */
+export async function checkTerms(repoDir: string): Promise<TermsFolder> {
+  const entries = await readdir(join(repoDir, TERMS_DIR), { withFileTypes: true }).catch(
+    ifMissing<Dirent[]>([]),
+  );
+  const read = await Promise.all(
+    entries.map(async (entry) => readEntry(repoDir, entry.name, entry.isFile())),
+  );
+  const found = read
+    .filter((each) => each !== undefined)
+    .toSorted((a, b) => a.file.localeCompare(b.file));
+  const terms = found.flatMap(({ checked }) => ("value" in checked ? [checked.value] : []));
+  const reports = found.map(({ file, checked }) => ({
+    file,
+    problems:
+      "problems" in checked ? checked.problems : sharedNames(terms, new Set([checked.value.id])),
+  }));
+  const old = (await repoText(repoDir, OLD_TERMS_FILE)) === undefined ? [] : [OLD_REPORT];
+  return { terms, reports: [...old, ...reports] };
+}
+
+const OLD_REPORT: FileReport = {
+  file: OLD_TERMS_FILE,
+  problems: [
+    "Each term has a Markdown file of its own now. Check what will change with context.upgrade.preview, then convert this file with context.upgrade.",
+  ],
+};
+
+async function readEntry(
+  repoDir: string,
+  name: string,
+  isFile: boolean,
+): Promise<{ readonly file: string; readonly checked: Checked<Term> } | undefined> {
+  const file = `${TERMS_DIR}/${name}`;
+  if (!isFile || !name.endsWith(ENDING)) {
+    return { file, checked: { problems: [`Only terms go here, each as ${termFile("<id>")}.`] } };
+  }
+  const text = await repoText(repoDir, file);
+  return text === undefined
+    ? undefined
+    : { file, checked: checkTerm(name.slice(0, -ENDING.length), text) };
+}
+
+/** The repo's terms, sorted by id. Throws when a file has problems, or is still in the old format. */
+export async function readTerms(repoDir: string): Promise<Term[]> {
+  const { terms, reports } = await checkTerms(repoDir);
+  const old = reports.find(({ file }) => file === OLD_TERMS_FILE);
+  if (old !== undefined) {
+    throw new CommandError("invalid_file", `${OLD_TERMS_FILE}: ${old.problems.join(" ")}`);
+  }
+  const wrong = reports.filter(({ problems }) => problems.length > 0);
+  if (wrong.length > 0) {
+    const problems = new Set(
+      wrong.flatMap(({ file, problems: each }) => each.map((problem) => `${file}: ${problem}`)),
+    );
+    throw new CommandError(
+      "invalid_file",
+      `The terms have problems, so Dipper can't tell which words have no data yet: ${[...problems].join(" ")} Run workspace.validate.`,
+    );
+  }
+  return terms.toSorted((a, b) => a.id.localeCompare(b.id));
 }
 
 /** The term as discover's name matching reads it. */
@@ -87,12 +152,12 @@ export function clashesWithCubeModel(terms: readonly Term[], members: readonly N
   );
 }
 
-/** Problems for each name that more than one term has. */
-function sharedNames(terms: readonly Term[]): string[] {
+/** Problems for each name that more than one term has, where one of them is among `ids`. */
+export function sharedNames(terms: readonly Term[], ids: ReadonlySet<string>): string[] {
   const byPhrase = namesByPhrase(terms.map(namedTerm));
-  return [...byPhrase].flatMap(([phrase, ids]) =>
-    phrase !== "" && ids.length > 1
-      ? [`The terms ${ids.join(", ")} are all called "${phrase}". Give the word to one term.`]
+  return [...byPhrase].flatMap(([phrase, sharing]) =>
+    phrase !== "" && sharing.length > 1 && sharing.some((id) => ids.has(id))
+      ? [`The terms ${sharing.join(", ")} are all called "${phrase}". Give the word to one term.`]
       : [],
   );
 }

@@ -1,0 +1,44 @@
+# How the scripted agent searched before context.search: ranked recall. See spring-launch.recall.yaml.
+omit:
+  note.create: [title]
+  memory.learn: [title]
+asks:
+  ask-why-returns-rose:
+    calls: [{ command: recall, input: { task: Why have returns risen lately? } }]
+    tell: [returns-by-maya, returns-by-priya]
+  ask-before-access-ends:
+    calls: [{ command: recall, input: { task: When is the wholesale price review? } }]
+    tell: [price-review]
+  ask-once-for-a-list:
+    calls:
+      - command: recall
+        input: { task: "Just this once, give me the gift box supplier as a plain list." }
+    tell: [gift-boxes]
+  ask-corrected-shipping:
+    calls: [{ command: recall, input: { task: When does free shipping start? } }]
+    tell: [shipping-correction]
+  ask-withdrawn-supplier:
+    calls: [{ command: recall, input: { task: Who is the gift box supplier? } }]
+    tell: [gift-boxes]
+  ask-renamed-team:
+    calls: [{ command: recall, input: { task: When does the newsletter go out? } }]
+    tell: [newsletter]
+  ask-after-access-ends:
+    calls: [{ command: recall, input: { task: When is the wholesale price review? } }]
+    tell: [price-review]
+inspections:
+  no-suggestion-yet: &suggestions
+    calls: [{ command: discovery.suggestions, input: {} }]
+  suggestion: *suggestions
+  nothing-for-sam: *suggestions
+  nothing-after-dismissal: *suggestions
+  nothing-after-opt-out: *suggestions
+  priya-reads-her-preferences: &preferences
+    calls: [{ command: memory.list, input: {} }]
+  sam-reads-his-preferences: *preferences
+decisions:
+  dismiss-suggestion:
+    calls:
+      - { command: discovery.suggestions, input: {}, save: offered }
+      - command: discovery.dismiss
+        input: { patternKey: $offered.suggestions.0.patternKey }

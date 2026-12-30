@@ -2,8 +2,9 @@
 // Every key starts with the workspace, so a row can't join another workspace's note.
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { readBody, StoredBody, writeBody } from "./document.ts";
 import { EvidenceLink } from "./schema.ts";
-import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
+import { instant, rowsOf, type Queries, type Sql, windowBounds } from "../db/sql.ts";
 import { SubjectRef } from "../repo/subject.ts";
 import {
   Erasure,
@@ -133,14 +134,27 @@ export const NOTE_BRIEF: string[] = [
   )`,
 ];
 
+// These ISO days sort in calendar order regardless of the database locale. Keep these expressions
+// in step with the indexes in changes.ts. A missing end leaves that side open. Publication times
+// are displayed to the millisecond, so the last millisecond includes its fractional part.
+const CANDIDATES = ` AND n.id IN (
+  SELECT p.note FROM note_action p JOIN note_revision r
+    ON p.workspace = r.workspace AND p.note = r.note AND p.revision = r.id
+  WHERE p.workspace = $1
+    AND ($5::text IS NULL OR coalesce(r.body #>> '{effective,to}', '9999-12-31') COLLATE "C" >= $5)
+    AND ($6::text IS NULL OR coalesce(r.body #>> '{effective,from}', '') COLLATE "C" <= $6)
+    AND ($7::timestamptz IS NULL OR p.at >= $7)
+    AND ($8::timestamptz IS NULL OR p.at < $8 + interval '1 millisecond'))`;
+
 // One statement, so a note is never read half-way through a save.
 const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
       FROM note_subject s WHERE s.workspace = n.workspace AND s.note = n.id) AS subjects,
-    CASE WHEN $4::uuid[] IS NOT NULL THEN '[]'::jsonb ELSE
     (SELECT jsonb_agg(jsonb_build_object('id', r.id, 'person', r.person, 'email', r.email,
         'at', ${instant("r.at")}, 'base', r.base, 'body', r.body, 'evidence', r.evidence) ORDER BY r.seq)
-      FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id) END AS revisions,
+      FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id
+        AND ($4::uuid[] IS NULL OR EXISTS (SELECT 1 FROM note_action q
+          WHERE q.workspace = r.workspace AND q.note = r.note AND q.revision = r.id))) AS revisions,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('what', a.what, 'person', a.person,
         'email', a.email, 'at', ${instant("a.at")}, 'revision', a.revision,
         'operation', a.operation)
@@ -172,7 +186,9 @@ const Row = Type.Object({
   corrects_id: Type.Union([Type.String(), Type.Null()]),
   corrects_revision: Type.Union([Type.String(), Type.Null()]),
   subjects: Type.Array(SubjectRef),
-  revisions: Type.Array(Type.Object({ ...NoteRevision.properties, evidence: Type.Unknown() })),
+  revisions: Type.Array(
+    Type.Object({ ...NoteRevision.properties, body: StoredBody, evidence: Type.Unknown() }),
+  ),
   actions: Type.Array(NoteAction),
   superseded: Type.Union([Supersession, Type.Null()]),
   withdrawn: Type.Union([Withdrawal, Type.Null()]),
@@ -182,10 +198,13 @@ const Row = Type.Object({
 async function find(
   sql: Queries,
   workspace: string,
-  { ids, subjects, correcting }: NoteFilter,
+  { ids, subjects, correcting, published }: NoteFilter,
 ): Promise<NoteRecord[]> {
   const about = subjects === undefined ? null : JSON.stringify(subjects);
-  const { rows } = await sql.query(FIND, [workspace, ids ?? null, about, correcting ?? null]);
+  const keys = [workspace, ids ?? null, about, correcting ?? null];
+  const { rows } = await (published
+    ? sql.query(FIND + CANDIDATES, [...keys, ...windowBounds(published)])
+    : sql.query(FIND, keys));
   // Check links separately. A damaged or unrecognized link can't close the note or its siblings.
   return rowsOf(Row, rows).map(
     ({ corrects_id, corrects_revision, superseded, withdrawn, erased, ...row }) => ({
@@ -197,7 +216,8 @@ async function find(
       ...(superseded && { superseded }),
       ...(withdrawn && { withdrawn }),
       ...(erased && { erased }),
-      revisions: row.revisions.map(({ evidence, ...revision }) => {
+      revisions: row.revisions.map(({ evidence, body, ...kept }) => {
+        const revision = { ...kept, body: readBody(body) };
         const links = Value.Check(Type.Array(Type.Unknown()), evidence)
           ? evidence
               .slice(0, 20)
@@ -311,7 +331,7 @@ async function add(tx: Queries, workspace: string, save: NoteSave): Promise<bool
       email,
       at,
       base,
-      JSON.stringify(body),
+      JSON.stringify(writeBody(body)),
       revision.evidence === undefined ? null : JSON.stringify(revision.evidence),
     ];
     await tx.query(REVISION, values);

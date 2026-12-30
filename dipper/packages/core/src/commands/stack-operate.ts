@@ -8,24 +8,43 @@ import { defineCommand } from "../command.ts";
 import { SchemaUpdate } from "../tables/update.ts";
 import { CommandError } from "../errors.ts";
 import { Feature } from "../features.ts";
-import { NOTHING } from "../strict.ts";
+import { NOTHING, strict } from "../strict.ts";
 
 export const stackMigrate = defineCommand({
   name: "stack.migrate",
   description:
     "Creates or updates the tables this Dipper keeps in the stack's database, for developers and admins: usage, pins, routines, and schedules. Run it on a new stack or after an upgrade to use them before the web server has started. It changes nothing when they are up to date. The web server does the same as it starts, and also makes the tables sign-in uses.",
-  input: NOTHING,
+  input: Type.Object(
+    {
+      checkContext: Type.Optional(
+        Type.Literal(true, {
+          description:
+            "Check stored context instead of migrating. Local CLI only. Returns counts of problems and titles to review, never their contents. No change to data or schema.",
+        }),
+      ),
+    },
+    strict,
+  ),
   output: SchemaUpdate,
   effects: "write",
   role: "developer",
   orAdmin: true,
   mcp: "developer",
-  run: async (_input, { migrateStores }) => {
+  run: async ({ checkContext }, { migrateStores, surface }) => {
     if (migrateStores === undefined) {
       throw new CommandError(
         "not_set_up",
         "This Dipper has no database set. Set DIPPER_AUTH_DATABASE_URL with the other sign-in settings.",
       );
+    }
+    if (checkContext === true) {
+      if (surface.name !== "cli" || surface.via !== "process") {
+        throw new CommandError(
+          "forbidden",
+          "Run this check on the stack's own machine with the local CLI.",
+        );
+      }
+      return { result: await migrateStores("context") };
     }
     return { result: await migrateStores() };
   },

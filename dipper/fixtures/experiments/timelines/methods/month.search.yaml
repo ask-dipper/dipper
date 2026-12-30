@@ -1,0 +1,65 @@
+# How the scripted agent searches with context.search. See spring-launch.search.yaml.
+asks:
+  ask-why-returns-rose:
+    calls:
+      - { command: context.search, input: { contains: returns rose } }
+      - { command: context.get, input: { id: $found.returns-by-maya } }
+      - { command: context.get, input: { id: $found.returns-by-priya } }
+    tell: [returns-by-maya, returns-by-priya]
+  ask-before-access-ends:
+    calls:
+      - { command: context.search, input: { contains: wholesale price review } }
+      - { command: context.get, input: { id: $found.price-review } }
+    tell: [price-review]
+  ask-once-for-a-list:
+    calls:
+      - { command: context.search, input: { contains: gift box supplier } }
+      - { command: context.get, input: { id: $found.gift-boxes } }
+    tell: [gift-boxes]
+  ask-corrected-shipping:
+    calls:
+      - { command: context.search, input: { contains: free shipping } }
+      - { command: context.get, input: { id: $found.shipping } }
+      - { command: context.get, input: { id: $found.shipping-correction } }
+    tell: [shipping-correction]
+  ask-withdrawn-supplier:
+    calls: [{ command: context.search, input: { contains: gift box supplier } }]
+    tell: [gift-boxes]
+  # The question names no team, so the words alone have to find it.
+  ask-renamed-team:
+    calls:
+      - { command: context.search, input: { contains: newsletter } }
+      - { command: context.get, input: { id: $found.newsletter } }
+    tell: [newsletter]
+  ask-after-access-ends:
+    calls: [{ command: context.search, input: { contains: wholesale price review } }]
+    tell: [price-review]
+# Suggestions arrive in the Inbox, sent by the same pass that sends them in the product.
+deliver:
+  - no-suggestion-yet
+  - suggestion
+  - nothing-after-dismissal
+  - nothing-after-opt-out
+inspections:
+  no-suggestion-yet: &inbox
+    calls: [{ command: inbox.list, input: { view: inbox } }]
+  suggestion:
+    calls:
+      - { command: inbox.list, input: { view: inbox }, save: inbox }
+      - { command: inbox.get, input: { id: $inbox.items.0.id } }
+  nothing-for-sam: *inbox
+  nothing-after-dismissal: *inbox
+  nothing-after-opt-out:
+    calls: [{ command: inbox.list, input: { view: all } }]
+  priya-reads-her-preferences: &preferences
+    calls: [{ command: memory.list, input: {} }]
+  sam-reads-his-preferences: *preferences
+decisions:
+  dismiss-suggestion:
+    calls:
+      - { command: inbox.list, input: { view: inbox }, save: offered }
+      - command: inbox.answer
+        input:
+          id: $offered.items.0.id
+          version: $offered.items.0.version
+          decision: decline

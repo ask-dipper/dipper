@@ -288,6 +288,7 @@ export { guidanceFor, type Guidance } from "./commands/skill-guidance.ts";
 export { MemoryLearned } from "./commands/memory.ts";
 export { inTurn } from "./in-turn.ts";
 export { isRoutineKey, personKey } from "./access/person.ts";
+export { sharedChatProblem } from "./surface.ts";
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";

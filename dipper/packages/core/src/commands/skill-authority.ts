@@ -86,7 +86,7 @@ interface MatchedSkill {
 
 export interface ResolvedSkills {
   readonly status: "ready" | "conflict" | "paused";
-  readonly reason?: "conflict" | "instructions_too_long";
+  readonly reason?: "conflict" | "instructions_too_long" | "needs_upgrade";
   readonly applied: readonly MatchedSkill[];
   readonly conflicts: readonly MatchedSkill[];
   readonly totalWords: number;
@@ -183,6 +183,15 @@ function finalizeMatches(
   return { status: "ready", applied: matched, conflicts: [], totalWords };
 }
 
+const NEEDS_UPGRADE: ResolvedSkills = {
+  status: "paused",
+  reason: "needs_upgrade",
+  applied: [],
+  conflicts: [],
+  totalWords: 0,
+  note: "Matched instructions are still in an older format. Pausing until a developer converts them with context.upgrade.",
+};
+
 export async function resolveScopedSkills(
   context: Context,
   input: {
@@ -201,11 +210,16 @@ export async function resolveScopedSkills(
   }
   const { skills } = await readSkills(context.repoDir);
   const eligible = skills
-    .map(({ checked: { skill } }) => skill)
-    .filter((skill): skill is Skill => skill !== undefined && canRun(skill, context.person));
+    .flatMap(({ checked: { skill, legacy } }) => skill ?? legacy ?? [])
+    .filter((skill) => canRun(skill, context.person));
+  const old = new Set(skills.flatMap(({ checked: { legacy } }) => legacy ?? []));
   const matched: MatchedSkill[] = [];
   for (const skill of eligible) {
     if (await matchesTask(skill, asked, input.task, resolve)) {
+      // Following it unread, or leaving it out unsaid, would each go against who approved it.
+      if (old.has(skill)) {
+        return NEEDS_UPGRADE;
+      }
       const instruction = shortInstruction(skill);
       matched.push({
         name: skill.name,

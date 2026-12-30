@@ -745,6 +745,33 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
       await store.clearContaining(words, ["command:list.add"]);
       expect(await runOf(k, bens)).toMatchObject({ input: null });
     },
+  "keeps who agreed but removes the approval words with a forgotten work copy": async (store) => {
+    const title = "Private preference";
+    const k = kitchen(store, [changing([], { target: () => title })]);
+    const id = await go(k, "command:list.add", { input: { title } });
+    await drain(k);
+    await yes(k, id);
+    const before = await store.lines(id);
+    expect(before.some((line) => line.target === title)).toBe(true);
+    await store.clearContaining({ value: title }, ["command:list.add"], "ana");
+    const after = await store.lines(id);
+    expect(after.map(({ what, by }) => [what, by])).toEqual(
+      before.map(({ what, by }) => [what, by]),
+    );
+    expect(after.every((line) => line.shown === null && line.target === null)).toBe(true);
+  },
+  "matches a whole string in a serialized call without clearing part matches": async (store) => {
+    const k = kitchen(store, [changing([])]);
+    const words = 'the "US" store';
+    const input = { input: JSON.stringify({ text: `Show ${words}` }) };
+    const id = await go(k, "command:list.add", { input, allowed: "test" }, ANA);
+    await drain(k);
+    const tasks = ["command:list.add"];
+    await store.clearContaining({ value: words }, tasks, "ana");
+    expect((await runOf(k, id)).input).toEqual(input);
+    await store.clearContaining({ value: `Show ${words}` }, tasks, "ana");
+    expect(await runOf(k, id)).toMatchObject({ input: null, result: null });
+  },
   "keeps a finished step's words while the run that waits for it still needs them": async (
     store,
   ) => {

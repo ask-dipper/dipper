@@ -8,6 +8,7 @@ import { Segmented } from "../../components/segmented.tsx";
 import { useClock, type Clock } from "../../data/clock.ts";
 import { useLoad } from "../../data/load.ts";
 import { navigate } from "../../navigation/router.tsx";
+import { usePageChat } from "../../page-chat.ts";
 import { LoadingLine } from "../../states/skeleton.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { Company, type CompanyApi } from "./company.tsx";
@@ -67,9 +68,45 @@ function Part({ api, session, part, clock, adding, onAdded }: PartProps): ReactN
           adding={adding && ready}
         />
       ) : ready ? (
-        <You api={api} clock={clock} />
+        <You api={api} />
       ) : null}
     </>
+  );
+}
+
+/** A note goes in here. For anything else, Dipper works out in chat what to write it as. */
+function AddButtons({
+  adding,
+  onAdd,
+}: {
+  readonly adding: boolean;
+  readonly onAdd: () => void;
+}): ReactNode {
+  const askAbout = usePageChat()?.askAbout;
+  return (
+    <div className="flex items-center gap-2">
+      {askAbout === undefined ? null : (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            askAbout({ draft: "Remember this about our company: " });
+          }}
+        >
+          Tell Dipper in chat
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="outline"
+        className="gap-1.5 bg-card"
+        disabled={adding}
+        onClick={onAdd}
+      >
+        <PlusIcon aria-hidden />
+        Add a note
+      </Button>
+    </div>
   );
 }
 
@@ -101,18 +138,12 @@ export function KnowledgePage({
           ]}
         />
         {part === "you" ? null : (
-          <Button
-            size="sm"
-            variant="outline"
-            className="gap-1.5 bg-card"
-            disabled={adding}
-            onClick={() => {
+          <AddButtons
+            adding={adding}
+            onAdd={() => {
               setAdding(true);
             }}
-          >
-            <PlusIcon aria-hidden />
-            Add a note
-          </Button>
+          />
         )}
       </div>
       {clock === undefined ? (

@@ -162,6 +162,16 @@ interface Result {
   readonly error?: { readonly code: ErrorCode };
 }
 
+/** A tool call can count towards personal suggestions only with positive evidence of privacy. */
+function privateChat({ origin, surface }: Context): boolean {
+  return (
+    (surface.name === "chat" || (surface.name === "sandbox" && surface.within?.name === "chat")) &&
+    origin !== undefined &&
+    !origin.shared &&
+    origin.routine === undefined
+  );
+}
+
 /** Each attempt gets a fresh ID. A nested call sees the same root and its immediate
  * parent; concurrent or later calls using the original context cannot inherit either. */
 export async function recorded<T extends Result>(
@@ -200,6 +210,7 @@ export async function recorded<T extends Result>(
         activity: {
           ...origin,
           attemptId,
+          ...(privateChat(context) && { privateChat: true as const }),
           ...(typeof context.principalId === "string" && { principalId: context.principalId }),
           ...(ok && targetOf(target)),
           ...(reason && { reason }),
