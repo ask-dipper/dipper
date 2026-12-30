@@ -23,7 +23,9 @@ import { personOps } from "./access-people.ts";
 import { scopeMoves } from "./access-scope-moves.ts";
 import { scopeOps } from "./access-scopes.ts";
 import { clearAppOwners, endChatsOf, freeAddresses } from "./access-chats.ts";
+import { freeNames } from "./access-names.ts";
 import { noteMoves, revokeTokensOf, type Moves } from "./access-tokens.ts";
+import { clearLimitsOf } from "../settings/limits.ts";
 import { moveName } from "./name-moves.ts";
 
 const OPS: readonly AccessOp[] = [
@@ -99,15 +101,29 @@ export const accessEdit = defineCommand({
     const move = ops.length === 1 ? opOf(first).move : undefined;
     if (move !== undefined) {
       const moving = move(first);
-      const { name, files } = await moveName(context, moving);
-      return { result: { results: [{ [moving.kind]: name, files }] } };
+      const { name, files, left } = await moveName(context, moving);
+      return {
+        result: {
+          results: [{ [moving.kind]: name, files }],
+          ...(left === undefined ? {} : { oldName: left }),
+        },
+      };
     }
-    const moves: Moves = { joined: new Set(), left: new Set() };
+    const moves: Moves = { joined: new Set(), left: new Set(), named: new Set() };
     const { result } = await changeAccess(
       context,
       noteMoves(inOrder(context, ops), moves),
-      async () => freeAddresses(context, moves.joined),
-      async () => clearAppOwners(context.repoDir, new Set([...moves.left, ...moves.joined])),
+      async () => {
+        await freeNames(context, moves.named);
+        await freeAddresses(context, moves.joined);
+      },
+      async () => {
+        const emails = new Set([...moves.left, ...moves.joined]);
+        return [
+          ...(await clearAppOwners(context.repoDir, emails)),
+          ...(await clearLimitsOf(context.repoDir, emails)),
+        ];
+      },
     );
     const sharedChats = await endChatsOf(context, moves.left);
     const signIns = await revokeTokensOf(context, moves, sharedChats);

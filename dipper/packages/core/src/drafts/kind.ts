@@ -4,7 +4,7 @@ import Type, { type TInteger, type TObject, type TProperties, type TSchema } fro
 import { Value } from "typebox/value";
 import { hasRole, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { seesDraft } from "./authored.ts";
+import { retireAuthor, seesDraft } from "./authored.ts";
 import { CommandError } from "../errors.ts";
 import { ReadVersion, Version } from "./schemas.ts";
 import {
@@ -121,6 +121,8 @@ export interface KeptKind {
     context: Context,
     named: { readonly name: string; readonly expected: number | undefined },
   ) => Promise<unknown>;
+  /** Keeps the drafts of someone who left under another name (authored.ts). */
+  readonly retire: (context: Context, person: string, former: string) => Promise<void>;
   /** What draft.preview runs, when the kind has a preview. */
   readonly preview?: DraftStep;
   /** What draft.publish runs. */
@@ -189,6 +191,7 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
       version: Version,
     }),
     get: seen,
+    retire: async (context, person, former) => retireAuthor(drafts.store(context), person, former),
     list: async (context) =>
       (await listDrafts(drafts, context))
         .filter((kept) => sees(context, kept))

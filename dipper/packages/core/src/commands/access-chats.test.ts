@@ -36,7 +36,9 @@ const DETAIL: ConversationDetail = {
 
 const chats = (leaveAll: (email: string) => Promise<void>) => holding(DETAIL, { leaveAll });
 const reject = async () => Promise.reject(new Error("private cause"));
-const LEFT: unknown = expect.stringContaining(`couldn't take ${SAM} out of the shared chats`);
+const LEFT: unknown = expect.stringContaining(
+  `couldn't clear everything ${SAM} left, such as their part in shared chats`,
+);
 
 async function repo() {
   const dir = await clientRepo(true);

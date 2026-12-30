@@ -31,6 +31,17 @@ const SET_PREF = `INSERT INTO custom_apps.preference (app_id, scope, person, pre
 const DELETE_PREF = `DELETE FROM custom_apps.preference
   WHERE app_id = $1 AND scope = $2 AND person = $3 AND pref_key = $4`;
 
+const FORGET_PREFS = `DELETE FROM custom_apps.preference
+  WHERE scope = 'live' AND lower(person) = $1`;
+
+/** The email keeps its case ahead of what the new name adds, so two cases of it never collide. */
+const RETIRE_DRAFT_PREFS = `UPDATE custom_apps.preference
+  SET person = person || substr($2::text, length($1::text) + 1)
+  WHERE scope = 'draft' AND lower(person) = $1`;
+
+const RETIRE_KEPT = `UPDATE custom_apps.record SET kept_for = $2
+  WHERE scope = 'kept' AND lower(kept_for) = $1`;
+
 /** Whether the person may use a kept record, given admin, their email, and published from `first`. */
 const mayUse = (first: number): string => `($${String(first)}::boolean
     OR lower(kept_for) = lower($${String(first + 1)}::text)
@@ -159,6 +170,15 @@ async function updateSqlRecord(sql: Sql, input: UpdateRecordInput): Promise<Upda
   return exists.length > 0 ? { status: "conflict" } : { status: "not_found" };
 }
 
+const retireIn =
+  (sql: Sql): CustomAppStateStore["retirePerson"] =>
+  async (person, former) =>
+    sql.transaction(async (tx) => {
+      await tx.query(FORGET_PREFS, [person]);
+      await tx.query(RETIRE_DRAFT_PREFS, [person, former]);
+      await tx.query(RETIRE_KEPT, [person, former]);
+    });
+
 /** What becomes of a draft's records once it is published or discarded. */
 function draftRecordsInSql(
   sql: Sql,
@@ -200,6 +220,7 @@ export function sqlCustomState(sql: Sql): CustomAppStateStore {
     deletePreference: async ({ appId, scope, person, key }) => {
       await sql.query(DELETE_PREF, [appId, scope, person, key]);
     },
+    retirePerson: retireIn(sql),
     findRecords: async ({ appId, scope, table, filter, limit, access }) => {
       const params = [appId, scope, table, filterJson(filter), limit, ...accessParams(access)];
       return rowsOf(CustomRecord, (await sql.query(FIND_RECORDS, params)).rows);

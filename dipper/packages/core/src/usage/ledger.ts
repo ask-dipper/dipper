@@ -70,6 +70,8 @@ export interface UsageLedger {
   readonly spend: (month: string) => Promise<PersonSpend[]>;
   /** Everyone's spend in the month on the host's keys. */
   readonly hostSpend: (month: string) => Promise<number>;
+  /** Keeps the person's rows under another name, so what they spent still counts for everyone. */
+  readonly retirePerson: (person: string, former: string) => Promise<void>;
   /** What the conversation's rows add up to, by model, so a run's row holds only its own use. */
   readonly conversation: (conversation: string) => Promise<Record<string, LedgerTotals>>;
 }

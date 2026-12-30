@@ -77,7 +77,7 @@ Dipper writes down each change before it sends it, as one that may or may not ha
 
 ## Saving one
 
-- **Developers and admins** save, change, and remove connections: in the form chat shows ([below](#from-chat)), in Settings → AI and API keys ([settings](settings.md#workspace)), or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. The agent itself never saves one, nor does MCP, a script, or an API token.
+- **Developers and admins** save, change, and remove connections: in the form chat shows ([below](#from-chat)), in Settings → Keys to your tools (part of AI and API keys for an admin) ([settings](settings.md#workspace)), or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. The agent itself never saves one, nor does MCP, a script, or an API token.
 - **What is saved:** what the key is for, a name, an https address, the header that carries the key (`Authorization: Bearer {key}` unless the API wants another), other headers every request carries, such as the API's version, the paths where a `POST` only reads, and the key.
 - **A change needs the key again,** so nobody can point a saved key at another address.
 - **Removing one** makes the functions that use it fail from then on. It doesn't end the key in the tool.
