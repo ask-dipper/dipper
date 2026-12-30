@@ -131,6 +131,7 @@ import { hubGet, hubHistory, hubList, hubRemove, hubRestore, hubSave } from "./c
 import { inputOptions } from "./commands/inputs.ts";
 import { metricList } from "./commands/metrics.ts";
 import { metricDraft } from "./commands/metric-drafts.ts";
+import { metricHistory, metricRestoreVersion } from "./commands/metric-history.ts";
 import { draftKeptCommands } from "./commands/draft.ts";
 import { martCommands } from "./commands/marts.ts";
 import { lineageGet } from "./commands/lineage.ts";
@@ -329,6 +330,8 @@ export const commands: readonly Command[] = [
   metricList,
   ...draftKeptCommands,
   metricDraft,
+  metricHistory,
+  metricRestoreVersion,
   segmentDraft,
   ...modelRemoves,
   cubeAccessDraft,

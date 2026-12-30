@@ -113,6 +113,11 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "draft.publish": ["Published a draft", "Publishing a draft"],
   "draft.discard": ["Discarded a draft", "Discarding a draft"],
   "metric.draft": ["Saved a metric's draft", "Saving a metric's draft"],
+  "metric.history": ["Read a metric's history", "Reading a metric's history"],
+  "metric.restore_version": [
+    "Put an earlier version into a metric's draft",
+    "Putting an earlier version into a metric's draft",
+  ],
   "segment.draft": ["Saved a segment's draft", "Saving a segment's draft"],
   "dimension.draft": ["Saved a dimension's draft", "Saving a dimension's draft"],
   "mart.list": ["Listed the dbt marts", "Listing the dbt marts"],
