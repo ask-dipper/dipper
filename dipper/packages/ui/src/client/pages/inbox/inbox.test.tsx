@@ -212,7 +212,10 @@ it("shows a developer what data is missing, with the button that works out how t
     inboxGet: async () => Promise.resolve(item),
   });
   expect(await screen.findByText("Missing data")).toBeDefined();
-  expect(await screen.findAllByText("Asked for 4 times.")).toHaveLength(2);
+  // The list and the open item load apart, so the first match can come before the second.
+  await waitFor(() => {
+    expect(screen.getAllByText("Asked for 4 times.")).toHaveLength(2);
+  });
 });
 
 it("shows news with the button that tries it, but none that only opens Inbox", async () => {
