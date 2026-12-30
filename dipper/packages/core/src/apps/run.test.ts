@@ -103,6 +103,11 @@ describe("a dataset with no order never comes back in the order of data the pers
       [["ads.platform", "asc"]],
     ],
     ["nothing visible to group by", { dimensions: ["ads.buyer_email"] }, []],
+    [
+      "a hidden dimension beside a visible first measure, whose top rows a limit keeps",
+      { measures: ["ads.spend"], dimensions: ["ads.buyer_email"], limit: 5 },
+      undefined,
+    ],
   ])("with %s", async (_name, dataset, order) => {
     expect(await orderAsked(dataset)).toEqual(order);
   });

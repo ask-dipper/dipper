@@ -80,6 +80,28 @@ describe("the order Cube is asked for", () => {
     expect(await orderAsked(query)).toEqual([["customers.joined_on", "asc"]]);
   });
 
+  it("stays unsaid when Cube would sort by something visible, so a limit keeps the top rows", async () => {
+    const top = { measures: ["customers.count"], dimensions: ["customers.email"], limit: 10 };
+    expect(await orderAsked(top)).toBeUndefined();
+    expect(fake.queries[0]).toMatchObject({ limit: 10 });
+    const { dimensions } = EMAIL_THEN_ID;
+    const joined = { dimension: "customers.joined_on", granularity: "month" };
+    const byMonth = { measures: ["customers.top_email"], dimensions, timeDimensions: [joined] };
+    fake.queries.length = 0;
+    expect(await orderAsked(byMonth)).toBeUndefined();
+    fake.queries.length = 0;
+    expect(await orderAsked({ dimensions: [...dimensions].reverse() })).toBeUndefined();
+  });
+
+  it("passes over a hidden date with no granularity, which Cube doesn't sort by", async () => {
+    const query = {
+      measures: ["customers.count"],
+      dimensions: ["customers.id"],
+      timeDimensions: [{ dimension: "customers.born_on" }],
+    };
+    expect(await orderAsked(query)).toBeUndefined();
+  });
+
   it("is none when the person can see no grouping, even if the query's own order is empty", async () => {
     const query = { dimensions: ["customers.email"] };
     expect(await orderAsked(query)).toEqual([]);

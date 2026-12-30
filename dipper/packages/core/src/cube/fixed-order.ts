@@ -21,11 +21,19 @@ export function withFixedOrder(
 }
 
 /**
- * The order for a query that names none and reads the members in `hidden`: the groupings the
- * caller can see, or an empty order when there are none. With no order at all, Cube sorts by the
- * first time bucket, else the first measure, else the first dimension, and the rows' places would
- * rank the values Dipper masks. An empty order tells Cube not to sort.
+ * Keeps Cube from sorting by a member in `hidden` when a query names no order, since the rows'
+ * places would rank the values Dipper masks. Cube then sorts by the first time bucket, else the
+ * first measure, else the first dimension. If that member is hidden, the query sorts by the
+ * groupings the caller can see instead, or by nothing when there are none: an empty order tells
+ * Cube not to sort. Otherwise Cube's default stays, so a limit keeps the top rows.
  */
 export function withoutHiddenOrder(query: CubeQuery, hidden: ReadonlySet<string>): CubeQuery {
-  return (query.order ?? []).length > 0 ? query : withFixedOrder({ ...query, order: [] }, hidden);
+  if (query.order !== undefined) {
+    return query;
+  }
+  const bucket = query.timeDimensions?.find((time) => time.granularity !== undefined);
+  const sorted = bucket?.dimension ?? query.measures?.[0] ?? query.dimensions?.[0];
+  return sorted !== undefined && hidden.has(sorted)
+    ? withFixedOrder({ ...query, order: [] }, hidden)
+    : query;
 }

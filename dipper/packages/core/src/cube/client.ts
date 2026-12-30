@@ -234,8 +234,7 @@ export async function load<T = never>(
   direct?: DirectPage<T> | FirstPageReader<T>,
 ): Promise<Loaded | T> {
   const { groups, signal } = request;
-  const hidden = membersOf(request.query).some((member) => facts.personal.has(memberOf(member)));
-  const query = hidden ? withoutHiddenOrder(request.query, facts.personal) : request.query;
+  const query = withoutHiddenOrder(request.query, facts.personal);
   const asked: CallRequest = {
     path: "/load",
     groups,
