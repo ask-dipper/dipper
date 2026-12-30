@@ -7,6 +7,47 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.17.0
+
+- Breaking: Renamed `context.get`, `context.publish`, and `context.history` to `brand.get`, `brand.publish`, and `brand.history` so brand brief commands are clearly separated from `recall`. Upgrade step: update any CLI scripts or MCP calls using `context.get`, `context.publish`, or `context.history` to use `brand.*`.
+- Breaking: Dipper no longer sends developers an Inbox item when people ask chat for missing data. Items already in an Inbox stay. `schedule.run` and `schedule.status` lose their `gaps` pass, and `dipper feedback-review` lists only ratings and comments. Upgrade step: remove `gaps` from any script that runs `schedule.run`.
+- Breaking: Renamed `context.assemble` to `recall` and promoted `recall` and `code.run` alongside `discover` and `query.run` as first-class chat tools. `discover` now reports counts of matching notes and events, `run_command` natively batches related write approvals (replacing `ask_together` and `publish_cube_drafts`), and `set_thinking` and `report_gap` were removed. Upgrade step: update any CLI scripts or MCP prompts calling `context.assemble` to call `recall`.
+- An alert that stays true tells you once, however long that lasts. Before, an hourly one told you
+  again after about 10 days, and a daily one after 90, and each started the alert's work again.
+  Upgrade step: none.
+- An alert you change or turn back on has the full time again before it pauses for failing. Before,
+  it could pause at its next failure. Upgrade step: none.
+- An hourly alert now pauses when `alerts.failures.pause_after_days` is more than about 10.
+  Upgrade step: none.
+- Ask Dipper whether two sets of data agree, such as your store's stock and your warehouse's, or a supplier's price list and yours. A new built-in function, `builtins.stats.compare_rows`, pairs the rows and lists what is missing, extra or different. Upgrade step: none.
+- The guide explains how to connect a new Shopify store with an app’s client ID and secret. Upgrade step: upgrade
+  Dipper Connectors to the release that adds them before connecting a new store.
+- Connect Shopify one step at a time: choose the data, copy the exact permissions, test the connection, then start the first load. **Add key** in **Settings → AI and API keys** opens it. The new command `source.key.check` tests a saved key. Upgrade step: Shopify’s steps and test need a newer Dipper Connectors; without it, the key form works as before.
+- Fixed a security problem: the code of a custom app or component could read files from the server Dipper runs on, outside its own folder. It is now refused when the code is compiled. Importing a web worker, which never ran, now says so. Upgrade step: upgrade every hosted workspace to this release as soon as you can.
+- **Data & safety** on a custom app now uses words that fit how technical you want Dipper to be, the level you pick under Settings → Profile. Choose **Show technical details** or **Show plain words** there to switch it while it is open. More pages will follow. Upgrade step: none.
+- Renaming or editing a one-off routine while it runs no longer marks it as unfinished, or runs it
+  twice when you had started it early with Run now. One you move to a later time still runs then.
+  Upgrade step: none.
+- While a history load that failed is still stopping its other runs, Dipper shows it as canceling,
+  starts no second one beside it, and lets you cancel it. Before, it counted as ended. Upgrade step:
+  none.
+- The first time you publish a custom app, Dipper copies the records you entered in its draft to the live app. They used to be deleted without a warning. Review and `app.custom.check` show how many there are, and you can choose to leave them out. Upgrade step: none.
+- Records that publishing a custom app leaves out are kept for 30 days. Ask in chat to restore them, or use `app.table.restore`. Upgrade step: none.
+- A custom app's preview marks what you save in it as draft data. Upgrade step: none.
+- `app.table.insert_many` adds up to 500 records to a custom app's table at once. Upgrade step: none.
+- More of Dipper uses words that fit the level you pick under Settings → Profile: the steps chat shows as it works, its cards, custom app reviews, notebooks, spreadsheets and driver trees. Less technical people no longer see names such as dbt, MCP and pipes there. Upgrade step: none.
+- When a question or an app names no order, its rows no longer come back in the order of personal data you can't see. Rows that would have been are sorted by the groupings you can see, or left unsorted when there are none. Other lists keep their order, such as the top customers by sales with their names hidden. Upgrade step: none.
+- An alert leaves one message in Inbox when Dipper stops just after sending it and tries again.
+  Before, it could leave two. Its email can still arrive twice then. Upgrade step: none.
+- When something goes wrong on a page, Dipper says why in words that fit the level you pick under Settings → Profile. Less technical people read “Dipper isn’t set up to bring data in here” where a developer reads which setting is missing. Upgrade step: none.
+- When your company changes the address of your Google account, you can sign in to Dipper with the new address as soon as an admin lists it. Before, you were locked out, or signed in as whoever had been given your old address. Upgrade step: none.
+- An address that is taken off Dipper and later given to someone else no longer shows the former person's name and picture. Someone taken off and added back gets their name from Google again, or sets it in **Settings → Profile**. Upgrade step: none.
+- Save your own warehouse query as a CSV from the CLI with `dipper warehouse.export`, up to 1,000,000 rows with long text whole. For developers and people with the warehouse scope. Upgrade step: none.
+- After saving a tool’s key in **Settings → AI and API keys**, a developer can choose what to load, from which day, and start the first load right there, without going to chat. Upgrade step: none.
+- The Data, Data health, Metrics and Settings pages use words that fit the level you pick under Settings → Profile. Less technical people read “tidied up each time new data arrives” where a developer reads about loads and models. Upgrade step: none.
+- When an alert set to start some work turns true while chat is off, the work now starts once chat is
+  back within a week. Before, an hourly alert lost it after a day. Upgrade step: none.
+
 ## 0.16.0
 
 - Breaking: Settings → Stack and `stack.get` now check cached GitHub Releases (falling back to local release notes offline) for both Dipper and Dipper Connectors, showing whether an update is restart-only or needs manual steps, lifting breaking changes and upgrade steps to the top, and letting admins and developers re-check on demand. `stack.get` now returns version details under `dipper` (`running`, `pinned`, `latest`, `newer`, `unreleased`) instead of a plain string, along with `source` and `checkedAt`. Upgrade step: update any scripts reading `stack.get` to read `dipper.running` instead of `dipper`.

@@ -1,1 +1,0 @@
-- Breaking: Dipper no longer sends developers an Inbox item when people ask chat for missing data. Items already in an Inbox stay. `schedule.run` and `schedule.status` lose their `gaps` pass, and `dipper feedback-review` lists only ratings and comments. Upgrade step: remove `gaps` from any script that runs `schedule.run`.

@@ -1,4 +1,0 @@
-- The first time you publish a custom app, Dipper copies the records you entered in its draft to the live app. They used to be deleted without a warning. Review and `app.custom.check` show how many there are, and you can choose to leave them out. Upgrade step: none.
-- Records that publishing a custom app leaves out are kept for 30 days. Ask in chat to restore them, or use `app.table.restore`. Upgrade step: none.
-- A custom app's preview marks what you save in it as draft data. Upgrade step: none.
-- `app.table.insert_many` adds up to 500 records to a custom app's table at once. Upgrade step: none.
