@@ -4,6 +4,7 @@
 // tables a person names, so Dipper writes one from what the load wrote and the person's decisions
 // on personal data, as publishing a pipe does for the pipe's tables (sources/dbt-source.ts).
 import Type from "typebox";
+import { isBookkeeping } from "../sources/raw-result.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { requireCubeDrafts } from "../model/cube-draft.ts";
@@ -43,9 +44,6 @@ const TYPES: Readonly<Record<string, string>> = {
   array: "json",
   binary: "blob",
 };
-
-/** dlt's own bookkeeping tables, which no model reads. */
-const isBookkeeping = (table: string): boolean => table.toLowerCase().startsWith("_dlt_");
 
 /** Refuses a load whose source Dipper Connectors builds cleaned tables for, which a model reads with ref(). */
 async function mustNeedDeclaring(context: Context, load: string): Promise<void> {

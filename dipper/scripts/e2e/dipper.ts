@@ -3,7 +3,7 @@
 // (stack/client.sh). Only the web form can submit a key, so that step signs in locally.
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
-import { parsedJson, readConfig } from "@dipper/core";
+import { parsedJson, postgresStores, readConfig } from "@dipper/core";
 import { isLocalRun } from "./config.ts";
 import { at, textAt } from "./read.ts";
 
@@ -44,7 +44,7 @@ function replyOf(stdout: string, stderr: string): Reply {
 /** The fixture's developer signs in only on the isolated local stack. */
 async function fixtureKey(input: unknown): Promise<Reply> {
   const config = readConfig();
-  if (!isLocalRun(config)) {
+  if (!isLocalRun(config) || config.databaseUrl === undefined) {
     return {
       ok: false,
       code: "fixture_only",
@@ -52,7 +52,14 @@ async function fixtureKey(input: unknown): Promise<Reply> {
     };
   }
   const { submitFixtureKey } = await import("@dipper/server/testing");
-  return replyOf(await submitFixtureKey(config, DEVELOPER, input), "");
+  const stores = await postgresStores(config.databaseUrl, (error) => {
+    throw error;
+  });
+  try {
+    return replyOf(await submitFixtureKey(config, stores, { email: DEVELOPER, input }), "");
+  } finally {
+    await stores.close();
+  }
 }
 
 /** A failed command isn't an error here. Return the envelope from the person's surface. */

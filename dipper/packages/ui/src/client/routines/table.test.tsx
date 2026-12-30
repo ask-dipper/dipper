@@ -77,3 +77,18 @@ it("says what each routine does, unless only its owner may know", () => {
   expect(kindOf({ ...ROUTINE, task: doing })).toBe("Runs a task when its check turns true");
   expect(kindOf(theirs)).toBeUndefined();
 });
+
+it("says a routine waits for chat, and why", () => {
+  const waiting = "Its AI work waits until chat is on. An admin turned AI chat off.";
+  const clock = { now: new Date("2026-12-25T14:00:00.000Z"), timezone: "America/New_York" };
+  render(
+    <RoutineTable
+      {...{ clock, api: fakeApi({}), routines: [{ ...ROUTINE, waiting }] }}
+      change={() => undefined}
+      empty="None"
+    />,
+  );
+  expect(screen.getByText("Waiting for chat")).toBeDefined();
+  expect(screen.getByText(waiting)).toBeDefined();
+  expect(screen.queryByText("Active")).toBeNull();
+});

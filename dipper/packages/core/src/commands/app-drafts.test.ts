@@ -125,3 +125,27 @@ it("counts a long draft's later changes in the question, and describes every one
   });
   expect(await draftSummary(repo.as("li@acme.com"), "sales", version + 1)).toBeUndefined();
 });
+
+it("refuses to publish a published app's draft with no changes left, but not a new empty app", async () => {
+  const repo = await salesOn();
+  const run = async (name: string, input: object) => repo.run("li@acme.com", name, input);
+  const renamed = { op: "component.update", id: "orders", set: { title: "Orders" } };
+  expect(await run("app.edit", edit(renamed))).toMatchObject({ ok: true });
+  expect(await run("app.draft.undo", { app: "sales" })).toMatchObject({
+    result: { changes: [], version: 2 },
+  });
+  expect(await run("app.publish", { app: "sales", version: 2 })).toMatchObject({
+    ok: false,
+    error: {
+      code: "invalid_input",
+      message:
+        "The draft of Weekly sales has no changes to publish. Make a change first, or discard the draft.",
+    },
+  });
+  expect((await repo.drafts.get("sales")).draft).toBeDefined();
+  expect(await run("app.discard", { app: "sales", version: 2 })).toMatchObject({ ok: true });
+  expect(await run("app.create", { app: "blank", title: "Blank" })).toMatchObject({ ok: true });
+  expect(await run("app.publish", { app: "blank" })).toMatchObject({
+    result: { message: "Blank: create the app" },
+  });
+});

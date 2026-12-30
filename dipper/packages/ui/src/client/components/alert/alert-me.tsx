@@ -22,10 +22,12 @@ const AlertForm = lazy(async () => ({ default: (await import("./form.tsx")).Aler
 function Starting({
   api,
   dataset,
+  shows,
   onClose,
 }: {
   readonly api: AlertStartCommands;
   readonly dataset: string;
+  readonly shows: readonly string[] | undefined;
   readonly onClose: () => void;
 }) {
   const { app, inputs } = usePage();
@@ -45,7 +47,14 @@ function Starting({
   }
   return (
     <Suspense fallback={null}>
-      <AlertForm api={api} start={start.value} app={app.id} dataset={dataset} onClose={onClose} />
+      <AlertForm
+        api={api}
+        start={start.value}
+        app={app.id}
+        dataset={dataset}
+        shows={shows}
+        onClose={onClose}
+      />
     </Suspense>
   );
 }
@@ -70,6 +79,7 @@ export function AlertMeDialog({
   onOpenChange,
   api,
   dataset,
+  shows,
   title,
   returnFocusTo,
 }: {
@@ -77,6 +87,8 @@ export function AlertMeDialog({
   readonly onOpenChange: (open: boolean) => void;
   readonly api: AlertStartCommands;
   readonly dataset: string;
+  /** The measures the component shows, in its order, for the form to start on. */
+  readonly shows: readonly string[] | undefined;
   readonly title?: string | undefined;
   readonly returnFocusTo: RefObject<HTMLElement | null>;
 }): ReactNode {
@@ -97,6 +109,7 @@ export function AlertMeDialog({
           <Starting
             api={api}
             dataset={dataset}
+            shows={shows}
             onClose={() => {
               onOpenChange(false);
             }}

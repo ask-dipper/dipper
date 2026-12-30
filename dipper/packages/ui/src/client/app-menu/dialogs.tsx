@@ -129,6 +129,48 @@ function RemoveDialog({ app, onClose, returnFocusTo }: DialogProps): ReactNode {
   );
 }
 
+const ONLY_COPY =
+  "This app was never published, so its draft is the only copy. Deleting it drops every editor's changes and can't be undone.";
+
+/**
+ * Deletes a draft that was never published. It first reads how many records the draft holds, which
+ * the list of apps doesn't say, and can be confirmed once it knows.
+ */
+function DiscardDialog({ app, api, onClose, returnFocusTo }: DialogProps): ReactNode {
+  const { getDraft } = api;
+  const read = useLoad(useCallback(async () => getDraft(app.id), [getDraft, app.id]));
+  const records = {
+    loading: () => "Checking for records entered in it…",
+    // A draft that can't be read can still be deleted, and what it held is kept all the same.
+    failed: () => "If it's a custom app, Dipper keeps any records entered in it for 30 days.",
+    loaded: () => (read.state === "loaded" ? read.value.discard?.says : undefined),
+  }[read.state]();
+  return (
+    <ActionDialog
+      title={`Delete ${app.title}?`}
+      description={[ONLY_COPY, ...(records === undefined ? [] : [records])].join(" ")}
+      submit={{ label: "Delete draft", busy: "Deleting…" }}
+      disabled={read.state === "loading"}
+      destructive
+      onSubmit={async () => {
+        if (app.draft === undefined) {
+          throw new Error(`${app.title} has no draft.`);
+        }
+        try {
+          await api.discardDraft(app.id, app.draft.version);
+        } catch (error) {
+          // The draft may have changed, so the list reads it again for the next try.
+          reportWrote();
+          throw error;
+        }
+        leaveDeleted();
+      }}
+      onClose={onClose}
+      returnFocusTo={returnFocusTo}
+    />
+  );
+}
+
 function DescriptionField({
   value,
   onChange,
@@ -442,26 +484,7 @@ const DIALOGS = {
     },
   }),
   remove: RemoveDialog,
-  discard: confirming({
-    verb: "Delete",
-    description:
-      "This app was never published, so its draft is the only copy. Deleting it drops every editor's changes and can't be undone.",
-    submit: { label: "Delete draft", busy: "Deleting…" },
-    destructive: true,
-    act: async ({ app, api }) => {
-      if (app.draft === undefined) {
-        throw new Error(`${app.title} has no draft.`);
-      }
-      try {
-        await api.discardDraft(app.id, app.draft.version);
-      } catch (error) {
-        // The draft may have changed, so the list reads it again for the next try.
-        reportWrote();
-        throw error;
-      }
-      leaveDeleted();
-    },
-  }),
+  discard: DiscardDialog,
   history: HistoryDialog,
 } as const satisfies Readonly<Record<string, (props: DialogProps) => ReactNode>>;
 

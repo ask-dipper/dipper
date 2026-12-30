@@ -1,6 +1,7 @@
 // Review and an app's heading with a draft, with made-up changes.
 import type { CustomSavedChecks, DraftView } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
 import { DRAFT_ACTIONS, draftView } from "../../../test/client/fake-api.ts";
 import { WEEKLY_SALES } from "../../../stories/sample.ts";
 import { AppHeading } from "../pages/app/app-heading.tsx";
@@ -50,6 +51,50 @@ export const Problems: Story = {
       ...DRAFT,
       app: null,
       problems: ["Component rev_trend reads dataset weekly, which doesn't exist."],
+    },
+  },
+};
+
+/** The app is shared with people who can't see a metric the draft adds, so Publish waits. */
+export const SharedTooWidely: Story = {
+  args: {
+    view: {
+      ...DRAFT,
+      problems: ["The app is shared with marketing, which can't see margins.gross_margin."],
+    },
+  },
+};
+
+/** A published app's draft whose changes were all undone: there is nothing to publish. */
+export const NoChanges: Story = { args: { view: { ...DRAFT, changes: [] } } };
+
+/** Discard says what becomes of the records entered in the draft. */
+export const DiscardingRecords: Story = {
+  args: {
+    view: {
+      ...DRAFT,
+      discard: {
+        tables: [
+          { table: "cards", count: 2 },
+          { table: "notes", count: 1 },
+        ],
+        says: "This draft has 2 records in cards and 1 record in notes. Discarding keeps them for 30 days, so they can be restored.",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole("button", { name: "Discard draft…" }));
+  },
+};
+
+/** Cube was slow, so what a publish would refuse isn't known yet. */
+export const Unchecked: Story = {
+  args: {
+    view: {
+      ...DRAFT,
+      unchecked:
+        "Dipper couldn't finish checking this draft against your data. Publishing checks it again.",
     },
   },
 };

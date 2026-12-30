@@ -25,7 +25,7 @@ export const FunctionName = Type.String({
 });
 
 /** Rows Dipper reads for a function, through the same model and access as query.run. */
-const FunctionTable = Type.Object(
+export const FunctionTable = Type.Object(
   {
     query: Type.Omit(QueryInput, ["sql", "total"]),
     includeIncomplete: Type.Optional(
@@ -122,7 +122,7 @@ export const FunctionDraft = Type.Object(
       minLength: 1,
       maxLength: SOURCE_LIMIT,
       description:
-        'The whole Python file. It opens with a docstring that says what the function answers, its first line a summary, then defines run(...) with a type on every argument: pd.DataFrame for a table, and str, int, bool, list[str] and so on for the rest. A column is named by an argument, never written in. run returns a DataFrame, or a dict of summary, warnings, any values, and any DataFrames by name. RETURNS = {"rows": ["cluster"]} lists the columns each table must have. dipper.function("builtins.stats.trend") returns another function to call: write its name out. pandas, NumPy, SciPy, statsmodels, scikit-learn and DuckDB are installed. Read a built-in with function.get for how a good one is made.',
+        'The whole Python file. It opens with a docstring that says what the function answers, its first line a summary, then defines run(...). Give each argument a type: pd.DataFrame for a table, and str, int, bool, list[str] and so on for the rest. Dipper refuses a value that does not fit its type, and an argument without a type takes any value. A column is named by an argument, never written in. run returns a DataFrame, or a dict of summary, warnings, any values, and any DataFrames by name. RETURNS = {"rows": ["cluster"]} lists the columns each table must have. dipper.function("builtins.stats.trend") returns another function to call: write its name out. pandas, NumPy, SciPy, statsmodels, scikit-learn and DuckDB are installed. Read a built-in with function.get for how a good one is made.',
     }),
   },
   strict,

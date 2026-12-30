@@ -17,6 +17,15 @@ export const routineIdOf = (key: string): string => key.slice(ROUTINE.length);
 /** Whether the key names a routine the workspace owns, and no person. */
 export const isRoutineKey = (key: string): boolean => key.startsWith(ROUTINE);
 
+/**
+ * What a store calls someone in place of their email once the address is taken from them, so what
+ * is kept of theirs stays, and says whose it was, but is nobody's who gets the address next. The
+ * space keeps it from ever being an email.
+ */
+export function formerKey(email: string, at: Date): string {
+  return `${personKey(email)} (former, ${at.toISOString().slice(0, -1).replace("T", " ")})`;
+}
+
 /** The caller as a store names them: in lowercase, so a change of case in access.yaml loses nothing. */
 export function personOf(context: { readonly person: { readonly email: string } }): string {
   return personKey(context.person.email);

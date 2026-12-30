@@ -10,6 +10,7 @@ import { resolveDates } from "@dipper/contracts";
 import { CommandError } from "../../errors.ts";
 import { TRIGGERED } from "./preset.ts";
 import type { CheckQuery, Finding } from "./schema.ts";
+import { withLimitFormat } from "./values.ts";
 
 /**
  * The query with its date filter worked out for today, in the client's time zone and weeks. One
@@ -79,5 +80,6 @@ export async function runCheck(
         : `The check's ${TRIGGERED} column must be true or false, and it is ${triggered === null ? "null" : typeof triggered === "number" ? "a number" : "text"}. A comparison with a missing value is null: use coalesce.`,
     );
   }
-  return { result: { triggered, columns: result.columns, row }, asOf };
+  const columns = withLimitFormat(result.columns, { sql, query });
+  return { result: { triggered, columns, row }, asOf };
 }

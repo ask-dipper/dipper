@@ -1,1 +1,0 @@
-- More of Dipper uses words that fit the level you pick under Settings → Profile: the steps chat shows as it works, its cards, custom app reviews, notebooks, spreadsheets and driver trees. Less technical people no longer see names such as dbt, MCP and pipes there. Upgrade step: none.

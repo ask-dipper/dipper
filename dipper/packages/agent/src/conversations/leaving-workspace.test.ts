@@ -180,7 +180,7 @@ it("goes on past a chat that fails, and adding the address tries that one again"
     return real(conversation, work);
   });
   try {
-    const sharedChats: unknown = expect.stringContaining(`couldn't take ${SAM} out`);
+    const sharedChats: unknown = expect.stringContaining(`couldn't clear everything ${SAM} left`);
     expect(await t.edit([REMOVE])).toMatchObject({ ok: true, result: { sharedChats } });
     expect(t.read()).not.toContain(SAM);
     expect(await t.has(SAM)).toEqual({ opened: [], listed: [broken] });

@@ -3,7 +3,13 @@
 // that use it. Definitions only, with no live values. An
 // admin or a developer gets a button that opens the dialog for its title, description, aliases, and icon.
 import { nameInWords, pathOf, type Metric } from "@dipper/core/browser";
-import { ArrowDownIcon, ArrowUpIcon, PencilIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  HistoryIcon,
+  PencilIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
@@ -164,9 +170,37 @@ interface MetricDetailProps {
   readonly source?: Metric | undefined;
   /** Opens the dialog that edits the title, description, aliases, and icon. Left out, there is no button. */
   readonly onEdit?: (() => void) | undefined;
+  /** Opens the metric's published versions. Left out, there is no button. */
+  readonly onHistory?: (() => void) | undefined;
 }
 
-export function MetricDetail({ metric, source, onEdit }: MetricDetailProps): ReactNode {
+/** The buttons under the metric, for the people who may change it. */
+function Actions({
+  onEdit,
+  onHistory,
+}: Pick<MetricDetailProps, "onEdit" | "onHistory">): ReactNode {
+  if (onEdit === undefined && onHistory === undefined) {
+    return null;
+  }
+  return (
+    <div className="flex flex-wrap gap-2">
+      {onEdit === undefined ? null : (
+        <Button type="button" variant="outline" size="sm" onClick={onEdit}>
+          <PencilIcon aria-hidden="true" />
+          Edit wording
+        </Button>
+      )}
+      {onHistory === undefined ? null : (
+        <Button type="button" variant="outline" size="sm" onClick={onHistory}>
+          <HistoryIcon aria-hidden="true" />
+          History
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function MetricDetail({ metric, source, onEdit, onHistory }: MetricDetailProps): ReactNode {
   const id = useId();
   return (
     <section
@@ -194,14 +228,7 @@ export function MetricDetail({ metric, source, onEdit }: MetricDetailProps): Rea
         <SharedTitle metric={metric} />
       )}
       <Fields metric={metric} source={source} />
-      {onEdit === undefined ? null : (
-        <div>
-          <Button type="button" variant="outline" size="sm" onClick={onEdit}>
-            <PencilIcon aria-hidden="true" />
-            Edit wording
-          </Button>
-        </div>
-      )}
+      <Actions onEdit={onEdit} onHistory={onHistory} />
     </section>
   );
 }

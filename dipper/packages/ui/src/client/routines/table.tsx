@@ -54,15 +54,16 @@ export function kindOf({ check, prompt, skill, task }: RoutineView): string | un
   return work === undefined ? "Alert" : `${work} when its check turns true`;
 }
 
-/** A routine's state, with why Dipper paused it when it did. */
+/** A routine's state, with why Dipper paused it, or why its AI work waits. */
 export function StateOf({ routine }: { readonly routine: RoutineView }): ReactNode {
+  const why = routine.pausedReason ?? routine.waiting;
   return (
     <span className="flex flex-col gap-0.5">
       <span className={routine.state === "active" ? "font-medium" : "font-medium text-fg-3"}>
-        {STATES[routine.state]}
+        {routine.waiting === undefined ? STATES[routine.state] : "Waiting for chat"}
       </span>
-      {routine.pausedReason === null ? null : (
-        <span className="max-w-[320px] text-caption text-fg-3">{routine.pausedReason}</span>
+      {why === undefined ? null : (
+        <span className="max-w-[320px] whitespace-normal text-caption text-fg-3">{why}</span>
       )}
     </span>
   );

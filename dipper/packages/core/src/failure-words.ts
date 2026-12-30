@@ -168,6 +168,13 @@ export const FAILURES = wording({
       technical: `Dagster isn't set up here. ${SET_DAGSTER}`,
     },
   },
+  notOffered: {
+    vars: { command: "string" },
+    text: {
+      plain: `Dipper doesn't offer {command} here, because it isn't set up to bring data in. ${ASK_HOST}`,
+      technical: `{command} isn't offered here, because Dagster isn't connected. ${SET_DAGSTER}`,
+    },
+  },
   noLookups: {
     text: {
       plain: `Dipper can't look this up, because it isn't set up to bring data in here. ${ASK_HOST}`,
@@ -226,6 +233,13 @@ export const FAILURES = wording({
   },
 
   // What this Dipper has.
+  noEmail: {
+    text: {
+      plain: `Email isn't set up for this Dipper, so nothing can be sent there. Choose Inbox instead. ${ASK_HOST}`,
+      technical:
+        "This Dipper has no email set up, so channel can only be inbox. stack.config names the settings that set email up.",
+    },
+  },
   warehouseNotSetUp: {
     text: {
       plain: `Dipper isn't set up to show the original data here. ${ASK_HOST}`,

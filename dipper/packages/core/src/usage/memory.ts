@@ -147,6 +147,12 @@ export function memoryLedger(): UsageLedger & { readonly runs: () => readonly Le
     },
     hostSpend: async (month) =>
       Promise.resolve(costOf(onHostKeys(runs.filter((run) => run.month === month)))),
+    retirePerson: async (person, former) => {
+      for (const [i, run] of runs.entries()) {
+        runs[i] = run.person === person ? { ...run, person: former } : run;
+      }
+      return Promise.resolve();
+    },
     conversation: async (conversation) => {
       const models: Record<string, LedgerTotals> = {};
       for (const run of runs.filter((each) => each.conversation === conversation)) {

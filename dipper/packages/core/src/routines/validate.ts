@@ -1,6 +1,8 @@
 // Shared validation and view formatting for routines.
+import { chatOffNow } from "../ai-calls/chat-off.ts";
+import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Commands, Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, ifMissing } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
 import { dueSince, nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
 import { cronLine } from "../schedule/plain.ts";
@@ -329,28 +331,68 @@ export interface Keeper {
   readonly workspace: (routine: StoredRoutine) => WorkspaceView | undefined;
 }
 
+/** Whether the routine has work due that only an AI model can do. */
+const needsChat = (routine: Routine): boolean => routine.state === "active" && usesAi(routine);
+
+/**
+ * Why the AI work of these routines waits, or undefined when none has any or chat is on. They are
+ * kept, and run once it is back (concept/models-and-usage.md#turning-chat-off).
+ */
+export async function chatWait(
+  context: Context,
+  routines: readonly Routine[],
+): Promise<string | undefined> {
+  if (!routines.some(needsChat)) {
+    return undefined;
+  }
+  const off =
+    context.routineRunner === undefined
+      ? await chatOffNow(context).catch(ifMissing(undefined))
+      : await context.routineRunner.off();
+  const why = off === "off" || off === "not_set_up" ? CHAT_OFF[off] : off;
+  return why === undefined ? undefined : `Its AI work waits until chat is on. ${why}`;
+}
+
+/** What a routine's view says that takes more than the routine to know. */
+interface Known {
+  /** chatWait's answer. */
+  readonly waiting?: string | undefined;
+  readonly checkInWords?: string | undefined;
+  /** emailOff's answer. */
+  readonly emailOff?: string | undefined;
+}
+
+/** What only its owner, or who looks after it, reads. */
+const ownerFieldsOf = (routine: Routine): Partial<RoutineView> => ({
+  ...(routine.task ? { task: routine.task } : {}),
+  prompt: routine.prompt,
+  skill: routine.skill,
+  skillInputs: routine.skillInputs,
+  conversation: routine.conversation,
+  grants: routine.grants.filter(isGrantable),
+});
+
+const knownOf = (
+  routine: Routine,
+  { waiting, checkInWords, emailOff }: Known,
+): Partial<RoutineView> => ({
+  ...(checkInWords === undefined ? {} : { checkInWords }),
+  ...(waiting !== undefined && needsChat(routine) ? { waiting } : {}),
+  ...(emailOff === undefined ? {} : { emailOff }),
+});
+
 /** Formats a routine for the caller, omitting what only its owner or keepers read for other admins. */
 export function viewOfRoutine(
   context: Context,
   { has, workspace }: Pick<Keeper, "has" | "workspace">,
   routine: Routine,
+  known: Known = {},
 ): RoutineView {
-  const isOwner = has(routine);
   const held = workspace(routine);
   const scheduleInWordsText =
     routine.kind === "recurring"
       ? recurringSchedule(routine)
       : runAtInWords(routine.runAt ?? "", context.timezone);
-  const ownerFields = isOwner
-    ? {
-        ...(routine.task ? { task: routine.task } : {}),
-        prompt: routine.prompt,
-        skill: routine.skill,
-        skillInputs: routine.skillInputs,
-        conversation: routine.conversation,
-        grants: routine.grants.filter(isGrantable),
-      }
-    : {};
   return {
     id: routine.id,
     owner: routine.owner,
@@ -370,6 +412,7 @@ export function viewOfRoutine(
     nextRunAt: nextRunFor(routine, context),
     ...(held === undefined ? {} : { workspace: held }),
     ...(routine.check ? { check: routine.check } : {}),
-    ...ownerFields,
+    ...knownOf(routine, known),
+    ...(has(routine) ? ownerFieldsOf(routine) : {}),
   };
 }

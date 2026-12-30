@@ -5,6 +5,7 @@ import { Button } from "../../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../../data/action.ts";
 import { Problem } from "../../../states/problem.tsx";
 import { nextStep, type NextStep } from "./next-step.ts";
+import { CannotSave } from "./cannot-save.tsx";
 import { keyForm, picker } from "./opened.ts";
 import { focusModel, focusWorkspaceLimit, NEXT_STEP_ID, type AiProps } from "./page-state.ts";
 
@@ -33,16 +34,6 @@ export function TopLine({ usage, ...props }: TopLineProps): ReactNode {
       </div>
       <Action {...props} step={step} quiet={opened.id !== undefined} />
     </div>
-  );
-}
-
-/** Why no key can be entered, said once for the whole page. */
-function CannotSave(): ReactNode {
-  return (
-    <p className="text-label text-pretty text-fg-2">
-      Keys can’t be entered here: this Dipper has no sign-in, or you aren’t signed in. Whoever hosts
-      Dipper can set them on the server.
-    </p>
   );
 }
 

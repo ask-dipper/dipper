@@ -16,6 +16,7 @@ import { When } from "../../components/as-of-time.tsx";
 import type { EmptyTableCommands } from "../../stack-api.ts";
 import { EmptyTable } from "./empty-table.tsx";
 import { durationInWords, ms, type PastRun } from "./timeline-model.ts";
+import { usePageChat } from "../../page-chat.ts";
 import { useWording } from "../../wording/level.tsx";
 import { DATA_HEALTH } from "../../wording/data-health.ts";
 
@@ -104,6 +105,7 @@ export function Reason({
   readonly getRun: RunActions["getRun"];
 }): ReactNode {
   const say = useWording(DATA_HEALTH);
+  const chat = usePageChat();
   const one = useLoad(
     useCallback(async () => getRun(id), [getRun, id]),
     { followWrites: false },
@@ -125,7 +127,7 @@ export function Reason({
   return (
     <>
       <p className="rounded-chip bg-bad-bg px-2.5 py-2 text-caption break-words text-bad">
-        {reason ?? say("noReason")}
+        {reason ?? say(chat === undefined ? "noReasonNoChat" : "noReason")}
       </p>
       {children?.(one.value)}
     </>

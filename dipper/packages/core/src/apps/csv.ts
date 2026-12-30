@@ -1,4 +1,5 @@
 // A dataset's rows as CSV (RFC 4180), for a download from Cube or a chat answer in the browser.
+import { columnLabel } from "@dipper/contracts";
 import type { Column } from "../cube/schema.ts";
 
 type Cell = string | number | boolean | null;
@@ -7,13 +8,40 @@ type Row = Readonly<Record<string, Cell>>;
 /** Which side of a comparison rows are from, or undefined when there is no comparison. */
 export type Period = "current" | "comparison" | undefined;
 
+const PERIOD = "period";
+
+/** A column's possible headers, from the one its table shows to one only it can have. */
+const headersOf = (column: Column): string[] => [
+  columnLabel(column),
+  column.title,
+  `${column.title} (${column.name})`,
+];
+
 /**
- * The header row of column titles. With a comparison, a first `period` column says which side
- * each row is from: current or comparison.
+ * Each column's header: the name the table shows, or a longer one where two would share it, since
+ * a file that is read by header would lose one of them.
+ */
+function distinctHeaders(columns: readonly Column[], taken: readonly string[]): string[] {
+  const choices = columns.map(headersOf);
+  const headers = choices.map(([shown = ""]) => shown);
+  for (let step = 1; step < 3; step += 1) {
+    const uses = Map.groupBy([...taken, ...headers], (header) => header);
+    for (const [index, header] of headers.entries()) {
+      if ((uses.get(header)?.length ?? 0) > 1) {
+        headers[index] = choices[index]?.[step] ?? header;
+      }
+    }
+  }
+  return headers;
+}
+
+/**
+ * The header row, each column under the name its table shows. With a comparison, a first `period`
+ * column says which side each row is from: current or comparison.
  */
 export function csvHeader(columns: readonly Column[], compared: boolean): string {
-  const titles = columns.map((column) => field(column.title));
-  return line(compared ? ["period", ...titles] : titles);
+  const first = compared ? [PERIOD] : [];
+  return line([...first, ...distinctHeaders(columns, first).map(field)]);
 }
 
 /** Write about 64K characters at a time, always ending on a whole row. */

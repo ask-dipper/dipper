@@ -23,7 +23,7 @@ const named = (name: string): (typeof commands)[number] => {
 
 const asks = (command: (typeof commands)[number]): boolean =>
   asksFirst(command, {}) ||
-  (command.name === "app.restore_version" && asksFirst(command, { replace: true }));
+  (command.name.endsWith(".restore_version") && asksFirst(command, { replace: true }));
 
 /** Every command the agent may run that always asks, whatever the input, with why. */
 const ALWAYS_ASKS: Readonly<Record<string, string>> = {
@@ -206,6 +206,10 @@ describe("mayAutoAllow", () => {
 
 describe("changesWhoSees", () => {
   it.each([
+    ["draft.publish", { kind: "metric", name: "orders.aov", version: 1 }],
+    ["draft.publish", { kind: "segment", name: "orders.big", version: 1 }],
+    ["draft.publish", { kind: "dimension", name: "orders.email", version: 1 }],
+    ["draft.publish", { kind: "cube.view", name: "sales", version: 1 }],
     ["draft.publish", { kind: "cube.access", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.edit", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.review", name: "orders", version: 1 }],

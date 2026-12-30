@@ -1,7 +1,7 @@
 ---
 title: Use Dipper from your terminal or an agent
 for: everyone
-commands: [command.list, command.describe, query.run, app.list, app.publish, export.dataset, warehouse.export, view.screenshot, source.key.set, ai.key.set, mcp.secret.set, mcp.call]
+commands: [command.list, command.describe, query.run, app.list, app.edit, app.publish, export.dataset, warehouse.export, view.screenshot, source.key.set, ai.key.set, mcp.secret.set, mcp.call]
 ---
 
 # Use Dipper from your terminal or an agent
@@ -52,6 +52,9 @@ Run the installer again after your Dipper is updated to get its newest command.
 `dipper help` lists what you can do on your Dipper, `dipper help app` lists one group,
 and `dipper app.publish --help` shows one command’s input. The list comes from your
 Dipper, so it always matches what it can do.
+
+`app.edit` makes many kinds of change. `dipper help app.edit --op component.add` shows one,
+and `dipper help app.edit --component line` shows what a line chart can set.
 
 - For a long input, use `--input-file input.json`, or `--input-file -` to pipe it in.
 - `--out sales.csv` saves the file a command returns, such as a CSV, a picture or a PDF.

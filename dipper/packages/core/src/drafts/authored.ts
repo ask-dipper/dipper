@@ -1,6 +1,7 @@
 // Drafts an editor may make and someone else publishes, such as a Python function, a component, or
 // a metric: the editor sees and changes their own, and whoever may publish sees them all.
 import type { Context } from "../command.ts";
+import { personKey } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { mayRun } from "../calls/command.ts";
 import { withWriteLock } from "../repo/lock.ts";
@@ -52,6 +53,25 @@ async function rewriteAll<D extends object>(
     changed.push(name);
   }
   return changed;
+}
+
+/**
+ * Keeps every draft of someone who left under another name, so whoever has their address next can't
+ * see or save over it, while publishers still can. Callers hold the client repo's write lock.
+ */
+export async function retireAuthor<D extends object>(
+  store: Store<Body<D>> | undefined,
+  person: string,
+  former: string,
+): Promise<void> {
+  for (const { version, name, definition, by, at } of (await store?.list()) ?? []) {
+    if (
+      personKey(by) === person &&
+      (await store?.update(name, version, { name, definition, by: former, at })) === undefined
+    ) {
+      throw stale(name);
+    }
+  }
 }
 
 /** Refuses to save over a draft the person may not see, checked under the repo lock. */

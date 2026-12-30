@@ -1,1 +1,0 @@
-- The Data, Data health, Metrics and Settings pages use words that fit the level you pick under Settings → Profile. Less technical people read “tidied up each time new data arrives” where a developer reads about loads and models. Upgrade step: none.

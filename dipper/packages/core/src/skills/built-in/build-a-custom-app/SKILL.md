@@ -40,7 +40,8 @@ For allowed npm packages, call `docs.get` with `{ "name": "custom-code-packages"
    records the draft holds. On a first publish, ask whether to copy them to the live app
    and pass `records: "copy"` or `"keep"`. Later publishes always leave them out. Records
    left out stay for 30 days: read them with `app.table.find` and `kept: true`, and add
-   them to the live app with `app.table.restore`.
+   them to the live app with `app.table.restore`. A discarded draft's records stay as long.
+   Before `app.discard`, tell the person what `app.draft.get` returns under `discard`.
 
 ## Testing calculations and interactions
 

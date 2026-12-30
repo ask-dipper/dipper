@@ -9,7 +9,7 @@ import { sameCode, type CodeFiles } from "../components/code.ts";
 import { codeHash, readCode } from "../components/files.ts";
 import { readCustomFiles } from "../custom/files.ts";
 import { appFile } from "../files.ts";
-import { KEPT_RECORD_DAYS } from "../custom/draft-records.ts";
+import { keptUntil } from "../custom/draft-records.ts";
 import type { DraftBody, PublishedRecords } from "./schema.ts";
 
 export interface DraftOpenOptions {
@@ -38,8 +38,6 @@ export function publishMarker(
   };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /** Moves a custom app's draft records to where its publish said, or undefined when it had none. */
 async function settleRecords(
   context: Context,
@@ -59,8 +57,7 @@ async function settleRecords(
   if (copied.length + kept.length === 0) {
     return undefined;
   }
-  const until = new Date(now.getTime() + KEPT_RECORD_DAYS * DAY_MS).toISOString();
-  return { copied, kept, ...(kept.length === 0 ? {} : { keptUntil: until }) };
+  return { copied, kept, ...(kept.length === 0 ? {} : { keptUntil: keptUntil(now) }) };
 }
 
 interface Cleared {

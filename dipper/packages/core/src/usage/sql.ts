@@ -240,6 +240,9 @@ export function sqlLedger(sql: Sql): UsageLedger {
     spend: async (month) => rowsOf(PersonSpend, (await sql.query(SPEND, [month])).rows),
     hostSpend: async (month) =>
       rowsOf(HostSpend, (await sql.query(HOST_SPEND, [month])).rows)[0]?.host ?? 0,
+    retirePerson: async (person, former) => {
+      await sql.query("UPDATE usage_ledger SET person = $2 WHERE person = $1", [person, former]);
+    },
     conversation: async (conversation) => {
       const rows = rowsOf(ModelTotals, (await sql.query(CONVERSATION, [conversation])).rows);
       return Object.fromEntries(rows.map(({ model, ...totals }) => [model, totals]));

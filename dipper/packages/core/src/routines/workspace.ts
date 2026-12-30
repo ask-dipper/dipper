@@ -286,6 +286,32 @@ export async function lendRoutine(
 }
 
 /**
+ * Keeps the part someone who left had in the workspace's routines under another name: each sign-in
+ * they lent, and that they handed one over. Whoever has their address next lends nothing, and a
+ * routine that needs the sign-in still pauses to ask for another (lenderGone).
+ */
+export async function retireLender(
+  context: Context,
+  person: string,
+  former: string,
+): Promise<void> {
+  const nameOf = (name: string): string => (name === person ? former : name);
+  for (const routine of (await context.routines?.list()) ?? []) {
+    const { workspace, owner, conversation, grants } = routine;
+    if (!workspace || ![workspace.by, ...Object.values(workspace.lent)].includes(person)) {
+      continue;
+    }
+    const lent = Object.fromEntries(
+      Object.entries(workspace.lent).map(([server, by]) => [server, nameOf(by)]),
+    );
+    await hold(context, routine, {
+      ...{ owner, conversation, grants },
+      workspace: { by: nameOf(workspace.by), lent },
+    });
+  }
+}
+
+/**
  * Before someone changes what the workspace's routine does: everyone else's lent sign-in stops
  * being used, since they agreed to what it did before.
  */

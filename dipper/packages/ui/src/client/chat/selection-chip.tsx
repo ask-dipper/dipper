@@ -1,12 +1,19 @@
-import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
-import { MapPinIcon, ChartLineIcon, ChartNoAxesColumnIcon, GitForkIcon, XIcon } from "lucide-react";
+import type { BarSelection, CustomAppError, DriverNodeSelection } from "@dipper/agent/browser";
+import {
+  MapPinIcon,
+  ChartLineIcon,
+  ChartNoAxesColumnIcon,
+  GitForkIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { CHIP_CLASS } from "./chip-class.ts";
 
 interface SelectionChipProps {
   readonly icon: ReactNode;
   readonly label: string;
-  readonly removeLabel: string;
+  readonly removeLabel?: string;
   readonly wrap?: boolean;
   readonly onRemove?: (() => void) | undefined;
 }
@@ -91,6 +98,16 @@ export function NodeChip({ node, onRemove }: NodeChipProps): ReactNode {
       label={node.label}
       removeLabel="Remove node selection"
       onRemove={onRemove}
+    />
+  );
+}
+
+/** Names the custom app or component whose error was sent beside the person's words. */
+export function ErrorChip({ error }: { readonly error: CustomAppError }): ReactNode {
+  return (
+    <SelectionChip
+      icon={<TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />}
+      label={`Error from ${error.title}`}
     />
   );
 }
