@@ -119,7 +119,7 @@ All table methods require `capabilities.tables: [<table>]` and a matching
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.update(table, id, patch, options?: { version?: number })`**
-  - Merges column updates. Pass `version` for optimistic concurrency; stale versions fail with a conflict.
+  - Merges column updates into the record as it is now, so two people changing different columns at once both keep their changes. Pass `version` to refuse instead when the record changed since; a stale version fails with a conflict.
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.delete(table, id)`**

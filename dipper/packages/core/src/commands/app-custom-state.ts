@@ -185,7 +185,7 @@ export const appTableUpdate = defineCommand({
     version: 1,
   },
   description:
-    "Merges column updates validated against apps/<app>/tables/<table>.yaml. Pass version for optimistic concurrency; if the record changed since, returns conflict.",
+    "Merges column updates validated against apps/<app>/tables/<table>.yaml. Columns you leave out keep what other people saved, even at the same moment. Pass version for optimistic concurrency; if the record changed since, returns conflict.",
   input: Type.Object(
     {
       app: AppId,

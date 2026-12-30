@@ -9,7 +9,12 @@ import { Day } from "../../dates/calendar.ts";
 import { CommandError, required } from "../../errors.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomPackageView } from "./schema.ts";
-import type { CustomAppStateStore, CustomRecord, CustomStateScope } from "./state-store.ts";
+import type {
+  CustomAppStateStore,
+  CustomRecord,
+  CustomStateScope,
+  UpdateRecordResult,
+} from "./state-store.ts";
 
 const MAX_PREF_BYTES = 32_000;
 const MAX_RECORD_BYTES = 64_000;
@@ -348,41 +353,67 @@ export async function restoreKeptRecords(
   return restored;
 }
 
-/** Updates one schema-checked record, honoring optional optimistic concurrency version. */
-export async function updateCustomRecord(
+interface RecordUpdate extends TableInput {
+  readonly id: string;
+  readonly patch: Readonly<Record<string, unknown>>;
+  readonly version?: number | undefined;
+}
+
+/**
+ * How many times an update that names no version is tried. Each conflict means someone else's change
+ * was saved, so only a record many people change at once comes near it.
+ */
+const MOST_UPDATE_TRIES = 20;
+
+/** Merges the patch into the record as it is now, and saves it if nobody saved it meanwhile. */
+async function mergeOnce(
   context: Context,
-  input: TableInput & {
-    readonly id: string;
-    readonly patch: Readonly<Record<string, unknown>>;
-    readonly version?: number | undefined;
-  },
-): Promise<CustomRecord> {
-  const { store, schema, where } = await openTable(context, input, "write");
-  const { id, version } = input;
+  { store, schema, where }: Awaited<ReturnType<typeof openTable>>,
+  { id, patch, version }: RecordUpdate,
+): Promise<UpdateRecordResult> {
   const existing = await store.getRecord({ ...where, id });
   if (existing === undefined) {
-    throw recordNotFound(id, schema.name);
+    return { status: "not_found" };
   }
-  const data = normalizePatch(schema, existing.data, input.patch);
-  const updated = await store.updateRecord({
+  const data = normalizePatch(schema, existing.data, patch);
+  return store.updateRecord({
     ...where,
     id,
     entityKey: entityKeyOf(schema, data),
     data,
     person: context.person.email,
     at: context.now().toISOString(),
-    expectedVersion: version,
+    expectedVersion: version ?? existing.version,
   });
-  if (updated.status === "conflict") {
-    throw new CommandError(
-      "conflict",
-      `Record ${id} in ${schema.name} changed since version ${String(version)}. Reload and try again.`,
-    );
+}
+
+/**
+ * Updates one schema-checked record. With a version, a record that changed since is a conflict.
+ * Without one, the patch is merged again into what someone else just saved, so neither change is
+ * lost.
+ */
+export async function updateCustomRecord(
+  context: Context,
+  input: RecordUpdate,
+): Promise<CustomRecord> {
+  const opened = await openTable(context, input, "write");
+  const { id, version } = input;
+  const table = opened.schema.name;
+  for (let left = version === undefined ? MOST_UPDATE_TRIES : 1; left > 0; left -= 1) {
+    const updated = await mergeOnce(context, opened, input);
+    if (updated.status === "ok") {
+      return updated.record;
+    }
+    if (updated.status === "not_found") {
+      throw recordNotFound(id, table);
+    }
   }
-  if (updated.status === "not_found") {
-    throw recordNotFound(id, schema.name);
-  }
-  return updated.record;
+  throw new CommandError(
+    "conflict",
+    version === undefined
+      ? `Other people kept changing record ${id} in ${table}, so this change wasn't saved. Try again.`
+      : `Record ${id} in ${table} changed since version ${String(version)}. Reload and try again.`,
+  );
 }
 
 /** Deletes one record from a declared custom app operational table. */
