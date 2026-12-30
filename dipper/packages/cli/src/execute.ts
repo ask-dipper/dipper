@@ -3,7 +3,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { Arguments } from "./arguments.ts";
 import { runAsk } from "./ask.ts";
-import { EXPORT_DATASET, type Caller } from "./caller.ts";
+import { isStreamed, type Caller, type Streamed } from "./caller.ts";
 import {
   argumentError,
   CallError,
@@ -43,9 +43,13 @@ function reportWritten(io: Output, written: { readonly path: string; readonly si
   return outputEnvelope(io, { ok: true, result: written });
 }
 
-/** export.dataset with --out, whose CSV goes to the file as it arrives. */
-async function saveDataset(input: unknown, path: string, caller: Caller, io: Output) {
-  const opened = await caller.download(input);
+/** A streamed command with --out, whose CSV goes to the file as it arrives. */
+async function saveStreamed(
+  { name, input, path }: { name: Streamed; input: unknown; path: string },
+  caller: Caller,
+  io: Output,
+) {
+  const opened = await caller.download(name, input);
   if (!opened.ok) {
     return outputEnvelope(io, opened);
   }
@@ -106,8 +110,8 @@ function codeOf(error: unknown): string | undefined {
 async function runAndPrint(call: CommandCall, caller: Caller, io: Output): Promise<number> {
   const { name, out, wait } = call;
   const input = await withSecret(call, caller, io);
-  if (name === EXPORT_DATASET && out !== undefined) {
-    return saveDataset(input, out, caller, io);
+  if (isStreamed(name) && out !== undefined) {
+    return saveStreamed({ name, input, path: out }, caller, io);
   }
   const envelope = await caller.call(name, input);
   if (!envelope.ok) {

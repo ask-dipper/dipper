@@ -1,1 +1,1 @@
-- Save your own warehouse query as a CSV from the CLI with `dipper warehouse.export`, up to 10,000 rows with long text whole. For developers and people with the warehouse scope. Upgrade step: none.
+- Save your own warehouse query as a CSV from the CLI with `dipper warehouse.export`, up to 1,000,000 rows with long text whole. For developers and people with the warehouse scope. Upgrade step: none.

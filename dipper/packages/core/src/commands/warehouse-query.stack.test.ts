@@ -23,6 +23,8 @@ const Counted = Type.Object({
   result: Type.Object({ rows: Type.Array(Type.Object({ n: Type.Number() })) }),
 });
 
+const Saved = Type.Object({ result: Type.Object({ csv: Type.String() }) });
+
 describe("warehouse.query against Cube", () => {
   it("finds a model's duplicates, in the query's order", async () => {
     const outcome = await query(
@@ -64,6 +66,24 @@ describe("warehouse.query against Cube", () => {
     expect(await run("warehouse.export", sql)).toMatchObject({
       ok: true,
       result: { csv: `${["i,note", ...rows].join("\r\n")}\r\n` },
+    });
+  });
+
+  it("saves a result of several pages, each row once", async () => {
+    const sql = "select i from (select unnest(range(120000)) as i) order by i desc";
+    const rows = Array.from({ length: 120_000 }, (_, i) => String(119_999 - i));
+    const saved = await run("warehouse.export", sql);
+    expect(saved.ok).toBe(true);
+    expect(Value.Parse(Saved, saved).result.csv === `${["i", ...rows].join("\r\n")}\r\n`).toBe(
+      true,
+    );
+  });
+
+  it("refuses a result whose rows differ from page to page", async () => {
+    const sql = "select i, random() as r from (select unnest(range(60000)) as i)";
+    expect(await run("warehouse.export", sql)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
     });
   });
 });

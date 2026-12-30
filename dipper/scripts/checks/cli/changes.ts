@@ -19,6 +19,7 @@ const FILE_WRITES = new Set([
 const DOORS: ReadonlyMap<string, string> = new Map([
   ["runCommand", "runs a command, with its checks and usage record"],
   ["downloadDataset", "runs export.dataset, with its checks and usage record"],
+  ["downloadWarehouse", "runs warehouse.export, with its checks and usage record"],
   ["contextFor", "makes a command's context, and only opens the stores in it"],
   ["openConnections", "opens the connections, whose own members count"],
   ["openMcpServers", "opens the MCP servers, whose own members count"],

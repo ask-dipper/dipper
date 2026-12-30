@@ -31,7 +31,7 @@ export interface Queried {
  * The draft cube over a checked SELECT (warehouse/select.ts): one more row than the most, so a
  * query that had more says so, each as its number and its JSON.
  */
-async function checkedSql(context: Context, input: string, most: number): Promise<string> {
+export async function checkedSql(context: Context, input: string, most: number): Promise<string> {
   const kind = context.warehouse?.kind ?? context.cube.warehouse ?? "duckdb";
   if (context.cube.warehouse !== undefined && dbtSqlOf(kind) !== context.cube.warehouse) {
     throw new CommandError(
@@ -74,7 +74,7 @@ const NOT_A_NUMBER = /(?<=[:,[]\s*)-?(?:NaN|Infinity)(?=\s*[,}\]])/gu;
 const Row = Type.Record(Type.String(), Type.Unknown());
 
 /** A row's JSON, as the query's columns and their values. */
-function unpack(json: unknown): Record<string, unknown> {
+export function unpack(json: unknown): Record<string, unknown> {
   const text = typeof json === "string" ? json : "{}";
   let row: unknown;
   try {
@@ -96,15 +96,11 @@ function cut(value: unknown): unknown {
     : value;
 }
 
-/**
- * Check every SELECT before creating a draft. Cube runs it as Dipper with every group. Long values
- * are cut, since an AI model reads the rows, unless they go to a file (`whole`).
- */
+/** Check every SELECT before creating a draft. Cube runs it as Dipper with every group. */
 export async function queryWarehouse(
   context: Context,
   sql: string,
   most = MOST_ROWS,
-  { whole = false }: { readonly whole?: boolean } = {},
 ): Promise<Queried> {
   const checked = await checkedSql(context, sql, most);
   const n = `${CUBE}.dipper_n`;
@@ -120,11 +116,7 @@ export async function queryWarehouse(
       ),
   );
   const rows = found.rows.slice(0, most).map((row) => {
-    const given = unpack(row[`${CUBE}.dipper_row`]);
-    if (whole) {
-      return given;
-    }
-    const values = Object.entries(given);
+    const values = Object.entries(unpack(row[`${CUBE}.dipper_row`]));
     return Object.fromEntries(values.map(([column, value]) => [column, cut(value)]));
   });
   return { rows, truncated: found.truncated || found.rows.length > most };

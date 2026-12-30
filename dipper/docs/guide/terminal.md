@@ -63,7 +63,7 @@ dipper export.dataset '{"app":"weekly-sales","dataset":"daily"}' --out daily.csv
 ```
 
 If you’re a developer or have the [warehouse scope](access.md#let-an-analyst-query-the-warehouse),
-you can also save your own query of the warehouse, up to 10,000 rows with their text whole:
+you can also save your own query of the warehouse, up to 1,000,000 rows with their text whole:
 
 ```sh
 dipper warehouse.export '{"sql":"SELECT sku, title FROM lake.marts.dim_products"}' --out products.csv

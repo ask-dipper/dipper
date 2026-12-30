@@ -1,7 +1,7 @@
 // Runs commands on a Dipper web server through its JSON API, POST /api/commands/:name, and
-// streams a dataset's CSV from POST /api/downloads/dataset.
+// streams a CSV from a route of its own under POST /api/downloads.
 import { CommandEnvelope, fits } from "@dipper/core/browser";
-import { EXPORT_DATASET, type Caller, type Download } from "../caller.ts";
+import { isStreamed, routeOf, type Caller, type Download, type Streamed } from "../caller.ts";
 import { refused, type Reply } from "../io.ts";
 import { ServerError } from "./errors.ts";
 import { jsonOf, piecesOf, send, type HttpReply } from "./http.ts";
@@ -79,22 +79,23 @@ export function serverCaller(server: Server): Caller {
     const headers = { ...headersFor(server), "content-type": "application/json" };
     return [url, await send(url, { method: "POST", headers, body: JSON.stringify(input) })];
   };
-  const download = async (input: unknown): Promise<Download | Extract<Reply, { ok: false }>> => {
-    const [url, reply] = await post("/api/downloads/dataset", input);
+  const download = async (
+    name: Streamed,
+    input: unknown,
+  ): Promise<Download | Extract<Reply, { ok: false }>> => {
+    const [url, reply] = await post(routeOf(name), input);
     if (reply.status === 200 && reply.type.startsWith("text/csv")) {
       const filename = FILENAME.exec(reply.headers["content-disposition"] ?? "")?.[1];
-      return { ok: true, filename: filename ?? "dataset.csv", pieces: piecesOf(url, reply) };
+      return { ok: true, filename: filename ?? "download.csv", pieces: piecesOf(url, reply) };
     }
     const envelope = await envelopeOf(server, url, reply);
-    return envelope.ok
-      ? refused("upstream", `${url.origin} answered without the dataset's CSV.`)
-      : envelope;
+    return envelope.ok ? refused("upstream", `${url.origin} answered without the CSV.`) : envelope;
   };
   return {
     download,
     call: async (name, input) => {
-      if (name === EXPORT_DATASET) {
-        const opened = await download(input);
+      if (isStreamed(name)) {
+        const opened = await download(name, input);
         return opened.ok ? csvEnvelope(opened) : opened;
       }
       // encodeURIComponent keeps a mistyped name, such as one with a slash, inside this route.

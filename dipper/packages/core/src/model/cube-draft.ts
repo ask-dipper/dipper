@@ -72,13 +72,42 @@ async function withBriefDraft<T>(
   texts: ReadonlyMap<string, string>,
   run: (cube: CubeConnection) => Promise<T>,
 ): Promise<T> {
+  const { cube, close } = await openBriefDraft(context, draft, texts);
+  try {
+    return await run(cube);
+  } finally {
+    await close();
+  }
+}
+
+/** A draft that stays until it is closed. One never closed is swept as a stale draft is. */
+export interface OpenCube {
+  readonly cube: CubeConnection;
+  readonly close: () => Promise<void>;
+}
+
+/** As withStandaloneCube, for a download, which reads its pages after the call that opened it. */
+export async function openStandaloneCube(
+  context: Context,
+  { file, text }: DraftFile,
+): Promise<OpenCube> {
+  return openBriefDraft(context, `${STANDALONE}${randomUUID()}`, new Map([[file, text]]));
+}
+
+async function openBriefDraft(
+  context: Context,
+  draft: string,
+  texts: ReadonlyMap<string, string>,
+): Promise<OpenCube> {
   const folder = join(await draftsFolder(context), draft);
+  const close = async () => rm(folder, { recursive: true, force: true });
   try {
     await writeDraft(folder, texts);
-    return await run({ ...context.cube, draft });
-  } finally {
-    await rm(folder, { recursive: true, force: true });
+  } catch (error) {
+    await close();
+    throw error;
   }
+  return { cube: { ...context.cube, draft }, close };
 }
 
 /**

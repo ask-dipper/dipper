@@ -220,7 +220,7 @@ export const mayCall = (
 ): boolean => mayRun(person, command) && !(person.routine !== undefined && forPeople(command));
 
 /** What the checks read of a command. */
-type Checks<I extends TSchema> = Pick<
+export type Checks<I extends TSchema> = Pick<
   CommandSpec<I, TSchema>,
   "name" | "effects" | keyof Gate | "input"
 >;
