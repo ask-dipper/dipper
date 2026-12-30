@@ -235,11 +235,22 @@ function LiveStandardBody({
 }
 
 function LivePageBody(props: LiveBodyProps): ReactNode {
-  const { app, draft: start, settings, published, heading, draftState, api, reopen } = props;
+  const {
+    app,
+    draft: start,
+    settings,
+    published,
+    heading,
+    draftState,
+    api,
+    reopen,
+    // Without the draft the page opened with, which would replace draftState.
+    ...page
+  } = props;
   if (app.workbook) {
     return (
       <WorkbookPage
-        timezone={props.timezone}
+        timezone={page.timezone}
         app={app.id}
         title={settings.title}
         api={api}
@@ -257,7 +268,7 @@ function LivePageBody(props: LiveBodyProps): ReactNode {
         app={published}
         title={settings.title}
         heading={heading}
-        timezone={props.timezone}
+        timezone={page.timezone}
         draft={draftState}
         api={api}
       />
@@ -266,7 +277,7 @@ function LivePageBody(props: LiveBodyProps): ReactNode {
   if (app.slides) {
     return <LiveSlidesBody {...props} />;
   }
-  return <LiveStandardBody {...props} page={props} />;
+  return <LiveStandardBody {...{ app, settings, published, heading, draftState, api, page }} />;
 }
 
 /**

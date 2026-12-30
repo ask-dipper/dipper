@@ -1,6 +1,18 @@
-# Slide decks (`slides: true`)
+---
+title: Build a slide deck
+for: everyone
+commands: [app.create, app.edit, app.slides.check, app.publish, export.app]
+---
 
-A slide deck is an app whose `app.yaml` holds `datasets`, optional `inputs`, and a `slides` object on a fixed `1600 × 900` (16:9) logical coordinate canvas.
+# Build a slide deck
+
+A slide deck is a presentation whose numbers come from your company's data, so the same
+deck can be used again next month. Ask Dipper in chat for the deck you want. Then change it
+slide by slide, present it full screen, or export it.
+
+**Who can do this:** Editors and developers can build a deck. Anyone who can see it can present it.
+
+The rest of this page is the reference Dipper follows when it builds one. The deck's `app.yaml` holds `datasets`, optional `inputs`, and a `slides` object on a fixed `1600 × 900` (16:9) logical coordinate canvas.
 
 ## 1. Create the draft
 
