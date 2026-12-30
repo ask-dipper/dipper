@@ -1,5 +1,6 @@
 // What function.apply takes, for the command, the question in chat, and a routine that runs it
 // (concept/connections.md#making-changes).
+import { listed } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { personKey } from "../access/person.ts";
@@ -16,7 +17,7 @@ import { strict } from "../strict.ts";
 import type { FunctionApproval } from "./approvals.ts";
 import { changeLines } from "./propose.ts";
 
-/** The one command that changes other tools. */
+/** The one command that runs a function which changes other tools. */
 export const APPLY = "function.apply";
 
 const LIMIT = 25;
@@ -111,12 +112,13 @@ export const approvalOf = (input: ApplyInput, at: Date): FunctionApproval => ({
 
 /** What it would change now, for the question that asks about a routine. */
 export function nowWords(now: Proposed, limit: number): string {
-  const { requests, waits } = now;
-  if (requests.length === 0) {
-    return "If it ran now, it would change nothing.";
-  }
-  const list = `If it ran now, it would make ${requests.length === 1 ? "this change" : `these ${String(requests.length)} changes`}:\n${changeLines(requests)}`;
-  return [list, waits === true ? LATER_STEPS : undefined, overLimit(now, limit)]
+  const { passes, requests, tools = [], waits } = now;
+  const can = tools.length === 0 ? undefined : `It can make changes in ${listed(tools)}.`;
+  const list =
+    requests.length === 0
+      ? "If it ran now, it would change nothing."
+      : `If it ran now, it would make ${requests.length === 1 ? "this change" : `these ${String(requests.length)} changes`}:\n${changeLines(requests)}`;
+  return [list, waits === true ? LATER_STEPS : undefined, can, passes, overLimit(now, limit)]
     .filter((each) => each !== undefined)
     .join("\n");
 }

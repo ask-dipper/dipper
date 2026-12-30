@@ -34,15 +34,23 @@ interface World {
   requests: readonly object[];
   told: string;
   /** Plays the function's own code in place of `requests`. What it throws is the function's error. */
-  play?: ((ask: Ask) => Promise<void>) | undefined;
+  play?: ((ask: Ask, use: UseTool) => Promise<void>) | undefined;
 }
 
 /** What `dipper.http` gives a function: the answer, or the error it can catch. */
 type Ask = (request: ApiRequest) => Promise<ApiAnswer>;
 
+const ToolAnswer = Type.Object({ text: Type.String(), data: Type.Unknown() });
+type ToolAnswer = Type.Static<typeof ToolAnswer>;
+/** What `dipper.mcp` gives a function, by server, tool and arguments. */
+type UseTool = (server: string, tool: string, input: object) => Promise<ToolAnswer>;
+
 const Told = Type.Object({
   envelope: Type.Union([
-    Type.Object({ ok: Type.Literal(true), result: Type.Union([ApiAnswer, Held]) }),
+    Type.Object({
+      ok: Type.Literal(true),
+      result: Type.Union([ApiAnswer, Held, ToolAnswer]),
+    }),
     Type.Object({ ok: Type.Literal(false), error: Type.Object({ message: Type.String() }) }),
   ]),
 });
@@ -51,21 +59,15 @@ const Told = Type.Object({
 class ReplyNeeded extends Error {}
 
 /** An answer to a change, which a dry run doesn't have. Only reading it ends the run. */
-const unanswered = (): ApiAnswer => {
-  const needed = (): never => {
+function unanswered<T extends object>(blank: T): T {
+  const get = (): never => {
     throw new ReplyNeeded();
   };
-  return Object.defineProperties(
-    { status: 0, headers: {}, text: "" },
-    {
-      status: { get: needed },
-      headers: { get: needed },
-      text: { get: needed },
-    },
-  );
-};
+  const each = Object.keys(blank).map((name) => [name, { get }] as const);
+  return Object.defineProperties(blank, Object.fromEntries(each));
+}
 
-interface Apis {
+export interface Apis {
   readonly keychain: ReturnType<typeof memoryKeychain>;
   readonly world: World;
   readonly connections: (secret?: string) => Connections;
@@ -89,14 +91,26 @@ const playing = (world: World) =>
       side.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
       return;
     }
-    const ask: Ask = async (request) => {
-      side.write(callLine("connection.request", request));
+    const told = async (command: string, input: object) => {
+      side.write(callLine(command, input));
       world.told = (await side.read()) ?? "";
       const { envelope } = Value.Parse(Told, JSON.parse(world.told));
       if (!envelope.ok) {
         throw new Error(envelope.error.message);
       }
-      return "held" in envelope.result ? unanswered() : envelope.result;
+      return envelope.result;
+    };
+    const ask: Ask = async (request) => {
+      const result = await told("connection.request", request);
+      return "held" in result
+        ? unanswered({ status: 0, headers: {}, text: "" })
+        : Value.Parse(ApiAnswer, result);
+    };
+    const use: UseTool = async (server, tool, input) => {
+      const result = await told("mcp.read", { server, tool, arguments: input });
+      return "held" in result
+        ? unanswered({ text: "", data: null })
+        : Value.Parse(ToolAnswer, result);
     };
     const all = async (): Promise<void> => {
       for (const request of world.requests) {
@@ -104,7 +118,7 @@ const playing = (world: World) =>
       }
     };
     try {
-      await (world.play ?? all)(ask);
+      await (world.play ?? all)(ask, use);
       side.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
     } catch (error) {
       side.write(

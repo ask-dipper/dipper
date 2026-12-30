@@ -80,7 +80,8 @@ export const LATER_STEPS =
 /** What a function would change in other tools, from a dry run (concept/connections.md#making-changes). */
 export const Proposed = Type.Object({
   requests: Type.Array(Type.String(), {
-    description: "Each change it asked for, in order. None was made.",
+    description:
+      "Each change it asked for, in order. None was made. With none, there is nothing to apply.",
   }),
   code: Type.String({
     description:
@@ -88,7 +89,13 @@ export const Proposed = Type.Object({
   }),
   tools: Type.Optional(
     Type.Array(Type.String(), {
-      description: "The tools it can change. Chats from before this was kept have none.",
+      description:
+        "The tools it can change: connections that make changes, and MCP servers. Chats from before this was kept have none.",
+    }),
+  ),
+  passes: Type.Optional(
+    Type.String({
+      description: "That it can pass what it reads in one tool to another, when it uses several.",
     }),
   ),
   waits: Type.Optional(

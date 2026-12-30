@@ -234,11 +234,14 @@ interface Reach {
 
 /** Says what outside services the code reaches, which whoever publishes it allows everyone. */
 function outsideWords({ connections = [], servers = [] }: Reach): string {
-  const through =
-    connections.length === 0 ? "" : ` It uses these connections: ${connections.join(", ")}.`;
-  return servers.length === 0
-    ? through
-    : `${through} It reads these MCP servers with the sign-in of whoever runs it: ${servers.join(", ")}.`;
+  const reached = [...connections, ...servers].length;
+  return [
+    connections.length === 0 ? "" : ` It uses these connections: ${connections.join(", ")}.`,
+    servers.length === 0
+      ? ""
+      : ` It uses these MCP servers with the sign-in of whoever runs it: ${servers.join(", ")}.`,
+    reached < 2 ? "" : ` It can pass what it reads in one to the other${reached > 2 ? "s" : ""}.`,
+  ].join("");
 }
 
 /**

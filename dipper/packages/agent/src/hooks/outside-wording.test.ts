@@ -32,6 +32,14 @@ it("says when what it does later depends on a reply", () => {
   );
 });
 
+it("names each tool, and that what it reads in one can end up in the other", () => {
+  const passes =
+    "It uses Shop and Helpdesk, and can pass what your sign-in can read in one to the other.";
+  const { question, effect } = ask({ tools: ["Shop", "Helpdesk"], passes });
+  expect(question).toBe("Let workspace.pause make changes in Shop and Helpdesk?");
+  expect(effect).toContain(`by then stay.\n\n${passes}\n\n“Allow`);
+});
+
 it("says what a routine may do each time, its limit, and what it would do now", () => {
   const task = { name: "command:function.apply", input: { ...input, limit: 5 } };
   const { effect } = writeQuestion(

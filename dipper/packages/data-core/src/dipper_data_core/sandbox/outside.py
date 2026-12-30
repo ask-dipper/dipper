@@ -41,13 +41,15 @@ class _Answer(BaseModel):
     text: str
 
 
-class _Held(BaseModel):
+class Held(BaseModel):
+    """What Dipper answers in a dry run for a change it didn't send."""
+
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     held: Literal[True]
 
 
-_REPLY: TypeAdapter[_Held | _Answer] = TypeAdapter(_Held | _Answer)
+_REPLY: TypeAdapter[Held | _Answer] = TypeAdapter(Held | _Answer)
 
 
 class Response:
@@ -108,14 +110,14 @@ def _params(params: Params) -> dict[str, JsonValue]:
     }
 
 
-def _check_exact(value: JsonValue) -> None:
+def check_exact(value: JsonValue) -> None:
     """Refuse a whole number Dipper would round on its way, such as a very long ID."""
     if isinstance(value, dict):
         for each in value.values():
-            _check_exact(each)
+            check_exact(each)
     elif isinstance(value, list):
         for each in value:
-            _check_exact(each)
+            check_exact(each)
     elif isinstance(value, int) and abs(value) > MOST_EXACT:
         msg = f"{value} is too long a number to send exactly. Send it as text: str(...)."
         raise ValueError(msg)
@@ -190,12 +192,12 @@ class Http:
             "path": path,
         }
         if json is not None:
-            _check_exact(json)
+            check_exact(json)
             asked["json"] = json
         if params is not None:
             asked["params"] = _params(params)
-            _check_exact(asked["params"])
+            check_exact(asked["params"])
         if headers is not None:
             asked["headers"] = dict(headers)
         reply = _REPLY.validate_python(self._ask("connection.request", asked))
-        return Response(None if isinstance(reply, _Held) else reply)
+        return Response(None if isinstance(reply, Held) else reply)

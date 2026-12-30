@@ -5,14 +5,15 @@ import type { Context } from "../command.ts";
 import { finder } from "../apps/functions.ts";
 import { mayRun, type Envelope } from "../calls/command.ts";
 import { changesNothing } from "../connections/apply.ts";
-import { proposed } from "../connections/propose.ts";
+import { proposed, type Reached } from "../connections/propose.ts";
 import { mayUse } from "../connections/rules.ts";
-import type { ApiAnswer, ApiRequest, Connection, Held } from "../connections/schema.ts";
+import type { OnChange } from "../connections/wanted.ts";
 import { CODE_PUBLISHERS } from "../drafts/authored.ts";
 import { CommandError } from "../errors.ts";
 import { runFunction } from "../functions/run.ts";
 import type { FunctionResult, FunctionRunInput } from "../functions/schema.ts";
 import { appOf, type Bundle } from "../functions/shared.ts";
+import { readMcpServers } from "../mcp/file.ts";
 import type { Talk } from "../sandbox/converse.ts";
 import { callsMcp } from "./mcp-access.ts";
 
@@ -26,13 +27,6 @@ export type RunCommand = (name: string, input: unknown, context: Context) => Pro
 function checkPublished({ person }: Context, name: string, bundle: Bundle): void {
   if (bundle.connections.length === 0 && bundle.servers.length === 0) {
     return;
-  }
-  // Whoever runs it reads the server as themselves, so its author could have it send that on.
-  if (bundle.connections.length > 0 && bundle.servers.length > 0) {
-    throw new CommandError(
-      "forbidden",
-      `${name} can't use both dipper.mcp and dipper.http, since it could send what a person's own sign-in reads to another service. Split it in two.`,
-    );
   }
   const own = Object.keys(bundle.sources).find((each) => appOf(each) !== undefined);
   if (own !== undefined) {
@@ -52,31 +46,37 @@ function checkPublished({ person }: Context, name: string, bundle: Bundle): void
   }
 }
 
-/** The connections it names that can make changes. Refuses someone who may not use one of them. */
-async function changersOf(context: Context, name: string, bundle: Bundle): Promise<Connection[]> {
-  const named = await Promise.all(
-    bundle.connections.map(async (id) => context.connections?.get(id)),
-  );
-  const found = named
-    .filter((each) => each !== undefined)
-    .filter(({ changes }) => changes === true);
-  const kept = found.find((each) => !mayUse(each, context.person));
+/**
+ * The tools its code names, and which of them it can change. Refuses someone who may not use one
+ * of the connections. Each call of an MCP server's tool is checked as it is made (mcp-tools.ts).
+ */
+async function reachOf(context: Context, name: string, bundle: Bundle): Promise<Reached> {
+  const { connections, person, repoDir } = context;
+  const named = await Promise.all(bundle.connections.map(async (id) => connections?.get(id)));
+  const found = named.filter((each) => each !== undefined);
+  const changing = found.filter(({ changes }) => changes === true);
+  const kept = changing.find((each) => !mayUse(each, person));
   if (kept !== undefined) {
     throw new CommandError(
       "forbidden",
       `${name} can change things in ${kept.title}, so only developers, admins and the people an admin named for ${kept.id} can run it. Ask an admin to add you with connection.share.`,
     );
   }
-  return found;
+  const known = bundle.servers.length === 0 ? [] : await readMcpServers(repoDir);
+  const servers = known.filter(({ id }) => bundle.servers.includes(id));
+  const titles = servers.map(({ title }) => title);
+  return {
+    changing: [...changing.map(({ title }) => title), ...titles],
+    all: [...found.map(({ title }) => title), ...titles],
+    asYou: servers.some(({ signIn }) => signIn === "person"),
+  };
 }
-
-type Change = (request: ApiRequest) => Promise<ApiAnswer | Held>;
 
 /** Runs the reads a function makes, as the person, and hands on the changes it asks for. */
 function readerFor(
   run: RunCommand,
   context: Context,
-  { name, bundle, change }: RunOf & { readonly change: Change },
+  { name, bundle, change }: RunOf & { readonly change: OnChange },
 ): Talk["call"] {
   const within = context.surface;
   const { connections, servers } = bundle;
@@ -92,17 +92,19 @@ function readerFor(
   if (servers.length > 0 && !callsMcp(within)) {
     throw new CommandError(
       "forbidden",
-      `${name} reads through an MCP server, so run it in Dipper's chat, in a routine, or on a CLI that may make changes.`,
+      `${name} uses an MCP server, so run it in Dipper's chat, in a routine, or on a CLI that may make changes.`,
     );
   }
   const surface = { name: "sandbox", within, readOnly: true, connections, servers } as const;
   return async (command, input, { signal }) => {
-    const onChange: Change = async (request) => {
+    const onChange: OnChange = async (wanted) => {
       // A line the function wrote before the run was stopped can still be read after.
       signal.throwIfAborted();
-      return change(request);
+      return change(wanted);
     };
-    return run(command, input, { ...context, surface, signal, onChange });
+    // What it calls has limits of its own.
+    const called = { ...context, surface, signal, onChange, routineRun: undefined };
+    return run(command, input, called);
   };
 }
 
@@ -113,7 +115,7 @@ interface RunOf {
 
 interface Live {
   /** Makes one change and gives the tool's answer. */
-  readonly change: Change;
+  readonly change: OnChange;
   /** Refuses a run that shouldn't change anything, before the function's code starts. */
   readonly before: (tablesAsOf: string | null) => void;
 }
@@ -124,27 +126,27 @@ async function runWith(
   run: RunCommand,
   context: Context,
   input: FunctionRunInput,
-  { change, before }: { readonly change: Change } & Partial<Live>,
-): Promise<{ readonly ran: Ran; readonly changing: readonly Connection[] }> {
-  let changing: readonly Connection[] = [];
+  { change, before }: { readonly change: OnChange } & Partial<Live>,
+): Promise<{ readonly ran: Ran; readonly reach: Reached }> {
+  let reach: Reached = { changing: [], all: [], asYou: false };
   const ran = await runFunction(context, input, {
     find: finder(context, input.draft ?? false),
     readsFor: async (name, bundle) => {
       checkPublished(context, name, bundle);
-      changing = await changersOf(context, name, bundle);
+      reach = await reachOf(context, name, bundle);
       return readerFor(run, context, { name, bundle, change });
     },
     beforeChanges:
       before === undefined
         ? undefined
         : (tablesAsOf) => {
-            if (changing.length === 0) {
+            if (reach.changing.length === 0) {
               throw changesNothing(input.name);
             }
             before(tablesAsOf);
           },
   });
-  return { ran, changing };
+  return { ran, reach };
 }
 
 /** Runs the function and gives its result, with what it would change in other tools. Sends none. */
@@ -153,17 +155,28 @@ export async function runDry(
   context: Context,
   input: FunctionRunInput,
 ): Promise<{ readonly result: FunctionResult; readonly asOf: string | null }> {
-  const held: ApiRequest[] = [];
-  const change: Change = async (request) => {
-    held.push(request);
+  const held: { readonly words: string }[] = [];
+  let refused: CommandError | undefined;
+  const change: OnChange = async ({ refusal, words }) => {
+    refused ??= refusal;
+    if (refused !== undefined) {
+      throw refused;
+    }
+    held.push({ words });
     return Promise.resolve({ held: true });
   };
-  const { ran, changing } = await runWith(run, context, input, { change });
+  const { ran, reach } = await runWith(run, context, input, { change }).catch((error: unknown) => {
+    throw refused ?? error;
+  });
+  // Also when the function went on after it, so nobody allows a run that would stop there.
+  if (refused !== undefined) {
+    throw refused;
+  }
   const { result, asOf, sources, waits } = ran;
   return {
     result:
-      changing.length > 0
-        ? { ...result, changes: proposed({ held, changing, sources, waits }) }
+      reach.changing.length > 0
+        ? { ...result, changes: proposed({ held, reach, sources, waits }) }
         : result,
     asOf,
   };

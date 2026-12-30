@@ -7,10 +7,18 @@ import type { Commands, Context } from "../command.ts";
 import { effectId, forWork } from "../tasks/activity.ts";
 import { oneTask, ONE_TASK, OneResult } from "../tasks/one.ts";
 import { isOver } from "../kernel/schema.ts";
-import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
+import {
+  defineTask,
+  Refused,
+  type Answer,
+  type Call,
+  type Start,
+  type Task,
+} from "../kernel/types.ts";
 import { over, routineParts, tooLate, type Turn } from "./begin.ts";
 import { routineAction } from "./calls.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
+import { routineRoom } from "../sandbox/turns.ts";
 import { reportOf } from "./report.ts";
 import type { PlainEnd } from "./runner.ts";
 import { callOf, PLAIN_TASK, type TaskCall } from "./schema.ts";
@@ -47,17 +55,31 @@ async function finish(turn: Turn, requestId: string, end: PlainEnd): Promise<Ans
   return over(await finishRun(turn.store, turn.routine, { requestId, at, work: turn.work, end }));
 }
 
+/** A routine's function, which takes longer than anything else it runs (sandbox/turns.ts). */
+const FUNCTION_TASK = "command:one.function";
+const FUNCTIONS: ReadonlySet<string> = new Set(["function.run", "function.apply"]);
+
+/** The run of its own that does the routine's task. */
+export function taskStep(task: TaskCall): Start {
+  const input = callOf(task);
+  const action = routineAction(task);
+  return {
+    step: "task",
+    task: FUNCTIONS.has(input.command) ? FUNCTION_TASK : ONE_TASK,
+    input,
+    // Setting the routine up was its owner's yes to exactly this call, each time it runs.
+    allowed: action === undefined ? undefined : `Its owner set it up to do this: ${action}.`,
+  };
+}
+
 function begin(turn: Turn, task: TaskCall): Answer {
   const late = tooLate(turn);
   if (late !== undefined) {
     return late;
   }
-  const action = routineAction(task);
-  // Setting the routine up was its owner's yes to exactly this call, each time it runs.
-  const allowed = action === undefined ? undefined : `Its owner set it up to do this: ${action}.`;
   return {
     wait: { runs: true },
-    start: [{ step: "task", task: ONE_TASK, input: callOf(task), allowed }],
+    start: [taskStep(task)],
     memo: { updatedAt: turn.routine.updatedAt },
   };
 }
@@ -85,23 +107,30 @@ function plainTask(store: RoutineStore): Task {
 }
 
 /** What it takes to run a routine's task: the routine's own run, and the one that does the task. */
-export const plainTasks = (
+export function plainTasks(
   store: RoutineStore,
   commands: Commands,
   contextOf: (person: string) => Promise<Context>,
-): Task[] => [
-  plainTask(store),
-  oneTask({
-    commands,
-    report: reportOf,
-    contextOf: async (person, id) => {
-      const context = await contextOf(person);
-      return {
-        ...context,
-        activity: await forWork(context, id),
-        operationId: await effectId(context.work, id),
-        partOf: id,
-      };
-    },
-  }),
-];
+): Task[] {
+  const asWork = async (person: string, id: string): Promise<Context> => {
+    const context = await contextOf(person);
+    return {
+      ...context,
+      activity: await forWork(context, id),
+      operationId: await effectId(context.work, id),
+      partOf: id,
+    };
+  };
+  const parts = { commands, report: reportOf };
+  return [
+    plainTask(store),
+    oneTask({ ...parts, contextOf: asWork }),
+    oneTask({
+      ...{ ...parts, name: FUNCTION_TASK, room: routineRoom },
+      contextOf: async (person, id, stopping) => ({
+        ...(await asWork(person, id)),
+        routineRun: { stopping },
+      }),
+    }),
+  ];
+}

@@ -65,7 +65,7 @@ const functionGet = defineCommand({
       description: "The connections its own source reaches outside APIs through.",
     }),
     servers: Type.Array(Type.String(), {
-      description: "The MCP servers its own source reads through, as whoever runs it.",
+      description: "The MCP servers its own source uses, as whoever runs it.",
     }),
     problems: Problems,
   }),

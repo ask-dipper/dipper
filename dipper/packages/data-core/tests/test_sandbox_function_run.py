@@ -395,3 +395,34 @@ def run():
         "9007199254740993 is too long a number to send exactly. Send it as text: str(...)."
     )
     assert asked == []
+
+
+HANDOFF = '''"""Answers a ticket with the order it needs."""
+import dipper
+
+def run():
+    desk = dipper.mcp("helpdesk")
+    order = dipper.http("shop").post("/orders", json={"why": desk.call("find").text})
+    said = desk.call("reply", {"text": order.text})
+    desk.call("close", {"said": said.text})
+'''
+
+
+def test_a_change_with_a_tool_answers_like_one_through_a_connection(tmp_path: Path) -> None:
+    def said(text: str) -> str:
+        return json.dumps({"envelope": {"ok": True, "result": {"text": text, "data": None}}})
+
+    returned, sent = _ran(tmp_path, HANDOFF, [said("Late"), HELD])
+    assert returned == Returned(waits=True)
+    assert len(sent) == 2
+    replies = [said("Late"), _answer("Order 7", 201), said("Sent"), said("Closed")]
+    returned, sent = _ran(tmp_path, HANDOFF, replies)
+    assert not returned.waits
+    assert [each.get("arguments") for each in sent] == [
+        {},
+        None,
+        {"text": "Order 7"},
+        {"said": "Sent"},
+    ]
+    returned, _ = _ran(tmp_path, HANDOFF, [said("Late"), _answer("Order 7", 201), HELD])
+    assert returned == Returned(waits=True)

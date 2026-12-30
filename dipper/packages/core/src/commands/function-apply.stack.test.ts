@@ -5,7 +5,7 @@ import { expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { FunctionResult } from "../functions/schema.ts";
 import { dockerSandbox } from "../sandbox/docker.ts";
-import { containing, ADS, CHAT, outsideApis } from "../test/outside-apis.ts";
+import { containing, ADS, CHAT, outsideApis, SCHEDULE } from "../test/outside-apis.ts";
 import { answer } from "../test/result.ts";
 
 const PAUSE = `"""Pauses each ad that earned less than it should for what it cost."""
@@ -21,6 +21,17 @@ def run(roas: float):
     weak = [ad for ad in rows if ad["live"] and ad["sales"] < roas * ad["spend"]]
     told = [ads.patch(f"/ads/{ad['id']}", json={"live": False}) for ad in weak]
     return {"summary": f"{len(weak)} of {len(rows)} ads earn too little.", "told": told}
+`;
+
+const ALL = `"""Reads every order and keeps them all."""
+import dipper
+
+def run():
+    shop = dipper.http("ads")
+    rows = []
+    for page in range(10):
+        rows += shop.get("/orders", params={"page": page}).json()
+    return {"summary": f"{len(rows)} orders"}
 `;
 
 const ORDER = `"""Orders each SKU from the supplier."""
@@ -84,6 +95,27 @@ it("pauses only the ads that lose money, once, after a person saw which", async 
     result: { changes: [] },
   });
   expect(world.asked.slice(before).map(({ method }) => method)).toEqual(["GET", "GET"]);
+}, 60_000);
+
+it("holds all a routine's function may read in the container's memory", async () => {
+  const { publish, run, world } = await outsideApis();
+  const order = {
+    id: 9,
+    email: "ana@example.com",
+    total: "12.50",
+    items: [{ sku: "mug", qty: 2 }],
+  };
+  // Ten pages of a little under 10 MB each, as the pipe carries them.
+  const page = JSON.stringify(Array.from({ length: 95_000 }, () => order));
+  world.reply = () => new Response(page);
+  await publish("all", ALL);
+  await run("omar", "connection.save", ADS);
+  const inRoutine = {
+    ...{ surface: SCHEDULE, sandbox: dockerSandbox(readTestStack().sandbox) },
+    routineRun: { stopping: new AbortController().signal },
+  };
+  const ran = await run("omar", "function.run", { name: "workspace.all" }, inRoutine);
+  expect(ran).toMatchObject({ ok: true, result: { summary: "950000 orders" } });
 }, 60_000);
 
 it("makes an order, then its lines with the order's own ID", async () => {

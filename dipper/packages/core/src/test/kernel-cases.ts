@@ -4,6 +4,7 @@ import { expect } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import Type from "typebox";
 import { newBell } from "../kernel/bell.ts";
+import { createRoom } from "../kernel/room.ts";
 import { answer, askAgain, retry, settle, start, stop, told, type Want } from "../kernel/runs.ts";
 import { newRun, over } from "../kernel/moves.ts";
 import type { Run } from "../kernel/schema.ts";
@@ -787,4 +788,70 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     expect([made.length, errors]).toEqual([1, []]);
     hold.open();
   },
+  "leaves long work that has no place waiting, untouched, while a server does the rest": async (
+    store,
+  ) => {
+    const hold = gate();
+    const began: string[] = [];
+    const long = taskFor(
+      "command:long",
+      async (_input, { id }) => {
+        began.push(id);
+        await hold.shut;
+        return { result: 1 };
+      },
+      { changes: true, room: createRoom(1) },
+    );
+    const quick = taskFor("command:quick", async () => Promise.resolve({ result: 2 }));
+    const k = kitchen(store, [long, quick]);
+    const worker = startWorker(k, { lanes: 1, everyMs: 5, report: () => undefined });
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      ids.push(await go(k, "command:long", { allowed: "test" }));
+    }
+    const other = await go(k, "command:quick");
+    while ((await stateOf(k, other)) !== "done") {
+      await Bun.sleep(5);
+    }
+    // The minute's pass and someone who runs it by hand leave it to the server's one place too.
+    await drain(k);
+    expect(began).toHaveLength(1);
+    const waits = ids.filter((id) => id !== began[0]);
+    for (const id of waits) {
+      expect(await runOf(k, id)).toMatchObject({ state: "ready", began: false, tries: 0 });
+    }
+    hold.open();
+    while (began.length < ids.length || (await stateOf(k, ids.at(-1) ?? "")) !== "done") {
+      await Bun.sleep(5);
+    }
+    await worker.stop(20);
+  },
+  "tells long work that the server is stopping, and does it again later when it did nothing":
+    async (store) => {
+      let tries = 0;
+      const long = taskFor(
+        "command:long",
+        async (_input, { stopping }) => {
+          tries += 1;
+          if (tries === 1) {
+            await new Promise((resolve) => {
+              stopping.addEventListener("abort", resolve, { once: true });
+            });
+            throw new Later("Dipper stopped.", 0);
+          }
+          return { result: tries };
+        },
+        { changes: true, room: createRoom(1) },
+      );
+      const k = kitchen(store, [long]);
+      const worker = startWorker(k, { everyMs: 5, report: () => undefined });
+      const id = await go(k, "command:long", { allowed: "test" });
+      while (tries === 0) {
+        await Bun.sleep(5);
+      }
+      await worker.stop(1000);
+      expect(await stateOf(k, id)).toBe("ready");
+      await drain(k);
+      expect(await runOf(k, id)).toMatchObject({ state: "done", result: 2 });
+    },
 };

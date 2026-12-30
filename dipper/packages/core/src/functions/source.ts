@@ -120,7 +120,7 @@ export function connectionsIn(source: string): string[] {
   return [...new Set([...found].map((match) => match[2] ?? ""))];
 }
 
-/** The MCP servers the source reads through, whose IDs it writes out in dipper.mcp("..."). */
+/** The MCP servers the source uses, whose IDs it writes out in dipper.mcp("..."). */
 export function serversIn(source: string): string[] {
   const found = source.matchAll(/\bmcp\(\s*(["'])([a-z][a-z0-9-]{0,39})\1/g);
   return [...new Set([...found].map((match) => match[2] ?? ""))];

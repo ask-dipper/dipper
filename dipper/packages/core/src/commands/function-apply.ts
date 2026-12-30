@@ -52,7 +52,6 @@ async function allowedCode(context: Context, input: ApplyInput): Promise<string>
 
 async function apply(run: RunCommand, context: Context, input: ApplyInput) {
   const { name, tables, params } = input;
-  const connections = required(context.connections, "Nothing here reaches outside APIs.");
   const { person, surface, now, signal } = context;
   const code = await allowedCode(context, input);
   if (context.lastingYes === true) {
@@ -60,7 +59,7 @@ async function apply(run: RunCommand, context: Context, input: ApplyInput) {
     await approvals.set(personKey(person.email), approvalOf(input, now()));
   }
   const changes = liveChanges({
-    ...{ connections, store: auditOf(context), now, signal, limit: limitOf(input) },
+    ...{ store: auditOf(context), now, signal, limit: limitOf(input) },
     by: {
       ...{ person: person.email, function: name, surface: surface.name },
       partOf: context.auditOperation?.(),

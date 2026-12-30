@@ -23,7 +23,7 @@ A person's access is read from `access.yaml` when the work starts, at the yes, a
 - Work that changed nothing is tried again, five times at most, and so is a change marked safe to repeat.
 - **Any other change that was cut off has an unknown outcome.** Dipper never repeats it by itself. A person looks, then says whether it happened, or tries it again, which asks again.
 - A process takes only work it knows how to do. The CLI, which has no chat agent, leaves the agent's work alone.
-- The app server looks for work that is due each second. Its [`work` pass](hosting.md#work-that-starts-by-itself) looks again each minute, and `schedule.run` makes that pass without a server. A stopping server takes nothing new and gives what is under way five seconds.
+- The app server looks for work that is due each second. Its [`work` pass](hosting.md#work-that-starts-by-itself) looks again each minute, and `schedule.run` makes that pass without a server. It does up to four at once. Work that can take long, which today is [a function a routine runs](routines.md#a-routine-without-ai), has places of its own beside those, and isn't taken until one is free. A stopping server takes nothing new, tells long work to stop, and gives what is under way five seconds.
 
 ## Work that needs someone
 

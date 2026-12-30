@@ -4,7 +4,7 @@
 // and only function.apply lets it change another tool.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import type { Talk } from "../sandbox/converse.ts";
+import { converse, type Talk } from "../sandbox/converse.ts";
 import type { Limits } from "../sandbox/limits.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
 import { calculationTurn, scriptTurn } from "../sandbox/turns.ts";
@@ -20,7 +20,9 @@ import {
   READING,
   resultOf,
   returnedBy,
+  ROUTINE,
   sandboxOf,
+  signalOf,
   type Calculated,
   type Given,
 } from "./calculate.ts";
@@ -89,7 +91,10 @@ export async function runFunction(
   checkCode(name, code, bundle.sources);
   const call = bundle.reads ? await readsFor(name, bundle) : undefined;
   // One deadline for every table, rather than one each.
-  const input = await readTables({ ...context, signal: within(READ_MS, context.signal) }, tables);
+  const input = await readTables(
+    { ...context, signal: within(READ_MS, signalOf(context)) },
+    tables,
+  );
   beforeChanges?.(input.asOf);
   const given = { name, tables: input.sent, params };
   const limits = beforeChanges === undefined ? READING : CHANGING;
@@ -128,13 +133,17 @@ async function reading({
   readonly call: Talk["call"];
   readonly limits: Limits;
 }): Promise<Calculated> {
-  const finished = await scriptTurn(sandbox, context.person.email, {
+  const talk = {
     code: CODE,
     functions: bundle.sources,
     given,
     call,
-    signal: context.signal,
-    limits,
-  });
+    signal: signalOf(context),
+    limits: context.routineRun === undefined ? limits : ROUTINE,
+  };
+  // A routine's run already has its place (sandbox/turns.ts).
+  const finished = await (context.routineRun === undefined
+    ? scriptTurn(sandbox, context.person.email, talk)
+    : converse(sandbox, talk));
   return { returned: returnedBy(given.name, finished), ms: finished.ms };
 }

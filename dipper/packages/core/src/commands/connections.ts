@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { mayRun } from "../calls/command.ts";
 import { defineCommand, type Context } from "../command.ts";
+import { apiChange } from "../connections/api-change.ts";
 import { checkedRequest, SAVERS, savedProblem } from "../connections/rules.ts";
 import {
   ApiAnswer,
@@ -294,7 +295,7 @@ const connectionRequest = defineCommand({
         "That could change something in the other tool, which only a function does, with function.apply.",
       );
     }
-    return { result: await context.onChange(request) };
+    return { result: await context.onChange(apiChange(live(context), request)) };
   },
 });
 
@@ -328,7 +329,7 @@ const connectionShare = defineCommand({
 const connectionChanges = defineCommand({
   name: "connection.changes",
   description:
-    "Lists what functions changed in other tools, the newest first: when, as whom, which function, what was sent, and what the tool answered. One that is unknown was sent and never answered, so it may or may not have happened.",
+    "Lists what functions changed in other tools, the newest first: when, as whom, which function, what was sent, and what the tool answered. One that is unknown was sent and never answered, so it may or may not have happened. An MCP server's ID works where a connection's does.",
   guidance:
     "Use when someone asks what Dipper changed in another tool, or whether a change went through.",
   input: Type.Object(
