@@ -24,6 +24,8 @@ export interface Table {
   readonly columns: Heading[];
   readonly rows: Row[];
   readonly truncated: boolean;
+  /** What to say of the rows that didn't fit the tab. Rows past the source's own limit weren't asked for. */
+  readonly cut?: string;
 }
 
 function cell(row: RecordRow, column: Column): Datum {
@@ -167,6 +169,18 @@ function checkWidth(width: number) {
   }
 }
 
+/** What to say when the tab has no room for some rows, which its formulas would otherwise miss unseen. */
+function cutOf(source: WarehouseSource, result: QueryResult, found: number, limit: number) {
+  const { limit: asked = Infinity } = source.dataset;
+  const unread = result.truncated && asked > MAX_WORKBOOK_CELLS;
+  if (found <= limit && !unread) {
+    return undefined;
+  }
+  const count = (rows: number) => rows.toLocaleString("en-US");
+  const all = `${unread ? "more than " : ""}${count(found)}`;
+  return `Shows the first ${count(Math.min(found, limit))} of ${all} rows, all that fit. Formulas that read this tab miss the rest.`;
+}
+
 export function layout(source: WarehouseSource, result: QueryResult): Table {
   const selected = fields(source, result);
   const table =
@@ -179,9 +193,11 @@ export function layout(source: WarehouseSource, result: QueryResult): Table {
       "Multiple rows have the same dimension values and period. Choose a more specific breakdown.",
     );
   }
+  const cut = cutOf(source, result, rows.length, limit);
   return {
     columns,
     rows: rows.slice(0, limit),
     truncated: rows.length > limit || result.truncated,
+    ...(cut === undefined ? {} : { cut }),
   };
 }

@@ -79,7 +79,7 @@ const DRAWING: Rule = {
     `- Pick the component that fits: ${KIND_HINTS}.`,
     `- A trend's buckets can be any size from a minute to a year: set the dataset's granularity to minute, minute_5, minute_10, minute_15, minute_30, hour, day, week, month, quarter, or year. Buckets shorter than a day start on the brand's clock, in its time zone. Never say a chart needs days or longer.`,
     `- minute_5, minute_10, minute_15, and minute_30 work on a time dimension whose granularities list them. When Dipper says the dimension has none, tell the person a developer can add it to the Cube model, pass on the line Dipper gives, and offer the nearest of minute and hour meanwhile.`,
-    `- An answer shows its first 500 rows. With small buckets, set the dataset's limit to cover the period, such as 700 for a week of 15-minute buckets, or shorten the period.`,
+    `- An answer shows its first 500 rows, and its result says truncated when there are more: tell the person, and set the dataset's limit, up to 10,000, when they need them. With small buckets, set the dataset's limit to cover the period, such as 700 for a week of 15-minute buckets, or shorten the period.`,
   ],
 };
 

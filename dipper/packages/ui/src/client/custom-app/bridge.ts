@@ -84,10 +84,18 @@ const PrefSetPayload = Type.Object({
 
 const RecordMap = Type.Record(Type.String(), Type.Unknown());
 
+/** The most records one call reads, as app.table.find allows. */
+const MOST_RECORDS = 10_000;
+
 const TableFindPayload = Type.Object({
   table: Type.String({ minLength: 1, maxLength: 64 }),
   filter: Type.Optional(RecordMap),
-  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: MOST_RECORDS })),
+});
+
+const TablePagePayload = Type.Object({
+  ...TableFindPayload.properties,
+  offset: Type.Optional(Type.Integer({ minimum: 0 })),
 });
 
 const TableInsertPayload = Type.Object({
@@ -296,10 +304,29 @@ const HANDLERS: Readonly<Record<string, MethodHandler>> = {
   "tables.find": checked(
     TableFindPayload,
     "dipper.tables.find requires { table, filter?, limit? }.",
-    async ({ table, filter, limit }, { api, appId, isDraft }) =>
+    // Without a limit the app takes this for the whole table, so part of one is refused.
+    async ({ table, filter, limit }, { api, appId, isDraft }) => {
+      const { records, total } = await api.findAppRecords(appId, table, {
+        ...(filter === undefined ? {} : { filter }),
+        limit: limit ?? MOST_RECORDS,
+        draft: isDraft,
+      });
+      if (limit === undefined && total > records.length) {
+        throw new Error(
+          `${table} has ${total.toLocaleString("en-US")} matching records, and dipper.tables.find returns at most ${MOST_RECORDS.toLocaleString("en-US")}. Pass a limit for the newest ones, or read them in pages with dipper.tables.page.`,
+        );
+      }
+      return records;
+    },
+  ),
+  "tables.page": checked(
+    TablePagePayload,
+    "dipper.tables.page requires { table, filter?, limit?, offset? }.",
+    async ({ table, filter, limit, offset }, { api, appId, isDraft }) =>
       api.findAppRecords(appId, table, {
         ...(filter === undefined ? {} : { filter }),
         ...(limit === undefined ? {} : { limit }),
+        ...(offset === undefined ? {} : { offset }),
         draft: isDraft,
       }),
   ),
@@ -347,6 +374,7 @@ const CAPTURE_READS = new Set([
   "user.current",
   "preferences.get",
   "tables.find",
+  "tables.page",
   "download",
 ]);
 

@@ -45,7 +45,8 @@ async function runWarehouse(
   { sql, how }: WarehouseDataset,
 ): Promise<DatasetResult> {
   requireCubeDrafts(context, "Querying the warehouse");
-  const { rows, truncated } = await queryWarehouse(context, sql, ROW_LIMIT);
+  // The steps below work on these rows, so text cut short would give them wrong joins and counts.
+  const { rows, truncated } = await queryWarehouse(context, sql, { most: ROW_LIMIT, whole: true });
   const table = warehouseTable(rows);
   return {
     columns: table.columns,

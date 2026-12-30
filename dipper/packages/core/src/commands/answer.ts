@@ -9,7 +9,7 @@ import { CommandError } from "../errors.ts";
 
 export const answerShow = defineCommand({
   name: "answer.show",
-  description: `Shows the person a chart, a table, or one number in the chat as the answer to their question, and returns its rows. Give it a dataset and a component as an app has them, and one plain-language line describing the query. Dates come from a date_range input, with the period asked about as its default. Use it for every answer that is more than a number or two, instead of writing rows out as text. Without a limit, the dataset returns its first ${String(ANSWER_ROWS)} rows.`,
+  description: `Shows the person a chart, a table, or one number in the chat as the answer to their question, and returns its rows. Give it a dataset and a component as an app has them, and one plain-language line describing the query. Dates come from a date_range input, with the period asked about as its default. Use it for every answer that is more than a number or two, instead of writing rows out as text. Without a limit, the dataset returns its first ${String(ANSWER_ROWS)} rows, and truncated is true when there are more.`,
   guidance: "Use it when the answer is a set of rows, such as a trend, a breakdown, or a ranking.",
   input: AnswerRequest,
   output: Answer,
@@ -23,10 +23,14 @@ export const answerShow = defineCommand({
   },
 });
 
-/** Runs the answer's query, and says up to when its data was complete. */
+/**
+ * Runs the answer's query for at most this many rows, or as many as its own limit asks for, and says
+ * up to when its data was complete.
+ */
 export async function showAnswer(
   input: AnswerRequest,
   context: Context,
+  most = ANSWER_ROWS,
 ): Promise<{ readonly answer: Answer; readonly asOf: string | null }> {
   const app = answerApp(input, context);
   const wrong = await publishedComponentProblems(app, context.repoDir);
@@ -39,6 +43,7 @@ export async function showAnswer(
     app,
     dataset: ANSWER,
     inputs: {},
+    most: input.dataset.limit === undefined ? most : undefined,
   });
   return { answer: { line: input.line, app, result }, asOf: read.asOf };
 }
@@ -51,7 +56,7 @@ function answerApp(input: AnswerRequest, context: Context): App {
       id: ANSWER,
       title: line,
       ...(inputs === undefined ? {} : { inputs }),
-      datasets: { [ANSWER]: { limit: ANSWER_ROWS, ...dataset } },
+      datasets: { [ANSWER]: dataset },
       layout: { fill: { ...component, id: ANSWER, dataset: ANSWER } },
     },
     context.weekStart,

@@ -145,32 +145,34 @@ export type Members = ReadonlyMap<string, readonly string[]>;
 
 interface LoadOptions {
   readonly total?: boolean;
+  /** The most rows to return, up to ROW_LIMIT. Unlike the query's own limit, rows past it count as left out. */
+  readonly most?: number | undefined;
   /** Gives rows that tie in the query's order a fixed place. A query with no order keeps Cube's, or what `load` gives it. */
   readonly breakTies?: boolean;
 }
 
 /**
- * Runs a query in Cube with the caller's groups, and returns at most ROW_LIMIT rows. Throws a
+ * Runs a query in Cube with the caller's groups, and returns at most ROW_LIMIT rows, or `most`. Throws a
  * CommandError for expected failures.
  */
 export async function loadQuery(
   cube: CubeConnection,
   asked: LoadRequest,
-  { total, breakTies = false }: LoadOptions = {},
+  { total, breakTies = false, most = ROW_LIMIT }: LoadOptions = {},
 ): Promise<QueryResult> {
   const facts = await checkMembers(cube, asked);
   const request = breakTies ? withoutTies(asked, facts) : asked;
   const counted = total === true ? { total } : {};
   const { limit } = request.query;
   const reader = queryReader(request.query);
-  if (limit !== undefined && limit <= ROW_LIMIT) {
+  if (limit !== undefined && limit <= most) {
     return { ...(await load(cube, request, facts, counted, reader)), truncated: false };
   }
   // One row more than the limit says whether Cube left rows out.
-  const loaded = await load(cube, request, facts, { limit: ROW_LIMIT + 1, ...counted }, reader);
-  const truncated = loaded.rows.length > ROW_LIMIT;
+  const loaded = await load(cube, request, facts, { limit: most + 1, ...counted }, reader);
+  const truncated = loaded.rows.length > most;
   if (truncated) {
-    loaded.rows.length = ROW_LIMIT;
+    loaded.rows.length = most;
   }
   return { ...loaded, truncated };
 }

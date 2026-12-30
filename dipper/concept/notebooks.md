@@ -11,7 +11,7 @@ Built: keeping a chat answer as a notebook, running it, adding and editing steps
 | A step | Its dataset | Reads |
 |---|---|---|
 | Metrics | A Cube dataset | The Cube model, as in any app. These numbers are governed. |
-| SQL on warehouse tables | `source: warehouse`, `sql` | Any table Cube's login can read, with the checks and limits of [`warehouse.query`](data-stack.md#querying-the-warehouse), but up to 10,000 rows |
+| SQL on warehouse tables | `source: warehouse`, `sql` | Any table Cube's login can read, with the checks of [`warehouse.query`](data-stack.md#querying-the-warehouse). Up to 10,000 rows, with long text kept whole, since later steps work on it |
 | SQL on the steps above | `source: derived`, `sql` | Earlier steps, as tables ([derived datasets](datasets.md#derived-datasets)) |
 | Python | `source: python`, `code`, `tables` | Earlier steps, as pandas DataFrames. `run` in the code returns one. |
 | A saved function | `source: function` | Earlier steps ([function datasets](datasets.md#function-datasets)) |

@@ -233,6 +233,14 @@ export async function playCustomRecords(store: CustomAppStateStore): Promise<unk
   const forgotten = await store.forgetKept("2026-12-01T10:00:00.001Z");
   const live = { cards: await read("cards", "live"), notes: await read("notes", "live") };
   const leftKept = await read("notes", "kept");
+  const cards = { appId: "ideas", scope: "live", table: "cards" } as const;
+  const pages = {
+    second: await store.findRecords({ ...cards, limit: 1, offset: 1 }),
+    past: await store.findRecords({ ...cards, limit: 1, offset: 2 }),
+    all: await store.countFound(cards),
+    filtered: await store.countFound({ ...cards, filter: { text: "c2" } }),
+    noAccess: await store.countFound({ ...cards, scope: "kept", table: "notes" }),
+  };
   return {
     inserted,
     before,
@@ -245,6 +253,7 @@ export async function playCustomRecords(store: CustomAppStateStore): Promise<unk
     forgotten,
     ...live,
     leftKept,
+    pages,
     draftSort: await store.getPreference({ ...draft, key: "sort" }),
     otherApp: await store.countRecords("ideas-2", "draft"),
     ...(await playDiscarded(store)),
@@ -303,6 +312,7 @@ export const CUSTOM_RECORD_ANSWERS = {
   cards: [{ id: "c2" }, { id: "c1" }],
   notes: [{ id: "n1" }],
   leftKept: [],
+  pages: { second: [{ id: "c1" }], past: [], all: 2, filtered: 1, noAccess: 0 },
   draftSort: null,
   otherApp: [{ table: "notes", count: 1 }],
   discarded: {

@@ -176,7 +176,7 @@ describe("app.table.*", () => {
         table: "winback_notes",
         filter: { customer_key: "cust_2" },
       }),
-    ).toMatchObject({ ok: true, result: { records: [] } });
+    ).toMatchObject({ ok: true, result: { records: [], total: 0 } });
 
     // li@acme.com is an editor who neither owns the app nor is an admin.
     // Stale version update returns conflict; matching version increments version and updates updatedBy.
@@ -209,6 +209,20 @@ describe("app.table.*", () => {
       call("omar@acme.com", "app.table.delete", { table: "winback_notes", id });
     expect(await remove()).toEqual({ ok: true, result: { deleted: true, id } });
     expect(await remove()).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+
+  it("says how many records match past a page, and reads the page after it", async () => {
+    for (const customer_key of ["cust_1", "cust_2", "cust_3"]) {
+      await call("li@acme.com", "app.table.insert", {
+        table: "winback_notes",
+        record: { customer_key, note: "Called" },
+      });
+    }
+    const page = async (offset: number) =>
+      call("sam@acme.com", "app.table.find", { table: "winback_notes", limit: 2, offset });
+    const [first, second] = [await page(0), await page(2)];
+    expect(first).toMatchObject({ result: { total: 3, records: [{}, {}] } });
+    expect(second).toMatchObject({ result: { total: 3, records: [{}] } });
   });
 
   it("keeps both people's changes when they update different columns of one record at once", async () => {

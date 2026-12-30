@@ -56,6 +56,8 @@ interface RecordQuery extends TableScope {
   readonly access?: KeptAccess | undefined;
   readonly filter?: Readonly<Record<string, unknown>> | undefined;
   readonly limit: number;
+  /** How many of the newest records to pass over, for the page after them. */
+  readonly offset?: number | undefined;
 }
 
 export interface InsertRecordInput extends TableScope {
@@ -113,6 +115,8 @@ export interface CustomAppStateStore {
    */
   readonly retirePerson: (person: string, former: string) => Promise<void>;
   readonly findRecords: (query: RecordQuery) => Promise<CustomRecord[]>;
+  /** How many records the query matches in all, whatever its limit. */
+  readonly countFound: (query: Omit<RecordQuery, "limit" | "offset">) => Promise<number>;
   readonly getRecord: (ref: RecordRef) => Promise<CustomRecord | undefined>;
   readonly insertRecord: (input: InsertRecordInput) => Promise<CustomRecord>;
   readonly updateRecord: (input: UpdateRecordInput) => Promise<UpdateRecordResult>;
@@ -374,6 +378,10 @@ export function memoryCustomState(): CustomAppStateStore {
   const prefs = new Map<string, unknown>();
   const tables = new Map<string, TableBucket>();
   const keptAt = new Map<string, KeptRow>();
+  const matching = ({ filter, access, ...where }: Omit<RecordQuery, "limit" | "offset">) =>
+    [...(tables.get(tableId(where))?.values() ?? [])]
+      .filter(({ id }) => where.scope !== "kept" || mayUse(keptAt.get(keptKey(where, id)), access))
+      .filter((record) => matchesFilter(record.data, filter));
   return {
     getPreference: async (key) => {
       const value = prefs.get(prefId(key));
@@ -388,18 +396,14 @@ export function memoryCustomState(): CustomAppStateStore {
       return Promise.resolve();
     },
     retirePerson: retireInMemory(prefs, keptAt),
-    findRecords: async ({ appId, scope, table, filter, limit, access }) =>
+    findRecords: async ({ limit, offset = 0, ...query }) =>
       Promise.resolve(
-        [...(tables.get(tableId({ appId, scope, table }))?.values() ?? [])]
-          .filter(
-            ({ id }) =>
-              scope !== "kept" || mayUse(keptAt.get(keptKey({ appId, scope, table }, id)), access),
-          )
-          .filter((record) => matchesFilter(record.data, filter))
+        matching(query)
           .toSorted(compareNewest)
-          .slice(0, limit)
+          .slice(offset, offset + limit)
           .map(cloneRecord),
       ),
+    countFound: async (query) => Promise.resolve(matching(query).length),
     getRecord: async (ref) => {
       const found = tables.get(tableId(ref))?.get(ref.id);
       return Promise.resolve(found === undefined ? undefined : cloneRecord(found));
