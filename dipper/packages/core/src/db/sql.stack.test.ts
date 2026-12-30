@@ -163,13 +163,19 @@ it("keeps what functions changed in other tools as the store in memory does", as
   expect(kept).toEqual(await playChanges(memoryAudit()));
   expect(kept).toMatchObject({
     latest: [
-      { id: "c", state: "failed", status: 404 },
+      { id: "d", service: "mcp", function: null, state: "unknown" },
+      { id: "c", service: "connection", state: "failed", status: 404 },
       { id: "b", state: "unknown" },
     ],
     ads: [{ id: "c" }, { id: "a" }],
     cleared: 1,
     again: 0,
-    left: [{ id: "c" }, { id: "b" }, { id: "a", function: "workspace.pause", request: null }],
+    left: [
+      { id: "d" },
+      { id: "c" },
+      { id: "b" },
+      { id: "a", function: "workspace.pause", request: null },
+    ],
     actions: [],
   });
 });
