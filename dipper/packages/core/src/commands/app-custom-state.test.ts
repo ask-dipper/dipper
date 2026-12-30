@@ -312,7 +312,7 @@ describe("app.table.*", () => {
     expect(ownerAllowed.ok).toBe(true);
   });
 
-  it("isolates draft scratch records from live records and clears them on app.discard", async () => {
+  it("isolates draft scratch records from live records and keeps them aside on app.discard", async () => {
     await call("omar@acme.com", "app.table.insert", {
       table: "winback_notes",
       record: { customer_key: "cust_live", note: "Live note" },
@@ -337,7 +337,7 @@ describe("app.table.*", () => {
     const discarded = await call("omar@acme.com", "app.discard", {});
     expect(discarded.ok).toBe(true);
 
-    // Start a fresh draft and confirm the discarded scratch rows were cleared while live stays intact.
+    // Start a fresh draft and confirm the discarded scratch rows are out of it while live stays intact.
     await call("omar@acme.com", "app.custom.edit", {
       files: { "src/App.tsx": "export default function App() { return <main>v3</main>; }\n" },
     });

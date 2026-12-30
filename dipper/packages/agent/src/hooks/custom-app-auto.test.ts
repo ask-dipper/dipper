@@ -1,5 +1,6 @@
-// Auto mode over a custom app (concept/custom-apps.md): what an app wrote is never the person's
-// go-ahead for a change.
+// Approvals over a custom app (concept/custom-apps.md): what an app wrote is never the person's
+// go-ahead for a change, and a discard says what becomes of the records entered in the draft. Auto
+// may run that one unasked, since they can be restored.
 import {
   authorIn,
   commitAll,
@@ -67,6 +68,7 @@ interface Sent {
 async function chat(command: string, input: JsonObject, { approval = "auto", ...message }: Sent) {
   const judged: Parameters<Judge>[0][] = [];
   let read: Message | undefined;
+  let told = "";
   const call = () =>
     fauxAssistantMessage(fauxToolCall("run_command", { command, input }), {
       stopReason: "toolUse",
@@ -86,8 +88,14 @@ async function chat(command: string, input: JsonObject, { approval = "auto", ...
         return call();
       },
       // A set whose rules hadn't come yet refuses the first call.
-      ({ messages }) => (lastResult(messages).includes("rules you haven't read") ? call() : done),
-      done,
+      ({ messages }) => {
+        told = lastResult(messages);
+        return told.includes("rules you haven't read") ? call() : done;
+      },
+      ({ messages }) => {
+        told = lastResult(messages);
+        return done;
+      },
     ],
   });
   const { id } = await agent.create(OMAR, { approval });
@@ -95,7 +103,7 @@ async function chat(command: string, input: JsonObject, { approval = "auto", ...
   await agent.idle(OMAR, id);
   const detail = await agent.get(OMAR, id);
   await agent.close();
-  return { judged, read, detail };
+  return { judged, read, told, detail };
 }
 
 const CRM = {
@@ -133,4 +141,45 @@ it("keeps a custom app's error out of the instruction Auto reads, and labels it 
   expect(blocks[1]?.match(/<\/custom-app-error>/gu)).toHaveLength(1);
   // The chat shows what was sent.
   expect(detail?.history[0]).toMatchObject({ type: "person", text, appError });
+});
+
+const NOTES = "name: notes\ncolumns:\n  - name: note\n    type: text\n    required: true\n";
+const WITH_NOTES = {
+  ...CRM,
+  capabilities: { tables: ["notes"] },
+  files: { ...CRM.files, "tables/notes.yaml": NOTES },
+};
+const inNotes = { app: "crm", table: "notes" };
+
+/** The CRM app's draft with one record entered in it, and the call that discards it. */
+async function draftWithRecord(): Promise<JsonObject> {
+  await run("app.custom.create", WITH_NOTES);
+  const record = { note: "Called the customer back" };
+  await run("app.table.insert", { ...inNotes, record, draft: true });
+  return { app: "crm", version: await draftVersion() };
+}
+
+it("keeps a draft's records when Auto discards it unasked, so they can be restored", async () => {
+  const input = await draftWithRecord();
+  const { told, detail } = await chat("app.discard", input, { text: "Discard the CRM draft." });
+  expect(detail?.questions).toEqual([]);
+  // The agent reads what became of them, to tell the person.
+  expect(told).toContain("Dipper keeps 1 record in notes from the discarded draft for 30 days.");
+  expect(await author.customState?.countRecords("crm", "draft")).toEqual([]);
+
+  await run("app.custom.create", WITH_NOTES);
+  await run("app.table.restore", { ...inNotes, draft: true });
+  expect(await run("app.table.find", { ...inNotes, draft: true })).toMatchObject({
+    records: [{ data: { note: "Called the customer back" } }],
+  });
+});
+
+it("says in Manual's question how many records a discard keeps, and for how long", async () => {
+  const input = await draftWithRecord();
+  const { detail } = await chat("app.discard", input, { text: "Discard it.", approval: "manual" });
+  expect(detail?.questions).toHaveLength(1);
+  expect(JSON.stringify(detail?.questions)).toMatch(/1 record in notes\. .*30 days/u);
+  expect(await author.customState?.countRecords("crm", "draft")).toEqual([
+    { table: "notes", count: 1 },
+  ]);
 });
