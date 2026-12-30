@@ -51,6 +51,9 @@ export const MAX_SCREENSHOT_BYTES = 1_500_000;
 /** The tallest picture the agent's AI model is sent, in pixels. Providers refuse taller ones. */
 const MAX_SCREENSHOT_HEIGHT = 8000;
 
+/** The tallest PNG a person can download. Chromium leaves the bottom of a much taller one blank. */
+const MAX_PNG_HEIGHT = 20_000;
+
 export interface Capture {
   /** The email of the person it is for, who takes turns with others for a browser. */
   readonly owner: string;
@@ -448,9 +451,7 @@ async function captured(page: Page, { format, component }: Capture): Promise<Buf
     await settle(target);
     return pdfOf(page);
   }
-  if (format === "jpeg") {
-    checkHeight((await target.boundingBox())?.height ?? 0, component);
-  }
+  checkHeight((await target.boundingBox())?.height ?? 0, format, component);
   await settle(target);
   return target.screenshot({
     animations: "disabled",
@@ -459,11 +460,19 @@ async function captured(page: Page, { format, component }: Capture): Promise<Buf
   });
 }
 
-function checkHeight(height: number, component: string | undefined): void {
-  if (height > MAX_SCREENSHOT_HEIGHT) {
+function checkHeight(height: number, format: "png" | "jpeg", component: string | undefined): void {
+  const part = component === undefined ? "app" : "component";
+  const tall = `The ${part} is ${String(Math.ceil(height))} pixels tall`;
+  if (format === "jpeg" && height > MAX_SCREENSHOT_HEIGHT) {
     throw new CommandError(
       "invalid_input",
-      `The ${component === undefined ? "app" : "component"} is ${String(Math.ceil(height))} pixels tall, more than the ${String(MAX_SCREENSHOT_HEIGHT)} an AI model reads. Capture one component instead.`,
+      `${tall}, more than the ${String(MAX_SCREENSHOT_HEIGHT)} an AI model reads. Capture one component instead.`,
+    );
+  }
+  if (format === "png" && height > MAX_PNG_HEIGHT) {
+    throw new CommandError(
+      "invalid_input",
+      `${tall}, more than the ${String(MAX_PNG_HEIGHT)} a PNG can show. ${component === undefined ? "Download the PDF, or one card's PNG, instead." : "Download its CSV instead."}`,
     );
   }
 }

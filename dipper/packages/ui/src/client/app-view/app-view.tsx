@@ -16,6 +16,7 @@ import { CoverageProvider } from "../inputs/coverage.tsx";
 import { CustomCardsProvider } from "../components/kinds/custom/context.ts";
 import { EditProvider, type SendOp } from "../data/app-edit.ts";
 import { Layout } from "../layout/layout.tsx";
+import { useSearch } from "../navigation/location.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";
 import { StepList } from "../analysis/step-list.tsx";
@@ -63,6 +64,12 @@ export interface AppViewProps {
   readonly canEdit?: boolean | undefined;
 }
 
+/** How many rows each table shows in a PDF or PNG, which core's capture-target.ts puts in the URL. */
+function useFileRows(): number | undefined {
+  const rows = new URLSearchParams(useSearch()).get("fileRows");
+  return rows !== null && /^\d{1,4}$/.test(rows) ? Number(rows) : undefined;
+}
+
 /** What the app's components and inputs share (page.ts), with its datasets and events loading. */
 export function useAppPage(
   props: AppViewProps & { readonly inWindow?: boolean },
@@ -74,6 +81,7 @@ export function useAppPage(
   const datasets = useDatasets(saved, inputs, api, { handsOver: props.inWindow === true });
   const events = useEvents(saved, datasets, api);
   const slotMap = theme.colors;
+  const fileRows = useFileRows();
   return useMemo<Page>(
     () => ({
       app,
@@ -86,8 +94,9 @@ export function useAppPage(
       events,
       changed,
       canEdit,
+      fileRows,
     }),
-    [app, inputs, api, slotMap, datasets, weekStart, timezone, events, changed, canEdit],
+    [app, inputs, api, slotMap, datasets, weekStart, timezone, events, changed, canEdit, fileRows],
   );
 }
 

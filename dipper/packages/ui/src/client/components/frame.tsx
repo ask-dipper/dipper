@@ -31,6 +31,8 @@ interface FrameProps {
   readonly id: string;
   readonly title?: string | undefined;
   readonly dataset?: string | undefined;
+  /** It lists the dataset's rows one by one, so a PDF or PNG may not have room for all of them. */
+  readonly listsRows?: boolean | undefined;
   /** Other datasets it reads. Their rows aren't in its CSV. */
   readonly also?: readonly string[] | undefined;
   /** The Cube member of the one metric the component shows, whose card its title opens. */
@@ -46,6 +48,7 @@ interface FrameProps {
 }
 
 type DatasetLoad = NonNullable<ReturnType<ReturnType<typeof usePage>["datasets"]["get"]>>;
+type LoadedRows = Extract<DatasetLoad, { state: "loaded" }>;
 
 /** Whether the dataset's rows, or its comparison's, were cut at the row limit. */
 function isCut(load: DatasetLoad | undefined): boolean {
@@ -68,10 +71,30 @@ function hasWholeCsv({ analysis, datasets }: App, name: string): boolean {
   return analysis !== true && (dataset === undefined || !isDerived(dataset));
 }
 
+/** What a PDF or PNG leaves out of a longer table. */
+function fileNotice({ app, saved }: Page, name: string, shown: number, load: LoadedRows): string {
+  const { length } = load.value.current.rows;
+  const all = `Showing the first ${formatCount(shown)} of ${formatCount(length)} rows.`;
+  if (!isCut(load)) {
+    return `${all} Download the CSV for all of them.`;
+  }
+  const first = `Showing the first ${formatCount(shown)} rows.`;
+  return saved !== true && hasWholeCsv(app, name)
+    ? `${first} Download the CSV for all of them.`
+    : `${first} The CSV has the first ${formatCount(length)}, and there are more.`;
+}
+
 /** What was left out of the dataset the card draws, and where the rest is, if it is anywhere. */
-function cutNoticeOn({ app, datasets, saved }: Page, name: string): string | undefined {
+function cutNoticeOn(page: Page, name: string, listsRows: boolean): string | undefined {
+  const { app, datasets, saved, fileRows } = page;
   const load = datasets.get(name);
-  if (load?.state !== "loaded" || !isCut(load)) {
+  if (load?.state !== "loaded") {
+    return undefined;
+  }
+  if (listsRows && fileRows !== undefined && load.value.current.rows.length > fileRows) {
+    return fileNotice(page, name, fileRows, load);
+  }
+  if (!isCut(load)) {
     return undefined;
   }
   if (saved === true) {
@@ -196,11 +219,12 @@ function Notices({
   id,
   dataset,
   also = [],
-}: Pick<FrameProps, "id" | "dataset" | "also">): ReactNode {
+  listsRows = false,
+}: Pick<FrameProps, "id" | "dataset" | "also" | "listsRows">): ReactNode {
   const page = usePage();
   const { datasets } = page;
   const card = useCard(id);
-  const notice = dataset === undefined ? undefined : cutNoticeOn(page, dataset);
+  const notice = dataset === undefined ? undefined : cutNoticeOn(page, dataset, listsRows);
   const cut = (name: string): boolean => isCut(datasets.get(name));
   return (
     <>
@@ -232,7 +256,7 @@ function lookOf({ bare, briefing }: FrameProps): typeof LOOK.titled {
   return bare === true ? LOOK.bare : briefing === true ? LOOK.briefing : LOOK.titled;
 }
 export function Frame(props: FrameProps): ReactNode {
-  const { id, title, dataset, metric, status, custom, children } = props;
+  const { id, title, dataset, metric, status, custom, listsRows, children } = props;
   const { datasets, changed, embedded } = usePage();
   const highlighted = useFilterHighlight(id);
   const look = lookOf(props);
@@ -246,7 +270,7 @@ export function Frame(props: FrameProps): ReactNode {
       >
         {status}
         <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
-        <Notices id={id} dataset={dataset} also={props.also} />
+        <Notices id={id} dataset={dataset} also={props.also} listsRows={listsRows} />
         <UngovernedNote id={id} />
       </section>
     );
@@ -276,7 +300,7 @@ export function Frame(props: FrameProps): ReactNode {
         <CardMapping id={id} title={menuTitle(props)}>
           <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
         </CardMapping>
-        <Notices id={id} dataset={dataset} also={props.also} />
+        <Notices id={id} dataset={dataset} also={props.also} listsRows={listsRows} />
       </div>
     </section>
   );
