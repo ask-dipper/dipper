@@ -38,6 +38,10 @@ export function titleOf(member: MetaMember): string {
   return shortTitle;
 }
 
+/** The member's named format, such as percent or currency. */
+export const formatOf = ({ format }: MetaMember): string | undefined =>
+  typeof format === "string" ? format : undefined;
+
 /** The member as a list names it. */
 export function titledMember(member: MetaMember): {
   name: string;

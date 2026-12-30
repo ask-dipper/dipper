@@ -38,6 +38,13 @@ export const COMPONENTS = wording({
       data: "Help me set a custom alert for {measure} in the {dataset} dataset on {app}. Use the current filters and ask me about the condition and schedule before creating it.",
     },
   },
+  // An alert's own page.
+  checkInSql: {
+    text: {
+      plain: "Its condition is written as code.",
+      technical: "Its condition is written in SQL.",
+    },
+  },
   measure: { text: { plain: "Number", data: "Measure" } },
   measures: { text: { plain: "Numbers", data: "Measures" } },
   // What a card's numbers were asked for with.
