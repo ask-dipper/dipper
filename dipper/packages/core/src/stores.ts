@@ -85,7 +85,7 @@ function opened(
 /** Process stores. Only tests may authorize actions against memory. */
 export function memoryStores(
   report: Report,
-  options: { readonly testAudit?: boolean } = {},
+  options: { readonly testAudit?: boolean; readonly now?: () => Date } = {},
 ): OpenStores {
   const inbox = memoryInbox();
   return opened(
@@ -95,7 +95,7 @@ export function memoryStores(
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
       pulse: memoryPulseStore(),
-      events: memoryEvents(),
+      events: memoryEvents(options.now),
       discovery: memoryDiscovery(),
       memory: memoryPreferences(),
       ledger: memoryLedger(),
@@ -129,6 +129,8 @@ export interface DatabaseOptions {
   readonly keyFiles?: Pick<Config, "auth" | "dataDir"> | undefined;
   /** The most connections to open at a time, for a thread that is one of several. */
   readonly connections?: number;
+  /** Optional simulated clock for note and event timestamps instead of Postgres clock_timestamp(). */
+  readonly now?: () => Date;
 }
 
 type Workspace = Pick<Config, "auth" | "databaseUrl" | "dataDir"> & {
@@ -158,7 +160,7 @@ async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<Sche
 async function sqlStores(
   sql: Sql & { readonly close: () => Promise<void> },
   report: Report,
-  { makeTables = false, repoDir, keyFiles }: DatabaseOptions = {},
+  { makeTables = false, repoDir, keyFiles, now }: DatabaseOptions = {},
 ): Promise<OpenStores> {
   try {
     await (makeTables ? upgrade(sql, { ...keyFiles, repoDir }) : checkSchema(sql));
@@ -171,8 +173,8 @@ async function sqlStores(
       usage: sqlUsage(sql),
       origins: sqlOrigins(sql, report),
       audit: sqlAudit(sql),
-      notes: sqlNotes(sql),
-      events: sqlEvents(sql),
+      notes: sqlNotes(sql, now),
+      events: sqlEvents(sql, now),
       discovery: sqlDiscovery(sql),
       memory: sqlPreferences(sql),
       homeDesks: sqlHomeDesks(sql),

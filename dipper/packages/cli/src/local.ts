@@ -8,6 +8,7 @@ import {
   openSchedule,
   storeMigration,
   postgresStores,
+  simClock,
   readConfig,
   readServerAddress,
   runCommand,
@@ -54,9 +55,14 @@ export async function openStores(
     return undefined;
   }
   try {
-    return await postgresStores(config.databaseUrl, (error) => {
-      complain(io, `this call wasn't recorded as usage: ${messageOf(error)}`);
-    });
+    const now = simClock(config);
+    return await postgresStores(
+      config.databaseUrl,
+      (error) => {
+        complain(io, `this call wasn't recorded as usage: ${messageOf(error)}`);
+      },
+      { ...(now === undefined ? {} : { now }) },
+    );
   } catch (error) {
     if (command !== "stack.migrate") {
       complain(io, `usage and pins are off, without the database: ${messageOf(error)}`);

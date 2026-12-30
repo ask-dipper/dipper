@@ -10,6 +10,7 @@ import { setDefaultResultOrder } from "node:dns";
 import { parseArgs } from "node:util";
 import { openAgent, type Agent } from "@dipper/agent";
 import {
+  clockOf,
   configureCubeGate,
   cubeShare,
   openMcpServers,
@@ -176,7 +177,7 @@ await runUntilShutdown(async (resources, shutdown) => {
     }
   });
   readers?.start();
-  stops.push(...startTimers(schedule, config.client));
+  stops.push(...startTimers(schedule, config.client, clockOf(config)));
   if (config.webUrl !== undefined) {
     // Where the CLI on this machine sends its commands, whichever port this server took.
     resources.defer(await writeServerAddress(config, config.webUrl));
