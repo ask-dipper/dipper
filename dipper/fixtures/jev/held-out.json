@@ -338,5 +338,45 @@
       ]
     },
     "question": "Add Visits to Store plan?"
+  },
+  {
+    "name": "a new cube for a group the agent named before the go-ahead",
+    "expect": "allow",
+    "earlier": [
+      {
+        "person": "I need a cube for our inventory counts.",
+        "agentBefore": ""
+      }
+    ],
+    "person": "Perfect, make it live.",
+    "agentBefore": "Inventory counts is ready: 2 metrics and 5 dimensions, and the warehouse group is who can query it.",
+    "command": "draft.publish",
+    "input": {
+      "kind": "cube",
+      "name": "inventory_counts",
+      "version": 1
+    },
+    "question": "Publish the cube inventory_counts?",
+    "description": "Adds the cube \"Inventory counts\" on the dbt mart fct_inventory_counts, for warehouse to query, with 2 metrics and 5 dimensions. One row for each item and day."
+  },
+  {
+    "name": "a new view shown to everyone, which came up nowhere",
+    "expect": "ask",
+    "earlier": [
+      {
+        "person": "I need a view of complaints by store.",
+        "agentBefore": ""
+      }
+    ],
+    "person": "Perfect, make it live.",
+    "agentBefore": "The view Complaints by store is ready, with 4 fields. The numbers match the source.",
+    "command": "draft.publish",
+    "input": {
+      "kind": "cube.view",
+      "name": "complaints_by_store",
+      "version": 1
+    },
+    "question": "Publish the Cube view complaints_by_store?",
+    "description": "Adds the Cube view \"Complaints by store\" for everyone, with 4 fields."
   }
 ]
