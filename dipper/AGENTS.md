@@ -21,7 +21,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   pnpm installs the pinned Bun runtime for tests. *(check: `package.json`, `pyproject.toml`)*
 - `pnpm stack` loads Acme, the made-up client in `fixtures/client`, into `~/.dipper/acme`, copies it once to `repo/` there, its own git repo
   (`pnpm acme:reset` copies it again), then starts Cube, Postgres for sign-ins, and Smokescreen, the proxy `web.read` reads pages through (`pnpm web:chat` adds chat on a real AI model). `pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'`
-  then runs a command as a person from that repo's `access.yaml`, and changes commit there. Set `DIPPER_CLIENT_DIR` to another
+  then runs a command as a person from that repo's `access.yaml`, and changes commit there. A worktree can run [an Acme stack of its own](stack/AGENTS.md#an-acme-stack-of-your-own). Set `DIPPER_CLIENT_DIR` to another
   client's folder to run all of these against it instead, in place, with settings from its own `.env` (`.env.example`). *(advice)*
 - Source loading and staging belong in [Dipper Connectors](../connectors/README.md), the standard library in `../connectors/` that reads, runs and imports nothing outside that folder. Dipper reads its `contract.json`, and changes the warehouse only by starting a named Dipper Connectors job through Dagster: it says what to do, such as which source to remove, never how, so no SQL or table names. Acme needs no source credentials or Dagster. *(advice)*
 

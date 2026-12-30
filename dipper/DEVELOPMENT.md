@@ -153,9 +153,10 @@ reads the run every 15 seconds until it ends, prints the result with how each ru
 Use `app.edit` with one or more operations to change an app draft. Read back the draft with
 `app.draft.get` before publishing its version with `app.publish`.
 
-`pnpm acme:reset` puts Acme's repo in `~/.dipper/acme/repo` back to the fixture. To run against
-another client, set `DIPPER_CLIENT_DIR` to its folder; settings come from its own `.env`
-([.env.example](.env.example)).
+`pnpm acme:reset` puts Acme's repo in `~/.dipper/acme/repo` back to the fixture. To run a second Acme
+beside it, such as in another worktree, set `DIPPER_PORT_OFFSET` in that checkout's `dipper/.env`
+([stack guide](stack/AGENTS.md#an-acme-stack-of-your-own)). To run against another client, set
+`DIPPER_CLIENT_DIR` to its folder; settings come from its own `.env` ([.env.example](.env.example)).
 
 To use Dipper from a coding agent on this machine, such as Claude Code or Cursor, add a stdio MCP
 server that runs `pnpm --silent dipper mcp --as dev@acme.com` from this folder. It offers every

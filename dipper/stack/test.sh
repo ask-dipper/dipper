@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
+# shellcheck source=stack/scratch.sh
+source stack/scratch.sh
 work=$(mktemp -d "${TMPDIR:-/tmp}/dipper-stack.XXXXXXXXXX")
 work=$(cd "$work" && pwd -P)
 export DIPPER_DATA_DIR=$work/acme
