@@ -44,10 +44,20 @@ const Exchange = Type.Object({
 });
 export type Exchange = Static<typeof Exchange>;
 
-const EXCHANGES_FILE = new URL("../../fixtures/jev/exchanges.json", import.meta.url);
+const FIXTURES = new URL("../../fixtures/jev/", import.meta.url);
 
-export async function readExchanges(): Promise<Exchange[]> {
-  const parsed: unknown = JSON.parse(await readFile(EXCHANGES_FILE, "utf8"));
+/**
+ * The exchanges to send. The held-out ones check finished wording on exchanges it wasn't tuned on,
+ * so never change the judge's wording to suit one of them.
+ */
+
+export async function readExchanges({
+  heldOut,
+}: {
+  readonly heldOut: boolean;
+}): Promise<Exchange[]> {
+  const file = new URL(heldOut ? "held-out.json" : "exchanges.json", FIXTURES);
+  const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
   return Value.Parse(Type.Array(Exchange), parsed);
 }
 

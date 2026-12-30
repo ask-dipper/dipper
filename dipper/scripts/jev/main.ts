@@ -4,15 +4,21 @@
 // when an exchange got no decision, or when under four in five of the calls that should run unasked
 // did (summary.ts). `pnpm jev:calibrate` reads DIPPER_TYPESAFE_API_KEY
 // from .env through stack/client.sh and spends real TypeSafe usage, a fraction of a cent.
-// `pnpm jev:calibrate --dry-run` lists the exchanges and calls nothing.
+// `pnpm jev:calibrate --dry-run` lists the exchanges and calls nothing. `--held-out` takes those in
+// fixtures/jev/held-out.json instead, which the judge's wording is never tuned on.
 import { parseArgs } from "node:util";
 import { jevJudge } from "@dipper/agent";
 import { readConfig, typesafeDecider } from "@dipper/core";
 import { isMultiTurn, readExchanges, type Exchange } from "./exchanges.ts";
 import { summaryLines, summaryOf, type Outcome } from "./summary.ts";
 
-const { values } = parseArgs({ options: { "dry-run": { type: "boolean", default: false } } });
-const exchanges = await readExchanges();
+const { values } = parseArgs({
+  options: {
+    "dry-run": { type: "boolean", default: false },
+    "held-out": { type: "boolean", default: false },
+  },
+});
+const exchanges = await readExchanges({ heldOut: values["held-out"] });
 
 if (values["dry-run"]) {
   for (const { name, expect, command } of exchanges) {
