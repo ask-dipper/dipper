@@ -31,11 +31,17 @@ import type { RoutineStore } from "./store.ts";
 import { routineTask } from "./task.ts";
 import { asRoutine, callerFor, withManagers } from "./workspace.ts";
 
-/** The conversation the run is in, or the refusal that says why it never started. */
-function startedIn(run: Run | undefined): string {
+/**
+ * The conversation the run is in, or the refusal that says why it never started. Null while its
+ * task still runs, since its turn comes after that.
+ */
+function startedIn(run: Run | undefined, going: boolean): string | null {
   const memo = run === undefined ? undefined : memoOf(run);
   if (memo !== undefined) {
     return memo.conversation;
+  }
+  if (going) {
+    return null;
   }
   const result: unknown = run?.result;
   if (Value.Check(RoutineResult, result) && result.refused !== undefined) {
@@ -140,7 +146,7 @@ async function startNow(
   routine: Routine,
   runner: RoutineRunner,
   key?: string,
-): Promise<string> {
+): Promise<string | null> {
   const store = noticing(context);
   const { origin: _origin, ...rest } = await asRoutine(context, routine);
   const own: Context = { ...rest, surface: { name: "schedule" } };
@@ -155,11 +161,13 @@ async function startNow(
   await settleEarlier(kernel, store, routine);
   const id = await startManual(kernel, context, routine, key);
   let run = await advance(kernel, id);
+  let going = false;
   if (routine.task) {
     for (const child of await kernel.store.children(id)) {
-      await advance(kernel, child.id);
+      const ended = await advance(kernel, child.id);
+      going ||= ended !== undefined && !isOver(ended);
     }
     run = await advance(kernel, id);
   }
-  return startedIn(run);
+  return startedIn(run, going);
 }

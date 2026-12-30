@@ -10,7 +10,7 @@ export const loadHistoryExtend = defineCommand({
   description:
     "Moves the first available day of a configured load earlier, for Developers, when load.history says canExtend. Commits the new start in client.yaml and verifies that Dagster loaded it. Does not start a backfill or change any schedule. Refused while a backfill for the load is active. Returns the updated history.",
   guidance:
-    "Use when someone wants to load days before the current history start. Read load.history first. Ask the person to confirm the current and earlier dates and say that saving does not start a backfill. After saving, offer load.history.start separately; never start it as part of the date change.",
+    "Use when someone wants to load days before the current history start. Read load.history first. Name the current and earlier dates and say that saving does not start a backfill. Then offer load.history.start. In the chat, when the person wants both, pass both to run_command together, this one first.",
   input: Type.Object(
     {
       load: Type.String({ description: "The load’s name, as load.history gives it." }),

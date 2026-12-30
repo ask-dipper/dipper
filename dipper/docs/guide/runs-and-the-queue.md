@@ -42,7 +42,8 @@ it finishes.
 
 ## Canceling a run
 
-Only developers can cancel a run — open the run on the timeline, choose **Cancel
+A function you ran in chat is yours to stop: ask Dipper to stop it. Only developers can cancel
+any other run — open the run on the timeline, choose **Cancel
 this run…** and confirm with **Cancel run**. A waiting run that’s canceled never
 starts. A run canceled partway keeps whatever it already loaded; canceling
 doesn’t roll that back.

@@ -20,7 +20,9 @@ export type ErrorCode =
   /** Someone changed the thing since the caller read it, or two changes collide. Read it again. */
   | "conflict"
   /** A change in another tool may or may not have happened. Someone has to look before trying again. */
-  | "unsure";
+  | "unsure"
+  /** A run stopped after it changed another tool. A new one would start over, so look there first. */
+  | "partway";
 
 /** Why something failed, in exact words and in words for someone who isn't technical. */
 export interface Explained {

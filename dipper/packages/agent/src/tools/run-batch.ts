@@ -7,7 +7,6 @@ import {
   JoinInput,
   exactCall,
   personKey,
-  resultOf,
   type RunAsk,
 } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
@@ -18,7 +17,6 @@ import type {
 } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { runAs } from "../command-runtime/run-as.ts";
 import { failed, said } from "../content/blocks.ts";
 import { batchQuestion, detailsOf } from "../hooks/approval.ts";
 import { DRAFTED, togetherQuestion, writeQuestion } from "../hooks/wordings.ts";
@@ -80,31 +78,18 @@ function asModelBatch(asks: readonly RunAsk[]): ModelChange[] | undefined {
   return changes;
 }
 
-async function versionOf(as: AgentContext, { kind, name }: Draft): Promise<unknown> {
-  const result = resultOf(await runAs("draft.get", { kind, name }, as));
-  return typeof result === "object" && result !== null && "version" in result
-    ? result.version
-    : undefined;
-}
-
 async function draftLine(as: AgentContext, draft: Draft): Promise<Line> {
-  const current = await versionOf(as, draft);
   const shown = await as.preview(PUBLISH, draft);
-  const { summary, details } = shown;
+  const { summary, details, described } = shown;
+  if (summary === undefined && described === undefined) {
+    throw new CommandError(
+      "conflict",
+      `Couldn't review this version of ${draft.name}. Read the draft again before asking to publish.`,
+    );
+  }
   const { question } = writeQuestion(PUBLISH, draft, shown);
-  if (summary !== undefined) {
-    return { line: summary, details, question, shown };
-  }
-  if (DBT.has(draft.kind) && current === draft.version) {
-    return {
-      line: `Publish the ${DRAFTED.get(draft.kind) ?? draft.kind} ${draft.name}, version ${String(draft.version)}.`,
-      question,
-    };
-  }
-  throw new CommandError(
-    "conflict",
-    `Couldn't review this version of ${draft.name}. Read the draft again before asking to publish.`,
-  );
+  const plain = `Publish the ${DRAFTED.get(draft.kind) ?? draft.kind} ${draft.name}, version ${String(draft.version)}.`;
+  return { line: summary ?? plain, details, question, shown };
 }
 
 function joinLine({ cube, to, column, to_column: toColumn, columns }: Join): string {

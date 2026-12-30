@@ -53,7 +53,7 @@ const Planned = {
     description: "The connections it reads outside APIs through.",
   }),
   servers: Type.Array(Type.String(), {
-    description: "The MCP servers it reads through, with the sign-in of whoever runs it.",
+    description: "The MCP servers it uses, with the sign-in of whoever runs it.",
   }),
   changes: Type.Boolean({ description: "True when publishing changes a published function." }),
 };

@@ -1,4 +1,5 @@
 // All Postgres-backed stores tested together against their own database on this run's Postgres.
+import { memoryApprovals, sqlApprovals } from "../connections/approvals.ts";
 import { expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
@@ -21,6 +22,7 @@ import {
   playChoices,
   playChanges,
   playFluency,
+  playApprovals,
   playPreferences,
   PREFERENCE_ANSWERS,
   playMcpChoices,
@@ -146,6 +148,12 @@ it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory d
     await playMcpChoices(memoryMcpChoices()),
   );
   expect(await playKeychain(sqlKeychain(sql))).toEqual(await playKeychain(memoryKeychain()));
+});
+
+it("keeps which functions run without asking as the store in memory does", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE function_approval");
+  expect(await playApprovals(sqlApprovals(sql))).toEqual(await playApprovals(memoryApprovals()));
 });
 
 it("keeps what functions changed in other tools as the store in memory does", async () => {

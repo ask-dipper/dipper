@@ -5,7 +5,8 @@ import { setTimeout as pauseFor } from "node:timers/promises";
 import { Value } from "typebox/value";
 import { again, childOf, lineOf, over, unpassed, waiting, woken } from "./moves.ts";
 import { isOver, type Line, type Question, type Run } from "./schema.ts";
-import type { Save } from "./store.ts";
+import type { Room } from "./room.ts";
+import type { Save, WorkStore } from "./store.ts";
 import { Later, Refused, type Answer, type Kernel, type Shown, type Task } from "./types.ts";
 
 const TRIES = 5;
@@ -139,7 +140,7 @@ async function strand(k: Kernel, run: Run, why: string): Promise<void> {
 }
 
 /** One try: check, ask if it must, do it, and keep what came of it. */
-async function attempt(k: Kernel, run: Run): Promise<void> {
+async function attempt(k: Kernel, run: Run, stopping: AbortSignal): Promise<void> {
   const task = taskOf(k, run.task);
   check(task, "input", run.input);
   const why = await barredFrom(k, run, task);
@@ -153,6 +154,8 @@ async function attempt(k: Kernel, run: Run): Promise<void> {
   const answer = await task.run(run.input, {
     ...{ id: run.id, person: run.person, now: k.now(), memo: run.memo },
     target: run.question?.target ?? null,
+    stopping,
+    moveTo: (room) => moveTo(run, room),
     runs: runs.map(({ id, step, state, result, error }) => ({
       ...{ id, step: step ?? "", state, result, error },
     })),
@@ -229,25 +232,82 @@ export async function recover(k: Kernel): Promise<void> {
   }
 }
 
-/** Takes this run if it is due, or the one that has been due longest, of those this process can do. */
-export async function claim(k: Kernel, only?: string): Promise<Run | undefined> {
-  return k.store.claim({
-    ...(only === undefined ? {} : { only }),
-    ...{ tasks: [...k.tasks.keys()], now: at(k), holder: randomUUID(), lease: at(k, k.leaseMs) },
-  });
+/** The stores a worker of this process looks after, which then does the long work in them. */
+export const attended = new WeakSet<WorkStore>();
+
+/** The place each claimed run of a task with a room has, until it was performed. */
+const places = new WeakMap<Run, () => void>();
+
+function moveTo(run: Run, room: Room): boolean {
+  const next = room.take();
+  if (next !== undefined) {
+    places.get(run)?.();
+    places.set(run, next);
+  }
+  return next !== undefined;
 }
 
+type Which = (task: Task) => boolean;
+const isShort: Which = ({ room }) => room === undefined;
+
+/** Takes the run that has been due longest, of the tasks named here and in a place it may need. */
+async function claimOf(
+  k: Kernel,
+  which: Which,
+  only: string | undefined,
+): Promise<Run | undefined> {
+  const taken = new Map<string, () => void>();
+  const tasks = [...k.tasks.values()].filter((task) => {
+    const leave = which(task) ? task.room?.take() : undefined;
+    if (leave !== undefined) {
+      taken.set(task.name, leave);
+    }
+    return which(task) && (isShort(task) || leave !== undefined);
+  });
+  let run: Run | undefined;
+  try {
+    run = await k.store.claim({
+      ...(only === undefined ? {} : { only }),
+      ...{ tasks: tasks.map(({ name }) => name), now: at(k) },
+      ...{ holder: randomUUID(), lease: at(k, k.leaseMs) },
+    });
+    return run;
+  } finally {
+    for (const [name, leave] of taken) {
+      if (run?.task === name) {
+        places.set(run, leave);
+      } else {
+        leave();
+      }
+    }
+  }
+}
+
+/**
+ * Takes this run if it is due, or the one that has been due longest, of those this process can do.
+ * Long work is left to the process's worker, where it has one.
+ */
+export const claim = async (k: Kernel, only?: string): Promise<Run | undefined> =>
+  claimOf(k, (task) => isShort(task) || !attended.has(k.store), only);
+
+/** The same for a worker, which takes only long work while its lanes are full. */
+export const claimNext = async (k: Kernel, lanesFull: boolean): Promise<Run | undefined> =>
+  claimOf(k, (task) => !(lanesFull && isShort(task)), undefined);
+
+const NEVER = new AbortController().signal;
+
 /** Moves a claimed run one step, keeping the claim while it does. */
-export async function perform(k: Kernel, run: Run): Promise<void> {
+export async function perform(k: Kernel, run: Run, stopping = NEVER): Promise<void> {
   const beat = setInterval(() => {
     k.store.renew(run.id, run.holder ?? "", at(k, k.leaseMs)).catch(() => undefined); // The lease then runs out, as it should.
   }, k.leaseMs / 3).unref();
   try {
-    await attempt(k, run);
+    await attempt(k, run, stopping);
   } catch (error) {
     await failed(k, run, error);
   } finally {
     clearInterval(beat);
+    places.get(run)?.();
   }
 }
 

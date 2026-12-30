@@ -1,5 +1,6 @@
 // What Dipper keeps in the entry it adds when a followed run ends (concept/chat.md#a-followed-run),
 // read apart from how the entry is written, so what reads a conversation needs nothing else of it.
+import { FunctionResult } from "@dipper/core";
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -10,6 +11,8 @@ export const FOLLOWED_ENTRY = "dipper.followed";
 /** What the entry for a run that ended keeps. */
 export const FollowedEntryData = Type.Object({
   line: Type.String(),
+  /** What a function's run worked out, for its card. */
+  analysis: Type.Optional(FunctionResult),
   /** Who started the run, whose access the turn after it has. Older entries lack it: the owner. */
   by: Type.Optional(Type.String()),
   /** Whether the agent carried on. */

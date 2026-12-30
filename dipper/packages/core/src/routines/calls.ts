@@ -6,7 +6,8 @@ import { asksFirst } from "../asks.ts";
 import type { Command, Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkedCall } from "../calls/command.ts";
-import { APPLY, ApplyInput, applyWords, proposedNow } from "../connections/apply.ts";
+import { APPLY, ApplyInput, applyWords } from "../connections/apply.ts";
+import { checkApply } from "../connections/reach.ts";
 import { checkCode } from "../functions/code.ts";
 import { FunctionRunInput } from "../functions/schema.ts";
 import { LENT_TO_FUNCTION, readMcpServers } from "../mcp/file.ts";
@@ -90,7 +91,7 @@ export async function checkTask(
   if (routineAction(task) === undefined && asksFirst(command, input)) {
     throw new CommandError("forbidden", `A routine can't run ${name}, which asks each time.`);
   }
-  await checkFunctionTask(context, commands, name, input);
+  await checkFunctionTask(context, name, input);
 }
 
 /** A routine of the workspace's has no sign-in of its own, and a function can't use a lent one. */
@@ -106,7 +107,7 @@ async function refuseLent({ person, repoDir }: Context, used: readonly string[])
 
 /**
  * Refuses a function the routine couldn't run. A draft can change at any time, so the routine keeps
- * to the code its owner saw. An outside AI app can't run a function that reads MCP servers, so it
+ * to the code its owner saw. An outside AI app can't run a function that uses MCP servers, so it
  * can't have a routine do it either (concept/mcp-servers.md#in-a-function).
  */
 async function checkFunctionRun(context: Context, input: FunctionRunInput): Promise<void> {
@@ -115,7 +116,7 @@ async function checkFunctionRun(context: Context, input: FunctionRunInput): Prom
   if (context.surface.name === "mcp" && bundle.servers.length > 0) {
     throw new CommandError(
       "forbidden",
-      `${name} reads through an MCP server, so set this routine up in Dipper's chat.`,
+      `${name} uses an MCP server, so set this routine up in Dipper's chat.`,
     );
   }
   await refuseLent(context, bundle.servers);
@@ -128,10 +129,9 @@ async function checkFunctionRun(context: Context, input: FunctionRunInput): Prom
   checkCode(name, code, bundle.sources);
 }
 
-/** Refuses a function that isn't there, and one whose changes aren't what its owner was shown. */
+/** Refuses a function that isn't there, and one with other code than its owner allows. */
 async function checkFunctionTask(
   context: Context,
-  commands: Commands,
   name: string,
   input: Record<string, unknown>,
 ): Promise<void> {
@@ -139,12 +139,8 @@ async function checkFunctionTask(
     await checkFunctionRun(context, input);
   }
   if (name === APPLY && Value.Check(ApplyInput, input)) {
-    if (input.seen !== undefined) {
-      throw new CommandError(
-        "invalid_input",
-        "Leave out seen: each run of the routine has its own list. Its code and limit are what you allow.",
-      );
-    }
-    await proposedNow(commands, context, input);
+    const bundle = await bundleOf(context, await findFunction(context, input.name));
+    checkCode(input.name, input.code, bundle.sources);
+    await checkApply(context, input.name, bundle);
   }
 }

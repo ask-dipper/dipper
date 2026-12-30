@@ -13,6 +13,7 @@ import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { HomeDeskStore } from "./home/desk-store.ts";
 import type { HomeMirror } from "./home/mirror/store.ts";
 import type { PulseStore } from "./home/pulse-store.ts";
+import type { FunctionApprovalStore } from "./connections/approvals.ts";
 import type { McpChoiceStore } from "./mcp/choices.ts";
 import type { Keychain } from "./keychain/store.ts";
 import type { RoutineStore } from "./routines/store.ts";
@@ -58,7 +59,8 @@ export interface CommandStores {
   readonly fluency: FluencyStore;
   /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */
   readonly mcpChoices: McpChoiceStore;
-  /** What functions changed in other tools (concept/connections.md#the-record). */
+  /** Which functions each person lets change other tools unasked (concept/connections.md#making-changes). */
+  readonly functionApprovals: FunctionApprovalStore;
   /** Custom app per-user preferences and shared operational tables (concept/custom-apps.md). */
   readonly customState?: CustomAppStateStore | undefined;
 }

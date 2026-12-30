@@ -155,15 +155,24 @@ export function scriptBlock(calls: readonly ScriptCall[]): string | undefined {
 }
 
 /**
- * What a code run's result says the chat does after it. A script can't write this: what it prints
+ * What a code run's result says the chat does after it. One whose listed changes ran unasked has a
+ * second block, for those. A script can't write this: what it prints
  * and answers stays inside its result's own block.
  */
 export function scriptSteps(blocks: readonly string[]): ScriptSteps | undefined {
-  for (const block of blocks) {
+  const found = blocks.flatMap((block) => {
     const value = block.startsWith('{"chat":') ? parsedJson(block) : undefined;
-    if (Value.Check(Block, value)) {
-      return value.chat;
-    }
+    return Value.Check(Block, value) ? [value.chat] : [];
+  });
+  const [only, ...more] = found;
+  if (only === undefined || more.length === 0) {
+    return only;
   }
-  return undefined;
+  const opened = found.findLast((each) => each.opened !== undefined)?.opened;
+  return {
+    changed: [...new Set(found.flatMap(({ changed }) => changed))],
+    edited: [...new Set(found.flatMap(({ edited = [] }) => edited))],
+    ...(opened === undefined ? {} : { opened }),
+    customPreviews: found.flatMap(({ customPreviews = [] }) => customPreviews),
+  };
 }

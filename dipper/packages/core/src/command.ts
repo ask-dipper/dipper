@@ -20,9 +20,10 @@ import type { AiKeys } from "./ai/keys.ts";
 import type { AiNetwork, SourceSetup } from "./config.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
 import type { HeldAnswers } from "./apps/held-answers.ts";
-import type { ApiRequest } from "./connections/schema.ts";
+import type { OnChange } from "./connections/wanted.ts";
 import type { Connections } from "./connections/service.ts";
 import type { Conversations } from "./chat/conversations.ts";
+import type { FunctionRun } from "./functions/schema.ts";
 import type { FetchedReleases } from "./github/releases.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { TSchema } from "typebox";
@@ -66,6 +67,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly activityTarget?: ((target: ActivityTarget) => void) | undefined;
   /** An owner recognized a previously admitted request after checking the caller. */
   readonly activityRetry?: ((original: ActivityOrigin) => void) | undefined;
+  /** Says that work of its own does this and is recorded instead (commands/run-apart.ts). */
+  readonly activityMoved?: (() => void) | undefined;
   /** Deferred commands reserve once the owner checks the subject or identifies the effect. */
   readonly beforeEffect?: ((metadata?: AuditMetadata) => Promise<void>) | undefined;
   /** The audit log's name for this call, which the registry reserves before the effect. */
@@ -215,10 +218,22 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    */
   readonly connections?: Connections | undefined;
   /**
-   * Takes a change a function asked an outside API for, to make once the function has ended. Only a
-   * function's run sets it (connections/propose.ts).
+   * Takes a change a function asked another tool for: function.apply makes it and gives the
+   * answer, and function.run only keeps it. Only a function's run sets it (connections/make.ts).
    */
-  readonly holdChange?: (request: ApiRequest) => void;
+  readonly onChange?: OnChange;
+  /**
+   * Set in a function's own run, which nobody waits for, so it has a place and more room than a
+   * script (functions/background.ts).
+   */
+  readonly functionRun?: FunctionRun | undefined;
+  /** Set where the person's own function.run of the last minutes will do (commands/run-apart.ts). */
+  readonly recentRun?: boolean | undefined;
+  /**
+   * Set when the person answered the chat's question about a function.apply with a yes that lasts
+   * until the function's code changes. Only the chat sets it, from their answer.
+   */
+  readonly lastingYes?: boolean | undefined;
   /**
    * For an mcp.call the person allowed in the chat, where their question said it goes and as whom
    * (whereOf in mcp/file.ts). Only the chat sets it, from their answer, and mcp.call checks it.

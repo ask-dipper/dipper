@@ -323,7 +323,7 @@ export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory, RunLog } from "./loads/run-reader.ts";
-export { WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
+export { isWork, WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
 export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
@@ -358,7 +358,7 @@ export {
   type MentionKind,
 } from "./chat/mentions.ts";
 
-export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
+export { AI_NOTE, FunctionResult, LATER_STEPS } from "./functions/schema.ts";
 export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./ai/thinking.ts";
 export { BarSelection } from "./chat/bar-selection.ts";

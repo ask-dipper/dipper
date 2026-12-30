@@ -113,11 +113,12 @@ function submissionEvents(event: PiEvent): AgentEvent[] {
 
 /** Dipper's line once a run it followed ended, or when a scheduled routine ran. */
 function followedEvents(event: PiEvent): AgentEvent[] {
-  const text =
-    event.type === "message_end"
-      ? (followedOf(event.entry) ?? routineInfoOf(event.entry)?.line)
-      : undefined;
-  return text === undefined ? [] : [{ type: "dipper", text }];
+  if (event.type !== "message_end") {
+    return [];
+  }
+  const line = routineInfoOf(event.entry)?.line;
+  const shown = followedOf(event.entry) ?? (line === undefined ? undefined : { text: line });
+  return shown === undefined ? [] : [{ type: "dipper", ...shown }];
 }
 
 /** The events one Pi event becomes, except a run's end, which needs reads. */
@@ -166,8 +167,7 @@ function modelFailure(
 
 /** The run's end: the conversation's use so far, and whether the turn limit stopped it. */
 async function runEnd(conversation: Conversation): Promise<AgentEvent> {
-  const { messages } = await conversation.context(context);
-  const cut = stoppedAtLimit(messages);
+  const cut = await stoppedAtLimit(conversation);
   return cut ? { type: "run_end", stopped: "turn_limit" } : { type: "run_end" };
 }
 

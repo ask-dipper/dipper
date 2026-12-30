@@ -187,8 +187,12 @@ export async function recorded<T extends Result>(
   const attemptId = randomUUID();
   const started = now();
   let target: ActivityTarget = {};
+  let log: typeof usage | undefined = usage;
   const current: Context = {
     ...context,
+    activityMoved: () => {
+      log = undefined;
+    },
     activity: { ...origin, parentId: attemptId },
     activityRetry: ({ rootId, trigger, initiator }) => {
       origin = { ...origin, rootId, trigger, initiator };
@@ -199,7 +203,7 @@ export async function recorded<T extends Result>(
   };
   const record = (ok: boolean, reason?: ErrorCode | "unexpected"): void => {
     try {
-      usage.record({
+      log?.record({
         at: started.toISOString(),
         command,
         person: person.email.toLowerCase(),

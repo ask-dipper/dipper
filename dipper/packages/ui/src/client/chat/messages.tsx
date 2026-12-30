@@ -375,21 +375,30 @@ export function ProgressLine({ text }: { readonly text: string }): ReactNode {
 export function DipperLine({
   text,
   inbox,
+  analysis,
 }: {
   readonly text: string;
+  readonly analysis?: FunctionResult | undefined;
   readonly inbox?: string | undefined;
 }): ReactNode {
   return (
     <div className="flex min-w-0 items-start gap-2.5 text-label text-fg-2">
       <Bird size={24} title="Dipper" />
-      <p className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">
-        {text}
-        {inbox !== undefined ? (
-          <Link className="ml-2 text-brand-strong hover:underline" href={`/inbox/${inbox}`}>
-            View in Inbox
-          </Link>
-        ) : null}
-      </p>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="wrap-anywhere whitespace-pre-wrap">
+          {text}
+          {inbox !== undefined ? (
+            <Link className="ml-2 text-brand-strong hover:underline" href={`/inbox/${inbox}`}>
+              View in Inbox
+            </Link>
+          ) : null}
+        </p>
+        {analysis === undefined ? null : (
+          <Suspense fallback={null}>
+            <FunctionCard result={analysis} />
+          </Suspense>
+        )}
+      </div>
     </div>
   );
 }

@@ -4,13 +4,21 @@
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import type { Transcript } from "../content/transcript.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
-import { newestInstruction, type Turn } from "../conversations/turn-instruction.ts";
+import {
+  newestInstruction,
+  type Instruction,
+  type Turn,
+} from "../conversations/turn-instruction.ts";
 import { messageText } from "../content/blocks.ts";
 
-/** Something the person typed, and the agent's last words before it, "" when it had none. */
+/**
+ * Something the person typed or picked, and the agent's last words before it, "" when it had none.
+ * For answers they picked, those words end with the questions, and never hold an option they left.
+ */
 interface Exchanged {
   readonly person: string;
   readonly agentBefore: string;
+  readonly picked?: true;
 }
 
 /** The person's instruction for the turn, with the typed messages directly before it, oldest first. */
@@ -36,15 +44,22 @@ function shownIn(entry: EntryRecord): string | undefined {
   return text === "" ? undefined : text;
 }
 
+/** The person's words, with the agent's before them and any questions they answer. */
+function exchanged({ text, asked }: Instruction, shown: string): Exchanged {
+  return asked === undefined
+    ? { person: text, agentBefore: shown }
+    : { person: text, agentBefore: shown === "" ? asked : `${shown}\n\n${asked}`, picked: true };
+}
+
 /** Consecutive messages point at the same agent words. Pair them as we reach those words. */
 async function* exchanges({ instruction, byDipper, earlier }: Turn): AsyncGenerator<Exchanged> {
-  const waiting = [instruction.text];
+  const waiting = [instruction];
   let remaining = byDipper ? 1 : MOST_MESSAGES;
-  for await (const { entry, text } of earlier) {
+  for await (const { entry, instruction: older } of earlier) {
     const agentBefore = waiting.length === 0 ? undefined : shownIn(entry);
     if (agentBefore !== undefined) {
-      for (const person of waiting) {
-        yield { person, agentBefore };
+      for (const each of waiting) {
+        yield exchanged(each, agentBefore);
       }
       remaining -= waiting.length;
       if (remaining === 0) {
@@ -52,18 +67,18 @@ async function* exchanges({ instruction, byDipper, earlier }: Turn): AsyncGenera
       }
       waiting.length = 0;
     }
-    if (text !== undefined && waiting.length < remaining) {
-      waiting.push(text);
+    if (older !== undefined && waiting.length < remaining) {
+      waiting.push(older);
     }
   }
-  for (const person of waiting) {
-    yield { person, agentBefore: "" };
+  for (const each of waiting) {
+    yield exchanged(each, "");
   }
 }
 
 /**
  * What Auto reads (concept/commands.md): the person's instruction for the newest
- * turn, with the typed messages directly before it and the agent's words before each. A message is
+ * turn, with the messages and picked answers directly before it and the agent's words before each. A message is
  * read whole or not at all: the earlier ones end at the first that is too long, or that would take
  * them all past the most characters together. Where the person typed twice with nothing from the
  * agent between, both carry its words, since each may point at them. A turn Dipper started has its

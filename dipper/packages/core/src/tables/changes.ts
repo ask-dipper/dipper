@@ -772,4 +772,17 @@ export const CHANGES: readonly (readonly Step[])[] = [
     "CREATE INDEX brand_context_time ON brand_context (at)",
     "CREATE INDEX personal_preference_time ON personal_preference_revision (workspace, person, at)",
   ],
+  // Which functions each person lets change other tools without asking, until their code changes
+  // (connections/approvals.ts).
+  [
+    `CREATE TABLE IF NOT EXISTS function_approval (
+      person text NOT NULL,
+      function text NOT NULL,
+      code text NOT NULL,
+      change_limit integer NOT NULL,
+      data_hours integer NOT NULL,
+      at timestamptz NOT NULL,
+      PRIMARY KEY (person, function)
+    )`,
+  ],
 ];

@@ -33,7 +33,8 @@ function shortened(table: Table): Table {
   return { ...table, rows: table.rows.filter((row) => kept.has(row)), truncated: true };
 }
 
-const card = (result: FunctionResult): FunctionResult => ({
+/** A function's result as its card keeps it. */
+export const card = (result: FunctionResult): FunctionResult => ({
   ...result,
   tables: Object.fromEntries(
     Object.entries(result.tables).map(([name, table]) => [name, shortened(table)]),

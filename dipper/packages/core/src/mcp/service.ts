@@ -46,7 +46,7 @@ const ICON_FOR_MS = 24 * 60 * 60_000;
 const NO_ICON_FOR_MS = 60 * 60_000;
 const ATTEMPT_FOR_MS = 10 * 60_000;
 
-interface McpCall {
+export interface McpCall {
   readonly tool: string;
   readonly arguments: Readonly<Record<string, unknown>>;
 }

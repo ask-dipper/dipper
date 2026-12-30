@@ -2,7 +2,7 @@
 import Type, { type Static } from "typebox";
 
 /**
- * One change a function made through a connection. `unknown` is one the tool never answered, so it
+ * One change a function made through a connection or an MCP server. `unknown` is one the tool never answered, so it
  * may or may not have happened. It is what every change is until its answer is kept.
  */
 export const OutsideChange = Type.Object({
@@ -10,7 +10,7 @@ export const OutsideChange = Type.Object({
   at: Type.String(),
   person: Type.String({ description: "Whom it was made as." }),
   function: Type.String(),
-  connection: Type.String(),
+  connection: Type.String({ description: "The connection's ID, or the MCP server's." }),
   request: Type.Union([Type.String(), Type.Null()], {
     description:
       "What was sent, shortened, with contact details left out. Null after a year, when only the fact is kept.",

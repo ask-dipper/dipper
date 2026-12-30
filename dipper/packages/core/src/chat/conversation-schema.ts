@@ -258,6 +258,7 @@ export const HistoryItem = Type.Union([
     inbox: Type.Optional(Type.String()),
     message: Type.Optional(Type.String()),
     text: Type.String(),
+    analysis: Type.Optional(FunctionResult),
     at: Type.Optional(Type.String()),
     quiet: Type.Optional(Type.Boolean()),
   }),

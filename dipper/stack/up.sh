@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # `pnpm stack`: starts the local stack (compose.yaml) for the client stack/client.sh chose. For
-# Acme it first loads the lake in ~/.dipper/acme and makes Acme's repo there. Another client's
+# Acme it first loads the lake in its data folder and makes Acme's repo there. Another client's
 # folder is used in place: nothing here copies, resets, or writes to it.
 # `pnpm demo` starts it with --no-sandbox, then builds that image with --sandbox-only while the
 # demo already runs.

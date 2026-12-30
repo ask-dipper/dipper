@@ -4,6 +4,7 @@ import {
   feedbackFooter,
   guidanceFor,
   runCommand,
+  runsAllowed,
   skillsFor,
   templateSkill,
   type Asked,
@@ -32,6 +33,7 @@ export function hostedBackend(
       const owner = await contextOf(email);
       return {
         ...owner,
+        runsAllowed: async (input) => runsAllowed(owner, input),
         mcpCallFirst: async (input) => mcpCallFirst(owner, input),
         addressRequest: async (input) => addressed(owner, input),
         run: async (name, input, call, answered) =>
@@ -41,7 +43,7 @@ export function hostedBackend(
         ...(owner.quickWriter === undefined
           ? {}
           : { explain: async (asked: Asked) => explainChange({ run: runCommand }, owner, asked) }),
-        preview: async (name, input, detail) => {
+        preview: async (name, input, detail, signal) => {
           if (
             name === "feedback.file" &&
             conversation !== undefined &&
@@ -57,7 +59,8 @@ export function hostedBackend(
                 .join("\n\n"),
             };
           }
-          return writePreview(owner, name, input, detail);
+          const as = signal === undefined ? owner : { ...owner, signal };
+          return writePreview(as, name, input, detail);
         },
       };
     },

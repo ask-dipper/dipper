@@ -55,6 +55,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | A person's own settings for MCP servers' tools | Until the server is removed | Deleted |
 | What an MCP server's tools were sent and answered | With its conversation | As the conversation. The service keeps its own copy |
 | What functions sent to [other tools](connections.md#the-record) and what the tools answered, without contact details | 365 days | Cleared by the retention pass. That the change was made, by whom and how it ended stays in the action log |
+| A [saved function's run](functions.md#where-it-runs), with its input and result | 7 days | Deleted by the retention pass |
 | Finished [work](work.md), with its input and result | 365 days | Deleted by the retention pass |
 | Work in the [action log](measurement.md#the-action-log): what was asked, who said yes, and how it ended | The contract term | A line is never changed. Its words are cleared when a person deletes what the work came from |
 | [Usage events](measurement.md#usage-events) with names, request, attempt and work links, and any personal patterns derived from them | 90 days | The nightly job deletes the named rows and links. Daily counts without names or correlation IDs stay for the contract term |

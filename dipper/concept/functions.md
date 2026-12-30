@@ -23,10 +23,22 @@ One Python file. Its docstring says what it answers, the first line as a summary
 - `function.run` takes a function's name, a query for each table, and its other arguments. Dipper runs the queries as the person, so their role, groups, and masking apply as for any query ([access](access.md)), and an answer can't hold a row they couldn't read.
 - Dipper checks the names of the arguments before it runs a query. Python checks their values.
 - A table has up to 200,000 rows. A query with more is refused, not sampled, unless it sets its own limit, which the result says.
-- The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person, and one that names a [connection](connections.md) with `dipper.http` may use that outside API. One that names an [MCP server](mcp-servers.md#in-a-function) with `dipper.mcp` may call the tools there that only read. Any other can call nothing. None changes anything as it runs: what one asks another tool to change waits until it has ended, and only `function.apply` then [makes the changes](connections.md#making-changes).
-- An equal run gives the earlier result, and starts no container. Equal means the same function and all it uses, the same rows, the same arguments, and the same UTC day. Each person's own queries always run first, so nobody gets a result from rows they can't see. The newest 64 results are kept in memory, at most 16 MB, and failures aren't. A function that reads for itself always runs.
+- The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person, and one that names a [connection](connections.md) with `dipper.http` may use that outside API. One that names an [MCP server](mcp-servers.md#in-a-function) with `dipper.mcp` may call the tools there that are set to Always allow, and one function can use both. Any other can call nothing. `function.run` changes nothing: it lists what the function would change in another tool, and only `function.apply` [makes the changes](connections.md#making-changes).
+- An equal run gives the earlier result, and starts no container. Equal means the same function and all it uses, in a routine or outside one, the same rows, the same arguments, and the same UTC day. Each person's own queries always run first, so nobody gets a result from rows they can't see. The newest 64 results are kept in memory, at most 16 MB, and failures aren't. A function that reads for itself always runs.
 - A script in the sandbox calls functions the same way, on DataFrames it already has.
 - `function.list` has every function with how to call it. `function.get` shows one's source, what it uses, and what uses it.
+
+## Where it runs
+
+Each run of a saved function is [work](work.md) of the person's own, whoever starts it: a chat, the CLI, Claude or ChatGPT, or a [routine](routines.md#a-routine-without-ai) on its schedule. All have the same limits and the same line.
+
+- **Limits.** 10 minutes, 1,000 calls and 100 MB of results, whether it reads or makes changes, with the [sandbox](sandbox.md#security)'s 2 GB of memory and 2 CPUs. 100 MB of ordinary JSON takes up to 1 GB in Python, and a run that needs more memory than it has stops and says so.
+- **A quick one answers at once.** Whoever starts a function waits up to 20 seconds for it, and Stop in the chat ends it. After that it goes on by itself and they get its run instead, which `run.get` and `run.wait` read and `run.cancel` stops. Dipper's chat [follows it](chat.md#a-followed-run): the agent ends its turn, the person can go on writing, and the result comes when the run ends. From then on Stop ends only what the agent is doing, not the run. The CLI waits with `--wait`.
+- **A slow one makes room.** A function starts in one of the places [scripts](sandbox.md#security) have, and keeps it for a minute. Then it goes on in a long place: one on the server, or two with at least 8 processors and 16 GB of memory. So a quick function never waits for a 10-minute one.
+- **When no long place is free** after that minute, the function stops, waits for one, and starts again from the beginning there. This happens at most once in a run, and only while it has asked for no change in another tool. Nothing it asks for once it is told to stop is sent. One that has asked for a change keeps the place it has and goes on.
+- **When the server stops,** a function under way stops too. One that has asked for no change starts again once the server is back. One that has says what it changed, and never runs again by itself. While someone still waits for the answer, it ends for good, since nobody would hear of it.
+- **Who sees it.** Only the person it ran as sees its name, inputs and result, for 7 days. An admin sees that there is work, and can stop it.
+- **What waits for its answer runs at once,** with the limits of a [script](sandbox.md#security): a function that a script calls, one that another function calls, and the calculation of an app's page.
 
 ## Time series
 
@@ -34,7 +46,7 @@ The one check every table gets. Unfinished periods are left out, by the client's
 
 ## Result
 
-Every run returns the same shape: a summary in plain words when the function gives one, warnings, values, and tables of up to 10,000 rows each. It is always labeled Custom calculation. The chat keeps each result's card under "View activity": the label, the summary, and the warnings, with the values and tables under "How this was worked out."
+Every run returns the same shape: a summary in plain words when the function gives one, warnings, values, and tables of up to 10,000 rows each. It is always labeled Custom calculation. The chat keeps each result's card under "View activity", or under Dipper's line when the run ended later: the label, the summary, and the warnings, with the values and tables under "How this was worked out."
 
 ## AI columns
 

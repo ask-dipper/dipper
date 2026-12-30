@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 
+import pytest
 from dipper_data_core.sandbox.bridge import run
 from dipper_data_core.sandbox.function_run import MOST_ROWS, Given, Returned, execute
 from dipper_data_core.sandbox.pipe import Call, End
@@ -281,22 +282,58 @@ def run():
     return {"told": told}
 """
 
+ORDER = """
+import dipper
 
-def test_a_change_waits_and_has_no_answer(tmp_path: Path) -> None:
-    start = {
-        "code": CODE,
-        "functions": {"workspace.pause": PAUSE},
-        "given": {"name": "workspace.pause"},
-    }
-    held = json.dumps({"envelope": {"ok": True, "result": {"held": True}}})
-    reader, writer = io.StringIO("\n".join([json.dumps(start), *[held] * 4]) + "\n"), io.StringIO()
+def run(skus: list[str]):
+    shop = dipper.http("shop")
+    try:
+        order = shop.post("/orders", json={"customer": 7})
+        if not order.ok:
+            return {"summary": "Refused: " + order.text}
+        order_id = order.json()["order"]["id"]
+        lines = [shop.post(f"/orders/{order_id}/lines", json={"sku": sku}) for sku in skus]
+    except Exception:
+        return {"summary": "Failed"}
+    return {"summary": f"{sum(line.status == 201 for line in lines)} lines on {order_id}"}
+"""
+
+CHECKED = """
+import dipper
+
+def run():
+    ads = dipper.http("ads")
+    try:
+        for ad in (1, 2):
+            ads.patch(f"/ads/{ad}", json={"live": False}).check()
+    except RuntimeError as error:
+        return {"summary": str(error)}
+    return {"summary": ads.patch("/ads/3").check().text}
+"""
+
+HELD = json.dumps({"envelope": {"ok": True, "result": {"held": True}}})
+
+
+def _ran(
+    tmp_path: Path, source: str, replies: list[str], **params: JsonValue
+) -> tuple[Returned, list[dict[str, JsonValue]]]:
+    """Run the source with these replies, and give what it returned and each request it made."""
+    name = "workspace.change"
+    start = {"code": CODE, "functions": {name: source}, "given": {"name": name, "params": params}}
+    reader, writer = io.StringIO("\n".join([json.dumps(start), *replies]) + "\n"), io.StringIO()
     run(reader, writer, tmp_path)
     *asked, end = writer.getvalue().splitlines()
     done = End.model_validate_json(end).done
     assert done.error is None
     assert done.answer is not None
-    assert Returned.model_validate_json(done.answer).values == {"told": [None] * 4}
     sent = [Call.model_validate_json(line).input for line in asked]
+    return Returned.model_validate_json(done.answer), sent
+
+
+def test_a_dry_run_goes_on_while_nothing_reads_a_reply(tmp_path: Path) -> None:
+    returned, sent = _ran(tmp_path, PAUSE, [HELD] * 4)
+    assert returned.values == {"told": ["Not sent"] * 4}
+    assert returned.waits is False
     assert [(each["method"], each["path"]) for each in sent] == [
         ("PATCH", "/ads/1"),
         ("POST", "/notes"),
@@ -304,3 +341,88 @@ def test_a_change_waits_and_has_no_answer(tmp_path: Path) -> None:
         ("DELETE", "/ads/3"),
     ]
     assert sent[0]["json"] == {"status": "PAUSED"}
+
+
+def test_check_stops_at_a_refusal_and_lets_a_dry_run_go_on(tmp_path: Path) -> None:
+    returned, sent = _ran(tmp_path, CHECKED, [HELD] * 3)
+    assert returned == Returned(waits=True)
+    assert [each["path"] for each in sent] == ["/ads/1", "/ads/2", "/ads/3"]
+    fine = _answer("Done", 200)
+    returned, _ = _ran(tmp_path, CHECKED, [fine] * 3)
+    assert returned.summary == "Done"
+    returned, sent = _ran(tmp_path, CHECKED, [fine, _answer("No such ad", 404)])
+    assert returned.summary == "The tool refused this with status 404: No such ad"
+    assert [each["path"] for each in sent] == ["/ads/1", "/ads/2"]
+
+
+def test_a_dry_run_ends_without_an_error_where_a_reply_is_read(tmp_path: Path) -> None:
+    returned, sent = _ran(tmp_path, ORDER, [HELD], skus=["mug"])
+    assert returned == Returned(waits=True)
+    assert [each["path"] for each in sent] == ["/orders"]
+
+
+def test_a_change_uses_the_reply_to_an_earlier_one(tmp_path: Path) -> None:
+    made = _answer('{"order": {"id": 9007199254740993}}', 201)
+    replies = [made, _answer("{}", 201), _answer("{}", 201)]
+    returned, sent = _ran(tmp_path, ORDER, replies, skus=["mug", "cap"])
+    assert returned.summary == "2 lines on 9007199254740993"
+    line = "/orders/9007199254740993/lines"
+    assert [each["path"] for each in sent] == ["/orders", line, line]
+
+
+def test_a_function_goes_another_way_when_a_change_is_refused(tmp_path: Path) -> None:
+    refused = _answer("no such customer", 422)
+    returned, sent = _ran(tmp_path, ORDER, [refused], skus=["mug"])
+    assert returned.summary == "Refused: no such customer"
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize("sent", ["json={'to': [{'id': ID}]}", "params={'id': ID}"])
+def test_a_number_dipper_would_round_is_refused(tmp_path: Path, sent: str) -> None:
+    source = f"""
+import dipper
+
+ID = 2**53 + 1
+
+def run():
+    try:
+        dipper.http("shop").post("/lines", {sent})
+    except ValueError as error:
+        return {{"summary": str(error)}}
+"""
+    returned, asked = _ran(tmp_path, source, [])
+    assert returned.summary == (
+        "9007199254740993 is too long a number to send exactly. Send it as text: str(...)."
+    )
+    assert asked == []
+
+
+HANDOFF = '''"""Answers a ticket with the order it needs."""
+import dipper
+
+def run():
+    desk = dipper.mcp("helpdesk")
+    order = dipper.http("shop").post("/orders", json={"why": desk.call("find").text})
+    said = desk.call("reply", {"text": order.text})
+    desk.call("close", {"said": said.text})
+'''
+
+
+def test_a_change_with_a_tool_answers_like_one_through_a_connection(tmp_path: Path) -> None:
+    def said(text: str) -> str:
+        return json.dumps({"envelope": {"ok": True, "result": {"text": text, "data": None}}})
+
+    returned, sent = _ran(tmp_path, HANDOFF, [said("Late"), HELD])
+    assert returned == Returned(waits=True)
+    assert len(sent) == 2
+    replies = [said("Late"), _answer("Order 7", 201), said("Sent"), said("Closed")]
+    returned, sent = _ran(tmp_path, HANDOFF, replies)
+    assert not returned.waits
+    assert [each.get("arguments") for each in sent] == [
+        {},
+        None,
+        {"text": "Order 7"},
+        {"said": "Sent"},
+    ]
+    returned, _ = _ran(tmp_path, HANDOFF, [said("Late"), _answer("Order 7", 201), HELD])
+    assert returned == Returned(waits=True)
