@@ -7,6 +7,7 @@ import { LinePath } from "@visx/shape";
 import { motion, type Transition } from "motion/react";
 import { type ReactNode, useId } from "react";
 import { chartCssVars, useTooltipData, useChartStable, useYScale } from "./chart-context.tsx";
+import { standsAlone } from "./lone-points.ts";
 import { useSeriesFade } from "./series-fade.tsx";
 import type { CategoryX } from "./x-model.ts";
 
@@ -55,13 +56,8 @@ function BandLineDots({
   readonly hovered: number | undefined;
   readonly stroke: string;
 }): ReactNode {
-  const alone = (index: number): boolean => {
-    const before = data[index - 1];
-    const after = data[index + 1];
-    return !(before !== undefined && defined(before)) && !(after !== undefined && defined(after));
-  };
   return data.map((d, index) =>
-    defined(d) && (dots || index === hovered || alone(index)) ? (
+    defined(d) && (dots || index === hovered || standsAlone(data, index, defined)) ? (
       <circle
         cx={x(d)}
         cy={y(d)}
