@@ -1,7 +1,7 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
 // or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms,
 // mcp.yaml, skills, functions, shared components, and the Cube model's dates.
-import { accessNames, DIPPER_GROUP } from "./access/access.ts";
+import { accessNames, DIPPER_GROUP, type Person } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { storedAccessIds } from "./access/subjects.ts";
 import { storedAppIds } from "./apps/subjects.ts";
@@ -30,7 +30,13 @@ import { EVENTS_FILE, hasOldEventsFile } from "./events/file.ts";
 import { validateComponents } from "./apps/components/shared.ts";
 import { validateFunctions } from "./functions/validate.ts";
 import { validateSkills } from "./skills/repo.ts";
-import { checkTerms, clashesWithCubeModel, termFile } from "./terms/file.ts";
+import {
+  checkTerms,
+  clashesWithCubeModel,
+  reportsFor,
+  termFile,
+  type TermsFolder,
+} from "./terms/file.ts";
 import { validateTheme } from "./theme/load.ts";
 
 /**
@@ -38,7 +44,7 @@ import { validateTheme } from "./theme/load.ts";
  * checks, from the config for `dipper validate` or from a request's context for workspace.validate.
  */
 export async function validateRepo(
-  config: Pick<Context, "repoDir" | "cube" | "events">,
+  config: Pick<Context, "repoDir" | "cube" | "events"> & Partial<Pick<Context, "person">>,
 ): Promise<FileReport[]> {
   const [access, client] = await Promise.all([
     readAccessFile(config.repoDir),
@@ -55,7 +61,7 @@ export async function validateRepo(
     validateApps(repo),
     validateHubs(repo),
     validateTheme(config.repoDir, client.theme),
-    validateTerms(repo),
+    validateTerms(repo, config.person),
     oldEventsReport(config.repoDir),
     validateMcp(config.repoDir),
     oldBrandContextReport(config.repoDir),
@@ -128,7 +134,7 @@ async function validateMcp(repoDir: string): Promise<FileReport[]> {
     : [{ file: MCP_FILE, problems: "problems" in checked ? checked.problems : [] }];
 }
 
-/** Says that an older Dipper's context.md changes nothing, so nobody edits it in vain. */
+/** Says that an older Dipper's context.md changes nothing, so nobody edits it in vain or loses it. */
 async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
   return (await oldBrandContextFile(repoDir)) === undefined
     ? []
@@ -137,7 +143,7 @@ async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
           file: "context.md",
           problems: [],
           warnings: [
-            "Dipper keeps the brand context in its database now and copied this file there once. Change it with brand.publish, and delete this file.",
+            "Dipper no longer reads this file. Updating the database copies it once into a published note. Check that the note is there and says what you need before you delete this file.",
           ],
         },
       ];
@@ -145,10 +151,19 @@ async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
 
 /**
  * Checks each term, then warns about each of its names a metric or dimension also has. Every group
- * in access.yaml together sees every member in the model.
+ * in access.yaml together sees every member in the model. For a person, it names only the terms
+ * they may read. `dipper validate` has none: whoever runs it holds the files.
  */
-async function validateTerms({ repoDir, cube, groups }: Repo): Promise<FileReport[]> {
-  const { terms, reports } = await checkTerms(repoDir);
+async function validateTerms(repo: Repo, person?: Person): Promise<FileReport[]> {
+  const folder = await checkTerms(repo.repoDir);
+  const reports = await withClashes(repo, folder);
+  return person === undefined ? reports : reportsFor(reports, folder.terms, person);
+}
+
+async function withClashes(
+  { cube, groups }: Repo,
+  { terms, reports }: TermsFolder,
+): Promise<FileReport[]> {
   if (terms.length === 0 || reports.some(({ problems }) => problems.length > 0)) {
     return [...reports];
   }

@@ -155,8 +155,10 @@ export class Documents {
           return this.#passage(attributes.get("id"), attributes.get("revision"), block[0]);
         });
       }
+      // term.publish names the exact file bytes; context results also name the Git commit.
+      const revision = each["termRevision"] ?? each["revision"];
       return WORDS.some((field) => field in each)
-        ? this.#passage(each["id"], each["revision"], JSON.stringify(each))
+        ? this.#passage(each["id"], revision, JSON.stringify(each))
         : [];
     });
   }

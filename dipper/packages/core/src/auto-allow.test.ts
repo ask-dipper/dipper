@@ -152,6 +152,7 @@ describe("mayAutoAllow", () => {
     ["app.set", { app: "weekly-sales", owner: "sam@acme.com" }],
     ["app.set", { app: "weekly-sales", locked: true }],
     ["event.publish", { id: "spring-sale", access: { groups: ["finance"] } }],
+    ["term.publish", { id: "stockist", title: "Stockist", description: "A store." }],
     ["skill.publish", { skill: "pricing", text: "" }],
     ["access.edit", ops("person.add", "group.add_people", "scope.give")],
     ["app.workbook.edit", ops("setCells", "deleteSheet", "deleteLines")],
@@ -181,6 +182,13 @@ describe("mayAutoAllow", () => {
 
   it.each([
     ["app.publish", { app: "margin-lab", acknowledge: ["tests/a.json"] }],
+    ...["term.publish", "event.publish"].flatMap((name): [string, object][] => [
+      [name, { id: "spring", audience: { groups: ["finance"] } }],
+      [name, { id: "spring", audience: null }],
+      [name, { id: "spring", activation: "always" }],
+      [name, { id: "spring", activation: "on_demand" }],
+      [name, { id: "spring", alwaysFor: { admins: true } }],
+    ]),
     ["access.edit", ops("person.add", "person.remove")],
     ["access.edit", ops("group.remove")],
     ["access.edit", ops("scope.remove")],
@@ -225,6 +233,16 @@ describe("batchRefusal", () => {
 });
 
 describe("changesWhoSees", () => {
+  it("never lets the decision model publish a note, whose input doesn't say who may read it", () => {
+    expect(mayAutoAllow(named("note.publish"), { id: "note", revision: "draft" })).toBe(false);
+  });
+
+  it("still lets a routine change a term's words alone", () => {
+    const words = { id: "stockist", title: "Stockist", description: "A store that resells." };
+    expect(changesWhoSees("term.publish", words)).toBe(false);
+    expect(grantTargetOf("term.publish", words)).toMatchObject({ target: "term:stockist" });
+  });
+
   it.each([
     ["draft.publish", { kind: "metric", name: "orders.aov", version: 1 }],
     ["draft.publish", { kind: "segment", name: "orders.big", version: 1 }],
@@ -236,7 +254,14 @@ describe("changesWhoSees", () => {
     ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],
     ["app.set", { app: "weekly-sales", visibility: "everyone" }],
     ["event.publish", { id: "spring-sale" }],
+    ["event.publish", { id: "spring-sale", audience: { groups: ["finance"] } }],
+    ["event.publish", { id: "spring-sale", activation: "always", alwaysFor: { admins: true } }],
+    ["note.publish", { id: "note", revision: "draft" }],
     ["skill.publish", { skill: "pricing", text: "" }],
+    ["term.publish", { id: "stockist", audience: { groups: ["finance"] } }],
+    ["term.publish", { id: "stockist", audience: null }],
+    ["term.publish", { id: "stockist", activation: "always" }],
+    ["term.publish", { id: "stockist", alwaysFor: { admins: true } }],
     ["access.edit", ops("group.add_people")],
   ])("keeps %s %j from a routine's grants and a shared question", (name, input) => {
     expect(changesWhoSees(name, input)).toBe(true);

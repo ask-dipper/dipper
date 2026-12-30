@@ -3,7 +3,6 @@
 // what the person can't open.
 import type { AppSummary, ContextItem, ContextKind, NoteView } from "@dipper/core/browser";
 import {
-  BookOpenIcon,
   CalendarIcon,
   CornerDownRightIcon,
   LightbulbIcon,
@@ -24,13 +23,12 @@ export const KINDS: Readonly<
   instruction: { plural: "Instructions", one: "Instruction", icon: CornerDownRightIcon },
   event: { plural: "Events", one: "Event", icon: CalendarIcon },
   term: { plural: "Words", one: "Word", icon: WholeWordIcon },
-  brand: { plural: "Brand context", one: "Brand context", icon: BookOpenIcon },
   // A preference is the person's own, so it is under About you and never in this list.
   preference: { plural: "Preferences", one: "Preference", icon: UserRoundIcon },
 };
 
 /** The kinds the company's list can hold. */
-export const COMPANY_KINDS = ["note", "instruction", "event", "term", "brand"] as const;
+export const COMPANY_KINDS = ["note", "instruction", "event", "term"] as const;
 
 /** When Dipper reads an entry: a few words for a row, and a sentence for the entry itself. */
 export const USES: Readonly<

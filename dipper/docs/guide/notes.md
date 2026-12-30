@@ -48,7 +48,7 @@ can still read what you already said in the chat.
 
 To change a published note, ask Dipper to revise it. The published text stays until
 you publish the new one, and the earlier versions stay in its history. Only the
-author can change a note’s words.
+author can change a note’s words, except that an admin can revise a note that Dipper always reads. The new version names the admin as its author.
 
 ## Correct a published note
 
@@ -176,10 +176,10 @@ ones they couldn’t open themselves. Work on drafts in a private chat or **What
 Dipper knows**. A shared chat or an external AI app can’t open your drafts.
 If you share an old chat, people still see what was already in it.
 
-## Notes, events and brand context
+## Notes and events
 
 - An [event](events.md) marks a date on your charts, such as a sale or an outage.
-- [Brand context](events.md) is the short summary Dipper reads in every chat.
+- An admin can [include a note about your company in every answer](what-dipper-knows.md#choose-what-dipper-always-reads).
 - A **note** explains one thing. Dipper reads it when it bears on your question.
 
 A [Home note](home.md) is separate. It’s text you place on your own Home, only for you.

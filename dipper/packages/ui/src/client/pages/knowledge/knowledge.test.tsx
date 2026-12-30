@@ -370,6 +370,17 @@ it("shows the person's drafts apart from what everyone reads", async () => {
   });
 });
 
+it("removes the term revision the editor saw, not a later change", async () => {
+  const removeTerm = vi.fn(async () => Promise.resolve(null));
+  show({ api: { removeTerm }, session: MAYA });
+  fireEvent.click(await row(/Sell-through/));
+  fireEvent.click(await screen.findByRole("button", { name: "Remove Sell-through" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));
+  await waitFor(() => {
+    expect(removeTerm).toHaveBeenCalledWith("sell-through", "a".repeat(64));
+  });
+});
+
 it("changes what chat keeps through the chat, and removes an event with its own ID", async () => {
   const removeEvent = vi.fn(async () => Promise.resolve(null));
   const askAbout = vi.fn();
@@ -462,7 +473,7 @@ it("shows an instruction's steps, and the short version Dipper may read instead"
 it("draws what people wrote in Markdown, under its title", async () => {
   show();
   fireEvent.click(await row(/^Who Acme is/));
-  const entry = await screen.findByRole("complementary", { name: "Brand context" });
+  const entry = await screen.findByRole("complementary", { name: "Note" });
   expect(within(entry).getByRole("heading", { name: "Who Acme is" })).toBeDefined();
   expect(within(entry).getAllByRole("listitem")).toHaveLength(3);
   expect(within(entry).queryByText(/[#*]/)).toBeNull();

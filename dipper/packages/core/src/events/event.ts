@@ -4,7 +4,7 @@ import { strict } from "../strict.ts";
 import Type, { type Static } from "typebox";
 import { Day } from "../dates/calendar.ts";
 import { SubjectId } from "../repo/subject.ts";
-import { DocumentFields } from "../schema/document.ts";
+import { DeliveryFields, DocumentFields } from "../schema/document.ts";
 
 export const EventType = Type.Enum(
   ["promotion", "launch", "price_change", "outage", "press", "other"],
@@ -37,6 +37,7 @@ export const EventDraft = Type.Object(
     id: EventId,
     type: EventType,
     ...DocumentFields,
+    ...DeliveryFields,
     dates: EventDates,
     scope: Type.Optional(
       Type.Record(Type.String(), Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }), {

@@ -89,6 +89,8 @@ Admins and developers change `access.yaml` from Dipper, in the chat and the CLI,
 
 ### Renaming and removing a group
 
+For both groups and scopes, change any [document audiences](business-context.md#who-reads-a-document) or automatic inclusion rules naming them first. Dipper refuses a rename or removal while a current note, event or term still uses the name in either field. A name on an earlier revision can't be assigned again, even to a different kind of holder. This prevents a new team from inheriting old text. Never reuse those names by hand in Git: a hand edit bypasses the check.
+
 A group's name is in more files than `access.yaml`, so renaming or removing one changes each file that names it, in one commit as the person, and its op goes in an `access.edit` of its own: `access.yaml` and its people, apps, `events.yaml`, skills, and the access policies of the Cube model's cubes and views. A change made this way never leaves a file that names a group `access.yaml` doesn't declare. Built-in groups can't be renamed or removed.
 
 - **`group.rename`** swaps each name in place, so every other character of each file stays, comments included. The new name must be free.

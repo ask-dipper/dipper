@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { publishChecked } from "../model/publish.ts";
 import type { DraftRef } from "./draft-deps.ts";
 import type { Plan } from "./plan.ts";
-import { withoutTerms } from "./retire.ts";
+import { inPlaceOf, withoutTerms } from "./retire.ts";
 
 /** What a draft or a publish tells its author about the change it planned. */
 export interface Planned {
@@ -71,11 +71,10 @@ export async function publishDraft<D extends { readonly cube: string; readonly t
       },
       check: (planned) => ({ what: planned.name, query: check(planned) }),
       commit: (planned, definition) => {
-        const replaced = planned.retires.map((term) => `"${term.title}"`).join(", ");
         const added = `${planned.changes ? "Change" : "Add"} ${drafts.noun} "${definition.title}"`;
         return {
           also: withoutTerms(planned.retires),
-          message: replaced === "" ? added : `${added}, in place of the term ${replaced}`,
+          message: `${added}${inPlaceOf(planned.retires)}`,
           result: plannedOf(planned),
         };
       },

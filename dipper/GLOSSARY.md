@@ -62,10 +62,9 @@ _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
 **Context**:
-What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event, term, brand description, automatic instruction or personal preference.
+What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event, term, automatic instruction or personal preference.
 _Not_: a permission or the amount an AI model can hold at once, its "context window"
 _Avoid_: memory, knowledge base, profile
-_Today_: `context.*` finds and opens company documents. `brand.*` manages the brand context. Private drafts and preferences have their own commands.
 
 ## Customers and people
 
@@ -163,9 +162,13 @@ Something that happened or will happen to the brand on given dates, such as a sa
 A sale event is a "promotion event".
 _Avoid_: annotation, campaign
 
-**Brand context**:
-A short written description of the brand and how its team talks, which every chat reads.
-_Avoid_: company brief, memory, profile, system prompt
+**Document audience**:
+The people who can read a document, provided they also have access to what it describes.
+_Not_: the people Dipper automatically reads it for, who can be a smaller group
+
+**Always included**:
+A document Dipper reads at the start of a conversation without anyone having to search for it. A note about the company can be included for everyone, or a calendar convention just for Finance.
+_Avoid_: brand context, system prompt
 
 **Cube model**:
 The client's governed definitions and calculations in Cube.

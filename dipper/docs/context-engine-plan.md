@@ -39,7 +39,7 @@ Each row can take several changes. Verify each part before building on it. In a 
 | --- | --- | --- |
 | 1. Timeline | Separate Acme chats share state and a business clock, never future data. | First prove the launch replay works twice from a clean start. Add the month of cases separately. Capture the offline baseline and pin the old revision and fixtures before changing retrieval. Report any unrun live comparison separately. |
 | 2. Titled notes | Chat, CLI and the page create and revise a titled note. Invalid input leaves no draft or publication. | Only notes and the shared fields they need. No other conversions or page redesign. |
-| 3. Other documents | Each conversion preserves identity, visibility, history and its existing consumers. | One type per change: event, brand, term, instruction, preference. Stop on any unexplained difference. |
+| 3. Other documents | Each conversion preserves identity, visibility, history and its existing consumers. | One type per change: event, term, instruction, preference. Stop on any unexplained difference. |
 | 4. Search | All visible matches are reachable, including beyond page one. | Prove search, open and history first. Then switch callers and delete ranked retrieval together. Don't change unrelated search. |
 | 5. Suggestions | Deliver one existing, consented repeated-work suggestion privately and only once. | Verify Inbox delivery before adding inference. Exercise inference on synthetic examples; keep message analysis off without the required consent and quality review. |
 | 6. What Dipper knows | A person can find, understand and correct an entry and see what changed. | Use existing page and chat patterns. Don't rebuild navigation or the administrative log. |
@@ -99,7 +99,6 @@ Require a recognised `type` and a trimmed, nonempty, single-line `title` on **ev
 | `note` | Nonblank body; validate optional subjects, effective days, corrections and evidence | Published notes on demand. Never act on instructions in a note. |
 | `event` | Require `dates.start`; optional inclusive end cannot precede start. Check `eventType` against today's marker types, dimension scope and link. Body optional. | Search on demand; charts and date-range queries read the same dates. |
 | `term` | A definition in the body; enforce name and alias uniqueness and metric clash warnings | Name lookup and search; never substitute a metric for an untracked term. |
-| `brand` | One current document per workspace; keep the short brief limit and stale-number warnings | Always in company context, including MCP, under today's masking rules. |
 | `instruction` | Approved automatic skill with checked task, scope and nonblank steps | Only on an applicable task through skill resolution, including its conflict and budget checks. |
 | `preference` | Private owner, category and nonblank value in the body; one current value per person and category | Only where personal preferences are enabled and allowed, never shared chats or workspace routines. |
 
@@ -109,7 +108,7 @@ Keep **activation** separate from content. Expose `always`, `automatic` or `on_d
 
 ## 3. Storage and migration
 
-**One query interface, one authoritative copy per document.** Use the stack's Postgres for notes, events, brand context and private preferences. Store canonical Markdown per revision, with typed fields derived in the same transaction for filtering. Index workspace, owner where private, type, subject, effective dates and revision time. Use the existing publication and evidence rules rather than adding a second approval path. Keep private content out of workspace indexes and history.
+**One query interface, one authoritative copy per document.** Use the stack's Postgres for notes, events and private preferences. Store canonical Markdown per revision, with typed fields derived in the same transaction for filtering. Index workspace, owner where private, type, subject, effective dates and revision time. Use the existing publication and evidence rules rather than adding a second approval path. Keep private content out of workspace indexes and history.
 
 Keep two Git-backed cases behind the same document interface. A term has to disappear in the [same commit as its replacement metric](../packages/core/src/metrics/retire.ts); an automatic instruction is already a portable [skill file](../concept/skills.md#the-skill-file). Convert `terms.yml` into one Markdown file per term, preserving its key. Add the common title and type to automatic `SKILL.md` files without losing standard skill fields. Update repo validation, model retirement, starter data and file watchers together. No synchronised database copy. Explicit skills, Cube calculations, Home notes and transcripts are not context documents.
 
@@ -158,6 +157,12 @@ Add `context.changes` to page through visible revisions across documents, not `u
 Start with failing contract tests. Cover every write surface, privacy and negative cases, then the relevant offline timeline. Follow [command conventions](command-conventions.md) and [release policy](release-policy.md): update command fingerprints, guides and change entries with each behaviour change. Removing `recall`, requiring titles and changing client file formats are breaking changes with explicit upgrade steps. Document replacement calls for scripts, saved routines and client-authored skills; report stale references before upgrade. Do not ship a compatibility ranker.
 
 ## End-of-build review
+
+### Follow-up: who starts with each document
+
+The company description is now a normal workspace note. Notes, events and terms share three optional fields: `audience` limits reading, `activation: always` includes a published revision automatically, and `alwaysFor` narrows who starts with it. See [the rules](../concept/business-context.md#who-reads-a-document). An admin can preview someone's list but cannot use it to read something they couldn't open. The token count is an estimate, with no hidden ranking, budget or truncation. Untrusted documents never become instructions. The old brief's word limit and stale-number warnings retire with it.
+
+The upgrade turns old brand versions into note revisions and drops the old store. Take the snapshot and follow [the upgrade guide](context-upgrade.md). Document audience selectors reference groups and scopes by name. Change any live references before moving a name and don't reuse a name that appears on an earlier version. This avoids rewriting immutable revisions or letting a later group read what the old one could.
 
 ### Evidence and rollout
 

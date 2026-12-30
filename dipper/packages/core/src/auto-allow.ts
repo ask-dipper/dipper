@@ -105,6 +105,12 @@ function keepsToolsAsking(fields: Fields): boolean {
   return uses.every((use) => use === "ask" || use === "never");
 }
 
+/** The fields that change who may read a document, or whose conversations always include it. */
+const DELIVERY_FIELDS = ["audience", "activation", "alwaysFor"];
+
+/** Whether the call leaves who gets the document as it is. */
+const keepsDelivery = (fields: Fields): boolean => !DELIVERY_FIELDS.some((key) => fields.has(key));
+
 export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // The model: publishes, changes, and removals, each refused while something still uses it.
   "draft.publish": JUDGE,
@@ -120,11 +126,11 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "dbt.project.edit": JUDGE,
   // Builds in scratch schemas. dbt.project.publish asks.
   "dbt.project.check": JUDGE,
-  "term.publish": JUDGE,
+  // Changing who may read one, or whose conversations always include it, asks.
+  "term.publish": keepsDelivery,
   "term.remove": JUDGE,
-  "event.publish": JUDGE,
+  "event.publish": keepsDelivery,
   "event.remove": JUDGE,
-  "brand.publish": JUDGE,
   // Skills. A personal one keeps no earlier text, so skill.edit and skill.delete ask.
   "skill.publish": JUDGE,
   "skill.remove": JUDGE,
@@ -205,6 +211,7 @@ const WHO_SEES = new Set([
   "access.edit",
   "connection.share",
   "event.publish",
+  "note.publish",
   "skill.publish",
   "skill.share",
 ]);
@@ -230,13 +237,17 @@ const SEEN_KINDS = new Set([
 /**
  * Whether the call can change who sees something: a command that carries it, a draft of a metric, a
  * segment, a dimension or a view, of who sees a cube, of what is known of its columns, or of a
- * cube's file, or an app setting that changes who sees or owns the app, or locks it. A routine is never granted such a call
+ * cube's file, an app setting that changes who sees or owns the app, or locks it, or a term's audience or
+ * whether it is always included. A routine is never granted such a call
  * (routines/grants.ts), and a run_command batch never lists one. It says nothing of Auto.
  */
 export function changesWhoSees(name: string, input: unknown): boolean {
   const fields = fieldsOf(input);
   if (name === "draft.publish") {
     return SEEN_KINDS.has(String(fields.get("kind")));
+  }
+  if (name === "term.publish") {
+    return !keepsDelivery(fields);
   }
   return (
     WHO_SEES.has(name) || (name === "app.set" && APP_ACCESS_FIELDS.some((key) => fields.has(key)))

@@ -51,6 +51,7 @@ const NOTHING: Moved = {
   homeMetrics: missingDefaults,
   aiKeys: async () => Promise.resolve([]),
   brandContext: async () => Promise.resolve(undefined),
+  noteHome: async () => Promise.resolve({ workspace: undefined, personOf: () => undefined }),
   events: async () => Promise.resolve(undefined),
 };
 

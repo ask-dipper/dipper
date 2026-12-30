@@ -84,16 +84,25 @@ it("reads an old automatic skill, takes recall only as a command, and leaves out
   expect(references.found).toHaveLength(1);
 });
 
-it("flags old assembly and scripts that set preferences or the brand without a title", async () => {
+it("flags old assembly, preferences set without a title, and every brand command that is gone", async () => {
   const { skill, preview } = await setup();
-  await skill("old", "Use context.assemble, memory.edit, memory.learn and brand.publish.");
+  await skill(
+    "old",
+    "Use context.assemble, memory.edit, memory.learn, brand.get, brand.history and brand.publish. Not brand.getaway.",
+  );
   const { references } = await preview();
   expect(references.found.map((entry) => entry.uses).toSorted()).toEqual([
+    "brand.get",
+    "brand.history",
     "brand.publish",
     "context.assemble",
     "memory.edit",
     "memory.learn",
   ]);
+  for (const { uses, now } of references.found.filter((entry) => entry.uses.startsWith("brand."))) {
+    expect(now).toStartWith(`${uses} is gone.`);
+    expect(now).toContain("note");
+  }
 });
 
 it("says nothing of a skill the person can't open, not even that there is one", async () => {

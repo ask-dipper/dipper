@@ -64,6 +64,7 @@ function detail(
       ...(version.person === desk.me.person && { author: "Your note" }),
     }),
     live,
+    ...(version.body.audience && { audience: version.body.audience }),
     subjects: original.subjects,
   };
 }
@@ -78,7 +79,7 @@ export async function originalFor(
   const allowed =
     note &&
     publicationOf(note, target.revision) &&
-    checkedInTime(desk.canOpen(note), desk.remaining("save"));
+    checkedInTime(desk.canOpen(note, target.revision), desk.remaining("save"));
   const visible = creating ? await allowed?.catch(() => false) : await allowed;
   if (creating && visible !== true) {
     throw new CommandError(
@@ -117,7 +118,7 @@ async function incoming(
       const live = liveRevision(cut);
       const action = live === undefined ? undefined : publicationOf(cut, live);
       const version = cut.revisions.find((each) => each.id === live);
-      if (!corrects || !action || !version || !(await desk.canOpen(record))) {
+      if (!corrects || !action || !version || !(await desk.canOpen(record, version.id))) {
         return;
       }
       const at = key(corrects);
@@ -158,11 +159,17 @@ async function outgoing(
     ...desk.originals.values(),
     ...(ids.length ? await desk.targets(ids) : []),
   ];
-  const originals = new Map(records.map((note) => [note.id, knownBy(note, time)]));
+  const originals = new Map(records.map((note) => [note.id, note]));
   await Promise.all(
     targets.map(async (target) => {
-      const original = originals.get(target.id);
-      if (original && publicationOf(original, target.revision) && (await desk.canOpen(original))) {
+      const whole = originals.get(target.id);
+      const original = whole && knownBy(whole, time);
+      if (
+        whole &&
+        original &&
+        publicationOf(original, target.revision) &&
+        (await desk.canOpen(whole, target.revision))
+      ) {
         byTarget.set(key(target), detail(desk, original, target, true).link);
       }
     }),

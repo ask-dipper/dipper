@@ -32,6 +32,8 @@ export interface WritePreview {
   readonly described?: string | null;
   /** Someone else last changed a draft Dipper can't fully describe, so the person is asked. */
   readonly othersEdit?: boolean;
+  /** The person is asked in Auto too, as when every chat includes what the call changes. */
+  readonly asks?: true;
   readonly sheets?: ReadonlyMap<string, string>;
   /** Why the connected Dagster won't let it happen, so nobody is asked to allow it. */
   readonly refusal?: string;
@@ -49,7 +51,8 @@ export interface WritePreview {
 export type McpCallFirst = "run" | "ask" | { readonly block: string };
 
 export interface PromptContent {
-  readonly brand: () => Promise<string | undefined>;
+  /** The notes the person always gets. A shared chat gets only what everyone may read. */
+  readonly company: (shared: boolean) => Promise<string | undefined>;
   readonly skills: () => Promise<string | undefined>;
   /** The workspace's MCP servers. */
   readonly mcpServers: () => Promise<string | undefined>;

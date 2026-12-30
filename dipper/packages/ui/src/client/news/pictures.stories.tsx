@@ -34,7 +34,10 @@ import healthMeta, { CustomSchedule } from "../pages/data-health/data-health.sto
 import homeMeta, { HillsDesktop } from "../pages/home/home.stories.tsx";
 import { OpenedApp } from "../pages/app/opened-app.tsx";
 import { InboxPage } from "../pages/inbox/inbox.tsx";
-import knowledgeMeta, { AboutTheCompany } from "../pages/knowledge/knowledge.stories.tsx";
+import knowledgeMeta, {
+  AboutTheCompany,
+  AsAnAdmin,
+} from "../pages/knowledge/knowledge.stories.tsx";
 import aiMeta, { Everything } from "../pages/settings/api/page.stories.tsx";
 import mcpMeta, { ServerTools } from "../pages/settings/mcp.stories.tsx";
 import settingsMeta, { ProfileMoreTechnical } from "../pages/settings/settings.stories.tsx";
@@ -245,6 +248,7 @@ const Metros = composeStory(Ranking, metroMeta);
 const Summary = composeStory(Briefing, summaryMeta);
 const Loads = composeStory(CustomSchedule, healthMeta);
 const Knows = composeStory(AboutTheCompany, knowledgeMeta);
+const Always = composeStory(AsAnAdmin, knowledgeMeta);
 
 /** Runs a story's own steps, such as opening a menu, inside the picture. */
 const playOf =
@@ -436,8 +440,25 @@ export const SeeWhatDipperKnows: Story = {
         topic.click();
       }}
     >
-      <Crop screen={966} x={13} y={210} zoom={0.66} className="top-4 h-[373px]">
+      <Crop screen={966} x={13} y={275} zoom={0.66} className="top-4 h-[373px]">
         <Knows />
+      </Crop>
+    </NewsStage>
+  ),
+};
+
+export const ChooseWhatDipperAlwaysReads: Story = {
+  render: () => (
+    <NewsStage
+      ring={(root) => root.querySelector('section[aria-label="In every answer"]')}
+      play={async (root) => {
+        const summary = await within(root).findByRole("button", { name: /^In every answer: 2/ });
+        summary.click();
+        await within(root).findByRole("button", { name: "How we talk about margin" });
+      }}
+    >
+      <Crop screen={800} x={0} y={108} zoom={0.775}>
+        <Always />
       </Crop>
     </NewsStage>
   ),

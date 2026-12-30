@@ -16,6 +16,7 @@ import { fail } from "../test/databases.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
 import { resetCube } from "../test/metric-repo.ts";
 import { noteCases, noteRepo, SAM, view, workspaceOf } from "../test/note-cases.ts";
+import { DELIVERY_CASES } from "../test/note-delivery-cases.ts";
 import { TITLE_CASES } from "../test/note-title-cases.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
@@ -26,6 +27,7 @@ const opened = async () =>
   Promise.resolve({ ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() });
 noteCases(fake, opened);
 noteCases(fake, opened, TITLE_CASES);
+noteCases(fake, opened, DELIVERY_CASES);
 
 it("keeps nothing in memory for a workspace without sign-in, and says what it needs", async () => {
   const stores = memoryStores(fail, { testAudit: true });

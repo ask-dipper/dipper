@@ -32,7 +32,6 @@ const STARTED = "schema_alert_started";
 const GOING = "schema_alert_going";
 const AI_KEYS = "schema_ai_keys";
 const PROPOSALS = "schema_proposals";
-const BRAND = "schema_brand";
 const EVENTS = "schema_events";
 const EXPORTED = "schema_events_exported";
 const { connect, urlOf } = testDatabases(
@@ -44,7 +43,6 @@ const { connect, urlOf } = testDatabases(
   GOING,
   AI_KEYS,
   PROPOSALS,
-  BRAND,
   EVENTS,
   EXPORTED,
   "schema_inbox",
@@ -364,31 +362,6 @@ it("copies the AI keys an earlier Dipper kept in files, once", async () => {
   } finally {
     await stores.close();
   }
-});
-
-it("copies the brand context an older Dipper kept in a file, once", async () => {
-  const repoDir = await fixtureRepo();
-  const file = join(repoDir, "context.md");
-  await writeFile(file, "From the file.\n");
-  const before = CHANGES.findIndex((change) =>
-    change.some((one) => String(one).includes("TABLE IF NOT EXISTS brand_context")),
-  );
-  const copied = async () => {
-    const databaseUrl = urlOf(BRAND);
-    await storeMigration({ databaseUrl, repoDir }, fail)?.();
-    const stores = await postgresStores(databaseUrl, fail);
-    onTestFinished(async () => stores.close());
-    return stores.brandContext;
-  };
-  await updateSchema(connect(BRAND), CHANGES.slice(0, before));
-  const store = await copied();
-  expect(await store.latest()).toMatchObject({ version: 1, text: "From the file.\n", by: null });
-  const mine = { text: "Mine.", by: "maya@acme.com", replaces: 1 };
-  expect(await Promise.all([store.publish(mine), store.publish(mine)])).toContain(false);
-  expect(await (await copied()).history(5)).toMatchObject([
-    { version: 2, text: "Mine.", by: "maya@acme.com" },
-    { version: 1 },
-  ]);
 });
 
 it("copies the events an older Dipper kept in events.yaml, once", async () => {

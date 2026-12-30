@@ -1,7 +1,6 @@
-// Events, the brand context, and preferences kept as documents on this run's Postgres, beside
+// Events and preferences kept as documents on this run's Postgres, beside
 // ones saved before documents (concept/business-context.md).
 import { expect, it } from "bun:test";
-import { BRAND_TITLE, sqlBrandContext } from "./brand-context.ts";
 import { eventToSave } from "./events/document.ts";
 import { sqlEvents } from "./events/sql.ts";
 import type { EventSave } from "./events/store.ts";
@@ -13,9 +12,8 @@ import { updateSchema } from "./tables/update.ts";
 import { testDatabases } from "./test/databases.ts";
 
 const EVENTS = "documents_events";
-const BRAND = "documents_brand";
 const MEMORY = "documents_memory";
-const { connect } = testDatabases(EVENTS, BRAND, MEMORY);
+const { connect } = testDatabases(EVENTS, MEMORY);
 const AT = "2027-01-01T00:00:00.000Z";
 
 const added = CHANGES.findIndex((change) =>
@@ -127,26 +125,6 @@ it("reads an older event unchanged, then keeps each new version as a document", 
     body: { access: body.access, dates: body.dates },
     document: eventToSave(body),
   });
-});
-
-it("names an older brand context, and keeps its text exactly", async () => {
-  const text = "---\nnot: a header\n---\nWe sell tents.\n";
-  const sql = await upgraded(BRAND, [
-    ["INSERT INTO brand_context (version, text, person, at) VALUES (1, $1, NULL, now())", [text]],
-  ]);
-  const store = sqlBrandContext(sql);
-  expect(await store.latest()).toMatchObject({ version: 1, title: BRAND_TITLE, text });
-  const by = "maya@acme.com";
-  const named = { title: "About Acme", aliases: ["Acme Outdoors"], text, by, replaces: 1 };
-  expect(await Promise.all([store.publish(named), store.publish(named)])).toContain(false);
-  expect(await store.publish({ text: "Tents.", by, replaces: 2 })).toBe(true);
-  const { rows } = await sql.query("SELECT text FROM brand_context ORDER BY version");
-  expect(rows).toEqual([{ text }, { text: "" }, { text: "" }]);
-  expect(await store.history(5)).toMatchObject([
-    { version: 3, title: "About Acme", aliases: ["Acme Outdoors"], text: "Tents.", by },
-    { version: 2, title: "About Acme", aliases: ["Acme Outdoors"], text, by },
-    { version: 1, title: BRAND_TITLE, text, by: null },
-  ]);
 });
 
 it("undoes back to an older preference, and forgets its documents", async () => {

@@ -67,6 +67,8 @@ async function oldRepo(files: Record<string, string> = {}) {
   return { repoDir, read, run, before: await logOf(repoDir) };
 }
 
+const A_REVISION: unknown = expect.any(String);
+
 const saying = (words: string): unknown => expect.stringContaining(words);
 
 function revisionOf(result: unknown): string {
@@ -104,9 +106,10 @@ it("previews without writing, then converts everything in one commit that can be
     "---\n# Asked about by finance.\ntype: term\ntitle: VIP\n---\n\nA top buyer.\n",
   );
   expect(resultOf(await run("term.list"))).toEqual([
-    { id: "vip", title: "VIP", description: "A top buyer." },
+    { id: "vip", revision: A_REVISION, title: "VIP", description: "A top buyer." },
     {
       id: "wholesale_account",
+      revision: A_REVISION,
       title: "Wholesale account",
       aliases: ["stockist", "B2B: account"],
       description: "A store that buys to resell.\n\n- Never a **shopper**.",

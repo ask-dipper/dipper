@@ -10,15 +10,14 @@ import type { SubjectKind } from "../repo/subject.ts";
 import { maskFor } from "../surface.ts";
 import { contextFiles } from "./context-files.ts";
 import type { Search } from "./context-page.ts";
-import { brandRecords, eventRecords, noteRecords, type ReadOptions } from "./context-records.ts";
+import { eventRecords, noteRecords, type ReadOptions } from "./context-records.ts";
 import { checkedInTime } from "./note-corrections.ts";
 import { subjectsFor, type SubjectResolver } from "./subjects.ts";
 
-const KINDS = ["note", "event", "brand", "term", "instruction"] as const;
+const KINDS = ["note", "event", "term", "instruction"] as const;
 type Kind = (typeof KINDS)[number];
 const WHO: Record<Kind, string> = {
   note: "Notes",
-  brand: "Brand context",
   event: "Events",
   instruction: "Automatic instructions",
   term: "Terms",
@@ -73,6 +72,7 @@ type Request = Pick<Search, "type" | "knownAt" | "from" | "to" | "since" | "unti
   readonly id?: string;
   readonly history?: boolean;
   readonly changes?: boolean;
+  readonly always?: boolean;
   readonly opening?: boolean;
 };
 
@@ -102,8 +102,6 @@ function sourcesFor(
 
 async function read(kind: Kind, context: Context, options: ReadOptions) {
   switch (kind) {
-    case "brand":
-      return brandRecords(context, options);
     case "event":
       return eventRecords(context, options);
     case "instruction":
@@ -162,13 +160,22 @@ export async function documentsFor(
   const unavailable = (message: string) => {
     reasons.add(message);
   };
-  const kinds = sourcesFor(request, unavailable);
+  const kinds = sourcesFor(request, unavailable).filter(
+    (kind) => request.always !== true || kind !== "instruction",
+  );
   const needsSubjects = kinds.some((kind) => kind === "note" || kind === "instruction");
   const [mask, resolve] = await Promise.all([
     maskFor(viewer),
-    needsSubjects ? resolver(account, unavailable) : subjectsFor(account).resolve,
+    needsSubjects && request.always !== true
+      ? resolver(account, unavailable)
+      : subjectsFor(account).resolve,
   ]);
-  const options: ReadOptions = { ...selection(request), resolve, unavailable };
+  const options: ReadOptions = {
+    ...selection(request),
+    resolve,
+    unavailable,
+    ...(request.always === true && { always: true }),
+  };
   const batches = await Promise.all(
     kinds.map(async (kind) => available(kind, viewer, options, request.opening === true)),
   );

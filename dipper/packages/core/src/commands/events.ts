@@ -1,7 +1,8 @@
 // event.list, event.preview, event.publish, and event.remove (concept/business-context.md#events).
 // Editors change events with no approval, like terms, since an event changes no number.
-import Type from "typebox";
-import { listGroups, policyNamesOf } from "../access/access.ts";
+import Type, { type Static } from "typebox";
+import { listGroups, parseAccess, policyNamesOf, type Person } from "../access/access.ts";
+import { checkDelivery } from "../access/audience.ts";
 import { readAccessFile } from "../access/file.ts";
 import { currentViewer } from "../access/subjects.ts";
 import { defineCommand, type Context } from "../command.ts";
@@ -11,6 +12,8 @@ import { CommandError, required } from "../errors.ts";
 import { eventDocument, wordsOf, type EventBody } from "../events/document.ts";
 import { Event, EventDraft, EventType } from "../events/event.ts";
 import { SubjectId } from "../repo/subject.ts";
+import { Audience, type Delivery } from "../schema/document.ts";
+import { strict } from "../strict.ts";
 import {
   canSeeEvent,
   eventProblems,
@@ -77,18 +80,83 @@ const Previewed = Type.Object({
   }),
 });
 
+const orNone = (says: string) =>
+  Type.Optional(
+    Type.Union([Audience, Type.Null()], {
+      description: `${says} Only an admin sets it. Leave out to keep what the event has. null clears it.`,
+    }),
+  );
+
+/** An event to save, where leaving out who it is for keeps what it has. */
+const EventInput = Type.Object(
+  {
+    ...EventDraft.properties,
+    audience: orNone(
+      "Who may see the event, as well as being in its access groups. Anyone who matches one of these does.",
+    ),
+    alwaysFor: orNone(
+      "Who is always given an event whose activation is always: everyone who may see it when null.",
+    ),
+  },
+  strict,
+);
+type EventInput = Static<typeof EventInput>;
+
+/** What the change says, or what the event has when it doesn't. null clears it. */
+const saidOr = (said: Audience | null | undefined, kept: Audience | undefined) =>
+  said === undefined ? kept : (said ?? undefined);
+
+/** The draft with who it is for filled in from the event it changes, wherever it doesn't say. */
+function settled(
+  { activation: chosen, audience: seen, alwaysFor: given, ...draft }: EventInput,
+  before: Delivery | undefined,
+): EventDraft {
+  const activation = chosen ?? before?.activation;
+  const audience = saidOr(seen, before?.audience);
+  const alwaysFor = saidOr(given, activation === "always" ? before?.alwaysFor : undefined);
+  return {
+    ...draft,
+    ...(activation && { activation }),
+    ...(audience && { audience }),
+    ...(alwaysFor && { alwaysFor }),
+  };
+}
+
+/**
+ * The event to save, once the person may save it over the one they can see there. Throws for a
+ * change to who it is for that isn't theirs to make, then for what `checkDraft` finds.
+ */
+async function checkedDraft(
+  context: Context,
+  input: EventInput,
+  current: EventBody | Event | null | undefined,
+): Promise<EventDraft> {
+  const before = current ?? undefined;
+  const draft = settled(input, before);
+  const accessYaml = await readAccessFile(context.repoDir);
+  checkDelivery(context.person, parseAccess(accessYaml), draft, before);
+  await checkDraft(context, draft, listGroups(accessYaml));
+  return draft;
+}
+
 export const eventPreview = defineCommand({
   name: "event.preview",
   description:
     "Checks an event and returns it as event.publish would save it, beside the event it would change, without saving it. Show it to the person before publishing.",
-  input: EventDraft,
+  input: EventInput,
   output: Previewed,
   effects: "read",
   role: "editor",
   mcp: "developer",
-  run: async (draft, context) => {
-    await checkDraft(context, draft);
-    return { result: place(context, draft, await readEvents(context)) };
+  run: async (input, context) => {
+    const [viewer, events] = await Promise.all([currentViewer(context), readEvents(context)]);
+    const current = replacedBy(viewer.person, input.id, events);
+    const draft = await checkedDraft(viewer, input, current);
+    const added = current?.added ?? {
+      by: viewer.person.email,
+      at: todayIn(context.timezone, context.now()),
+    };
+    return { result: { event: { ...draft, added }, replaces: current ?? null } };
   },
 });
 
@@ -117,22 +185,23 @@ function targetEvent(
 export const eventPublish = defineCommand({
   name: "event.publish",
   description:
-    "Adds the event, or replaces the one with its id, and saves it in the database. Include the topics, aliases, and text it already has, or they go. Check it with event.preview first.",
-  input: EventDraft,
+    "Adds the event, or replaces the one with its id, and saves it in the database. Include the topics, aliases, and text it already has, or they go. Leaving out activation, audience, or alwaysFor keeps it. Check it with event.preview first.",
+  input: EventInput,
   output: Event,
   effects: "write",
   mcp: "analyst",
   role: "editor",
-  run: async (draft, context) => {
-    await checkDraft(context, draft);
+  run: async (input, context) => {
     const store = required(context.events, "Events store is not available.");
-    const [{ person, principalId }, records] = await Promise.all([
-      currentViewer(context),
-      store.list(),
-    ]);
+    const [viewer, records] = await Promise.all([currentViewer(context), store.list()]);
+    const { person, principalId } = viewer;
     const actor = { person: principalId ?? null, email: person.email.toLowerCase() };
-    const { id: slug, revision, ...body } = draft;
-    const current = targetEvent(person, records, slug, revision);
+    const current = targetEvent(person, records, input.id, input.revision);
+    const {
+      id: slug,
+      revision: _revision,
+      ...body
+    } = await checkedDraft(viewer, input, current?.body);
     guardEventContacts(context.surface, current, body);
     const reporter = current?.reporter ?? {
       person: actor.person,
@@ -156,16 +225,22 @@ export const eventPublish = defineCommand({
  * Throws when the event has problems that its schema can't show: an unknown group, groups that
  * would hide it from the person, or a scope the model doesn't have, which asks Cube.
  */
-async function checkDraft(context: Context, draft: EventDraft): Promise<void> {
+async function checkDraft(
+  context: Context,
+  draft: EventDraft,
+  groups: readonly string[],
+): Promise<void> {
   const { id: _id, revision: _revision, ...body } = draft;
   const written = eventDocument(body);
   const problems = [
     ...eventProblems(draft),
     ...("problems" in written ? written.problems : []),
-    ...unknownGroups([draft], await groupsIn(context.repoDir)),
+    ...unknownGroups([draft], groups),
     ...(canSeeEvent(context.person, draft)
       ? []
-      : ["Name at least one of your own groups in access, or you couldn't see the event."]),
+      : [
+          "Include yourself in the audience and name at least one of your own groups in access, or you couldn't see the event.",
+        ]),
     ...(await scopeProblems([draft], context.cube, viewerOf(context))),
   ];
   if (problems.length > 0) {
@@ -173,29 +248,13 @@ async function checkDraft(context: Context, draft: EventDraft): Promise<void> {
   }
 }
 
-/**
- * The event as it would be saved, and the one with its id it would replace. A change keeps who
- * added the event. Throws when that id is an event the person can't see, without saying what it
- * holds.
- */
-function place(
-  context: Context,
-  draft: EventDraft,
-  events: readonly Event[],
-): { event: Event; replaces: Event | null } {
-  const current = events.find((event) => event.id === draft.id);
-  if (current !== undefined && !canSeeEvent(context.person, current)) {
-    throw new CommandError("invalid_input", `The id ${draft.id} is taken. Choose another.`);
+/** The event a draft with this id would change. Throws for one the person can't see, without saying what it holds. */
+function replacedBy(person: Person, id: string, events: readonly Event[]): Event | undefined {
+  const current = events.find((event) => event.id === id);
+  if (current !== undefined && !canSeeEvent(person, current)) {
+    throw new CommandError("invalid_input", `The id ${id} is taken. Choose another.`);
   }
-  const added = current?.added ?? {
-    by: context.person.email,
-    at: todayIn(context.timezone, context.now()),
-  };
-  return { event: { ...draft, added }, replaces: current ?? null };
-}
-
-async function groupsIn(repoDir: string): Promise<string[]> {
-  return listGroups(await readAccessFile(repoDir));
+  return current;
 }
 
 function viewerOf(context: Context) {
@@ -205,6 +264,16 @@ function viewerOf(context: Context) {
     signal: context.signal,
     modelGroups: async () => modelGroups(context.repoDir),
   };
+}
+
+/** An always-given event is in front of Dipper in everyone's chats, so only an admin takes one away. */
+function checkMayRemove(person: Person, event: Delivery): void {
+  if (event.activation === "always" && !person.admin) {
+    throw new CommandError(
+      "forbidden",
+      "Dipper is always given this event, so only an admin can remove it.",
+    );
+  }
 }
 
 export const eventRemove = defineCommand({
@@ -236,6 +305,7 @@ export const eventRemove = defineCommand({
     if (current === undefined || current.body === null || !canSeeEvent(person, current.body)) {
       throw new CommandError("not_found", `There is no event named ${slug}.`);
     }
+    checkMayRemove(person, current.body);
     if (revision !== current.revision) {
       throw new CommandError("conflict", EVENT_CHANGED);
     }

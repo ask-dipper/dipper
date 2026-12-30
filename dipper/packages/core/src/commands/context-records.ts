@@ -9,12 +9,13 @@ import { kept } from "../kept.ts";
 import { lastPublished, liveRevision, publicationOf } from "../notes/history.ts";
 import type { NoteView } from "../notes/schema.ts";
 import { subjectIdOf } from "../repo/subject.ts";
-import type { DocumentWindow } from "../schema/document.ts";
+import { deliveryOf, type DocumentWindow } from "../schema/document.ts";
 import { openDesk, openVersions, viewsOf, type Selection } from "./note-access.ts";
 import type { SubjectResolver } from "./subjects.ts";
 
 export interface ReadOptions {
   readonly history: boolean;
+  readonly always?: boolean;
   readonly window?: DocumentWindow;
   readonly id?: string;
   readonly knownAt?: string;
@@ -79,7 +80,7 @@ function written(view: NoteView, past: boolean): ContextDocument {
     aliases,
     excerpt: "",
     source: "Workspace notes",
-    activation: "on_demand",
+    ...deliveryOf(note),
     state,
     author,
     note,
@@ -121,43 +122,21 @@ export async function noteRecords(
   const { resolve, history, knownAt } = options;
   const desk = await openDesk(context, resolve);
   const select = history ? lastPublished : liveRevision;
-  const found = await openVersions(desk, query, (note) => (note.erased ? undefined : select(note)));
+  const found = await openVersions(desk, query, (note) => {
+    const revision = note.erased ? undefined : select(note);
+    if (
+      options.always === true &&
+      note.revisions.find((r) => r.id === revision)?.body.activation !== "always"
+    ) {
+      return undefined;
+    }
+    return revision;
+  });
   const selected = history ? found.open.flatMap(published) : found.open;
   // A correction can be outside the requested days. In that case use the normal link lookups.
   const loaded = !query.ids && !query.published ? found.loaded : undefined;
   const views = await viewsOf(desk, selected, knownAt === undefined, knownAt, loaded);
   return views.map((note) => written(note, knownAt !== undefined));
-}
-
-export async function brandRecords(
-  context: Context,
-  options: ReadOptions,
-): Promise<ContextDocument[]> {
-  if (options.id !== undefined && options.id !== "brand:brief") {
-    return [];
-  }
-  const store = kept(context.brandContext, "The brand context is");
-  const past = options.history && context.person.admin;
-  const versions = await store.history(past ? Number.MAX_SAFE_INTEGER : 1);
-  if (options.history && !past) {
-    options.unavailable("Only admins may read earlier versions of the brand context.");
-  }
-  return versions.map(({ version, by, at, title, topics = [], aliases = [], text }, index) => ({
-    id: "brand:brief",
-    type: "brand",
-    title,
-    text,
-    topics,
-    aliases,
-    at,
-    revision: String(version),
-    ...(by !== null && { author: by }),
-    source: "Brand context",
-    activation: "always",
-    state: index === 0 ? "published" : "replaced",
-    subjects: [],
-    excerpt: "",
-  }));
 }
 
 function dated(record: EventRecord, current: EventRecord): ContextDocument {
@@ -174,7 +153,7 @@ function dated(record: EventRecord, current: EventRecord): ContextDocument {
     aliases,
     excerpt: "",
     source: "Company calendar",
-    activation: "on_demand",
+    ...deliveryOf(event),
     author: actor.email,
     at: actor.at,
     state: current.removed ? "withdrawn" : current.revision === revision ? "published" : "replaced",
@@ -220,7 +199,7 @@ function eventTrail(person: Person, records: EventRecord[]): ContextDocument[] {
 
 export async function eventRecords(
   context: Context,
-  { id, history, window }: ReadOptions,
+  { id, history, window, always }: ReadOptions,
 ): Promise<ContextDocument[]> {
   const store = kept(context.events, "The calendar is");
   const key = id === undefined ? undefined : subjectIdOf(id.slice("event:".length));
@@ -231,7 +210,11 @@ export async function eventRecords(
     ? await store.list({ history: true, ...(key !== undefined && { id: key }) })
     : await store.list(window && { window });
   const groups = Map.groupBy(
-    records.filter((item) => key === undefined || item.id === key),
+    records.filter(
+      (item) =>
+        (always !== true || item.body?.activation === "always") &&
+        (key === undefined || item.id === key),
+    ),
     (item) => item.id,
   );
   return [...groups.values()].flatMap((group) => eventTrail(context.person, group));

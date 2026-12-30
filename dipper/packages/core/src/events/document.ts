@@ -1,11 +1,12 @@
 // An event as one Markdown document: its fields in the YAML header, and anything more to say in
-// the body (concept/business-context.md#events). Its ID, revision, people, and groups are never in
-// the document. Dipper keeps them beside it.
+// the body (concept/business-context.md#events). Who it is for and whether it is always given are
+// fields too. Its ID, revision, people, and `access` groups are never in the document. Dipper keeps
+// them beside it.
 import { strict } from "../strict.ts";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Checked } from "../parse.ts";
-import { DocumentFields, Title } from "../schema/document.ts";
+import { DeliveryFields, DocumentFields, Title, type Delivery } from "../schema/document.ts";
 import { legacyTitle, printDocument, readDocument } from "../markdown.ts";
 import { Day } from "../dates/calendar.ts";
 import { endsBeforeStart, EventDraft, EventId, EventType } from "./event.ts";
@@ -13,12 +14,15 @@ import { endsBeforeStart, EventDraft, EventId, EventType } from "./event.ts";
 const { dates, scope, link, access, text } = EventDraft.properties;
 
 const EventHeader = Type.Object(
-  { type: Type.Literal("event"), ...DocumentFields, eventType: EventType, dates, scope, link },
+  {
+    ...{ type: Type.Literal("event"), ...DocumentFields, ...DeliveryFields },
+    ...{ eventType: EventType, dates, scope, link },
+  },
   strict,
 );
 
 export const EventBody = Type.Object(
-  { type: EventType, ...DocumentFields, dates, scope, link, access, text },
+  { type: EventType, ...DocumentFields, ...DeliveryFields, dates, scope, link, access, text },
   strict,
 );
 export type EventBody = Static<typeof EventBody>;
@@ -43,6 +47,7 @@ export function eventDocument(event: EventBody): Checked<string> {
     {
       ...{ type: "event", title, eventType, dates: event.dates, scope: event.scope },
       ...{ link: event.link, topics: filled(topics), aliases: filled(aliases) },
+      ...{ activation: event.activation, audience: event.audience, alwaysFor: event.alwaysFor },
     },
     body,
   );
@@ -128,6 +133,15 @@ function indexProblem(event: EventBody, indexed: EventColumn["dates"]): string |
   return undefined;
 }
 
+/** Every group an event names: those its access lists, and those it is for or always given to. */
+const groupsNamedBy = ({
+  access: named,
+  audience,
+  alwaysFor,
+}: Delivery & Pick<EventBody, "access">): string[] => [
+  ...[...(named?.groups ?? []), ...(audience?.groups ?? []), ...(alwaysFor?.groups ?? [])],
+];
+
 /** What is wrong with an event whose fields all have the right shape. */
 function wordsProblem(
   event: EventBody,
@@ -151,7 +165,7 @@ function wordsProblem(
   ) {
     return "blank_words";
   }
-  return event.access?.groups.some((group) => !groups.includes(group)) === true
+  return groupsNamedBy(event).some((group) => !groups.includes(group))
     ? "unknown_group"
     : undefined;
 }

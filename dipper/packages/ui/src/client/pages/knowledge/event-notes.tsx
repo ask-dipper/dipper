@@ -3,19 +3,21 @@
 import type { ContextItem } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
-import type { Api } from "../../api.ts";
+import type { Api, Session } from "../../api.ts";
 import { More } from "../../components/more.tsx";
 import type { KnowledgeEntry } from "../../data/knowledge-link.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { useListing } from "./listing.ts";
+import { DeliveryFields, useDelivery } from "./delivery-fields.tsx";
 import { NoteForm } from "./note-form.tsx";
 import { ShowMore } from "./show-more.tsx";
 
-export type EventNotesApi = Pick<Api, "searchContext" | "addNote">;
+export type EventNotesApi = Pick<Api, "searchContext" | "addNote" | "listAccess">;
 
 interface Props {
   readonly api: EventNotesApi;
   readonly entry: ContextItem;
+  readonly session: Session;
   readonly again: number;
   readonly onOpen: (entry: KnowledgeEntry) => void;
   /** Only a current, open event offers to add a note. */
@@ -25,26 +27,37 @@ interface Props {
 function WriteNote({
   api,
   entry,
+  session,
   event,
   onAdded,
-}: Pick<Props, "api" | "entry"> & { readonly event: string; readonly onAdded: () => void }) {
+}: Pick<Props, "api" | "entry" | "session"> & {
+  readonly event: string;
+  readonly onAdded: () => void;
+}) {
   const [adding, setAdding] = useState(false);
+  const { delivery, onChange, sent, ...choices } = useDelivery(session);
   const close = () => {
     setAdding(false);
   };
   return adding ? (
     <NoteForm
       label="The note"
+      choices={choices}
       save="Share note"
       starts={{ title: "", text: "", topics: entry.topics, aliases: [] }}
       onCancel={close}
       onSave={async (words) => {
-        await api.addNote({ ...words, event });
+        await api.addNote({ ...words, ...sent, event });
         close();
         onAdded();
       }}
     >
-      <p className="text-caption text-fg-3">Anyone who can see this event can read the note.</p>
+      <p className="text-caption text-fg-3">
+        {delivery.audience === undefined
+          ? "Anyone who can see this event can read the note."
+          : "Only the people you pick can read it, and only if they can see this event."}
+      </p>
+      {session.admin ? <DeliveryFields {...{ api, session, delivery, onChange }} /> : null}
     </NoteForm>
   ) : (
     <Button
@@ -60,7 +73,15 @@ function WriteNote({
   );
 }
 
-function Notes({ api, entry, again, event, onOpen, onAdded }: Props & { readonly event: string }) {
+function Notes({
+  api,
+  entry,
+  session,
+  again,
+  event,
+  onOpen,
+  onAdded,
+}: Props & { readonly event: string }) {
   const { load, more } = useListing(
     useCallback(
       async (after?: string) =>
@@ -95,7 +116,7 @@ function Notes({ api, entry, again, event, onOpen, onAdded }: Props & { readonly
           </>
         )}
       </Loaded>
-      {onAdded === undefined ? null : <WriteNote {...{ api, entry, event, onAdded }} />}
+      {onAdded === undefined ? null : <WriteNote {...{ api, entry, session, event, onAdded }} />}
     </div>
   );
 }

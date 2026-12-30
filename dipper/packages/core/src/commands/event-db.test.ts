@@ -9,7 +9,7 @@ import { EVENTS_FILE } from "../events/file.ts";
 import { NoteView } from "../notes/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
-import { termFile } from "../terms/file.ts";
+import { revisionOf, termFile } from "../terms/file.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -237,6 +237,9 @@ describe("database business events", () => {
       description: "Escalations go to vip@brand.example or 555-867-5309.",
     };
     expect(await runCommand("term.publish", original, maya)).toMatchObject({ ok: true });
+    const now = async () => ({
+      revision: revisionOf(await readFile(join(repoDir, termFile(original.id)), "utf8")),
+    });
     const masked = { ...original, description: "Escalations go to [email] or [phone]." };
 
     const aiSurfaces: Surface[] = [
@@ -247,7 +250,11 @@ describe("database business events", () => {
     const termMessage: unknown = expect.stringContaining("term.list");
     for (const surface of aiSurfaces) {
       expect(
-        await runCommand("term.publish", masked, await as("maya@acme.com", surface)),
+        await runCommand(
+          "term.publish",
+          { ...masked, ...(await now()) },
+          await as("maya@acme.com", surface),
+        ),
       ).toMatchObject({
         ok: false,
         error: { code: "conflict", message: termMessage },
@@ -258,13 +265,21 @@ describe("database business events", () => {
     );
 
     expect(
-      await runCommand("term.publish", masked, await as("maya@acme.com", SESSION)),
+      await runCommand(
+        "term.publish",
+        { ...masked, ...(await now()) },
+        await as("maya@acme.com", SESSION),
+      ),
     ).toMatchObject({
       ok: true,
       result: { description: masked.description },
     });
     expect(
-      await runCommand("term.publish", original, await as("maya@acme.com", CLI)),
+      await runCommand(
+        "term.publish",
+        { ...original, ...(await now()) },
+        await as("maya@acme.com", CLI),
+      ),
     ).toMatchObject({
       ok: true,
       result: { description: original.description },

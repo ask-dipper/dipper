@@ -191,6 +191,59 @@ it("keeps an event only a gone group saw from everyone, and clears a name a rena
   expect(await works(SAM, "event.list", {})).toMatchObject([{ id: "launch" }]);
 });
 
+const { access: _access, ...OPEN } = launch([]);
+/** Publishes over the launch as it is, for everyone but for what is said here. */
+async function deliver(fields: object): Promise<void> {
+  const [event] = await events.list();
+  await works(MAYA, "event.remove", { id: "launch", revision: event?.revision });
+  await works(MAYA, "event.publish", { ...OPEN, ...fields });
+}
+const REFUSED = { ok: false, error: { code: "conflict", message: matching(/launch/) } };
+const TAKEN = {
+  ...{ ok: false, error: { code: "conflict", message: matching(/^(?!.*launch).*history/) } },
+};
+const SCOPES = [
+  { op: "scope.create", scope: "plans", description: "Plans" },
+  { op: "scope.give", scope: "plans", people: [MAYA] },
+];
+
+it.each([
+  { audience: { admins: true, groups: ["brand"] } },
+  { activation: "always", alwaysFor: { groups: ["brand"] } },
+])("refuses to move a group an event is for: %j", async (fields) => {
+  await deliver(fields);
+  const before = await access();
+  expect(await edit(RENAME)).toMatchObject(REFUSED);
+  expect(await edit(REMOVE)).toMatchObject(REFUSED);
+  expect(await access()).toBe(before);
+});
+
+it.each([
+  { audience: { admins: true, scopes: ["plans"] } },
+  { activation: "always", alwaysFor: { scopes: ["plans"] } },
+])("refuses to move a scope an event is for, or give its name again: %j", async (fields) => {
+  await works(MAYA, "access.edit", { ops: SCOPES });
+  await deliver(fields);
+  const remove = { op: "scope.remove", scope: "plans" };
+  expect(await edit({ op: "scope.rename", scope: "plans", to: "roadmap" })).toMatchObject(REFUSED);
+  expect(await edit(remove)).toMatchObject(REFUSED);
+  await deliver({});
+  expect(await edit(remove)).toMatchObject({ ok: true });
+  expect(await edit(SCOPES[0] ?? {})).toMatchObject(TAKEN);
+  expect(await edit(create("plans"))).toMatchObject(TAKEN);
+});
+
+it("never gives a group's name again once an event was for it, even one removed since", async () => {
+  await deliver({ audience: { admins: true, groups: ["brand"] } });
+  await deliver({});
+  expect(await edit(REMOVE)).toMatchObject({ ok: true });
+  const before = await access();
+  expect(await edit(create("brand"))).toMatchObject(TAKEN);
+  const taken = { op: "group.rename", group: "finance", to: "brand" };
+  expect(await edit(taken)).toMatchObject(TAKEN);
+  expect(await access()).toBe(before);
+});
+
 it("needs the web server to reuse a name where connections it can't open are kept", async () => {
   const { connections: _none, ...others } = shared;
   shared = { ...others, keepsConnections: async () => Promise.resolve(true) };

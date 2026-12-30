@@ -4,7 +4,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import { brandProblem } from "../brand-context.ts";
+import { brandHomeProblem, brandProblem, noteHome } from "../brand-context.ts";
 import type { Queries, Sql } from "../db/sql.ts";
 import { eventProblem } from "../events/document.ts";
 import { preferenceProblem } from "../memory/document.ts";
@@ -118,6 +118,8 @@ function inspectEvent(row: Static<typeof EventRow>, groups: readonly string[]): 
 }
 
 const brand = `SELECT text,to_jsonb(b)->>'document' AS document FROM brand_context b`;
+const Kept = Type.Object({ kept: Type.Boolean() });
+const BRAND_KEPT = "SELECT to_regclass('brand_context') IS NOT NULL AS kept";
 const BrandRow = Type.Object({ text: Type.String(), document });
 
 const preferences = `WITH history AS (
@@ -140,9 +142,23 @@ const PreferenceRow = Type.Object({
   problem: document,
 });
 
-async function inspect(tx: Queries, context: Report, groups: readonly string[]): Promise<void> {
-  await scan(tx, context, "note", notes, Note, inspectNote);
+/** Gone once the brand context is a note, which the note check covers. */
+async function inspectBrand(tx: Queries, context: Report, access: string): Promise<void> {
+  const { kept } = Value.Parse(Kept, (await tx.query(BRAND_KEPT)).rows[0]);
+  if (!kept) {
+    return;
+  }
   await scan(tx, context, "brand", brand, BrandRow, brandProblem);
+  const problem = await brandHomeProblem(tx, noteHome(access).workspace);
+  if (problem !== undefined) {
+    context.issues.push({ kind: "brand", code: problem, count: 1 });
+  }
+}
+
+async function inspect(tx: Queries, context: Report, access: string): Promise<void> {
+  const groups = listGroups(access);
+  await scan(tx, context, "note", notes, Note, inspectNote);
+  await inspectBrand(tx, context, access);
   await scan(tx, context, "event", events, EventRow, (row) => inspectEvent(row, groups));
   await scan(
     tx,
@@ -179,7 +195,7 @@ export async function checkContext(
       if (repoDir === undefined) {
         throw new Error("The context check needs access.yaml.");
       }
-      await inspect(tx, context, listGroups(await readAccessFile(repoDir)));
+      await inspect(tx, context, await readAccessFile(repoDir));
     }
     return { from, to: from, context };
   });

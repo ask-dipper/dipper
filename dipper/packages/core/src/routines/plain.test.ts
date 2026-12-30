@@ -11,6 +11,7 @@ import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { clientRepo } from "../test/client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
+import { termsFor } from "../terms/file.ts";
 import { answer } from "../test/result.ts";
 import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import type { RoutineRunOptions } from "./runner.ts";
@@ -201,26 +202,23 @@ describe("a routine that runs a function", () => {
 describe("a routine that takes an action", () => {
   const pinned = { ...WEEKLY, task: PIN };
 
-  it("refuses to save a masked brief from chat when the routine runs", async () => {
-    const { after, as, runs, stores } = await setup();
-    const { brandContext } = stores;
-    const say = async (words: string) =>
-      brandContext.publish({
-        text: words,
-        by: "maya@acme.com",
-        replaces: (await brandContext.latest())?.version ?? 0,
-      });
+  it("refuses to save a masked definition from chat when the routine runs", async () => {
+    const { after, as, runs } = await setup();
+    const maya = as("maya@acme.com");
+    const term = { id: "stockist", title: "Stockist" };
+    const say = async (description: string) => {
+      const saved = await runCommand("term.publish", { ...term, description }, maya);
+      expect(saved).toMatchObject({ ok: true });
+    };
+    const said = async () => (await termsFor(maya)).find(({ id }) => id === term.id)?.description;
     const before = "Contact jules@example.org.";
     await say(before);
     const text = "Contact [email]. We sell tents.";
-    const task = { name: "command:brand.publish", input: { title: "Acme", text } };
+    const task = { name: "command:term.publish", input: { ...term, description: text } };
     const created = await runCommand(
       "routine.create",
       { ...WEEKLY, task },
-      {
-        ...as("maya@acme.com"),
-        surface: { name: "chat" },
-      },
+      { ...maya, surface: { name: "chat" } },
     );
     const { id } = answer(RoutineView, created);
     await after(6);
@@ -228,12 +226,16 @@ describe("a routine that takes an action", () => {
       outcome: "failed",
       error: saying("Placeholders could replace contact details"),
     });
-    expect((await brandContext.latest())?.text).toBe(before);
+    expect(await said()).toBe(before);
 
-    await say("We sell tents.");
+    // With no saved term, there is nothing the placeholder could replace.
+    const [{ revision } = {}] = await termsFor(maya);
+    expect(await runCommand("term.remove", { id: term.id, revision }, maya)).toMatchObject({
+      ok: true,
+    });
     await after(7);
     expect((await runs(id))[0]).toMatchObject({ outcome: "ran" });
-    expect((await brandContext.latest())?.text).toBe(text);
+    expect(await said()).toBe(text);
   });
 
   it("does what it was set up to do each time, with nothing more to allow", async () => {

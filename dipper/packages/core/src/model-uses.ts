@@ -43,9 +43,11 @@ import { changeText, textMatches } from "./functions/source.ts";
 import { functionDrafts } from "./functions/stored.ts";
 import {
   appDraftUse,
+  eventUse,
   folderUse,
   routineUse,
   personalSkillUse,
+  termUse,
   useWords,
   type Use,
 } from "./model-use-names.ts";
@@ -153,25 +155,27 @@ function placeOf(file: string) {
   return noun === undefined ? undefined : { noun, id: id.replace(/\.ya?ml$/, "") };
 }
 
-/** Code or a term everyone here shares, by its name, or a top-level file by its own. */
+/** Code everyone here shares, by its name, or a top-level file by its own. */
 const wordsOf = (file: string): string =>
   file
-    .replace(/^terms\/(.*)\.md$/, "the term $1")
     .replace(/^functions\/(.*)\.py$/, "the function workspace.$1")
     .replace(/^components\/([^/]+)\/.*$/, "the component workspace.$1");
+
+const termIn = (file: string): string | undefined => /^terms\/(.*)\.md$/u.exec(file)?.[1];
 
 /** Resolve each app, hub, skill or shared code name once per plan, however many files match. */
 function fileNames(context: Context) {
   const known = new Map<string, Promise<Use>>();
+  const sharedUse = async (file: string): Promise<Use> => {
+    const term = termIn(file);
+    return term === undefined ? { words: wordsOf(file) } : termUse(context, term);
+  };
   const nameFile = async (file: string) => {
     const place = placeOf(file);
     const key = place === undefined ? wordsOf(file) : `${place.noun}:${place.id}`;
     let use = known.get(key);
     if (use === undefined) {
-      use =
-        place === undefined
-          ? Promise.resolve({ words: key })
-          : folderUse(context, place.noun, place.id);
+      use = place === undefined ? sharedUse(file) : folderUse(context, place.noun, place.id);
       known.set(key, use);
     }
     return { file, key, use: await use };
@@ -334,8 +338,6 @@ function routinesHolding(context: Context, { routines, skills }: Sources, refs: 
     .map((routine) => routineUse(context, routine));
 }
 
-const BRAND = { words: "the brand context" };
-
 const codeDraftUse = (noun: "function" | "component", name: string): Use => ({
   words: `the draft of the ${noun} ${name}`,
 });
@@ -351,10 +353,9 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
   const components = sources.components
     .filter(({ definition }) => valueMatches(definition.files, refs))
     .map(({ name }) => codeDraftUse("component", name));
-  const brand = (await context.brandContext?.latest())?.text ?? "";
-  const events = ((await context.events?.list()) ?? [])
-    .filter(({ body }) => body !== null && valueMatches(body, refs))
-    .map(({ slug }) => ({ words: `the event ${slug}` }));
+  const events = ((await context.events?.list()) ?? []).flatMap(({ body, slug }) =>
+    body !== null && valueMatches(body, refs) ? [eventUse(context, slug, body)] : [],
+  );
   const using = sources.layouts.filter(({ data }) =>
     valueMatches(numbers(data.layout.items), refs),
   );
@@ -364,7 +365,6 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
     ...functions,
     ...components,
     ...events,
-    ...(textUses(brand, refs) ? [BRAND] : []),
     ...homesUses(homeUses(using)),
   ];
 }
@@ -670,20 +670,8 @@ async function renameOnHomes(context: Context, { metrics }: StoreRename): Promis
   return homesUses(await context.homeDesks.rename(new Map(metrics)));
 }
 
-/** Publishes the brand context again with the new name, as the person who renamed it. */
-async function renameInBrand(context: Context, { swap }: StoreRename): Promise<Use[]> {
-  const now = await context.brandContext?.latest();
-  const text = swap(now?.text ?? "");
-  if (now === undefined || text === now.text) {
-    return [];
-  }
-  const by = context.person.email;
-  const saved = await context.brandContext?.publish({ text, by, replaces: now.version });
-  return [saved === true ? BRAND : { words: `${BRAND.words}, which still has the old name` }];
-}
-
 /**
- * Renames it in every draft of an app, a function, or a component, every routine, personal skill, Home and brand context that holds it, and returns what it changed, after the uses
+ * Renames it in every draft of an app, a function, or a component, every routine, personal skill and Home that holds it, and returns what it changed, after the uses
  * given, in words a person can check. Personal skills go last: one unreadable record stops them,
  * and the rest is then done.
  */
@@ -712,7 +700,6 @@ export async function renameInStores(
     ...components.map((name) => codeDraftUse("component", name)),
     ...(await renameInRoutines(context, rename)),
     ...(await renameOnHomes(context, rename)),
-    ...(await renameInBrand(context, rename)),
     ...renamePersonal(context, rename.swap).map((skill) => personalSkillUse(context, skill)),
   ]);
 }

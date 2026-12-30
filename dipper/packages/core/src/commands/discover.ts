@@ -13,7 +13,7 @@ import { visibleMeta } from "../cube/request.ts";
 import { Definition, definitionsOf } from "../cube/definitions.ts";
 import { readModelReach } from "../model/view-reach.ts";
 import { Term } from "../terms/term.ts";
-import { namedTerm, readTerms } from "../terms/file.ts";
+import { namedTerm, termsFor } from "../terms/file.ts";
 import { keysOf, namedIn } from "../model/match-names.ts";
 
 const FoundTerm = Type.Object({
@@ -116,7 +116,7 @@ export const discover = defineCommand({
       visibleApps(context),
       visibleHubs(context),
       skillsFor(context),
-      readTerms(context.repoDir),
+      termsFor(context),
       readModelReach(context.repoDir),
     ]);
     const definitions = definitionsOf(meta, { includeUnlisted: include_unlisted === true, reach });

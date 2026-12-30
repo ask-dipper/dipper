@@ -7,6 +7,8 @@ import { isRoutineKey, personOf } from "./access/person.ts";
 import type { Context } from "./command.ts";
 import { appsDrawnBy } from "./apps/components/users.ts";
 import { usersOf } from "./apps/functions.ts";
+import { canSeeEvent } from "./events/file.ts";
+import type { EventBody } from "./events/document.ts";
 import { readHub, seen } from "./hubs/files.ts";
 import { canRead } from "./library/audience.ts";
 import { repoText } from "./repo/files.ts";
@@ -14,13 +16,14 @@ import type { StoredRoutine } from "./routines/schema.ts";
 import { skillFile } from "./skills/file.ts";
 import type { PersonalSkill } from "./skills/personal-schema.ts";
 import { isFor, readSkills } from "./skills/repo.ts";
+import { canReadTerm, checkTerm, termFile } from "./terms/file.ts";
 
 type FolderNoun = "app" | "hub" | "skill";
 
 /** One thing that uses a metric: in words, or as its kind when the person can't open it. */
 export type Use =
   | { readonly words: string }
-  | { readonly hidden: FolderNoun | "app draft" | "routine" | "personal skill" };
+  | { readonly hidden: FolderNoun | "app draft" | "event" | "routine" | "personal skill" | "term" };
 
 /** Names first, then counts: "2 routines you can't open", "one app you can't open". */
 export function useWords(uses: readonly Use[]): string[] {
@@ -90,12 +93,27 @@ export async function componentUserNames(context: Context, name: string): Promis
   return useWords(uses);
 }
 
+/** A term, named to whoever may read it. One whose file has problems says nothing of who that is. */
+export async function termUse(context: Context, id: string): Promise<Use> {
+  const checked = checkTerm(id, (await repoText(context.repoDir, termFile(id))) ?? "");
+  return "value" in checked && canReadTerm(context, checked.value)
+    ? { words: `the term ${id}` }
+    : { hidden: "term" };
+}
+
 /** An app's draft, named to whoever can see the app as published. */
 export async function appDraftUse(context: Context, app: string): Promise<Use> {
   return (await MAY_NAME.app(context, app))
     ? { words: `the draft of the app ${app}` }
     : { hidden: "app draft" };
 }
+
+/** An event, named to whoever it is for. */
+export const eventUse = (
+  { person }: Pick<Context, "person">,
+  slug: string,
+  body: Pick<EventBody, "access" | "audience">,
+): Use => (canSeeEvent(person, body) ? { words: `the event ${slug}` } : { hidden: "event" });
 
 /** A routine, which its owner and admins may know of. */
 export function routineUse(

@@ -6,7 +6,13 @@ import { commitAll } from "../test/client-repo.ts";
 import { startFakeCube } from "../cube/fake.ts";
 import { memoryStores } from "../stores.ts";
 import { runCommand } from "../registry.ts";
-import { search, CONTEXT_CASES, writeContext, publishEvents } from "../test/context-cases.ts";
+import {
+  CONTEXT_CASES,
+  publishEvents,
+  search,
+  writeBrief,
+  writeContext,
+} from "../test/context-cases.ts";
 import { fail } from "../test/databases.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -155,12 +161,7 @@ it("goes on without a slow or failing note database", async () => {
     const start = performance.now();
     const read = await search({ ...sam, notes: { ...memoryNotes(), find } });
     expect(performance.now() - start).toBeLessThan(4000);
-    expect(read.items.map((item) => item.type).toSorted()).toEqual([
-      "brand",
-      "event",
-      "event",
-      "term",
-    ]);
+    expect(read.items.map((item) => item.type).toSorted()).toEqual(["event", "event", "term"]);
     expect(read.unavailable.join(" ")).toMatch(/notes/iu);
     expect(JSON.stringify(read)).not.toContain("db.internal");
   }
@@ -271,24 +272,20 @@ it("keeps formatting revisions open without calling them a change in understandi
 
 it("names a file it can't read without saying what is in it", async () => {
   const workspace = await ready();
+  await writeBrief(workspace);
   await writeFile(join(workspace.repoDir, "terms/stockist.md"), "secret-term: [\n");
   const read = await search(await workspace.as(SAM));
-  expect(read.items.map(({ type }) => type).toSorted()).toEqual(["brand", "event", "event"]);
+  expect(read.items.map(({ type }) => type).toSorted()).toEqual(["event", "event", "note"]);
   expect(read.unavailable.join(" ")).toMatch(/term/iu);
   expect(JSON.stringify(read)).not.toContain("secret-term");
 });
 
-it("still gives the brief, terms and events where notes have no sign-in", async () => {
+it("still gives terms and events where notes have no sign-in", async () => {
   const workspace = workspaceOf(await noteRepo(), fake, { stores: storesOf(), signIn: false });
   await writeContext(workspace);
   const context = await workspace.as(SAM);
   const all = await search(context);
-  expect(all.items.map((item) => item.type).toSorted()).toEqual([
-    "brand",
-    "event",
-    "event",
-    "term",
-  ]);
+  expect(all.items.map((item) => item.type).toSorted()).toEqual(["event", "event", "term"]);
   expect(all.unavailable.join(" ")).toContain("sign-in");
   const terms = await search(context, { grep: ["-il", "stockist"], type: "term" });
   expect(terms.items).toMatchObject([{ id: "term:stockist", excerpt: "term:stockist" }]);

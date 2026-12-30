@@ -16,6 +16,7 @@ import { useLoad } from "../../data/load.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { NoteActions, OtherActions, type ActionsApi } from "./actions.tsx";
 import { EntryText } from "./changes.tsx";
+import { audienceWords, deliveryOf, deliveryWords } from "./delivery.ts";
 import { aboutWords, fromWords, KINDS, USES, whenWords, writerOf } from "./entries.ts";
 import { History, type HistoryApi } from "./history.tsx";
 import { EventNotes, type EventNotesApi } from "./event-notes.tsx";
@@ -235,6 +236,21 @@ function NoteFacts({ entry, session, onOpen }: EntryProps): ReactNode {
   );
 }
 
+/** An entry anyone who can open what it is about can read has nothing to say here. */
+const Readers = ({
+  audience,
+}: {
+  readonly audience: ContextDocument["audience"] | undefined;
+}): ReactNode =>
+  audience === undefined ? null : (
+    <Fact name="Who can read it">Only {audienceWords(audience)}</Fact>
+  );
+
+const usedWords = ({ activation, alwaysFor }: ContextDocument): string =>
+  activation === "automatic"
+    ? USES.automatic.long
+    : deliveryWords(deliveryOf({ activation, alwaysFor }));
+
 function Facts(props: EntryProps): ReactNode {
   const { entry, session, clock, apps } = props;
   const when = whenWords(entry, clock);
@@ -260,7 +276,8 @@ function Facts(props: EntryProps): ReactNode {
           )}
         </Fact>
       )}
-      <Fact name="When Dipper reads it">{USES[entry.activation].long}</Fact>
+      <Readers audience={entry.audience} />
+      <Fact name="When Dipper reads it">{usedWords(entry)}</Fact>
     </>
   );
 }
@@ -290,7 +307,7 @@ function Entry(props: EntryProps): ReactNode {
       {entry.text.trim() === "" ? null : <EntryText text={entry.text} />}
       <Actions {...props} />
       {entry.type === "event" && entry.state === "published" ? (
-        <EventNotes {...{ api, entry, again, onOpen }} onAdded={props.onChanged} />
+        <EventNotes {...{ api, entry, session, again, onOpen }} onAdded={props.onChanged} />
       ) : null}
       <Facts {...props} />
       <More label="What changed">
@@ -345,6 +362,8 @@ export function DraftDetail({
       <Fact name="About">{aboutWords({ type: "note", subjects }, apps)}</Fact>
       {topics.length === 0 ? null : <Fact name="Topics">{topics.join(", ")}</Fact>}
       {aliases.length === 0 ? null : <Fact name="Also called">{aliases.join(", ")}</Fact>}
+      <Readers audience={draft.audience} />
+      <Fact name="When it’s shared">{deliveryWords(deliveryOf(draft))}</Fact>
     </Panel>
   );
 }

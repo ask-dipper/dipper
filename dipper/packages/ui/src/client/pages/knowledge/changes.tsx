@@ -1,15 +1,21 @@
 // What changed in an entry: the parts that differ, each as it was and as it is. A long text shows
 // line by line. The page only draws a change it was given and never says why it was made.
-import type { ContextChange, ContextItem } from "@dipper/core/browser";
+import {
+  DocumentAudience as Audience,
+  type ContextChange,
+  type ContextItem,
+} from "@dipper/core/browser";
 import { ArrowRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Value } from "typebox/value";
 import { MarkdownText } from "../../components/markdown.tsx";
 import { More } from "../../components/more.tsx";
 import { dayOf } from "../../data/when.ts";
 import type { Clock } from "../../data/clock.ts";
 import { memberLabel } from "../../data/member-label.ts";
 import { FileDiff } from "../../drafts/file-diff.tsx";
-import { COMPANY } from "./entries.ts";
+import { audienceWords } from "./delivery.ts";
+import { COMPANY, USES } from "./entries.ts";
 
 type FieldChange = ContextChange["changes"][number];
 
@@ -29,6 +35,9 @@ const FIELDS: Readonly<Record<string, string>> = {
   to: "Ends",
   dates: "Dates",
   state: "Status",
+  audience: "Who can read it",
+  activation: "When Dipper reads it",
+  alwaysFor: "In every answer for",
 };
 
 const labelOf = (field: string): string =>
@@ -48,25 +57,37 @@ const subjectsWords = (value: string): string =>
     })
     .join(", ");
 
-/** A value as a person reads it: days as days, names in words, and nothing as "none". */
-function valueWords(field: string, value: string, now: Date): string {
-  if (value.trim() === "") {
-    return "none";
-  }
-  switch (field) {
-    case "from":
-    case "to":
-      return dayOf(value, now, "UTC");
-    case "subjects":
-      return subjectsWords(value);
-    case "marker":
-      return value.replaceAll("_", " ");
-    case "scope":
-      return value.replaceAll(/[{}[\]"]/gu, "").replaceAll("_", " ");
-    default:
-      return value;
+/** An audience, which a change carries as JSON. One this page can't read shows as it came. */
+function readersWords(value: string): string {
+  try {
+    const audience: unknown = JSON.parse(value);
+    return Value.Check(Audience, audience) ? audienceWords(audience) : value;
+  } catch {
+    return value;
   }
 }
+
+const whenRead = (value: string): string =>
+  Object.entries(USES).find(([use]) => use === value)?.[1].short ?? value;
+const plainWords = (value: string): string => value.replaceAll("_", " ");
+
+/** The fields that don't read well as they come: days as days, and names in words. */
+const WORDS: Readonly<Record<string, (value: string, now: Date) => string>> = {
+  from: (value, now) => dayOf(value, now, "UTC"),
+  to: (value, now) => dayOf(value, now, "UTC"),
+  subjects: subjectsWords,
+  audience: readersWords,
+  alwaysFor: readersWords,
+  activation: whenRead,
+  marker: plainWords,
+  scope: (value) => plainWords(value.replaceAll(/[{}[\]"]/gu, "")),
+};
+
+/** What stands where a field had no value. Without a limit, an entry is for everyone. */
+const NONE: Readonly<Record<string, string>> = { audience: "everyone", alwaysFor: "everyone" };
+
+const valueWords = (field: string, value: string, now: Date): string =>
+  value.trim() === "" ? (NONE[field] ?? "none") : (WORDS[field]?.(value, now) ?? value);
 
 function ShortChange({ change, now }: { readonly change: FieldChange; readonly now: Date }) {
   return (

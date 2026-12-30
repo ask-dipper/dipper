@@ -104,7 +104,7 @@ export const PAGE_STARTS: readonly PageStart[] = [
   {
     paths: ["/knowledge"],
     code: ["knowledge/knowledge.tsx"],
-    reads: [KEEPS_NOTES, ["context.search", {}], CALENDAR],
+    reads: [KEEPS_NOTES, ["context.search", {}], ["context.always", {}], CALENDAR],
   },
   {
     paths: ["/knowledge/you"],

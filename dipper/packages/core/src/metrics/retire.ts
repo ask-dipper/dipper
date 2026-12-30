@@ -5,7 +5,7 @@ import type { Context } from "../command.ts";
 import type { RepoChange } from "../repo/files.ts";
 import { namesOf, phraseOf, type Named } from "../model/match-names.ts";
 import type { Term } from "../terms/term.ts";
-import { readTerms, termFile } from "../terms/file.ts";
+import { isRestricted, termFile, termsFor } from "../terms/file.ts";
 
 type Wording = Pick<Named, "title" | "aliases">;
 
@@ -14,10 +14,16 @@ const phrasesOf = (entry: Wording): string[] =>
     .map(phraseOf)
     .filter((phrase) => phrase !== "");
 
-/** The terms that go by one of the metric's names, by id. */
+/**
+ * The terms that go by one of the metric's names, by id. One the person can't read stays, unsaid,
+ * and so does one that isn't for everyone or is always included. Those need their own approval,
+ * tied to the file the admin saw. Publishing a metric mustn't bypass that decision.
+ */
 export async function termsReplacedBy(context: Context, metric: Wording): Promise<Term[]> {
   const names = new Set(phrasesOf(metric));
-  const terms = await readTerms(context.repoDir);
+  const terms = (await termsFor(context)).filter(
+    (term) => !isRestricted(term) && term.activation !== "always",
+  );
   return terms.filter((term) => phrasesOf(term).some((phrase) => names.has(phrase)));
 }
 
@@ -44,3 +50,12 @@ export function retireNotes(
 /** The files these terms are kept in, for the publish to remove beside the cube file it writes. */
 export const withoutTerms = (retires: readonly Term[]): RepoChange[] =>
   retires.map(({ id }) => ({ file: termFile(id), text: undefined }));
+
+/** What a commit adds about the terms, which anyone who reads the repo's history sees. */
+export function inPlaceOf(retires: readonly Term[]): string {
+  const said = [
+    ...retires.filter((term) => !isRestricted(term)).map(({ title }) => `the term "${title}"`),
+    ...(retires.some(isRestricted) ? ["a restricted term"] : []),
+  ];
+  return said.length === 0 ? "" : `, in place of ${said.join(", ")}`;
+}

@@ -403,6 +403,7 @@ export { ContextRead } from "./notes/context-source.ts";
 export {
   changesBetween,
   ContextItem,
+  ContextAlways,
   ContextPage,
   ContextDocument,
   ContextChange,
@@ -411,6 +412,8 @@ export {
 } from "./chat/context-documents.ts";
 export type { SubjectRef } from "./repo/subject.ts";
 export { NoteView } from "./notes/schema.ts";
+export { Audience as DocumentAudience } from "./schema/document.ts";
+export { matchesAudience } from "./access/audience-match.ts";
 export { MemorySnapshot, PreferenceReceipt } from "./memory/store.ts";
 export { ConsentState, type Suggestion } from "./discovery/store.ts";
 export { ShownAnswer } from "./apps/answer.ts";

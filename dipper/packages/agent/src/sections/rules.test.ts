@@ -46,8 +46,8 @@ it("tells every conversation when and how to search what people wrote", () => {
   expect(sharedRules()).toContain("try the other names people use");
   expect(sharedRules()).toContain('{"grep":["-inE","spring drop|launch"]}');
   expect(RULES.map(ruleText).join("\n")).not.toMatch(/\brecall\b/u);
-  expect(setOf("context.search")).toBe("brand");
-  expect(setOf("brand.publish")).toBe("brand");
+  expect(setOf("context.search")).toBe("knowledge");
+  expect(setOf("note.publish")).toBe("knowledge");
 });
 
 it("tells every conversation when to offer to keep the why, and when not to", () => {
@@ -57,4 +57,12 @@ it("tells every conversation when to offer to keep the why, and when not to", ()
   expect(rules).toContain("Never offer in a routine");
   expect(rules).toContain("Run note.create with a title");
   expect(rules).not.toContain("no headings");
+});
+
+it("keeps pinning a note to every chat an admin's own request, and never suggests it", () => {
+  const rules = [sharedRules(), ...RULES.map(ruleText)].join("\n");
+  expect(rules).toContain('activation: "always"');
+  expect(rules).toContain("Set it only when an admin asks for it, and never suggest");
+  expect(rules).toContain("context.always");
+  expect(rules).not.toMatch(/brand\.(?:get|publish)|brand context/iu);
 });

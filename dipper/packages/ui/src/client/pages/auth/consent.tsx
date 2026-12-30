@@ -146,8 +146,7 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
                 name, and replace or withdraw notes.
               </li>
               <li>
-                Propose or approve scoped skills, manage events and terms, edit the brand
-                description and start data loads.
+                Propose or approve scoped skills, manage events and terms, and start data loads.
               </li>
               <li>
                 Manage, pause or run your alerts and send you email, even if an alert is paused.

@@ -3,7 +3,7 @@
 // the author, the subjects and the evidence, is never in it.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { DocumentFields } from "../schema/document.ts";
+import { DeliveryFields, DocumentFields } from "../schema/document.ts";
 import { legacyTitle, printDocument, readDocument } from "../markdown.ts";
 import { strict } from "../strict.ts";
 import { Effective, type NoteView } from "./schema.ts";
@@ -14,11 +14,16 @@ export const NoteText = Type.String({
   maxLength: 20_000,
   pattern: "\\S",
   description:
-    "The whole text, in Markdown. One thing someone observed or decided, and why, usually in a sentence or two. Write separate notes for separate things. Who the brand is, what it sells and how its team talks is the brand context, which brand.publish changes, not a note. Correct a number or definition at its source instead.",
+    "The whole text, in Markdown. One thing someone observed or decided, and why, usually in a sentence or two. Write separate notes for separate things. Correct a number or definition at its source instead.",
 });
 
 const Header = Type.Object(
-  { type: Type.Literal("note"), ...DocumentFields, effective: Type.Optional(Effective) },
+  {
+    type: Type.Literal("note"),
+    ...DocumentFields,
+    ...DeliveryFields,
+    effective: Type.Optional(Effective),
+  },
   strict,
 );
 
@@ -90,7 +95,12 @@ export function writeBody({ text, ...fields }: TitledBody): StoredBody {
 }
 
 /** Every word of a note its author chose, to check together for contact details. */
-export const wordsOf = ({ title = "", topics = [], aliases = [], text }: NoteBody): string =>
+export const wordsOf = ({
+  title = "",
+  topics = [],
+  aliases = [],
+  text,
+}: Pick<NoteBody, "title" | "topics" | "aliases" | "text">): string =>
   [title, ...topics, ...aliases, text].join("\n");
 
 /**

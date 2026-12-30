@@ -3,7 +3,13 @@
 // a caller's input, so two workspaces that ever share a database can't reach each other's notes.
 import Type, { type Static } from "typebox";
 import { SubjectId, type SubjectRef } from "../repo/subject.ts";
-import { DocumentFields, type DocumentWindow, Title } from "../schema/document.ts";
+import {
+  Audience,
+  DeliveryFields,
+  DocumentFields,
+  type DocumentWindow,
+  Title,
+} from "../schema/document.ts";
 import { strict } from "../strict.ts";
 import { Effective, Evidence, ExactVersion } from "./schema.ts";
 
@@ -15,6 +21,7 @@ const NoteBody = Type.Object(
   {
     ...DocumentFields,
     title: Type.Optional(Title),
+    ...DeliveryFields,
     text: Type.String(),
     effective: Type.Optional(Effective),
   },
@@ -76,7 +83,15 @@ export const Withdrawal = Type.Object(
 export type Withdrawal = Static<typeof Withdrawal>;
 
 /** That an admin erased this note's text from every revision, leaving a content-free record. */
-export const Erasure = Type.Object({ ...By, operation: Type.String() }, strict);
+export const Erasure = Type.Object(
+  {
+    ...By,
+    operation: Type.String(),
+    /** Who the note was for when it was erased, since nothing else is left to say it. */
+    audience: Type.Optional(Audience),
+  },
+  strict,
+);
 export type Erasure = Static<typeof Erasure>;
 
 /** A note's subjects never change, so removing one can't widen who reads it. */

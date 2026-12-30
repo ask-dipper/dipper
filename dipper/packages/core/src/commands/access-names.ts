@@ -2,8 +2,12 @@
 // with, and who sees an event. They can't change in the commit that changes access.yaml, so each
 // step here leaves, if the next one fails, at most a name nobody holds. Creating a group clears its
 // name first, so that name never gives a later group anything (concept/access.md#renaming-and-removing-a-group).
+// Who an event is for is a document's own words, which never change here, so a name one uses can't move,
+// and a name any version used can't be given again.
+import { deliveryNames } from "../access/audience.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { canSeeEvent } from "../events/file.ts";
 import type { EventRecord } from "../events/store.ts";
 import { listed } from "../listed.ts";
 import { regroupPersonal } from "../skills/personal.ts";
@@ -80,8 +84,47 @@ async function regroup(context: Context, from: string, to: readonly string[]): P
   }
 }
 
+/** The events by ID, but only those the caller may see. */
+function seen({ person }: Context, records: readonly EventRecord[]): string {
+  const slugs = records.flatMap(({ slug, body }) =>
+    body !== null && canSeeEvent(person, body) ? [slug] : [],
+  );
+  return slugs.length === 0 ? "" : ` See ${listed([...new Set(slugs)])}.`;
+}
+
+/**
+ * Refuses a name for a new group or scope once any version of an event was for it. Versions keep
+ * the audience they had, a removed event's too, so the new holders could read the old one's. It names
+ * no event, since the caller may see an old version of one they can't see now.
+ */
+async function checkNotAnOldAudience(context: Context, names: ReadonlySet<string>): Promise<void> {
+  const versions = names.size === 0 ? [] : ((await context.events?.list({ history: true })) ?? []);
+  for (const name of names) {
+    if (versions.some(({ body }) => body !== null && deliveryNames(body).includes(name))) {
+      throw new CommandError(
+        "conflict",
+        `The calendar's history has an event that was for an earlier ${name}. A new group or scope of that name could read it, so choose another name.`,
+      );
+    }
+  }
+}
+
+/** Refuses to rename or remove a name an event is for now, which only an admin's change to the event moves. */
+async function checkNoAudience(context: Context, name: string): Promise<void> {
+  const held = ((await context.events?.list()) ?? []).filter(
+    ({ body }) => body !== null && deliveryNames(body).includes(name),
+  );
+  if (held.length > 0) {
+    throw new CommandError(
+      "conflict",
+      `An event names ${name} in audience or alwaysFor. An admin who can see the event has to change that first.${seen(context, held)}`,
+    );
+  }
+}
+
 /** Before the names are given to new groups or scopes. Throws, so none is, when one might remain. */
 export async function freeNames(context: Context, names: ReadonlySet<string>): Promise<void> {
+  await checkNotAnOldAudience(context, names);
   try {
     for (const name of names) {
       await regroup(context, name, []);
@@ -116,6 +159,7 @@ async function checkEventsKeepOne(context: Context, name: string): Promise<void>
  * whether or not the commit or the step after it fails: nobody holds the new name yet.
  */
 export async function readyMove(context: Context, { name, to }: Move): Promise<void> {
+  await checkNoAudience(context, name);
   if (to === undefined) {
     await checkEventsKeepOne(context, name);
     return;

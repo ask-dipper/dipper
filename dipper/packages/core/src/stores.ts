@@ -11,7 +11,7 @@ import { memoryNewsSent, sqlNewsSent, type NewsSent } from "./home/news-sent.ts"
 import { memoryPulseStore, sqlPulseStore } from "./home/pulse-store.ts";
 import { memoryApprovals, sqlApprovals } from "./connections/approvals.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
-import { memoryBrandContext, oldBrandContextFile, sqlBrandContext } from "./brand-context.ts";
+import { noteHome, oldBrandContextFile } from "./brand-context.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
 import { sqlDiscovery } from "./discovery/sql.ts";
@@ -35,6 +35,7 @@ import { memoryOrigins, sqlOrigins, type OriginTable } from "./tasks/activity.ts
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
 import { sqlLedger, sqlUsage } from "./usage/sql.ts";
 import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
+import { readAccessFile } from "./access/file.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
 import { checkContext } from "./tables/check-context.ts";
@@ -94,7 +95,6 @@ export function memoryStores(
       homeDesks: memoryHomeDesks(),
       pulse: memoryPulseStore(),
       events: memoryEvents(),
-      brandContext: memoryBrandContext(),
       discovery: memoryDiscovery(),
       memory: memoryPreferences(),
       ledger: memoryLedger(),
@@ -142,6 +142,7 @@ async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<Sche
       : {
           homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics,
           brandContext: async () => oldBrandContextFile(repoDir),
+          noteHome: async () => noteHome(await readAccessFile(repoDir)),
           events: async () => oldEventsFile(repoDir),
         }),
     aiKeys: async () => savedAiKeys(files),
@@ -170,7 +171,6 @@ async function sqlStores(
       audit: sqlAudit(sql),
       notes: sqlNotes(sql),
       events: sqlEvents(sql),
-      brandContext: sqlBrandContext(sql),
       discovery: sqlDiscovery(sql),
       memory: sqlPreferences(sql),
       homeDesks: sqlHomeDesks(sql),

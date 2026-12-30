@@ -17,6 +17,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { workbookSummary } from "./hooks/workbook-wording.ts";
 import { noteShown, replacementShown, withdrawalShown } from "./hooks/note-preview.ts";
+import { publishedFor, removedFor } from "./hooks/delivery-preview.ts";
 import { mcpPreview } from "./mcp-servers.ts";
 import { compactEdit } from "./hooks/workbook-impact.ts";
 import { writeTarget } from "./conversations/write-input.ts";
@@ -116,6 +117,10 @@ const REBUILT = new Map<
   (as: Context, input: unknown) => Promise<Partial<WritePreview> & Pick<WritePreview, "summary">>
 >([
   ["load.schedule.apply", schedulesShown],
+  ["term.publish", async (as, input) => publishedFor(as, "term", input)],
+  ["event.publish", async (as, input) => publishedFor(as, "event", input)],
+  ["term.remove", async (as, input) => removedFor(as, "term", input)],
+  ["event.remove", async (as, input) => removedFor(as, "event", input)],
   ["note.publish", noteShown],
   ["note.supersede", replacementShown],
   ["note.withdraw", withdrawalShown],
@@ -131,7 +136,7 @@ async function publishSummary(
   name: string,
   input: unknown,
 ): Promise<
-  Pick<WritePreview, "summary" | "details" | "described" | "othersEdit" | "refusal"> &
+  Pick<WritePreview, "summary" | "details" | "described" | "othersEdit" | "refusal" | "asks"> &
     Partial<Pick<WritePreview, "title">>
 > {
   const rebuilt = REBUILT.get(name);

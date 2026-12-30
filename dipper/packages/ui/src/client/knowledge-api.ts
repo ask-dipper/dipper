@@ -1,6 +1,8 @@
 // Commands for the page What Dipper knows (concept/interface.md#what-dipper-knows) and the chat's
 // memory receipt. api.ts passes its own `run` here so fetch stays in api.ts alone.
 import {
+  type DocumentAudience as Audience,
+  ContextAlways,
   type ContextItem,
   type ContextKind,
   ConsentState,
@@ -38,8 +40,21 @@ export interface NoteWords {
   readonly aliases: readonly string[];
 }
 
-/** One audience. Without a subject it is about the company. */
-type NewNote = NoteWords &
+/**
+ * Who may read a note and when Dipper reads it, which only an admin sets. What is left out stays as
+ * it is, and null takes a limit away.
+ */
+export interface NoteDelivery {
+  readonly activation?: "always" | "on_demand";
+  readonly audience?: Audience | null;
+  readonly alwaysFor?: Audience | null;
+}
+
+/** What a form for a note saves. */
+export type NoteChange = NoteWords & NoteDelivery;
+
+/** Without a subject it is about the company. */
+type NewNote = NoteChange &
   (
     | { readonly app?: string; readonly event?: never }
     | { readonly event: string; readonly app?: never }
@@ -81,7 +96,7 @@ async function privateDrafts(run: Run): Promise<NoteView[]> {
 function buildKnowledgeCommands(run: Run) {
   const publishNote = async ({ id, revision }: Pick<NoteView, "id" | "revision">) =>
     run("note.publish", { id, revision }, NoteView);
-  const reviseNote = async ({ id, revision }: NoteView, words: NoteWords): Promise<NoteView> =>
+  const reviseNote = async ({ id, revision }: NoteView, words: NoteChange): Promise<NoteView> =>
     run("note.revise", { id, revision, ...words }, NoteView);
   return {
     /** Everything written down that the person may read, a page at a time. */
@@ -95,6 +110,9 @@ function buildKnowledgeCommands(run: Run) {
     /** What changed across every entry, for developers and admins. */
     contextChanges: async (query: ContextQuery, after?: string): Promise<ContextChanges> =>
       run("context.changes", { ...query, ...following(after) }, ContextChanges),
+    /** What Dipper reads before every answer to the person, or to someone an admin picks. */
+    getAlways: async (as?: string): Promise<ContextAlways> =>
+      run("context.always", as === undefined ? {} : { as }, ContextAlways),
     /** The person's own notes that nobody else can read yet. */
     listDrafts: async () => privateDrafts(run),
     publishNote,
@@ -119,10 +137,10 @@ function buildKnowledgeCommands(run: Run) {
     /** New words for the person's own draft, which nobody else can read until they share it. */
     reviseDraft: reviseNote,
     /** New words for the person's own published note, which everyone who read it now reads. */
-    reviseNote: async (note: NoteView, words: NoteWords): Promise<NoteView> =>
+    reviseNote: async (note: NoteView, words: NoteChange): Promise<NoteView> =>
       publishNote(await reviseNote(note, words)),
     /** A correction beside someone else's note, which keeps their words. */
-    correctNote: async (note: NoteView, words: NoteWords): Promise<NoteView> =>
+    correctNote: async (note: NoteView, words: NoteChange): Promise<NoteView> =>
       publishNote(
         await run(
           "note.create",
@@ -132,7 +150,8 @@ function buildKnowledgeCommands(run: Run) {
       ),
     withdrawNote: async ({ id, revision }: NoteView): Promise<unknown> =>
       run("note.withdraw", { id, revision }, NoteView),
-    removeTerm: async (id: string): Promise<unknown> => run("term.remove", { id }, Type.Unknown()),
+    removeTerm: async (id: string, revision: string): Promise<unknown> =>
+      run("term.remove", { id, revision }, Type.Unknown()),
     removeEvent: async (id: string, revision: string | undefined): Promise<unknown> =>
       run("event.remove", { id, ...(revision === undefined ? {} : { revision }) }, Type.Unknown()),
   };

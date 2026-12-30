@@ -180,6 +180,10 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "brand.get": ["Read the brand context", "Reading the brand context"],
   "brand.publish": ["Saved the brand context", "Saving the brand context"],
   "brand.history": ["Read earlier brand context", "Reading earlier brand context"],
+  "context.always": [
+    "Checked what Dipper reads before every answer",
+    "Checking what Dipper reads before every answer",
+  ],
   "context.search": ["Searched what people wrote", "Searching what people wrote"],
   "context.upgrade.preview": [
     "Checked which terms and instructions need updating",

@@ -9,15 +9,17 @@ import { Value } from "typebox/value";
 import type { ContextDocument } from "../chat/context-documents.ts";
 import type { Context } from "../command.ts";
 import { hashOf } from "../drafts/text-edit.ts";
-import { ifMissing } from "../errors.ts";
+import { CommandError, ifMissing } from "../errors.ts";
 import { canonical } from "../json.ts";
 import { repoText } from "../repo/files.ts";
 import { git, revParseAtRoot } from "../repo/git.ts";
 import type { SubjectRef } from "../repo/subject.ts";
 import { checkSkill, skillFile, titleFromName, type Skill } from "../skills/file.ts";
+import { matchesAudience, deliveryNames } from "../access/audience.ts";
+import { deliveryOf, type Delivery } from "../schema/document.ts";
 import { canRun } from "../skills/repo.ts";
 import { SkillName } from "../skills/summary.ts";
-import { checkTerm, OLD_TERMS_FILE, termFile, TERMS_DIR } from "../terms/file.ts";
+import { savedTerm, OLD_TERMS_FILE, termFile, TERMS_DIR } from "../terms/file.ts";
 import { oldTerms } from "../terms/old-file.ts";
 import { TermId, type Term } from "../terms/term.ts";
 import type { SubjectResolver } from "./subjects.ts";
@@ -27,6 +29,7 @@ type FileKind = "term" | "instruction";
 interface Options {
   /** Every revision the viewer may see, newest first for each entry. Otherwise only today's. */
   readonly history: boolean;
+  readonly always?: boolean;
   /** One entry's full ID, such as term:stockist. */
   readonly id?: string;
   readonly resolve: SubjectResolver;
@@ -37,10 +40,10 @@ interface Options {
 interface Content {
   readonly fields: Pick<
     ContextDocument,
-    "title" | "topics" | "aliases" | "text" | "description" | "summary"
+    "title" | "topics" | "aliases" | "text" | "description" | "summary" | "termRevision"
   >;
   readonly subjects: readonly SubjectRef[];
-  /** Absent for a term, which everyone may read. */
+  readonly delivery?: Delivery;
   readonly skill?: Skill;
   /** Written before its type of document had a title, so nothing follows it until it's converted. */
   readonly legacy: boolean;
@@ -78,7 +81,7 @@ const SOURCES: Readonly<Record<FileKind, Source>> = {
       ),
     paths: [":(glob)terms/*.md", OLD_TERMS_FILE],
     read: (name, text) => {
-      const checked = checkTerm(name, text);
+      const checked = savedTerm(name, text);
       return "problems" in checked ? "invalid" : termContent(checked.value);
     },
   },
@@ -100,10 +103,17 @@ const SOURCES: Readonly<Record<FileKind, Source>> = {
 function termContent(term: Term): Content {
   const { title, topics = [], aliases = [], description } = term;
   return {
-    fields: { title, topics: [...topics], aliases: [...aliases], text: description },
+    fields: {
+      title,
+      topics: [...topics],
+      aliases: [...aliases],
+      text: description,
+      ...(term.revision !== undefined && { termRevision: term.revision }),
+    },
     subjects: [],
     legacy: false,
     key: canonical(term),
+    delivery: deliveryOf(term),
   };
 }
 
@@ -160,7 +170,11 @@ export async function contextFiles(
   const read = await Promise.all(
     names.map(async (name) => currentOf(context, type, name, options.resolve, reasons)),
   );
-  const open = read.filter((each) => each !== undefined);
+  const valid = read.filter((each) => each !== undefined);
+  const open =
+    options.always === true
+      ? valid.filter((doc) => doc.content.delivery?.activation === "always")
+      : valid;
   // Git is read only for entries the viewer may read today.
   const log = open.length === 0 ? undefined : await readLog(repoDir, type, options, names);
   const found = await Promise.all(
@@ -271,10 +285,13 @@ async function currentBytes(repoDir: string, file: string): Promise<Buffer | nul
 /** Its subjects by today's names, or undefined unless the viewer may use it and see each one. */
 async function permitted(
   { person }: Context,
-  { skill, subjects }: Content,
+  { skill, subjects, delivery }: Content,
   resolve: SubjectResolver,
 ): Promise<ContextDocument["subjects"] | undefined> {
-  if (skill !== undefined && !canRun(skill, person)) {
+  if (
+    !matchesAudience(person, delivery?.audience) ||
+    (skill !== undefined && !canRun(skill, person))
+  ) {
     return undefined;
   }
   const seen = (await Promise.all(subjects.map(resolve))).filter((each) => each !== undefined);
@@ -286,7 +303,7 @@ async function permitted(
 function documentOf(
   type: FileKind,
   name: string,
-  { fields: { description, ...fields } }: Content,
+  { fields: { description, ...fields }, delivery }: Content,
   subjects: ContextDocument["subjects"],
   revision: Pick<ContextDocument, "revision" | "state" | "at" | "author">,
 ): ContextDocument {
@@ -301,6 +318,7 @@ function documentOf(
     subjects,
     source: label,
     activation,
+    ...delivery,
     ...revision,
   };
 }
@@ -359,6 +377,7 @@ async function readLog(
   type: FileKind,
   { id, history }: Pick<Options, "history"> & { readonly id?: string | undefined },
   names: readonly string[],
+  fallback = true,
 ): Promise<Log | undefined> {
   const source = SOURCES[type];
   const paths =
@@ -397,7 +416,7 @@ async function readLog(
   } catch {
     // Without past text, today's still answers under the revision a search cites, and the caller
     // hears that older versions are missing.
-    return history ? readLog(repoDir, type, { id, history: false }, names) : undefined;
+    return history && fallback ? readLog(repoDir, type, { id, history: false }, names) : undefined;
   }
 }
 
@@ -519,6 +538,28 @@ function readsOf(log: Log, type: FileKind, name: string): Readings {
     }
   }
   return { reads, complete: false };
+}
+
+/** Every earlier term audience the history reader could open under a reused name. */
+export async function earlierTermNames(
+  repoDir: string,
+  names: readonly string[],
+): Promise<string[]> {
+  if (names.length === 0) {
+    return [];
+  }
+  const log = await readLog(repoDir, "term", { history: true }, names, false);
+  if (!log || log.shallow) {
+    throw new CommandError(
+      "upstream",
+      "Dipper couldn't check earlier term audiences. Check the workspace has its full Git history.",
+    );
+  }
+  return names.flatMap((name) =>
+    readsOf(log, "term", name).reads.flatMap(({ read }) =>
+      typeof read === "object" && read.delivery ? deliveryNames(read.delivery) : [],
+    ),
+  );
 }
 
 /** What a term said in terms.yml, when the commit that added its file converted it. */

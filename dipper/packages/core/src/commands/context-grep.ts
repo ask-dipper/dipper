@@ -55,14 +55,17 @@ async function runGrep(args: string[], input: string, timeout: number): Promise<
   });
 }
 
-/** Rebuild front matter from visible fields only, including for legacy rows. No access rules. */
-function rendered(doc: ContextDocument): string {
+/** Rebuild front matter from visible fields only, including for legacy rows. */
+export function rendered(doc: ContextDocument): string {
   const { type, title, topics, aliases, description, summary, event, from, to } = doc;
   const header = {
     type,
     title,
     ...(topics.length && { topics }),
     ...(aliases.length && { aliases }),
+    ...(doc.activation === "always" && { activation: doc.activation }),
+    audience: doc.audience,
+    alwaysFor: doc.alwaysFor,
     description,
     summary,
     ...(event && {

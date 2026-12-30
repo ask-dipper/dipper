@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { testAgent } from "../test/fixtures.ts";
-import { expect, it, vi } from "bun:test";
+import { afterAll, expect, it, vi } from "bun:test";
 import {
   contextFor,
   fieldsOf,
@@ -12,12 +12,18 @@ import {
   startFakeCube,
 } from "@dipper/core";
 import { ConversationDetail, type OpenQuestions } from "../browser.ts";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { hostedBackend } from "../hosted.ts";
 import { noteQuestionFor, noteChecks } from "../chat/note-questions.ts";
 import { writePreview } from "../write-preview.ts";
 import { batchProblem } from "./write-checks.ts";
 import { writeQuestion } from "./wordings.ts";
+
+const cube = await startFakeCube();
+afterAll(() => {
+  cube.close();
+});
 
 const AUTH = { secret: "s".repeat(32) };
 
@@ -105,7 +111,7 @@ it("shows the exact words of a note before publishing, and nothing of one it can
   });
   const preview = await writePreview(author, "note.publish", first);
   const card = writeQuestion("note.publish", first, preview);
-  expect(card.question).toBe("Save this note for everyone?");
+  expect(card.question).toBe("Publish this note?");
   expect(preview.summary).toContain("About: the whole company");
   expect(preview.summary).toStartWith(
     "Title: Why [email] is asked\nTopics: Dashboards\nAlso called: Small cards\n",
@@ -264,6 +270,132 @@ it("previews the cited revision, not a copy of the evidence", async () => {
   const unseen = await writePreview(author, "note.publish", draft);
   expect(unseen.summary).toBeUndefined();
   expect(JSON.stringify(unseen)).not.toContain(target.id);
+});
+
+it("shows who a note is for and when it is included, against what holds today", async () => {
+  const { as, run } = await setup();
+  const admin = await as("maya@acme.com");
+  const draft = { title: "What we sell", text: "Tents and stoves." };
+  const first = await run("note.create", draft, admin);
+  const plain = await writePreview(admin, "note.publish", first);
+  expect(plain.summary).toContain("Can read it: anyone who can open what it’s about\n");
+  expect(plain.summary).toContain("Included: only when Dipper looks it up\n");
+  await run("note.publish", first, admin);
+
+  const pinned = await run(
+    "note.revise",
+    {
+      ...first,
+      ...draft,
+      activation: "always",
+      audience: { admins: true, roles: ["developer"] },
+      alwaysFor: { admins: true },
+    },
+    admin,
+  );
+  const shown = await writePreview(admin, "note.publish", pinned);
+  expect(shown.summary).toContain(
+    "Can read it: admins or developers, if they can open what it’s about (today: anyone who can open what it’s about)",
+  );
+  expect(shown.summary).toContain(
+    "Included: in every chat and connected AI app of admins, if they can read it (today: only when Dipper looks it up)",
+  );
+  // The policy is part of what was approved, so the same words under another one ask again.
+  expect(shown.noteEvidence).not.toBe(plain.noteEvidence);
+  await run("note.publish", pinned, admin);
+  const { id, revision } = pinned;
+  expect((await writePreview(admin, "note.withdraw", { id, revision })).summary).toContain(
+    "Included: in every chat and connected AI app of admins",
+  );
+});
+
+/** The current revision of the term, as the agent reads it before changing one. */
+async function termRevision(as: Parameters<typeof runCommand>[2], id: string): Promise<string> {
+  const reply = await runCommand("term.list", {}, as);
+  const Terms = Type.Array(Type.Object({ id: Type.String(), revision: Type.String() }));
+  const term = Value.Parse(Terms, reply.ok ? reply.result : reply).find((each) => each.id === id);
+  return term?.revision ?? "";
+}
+
+it.each([
+  ["publishes an approved term when nothing changed under the open card", false],
+  ["won't publish an approved term once who can read it changed under the open card", true],
+])("%s", async (_name, changes) => {
+  const { as, repoDir } = await setup();
+  const email = "maya@acme.com";
+  const readable = { ...cube.cube, metas: new Map() };
+  const admin = { ...(await as(email)), cube: readable };
+  const words = { id: "popup", title: "Pop-up", description: "A shop open for a few days." };
+  const limited = { ...words, audience: { admins: true } };
+  expect(await runCommand("term.publish", limited, admin)).toMatchObject({ ok: true });
+  const revision = await termRevision(admin, words.id);
+  const change = { ...words, revision, description: "Our secret shop." };
+  const publish = fauxAssistantMessage(
+    fauxToolCall("run_command", { command: "term.publish", input: change }),
+    { stopReason: "toolUse" },
+  );
+  const { agent } = await testAgent({
+    repoDir,
+    apiUrl: cube.cube.apiUrl,
+    captureContext: async (viewer) => ({ ...(await as(viewer)), cube: readable }),
+    // The first call only gets the command set's rules back.
+    responses: [publish, publish, fauxAssistantMessage("It changed.")],
+  });
+  try {
+    const { id } = await agent.create(email, { approval: "manual" });
+    await agent.send(email, id, { text: "Change the pop-up term." });
+    await agent.idle(email, id);
+    const [open] = (await agent.get(email, id))?.questions ?? [];
+    expect(open?.questions[0]?.effect).toContain("Can read it: admins, if");
+    const opened = { ...words, revision, audience: null };
+    const latest = changes
+      ? await runCommand("term.publish", opened, admin)
+      : await runCommand("term.list", {}, admin);
+    expect(latest).toMatchObject({ ok: true });
+    await agent.answer(email, id, open?.id ?? "", [{ question: 0, picked: ["Allow"] }]);
+    await agent.idle(email, id);
+    const saved = JSON.stringify(await runCommand("term.list", {}, admin));
+    expect(saved).toContain(changes ? words.description : change.description);
+    expect(saved).not.toContain(changes ? change.description : words.description);
+  } finally {
+    await agent.close();
+  }
+});
+
+it("shows who a term is for, also when the change leaves that as it is", async () => {
+  const { as } = await setup();
+  const admin = { ...(await as("maya@acme.com")), cube: { ...cube.cube, metas: new Map() } };
+  const words = { id: "popup", title: "Pop-up", description: "A shop open for a few days." };
+  const card = async (input: object) =>
+    writeQuestion("term.publish", input, await writePreview(admin, "term.publish", input));
+  expect((await card(words)).effect).not.toContain("Included:");
+  const pinned = { ...words, activation: "always", audience: { admins: true } };
+  expect((await card(pinned)).effect).toContain(
+    "Included: in every chat and connected AI app, for everyone who can read it",
+  );
+  expect(await runCommand("term.publish", pinned, admin)).toMatchObject({ ok: true });
+  const kept = await card({ ...words, description: "A shop." });
+  expect(kept.effect).toContain("Can read it: admins, if");
+  // Auto asks about one every chat includes, whatever the call changes.
+  expect(await writePreview(admin, "term.publish", words)).toMatchObject({ asks: true });
+  expect(await writePreview(admin, "term.remove", { id: words.id })).toMatchObject({ asks: true });
+  const opened = await card({ ...words, audience: null });
+  expect(opened.effect).toContain(
+    "Can read it: anyone who can open what it’s about (today: admins, if",
+  );
+  const unpinned = await card({ ...words, activation: "on_demand" });
+  expect(unpinned.effect).toContain(
+    "Included: only when Dipper looks it up (today: in every chat and connected AI app",
+  );
+  const revision = await termRevision(admin, words.id);
+  const narrowed = { ...words, revision, alwaysFor: { roles: ["developer"] } };
+  expect((await card(narrowed)).effect).toContain(
+    "Included: in every chat and connected AI app of developers",
+  );
+  expect(await runCommand("term.publish", narrowed, admin)).toMatchObject({ ok: true });
+  expect((await card({ ...words, alwaysFor: null })).effect).toContain(
+    "for everyone who can read it (today: in every chat and connected AI app of developers",
+  );
 });
 
 it("asks for a title before publishing a draft from before notes had them", async () => {
