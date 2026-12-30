@@ -1,7 +1,4 @@
-// askdipper.com's one piece of server code. Cloudflare serves the page from dist/ and sends only
-// /api/ here (wrangler.jsonc). It keeps what people send with the "Get in touch" form in D1, and
-// nothing else about them: no IP address and no browser details. Each morning it deletes entries
-// older than 12 months.
+import { gate } from "./access.ts";
 import { FIELD_LIMITS, TRAP_FIELD } from "../src/interest-fields.ts";
 
 const FORM_PATH = "/api/interest";
@@ -174,6 +171,15 @@ async function receive(request: Request, env: Env, url: URL): Promise<Response> 
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
+    const blocked = await gate(request, env, url);
+    if (blocked) return blocked;
+    if (!url.pathname.startsWith("/api/")) {
+      const asset = await env.ASSETS.fetch(request);
+      const response = new Response(asset.body, asset);
+      response.headers.set("Cache-Control", "private, no-store");
+      response.headers.set("X-Robots-Tag", "noindex, noarchive");
+      return response;
+    }
     if (url.pathname !== FORM_PATH) {
       return reply(request, 404, "Not found.");
     }

@@ -33,6 +33,17 @@ pnpm check      # types and formatting
 pnpm preview    # the built site on Cloudflare's local runtime, with the real headers
 ```
 
+## Private preview
+
+The Worker checks requests before serving assets. Without a password nobody can sign in.
+Set or rotate it from this directory with `pnpm exec wrangler secret put SITE_PASSWORD`.
+Use a long random password from a password manager. Rotation invalidates existing sessions;
+otherwise they last one day. Never put the password in the static build.
+
+`pnpm dev` bypasses the gate. To test the gate, use `pnpm preview` with a local-only
+`SITE_PASSWORD` in an untracked `.dev.vars` file. Run `node --test worker/access.test.mjs`
+for access checks. Rolling back to a pre-gate release makes the site public again.
+
 ## Publish
 
 ```sh
