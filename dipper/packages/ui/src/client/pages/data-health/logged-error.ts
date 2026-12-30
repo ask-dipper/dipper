@@ -17,7 +17,10 @@ function lastError({ events }: RunLog): string | undefined {
   return (errors.findLast(({ kind }) => kind !== SUMMARY) ?? errors.at(-1))?.message;
 }
 
-/** Reads a run, with its log's last error for a failed one that has no reason. */
+/**
+ * Reads a run, with its log's last error for a failed one that has no reason. A log that can't be
+ * read leaves the run as it is, since the rest of it still holds.
+ */
 export const withLoggedError =
   ({ getRun, runLog }: LoggedRuns): LoggedRuns["getRun"] =>
   async (id) => {
@@ -25,6 +28,6 @@ export const withLoggedError =
     if (run.status !== "failed" || run.reason !== undefined) {
       return run;
     }
-    const reason = lastError(await runLog(id));
+    const reason = await runLog(id).then(lastError, () => undefined);
     return reason === undefined ? run : { ...run, reason };
   };

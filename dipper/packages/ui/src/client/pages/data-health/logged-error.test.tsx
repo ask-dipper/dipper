@@ -29,7 +29,7 @@ const chat: PageChat = {
 };
 
 async function open(
-  page: { runsLoads: boolean; chat?: PageChat; log?: RunLog; reason?: string },
+  page: { runsLoads: boolean; chat?: PageChat; log?: RunLog | Error; reason?: string },
   read: string[] = [],
 ) {
   const getRun = async (id: string): Promise<OneRun> => {
@@ -38,7 +38,8 @@ async function open(
   };
   const runLog = async (id: string) => {
     read.push(id);
-    return Promise.resolve(page.log ?? LOG);
+    const log = page.log ?? LOG;
+    return log instanceof Error ? Promise.reject(log) : Promise.resolve(log);
   };
   render(
     <PageChatProvider value={page.chat}>
@@ -63,6 +64,13 @@ async function open(
 it("shows a developer the last error in the run's log, not Dagster's summary", async () => {
   const read = await open({ runsLoads: true, chat });
   expect(await screen.findByText(DENIED)).toBeTruthy();
+  expect(read).toEqual([FAILED_PRODUCTS_RUN.id]);
+});
+
+it("still shows the run when its log can't be read", async () => {
+  const read = await open({ runsLoads: true, chat, log: new Error("Dagster didn't answer.") });
+  expect(await screen.findByText(/Ask Dipper in the chat/u)).toBeTruthy();
+  expect(screen.queryByText(/Couldn’t read why/u)).toBeNull();
   expect(read).toEqual([FAILED_PRODUCTS_RUN.id]);
 });
 
