@@ -15,7 +15,7 @@ interface DataKind {
   readonly personal: boolean;
 }
 
-// The scopes in connectors/packages/ingestion/docs/credentials/shopify.md.
+// Copied from Dipper Connectors' page on Shopify credentials. The real setup would read its contract.
 export const KINDS: readonly DataKind[] = [
   {
     id: "orders",

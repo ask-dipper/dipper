@@ -25,7 +25,7 @@ export const TITLES: Readonly<Record<StepId, string>> = {
   connect: "Connect and test",
 };
 
-export function DataChoices({
+function DataChoices({
   setup,
   columns = false,
 }: {
@@ -76,7 +76,7 @@ function CopyButton({ text, label }: { readonly text: string; readonly label: st
 }
 
 /** The permissions as one line to paste into the app's version. */
-export function Permissions({ setup }: { readonly setup: Setup }): ReactNode {
+function Permissions({ setup }: { readonly setup: Setup }): ReactNode {
   const text = setup.scopes.join(",");
   return (
     <div className="flex min-w-0 items-start gap-3 rounded-chip bg-sunken p-3">
@@ -88,7 +88,7 @@ export function Permissions({ setup }: { readonly setup: Setup }): ReactNode {
   );
 }
 
-export function OpenShopify({ children }: { readonly children: string }): ReactNode {
+function OpenShopify({ children }: { readonly children: string }): ReactNode {
   return (
     <Button asChild size="sm" variant="outline">
       <a href={DASHBOARD} target="_blank" rel="noreferrer">
@@ -117,7 +117,7 @@ function Lines({ children }: { readonly children: readonly ReactNode[] }): React
   );
 }
 
-export function AppSteps({ setup }: { readonly setup: Setup }): ReactNode {
+function AppSteps({ setup }: { readonly setup: Setup }): ReactNode {
   return (
     <div className="flex min-w-0 flex-col items-start gap-4">
       <OpenShopify>Open Shopify’s Dev Dashboard</OpenShopify>
@@ -142,7 +142,7 @@ export function AppSteps({ setup }: { readonly setup: Setup }): ReactNode {
   );
 }
 
-export function CustomerSteps({ setup }: { readonly setup: Setup }): ReactNode {
+function CustomerSteps({ setup }: { readonly setup: Setup }): ReactNode {
   const names = setup.kinds.filter((kind) => kind.personal).map((kind) => kind.label.toLowerCase());
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -169,7 +169,7 @@ export function CustomerSteps({ setup }: { readonly setup: Setup }): ReactNode {
   );
 }
 
-export function InstallSteps(): ReactNode {
+function InstallSteps(): ReactNode {
   return (
     <Lines>
       {[
