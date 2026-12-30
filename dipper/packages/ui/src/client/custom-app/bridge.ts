@@ -3,12 +3,14 @@
 import {
   MAX_INTERACTION_FIELD,
   QueryInput,
+  csvGrid,
   type CustomActionPreview,
   type InteractionRead,
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Api } from "../api.ts";
+import { browserCsv } from "../browser-csv.ts";
 
 export type BridgeApi = Pick<
   Api,
@@ -46,6 +48,23 @@ const QueryPayload = Type.Object({
 const NavigatePayload = Type.Object({
   path: Type.String({ minLength: 1, maxLength: 500 }),
 });
+
+const DownloadPayload = Type.Object({
+  name: Type.String({ minLength: 1, maxLength: 120 }),
+  rows: Type.Array(
+    Type.Array(Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()]), {
+      maxItems: 200,
+    }),
+    { minItems: 1, maxItems: 10_000 },
+  ),
+  separator: Type.Optional(Type.Enum([",", ";", "\t", "|"])),
+});
+
+/** The file's name with nothing a file system reads as more than a name, ending as plain text does. */
+function fileName(name: string): string {
+  const plain = name.replaceAll(/[^\p{L}\p{N} ._()-]+/gu, "-").replace(/^[. ]+/u, "");
+  return /[^.]\.(?:csv|tsv|txt)$/iu.test(plain) ? plain : `${plain === "" ? "file" : plain}.csv`;
+}
 
 const PrefGetPayload = Type.Object({
   key: Type.String({ minLength: 1, maxLength: 120 }),
@@ -145,6 +164,10 @@ function querySummary({ measures = [], timeDimensions = [] }: QueryInput) {
   };
 }
 
+function fileRows(payload: unknown): { readonly rows?: number } {
+  return Value.Check(DownloadPayload, payload) ? { rows: payload.rows.length } : {};
+}
+
 /** Summarize the validated host exchange, never a success message supplied by the frame. */
 export function captureRead(request: SandboxRequest, response: BridgeResponse): InteractionRead {
   const { method, payload } = request;
@@ -166,7 +189,7 @@ export function captureRead(request: SandboxRequest, response: BridgeResponse): 
       ...(Value.Check(Rows, result) ? { rows: result.rows.length } : {}),
     };
   }
-  return status;
+  return method === "download" ? { ...status, ...fileRows(payload) } : status;
 }
 
 type MethodHandler = (call: BridgeDispatch) => Promise<unknown>;
@@ -238,6 +261,20 @@ const HANDLERS: Readonly<Record<string, MethodHandler>> = {
     onNavigate(path);
     return Promise.resolve({ path });
   }),
+  download: checked(
+    DownloadPayload,
+    "dipper.download requires { name, rows, separator? }: 1 to 10,000 rows, each a list of up to 200 cells that are text, a number, true, false or null.",
+    async ({ name, rows, separator = "," }, { appId, isDraft, capture }) => {
+      const file = fileName(name);
+      // A check proves the button works, and saves nothing.
+      if (capture !== true) {
+        await browserCsv({ app: appId, draft: isDraft }, rows.length, file, () =>
+          csvGrid(rows, separator),
+        );
+      }
+      return { name: file, rows: rows.length };
+    },
+  ),
   "preferences.get": checked(
     PrefGetPayload,
     "dipper.preferences.get requires { key }.",
@@ -303,6 +340,7 @@ const CAPTURE_READS = new Set([
   "user.current",
   "preferences.get",
   "tables.find",
+  "download",
 ]);
 
 /** Executes one validated postMessage SDK request from a sandboxed custom app iframe. */

@@ -29,6 +29,7 @@ it("reads every template, with its steps and both of its pictures", async () => 
   expect(templates.length).toBeGreaterThan(0);
   for (const template of templates) {
     expect(template.skill.instructions).toContain("skill.get");
+    expect(template.skill.instructions).toContain("## Taking action");
     expect(BUILT_IN_NAMES).toContain(/Load (\S+)/.exec(template.skill.instructions)?.[1] ?? "");
     for (const dark of [false, true]) {
       const { base64 } = await previewOf(template, dark);

@@ -24,7 +24,12 @@ export {
   DESK_COLUMNS,
   DESK_ROWS,
 } from "./home/layout.ts";
-export { TemplatePreview, TemplateSummary } from "./templates/schema.ts";
+export {
+  TEMPLATE_TEAMS,
+  TemplatePreview,
+  TemplateSummary,
+  type TemplateTeam,
+} from "./templates/schema.ts";
 export { HomeAttention } from "./home/updates.ts";
 export { homeTileAt, homeSizes, foldDesk } from "./home/grid.ts";
 export { arrange } from "./home/arrange.ts";
@@ -140,7 +145,7 @@ export {
   waterfallSteps,
   type WaterfallStep,
 } from "./apps/kinds/driver-tree-waterfall.ts";
-export { csvHeader, csvRows } from "./apps/csv.ts";
+export { csvGrid, csvHeader, csvRows } from "./apps/csv.ts";
 export { answerCsv, answerFileName } from "./apps/answer-file.ts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";

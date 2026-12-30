@@ -19,6 +19,10 @@ const Report = {
   verifiedSession: Type.Boolean(),
   reportedRows: Type.Integer({ minimum: 0, maximum: 20_000 }),
 };
+const ExportSubject = Type.Union([
+  Type.Object({ kind: Type.Enum(["app", "analysis"]), id: SubjectId }, strict),
+  Type.Null(),
+]);
 const Reference = Type.String({ minLength: 1, maxLength: 200 });
 const Name = Type.String({ minLength: 1 });
 const Names = Type.Array(Name);
@@ -70,14 +74,21 @@ export const AuditMetadata = Type.Union([
     },
     strict,
   ),
+  // A file a custom app made.
+  Type.Object(
+    {
+      ...Report,
+      part: Type.Literal("app"),
+      subject: ExportSubject,
+      variant: Type.Enum(["draft", "published"]),
+    },
+    strict,
+  ),
   Type.Object(
     {
       ...Report,
       part: Type.Literal("card"),
-      subject: Type.Union([
-        Type.Object({ kind: Type.Enum(["app", "analysis"]), id: SubjectId }, strict),
-        Type.Null(),
-      ]),
+      subject: ExportSubject,
       variant: Type.Enum(["draft", "published"]),
       reportedRevision: BundleRevision,
     },

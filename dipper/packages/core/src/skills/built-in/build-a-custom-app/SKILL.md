@@ -99,6 +99,10 @@ on-demand Python `functions/<name>.py` (label results **Custom calculation**), a
 allowlisted `actions` (`app.create`, `routine.create`, `dbt.draft`,
 `metric.draft`—confirmed outside the app).
 
+For a file the person takes elsewhere, use `dipper.download({ name, rows })`: a CSV or plain text
+file in any layout, headings included. Match a format they already use from a file they attach.
+Never use a link, a Blob or a data address, which the frame blocks.
+
 Import `{ dipper }` from `"@dipper/app-sdk"` (virtual module) and `@dipper/kit` or
 approved packages from `custom-code-packages`. No unapproved packages, no external
 webfonts/CSS `@import`/`url()`, no `fetch`/`WebSocket`/`EventSource`, no `localStorage`,

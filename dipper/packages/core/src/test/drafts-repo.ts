@@ -68,7 +68,7 @@ export async function draftsRepo(
 
 /** Creates a custom app as omar, publishes it, and shares it with the workspace. */
 export async function shareCustomApp(
-  repo: DraftsRepo,
+  repo: Pick<DraftsRepo, "run">,
   input: { readonly app: string; readonly [field: string]: unknown },
 ): Promise<void> {
   const { app } = input;

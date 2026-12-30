@@ -1,7 +1,7 @@
 ---
 title: Custom app SDK
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.publish, app.table.insert, app.table.insert_many, app.table.restore, app.table.update, app.table.delete, view.screenshot]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.publish, app.table.insert, app.table.insert_many, app.table.restore, app.table.update, app.table.delete, view.screenshot]
 ---
 
 # Custom app SDK
@@ -61,6 +61,18 @@ mutating methods reject with an error so capturing an image never writes data.
   - Navigates the host page to an internal Dipper path starting with `/` (no scheme or protocol-relative `//`).
   - Returns `Promise<{ path: string }>`.
   - Blocked in read-only screenshots.
+
+### Files to download
+
+- **`dipper.download({ name, rows, separator? })`**
+  - Saves a text file to the person's computer, such as an order in the layout a supplier's tool imports.
+  - `rows` is every line of the file in order, each a list of cells: `[["SKU", "Qty"], ["TOTE-01", 600]]`. Headings are a row like any other, so leave them out, or put lines above them, when the format needs that. A cell is text, a number, `true`, `false` or `null` for empty.
+  - `name` ends in `.csv`, `.tsv` or `.txt`. Dipper adds `.csv` to any other name, and puts a dash in place of a character a file name can't hold.
+  - `separator` is `","` unless you give `";"`, `"\t"` or `"|"`. Dipper adds the quotes.
+  - Text that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, so a spreadsheet doesn't run it. Pass numbers as numbers, not text. Give a date as text in the format the other tool wants.
+  - Holds 10,000 rows of 200 cells. Requires no capability entry, and works in drafts. Dipper logs who downloaded and how many rows, never what was in them.
+  - Returns `Promise<{ name: string; rows: number }>` once the browser has the file. Call it from a click.
+  - In a screenshot or `app.custom.interact` it checks the rows and saves nothing. The result lists a `download` read with its row count, or the problem with the file, so a check can prove the button works.
 
 ### Personal preferences
 

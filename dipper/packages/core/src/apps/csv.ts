@@ -55,15 +55,22 @@ export function csvRows(columns: readonly Column[], rows: readonly Row[], period
   return [...csvChunks(columns, rows, period)].join("");
 }
 
+/** Rows laid out by whoever made them, headings included, as text another tool can read. */
+export function csvGrid(rows: readonly (readonly Cell[])[], separator: string): string {
+  return rows
+    .map((row) => `${row.map((cell) => field(cell, separator)).join(separator)}\r\n`)
+    .join("");
+}
+
 function line(fields: readonly string[]): string {
   return `${fields.join(",")}\r\n`;
 }
 
 /**
- * Quotes a field that holds a comma, quote, or line break, doubling its quotes. Text that starts
+ * Quotes a field that holds the separator, a quote, or line break, doubling its quotes. Text that starts
  * like a formula gets a leading apostrophe, so a spreadsheet shows it instead of running it.
  */
-function field(value: Cell): string {
+function field(value: Cell, separator = ","): string {
   if (value === null) {
     return "";
   }
@@ -71,5 +78,7 @@ function field(value: Cell): string {
     return String(value);
   }
   const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  return /["\r\n]/.test(text) || text.includes(separator)
+    ? `"${text.replaceAll('"', '""')}"`
+    : text;
 }
