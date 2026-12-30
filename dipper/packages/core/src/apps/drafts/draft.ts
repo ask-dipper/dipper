@@ -57,6 +57,7 @@ import {
 } from "@dipper/contracts";
 import { appCan, mustEdit, ownsPrivateDraft } from "../permissions.ts";
 import { placedComponents } from "../tree.ts";
+import { forgetSlideComments } from "../slides-comments.ts";
 import { appCubeProblems } from "../validate.ts";
 import {
   appIn,
@@ -527,6 +528,9 @@ export async function discardAppDraft(
       return undefined;
     }
     const published = opened.text !== undefined;
+    if (!published) {
+      await forgetSlideComments(context.repoDir, app);
+    }
     return keepDiscarded(context, { app: opened.app, published, draft, version: dropped });
   });
 }

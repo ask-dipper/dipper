@@ -24,10 +24,12 @@ import {
   validateWorkspaceTheme,
   WorkspaceSlideLibrary,
 } from "@dipper/contracts";
-import { defineCommand } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
+import { openAppDraft, publishedText } from "../apps/drafts/draft.ts";
 import { findApp } from "../apps/files.ts";
+import { commentsPath } from "../apps/slides-comments.ts";
 import { readPreviewedDraft } from "./app-cube-drafts.ts";
 
 const BRAND_FILE = "slides-brand.yaml";
@@ -55,8 +57,23 @@ async function readBrandLibrary(repoDir: string): Promise<WorkspaceSlideLibrary>
   return Value.Check(WorkspaceSlideLibrary, parsed) ? parsed : defaultBrandLibrary();
 }
 
-function commentsPath(repoDir: string, appId: string): string {
-  return join(repoDir, "apps", appId, "slide-comments.json");
+function notADeck(id: string): CommandError {
+  return new CommandError("invalid_input", `App "${id}" is not a slide deck.`);
+}
+
+/**
+ * The deck's slides, for someone who can open it: anyone who can see it once it's published, and
+ * before that only the editors who can open its draft. Its comments follow the same access.
+ */
+async function openSlides(context: Context, id: string): Promise<Slides> {
+  const published = (await publishedText(context.repoDir, id)) !== undefined;
+  const app = published
+    ? await findApp(context, id)
+    : (await openAppDraft(context, id, { change: false })).app;
+  if (app.slides === undefined) {
+    throw notADeck(id);
+  }
+  return app.slides;
 }
 
 async function readSlideComments(repoDir: string, appId: string): Promise<SlideCommentThread[]> {
@@ -89,7 +106,7 @@ export const appSlidesCheck = defineCommand({
     const draft = await readPreviewedDraft(context, id).catch(() => undefined);
     const app = draft?.app ?? (await findApp(context, id));
     if (app.slides === undefined) {
-      throw new CommandError("invalid_input", `App "${id}" is not a slide deck.`);
+      throw notADeck(id);
     }
     const datasets = new Set(Object.keys(app.datasets ?? {}));
     return { result: checkSlideDeck(app.slides, datasets) };
@@ -197,29 +214,30 @@ export const appSlidesBrandSave = defineCommand({
 
 export const appSlidesCommentsList = defineCommand({
   name: "app.slides.comments.list",
-  description: "Lists spatial comment threads saved on a slide deck.",
+  description: "Lists spatial comment threads saved on a slide deck, for anyone who can open it.",
   input: Type.Object({ app: AppId }, strict),
   output: COMMENTS_RESULT,
   effects: "read",
   mcp: false,
   role: "viewer",
   example: { app: "monthly-review" },
-  run: async ({ app }, context) => ({
-    result: { threads: await readSlideComments(context.repoDir, app) },
-  }),
+  run: async ({ app }, context) => {
+    await openSlides(context, app);
+    return { result: { threads: await readSlideComments(context.repoDir, app) } };
+  },
 });
 
 export const appSlidesCommentsSave = defineCommand({
   name: "app.slides.comments.save",
-  description: "Persists spatial comment threads for a slide deck.",
+  description:
+    "Persists spatial comment threads for a slide deck. Anyone who can open the deck may.",
   input: Type.Object({ app: AppId, threads: Type.Array(SlideCommentThread) }, strict),
   output: COMMENTS_RESULT,
   effects: "write",
   mcp: false,
   role: "viewer",
   run: async ({ app: id, threads }, context) => {
-    const opened = await findApp(context, id).catch(() => undefined);
-    const slides = opened?.slides?.slides ?? [];
+    const { slides } = await openSlides(context, id);
     const normalized = threads.map((thread) => {
       if (thread.anchor.kind !== "region" || thread.anchor.elementIds.length > 0) {
         return thread;
