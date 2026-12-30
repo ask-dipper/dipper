@@ -3,9 +3,7 @@
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import type { McpTool } from "../mcp/client.ts";
-import { LENT_TO_FUNCTION, type McpServer, whereOf } from "../mcp/file.ts";
-import { stricterOf, useFor, useIn } from "../mcp/policy.ts";
+import { type McpServer, whereOf } from "../mcp/file.ts";
 import {
   McpServerId,
   McpToolKind,
@@ -13,13 +11,22 @@ import {
   McpToolName,
   type McpToolView,
   McpUse,
-  type McpUses,
 } from "../mcp/schema.ts";
-import { hasContactMask } from "../privacy/mask.ts";
 import { maskFor } from "../surface.ts";
 import { parsedJson } from "../json.ts";
 import { textRank, words } from "../text-rank.ts";
-import { borrows, callsMcp, liveMcp, mcpServer, mcpSignerOf, mcpUsesOf } from "./mcp-access.ts";
+import { callsMcp, liveMcp } from "./mcp-access.ts";
+import { callRecorded } from "./mcp-changes.ts";
+import {
+  checkNamed,
+  FunctionToolCall,
+  refuseMasked,
+  toolForFunction,
+  toolNamed,
+  toolsNow,
+  toolsOf,
+  toolView,
+} from "./mcp-tool-use.ts";
 
 /** How many tools a search gives, and how much of each one's description. */
 const FOUND = 25;
@@ -45,47 +52,6 @@ function fitted(text: string, length: number): string {
 
 const cut = (text: string, length: number): string =>
   text.length <= length ? text : `${text.slice(0, length)}…`;
-
-interface ServerTools {
-  readonly server: McpServer;
-  /** Whose sign-in the calls use. */
-  readonly signer: string;
-  /** Whether the caller is a routine, which only reads with a sign-in that isn't its own. */
-  readonly borrowed: boolean;
-  readonly limits: McpUses;
-  readonly mine: McpUses;
-  readonly tools: readonly McpTool[];
-}
-
-async function toolsOf(context: Context, id: string): Promise<ServerTools> {
-  const server = await mcpServer(context, id);
-  const signer = await mcpSignerOf(context, server);
-  const uses = await mcpUsesOf(context, server, signer);
-  const caller = { person: signer, signal: context.signal };
-  const from = { server, signer, borrowed: borrows(context, server) };
-  return { ...from, ...uses, tools: await liveMcp(context).tools(server, caller) };
-}
-
-function toolNamed({ server, tools }: ServerTools, name: string): McpTool {
-  const tool = tools.find((each) => each.name === name);
-  if (tool === undefined) {
-    throw new CommandError("not_found", `${server.title} has no tool ${name}.`);
-  }
-  return tool;
-}
-
-function toolView({ borrowed, limits, mine }: ServerTools, tool: McpTool): McpToolView {
-  const { name, title, description, kind } = tool;
-  const use = useFor(limits, mine, tool);
-  return {
-    name,
-    ...(title === undefined ? {} : { title }),
-    description,
-    kind,
-    limit: useIn(limits, tool),
-    use: borrowed && kind !== "reads" ? stricterOf(use, "ask") : use,
-  };
-}
 
 export const mcpToolList = defineCommand({
   name: "mcp.tool.list",
@@ -220,29 +186,6 @@ export async function mcpUseOf(
   return { use, kind };
 }
 
-/**
- * The tools as they were just listed, with the server and the settings read again, since listing
- * can take a while and a limit holds at once.
- */
-async function toolsNow(context: Context, id: string): Promise<ServerTools> {
-  const { server: before, tools, signer } = await toolsOf(context, id);
-  const server = await mcpServer(context, id);
-  if (whereOf(server) !== whereOf(before)) {
-    throw new CommandError(
-      "conflict",
-      `${server.title} changed just now. Look for the tool again.`,
-    );
-  }
-  if ((await mcpSignerOf(context, server)) !== signer) {
-    throw new CommandError(
-      "conflict",
-      `Whose sign-in ${server.title} is read with changed just now.`,
-    );
-  }
-  const from = { server, signer, borrowed: borrows(context, server) };
-  return { ...from, tools, ...(await mcpUsesOf(context, server, signer)) };
-}
-
 /** A CLI flag is never a substitute for the chat's approval of this exact server and call. */
 function refuseUse(
   use: McpUse,
@@ -276,16 +219,6 @@ function refuseUse(
   }
   if (confirmed === undefined) {
     throw new CommandError("forbidden", "This tool asks first, and the person hasn't allowed it.");
-  }
-}
-
-/** A masked contact in the arguments would send the placeholder itself, such as to "[email]". */
-function refuseMasked(input: Readonly<Record<string, unknown>>): void {
-  if (hasContactMask(JSON.stringify(input))) {
-    throw new CommandError(
-      "invalid_input",
-      "The arguments hold a masked email address or phone number. Ask the person for the real one.",
-    );
   }
 }
 
@@ -326,8 +259,11 @@ export const mcpCall = defineCommand({
     const tool = toolNamed(found, name);
     const { server, signer } = found;
     refuseUse(toolView(found, tool).use, server, context, confirm);
-    const caller = { person: signer, signal: context.signal };
-    const answer = await liveMcp(context).call(server, caller, { tool: name, arguments: input });
+    const call = { tool: name, arguments: input };
+    const answer =
+      tool.kind === "changes"
+        ? await callRecorded(context, { server, signer, ...call })
+        : await liveMcp(context).call(server, { person: signer, signal: context.signal }, call);
     const seen = (await maskFor(context))(answer.text);
     if (answer.failed) {
       throw new CommandError("upstream", `${server.title} answered: ${cut(seen, 2000)}`);
@@ -338,15 +274,11 @@ export const mcpCall = defineCommand({
 });
 
 /** Refuses a read by anything but a saved function whose source names the server, or the CLI. */
-function checkReader({ surface }: Context, id: string): void {
+function checkReader(context: Context, id: string): void {
+  const { surface } = context;
   if (surface.name === "sandbox" && surface.servers !== undefined) {
-    if (surface.servers.includes(id)) {
-      return;
-    }
-    throw new CommandError(
-      "forbidden",
-      `Write the server's ID out in the function, as dipper.mcp("${id}"), so people see what it reaches.`,
-    );
+    checkNamed(context, id);
+    return;
   }
   if (surface.name !== "cli" || !callsMcp(surface)) {
     throw new CommandError(
@@ -361,7 +293,7 @@ function refuseUnlessRead(server: McpServer, { name, kind, use }: McpToolView): 
   if (kind !== "reads") {
     throw new CommandError(
       "forbidden",
-      `${name} on ${server.title} can make changes, and a function only reads. Use mcp.call for it.`,
+      `${name} on ${server.title} can make changes. A function asks for one with .change("${name}", ...), which waits for a person's yes.`,
     );
   }
   if (use !== "allow") {
@@ -377,14 +309,7 @@ export const mcpRead = defineCommand({
   description:
     "Calls a tool that only reads on one of the workspace's MCP servers, as dipper.mcp does in a function, and returns all it answered. Never asks: a tool that isn't set to Always allow is refused.",
   example: { server: "helpdesk", tool: "search_tickets", arguments: { query: "refund" } },
-  input: Type.Object(
-    {
-      server: McpServerId,
-      tool: McpToolName,
-      arguments: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
-    },
-    { additionalProperties: false },
-  ),
+  input: FunctionToolCall,
   output: Type.Object({
     text: Type.String(),
     data: Type.Unknown({ description: "The answer as data, or null when it is only words." }),
@@ -394,16 +319,11 @@ export const mcpRead = defineCommand({
   mcp: false,
   agent: false,
   chatOnly: true,
-  run: async ({ server: id, tool: name, arguments: input = {} }, context) => {
-    checkReader(context, id);
-    refuseMasked(input);
-    // Its code can change without ending the loan, which was for what the routine did then.
-    if (borrows(context, await mcpServer(context, id))) {
-      throw new CommandError("forbidden", LENT_TO_FUNCTION);
-    }
-    const found = await toolsNow(context, id);
-    const { server, signer } = found;
-    refuseUnlessRead(server, toolView(found, toolNamed(found, name)));
+  run: async (call, context) => {
+    checkReader(context, call.server);
+    const { server, signer, tool } = await toolForFunction(context, call);
+    refuseUnlessRead(server, tool);
+    const { tool: name, arguments: input = {} } = call;
     const caller = { person: signer, signal: context.signal };
     const answer = await liveMcp(context).call(server, caller, { tool: name, arguments: input });
     if (answer.failed) {

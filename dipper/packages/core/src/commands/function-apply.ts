@@ -4,12 +4,13 @@
 // and a limit (concept/routines.md#a-routine-without-ai).
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { APPLY, ApplyInput, dataHoursOf, limitOf } from "../connections/apply.ts";
-import { AppliedResult } from "../connections/schema.ts";
-import { checkMade, makeChanges } from "../connections/make.ts";
+import { AppliedResult, isToolChange, type HeldChange } from "../connections/schema.ts";
+import { checkMade, makeChanges, sendRequest } from "../connections/make.ts";
 import { checkAllowed, checkWhole, proposedLines } from "../connections/propose.ts";
 import { CommandError, required } from "../errors.ts";
 import { auditOf } from "../usage/audit.ts";
 import { runHolding, type RunCommand } from "./function-run.ts";
+import { sendToolChange } from "./mcp-changes.ts";
 
 const HOUR_MS = 3_600_000;
 
@@ -33,10 +34,18 @@ function checkSeen({ surface }: Context, { name, seen }: ApplyInput): void {
   }
 }
 
+/** Sends one change, through its connection or its MCP server. */
+async function send(context: Context, change: HeldChange) {
+  if (isToolChange(change)) {
+    return sendToolChange(context, change);
+  }
+  const connections = required(context.connections, "Nothing here reaches outside APIs.");
+  return sendRequest(connections, change, context.signal);
+}
+
 async function apply(run: RunCommand, context: Context, input: ApplyInput) {
   const { name, tables, params } = input;
   checkSeen(context, input);
-  const connections = required(context.connections, "Nothing here reaches outside APIs.");
   const store = auditOf(context);
   const { result, held, tablesAsOf } = await runHolding(run, context, {
     name,
@@ -62,8 +71,8 @@ async function apply(run: RunCommand, context: Context, input: ApplyInput) {
   const { person, surface, now, signal } = context;
   const partOf = context.auditOperation?.();
   const by = { person: person.email, function: name, surface: surface.name, partOf };
-  const maker = { connections, store, by, now, signal };
-  const made = await makeChanges(maker, held);
+  const sender = async (change: HeldChange) => send(context, change);
+  const made = await makeChanges({ send: sender, store, by, now, signal }, held);
   checkMade(made, held.length);
   return {
     function: name,

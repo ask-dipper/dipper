@@ -223,6 +223,7 @@ export { mcpIconOf } from "./commands/mcp-servers.ts";
 export { mcpUseOf } from "./commands/mcp-tools.ts";
 export { KNOWN_MCP_SERVERS, withClientOf } from "./mcp/known.ts";
 export { readMcpServers, whereOf, type McpServer } from "./mcp/file.ts";
+export { mcpServersFor } from "./mcp/users.ts";
 export { clientDocument, MCP_CLIENT_PATH } from "./mcp/oauth.ts";
 export { openConnections } from "./connections/service.ts";
 export { ApplyInput, applyWords, dataHoursOf } from "./connections/apply.ts";

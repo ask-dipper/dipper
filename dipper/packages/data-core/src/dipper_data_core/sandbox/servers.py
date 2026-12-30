@@ -1,8 +1,9 @@
-"""Reading through an MCP server from a saved function (concept/mcp-servers.md#in-a-function).
+"""Using an MCP server from a saved function (concept/mcp-servers.md#in-a-function).
 
-`dipper.mcp("helpdesk")` gives the `Server` below. Each call is an `mcp.read` command that Dipper
+`dipper.mcp("helpdesk")` gives the `Server` below. `call` is an `mcp.read` command that Dipper
 answers with the sign-in of whoever runs the function. Dipper refuses a tool that can make changes
-or isn't set to Always allow, and a call that fails raises CommandFailedError.
+or isn't set to Always allow, and a call that fails raises CommandFailedError. `change` is an
+`mcp.change` command: Dipper holds it until the function has ended and a person says yes.
 """
 
 from collections.abc import Callable, Mapping
@@ -36,7 +37,7 @@ class Answer:
 
 
 class Server:
-    """One MCP server, whose reading tools a function calls by name."""
+    """One MCP server, whose tools a function calls by name."""
 
     def __init__(self, server: str, ask: Ask) -> None:
         """Ask this server, with what runs a command."""
@@ -45,9 +46,11 @@ class Server:
 
     def call(self, tool: str, arguments: Mapping[str, JsonValue] | None = None) -> Answer:
         """Call a tool that only reads, with its arguments."""
-        asked: dict[str, JsonValue] = {
-            "server": self._server,
-            "tool": tool,
-            "arguments": dict(arguments or {}),
-        }
-        return Answer(_Reply.model_validate(self._ask("mcp.read", asked)))
+        return Answer(_Reply.model_validate(self._ask("mcp.read", self._asked(tool, arguments))))
+
+    def change(self, tool: str, arguments: Mapping[str, JsonValue] | None = None) -> None:
+        """Call a tool that makes a change, once the function has ended."""
+        self._ask("mcp.change", self._asked(tool, arguments))
+
+    def _asked(self, tool: str, arguments: Mapping[str, JsonValue] | None) -> dict[str, JsonValue]:
+        return {"server": self._server, "tool": tool, "arguments": dict(arguments or {})}

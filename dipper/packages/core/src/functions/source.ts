@@ -120,11 +120,18 @@ export function connectionsIn(source: string): string[] {
   return [...new Set([...found].map((match) => match[2] ?? ""))];
 }
 
-/** The MCP servers the source reads through, whose IDs it writes out in dipper.mcp("..."). */
+/** The MCP servers the source uses, whose IDs it writes out in dipper.mcp("..."). */
 export function serversIn(source: string): string[] {
   const found = source.matchAll(/\bmcp\(\s*(["'])([a-z][a-z0-9-]{0,39})\1/g);
   return [...new Set([...found].map((match) => match[2] ?? ""))];
 }
+
+/**
+ * Whether it asks an MCP server's tool for a change, which it writes out as .change("tool", ...).
+ * A run needs to know before it starts, since what it would change may be nothing today.
+ */
+export const changesServers = (source: string): boolean =>
+  serversIn(source).length > 0 && /\.\s*change\(\s*["']/.test(source);
 
 /** Whether the source runs commands, so its run needs Dipper to answer them. */
 export function readsCommands(source: string): boolean {

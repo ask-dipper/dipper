@@ -20,7 +20,7 @@ import type { AiKeys } from "./ai/keys.ts";
 import type { AiNetwork, SourceSetup } from "./config.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
 import type { HeldAnswers } from "./apps/held-answers.ts";
-import type { ApiRequest } from "./connections/schema.ts";
+import type { HeldChange } from "./connections/schema.ts";
 import type { Connections } from "./connections/service.ts";
 import type { Conversations } from "./chat/conversations.ts";
 import type { FetchedReleases } from "./github/releases.ts";
@@ -218,7 +218,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    * Takes a change a function asked an outside API for, to make once the function has ended. Only a
    * function's run sets it (connections/propose.ts).
    */
-  readonly holdChange?: (request: ApiRequest) => void;
+  readonly holdChange?: (request: HeldChange) => void;
   /**
    * For an mcp.call the person allowed in the chat, where their question said it goes and as whom
    * (whereOf in mcp/file.ts). Only the chat sets it, from their answer, and mcp.call checks it.

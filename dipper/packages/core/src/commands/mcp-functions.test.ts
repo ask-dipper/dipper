@@ -3,70 +3,18 @@
 // answers, and a stand-in plays the sandbox.
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { Surface } from "../calls/caller.ts";
-import type { Context } from "../command.ts";
-import { sealWith } from "../keychain/seal.ts";
-import { memoryKeychain } from "../keychain/store.ts";
-import { memoryMcpChoices } from "../mcp/choices.ts";
-import { mcpAddresses } from "../mcp/oauth.ts";
-import { mcpRecords } from "../mcp/records.ts";
-import { liveMcpServers } from "../mcp/service.ts";
 import { runCommand } from "../registry.ts";
-import { returnedFixture } from "../functions/fixtures.ts";
 import { FunctionResult } from "../functions/schema.ts";
 import { RoutineView } from "../routines/schema.ts";
 import { memoryStores } from "../stores.ts";
 import { answer } from "../test/result.ts";
 import { dueRoutines } from "../test/routines.ts";
-import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
-import { HELPDESK, Helpdesk } from "../test/mcp.ts";
-import { CHAT, outsideApis, said, SCHEDULE } from "../test/outside-apis.ts";
+import { mcpFunctions, NAME, SEARCH, TICKETS } from "../test/mcp-functions.ts";
+import { CHAT, said, SCHEDULE } from "../test/outside-apis.ts";
 
-const TICKETS = `"""Tickets about late orders."""
-import dipper
-
-def run():
-    return dipper.mcp("helpdesk").call("search_tickets", {"query": "late"}).json()
-`;
-const NAME = "workspace.tickets";
-const SEARCH = { server: "helpdesk", tool: "search_tickets", arguments: { query: "late" } };
-
-async function setup() {
-  const apis = await outsideApis();
-  const desk = new Helpdesk({});
-  const mcp = liveMcpServers({
-    records: mcpRecords(memoryKeychain(), sealWith("a secret only this test uses, 32 chars")),
-    fetch: desk.fetch,
-    addresses: mcpAddresses("https://dipper.acme.com"),
-  });
-  const world: { calls: object[]; told: string[] } = { calls: [SEARCH], told: [] };
-  const sandbox = fakeSandbox(async (side) => {
-    if (!((await side.read()) ?? "").includes('"check":true')) {
-      for (const each of world.calls) {
-        side.write(callLine("mcp.read", each));
-        world.told.push((await side.read()) ?? "");
-      }
-    }
-    side.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
-  });
-  const more = { mcp, mcpChoices: memoryMcpChoices(), sandbox };
-  const run = async (who: string, name: string, input: object, extra: Partial<Context> = {}) =>
-    apis.run(who, name, input, { ...more, ...extra });
-  const signIn = async (who: string) => {
-    const started = await run(who, "mcp.signin.start", { server: "helpdesk", page: "mcp" });
-    const url = /"url":"([^"]+)"/u.exec(JSON.stringify(started))?.[1] ?? "";
-    expect(said(await run(who, "mcp.signin.finish", desk.agree(url)))).toBe("It ran.");
-  };
-  const add = { server: "helpdesk", title: "Helpdesk", url: HELPDESK };
-  expect(said(await run("omar", "mcp.server.add", add))).toBe("It ran.");
-  await apis.publish("tickets", TICKETS);
-  const tickets = async (who: string, surface: Surface = CHAT, draft = false) =>
-    run(who, "function.run", { name: NAME, draft }, { surface });
-  return { ...apis, desk, world, more, run, signIn, tickets };
-}
-
-let on: Awaited<ReturnType<typeof setup>>;
+let on: Awaited<ReturnType<typeof mcpFunctions>>;
 beforeEach(async () => {
-  on = await setup();
+  on = await mcpFunctions();
 });
 
 it("makes any number of calls, each with the sign-in of whoever runs it", async () => {
@@ -102,7 +50,7 @@ it("uses only tools that read and run unasked, by the stricter setting", async (
   await run("omar", "mcp.limit.set", { server: "helpdesk", changes: "allow" });
   world.calls = [{ server: "helpdesk", tool: "reply_ticket", arguments: { text: "Hi" } }];
   await tickets("ana");
-  expect(world.told[0]).toContain("can make changes");
+  expect(world.told[0]).toContain("A function asks for one with .change(");
   world.calls = [SEARCH];
   await run("ana", "mcp.choice.set", { server: "helpdesk", reads: "ask" });
   await tickets("ana");

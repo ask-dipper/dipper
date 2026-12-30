@@ -49,15 +49,20 @@ const ENTRIES = `SELECT DISTINCT ON (run) run AS id, task, person, by, ${instant
    (SELECT yes.by FROM action_log yes WHERE yes.run = log.run AND yes.what = 'agreed'
      ORDER BY yes.seq DESC LIMIT 1) AS "approvedBy"
  FROM action_log log WHERE run = ANY($1) ORDER BY run, seq`;
+/** A change in another tool, made by a function or by a call of an MCP server's tool. */
+const TOOL = "tool:";
+const changed = (task: string): string => `(${task} LIKE 'function:%' OR ${task} LIKE '${TOOL}%')`;
 const CHANGES = `SELECT began.run AS id, ${instant("began.at")} AS at, began.person,
-   substr(began.task, 10) AS function, began.details->>'connection' AS connection,
+   CASE WHEN began.task LIKE 'function:%' THEN substr(began.task, 10) END AS function,
+   began.details->>'connection' AS connection,
+   coalesce(began.details->>'service', 'connection') AS service,
    began.shown AS request, coalesce(ended.what, 'unknown') AS state,
    (ended.details->>'status')::int AS status, ended.outcome AS answer
- FROM action_log began ${ENDED} WHERE ${BEGAN} AND began.task LIKE 'function:%'
+ FROM action_log began ${ENDED} WHERE ${BEGAN} AND ${changed("began.task")}
    AND ($1::text IS NULL OR began.details->>'connection' = $1)
  ORDER BY began.seq DESC LIMIT $2`;
 const CLEAR_CHANGES = `UPDATE action_log SET shown = NULL, outcome = NULL
- WHERE left(run, 2) <> 'r_' AND task LIKE 'function:%' AND at < $1
+ WHERE left(run, 2) <> 'r_' AND ${changed("task")} AND at < $1
    AND (shown IS NOT NULL OR outcome IS NOT NULL) RETURNING what`;
 const Cleared = Type.Object({ what: Type.String() });
 
@@ -102,9 +107,11 @@ export function sqlAudit(sql: Pick<Sql, "query">): AuditStore {
       ).rows.map((row) => readAction(row)),
     entries: async (ids) => rowsOf(Entry, (await sql.query(ENTRIES, [ids])).rows),
     addChange: async (change) => {
-      const { id, person, surface, at, partOf, connection, request } = change;
-      const about = [id, `function:${change.function}`, person, surface, at];
-      await sql.query(BEGIN, [...about, partOf ?? null, { connection }, request]);
+      const { id, person, surface, at, partOf, connection, service, request } = change;
+      const task =
+        change.function === null ? `${TOOL}${connection}` : `function:${change.function}`;
+      const about = [id, task, person, surface, at];
+      await sql.query(BEGIN, [...about, partOf ?? null, { connection, service }, request]);
     },
     endChange: async (id, at, { state, status, answer }) => {
       await sql.query(END, [id, at, state, { status }, answer]);

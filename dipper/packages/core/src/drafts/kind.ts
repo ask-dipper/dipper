@@ -286,15 +286,17 @@ interface Reach {
   /** The connections and MCP servers its own source reaches, for a function. */
   readonly connections?: readonly string[];
   readonly servers?: readonly string[];
+  /** Whether it asks one of those servers for changes. */
+  readonly changesServers?: boolean;
 }
 
 /** Says what outside services the code reaches, which whoever publishes it allows everyone. */
-function outsideWords({ connections = [], servers = [] }: Reach): string {
+function outsideWords({ connections = [], servers = [], changesServers }: Reach): string {
   const through =
     connections.length === 0 ? "" : ` It uses these connections: ${connections.join(", ")}.`;
   return servers.length === 0
     ? through
-    : `${through} It reads these MCP servers with the sign-in of whoever runs it: ${servers.join(", ")}.`;
+    : `${through} It ${changesServers === true ? "reads and makes changes through" : "reads"} these MCP servers with the sign-in of whoever runs it: ${servers.join(", ")}.`;
 }
 
 /**

@@ -350,6 +350,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "mcp.server.add": ["Added an MCP server", "Adding an MCP server"],
   "mcp.server.edit": ["Changed an MCP server", "Changing an MCP server"],
   "mcp.server.remove": ["Removed an MCP server", "Removing an MCP server"],
+  "mcp.server.share": ["Changed who may use an MCP server", "Changing who may use an MCP server"],
   "mcp.limit.set": [
     "Changed what an MCP server's tools may do",
     "Changing what an MCP server's tools may do",
@@ -484,6 +485,10 @@ const PLAIN: Readonly<Record<string, Words>> = {
   "mcp.server.add": ["Connected a tool", "Connecting a tool"],
   "mcp.server.edit": ["Changed a connected tool", "Changing a connected tool"],
   "mcp.server.remove": ["Removed a connected tool", "Removing a connected tool"],
+  "mcp.server.share": [
+    "Changed who may use a connected tool",
+    "Changing who may use a connected tool",
+  ],
   "mcp.limit.set": [
     "Changed what a connected tool may do",
     "Changing what a connected tool may do",

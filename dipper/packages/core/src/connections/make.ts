@@ -6,9 +6,15 @@ import { counted } from "@dipper/contracts";
 import { CommandError } from "../errors.ts";
 import { fieldsOf, parsedJson } from "../json.ts";
 import type { AuditStore, ChangeEnd, NewChange } from "../usage/audit.ts";
-import type { ApiAnswer, ApiRequest, MadeChange } from "./schema.ts";
+import {
+  isToolChange,
+  type ApiAnswer,
+  type ApiRequest,
+  type HeldChange,
+  type MadeChange,
+} from "./schema.ts";
 import type { Connections } from "./service.ts";
-import { changeWords, recorded, refusalLine, shortWords } from "./words.ts";
+import { changeWords, recorded, refusalLine, shortWords, toolWords } from "./words.ts";
 
 const TOO_MANY = 429;
 
@@ -28,7 +34,8 @@ function stateOf({ status, text }: ApiAnswer): MadeChange["state"] {
 }
 
 interface Maker {
-  readonly connections: Connections;
+  /** Sends one, and says what came of it. */
+  readonly send: (change: HeldChange) => Promise<ChangeEnd>;
   readonly store: Pick<AuditStore, "addChange" | "endChange">;
   /** Whom the changes are made as, by which function, and as part of which command. */
   readonly by: Pick<NewChange, "person" | "function" | "surface" | "partOf">;
@@ -36,9 +43,14 @@ interface Maker {
   readonly signal: AbortSignal | undefined;
 }
 
-async function sent(maker: Maker, request: ApiRequest): Promise<ChangeEnd> {
+/** Sends a change through a connection. */
+export async function sendRequest(
+  connections: Connections,
+  request: ApiRequest,
+  signal: AbortSignal | undefined,
+): Promise<ChangeEnd> {
   try {
-    const answer = await maker.connections.change(request, maker.signal);
+    const answer = await connections.change(request, signal);
     return { state: stateOf(answer), status: answer.status, answer: recorded(answer.text) };
   } catch (error) {
     // Refused before it was sent, as when the connection was removed meanwhile.
@@ -49,22 +61,34 @@ async function sent(maker: Maker, request: ApiRequest): Promise<ChangeEnd> {
   }
 }
 
-async function makeOne(maker: Maker, request: ApiRequest): Promise<MadeChange> {
+const isTheirs = (change: HeldChange): boolean => isToolChange(change) && change.own;
+
+/** What the record keeps of a change: only which tool it was, for one made with someone's own sign-in. */
+export const requestKept = (change: HeldChange): string =>
+  recorded(isToolChange(change) && change.own ? toolWords(change) : changeWords(change));
+
+/** What the record keeps of the answer: nothing of what someone's own account said. */
+export const endKept = (change: HeldChange, end: ChangeEnd): ChangeEnd =>
+  isTheirs(change) ? { ...end, answer: null } : end;
+
+async function makeOne(maker: Maker, change: HeldChange): Promise<MadeChange> {
   const { store, by, now } = maker;
-  const words = changeWords(request);
+  const words = changeWords(change);
   const id = randomUUID();
-  const { connection } = request;
+  const through = isToolChange(change)
+    ? { connection: change.server, service: "mcp" as const }
+    : { connection: change.connection, service: "connection" as const };
   const at = now().toISOString();
-  await store.addChange({ ...by, id, at, connection, request: recorded(words) });
-  const end = await sent(maker, request);
-  await store.endChange(id, now().toISOString(), end);
+  await store.addChange({ ...by, ...through, id, at, request: requestKept(change) });
+  const end = await maker.send(change);
+  await store.endChange(id, now().toISOString(), endKept(change, end));
   return { request: shortWords(words), ...end };
 }
 
 /** Makes the changes until one is unsure, or the tool says to slow down. */
 export async function makeChanges(
   maker: Maker,
-  requests: readonly ApiRequest[],
+  requests: readonly HeldChange[],
 ): Promise<readonly MadeChange[]> {
   const made: MadeChange[] = [];
   for (const request of requests) {

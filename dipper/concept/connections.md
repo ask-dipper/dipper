@@ -65,7 +65,7 @@ def run(roas: float):
 - **Each change is sent once.** A tool that refuses one doesn't stop the rest. One that asks to slow down does, and the result says how many weren't sent. When a tool never answers, or answers that it failed, the change may have happened: Dipper sends none of the rest, never sends it again by itself, and asks the person to look in the tool.
 - **On a schedule,** a [routine without AI](routines.md#a-routine-without-ai) runs `function.apply`.
 
-**Who may use one:** developers and admins, and the people and groups an admin names with `connection.share`. Being able to run a function isn't enough, since the function would change something as the company. Dipper checks at each run, in a routine as its owner, so taking someone off the list stops their routines too.
+**Who may use one:** developers and admins, and the people and groups an admin names with `connection.share`. Being able to run a function isn't enough, since the function would change something as the company. Dipper checks at each run, in a routine as its owner, so taking someone off the list stops their routines too. [MCP servers](mcp-servers.md#who-may-use-one) have the same rule, though they start open to everyone.
 
 **Customers' contact details** go out only from the run of someone who [may see them](privacy-and-retention.md#what-reaches-an-ai-model). For anyone else a function gets them blanked out, and Dipper refuses to send what it blanked out.
 
@@ -73,7 +73,7 @@ Claude and ChatGPT can't make changes this way, since Dipper can't see what the 
 
 ### The record
 
-Dipper writes down each change before it sends it, as one that may or may not have happened, and then what the tool answered. So a server that stops halfway loses none. `connection.changes` lists them for developers and admins: when, as whom, which function, what was sent, and the start of the answer, with contact details left out. They are lines of the [action log](measurement.md#the-action-log). What was sent and answered is cleared after [365 days](privacy-and-retention.md), and the rest stays.
+Dipper writes down each change before it sends it, as one that may or may not have happened, and then what the tool answered. So a server that stops halfway loses none. `connection.changes` lists them for developers and admins: when, as whom, which function, what was sent, and the start of the answer, with contact details left out. Changes made through an [MCP server](mcp-servers.md)'s tools are in the same list, by a function or straight from chat. For one made with a person's own sign-in it names only the tool, since what they sent and were told is theirs. They are lines of the [action log](measurement.md#the-action-log). What was sent and answered is cleared after [365 days](privacy-and-retention.md), and the rest stays.
 
 ## Saving one
 
@@ -110,8 +110,8 @@ Connections, [AI providers' keys](models-and-usage.md#providers-and-keys), and w
 | `connection.save`, `connection.remove` | Developers and admins, in person | Saves or forgets one |
 | `connection.share` | Admins | Names the people and groups who may use one that makes changes |
 | `connection.request` | A published function's run, and developers and admins, in chat too | One request that reads. A function's change waits |
-| `connection.changes` | Developers and admins | What functions changed in other tools |
-| `function.apply` | Whoever may use the connection | Runs a function and makes the changes it asked for |
+| `connection.changes` | Developers and admins | What Dipper changed in other tools, through a connection or an MCP server |
+| `function.apply` | Whoever may use the connection or the MCP server | Runs a function and makes the changes it asked for |
 
 ## Later
 

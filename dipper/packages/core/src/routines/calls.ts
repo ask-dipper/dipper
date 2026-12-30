@@ -115,7 +115,7 @@ async function checkFunctionRun(context: Context, input: FunctionRunInput): Prom
   if (context.surface.name === "mcp" && bundle.servers.length > 0) {
     throw new CommandError(
       "forbidden",
-      `${name} reads through an MCP server, so set this routine up in Dipper's chat.`,
+      `${name} uses an MCP server, so set this routine up in Dipper's chat.`,
     );
   }
   await refuseLent(context, bundle.servers);
@@ -145,6 +145,7 @@ async function checkFunctionTask(
         "Leave out seen: each run of the routine has its own list. Its code and limit are what you allow.",
       );
     }
-    await proposedNow(commands, context, input);
+    // As the routine will run it, so a tool that asks first is refused now and not at each run.
+    await proposedNow(commands, { ...context, surface: { name: "schedule" } }, input);
   }
 }

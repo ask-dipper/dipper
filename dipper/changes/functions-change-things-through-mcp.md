@@ -1,0 +1,1 @@
+- A saved function can make changes through an MCP server's tools, with `dipper.mcp("helpdesk").change("reply_ticket", {...})`. As with a connection, Dipper lists every change first and sends none until someone allows it. `connection.changes` now lists changes made through MCP servers too, from functions and from chat. Upgrade step: none.

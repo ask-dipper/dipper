@@ -4,18 +4,18 @@ import { CommandError } from "../errors.ts";
 import { codeName } from "../functions/code.ts";
 import type { Proposed } from "../functions/schema.ts";
 import { hasContactMask } from "../privacy/mask.ts";
-import type { ApiRequest } from "./schema.ts";
+import type { HeldChange } from "./schema.ts";
 import { changeWords, shortWords } from "./words.ts";
 
 export function proposed(
-  requests: readonly ApiRequest[],
+  requests: readonly HeldChange[],
   sources: Readonly<Record<string, string>>,
 ): Proposed {
   return { requests: requests.map(changeWords), code: codeName(sources), seen: codeName(requests) };
 }
 
 /** Refuses to send what Dipper blanked out: the function saw [email] where a customer's address was. */
-export function checkWhole(requests: readonly ApiRequest[]): void {
+export function checkWhole(requests: readonly HeldChange[]): void {
   if (requests.some((request) => hasContactMask(JSON.stringify(request)))) {
     throw new CommandError(
       "forbidden",

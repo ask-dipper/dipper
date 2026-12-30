@@ -7,7 +7,7 @@ import { mayRun, type Envelope } from "../calls/command.ts";
 import { proposed } from "../connections/propose.ts";
 import { checkShowable } from "../connections/words.ts";
 import { mayUse } from "../connections/rules.ts";
-import type { ApiRequest, Connection } from "../connections/schema.ts";
+import { isToolChange, type Connection, type HeldChange } from "../connections/schema.ts";
 import { CODE_PUBLISHERS } from "../drafts/authored.ts";
 import { CommandError } from "../errors.ts";
 import { runFunction } from "../functions/run.ts";
@@ -74,7 +74,7 @@ async function changersOf(context: Context, name: string, bundle: Bundle): Promi
 function readerFor(
   run: RunCommand,
   context: Context,
-  { name, bundle, hold }: RunOf & { readonly hold: (request: ApiRequest) => void },
+  { name, bundle, hold }: RunOf & { readonly hold: (request: HeldChange) => void },
 ): Talk["call"] {
   const within = context.surface;
   const { connections, servers } = bundle;
@@ -90,7 +90,7 @@ function readerFor(
   if (servers.length > 0 && !callsMcp(within)) {
     throw new CommandError(
       "forbidden",
-      `${name} reads through an MCP server, so run it in Dipper's chat, in a routine, or on a CLI that may make changes.`,
+      `${name} uses an MCP server, so run it in Dipper's chat, in a routine, or on a CLI that may make changes.`,
     );
   }
   const surface = { name: "sandbox", within, readOnly: true, connections, servers } as const;
@@ -108,7 +108,7 @@ interface Holding {
   readonly asOf: string | null;
   readonly tablesAsOf: string | null;
   /** The changes it asked for, in order. None was sent. */
-  readonly held: readonly ApiRequest[];
+  readonly held: readonly HeldChange[];
 }
 
 /** Runs the function and gives its result, with what it would change in other tools. */
@@ -117,14 +117,21 @@ export async function runHolding(
   context: Context,
   input: FunctionRunInput,
 ): Promise<Holding> {
-  const held: ApiRequest[] = [];
-  let changing: readonly Connection[] = [];
+  const held: HeldChange[] = [];
+  const changing = { any: false };
   const { result, asOf, tablesAsOf, sources } = await runFunction(context, input, {
     find: finder(context, input.draft ?? false),
     readsFor: async (name, bundle) => {
       checkPublished(context, name, bundle);
-      changing = await changersOf(context, name, bundle);
-      const hold = (request: ApiRequest) => {
+      const through = await changersOf(context, name, bundle);
+      changing.any = through.length > 0 || bundle.changesServers;
+      const hold = (request: HeldChange) => {
+        if (isToolChange(request) && !bundle.changesServers) {
+          throw new CommandError(
+            "invalid_input",
+            `Write .change("${request.tool}", ...) out in the function, so people see that it makes changes.`,
+          );
+        }
         held.push(request);
       };
       return readerFor(run, context, { name, bundle, hold });
@@ -135,7 +142,7 @@ export async function runHolding(
     checkShowable(held);
   }
   return {
-    result: changing.length > 0 ? { ...result, changes: proposed(held, sources) } : result,
+    result: changing.any ? { ...result, changes: proposed(held, sources) } : result,
     asOf,
     tablesAsOf,
     held,

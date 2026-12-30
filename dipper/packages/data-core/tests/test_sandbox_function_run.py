@@ -304,3 +304,31 @@ def test_a_change_waits_and_has_no_answer(tmp_path: Path) -> None:
         ("DELETE", "/ads/3"),
     ]
     assert sent[0]["json"] == {"status": "PAUSED"}
+
+
+REPLY = """
+import dipper
+
+def run():
+    return {"told": dipper.mcp("helpdesk").change("reply_ticket", {"text": "Hi"})}
+"""
+
+
+def test_a_tools_change_waits_and_has_no_answer(tmp_path: Path) -> None:
+    start = {
+        "code": CODE,
+        "functions": {"workspace.reply": REPLY},
+        "given": {"name": "workspace.reply"},
+    }
+    held = json.dumps({"envelope": {"ok": True, "result": {"held": True}}})
+    reader, writer = io.StringIO(f"{json.dumps(start)}\n{held}\n"), io.StringIO()
+    run(reader, writer, tmp_path)
+    asked, end = writer.getvalue().splitlines()
+    done = End.model_validate_json(end).done
+    assert done.error is None
+    assert done.answer is not None
+    assert Returned.model_validate_json(done.answer).values == {"told": None}
+    assert Call.model_validate_json(asked) == Call(
+        call="mcp.change",
+        input={"server": "helpdesk", "tool": "reply_ticket", "arguments": {"text": "Hi"}},
+    )

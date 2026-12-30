@@ -44,6 +44,9 @@ should stay up to date in the warehouse belongs in a load instead.
    - For outside API changes, compute every change from reads first, then call
      `.post()`, `.patch()`, `.put()`, or `.delete()`. Each write call returns nothing
      and is queued until `run` ends—if the function fails halfway, nothing is sent.
+   - For a service that is an MCP server, use `dipper.mcp("<id>").call("<tool>", {...})`
+     to read and `.change("<tool>", {...})` to change something, which waits the same way.
+     One function uses `dipper.mcp` or `dipper.http`, never both.
    - Inside a Dipper run (such as a scheduled routine or long-running work), call
      `dipper.note(markdown)` (or `dipper.note(markdown, run="r_...")`) to append short
      progress notes, row counts, or warnings to the run's log.

@@ -3,7 +3,7 @@
 // server's own title or description of a tool never reaches the question.
 import { counted, fieldsOf, listed, seen } from "@dipper/core";
 import type { WritePreview } from "../runtime.ts";
-import type { Wording } from "./approval.ts";
+import { textsOf, type Wording } from "./approval.ts";
 
 const USE: Readonly<Record<string, string>> = {
   allow: "run without asking",
@@ -141,6 +141,22 @@ const removeWording = (input: unknown, shown?: WritePreview): Wording => ({
       : `The chat can’t use it any more. This also deletes everyone’s sign-ins to it, and what its tools may do. ${shown.summary}`,
 });
 
+function shareWording(input: unknown, shown?: WritePreview): Wording {
+  const fields = fieldsOf(input);
+  const named = [...textsOf(fields.get("people")), ...textsOf(fields.get("groups"))];
+  const others =
+    named.length === 0
+      ? "Only developers and admins may, and nobody else."
+      : `Developers and admins may, and these people and groups:\n${named.map((each) => `- ${plainly(each)}`).join("\n")}`;
+  return {
+    question: `Change who may use the MCP server ${nameOf(input, shown)}?`,
+    effect: [
+      fields.get("everyone") === true ? "Everyone in the workspace may." : others,
+      "Holds in every chat and routine, straight away.",
+    ].join("\n\n"),
+  };
+}
+
 export const MCP_WORDINGS: Readonly<
   Record<string, (input: unknown, shown?: WritePreview) => Wording>
 > = {
@@ -150,4 +166,5 @@ export const MCP_WORDINGS: Readonly<
   "mcp.server.add": addWording,
   "mcp.server.edit": editWording,
   "mcp.server.remove": removeWording,
+  "mcp.server.share": shareWording,
 };

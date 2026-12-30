@@ -120,19 +120,22 @@ export async function playFluency(store: FluencyStore): Promise<unknown> {
   };
 }
 
-/** Three changes in other tools, one of them answered, then the words of the oldest cleared. */
+/** Four changes in other tools, one through an MCP server and one answered, then the words of the oldest cleared. */
 export async function playChanges(store: AuditStore): Promise<unknown> {
   const at = "2026-11-18T12:00:00.000Z";
   const change = {
     ...{ person: SAM, function: "workspace.pause", request: "ads PATCH /ads/1", at },
     surface: "chat",
+    service: "connection",
   } as const;
   await store.addChange({ ...change, id: "a", at: "2025-11-18T12:00:00.000Z", connection: "ads" });
   await store.addChange({ ...change, id: "b", connection: "mail" });
   await store.addChange({ ...change, id: "c", connection: "ads" });
+  const reply = { function: null, service: "mcp", request: "desk reply_ticket" } as const;
+  await store.addChange({ ...change, ...reply, id: "d", connection: "desk" });
   await store.endChange("c", at, { state: "failed", status: 404, answer: "no such ad" });
   return {
-    latest: await store.changes({ limit: 2 }),
+    latest: await store.changes({ limit: 3 }),
     ads: await store.changes({ connection: "ads", limit: 10 }),
     cleared: await store.clearChanges("2026-01-01T00:00:00.000Z"),
     again: await store.clearChanges("2026-01-01T00:00:00.000Z"),

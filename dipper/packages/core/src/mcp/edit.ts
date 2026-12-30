@@ -1,6 +1,7 @@
 // Changes to mcp.yaml, each committed as the person who made it (concept/mcp-servers.md#the-file).
 import { isMap, parseDocument, type Document } from "yaml";
 import { changeRepoFile } from "../model/change-repo.ts";
+import type { NamedUsers } from "../access/named-users.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { printYaml } from "../repo/yaml-print.ts";
@@ -148,6 +149,27 @@ export async function limitMcpServer(
       }
       if (Object.keys(tools).length === 0) {
         doc.deleteIn([id, "tools"]);
+      }
+    },
+  );
+}
+
+/** Changes who may use a server. Null opens it to everyone. */
+export async function shareMcpServer(
+  context: Context,
+  id: string,
+  users: NamedUsers | null,
+): Promise<void> {
+  await changeFile(
+    context,
+    (server) => `Change who may use MCP server "${server?.title ?? id}"`,
+    id,
+    (doc, servers) => {
+      const before = serverNamed(servers, id).users;
+      if (users !== null) {
+        doc.setIn([id, "users"], users);
+      } else if (before !== undefined) {
+        doc.deleteIn([id, "users"]);
       }
     },
   );

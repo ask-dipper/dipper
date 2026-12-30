@@ -186,6 +186,7 @@ import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
 import {
   mcpChoiceSet,
   mcpLimitSet,
+  mcpServerShare,
   mcpList,
   mcpServerAdd,
   mcpServerEdit,
@@ -199,6 +200,7 @@ import {
   mcpSignInStart,
   mcpSignOut,
 } from "./commands/mcp-sign-in.ts";
+import { mcpChange } from "./commands/mcp-changes.ts";
 import { mcpCall, mcpRead, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
@@ -516,12 +518,14 @@ export const commands: readonly Command[] = [
   mcpServerEdit,
   mcpServerRemove,
   mcpLimitSet,
+  mcpServerShare,
   mcpChoiceSet,
   mcpToolList,
   mcpToolFind,
   mcpToolGet,
   mcpCall,
   mcpRead,
+  mcpChange,
   mcpSignInStart,
   mcpSignInFinish,
   mcpSignOut,
