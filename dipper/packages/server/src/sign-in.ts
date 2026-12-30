@@ -23,6 +23,7 @@ import { getMigrations } from "better-auth/db/migration";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { Pool } from "pg";
+import { Value } from "typebox/value";
 import { accountStore } from "./accounts.ts";
 import {
   cliSessionIdReader,
@@ -35,6 +36,7 @@ import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./
 import { currentAccount, forgetWithdrawnGrant } from "./app-grants.ts";
 import { consentAudit } from "./consent-audit.ts";
 import { postmark } from "./email.ts";
+import { GoogleIdentity, profileFromGoogle, unlinkRenamed } from "./google-accounts.ts";
 import { grantAudit, type GrantAudit } from "./grant-audit.ts";
 import { invitesFor } from "./invites.ts";
 import {
@@ -165,10 +167,13 @@ export function listedIn(repoDir: string): (email: string) => Promise<boolean> {
 
 type ValidateUserInfo = NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>;
 
-/** Better Auth's check, which needs no request context here. */
-type CheckPerson = (
-  info: Parameters<ValidateUserInfo>[0],
-) => Promise<{ error: string; errorDescription: string } | undefined>;
+interface Refusal {
+  error: string;
+  errorDescription: string;
+}
+
+/** Better Auth's check. It passes the account's own ID, once the person has an account. */
+type CheckPerson = (...info: Parameters<ValidateUserInfo>) => Promise<Refusal | undefined>;
 
 /**
  * Checked when someone signs in for the first time, and each time with Google: only people
@@ -176,13 +181,28 @@ type CheckPerson = (
  * since a new account takes the access of whoever access.yaml lists under its email.
  */
 function checkPerson(isListed: (email: string) => Promise<boolean>): CheckPerson {
-  return async ({ user, source }) => {
+  return async ({ user, source }, { context }) => {
     if (source.method === "oauth" && user.emailVerified !== true) {
       return { error: "unverified", errorDescription: "Google hasn't verified this email." };
     }
-    return (await isListed(user.email ?? ""))
-      ? undefined
-      : { error: "not_listed", errorDescription: "This email can't sign in to this Dipper." };
+    if (!(await isListed(user.email ?? ""))) {
+      return { error: "not_listed", errorDescription: "This email can't sign in to this Dipper." };
+    }
+    if (source.method !== "oauth") {
+      return undefined;
+    }
+    // A renamed account was unlinked before Better Auth looked for it (mapProfileToUser below). If
+    // it still found the old address's account, refuse: that one may be someone else's now.
+    if (await unlinkRenamed(context, Value.Parse(GoogleIdentity, source.oauth?.profile))) {
+      return {
+        error: "address_changed",
+        errorDescription: "Your Google address has changed. Sign in with Google again.",
+      };
+    }
+    if (source.action === "link-account" && user.id !== undefined) {
+      await profileFromGoogle(context, user.id, user);
+    }
+    return undefined;
   };
 }
 
@@ -309,7 +329,11 @@ async function forgetGoogleTokens(database: SignInOptions["database"]): Promise<
   }
 }
 
-function authSettings(options: SignInOptions, grants: GrantAudit) {
+function authSettings(
+  options: SignInOptions,
+  grants: GrantAudit,
+  forgetOldAddress: (profile: unknown) => Promise<void>,
+) {
   const { baseUrl, google, sendLink, isListed, fetchClientFile } = options;
   return {
     secret: options.secret,
@@ -325,7 +349,20 @@ function authSettings(options: SignInOptions, grants: GrantAudit) {
     // the check under a test runner unless told not to, and the tests should see what runs.
     advanced: { disableOriginCheck: false, ipAddress: { ipAddressHeaders: [AUTH_IP_HEADER] } },
     socialProviders:
-      google === undefined ? {} : { google: { ...google, prompt: "select_account" } },
+      google === undefined
+        ? {}
+        : {
+            google: {
+              ...google,
+              prompt: "select_account" as const,
+              // Better Auth calls this once it has Google's answer and before it looks for the
+              // account, so a renamed account signs in as its new address on the first try.
+              mapProfileToUser: async (profile: unknown) => {
+                await forgetOldAddress(profile);
+                return {};
+              },
+            },
+          },
     plugins: [
       ...oauthPlugins({ baseUrl, fetchClientFile }),
       consentAudit(grants, isListed),
@@ -353,7 +390,11 @@ function authSettings(options: SignInOptions, grants: GrantAudit) {
 export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   const { baseUrl, isListed } = options;
   const grants = grantAudit(options.audit);
-  const authOptions = authSettings(options, grants);
+  const authOptions = authSettings(options, grants, async (profile): Promise<void> => {
+    if (Value.Check(GoogleIdentity, profile)) {
+      await unlinkRenamed(await auth.$context, profile);
+    }
+  });
   // Before Better Auth starts, since it checks the tables as it starts.
   const { runMigrations } = await getMigrations(authOptions);
   await runMigrations();
