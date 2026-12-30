@@ -5,6 +5,7 @@ import { Value } from "typebox/value";
 import { recordsInDraft } from "../apps/custom/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import type { Commands, Context } from "../command.ts";
+import { resultOf } from "../calls/command.ts";
 import {
   APPLY,
   ApplyInput,
@@ -16,7 +17,7 @@ import {
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import type { Proposed } from "../functions/schema.ts";
+import { Proposed } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
 import { KINDS } from "./draft.ts";
@@ -146,10 +147,17 @@ export async function changesShown(
     return { refusal: `Run ${name} by itself, so the person sees each change.` };
   }
   try {
-    const now = await proposedNow({ run }, as, call.input);
-    return name === APPLY
-      ? toMakeNow(now, call.input)
-      : { summary: nowWords(now, limitOf(call.input)) };
+    if (name === APPLY) {
+      return toMakeNow(await proposedNow({ run }, as, call.input), call.input);
+    }
+    const { name: tried, tables, params, code } = call.input;
+    // Dipper runs it for the person, with their chat's origin and its Stop.
+    const own: Context = { ...as, surface: { name: "schedule" } };
+    const now = resultOf(await run("routine.trial", { name: tried, tables, params, code }, own));
+    if (!Value.Check(Proposed, now)) {
+      throw new Error("routine.trial gave something else than what the function would change.");
+    }
+    return { summary: nowWords(now, limitOf(call.input)) };
   } catch (error) {
     if (error instanceof CommandError) {
       return { refusal: error.message };

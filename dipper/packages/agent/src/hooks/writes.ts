@@ -241,7 +241,7 @@ async function askFirst(
   ) {
     return undefined;
   }
-  const shown = await write.as.preview(key.command, write.input);
+  const shown = await write.as.preview(key.command, write.input, "full", context.abortSignal);
   const spec = writeOpenSpec(key, write.input, shown, routine);
   if ("block" in spec) {
     return spec;
@@ -375,7 +375,7 @@ async function askScript(
   if (only !== undefined && asks.length === 1) {
     const { command, input } = only;
     const key = await keptCall(as, only);
-    const shown = await as.preview(command, input);
+    const shown = await as.preview(command, input, "full", context.abortSignal);
     // A script can neither use nor create a standing grant.
     const spec = writeOpenSpec(key, input, shown, undefined);
     if ("block" in spec) {

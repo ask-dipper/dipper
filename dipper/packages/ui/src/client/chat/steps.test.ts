@@ -13,6 +13,13 @@ it("names the MCP server's tool a step called, and counts each tool by itself", 
   ]);
 });
 
+it("says that Dipper checks what a routine's function would change", () => {
+  const step = { tool: "routine.create", ok: undefined, tries: true } as const;
+  expect(workingText(step, "plain")).toBe(
+    "Checking what the function would do, which can take a few minutes…",
+  );
+});
+
 it("says a name lookup in plain words", () => {
   const step = { tool: "subject.resolve", ok: true };
   expect(activityLines([step], "technical")).toEqual(["Looked up what a name refers to"]);

@@ -5,6 +5,7 @@ import { setTimeout as pauseFor } from "node:timers/promises";
 import { Value } from "typebox/value";
 import { again, childOf, lineOf, over, unpassed, waiting, woken } from "./moves.ts";
 import { isOver, type Line, type Question, type Run } from "./schema.ts";
+import type { Room } from "./room.ts";
 import type { Save, WorkStore } from "./store.ts";
 import { Later, Refused, type Answer, type Kernel, type Shown, type Task } from "./types.ts";
 
@@ -239,35 +240,42 @@ const places = new WeakMap<Run, () => void>();
 type Which = (task: Task) => boolean;
 const isShort: Which = ({ room }) => room === undefined;
 
+/** One place in each room these tasks use, whichever of a room's tasks then has work. */
+function placesFor(tasks: readonly Task[]): Map<Room, () => void> {
+  const taken = new Map<Room, () => void>();
+  for (const room of new Set(tasks.map((task) => task.room))) {
+    const leave = room?.take();
+    if (room !== undefined && leave !== undefined) {
+      taken.set(room, leave);
+    }
+  }
+  return taken;
+}
+
 /** Takes the run that has been due longest, of the tasks named here and in a place it may need. */
 async function claimOf(
   k: Kernel,
   which: Which,
   only: string | undefined,
 ): Promise<Run | undefined> {
-  const taken = new Map<string, () => void>();
-  const tasks = [...k.tasks.values()].filter((task) => {
-    const leave = which(task) ? task.room?.take() : undefined;
-    if (leave !== undefined) {
-      taken.set(task.name, leave);
-    }
-    return which(task) && (isShort(task) || leave !== undefined);
-  });
-  let run: Run | undefined;
+  const wanted = [...k.tasks.values()].filter(which);
+  const taken = placesFor(wanted);
+  const tasks = wanted.filter(({ room }) => room === undefined || taken.has(room));
   try {
-    run = await k.store.claim({
+    const run = await k.store.claim({
       ...(only === undefined ? {} : { only }),
       ...{ tasks: tasks.map(({ name }) => name), now: at(k) },
       ...{ holder: randomUUID(), lease: at(k, k.leaseMs) },
     });
+    const room = run && k.tasks.get(run.task)?.room;
+    if (run !== undefined && room !== undefined) {
+      places.set(run, taken.get(room) ?? (() => undefined));
+      taken.delete(room);
+    }
     return run;
   } finally {
-    for (const [name, leave] of taken) {
-      if (run?.task === name) {
-        places.set(run, leave);
-      } else {
-        leave();
-      }
+    for (const leave of taken.values()) {
+      leave();
     }
   }
 }

@@ -26,7 +26,7 @@ One Python file. Its docstring says what it answers, the first line as a summary
 - The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person, and one that names a [connection](connections.md) with `dipper.http` may use that outside API. One that names an [MCP server](mcp-servers.md#in-a-function) with `dipper.mcp` may call the tools there that are set to Always allow, and one function can use both. Any other can call nothing. `function.run` changes nothing: it lists what the function would change in another tool, and only `function.apply` [makes the changes](connections.md#making-changes).
 - An equal run gives the earlier result, and starts no container. Equal means the same function and all it uses, in a routine or outside one, the same rows, the same arguments, and the same UTC day. Each person's own queries always run first, so nobody gets a result from rows they can't see. The newest 64 results are kept in memory, at most 16 MB, and failures aren't. A function that reads for itself always runs.
 - A script in the sandbox calls functions the same way, on DataFrames it already has.
-- `function.list` has every function with how to call it. `function.get` shows one's source, what it uses, and what uses it.
+- `function.list` has every function with how to call it. `function.get` shows one's source, what it uses, what uses it, and the `code` that names all of it as it is now.
 
 ## Time series
 

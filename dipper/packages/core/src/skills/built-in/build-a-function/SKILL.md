@@ -73,5 +73,7 @@ should stay up to date in the warehouse belongs in a load instead.
      they can allow it until its code changes. `function.approval.list` shows what they
      allowed, and `function.approval.revoke` takes one back.
    - To run a write-back on a schedule, create a no-AI routine (`routine.create` with
-     `task: "command:function.apply"`, passing `code` and a `limit`).
+     `task: "command:function.apply"`, passing `code` and a `limit`). Dipper tries it out
+     first, with a routine's 10 minutes, and lists what it would change. When it takes too
+     long for `function.run` in chat, take `code` from `function.get`.
    - Inspect past outside changes with `connection.changes` (developers/admins).

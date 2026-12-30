@@ -1,8 +1,10 @@
 // function.list, function.get, and function.run (concept/functions.md): saved Python functions over
 // governed data. The rest of function.* is beside them (function-drafts.ts, function-apply.ts).
 import Type from "typebox";
-import { defineCommand, type Command } from "../command.ts";
-import { appFunctions, findFunction } from "../apps/functions.ts";
+import { defineCommand, type Command, type Context } from "../command.ts";
+import { appFunctions, bundleOf, findFunction } from "../apps/functions.ts";
+import { CommandError } from "../errors.ts";
+import { codeName } from "../functions/code.ts";
 import { FunctionName, FunctionResult, FunctionRunInput } from "../functions/schema.ts";
 import { builtInFunctions, workspaceFunctions, type Found } from "../functions/shared.ts";
 import { connectionsIn, describeSource, serversIn, usesOf } from "../functions/source.ts";
@@ -28,6 +30,18 @@ function listed({ name, source }: Found): Type.Static<typeof Listed> {
   return "problems" in found
     ? { name, summary: "", signature: "", problems: found.problems }
     : { name, summary: found.summary, signature: found.signature };
+}
+
+/** Names the function's code with all it uses, or undefined when something it uses is gone. */
+async function codeOf(context: Context, found: Found): Promise<string | undefined> {
+  try {
+    return codeName((await bundleOf(context, found)).sources);
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 const functionList = defineCommand({
@@ -67,6 +81,12 @@ const functionGet = defineCommand({
     servers: Type.Array(Type.String(), {
       description: "The MCP servers its own source uses, as whoever runs it.",
     }),
+    code: Type.Optional(
+      Type.String({
+        description:
+          "Names its code as it is now, with all it uses, for a routine that runs function.apply. function.run gives the same in changes.code.",
+      }),
+    ),
     problems: Problems,
   }),
   effects: "read",
@@ -74,12 +94,16 @@ const functionGet = defineCommand({
   role: "viewer",
   example: { name: "builtins.stats.trend" },
   run: async ({ name }, context) => {
-    const { source } = await findFunction(context, name);
+    const saved = await findFunction(context, name);
+    const { source } = saved;
     const found = describeSource(source);
     const problems = "problems" in found ? { problems: found.problems } : {};
     const { description, signature } =
       "problems" in found ? { description: "", signature: "" } : found;
-    const usedBy = await functionUserNames(context, name);
+    const [usedBy, code] = await Promise.all([
+      functionUserNames(context, name),
+      codeOf(context, saved),
+    ]);
     return {
       result: {
         name,
@@ -90,6 +114,7 @@ const functionGet = defineCommand({
         usedBy,
         connections: connectionsIn(source),
         servers: serversIn(source),
+        ...(code === undefined ? {} : { code }),
         ...problems,
       },
     };

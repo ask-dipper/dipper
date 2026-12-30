@@ -235,6 +235,8 @@ export const HistoryItem = Type.Union([
     callId: Type.String(),
     tool: Type.String(),
     mcp: Type.Optional(McpToolUsed),
+    /** Set while Dipper may try out what a routine's function would change, before it asks. */
+    tries: Type.Optional(Type.Literal(true)),
     /** The activity line for a write Dipper ran without asking. */
     unasked: Type.Optional(Type.String()),
   }),

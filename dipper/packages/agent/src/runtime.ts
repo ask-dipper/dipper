@@ -102,6 +102,8 @@ export type AgentContext = Pick<
       name: string,
       input: unknown,
       detail?: "full" | "names",
+      /** Ends a preview that takes long, once the person stops the run. */
+      signal?: AbortSignal,
     ) => Promise<WritePreview>;
   };
 

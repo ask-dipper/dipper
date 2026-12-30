@@ -286,7 +286,7 @@ export async function validateTask(
   context: Context,
   commands: Commands,
   { task, ...others }: Asked,
-  previousSkill?: string | null,
+  had?: Pick<StoredRoutine, "skill" | "task">,
 ): Promise<ValidatedContent> {
   if (!task) {
     throw new CommandError(
@@ -294,11 +294,11 @@ export async function validateTask(
       "Give a prompt, a skill, a task, or a check to be told about.",
     );
   }
-  await checkTask(context, commands, task);
+  await checkTask(context, commands, task, had?.task);
   if (!asksInChat(others)) {
     return { prompt: null, skill: null, skillInputs: {}, task };
   }
-  const chat = await validateContent(context, others, previousSkill);
+  const chat = await validateContent(context, others, had?.skill);
   return { ...chat, task };
 }
 
