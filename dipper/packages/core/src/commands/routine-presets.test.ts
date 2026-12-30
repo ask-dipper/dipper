@@ -48,7 +48,7 @@ describe("a check's preset", () => {
       ok: true,
       result: {
         name: "Orders falls below 50",
-        check: { sql: SQL, channel: "both", note: null, options: {} },
+        check: { sql: SQL, channel: "inbox", note: null, options: {} },
         schedule: "0 9 * * 1",
         scheduleInWords: "Mondays at 9:00 AM",
       },
