@@ -215,6 +215,11 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    */
   readonly onChange?: OnChange;
   /**
+   * Set while a routine runs a function of its own, which gets more room than one in chat
+   * (concept/routines.md#a-routine-without-ai). The signal fires when the server stops.
+   */
+  readonly routineRun?: { readonly stopping: AbortSignal } | undefined;
+  /**
    * Set when the person answered the chat's question about a function.apply with a yes that lasts
    * until the function's code changes. Only the chat sets it, from their answer.
    */

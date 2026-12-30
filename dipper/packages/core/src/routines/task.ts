@@ -6,20 +6,14 @@ import { keyOf, wake } from "../kernel/runs.ts";
 import { isOver } from "../kernel/schema.ts";
 import type { WorkStore } from "../kernel/store.ts";
 import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
-import { ONE_TASK, OneResult } from "../tasks/one.ts";
+import { OneResult } from "../tasks/one.ts";
 import { over, routineParts, tooLate, type Turn as Began } from "./begin.ts";
-import { routineAction } from "./calls.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
 import { memoOf } from "./history.ts";
 import { routineNotice } from "./notice.ts";
+import { taskStep } from "./plain.ts";
 import type { RoutineEnd, RoutineRunner, RoutineTaskOutput } from "./runner.ts";
-import {
-  callOf,
-  ROUTINE_TASK,
-  type RoutineMemo,
-  type StoredRoutine,
-  type TaskCall,
-} from "./schema.ts";
+import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine, type TaskCall } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 /** How often a run looks again without being woken, as after a restart. */
@@ -82,12 +76,7 @@ async function runTaskThenBegin(turn: Turn, task: TaskCall): Promise<Answer> {
     if (late !== undefined) {
       return late;
     }
-    const action = routineAction(task);
-    const allowed = action === undefined ? undefined : `Its owner set it up to do this: ${action}.`;
-    return {
-      wait: { runs: true },
-      start: [{ step: "task", task: ONE_TASK, input: callOf(task), allowed }],
-    };
+    return { wait: { runs: true }, start: [taskStep(task)] };
   }
   if (!isOver(child)) {
     return { wait: { runs: true } };

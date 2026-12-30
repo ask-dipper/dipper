@@ -102,7 +102,9 @@ function readerFor(
       signal.throwIfAborted();
       return change(wanted);
     };
-    return run(command, input, { ...context, surface, signal, onChange });
+    // What it calls has limits of its own.
+    const called = { ...context, surface, signal, onChange, routineRun: undefined };
+    return run(command, input, called);
   };
 }
 

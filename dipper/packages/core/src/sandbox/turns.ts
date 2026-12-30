@@ -3,6 +3,7 @@
 // its place.
 import { availableParallelism, totalmem } from "node:os";
 import { createGate, type Gate } from "../gate.ts";
+import { createRoom } from "../kernel/room.ts";
 import { converse, type Finished, type Talk } from "./converse.ts";
 import type { Sandbox } from "./sandbox.ts";
 
@@ -13,6 +14,12 @@ const MEMORY_EACH = 4 * 1024 ** 3;
 export function containerSlots(cores = availableParallelism(), memory = totalmem()): number {
   return Math.max(1, Math.min(Math.floor(cores / 2), Math.floor(memory / MEMORY_EACH)));
 }
+
+/** How many functions routines may run at a time, beside what people wait for. */
+export const routineSlots = (slots = containerSlots()): number => (slots >= 4 ? 2 : 1);
+
+/** Where a routine's functions run, for up to 10 minutes each. The rest wait as work not yet begun. */
+export const routineRoom = createRoom(routineSlots());
 
 const containers = (name: string, waitingPerOwner: number) =>
   createGate({

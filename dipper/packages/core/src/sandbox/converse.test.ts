@@ -100,6 +100,12 @@ describe("converse", () => {
       code: "upstream",
       message: "The run ended without finishing. Unable to find image 'dipper-sandbox:local'",
     });
+    const silent = fakeSandbox(async (run) => {
+      await run.read();
+    });
+    expect(await rejectionOf(converse(silent, { code: "", call: ok }))).toMatchObject({
+      message: "The run ended without finishing. It may have needed more than its 2 GB of memory.",
+    });
   });
 
   it("stops when the caller stops waiting", async () => {
