@@ -1,6 +1,6 @@
 // Tests for metric.history and metric.restore_version (concept/metrics.md#adding-a-metric): what
 // counts as a version of one metric, and what a restore puts in its draft, refuses, and never tells.
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { Role } from "../access/result.ts";
@@ -92,6 +92,16 @@ describe("metric.history", () => {
         { commit: added, message: "Added the metric" },
       ],
     });
+  });
+
+  it("lists a metric the repo's first commit added, and nothing before there is a commit", async () => {
+    await rm(join(repoDir, ".git"), { recursive: true });
+    await git(repoDir, ["init", "--quiet"]);
+    expect(await history()).toEqual({ ok: true, result: [] });
+    await commitAll(repoDir, "Start");
+    expect(await messages()).toEqual(["Added the metric"]);
+    await backfillIds();
+    expect(await messages()).toEqual(["Added the metric"]);
   });
 
   it("names who published each version", async () => {
