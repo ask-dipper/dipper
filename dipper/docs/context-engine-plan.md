@@ -126,12 +126,13 @@ Give the agent **grep over the documents it can read**, not a shell, SQL or file
 
 | Command | Contract |
 | --- | --- |
-| `context.search` | Case-insensitive literal substring search of visible title, aliases, topics and Markdown. Omit text to list. Combine typed filters for type, topic, subject, author, source, activation, effective date range and recorded time. |
+| `context.search` | Pass grep arguments to search readable Markdown, including visible YAML fields. Keep the page's case-insensitive literal `contains` search. Omit both to list. Combine typed filters for type, topic, subject, author, source, activation, effective date range and recorded time. |
 | `context.get` | Open an ID and optionally an exact revision. Return the readable document with provenance, evidence, correction and replacement links. |
 | `context.history` | Page through permitted revisions of one document. Preserve `knownAt` where supported; report unavailable history rather than silently returning today's text. |
 
-Example: search `{"contains":"spring drop"}`, follow the `Spring collection` topic, then open the matching event and the correction. A date filter alone can list every event in a period. There is no implicit recency window.
+Example: search `{"grep":["-inE","spring drop|launch"]}`, follow the `Spring collection` topic, then open the matching event and the correction. A date filter alone can list every event in a period. There is no implicit recency window.
 
+- Run system grep on batches of masked documents through standard input. Accept match and display options only. Dipper maps lines back to their document, applies context and limits separately per file and clips long excerpts at 4,096 characters. On hosted Linux, use `prlimit` to bound grep memory. The scripted timeline baselines still measure literal searches, not the agent's choice of patterns.
 - Apply current workspace, audience, subject, publication, private-owner and masking rules **before matching, counting, generating snippets or paging**. Default to current published company documents. Private drafts and preferences require explicit owner-only views on allowed surfaces. Never put either in shared search, MCP or workspace history. Recheck access on each page and open.
 - Return IDs, exact revisions, titles, short matching excerpts, status, dates and an opaque continuation. Use stable field ordering with an ID tie-breaker, not a relevance score. Bound each page, not the total matches. Distinguish partial availability from zero matches. Preserve correction warnings even if a correction doesn't match the search. Quotes and headers are untrusted data.
 - Teach the agent to start with concrete names, try aliases, broaden or remove filters, page, follow links and open sources before citing them. Show searches and opened revisions in chat activity. Retain the rule to check company context before declaring it absent or looking outside. Simple metric lookups needn't search. Test no-match recovery, literal punctuation, masked contacts, pagination, stale results and misleading document text.

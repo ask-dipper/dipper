@@ -32,6 +32,85 @@ async function ready(stores = storesOf()) {
   return workspace;
 }
 
+it("runs grep on readable Markdown, keeping line numbers and context local to each document", async () => {
+  const space = await ready();
+  const sam = await space.as(SAM);
+  const first = await publish(sam, {
+    title: "Launch plan",
+    text: "Before\nDrop 12\nAfter\n\nLaunch 5\nNext",
+  });
+  await publish(sam, { title: "Other", text: "DO NOT INCLUDE" });
+  const find = async (...grep: string[]) => (await search(sam, { type: "note", grep })).items;
+  expect(await find("-inE", "-C1", "^(drop|launch) [[:digit:]]+$")).toMatchObject([
+    {
+      id: `note:${first.id}`,
+      revision: first.revision,
+      excerpt: "5-Before\n6:Drop 12\n7-After\n8-\n9:Launch 5\n10-Next",
+    },
+  ]);
+  expect(await find("-E", "^drop [0-9]+$")).toEqual([]);
+  expect(await find("^title: Launch")).toMatchObject([{ excerpt: "title: Launch plan" }]);
+  expect(await find("-m", "1", "-e", "^Drop", "-e", "^Launch")).toMatchObject([
+    { excerpt: "Drop 12" },
+  ]);
+  expect(await find("-wo", "[0-9][0-9]*")).toMatchObject([{ excerpt: "12\n5" }]);
+  expect(await find("-Fi", "Drop .*")).toEqual([]);
+  expect(await find("--ignore-case", "-x", "drop 12")).toMatchObject([{ excerpt: "Drop 12" }]);
+  expect(await find("-n", "-A", "4", "^Next$")).toMatchObject([{ excerpt: "10:Next" }]);
+});
+
+it("keeps grep filters and document identities when paging, counting and listing", async () => {
+  const sam = await (await ready()).as(SAM);
+  const one = await publish(sam, { title: "First", text: "foo\nfoobar\nfoo", aliases: ["label"] });
+  const two = await publish(sam, { title: "Second", text: "bar" });
+  const query = { type: "note", grep: ["-n", "^[fb]"], limit: 1 };
+  const page = await search(sam, query);
+  expect(page.next).toBeDefined();
+  const rest = await search(sam, { ...query, after: page.next });
+  expect([...page.items, ...rest.items].map((i) => i.id).sort()).toEqual(
+    [`note:${one.id}`, `note:${two.id}`].sort(),
+  );
+  expect(
+    await runCommand("context.search", { ...query, grep: ["-n", "foo"], after: page.next }, sam),
+  ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  const find = async (...grep: string[]) => (await search(sam, { type: "note", grep })).items;
+  expect(await find("-rl", "label", ".")).toMatchObject([{ excerpt: `note:${one.id}` }]);
+  expect(await find("-L", "foo")).toMatchObject([{ excerpt: `note:${two.id}` }]);
+  expect((await find("-cw", "foo")).map((i) => i.excerpt).sort()).toEqual(["0", "2"]);
+  expect((await find("-v", "^foo")).find((i) => i.title === "First")?.excerpt).not.toContain("foo");
+  expect(await find("--", "--no-such-option")).toEqual([]);
+  const matches = await find("-Hno", "fo");
+  expect(matches).toMatchObject([
+    { excerpt: `note:${one.id}:7:fo\nnote:${one.id}:8:fo\nnote:${one.id}:9:fo` },
+  ]);
+});
+
+it("refuses grep file access, invalid patterns and mixed search modes", async () => {
+  const sam = await (await ready()).as(SAM);
+  for (const grep of [
+    ["-f", "file"],
+    ["-inf/path"],
+    ["--file=path"],
+    ["-R", "foo", ".."],
+    ["-e", "foo", "other"],
+    ["--include=*", "foo"],
+    ["-e"],
+    ["["],
+    ["-m-1", "foo"],
+    ["--", "hi", "file"],
+    ["bad\u0000value"],
+  ]) {
+    expect(await runCommand("context.search", { grep }, sam)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  }
+  expect(await runCommand("context.search", { grep: ["bar"], contains: "ab" }, sam)).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
+});
+
 it("goes on without a slow or failing Cube, saying the same whatever it hides", async () => {
   const workspace = await ready();
   const sam = await workspace.as(SAM);
@@ -211,6 +290,8 @@ it("still gives the brief, terms and events where notes have no sign-in", async 
     "term",
   ]);
   expect(all.unavailable.join(" ")).toContain("sign-in");
+  const terms = await search(context, { grep: ["-il", "stockist"], type: "term" });
+  expect(terms.items).toMatchObject([{ id: "term:stockist", excerpt: "term:stockist" }]);
   for (const contains of ["stockist", "WHOLESALE ACCOUNT"]) {
     expect((await search(context, { contains })).items).toMatchObject([{ id: "term:stockist" }]);
   }

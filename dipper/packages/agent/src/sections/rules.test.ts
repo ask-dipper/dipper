@@ -44,6 +44,7 @@ it("tells every conversation when and how to search what people wrote", () => {
   expect(sharedRules()).toContain("in each new routine run");
   expect(sharedRules()).toContain("Open what you rely on with context_get");
   expect(sharedRules()).toContain("try the other names people use");
+  expect(sharedRules()).toContain('{"grep":["-inE","spring drop|launch"]}');
   expect(RULES.map(ruleText).join("\n")).not.toMatch(/\brecall\b/u);
   expect(setOf("context.search")).toBe("brand");
   expect(setOf("brand.publish")).toBe("brand");

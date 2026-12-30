@@ -30,8 +30,8 @@ still matter to a target.
 ## Account for the difference
 
 1. Unless you already have, use `context.search` for what people wrote about it.
-   Put one short name in `contains`, such as the product, channel, or launch, not the
-   question. After no match, try another name people use or fewer filters. Then use
+   Pass grep arguments, for example `{"grep":["-inE","spring drop|launch"]}`.
+   After no match, try another name people use or fewer filters. Then use
    `from` and `to` to list what covers both periods, and page with `after`. Open what
    matters with `context.get`, with any correction or replacement it names. Also check
    `event.list` for visible events over both periods. A

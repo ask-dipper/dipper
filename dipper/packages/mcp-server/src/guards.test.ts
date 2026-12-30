@@ -133,6 +133,7 @@ describe("what hosts are told", () => {
     for (const path of [SAM, DEV]) {
       const text = await instructions(path);
       const rule = text.indexOf("run context.search");
+      expect(text).toContain('{"grep":["-inE","spring drop|launch"]}');
       expect(rule).toBeGreaterThan(0);
       expect(rule).toBeLessThan(text.indexOf("## The brand's own description"));
     }

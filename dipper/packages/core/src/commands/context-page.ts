@@ -69,7 +69,21 @@ export const Filters = Type.Object(
   },
   strict,
 );
-export const Search = Type.Object({ ...Filters.properties, knownAt: clock }, strict);
+export const Search = Type.Object(
+  {
+    ...Filters.properties,
+    grep: Type.Optional(
+      Type.Array(Type.String({ maxLength: 4096 }), {
+        minItems: 1,
+        maxItems: 64,
+        description:
+          'Arguments after grep, one per element, e.g. ["-inE","drop|launch"]. Each readable Markdown document is one file. Default is case-sensitive basic regex; -E extended, -F fixed. Supports -iwnxvo, -e, -A/-B/-C, -m, -c, -l/-L, -H/-h, -r/-R and --. No paths, -f or shell. Use instead of contains.',
+      }),
+    ),
+    knownAt: clock,
+  },
+  strict,
+);
 export type Search = Static<typeof Search>;
 
 const fold = (text: string) => text.toLowerCase();
@@ -139,7 +153,7 @@ function sameSubject(subject: Search["subject"], item: ContextItem): boolean {
   );
 }
 
-function eligible(q: Search, doc: ContextDocument): boolean {
+export function eligible(q: Search, doc: ContextDocument): boolean {
   const last = doc.type === "event" ? (doc.to ?? doc.from) : doc.to;
   return (
     matches(q.type, doc.type) &&
@@ -157,9 +171,10 @@ export function listing(doc: ContextDocument, q: Search): ContextItem | undefine
     return undefined;
   }
   const match = foundIn(doc, q.contains);
-  if (match === undefined) {
-    return undefined;
-  }
+  return match === undefined ? undefined : listingOf(doc, match);
+}
+
+export function listingOf(doc: ContextDocument, match: string): ContextItem {
   const {
     text: _text,
     event: _event,

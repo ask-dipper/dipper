@@ -101,6 +101,16 @@ async function refTo(context: Context, name: object): Promise<SubjectRef> {
 
 const noteId = ({ id }: { id: string }) => `note:${id}`;
 
+async function checkGrepAccess(ana: Context, sam: Context, hidden: string) {
+  const denied = ["-iE", "Hidden|Unannounced|Costs (rose|fell)"];
+  expect((await search(ana, { grep: denied })).items).toEqual([]);
+  const counts = (await search(ana, { grep: ["-c", ...denied], limit: 100 })).items;
+  expect(counts.length).toBeGreaterThan(20);
+  expect(counts.every((item) => item.excerpt === "0")).toBe(true);
+  expect(counts.map((item) => item.id)).not.toContain(hidden);
+  expect(ids(await search(sam, { grep: denied }))).toContain(hidden);
+}
+
 export const CONTEXT_CASES: readonly Case[] = [
   [
     "paginates all literal matches without a relevance score or a hidden row taking a place",
@@ -142,6 +152,7 @@ export const CONTEXT_CASES: readonly Case[] = [
         },
       ]);
       expect(await search(ana, filter)).toEqual(before);
+      await checkGrepAccess(ana, sam, noteId(hidden));
       const visible = ids(before);
       let next = before.next;
       while (next !== undefined && visible.length <= 25) {
@@ -414,6 +425,9 @@ export const CONTEXT_CASES: readonly Case[] = [
         for (const contains of ["zebra", "555", "outside.example"]) {
           expect(ids(await search(model, { contains }))).toEqual([]);
         }
+        expect(ids(await search(model, { grep: ["-iEn", "zebra|555|outside[.]example"] }))).toEqual(
+          [],
+        );
         const result = await open(model, noteId(item));
         expect(result.text).toContain("Ask [email].");
         expect(JSON.stringify(result)).not.toContain("zebra");
