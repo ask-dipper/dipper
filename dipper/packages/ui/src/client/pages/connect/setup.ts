@@ -1,7 +1,7 @@
 // Where someone is in the steps to a tool's key (concept/connectors.md#the-key): the data they
 // want, the steps that takes, the key they entered, and what the test of it found.
 import { displayedHosts, readField, type KeyChecked, type KeyForm } from "@dipper/core/browser";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Api } from "../../api.ts";
 import type { KeyEntryField } from "../../components/key-entry.tsx";
 import { useKeyValues, type KeyValue } from "../../components/key-values.ts";
@@ -94,34 +94,65 @@ function useKey(form: GuidedForm, way: number, savedHere: boolean) {
   };
 }
 
+/** The test under way. One for data or a key that changed since has nothing left to say. */
+function useTest() {
+  const [test, setTest] = useState<Test>({ state: "idle" });
+  const turn = useRef(0);
+  const next = (): number => {
+    turn.current += 1;
+    return turn.current;
+  };
+  return {
+    test,
+    /** Drops what was found, and what a test still going will find. */
+    again: (): void => {
+      next();
+      setTest({ state: "idle" });
+    },
+    /** Starts a test, with a way to show how it stands that says whether it still counts. */
+    begin: () => {
+      const mine = next();
+      return (now: Test): boolean => {
+        const counts = turn.current === mine;
+        if (counts) {
+          setTest(now);
+        }
+        return counts;
+      };
+    },
+  };
+}
+
 export function useSetup(api: ConnectApi, form: GuidedForm): Setup {
   const { setup: guide, source } = form;
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [way, setWay] = useState(0);
-  const [test, setTest] = useState<Test>({ state: "idle" });
+  const { test, again, begin } = useTest();
   // Whether a key was saved here, and whether it is the one in the fields.
   const [saved, setSaved] = useState<"none" | "older" | "these">("none");
   const key = useKey(form, way, saved !== "none");
   const choices = guide.choices.filter(({ id }) => picked.has(id));
   const hosts = displayedHosts(form, key.values);
-  const again = (): void => {
-    setTest({ state: "idle" });
-  };
   const edited = (): void => {
     setSaved((now) => (now === "these" ? "older" : now));
     again();
   };
   const runTest = async (): Promise<void> => {
+    const show = begin();
     try {
       if (!key.usesSaved && saved !== "these") {
-        setTest({ state: "saving" });
+        show({ state: "saving" });
         await api.setSourceKey(source, key.values, { file: form.file, hosts });
-        setSaved("these");
+        const counts = show({ state: "testing" });
+        setSaved(counts ? "these" : "older");
+        if (!counts) {
+          return;
+        }
       }
-      setTest({ state: "testing" });
-      setTest({ state: "done", checks: await checked(api, source, [...picked]) });
+      show({ state: "testing" });
+      show({ state: "done", checks: await checked(api, source, [...picked]) });
     } catch (error) {
-      setTest({ state: "failed", message: errorMessage(error) });
+      show({ state: "failed", message: errorMessage(error) });
     }
   };
   return {

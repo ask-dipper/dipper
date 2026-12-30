@@ -69,6 +69,15 @@ def test_codes_kept_as_text_are_not_read_as_numbers() -> None:
     assert compare(first, second, key=["id"], columns=["code"]).number("different") == 1
 
 
+def test_long_codes_kept_as_numbers_that_differ_a_little_are_different() -> None:
+    # A barcode has 13 digits, and one product's is often a digit away from the next.
+    first = pd.DataFrame({"id": ["a", "b"], "code": [7501234567890, 9007199254740992]})
+    second = pd.DataFrame({"id": ["a", "b"], "code": ["7501234567891", "9007199254740993"]})
+    answer = compare(first, second, key=["id"], columns=["code"])
+    assert keys(answer, "differences") == ["a", "b"]
+    assert compare(first, second, key=["id"], columns=["code"], tolerance=1).number("same") == 2
+
+
 def test_a_missing_value_is_a_difference_and_a_tolerance_allows_small_ones() -> None:
     first = pd.DataFrame({"id": ["a", "b", "c"], "n": [1.0, None, 5.0]})
     second = pd.DataFrame({"id": ["a", "b", "c"], "n": [1.01, 2.0, 5.5]})

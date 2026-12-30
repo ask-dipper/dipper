@@ -40,7 +40,23 @@ def as_numbers(values: pd.Series) -> pd.Series | None:
     if pd.api.types.is_bool_dtype(values) or pd.api.types.is_datetime64_any_dtype(values):
         return None
     found = pd.to_numeric(values, errors="coerce")
-    return None if (found.isna() & values.notna()).any() else found.astype("float64")
+    return None if (found.isna() & values.notna()).any() else found
+
+
+def close(first: pd.Series, second: pd.Series, tolerance: float) -> NDArray[np.bool_]:
+    """Which pairs of numbers are the same.
+
+    A decimal may be off by what adding decimals leaves behind. A whole number may not: in a
+    13-digit barcode that much is another product.
+    """
+    exact = (first - second).abs().le(tolerance).to_numpy(dtype=np.bool_, na_value=False)
+    left, right = (
+        first.to_numpy(dtype=np.float64, na_value=np.nan),
+        second.to_numpy(dtype=np.float64, na_value=np.nan),
+    )
+    whole = (left == np.trunc(left)) & (right == np.trunc(right)) & np.isfinite(left - right)
+    near = np.isclose(left, right, rtol=1e-12, atol=tolerance)
+    return np.asarray(exact | (near & ~whole), dtype=np.bool_)
 
 
 def differs(first: pd.Series, second: pd.Series, tolerance: float) -> NDArray[np.bool_]:
@@ -50,7 +66,7 @@ def differs(first: pd.Series, second: pd.Series, tolerance: float) -> NDArray[np
     numeric = is_number(first.to_frame("v"), "v") or is_number(second.to_frame("v"), "v")
     left, right = (as_numbers(first), as_numbers(second)) if numeric else (None, None)
     if left is not None and right is not None:
-        same = np.isclose(left.to_numpy(), right.to_numpy(), rtol=1e-12, atol=tolerance)
+        same = close(left, right, tolerance)
     else:
         same = first.map(as_text).to_numpy() == second.map(as_text).to_numpy()
     return np.asarray((here != there) | (here & there & ~same), dtype=np.bool_)
