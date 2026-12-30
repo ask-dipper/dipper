@@ -3,7 +3,8 @@
 // already asked"). The rule: a write Dipper can reverse may run unasked, and one that can't be
 // undone always asks. A command that isn't listed always asks, so a new one does until someone adds
 // it. Never list one that deletes data or a secret with no way back, sends something outside Dipper,
-// or whose question carries a choice or a warning the person hasn't seen. auto-allow.test.ts says
+// or whose question carries a choice or a warning the person hasn't seen. A publish of code, such as
+// a dbt model or a function, may: the judge is told only what it is, not all that changes inside. auto-allow.test.ts says
 // why each of the others asks.
 import { asksFirst } from "./asks.ts";
 import type { Command } from "./command.ts";
@@ -102,36 +103,9 @@ function keepsToolsAsking(fields: Fields): boolean {
   return uses.every((use) => use === "ask" || use === "never");
 }
 
-/**
- * The kinds of draft whose question says what publishing it changes, which the decision model needs
- * to read: a draft is shared, so it can hold more than the person asked for. A dbt draft's, a
- * pipe's, a function's, and a component's question names it and says nothing of its changes, or
- * only which files change, so those ask.
- */
-const DESCRIBED_KINDS = new Set([
-  "metric",
-  "segment",
-  "dimension",
-  "cube",
-  "cube.view",
-  "cube.view.edit",
-  "cube.edit",
-  "cube.access",
-  "cube.review",
-]);
-
-/** Whether every draft the call publishes is of a kind whose question says what it changes. */
-function describesDrafts(fields: Fields): boolean {
-  const drafts = fields.get("drafts");
-  const kinds = Array.isArray(drafts)
-    ? drafts.map((draft: unknown) => fieldsOf(draft).get("kind"))
-    : [fields.get("kind")];
-  return onlyThese(kinds.map(String), DESCRIBED_KINDS);
-}
-
 export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // The model: publishes, changes, and removals, each refused while something still uses it.
-  "draft.publish": describesDrafts,
+  "draft.publish": JUDGE,
   "draft.discard": JUDGE,
   "cube.remove": JUDGE,
   "cube.join.add": JUDGE,

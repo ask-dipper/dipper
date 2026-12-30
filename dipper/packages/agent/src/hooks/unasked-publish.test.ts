@@ -52,7 +52,11 @@ beforeEach(async () => {
   repoDir = await repoWithModel();
   await mkdir(join(repoDir, "model/views"), { recursive: true });
   await writeFile(join(repoDir, "model/views/totals.yml"), VIEW);
-  await commitAll(repoDir, "Add totals");
+  await mkdir(join(repoDir, "transform/models/marts"), { recursive: true });
+  await writeFile(join(repoDir, "transform/dbt_project.yml"), "name: acme\nprofile: dipper\n");
+  const orders = "select 1 as order_id";
+  await writeFile(join(repoDir, "transform/models/marts/fct_orders.sql"), orders);
+  await commitAll(repoDir, "Add totals and a dbt project");
   await reviewed(repoDir, "orders", [{ name: "order_value", pii: false }]);
   resetCube(cube);
   cube.replies.push(...Array.from({ length: 12 }, () => EMPTY));
@@ -397,4 +401,207 @@ it("sends a batch back to the agent when a draft moved past the version it names
   expect(commits).toBe(0);
   expect(told).toContain("Read the draft again");
   expect(judge).not.toHaveBeenCalled();
+});
+
+/** Drafts of code and settings, whose question can't say all that changes inside them. */
+const FUNCTION = "workspace.order_total";
+const COMPONENT = "workspace.ring";
+const kept = <D>(name: string, definition: D, by = OMAR) => ({
+  name,
+  definition,
+  by,
+  at: "2026-11-18T14:00:00.000Z",
+});
+/** What a publish of a draft takes. */
+type CodeDraft = JsonObject & { readonly name: string };
+
+const model = (name: string, from: string) => ({
+  model: name,
+  description: "Orders, one row each.",
+  sql: `select order_id from {{ ref('${from}') }}`,
+  columns: [
+    {
+      name: "order_id",
+      type: "varchar",
+      description: "Names one order.",
+      pii: false,
+    },
+  ],
+});
+
+/** Saves a draft of each kind as this person, and names what its publish takes. */
+const CODE: Readonly<Record<string, (by?: string) => Promise<CodeDraft>>> = {
+  function: async (by) => {
+    const source = '"""Adds up orders."""\n\n\ndef run(data):\n    return data\n';
+    const body = kept(FUNCTION, { name: FUNCTION, source }, by);
+    await author.draftStores?.function?.update(FUNCTION, 0, body);
+    return { kind: "function", name: FUNCTION, version: 1 };
+  },
+  component: async (by) => {
+    const files = {
+      "index.tsx": "// A ring.\nexport default function Ring() { return <b>one</b>; }\n",
+      "options.json": "{}",
+    };
+    const body = kept(COMPONENT, { name: COMPONENT, files }, by);
+    await author.draftStores?.component?.update(COMPONENT, 0, body);
+    return { kind: "component", name: COMPONENT, version: 1 };
+  },
+  dbt: async (by) => {
+    const body = kept("fct_totals", model("fct_totals", "fct_orders"), by);
+    await author.draftStores?.dbt?.update("fct_totals", 0, body);
+    return { kind: "dbt", name: "fct_totals", version: 1 };
+  },
+  "dbt.seed": async (by) => {
+    const columns = [{ name: "tag", type: "varchar", description: "A tag.", pii: false }];
+    const seed = { seed: "order_tags", description: "Order tags.", csv: "tag\nvip\n", columns };
+    await author.draftStores?.["dbt.seed"]?.update("order_tags", 0, kept("order_tags", seed, by));
+    return { kind: "dbt.seed", name: "order_tags", version: 1 };
+  },
+  "dbt.project": async (by) => {
+    const file = {
+      file: "transform/macros/net.sql",
+      text: "{% macro net(a) %}{{ a }}{% endmacro %}\n",
+    };
+    const name = "dbt_project_files";
+    const body = kept(name, { description: "Adds a macro.", files: [file] }, by);
+    await author.draftStores?.["dbt.project"]?.update(name, 0, body);
+    return { kind: "dbt.project", name, version: 1 };
+  },
+  "source.pipe": async (by) => {
+    const pipe = {
+      pipe: "tickets",
+      description: "Support tickets.",
+      hosts: ["api.tickets.test"],
+      keys: [],
+      client: { base_url: "https://api.tickets.test" },
+      resources: [{ name: "tickets", endpoint: "tickets" }],
+    };
+    await author.draftStores?.["source.pipe"]?.update("tickets", 0, kept("tickets", pipe, by));
+    return { kind: "source.pipe", name: "tickets", version: 1, pii: { tickets: [] } };
+  },
+};
+const codeKinds = Object.keys(CODE);
+async function drafted(kind: string, by?: string): Promise<CodeDraft> {
+  const draft = await CODE[kind]?.(by);
+  if (draft === undefined) {
+    throw new Error(`No draft of the kind ${kind}.`);
+  }
+  return draft;
+}
+
+/** Dipper Connectors' check of a dbt draft, passed on the commit draft.check gave it. */
+async function checkedDbt(draft: JsonObject): Promise<void> {
+  let latest: Awaited<ReturnType<NonNullable<Context["dbtChecks"]>["latest"]>>;
+  const run = { id: "check-1", load: "dbt_check", status: "succeeded" as const };
+  const start = async () => Promise.resolve(run);
+  author = {
+    ...author,
+    dbtChecks: {
+      start: async ({ ref }) => {
+        latest = { run, version: 1, commit: ref, failed: 0, problems: [], nodes: [] };
+        return start();
+      },
+      latest: async () => Promise.resolve(latest),
+      rules: { start, latest: async () => Promise.resolve(undefined) },
+    },
+  };
+  resultOf(await runCommand("draft.check", draft, author));
+}
+
+it.each(["function", "component", "dbt", "dbt.seed", "dbt.project"])(
+  "publishes a %s draft unasked on a clear yes",
+  async (kind) => {
+    const draft = await drafted(kind);
+    author = {
+      ...author,
+      bundleCustomApp: async () => Promise.resolve({ code: "one", css: "", hash: "h" }),
+    };
+    if (kind.startsWith("dbt")) {
+      await checkedDbt(draft);
+    }
+    const judge = vi.fn<Judge>(clear);
+    const { commits, asked, unasked, told } = await chat("run_command", publish(draft), { judge });
+    expect({ commits, asked, told }).toMatchObject({ commits: 1, asked: 0 });
+    expect(unasked).toEqual([expect.stringContaining(draft.name)]);
+    const [judged, ...more] = judge.mock.calls.map(([call]) => call);
+    expect(more).toEqual([]);
+    expect(judged?.input).toEqual(draft);
+    expect(judged?.question).toContain(draft.name);
+  },
+);
+
+it.each(["dbt", "source.pipe"])(
+  "runs a %s publish unasked, which still refuses a draft nobody checked",
+  async (kind) => {
+    const { commits, asked, unasked, told } = await chat(
+      "run_command",
+      publish(await drafted(kind)),
+    );
+    expect({ commits, asked }).toEqual({ commits: 0, asked: 0 });
+    expect(unasked).toHaveLength(1);
+    expect(told).toMatch(/check/i);
+  },
+);
+
+it.each(codeKinds)("asks about a %s draft when Jev is unsure, or in Manual", async (kind) => {
+  const draft = publish(await drafted(kind));
+  for (const options of [{ judge: unsure }, { approval: "manual" as const }]) {
+    const { commits, asked, unasked } = await chat("run_command", draft, options);
+    expect({ commits, asked, unasked }).toEqual({ commits: 0, asked: 1, unasked: [] });
+  }
+});
+
+it.each(codeKinds)(
+  "asks about a %s draft that moved on, or that someone else changed, without Jev",
+  async (kind) => {
+    const judge = vi.fn(clear);
+    const draft = await drafted(kind, "li@acme.com");
+    for (const each of [draft, { ...draft, version: 2 }]) {
+      const { commits, asked } = await chat("run_command", publish(each), { judge });
+      expect({ commits, asked }).toEqual({ commits: 0, asked: 1 });
+    }
+    expect(judge).not.toHaveBeenCalled();
+  },
+);
+
+/** Two dbt drafts in one batch, the second by whoever is named. */
+const dbtBatch = async (by?: string): Promise<JsonObject> => ({
+  calls: [publish(await drafted("dbt")), publish(await drafted("dbt.seed", by))],
+});
+
+it("judges each dbt draft of a batch, and asks once when one isn't a clear yes", async () => {
+  const judge = vi.fn<Judge>(clear);
+  const batch = await dbtBatch();
+  const ran = await chat("run_command", batch, { judge });
+  expect(ran.asked).toBe(0);
+  expect(ran.unasked).toEqual([expect.stringMatching(/fct_totals.*order_tags/)]);
+  expect(judge.mock.calls.map(([{ input }]) => input)).toMatchObject([
+    { name: "fct_totals" },
+    { name: "order_tags" },
+  ]);
+  expect(await chat("run_command", batch, { judge: onlyFirst() })).toMatchObject({
+    commits: 0,
+    asked: 1,
+  });
+});
+
+it("asks about a dbt batch when someone else changed one of its drafts", async () => {
+  const judge = vi.fn(clear);
+  const { commits, asked } = await chat("run_command", await dbtBatch("li@acme.com"), { judge });
+  expect({ commits, asked }).toEqual({ commits: 0, asked: 1 });
+  expect(judge).not.toHaveBeenCalled();
+});
+
+it("tells Jev the drafts a dbt model carries with it, and asks when one is someone else's", async () => {
+  const top = kept("fct_top", model("fct_top", "fct_totals"));
+  await author.draftStores?.dbt?.update("fct_top", 0, top);
+  const call = publish({ kind: "dbt", name: "fct_top", version: 1 });
+  await drafted("dbt");
+  const judge = vi.fn<Judge>(clear);
+  expect((await chat("run_command", call, { judge })).asked).toBe(0);
+  expect(described(judge)[0]).toContain("fct_totals (version 1");
+  const theirs = kept("fct_totals", model("fct_totals", "fct_orders"), "li@acme.com");
+  await author.draftStores?.dbt?.update("fct_totals", 1, theirs);
+  expect((await chat("run_command", call, { judge })).asked).toBe(1);
+  expect(judge).toHaveBeenCalledTimes(1);
 });

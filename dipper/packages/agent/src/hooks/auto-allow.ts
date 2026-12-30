@@ -15,7 +15,7 @@ import { detailsOf } from "./approval.ts";
 import { saidIn } from "./judged-context.ts";
 
 /** What a preview says of a change, from the exact version of a draft the call publishes. */
-export type Shown = Pick<WritePreview, "summary" | "details" | "described">;
+export type Shown = Pick<WritePreview, "summary" | "details" | "described" | "othersEdit">;
 
 /** The publishes of a draft, which can hold more than the person asked for. */
 const PUBLISHES = new Set(["draft.publish", "app.publish"]);
@@ -23,20 +23,26 @@ const PUBLISHES = new Set(["draft.publish", "app.publish"]);
 /**
  * What the judge reads of what a publish changes: all of Dipper's own description, warnings of who
  * would see more or less included. Undefined when it is missing, as when the draft moved past the
- * version the call names, so the person is asked. Empty for any other call, and for a custom app,
- * whose changes only the AI model described.
+ * version the call names, or when someone else changed what Dipper can't fully describe, so the
+ * person is asked. Empty for any other call, and for a draft Dipper can't describe, such as a custom
+ * app, a dbt model, or a function: the judge goes by the question alone.
  */
 function descriptionOf(
   name: string,
-  { summary, details, described }: Shown = { summary: undefined },
+  { summary, details, described, othersEdit = false }: Shown = { summary: undefined },
 ): { readonly description?: string } | undefined {
   if (!PUBLISHES.has(name)) {
     return {};
   }
-  if (summary === undefined) {
+  if (othersEdit) {
     return undefined;
   }
-  return described === null ? {} : { description: described ?? detailsOf(summary, details) };
+  if (described === null) {
+    return {};
+  }
+  return summary === undefined
+    ? undefined
+    : { description: described ?? detailsOf(summary, details) };
 }
 
 /** One write a judge is asked about: its command and input, and Dipper's question about it. */

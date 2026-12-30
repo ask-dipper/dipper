@@ -130,6 +130,15 @@ const ops = (...names: string[]) => ({ ops: names.map((op) => ({ op })) });
 describe("mayAutoAllow", () => {
   it.each([
     ["cube.remove", { cube: "coverage" }],
+    ...[
+      "dbt",
+      "dbt.seed",
+      "dbt.snapshot",
+      "dbt.project",
+      "source.pipe",
+      "function",
+      "component",
+    ].map((kind): [string, object] => ["draft.publish", { kind, name: "orders", version: 1 }]),
     ["draft.publish", { kind: "cube", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.edit", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],
@@ -165,12 +174,6 @@ describe("mayAutoAllow", () => {
   });
 
   it.each([
-    ...["dbt", "dbt.seed", "dbt.snapshot", "dbt.project", "source.pipe", "function", "new"].map(
-      (kind): [string, object] => ["draft.publish", { kind, name: "orders", version: 1 }],
-    ),
-    ["draft.publish", { drafts: [{ kind: "metric" }, { kind: "dbt" }] }],
-    ["draft.publish", { drafts: [] }],
-    ["draft.publish", {}],
     ["app.publish", { app: "margin-lab", acknowledge: ["tests/a.json"] }],
     ["access.edit", ops("person.add", "person.remove")],
     ["access.edit", ops("group.remove")],

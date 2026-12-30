@@ -131,7 +131,7 @@ async function publishSummary(
   name: string,
   input: unknown,
 ): Promise<
-  Pick<WritePreview, "summary" | "details" | "described" | "refusal"> &
+  Pick<WritePreview, "summary" | "details" | "described" | "othersEdit" | "refusal"> &
     Partial<Pick<WritePreview, "title">>
 > {
   const rebuilt = REBUILT.get(name);
