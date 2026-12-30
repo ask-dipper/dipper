@@ -17,9 +17,10 @@ from analytics_ingestion.shopify import (
     report_source,
 )
 from analytics_ingestion.shopify.client import HttpResponse
+from analytics_ingestion.shopify.connection_check import check
 from analytics_ingestion.shopify.jsonvalue import load_object
 from analytics_ingestion.shopify.queries import API_VERSION
-from analytics_ingestion.shopify.setup import GUIDE, LATER, check
+from analytics_ingestion.shopify.setup import GUIDE, LATER
 from tests.no_sleep import no_sleep
 from tests.source_environment import write_settings
 
