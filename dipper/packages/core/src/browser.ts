@@ -317,7 +317,7 @@ export { EmptyPreview, EmptyStatus } from "./loads/table-empty.ts";
 export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
-export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
+export { OneRun, RunCanceled, RunHistory, RunLog } from "./loads/run-reader.ts";
 export { WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
 export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";

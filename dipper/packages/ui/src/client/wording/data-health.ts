@@ -140,4 +140,10 @@ export const DATA_HEALTH = wording({
       technical: "Dagster gave no reason. Ask Dipper in the chat to read this run’s log.",
     },
   },
+  noReasonNoChat: {
+    text: {
+      plain: "It didn’t say why. Ask a developer to look into it.",
+      technical: "Dagster gave no reason. A developer can read this run’s log with run.logs.",
+    },
+  },
 });

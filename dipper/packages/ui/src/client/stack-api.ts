@@ -77,6 +77,7 @@ import {
   type RoutineTransferInput,
   RunCanceled,
   RunHistory,
+  RunLog,
   ScopeMembers,
   ReviewPreviewResult,
   SegmentPreviewResult,
@@ -354,6 +355,8 @@ function healthCommands(run: Run) {
       run("run.history", { since }, RunHistory, signal),
     /** One run, with Dagster's reason when it failed and how long its job usually takes. */
     getRun: async (id: string): Promise<OneRun> => run("run.get", { run: id }, OneRun),
+    /** The end of a run's log, for developers. */
+    runLog: async (id: string): Promise<RunLog> => run("run.logs", { run: id, lines: 200 }, RunLog),
     /** Cancels a queued or running run, and answers with the run as it then stands. */
     cancelRun: async (id: string): Promise<OneRun> =>
       (await run("run.cancel", { run: id }, RunCanceled)).run,
