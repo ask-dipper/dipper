@@ -144,6 +144,34 @@ export const CheckRun = Type.Object({
 });
 export type CheckRun = Static<typeof CheckRun>;
 
+/**
+ * Where a check stands after its runs so far, which outlives them: they are deleted after 90 days.
+ * It holds nothing the check read.
+ */
+export const CheckStanding = Type.Object({
+  /** What it found the last time it had an answer, or null before that. */
+  answer: Type.Union([Type.Enum(["true", "false"]), Type.Null()]),
+  /** How far the data went then. */
+  asOf: Type.Union([Type.String(), Type.Null()]),
+  /** When its owner was last told of the turn to true it is still in, or null when they weren't. */
+  toldAt: Type.Union([Type.String(), Type.Null()]),
+  /** The failed runs in a row it is in: when the first was, and how many. */
+  failing: Type.Union([Type.Object({ since: Type.String(), count: Type.Integer() }), Type.Null()]),
+});
+export type CheckStanding = Static<typeof CheckStanding>;
+
+/**
+ * Where a check stands, as its routine keeps it. A run that is done again after a failed save goes
+ * by what stood before it, so it finds the same.
+ */
+export const SavedStanding = Type.Object({
+  /** The kernel's ID of the run it was saved by. */
+  run: Type.String(),
+  before: CheckStanding,
+  after: CheckStanding,
+});
+export type SavedStanding = Static<typeof SavedStanding>;
+
 /** What routine.runs says of a run that was a check. */
 export const CheckFound = Type.Object({
   triggered: Type.Union([Type.Boolean(), Type.Null()], {

@@ -134,6 +134,22 @@ test("--wait is refused for a command that starts no run", async () => {
   expect((await run([...AS_SAM, "calendar.get", "--wait"])).err).toContain("starts none");
 });
 
+test("help says who may run a command, as running it does", async () => {
+  const { run } = await stack();
+  for (const [name, why] of [
+    ["app.publish", "app.publish needs the editor role or higher."],
+    ["ai.key.set", "ai.key.set is for admins only."],
+  ] as const) {
+    const help = await run([...AS_SAM, "help", name]);
+    expect(help).toMatchObject({ code: 1, err: `dipper: ${why}` });
+    expect(printed(await run([...AS_SAM, "--local", name, "{}"]))).toMatchObject({
+      ok: false,
+      error: { code: "forbidden", message: why },
+    });
+  }
+  expect((await run([...AS_SAM, "help", "app.nothing"])).err).toContain("There is no CLI command");
+});
+
 test("help lists the registry's commands without a sign-in", async () => {
   const { run } = await stack();
   expect((await run([])).out).toContain("Topics (use dipper help <namespace> to browse)");

@@ -251,7 +251,7 @@ function strokeOf(strokes: Spec["strokes"], name: string): { stroke?: Stroke } {
 
 /** One series per measure. Those the chart sets a color for keep it, and the rest take the slots left. */
 function byMeasure(measures: readonly Column[], colors: SeriesColors = {}): ChartSeries[] {
-  const { series } = assignSlots(
+  const series = assignSlots(
     measures.map((m) => m.name),
     colors,
   );
@@ -272,7 +272,7 @@ function byValue(
   splitValues: readonly string[],
   slots: SeriesColors,
 ): ChartSeries[] {
-  const { series } = assignSlots(splitValues, slots);
+  const series = assignSlots(splitValues, slots);
   return series.flatMap(({ value, slot }, v) =>
     measures.map((column, m) => ({
       key: `s${String(v)}_${String(m)}`,

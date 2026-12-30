@@ -242,7 +242,7 @@ describe("app commands against Cube", () => {
     expect(await runAs("sam@acme.com", "export.dataset", input)).toMatchObject({
       result: {
         filename: "weekly-sales-by_channel.csv",
-        csv: "Sales Sales channel,Sales Net revenue,Sales Refunds\r\nweb,2436.5,333.75\r\npos,47,6\r\n",
+        csv: "Sales channel,Net revenue,Refunds\r\nweb,2436.5,333.75\r\npos,47,6\r\n",
       },
     });
   });

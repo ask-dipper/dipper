@@ -4,6 +4,7 @@
 // commands (packages/core/src/commands/tokens.ts) make, list, and revoke them through TokenStore.
 import { accountId, endedOwner, EVERY_ROW, withOwners } from "./account-owners.ts";
 import { revokeAppGrants } from "./app-grants.ts";
+import { forgetProfile, unlinkGoogle } from "./google-accounts.ts";
 import { apiKey } from "@better-auth/api-key";
 import {
   accessOf,
@@ -101,7 +102,11 @@ async function listTokens<Options extends BetterAuthOptions>(
   return owned.map(({ row, owner }) => infoOf(row, owner));
 }
 
-/** Membership ended or restarted. Close every browser and CLI session and count the deleted API keys. */
+/**
+ * Membership ended or restarted. Close every browser and CLI session and count the deleted API
+ * keys. The link to Google goes first, so it can't open a new session, and the name and picture go
+ * too: the address may be someone else's when it is next listed.
+ */
 async function revokeAllOf<Options extends BetterAuthOptions>(
   context: AuthContext<Options>,
   email: string,
@@ -110,6 +115,7 @@ async function revokeAllOf<Options extends BetterAuthOptions>(
   if (found === null) {
     return 0;
   }
+  await unlinkGoogle(context, found.user.id);
   await context.internalAdapter.deleteUserSessions(found.user.id);
   await revokeAppGrants(context, found.user.id);
   // A CLI sign-in they allowed but the CLI hasn't collected yet would outlive the sessions.
@@ -117,10 +123,12 @@ async function revokeAllOf<Options extends BetterAuthOptions>(
     model: "deviceCode",
     where: [{ field: "userId", value: found.user.id }],
   });
-  return context.adapter.deleteMany({
+  const ended = await context.adapter.deleteMany({
     model: "apikey",
     where: [{ field: "referenceId", value: found.user.id }],
   });
+  await forgetProfile(context, found.user.id);
+  return ended;
 }
 
 /**

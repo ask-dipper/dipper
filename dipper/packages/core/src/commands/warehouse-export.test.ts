@@ -55,14 +55,14 @@ beforeEach(async () => {
 it("saves the rows under the query's column names, with long text whole", async () => {
   const note = "Says it arrived late. ".repeat(100);
   warehouseReturns([
-    { status: "late", note, day: "2026-11-02", tags: ["a", "b"], total: 1.5 },
-    { status: "=1+1", note: null, day: null, tags: null, total: null },
+    { status: "late", note, day: "2026-11-02", tags: ["a", "b"], net_total: 1.5 },
+    { status: "=1+1", note: null, day: null, tags: null, net_total: null },
   ]);
   expect(await save(li("warehouse"))).toMatchObject({
     ok: true,
     result: {
       filename: "warehouse-query.csv",
-      csv: `status,note,day,tags,total\r\nlate,${note},2026-11-02,"[""a"",""b""]",1.5\r\n'=1+1,,,,\r\n`,
+      csv: `status,note,day,tags,net_total\r\nlate,${note},2026-11-02,"[""a"",""b""]",1.5\r\n'=1+1,,,,\r\n`,
     },
   });
 });

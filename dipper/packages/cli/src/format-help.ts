@@ -1,6 +1,7 @@
 // Prints one command's help text from its RemoteCommand details, shared by local and hosted help
 // so both show the same access rules, --wait, --out, examples, guidance, and compact schema.
 import type { RemoteCommand } from "@dipper/core/browser";
+import { kindsShown, opNames } from "./help-shape.ts";
 import { commandLine } from "./usage.ts";
 
 const EFFECT: Readonly<Record<string, string>> = {
@@ -85,10 +86,65 @@ export function helpSelectors({
   };
 }
 
+/** What was asked of a command's help. */
+interface Asked {
+  /** How the examples start, such as `dipper --as <email>`. */
+  readonly prefix?: string;
+  readonly selected?: SelectedHelp;
+  /** True with --all: every component kind's whole schema, where help names the kinds. */
+  readonly all?: boolean;
+}
+
+const ADDS = "component.add";
+const UPDATES = "component.update";
+
+/** The line with this text where it applies. */
+const when = (applies: boolean, line: string): string[] => (applies ? [line] : []);
+
+/** The lines that say how to read less, or more, of a command that takes a list of ops. */
+function furtherHelp(
+  { name, input }: RemoteCommand,
+  { op, type, field }: SelectedHelp,
+  kinds: readonly string[],
+): string[] {
+  const help = `dipper help ${name}`;
+  const component = `${help}${op === UPDATES ? ` --op ${UPDATES}` : ""} --component`;
+  if (type !== undefined) {
+    return when(
+      field === undefined,
+      `One field's whole schema: ${component} ${type} --field <field>`,
+    );
+  }
+  const ops = opNames(input);
+  return [
+    ...when(op === undefined && ops.length > 0, `One op's fields: ${help} --op <op>`),
+    ...when(kinds.length > 0, `Component kinds: ${kinds.join(", ")}`),
+    ...when(
+      ops.includes(ADDS) || op === UPDATES,
+      `One component kind's fields: ${component} <kind>`,
+    ),
+    ...when(kinds.length > 0, `Every kind's whole schema: ${help} --op ${ADDS} --all`),
+  ];
+}
+
+/** The input or component fields it asked for, with the lines on how to read less or more. */
+function schemaLines(command: RemoteCommand, selected: SelectedHelp, all: boolean): string[] {
+  const { input, component } = command;
+  const short = all ? undefined : kindsShown(input);
+  const further = furtherHelp(command, selected, short?.kinds ?? []);
+  return [
+    ...(further.length === 0 ? [] : [...further, ""]),
+    component === undefined ? "Input schema:" : "Settings:",
+    JSON.stringify(component ?? short?.input ?? input, null, 2),
+  ];
+}
+
 /** Formats one command's details for CLI help, whether loaded locally or from a hosted Dipper. */
-export function formatCommandHelp(command: RemoteCommand, invocationPrefix = "dipper"): string {
-  const { name, summary, description, guidance, effects, role, input, component } = command;
-  const detail = component ?? input;
+export function formatCommandHelp(
+  command: RemoteCommand,
+  { prefix = "dipper", selected = {}, all = false }: Asked = {},
+): string {
+  const { name, summary, description, guidance, effects, role } = command;
   return [
     `${name}  (${effects}, ${role})`,
     ...(summary === undefined ? [] : [summary, ""]),
@@ -98,9 +154,19 @@ export function formatCommandHelp(command: RemoteCommand, invocationPrefix = "di
     `Effect: ${EFFECT[effects] ?? effects}`,
     `Access: ${permissions(command)}`,
     "",
-    ...usageLines(command, invocationPrefix),
+    ...usageLines(command, prefix),
     "",
-    component === undefined ? "Input schema:" : "Settings:",
-    JSON.stringify(detail, null, 2),
+    ...schemaLines(command, selected, all),
   ].join("\n");
+}
+
+/** What is wrong with --all beside a command, which prints an op whole and nothing else. */
+export function allProblem({
+  op,
+  component,
+  field,
+}: Parameters<typeof helpSelectors>[0]): string | undefined {
+  return op === undefined || component !== undefined || field !== undefined
+    ? "Use --all on its own, or with a command and --op to print that op whole."
+    : undefined;
 }

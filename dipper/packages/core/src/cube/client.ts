@@ -14,7 +14,7 @@ import {
 } from "./load-result.ts";
 import { queryReader } from "./column-page.ts";
 import type { DecodedPage, DirectPage, FirstPageReader } from "./native-reader.ts";
-import { withFixedOrder } from "./fixed-order.ts";
+import { withFixedOrder, withoutHiddenOrder } from "./fixed-order.ts";
 import { deepFreeze } from "../deep-freeze.ts";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
@@ -145,7 +145,7 @@ export type Members = ReadonlyMap<string, readonly string[]>;
 
 interface LoadOptions {
   readonly total?: boolean;
-  /** Gives rows that tie in the query's order a fixed place. A query with no order keeps Cube's. */
+  /** Gives rows that tie in the query's order a fixed place. A query with no order keeps Cube's, or what `load` gives it. */
   readonly breakTies?: boolean;
 }
 
@@ -225,7 +225,8 @@ function usedPreAggregation(reply: unknown): boolean {
 
 /**
  * Runs one /load, with a limit and offset that override the query's, if any. With total, Cube
- * also counts every row the query has.
+ * also counts every row the query has. Every query's rows come through here, so here is where one
+ * that names no order is kept from sorting by personal data the caller can't see.
  */
 export async function load<T = never>(
   cube: CubeConnection,
@@ -235,11 +236,12 @@ export async function load<T = never>(
   direct?: DirectPage<T> | FirstPageReader<T>,
 ): Promise<Loaded | T> {
   const { groups, signal } = request;
+  const query = withoutHiddenOrder(request.query, facts.personal);
   const asked: CallRequest = {
     path: "/load",
     groups,
     body: {
-      query: { ...request.query, ...page, timezone: request.timezone },
+      query: { ...query, ...page, timezone: request.timezone },
       ...cachePolicy(cube),
     },
     signal,

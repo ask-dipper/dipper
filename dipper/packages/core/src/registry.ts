@@ -106,7 +106,12 @@ import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publis
 import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
-import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
+import {
+  type CatalogContext,
+  availableCommands,
+  catalogCommands,
+  mustBeTheirs,
+} from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
 import { contextGet, contextHistory, contextPublish } from "./commands/context.ts";
 import { contextAssemble } from "./commands/context-assemble.ts";
@@ -665,6 +670,14 @@ export function commandsOn(surface: Surface): readonly Command[] {
 /** The catalog for a particular person and their connection. */
 export function commandsFor(context: CatalogContext): readonly Command[] {
   return availableCommands(commands, context);
+}
+
+/** Throws what running the command says when this person's role or account can't run it. */
+export function requireTheirs(
+  name: string,
+  context: Pick<CatalogContext, "surface" | "person">,
+): void {
+  mustBeTheirs(commands, name, context);
 }
 
 /** Runs a command by name with unchecked input, as every surface does. */

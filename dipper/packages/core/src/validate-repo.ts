@@ -137,7 +137,7 @@ async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
           file: "context.md",
           problems: [],
           warnings: [
-            "Dipper keeps the brand context in its database now and copied this file there once. Change it with context.publish, and delete this file.",
+            "Dipper keeps the brand context in its database now and copied this file there once. Change it with brand.publish, and delete this file.",
           ],
         },
       ];

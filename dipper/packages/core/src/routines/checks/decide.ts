@@ -1,7 +1,7 @@
 // What a run of a routine's check calls for (concept/alerts.md#sending, #failed-runs).
 // The scheduler records whether a requested message actually went out.
 import type { FailureSettings } from "../../client-config/file.ts";
-import type { CheckRun, Finding, RoutineCheck } from "./schema.ts";
+import type { CheckRun, CheckStanding, Finding, RoutineCheck } from "./schema.ts";
 
 export type CheckMessageKind = "triggered" | "still_true" | "cleared";
 export type ProblemMessageKind = "failing" | "paused";
@@ -31,8 +31,8 @@ export type Decision =
 
 export interface Situation {
   readonly options: RoutineCheck["options"];
-  /** The check's earlier runs, newest first. */
-  readonly history: readonly CheckRun[];
+  /** Where the check stood before this run. */
+  readonly standing: CheckStanding;
   readonly now: Date;
   /** Whether the check runs more than once a day. */
   readonly intraday: boolean;
@@ -42,44 +42,24 @@ export interface Situation {
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** The runs that had an answer, newest first. Skipped and failed runs have none. */
-export function answered(history: readonly CheckRun[]): CheckRun[] {
-  return history.filter(({ outcome }) => outcome === "true" || outcome === "false");
-}
-
-/** Whether the check was true the last time it had an answer. */
-function wasTrue(history: readonly CheckRun[]): boolean {
-  return answered(history)[0]?.outcome === "true";
-}
-
-/**
- * Whether the owner was told of the turn to true the check is still in. False when its message
- * couldn't be sent, so the next true run sends it.
- */
-function told(history: readonly CheckRun[]): boolean {
-  const runs = answered(history);
-  const end = runs.findIndex(({ outcome }) => outcome === "false");
-  return (end === -1 ? runs : runs.slice(0, end)).some(({ sent }) => sent);
-}
-
-/** Whether a true check that was already true is due its reminder. */
-function reminderDue({ options, history, now }: Situation): boolean {
+/** Whether a true check whose owner was told is due its reminder. */
+function reminderDue({ options, standing, now }: Situation): boolean {
   const every = options.repeatEveryHours;
-  const last = history.find(({ outcome, sent }) => outcome === "true" && sent);
   return (
     every !== undefined &&
-    last !== undefined &&
-    now.getTime() - new Date(last.at).getTime() >= every * HOUR_MS
+    standing.toldAt !== null &&
+    now.getTime() - new Date(standing.toldAt).getTime() >= every * HOUR_MS
   );
 }
 
 function checked(situation: Situation, outcome: Checked): Decision {
-  const { options, history } = situation;
+  const { options, standing } = situation;
   if (!outcome.check.triggered) {
-    const clear = options.notifyWhenClear === true && wasTrue(history);
+    const clear = options.notifyWhenClear === true && standing.answer === "true";
     return { ...outcome, message: clear ? "cleared" : undefined };
   }
-  if (!told(history)) {
+  // A message that couldn't be sent told nobody, so the next true run sends it.
+  if (standing.toldAt === null) {
     return {
       ...outcome,
       message: "triggered",
@@ -91,19 +71,11 @@ function checked(situation: Situation, outcome: Checked): Decision {
   return { ...outcome, message: reminderDue(situation) ? "still_true" : undefined };
 }
 
-/** The failed runs in a row before this one, newest first. A skipped run doesn't end the row. */
-function failedBefore(history: readonly CheckRun[]): CheckRun[] {
-  const ran = history.filter(({ outcome }) => outcome !== "skipped");
-  const end = ran.findIndex(({ outcome }) => outcome !== "failed");
-  return end === -1 ? ran : ran.slice(0, end);
-}
-
 function failed(situation: Situation, outcome: Failed): Decision {
-  const { history, now, intraday, failures } = situation;
-  const before = failedBefore(history);
-  const first = before.at(-1);
+  const { standing, now, intraday, failures } = situation;
+  const { failing } = standing;
   const days = failures.pauseAfterDays;
-  if (first !== undefined && now.getTime() - new Date(first.at).getTime() >= days * DAY_MS) {
+  if (failing !== null && now.getTime() - new Date(failing.since).getTime() >= days * DAY_MS) {
     const reason = `Its check failed on every run for ${String(days)} days. The last failure: ${outcome.error}`;
     return {
       ...outcome,
@@ -111,7 +83,7 @@ function failed(situation: Situation, outcome: Failed): Decision {
       state: { state: "paused", pausedReason: reason },
     };
   }
-  const tell = before.length + 1 === (intraday ? failures.intraday : failures.daily);
+  const tell = (failing?.count ?? 0) + 1 === (intraday ? failures.intraday : failures.daily);
   return { ...outcome, message: tell ? "failing" : undefined };
 }
 
