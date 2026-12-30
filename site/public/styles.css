@@ -54,6 +54,16 @@ h1 {
 p { font-size: clamp(1rem, 2.4vmin, 1.25rem); color: var(--muted); line-height: 1.55; margin: 0; }
 a { color: inherit; text-underline-offset: .22em; }
 a:focus-visible { outline: 2px solid var(--coral); outline-offset: 4px; }
+.login { width: min(20rem, 88vw); display: grid; gap: .875rem; text-align: left; }
+.login h1 { font-size: 2rem; text-align: center; margin: .5rem 0 1rem; }
+.login img { justify-self: center; }
+.login input, .login button {
+  min-width: 0; font: inherit; padding: .8rem 1rem; border-radius: .75rem;
+  border: 1px solid var(--muted); color: inherit; background: var(--page);
+}
+.login button { font-weight: 700; background: var(--text); color: var(--page); cursor: pointer; border: none; }
+.login :focus-visible { outline: 3px solid var(--water); outline-offset: 3px; }
+.login p { font-size: .95rem; }
 .ring + .ring { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .ring {

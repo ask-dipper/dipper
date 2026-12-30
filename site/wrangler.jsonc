@@ -1,16 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // askdipper.com is mostly static files: Cloudflare serves dist/ with the headers in
-  // public/_headers. The one piece of code, worker/index.ts, runs only for /api/ and keeps what
-  // people send with the "Get in touch" form. The Worker keeps the name the first placeholder
-  // page used, so the domain, its HTTPS redirect rule, and the earlier versions stay with it.
+  // The Worker must check access before Cloudflare serves any built file.
   "name": "askdipper-root",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"],
+    "binding": "ASSETS",
+    "run_worker_first": true,
   },
   "d1_databases": [
     {

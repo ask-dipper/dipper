@@ -2,5 +2,7 @@ node_modules/
 dist/
 build/
 .wrangler/
+.dev.vars
+.dev.vars.*
 .DS_Store
 worker/worker-configuration.d.ts
