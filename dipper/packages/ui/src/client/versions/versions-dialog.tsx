@@ -134,7 +134,7 @@ function Replace({ busy, says, onReplace, onKeep }: ReplaceProps): ReactNode {
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-card bg-warning-bg p-3">
       <p className="text-label">{says}</p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={onReplace}>
           Discard them and restore
         </Button>

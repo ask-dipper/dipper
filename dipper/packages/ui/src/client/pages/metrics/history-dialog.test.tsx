@@ -53,6 +53,9 @@ it("asks before it drops a draft, then names the version the person was asked ab
   const { onRestored, onClose } = open({ restoreMetricVersion });
   await press("Restore: Added the metric");
   await screen.findByText(/already has a draft, last changed by/);
+  // On a phone the two buttons don't fit side by side, and would push the dialog's text past its edge.
+  const answers = screen.getByRole("button", { name: "Keep the draft" }).parentElement;
+  expect(answers?.className).toContain("flex-wrap");
   expect(onRestored).not.toHaveBeenCalled();
   await press("Discard them and restore");
   await waitFor(() => {

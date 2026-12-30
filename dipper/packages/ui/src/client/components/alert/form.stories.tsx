@@ -20,6 +20,18 @@ const orders = fakeApi({
   createAlert: failing("This sample does not create alerts."),
 });
 
+const withoutEmail = fakeApi({
+  checkFromDataset: async () =>
+    Promise.resolve({
+      query: { measures: ["orders.count"] },
+      measures: [{ name: "orders.count", title: "Orders" }],
+      emailOff:
+        "Email isn't set up for this Dipper, so messages can only go to Inbox. Whoever hosts Dipper can set it up.",
+    }),
+  previewCheck: failing("This sample has no live data."),
+  createAlert: failing("This sample does not create alerts."),
+});
+
 /** The Storefront funnel's numbers, as its Conversion rate card reads them. */
 const funnel = fakeApi({
   checkFromDataset: async () =>
@@ -101,4 +113,9 @@ export const Custom: StoryObj = {
 /** Opened from a percent's card: it starts on that number, and the box takes percents. */
 export const Percent: StoryObj = {
   render: () => <Example api={funnel} title="Conversion rate" shows={["visits.conversion_rate"]} />,
+};
+
+/** Without email, Email and Both can't be picked, and the form says why. */
+export const EmailOff: StoryObj = {
+  render: () => <Example api={withoutEmail} title="Orders" shows={["orders.count"]} />,
 };
