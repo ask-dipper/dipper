@@ -124,8 +124,13 @@ describe("dispatchBridgeCall", () => {
     ["preferences.set", { value: 1 }, "dipper.preferences.set requires { key, value }."],
     [
       "tables.find",
-      { table: "notes", limit: 501 },
+      { table: "notes", limit: 10_001 },
       "dipper.tables.find requires { table, filter?, limit? }.",
+    ],
+    [
+      "tables.page",
+      { table: "notes", offset: -1 },
+      "dipper.tables.page requires { table, filter?, limit?, offset? }.",
     ],
     ["tables.insert", { table: "notes" }, "dipper.tables.insert requires { table, record }."],
     [
@@ -181,6 +186,31 @@ describe("dispatchBridgeCall", () => {
     const query = { measures: ["orders.count"] };
     expect(await send(api, "query", { query })).toMatchObject({ ok: true, result: answer });
     expect(runCustomQuery).toHaveBeenCalledWith("crm", query, false);
+  });
+
+  it("gives tables.find every record, and refuses rather than leave some out", async () => {
+    const at = "2026-12-01T10:00:00.000Z";
+    const by = {
+      createdBy: "sam@acme.com",
+      createdAt: at,
+      updatedBy: "sam@acme.com",
+      updatedAt: at,
+    };
+    const records = [{ id: "r1", version: 1, data: {}, ...by }];
+    let total = 1;
+    const findAppRecords = vi.fn(async () => Promise.resolve({ records, total }));
+    const api = fakeApi({ findAppRecords });
+    expect(await send(api, "tables.find", { table: "notes" })).toMatchObject({ result: records });
+    expect(findAppRecords).toHaveBeenCalledWith("crm", "notes", { limit: 10_000, draft: false });
+    total = 10_001;
+    expect(await send(api, "tables.find", { table: "notes" })).toMatchObject({
+      ok: false,
+      error:
+        "notes has 10,001 matching records, and dipper.tables.find returns at most 10,000. Pass a limit for the newest ones, or read them in pages with dipper.tables.page.",
+    });
+    expect(await send(api, "tables.find", { table: "notes", limit: 1 })).toMatchObject({
+      ok: true,
+    });
   });
 
   it("returns minimal viewer identity for dipper.user.current without leaking other workspace users", async () => {
@@ -249,7 +279,7 @@ describe("dispatchBridgeCall", () => {
     const commands = {
       getCustomPref: vi.fn(async () => Promise.resolve({ dark: true })),
       setCustomPref: vi.fn(async () => Promise.resolve({ dark: false })),
-      findAppRecords: vi.fn(async () => Promise.resolve([record])),
+      findAppRecords: vi.fn(async () => Promise.resolve({ records: [record], total: 7 })),
       insertAppRecord: vi.fn(async () => Promise.resolve(record)),
       updateAppRecord: vi.fn(async () => Promise.resolve(replied)),
       deleteAppRecord: vi.fn(async () => Promise.resolve(deleted)),
@@ -277,6 +307,14 @@ describe("dispatchBridgeCall", () => {
         "findAppRecords",
         [table, { filter, limit: 25, draft: true }],
         [record],
+      ],
+      [
+        "tables.page",
+        { table, limit: 1, offset: 3 },
+        false,
+        "findAppRecords",
+        [table, { limit: 1, offset: 3, draft: false }],
+        { records: [record], total: 7 },
       ],
       [
         "tables.insert",

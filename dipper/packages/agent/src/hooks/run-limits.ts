@@ -12,7 +12,7 @@ import { askedInRun } from "../conversations/questions-state.ts";
 import type { Runtime } from "../runtime.ts";
 
 /** A run stops after this many turns, so one looping conversation can't use up the month. */
-const MAX_TURNS = 25;
+export const MAX_TURNS = 25;
 
 type MessageRole = Pick<Message, "role">;
 

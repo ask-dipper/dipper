@@ -267,6 +267,50 @@ describe("who runs scripts", () => {
   });
 });
 
+describe("a script's query", () => {
+  const QUERY = { command: "query.run", input: { measures: ["orders.count"] } };
+  const manyRows = (count: number) => ({
+    ...COUNT,
+    data: Array.from({ length: count }, (_, i) => ({ "orders.count": String(i) })),
+  });
+  const setReplies = (...replies: Record<string, unknown>[]) => {
+    cube.replies.length = 0;
+    cube.replies.push(...replies);
+  };
+
+  it("gives every row past the 10,000 a page gets, so a calculation covers them all", async () => {
+    setReplies(manyRows(10_001), manyRows(12_000));
+    const { replies } = await script("code.read", MCP_READS, [QUERY]);
+    expect(replies[0]).toHaveProperty("envelope.result.rows.length", 12_000);
+    expect(replies[0]).toHaveProperty("envelope.result.truncated", false);
+  });
+
+  it("gives every row of each date range it compares", async () => {
+    cube.members.set("everyone", [
+      { name: "orders.count", kind: "measure", type: "number" },
+      { name: "orders.ordered_at", kind: "dimension", type: "time" },
+    ]);
+    setReplies(manyRows(6000), manyRows(6000));
+    const time = {
+      dimension: "orders.ordered_at",
+      compareDateRange: ["last month", "this month"],
+    };
+    const input = { ...QUERY.input, timeDimensions: [time] };
+    const { replies } = await script("code.read", MCP_READS, [{ ...QUERY, input }]);
+    expect(replies[0]).toHaveProperty("envelope.result.rows.length", 12_000);
+    expect(replies[0]).toHaveProperty("envelope.result.truncated", false);
+    expect(replies[0]).toHaveProperty("envelope.result.rows.0.compareDateRange", "last month");
+    expect(replies[0]).toHaveProperty("envelope.result.rows.11999.compareDateRange", "this month");
+  });
+
+  it("says rows are left out when there are more than a script can read", async () => {
+    setReplies(manyRows(10_001), ...Array.from({ length: 5 }, () => manyRows(50_000)));
+    const { replies } = await script("code.read", MCP_READS, [QUERY]);
+    expect(replies[0]).toHaveProperty("envelope.result.rows.length", 200_000);
+    expect(replies[0]).toHaveProperty("envelope.result.truncated", true);
+  });
+});
+
 describe("queries a script shows", () => {
   const QUERY = { measures: ["orders.count"] };
 

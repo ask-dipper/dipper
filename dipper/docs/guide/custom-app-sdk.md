@@ -125,8 +125,12 @@ All table methods require `capabilities.tables: [<table>]` and a matching
 `tables/<table>.yaml` file:
 
 - **`dipper.tables.find(table, filter?, options?: { limit?: number })`**
-  - Matches column values exactly (`limit` 1–500).
-  - Returns `Promise<CustomRecord[]>`.
+  - Matches column values exactly, newest first (`limit` 1–10,000).
+  - Returns `Promise<CustomRecord[]>` with every match when you leave `limit` out. It fails past 10,000 matches instead of leaving some out.
+  - Allowed in read-only screenshots.
+- **`dipper.tables.page(table, filter?, options?: { limit?: number; offset?: number })`**
+  - Reads one page, newest first: 100 records unless `limit` says otherwise, after skipping `offset`.
+  - Returns `Promise<{ records: CustomRecord[]; total: number }>`. `total` counts every match, so an app can say how many there are.
   - Allowed in read-only screenshots.
 - **`dipper.tables.insert(table, record)`**
   - Validates `record` against the table schema and honors its `write` access policy (`editors` by default).

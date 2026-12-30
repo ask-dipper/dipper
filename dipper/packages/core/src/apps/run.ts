@@ -56,6 +56,8 @@ export interface DatasetRequest {
   readonly slice?: readonly DatasetSlice[] | undefined;
   /** Run the function drafts the person can see, as for an app's own draft. */
   readonly draft?: boolean | undefined;
+  /** The most rows of a Cube dataset to return, for one that is shown rather than on a page. Adds no buckets. */
+  readonly most?: number | undefined;
 }
 
 /** What a dataset reads for the viewer's inputs: the current period, and the comparison if any. */
@@ -362,8 +364,9 @@ export async function runCube(
     // Charts take their series' order and colors from the rows, so ties can't move between loads.
     const result = await (purpose === "sql"
       ? loadEveryRow(context.cube, asked)
-      : loadQuery(context.cube, asked, { breakTies: true }));
-    const read = asRead(context, { dataset, inputs }, result, true);
+      : loadQuery(context.cube, asked, { breakTies: true, most: request.most }));
+    // Buckets added to capped rows could push out rows Cube sent.
+    const read = asRead(context, { dataset, inputs }, result, request.most === undefined);
     return read.rows.length > limit
       ? { ...read, rows: read.rows.slice(0, limit), truncated: true }
       : read;

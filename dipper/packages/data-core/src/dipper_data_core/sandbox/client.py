@@ -135,16 +135,30 @@ class _Rows(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     rows: list[dict[str, Cell]]
+    truncated: bool = False
+
+
+# A calculation over part of the rows gives a wrong number that looks right.
+_TOO_MANY = (
+    "The query has more rows than a script can read, so Dipper gave none instead of part of them. "
+    "Group or filter it, or calculate in the query with sql. To work on only the first rows, give "
+    "the query a limit, or its sql a LIMIT."
+)
 
 
 def query(cube_query: Mapping[str, JsonValue], *, show: bool = False) -> list[dict[str, Cell]]:
-    """Run a Cube query through query.run and return its rows, one dict per row.
+    """Run a Cube query through query.run and return every row, one dict per row.
+
+    A query with more rows than a script can read raises CommandFailedError, unless it sets a limit.
 
     With show, the run's result also holds the rows, unchanged by the script, so the numbers in
     them can be quoted as governed.
     """
     message = Call(call="query.run", input=dict(cube_query), show=True if show else None)
-    return _Rows.model_validate(_send(message)).rows
+    found = _Rows.model_validate(_send(message))
+    if found.truncated:
+        raise CommandFailedError(message.call, "invalid_input", _TOO_MANY)
+    return found.rows
 
 
 def cell(value: object) -> Cell:

@@ -138,6 +138,22 @@ print(shown[0]["orders.count"])
     assert end.printed == "3\n"
 
 
+def test_a_query_with_rows_left_out_fails_instead_of_giving_part(tmp_path: Path) -> None:
+    code = """
+import dipper
+
+try:
+    dipper.query({"measures": ["orders.count"]})
+except dipper.CommandFailedError as error:
+    print(error)
+"""
+    calls, end = _run(code, [{"ok": True, "result": {**ROWS, "truncated": True}}], tmp_path)
+    assert len(calls) == 1
+    assert end.printed.startswith("query.run failed (invalid_input): ")
+    assert "more rows than a script can read" in end.printed
+    assert "limit" in end.printed
+
+
 def test_dipper_note_appends_to_current_or_named_run(tmp_path: Path) -> None:
     code = """
 import dipper

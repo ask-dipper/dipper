@@ -13,8 +13,9 @@ import { markUnreadIn, type Store } from "../conversations/conversations.ts";
 import { questionSnapshot, waitingForAnswers } from "../conversations/questions-state.ts";
 import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
-import { lastAssistantMessage } from "../conversations/latest.ts";
+import { lastModelMessage } from "../conversations/latest.ts";
 import { messageText } from "../content/blocks.ts";
+import { MAX_TURNS } from "../hooks/run-limits.ts";
 import {
   ROUTINE_OUTCOME_ENTRY,
   routineInfoOf,
@@ -118,10 +119,21 @@ async function applySettledOutcome(
   }, bgContext);
 }
 
-function assistantFailure(last: Awaited<ReturnType<typeof lastAssistantMessage>>): {
+/** What the owner reads of a run cut off partway, which would otherwise look finished. */
+const STOPPED = `This run stopped before it finished, by hand or at its limit of ${String(MAX_TURNS)} steps. Open its chat to see what it found and ask it to go on, or give it less to do at once.`;
+
+/**
+ * What a run left as its last message. Nothing answers a tool result once a run is stopped at its
+ * limit, so one that comes last means the run never got to its report. Counting the steps again
+ * wouldn't say so, since a summary of a long run starts the count over.
+ */
+function howItEnded(last: Awaited<ReturnType<typeof lastModelMessage>>): {
   readonly text: string;
   readonly error: string | null;
 } {
+  if (last?.role === "toolResult") {
+    return { text: "", error: STOPPED };
+  }
   if (last?.role !== "assistant") {
     return { text: "", error: null };
   }
@@ -134,7 +146,7 @@ function assistantFailure(last: Awaited<ReturnType<typeof lastAssistantMessage>>
 
 async function classifySettled(input: SettledInput) {
   const { conversation, routine } = input;
-  const { text, error } = assistantFailure(await lastAssistantMessage(conversation));
+  const { text, error } = howItEnded(await lastModelMessage(conversation));
   if (error !== null) {
     return { outcome: "failed" as const, summary: null, error };
   }

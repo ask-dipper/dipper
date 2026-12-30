@@ -3,6 +3,7 @@ import { openSchedule, runCommand, type Context } from "@dipper/core";
 import { InboxItem } from "@dipper/core/browser";
 import { expect, it, onTestFinished } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import type { Context as PiContext } from "@earendil-works/pi-ai";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CONFIG, MAYA, SAM, open, Started, Waited } from "../test/conversation.ts";
@@ -203,6 +204,63 @@ it("Maya reviews the Monday routine's request, Dev allows the weekend reload onc
     result: { messages: receipt.messages },
   });
 });
+type Reply = ReturnType<typeof fauxAssistantMessage>;
+
+/** Runs a routine once, its AI model answering each turn and each request for a summary. */
+async function runOnce(when: object, answer: (turn: number) => Reply, summary: Reply) {
+  let turns = 0;
+  const session = await open({
+    responses: Array.from({ length: 80 }, () => ({ messages }: PiContext) => {
+      if (JSON.stringify(messages.at(-1)).includes("<conversation>")) {
+        return summary;
+      }
+      turns += 1;
+      return answer(turns);
+    }),
+  });
+  const { run, context, stores } = session;
+  const { id } = await run(
+    "routine.create",
+    { name: "Month-end review", prompt: "Review every app.", ...when },
+    Started,
+  );
+  serving(session);
+  expect((await runCommand("routine.run", { id }, context)).ok).toBe(true);
+  const notice = async () => stores.inbox.get(MAYA, `routine-${id}`);
+  await until(async () => (await notice()) !== undefined);
+  return {
+    turns,
+    told: (await notice())?.messages.at(-1)?.text,
+    runs: await runCommand("routine.runs", { id }, context),
+    state: (await stores.routines.get(id))?.state,
+  };
+}
+
+const list = fauxAssistantMessage(fauxToolCall("run_command", { command: "app.list", input: {} }), {
+  stopReason: "toolUse",
+});
+
+it("tells the owner when a routine stopped partway, and doesn't call it done", async () => {
+  // A summary that fails, as a tool call for one does, leaves the count of steps as it was.
+  const once = { runAt: "2099-12-31T09:00:00Z" };
+  const { turns, told, runs, state } = await runOnce(once, () => list, list);
+  expect(turns).toBe(25);
+  expect(told).toContain("This run stopped before it finished");
+  expect(runs).toMatchObject({ result: [{ outcome: "failed", summary: null }] });
+  expect(state).toBe("paused");
+});
+
+it("reports a long routine that finished, though Dipper summarized its chat meanwhile", async () => {
+  const { told, runs, state } = await runOnce(
+    { schedule: "0 9 * * 1" },
+    (turn) => (turn < 20 ? list : fauxAssistantMessage("Every app is fine.")),
+    fauxAssistantMessage("So far, it listed the apps."),
+  );
+  expect(told).toContain("Every app is fine.");
+  expect(runs).toMatchObject({ result: [{ outcome: "ran", error: null }] });
+  expect(state).toBe("active");
+});
+
 it("each reader can return to a private chat about the same approval without sharing its contents", async () => {
   const { run, agent, as, stores } = await open({ responses: [] });
   const item = await run(

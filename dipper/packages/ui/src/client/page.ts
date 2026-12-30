@@ -14,6 +14,8 @@ export interface Page {
   readonly api: AppApi;
   readonly slotMap: ThemeResult["colors"];
   readonly datasets: ReadonlyMap<string, Load<DatasetResult>>;
+  /** The rows are the ones a conversation saved, so nothing here can read the rest of them. */
+  readonly saved?: boolean;
   /** Grouping for a saved chat result without an executable dataset. */
   readonly savedGrouping?: readonly string[] | undefined;
   readonly weekStart: Weekday;
