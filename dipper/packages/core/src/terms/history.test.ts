@@ -134,7 +134,7 @@ it("keeps the history of a conversion that isn't committed, or that left terms.y
   await commitAll(repoDir, "Both");
   expect(await said(repoDir)).toEqual(whole);
   await write(repoDir, { [FILE]: term("Another.") });
-  expect(await refusal(repoDir)).toMatch(/^conflict: .*stockist/);
+  expect(await refusal(repoDir)).toStartWith(`conflict: ${FILE} and ${OLD} say `);
 
   const removed = await repoWith({ [OLD]: entry("stockist", "A shop.") });
   await write(removed, { [OLD]: undefined, [FILE]: term("A shop.") });

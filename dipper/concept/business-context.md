@@ -108,11 +108,11 @@ Each fact has one home. Events and notes belong in the database, and [skills](sk
 
 An older Dipper kept business terms as files, in `terms/` or `terms.yml` in the client repo. Updating the database turns each term there now into an ordinary published note about the workspace, once.
 
-- **What moves.** The title, aliases, topics, words, audience and when Dipper uses it.
-- **History.** Each version in Git becomes a version of the note, with the time and email of its commit. Words that were never committed have an unknown author. A term removed earlier stays removed.
-- **What can't be read.** A term that can't be read as it is now stops the whole update, and nothing changes until someone fixes it. An earlier version that can't be read is left out. The check before the update reports both.
+- **What moves.** The title, aliases, topics, words, audience and when Dipper uses it. A text over 20,000 characters moves whole, and has to be shortened the next time someone changes it.
+- **History.** Each version in Git becomes a version of the note, with the time and email of its commit. Words that were never committed have an unknown author and the time of the update. A term removed earlier stays removed.
+- **What can't be read.** A term that can't be read as it is now stops the whole update, and nothing changes until someone fixes it. An earlier version that can't be read is left out. The check before the update reports both, and names the file to fix when it runs on Dipper's own machine.
 - **Whose they are.** A note belongs to the person who last changed the term, if `access.yaml` still lists that email. The usual [note rules](#notes) then decide who changes it. When nobody listed wrote it, an admin can withdraw it and write a new note.
-- **The files stay.** Going back to the older version still works. Dipper doesn't read them again or check them, so they can be deleted once the notes look right.
+- **The files stay.** Dipper doesn't read them again or check them, so they can be deleted once the notes look right.
 
 ## Offering to keep the why
 

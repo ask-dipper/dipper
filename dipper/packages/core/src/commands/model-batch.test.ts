@@ -20,6 +20,10 @@ import {
   resetCube,
   reviewed,
 } from "../test/metric-repo.ts";
+import { memoryStores } from "../stores.ts";
+import { fail } from "../test/databases.ts";
+import { memoryNotes } from "../test/memory-notes.ts";
+import { MAYA, publish, workspaceOf } from "../test/note-cases.ts";
 import { commitAll, logOf } from "../test/client-repo.ts";
 import { planOptionsWithDrafts } from "./model-batch.ts";
 
@@ -100,6 +104,17 @@ const BIG_ITEM = { kind: "metric", name: "orders.big_orders", version: 1 };
 
 it("leaves a definition that shares a metric's name alone, and doesn't mention it", async () => {
   const who = await drafted();
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() };
+  await writeFile(join(who.repoDir, "dipper.config.yaml"), "timezone: America/New_York\n");
+  await commitAll(who.repoDir, "Set timezone");
+  const notes = await workspaceOf(who.repoDir, fake, { stores }).as(MAYA);
+  resultOf(await runCommand("subject.initialize", {}, notes));
+  const note = await publish(notes, {
+    title: "Big orders",
+    aliases: ["whales"],
+    text: "Orders over $100, per the launch meeting.",
+  });
+  // A legacy file left behind after the database update isn't an instruction to retire the note.
   const file = join(who.repoDir, "terms/big.md");
   const definition = "---\ntype: term\ntitle: Big orders\n---\n\nLarge orders.\n";
   await mkdir(join(who.repoDir, "terms"));
@@ -107,10 +122,15 @@ it("leaves a definition that shares a metric's name alone, and doesn't mention i
   await commitAll(who.repoDir, "Define big orders");
   const before = await logOf(who.repoDir);
   fake.replies.push(cubeReply([]));
-  const published = resultOf(await runCommand("draft.publish", BIG_ITEM, who));
+  const published = resultOf(
+    await runCommand("draft.publish", BIG_ITEM, { ...who, notes: stores.notes, signsIn: true }),
+  );
   expect(published).toMatchObject({ name: BIG_ITEM.name, warnings: [] });
   expect(published).not.toHaveProperty("retires");
   expect(await readFile(file, "utf8")).toBe(definition);
+  expect(
+    resultOf(await runCommand("context.search", { type: "note", grep: ["-il", "whales"] }, notes)),
+  ).toMatchObject({ items: [{ id: `note:${note.id}`, revision: note.revision }] });
   expect(await logOf(who.repoDir)).toEqual(['omar@acme.com: Add metric "Big orders"', ...before]);
   expect(await runCommand("draft.get", { kind: "metric", name: BIG_ITEM.name }, who)).toMatchObject(
     { ok: false, error: { code: "not_found" } },

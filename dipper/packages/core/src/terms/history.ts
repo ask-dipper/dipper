@@ -67,6 +67,7 @@ export async function legacyTerms(repoDir: string): Promise<LegacyTerm[]> {
     });
 }
 
+/** The path comes first here and in the conflict above: the check before an update shows only that. */
 const invalidFile = (file: string, problems: readonly string[]) =>
   new CommandError("invalid_file", `${file}: ${problems.join(" ")}`);
 
