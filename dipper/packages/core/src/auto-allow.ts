@@ -1,11 +1,13 @@
 // Which calls the chat may run without the person's Allow when a decision model says their own
 // message asked for exactly that call (concept/commands.md, "It skips the question when the person
 // already asked"). The rule: a write Dipper can reverse may run unasked, and one that can't be
-// undone always asks. A command that isn't listed always asks, so a new one does until someone adds
-// it. Never list one that deletes data or a secret with no way back, sends something outside Dipper,
-// or whose question carries a choice or a warning the person hasn't seen. A publish of code, such as
-// a dbt model or a function, may: the judge is told only what it is, not all that changes inside. auto-allow.test.ts says
-// why each of the others asks.
+// undone always asks. The one exception is memory.forget: it erases only what Dipper remembers about
+// the person who asked, and a clear request to forget is the whole point. A command that isn't
+// listed always asks, so a new one does until someone adds it. Never list one that deletes data or a
+// secret with no way back, sends something outside Dipper, or whose question carries a choice or a
+// warning the person hasn't seen. A publish of code, such as a dbt model or a function, may: the
+// judge is told only what it is, not all that changes inside. auto-allow.test.ts says why each of
+// the others asks.
 import { asksFirst } from "./asks.ts";
 import type { Command } from "./command.ts";
 import { fieldsOf } from "./json.ts";
@@ -115,6 +117,8 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "model.rename": JUDGE,
   "cube.view.remove": JUDGE,
   "dbt.project.edit": JUDGE,
+  // Builds in scratch schemas. dbt.project.publish asks.
+  "dbt.project.check": JUDGE,
   "term.publish": JUDGE,
   "term.remove": JUDGE,
   "event.publish": JUDGE,
@@ -133,8 +137,8 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.set": JUDGE,
   "app.folder.rename": JUDGE,
   "app.workbook.create": JUDGE,
-  // Its result holds the ops that undo it. A new warehouse tab's question shows sample rows.
-  "app.workbook.edit": (fields) => !opsOf(fields.get("ops")).includes("addWarehouse"),
+  // Its result holds the ops that undo it.
+  "app.workbook.edit": JUDGE,
   // `confirm` accepts what a refresh would change elsewhere, which only the person can.
   "app.workbook.refresh": (fields) => !fields.has("confirm"),
   "app.discard": JUDGE,
@@ -187,6 +191,11 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "person.name.set": JUDGE,
   "inbox.mark": JUDGE,
   "memory.block.remove": JUDGE,
+  // Erased for good, on purpose: see the top of this file.
+  "memory.forget": JUDGE,
+  // A routine only ever does less after these. Making, changing, running or resuming one asks.
+  "routine.pause": JUDGE,
+  "routine.grant.revoke": JUDGE,
 };
 
 /** The commands that say who gets in, or carry who sees what they publish. */
@@ -241,6 +250,17 @@ export function mayAutoAllow(
   return policy === JUDGE || policy(fieldsOf(input));
 }
 
+/** Writes that may run unasked, but whose question is never shared when Dipper does ask. */
+const OWN_QUESTION = new Set([
+  "dbt.project.check",
+  "memory.forget",
+  "routine.grant.revoke",
+  "routine.pause",
+]);
+
+const mayShare = (command: Command, input: unknown): boolean =>
+  !OWN_QUESTION.has(command.name) && mayAutoAllow(command, input);
+
 /** Why the write can't share a question, if it can't. */
 export function batchRefusal(command: Command, input: unknown): string | undefined {
   const { name } = command;
@@ -259,7 +279,7 @@ export function batchRefusal(command: Command, input: unknown): string | undefin
   if (name === "app.workbook.edit" && opsOf(fieldsOf(input).get("ops")).includes("addWarehouse")) {
     return "Ask about adding a warehouse tab on its own so the person can see a sample first.";
   }
-  if (!mayAutoAllow(command, input)) {
+  if (!mayShare(command, input)) {
     return `${name} can't be undone, reaches outside Dipper, or needs an answer of its own, so the person is asked about it on its own. Run it by itself, and ask about the rest together.`;
   }
   return undefined;

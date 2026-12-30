@@ -39,7 +39,9 @@ component, Auto publishes it without showing you a summary of the code first.
 Its checks still have to pass. Ask to see the draft first if you want to review it.
 
 Auto covers changes that can be undone. That includes who can see an app or a
-cube, people’s roles and groups, and spending limits. Choose **Manual**
+cube, people’s roles and groups, and spending limits. It also covers pausing a
+routine, taking back a routine’s permission, and forgetting something Dipper
+remembers about you, which can’t be undone. Choose **Manual**
 when you want to confirm each of these.
 
 In every mode, Dipper still asks before:
@@ -49,13 +51,12 @@ In every mode, Dipper still asks before:
 - sending something outside Dipper or to someone, except with a tool of an
   [outside service](mcp-servers.md) set to **Always allow**
 - letting an outside service’s tools make changes without asking
-- changing a routine
+- creating, changing, running, resuming or removing a routine
 - publishing, replacing or withdrawing a [note](notes.md)
 - publishing an app whose checks failed
 - publishing a dbt draft, a pipe, a function or a component that someone else
   last changed
 - editing or deleting your own skill, or approving someone’s
-- forgetting something it remembers about you
 - starting your Home over
 - changing a setting that affects which data is kept
 

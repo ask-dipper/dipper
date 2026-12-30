@@ -24,7 +24,7 @@ The page and agent use the same typed commands, access checks and review rules. 
 
 ## Warehouse tabs
 
-Ask “Bring in monthly net revenue by channel for the last six complete months.” Show the proposed metrics, dimensions, dates, filters, row and column layout and a sample before adding the tab. Explain any limits or truncation. Clarify ambiguous metrics. Save a reproducible [dataset](datasets.md) with the workbook. Use the person’s existing access to Cube. There is no SQL editor or new raw warehouse permission.
+Ask “Bring in monthly net revenue by channel for the last six complete months.” Show the proposed metrics, dimensions, dates, filters, row and column layout and a sample before adding the tab. In [Auto](commands.md), a tab the person clearly asked for is added without a question or a sample. Explain any limits or truncation. Clarify ambiguous metrics. Save a reproducible [dataset](datasets.md) with the workbook. Use the person’s existing access to Cube. There is no SQL editor or new raw warehouse permission.
 
 - A single cube or published view must support all selected metrics, breakdowns, filters and dates. A [multi-fact view](metrics.md#multi-fact-views) qualifies when it supports the whole query. Otherwise offer separate tabs and let the person combine them explicitly in formulas.
 - Give each dimension its own column and repeat its value on each row. Keep the selected order. In a flat table each metric has a column. For a monthly pivot, put periods across columns and distinguish metrics on separate rows. Keep the date range independent of grouping. Omit date controls for undated data. Calculate comparisons in the workbook.
