@@ -35,13 +35,15 @@ function scheduleLabel(schedules: LoadSchedule[], name: unknown) {
 
 async function loadTarget(context: Context, name: string, schedule: unknown) {
   const { lastRun, nextRunAt, usualSeconds, schedules, ...load } = await namedLoad(context, name);
+  // Only the schedule the call names. An earlier call in the same request may switch another one.
+  const named = schedules.filter(({ name: each }) => each === schedule);
   return {
     label: [load.title, scheduleLabel(schedules, schedule)].filter(Boolean).join(" · "),
     notes: [
       `Loads into: ${[load.location, load.dataset].filter(Boolean).join(" · ")}`,
-      ...schedules.filter(({ name: each }) => each === schedule).map(({ cron }) => `Cron: ${cron}`),
+      ...named.map(({ cron }) => `Cron: ${cron}`),
     ],
-    identity: { ...load, schedules: schedules.map(definition) },
+    identity: { ...load, schedules: named.map(definition) },
   };
 }
 

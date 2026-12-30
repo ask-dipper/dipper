@@ -5,6 +5,7 @@ import type { Context } from "../command.ts";
 import { finder } from "../apps/functions.ts";
 import { mayRun, type Envelope } from "../calls/command.ts";
 import { proposed } from "../connections/propose.ts";
+import { checkShowable } from "../connections/words.ts";
 import { mayUse } from "../connections/rules.ts";
 import type { ApiRequest, Connection } from "../connections/schema.ts";
 import { CODE_PUBLISHERS } from "../drafts/authored.ts";
@@ -129,6 +130,10 @@ export async function runHolding(
       return readerFor(run, context, { name, bundle, hold });
     },
   });
+  // A routine without a chat asks nobody at each run: its owner allowed the code and a limit.
+  if (context.surface.name !== "schedule") {
+    checkShowable(held);
+  }
   return {
     result: changing.length > 0 ? { ...result, changes: proposed(held, sources) } : result,
     asOf,
