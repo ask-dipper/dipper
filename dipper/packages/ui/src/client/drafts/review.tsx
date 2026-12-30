@@ -22,6 +22,7 @@ import { DraftRecordsSection } from "./draft-records.tsx";
 import { SavedChecksSection } from "./saved-checks.tsx";
 import { FileDiff } from "./file-diff.tsx";
 import type { DraftActions } from "./use-draft.ts";
+import { Unchecked } from "./unchecked.tsx";
 
 const HEADING = "text-caption font-semibold tracking-tight text-fg-2";
 
@@ -295,6 +296,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
         </DialogHeader>
         <div className="-m-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto p-1">
           <Problems view={view} title={title} onClose={onClose} />
+          <Unchecked text={view.unchecked} />
           <Drift view={view} />
           <CustomSections {...{ view, timezone, actions, acceptance, choice }} />
           <Changes

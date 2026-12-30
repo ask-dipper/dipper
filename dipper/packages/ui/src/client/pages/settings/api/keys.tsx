@@ -27,6 +27,8 @@ import { SETTINGS } from "../../../wording/settings.ts";
 const MANY = 8;
 
 interface KeysProps extends PartProps {
+  /** The card's heading. */
+  readonly title: string;
   /** Whether this person can enter keys for loading here: they signed in as themselves. */
   readonly canEnter: boolean;
   /** Whether this person can build a connector, which developers do in chat. */
@@ -60,7 +62,7 @@ function useForLoading(
 }
 
 export function KeysSection(props: KeysProps): ReactNode {
-  const { api, opened, toast } = props;
+  const { api, opened, toast, title } = props;
   const sources = useFresh(useCallback(async () => api.listSourceKeys(), [api]));
   const connections = useFresh(useCallback(async () => api.listConnections(), [api]));
   const [adding, setAdding] = useState<Adding>();
@@ -87,7 +89,7 @@ export function KeysSection(props: KeysProps): ReactNode {
   return (
     <Section
       ref={section}
-      title="Keys to your tools"
+      title={title}
       aside={
         <AddKey
           {...forLoading}

@@ -1,6 +1,7 @@
 // The New app page, for an editor, someone who makes notebooks, and a server with no chat.
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { templatesApi } from "../../../../stories/templates.ts";
+import { AdminHelpProvider, type AdminHelp } from "../../data/admin-help.ts";
 import { PageChatProvider } from "../../page-chat.ts";
 import { NewAppPage } from "./new-app.tsx";
 import { TemplatePage } from "./template-page.tsx";
@@ -27,9 +28,23 @@ export const EveryKind: Story = {};
 /** An editor who can't read the warehouse makes no notebooks. */
 export const Editor: Story = { args: { makesAnalyses: false } };
 
-/** Only what needs no chat. */
+const withoutChat =
+  (help: AdminHelp): Decorator =>
+  (Story) => (
+    <PageChatProvider value={undefined}>
+      <AdminHelpProvider value={help}>{Story()}</AdminHelpProvider>
+    </PageChatProvider>
+  );
+
+/** Only what needs no chat, and who can set chat up. */
 export const NoChat: Story = {
-  decorators: [(Story) => <PageChatProvider value={undefined}>{Story()}</PageChatProvider>],
+  args: { makesAnalyses: false },
+  decorators: [withoutChat({ admin: false, admins: ["maya@acme.com"], chatOff: "not_set_up" })],
+};
+
+/** An admin gets the way to the settings. */
+export const NoChatAsAdmin: Story = {
+  decorators: [withoutChat({ admin: true, admins: ["maya@acme.com"], chatOff: "off" })],
 };
 
 /** One template, before someone uses it. */

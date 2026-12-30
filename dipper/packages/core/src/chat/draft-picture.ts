@@ -46,8 +46,8 @@ function editedCards(input: unknown, result: unknown): Look | undefined {
   if (!Value.Check(Ops, input) || !Value.Check(EditedApp, result)) {
     return undefined;
   }
-  const { id, app, problems } = result;
-  if (app === null || problems.length > 0) {
+  const { id, app, problems, draws } = result;
+  if (app === null || (problems.length > 0 && draws !== true)) {
     return undefined;
   }
   const [first, ...rest] = changedCards(app, input.ops);

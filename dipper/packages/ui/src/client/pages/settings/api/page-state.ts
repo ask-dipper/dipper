@@ -7,14 +7,12 @@ import { reportWrote } from "../../../data/change-signal.ts";
 import type { Reader, Role } from "./names.ts";
 import type { Opened } from "./opened.ts";
 
-export type ApiSettingsApi = Pick<
+/** What the keys to other tools need. A developer runs all of it, and none of it is an admin's. */
+export type ToolKeysApi = Pick<
   Api,
   | "calendar"
-  | "getAiSettings"
-  | "getChatSharing"
   | "getRun"
   | "getSourceKeyForm"
-  | "listAiModels"
   | "listConnections"
   | "listSourceKeys"
   | "listSources"
@@ -22,26 +20,34 @@ export type ApiSettingsApi = Pick<
   | "loadSource"
   | "loadSourceDays"
   | "nameSourceConnection"
-  | "removeAiKey"
-  | "removeAiProvider"
   | "removeConnection"
   | "removeSourceKey"
-  | "saveAiProvider"
   | "saveConnection"
-  | "setAiKey"
-  | "setAiModels"
-  | "setChatSharing"
   | "setSourceKey"
-  | "setUsageLimits"
   | "switchSchedule"
-  | "testAiModel"
   | "turnOnSource"
-  | "usageStatus"
 >;
+
+export type ApiSettingsApi = ToolKeysApi &
+  Pick<
+    Api,
+    | "getAiSettings"
+    | "getChatSharing"
+    | "listAiModels"
+    | "removeAiKey"
+    | "removeAiProvider"
+    | "saveAiProvider"
+    | "setAiKey"
+    | "setAiModels"
+    | "setChatSharing"
+    | "setUsageLimits"
+    | "testAiModel"
+    | "usageStatus"
+  >;
 
 /** What one part of the page needs whatever it shows. */
 export interface PartProps {
-  readonly api: ApiSettingsApi;
+  readonly api: ToolKeysApi;
   readonly opened: Opened;
   readonly reader: Reader;
   readonly toast: ShowToast;
@@ -49,6 +55,7 @@ export interface PartProps {
 
 /** What the parts about AI models and providers need. */
 export interface AiProps extends PartProps {
+  readonly api: ApiSettingsApi;
   readonly settings: AiSettings;
   /** Shows the settings a command answered with. */
   readonly keep: (settings: AiSettings) => void;

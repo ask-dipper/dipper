@@ -18,7 +18,7 @@ import {
   USAGE_LOCKED,
   WHOLE_LIBRARY,
 } from "../../../../../stories/sample-ai.ts";
-import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
+import { MAYA, sampleApi, sampleSession } from "../../../../../stories/sample.ts";
 import { failing, never } from "../../../../../test/client/fake-api.ts";
 import { PageChatProvider } from "../../../page-chat.ts";
 import { SettingsPage } from "../settings.tsx";
@@ -47,7 +47,12 @@ const press =
 /** Chat is on, with keys from a person, from the server, and none for Jev. */
 export const Everything: Story = {};
 
-/** A developer can also name a source's connection, from its row's menu. */
+/** A developer who isn't an admin sees only the keys to other tools. */
+export const ForDeveloper: Story = {
+  args: { session: sampleSession({ role: "developer" }) },
+};
+
+/** A developer who is an admin can also name a source's connection, from its row's menu. */
 export const RenamingConnection: Story = {
   args: { session: { ...MAYA, role: "developer" } },
   play: press("More for BigQuery Vendor"),

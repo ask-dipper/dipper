@@ -10,11 +10,11 @@ import { SourceIcon } from "../../components/source-icon.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { TurnOnData } from "../../components/turn-on-data.tsx";
 import { useLoad } from "../../data/load.ts";
-import { isDeveloper } from "../../data/person.ts";
+import { isDeveloper, managesKeys } from "../../data/person.ts";
 import type { TurnOnApi } from "../../data/turn-on.ts";
 import { navigate } from "../../navigation/location.tsx";
 import { Loaded } from "../../states/loaded.tsx";
-import { NotHere } from "../../states/not-here.tsx";
+import { NotHere, NotHerePage } from "../../states/not-here.tsx";
 import { Block, Shape } from "../../states/skeleton.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { CONNECT, DATA, useSetup, type ConnectApi, type GuidedForm, type Setup } from "./setup.ts";
@@ -36,11 +36,19 @@ function toolName(file: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function ConnectToolPage({
-  source,
-  session,
-  api = serverApi,
-}: ConnectToolPageProps): ReactNode {
+/** Open to whoever may open the keys in Settings. Anyone else asks the server for nothing. */
+export function ConnectToolPage(props: ConnectToolPageProps): ReactNode {
+  return managesKeys(props.session) ? (
+    <ConnectTool {...props} />
+  ) : (
+    <NotHerePage
+      reason="The link may be old, or the page isn’t open to you."
+      action={{ label: "Go to your profile", href: "/settings/profile" }}
+    />
+  );
+}
+
+function ConnectTool({ source, session, api = serverApi }: ConnectToolPageProps): ReactNode {
   usePageTitle("Connect a tool");
   // Reading again after a save would drop what someone is part-way through.
   const load = useLoad(

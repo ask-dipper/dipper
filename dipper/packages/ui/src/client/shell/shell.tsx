@@ -13,6 +13,7 @@ import { matchRoute, usePathname, type Match, type Route } from "../navigation/r
 import { Dipping } from "../states/dipping.tsx";
 import { NotFoundPage } from "../states/not-found.tsx";
 import { useDark, useMode } from "../theme/mode.ts";
+import { AdminHelpProvider } from "../data/admin-help.ts";
 import { useAskOff } from "./ask-off.tsx";
 import { useReturnFocus } from "./return-focus.ts";
 import type { SearchApi } from "./search/data.ts";
@@ -133,6 +134,10 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const { open, toggleSearch, toggleShortcuts, showShortcuts, close, giveBack } = useOverlays();
   const { pins, dock } = usePersonDock({ session, api, chat });
+  // A panel left open while chat goes off says why itself, and the page behind it still needs to.
+  const noChat = dock.off ?? dock.panel?.off;
+  const { admin, admins } = session;
+  const help = useMemo(() => ({ admin, admins, chatOff: noChat }), [admin, admins, noChat]);
   const { state: chatOff, toggle: sayWhy } = useAskOff(dock.off, open !== undefined);
   useGlobalKeys({
     onSearch: toggleSearch,
@@ -159,7 +164,9 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
       </div>
       <WithChat dock={dock} path={match?.route.path}>
         <TopBarSlotProvider value={slot}>
-          <CurrentPage match={match} />
+          <AdminHelpProvider value={help}>
+            <CurrentPage match={match} />
+          </AdminHelpProvider>
         </TopBarSlotProvider>
       </WithChat>
       <SearchPalette
