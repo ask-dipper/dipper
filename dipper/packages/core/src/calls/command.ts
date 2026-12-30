@@ -29,7 +29,7 @@ export type Envelope =
     };
 
 /** What a command's run function returns. */
-interface Outcome<T> {
+export interface Outcome<T> {
   readonly result: T;
   readonly asOf?: string | null;
 }

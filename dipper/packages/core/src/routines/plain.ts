@@ -4,6 +4,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Commands, Context } from "../command.ts";
+import { FUNCTION_TASK, FUNCTIONS, functionTask } from "../functions/background.ts";
 import { effectId, forWork } from "../tasks/activity.ts";
 import { oneTask, ONE_TASK, OneResult } from "../tasks/one.ts";
 import { isOver } from "../kernel/schema.ts";
@@ -18,12 +19,10 @@ import {
 import { over, routineParts, tooLate, type Turn } from "./begin.ts";
 import { routineAction } from "./calls.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
-import { routineRoom } from "../sandbox/turns.ts";
 import { reportOf } from "./report.ts";
 import type { PlainEnd } from "./runner.ts";
 import { callOf, PLAIN_TASK, type TaskCall } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
-import { trialTask } from "./trial.ts";
 
 /** Its settings as the run began, so an edit made since isn't taken for this run's. */
 const Kept = Type.Object({ updatedAt: Type.String() });
@@ -55,10 +54,6 @@ async function finish(turn: Turn, requestId: string, end: PlainEnd): Promise<Ans
   const at = new Date(turn.work.at);
   return over(await finishRun(turn.store, turn.routine, { requestId, at, work: turn.work, end }));
 }
-
-/** A routine's function, which takes longer than anything else it runs (sandbox/turns.ts). */
-const FUNCTION_TASK = "command:one.function";
-const FUNCTIONS: ReadonlySet<string> = new Set(["function.run", "function.apply"]);
 
 /** The run of its own that does the routine's task. */
 export function taskStep(task: TaskCall): Start {
@@ -107,7 +102,7 @@ function plainTask(store: RoutineStore): Task {
   });
 }
 
-/** What it takes to run a routine's task: its own run, the one that does the task, and its trial. */
+/** What it takes to run a routine's task: the routine's own run, and the one that does the task. */
 export function plainTasks(
   store: RoutineStore,
   commands: Commands,
@@ -125,14 +120,7 @@ export function plainTasks(
   const parts = { commands, report: reportOf };
   return [
     plainTask(store),
-    trialTask(commands, asWork),
     oneTask({ ...parts, contextOf: asWork }),
-    oneTask({
-      ...{ ...parts, name: FUNCTION_TASK, room: routineRoom },
-      contextOf: async (person, id, stopping) => ({
-        ...(await asWork(person, id)),
-        routineRun: { stopping },
-      }),
-    }),
+    functionTask({ ...parts, contextOf: asWork }),
   ];
 }

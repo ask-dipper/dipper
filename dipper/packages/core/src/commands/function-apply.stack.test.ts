@@ -112,7 +112,7 @@ it("holds all a routine's function may read in the container's memory", async ()
   await run("omar", "connection.save", ADS);
   const inRoutine = {
     ...{ surface: SCHEDULE, sandbox: dockerSandbox(readTestStack().sandbox) },
-    routineRun: { stopping: new AbortController().signal },
+    functionRun: { signal: new AbortController().signal, changing: false },
   };
   const ran = await run("omar", "function.run", { name: "workspace.all" }, inRoutine);
   expect(ran).toMatchObject({ ok: true, result: { summary: "950000 orders" } });

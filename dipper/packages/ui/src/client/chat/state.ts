@@ -114,7 +114,7 @@ function endTool(
 function toolsAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   const { live } = view;
   if (event.type === "tool_start") {
-    const { callId, tool, mcp, tries } = event;
+    const { callId, tool, mcp } = event;
     if (view.history.some((item) => item.type === "tool_result" && item.callId === callId)) {
       return live;
     }
@@ -122,7 +122,6 @@ function toolsAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
     const mark = {
       ...(unasked === undefined ? {} : { unasked }),
       ...(mcp === undefined ? {} : { mcp }),
-      ...(tries === undefined ? {} : { tries }),
     };
     return [...live, { kind: "tool", callId, tool, state: "running", ...mark }];
   }
@@ -150,7 +149,7 @@ function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
     return read === undefined ? live : [...live, { kind: "person", ...read }];
   }
   if (event.type === "dipper") {
-    return [...live, { kind: "dipper", text: event.text }];
+    return [...live, { kind: "dipper", text: event.text, analysis: event.analysis }];
   }
   if (event.type === "text") {
     return addText(live, event.delta, false);

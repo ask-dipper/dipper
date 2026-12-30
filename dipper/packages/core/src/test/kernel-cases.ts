@@ -826,17 +826,6 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     }
     await worker.stop(20);
   },
-  "gives the last place in a room to whichever of its tasks has work": async (store) => {
-    const room = createRoom(1);
-    const idle = taskFor("command:idle", async () => Promise.resolve({ result: 1 }), { room });
-    const long = taskFor("command:long", async () => Promise.resolve({ result: 2 }), { room });
-    const k = kitchen(store, [idle, long]);
-    const ids = [await go(k, "command:long"), await go(k, "command:long")];
-    await drain(k);
-    for (const id of ids) {
-      expect(await stateOf(k, id)).toBe("done");
-    }
-  },
   "tells long work that the server is stopping, and does it again later when it did nothing":
     async (store) => {
       let tries = 0;

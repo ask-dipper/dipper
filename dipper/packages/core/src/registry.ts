@@ -20,7 +20,6 @@ import {
   routineTake,
   routineTaskCommands,
 } from "./commands/routines.ts";
-import { routineTrialCommand } from "./commands/routine-trial.ts";
 import {
   conversationInvite,
   conversationLeave,
@@ -321,7 +320,7 @@ export const commands: readonly Command[] = [
   answerChart,
   appAddAnswer,
   ...componentCommands,
-  ...functionCommands({ run: async (...input) => runCommand(...input) }),
+  ...functionCommands(everyCommand),
   metricList,
   ...draftKeptCommands,
   metricDraft,
@@ -452,7 +451,6 @@ export const commands: readonly Command[] = [
   routineList,
   routineGet,
   ...routineTaskCommands(everyCommand),
-  routineTrialCommand(everyCommand),
   routinePause,
   routineResume,
   routineRemove,

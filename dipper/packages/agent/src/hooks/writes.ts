@@ -32,6 +32,7 @@ import type { Question } from "../browser.ts";
 import { textBlocks, withText } from "../content/blocks.ts";
 import { labeledOutput } from "../content/result-label.ts";
 import { turnEntry } from "../conversations/activity.ts";
+import { keepStarted } from "../conversations/followed-runs.ts";
 import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions, summarizeQuestion } from "../conversations/questions-state.ts";
 import type { OpenSet } from "../conversations/docs.ts";
@@ -219,6 +220,21 @@ async function permissionRoutine(as: AgentContext, conversation: ConversationId)
   return recurringRoutineFor(as, conversation);
 }
 
+/** What the question would show. When that is still being worked out, the chat follows its run. */
+async function previewed(
+  runtime: Runtime,
+  as: AgentContext,
+  { command, input }: RunAsk,
+  signal: AbortSignal | undefined,
+): Promise<WritePreview> {
+  const shown = await as.preview(command, input, "full", signal);
+  if (shown.started !== undefined) {
+    const envelope = { ok: true, result: shown.started } as const;
+    await keepStarted(runtime.harness(), { name: "function.run", input, as, envelope });
+  }
+  return shown;
+}
+
 /** Asks the person about the call, unless a routine's grant or the approval mode answers for them. */
 async function askFirst(
   runtime: Runtime,
@@ -241,7 +257,7 @@ async function askFirst(
   ) {
     return undefined;
   }
-  const shown = await write.as.preview(key.command, write.input, "full", context.abortSignal);
+  const shown = await previewed(runtime, write.as, ask, context.abortSignal);
   const spec = writeOpenSpec(key, write.input, shown, routine);
   if ("block" in spec) {
     return spec;
@@ -373,11 +389,10 @@ async function askScript(
   const asking = { conversationId: api.conversationId, callId: call.id };
   const [only] = asks;
   if (only !== undefined && asks.length === 1) {
-    const { command, input } = only;
     const key = await keptCall(as, only);
-    const shown = await as.preview(command, input, "full", context.abortSignal);
+    const shown = await previewed(runtime, as, only, context.abortSignal);
     // A script can neither use nor create a standing grant.
-    const spec = writeOpenSpec(key, input, shown, undefined);
+    const spec = writeOpenSpec(key, only.input, shown, undefined);
     if ("block" in spec) {
       return spec.block;
     }

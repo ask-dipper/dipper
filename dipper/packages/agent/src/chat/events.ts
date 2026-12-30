@@ -113,11 +113,12 @@ function submissionEvents(event: PiEvent): AgentEvent[] {
 
 /** Dipper's line once a run it followed ended, or when a scheduled routine ran. */
 function followedEvents(event: PiEvent): AgentEvent[] {
-  const text =
-    event.type === "message_end"
-      ? (followedOf(event.entry) ?? routineInfoOf(event.entry)?.line)
-      : undefined;
-  return text === undefined ? [] : [{ type: "dipper", text }];
+  if (event.type !== "message_end") {
+    return [];
+  }
+  const line = routineInfoOf(event.entry)?.line;
+  const shown = followedOf(event.entry) ?? (line === undefined ? undefined : { text: line });
+  return shown === undefined ? [] : [{ type: "dipper", ...shown }];
 }
 
 /** The events one Pi event becomes, except a run's end, which needs reads. */

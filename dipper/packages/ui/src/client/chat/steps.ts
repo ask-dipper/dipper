@@ -33,13 +33,7 @@ function wordsFor({ tool, mcp }: Pick<Ran, "tool" | "mcp">, level: Level): Words
 export const doneText = (tool: string, level: Level): string => wordsFor({ tool }, level)[0];
 
 /** The progress line while a command runs, such as "Querying the data…". */
-export function workingText(
-  step: Pick<Ran, "tool" | "mcp"> & { readonly tries?: true | undefined },
-  level: Level,
-): string {
-  if (step.tries === true) {
-    return "Checking what the function would do, which can take a few minutes…";
-  }
+export function workingText(step: Pick<Ran, "tool" | "mcp">, level: Level): string {
   return `${wordsFor(step, level)[1]}…`;
 }
 

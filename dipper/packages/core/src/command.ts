@@ -23,6 +23,7 @@ import type { HeldAnswers } from "./apps/held-answers.ts";
 import type { OnChange } from "./connections/wanted.ts";
 import type { Connections } from "./connections/service.ts";
 import type { Conversations } from "./chat/conversations.ts";
+import type { FunctionRun } from "./functions/schema.ts";
 import type { FetchedReleases } from "./github/releases.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { TSchema } from "typebox";
@@ -66,6 +67,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly activityTarget?: ((target: ActivityTarget) => void) | undefined;
   /** An owner recognized a previously admitted request after checking the caller. */
   readonly activityRetry?: ((original: ActivityOrigin) => void) | undefined;
+  /** Says that work of its own does this and is recorded instead (commands/run-apart.ts). */
+  readonly activityMoved?: (() => void) | undefined;
   /** Deferred commands reserve once the owner checks the subject or identifies the effect. */
   readonly beforeEffect?: ((metadata?: AuditMetadata) => Promise<void>) | undefined;
   /** The audit log's name for this call, which the registry reserves before the effect. */
@@ -215,10 +218,12 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    */
   readonly onChange?: OnChange;
   /**
-   * Set while a routine runs a function of its own, which gets more room than one in chat
-   * (concept/routines.md#a-routine-without-ai). The signal fires when the server stops.
+   * Set in a function's own run, which nobody waits for, so it has a place and more room than a
+   * script (functions/background.ts).
    */
-  readonly routineRun?: { readonly stopping: AbortSignal } | undefined;
+  readonly functionRun?: FunctionRun | undefined;
+  /** Set where the person's own function.run of the last minutes will do (commands/run-apart.ts). */
+  readonly recentRun?: boolean | undefined;
   /**
    * Set when the person answered the chat's question about a function.apply with a yes that lasts
    * until the function's code changes. Only the chat sets it, from their answer.

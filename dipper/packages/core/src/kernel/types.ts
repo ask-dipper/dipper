@@ -48,6 +48,8 @@ export interface Call {
   readonly runs: readonly Child[];
   /** Fires when this server stops, for work too long to wait for. */
   readonly stopping: AbortSignal;
+  /** Goes on in another room, leaving its own. False, changing nothing, while that one is full. */
+  readonly moveTo: (room: Room) => boolean;
 }
 
 export interface Start {

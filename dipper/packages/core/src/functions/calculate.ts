@@ -26,13 +26,8 @@ export const CODE = "from dipper_data_core.sandbox.function_run import main\nmai
 /** Room for several tables of 10,000 rows. */
 const BYTES_OUT = 32 * 1024 * 1024;
 export const READING: Limits = { ...LIMITS, bytesOut: BYTES_OUT };
-/**
- * For a run that makes changes, which waits for the other tool's answer to each: time for 50 of
- * them, and calls enough to read first and make them.
- */
-export const CHANGING: Limits = { ...READING, ms: 5 * 60_000, calls: 200 };
-/** For a run a routine makes, which nobody waits for. 100 MB of ordinary JSON takes under 1 GB in Python. */
-export const ROUTINE: Limits = {
+/** For a function's own run, which nobody waits for. 100 MB of ordinary JSON takes under 1 GB in Python. */
+export const APART: Limits = {
   ...{ ...READING, ms: 10 * 60_000 },
   ...{ calls: 1000, bytesIn: 100 * 1024 * 1024 },
 };
@@ -66,9 +61,9 @@ export function sandboxOf(context: Context): Sandbox {
   return context.sandbox;
 }
 
-/** Fires when the run should end: whoever asked stopped waiting, or the server stops. */
-export function signalOf({ signal, routineRun }: Context): AbortSignal | undefined {
-  const signals = [signal, routineRun?.stopping].filter((each) => each !== undefined);
+/** Fires when the run should end. */
+export function signalOf({ signal, functionRun }: Context): AbortSignal | undefined {
+  const signals = [signal, functionRun?.signal].filter((each) => each !== undefined);
   return signals.length === 0 ? undefined : AbortSignal.any(signals);
 }
 
@@ -109,9 +104,9 @@ export async function calculated(
 ): Promise<Calculated> {
   const sandbox = sandboxOf(context);
   const { email } = context.person;
-  const { routineRun } = context;
+  const { functionRun } = context;
   const day = context.now().toISOString().slice(0, 10);
-  const source = JSON.stringify([day, routineRun !== undefined, bundle.sources, given]);
+  const source = JSON.stringify([day, functionRun !== undefined, bundle.sources, given]);
   const key = createHash("sha256").update(source).digest("hex");
   const kept = results.get(sandbox) ?? keptFor();
   results.set(sandbox, kept);
@@ -122,15 +117,15 @@ export async function calculated(
       given,
       call: denied,
       signal,
-      limits: routineRun === undefined ? PURE : { ...PURE, ms: ROUTINE.ms },
+      limits: functionRun === undefined ? PURE : { ...PURE, ms: APART.ms },
     });
     return { returned: returnedBy(given.name, finished), ms: finished.ms };
   };
   return kept.shared(JSON.stringify([email, key]), signalOf(context), async (signal) =>
     kept.remembered(key, signal, {
-      // A routine's run already has its place (sandbox/turns.ts).
+      // A run of its own already has its place (sandbox/turns.ts).
       turn: async (run) =>
-        routineRun === undefined ? inCalculationTurn(email, signal, run) : run(),
+        functionRun === undefined ? inCalculationTurn(email, signal, run) : run(),
       compute,
     }),
   );

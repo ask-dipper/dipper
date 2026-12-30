@@ -5,22 +5,20 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { converse, type Talk } from "../sandbox/converse.ts";
-import type { Limits } from "../sandbox/limits.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
 import { calculationTurn, scriptTurn } from "../sandbox/turns.ts";
 import { within } from "../upstream.ts";
 import { wrongCall } from "./arguments.ts";
 import {
   answered,
+  APART,
   calculated,
-  CHANGING,
   CODE,
   denied,
   PURE,
   READING,
   resultOf,
   returnedBy,
-  ROUTINE,
   sandboxOf,
   signalOf,
   type Calculated,
@@ -97,11 +95,10 @@ export async function runFunction(
   );
   beforeChanges?.(input.asOf);
   const given = { name, tables: input.sent, params };
-  const limits = beforeChanges === undefined ? READING : CHANGING;
   const { returned, ms } =
     call === undefined
       ? await calculated(context, bundle, given)
-      : await reading({ context, sandbox, bundle, given, call, limits });
+      : await reading({ context, sandbox, bundle, given, call });
   return {
     result: {
       ...resultOf(returned, input),
@@ -124,14 +121,12 @@ async function reading({
   bundle,
   given,
   call,
-  limits,
 }: {
   readonly context: Context;
   readonly sandbox: Sandbox;
   readonly bundle: Bundle;
   readonly given: Given;
   readonly call: Talk["call"];
-  readonly limits: Limits;
 }): Promise<Calculated> {
   const talk = {
     code: CODE,
@@ -139,10 +134,10 @@ async function reading({
     given,
     call,
     signal: signalOf(context),
-    limits: context.routineRun === undefined ? limits : ROUTINE,
+    limits: context.functionRun === undefined ? READING : APART,
   };
-  // A routine's run already has its place (sandbox/turns.ts).
-  const finished = await (context.routineRun === undefined
+  // A run of its own already has its place (sandbox/turns.ts).
+  const finished = await (context.functionRun === undefined
     ? scriptTurn(sandbox, context.person.email, talk)
     : converse(sandbox, talk));
   return { returned: returnedBy(given.name, finished), ms: finished.ms };

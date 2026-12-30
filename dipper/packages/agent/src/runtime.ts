@@ -7,6 +7,7 @@ import type {
   Fluency,
   Guidance,
   Proposed,
+  StartedFunction,
   Remembered,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
@@ -38,6 +39,8 @@ export interface WritePreview {
   readonly server?: string;
   /** For a function that changes other tools, which ones, and whether its list stops early. */
   readonly changes?: Partial<Pick<Proposed, "passes" | "tools" | "waits">>;
+  /** The run that works out what to ask about, when the refusal is that it goes on. */
+  readonly started?: StartedFunction;
   readonly retryNote?: boolean;
   readonly noteEvidence?: string;
 }

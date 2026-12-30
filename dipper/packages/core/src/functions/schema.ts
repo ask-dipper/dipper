@@ -4,6 +4,7 @@ import { CustomCalculation } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
 import { draftBody } from "../drafts/schemas.ts";
+import { OneRun } from "../loads/run-reader.ts";
 import { strict } from "../strict.ts";
 
 const PART = "[a-z][a-z0-9_]{0,63}";
@@ -130,6 +131,16 @@ export const FunctionResult = Type.Object(
 );
 export type FunctionResult = Static<typeof FunctionResult>;
 
+/** What a function's command gives for one still going: its run, which goes on by itself. */
+export const StartedFunction = Type.Object(
+  { run: OneRun },
+  {
+    description:
+      "It is still going after 20 seconds, so it goes on by itself. run.get has its result once it ends.",
+  },
+);
+export type StartedFunction = Static<typeof StartedFunction>;
+
 /** The most of one function's source. */
 const SOURCE_LIMIT = 100_000;
 
@@ -149,3 +160,11 @@ export type FunctionDraft = Static<typeof FunctionDraft>;
 
 export const FunctionDraftBody = draftBody(FunctionDraft);
 export type FunctionDraftBody = Static<typeof FunctionDraftBody>;
+
+/** Set on the context of a function's own run. */
+export interface FunctionRun {
+  /** Fires when it should end: someone stopped it, the server stops, or it has to wait its turn. */
+  readonly signal: AbortSignal;
+  /** Whether it may have changed something in another tool, so it can't start over. */
+  changing: boolean;
+}

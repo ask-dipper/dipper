@@ -5,19 +5,20 @@ import { Value } from "typebox/value";
 import { recordsInDraft } from "../apps/custom/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import type { Commands, Context } from "../command.ts";
-import { resultOf } from "../calls/command.ts";
 import {
   APPLY,
   ApplyInput,
+  changesNothing,
   limitOf,
   nowWords,
   overLimit,
-  proposedNow,
+  runOf,
 } from "../connections/apply.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import { Proposed } from "../functions/schema.ts";
+import { resultOf } from "../calls/command.ts";
+import { FunctionResult, StartedFunction, type Proposed } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
 import { KINDS } from "./draft.ts";
@@ -111,7 +112,13 @@ interface ChangesShown {
   readonly changes?: Pick<Proposed, "passes" | "tools" | "waits">;
 }
 
-type Asked = ChangesShown | { readonly refusal: string };
+/** Why it isn't asked about now, with the run that works out what to ask, if it still goes on. */
+interface NotYet {
+  readonly refusal: string;
+  readonly started?: StartedFunction;
+}
+
+type Asked = ChangesShown | NotYet;
 
 /** The changes a run in chat would make now, or why there is nothing to ask. */
 function toMakeNow(now: Proposed, input: ApplyInput): Asked {
@@ -122,6 +129,25 @@ function toMakeNow(now: Proposed, input: ApplyInput): Asked {
   return over === undefined
     ? { summary: now.requests.join("\n"), changes: now }
     : { refusal: `${over} Give a higher limit, up to 50, or have it do less.` };
+}
+
+/** What a run of exactly this code would change now, or that Dipper is still working that out. */
+async function proposedNow(
+  run: Commands["run"],
+  context: Context,
+  input: ApplyInput,
+): Promise<Proposed | NotYet> {
+  const { name } = input;
+  const as = { ...context, recentRun: true };
+  const result = resultOf(await run("function.run", runOf(input), as));
+  if (Value.Check(StartedFunction, result)) {
+    const refusal = `The person can't be asked yet: Dipper is still working out what ${name} would change, as run ${result.run.id}. Say so and end your turn. Once it ends, run this again with the same input, and Dipper asks them.`;
+    return { refusal, started: result };
+  }
+  if (!Value.Check(FunctionResult, result) || result.changes === undefined) {
+    throw changesNothing(name);
+  }
+  return result.changes;
 }
 
 /**
@@ -147,17 +173,13 @@ export async function changesShown(
     return { refusal: `Run ${name} by itself, so the person sees each change.` };
   }
   try {
-    if (name === APPLY) {
-      return toMakeNow(await proposedNow({ run }, as, call.input), call.input);
+    const now = await proposedNow(run, as, call.input);
+    if ("refusal" in now) {
+      return now;
     }
-    const { name: tried, tables, params, code } = call.input;
-    // Dipper runs it for the person, with their chat's origin and its Stop.
-    const own: Context = { ...as, surface: { name: "schedule" } };
-    const now = resultOf(await run("routine.trial", { name: tried, tables, params, code }, own));
-    if (!Value.Check(Proposed, now)) {
-      throw new Error("routine.trial gave something else than what the function would change.");
-    }
-    return { summary: nowWords(now, limitOf(call.input)) };
+    return name === APPLY
+      ? toMakeNow(now, call.input)
+      : { summary: nowWords(now, limitOf(call.input)) };
   } catch (error) {
     if (error instanceof CommandError) {
       return { refusal: error.message };
