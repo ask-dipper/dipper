@@ -45,7 +45,11 @@ async function over<T>(work: Promise<T>): Promise<T> {
 }
 
 /** A chat in which the agent has started a function that a server is still to finish. */
-async function waiting(file: string, command = "function.run", input: object = { name: NAME }) {
+async function waiting(
+  file: string,
+  command = "function.run",
+  input: Record<string, string> = { name: NAME },
+) {
   const repoDir = await fixtureRepo();
   const opened = memoryStores((error) => {
     throw error;
