@@ -1,4 +1,4 @@
-// draft.get, draft.list, draft.discard, draft.check, draft.check.get, draft.preview, and
+// draft.get, draft.list, draft.undo, draft.discard, draft.check, draft.check.get, draft.preview, and
 // draft.publish: one set of commands for
 // every kind of versioned draft, a new metric's, segment's, dimension's, cube's, or Cube view's,
 // who sees a cube, what is known of its columns, a dbt model's, snapshot's, or seed's, a pipe's, a
@@ -169,6 +169,25 @@ const draftDiscard = defineCommand({
   orAdmin: true,
   run: async ({ kind, name, version }, context) => ({
     result: await kindOf(context, kind, name).discard(context, { name, expected: version }),
+  }),
+});
+
+const draftUndo = defineCommand({
+  name: "draft.undo",
+  description: `Takes the last change out of a draft, at the version you read, and returns the draft as it was before, under a new version. Run it again to go back further, up to 20 changes since the draft began or was last published. A draft with one change has nothing to go back to: draft.discard drops it. Nothing published changes. For an app's draft, use app.draft.undo. ${OWN}`,
+  input: Type.Object(
+    { ...Named.properties, version: ReadVersion },
+    { additionalProperties: false },
+  ),
+  output: Kept,
+  effects: "write",
+  draft: true,
+  ...FOR_AUTHORS,
+  role: "editor",
+  orAdmin: true,
+  example: { kind: "cube.edit", name: "orders", version: 2 },
+  run: async ({ kind, name, version }, context) => ({
+    result: await kindOf(context, kind, name).undo(context, { name, expected: version }),
   }),
 });
 
@@ -413,5 +432,6 @@ export const draftKeptCommands = [
   draftQuery,
   draftSummary,
   draftPublish,
+  draftUndo,
   draftDiscard,
 ];

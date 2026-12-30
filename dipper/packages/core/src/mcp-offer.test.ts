@@ -176,6 +176,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "draft.preview",
   "draft.publish",
   "draft.query",
+  "draft.undo",
   "event.preview",
   "home.mirror.refresh",
   "hub.history",

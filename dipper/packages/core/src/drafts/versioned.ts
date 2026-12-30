@@ -1,6 +1,7 @@
 // Shared operations for versioned drafts kept by name (metrics, segments, dimensions, cubes,
 // Cube views, cube access, dbt models, and pipes). Each feature supplies its name and store, while
 // writes use the client repo's write lock and check the version the caller read.
+import { isDeepStrictEqual } from "node:util";
 import type { DraftBodies, DraftStores, OpenStore } from "./stores.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -184,7 +185,37 @@ export async function saveDraft<D extends Definition>(
     mustBeAt(name, stored, expected);
     await beforeReplacing(context, stored.draft);
     const at = context.now().toISOString();
-    return store.update(name, stored.version, { name, definition, by: context.person.email, at });
+    const next = { name, definition, by: context.person.email, at };
+    const same = isDeepStrictEqual(stored.draft?.definition, definition);
+    return store.update(name, stored.version, next, same ? "leave" : "add");
+  });
+}
+
+/** Puts a draft back to what it held before its last change, as a change of its own. */
+export async function undoDraft<D extends Definition>(
+  drafts: Drafts<D>,
+  context: Context,
+  { name, expected }: { readonly name: string; readonly expected: number | undefined },
+): Promise<void> {
+  const store = storeOf(drafts.store(context));
+  await changeLocked(context, name, async () => {
+    await drafts.beforeSave?.(context, name);
+    const stored = await store.get(name);
+    if (stored.draft === undefined) {
+      throw missingDraft(drafts, name);
+    }
+    mustBeAt(name, stored, expected);
+    const before = stored.earlier?.at(-1);
+    if (before === undefined) {
+      throw new CommandError(
+        "not_found",
+        `The draft of ${name} has no earlier change to go back to. To drop the whole draft, use draft.discard.`,
+      );
+    }
+    await beforeReplacing(context, stored.draft);
+    const at = context.now().toISOString();
+    const next = { ...before, by: context.person.email, at };
+    return store.update(name, stored.version, next, "undo");
   });
 }
 

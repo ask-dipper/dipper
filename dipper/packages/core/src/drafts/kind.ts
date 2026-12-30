@@ -16,6 +16,7 @@ import {
   mustBeVersion,
   readDraft,
   summaryOf,
+  undoDraft,
   type DraftPublishApproval,
   type Drafts,
   type Kept as Stored,
@@ -157,6 +158,8 @@ export interface KeptKind {
     context: Context,
     named: { readonly name: string; readonly expected: number | undefined },
   ) => Promise<unknown>;
+  /** Takes out the draft's last change, and returns the draft as it then is. */
+  readonly undo: KeptKind["discard"];
   /** Keeps the drafts of someone who left under another name (authored.ts). */
   readonly retire: (context: Context, person: string, former: string) => Promise<void>;
   /** What draft.preview runs, when the kind has a preview. */
@@ -189,29 +192,37 @@ export interface Kept<D extends object> {
   readonly listed: Listing<D>;
 }
 
-/** The kind as draft.get, draft.list, and draft.discard take it. */
-export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
-  const { drafts, listed, sees = () => true } = kind;
-  const { noun } = drafts;
-  const key = kind.key ?? noun;
+function metaOf<D extends object>(kind: Kept<D>): DraftKindMeta {
+  const { noun, command } = kind.drafts;
   const singular = kind.singular ?? noun;
-  const seen = async (context: Context, name: string): Promise<Stored<D>> => {
-    const kept = await readDraft(drafts, context, name);
-    if (!sees(context, kept)) {
-      throw missingDraft(drafts, name);
-    }
-    return kept;
-  };
-  const meta: DraftKindMeta = {
+  return {
     noun,
     singular,
     plural: kind.plural ?? `${singular}s`,
     ...(kind.batchable === undefined ? {} : { batchable: kind.batchable }),
-    draftCommand: drafts.command ?? `${noun}.draft`,
+    draftCommand: command ?? `${noun}.draft`,
+  };
+}
+
+/** The kind as draft.get, draft.list, draft.undo, and draft.discard take it. */
+export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
+  const { drafts, listed, sees = () => true } = kind;
+  const { noun } = drafts;
+  const key = kind.key ?? noun;
+  const seen = async (
+    context: Context,
+    { name, expected }: { readonly name: string; readonly expected?: number | undefined },
+  ): Promise<Stored<D>> => {
+    const kept = await readDraft(drafts, context, name);
+    if (!sees(context, kept)) {
+      throw missingDraft(drafts, name);
+    }
+    mustBeVersion(kept, expected);
+    return kept;
   };
   return {
     noun,
-    meta,
+    meta: metaOf(kind),
     ...(kind.unpreviewed === undefined ? {} : { unpreviewed: kind.unpreviewed }),
     approval: kind.approval,
     openStore: drafts.openStore,
@@ -228,7 +239,7 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
       at: Type.String(),
       version: Version,
     }),
-    get: seen,
+    get: async (context, name) => seen(context, { name }),
     retire: async (context, person, former) => retireAuthor(drafts.store(context), person, former),
     list: async (context) =>
       (await listDrafts(drafts, context))
@@ -241,11 +252,15 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
           at,
           version,
         })),
+    // Changes only the version whose author we checked, even if the caller omitted it.
     discard: async (context, named) => {
-      // Discard only the version whose author we checked, even if the caller omitted it.
-      const visible = await seen(context, named.name);
-      mustBeVersion(visible, named.expected);
+      const visible = await seen(context, named);
       return dropDraft(drafts, context, { name: named.name, expected: visible.version });
+    },
+    undo: async (context, named) => {
+      const visible = await seen(context, named);
+      await undoDraft(drafts, context, { name: named.name, expected: visible.version });
+      return seen(context, { name: named.name });
     },
   };
 }
