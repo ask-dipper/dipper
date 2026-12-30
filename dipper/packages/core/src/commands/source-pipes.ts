@@ -3,7 +3,7 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { developerKept, type CheckedKind } from "../loads/draft-checks.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
-import { saveDraft, unsummed } from "../drafts/versioned.ts";
+import { codeSummaryOf, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { PIPE_CHECKING, pipeCheck } from "../pipes/check-draft.ts";
 import { PUBLISHED_VERSION } from "../loads/pipe-checks.ts";
@@ -72,7 +72,7 @@ const pipeKept = developerKept({
   approval: {
     guidance:
       "Check the pipe with draft.check, then run draft.publish with the version whose check loaded.",
-    summary: unsummed,
+    summary: codeSummaryOf(PIPE_DRAFTS),
   },
   drafts: PIPE_DRAFTS,
   key: "pipe",

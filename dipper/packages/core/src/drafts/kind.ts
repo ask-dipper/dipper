@@ -8,12 +8,12 @@ import { seesDraft } from "./authored.ts";
 import { CommandError } from "../errors.ts";
 import { ReadVersion, Version } from "./schemas.ts";
 import {
+  codeSummaryOf,
   dropDraft,
   listDrafts,
   missingDraft,
   mustBeVersion,
   readDraft,
-  summaryOf,
   type DraftPublishApproval,
   type Drafts,
   type Kept as Stored,
@@ -258,11 +258,12 @@ export function authoredKind<D extends { readonly name: string }>({
     ...kind,
     approval: {
       guidance,
-      summary: summaryOf(drafts, async ({ name, definition }, context) => {
+      summary: codeSummaryOf(drafts, async ({ name, definition }, context) => {
         const reached = await reach(context, definition);
         const { changes, usedBy } = reached;
         const also = usedBy.length === 0 ? "" : ` It changes ${usedBy.join(", ")} too.`;
-        return `${changes ? "Changes" : "Adds"} the ${drafts.noun} ${name} for everyone.${also}${outsideWords(reached)}`;
+        const summary = `${changes ? "Changes" : "Adds"} the ${drafts.noun} ${name} for everyone.${also}${outsideWords(reached)}`;
+        return { summary, described: null };
       }),
     },
     orAdmin: true,

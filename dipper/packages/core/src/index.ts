@@ -82,6 +82,7 @@ export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
 export type { ScheduleServices } from "./passes/setting.ts";
 export { chatTasks, wordsOf } from "./chat/allowed.ts";
+export { buildsOn } from "./chat/builds-on.ts";
 export {
   CommandCall,
   PendingGrant,

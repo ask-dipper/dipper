@@ -41,3 +41,15 @@ it("sends no description for a call without one", async () => {
   await judge(PUBLISH);
   expect(JSON.stringify(decide.mock.calls[0]?.[0].state)).not.toContain("dipper_description");
 });
+
+it("marks an answer the person picked, so its question is read with it", async () => {
+  const decide = vi.fn<Decider>(async () => Promise.resolve({ ok: true, probabilities: {} }));
+  const answered = {
+    person: "Both",
+    agentBefore: "Which should I publish?",
+    picked: true,
+  } as const;
+  await jevJudge(decide, () => undefined)({ ...PUBLISH, ...answered, earlier: [answered] });
+  const message = { said: "Both", agent_before: "Which should I publish?", picked: true };
+  expect(decide.mock.calls[0]?.[0].state).toMatchObject({ person_messages: [message, message] });
+});

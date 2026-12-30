@@ -18,7 +18,7 @@ import {
 import { SNAPSHOT_DRAFTS } from "../dbt/stored.ts";
 import { snapshotFilesOf, snapshotRemoval } from "../dbt/snapshot-files.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
-import { PREVIEWED, readDraft, unsummed } from "../drafts/versioned.ts";
+import { codeSummaryOf, PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
 import { developerKept } from "../loads/draft-checks.ts";
 import { previewed } from "../dbt/publish.ts";
@@ -72,7 +72,7 @@ export const dbtSnapshotDraft = defineCommand({
 });
 
 const dbtSnapshotKept = developerKept({
-  approval: { guidance: PREVIEWED, summary: unsummed },
+  approval: { guidance: PREVIEWED, summary: codeSummaryOf(SNAPSHOT_DRAFTS) },
   drafts: SNAPSHOT_DRAFTS,
   key: "snapshot",
   singular: "dbt snapshot",

@@ -25,7 +25,7 @@ import { Replacements } from "../drafts/replacement.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
 import { hashOf, mustBeReadVersion, mustStillBe, replaced } from "../drafts/text-edit.ts";
-import { PREVIEWED, readDraft, summaryOf } from "../drafts/versioned.ts";
+import { codeSummaryOf, PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
@@ -198,10 +198,10 @@ export const dbtProjectKind: CheckedKind = {
   ...developerKept({
     approval: {
       guidance: PREVIEWED,
-      summary: summaryOf(PROJECT_DRAFTS, async ({ definition }) =>
-        Promise.resolve(
-          `Changes ${definition.files.map(({ file }) => file).join(", ")}, then builds the whole project.`,
-        ),
+      summary: codeSummaryOf(PROJECT_DRAFTS, async ({ definition }) =>
+        Promise.resolve({
+          summary: `Changes ${definition.files.map(({ file }) => file).join(", ")}, then builds the whole project.`,
+        }),
       ),
     },
     drafts: PROJECT_DRAFTS,

@@ -3,6 +3,7 @@
 // load-wording.ts), generic write questions, app.set setting verbs, recurring routine creation
 // questions, and batch questions for code runs and run_command batches.
 import {
+  buildsOn,
   callOf,
   commandDefinition,
   scheduleInWords,
@@ -552,6 +553,12 @@ function batchWording(asks: readonly RunAsk[]): string {
 
 const AFTER = "Each takes effect straight away, one by one.";
 
+/** What doesn't happen when an earlier change fails, if one of these builds on another. */
+const stops = (asks: readonly RunAsk[]): string[] =>
+  asks.some((ask) => asks.some((earlier) => buildsOn(ask, earlier)))
+    ? ["If the new first day can’t be saved, no days load."]
+    : [];
+
 /** What a change's own question says it does, a sentence each, without the words all share. */
 function sentencesOf({ effect = "" }: Question): string[] {
   const said = effect.replace(EFFECT, "").trim();
@@ -614,7 +621,7 @@ export async function togetherQuestion(
   const question = batchQuestion({
     question: batchWording(asks),
     lines,
-    after: [...shared, AFTER].join(" "),
+    after: [...shared, AFTER, ...stops(asks)].join(" "),
     details: detailsOf(...own.map(({ details, sends }) => details ?? sends)),
   });
   const changes = previewed.shown.map((each, index) => ({

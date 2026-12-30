@@ -58,7 +58,7 @@ the cube owns what people count, split, filter, and see.
    topic (never Markdown tables), anchored to one real non-sensitive row from the checked
    draft when `warehouse.query` is available. Roll pass-through columns into grouped
    lines on wide tables; never sample personal data, identifiers, or private free text,
-   and never invent observed values. Ask to publish only after review.
-5. Publish the approved, checked version with `draft.publish` and wait for its build run
+   and never invent observed values. Publish only after review.
+5. Publish the reviewed, checked version with `draft.publish` and wait for its build run
    to succeed before building downstream models or cubes. If commit succeeds but build is
    blocked, report both separately with the run ID—never publish twice to restart a build.

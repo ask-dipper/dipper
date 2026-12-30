@@ -44,7 +44,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "mcp.server.remove": "deletes the server's key and sign-ins",
   "skill.delete": "keeps no copy",
   "skill.edit": "a personal skill keeps no earlier text",
-  "memory.forget": "erases the preference everywhere",
   "note.supersede": "can't be undone",
   "note.withdraw": "can't be undone",
   "stack.migrate": "has no way back to the old tables",
@@ -59,15 +58,12 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "note.publish": "its Allow is tied to the evidence shown, and withdrawing is final",
   "load.history.adopt.apply": "shows the days and tables the copy lacks",
   "source.table.key.check": "the tool bills the read",
-  "dbt.project.check": "uses warehouse compute and replaces an earlier check",
   "dbt.project.publish": "makes the reviewed project live and starts a build",
   "routine.create": "the person picks how it starts",
   "routine.update": "as routine.create",
   "routine.run": "as routine.create",
-  "routine.pause": "as routine.create",
   "routine.resume": "as routine.create",
   "routine.remove": "as routine.create",
-  "routine.grant.revoke": "as routine.create",
   // Whether it can be undone can't be told from the call.
   "run.retry": "the work it repeats can be anything",
   "source.table.set": "a setting can change which rows and columns the next load keeps",
@@ -85,11 +81,14 @@ describe("AUTO_ALLOW_POLICY", () => {
     expect(listed.toSorted()).toEqual(asking.map(({ name }) => name).toSorted());
   });
 
-  it("never judges an external command, a routine write, or a command the agent can't run", () => {
+  it("never judges an external command, a write that gives a routine more, or a command the agent can't run", () => {
     const wrong = commands.filter(
       ({ name, effects, agent }) =>
         name in AUTO_ALLOW_POLICY &&
-        (effects === "external" || name.startsWith("routine.") || agent === false),
+        (effects === "external" ||
+          (name.startsWith("routine.") &&
+            !["routine.pause", "routine.grant.revoke"].includes(name)) ||
+          agent === false),
     );
     expect(wrong.map(({ name }) => name)).toEqual([]);
   });
@@ -130,6 +129,15 @@ const ops = (...names: string[]) => ({ ops: names.map((op) => ({ op })) });
 describe("mayAutoAllow", () => {
   it.each([
     ["cube.remove", { cube: "coverage" }],
+    ...[
+      "dbt",
+      "dbt.seed",
+      "dbt.snapshot",
+      "dbt.project",
+      "source.pipe",
+      "function",
+      "component",
+    ].map((kind): [string, object] => ["draft.publish", { kind, name: "orders", version: 1 }]),
     ["draft.publish", { kind: "cube", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.edit", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],
@@ -146,6 +154,12 @@ describe("mayAutoAllow", () => {
     ["skill.publish", { skill: "pricing", text: "" }],
     ["access.edit", ops("person.add", "group.add_people", "scope.give")],
     ["app.workbook.edit", ops("setCells", "deleteSheet", "deleteLines")],
+    ["app.workbook.edit", ops("setCells", "addWarehouse")],
+    // The one change here that can't be undone: the person's own, and forgetting is what they asked.
+    ["memory.forget", { category: "store" }],
+    ["routine.pause", { id: "weekly" }],
+    ["routine.grant.revoke", { id: "weekly", grantId: "grant-1" }],
+    ["dbt.project.check", { commit: "abc" }],
     ["app.workbook.refresh", { app: "plan", sheetId: "a", revision: 1 }],
     ["home.layout.edit", { version: 1, changes: [{ op: "remove", id: "note-1" }] }],
     ["home.starter.set", { version: 1, starterVersion: 0 }],
@@ -165,19 +179,12 @@ describe("mayAutoAllow", () => {
   });
 
   it.each([
-    ...["dbt", "dbt.seed", "dbt.snapshot", "dbt.project", "source.pipe", "function", "new"].map(
-      (kind): [string, object] => ["draft.publish", { kind, name: "orders", version: 1 }],
-    ),
-    ["draft.publish", { drafts: [{ kind: "metric" }, { kind: "dbt" }] }],
-    ["draft.publish", { drafts: [] }],
-    ["draft.publish", {}],
     ["app.publish", { app: "margin-lab", acknowledge: ["tests/a.json"] }],
     ["access.edit", ops("person.add", "person.remove")],
     ["access.edit", ops("group.remove")],
     ["access.edit", ops("scope.remove")],
     ["access.edit", ops("something.new")],
     ["access.edit", ops()],
-    ["app.workbook.edit", ops("setCells", "addWarehouse")],
     ["app.workbook.refresh", { app: "plan", sheetId: "a", revision: 1, confirm: "a" }],
     ["home.layout.edit", { version: 1, changes: [{ op: "reset" }] }],
     ["source.set", source({ schedule: { refresh: "daily" }, account: "2" })],
@@ -201,6 +208,18 @@ describe("mayAutoAllow", () => {
     for (const name of ["new.thing", "constructor", "toString"]) {
       expect(mayAutoAllow({ name, effects: "write" }, {})).toBe(false);
     }
+  });
+});
+
+describe("batchRefusal", () => {
+  it.each([
+    ["memory.forget", { category: "store" }],
+    ["routine.pause", { id: "weekly" }],
+    ["routine.grant.revoke", { id: "weekly", grantId: "grant-1" }],
+    ["dbt.project.check", { commit: "abc" }],
+    ["app.workbook.edit", ops("addWarehouse")],
+  ])("keeps a question of its own for %s %j", (name, input) => {
+    expect(batchRefusal(named(name), input)).toBeDefined();
   });
 });
 

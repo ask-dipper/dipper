@@ -106,7 +106,7 @@ export const settingsSet = defineCommand({
   description:
     "Changes settings of the workspace, one or several of one file, and commits the change as the person. Everyone in the workspace gets it. null takes a setting out, so what holds without one does again. The whole file is checked first, and nothing is saved if any of it is wrong. A setting in client.yaml is also loaded by Dagster, and put back if Dagster refuses it. settings.list says who may change each, and which command changes the few this one doesn't, such as ai.models.set and usage.limits.set. Returns each setting that changed, before and after.",
   guidance:
-    "Use when someone asks to change a workspace setting, such as the week start, a default Home number, or when alerts stay quiet. Read settings.get first for what the value may be, say what it is now and who it affects, and ask. Settings that only work together, such as alerts.quiet.start and alerts.quiet.end, go in one call. Never tell anyone to edit dipper.config.yaml or client.yaml.",
+    "Use when someone asks to change a workspace setting, such as the week start, a default Home number, or when alerts stay quiet. Read settings.get first for what the value may be, and say what it is now and who it affects. The chat asks them to confirm where needed; anywhere else, ask first. Settings that only work together, such as alerts.quiet.start and alerts.quiet.end, go in one call. Never tell anyone to edit dipper.config.yaml or client.yaml.",
   input: Type.Object(
     {
       settings: Type.Record(Type.String(), Type.Unknown(), {
