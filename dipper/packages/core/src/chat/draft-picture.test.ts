@@ -70,6 +70,11 @@ it("takes no picture of an edit whose check says enough, or of a draft with prob
   expect(pictureAfter("app.publish", {}, edited)).toBeUndefined();
 });
 
+it("still looks at a card in a draft that only a publish would refuse", () => {
+  const shared = { ...edited, problems: ["The app is shared with sales."], draws: true };
+  expect(after(code("ring"), shared)).toEqual({ app: "sales", component: "ring" });
+});
+
 it("looks at the whole of a custom app after each write", () => {
   expect(pictureAfter("app.custom.edit", {}, { id: "lab" })).toEqual({ app: "lab" });
 });

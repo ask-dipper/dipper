@@ -284,12 +284,17 @@ describe("an app that draws a shared component", () => {
 
   it("draws its author's draft in a draft, and publishes only once the component is", async () => {
     await draft("li", { files: FILES });
-    expect(await edit(card())).toMatchObject({ ok: true, result: { problems: [] } });
+    const unpublished = /ring is drawn by workspace\.ring, which isn't published/;
+    // The draft draws, and already says what its publish waits for.
+    expect(await edit(card())).toMatchObject({
+      ok: true,
+      result: { problems: [matching(unpublished)], draws: true },
+    });
     expect(
       await run("li", "app.component.bundle", { app: "sales", component: "ring", draft: true }),
     ).toMatchObject({ ok: true, result: { options: FIELDS } });
     expect(await run("li", "app.publish", { app: "sales" })).toMatchObject(
-      refused("invalid_input", /ring is drawn by workspace\.ring, which isn't published/),
+      refused("invalid_input", unpublished),
     );
     await publish(1);
     expect(await run("li", "app.publish", { app: "sales" })).toMatchObject({ ok: true });

@@ -2,17 +2,16 @@
 // publish checks read this model. See concept/edit-lifecycle.md#app-drafts.
 import type { App } from "@dipper/contracts";
 import { policyNamesOf } from "../access/access.ts";
+import { withCubeProblems } from "../apps/drafts/cube-problems.ts";
 import { changeAppDraft, readDraftView, type NextAppDraft } from "../apps/drafts/draft.ts";
 import type { CubeDraftsRead, DraftView } from "../apps/drafts/schema.ts";
 import { mayRun } from "../calls/command.ts";
 import type { Context } from "../command.ts";
 import { cubeCouldNotRun } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
-import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { overlaidModel } from "../model/cube-draft.ts";
-import { modelFiles } from "../model/model.ts";
-import { perFiles } from "../repo/live-files.ts";
+import { modelFiles, modelVersion } from "../model/model.ts";
 import { offers } from "../surface.ts";
 import { draftsBehind } from "./app-cube-sources.ts";
 import { allOpenCubeDrafts, layFitting, type OpenCubeDraft } from "./draft-overlay.ts";
@@ -25,7 +24,6 @@ interface OverCubeDrafts {
 
 // Cube retries a failed compile on every read. Spare it the editor's five-second refreshes and
 // each card's query until a file changes. Keep only the refusal, never data, for this audience.
-const liveVersion = perFiles((files) => hashOf(JSON.stringify(files)));
 const failures = new Map<string, { until: number; error: CommandError }>();
 const RETRY_MS = 30_000;
 const MAX_FAILURES = 64;
@@ -132,7 +130,7 @@ export async function overCubeDrafts(context: Context, app: App): Promise<OverCu
   }
   const live = await modelFiles(context.repoDir, "model");
   const behind = draftsBehind(app, live, seen);
-  return behind.length === 0 ? { context } : preview(context, behind, seen, liveVersion(live));
+  return behind.length === 0 ? { context } : preview(context, behind, seen, modelVersion(live));
 }
 
 /** The context to read an app with, as published or as its draft, as the command's input asks. */
@@ -159,7 +157,7 @@ export async function readPreviewedDraft(
   publishedCubes = false,
 ): Promise<DraftView> {
   const view = await readDraftView(context, id);
-  return publishedCubes ? view : withPreview(context, view);
+  return publishedCubes ? withCubeProblems(context, view) : withPreview(context, view);
 }
 
 /** Prepare Review under the write lock, then let go of it before asking Cube. */
@@ -176,6 +174,9 @@ async function withPreview(context: Context, view: DraftView): Promise<DraftView
   if (view.app === null) {
     return view;
   }
-  const { cubeDrafts } = await overCubeDrafts(context, view.app);
-  return cubeDrafts === undefined ? view : { ...view, cubeDrafts };
+  const [checked, { cubeDrafts }] = await Promise.all([
+    withCubeProblems(context, view),
+    overCubeDrafts(context, view.app),
+  ]);
+  return cubeDrafts === undefined ? checked : { ...checked, cubeDrafts };
 }
