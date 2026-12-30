@@ -20,7 +20,7 @@ import { Loaded } from "../states/loaded.tsx";
 import { Problem } from "../states/problem.tsx";
 
 /** The draft a restore would drop, as the person is asked about it. */
-export interface OpenDraft {
+interface OpenDraft {
   readonly version: number;
   /** What it holds, as a sentence before the one that says restoring discards it. */
   readonly says: string;
