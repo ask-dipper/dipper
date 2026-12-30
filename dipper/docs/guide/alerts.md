@@ -31,7 +31,8 @@ sees them. Inbox always works. Email needs your workspace to have email set up.
 2. Check what’s being watched. An alert follows a single number. Starting from
    a chart copies its filters, not its breakdown — so if a chart shows four
    sales channels, the alert watches their combined total unless you filter to
-   one channel first.
+   one channel first. A calculation, such as a forecast or a score, is watched as the
+   chart shows it, and the message says it is a custom calculation.
 3. Set the condition and schedule. Pick whether the number goes above, falls
    below or reaches your threshold, and how often to check: every hour, every
    day or every week (in your workspace’s time zone). Under **Send to**, choose
@@ -90,6 +91,6 @@ arrives whatever the numbers say, make a [routine](routines.md) without a check.
 - **The alert paused itself.** Dipper pauses an alert if you lose access to the
   number, or after a week where every check fails. Once the cause is fixed, open
   the alert and choose **Turn on**.
-- **There’s no Alert me button on a chart.** Charts built from custom
-  calculations can’t be watched directly from the form. Ask Dipper in chat which
-  metric you can set the alert on instead.
+- **Alert me asks me to describe it in chat.** The chart shows several numbers, such as a
+  forecast for each week, so there isn’t one to set a limit on. Say which one you mean, such as
+  “the newest week” or “any week below 1,000”.

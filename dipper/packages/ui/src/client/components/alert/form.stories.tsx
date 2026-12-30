@@ -62,6 +62,24 @@ const funnel = fakeApi({
   createAlert: failing("This sample does not create alerts."),
 });
 
+/** A forecast for each week: a threshold has no one number to watch. */
+const weekly = fakeApi({
+  checkFromDataset: async () =>
+    Promise.resolve({
+      data: {
+        dataset: "forecast",
+        datasets: {
+          weekly: { measures: ["orders.count"] },
+          forecast: { source: "derived", sql: "SELECT * FROM weekly" },
+        },
+      },
+      measures: [],
+      noPreset: "forecast has 6 rows now, and a threshold watches one number.",
+    }),
+  previewCheck: failing("This sample has no live data."),
+  createAlert: failing("This sample does not create alerts."),
+});
+
 interface ExampleProps {
   readonly api: Api;
   readonly title: string;
@@ -118,4 +136,9 @@ export const Percent: StoryObj = {
 /** Without email, Email and Both can't be picked, and the form says why. */
 export const EmailOff: StoryObj = {
   render: () => <Example api={withoutEmail} title="Orders" shows={["orders.count"]} />,
+};
+
+/** Several numbers and no single one to watch: chat takes the condition. */
+export const NeedsCondition: StoryObj = {
+  render: () => <Example api={weekly} title="Orders forecast" shows={["orders_count"]} />,
 };

@@ -1,7 +1,7 @@
 // The words of an alert's message (concept/alerts.md#sending): the alert's name, the owner's
 // note, what the check found, how far the data went, and links to the alert and its app. Every channel
 // sends these words. A check that reads personal data sends none of its values.
-import { formatCell, formatDateTime, nameInWords } from "@dipper/contracts";
+import { CUSTOM_CALCULATION, formatCell, formatDateTime, nameInWords } from "@dipper/contracts";
 import { pathOf } from "../../web/view.ts";
 import type { AlertMessage } from "./run.ts";
 import { TRIGGERED } from "./preset.ts";
@@ -56,6 +56,14 @@ function valueLines(check: Finding | "withheld"): string[] {
     });
 }
 
+/** Says when Python worked the numbers out, so nobody takes them for the workspace's own metrics. */
+function calculatedLine(check: Finding | "withheld"): string[] {
+  if (check === "withheld" || check.ungoverned === undefined) {
+    return [];
+  }
+  return [[`${CUSTOM_CALCULATION}.`, ...(check.ungoverned.how ?? [])].join(" ")];
+}
+
 /** Such as "Data as of Nov 18, 2026, 12:00 AM EST". */
 function asOfLine(asOf: string | null, timezone: string): string[] {
   if (asOf === null) {
@@ -91,7 +99,11 @@ export function writeMessage(
       ? [`Why: ${message.reason}`]
       : [
           alert.note ?? "",
-          [...valueLines(message.check), ...asOfLine(message.asOf, timezone)].join("\n"),
+          [
+            ...valueLines(message.check),
+            ...calculatedLine(message.check),
+            ...asOfLine(message.asOf, timezone),
+          ].join("\n"),
         ];
   const paragraphs = [OPENINGS[kind](alert.name), ...details, links.join("\n")];
   return {

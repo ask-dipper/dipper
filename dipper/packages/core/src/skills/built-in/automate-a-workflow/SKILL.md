@@ -17,9 +17,10 @@ to schedule or pause data loads—use `load.schedule.preview` and `load.schedule
 - **Optional data check (`check`):** gates a scheduled routine so it only acts when a
   condition turns true (skips when source freshness hasn't moved and waits out
   `alerts.quiet`).
-  - Start from a published dashboard card with `routine.from_dataset` (Cube datasets
-    only), or write a Cube `query` with `dates` (`completed: true` avoids false triggers
-    on unfinished days).
+  - Start from a published dashboard card with `routine.from_dataset`, and pass on the
+    `query` or `data` it returns: `data` is a copy of a dataset that SQL or a saved function
+    works out, such as a forecast or an anomaly. Or write a Cube `query` with `dates`
+    (`completed: true` avoids false triggers on unfinished days).
   - Use `preset` for thresholds (`goes above`, `falls below`, `reaches`) or a DuckDB
     `SELECT` over `result` returning one row with boolean `triggered` plus values to quote.
   - Always backtest first with `routine.preview` and report whether it would fire now.

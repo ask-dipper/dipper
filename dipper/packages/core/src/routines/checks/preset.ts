@@ -18,7 +18,8 @@ export type Comparison = keyof typeof COMPARISONS;
 export const Preset = Type.Object(
   {
     measure: Type.String({
-      description: "The measure to check, one the query names, such as orders.net_revenue.",
+      description:
+        "The measure to check, one the query names, such as orders.net_revenue, or a column of data.",
     }),
     comparison: Type.Union(
       [Type.Literal("above"), Type.Literal("below"), Type.Literal("reaches")],
@@ -85,6 +86,12 @@ export function presetIn(sql: string, measures: readonly string[] = []): Preset 
     )
     .find((preset) => presetSql(preset) === sql);
 }
+
+/** The columns a preset's SQL reads, for a check whose rows' columns only a run can say. */
+export const columnsIn = (sql: string): string[] =>
+  [/^SELECT (\w+) AS value,$/mu, /^ {2}([a-z_]\w*) AS threshold,$/imu].flatMap(
+    (part) => part.exec(sql)?.[1] ?? [],
+  );
 
 /** A fraction as a percent's number, such as 2.3 for 0.023, without the noise of floating point. */
 export const percentOf = (fraction: number): number => Number((fraction * 100).toPrecision(12));

@@ -2,12 +2,11 @@
 // check, what it finds, the message it calls for, and the state that leaves the routine in.
 import type { Context } from "../../command.ts";
 import { coverageOf } from "../../query/coverage.ts";
-import { membersOf } from "../../cube/client.ts";
 import { visibleMeta } from "../../cube/request.ts";
 import { personalMembers } from "../../cube/personal.ts";
 import { CommandError } from "../../errors.ts";
 import type { WorkStore } from "../../kernel/store.ts";
-import { runCheck, type Covered } from "./check.ts";
+import { checkMembers, runCheck, type Covered } from "./check.ts";
 import { isIntraday, readableCron, type Quiet } from "../../schedule/cron.ts";
 import {
   decide,
@@ -110,12 +109,12 @@ async function send(parts: RunParts, message: AlertMessage): Promise<Told> {
   }
 }
 
-/** Whether the query reads a member flagged as personal data. True when Cube can't say. */
-async function readsPersonal({ query }: RoutineCheck, context: Context): Promise<boolean> {
+/** Whether anything the check reads is flagged as personal data. True when Cube can't say. */
+async function readsPersonal(check: RoutineCheck, context: Context): Promise<boolean> {
   try {
     const meta = await visibleMeta(context);
     const flagged = personalMembers(meta);
-    return membersOf(query).some((member) => flagged.has(member));
+    return checkMembers(check).some((member) => flagged.has(member));
   } catch (error) {
     if (error instanceof CommandError) {
       return true;
@@ -159,9 +158,9 @@ export async function pause(
 type Coverage = Covered | { readonly error: unknown };
 
 /** Reads the coverage once for the run: it decides whether the check runs, and dates its result. */
-async function coverageFor({ query }: RoutineCheck, context: Context): Promise<Coverage> {
+async function coverageFor(check: RoutineCheck, context: Context): Promise<Coverage> {
   try {
-    return { asOf: await coverageOf(context, membersOf(query)) };
+    return { asOf: await coverageOf(context, checkMembers(check)) };
   } catch (error) {
     // Not handled here: the check's run fails with it (outcomeOf).
     return { error };

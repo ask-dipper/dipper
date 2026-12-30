@@ -1,15 +1,20 @@
-// A routine's check (concept/alerts.md#the-check): its query, then one SELECT over the rows, which
+// A routine's check (concept/alerts.md#the-check): its query, or a copied dataset that SQL or a saved
+// function works out, then one SELECT over the rows, which
 // answers with one row that says whether its condition is met. It runs as the person in
 // the context, so their groups decide what it may read.
 import { dateParts } from "../../apps/query.ts";
+import { runDataset } from "../../apps/run.ts";
 import type { Context } from "../../command.ts";
+import { membersOf } from "../../cube/client.ts";
+import { ROW_LIMIT, type QueryInput, type QueryResult } from "../../cube/schema.ts";
+import { runSql } from "../../derived/run-sql.ts";
+import { afterCoverage, coverageOf } from "../../query/coverage.ts";
 import { runQuery } from "../../query/run.ts";
-import type { QueryInput } from "../../cube/schema.ts";
 import { todayIn } from "../../dates/calendar.ts";
-import { resolveDates } from "@dipper/contracts";
+import { membersRead, resolveDates, type DatasetResult } from "@dipper/contracts";
 import { CommandError } from "../../errors.ts";
 import { TRIGGERED } from "./preset.ts";
-import type { CheckQuery, Finding } from "./schema.ts";
+import type { CheckData, CheckQuery, CheckReads, Finding } from "./schema.ts";
 import { withLimitFormat } from "./values.ts";
 
 /**
@@ -41,9 +46,66 @@ function datedQuery(
   };
 }
 
-export interface Check {
-  readonly query: CheckQuery;
-  readonly sql: string;
+export type Check = CheckReads & { readonly sql: string };
+
+/** Every Cube member the check's rows come from, through each dataset it copied. */
+export function checkMembers({ query, data }: CheckReads): string[] {
+  return data === undefined
+    ? query === undefined
+      ? []
+      : membersOf(query)
+    : membersRead(data.datasets, data.dataset);
+}
+
+/** The copied dataset's rows, run as an app would run it for the person. */
+export async function readData(
+  context: Context,
+  { dataset, datasets, inputs }: CheckData,
+): Promise<QueryResult & Pick<DatasetResult, "ungoverned">> {
+  const app = { id: "alert", title: "Alert", datasets, layout: [], ...(inputs && { inputs }) };
+  const { columns, current, ungoverned } = await runDataset(context, { app, dataset, inputs: {} });
+  const { rows, truncated } = current;
+  return { columns, rows, truncated, ...(ungoverned && { ungoverned }) };
+}
+
+interface Answer {
+  readonly result: QueryResult & Pick<DatasetResult, "ungoverned">;
+  readonly asOf: string | null;
+}
+
+/** The condition's SELECT over the copied dataset's rows, and how far the data under them went. */
+async function answerOver(
+  context: Context,
+  { data, sql }: { readonly data: CheckData; readonly sql: string },
+  covered?: Covered,
+): Promise<Answer> {
+  const asOf =
+    covered === undefined ? await coverageOf(context, checkMembers({ data })) : covered.asOf;
+  const read = afterCoverage(context, asOf);
+  const { ungoverned, ...rows } = await readData(read.context, data);
+  if (rows.truncated) {
+    throw new CommandError(
+      "invalid_input",
+      `Dataset ${data.dataset} has more than ${ROW_LIMIT.toLocaleString("en-US")} rows, so the check would read only some of them. Group it more coarsely.`,
+    );
+  }
+  const { person, signal } = context;
+  const result = await runSql(rows, sql, { owner: person.email, signal });
+  return { result: { ...result, ...(ungoverned && { ungoverned }) }, asOf: read.asOf };
+}
+
+async function answerOf(
+  context: Context,
+  { query, data, sql }: Check,
+  covered?: Covered,
+): Promise<Answer> {
+  if ((query === undefined) === (data === undefined)) {
+    throw new CommandError("invalid_input", "Give the check a query or data, one of the two.");
+  }
+  if (data !== undefined) {
+    return answerOver(context, { data, sql }, covered);
+  }
+  return runQuery({ ...datedQuery(context, query ?? {}), sql }, context, covered);
 }
 
 /** The coverage of what a check reads, for a caller that read it before running the check. */
@@ -58,11 +120,10 @@ export interface Covered {
  */
 export async function runCheck(
   context: Context,
-  { query, sql }: Check,
+  check: Check,
   covered?: Covered,
 ): Promise<{ readonly result: Finding; readonly asOf: string | null }> {
-  const input = { ...datedQuery(context, query), sql };
-  const { result, asOf } = await runQuery(input, context, covered);
+  const { result, asOf } = await answerOf(context, check, covered);
   const [row] = result.rows;
   if (row === undefined || result.rows.length !== 1) {
     const count = result.truncated ? "more than 10,000" : String(result.rows.length);
@@ -80,6 +141,7 @@ export async function runCheck(
         : `The check's ${TRIGGERED} column must be true or false, and it is ${triggered === null ? "null" : typeof triggered === "number" ? "a number" : "text"}. A comparison with a missing value is null: use coalesce.`,
     );
   }
-  const columns = withLimitFormat(result.columns, { sql, query });
-  return { result: { triggered, columns, row }, asOf };
+  const columns = withLimitFormat(result.columns, check);
+  const { ungoverned } = result;
+  return { result: { triggered, columns, row, ...(ungoverned && { ungoverned }) }, asOf };
 }

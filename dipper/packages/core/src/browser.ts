@@ -263,7 +263,7 @@ export {
   type HomeStep,
   type HomeStepButton,
 } from "./home/steps.ts";
-export { CheckQuery, CheckStart, Finding } from "./routines/checks/schema.ts";
+export { CheckStart, Finding, type CheckReads } from "./routines/checks/schema.ts";
 export { checkValues } from "./routines/checks/values.ts";
 export {
   callOf,

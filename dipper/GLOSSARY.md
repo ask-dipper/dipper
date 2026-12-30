@@ -320,7 +320,7 @@ The everyday word for a routine that only checks a condition and sends its owner
 _Avoid_: notification, monitor, subscription
 
 **Check**:
-A routine's query, SQL and its `triggered` result. It is how a routine works out its condition. Alone it is an alert.
+The data a routine reads, the SQL over it and its `triggered` result. It is how a routine works out its condition. Alone it is an alert.
 _Avoid_: rule
 
 **Threshold**:
