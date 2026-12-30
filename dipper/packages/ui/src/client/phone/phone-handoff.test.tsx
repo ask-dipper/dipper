@@ -152,6 +152,26 @@ describe("PhoneHandoff", () => {
     expect(asked).toEqual([`Give me the highlights from ${tag}.`]);
   });
 
+  it("names the keys in Settings for a developer, and not for a viewer", () => {
+    for (const [session, title] of [
+      [{ ...VIEWER, role: "developer" }, "Settings is built for bigger screens"],
+      [VIEWER, "Dipper works on bigger screens!"],
+    ] as const) {
+      const view = render(
+        <PhoneHandoff
+          pathname="/settings/api"
+          session={session}
+          api={{}}
+          chatAvailable
+          onAskChat={() => undefined}
+          onOpenPulse={() => undefined}
+        />,
+      );
+      expect(view.getByText(title)).toBeTruthy();
+      view.unmount();
+    }
+  });
+
   it("gates warehouse-only data routes and admin-only settings routes", () => {
     const dataView = render(
       <PhoneHandoff
