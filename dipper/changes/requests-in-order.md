@@ -1,0 +1,1 @@
+- An Inbox request that turns on a load's schedule and then starts that load no longer stops after the first step. Upgrade step: none.

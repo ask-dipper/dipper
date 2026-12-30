@@ -35,7 +35,7 @@ def run(days: int):
 **A key saved for reading can't make a change through Dipper.** So nobody who can run a function, or write one, can use its key to change something in the tool.
 
 - **GET, and nothing else.** A `POST` goes only to a path that whoever saved the connection listed as only reading, such as a search or a report. Every other request is refused.
-- **No way around it.** Dipper refuses a request that names another method in its headers, its parameters, or its body, as some APIs allow, and one that asks a GraphQL API for a mutation.
+- **No way around it.** Dipper refuses a request that names another method in its headers, its parameters, or its body, as some APIs allow, and one that asks a GraphQL API for a mutation, in its address or its body. It also refuses one that names a saved GraphQL query by its ID without the query's text, since Dipper can't tell what that does.
 - **Only at its own address.** A request outside the saved address is refused, `..` included. The key goes in the header it was saved for, and a function can't set that header.
 - **The tool's own limit comes first.** Dipper can't know that an API keeps its GETs harmless. The form asks for a key that is read-only in the tool too.
 
@@ -59,7 +59,7 @@ def run(roas: float):
 
 - **A change waits until the function has ended.** Through such a connection a `GET` is answered at once, as is a `POST` to a path listed as only reading. Any other `POST`, `PUT`, `PATCH`, or `DELETE` isn't sent: Dipper keeps it in order and gives the function nothing back, so a function works out every change from what it read first. One that fails halfway changes nothing.
 - **`function.run` lists the changes and makes none.** The list is written from the requests themselves, never from what the function or an AI model says of them. A long list inside a request is given as how many it holds.
-- **`function.apply` makes them, after a person's yes to that very list.** It runs the function again, and sends nothing when the code or the list is different by then. The question shows every change, in every [approval mode](commands.md), and never shares a card with another.
+- **`function.apply` makes them, after a person's yes to that very list.** It runs the function again, and sends nothing when the code or the list is different by then. The question shows every change whole, in every [approval mode](commands.md), and never shares a card with another. A change over 10,000 characters is refused, not cut. A scheduled routine, whose owner allowed the code and a limit, may still send one.
 - **A limit.** A run that asks for more than its limit makes none of them: 25 unless the call says, and at most 50.
 - **Not on old data.** When the tables a function was given are complete only up to a time more than 48 hours ago, or the hours the call says, nothing is sent. What a function reads for itself has no known time, so it checks that itself.
 - **Each change is sent once.** A tool that refuses one doesn't stop the rest. One that asks to slow down does, and the result says how many weren't sent. When a tool never answers, or answers that it failed, the change may have happened: Dipper sends none of the rest, never sends it again by itself, and asks the person to look in the tool.

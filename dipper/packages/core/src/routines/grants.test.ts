@@ -3,7 +3,13 @@
 import { describe, expect, it } from "bun:test";
 import { asksFirst } from "../asks.ts";
 import { commands } from "../registry.ts";
-import { grantMatches, grantTargetOf, ROUTINE_GRANT_POLICY } from "./grants.ts";
+import {
+  addRoutineGrant,
+  grantMatches,
+  grantTargetOf,
+  isGrantable,
+  ROUTINE_GRANT_POLICY,
+} from "./grants.ts";
 
 it("lists only commands that exist and ask first, and web.read", () => {
   const asking = new Set(
@@ -29,7 +35,7 @@ describe("grantTargetOf", () => {
       "https://docs.example.test/a",
       "Read docs.example.test/a",
     ],
-    ["draft.publish", { kind: "metric", name: "aov" }, "metric:aov", "Publish metric aov"],
+    ["draft.publish", { kind: "cube", name: "aov" }, "cube:aov", "Publish cube aov"],
     [
       "cube.join.add",
       { cube: "orders", to: "items" },
@@ -86,8 +92,12 @@ describe("grantTargetOf", () => {
 
   it.each([
     ["web.read", { url: "https://docs.example.test/?q=secret" }],
-    ["draft.publish", { kind: "metric" }],
+    ["draft.publish", { kind: "cube" }],
     ["draft.publish", { kind: "", name: "aov" }],
+    ["draft.publish", { kind: "metric", name: "aov" }],
+    ["draft.publish", { kind: "segment", name: "big" }],
+    ["draft.publish", { kind: "dimension", name: "email" }],
+    ["draft.publish", { kind: "cube.view", name: "sales" }],
     ["draft.publish", { kind: "cube.access", name: "orders" }],
     ["draft.publish", { kind: "cube.edit", name: "orders" }],
     ["draft.publish", { kind: "cube.review", name: "orders" }],
@@ -137,4 +147,16 @@ it("lets a web grant cover the pages under its path, not a path that only starts
   expect(covers("https://a.test/notes", "https://a.test/notes/1")).toBe(true);
   expect(covers("https://a.test/notes", "https://a.test/notes-private")).toBe(false);
   expect(covers("not a url/", "https://a.test/notes")).toBe(false);
+});
+
+it("drops a permission saved for a kind of draft that now asks each time", () => {
+  const saved = (target: string) => ({
+    ...{ id: "g1", command: "draft.publish", target, label: "Publish it" },
+    grantedAt: "2026-11-18T14:00:00.000Z",
+  });
+  expect(isGrantable(saved("metric:orders.aov"))).toBe(false);
+  expect(isGrantable(saved("cube.view:sales"))).toBe(false);
+  expect(isGrantable(saved("dbt:fct_orders"))).toBe(true);
+  expect(isGrantable({ command: "load.start", target: "load:orders" })).toBe(true);
+  expect(addRoutineGrant([], saved("metric:orders.aov"))).toEqual([]);
 });
