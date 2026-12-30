@@ -33,6 +33,7 @@ it("makes each pass the process can make as it starts", async () => {
     "news",
     "retention",
     "routines",
+    "suggestions",
     "summaries",
     "trim_builds",
     "usage_rollup",

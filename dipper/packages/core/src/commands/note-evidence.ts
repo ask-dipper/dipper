@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { canonical } from "../json.ts";
 import { CommandError, invalidInput } from "../errors.ts";
+import { titleOf } from "../notes/document.ts";
 import { publicationOf } from "../notes/history.ts";
 import type { EvidenceLink, NoteView } from "../notes/schema.ts";
 import type { NoteRecord, NoteRevision } from "../notes/store.ts";
@@ -24,6 +25,8 @@ export interface EvidenceReader {
   readonly canOpen: (note: NoteRecord) => Promise<boolean>;
   /** The entries of the action log with these IDs that this person may see. */
   readonly actions: (ids: string[]) => Promise<Entry[]>;
+  /** Hides contact details this surface may not show the person. */
+  readonly mask: <T>(value: T) => T;
   readonly unchecked: (() => void) | undefined;
   readonly checked: Map<string, Check>;
 }
@@ -31,7 +34,7 @@ export interface EvidenceReader {
 const key = (link: EvidenceLink): string =>
   `${link.kind}:${link.id}:${"revision" in link ? link.revision : ""}`;
 
-async function citedNotes({ targets, canOpen, me }: EvidenceReader, links: EvidenceLink[]) {
+async function citedNotes({ targets, canOpen, mask }: EvidenceReader, links: EvidenceLink[]) {
   const ids = links.filter((link) => link.kind === "note").map((link) => link.id);
   const records = ids.length ? await targets([...new Set(ids)]) : [];
   const notes = new Map(records.map((note) => [note.id, note]));
@@ -50,9 +53,8 @@ async function citedNotes({ targets, canOpen, me }: EvidenceReader, links: Evide
     if (!(await opens)) {
       return undefined;
     }
-    // Notes have no title. Use the same attribution and recorded date as note.list, not the words.
-    const author = version.person === me.person ? "Your note" : version.email;
-    return { label: `${author}, ${version.at.slice(0, 10)}` };
+    const { title } = titleOf(version.body, mask);
+    return { label: `${title}, ${version.email}, ${version.at.slice(0, 10)}` };
   };
 }
 
@@ -221,7 +223,8 @@ export async function checkedEvidence(
   return evidence.length ? { evidence } : {};
 }
 
-/** Bind approval to evidence IDs and status (not labels) and the masked correction preview. Both
+/** Bind approval to the title and labels, the evidence IDs and status (not their names) and the
+ * masked correction preview, so one given before notes had titles is asked for again. Both
  * the preview and publication reuse this complete check when rendering the returned note. */
 export async function publicationEvidence(
   reader: EvidenceReader,
@@ -231,7 +234,8 @@ export async function publicationEvidence(
   await checkedEvidence(reader, version.evidence, version.evidence);
   const visible = await evidenceFor(reader, [version], false);
   const evidence = visible(version).evidence ?? [];
+  const { title = null, topics = [], aliases = [] } = version.body;
   return createHash("sha256")
-    .update(canonical(correction ? { evidence, correction } : evidence))
+    .update(canonical({ evidence, title, topics, aliases, ...(correction && { correction }) }))
     .digest("hex");
 }

@@ -42,6 +42,8 @@ async function setup() {
 const scopedSkill = (name: string, appId: string, body = "Keep cards compact.") => `---
 name: ${name}
 description: Guidance for editing weekly-sales.
+type: instruction
+title: Editing standard
 activation: automatic
 applies:
   subjects:
@@ -56,6 +58,8 @@ ${body}
 const workspaceSkill = (name: string, body = "Include full monthly tables.") => `---
 name: ${name}
 description: Workspace editing standard.
+type: instruction
+title: Editing standard
 activation: automatic
 applies:
   tasks: [edit]

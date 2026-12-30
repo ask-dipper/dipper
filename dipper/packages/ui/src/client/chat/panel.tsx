@@ -396,9 +396,7 @@ function Greeting({
   };
   return (
     <Empty starters={starters} onPick={say}>
-      {settingDisabled(chat) ? null : (
-        <RepeatedWork api={api} chats={chat.conversations.length} onSay={say} />
-      )}
+      {settingDisabled(chat) ? null : <RepeatedWork api={api} chats={chat.conversations.length} />}
     </Empty>
   );
 }

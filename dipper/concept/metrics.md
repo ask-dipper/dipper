@@ -60,12 +60,16 @@ dimensions:
 
 Terms are business words with no data behind them yet.
 
-```yaml
-# terms.yml
-wholesale_account:
-  title: Wholesale account
-  aliases: [stockist, retailer, B2B account]
-  description: A store that buys from the brand at wholesale prices.
+Each term has its own Markdown file. Its filename supplies its ID, as in `terms/wholesale_account.md`. The definition goes in the body, called `description` by the commands.
+
+```markdown
+---
+type: term
+title: Wholesale account
+aliases: [stockist, retailer, B2B account]
+---
+
+A store that buys from the brand at wholesale prices.
 ```
 
 - A term tells the agent the word is real. Asked about one, the agent says it isn't tracked yet, instead of guessing from a similar table.
@@ -94,7 +98,7 @@ Roles are described in [access](access.md#roles).
 - A join between two cubes is added and removed from Dipper ([Joining cubes](#joining-cubes)).
 - Anything else in the Cube model, or any other change to a metric that is there, is edited in the client repo. That is changing ([Changing the model](#changing-the-model)).
 - **Below the Cube model.** Nobody edits dbt from Dipper. Dipper reads the dbt project's YAML to say what marts there are, and changes nothing in it.
-- The Cube model template ships the starter metrics and `terms.yml`. It also ships a `customers` cube, one row per customer with the hashed customer key and traits such as order count and first-order channel, for grouping customers ([statistics](statistics.md)).
+- The Cube model template ships the starter metrics and the `terms/` folder. It also ships a `customers` cube, one row per customer with the hashed customer key and traits such as order count and first-order channel, for grouping customers ([statistics](statistics.md)).
 - Definitions load at startup and after each publish, like apps.
 
 ## Adding a metric
@@ -112,7 +116,7 @@ dipper draft.publish '{"kind":"metric","name":"orders.big_orders","version":1}'
 - **A filter of its own** is allowed when it is part of what the metric means, such as "Subscription orders". A plain cut of an existing metric by a dimension stays a filter on that metric ([above](#metrics)).
 - **Required:** a title, a description, a number format, and whether higher or lower is better. Aliases, an agent note, and an icon are optional.
 - **Names.** The title must be no other metric's. An alias another metric has is a warning. The metric's name in queries is made from the title, can be set before the first publish, and never changes after.
-- **A term by the same name goes.** A term is a word with no data yet ([above](#terms)), so a metric that takes one of a term's names replaces it: publish removes the term from `terms.yml` in the metric's own commit. The draft says which term it will remove, and so does the question Dipper asks before a publish from the chat. It also names the term's other words the metric doesn't go by, so the author can add them as aliases. Nothing moves a word onto the metric by itself.
+- **A term by the same name goes.** A term is a word with no data yet ([above](#terms)), so a metric that takes one of a term's names replaces it: publish removes the term's file in the metric's own commit. The draft says which term it will remove, and so does the question Dipper asks before a publish from the chat. It also names the term's other words the metric doesn't go by, so the author can add them as aliases. Nothing moves a word onto the metric by itself.
 - **Who sees it.** By default, every group that already sees everything the metric is built from, and no other. A group sees a column when the cube has no member that reads it, or when the group sees a member that does. So a metric built from a cost column only finance sees is for finance. The person can narrow this to named groups, never widen it. Dipper writes the cube's access policy to match. A column that a member flagged `pii` reads is refused.
 - **Cube checks it.** Before anything is written, publish asks Cube for one row of the metric from a draft: the cube's file as it would be, which Cube compiles for that one request and the live model never holds. If Cube can't compile or run it, nothing is written. Then the file is written and committed as the person, like any publish, and History and revert work as for apps. If the file changed while Cube was checking, publish stops and asks to be run again.
 - **`made_in_dipper: true`** in the metric's `meta` marks it as added this way. Metrics written in the model by hand, the starter kit's included, have no mark, and a change from Dipper doesn't add one.
@@ -155,7 +159,7 @@ dipper draft.publish '{"kind":"segment","name":"orders.big_orders","version":1}'
 
 A developer or the support account changes a metric or a segment, and removes one while nothing uses it, whether it was made in Dipper or written in the model by hand, the starter kit's included.
 
-- **Nothing uses it** when no app, hub, skill, or function in the client repo names it, nor `dipper.config.yaml`, `terms.yml`, or `events.yaml`; the brand context doesn't either; no other metric is calculated from it; and no draft of an app, a hub, or a function, no routine, and nobody's Home has it. Otherwise Dipper names what uses it that the person can open, and counts the rest, such as "2 routines you can't open", in the same words wherever it does. An admin who is a developer sees more of the names. A search finds the full name, such as `orders.count`, so a routine that only says "net revenue" isn't found. A personal skill that names it doesn't stop a removal, since only its owner could take the name out.
+- **Nothing uses it** when no app, hub, skill, or function in the client repo names it, nor `dipper.config.yaml`, files under `terms/`, or `events.yaml`; the brand context doesn't either; no other metric is calculated from it; and no draft of an app, a hub, or a function, no routine, and nobody's Home has it. Otherwise Dipper names what uses it that the person can open, and counts the rest, such as "2 routines you can't open", in the same words wherever it does. An admin who is a developer sees more of the names. A search finds the full name, such as `orders.count`, so a routine that only says "net revenue" isn't found. A personal skill that names it doesn't stop a removal, since only its owner could take the name out.
 - **One in use can change.** Metrics get fixed and redefined. A draft that changes one in use lists what uses it under `uses` and in a warning, which the preview shows too. The question the in-app agent asks before a publish names them in Dipper's own words: "Changes the metric … in orders, used by the app weekly-sales". Publishing leaves what uses it as it is, so each shows the changed numbers from then on. `draft.preview` of a draft that changes a metric returns the metric as it is now over the same periods, under `before`, when the person's groups can query it. The chat's preview card shows it as "Now" beside the draft's number, as a dashed line under the year's line, and as a column in each month's row ([#442](https://github.com/ask-dipper/dipper/issues/442)).
 - **One in use can't be removed.** A remove is refused and names what uses it, of Dipper's or in the model's own SQL and joins, so the person takes it out of those first and nothing that reads it breaks.
 - **Change.** `metric.draft` or `segment.draft` under the name of one the model already has drafts a change to it, and the draft says so. Everything about a new one holds: the same checks, the same preview, and Cube runs it before `draft.publish` writes it. Publishing changes it in its cube file, where it stands, and commits as "Change metric". Only the keys a draft can set are written: one the draft changes is rewritten, one it leaves out is taken off, and every other line of the metric stays, such as a comment or a key Dipper never writes. The file is read back to check nothing else moved, and a metric written on one line is refused. The groups that see it now still do, less any that can't see what it now reads. It is shown to more groups only when the draft names them, `everyone` included, and the cube's access policy is rewritten to match. Its name stays, so a draft that changes the title names the metric.
@@ -323,7 +327,7 @@ dipper model.rename '{"kind":"metric","name":"orders.cogs","to":"cost"}'
 dipper model.rename '{"kind":"dimension","name":"orders.ordered_at","to":"placed_at"}'
 ```
 
-- **Everywhere the client repo names it, in one commit:** its own line in its cube, the cube's access policy, the cube's date when it is that, the SQL of every metric, dimension, and segment built from it, in its cube or another, and every app, hub, skill, function, `dipper.config.yaml`, `terms.yml`, and `events.yaml` that names it. Each name is swapped in place, so every other character stays. A longer name that starts the same is left alone, and so is Python code outside its strings and comments, where `orders.count()` is a variable's method.
+- **Everywhere the client repo names it, in one commit:** its own line in its cube, the cube's access policy, the cube's date when it is that, the SQL of every metric, dimension, and segment built from it, in its cube or another, and every app, hub, skill, function, `dipper.config.yaml`, term file in `terms/`, and `events.yaml` that names it. Each name is swapped in place, so every other character stays. A longer name that starts the same is left alone, and so is Python code outside its strings and comments, where `orders.count()` is a variable's method.
 - **And where Dipper keeps the name outside the repo,** once the commit is made: the drafts of apps, hubs, and functions, people's routines and personal skills, and the metrics people put on their Home. A draft that began from a file the rename rewrote still begins from it, so it shows no change of its own. The result names what was renamed there that the person can open, and counts the rest, and never shows the text around a name.
 - **The title stays.** The words people see change with a draft, not a rename.
 - **Refused** when the cube already has something by the new name, when the member has a draft, which is kept by its name, and when another cube `extends` its cube. A draft of another metric that names it in its SQL isn't rewritten, and Cube refuses that draft until its SQL is.
@@ -338,7 +342,7 @@ A developer or the support account gives a cube another name in queries, whether
 dipper model.rename '{"kind":"cube","name":"orders","to":"purchases"}'
 ```
 
-- **Everywhere the client repo names it, in one commit:** the cube's own name, the joins and `extends` of other cubes that name it, the SQL that names it in braces, and every app, hub, skill, function, `dipper.config.yaml`, `terms.yml`, and `events.yaml` that names one of its members. Outside the model only a member's full name is rewritten, such as `orders.count`, so the word "orders" in a sentence stays. The cube's title and its file's name stay.
+- **Everywhere the client repo names it, in one commit:** the cube's own name, the joins and `extends` of other cubes that name it, the SQL that names it in braces, and every app, hub, skill, function, `dipper.config.yaml`, term file in `terms/`, and `events.yaml` that names one of its members. Outside the model only a member's full name is rewritten, such as `orders.count`, so the word "orders" in a sentence stays. The cube's title and its file's name stay.
 - **And where Dipper keeps its members' names outside the repo,** as for [a member](#renaming-one): the drafts of apps, hubs, and functions, people's routines and personal skills, and the metrics on people's Home.
 - **Refused** when the model has a cube, or a draft of one, by the new name, and while a draft would add to the cube, change one of its members, or change who sees it, since those drafts are kept by the cube's name.
 - **Cube checks it.** Cube runs one of its metrics under the new name first, from a draft the live model never holds, with every model file the rename rewrites. If it can't, nothing changes. Then the change commits as the person, as "Rename cube orders to purchases".

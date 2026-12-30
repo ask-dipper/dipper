@@ -1,8 +1,6 @@
-// About you: what Dipper remembers of how the person works, and the work it saw them repeat. Each
-// has its own switch, and nobody else sees either, admins included.
-import type { ConsentState, Suggestion } from "@dipper/core/browser";
-import { RepeatIcon, UserRoundIcon } from "lucide-react";
-import { useCallback, useState, type ReactNode } from "react";
+// About you: private preferences and the choice to get suggestions in Inbox.
+import { UserRoundIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api } from "../../api.ts";
@@ -10,25 +8,16 @@ import { CARD } from "../../components/card-style.ts";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
 import { Switch } from "../../components/switch.tsx";
 import { useAction } from "../../data/action.ts";
-import type { Clock } from "../../data/clock.ts";
 import { useLoad } from "../../data/load.ts";
-import { repeatedLine, repeatedTimes, setUpLabel, setUpRequest } from "../../data/repeated-work.ts";
 import type { Memory } from "../../knowledge-api.ts";
-import { usePageChat } from "../../page-chat.ts";
+import { Link } from "../../navigation/router.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { NoteForm } from "./note-form.tsx";
 
 export type YouApi = Pick<
   Api,
-  | "getMemory"
-  | "editMemory"
-  | "forgetMemory"
-  | "allowMemory"
-  | "getConsent"
-  | "setConsent"
-  | "listSuggestions"
-  | "dismissSuggestion"
+  "getMemory" | "editMemory" | "forgetMemory" | "allowMemory" | "getConsent" | "setConsent"
 >;
 
 interface PartProps {
@@ -80,13 +69,18 @@ function Preference({ api, preference, onChanged }: RowProps): ReactNode {
       <li className="px-5 py-3">
         <NoteForm
           label="What you prefer"
-          starts={value}
+          starts={{
+            title: preference.title,
+            text: value,
+            topics: preference.topics ?? [],
+            aliases: preference.aliases ?? [],
+          }}
           save="Save"
           onCancel={() => {
             setEditing(false);
           }}
-          onSave={async (text) => {
-            await api.editMemory(category, text);
+          onSave={async ({ text, ...labels }) => {
+            await api.editMemory(category, text, labels);
             setEditing(false);
             onChanged();
           }}
@@ -97,7 +91,10 @@ function Preference({ api, preference, onChanged }: RowProps): ReactNode {
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-3">
       <UserRoundIcon aria-hidden className="size-4 shrink-0 text-fg-3" />
-      <p className="min-w-0 flex-1 text-body wrap-anywhere text-foreground">{value}</p>
+      <div className="min-w-0 flex-1 text-body wrap-anywhere text-foreground">
+        <p className="font-medium">{preference.title}</p>
+        <p className="text-fg-2">{value}</p>
+      </div>
       <Button
         size="sm"
         variant="ghost"
@@ -177,7 +174,6 @@ function Blocked({
 
 interface YouProps {
   readonly api: YouApi;
-  readonly clock: Clock;
 }
 
 function Preferences({ api }: Pick<YouProps, "api">): ReactNode {
@@ -191,7 +187,7 @@ function Preferences({ api }: Pick<YouProps, "api">): ReactNode {
       {({ enabled, preferences, blockedCategories }) => (
         <Part
           title="What you prefer"
-          intro="Dipper picks these up as you chat and shows you each time. Only you can see them."
+          intro="Tell Dipper how you like to work in a private chat. You can edit or undo what it saves."
           on={enabled}
           onSwitch={async (memory) => {
             await api.setConsent({ memory });
@@ -201,7 +197,7 @@ function Preferences({ api }: Pick<YouProps, "api">): ReactNode {
           {preferences.length === 0 ? (
             <Empty>
               {enabled
-                ? "Nothing yet. Tell Dipper in chat what you look after or how you like answers."
+                ? "Nothing saved yet. Try “For weekly reports, always compare with last year.”"
                 : "Dipper isn’t remembering anything new, and doesn’t use what it had."}
             </Empty>
           ) : (
@@ -223,99 +219,30 @@ function Preferences({ api }: Pick<YouProps, "api">): ReactNode {
   );
 }
 
-function RepeatedRow({
-  api,
-  suggestion,
-  clock,
-  onChanged,
-}: YouProps & {
-  readonly suggestion: Suggestion;
-  readonly onChanged: () => void;
-}): ReactNode {
-  const ask = usePageChat()?.ask;
-  const { busy, problem, run } = useAction({ again: true });
-  return (
-    <li className="flex flex-wrap items-center gap-3 px-5 py-4">
-      <RepeatIcon aria-hidden className="size-4 shrink-0 text-fg-3" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-body wrap-anywhere text-foreground">{repeatedLine(suggestion)}</p>
-        <p className="text-caption text-fg-3">
-          {repeatedTimes(suggestion, clock.now, clock.timezone)}
-        </p>
-        <Problem text={problem} />
-      </div>
-      {ask === undefined ? null : (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            ask({ text: setUpRequest(suggestion) });
-          }}
-        >
-          {setUpLabel(suggestion)}
-        </Button>
-      )}
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={busy}
-        onClick={() => {
-          run(async () => {
-            await api.dismissSuggestion(suggestion.patternKey);
-            onChanged();
-          });
-        }}
-      >
-        No thanks
-      </Button>
-    </li>
-  );
-}
-
-interface Repeated {
-  readonly consent: ConsentState;
-  readonly suggestions: readonly Suggestion[];
-}
-
-function RepeatedWork({ api, clock }: YouProps): ReactNode {
+function RepeatedWork({ api }: YouProps): ReactNode {
   const [changes, setChanges] = useState(0);
-  const load = useLoad(
-    useCallback(async (): Promise<Repeated> => {
-      const [consent, suggestions] = await Promise.all([api.getConsent(), api.listSuggestions()]);
-      return { consent, suggestions: suggestions.filter(({ taken }) => taken !== true) };
-    }, [api]),
-    { again: changes },
-  );
-  const changed = (): void => {
-    setChanges((count) => count + 1);
-  };
+  const load = useLoad(api.getConsent, { again: changes });
   return (
     <Loaded load={load}>
-      {({ consent: { routineSuggestionsEnabled: on }, suggestions }) => (
+      {({ routineSuggestionsEnabled: on }) => (
         <Part
           title="Work you repeat"
-          intro="Dipper notices what you do again and again, and offers to do it for you. Only you can see this."
+          intro="Dipper can suggest a routine or skill for work you repeat in the app or in private chats. It checks what you ran and when, without reading your messages."
           on={on}
           onSwitch={async (routineSuggestions) => {
             await api.setConsent({ routineSuggestions });
-            changed();
+            setChanges((count) => count + 1);
           }}
         >
-          {suggestions.length === 0 ? (
-            <Empty>
-              {on ? "Nothing yet. It takes a few weeks to see a pattern." : "This is off."}
-            </Empty>
-          ) : (
-            <ul className="divide-y">
-              {suggestions.map((suggestion) => (
-                <RepeatedRow
-                  key={suggestion.patternKey}
-                  {...{ api, clock, suggestion }}
-                  onChanged={changed}
-                />
-              ))}
-            </ul>
-          )}
+          {on ? (
+            <p className="px-5 py-4 text-label text-fg-2">
+              Only you see suggestions in your{" "}
+              <Link className="text-brand-strong hover:underline" href="/inbox">
+                Inbox
+              </Link>
+              . Nothing runs until you approve it.
+            </p>
+          ) : null}
         </Part>
       )}
     </Loaded>

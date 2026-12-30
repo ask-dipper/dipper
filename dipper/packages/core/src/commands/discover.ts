@@ -7,21 +7,14 @@ import { HubId } from "../hubs/schema.ts";
 import { finder, textsOf } from "../library/found.ts";
 import { skillsFor } from "../skills/repo.ts";
 import type { Skill } from "../skills/file.ts";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import type { Event } from "../events/event.ts";
-import { eventsBetween } from "../events/file.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { Definition, definitionsOf } from "../cube/definitions.ts";
 import { readModelReach } from "../model/view-reach.ts";
-import { liveRevision } from "../notes/history.ts";
-import { maskFor } from "../surface.ts";
 import { Term } from "../terms/term.ts";
 import { namedTerm, readTerms } from "../terms/file.ts";
-import { textRank, words as rankWords } from "../text-rank.ts";
 import { keysOf, namedIn } from "../model/match-names.ts";
-import { openDesk, openVersions } from "./note-access.ts";
-import { checkedInTime } from "./note-corrections.ts";
 
 const FoundTerm = Type.Object({
   ...Term.properties,
@@ -45,21 +38,6 @@ const FoundSkill = Type.Object({
 
 /** The most of a found app's component titles listed. */
 const MOST_SHOWN = 5;
-/** How long matching workspace notes and events may take before discover answers without them. */
-const CONTEXT_TIMEOUT_MS = 2000;
-
-const ContextSignal = Type.Object({
-  notes: Type.Integer({
-    minimum: 0,
-    description:
-      "Published workspace notes you can open that match these words. Call recall to read them.",
-  }),
-  events: Type.Integer({
-    minimum: 0,
-    description:
-      "Events you can open that match these words. Call recall or event.list to read them.",
-  }),
-});
 
 export const discover = defineCommand({
   name: "discover",
@@ -123,15 +101,9 @@ export const discover = defineCommand({
       }),
       { description: "Words in the text that name more than one metric, dimension, or term." },
     ),
-    context: Type.Optional(
-      Type.Object(ContextSignal.properties, {
-        description:
-          "Counts of matching published notes and events you can open. Omitted when none match. Call recall to read them.",
-      }),
-    ),
   }),
   guidance:
-    "Call it first when a question names a metric, a dimension, an app, or a business topic in the person's own words. It gives member names, the dates each matching metric can use, the ids of apps, hubs, and skills, and counts of matching notes and events under context. When context reports matching notes or events, call recall to read them. Use a date from the metric's cube and respect splitsOnly. For an untracked term, say it isn't tracked yet rather than answering from a similar metric. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. When match is close, say which name you took the words to mean. To list every metric or read one's whole definition, use metric.list instead.",
+    "Call it first when a question names a metric, a dimension, an app, or a business topic in the person's own words. It gives member names, the dates each matching metric can use, and the ids of apps, hubs, and skills. Search written context separately with context.search. Use a date from the metric's cube and respect splitsOnly. For an untracked term, say it isn't tracked yet rather than answering from a similar metric. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. When match is close, say which name you took the words to mean. To list every metric or read one's whole definition, use metric.list instead.",
   effects: "read",
   mcp: "analyst",
   role: "viewer",
@@ -139,14 +111,13 @@ export const discover = defineCommand({
     const search = searchQuery(text, query);
     // One-letter words, such as the s in what's, appear in almost every entry.
     const words = [...new Set(keysOf(search))].filter((word) => word.length > 1);
-    const [meta, apps, hubs, skills, terms, reach, matchedContext] = await Promise.all([
+    const [meta, apps, hubs, skills, terms, reach] = await Promise.all([
       visibleMeta(context),
       visibleApps(context),
       visibleHubs(context),
       skillsFor(context),
       readTerms(context.repoDir),
       readModelReach(context.repoDir),
-      words.length === 0 ? Promise.resolve(undefined) : contextSignal(context, search),
     ]);
     const definitions = definitionsOf(meta, { includeUnlisted: include_unlisted === true, reach });
     // A term's id has no dot, so it never shares a name with a member.
@@ -190,7 +161,6 @@ export const discover = defineCommand({
         ...(match === undefined ? {} : { match }),
         ...found,
         ambiguous,
-        ...(matchedContext === undefined ? {} : { context: matchedContext }),
       },
     };
   },
@@ -207,45 +177,6 @@ function searchQuery(text: string | undefined, query: string | undefined): strin
     );
   }
   return text ?? query ?? "";
-}
-
-/** Counts published notes and visible events matching the search words, under today's access and masking. */
-async function contextSignal(
-  context: Context,
-  search: string,
-): Promise<Static<typeof ContextSignal> | undefined> {
-  const asked = rankWords(search);
-  if (asked.size === 0) {
-    return undefined;
-  }
-  const [notes, events] = await Promise.all([
-    matchingNoteCount(context, asked),
-    matchingEventCount(context, asked),
-  ]);
-  return notes === 0 && events === 0 ? undefined : { notes, events };
-}
-
-async function matchingNoteCount(context: Context, asked: Set<string>): Promise<number> {
-  const desk = await checkedInTime(openDesk(context), CONTEXT_TIMEOUT_MS).catch(() => undefined);
-  if (desk === undefined) {
-    return 0;
-  }
-  const found = await checkedInTime(openVersions(desk, {}, liveRevision), CONTEXT_TIMEOUT_MS).catch(
-    () => undefined,
-  );
-  if (found === undefined) {
-    return 0;
-  }
-  return found.open.filter(({ revision }) => textRank("", desk.mask(revision.body.text), asked) > 0)
-    .length;
-}
-
-async function matchingEventCount(context: Context, asked: Set<string>): Promise<number> {
-  const [events, mask] = await Promise.all([
-    checkedInTime(eventsBetween(context, {}), CONTEXT_TIMEOUT_MS).catch((): Event[] => []),
-    maskFor(context),
-  ]);
-  return events.filter((event) => textRank("", mask(event.title), asked) > 0).length;
 }
 
 type SearchedApp = FoundApp & { readonly shows: readonly string[] };

@@ -1,7 +1,7 @@
 // Publishing drafts that rely on each other in one commit, over a made-up client repo and a fake
 // Cube.
 import { existsSync, writeFileSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
 import type { Context } from "../command.ts";
@@ -96,13 +96,14 @@ it("runs each draft in Cube, then publishes them in one commit and removes them"
   expect(resultOf(await runCommand("draft.list", {}, who))).toEqual([]);
 });
 
-const TERM = "big:\n  title: Big orders\n  description: Large orders.\n";
+const TERM = "---\ntype: term\ntitle: Big orders\n---\n\nLarge orders.\n";
 const BIG_ITEM = { kind: "metric", name: "orders.big_orders", version: 1 };
 
 async function draftedWithTerm() {
   const who = await drafted();
-  const terms = join(who.repoDir, "terms.yml");
-  await writeFile(terms, TERM);
+  const terms = join(who.repoDir, "terms");
+  await mkdir(terms);
+  await writeFile(join(terms, "big.md"), TERM);
   await commitAll(who.repoDir, "Add terms");
   return { who, terms, before: await logOf(who.repoDir) };
 }
@@ -163,12 +164,13 @@ it("publishes all affected cubes and removes the last term together", async () =
   expect(resultOf(await runCommand("draft.list", {}, who))).toEqual([]);
 });
 
-it("retains drafts if the proposed terms edit changes while Cube checks them", async () => {
+it("retains drafts if the term they replace gets other words while Cube checks them", async () => {
   const { who, terms, before } = await draftedWithTerm();
   const model = await ordersIn(who.repoDir);
-  const changed = `${TERM}new_term:\n  title: New term\n  description: Added meanwhile.\n`;
+  const file = join(terms, "big.md");
+  const changed = TERM.replace("Big orders", "Bulk buys");
   fake.replies.push(cubeReply([]), cubeReply([]), () => {
-    writeFileSync(terms, changed);
+    writeFileSync(file, changed);
     return cubeReply([]);
   });
   expect(await runCommand("draft.publish", { drafts: DRAFTS }, who)).toMatchObject({
@@ -176,7 +178,7 @@ it("retains drafts if the proposed terms edit changes while Cube checks them", a
     error: { code: "conflict" },
   });
   expect(await ordersIn(who.repoDir)).toBe(model);
-  expect(await readFile(terms, "utf8")).toBe(changed);
+  expect(await readFile(file, "utf8")).toBe(changed);
   expect(await logOf(who.repoDir)).toEqual(before);
   expect(resultOf(await runCommand("draft.list", {}, who))).toHaveLength(3);
 });

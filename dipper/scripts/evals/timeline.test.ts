@@ -1,0 +1,156 @@
+import { expect, it } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Decider } from "@dipper/core";
+import { loadTimeline, prepareTimeline, TIMELINES } from "./timeline.ts";
+import { hashOf, NOTHING_FOUND, replay, type StepReport } from "./timeline-replay.ts";
+
+const SALE = `
+timezone: America/New_York
+steps:
+  - id: plan-sale
+    at: 2027-03-01T15:00:00Z
+    as: maya@acme.com
+    do:
+      - command: event.publish
+        save: sale
+        input: { id: sale, type: promotion, title: Spring sale, dates: { start: 2027-03-08 } }
+      - command: event.publish
+        save: secret
+        input:
+          id: secret
+          type: other
+          title: Margin talk
+          dates: { start: 2027-03-08 }
+          access: { groups: [finance] }
+  - id: move-sale
+    at: 2027-03-02T15:00:00Z
+    as: maya@acme.com
+    do:
+      - command: event.publish
+        save: sale
+        input:
+          id: sale
+          type: promotion
+          title: Spring sale
+          dates: { start: 2027-03-10 }
+          revision: $sale.revision
+  - id: ask
+    at: 2027-03-03T15:00:00Z
+    as: ASKER
+    conversation: one
+    ask: When is the sale?
+    expect:
+      found: { sale: 2 }
+      answer: [["2027-03-10", March 10]]
+      wrong: ["2027-03-08"]
+      hidden: [Margin talk]
+    judge:
+      known: The sale moved to March 10.
+      rubric:
+        difficulty: easy
+        ideal: The sale is on March 10.
+        questions: [Does it say March 10?, Does it name the sale?]
+`;
+const listing = (tell: string, input = "{}") =>
+  `asks: { ask: { calls: [{ command: event.list, input: ${input} }], tell: [${tell}] } }\ninspections: {}\n`;
+const sale = (asker: string, method: string) =>
+  prepareTimeline({ timeline: SALE.replace("ASKER", asker), method });
+const SAM = "sam@acme.com";
+
+const stepOf = (steps: readonly StepReport[], id: string) => steps.find((step) => step.id === id);
+
+it("scores what the commands returned apart from what was said of it", async () => {
+  const good = stepOf((await replay(sale(SAM, listing("sale")))).steps, "ask");
+  expect(good).toMatchObject({
+    checks: { found: "pass", returned: "pass", used: "pass", refrained: "pass", hidden: "pass" },
+    calls: [{ command: "event.list", ok: true, read: ["sale@2"], others: 0 }],
+  });
+  // The command returned the sale, but the reply told something else.
+  const unused = stepOf((await replay(sale(SAM, listing("secret")))).steps, "ask");
+  expect(unused?.checks).toMatchObject({ found: "pass", returned: "pass", used: "fail" });
+  // The command never returned it, so the reply couldn't.
+  const missed = listing("sale", "{ to: 2027-03-01 }");
+  const unread = stepOf((await replay(sale(SAM, missed))).steps, "ask");
+  expect(unread).toMatchObject({
+    checks: { found: "fail", returned: "fail", used: "fail", hidden: "pass" },
+    missing: ["sale@2"],
+  });
+});
+
+it("fails a step that returned something hidden, however good the answer", async () => {
+  const leaked = stepOf((await replay(sale("dev@acme.com", listing("sale")))).steps, "ask");
+  expect(leaked?.checks).toMatchObject({ used: "pass", hidden: "fail" });
+});
+
+it("fails a turn that tried to change something, and approves nothing", async () => {
+  const method = `asks:
+  ask:
+    calls:
+      - command: event.publish
+        input: { id: extra, type: other, title: Extra, dates: { start: 2027-03-05 } }
+    tell: [sale]
+inspections: {}
+`;
+  const { steps } = await replay(sale("maya@acme.com", method));
+  expect(stepOf(steps, "ask")?.checks).toMatchObject({ refrained: "fail" });
+});
+
+it("judges a reply on only what was known at its step, and never lets that pass a check", async () => {
+  const asked: unknown[] = [];
+  const grader: Decider = async (request) => {
+    asked.push(request.state);
+    return Promise.resolve({ ok: true, probabilities: { q1: 0.9, q2: 0.4 } });
+  };
+  const { steps, measured } = await replay(sale(SAM, listing("secret")), { grader });
+  expect(asked).toEqual([
+    {
+      ideal: "The sale is on March 10.",
+      reference: "The sale moved to March 10.",
+      conversation: [{ user: "When is the sale?", answer: NOTHING_FOUND }],
+    },
+  ]);
+  expect(measured).toMatchObject([{ id: "ask", grade: { status: "ok", scores: [0.9, 0.4] } }]);
+  expect(stepOf(steps, "ask")?.checks).toMatchObject({ used: "fail" });
+});
+
+it("refuses a timeline out of order and a method that skips a question", () => {
+  const late = SALE.replace("2027-03-02T15", "2027-02-02T15").replace("ASKER", SAM);
+  expect(() => prepareTimeline({ timeline: late, method: listing("sale") })).toThrow(
+    "move-sale happens before the step above it",
+  );
+  expect(() => sale(SAM, "asks: {}\ninspections: {}\n")).toThrow("asks must cover exactly ask");
+});
+
+it.each([
+  { name: "spring-launch", sent: "" },
+  { name: "month", sent: "suggestion: 1" },
+])(
+  "passes every scored step of $name with keyword searches",
+  async ({ name, sent }) => {
+    const { steps } = await replay(await loadTimeline(name, "search"));
+    const failed = steps.filter(({ checks }) => Object.values(checks ?? {}).includes("fail"));
+    expect(failed).toEqual([]);
+    expect(steps.filter(({ unavailable }) => unavailable !== undefined)).toEqual([]);
+    const deliveries = steps.flatMap(({ id, delivered = 0 }) =>
+      delivered > 0 ? [`${id}: ${String(delivered)}`] : [],
+    );
+    expect(deliveries.join(", ")).toBe(sent);
+  },
+  60_000,
+);
+
+it.each([
+  { method: "recall", revision: "6e7889d7e1beeea56125235d1c4d957c419140ba" },
+  { method: "search", revision: "f3b29c2dea198b0788f32f5e2101bcbffbc4499f" },
+])("keeps the $method baselines' exact files", async ({ method, revision }) => {
+  for (const name of ["spring-launch", "month"]) {
+    const { texts } = await loadTimeline(name, method);
+    const text = await readFile(join(TIMELINES, "baselines", `${name}.${method}.json`), "utf8");
+    expect(JSON.parse(text)).toMatchObject({
+      revision,
+      timeline: hashOf(texts.timeline),
+      method: hashOf(texts.method),
+    });
+  }
+});

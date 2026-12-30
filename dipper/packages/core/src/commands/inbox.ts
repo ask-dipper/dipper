@@ -1,6 +1,6 @@
 import Type from "typebox";
 import { personOf } from "../access/person.ts";
-import { defineCommand, type Command, type Commands } from "../command.ts";
+import { defineCommand, type Command, type Commands, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { publicItem } from "../inbox/shared-data.ts";
 import { InboxItem, InboxList, InboxMark } from "../inbox/schema.ts";
@@ -10,6 +10,12 @@ import { InboxAnswer, Proposal } from "../inbox/content.ts";
 import { discuss } from "../inbox/discuss.ts";
 import { createRequest } from "../inbox/create.ts";
 import { strict } from "../strict.ts";
+import { answerSuggestion, withSuggestion, withSuggestions } from "./suggestion-items.ts";
+
+/** An item as its reader may see it now. */
+const shown = async (context: Context, item: InboxItem): Promise<InboxItem> =>
+  withSuggestion(context, await publicItem(context, item));
+
 const INBOX = { role: "viewer", mcp: false } as const;
 
 const list = defineCommand({
@@ -27,12 +33,15 @@ const list = defineCommand({
   ),
   output: InboxList,
   run: async ({ view = "inbox", countOnly }, context) => {
-    if (countOnly === true) {
+    if (countOnly === true && !context.origin?.shared) {
       return { result: { items: [], unread: await inboxOf(context).count(personOf(context)) } };
     }
-    const rows = await inboxOf(context).list(personOf(context));
+    const rows = await withSuggestions(context, await inboxOf(context).list(personOf(context)));
     const unread = rows.filter((row) => !row.done && row.unread).length;
-    const items = rows.filter((row) => view === "all" || row.done === (view === "done"));
+    const items =
+      countOnly === true
+        ? []
+        : rows.filter((row) => view === "all" || row.done === (view === "done"));
     return { result: { items: await listedFor(context, items), unread } };
   },
 });
@@ -45,7 +54,7 @@ const get = defineCommand({
   effects: "read",
   input: Type.Object({ id: Type.String() }, strict),
   output: InboxItem,
-  run: async ({ id }, context) => ({ result: await publicItem(context, await mine(context, id)) }),
+  run: async ({ id }, context) => ({ result: await shown(context, await mine(context, id)) }),
 });
 
 const mark = defineCommand({
@@ -60,12 +69,15 @@ const mark = defineCommand({
     if (input.done === undefined && input.unread === undefined) {
       throw new CommandError("invalid_input", "Give done or unread.");
     }
+    if (context.origin?.shared) {
+      await mine(context, input.id);
+    }
     const marked = await inboxOf(context).mark(personOf(context), input);
     const item = await mine(context, input.id);
     if (!marked) {
       throw new CommandError("conflict", "A newer update arrived. Read it with inbox.get first.");
     }
-    return { result: await publicItem(context, item) };
+    return { result: await shown(context, item) };
   },
 });
 
@@ -100,13 +112,15 @@ export function inboxCommands(commands: Commands): Command[] {
     ...PERSONAL,
     name: "inbox.answer",
     description:
-      "Allow or decline exact actions. Review the request first with inbox.get. A changed target needs another review.",
+      "Allow or decline exact actions, or take up or turn down a suggestion. Review the item first with inbox.get. A changed target needs another review. Taking up a suggested routine or skill sets nothing up: ask for it in chat, where you agree to it.",
     effects: "write",
     input: InboxAnswer,
     output: InboxItem,
-    run: async (input, context) => ({
-      result: await publicItem(context, await answerRequest(context, commands, input)),
-    }),
+    run: async (input, context) => {
+      const { source } = await mine(context, input.id);
+      const answered = source === "suggestion" ? answerSuggestion : answerRequest;
+      return { result: await shown(context, await answered(context, commands, input)) };
+    },
   });
   return [list, get, mark, request, answer, discussion];
 }

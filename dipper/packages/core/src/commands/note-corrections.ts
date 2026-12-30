@@ -1,6 +1,7 @@
 // A correction is a note of its own. Only follow one hop, never the words or
 // evidence of a whole chain. Required subjects are identical at both ends.
 import { CommandError } from "../errors.ts";
+import { titleOf, wordsOf } from "../notes/document.ts";
 import { knownBy, lastPublished, liveRevision, publicationOf } from "../notes/history.ts";
 import type { ExactVersion, NoteView } from "../notes/schema.ts";
 import type { NoteRecord, NoteFilter } from "../notes/store.ts";
@@ -10,8 +11,6 @@ export interface CorrectionReader extends EvidenceReader {
   /** Already authorized during this save or preview, not a second lookup after it. */
   readonly originals: Map<string, NoteRecord>;
   readonly find: (filter: NoteFilter) => Promise<NoteRecord[]>;
-  /** Hides contact details this surface may not show the person. */
-  readonly mask: <T>(value: T) => T;
 }
 
 export async function checkedInTime<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -49,6 +48,7 @@ function detail(
   const text = version.body.text;
   const link = {
     ...target,
+    title: titleOf(version.body, desk.mask).title,
     author: version.email,
     publishedAt: action.at,
     ...(target.revision !== live && { newer: true as const }),
@@ -56,7 +56,7 @@ function detail(
   // Mask before truncating so even a half address can't pass through.
   const excerpt = Array.from(desk.mask(text)).slice(0, 180).join("");
   return {
-    text,
+    words: wordsOf(version.body),
     link,
     preview: desk.mask({
       ...link,
@@ -116,12 +116,19 @@ async function incoming(
       const cut = knownBy(record, time);
       const live = liveRevision(cut);
       const action = live === undefined ? undefined : publicationOf(cut, live);
-      if (!corrects || !action || !(await desk.canOpen(record))) {
+      const version = cut.revisions.find((each) => each.id === live);
+      if (!corrects || !action || !version || !(await desk.canOpen(record))) {
         return;
       }
       const at = key(corrects);
       const links = byTarget.get(at) ?? [];
-      links.push({ id, revision: action.revision, author: action.email, publishedAt: action.at });
+      links.push({
+        id,
+        revision: action.revision,
+        title: titleOf(version.body, desk.mask).title,
+        author: action.email,
+        publishedAt: action.at,
+      });
       byTarget.set(at, links);
     }),
   );

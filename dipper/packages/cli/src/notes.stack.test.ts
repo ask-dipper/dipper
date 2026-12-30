@@ -38,7 +38,12 @@ it("needs the sign-in database, then stable IDs, and says so each time", async (
   await refused(signIn, "subject.initialize");
   expect(await run(signIn, "maya", "subject.initialize")).toMatchObject({ ok: true });
   const text = "Written from the CLI.";
-  const draft = await run(signIn, "sam", "note.create", JSON.stringify({ text }));
+  const draft = await run(
+    signIn,
+    "sam",
+    "note.create",
+    JSON.stringify({ title: "From the CLI", text }),
+  );
   expect(draft).toMatchObject({ ok: true, result: { state: "draft" } });
   const printedDraft = JSON.stringify(draft);
   const id = printedField(printedDraft, "id");

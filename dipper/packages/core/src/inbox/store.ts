@@ -40,6 +40,8 @@ export interface InboxStore {
     changeWork?: ChangeWork,
   ) => Promise<boolean>;
   readonly mark: (person: string, change: InboxMark) => Promise<boolean>;
+  /** Removes this person's suggestions with these IDs. Any other kind of item stays. */
+  readonly withdraw: (person: string, ids: readonly string[]) => Promise<void>;
   /** Removes every Inbox row belonging to this email so a reused address inherits none. */
   readonly forgetPerson: (person: string) => Promise<void>;
 }
@@ -185,6 +187,14 @@ export function memoryInbox(): InboxStore {
       const unread = change.unread ?? (done ? false : old.unread);
       members?.set(person, { ...old, unread, done });
       return Promise.resolve(true);
+    },
+    withdraw: async (person, ids) => {
+      for (const id of ids) {
+        if (threads.get(id)?.get(person)?.source === "suggestion") {
+          threads.delete(id);
+        }
+      }
+      return Promise.resolve();
     },
     forgetPerson: async (person) => {
       for (const members of threads.values()) {

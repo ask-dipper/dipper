@@ -114,7 +114,13 @@ import {
 } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
 import { contextGet, contextHistory, contextPublish } from "./commands/context.ts";
-import { contextAssemble } from "./commands/context-assemble.ts";
+import {
+  contextOpen,
+  contextSearch,
+  contextVersions,
+  contextChanges,
+} from "./commands/context-search.ts";
+import { contextUpgrade, contextUpgradePreview } from "./commands/context-upgrade.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
   datasetDimensions,
@@ -373,7 +379,12 @@ export const commands: readonly Command[] = [
   eventPreview,
   eventPublish,
   eventRemove,
-  contextAssemble,
+  contextOpen,
+  contextSearch,
+  contextVersions,
+  contextChanges,
+  contextUpgradePreview,
+  contextUpgrade,
   contextGet,
   contextHistory,
   contextPublish,
@@ -752,7 +763,7 @@ async function call<T extends { readonly ok: boolean }>(
   try {
     return await recorded<T | Failure>(
       { command: name, input, context },
-      async (current) => refusal(command, current.surface, input) ?? run(command, current),
+      async (current) => refusal(command, current, input) ?? run(command, current),
     );
   } catch (error) {
     markCrash(name, error);
