@@ -672,11 +672,8 @@ export function commandsFor(context: CatalogContext): readonly Command[] {
   return availableCommands(commands, context);
 }
 
-/** Throws what running the command says when this person's role or account can't run it. */
-export function requireTheirs(
-  name: string,
-  context: Pick<CatalogContext, "surface" | "person">,
-): void {
+/** Throws why this person can't be shown the command: their role or account, or what isn't set up. */
+export function requireTheirs(name: string, context: CatalogContext): void {
   mustBeTheirs(commands, name, context);
 }
 
