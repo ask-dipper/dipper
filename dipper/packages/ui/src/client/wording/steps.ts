@@ -338,6 +338,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "routine.remove": ["Removed a routine", "Removing a routine"],
   "routine.run": ["Ran a routine", "Running a routine"],
   "routine.runs": ["Read a routine's runs", "Reading a routine's runs"],
+  "routine.trial": ["Tried out a routine's function", "Trying out a routine's function"],
   "routine.preview": ["Ran a routine's check", "Running a routine's check"],
   "routine.from_dataset": ["Worked out a check's query", "Working out a check's query"],
   "routine.grant.revoke": ["Revoked a routine permission", "Revoking a routine permission"],

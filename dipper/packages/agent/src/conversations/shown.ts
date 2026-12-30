@@ -168,6 +168,8 @@ export interface Called {
   readonly tool: string;
   /** The tool of an MCP server it calls, by the server's ID and the tool's own name. */
   readonly mcp?: McpToolUsed;
+  /** Set while Dipper may try out what a routine's function would change, before it asks. */
+  readonly tries?: true;
   readonly code?: string;
 }
 

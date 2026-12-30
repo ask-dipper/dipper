@@ -43,6 +43,8 @@ export interface Step {
   readonly unasked?: string | undefined;
   /** The MCP server's tool it calls. */
   readonly mcp?: McpToolUsed | undefined;
+  /** Set while Dipper may try out what a routine's function would change, before it asks. */
+  readonly tries?: true | undefined;
 }
 
 export type Row =
@@ -350,6 +352,7 @@ export function historyRows(history: readonly HistoryItem[], conversation: strin
           ok: undefined,
           unasked: item.unasked,
           mcp: item.mcp,
+          tries: item.tries,
         });
         break;
       case "tool_result":
@@ -386,6 +389,7 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
         ok,
         unasked: segment.unasked,
         mcp: segment.mcp,
+        tries: segment.tries,
       });
       transcript.result(segment, conversation);
     }

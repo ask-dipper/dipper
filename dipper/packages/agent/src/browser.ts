@@ -68,6 +68,8 @@ export const AgentEvent = Type.Union([
     callId: Type.String(),
     tool: Type.String(),
     mcp: Type.Optional(McpToolUsed),
+    /** Set while Dipper may try out what a routine's function would change, before it asks. */
+    tries: Type.Optional(Type.Literal(true)),
   }),
   Type.Object({
     type: Type.Literal("tool_end"),

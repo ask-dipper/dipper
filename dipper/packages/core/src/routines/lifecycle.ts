@@ -250,7 +250,7 @@ async function updatedContent(
     skillInputs: updatedInputs(existing, changes),
   };
   if (task !== null) {
-    return validateTask(context, commands, { ...asked, task }, existing.skill);
+    return validateTask(context, commands, { ...asked, task }, existing);
   }
   return existing.check && !asksInChat(asked)
     ? NO_WORK

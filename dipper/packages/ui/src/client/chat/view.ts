@@ -31,6 +31,8 @@ export type Segment =
       readonly unasked?: string;
       /** The MCP server's tool it calls. */
       readonly mcp?: McpToolUsed;
+      /** Set while Dipper may try out what a routine's function would change, before it asks. */
+      readonly tries?: true;
     });
 
 /** A message in the browser, with the ID used to send it and find it in saved history. */

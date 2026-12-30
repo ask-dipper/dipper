@@ -8,6 +8,7 @@ import {
   doneLine,
   fakeSandbox,
   fixtureRepo,
+  memoryStores,
   runCommand,
   type Context,
 } from "@dipper/core";
@@ -43,11 +44,14 @@ const SHOP: Connection = {
 /** The paths the shop was asked for, and how it answers a line. */
 let sent: string[];
 let line: () => number;
+/** Whether the function never ends. */
+let hangs: boolean;
 let repoDir: string;
 
 beforeEach(async () => {
   sent = [];
   line = () => 201;
+  hangs = false;
   repoDir = await fixtureRepo();
   await mkdir(join(repoDir, "functions"), { recursive: true });
   await publish(SOURCE);
@@ -70,6 +74,9 @@ const DONE = { summary: "Ordered.", warnings: [], values: {}, tables: {}, cut: [
 /** Plays the function: it stops at the order's ID in a dry run, and else uses it. */
 const sandbox = fakeSandbox(async (side) => {
   await side.read();
+  if (hangs) {
+    await new Promise(() => undefined);
+  }
   const post = async (path: string): Promise<string> => {
     side.write(callLine("connection.request", { connection: "shop", method: "POST", path }));
     return (await side.read()) ?? "";
@@ -238,4 +245,59 @@ it("stops in Auto at a function the person didn't allow, and asks about what fol
   expect(await asksNow(id)).toContain("quiet");
   expect(judged).toEqual([]);
   expect(sent).toEqual([]);
+});
+
+/** A chat that sets up a routine for the function, which `never` keeps from ending. */
+async function settingUp({ never = false } = {}) {
+  const code = await codeNow();
+  hangs = never;
+  const task = { name: "command:function.apply", input: { name: NAME, code } };
+  const input = { name: "Order mugs", schedule: "0 9 * * *", task };
+  const command = (name: string, given: Readonly<Record<string, string | typeof task>>) =>
+    fauxAssistantMessage(fauxToolCall("run_command", { command: name, input: given }), {
+      stopReason: "toolUse",
+    });
+  const responses = [
+    command("command.describe", { name: "routine.create" }),
+    command("routine.create", input),
+    fauxAssistantMessage("Done."),
+  ];
+  const { work } = memoryStores((error) => {
+    throw error;
+  });
+  const { agent, stores } = await open({ repoDir, ports: { ...ports, work }, responses });
+  const { id } = await agent.create(MAYA);
+  await agent.send(MAYA, id, { text: "Order mugs each morning." });
+  const trials = async () => work.list({ task: "command:routine.trial" });
+  const routines = async () => stores.routines.list({ owner: MAYA });
+  return { agent, id, trials, routines };
+}
+
+it("tries the function out once for a routine: for the question, and not again for the yes", async () => {
+  const { agent, id, trials, routines } = await settingUp();
+  await agent.idle(MAYA, id);
+  const [set] = (await agent.get(MAYA, id))?.questions ?? [];
+  expect(JSON.stringify(set?.questions ?? [])).toContain("shop POST /orders");
+  expect(await trials()).toMatchObject([{ state: "done" }]);
+  expect(await routines()).toEqual([]);
+  await agent.answer(MAYA, id, set?.id ?? "", [{ question: 0, picked: ["Allow"] }]);
+  await agent.idle(MAYA, id);
+  expect(await routines()).toMatchObject([{ name: "Order mugs" }]);
+  expect(await trials()).toHaveLength(1);
+  expect(sent).toEqual([]);
+});
+
+it("ends the trial when the person stops the chat, and makes no routine", async () => {
+  const { agent, id, trials, routines } = await settingUp({ never: true });
+  while ((await trials())[0]?.state !== "running") {
+    await Bun.sleep(5);
+  }
+  await agent.abort(MAYA, id);
+  await agent.idle(MAYA, id);
+  while ((await trials())[0]?.state === "running") {
+    await Bun.sleep(5);
+  }
+  expect(await trials()).toMatchObject([{ state: "stopped" }]);
+  expect((await agent.get(MAYA, id))?.questions).toEqual([]);
+  expect(await routines()).toEqual([]);
 });

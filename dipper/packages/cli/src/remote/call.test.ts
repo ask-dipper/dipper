@@ -430,6 +430,23 @@ describe("--wait", () => {
   });
 });
 
+test("goes on with a command Dipper is still checking, and prints how it ended", async () => {
+  let calls = 0;
+  const host = await startHost({
+    "/api/commands/routine.create": (_got, response) => {
+      calls += 1;
+      const error = { code: "still_checking", message: "Dipper is still checking." };
+      json(response, calls < 3 ? { ok: false, error } : { ok: true, result: { id: "a" } });
+    },
+  });
+  const { run, pauses } = await laptop(token(host.url));
+  const made = await run(["routine.create", '{"name":"Ads"}']);
+  expect(made.code).toBe(0);
+  expect(printed(made)).toEqual({ ok: true, result: { id: "a" } });
+  expect(made.err.match(/still checking/g)).toHaveLength(1);
+  expect(pauses).toEqual([1000, 1000]);
+});
+
 describe("help", () => {
   const groups = { groups: [{ group: "tide", about: "Read the tides." }] };
   const describeTide = {

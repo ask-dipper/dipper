@@ -30,7 +30,7 @@ export const ApplyInput = Type.Object(
     ...{ name, tables, params },
     code: Type.String({
       description:
-        "changes.code from function.run. Nothing is sent once the function, or one it uses, is other code.",
+        "changes.code from function.run, or code from function.get when that takes too long in chat. Nothing is sent once the function, or one it uses, is other code.",
     }),
     limit: Type.Optional(
       Type.Integer({
@@ -69,7 +69,7 @@ export const changesNothing = (called: string): CommandError =>
 export async function proposedNow(
   { run }: Pick<Commands, "run">,
   context: Context,
-  { name: called, tables: given, params: arguments_, code }: ApplyInput,
+  { name: called, tables: given, params: arguments_, code }: Omit<FunctionRunInput, "draft">,
 ): Promise<Proposed> {
   const input = { name: called, tables: given, params: arguments_, code };
   const result = resultOf(await run("function.run", input, context));

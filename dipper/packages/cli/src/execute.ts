@@ -107,13 +107,32 @@ function codeOf(error: unknown): string | undefined {
   return error instanceof CallError || error.name === "CommandError" ? error.code : undefined;
 }
 
+/** How long the CLI waits before it asks again about a check that goes on. */
+const CHECK_EVERY_MS = 1000;
+
+/** Gives the command again while Dipper still tries out what it would do, and says so once. */
+async function untilChecked(call: () => Promise<Reply>, io: Output): Promise<Reply> {
+  let said = false;
+  for (;;) {
+    const envelope = await call();
+    if (envelope.ok || envelope.error.code !== "still_checking") {
+      return envelope;
+    }
+    if (!said) {
+      complain(io, `${envelope.error.message} The CLI does that for you.`);
+      said = true;
+    }
+    await (io.pause ?? delay)(CHECK_EVERY_MS);
+  }
+}
+
 async function runAndPrint(call: CommandCall, caller: Caller, io: Output): Promise<number> {
   const { name, out, wait } = call;
   const input = await withSecret(call, caller, io);
   if (isStreamed(name) && out !== undefined) {
     return saveStreamed({ name, input, path: out }, caller, io);
   }
-  const envelope = await caller.call(name, input);
+  const envelope = await untilChecked(async () => caller.call(name, input), io);
   if (!envelope.ok) {
     return outputEnvelope(io, envelope);
   }

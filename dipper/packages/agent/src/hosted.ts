@@ -43,7 +43,7 @@ export function hostedBackend(
         ...(owner.quickWriter === undefined
           ? {}
           : { explain: async (asked: Asked) => explainChange({ run: runCommand }, owner, asked) }),
-        preview: async (name, input, detail) => {
+        preview: async (name, input, detail, signal) => {
           if (
             name === "feedback.file" &&
             conversation !== undefined &&
@@ -59,7 +59,12 @@ export function hostedBackend(
                 .join("\n\n"),
             };
           }
-          return writePreview(owner, name, input, detail);
+          const as = {
+            ...owner,
+            ...(conversation === undefined ? {} : { origin: { conversation } }),
+            ...(signal === undefined ? {} : { signal }),
+          };
+          return writePreview(as, name, input, detail);
         },
       };
     },

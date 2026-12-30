@@ -23,6 +23,7 @@ import { reportOf } from "./report.ts";
 import type { PlainEnd } from "./runner.ts";
 import { callOf, PLAIN_TASK, type TaskCall } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
+import { trialTask } from "./trial.ts";
 
 /** Its settings as the run began, so an edit made since isn't taken for this run's. */
 const Kept = Type.Object({ updatedAt: Type.String() });
@@ -106,7 +107,7 @@ function plainTask(store: RoutineStore): Task {
   });
 }
 
-/** What it takes to run a routine's task: the routine's own run, and the one that does the task. */
+/** What it takes to run a routine's task: its own run, the one that does the task, and its trial. */
 export function plainTasks(
   store: RoutineStore,
   commands: Commands,
@@ -124,6 +125,7 @@ export function plainTasks(
   const parts = { commands, report: reportOf };
   return [
     plainTask(store),
+    trialTask(commands, asWork),
     oneTask({ ...parts, contextOf: asWork }),
     oneTask({
       ...{ ...parts, name: FUNCTION_TASK, room: routineRoom },
