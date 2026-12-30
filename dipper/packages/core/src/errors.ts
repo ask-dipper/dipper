@@ -1,17 +1,17 @@
 // Shared with the app contracts and the browser-facing core API.
-import { CommandError, type ErrorCode } from "@dipper/contracts";
+import { CommandError, type ErrorCode, type Explained } from "@dipper/contracts";
 
 export { CommandError, invalidInput } from "@dipper/contracts";
-export type { ErrorCode } from "@dipper/contracts";
+export type { ErrorCode, Explained } from "@dipper/contracts";
 
 /** The part of the stack a command needs, or the refusal where this Dipper has none. */
 export function required<T>(
   part: T | undefined,
-  message: string,
+  why: string | Explained,
   code: ErrorCode = "not_set_up",
 ): T {
   if (part === undefined) {
-    throw new CommandError(code, message);
+    throw new CommandError(code, why);
   }
   return part;
 }

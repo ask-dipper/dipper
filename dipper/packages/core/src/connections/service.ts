@@ -12,6 +12,7 @@ import { within } from "../upstream.ts";
 import { proxyFetch } from "../web/proxy-fetch.ts";
 import { checkedRequest, keyHeader } from "./rules.ts";
 import { Connection, type ApiAnswer, type ApiRequest } from "./schema.ts";
+import { said } from "../failure-words.ts";
 
 /** How long an outside API may take to answer one request. */
 const ANSWER_MS = 30_000;
@@ -130,10 +131,7 @@ export function connectionsOver(records: SealedRecords, fetch: FetchLike | undef
   const ready = async (request: ApiRequest) => {
     const connection = await saved(request.connection);
     if (fetch === undefined) {
-      throw new CommandError(
-        "not_set_up",
-        "Connections need the stack's outbound proxy, which isn't set up here.",
-      );
+      throw new CommandError("not_set_up", said("proxyNotSetUp"));
     }
     return { fetch, connection, ...checkedRequest(plain(connection), request) };
   };

@@ -10,6 +10,7 @@ import type { LoadRun } from "../loads/runner.ts";
 import { pause, runEnded } from "../loads/waiting.ts";
 import type { Asked, TableLookup, TableOption } from "./table-option.ts";
 import type { Looked } from "../loads/lookups.ts";
+import { said } from "../failure-words.ts";
 
 /** How long a command waits for a lookup, which takes a second or two once it starts. */
 const WAIT = { ms: 60_000, askEveryMs: 1500 };
@@ -22,7 +23,7 @@ export interface Lookup {
 
 /** Starts the lookup and reads it until it ends, the wait runs out, or the caller stops waiting. */
 async function readLookup(context: Context, lookup: TableLookup, asked: Asked): Promise<Looked> {
-  const port = required(context.lookups, "This lookup needs Dagster. Set DIPPER_DAGSTER_URL.");
+  const port = required(context.lookups, said("noLookups"));
   const started = await port.start(lookup.job, asked.settings, actor(context), context.signal);
   const until = Date.now() + WAIT.ms;
   let latest: Looked = { run: started };

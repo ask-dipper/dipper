@@ -41,7 +41,7 @@ describe("defineCommand", () => {
 
   it("refuses a caller below the command's role before checking input", async () => {
     const run = vi.fn<Run>();
-    expect(await echo("editor", run).execute("not even an object", context)).toEqual({
+    expect(await echo("editor", run).execute("not even an object", context)).toMatchObject({
       ok: false,
       error: { code: "forbidden", message: "test.echo needs the editor role or higher." },
     });
@@ -100,7 +100,7 @@ describe("a command only a support account may run", () => {
       ok: true,
       result: "hi",
     });
-    expect(await only("viewer", run).execute({ text: "hi" }, context)).toEqual({
+    expect(await only("viewer", run).execute({ text: "hi" }, context)).toMatchObject({
       ok: false,
       error: { code: "forbidden", message: "test.support is for Dipper's support account." },
     });
@@ -109,7 +109,7 @@ describe("a command only a support account may run", () => {
 
   it("still needs the command's role", async () => {
     const run = vi.fn<Run>();
-    expect(await only("editor", run).execute({ text: "hi" }, support)).toEqual({
+    expect(await only("editor", run).execute({ text: "hi" }, support)).toMatchObject({
       ok: false,
       error: { code: "forbidden", message: "test.support needs the editor role or higher." },
     });

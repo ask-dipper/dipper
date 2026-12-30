@@ -7,15 +7,16 @@ import type { HistoryLoad } from "./history.ts";
 import { EndStatus, type LoadRun } from "./run.ts";
 import type { OneRun, Runs } from "./run-reader.ts";
 import { namedTitleOf } from "./shown.ts";
+import { said } from "../failure-words.ts";
 
 /** Dagster's runs, or not_set_up where there is no Dagster. */
 export function runsOf(context: Context): Runs {
-  return required(context.runs, "Runs aren't set up here. Set DIPPER_DAGSTER_URL.");
+  return required(context.runs, said("noRuns"));
 }
 
 function found(run: OneRun | undefined, id: string): OneRun {
   if (run === undefined) {
-    throw new CommandError("not_found", `Dagster has no run ${id}. run.list gives the runs' ids.`);
+    throw new CommandError("not_found", said("noSuchRun", { id }));
   }
   return run;
 }

@@ -22,14 +22,23 @@ export type ErrorCode =
   /** A change in another tool may or may not have happened. Someone has to look before trying again. */
   | "unsure";
 
+/** Why something failed, in exact words and in words for someone who isn't technical. */
+export interface Explained {
+  readonly message: string;
+  readonly plain: string;
+}
+
 /** An expected failure. The command layer turns it into a failure envelope. */
 export class CommandError extends Error {
   readonly code: ErrorCode;
+  /** The message in everyday words, where it has them. Only Dipper's own pages show it. */
+  readonly plain: string | undefined;
 
-  constructor(code: ErrorCode, message: string, options?: ErrorOptions) {
-    super(message, options);
+  constructor(code: ErrorCode, why: string | Explained, options?: ErrorOptions) {
+    super(typeof why === "string" ? why : why.message, options);
     this.name = "CommandError";
     this.code = code;
+    this.plain = typeof why === "string" ? undefined : why.plain;
   }
 }
 

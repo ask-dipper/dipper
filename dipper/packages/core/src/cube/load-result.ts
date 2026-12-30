@@ -4,6 +4,7 @@ import { Compile } from "typebox/compile";
 import { CommandError } from "../errors.ts";
 import { displayFor } from "./personal.ts";
 import { type Cell, ColumnType, type Column, type CubeQuery, QueryResult } from "./schema.ts";
+import { said } from "../failure-words.ts";
 
 /**
  * Columns and rows as Cube sent them, before Dipper knows whether rows were left out, with the
@@ -47,7 +48,7 @@ const header = Compile(
 const data = Compile(Type.Object({ data: QueryResult.properties.rows }));
 
 function invalidReply(): CommandError {
-  return new CommandError("upstream", "Cube sent a reply Dipper can't read.");
+  return new CommandError("upstream", said("cubeUnreadable"));
 }
 
 /** The native reader and the usual reader must agree on the same columns on every page. */

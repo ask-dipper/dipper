@@ -14,6 +14,7 @@ import { KEY_CHECKS, keyCheckSettings } from "../sources/key-check.ts";
 import { Connection } from "../sources/schemas.ts";
 import { onSource } from "../sources/table-change.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
+import { said } from "../failure-words.ts";
 
 const COLUMN = "^[A-Za-z_][A-Za-z0-9_]*$";
 
@@ -82,7 +83,7 @@ export const sourceTableKeyCheck = defineCommand({
     const next = filtered
       ? `Only rows matching the configured row_filter count. These counts cannot validate an unfiltered merge. ${NEXT}`
       : NEXT;
-    const port = required(context.lookups, "A key check needs Dagster. Set DIPPER_DAGSTER_URL.");
+    const port = required(context.lookups, said("noKeyCheck"));
     const started = await port.start(job, keyCheckSettings(asked), actor(context), context.signal);
     const run = await withWaiting(context, started);
     return { result: { source, connection, table, run, next } };

@@ -6,6 +6,7 @@ import { readsWarehouse } from "../access/access.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { queryWarehouse, type Queried, MOST_ROWS } from "./query.ts";
 import { quotedName, textLiteral } from "./sql-text.ts";
+import { said } from "../failure-words.ts";
 
 export const Identifier = Type.String({ pattern: "^[a-zA-Z_][a-zA-Z0-9_]*$" });
 export const TableName = Type.String({
@@ -28,13 +29,10 @@ const ColumnRow = Type.Object({
 
 export function requireReader(context: Context): void {
   if (!readsWarehouse(context.person)) {
-    throw new CommandError(
-      "forbidden",
-      "Only developers and people with the warehouse scope can inspect warehouse tables.",
-    );
+    throw new CommandError("forbidden", said("warehouseClosed"));
   }
   if (context.cubeDrafts === undefined) {
-    throw new CommandError("not_set_up", "Mount the Cube drafts folder to read the warehouse.");
+    throw new CommandError("not_set_up", said("warehouseNotSetUp"));
   }
 }
 export function snowflake(context: Context): boolean {

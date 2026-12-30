@@ -6,6 +6,7 @@ import { Agent, request as httpsRequest } from "node:https";
 import type { FetchLike } from "@modelcontextprotocol/client";
 import { CommandError } from "../errors.ts";
 import { USER_AGENT } from "./outside.ts";
+import { said } from "../failure-words.ts";
 
 const MAX_BYTES = 5_000_000;
 const MAX_REDIRECTS = 5;
@@ -32,11 +33,7 @@ function failure(at: URL, error: Error): Error {
     return refusal(at.host, "statusCode" in error ? error.statusCode : undefined, error);
   }
   return code === "ECONNREFUSED"
-    ? new CommandError(
-        "upstream",
-        "Dipper's outbound proxy isn't running, so it can't reach other tools.",
-        { cause: error },
-      )
+    ? new CommandError("upstream", said("proxyDown"), { cause: error })
     : error;
 }
 

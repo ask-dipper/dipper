@@ -30,6 +30,7 @@ export const LAYERS: readonly Layer[] = [
       "dates/",
       "deep-freeze.ts",
       "errors.ts",
+      "failure-words.ts",
       "gate.ts",
       "in-turn.ts",
       "json.ts",

@@ -57,6 +57,9 @@ rules apply here too.
 - Four small helpers serve several subsystems from the root. `kept.ts` checks for a configured
   store, `listed.ts` formats lists in sentences, `json.ts` reads JSON and values of no known shape,
   and `upstream.ts` handles timeouts and failures for service clients.
+- `failure-words.ts` says each failure anyone can meet twice, exactly and in everyday words. Throw
+  one with `new CommandError(code, said("name"))`, and `surface.ts` picks which a person reads.
+  Give a new failure an entry there when someone who isn't a developer can see it.
 - SQL that Dipper writes for the warehouse puts a name in with `quotedName` and a value in with
   `textLiteral` from `warehouse/sql-text.ts`, never with its own `replaceAll`. A scheduler asks
   `schedule/cron.ts` whether a schedule can be read (`readableCron`) and from when its times are

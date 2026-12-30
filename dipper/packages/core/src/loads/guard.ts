@@ -9,13 +9,14 @@ import type { LoadHistories } from "./history.ts";
 import { listableLoads } from "./listable.ts";
 import { loadsShown } from "./shown.ts";
 import type { Load, LoadList, LoadRunner, LocationFailure } from "./runner.ts";
+import { said } from "../failure-words.ts";
 
 /** Tags sent to Dagster for a run started by a person. */
 export function actor(context: Context): Record<string, string> {
   return { "dipper/started-by": context.person.email, "dipper/surface": context.surface.name };
 }
 
-const NO_LOADS = "Loads aren't set up here. Set DIPPER_DAGSTER_URL.";
+const NO_LOADS = said("noLoads");
 
 /** The stack's loads, or not_set_up where there is no Dagster. */
 export function loadsOf(context: Context): LoadRunner {

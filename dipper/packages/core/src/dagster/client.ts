@@ -34,6 +34,7 @@ import { finishedTrimApplies, latestTaggedRun, runsThrough, trimRevisions } from
 import type { Runs } from "../loads/run-reader.ts";
 import { historiesThrough } from "./history.ts";
 import type { LoadHistories } from "../loads/history.ts";
+import { said } from "../failure-words.ts";
 
 /** Dagster answers a listing or queues a run within seconds. */
 const TIMEOUT_MS = 15_000;
@@ -41,8 +42,8 @@ const TIMEOUT_MS = 15_000;
 function dagsterUpstream(url: string, timeoutMs: number): Upstream {
   return {
     name: "Dagster",
-    timedOut: `Dagster didn't answer within ${String(timeoutMs / 1000)} seconds.`,
-    unreachable: `Can't reach Dagster at ${url}.`,
+    timedOut: said("dagsterTimedOut", { seconds: String(timeoutMs / 1000) }),
+    unreachable: said("dagsterUnreachable", { url }),
   };
 }
 
@@ -64,14 +65,14 @@ async function fetchGraphQL<T extends TSchema>(
     throw noReply(dagsterUpstream(url, timeoutMs), error, signal);
   });
   if (!response.ok) {
-    throw new CommandError("upstream", `Dagster failed (${String(response.status)}).`);
+    throw new CommandError("upstream", said("dagsterFailed", { status: String(response.status) }));
   }
   const reply: unknown = await response.json().catch((error: unknown) => {
-    throw new CommandError("upstream", "Dagster sent a reply that isn't JSON.", { cause: error });
+    throw new CommandError("upstream", said("dagsterNotJson"), { cause: error });
   });
   const data = Value.Check(Envelope, reply) ? reply.data : undefined;
   if (!Value.Check(schema, data)) {
-    throw new CommandError("upstream", "Dagster sent a reply Dipper can't read.");
+    throw new CommandError("upstream", said("dagsterUnreadable"));
   }
   return data;
 }

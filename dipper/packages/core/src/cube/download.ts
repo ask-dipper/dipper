@@ -14,6 +14,7 @@ import type { DirectPage, FirstPageReader, HeaderReader, PageReader } from "./na
 import { withFixedOrder } from "./fixed-order.ts";
 import { memberOf } from "./personal.ts";
 import { DOWNLOAD_TIME_LIMIT_MS, type Column } from "./schema.ts";
+import { said } from "../failure-words.ts";
 
 /** A download fetches this many rows a request, Cube's highest limit. */
 export const PAGE_SIZE = 50_000;
@@ -170,10 +171,7 @@ export async function checkedPaging(
   const facts = await checkMembers(cube, request);
   const query = withFixedOrder(request.query);
   if (query.order?.some(([member]) => facts.personal.has(memberOf(member))) === true) {
-    throw new CommandError(
-      "restricted",
-      "Rows grouped by personal data can't be downloaded or paged for SQL without the pii scope.",
-    );
+    throw new CommandError("restricted", said("personalRows"));
   }
   return { fixed: { ...request, query }, facts };
 }

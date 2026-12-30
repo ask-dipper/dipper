@@ -5,6 +5,8 @@ import { failure, type Envelope, type Failure } from "./calls/command.ts";
 import type { McpProfile, Surface } from "./calls/caller.ts";
 import { hasRole, parseAccess } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
+import { fluencyOf } from "./access/fluency.ts";
+import { atLeast } from "@dipper/wording";
 import { asksFirst } from "./asks.ts";
 import { ifMissing } from "./errors.ts";
 import { hasContactMask, maskContacts, seesContacts } from "./privacy/mask.ts";
@@ -255,7 +257,30 @@ function maskKeeping(keep: ReadonlySet<string> | undefined): Mask {
  */
 export async function forPerson(envelope: Envelope, context: Context): Promise<Envelope> {
   const mask = await maskFor(context);
-  return envelope.ok
-    ? { ...envelope, result: mask(envelope.result) }
-    : failure(envelope.error.code, mask(envelope.error.message));
+  if (envelope.ok) {
+    return { ...envelope, result: mask(envelope.result) };
+  }
+  const { code, message } = (await inTheirWords(envelope, context)).error;
+  return failure(code, mask(message));
+}
+
+/** The failure in the one way of saying it that fits who reads it. */
+export async function inTheirWords({ error }: Failure, context: Context): Promise<Failure> {
+  const { code, message, plain } = error;
+  return failure(code, plain !== undefined && (await wantsPlain(context)) ? plain : message);
+}
+
+/**
+ * Whether a failure is said in everyday words: to someone reading Dipper's own pages at a level
+ * below technical (concept/chat.md#how-technical-it-talks). Agents, the CLI, and programs always
+ * get the exact words, since they act on them.
+ */
+async function wantsPlain(context: Context): Promise<boolean> {
+  const { surface, person } = context;
+  if (surface.name !== "web" || (surface.via !== "session" && surface.via !== "picker")) {
+    return false;
+  }
+  // The failure may be the database's own, so without the person's choice their role decides.
+  const level = await fluencyOf(context).catch(async () => fluencyOf({ person }));
+  return !atLeast(level, "technical");
 }

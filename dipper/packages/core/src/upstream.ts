@@ -1,6 +1,6 @@
 // What the modules that call an outside service (Cube, Dagster, GitHub) share: a request's
 // time limit joined to the caller's signal, and the error a request that never got a reply gets.
-import { CommandError } from "./errors.ts";
+import { CommandError, type Explained } from "./errors.ts";
 
 /** The caller's signal, if any, that also aborts after `ms`. */
 export function within(ms: number, signal: AbortSignal | undefined): AbortSignal {
@@ -17,9 +17,9 @@ export interface Upstream {
   /** The service's name, such as Cube. */
   readonly name: string;
   /** What a request that ran out of time says. */
-  readonly timedOut: string;
+  readonly timedOut: string | Explained;
   /** What a request that couldn't reach the service says. */
-  readonly unreachable: string;
+  readonly unreachable: string | Explained;
 }
 
 /** A timeout or dropped connection, distinct from a cancellation or a refusal. */
@@ -35,6 +35,6 @@ export function noReply(
     const message = `The caller stopped waiting, so Dipper stopped asking ${upstream.name}.`;
     return new CommandError("upstream", message, { cause: error });
   }
-  const message = isTimeout(error) ? upstream.timedOut : upstream.unreachable;
-  return new NoReply("upstream", message, { cause: error });
+  const why = isTimeout(error) ? upstream.timedOut : upstream.unreachable;
+  return new NoReply("upstream", why, { cause: error });
 }

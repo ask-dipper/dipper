@@ -8,6 +8,7 @@ import { HIDDEN } from "@dipper/contracts";
 import type { Cell } from "./schema.ts";
 import { CommandError } from "../errors.ts";
 import { seesContacts } from "../privacy/mask.ts";
+import { said } from "../failure-words.ts";
 
 const flagged = Compile(Type.Object({ pii: Type.Literal(true) }));
 
@@ -54,7 +55,7 @@ export function refuseProbes(probed: readonly string[], personal: ReadonlySet<st
     const it = members.length === 1 ? "It is" : "They are";
     throw new CommandError(
       "restricted",
-      `You can't filter or sort by ${members.join(", ")}. ${it} personal data, which only people with the pii scope see.`,
+      said("personalProbe", { members: members.join(", "), it }),
     );
   }
 }

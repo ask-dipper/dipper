@@ -670,6 +670,9 @@ importers:
       '@dipper/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@dipper/wording':
+        specifier: workspace:*
+        version: link:../wording
       '@duckdb/node-api':
         specifier: 1.5.6-r.2
         version: 1.5.6-r.2
