@@ -6,7 +6,7 @@ import { defineCommand, type Command, type Context } from "../command.ts";
 import { APPLY, ApplyInput, dataHoursOf, limitOf } from "../connections/apply.ts";
 import { AppliedResult } from "../connections/schema.ts";
 import { checkMade, makeChanges } from "../connections/make.ts";
-import { changeLines, checkAllowed, checkWhole } from "../connections/propose.ts";
+import { checkAllowed, checkWhole, proposedLines } from "../connections/propose.ts";
 import { CommandError, required } from "../errors.ts";
 import { auditOf } from "../usage/audit.ts";
 import { runHolding, type RunCommand } from "./function-run.ts";
@@ -54,7 +54,7 @@ async function apply(run: RunCommand, context: Context, input: ApplyInput) {
   if (held.length > limit) {
     throw new CommandError(
       "upstream",
-      `Nothing was sent. ${name} asked for ${String(held.length)} changes, and its limit is ${String(limit)}:\n${changeLines(result.changes.requests)}`,
+      `Nothing was sent. ${name} asked for ${String(held.length)} changes, and its limit is ${String(limit)}:\n${proposedLines(result.changes)}`,
     );
   }
   checkWhole(held);
