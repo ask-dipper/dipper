@@ -55,6 +55,8 @@ export interface DraftCall {
   readonly version?: number | undefined;
   /** Validated kind-specific extra fields declared by DraftStep.extraInput. */
   readonly extra?: Readonly<Record<string, unknown>> | undefined;
+  /** The kind has no preview, so draft.get alone shows its draft and the version. */
+  readonly unpreviewed?: boolean | undefined;
 }
 
 /** What draft.preview or draft.publish runs for one kind, and what that returns. */
@@ -79,11 +81,12 @@ export interface DraftKindMeta {
 }
 
 /** The version a publish names, for a kind that publishes only the version the person saw. */
-export function namedVersion({ name, version }: DraftCall): number {
+export function namedVersion({ name, version, unpreviewed }: DraftCall): number {
   if (version === undefined) {
+    const shown = unpreviewed === true ? "draft.get" : "draft.preview or draft.get";
     throw new CommandError(
       "invalid_input",
-      `Name the version of ${name}'s draft the person saw, from draft.preview or draft.get.`,
+      `Name the version of ${name}'s draft the person saw, from ${shown}.`,
     );
   }
   return version;
