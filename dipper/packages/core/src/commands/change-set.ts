@@ -148,7 +148,7 @@ const alone = (id: string): CommandError =>
   );
 
 async function prepareApp(context: Context, all: Context, app: SetApp): Promise<void> {
-  app.prepared = await prepareAppPublish(context, app.id, app.version, all);
+  app.prepared = await prepareAppPublish(context, app.id, app.version, { over: all });
   if (app.prepared.app.analysis === true) {
     throw alone(app.id);
   }

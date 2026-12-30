@@ -4,7 +4,7 @@ import { expect } from "bun:test";
 import type { App, CustomComponent, DatasetResult } from "@dipper/core/browser";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { useMemo, type ReactNode } from "react";
-import type { AppApi } from "../../src/client/api.ts";
+import type { Api, AppApi } from "../../src/client/api.ts";
 import { CustomCardsProvider } from "../../src/client/components/kinds/custom/context.ts";
 import { CustomView } from "../../src/client/components/kinds/custom/custom-view.tsx";
 import type { Load } from "../../src/client/data/load.ts";
@@ -57,6 +57,8 @@ interface Drawn {
   readonly draft?: boolean;
   readonly card?: CustomComponent;
   readonly bundleComponent?: AppApi["bundleComponent"];
+  /** What answers the code's own calls. Each of the others fails. */
+  readonly calls?: Partial<Api>;
 }
 
 const bundled: NonNullable<AppApi["bundleComponent"]> = async () =>
@@ -76,7 +78,7 @@ export function draw(first: Drawn = {}): {
   const changes: unknown[][] = [];
   const asked: Message[] = [];
   const drawn: boolean[] = [];
-  const api = fakeApi({ bundleComponent: first.bundleComponent ?? bundled });
+  const api = fakeApi({ bundleComponent: first.bundleComponent ?? bundled, ...first.calls });
   const chat = {
     ask: (message: Message) => asked.push(message),
     open: () => undefined,

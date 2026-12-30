@@ -1,0 +1,1 @@
+- A custom component on a dashboard can now save shared records, remember each person's settings, run Python and ask for Dipper actions, as a custom app does. Ask for it in chat, such as "let the team leave a note on each channel". Review lists what a card can newly do before you publish, and the dashboard's records are kept when the card goes. Upgrade step: none.

@@ -215,6 +215,10 @@ function Discard({ actions, count, records }: DiscardProps): ReactNode {
  * The person's yes to publish though some saved checks prove nothing. It covers only the run it was
  * given on, so a new version or another run asks again.
  */
+/** A custom app's draft holds its files as they are, with no list of changes to undo one of. */
+export const takesUndo = ({ app, customReview }: DraftView): boolean =>
+  customReview === undefined || (app !== null && app.custom === undefined);
+
 function useAcceptance({ version, customReview }: DraftView) {
   const [acceptedRun, setAcceptedRun] = useState<string>();
   const run = `${String(version)} ${customReview?.saved?.ranAt ?? ""}`;
@@ -330,7 +334,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
           <Changes
             changes={view.changes}
             timezone={timezone}
-            onUndo={canEdit && view.customReview === undefined ? actions.undo : undefined}
+            onUndo={canEdit && takesUndo(view) ? actions.undo : undefined}
             busy={actions.busy}
           />
           <Code code={view.code} />

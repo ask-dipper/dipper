@@ -27,9 +27,10 @@ const ActionInput = Type.Record(Type.String(), Type.Unknown(), {
 export function customActionCommands(commands: ActionCommands): readonly Command[] {
   const preview = defineCommand({
     name: "app.custom.action.preview",
-    summary: "Validates a custom app's action request and returns a host confirmation preview.",
+    summary:
+      "Validates an action that an app's own code asks for, and returns a host confirmation preview.",
     description:
-      "Checks that a published custom app declared the requested allowlisted Dipper command, validates its inputs, and reports whether the signed-in person has permission to approve it in Dipper's confirmation dialog.",
+      "Checks that a published custom app, or a card of a published dashboard, declared the requested allowlisted Dipper command, validates its inputs, and reports whether the signed-in person has permission to approve it in Dipper's confirmation dialog.",
     input: Type.Object(
       {
         app: AppId,
@@ -52,9 +53,9 @@ export function customActionCommands(commands: ActionCommands): readonly Command
   const run = defineCommand({
     name: "app.custom.action.run",
     summary:
-      "Runs a host-confirmed allowlisted Dipper command requested by a published custom app.",
+      "Runs a host-confirmed allowlisted Dipper command that a published app's own code asked for.",
     description:
-      "Re-checks the platform allowlist, the published custom app's declared capabilities.actions, and the signed-in person's role before running the confirmed command through Dipper's registry.",
+      "Re-checks the platform allowlist, the published app's declared capabilities.actions, and the signed-in person's role before running the confirmed command through Dipper's registry.",
     input: Type.Object(
       {
         app: AppId,

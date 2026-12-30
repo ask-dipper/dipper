@@ -8,23 +8,11 @@ import {
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import type { Api } from "../api.ts";
+import type { AppApi, BridgeApi } from "../api.ts";
 
-export type BridgeApi = Pick<
-  Api,
-  | "runCustomDataset"
-  | "runCustomQuery"
-  | "runCustomFunction"
-  | "previewCustomAction"
-  | "runCustomAction"
-  | "getCustomPref"
-  | "setCustomPref"
-  | "findAppRecords"
-  | "insertAppRecord"
-  | "updateAppRecord"
-  | "deleteAppRecord"
-  | "session"
->;
+/** Whether the page can run what custom code asks for. A view in a chat can't. */
+export const canBridge = (api: AppApi | BridgeApi): api is BridgeApi =>
+  api.session !== undefined && api.findAppRecords !== undefined;
 
 export const SandboxRequest = Type.Object({
   type: Type.Literal("dipper:request"),

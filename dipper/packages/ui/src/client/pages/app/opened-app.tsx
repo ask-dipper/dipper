@@ -24,6 +24,7 @@ import { useAppAhead } from "../../data/app-edit.ts";
 import { drawKey } from "../../layout/edit/draw-key.ts";
 import { EditToggle, useEditMode } from "../../layout/edit/mode.tsx";
 import { WorkbookPage, workbookDisplay } from "../../workbook/page.tsx";
+import { DraftNote } from "../../custom-app/draft-data-note.tsx";
 import { CustomAppPage } from "../../custom-app/custom-app-page.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { ArchivedRestore } from "../../states/archived.tsx";
@@ -387,6 +388,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
     <>
       {/* With a draft, its heading says why a change failed. A first gesture has no draft yet. */}
       <Notice text={view === undefined ? actions.problem : undefined} />
+      <DraftNote view={view} />
       {shown === undefined ? (
         // A draft that can't be drawn, of an app that was never published: its heading alone.
         <div className="p-6">{head}</div>

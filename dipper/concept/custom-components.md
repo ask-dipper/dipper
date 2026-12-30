@@ -2,7 +2,7 @@
 
 A custom component is a card in a [grid app](apps.md) whose body is code, written for that app or [shared by everyone here](#sharing-one), usually by asking Dipper in chat: a bubble chart with quadrants, a progress ring against a goal, a small what-if slider, a styled callout. It sits beside the governed components, follows the app's filters, and downloads like them.
 
-Use a governed component when one fits. Use a custom component when one part of a dashboard needs its own drawing or interaction. Use a [custom app](custom-apps.md) when the whole page does, or when the tool needs saved records, Python, or Dipper actions.
+Use a governed component when one fits. Use a custom component when one part of a dashboard needs its own drawing or interaction. Use a [custom app](custom-apps.md) when the whole page does. Either can save records, run Python, and ask for Dipper actions: a custom app says so once, and a dashboard [says it on the card](#what-a-card-may-do).
 
 ## The card and the code
 
@@ -17,6 +17,8 @@ Use a governed component when one fits. Use a custom component when one part of 
   also: [goals]              # optional: other datasets it reads
   sets: [channel]            # optional: the inputs it may change
   options: { target: 3.5 }   # optional: its settings on this card
+  capabilities:              # optional: what it may do besides draw
+    tables: [notes]
 ```
 
 | Part | Who does it |
@@ -53,6 +55,24 @@ Everything here is optional, and a component that does none of it still works.
 - **Settings.** An `options.json` beside the code declares its options, each with a name, a type (text, number, on/off, a choice, or a field of the main dataset), and a default. A field option can be required, and then a card that doesn't name a column for it can't be published. Editors change them in the card's Edit menu, so one piece of code can serve several cards.
 - **Exports and screenshots.** The card counts as drawn once its first render with loaded data has painted. A component that draws later calls `holdReady()` and then the function it returns. One that hasn't finished after 20 seconds counts as failed, and the card says so, instead of holding up the app's PDF.
 
+## What a card may do
+
+A card only draws unless its `capabilities` say more. They are the ones a [custom app](custom-apps.md#runtime-and-security-boundary) declares, less its data, which a card names as `dataset` and `also`:
+
+| Capability | What the code may do |
+|---|---|
+| `preferences: true` | Keep settings for each person |
+| `tables: [notes]` | Read and save records in the app's `tables/notes.yaml` |
+| `functions: [forecast]` | Run the app's `functions/forecast.py` |
+| `actions: [routine.create]` | Ask for one of the four commands custom apps may ask for, which Dipper confirms with the person first |
+
+The code calls them through `dipper` from `@dipper/component-sdk`, with the same methods as a custom app's. A card with any of them may also ask who is looking.
+
+- **The rules are a custom app's.** Records and functions are checked, kept, tried in a draft, and copied on a first publish as [its own are](custom-apps.md#persistence-privacy-and-safe-upgrades). A table can gain columns and never lose records. A picture of the page only reads.
+- **Tables and functions belong to the app.** Two cards can name the same one. The page answers a card's code only for what that card names. The commands behind it allow what any card of the app names, since each runs as the person looking.
+- **Review shows what a publish adds.** An editor sees the new tables, functions and actions before anyone's data is touched, as for a custom app.
+- **Only the app's own code.** A component [everyone here shares](#sharing-one) can't have capabilities, since a change to it would reach apps whose editors never reviewed it. Neither can one in a notebook or a chat answer.
+
 Hover shared between cards doesn't reach inside a custom component yet.
 
 ## The look
@@ -72,14 +92,14 @@ A small kit, `@dipper/kit`, covers what most components need, already on tokens:
 The code is untrusted, as a [custom app's](custom-apps.md#runtime-and-security-boundary) is, and runs under the same boundary: a sandboxed frame with no network, no access to the page, cookies, or storage, and no session.
 
 - **Only what the card names.** Dipper sends the frame the results of `dataset` and `also`, read with the viewer's own access. Masked values arrive masked.
-- **Fewer powers than a custom app.** There are no queries of its own, saved records, preferences, Python, Dipper actions, or links to other pages. Its only messages out are the ones on this page: change a listed input, offer rows to download, say it is drawing, and report an error. Dipper also takes its own ⌘K and ⌘J shortcuts from the frame.
+- **Only what the card declares.** There are no queries of its own or links to other pages, and no saved records, preferences, Python, or Dipper actions unless its [capabilities](#what-a-card-may-do) name them. Its other messages out are the ones on this page: change a listed input, offer rows to download, say it is drawing, and report an error. Dipper also takes its own ⌘K and ⌘J shortcuts from the frame.
 - **One card fails alone.** An error in the code shows on its card, with a way to retry and, for editors, to send it to Ask. The rest of the app keeps working.
 
 Each custom component has a frame of its own. Cards load their frames as they near the screen, and an export loads them all. One app holds at most 24: on a four-core machine, 24 drew in 3 seconds and 60 took 28, longer than an export waits.
 
 ## Editing and publishing
 
-- **Any editor.** Whoever can edit and publish the app can add, change, and publish its custom components, under the same [rules and lock](edit-lifecycle.md#who-can-edit-and-publish). It takes no developer: the code reads only what the app already reads and can do less than a custom app, which any editor can publish.
+- **Any editor.** Whoever can edit and publish the app can add, change, and publish its custom components, under the same [rules and lock](edit-lifecycle.md#who-can-edit-and-publish). It takes no developer: the code reads only what the app already reads and can do no more than a custom app, which any editor can publish.
 - **In chat.** A person asks for the component, Dipper drafts it, looks at a screenshot, and fixes what it sees. The same commands serve external MCP, so someone can write the code in their own editor's agent.
 - **One draft.** The code is part of the app's shared draft. A change to it is one change in Review, with who made it, and can be undone like any other. Review shows the card and, for those who want it, the code.
 - **The check.** Before a publish, Dipper compiles the code, confirms that its datasets, inputs, and options exist, and draws the card in a headless browser with the app's data. A component that doesn't compile or draw blocks the publish. Type errors and hard-coded colors are notes for the author, and block nothing.
@@ -90,9 +110,11 @@ apps/weekly-sales/
   app.yaml
   components/channel-bubbles/index.tsx
   components/channel-bubbles/...        # other code and CSS it imports
+  functions/forecast.py                 # a function a card may run
+  tables/notes.yaml                     # a table a card may save records in
 ```
 
-An app's own code belongs to that app. Duplicating the card makes a second card on the same code, and changing the code changes both; for a separate version, the agent copies the code first. Copying the app copies its code. A publish removes code that no card uses.
+An app's own code belongs to that app. Duplicating the card makes a second card on the same code, and changing the code changes both; for a separate version, the agent copies the code first. Copying the app copies its code. A publish removes code that no card uses, but never a table, whose records outlast the card.
 
 ## Sharing one
 

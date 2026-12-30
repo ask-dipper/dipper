@@ -75,6 +75,7 @@ export { ANSWER, type AnswerParts } from "./apps/answer.ts";
 export { RENDER_LIMIT_MS } from "./apps/render-limits.ts";
 export { csvSheet, type CsvSheet } from "./apps/workbook/csv-sheet.ts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
+export { capabilitiesOf } from "./apps/capabilities.ts";
 export { cardReads } from "./apps/components/reads.ts";
 export { ComponentBundleResult } from "./apps/components/schema.ts";
 export { CustomBundleResult, CustomPackageView } from "./apps/custom/schema.ts";

@@ -9,7 +9,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { DraftMark } from "../components/draft-mark.tsx";
 import { undoKeys } from "../navigation/keys.ts";
-import { neededNames, publishable, Review } from "./review.tsx";
+import { neededNames, publishable, Review, takesUndo } from "./review.tsx";
 import { counted } from "../data/format.ts";
 import { sinceText } from "../data/when.ts";
 import type { DraftActions } from "./use-draft.ts";
@@ -153,7 +153,7 @@ function DraftHeading(props: DraftHeadingProps): ReactNode {
           {whoSees(view)} {draftSummary(view, timezone)}.
         </p>
         <Waiting view={view} />
-        {view.can.edit && view.changes.length > 0 && view.customReview === undefined ? (
+        {view.can.edit && view.changes.length > 0 && takesUndo(view) ? (
           <UndoLast actions={actions} />
         ) : null}
         <Button

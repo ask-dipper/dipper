@@ -2,7 +2,7 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { Value } from "typebox/value";
-import { discardOfDraft, recordsInDraft } from "../apps/custom/draft-records.ts";
+import { discardOfDraft, recordsInDraft } from "../apps/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import { restoresOverDraft } from "../asks.ts";
 import type { Commands, Context } from "../command.ts";

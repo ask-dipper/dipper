@@ -8,9 +8,9 @@ import { CommandError } from "../../errors.ts";
 import { fieldsOf } from "../../json.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
-import { filesIn, sameCode, withCode, type CodeFiles } from "../components/code.ts";
+import { filesIn, folderIn, sameCode, withCode, type CodeFiles } from "../components/code.ts";
 import { applyOp, reapplyOp, type Editing } from "../ops/apply.ts";
-import type { AppOp, App, Component } from "@dipper/contracts";
+import { listed, type AppOp, type App, type Component } from "@dipper/contracts";
 import { placedComponents } from "../tree.ts";
 import { keep, keptStart, type Replay, type Replayed, type Skipped } from "./replayed.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
@@ -218,9 +218,7 @@ export function changedComponents(
 
 /** The components whose code differs between the two, in folders such as channel-bubbles. */
 export function changedFolders(from: CodeFiles, to: CodeFiles): Set<string> {
-  const folders = [...Object.keys(from), ...Object.keys(to)].map(
-    (path) => path.split("/")[1] ?? "",
-  );
+  const folders = [...Object.keys(from), ...Object.keys(to)].map(folderIn);
   return new Set(folders.filter((folder) => !sameCode(filesIn(from, folder), filesIn(to, folder))));
 }
 
@@ -232,6 +230,7 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "component.update": "change",
   "component.remove": "remove",
   "component.code": "change the code of",
+  "app.code": "change",
   "layout.move": "move",
   "layout.resize": "resize",
   "dataset.add": "add dataset",
@@ -250,6 +249,10 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
 function describeOp(op: AppOp, titleOf: TitleOf): string {
   if (op.op === "component.add") {
     return `add ${op.component.title ?? op.component.id}`;
+  }
+  if (op.op === "app.code") {
+    const paths = [...Object.keys(op.files ?? {}), ...(op.patches ?? []).map(({ path }) => path)];
+    return `${WORDS[op.op]} ${listed([...new Set(paths)])}`;
   }
   if ("component" in op) {
     return `${WORDS[op.op]} ${titleOf(op.component)}`;

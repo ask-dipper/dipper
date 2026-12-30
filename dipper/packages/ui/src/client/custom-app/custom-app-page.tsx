@@ -10,7 +10,7 @@ import { useLoad } from "../data/load.ts";
 import { PageHeading } from "../drafts/heading.tsx";
 import type { DraftOnPage } from "../drafts/use-draft.ts";
 import { DataSafetyDialog } from "./data-safety-dialog.tsx";
-import { DraftDataNote } from "./draft-data-note.tsx";
+import { DraftNote } from "./draft-data-note.tsx";
 import { SandboxFrame, type SandboxApi } from "./sandbox-frame.tsx";
 
 export interface CustomAppPageProps {
@@ -127,14 +127,6 @@ function CustomAppHeader({
         toggle={controls}
       />
     </header>
-  );
-}
-
-/** Marks what the page shows as draft data, for a draft that has tables to save it in. */
-function DraftNote({ view }: Pick<DraftOnPage, "view">): ReactNode {
-  const tables = view?.app?.custom?.capabilities.tables ?? [];
-  return view === undefined || tables.length === 0 ? null : (
-    <DraftDataNote published={view.published} />
   );
 }
 

@@ -829,6 +829,23 @@ export const api = {
 
 export type Api = Readonly<typeof api>;
 
+/** What custom code may ask Dipper for, a custom app's or a card's. */
+export type BridgeApi = Pick<
+  Api,
+  | "runCustomDataset"
+  | "runCustomQuery"
+  | "runCustomFunction"
+  | "previewCustomAction"
+  | "runCustomAction"
+  | "getCustomPref"
+  | "setCustomPref"
+  | "findAppRecords"
+  | "insertAppRecord"
+  | "updateAppRecord"
+  | "deleteAppRecord"
+  | "session"
+>;
+
 /**
  * The commands an app draws with. A view in a chat has no exports, so it shows no buttons. Without
  * listEvents, charts mark no events.
@@ -849,8 +866,11 @@ export type AppApi = Pick<Api, "runDataset" | "options"> &
       | "listSplitDimensions"
       | "bundleComponent"
     > &
+      BridgeApi &
       AlertStartCommands
   > & {
+    /** What cards' code asks through while a draft wraps the published reads. */
+    readonly bridge?: BridgeApi;
     /** The underlying API when a draft wraps published reads on the same app page. */
     readonly datasetSource?: AppApi;
   };

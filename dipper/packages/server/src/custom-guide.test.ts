@@ -36,7 +36,19 @@ it.each(examples)(
 
 /** Each type the guide writes, by the module that has it. */
 const TYPES = {
-  sdk: ["Cell", "Row", "Column", "Dates", "Dataset", "NumberStyle", "Format"],
+  sdk: [
+    "Cell",
+    "Row",
+    "Column",
+    "Dates",
+    "Dataset",
+    "NumberStyle",
+    "Format",
+    "Viewer",
+    "SavedRecord",
+    "FunctionResult",
+    "Dipper",
+  ],
   kit: ["Series", "ChartProps", "TooltipRow", "SliderProps"],
 };
 
@@ -44,6 +56,7 @@ const TYPES = {
 function comparison(): string {
   const written = blocks("ts").join("\n");
   const functions = [...written.matchAll(/^function (\w+)/gmu)].flatMap(([, name]) => name ?? []);
+  const values = [...written.matchAll(/^const (\w+)/gmu)].flatMap(([, name]) => name ?? []);
   const kitFrom = written.indexOf("type Series ");
   const pairs = [
     ["Props", "Props", "sdk.ComponentProps"],
@@ -54,10 +67,11 @@ function comparison(): string {
       const from = written.indexOf(`function ${name}`) < kitFrom ? "sdk" : "kit";
       return [name, `Call<typeof ${name}>`, `Call<typeof ${from}.${name}>`];
     }),
-    // Every function there is, and no other.
+    ...values.map((name) => [name, `typeof ${name}`, `typeof sdk.${name}`]),
+    // Every function and value there is, and no other.
     [
       "functions",
-      functions.map((name) => `"${name}"`).join(" | "),
+      [...functions, ...values].map((name) => `"${name}"`).join(" | "),
       "keyof typeof sdk | keyof typeof kit",
     ],
   ];
@@ -65,7 +79,7 @@ function comparison(): string {
     'import type { ReactNode } from "react";',
     'import type * as sdk from "@dipper/component-sdk";',
     'import type * as kit from "@dipper/kit";',
-    written.replaceAll(/^function /gmu, "declare function "),
+    written.replaceAll(/^(function|const) /gmu, "declare $1 "),
     // The keys too, since an object may leave out an optional one and still fit.
     "type Fits<A, B> = [A, keyof A] extends [B, keyof B] ? true : false;",
     "type Same<A, B, Name> = [Fits<A, B>, Fits<B, A>] extends [true, true] ? Name : false;",

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "bun:test";
 import { fakeApi } from "../../../test/client/fake-api.ts";
-import { captureRead, dispatchBridgeCall, type BridgeApi, type BridgeDispatch } from "./bridge.ts";
+import type { BridgeApi } from "../api.ts";
+import { captureRead, dispatchBridgeCall, type BridgeDispatch } from "./bridge.ts";
 
 /** Sends one SDK call from the published CRM app, unless `call` says otherwise. */
 const send = async (

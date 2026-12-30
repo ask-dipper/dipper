@@ -38,12 +38,12 @@ export function publishMarker(
   };
 }
 
-/** Moves a custom app's draft records to where its publish said, or undefined when it had none. */
+/** Moves the records an app's own code saved in its draft to where its publish said, or undefined when it had none. */
 async function settleRecords(
   context: Context,
   { app, custom, sent }: DraftBody,
 ): Promise<PublishedRecords | undefined> {
-  if (!custom || context.customState === undefined) {
+  if ((!custom && sent?.copyRecords === undefined) || context.customState === undefined) {
     return undefined;
   }
   const now = context.now();

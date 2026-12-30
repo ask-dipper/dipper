@@ -48,7 +48,7 @@ _Today_: those that load data are on the Data health page, those with tools are 
 One block in an app's layout. Most show a dataset, and one can start a run. Governed components ship with Dipper.
 _Not_: where a calculation lives, which is a dataset or a metric
 _Avoid_: widget, tile, card (for the block itself)
-_Today_: a component runs only what it needs to show itself. A custom app, which draws its own page, can run its functions and ask to run five commands
+_Today_: a component runs only what it needs to show itself, unless code draws it. A custom component and a custom app can each run their app's functions and ask to run four commands
 
 **App**:
 A page people open to read and work with data: a dashboard, spreadsheet, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
@@ -278,7 +278,7 @@ A typed value something needs before it runs. An app's input is a control on the
 _Avoid_: argument, parameter, variable
 
 **Custom component**:
-A component drawn by code written for one app. Dipper runs its datasets, passes it the results, and owns the card around it. The data it receives is governed; what its code works out from that data isn't.
+A component drawn by code written for one app. Dipper runs its datasets, passes it the results, and owns the card around it. It can save records, run functions, and ask for actions when its card says so. The data it receives is governed; what its code works out from that data isn't.
 _Avoid_: widget, plugin, custom app (which fills the whole page)
 
 **Reference line**:

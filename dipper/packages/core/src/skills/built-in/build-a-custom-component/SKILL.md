@@ -8,8 +8,8 @@ across the workspace. Dipper runs its datasets and hands the code the results, s
 access, dates, card chrome, loading, and error states work like every other card.
 
 Try built-in chart types first, then shared components via `app.component.list` (use its
-name as `source`, e.g. `workspace.channel_bars`). When the whole screen needs custom code
-or operational tables, load `build-a-custom-app` with `skill.get` instead.
+name as `source`, e.g. `workspace.channel_bars`). When the whole screen needs custom code,
+load `build-a-custom-app` with `skill.get` instead.
 
 For the full `@dipper/component-sdk` and `@dipper/kit` TypeScript signatures and complete
 TSX examples, call `docs.get` with `{ "name": "custom-component-sdk" }`. For allowed
@@ -84,7 +84,40 @@ packages, call `docs.get` with `{ "name": "custom-code-packages" }`.
   - `offerDownload(offer | null)` adds "Export what's shown" in an effect (≤10,000 rows,
     primitive cells only).
   - `holdReady()` pauses exports up to 20s only for delayed animations.
+  - `dipper` saves records, keeps preferences, runs Python and asks for actions, once the
+    card declares them (below).
 - **Sandbox:** no network, storage, web workers, external fonts, or external links.
+
+## Saving records, Python and actions
+
+A card only draws unless its `capabilities` say more. Send the files and the card in one
+`app.edit`:
+
+```json
+[
+  {
+    "op": "app.code",
+    "files": {
+      "tables/notes.yaml": "name: notes\nwrite: viewers\ncolumns:\n  - name: text\n    type: text\n    required: true\n"
+    }
+  },
+  {
+    "op": "component.update",
+    "id": "channel_bars",
+    "set": { "capabilities": { "tables": ["notes"] } }
+  }
+]
+```
+
+- `tables`, `functions` and `actions` list names, and `preferences` is `true`. Declare only
+  what the card uses. Two cards can name the same table.
+- Call them with `dipper.tables`, `dipper.function`, `dipper.preferences` and
+  `dipper.actions.request` from `@dipper/component-sdk`, and show what a rejected call says.
+- Save from a button's `onClick`. The frame blocks `<form>`, so `onSubmit` never runs.
+- Pick the table's `write` with the person: `editors` (the default), `viewers` or `owner`.
+- After a publish a table can gain columns, but never lose one or be removed.
+- Data for charts still comes from `dataset` and `also`.
+- A shared component or a notebook's card can't have capabilities.
 
 ## Settings (`options.json`)
 

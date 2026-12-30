@@ -16,7 +16,7 @@ import {
   App,
   AppCan,
   ComponentCode,
-  ComponentFilePath,
+  CardFilePath,
   AppId,
   AppSummary,
   Name,
@@ -36,9 +36,9 @@ export const AppTitle = Type.String({
 /** Who made a change, when, and its id, which app.draft.undo takes. */
 const Made = { id: Type.String({ minLength: 1 }), by: Email, at: Instant };
 
-const ComponentFiles = Type.Record(ComponentFilePath, Type.String(), {
+const ComponentFiles = Type.Record(CardFilePath, Type.String(), {
   ...strict,
-  description: "The code of the app's custom components.",
+  description: "The code of the app's custom components, with the functions and tables they use.",
 });
 
 /**
@@ -281,7 +281,7 @@ export const DraftView = Type.Object(
         ),
         {
           description:
-            "Each file of a custom component's code the draft changes, as published and as the draft has it. Null for a file that isn't there.",
+            "Each file of a custom component's code the draft changes, and of the functions and tables it uses, as published and as the draft has it. Null for a file that isn't there.",
         },
       ),
     ),
