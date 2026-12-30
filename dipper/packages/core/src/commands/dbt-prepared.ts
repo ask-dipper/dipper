@@ -2,7 +2,7 @@
 // Only the commit the developer saw and checked can become live.
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
-import { checksOf } from "../dbt/draft-checks.ts";
+import { checksOf, dbtScope } from "../dbt/draft-checks.ts";
 import { startBuild } from "../dbt/publish.ts";
 import { CommandError } from "../errors.ts";
 import { CHECK_TAGS } from "../loads/dbt-checks.ts";
@@ -44,7 +44,11 @@ export const dbtProjectCheck = defineCommand({
       );
     }
     const name = `project_${commit.slice(0, 20)}`;
-    const tags = { ...actor(context), [CHECK_TAGS.model]: projectTag(commit) };
+    const tags = {
+      ...actor(context),
+      ...dbtScope("dbt.project"),
+      [CHECK_TAGS.model]: projectTag(commit),
+    };
     const started = await checks.start({ ref: commit, name, tags }, context.signal);
     const run = await withWaiting(context, started).catch(() => started);
     return { result: { run, commit, name } };

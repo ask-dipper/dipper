@@ -1,0 +1,2 @@
+- Ask Dipper to check several open table drafts together and publish them in one commit. Upgrade step: none.
+- Checks of dbt models, snapshots and seeds wait for a running project build and reuse unchanged inputs. Publishing asks for a build of affected models, including pending loads. Upgrade step: update Dipper Connectors too. Older versions may still rebuild the project.

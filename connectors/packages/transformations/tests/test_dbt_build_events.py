@@ -175,6 +175,20 @@ def _config(ref: object) -> Mapping[str, object]:
     return {"ops": {"build_dbt_project": {"config": {"ref": ref}}}}
 
 
+def test_a_waiting_publication_does_not_consume_pending_loads() -> None:
+    with dg.instance_for_test() as instance:
+        sensor = Sensor(instance)
+        add_load(instance, "orders", None)
+        _ = instance.add_run(
+            dg.DagsterRun(
+                job_name=dbt_trigger.JOB_NAME,
+                tags={"analytics/dbt-scope": "changes"},
+                status=dg.DagsterRunStatus.NOT_STARTED,
+            )
+        )
+        assert sensor.tick() is not None
+
+
 REFUSED = [
     dg.DagsterRun(
         job_name=dbt_trigger.JOB_NAME,

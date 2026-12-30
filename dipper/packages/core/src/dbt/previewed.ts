@@ -42,7 +42,7 @@ export const WithBelow = Type.Array(
   }),
   {
     description:
-      "The open drafts of the models, seeds, and snapshots it reads with ref(), and theirs in turn, which are checked, previewed, and published with it: the lowest first.",
+      "Included model drafts and open models, seeds and snapshots read through ref(), which are checked, previewed, and published with it: the lowest first.",
   },
 );
 

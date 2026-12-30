@@ -35,6 +35,49 @@ it("shows a draft dbt.edit saved as its files and who saved it, and nothing else
   }
 });
 
+it("checks independent drafts as one pinned set and refuses a changed member", async () => {
+  const repoDir = await fixtureRepo();
+  try {
+    const who = authorIn(fake, "omar@acme.com", repoDir);
+    const model = "fct_orders";
+    const extra = "dim_products";
+    const edit = async (input: object) => runCommand("dbt.edit", input, who);
+    const sql = [{ old: "-- One row per non-test order,", new: "-- Orders," }];
+    const include = [{ model: extra, version: 1 }];
+    expect(await edit({ model, sql })).toMatchObject({ ok: true });
+    expect(await edit({ model, version: 1, include })).toMatchObject({ ok: false });
+    expect(
+      await edit({
+        model: extra,
+        sql: [{ old: "-- One row per variant", new: "-- One catalog row per variant" }],
+      }),
+    ).toMatchObject({ ok: true });
+    const grouped = await edit({ model, version: 1, include });
+    expect(grouped).toMatchObject({ ok: true, result: { version: 2, with: include } });
+    const named = { kind: "dbt", name: model };
+    expect(await runCommand("dbt.get", { name: model }, who)).toMatchObject({
+      result: { draft: { include } },
+    });
+    expect(
+      await edit({
+        model: extra,
+        version: 1,
+        sql: [{ old: "-- One catalog row", new: "-- One inventory row" }],
+      }),
+    ).toMatchObject({ ok: true });
+    expect(await runCommand("draft.preview", named, who)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    expect(await edit({ model, version: 2, include: [] })).toMatchObject({
+      ok: true,
+      result: { version: 3, with: [] },
+    });
+  } finally {
+    await rm(repoDir, { recursive: true, force: true });
+  }
+});
+
 it("keeps templates intact across edits and refuses unsafe nested calls without replacing a draft", async () => {
   const repoDir = await fixtureRepo();
   try {

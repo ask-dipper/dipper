@@ -3,8 +3,26 @@
 // unified 'dbt' draft kind. Kept free of Node built-ins so browser code can import KeptModelDraft.
 import Type, { type Static } from "typebox";
 import { Replacement } from "../drafts/replacement.ts";
-import { ReadVersion } from "../drafts/schemas.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { MODEL_NAME } from "../model/names.ts";
+
+/** These drafts travel together, without adding a dependency to the SQL. */
+export const IncludedDrafts = Type.Optional(
+  Type.Array(
+    Type.Object(
+      {
+        model: Type.String({ pattern: MODEL_NAME, maxLength: 60 }),
+        version: Version,
+      },
+      { additionalProperties: false },
+    ),
+    {
+      maxItems: 49,
+      description:
+        "Other open dbt model drafts to check, preview and publish together, at the versions you read. Omit to keep the group. Pass [] to remove it.",
+    },
+  ),
+);
 
 /** What dbt.edit takes: the model and exact-match replacements for its SQL and/or YAML files. */
 export const DbtEdit = Type.Object(
@@ -29,6 +47,7 @@ export const DbtEdit = Type.Object(
       }),
     ),
     version: ReadVersion,
+    include: IncludedDrafts,
   },
   { additionalProperties: false },
 );
@@ -38,6 +57,7 @@ export type DbtEdit = Static<typeof DbtEdit>;
 export const DbtEditDraft = Type.Object(
   {
     edit: Type.Literal(true),
+    include: IncludedDrafts,
     model: Type.String(),
     description: Type.String({
       description: "The model's description from its YAML entry, or its name when none is set.",

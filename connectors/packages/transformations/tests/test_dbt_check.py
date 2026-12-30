@@ -29,13 +29,14 @@ def test_a_draft_builds_into_its_scratch_namespace(
         monkeypatch.setenv(key, value)
 
     result = module.job.execute_in_process(
+        tags={"analytics/dbt-scope": "project"},
         run_config={
             "ops": {
                 "check_dbt_draft": {
                     "config": {"ref": "dipper/draft/orders", "name": "orders"}
                 }
             }
-        }
+        },
     )
 
     assert result.success
@@ -233,6 +234,7 @@ def test_check_skips_unloaded_toolkit_staging_and_reports_metadata(
 
     with dg.instance_for_test() as instance:
         result = module.job.execute_in_process(
+            tags={"analytics/dbt-scope": "project"},
             run_config={
                 "ops": {
                     "check_dbt_draft": {
@@ -356,7 +358,12 @@ def test_check_fails_when_client_model_reads_missing_client_source(
     with pytest.raises(
         dg.Failure, match="model.sample_client.stg_custom__events"
     ) as failure:
-        _ = module.check(env, commit, "client_src")
+        _ = module.run_check(
+            env,
+            module.CheckConfig(ref=commit, name="client_src"),
+            build=True,
+            project_check=True,
+        )
 
     assert failure.value.metadata["step"] == dg.MetadataValue.text("build")
 
@@ -367,7 +374,12 @@ def test_check_fails_when_skips_leave_zero_nodes_to_build(tmp_path: Path) -> Non
         pass
 
     with pytest.raises(dg.Failure, match="ran no models or tests") as failure:
-        _ = module.check(mounted_env(tmp_path, repo), "HEAD", "empty")
+        _ = module.run_check(
+            mounted_env(tmp_path, repo),
+            module.CheckConfig(ref="HEAD", name="empty"),
+            build=True,
+            project_check=True,
+        )
 
     assert failure.value.metadata["step"] == dg.MetadataValue.text("build")
     assert failure.value.metadata["nodes"] == dg.MetadataValue.json([])
