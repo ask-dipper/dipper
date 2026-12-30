@@ -1,0 +1,30 @@
+# How the scripted agent searched before context.search: ranked recall. Pinned with the baseline in
+# ../baselines/, and only replayed at the revision that report names.
+# Notes had no title then, so the timeline's titles are left out of these commands.
+omit:
+  note.create: [title]
+  note.revise: [title]
+asks:
+  ask-before-move:
+    calls:
+      - { command: recall, input: { task: When is the spring drop? } }
+      - { command: recall, input: { task: Spring collection launch } }
+    tell: [launch]
+  ask-after-move:
+    calls:
+      - { command: recall, input: { task: "When is the spring drop now, and why did it move?" } }
+      - { command: recall, input: { task: Spring collection launch } }
+    tell: [launch, plan]
+  ask-as-finance:
+    calls:
+      - { command: recall, input: { task: When is the spring drop margin review? } }
+    tell: [restricted]
+inspections:
+  chart-marker:
+    calls:
+      - { command: event.list, input: { from: 2027-03-01, to: 2027-03-31, types: [launch] } }
+  event-trail:
+    unavailable: No command read an event's earlier revisions.
+  note-trail:
+    calls:
+      - { command: note.history, input: { id: $plan.id } }

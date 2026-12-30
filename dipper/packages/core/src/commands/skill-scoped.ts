@@ -32,7 +32,7 @@ export const skillResolve = defineCommand({
   output: Type.Object(
     {
       status: Type.Enum(["ready", "conflict", "paused"]),
-      reason: Type.Optional(Type.Enum(["conflict", "instructions_too_long"])),
+      reason: Type.Optional(Type.Enum(["conflict", "instructions_too_long", "needs_upgrade"])),
       applied: Type.Array(MatchedSkillSchema),
       conflicts: Type.Array(MatchedSkillSchema),
       totalWords: Type.Integer(),

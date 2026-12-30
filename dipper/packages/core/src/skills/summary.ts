@@ -4,6 +4,7 @@
 import Type, { type Static } from "typebox";
 import { OutputColumns } from "../ai-calls/output.ts";
 import { SubjectRef } from "../repo/subject.ts";
+import { DocumentFields } from "../schema/document.ts";
 
 export const SkillName = Type.String({
   pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
@@ -33,6 +34,9 @@ export const SkillSummary = Type.Object({
     description:
       "built-in when the skill ships with Dipper, client when it is in the client repo, personal for a method a person owns and can share. A client skill with a built-in skill's name replaces it.",
   }),
+  title: Type.Optional(DocumentFields.title),
+  topics: DocumentFields.topics,
+  aliases: DocumentFields.aliases,
   description: Type.String(),
   activation: Type.Optional(Type.Enum(["explicit", "automatic"])),
   applies: Type.Optional(

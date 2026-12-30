@@ -179,7 +179,9 @@ describe("commands the chat follows with a step of its own", () => {
     expect(CHAT_STEPS).toEqual({
       "answer.show": "alone",
       "connection.key.form": "alone",
-      recall: "alone",
+      "context.search": "alone",
+      "context.get": "alone",
+      "context.history": "alone",
       "draft.preview": "alone",
       "source.key.form": "alone",
       "view.open": "alone",

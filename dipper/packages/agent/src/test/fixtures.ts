@@ -70,6 +70,8 @@ export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError" 
   readonly nameOf?: (email: string) => Promise<string | undefined>;
   /** The routines the workspace owns that the person looks after. None when left out. */
   readonly managed?: (email: string) => Promise<string[]>;
+  /** The clock conversations and the prompt's date go by. Left out, 9 a.m. in New York on one day. */
+  readonly now?: () => Date;
   /** Gives a person's context, in place of one read from the repo. */
   readonly captureContext?: AgentSetup["contextOf"];
 }
@@ -117,6 +119,8 @@ export async function testAgent({
   managed,
   nameOf,
   modelReady,
+  // 9 a.m. in New York.
+  now = () => new Date("2026-11-18T14:00:00.000Z"),
   ...setup
 }: TestAgentOptions): Promise<TestAgent> {
   const faux = fauxProvider({
@@ -147,8 +151,7 @@ export async function testAgent({
         : { audit, ...(await captureContext(email)) },
     workspace: workspaceOf({ sharing, lists, managed, nameOf }),
     clientOf: async () => ({ ...(await readClientConfig(repoDir)), ...monthly }),
-    // 9 a.m. in New York.
-    now: () => new Date("2026-11-18T14:00:00.000Z"),
+    now,
     onCommand,
     judge,
     live: modelReady && liveWhile(modelReady, judge),

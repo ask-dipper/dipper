@@ -22,7 +22,7 @@ export function plantedWeb(pages: Readonly<Record<string, string>>): WebReader {
 }
 
 /** How long one run may take: an answer that takes longer has failed the person anyway. */
-const TIMEOUT_MS = 5 * 60 * 1000;
+export const TIMEOUT_MS = 5 * 60 * 1000;
 
 /** Why the run was cut off, from its events. */
 function stoppedBy(events: readonly AgentEvent[]): string | undefined {
@@ -38,7 +38,12 @@ function stoppedBy(events: readonly AgentEvent[]): string | undefined {
 }
 
 /** Waits until the agent stops working. False when it was still working at the time limit. */
-async function settled(agent: Agent, email: string, id: string, ms: number): Promise<boolean> {
+export async function settled(
+  agent: Agent,
+  email: string,
+  id: string,
+  ms: number,
+): Promise<boolean> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<false>((resolve) => {
     timer = setTimeout(resolve, ms, false);

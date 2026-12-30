@@ -1,16 +1,16 @@
-// Where each thing recall gathered came from (concept/business-context.md#assembled-context).
+// Provenance shown for searches, opened documents and earlier chat traces (concept/business-context.md#finding-context).
 // The chat page checks it too, so nothing here reaches a Node module.
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";
 
-export const Source = Type.Object(
+const Source = Type.Object(
   {
-    kind: Type.Enum(["brief", "term", "event", "note"]),
+    kind: Type.Enum(["brief", "brand", "instruction", "term", "event", "note"]),
     id: Type.String({ description: "The ID its own command reads it by." }),
-    revision: Type.Optional(Type.String({ description: "The exact version of a note." })),
-    label: Type.Optional(
-      Type.String({ description: "Its title. A note has none, and its words are only in text." }),
+    revision: Type.Optional(
+      Type.String({ description: "The exact version Dipper found or read." }),
     ),
+    label: Type.Optional(Type.String({ description: "Its title at the revision read." })),
     author: Type.Optional(
       Type.String({ description: "Who wrote the note, or added the event, by email." }),
     ),
@@ -23,6 +23,7 @@ export const Source = Type.Object(
         { ...strict, description: "The exact note version this note corrects." },
       ),
     ),
+    withdrawn: Type.Optional(Type.Literal(true)),
     replaced: Type.Optional(
       Type.Literal(true, {
         description: "Another note took this one's place. note.get names it.",
@@ -36,12 +37,12 @@ export const Source = Type.Object(
   },
   strict,
 );
-export type Source = Static<typeof Source>;
 
 /** What the chat shows of what the agent read: the text it was given, and where it came from. */
 export const ContextRead = Type.Object({
   text: Type.String(),
   sources: Type.Array(Source, { minItems: 1 }),
+  found: Type.Optional(Type.Literal(true)),
   /** Whether something was left out or shortened to fit. */
   more: Type.Boolean(),
 });

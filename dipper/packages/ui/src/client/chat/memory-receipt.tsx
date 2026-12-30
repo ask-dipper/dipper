@@ -12,7 +12,7 @@ import type { Api } from "../api.ts";
 import { useAction } from "../data/action.ts";
 import { Problem } from "../states/problem.tsx";
 
-type MemoryApi = Pick<Api, "memoryReceipt" | "editMemory" | "undoMemory">;
+type MemoryApi = Pick<Api, "getMemory" | "memoryReceipt" | "editMemory" | "undoMemory">;
 
 interface MemoryReceiptProps {
   readonly saved: MemorySaved;
@@ -69,16 +69,21 @@ function Edit({
   );
 }
 
-/** The preference, what it was before, and the two ways to put it right. */
-function Saved({
-  receipt,
-  api,
-  onFound,
-}: {
+/** Saves the new words with the labels it has now: the command drops any left out. */
+async function changed(api: MemoryApi, category: string, words: string): Promise<Found> {
+  const { preferences } = await api.getMemory();
+  const kept = preferences.find((each) => each.category === category);
+  return kept === undefined ? "gone" : api.editMemory(category, words, kept);
+}
+
+interface SavedProps {
   readonly receipt: PreferenceReceipt;
   readonly api: MemoryApi;
   readonly onFound: (found: Found) => void;
-}): ReactNode {
+}
+
+/** The preference, what it was before, and the two ways to put it right. */
+function Saved({ receipt, api, onFound }: SavedProps): ReactNode {
   const { category, value, previousValue } = receipt;
   const [editing, setEditing] = useState(false);
   const { busy, problem, run } = useAction({ again: true });
@@ -90,7 +95,7 @@ function Saved({
   };
   const save = (words: string): void => {
     run(async () => {
-      onFound(await api.editMemory(category, words));
+      onFound(await changed(api, category, words));
       setEditing(false);
     });
   };
@@ -107,6 +112,7 @@ function Saved({
   }
   return (
     <>
+      <p className="text-label font-medium wrap-anywhere text-foreground">{receipt.title}</p>
       <p className="text-label wrap-anywhere text-foreground">{value}</p>
       {previousValue === null ? null : (
         <p className="text-caption wrap-anywhere text-fg-3">Before: {previousValue}</p>

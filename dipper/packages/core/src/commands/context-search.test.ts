@@ -2,10 +2,11 @@ import { expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { commitAll } from "../test/client-repo.ts";
 import { startFakeCube } from "../cube/fake.ts";
 import { memoryStores } from "../stores.ts";
 import { runCommand } from "../registry.ts";
-import { assemble, CONTEXT_CASES, writeContext } from "../test/context-cases.ts";
+import { search, CONTEXT_CASES, writeContext, publishEvents } from "../test/context-cases.ts";
 import { fail } from "../test/databases.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -34,24 +35,27 @@ async function ready(stores = storesOf()) {
 it("goes on without a slow or failing Cube, saying the same whatever it hides", async () => {
   const workspace = await ready();
   const sam = await workspace.as(SAM);
-  const plain = await publish(sam, { text: "The drop is on Thursdays." });
+  const plain = await publish(sam, { title: "Observation", text: "The drop is on Thursdays." });
   const hung = Promise.withResolvers<undefined>();
   const slow = await startFakeCube({ beforeMeta: async () => hung.promise });
   const down = { ...fake.cube, apiUrl: "http://127.0.0.1:1/cubejs-api/v1" };
   const ana = await workspace.as(ANA);
-  const input = { task: "Why did orders fall?", subjects: [COUNT] };
+  const input = { type: "note" };
   const read = async (cube: typeof down) =>
-    assemble({ ...ana, cube: { ...cube, metas: new Map() } }, input);
+    search({ ...ana, cube: { ...cube, metas: new Map() } }, input);
   try {
     for (const cube of [down, slow.cube]) {
       const start = performance.now();
       const before = await read(cube);
       expect(performance.now() - start).toBeLessThan(4000);
-      expect(before.sources.map(({ id }) => id)).toEqual(["brand", "autumn-sale", plain.id]);
-      expect(before.unavailable.map(({ source }) => source)).toEqual(["metrics"]);
-      expect(before.subjects).toEqual([]);
-      await publish(sam, { text: "Orders exclude returns.", subjects: [COUNT] });
-      await publish(sam, { text: "Costs rose.", subjects: [COGS] });
+      expect(before.items).toMatchObject([{ id: `note:${plain.id}` }]);
+      expect(before.unavailable.join(" ")).toMatch(/metric/iu);
+      await publish(sam, {
+        title: "Observation",
+        text: "Orders exclude returns.",
+        subjects: [COUNT],
+      });
+      await publish(sam, { title: "Observation", text: "Costs rose.", subjects: [COGS] });
       expect(await read(cube)).toEqual(before);
     }
   } finally {
@@ -63,19 +67,23 @@ it("goes on without a slow or failing Cube, saying the same whatever it hides", 
 it("goes on without a slow or failing note database", async () => {
   const workspace = await ready();
   const sam = await workspace.as(SAM);
-  await publish(sam, { text: "The drop is on Thursdays." });
+  await publish(sam, { title: "Observation", text: "The drop is on Thursdays." });
   const hung = Promise.withResolvers<never[]>();
   for (const find of [
     async () => hung.promise,
     async () => Promise.reject(new Error("password for db.internal refused")),
   ]) {
     const start = performance.now();
-    const read = await assemble({ ...sam, notes: { ...memoryNotes(), find } });
+    const read = await search({ ...sam, notes: { ...memoryNotes(), find } });
     expect(performance.now() - start).toBeLessThan(4000);
-    expect(read.sources.map(({ kind }) => kind)).toEqual(["brief", "event"]);
-    expect(read.unavailable).toEqual([
-      { source: "notes", reason: "Notes can't be read right now." },
+    expect(read.items.map((item) => item.type).toSorted()).toEqual([
+      "brand",
+      "event",
+      "event",
+      "term",
     ]);
+    expect(read.unavailable.join(" ")).toMatch(/notes/iu);
+    expect(JSON.stringify(read)).not.toContain("db.internal");
   }
 }, 10_000);
 
@@ -84,7 +92,7 @@ it("goes on when apps can't be read, saying the same whatever it hides", async (
   const { repoDir } = workspace;
   const APP = { kind: "app", name: "sales" };
   const sam = await workspace.as(SAM);
-  const plain = await publish(sam, { text: "The drop is on Thursdays." });
+  const plain = await publish(sam, { title: "Observation", text: "The drop is on Thursdays." });
   const file = join(repoDir, "apps/sales/app.yaml");
   const text = await readFile(file, "utf8");
   // Reading a pipe nobody writes to never ends.
@@ -99,15 +107,15 @@ it("goes on when apps can't be read, saying the same whatever it hides", async (
     await symlink(file, file);
   };
   const ana = await workspace.as(ANA);
-  const input = { task: "How are weekly sales?", subjects: [APP, COUNT] };
-  let before: Awaited<ReturnType<typeof assemble>> | undefined;
+  const input = { type: "note" };
+  let before: Awaited<ReturnType<typeof search>> | undefined;
   for (const breaks of [loop, pipe]) {
     await rm(file);
     await writeFile(file, text);
-    await publish(sam, { text: "Kept small.", subjects: [APP] });
+    await publish(sam, { title: "Observation", text: "Kept small.", subjects: [APP] });
     await breaks();
     const start = performance.now();
-    const read = await assemble(ana, input);
+    const read = await search(ana, input);
     const took = performance.now() - start;
     if (breaks === pipe) {
       // Opening it to write, then closing it, ends every read that waits on it.
@@ -115,15 +123,14 @@ it("goes on when apps can't be read, saying the same whatever it hides", async (
     }
     expect(took).toBeLessThan(4000);
     expect(took > 1500).toBe(breaks === pipe);
-    expect(read.sources.map(({ id }) => id)).toEqual(["brand", "autumn-sale", plain.id]);
-    expect(read.subjects).toMatchObject([COUNT]);
-    expect(read.unavailable.map(({ source }) => source)).toEqual(["apps"]);
+    expect(read.items).toMatchObject([{ id: `note:${plain.id}` }]);
+    expect(read.unavailable.join(" ")).toMatch(/apps/iu);
     before ??= read;
     expect(read).toEqual(before);
   }
 }, 15_000);
 
-it("chooses named and nearby events from the database", async () => {
+it("filters database events by explicit overlap with no nearby-event heuristic", async () => {
   const workspace = await ready();
   const event = (id: string, dates: { start: string; end?: string }) => ({
     id,
@@ -131,7 +138,7 @@ it("chooses named and nearby events from the database", async () => {
     dates,
     type: "other" as const,
   });
-  await writeContext(workspace, [
+  await publishEvents(workspace, [
     event("just-before", { start: "2026-10-18" }),
     event("ends-on-first-day", { start: "2026-10-18", end: "2026-10-19" }),
     event("starts-on-last-day", { start: "2026-12-18" }),
@@ -142,50 +149,69 @@ it("chooses named and nearby events from the database", async () => {
   if (events === undefined) {
     throw new Error("Expected an event store.");
   }
-  let reads = 0;
+  const reads: unknown[] = [];
   const viewer = {
     ...maya,
     events: {
       ...events,
-      list: async () => {
-        reads += 1;
-        return events.list();
+      list: async (which?: Parameters<typeof events.list>[0]) => {
+        reads.push(which);
+        return events.list(which);
       },
     },
   };
-  const chosen = async () => {
-    const result = await assemble(viewer, { task: "Spring launch", brief: false });
-    return result.sources.map(({ id }) => id);
-  };
-  const expected = ["spring-launch", "ends-on-first-day", "autumn-sale", "starts-on-last-day"];
-  expect(await chosen()).toEqual(expected);
-  // One for today's visible events, one for the resolver (including hidden names).
-  expect(reads).toBe(2);
+  const result = await search(viewer, { type: "event", from: "2026-10-19", to: "2026-12-18" });
+  expect(result.items.map((item) => item.title).toSorted()).toEqual([
+    "Autumn sale, call 212-555-0188",
+    "ends-on-first-day",
+    "starts-on-last-day",
+  ]);
+  expect(reads).toEqual([{ window: { from: "2026-10-19", to: "2026-12-18" } }]);
+});
+
+it("keeps formatting revisions open without calling them a change in understanding", async () => {
+  const workspace = await ready();
+  const maya = await workspace.as("maya@acme.com");
+  const path = join(workspace.repoDir, "terms/stockist.md");
+  const before = await search(maya, { type: "term" });
+  await writeFile(path, (await readFile(path, "utf8")).replace("type: term", "type: 'term'"));
+  await commitAll(workspace.repoDir, "Quote a YAML value");
+  expect((await search(maya, { type: "term" })).items[0]?.revision).not.toEqual(
+    before.items[0]?.revision,
+  );
+  const { revision, id } = before.items[0] ?? {};
+  expect(await runCommand("context.get", { id, revision }, maya)).toMatchObject({
+    ok: true,
+    result: { revision },
+  });
+  expect(await runCommand("context.changes", { type: "term" }, maya)).toMatchObject({
+    ok: true,
+    result: { items: [{ revision, action: "added" }] },
+  });
 });
 
 it("names a file it can't read without saying what is in it", async () => {
   const workspace = await ready();
-  await writeFile(join(workspace.repoDir, "terms.yml"), "secret-term: [\n");
-  const read = await assemble(await workspace.as(SAM));
-  expect(read.sources.map(({ kind }) => kind)).toEqual(["brief", "event"]);
-  expect(read.unavailable.map(({ source }) => source)).toEqual(["terms"]);
+  await writeFile(join(workspace.repoDir, "terms/stockist.md"), "secret-term: [\n");
+  const read = await search(await workspace.as(SAM));
+  expect(read.items.map(({ type }) => type).toSorted()).toEqual(["brand", "event", "event"]);
+  expect(read.unavailable.join(" ")).toMatch(/term/iu);
   expect(JSON.stringify(read)).not.toContain("secret-term");
 });
 
 it("still gives the brief, terms and events where notes have no sign-in", async () => {
-  const stores = storesOf();
-  const repoDir = await noteRepo();
-  const workspace = workspaceOf(repoDir, fake, { stores, signIn: false });
+  const workspace = workspaceOf(await noteRepo(), fake, { stores: storesOf(), signIn: false });
   await writeContext(workspace);
   const context = await workspace.as(SAM);
-  // A term is found by its id, title or alias, given or in the question.
-  for (const input of [
-    { task: "Which stockists ordered?" },
-    { subjects: [{ kind: "term", name: "wholesale accounts" }] },
-  ]) {
-    const read = await assemble(context, input);
-    expect(read.sources.map(({ kind }) => kind)).toEqual(["brief", "term", "event"]);
-    expect(read.unavailable).toMatchObject([{ source: "notes" }]);
-    expect(read.unavailable[0]?.reason).toContain("sign-in");
+  const all = await search(context);
+  expect(all.items.map((item) => item.type).toSorted()).toEqual([
+    "brand",
+    "event",
+    "event",
+    "term",
+  ]);
+  expect(all.unavailable.join(" ")).toContain("sign-in");
+  for (const contains of ["stockist", "WHOLESALE ACCOUNT"]) {
+    expect((await search(context, { contains })).items).toMatchObject([{ id: "term:stockist" }]);
   }
 });

@@ -2,11 +2,10 @@
 // so when a metric arrives under the same name, publishing the metric removes the term in the
 // same commit, and the word means one thing again.
 import type { Context } from "../command.ts";
-import { repoText, type RepoChange } from "../repo/files.ts";
+import type { RepoChange } from "../repo/files.ts";
 import { namesOf, phraseOf, type Named } from "../model/match-names.ts";
 import type { Term } from "../terms/term.ts";
-import { dropTerm } from "../terms/edit.ts";
-import { checkTerms, readTerms, TERMS_FILE } from "../terms/file.ts";
+import { readTerms, termFile } from "../terms/file.ts";
 
 type Wording = Pick<Named, "title" | "aliases">;
 
@@ -15,7 +14,7 @@ const phrasesOf = (entry: Wording): string[] =>
     .map(phraseOf)
     .filter((phrase) => phrase !== "");
 
-/** The terms that go by one of the metric's names, in the file's order. */
+/** The terms that go by one of the metric's names, by id. */
 export async function termsReplacedBy(context: Context, metric: Wording): Promise<Term[]> {
   const names = new Set(phrasesOf(metric));
   const terms = await readTerms(context.repoDir);
@@ -42,23 +41,6 @@ export function retireNotes(
   });
 }
 
-/**
- * terms.yml without these terms, for the publish to write beside the cube file: the file's new
- * text, or undefined to remove a file that would hold no terms. Nothing when no term goes.
- */
-export async function withoutTerms(
-  context: Context,
-  retires: readonly Term[],
-): Promise<RepoChange[]> {
-  if (retires.length === 0) {
-    return [];
-  }
-  const before = await repoText(context.repoDir, TERMS_FILE);
-  if (before === undefined) {
-    return [];
-  }
-  const text = retires.reduce((kept, term) => dropTerm(kept, term.id), before);
-  const left = checkTerms(text);
-  const empty = "value" in left && left.value.length === 0;
-  return [{ file: TERMS_FILE, text: empty ? undefined : text }];
-}
+/** The files these terms are kept in, for the publish to remove beside the cube file it writes. */
+export const withoutTerms = (retires: readonly Term[]): RepoChange[] =>
+  retires.map(({ id }) => ({ file: termFile(id), text: undefined }));

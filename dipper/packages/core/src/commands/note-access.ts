@@ -10,10 +10,12 @@ import { currentAccount } from "../access/subjects.ts";
 import type { Context } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
 import { kept } from "../kept.ts";
+import { titleOf } from "../notes/document.ts";
 import { knownBy, liveRevision, publicationOf, stateOf } from "../notes/history.ts";
 import type { Effective, NotesQuery, NoteView } from "../notes/schema.ts";
 import type {
   ErasureSave,
+  NoteFilter,
   NoteRecord,
   NoteRevision,
   NoteSave,
@@ -33,6 +35,8 @@ export interface Desk extends CorrectionReader {
   readonly me: { readonly person: string; readonly email: string };
   /** Whether these are the caller's words to change and publish, or a routine's they look after. */
   readonly answersFor: (person: string) => boolean;
+  /** Whether this is a place the author may work on private drafts. */
+  readonly drafts: boolean;
   /** Whether their role lets them mark another person's note as replaced. */
   readonly edits: boolean;
   /** Whether they can withdraw another person's note they can read. */
@@ -105,6 +109,11 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
   }
   const { store, account, id, me, answersFor } = await noteAccount(context);
   const { person: who } = account.viewer;
+  // A workspace routine's own chat is shared with its keepers. The routine can work on its
+  // own drafts there. A keeper speaking as themselves can't bring in their private notes.
+  const drafts =
+    connectionOf(context.surface).name !== "mcp" &&
+    (!context.origin?.shared || who.routine !== undefined);
   if (resolver) {
     const workspace = await resolver({ kind: "workspace", name: "workspace" });
     if (required(workspace, IDENTITY).id !== id) {
@@ -125,6 +134,7 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
       purpose === "read" ? 2000 : Math.max(0, started + 30_000 - Date.now()),
     me,
     answersFor,
+    drafts,
     find: async (filter) => store.find(id, filter),
     targets: async (ids) => store.find(id, { ids }),
     actions: async (ids) =>
@@ -205,8 +215,12 @@ export async function openNote(desk: Desk, id: string, writing = false): Promise
 }
 
 /** Whether this version is one the person may see, in a note that opened for them. */
-export const entitled = ({ answersFor }: Desk, note: NoteRecord, revision: NoteRevision): boolean =>
-  answersFor(revision.person) || publicationOf(note, revision.id) !== undefined;
+export const entitled = (
+  { drafts, answersFor }: Desk,
+  note: NoteRecord,
+  revision: NoteRevision,
+): boolean =>
+  (drafts && answersFor(revision.person)) || publicationOf(note, revision.id) !== undefined;
 
 /** One exact version, or not found where the person may not see it. */
 export function versionOf(desk: Desk, note: NoteRecord, id: string | undefined): NoteRevision {
@@ -275,6 +289,9 @@ export async function viewsOf(
       id: note.id,
       revision: id,
       state: stateOf(note, revision),
+      ...titleOf(body, desk.mask),
+      ...(body.topics && { topics: body.topics }),
+      ...(body.aliases && { aliases: body.aliases }),
       text: body.text,
       subjects,
       author: email,
@@ -297,8 +314,8 @@ export async function viewOf(
 }
 
 /** The person's own unpublished words, or their routine's, when nothing newer in the note is. */
-export function draftIn({ answersFor }: Desk, note: NoteRecord): string | undefined {
-  if (note.withdrawn !== undefined || note.erased !== undefined) {
+export function draftIn({ drafts, answersFor }: Desk, note: NoteRecord): string | undefined {
+  if (!drafts || note.withdrawn !== undefined || note.erased !== undefined) {
     return undefined;
   }
   const last = note.revisions.findLast((revision) => answersFor(revision.person));
@@ -318,7 +335,7 @@ export function instantOf(text: string | undefined): string | undefined {
 }
 
 /** Whether the days a note is about include this one. A note that names none is about every day. */
-export const covers = (effective: Effective | undefined, day: string): boolean =>
+const covers = (effective: Effective | undefined, day: string): boolean =>
   (effective?.from ?? day) <= day && day <= (effective?.to ?? day);
 
 /** Oldest first, by when each note was first published, or else first written. */
@@ -335,11 +352,11 @@ function inOrder(a: NoteRecord, b: NoteRecord): number {
  */
 export async function openVersions(
   desk: Desk,
-  { subjects, at, knownAt }: NotesQuery,
+  { subjects, at, knownAt, ...filter }: NotesQuery & Pick<NoteFilter, "ids" | "published">,
   choose: (note: NoteRecord) => string | undefined,
 ): Promise<{ readonly open: Selection[]; readonly loaded: NoteRecord[] }> {
   const time = instantOf(knownAt);
-  const notes = (await desk.find({ subjects })).toSorted(inOrder);
+  const notes = (await desk.find({ subjects, ...filter })).toSorted(inOrder);
   const versions = await Promise.all(
     notes.map(async (whole) => {
       const note = knownBy(whole, time);

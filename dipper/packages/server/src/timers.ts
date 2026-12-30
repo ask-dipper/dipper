@@ -36,6 +36,7 @@ const EVENTS: Readonly<Record<PassName, { readonly failed: string; readonly aliv
   retention: { failed: "retention_failed" },
   work: { failed: "work_failed", alive: "work_ran" },
   news: { failed: "news_failed" },
+  suggestions: { failed: "suggestions_failed" },
 };
 
 /** Every pass, each with a timer of its own, so a slow one holds up no other. */
@@ -49,10 +50,15 @@ const TIMED = [
   "usage_rollup",
   "work",
   "news",
+  "suggestions",
 ] as const satisfies readonly PassName[];
 
-/** Those made each hour. The rest are made each minute. */
-const HOURLY: ReadonlySet<PassName> = new Set(["usage_rollup", "news"]);
+/** Those made less often. The rest are made each minute. */
+const EVERY: Readonly<Partial<Record<PassName, number>>> = {
+  usage_rollup: HOUR_MS,
+  news: HOUR_MS,
+  suggestions: 5 * MINUTE_MS,
+};
 
 /** Opens the passes over this server's stores, agent, Home mirror, and log. */
 export function openPasses(
@@ -94,7 +100,7 @@ async function withLimit(stopping: Promise<void>): Promise<void> {
 /**
  * Makes each pass this process has what it needs for as the server starts, then each minute, or
  * each hour for the usage rollup, which does its work once a day, and for news, which only a
- * release adds to. A pass that fails is logged and
+ * release adds to, and every five minutes for suggestions. A pass that fails is logged and
  * the next still runs. `client`, where it is set, is in the lines that say a timer is running.
  * Work that waits is done as it falls due, on its own loop beside them.
  * Returns a function for each that stops it and waits for its current pass.
@@ -113,7 +119,7 @@ export function startTimers(
     if (alive !== undefined) {
       return startMinuteSchedule(run, { failed, alive }, client);
     }
-    return startEvery(HOURLY.has(pass) ? HOUR_MS : MINUTE_MS, run, failed);
+    return startEvery(EVERY[pass] ?? MINUTE_MS, run, failed);
   };
   const worker = schedule.startWork();
   const timers = TIMED.filter((pass) => schedule.canMake(pass)).map((pass) => {

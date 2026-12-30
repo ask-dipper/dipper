@@ -35,7 +35,7 @@ interface FileChange extends RepoChange {
   /** The draft's placeholder for a removed file, so Cube does not read the live copy. */
   readonly draftText?: string;
   readonly beside?: readonly DraftFile[];
-  /** Files written alongside it, including non-model files such as terms.yml. */
+  /** Files written alongside it, including non-model files such as a term the metric replaces. */
   readonly also?: readonly RepoChange[];
   /** Other inputs that must still match when Cube checked the file. */
   readonly checkedInputs?: string;

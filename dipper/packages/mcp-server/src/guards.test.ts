@@ -129,10 +129,10 @@ describe("what hosts are told", () => {
     expect(text.indexOf("use theirs.")).toBeLessThan(HOST_KEEPS);
   });
 
-  it("says when to gather what people wrote, before the brand's context", async () => {
+  it("says when to search what people wrote, before the brand's context", async () => {
     for (const path of [SAM, DEV]) {
       const text = await instructions(path);
-      const rule = text.indexOf("run recall first");
+      const rule = text.indexOf("run context.search");
       expect(rule).toBeGreaterThan(0);
       expect(rule).toBeLessThan(text.indexOf("## The brand's own description"));
     }

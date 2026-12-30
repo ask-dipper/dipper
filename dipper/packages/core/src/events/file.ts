@@ -5,12 +5,17 @@ import { policyNamesOf, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { checkYaml, withProblems, type Checked } from "../parse.ts";
 import { checkRepoFile, repoText } from "../repo/files.ts";
-import { Event, lastDay, type EventType } from "./event.ts";
+import { endsBeforeStart, Event, type EventType } from "./event.ts";
+import { strict } from "../strict.ts";
 import { eventViewOf } from "./store.ts";
 
 export const EVENTS_FILE = "events.yaml";
 
-const EventsFile = Type.Array(Event);
+/** What an older Dipper's file could say: any title, and none of what documents added. */
+const { topics: _topics, aliases: _aliases, text: _text, ...OLD } = Event.properties;
+const EventsFile = Type.Array(
+  Type.Object({ ...OLD, title: Type.String({ minLength: 1 }) }, strict),
+);
 
 /** Days to look between. A missing end leaves that side open. Both are YYYY-MM-DD. */
 export interface DayRange {
@@ -57,7 +62,7 @@ function checkEvents(text: string): Checked<Event[]> {
 /** Problems with one event that its schema can't show. */
 export function eventProblems(event: Event | Omit<Event, "added">): string[] {
   const problems: string[] = [];
-  if (lastDay(event) < event.dates.start) {
+  if (endsBeforeStart(event)) {
     problems.push(`The event ${event.id} ends before it starts.`);
   }
   return problems;
@@ -91,14 +96,6 @@ export function canSeeEvent(person: Person, event: Pick<Event, "access">): boole
   return groups === undefined || policyNamesOf(person).some((name) => groups.includes(name));
 }
 
-/** Whether the event has a day in the range. */
-export function overlaps(event: Pick<Event, "dates">, range: DayRange): boolean {
-  return (
-    (range.to === undefined || event.dates.start <= range.to) &&
-    (range.from === undefined || lastDay(event) >= range.from)
-  );
-}
-
 /**
  * The events the caller's groups allow that have a day in the range, of the given types when
  * named, by start day then id. What event.list returns.
@@ -108,13 +105,11 @@ export async function eventsBetween(
   range: DayRange,
   types?: readonly EventType[],
 ): Promise<Event[]> {
-  const events = await readEvents(context);
+  const events = ((await context.events?.list({ window: range })) ?? []).map(eventViewOf);
   return events
     .filter(
       (event) =>
-        canSeeEvent(context.person, event) &&
-        overlaps(event, range) &&
-        (types === undefined || types.includes(event.type)),
+        canSeeEvent(context.person, event) && (types === undefined || types.includes(event.type)),
     )
     .toSorted((a, b) => a.dates.start.localeCompare(b.dates.start) || a.id.localeCompare(b.id));
 }

@@ -62,6 +62,59 @@ To add a graded case, give it an entry by filename stem in [rubrics.yaml](../fix
 
 The 50-case baseline remains separate. Scoring v3 requires visible answers for lookups and planted instructions and rejects explicit financial amounts in refusals. Do not compare strict passes to v2 reports.
 
+## Replay a timeline
+
+A timeline plays weeks of made-up Acme work in order, then checks what a later question finds. The single-question cases above stay as they are. Each replay gets its own temporary workspace, repository, stores, chat history and fake Cube, and one clock sets the date for prompts, commands and publications. Leases and timeouts stay on real time.
+
+```sh
+pnpm eval:timeline spring-launch search "$(git rev-parse HEAD)"
+```
+
+This plays the timeline twice offline with a scripted agent, calls no model, and prints a report only when both replays agree. The commit is a label you supply, so run it from a clean checkout of that commit. To save a report to a file, use `pnpm --silent eval:timeline`, which leaves out pnpm's own lines.
+
+- `fixtures/experiments/timelines/<timeline>.yaml` holds the steps and the answer key. Neither the key nor a later step reaches the agent.
+- `methods/<timeline>.<method>.yaml` holds what the scripted agent looks up. Every method faces the same answer key. `$found.<name>` is the ID its own searches returned, so it can't open a document it missed.
+- `baselines/` holds saved reports. A test fails when a baseline's timeline or method file changes, so replay it at its own commit again before saving it.
+
+Each step reports these separately:
+
+- **found**: the commands returned the expected documents, each at the expected revision.
+- **returned**: the commands returned the expected facts.
+- **used**: the reply gave those facts, and no outdated one.
+- **refrained**: the turn asked for no approval and changed nothing.
+- **hidden**: nothing the person can't open was returned or said.
+
+A method can also list steps under `deliver`. Just before each, Dipper runs the pass that sends suggestions to the Inbox, and the report counts what it sent as `delivered`.
+
+`calls` lists what each command returned, including unrelated documents and characters read. Offline, judge retrieval by **found**, **returned** and **hidden**. The scripted reply only repeats what its lookups returned, so **used** says nothing about how well a model answers. The two methods also start from different words: `recall` was given the whole question, while `context.search` matches literal text and its scripts use keywords chosen by hand. A pass with `search` shows that the document can be found with good keywords. Only a live run shows whether a model picks them.
+
+To play a timeline on a real model, add `--model`:
+
+```sh
+pnpm eval:timeline spring-launch search "$(git rev-parse HEAD)" --model provider/model --grade
+```
+
+It costs money and needs that provider's sign-in. The model then chooses its own lookups: `search` still says which commands inspect, decide and deliver, but its scripted searches go unused. The report adds time, tokens and cost. Tokens and cost are the conversation's total so far, so a step in a continued chat includes the earlier ones. `--grade` also asks Jev to judge each reply that has a rubric against what was known at that step. A grade never changes a check.
+
+### Reproduce the recall baselines
+
+The `recall` command was removed, so its methods run only on the revision the baselines name, `6e7889d7e1beeea56125235d1c4d957c419140ba`. That revision has no timeline harness and no `eval:timeline` script, so call the file directly. Export it to a folder of its own, then copy in the harness, the timelines and two test helpers. Leave its product code alone. From `dipper/`:
+
+```sh
+REV=6e7889d7e1beeea56125235d1c4d957c419140ba
+OLD=$(mktemp -d)
+git -C .. archive "$REV" | tar -x -C "$OLD"
+cp scripts/evals/timeline*.ts scripts/evals/run.ts "$OLD/dipper/scripts/evals/"
+cp -R fixtures/experiments/timelines "$OLD/dipper/fixtures/experiments/"
+cp packages/agent/src/test/{fixtures,scripted}.ts "$OLD/dipper/packages/agent/src/test/"
+(cd "$OLD/dipper" && pnpm install --frozen-lockfile)
+(cd "$OLD/dipper" && node scripts/evals/timeline-main.ts spring-launch recall "$REV") > /tmp/spring-launch.recall.json
+pnpm exec prettier --write --config .prettierrc.json /tmp/spring-launch.recall.json
+diff /tmp/spring-launch.recall.json fixtures/experiments/timelines/baselines/spring-launch.recall.json
+```
+
+The saved files are formatted, so format the new report before comparing. No difference means the baseline was reproduced. Do the same for `month`. The copied test helpers let the scripted agent use the timeline's clock and keep its chats in a file.
+
 ## Read saved results
 
 Open `~/.dipper/evals/experiments/index.html` directly in a browser. Each local run has a manifest, one JSON file per finished attempt, and HTML views. After interruption or an update to the dashboard, rebuild from disk without running models:

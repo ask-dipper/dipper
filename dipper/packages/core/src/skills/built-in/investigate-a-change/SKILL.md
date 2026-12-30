@@ -6,8 +6,8 @@ description: Explain a change by aligning periods and checking events, contribut
 ## Establish the change and align periods
 
 Use this for “why?” and sustained shifts, not for a lookup. Start by orienting with
-`discover` and calling `recall` for what people wrote about the topic (even if no Cube
-metric exists yet). Reuse verified results. If two sources disagree, first load
+`discover`, and use `context.search` for what people wrote about the topic (even if no
+Cube metric exists yet). Reuse verified results. If two sources disagree, first load
 `verify-a-number` with `skill.get`. Don't explain a reporting gap as a change in the
 business.
 
@@ -29,8 +29,12 @@ still matter to a target.
 
 ## Account for the difference
 
-1. Use `recall` with the question for what people wrote about it, unless you
-   already have. Also check `event.list` for visible events over both periods. A
+1. Unless you already have, use `context.search` for what people wrote about it.
+   Put one short name in `contains`, such as the product, channel, or launch, not the
+   question. After no match, try another name people use or fewer filters. Then use
+   `from` and `to` to list what covers both periods, and page with `after`. Open what
+   matters with `context.get`, with any correction or replacement it names. Also check
+   `event.list` for visible events over both periods. A
    matching date is a lead, not a cause. If a promotion affected one region, check
    that region against its own baseline and look for the same movement elsewhere.
 2. Choose two or three relevant splits from `discover`, one at a time. Use

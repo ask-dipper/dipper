@@ -191,7 +191,7 @@ export const NoMetrics: Story = {
 
 /** The terms fail, and the metrics still show. */
 export const TermsFail: Story = {
-  args: { api: sampleApi({ listTerms: failing("Dipper couldn't read terms.yml.") }) },
+  args: { api: sampleApi({ listTerms: failing("Dipper couldn't read the terms.") }) },
 };
 
 /** Nothing has answered yet. */

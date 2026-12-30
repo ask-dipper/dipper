@@ -19,6 +19,13 @@ it("says a name lookup in plain words", () => {
   expect(workingText(step, "technical")).toBe("Looking up what a name refers to…");
 });
 
+it("tells a search of what people wrote from opening one, and still names old recall steps", () => {
+  const line = (tool: string) => activityLines([{ tool, ok: true }], "plain")[0];
+  expect(line("context.search")).toBe("Searched what people wrote");
+  expect(line("context.get")).toBe("Opened something people wrote");
+  expect(line("recall")).toBe("Gathered what people wrote about this");
+});
+
 it("says it in everyday words to someone who isn't technical", () => {
   const steps = [
     { tool: "dbt.draft", ok: true },

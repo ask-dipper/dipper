@@ -46,13 +46,15 @@ it("keeps what a signed-in viewer publishes across a restart, and refuses a pick
     await signInAs(site, "priya@acme.com"),
   ];
   const before = await serve(config, { signIn: site.signIn });
-  expect(await before(sam, "note.create", { text: "Too early." })).toMatchObject({
+  expect(
+    await before(sam, "note.create", { title: "Too early", text: "Too early." }),
+  ).toMatchObject({
     ok: false,
     error: { code: "not_set_up" },
   });
   expect(await before(maya, "subject.initialize", {})).toMatchObject({ ok: true });
   const text = "We moved the drop to Thursdays because the warehouse is closed on Fridays.";
-  const draft = await before(sam, "note.create", { text });
+  const draft = await before(sam, "note.create", { title: "Why we drop on Thursdays", text });
   expect(draft).toMatchObject({ ok: true, result: { state: "draft", author: "sam@acme.com" } });
   const { id, revision } = Value.Parse(Written, draft).result;
   expect(await before(priya, "note.get", { id })).toMatchObject({

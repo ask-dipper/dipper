@@ -16,14 +16,16 @@ import { fail } from "../test/databases.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
 import { resetCube } from "../test/metric-repo.ts";
 import { noteCases, noteRepo, SAM, view, workspaceOf } from "../test/note-cases.ts";
+import { TITLE_CASES } from "../test/note-title-cases.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 
 const fake = fakeCube(resetCube);
 
-noteCases(fake, async () =>
-  Promise.resolve({ ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() }),
-);
+const opened = async () =>
+  Promise.resolve({ ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() });
+noteCases(fake, opened);
+noteCases(fake, opened, TITLE_CASES);
 
 it("keeps nothing in memory for a workspace without sign-in, and says what it needs", async () => {
   const stores = memoryStores(fail, { testAudit: true });
@@ -45,7 +47,7 @@ it("keeps nothing in memory for a workspace without sign-in, and says what it ne
     ] as const) {
       const context = await each.as(SAM, { surface });
       for (const [name, input] of [
-        ["note.create", { text: "Lost?" }],
+        ["note.create", { title: "A note", text: "Lost?" }],
         ["note.list", {}],
       ] as const) {
         const reply = await runCommand(name, input, context);
@@ -92,8 +94,13 @@ it("lets whoever looks after a routine read, change and publish what it wrote, i
   const entry = { id, name: "Weekly check", role: "viewer" as const, groups: [], scopes: [] };
   await writeFile(path, setRoutine(await readFile(path, "utf8"), entry));
 
-  const routine = await workspace.as(routineKey(id), { surface: { name: "chat" } });
-  const draft = await view(routine, "note.create", { text: "Returns rose." });
+  // The routine's own chat is marked shared so its keepers can work there. It can still
+  // draft in its own name, without exposing a keeper's personal drafts.
+  const routine = {
+    ...(await workspace.as(routineKey(id), { surface: { name: "chat" } })),
+    origin: { conversation: "weekly", shared: true as const, routine: id },
+  };
+  const draft = await view(routine, "note.create", { title: "A note", text: "Returns rose." });
   const missing = { ok: false, error: { code: "not_found" } };
   expect(await runCommand("note.get", { id: draft.id }, await workspace.as(sam))).toMatchObject(
     missing,
@@ -101,6 +108,7 @@ it("lets whoever looks after a routine read, change and publish what it wrote, i
   const keeper = await workspace.as(maya);
   const { revision } = await view(keeper, "note.revise", {
     ...{ id: draft.id, revision: draft.revision },
+    title: "A note",
     text: "Returns rose in May.",
   });
   await view(keeper, "note.publish", { id: draft.id, revision });
@@ -131,7 +139,7 @@ async function lost(keeps: boolean) {
   const maya = await workspace.as("maya@acme.com");
   expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
   const sam = await workspace.as(SAM);
-  const reply = await runCommand("note.create", { text: "Kept?" }, sam);
+  const reply = await runCommand("note.create", { title: "A note", text: "Kept?" }, sam);
   const { id, revision } = Value.Parse(NoteView, reply.ok ? reply.result : reply);
   lose = true;
   await rejectionOf(runCommand("note.publish", { id, revision }, sam));
@@ -160,10 +168,10 @@ it("keeps the first publication at its knownAt boundary when the clock goes back
   const maya = await workspace.as("maya@acme.com");
   expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
   const sam = await workspace.as(SAM);
-  const { id, revision } = await view(sam, "note.create", { text: "One." });
+  const { id, revision } = await view(sam, "note.create", { title: "A note", text: "One." });
   const first = await view(sam, "note.publish", { id, revision });
   now = "2026-06-10T11:00:00.000Z";
-  const next = await view(sam, "note.revise", { id, revision, text: "Two." });
+  const next = await view(sam, "note.revise", { id, revision, title: "A note", text: "Two." });
   const second = await view(sam, "note.publish", { id, revision: next.revision });
   expect(await view(sam, "note.get", { id, knownAt: first.publishedAt })).toEqual(first);
   expect(await view(sam, "note.get", { id })).toEqual(second);
@@ -182,11 +190,11 @@ it("bounds evidence checks for the whole list and keeps the fast links", async (
     const { id, revision } = await view(sam, "note.create", input);
     return view(sam, "note.publish", { id, revision });
   };
-  const target = await post({ text: "Source" });
+  const target = await post({ title: "A note", text: "Source" });
   const app = await (await subjectResolver(sam))({ kind: "app", name: "sales" });
   const fast = { kind: "app", relation: "supports", id: app?.id };
   const slow = { kind: "note", relation: "contradicts", id: target.id, revision: target.revision };
-  const input = { text: "Explanation", evidence: [slow, fast] };
+  const input = { title: "A note", text: "Explanation", evidence: [slow, fast] };
   await post(input);
   await post(input);
   const calls: string[][] = [];
@@ -237,10 +245,11 @@ it("gives slow Cube evidence 2 seconds to read and 30 to save, preview or publis
   const as = { ...sam, cube: slow.cube };
   vi.useFakeTimers();
   try {
-    const first = await view(as, "note.create", { text: "Cost", evidence });
+    const first = await view(as, "note.create", { title: "A note", text: "Cost", evidence });
     const { id, revision } = await view(as, "note.revise", {
       id: first.id,
       revision: first.revision,
+      title: "A note",
       text: "New",
     });
     expect((await view(as, "note.get", { id, revision })).evidence).toBeUndefined();
@@ -255,8 +264,8 @@ it("gives slow Cube evidence 2 seconds to read and 30 to save, preview or publis
     expect(approved).not.toBe("");
     delay = 30_000;
     for (const [command, input] of [
-      ["note.create", { text: "Cost", evidence }],
-      ["note.revise", { id, revision, text: "Another" }],
+      ["note.create", { title: "A note", text: "Cost", evidence }],
+      ["note.revise", { id, revision, title: "A note", text: "Another" }],
       ["note.get", { id, revision }],
       ["note.publish", { id, revision }],
     ] as const) {
@@ -296,10 +305,10 @@ it("bounds reverse lookups and correction target checks without turning an outag
   const workspace = workspaceOf(await noteRepo(), fake, { stores });
   await runCommand("subject.initialize", {}, await workspace.as("maya@acme.com"));
   const sam = await workspace.as(SAM);
-  const { id, revision } = await view(sam, "note.create", { text: "First" });
+  const { id, revision } = await view(sam, "note.create", { title: "A note", text: "First" });
   const corrects = { id, revision };
   const original = await view(sam, "note.publish", corrects);
-  const input = { text: "Second", corrects };
+  const input = { title: "A note", text: "Second", corrects };
   const draft = await view(sam, "note.create", input);
   const key = { id: draft.id, revision: draft.revision };
   const waiting = Promise.withResolvers<never[]>();
@@ -322,7 +331,7 @@ it("bounds reverse lookups and correction target checks without turning an outag
   try {
     for (const [command, args] of [
       ["note.create", input],
-      ["note.revise", { ...key, text: "Another" }],
+      ["note.revise", { ...key, title: "A note", text: "Another" }],
       ["note.publish", key],
     ] as const) {
       expect(await runCommand(command, args, hung)).toMatchObject({ error: { code: "upstream" } });
@@ -357,16 +366,17 @@ it("starts the link budget after a metric note's own slow access check", async (
     const { id, revision } = await view(sam, "note.create", input);
     return view(sam, "note.publish", { id, revision });
   };
-  const source = await post({ text: "Source" });
+  const source = await post({ title: "A note", text: "Source" });
   const evidence = [
     { relation: "supports", kind: "note", id: source.id, revision: source.revision },
   ];
   const { id, revision } = await post({
+    title: "A note",
     text: "Cost",
     subjects: [{ kind: "member", name: "orders.cogs" }],
     evidence,
   });
-  const correction = await post({ text: "Updated", corrects: { id, revision } });
+  const correction = await post({ title: "A note", text: "Updated", corrects: { id, revision } });
   const slow = await startFakeCube({
     beforeMeta: async () => {
       vi.advanceTimersByTime(3000);
