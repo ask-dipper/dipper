@@ -18,6 +18,7 @@ import { usePageTitle } from "../../states/title.ts";
 import { storedChoice } from "../../browser/stored.ts";
 import { LoadsCard, type LoadCommands } from "./loads.tsx";
 import { NOT_SET_UP } from "./parts.tsx";
+import { withLoggedError } from "./logged-error.ts";
 import { RunsCard } from "./timeline.tsx";
 import type { RunActions } from "./run-details.tsx";
 import { RANGES, rangeOf, type Range } from "./timeline-model.ts";
@@ -26,7 +27,7 @@ import { Updated } from "./updated.tsx";
 type HealthReads = Pick<Api, "listLoads" | "calendar" | "runHistory" | "getRun" | "loadHistory">;
 
 /** The commands the page uses. Tests and stories pass their own. */
-type HealthApi = HealthReads & LoadCommands & Pick<Api, "cancelRun" | "emptyTable">;
+type HealthApi = HealthReads & LoadCommands & Pick<Api, "cancelRun" | "emptyTable" | "runLog">;
 
 interface SampleHealth {
   readonly reads: HealthReads;
@@ -196,6 +197,10 @@ export function DataHealthPage({
   const isSample = sample !== undefined;
   const reads = sample?.reads ?? api;
   const writes = runsLoads === true && !isSample ? api : undefined;
+  const getRun = useMemo(
+    () => (writes === undefined ? reads.getRun : withLoggedError(writes)),
+    [writes, reads],
+  );
   const ticks = useRefreshes(isSample ? undefined : BUSY_MS);
   const runs = useRuns(reads, now, ticks, isSample);
   const { loads, updatedAt, started } = useLoads(reads, ticks, runs);
@@ -211,7 +216,7 @@ export function DataHealthPage({
         range={runs.range}
         setRange={runs.setRange}
         actions={{
-          getRun: reads.getRun,
+          getRun,
           ...runChanges(writes),
           changed: runs.changed,
           sampleRetry: retryOf(sample, runs.history, started),
@@ -223,7 +228,7 @@ export function DataHealthPage({
         hasDagster={dagsterOf(runs.history)}
         changes={writes === undefined ? undefined : { api: writes, started }}
         history={{ read: reads.loadHistory, ticks, loading }}
-        getRun={reads.getRun}
+        getRun={getRun}
       />
     </main>
   );

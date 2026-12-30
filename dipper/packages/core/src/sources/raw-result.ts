@@ -21,3 +21,6 @@ export const RawTables = Type.Object({
   table: Type.Optional(Type.String({ description: "The one table asked for, if any." })),
   tables: Type.Array(RawTable),
 });
+
+/** dlt's own bookkeeping tables, which hold none of the source's data and no model reads. */
+export const isBookkeeping = (table: string): boolean => table.toLowerCase().startsWith("_dlt_");

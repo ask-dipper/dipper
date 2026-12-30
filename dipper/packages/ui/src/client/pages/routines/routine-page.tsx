@@ -116,6 +116,7 @@ export function RoutinePage({ api = dipperApi, id, me }: RoutinePageProps): Reac
       {channel === undefined ? null : (
         <SendTo
           channel={channel}
+          emailOff={routine.state === "loaded" ? routine.value.emailOff : undefined}
           save={async (chosen) =>
             send(
               (now) => ({
@@ -151,9 +152,11 @@ const channelOf = (
 /** Where a check's message goes, which its owner can change. */
 function SendTo({
   channel,
+  emailOff,
   save,
 }: {
   readonly channel: Channel;
+  readonly emailOff: string | undefined;
   readonly save: (channel: Channel) => Promise<unknown>;
 }): ReactNode {
   const [problem, setProblem] = useState<string>();
@@ -161,6 +164,7 @@ function SendTo({
     <div className={`${CARD} px-6 py-4`}>
       <Delivery
         value={channel}
+        emailOff={emailOff}
         onChange={(chosen) => {
           setProblem(undefined);
           save(chosen).catch((error: unknown) => {
@@ -354,6 +358,17 @@ function resultOf({ outcome, check }: RoutineRun): string {
 const detailOf = ({ error, summary, check }: RoutineRun): string =>
   error ?? summary ?? (check ? valuesOf(check) : "");
 
+/** Whether its message went out, with why one that was due didn't, where the run kept it. */
+function ToldYou({ run: { check, outcome } }: { readonly run: RoutineRun }): ReactNode {
+  if (check?.unsent !== undefined) {
+    return `${check.sent ? "Yes" : "No"}. ${check.unsent}`;
+  }
+  if (outcome !== "ran" && check?.sent !== true) {
+    return <span className="text-fg-3">–</span>;
+  }
+  return check?.sent === false ? "No" : "Yes";
+}
+
 function Runs({ runs, clock }: { readonly runs: readonly RoutineRun[]; readonly clock: Clock }) {
   if (runs.length === 0) {
     return <p className="py-2 text-body text-fg-3">It hasn’t run yet.</p>;
@@ -376,12 +391,8 @@ function Runs({ runs, clock }: { readonly runs: readonly RoutineRun[]; readonly 
             </TableCell>
             <TableCell className="font-medium">{resultOf(run)}</TableCell>
             <TableCell className="whitespace-normal">{detailOf(run)}</TableCell>
-            <TableCell>
-              {(run.check?.sent ?? run.outcome === "ran") ? (
-                "Yes"
-              ) : (
-                <span className="text-fg-3">–</span>
-              )}
+            <TableCell className="whitespace-normal">
+              <ToldYou run={run} />
             </TableCell>
           </TableRow>
         ))}

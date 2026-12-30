@@ -59,6 +59,38 @@ it("previews again after a failure, and locks both buttons while it runs", async
   expect(button("Make alert").disabled).toBe(false);
 });
 
+it("sends to Inbox where no email is set up, and says why email can't be picked", async () => {
+  const created = vi.fn();
+  const api = {
+    previewCheck: vi.fn(),
+    createAlert: async (input: object) => {
+      created(input);
+      return Promise.reject(new ApiError("Stop here."));
+    },
+  };
+  const off = "Email isn't set up for this Dipper.";
+  render(
+    <AlertForm
+      api={api}
+      start={{ ...start, emailOff: off }}
+      app="reach"
+      dataset="sales"
+      onClose={() => undefined}
+    />,
+  );
+  expect(screen.getByText(off)).toBeTruthy();
+  for (const name of ["Email", "Both"]) {
+    const choice = screen.getByRole("radio", { name });
+    expect(choice.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(choice);
+    expect(choice.getAttribute("aria-checked")).toBe("false");
+  }
+  fireEvent.change(screen.getByRole("textbox", { name: "Threshold" }), { target: { value: "50" } });
+  fireEvent.click(screen.getByRole("button", { name: "Make alert" }));
+  await screen.findByText("Stop here.");
+  expect(created.mock.calls[0]?.[0]).toMatchObject({ check: { channel: "inbox" } });
+});
+
 it("drafts a custom alert without sending a message or submitting the form", () => {
   const ask = vi.fn();
   const askAbout = vi.fn();

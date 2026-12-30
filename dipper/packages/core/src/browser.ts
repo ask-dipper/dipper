@@ -154,7 +154,7 @@ export {
   Published,
   PublishedVersion,
 } from "./apps/drafts/schema.ts";
-export { DraftNamed, DraftSummary, ListedDraft } from "./drafts/schemas.ts";
+export { DraftSummary, ListedDraft } from "./drafts/schemas.ts";
 export { DbtModelPreview } from "./dbt/previewed.ts";
 export {
   KeptModelDraft,
@@ -317,14 +317,14 @@ export { EmptyPreview, EmptyStatus } from "./loads/table-empty.ts";
 export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
-export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
+export { OneRun, RunCanceled, RunHistory, RunLog } from "./loads/run-reader.ts";
 export { WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
 export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
 export { ModelRows } from "./warehouse/mart-rows-result.ts";
 export { CleanedTables } from "./sources/tables-result.ts";
-export { RawTables, type RawTable } from "./sources/raw-result.ts";
+export { isBookkeeping, RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
 export {

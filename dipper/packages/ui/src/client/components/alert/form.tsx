@@ -93,7 +93,11 @@ const FIRST: Omit<Draft, "measure"> = {
   note: "",
 };
 
-function WhenAndWhere({ draft, change }: PartProps) {
+function WhenAndWhere({
+  draft,
+  change,
+  emailOff,
+}: PartProps & { readonly emailOff: string | undefined }) {
   return (
     <>
       <div className={LABEL}>
@@ -110,6 +114,7 @@ function WhenAndWhere({ draft, change }: PartProps) {
       </div>
       <Delivery
         value={draft.channel}
+        emailOff={emailOff}
         onChange={(channel) => {
           change({ channel });
         }}
@@ -122,6 +127,7 @@ function WhenAndWhere({ draft, change }: PartProps) {
 function useAlertDraft({ api, start, app, shows = [] }: AlertFormProps) {
   const [draft, setDraft] = useState<Draft>(() => ({
     ...FIRST,
+    ...(start.emailOff === undefined ? {} : { channel: "inbox" }),
     measure: firstMeasure(start, shows),
   }));
   // A half-typed number isn't wrong yet, so its problem waits until the person moves on.
@@ -195,7 +201,7 @@ export function AlertForm(props: AlertFormProps): ReactNode {
         onClose={onClose}
         disabled={busy}
       />
-      <WhenAndWhere {...{ draft, change }} />
+      <WhenAndWhere {...{ draft, change }} emailOff={start.emailOff} />
       <Words draft={draft} name={name} change={change} />
       <Footer
         preview={preview}
