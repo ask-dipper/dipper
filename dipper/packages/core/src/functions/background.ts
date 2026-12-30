@@ -107,7 +107,7 @@ async function runOnce(
   const context = await contextOf(person, id);
   const watch = watched(call, context);
   const { surface = context.surface, origin } = asked;
-  const as = { ...context, surface, origin, functionRun: watch.run };
+  const as = { ...context, surface, ...(origin && { origin }), functionRun: watch.run };
   const reply = await commands.run(command, input, as).finally(watch.done);
   if (reply.ok) {
     const { result, asOf } = reply;
