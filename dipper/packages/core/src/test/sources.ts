@@ -726,3 +726,31 @@ export const KEY = {
   confirmed: { file: "klaviyo.json", hosts: ["a.klaviyo.com"] },
   values: { api_key: "pk_live_secret" },
 };
+
+/** A library whose Shopify form has the steps to its key, and a test of it. */
+export async function contractWithSetup(): Promise<string> {
+  const { secrets_folder: secrets } = CONTRACT;
+  const setup = {
+    link: { label: "Open Shopify", url: "https://dev.shopify.com/dashboard" },
+    choices: ["orders", "products"].map((id) => ({
+      ...{ id, label: id, about: id, sources: [`shopify_${id}`] },
+      copies: { app: [`read_${id}`] },
+    })),
+    steps: [
+      { id: "app", title: "Create the app", about: "", lines: ["Paste {copy}"], choices: [] },
+    ],
+    ways: [{ label: "a token", fields: ["shop_domain", "access_token"] }],
+    readings: [
+      {
+        field: "shop_domain",
+        pattern: "admin\\.shopify\\.com/store/([a-z0-9-]+)",
+        value: "{}.myshopify.com",
+      },
+    ],
+    check: "shopify_connection_check",
+  };
+  const shopify = { ...secrets.forms["shopify.json"], setup };
+  const forms = { ...secrets.forms, "shopify.json": shopify };
+  const { file } = await contractFile({ ...CONTRACT, secrets_folder: { ...secrets, forms } });
+  return file;
+}

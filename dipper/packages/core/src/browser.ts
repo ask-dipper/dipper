@@ -329,6 +329,7 @@ export { KeptPipeDraft } from "./pipes/schema.ts";
 export {
   AddedSource,
   displayedHosts,
+  KeyChecked,
   KeyForm,
   KeySet,
   KeyStatus,
@@ -414,3 +415,4 @@ export {
 } from "./lineage/graph.ts";
 export { CustomRecord } from "./apps/custom/state-store.ts";
 export { CustomActionPreview, CustomActionRunResult } from "./apps/custom/schema.ts";
+export { readField } from "./toolkit/setup-guide.ts";

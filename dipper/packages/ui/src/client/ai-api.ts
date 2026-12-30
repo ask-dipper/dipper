@@ -14,6 +14,7 @@ import {
   type ConnectionKeyForm,
   ConnectionList,
   HistoryStarted,
+  KeyChecked,
   KeyForm,
   LoadStarted,
   SourceKeyList,
@@ -89,6 +90,13 @@ function buildAiCommands(run: Run) {
       run("source.key.form", keyOf(source, connection), KeyForm),
     removeSourceKey: async (source: string, connection?: string): Promise<unknown> =>
       run("source.key.remove", keyOf(source, connection), Type.Unknown()),
+    /** Tests a saved key for the data chosen, or goes on waiting for the test that is `run`. */
+    checkSourceKey: async (
+      source: string,
+      choices: readonly string[],
+      waiting?: string,
+    ): Promise<KeyChecked> =>
+      run("source.key.check", { source, choices, run: waiting }, KeyChecked),
     /** The library's sources, and which are on, for developers. */
     listSources: async (): Promise<SourceList> => run("source.list", {}, SourceList),
     /** Turns a source on, with its schedule off. Answers with its load once Dagster has it. */

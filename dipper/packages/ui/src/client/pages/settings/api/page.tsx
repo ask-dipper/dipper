@@ -105,11 +105,13 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
               onHost={settings !== undefined && onHostKey(settings) !== undefined}
             />
           </div>
-          <KeysSection
-            {...{ api, opened, reader, toast }}
-            canEnter={session.signedIn && !session.picked}
-            builds={isDeveloper(session)}
-          />
+          <div data-part="keys" className="scroll-mt-20">
+            <KeysSection
+              {...{ api, opened, reader, toast }}
+              canEnter={session.signedIn && !session.picked}
+              builds={isDeveloper(session)}
+            />
+          </div>
         </>
       )}
       {shown}

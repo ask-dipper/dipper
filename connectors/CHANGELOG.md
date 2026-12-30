@@ -19,6 +19,9 @@ first whether an upgrade needs any step.
   New stores need this, since Shopify no longer lets them create an app with
   a fixed token. In `shopify.json`, set `client_id` and `client_secret`
   instead of `access_token`. Upgrade step: none; existing tokens keep working.
+- `contract.json` publishes the steps to a Shopify key, and the new job
+  `shopify_connection_check` tests a saved one: the sign-in, the app's
+  permissions and its access to customer data. Upgrade step: none.
 
 ## 11.10.0
 

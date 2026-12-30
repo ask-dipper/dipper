@@ -5,6 +5,8 @@ import type { SayOf } from "@dipper/wording";
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ConnectionList, SourceKey, SourceKeyList } from "@dipper/core/browser";
 import { usePageChat } from "../../../page-chat.ts";
+import { connectPath } from "../../../navigation/connect-path.ts";
+import { navigate } from "../../../navigation/location.tsx";
 import { SearchBox } from "../../../components/search-box.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
 import { Section } from "../parts.tsx";
@@ -69,6 +71,10 @@ export function KeysSection(props: KeysProps): ReactNode {
   const functions = loaded(connections);
   const forLoading = useForLoading(loading, props);
   const start = (source: NewSource): void => {
+    if (source.guided === true) {
+      navigate(connectPath(source.source));
+      return;
+    }
     // A new turn starts over, even for the source whose form is open.
     setAdding((before) => ({ source, turn: (before?.turn ?? 0) + 1 }));
     opened.open(NEW_SOURCE_KEY);

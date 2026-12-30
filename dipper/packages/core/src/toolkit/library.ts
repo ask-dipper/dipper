@@ -10,12 +10,15 @@ import { CommandError, ifMissing } from "../errors.ts";
 import { JOB_ROLE_TAG, LISTED_ROLES, type PipelineJobs } from "./connector-jobs.ts";
 import { byVersion, NIGHTLY, OLDEST_TOOLKIT, pinnedVersion } from "./releases.ts";
 import { requireEncryption } from "./encrypt.ts";
+import { SetupGuide } from "./setup-guide.ts";
 import { KeyField } from "./key-field.ts";
 import { parsedJson } from "../json.ts";
 
 const Form = Type.Object({
   hosts: Type.Array(Type.String()),
   fields: Type.Array(KeyField),
+  // The steps to the key, for a tool that takes some. Toolkits up to 11.10.0 have none.
+  setup: Type.Optional(SetupGuide),
 });
 
 /** A JSON Schema, as Dipper Connectors publishes one. */

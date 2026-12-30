@@ -1,0 +1,1 @@
+- Connect Shopify one step at a time: choose the data, copy the exact permissions, test the connection, then start the first load. **Add key** in **Settings → AI and API keys** opens it. The new command `source.key.check` tests a saved key. Upgrade step: Shopify’s steps and test need a newer Dipper Connectors; without it, the key form works as before.

@@ -76,6 +76,10 @@ const { View: SettingsPage } = pageView(
   async () => (await import("./pages/settings/settings.tsx")).SettingsPage,
 );
 
+const { View: ConnectToolPage } = pageView(
+  async () => (await import("./pages/connect/connect.tsx")).ConnectToolPage,
+);
+
 const page = (path: string, draw: Route["page"], current?: Route["current"]): Route => ({
   path,
   page: draw,
@@ -221,6 +225,9 @@ export function appRoutes(
           )),
         ]),
     page("/settings", () => <SettingsPage session={session} />),
+    page("/settings/api/connect/:source", ({ source = "" }) => (
+      <ConnectToolPage key={source} source={source} session={session} />
+    )),
     page("/settings/:section", ({ section }) => (
       <SettingsPage section={section} session={session} />
     )),

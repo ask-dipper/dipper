@@ -284,6 +284,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "source.declare": ["Told dbt about raw tables", "Telling dbt about raw tables"],
   "source.declared": ["Read declared raw tables", "Reading declared raw tables"],
   "source.key.list": ["Checked which keys are set", "Checking which keys are set"],
+  "source.key.check": ["Tested a source's key", "Testing a source's key"],
   "source.key.form": ["Showed a key form", "Showing a key form"],
   "source.key.remove": ["Removed a source's key", "Removing a source's key"],
   "source.add": ["Turned on a source", "Turning on a source"],

@@ -155,7 +155,7 @@ export const sourceKeySet = defineCommand({
   name: "source.key.set",
   webSession: true,
   description:
-    "Writes a source's key to Dipper Connectors' settings folder from its form, for developers and admins. The form on the web sends it, and on the CLI it asks for each value without showing it, or reads them all from --input-file. It never comes from an AI model. Never put a key in the command itself. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
+    "Writes a source's key to Dipper Connectors' settings folder from its form, for developers and admins. The form on the web sends it, and on the CLI it asks for each value without showing it, or reads them all from --input-file. It never comes from an AI model. Never put a key in the command itself. A field takes the forms of a value its tool's setup knows, such as a store's admin address. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
   input: Type.Object(
     {
       ...NamedSource.properties,

@@ -45,6 +45,7 @@ export const JOBS_SINCE: Readonly<Record<string, string>> = {
   source_history_adopt: "10.1.0",
   bigquery_key_check: "10.0.0",
   snowflake_key_check: "10.0.0",
+  shopify_connection_check: "11.11.0",
 };
 
 /** The settings Dipper gives a key check. */
@@ -69,6 +70,7 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   [TRIM_JOB, ["source", "cutoff", "mode", "preview_run_id", "project_check_run_id"]],
   [EMPTY_JOB, ["source", "table", "mode", "preview_run_id"]],
   [sheetTabs.job, Object.keys(sheetTabs.asking("name", "id").settings)],
+  ["shopify_connection_check", ["choices"]],
   ...Object.values(KEY_CHECKS).map((job) => [job, KEY_SETTINGS] as const),
   ...Object.values(DROPS).map(({ job, setting }) => [job, [setting]] as const),
 ];

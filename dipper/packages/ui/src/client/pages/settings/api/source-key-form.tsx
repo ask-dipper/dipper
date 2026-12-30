@@ -2,6 +2,7 @@
 import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
 import { KeyEntry } from "../../../components/key-entry.tsx";
+import { KeyStepsLink } from "../../../components/key-steps-link.tsx";
 import type { ShowToast } from "../../../components/toast.tsx";
 import { useLoad } from "../../../data/load.ts";
 import { Loaded } from "../../../states/loaded.tsx";
@@ -55,12 +56,15 @@ export function SourceKeyForm(props: SourceKeyFormProps): ReactNode {
         )}
       >
         {(form) => (
-          <KeyEntry
-            form={form}
-            setKey={async (...sent) => saving(api.setSourceKey(...sent))}
-            saved={() => void onSaved(here, form.file)}
-            onCancel={onCancel}
-          />
+          <>
+            <KeyStepsLink form={form} />
+            <KeyEntry
+              form={form}
+              setKey={async (...sent) => saving(api.setSourceKey(...sent))}
+              saved={() => void onSaved(here, form.file)}
+              onCancel={onCancel}
+            />
+          </>
         )}
       </Loaded>
     </div>

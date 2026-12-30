@@ -2,6 +2,7 @@
 // from the form and never read back. Beside it, under .dipper/, Dipper records only who set it,
 // when, and the hosts they confirmed, which is all it ever shows.
 import Type from "typebox";
+import { readField } from "../toolkit/setup-guide.ts";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { isRecord, parsedJson } from "../json.ts";
@@ -147,7 +148,11 @@ export async function writeKey(
   if (form === undefined) {
     throw new CommandError("invalid_input", noKeyForm(file));
   }
-  const settings = settingsFrom(form.fields, values);
+  // A pasted web address counts as the value it stands for, wherever the key is entered.
+  const read = Object.fromEntries(
+    Object.entries(values).map(([name, text]) => [name, readField(form.setup, name, text)]),
+  );
+  const settings = settingsFrom(form.fields, read);
   const hosts = hostsOf(form, settings);
   checkDestination(writer.confirmed, file, hosts);
   const note = {
