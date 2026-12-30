@@ -9,11 +9,13 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { AskButton } from "../../chat/ask-button.tsx";
 import { useToast } from "../../components/toast.tsx";
+import { reportWrote } from "../../data/change-signal.ts";
 import { useLoad, type Load } from "../../data/load.ts";
 import { TileError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { useBrowse, viewOf, type Browse } from "./browse.ts";
 import { EditWordingDialog, type WordingApi } from "./edit-wording-dialog.tsx";
+import { MetricHistoryDialog, type HistoryApi } from "./history-dialog.tsx";
 import { MetricDetail } from "./metric-detail.tsx";
 import { MetricRows, NoMatch, NoMetrics, Toolbar } from "./metric-rows.tsx";
 import { NotTrackedYet } from "./not-tracked.tsx";
@@ -28,7 +30,11 @@ import { METRICS } from "../../wording/metrics.ts";
 /** The commands the page reads. Tests and stories pass their own. */
 type MetricsApi = Pick<Api, "listMetrics" | "listTerms" | "listKeptDrafts"> &
   WordingApi &
+  HistoryApi &
   DraftDetailApi;
+
+/** How long the line about a restore stays, since it can say more than one thing. */
+const RESTORED_MS = 8000;
 
 interface MetricsPageProps {
   readonly api?: MetricsApi;
@@ -41,7 +47,7 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
   );
   const terms = useLoad(useCallback(async () => api.listTerms(), [api]));
   const browse = useBrowse();
-  const [editing, setEditing] = useState<Metric>();
+  const [dialog, setDialog] = useState<OpenMetricDialog>();
   const [toast, showToast] = useToast();
   const all = shown.state === "loaded" ? shown.value.metrics : [];
   const showingUnlisted = browse.showUnlisted || isUnlistedMetric(all, browse.addressed);
@@ -49,7 +55,7 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
   if (shown.state === "loading") {
     return <Dipping label="Opening Metrics…" />;
   }
-  const { list, detail } = partsOf(shown, browse, setEditing, drafting);
+  const { list, detail } = partsOf(shown, browse, setDialog, drafting);
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-6 pt-8 pb-16">
       <MetricsHeader can={shown.state === "loaded" ? shown.value.can : undefined} />
@@ -67,21 +73,52 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
         </div>
         {detail}
       </div>
-      {editing === undefined ? null : (
-        <EditWordingDialog
-          metric={editing}
-          api={api}
-          onSaved={(wording) => {
-            shown.change(reworded(wording));
-            showToast(wording.warnings[0] ?? "Saved.");
-          }}
-          onClose={() => {
-            setEditing(undefined);
-          }}
-        />
-      )}
+      <MetricDialogs
+        api={api}
+        dialog={dialog}
+        onSaved={(wording) => {
+          shown.change(reworded(wording));
+          showToast(wording.warnings[0] ?? "Saved.");
+        }}
+        onRestored={(name, says) => {
+          reportWrote();
+          drafting.onOpen(name);
+          showToast(says, { ms: RESTORED_MS });
+        }}
+        onClose={() => {
+          setDialog(undefined);
+        }}
+      />
       {toast}
     </main>
+  );
+}
+
+/** The dialog open over the page, and the metric it is about. */
+interface OpenMetricDialog {
+  readonly kind: "wording" | "history";
+  readonly metric: Metric;
+}
+
+interface MetricDialogsProps {
+  readonly api: MetricsApi;
+  readonly dialog: OpenMetricDialog | undefined;
+  readonly onSaved: (wording: MetricWording) => void;
+  /** The metric has a restored draft. Its page reads the drafts again and opens it. */
+  readonly onRestored: (name: string, says: string) => void;
+  readonly onClose: () => void;
+}
+
+function MetricDialogs(props: MetricDialogsProps): ReactNode {
+  const { api, dialog, onSaved, onRestored, onClose } = props;
+  if (dialog === undefined) {
+    return null;
+  }
+  const { kind, metric } = dialog;
+  return kind === "wording" ? (
+    <EditWordingDialog {...{ metric, api, onSaved, onClose }} />
+  ) : (
+    <MetricHistoryDialog {...{ metric, api, onRestored, onClose }} />
   );
 }
 
@@ -155,11 +192,11 @@ interface Parts {
 function partsOf(
   load: Exclude<Load<MetricList>, { state: "loading" }>,
   browse: Browse,
-  onEdit: (metric: Metric) => void,
+  onOpen: (dialog: OpenMetricDialog) => void,
   drafting: Drafting,
 ): Parts {
   if (load.state === "loaded") {
-    return loadedParts(load.value, browse, onEdit, drafting);
+    return loadedParts(load.value, browse, onOpen, drafting);
   }
   return {
     list: (
@@ -177,7 +214,7 @@ function partsOf(
 function loadedParts(
   list: MetricList,
   browse: Browse,
-  onEdit: (metric: Metric) => void,
+  onOpen: (dialog: OpenMetricDialog) => void,
   drafting: Drafting,
 ): Parts {
   const view = viewOf(list.metrics, browse);
@@ -188,6 +225,16 @@ function loadedParts(
   if (current === undefined && drafting.rows.length === 0) {
     return { list: <NoMatch query={browse.query} onClear={browse.clear} /> };
   }
+  const opens =
+    (allowed: boolean, kind: OpenMetricDialog["kind"]) =>
+    (metric: Metric): (() => void) | undefined =>
+      allowed
+        ? () => {
+            onOpen({ kind, metric });
+          }
+        : undefined;
+  const editing = opens(list.can.editWording, "wording");
+  const tracing = opens(list.can.draftMetric, "history");
   return {
     list: (
       <MetricRows
@@ -207,13 +254,8 @@ function loadedParts(
         <MetricDetail
           metric={current}
           source={list.metrics.find((metric) => metric.name === current.copyOf)}
-          onEdit={
-            list.can.editWording
-              ? () => {
-                  onEdit(current);
-                }
-              : undefined
-          }
+          onEdit={editing(current)}
+          onHistory={tracing(current)}
         />
       )),
   };

@@ -23,7 +23,7 @@ const named = (name: string): (typeof commands)[number] => {
 
 const asks = (command: (typeof commands)[number]): boolean =>
   asksFirst(command, {}) ||
-  (command.name === "app.restore_version" && asksFirst(command, { replace: true }));
+  (command.name.endsWith(".restore_version") && asksFirst(command, { replace: true }));
 
 /** Every command the agent may run that always asks, whatever the input, with why. */
 const ALWAYS_ASKS: Readonly<Record<string, string>> = {

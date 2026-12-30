@@ -100,6 +100,7 @@ const INPUTS: Readonly<Record<string, unknown>> = {
   "lineage.get": {},
   "mart.get": { name: "fct_orders" },
   "mart.list": {},
+  "metric.history": { metric: "orders.count" },
   "metric.list": {},
   "pulse.get": {},
   "query.run": { measures: ["orders.count"], dimensions: ["orders.sales_channel"] },

@@ -131,6 +131,7 @@ import { hubGet, hubHistory, hubList, hubRemove, hubRestore, hubSave } from "./c
 import { inputOptions } from "./commands/inputs.ts";
 import { metricList } from "./commands/metrics.ts";
 import { metricDraft } from "./commands/metric-drafts.ts";
+import { metricHistory, metricRestoreVersion } from "./commands/metric-history.ts";
 import { draftKeptCommands } from "./commands/draft.ts";
 import { martCommands } from "./commands/marts.ts";
 import { lineageGet } from "./commands/lineage.ts";
@@ -329,6 +330,8 @@ export const commands: readonly Command[] = [
   metricList,
   ...draftKeptCommands,
   metricDraft,
+  metricHistory,
+  metricRestoreVersion,
   segmentDraft,
   ...modelRemoves,
   cubeAccessDraft,
@@ -672,11 +675,8 @@ export function commandsFor(context: CatalogContext): readonly Command[] {
   return availableCommands(commands, context);
 }
 
-/** Throws what running the command says when this person's role or account can't run it. */
-export function requireTheirs(
-  name: string,
-  context: Pick<CatalogContext, "surface" | "person">,
-): void {
+/** Throws why this person can't be shown the command: their role or account, or what isn't set up. */
+export function requireTheirs(name: string, context: CatalogContext): void {
   mustBeTheirs(commands, name, context);
 }
 

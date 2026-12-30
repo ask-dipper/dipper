@@ -249,6 +249,12 @@ function allErrors(schema: TSchema, value: unknown): SchemaError[] {
   }
 }
 
+/** The error in words, with the one value a constant takes, which TypeBox's own words leave out. */
+const worded = (error: SchemaError): Problem =>
+  error.keyword === "const"
+    ? { ...error, message: `must be ${JSON.stringify(error.params.allowedValue)}` }
+    : error;
+
 /** Why the value fails the schema, without the problems of union members its tags rule out. */
 export function taggedProblems(schema: TSchema, value: unknown): Problem[] {
   const errors = withExamples(schema, value, allErrors(schema, value));
@@ -261,5 +267,5 @@ export function taggedProblems(schema: TSchema, value: unknown): Problem[] {
     kept = narrowed.errors;
     tags.push(...(narrowed.tag === undefined ? [] : [narrowed.tag]));
   }
-  return [...tags, ...kept];
+  return [...tags, ...kept.map(worded)];
 }

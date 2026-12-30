@@ -49,7 +49,19 @@ const Checkable = Type.Object({
   ),
 });
 
-export const CheckStart = Type.Object({ query: CheckQuery, measures: Type.Array(Checkable) });
+/** Why nothing can go out by email, for whoever picks where messages go. */
+export const EmailOff = Type.Optional(
+  Type.String({
+    description:
+      "Why messages can only go to Inbox, where this Dipper has no email set up. Tell the person when they expect an email. Left out where email works.",
+  }),
+);
+
+export const CheckStart = Type.Object({
+  query: CheckQuery,
+  measures: Type.Array(Checkable),
+  emailOff: EmailOff,
+});
 export type CheckStart = Static<typeof CheckStart>;
 
 /** When a check tells beyond the turn to true (concept/alerts.md#sending). Each is off unset. */
@@ -104,7 +116,7 @@ const SETTINGS = {
 export const CheckInput = Type.Object(SETTINGS, {
   additionalProperties: false,
   description:
-    "A condition on data, looked at on the schedule. The routine does its prompt, skill or task only when the check turns true. With none of those it is an alert: it sends you a message then, on channel, which is both Inbox and email unless set.",
+    "A condition on data, looked at on the schedule. The routine does its prompt, skill or task only when the check turns true. With none of those it is an alert: it sends you a message then, on channel, which is both Inbox and email unless set, or Inbox alone where no email is set up.",
 });
 export type CheckInput = Static<typeof CheckInput>;
 export const CheckChanges = Type.Object(Type.Partial(CheckInput).properties, {
@@ -141,6 +153,13 @@ export const CheckRun = Type.Object({
   error: Type.Union([Type.String(), Type.Null()]),
   /** Whether a message went out, or the routine's own work is what tells of it. */
   sent: Type.Boolean(),
+  /** Runs kept before Dipper recorded it have none. */
+  unsent: Type.Optional(
+    Type.String({
+      description:
+        "Why a message that was due didn't go out, or with sent true, which of its two channels it missed.",
+    }),
+  ),
 });
 export type CheckRun = Static<typeof CheckRun>;
 
@@ -177,7 +196,7 @@ export const CheckFound = Type.Object({
   triggered: Type.Union([Type.Boolean(), Type.Null()], {
     description: "Whether the check was true. Null when it had no answer.",
   }),
-  ...Type.Pick(CheckRun, ["row", "columns", "asOf", "sent"]).properties,
+  ...Type.Pick(CheckRun, ["row", "columns", "asOf", "sent", "unsent"]).properties,
 });
 
 /** What a check's run came to: its record, or null when the routine was paused or changed first. */

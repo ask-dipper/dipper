@@ -76,7 +76,9 @@ export function draftView(app: App, more: Partial<DraftView> = {}): DraftView {
     createdAt: "2026-11-10T14:00:00.000Z",
     createdBy: "omar@acme.com",
     updatedAt: "2026-11-10T14:00:00.000Z",
-    changes: [],
+    changes: [
+      { id: "c1", by: "omar@acme.com", at: "2026-11-10T14:00:00.000Z", summary: "rename the app" },
+    ],
     changed: [],
     drift: false,
     problems: [],

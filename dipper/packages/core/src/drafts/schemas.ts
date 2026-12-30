@@ -65,9 +65,6 @@ export const DraftSummary = Type.Object({
 });
 export type DraftSummary = Static<typeof DraftSummary>;
 
-/** What the app reads of what draft.publish and draft.discard return: the name it was kept by. */
-export const DraftNamed = Type.Object({ name: Type.String() });
-
 /** What draft.check.get returns, around the kind's own check. */
 export function CheckedNow<P extends TProperties>(
   check: TObject<P>,

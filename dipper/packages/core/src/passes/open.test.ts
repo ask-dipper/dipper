@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, setSystemTime, spyOn, afterEach } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import Type from "typebox";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -21,6 +22,7 @@ import type { Config } from "../config.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
 import { runCommand } from "../registry.ts";
 import type { SendMail } from "../email.ts";
+import { RoutineRun } from "../routines/schema.ts";
 import { commandStoresOf, type OpenStores } from "../store-types.ts";
 import { memoryStores } from "../stores.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -605,6 +607,39 @@ describe("routine.run of an alert", () => {
     expect(mails).toHaveLength(0);
   });
 
+  it("says which of its two channels an alert missed, and doesn't send it again", async () => {
+    await stores.routines.create({ ...LOW, check: { ...LOW.check, channel: "both" } });
+    const mail = async () => Promise.reject(new Error("Postmark refused it"));
+    ordersAre(3);
+    await open({ mail }).run("checks");
+    const [first] = await stores.routines.runs("low", { limit: 1 });
+    const missed = "It's in Inbox, but the email couldn't be sent.";
+    expect(first?.check).toMatchObject({ sent: true, unsent: missed });
+    expect(reported).toHaveLength(1);
+    // The owner was told, so the next check that is still true sends nothing.
+    setSystemTime(new Date(NOW.getTime() + 60 * 60_000));
+    ordersAre(3);
+    await open().run("checks");
+    expect(mails).toHaveLength(0);
+
+    ordersAre(3);
+    expect(await run("sam@acme.com", { mail: undefined })).toMatchObject({
+      result: {
+        checked: TOLD,
+        problem: "It's in Inbox, but not in email, which isn't set up for this Dipper.",
+      },
+    });
+    ordersAre(3);
+    const down = spyOn(stores.inbox, "get").mockRejectedValue(new Error("Inbox is down"));
+    try {
+      expect(await run("sam@acme.com")).toMatchObject({
+        result: { checked: TOLD, problem: "It went by email, but couldn't be added to Inbox." },
+      });
+    } finally {
+      down.mockRestore();
+    }
+  });
+
   it("keeps the alert in Inbox when the conversation store is unavailable", async () => {
     await stores.routines.create({ ...LOW, check: { ...LOW.check, channel: "inbox" } });
     ordersAre(3);
@@ -619,14 +654,37 @@ describe("routine.run of an alert", () => {
   it("says when there is no email to send on", async () => {
     await stores.routines.create(LOW);
     ordersAre(3);
+    const unsent =
+      "Email isn't set up for this Dipper, so nothing was sent. Choose Inbox, or ask whoever hosts Dipper to set email up.";
     const reply = await run("sam@acme.com", { mail: undefined });
     expect(reply).toMatchObject({
-      result: {
-        checked: { check: { sent: false } },
-        problem:
-          "This Dipper has no email set up, so nothing was sent. stack.config names the settings.",
-      },
+      result: { checked: { check: { sent: false } }, problem: unsent },
     });
+  });
+
+  it("keeps why a scheduled alert that came true told nobody, for its owner to read", async () => {
+    await stores.routines.create(LOW);
+    ordersAre(3);
+    const mail = async () => Promise.reject(new Error("Postmark refused sam@acme.com"));
+    await open({ mail }).run("checks");
+    const runs = async () =>
+      runCommand(
+        "routine.runs",
+        { id: "low" },
+        { ...fake.as("sam@acme.com", config.repoDir), ...stores },
+      );
+    const why = "The email couldn't be sent. It tries again the next time the check is true.";
+    expect(await runs()).toMatchObject({
+      result: [{ outcome: "ran", check: { triggered: true, sent: false, unsent: why } }],
+    });
+    // The next true check sends it, and has nothing to explain.
+    setSystemTime(new Date(NOW.getTime() + 60 * 60_000));
+    ordersAre(3);
+    await open().run("checks");
+    expect(mails).toHaveLength(1);
+    const [newest] = answer(Type.Array(RoutineRun), await runs());
+    expect(newest?.check).toMatchObject({ sent: true });
+    expect(newest?.check?.unsent).toBeUndefined();
   });
 
   it("promises another try only for a true check, the one message Dipper sends again", async () => {
