@@ -38,7 +38,18 @@ const PLURALS: ReadonlyMap<string, string> = new Map([
 const DBT = new Set<string>(
   BATCHABLE.filter((kind) => kind.batchable === "dbt").map((kind) => kind.noun),
 );
-const TOGETHER = new Set<string>(["metric", "segment", "dimension"]);
+const APP_PUBLISH = "app.publish";
+
+/** An app published with the model changes it reads (concept/edit-lifecycle.md#change-sets). */
+const AppInput = Type.Object(
+  { app: Type.String(), version: Type.Integer({ minimum: 1 }) },
+  { additionalProperties: false },
+);
+interface AppDraft {
+  readonly kind: "app";
+  readonly name: string;
+  readonly version: number;
+}
 
 const Draft = Type.Object(
   {
@@ -51,10 +62,11 @@ const Draft = Type.Object(
 type Draft = Static<typeof Draft>;
 
 type Join = Static<typeof JoinInput> & { readonly kind: "cube.join" };
-type ModelChange = Draft | Join;
+type ModelChange = Draft | AppDraft | Join;
 
 const isJoin = (change: ModelChange): change is Join => change.kind === "cube.join";
-const goesTogether = (change: ModelChange): change is Draft => TOGETHER.has(change.kind);
+/** One commit holds Cube-model drafts and the apps that read them. dbt builds each of its own. */
+const goesTogether = (change: ModelChange): boolean => !isJoin(change) && !DBT.has(change.kind);
 const keyOf = (change: ModelChange): string =>
   isJoin(change) ? `cube.join:${change.cube}:${change.to}` : `${change.kind}:${change.name}`;
 
@@ -65,7 +77,7 @@ interface Line {
   readonly shown?: WritePreview;
 }
 
-/** Converts a batch of raw command calls into model changes if every call is a batchable draft publish or join. */
+/** The calls as model changes, when each publishes a draft or adds a join, and not all are apps. */
 function asModelBatch(asks: readonly RunAsk[]): ModelChange[] | undefined {
   const changes: ModelChange[] = [];
   for (const { command, input } of asks) {
@@ -73,11 +85,13 @@ function asModelBatch(asks: readonly RunAsk[]): ModelChange[] | undefined {
       changes.push(input);
     } else if (command === JOIN && Value.Check(JoinInput, input)) {
       changes.push({ kind: "cube.join", ...input });
+    } else if (command === APP_PUBLISH && Value.Check(AppInput, input)) {
+      changes.push({ kind: "app", name: input.app, version: input.version });
     } else {
       return undefined;
     }
   }
-  return changes;
+  return changes.every(({ kind }) => kind === "app") ? undefined : changes;
 }
 
 async function versionOf(as: AgentContext, { kind, name }: Draft): Promise<unknown> {
@@ -87,15 +101,18 @@ async function versionOf(as: AgentContext, { kind, name }: Draft): Promise<unkno
     : undefined;
 }
 
-async function draftLine(as: AgentContext, draft: Draft): Promise<Line> {
-  const current = await versionOf(as, draft);
+async function draftLine(as: AgentContext, draft: Draft | AppDraft): Promise<Line> {
   const shown = await as.preview(PUBLISH, draft);
   const { summary, details } = shown;
   const { question } = writeQuestion(PUBLISH, draft, shown);
   if (summary !== undefined) {
     return { line: summary, details, question, shown };
   }
-  if (DBT.has(draft.kind) && current === draft.version) {
+  if (
+    draft.kind !== "app" &&
+    DBT.has(draft.kind) &&
+    (await versionOf(as, draft)) === draft.version
+  ) {
     return {
       line: `Publish the ${DRAFTED.get(draft.kind) ?? draft.kind} ${draft.name}, version ${String(draft.version)}.`,
       question,
@@ -135,8 +152,12 @@ function modelWording(changes: readonly ModelChange[]): string {
     return `${verb} these ${count} ${PLURALS.get(first) ?? "changes"}?`;
   }
   const verb = changes.some(isJoin) ? "Make" : "Publish";
-  const cubeOnly = changes.every(({ kind }) => !DBT.has(kind));
-  return `${verb} these ${count} ${cubeOnly ? "cube edits" : "model changes"}?`;
+  const what = changes.some(({ kind }) => kind === "app")
+    ? "changes"
+    : changes.some(({ kind }) => DBT.has(kind))
+      ? "model changes"
+      : "cube edits";
+  return `${verb} these ${count} ${what}?`;
 }
 
 function afterWords(changes: readonly ModelChange[], asks: readonly RunAsk[]): string {
@@ -145,7 +166,7 @@ function afterWords(changes: readonly ModelChange[], asks: readonly RunAsk[]): s
   }
   return asks.length === changes.length
     ? "Dipper makes each separately, in this order, and reports any that fail."
-    : "Dipper makes them in this order and reports any that fail. Metrics, segments, and dimensions listed next to each other are published together in one commit, or none of them if any can't run.";
+    : "Dipper makes them in this order and reports any that fail. Cube drafts, and the apps that read them, listed next to each other are published together in one commit, or none of them if any can't run.";
 }
 
 function askOf(change: ModelChange): RunAsk {
@@ -153,7 +174,9 @@ function askOf(change: ModelChange): RunAsk {
     const { kind, ...input } = change;
     return { command: JOIN, input };
   }
-  return { command: PUBLISH, input: change };
+  return change.kind === "app"
+    ? { command: APP_PUBLISH, input: { app: change.name, version: change.version } }
+    : { command: PUBLISH, input: change };
 }
 
 function runsOf(changes: readonly ModelChange[]): ModelChange[][] {
@@ -170,12 +193,11 @@ function runsOf(changes: readonly ModelChange[]): ModelChange[][] {
 }
 
 function asksOf(changes: readonly ModelChange[]): RunAsk[] {
-  return runsOf(changes).map((run) => {
-    const [only, ...more] = run;
-    return only !== undefined && more.length === 0
-      ? askOf(only)
-      : { command: PUBLISH, input: { drafts: run } };
-  });
+  return runsOf(changes).flatMap((run) =>
+    run.length === 1 || run.every(({ kind }) => kind === "app")
+      ? run.map(askOf)
+      : [{ command: PUBLISH, input: { drafts: run } }],
+  );
 }
 
 type BatchApi = DocumentReader & {

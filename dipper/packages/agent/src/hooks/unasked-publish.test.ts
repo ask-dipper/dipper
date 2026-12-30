@@ -6,6 +6,7 @@ import {
   authorIn,
   commitAll,
   logOf,
+  memoryAppDrafts,
   memoryStores,
   repoWithModel,
   resetCube,
@@ -57,7 +58,11 @@ beforeEach(async () => {
   resetCube(cube);
   cube.replies.push(...Array.from({ length: 12 }, () => EMPTY));
   cube.members.get("everyone")?.push({ name: "totals.count", kind: "measure" });
-  author = { ...authorIn(cube, OMAR, repoDir), surface: { name: "chat" } };
+  author = {
+    ...authorIn(cube, OMAR, repoDir),
+    surface: { name: "chat" },
+    drafts: memoryAppDrafts(),
+  };
   await saved("cube.edit", {
     cube: "products",
     edits: [{ old: "title: Products", new: "title: Goods" }],
@@ -237,6 +242,32 @@ it("publishes a batch of drafts unasked, judging each", async () => {
     expect.stringMatching(/^Ran without asking: .*big_orders.*huge_orders/),
   ]);
   expect(ran.told).toContain("without asking");
+});
+
+it("publishes an app in the same commit as the metrics it reads", async () => {
+  const [big] = await draftMetrics();
+  const edit = {
+    app: "check",
+    ops: [{ op: "dataset.add", name: "big", dataset: { measures: ["orders.big_orders"] } }],
+  };
+  resultOf(await runCommand("app.create", { app: "check", title: "Check" }, author));
+  const version = Value.Parse(Saved, resultOf(await runCommand("app.edit", edit, author))).version;
+  const judge = vi.fn(clear);
+  const ran = await chat(
+    "run_command",
+    {
+      calls: [
+        { command: "draft.publish", input: big ?? {} },
+        { command: "app.publish", input: { app: "check", version } },
+      ],
+    },
+    { judge },
+  );
+  expect(ran).toMatchObject({ commits: 1, asked: 0, changed: ["draft.publish"] });
+  expect(described(judge)).toMatchObject([
+    expect.stringContaining("Big orders"),
+    expect.stringMatching(/big/i),
+  ]);
 });
 
 it("makes several changes unasked through run_command batch, and says how each went", async () => {

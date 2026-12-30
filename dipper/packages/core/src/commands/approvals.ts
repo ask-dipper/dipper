@@ -31,10 +31,11 @@ const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
   summary: appPublishSummary,
 };
 
-/** The same for draft.publish, by the kind of draft its input names. */
-const KIND_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map(
-  KINDS.map(({ noun, approval }) => [noun, approval]),
-);
+/** The same for draft.publish, by the kind of draft its input names. A set may hold an app's too. */
+const KIND_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map<
+  string,
+  DraftPublishApproval
+>([...KINDS.map(({ noun, approval }) => [noun, approval] as const), ["app", APP_PUBLISH_APPROVAL]]);
 
 /**
  * The drafts a draft.publish publishes together in one commit, when its input lists them under

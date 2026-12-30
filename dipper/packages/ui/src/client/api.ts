@@ -403,6 +403,13 @@ const setApp = async (app: string, settings: object): Promise<AppSummary> =>
   run("app.set", { app, ...settings }, AppSettingsResult);
 
 /** One value a custom app keeps for the person. */
+/** The reply of a publish of several drafts: what is said of an app among them. */
+const PublishedTogether = Type.Object({
+  published: Type.Array(
+    Type.Object({ app: Type.Optional(Type.String()), warning: Type.Optional(Type.String()) }),
+  ),
+});
+
 const CustomPref = Type.Object({ key: Type.String(), value: Type.Unknown() });
 
 const PINS = Type.Array(PinnedApp);
@@ -698,6 +705,16 @@ export const api = {
       },
       Published,
     ),
+  /** Publishes the draft in one commit with the cube drafts it needs, each at the version shown. */
+  publishWithDrafts: async (
+    app: string,
+    version: number,
+    needed: NonNullable<NonNullable<DraftView["cubeDrafts"]>["needed"]>,
+  ): Promise<{ warning?: string | undefined }> => {
+    const drafts = [...needed, { kind: "app", name: app, version }];
+    const { published } = await run("draft.publish", { drafts }, PublishedTogether);
+    return { warning: published.find((each) => each.app === app)?.warning };
+  },
   /** Runs a custom app's saved checks on the draft version the person sees, then reads it again. */
   testDraft: async (app: string, version: number): Promise<DraftView> => {
     // The checks run one after another, and may wait for a browser like a file does.

@@ -14,18 +14,30 @@
 ## App drafts
 
 - **One shared draft per app.** Every editor who can edit the app works in the same draft and sees each other's changes live, whether they come from the page, the chat, or external MCP. Two people can't conflict with each other.
-- **One app per draft.** A draft holds changes to one app, with the code of its [custom components](custom-components.md#editing-and-publishing). Terms, events, and skills publish on their own, right away, as their pages say. A chat that changes two apps opens two drafts.
+- **One app per draft.** A draft holds changes to one app, with the code of its [custom components](custom-components.md#editing-and-publishing). What it needs from the model is drafted beside it, and a [change set](#change-sets) publishes both. Terms, events, and skills publish on their own, right away, as their pages say. A chat that changes two apps opens two drafts.
 - **Only editors see drafts.** Viewers see the published app until a publish. A never-published app is visible only to the people its [access](access.md#what-groups-and-scopes-control) allows, which at first is its owner and admins. To anyone else, `app.get` answers for such an app as for one that doesn't exist, so a draft's existence isn't revealed. An editor who may edit it is told it is a draft and pointed to its draft.
 - **A dashboard's draft reads open cube drafts.** Its preview uses every open [cube draft](metrics.md) of the cubes it reads, a colleague's too, so both can be checked before either is published. This is for the people who may run `draft.query`, over the drafts they may see. Any other editor's preview reads the published model and names no cube draft.
   - The draft's heading lists the cube drafts in use, and the page draws afresh when one is changed, published, or discarded. A draft that no longer fits the published file, or that Cube can't compile, is left out and the heading says why.
   - Cube answers from a draft model that only those requests can query. The published app and the live model stay as they are.
-  - `app.publish` checks the published model only, so an app that needs a cube draft is refused until that draft is published.
+  - `app.publish` checks the published model only, so an app that needs a cube draft is refused. A [change set](#change-sets) publishes the two together.
   - Notebooks, custom apps, and spreadsheets read the published model, since what their drafts keep is published with them.
 - **Review** lists each change since the last publish with who made it and when, and shows the page with changed components highlighted. A move or resize marks only the component it names, not the ones that shifted to make room. A changed component is marked by a ring on its card and nothing is added inside it, so the card lays out as it will once published. An editor can undo a single change before publishing.
 - **Publish** sends the whole draft. A draft that fails validation can't be published; Review shows the errors, and the agent offers to fix them. A published app's draft with no changes left can't be published, only discarded or changed. A new app can be published empty.
 - **Publish can name the draft's version.** `app.publish` takes the version of the draft the caller read, and refuse when the draft changed since. Version 0 means the app had no draft, however many drafts were discarded before. The in-app agent and the UI must send it, so a person publishes the draft as they saw it ([commands](commands.md)). When the draft changed since, Review shows it as it is now and the person publishes again. The CLI and external MCP may leave it out to publish the draft as it is now.
 - **Discard names the version too.** `app.discard` takes the version of the draft the caller read, as publish does, and refuses when the draft changed since, so nobody throws away a change they didn't see. Review then shows the draft as it is now and the person discards again. The in-app agent and the UI must send it. The CLI and external MCP may leave it out.
 - **Old drafts.** Drafts never delete themselves, with one exception: when a publish committed but couldn't clear its draft, the changes the published file already holds leave the draft the next time it opens. Any editor who can publish the app can discard its draft.
+
+### Change sets
+
+Several drafts can be published as one change, so a dashboard goes live with the cube and the metrics it was built on.
+
+- `draft.publish` with `drafts` takes up to 50: any [Cube-model draft](metrics.md) (a cube, an edit or a review of one, a metric, a segment, a dimension, a Cube view or an edit of one, who sees a cube), and the drafts of the dashboards and documents that read them.
+- Each draft is planned over the ones before it, and every check its own publish makes still runs. Cube runs the whole set from a draft the live model never holds, and each app is checked against that model.
+- All of it lands in one commit, or nothing is written. Any draft that changed since the version named stops the set.
+- A set needs the strictest role of anything in it: the right to publish each model draft, and to edit each app.
+- An edit of a whole file can't go with another draft that changes the same file.
+- dbt models, snapshots, and seeds, pipes, functions, and components are published on their own. A dbt table has to be built before a cube can read it. So are notebooks, custom apps, and spreadsheets, which read the published model.
+- `app.draft.get` names the drafts an app needs, under `cubeDrafts.needed`, when they are all that stops it. It names none the app could do without, such as a colleague's metric on the same cube, and only for someone who may publish them. Review then says what goes with the app, and its button is Publish together.
 
 ### Who can edit and publish
 

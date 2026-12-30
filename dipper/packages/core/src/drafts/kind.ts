@@ -6,6 +6,8 @@ import { hasRole, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { retireAuthor, seesDraft } from "./authored.ts";
 import { CommandError } from "../errors.ts";
+import type { RepoChange } from "../repo/files.ts";
+import type { Held } from "../repo/lock.ts";
 import { ReadVersion, Version } from "./schemas.ts";
 import {
   dropDraft,
@@ -80,6 +82,37 @@ export interface DraftKindMeta {
   readonly draftCommand: string;
 }
 
+/** The lock-side steps of a publish: refuse a draft that moved on, and clear it once committed. */
+export interface HeldDraft {
+  readonly verify: (held: Held) => Promise<void>;
+  readonly clear: (held: Held) => Promise<unknown>;
+}
+
+/** One draft of a change set, planned over the drafts before it. */
+interface PlannedPart {
+  /** The files it writes, its own first. */
+  readonly files: readonly RepoChange[];
+  /** Other inputs that must still match when it is written. */
+  readonly checkedInputs?: string;
+  readonly message: string;
+  /** What the kind's own publish answers with. */
+  readonly result: unknown;
+  /** The kind's own checks, over the drafts before it. */
+  readonly first: () => Promise<void>;
+  /** Has Cube run what it adds, in a context that holds the whole set. */
+  readonly check: (all: Context) => Promise<void>;
+}
+
+/** A draft at the version a change set names (commands/change-set.ts). */
+interface SetPart extends HeldDraft {
+  readonly plan: (over: Context) => Promise<PlannedPart>;
+}
+
+export type LoadPart = (
+  context: Context,
+  named: { readonly name: string; readonly version?: number | undefined },
+) => Promise<SetPart>;
+
 /** The version a publish names, for a kind that publishes only the version the person saw. */
 export function namedVersion({ name, version, unpreviewed }: DraftCall): number {
   if (version === undefined) {
@@ -130,6 +163,8 @@ export interface KeptKind {
   readonly preview?: DraftStep;
   /** What draft.publish runs. */
   readonly publish?: DraftStep;
+  /** How a draft joins others in one commit, for a kind that can. */
+  readonly together?: LoadPart;
 }
 
 /** What any kind of draft brings to draft.get, draft.list, and draft.discard. */

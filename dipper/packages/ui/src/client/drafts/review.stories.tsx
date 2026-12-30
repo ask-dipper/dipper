@@ -65,6 +65,20 @@ export const SharedTooWidely: Story = {
   },
 };
 
+const NEEDS_CUBE: DraftView = {
+  ...DRAFT,
+  draws: true,
+  problems: ["Component rev_trend: orders.value isn't in the Cube model."],
+  cubeDrafts: {
+    drafts: [{ kind: "cube.edit", name: "orders", version: 2 }],
+    warnings: [],
+    needed: [{ kind: "cube.edit", name: "orders", version: 2 }],
+  },
+};
+
+/** Only an unpublished cube change stands in the way, so it is published with the app. */
+export const PublishedTogether: Story = { args: { view: NEEDS_CUBE } };
+
 /** A published app's draft whose changes were all undone: there is nothing to publish. */
 export const NoChanges: Story = { args: { view: { ...DRAFT, changes: [] } } };
 

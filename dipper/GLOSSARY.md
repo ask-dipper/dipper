@@ -362,6 +362,10 @@ _Avoid_: work in progress, unsaved changes
 Committing a draft or other change to the client repo so everyone sees it.
 _Avoid_: save, deploy
 
+**Change set**:
+Several drafts published as one change, such as a dashboard with the cube and metrics it reads. All of it goes live, or none does.
+_Avoid_: batch, release
+
 **Draft version**:
 A count of the changes made to a draft. A change or publish that names an older count is refused,
 so nothing unread is overwritten or published.

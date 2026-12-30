@@ -17,8 +17,8 @@ import {
 import { fits } from "../../drafts/stores.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
-import { repoText } from "../../repo/files.ts";
-import { withWriteLock } from "../../repo/lock.ts";
+import { repoText, type RepoChange } from "../../repo/files.ts";
+import { withWriteLock, type Held } from "../../repo/lock.ts";
 import { customCards, replayCode, sameCode, usedCode, type CodeFiles } from "../components/code.ts";
 import { drawProblems } from "../components/draw.ts";
 import { publishedCode, visibleCode } from "../components/shared.ts";
@@ -636,6 +636,72 @@ async function checkedState(context: Context, checked: OpenedAppDraft, draft: Dr
   return { state, app, text: doc.toString(), files: usedCode(app, state.files) };
 }
 
+/** A checked draft, ready to write under the repo lock, on its own or with the model it reads. */
+export interface AppPublication {
+  readonly app: App;
+  readonly message: string;
+  readonly files: readonly RepoChange[];
+  /** Refuses when the draft or the published app changed since it was checked. */
+  readonly verify: (held: Held) => Promise<void>;
+  /** Notes the commit about to be made, so an interrupted publish can be finished. */
+  readonly mark: () => Promise<void>;
+  /** Clears the draft once the commit is made. */
+  readonly release: () => Promise<Released>;
+}
+
+/** Checks the draft against the model `over` reads: the published one, or the one published with it. */
+export async function prepareAppPublish(
+  context: Context,
+  id: string,
+  expected: number | undefined,
+  over: Context = context,
+): Promise<AppPublication> {
+  const checked = await openAppDraft(context, id, { change: true });
+  mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
+  const draft = draftIn(checked);
+  requireChanges(checked, draft);
+  const { state, app, text, files } = await checkedState(over, checked, draft);
+  requireUse(draft, state.files, files, checked.code);
+  const all = { ...(await publishedCode(context.repoDir, app)), ...files };
+  const undrawn = await drawProblems(over, app, all, {
+    draft: true,
+    only: toDraw(draft, state, app, checked.code),
+  });
+  if (undrawn.length > 0) {
+    throw unpublishable(undrawn);
+  }
+  const changes = [
+    ...(await firstPublication(context, id, checked.text)),
+    ...publishChanges(id, text, files, checked),
+  ];
+  const sent = publishMarker(draft, text, sameCode(files, checked.code) ? undefined : files);
+  let marked = checked.stored.version;
+  return {
+    app,
+    message: publishMessage(
+      app.title,
+      draft.entries,
+      titlesIn(state.published, app),
+      checked.text === undefined,
+    ),
+    files: changes.map(({ file, text: next }) => ({ file, text: next })),
+    verify: async (held) => {
+      const opened = await openAppDraft(context, id, { change: true, held });
+      if (
+        !isVersion(opened.stored, checked.stored.version) ||
+        opened.text !== checked.text ||
+        !sameCode(opened.code, checked.code)
+      ) {
+        throw publishConflict(id);
+      }
+    },
+    mark: async () => {
+      marked = written(await draftsOf(context).update(id, marked, { ...draft, sent }), id);
+    },
+    release: async () => releaseDraft(context, draft, marked),
+  };
+}
+
 /**
  * Checks the draft against Cube before taking the repo lock. Under the lock, checks the same
  * draft version and published text still stand before noting, writing, and clearing the draft.
@@ -645,51 +711,26 @@ export async function publishAppDraft(
   id: string,
   expected?: number,
 ): Promise<PublishedApp> {
-  const checked = await openAppDraft(context, id, { change: true });
-  mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
-  const draft = draftIn(checked);
-  requireChanges(checked, draft);
-  const { state, app, text, files } = await checkedState(context, checked, draft);
+  const publication = await prepareAppPublish(context, id, expected);
+  const { app, message, files } = publication;
   const publishRows = app.analysis === true ? await rowsToPublish(context, app) : undefined;
-  requireUse(draft, state.files, files, checked.code);
-  const all = { ...(await publishedCode(context.repoDir, app)), ...files };
-  const undrawn = await drawProblems(context, app, all, {
-    draft: true,
-    only: toDraw(draft, state, app, checked.code),
-  });
-  if (undrawn.length > 0) {
-    throw unpublishable(undrawn);
-  }
-  const message = publishMessage(
-    app.title,
-    draft.entries,
-    titlesIn(state.published, app),
-    checked.text === undefined,
-  );
   return withWriteLock(
     context.repoDir,
     async (held) => {
-      const opened = await openAppDraft(context, id, { change: true, held });
-      if (
-        !isVersion(opened.stored, checked.stored.version) ||
-        opened.text !== checked.text ||
-        !sameCode(opened.code, checked.code)
-      ) {
-        throw publishConflict(id);
-      }
-      const store = draftsOf(context);
-      const changes = [
-        ...(await firstPublication(context, id, opened.text)),
-        ...publishChanges(id, text, files, opened),
-      ];
-      const sent = publishMarker(draft, text, sameCode(files, opened.code) ? undefined : files);
-      const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
+      await publication.verify(held);
+      const changes = await Promise.all(
+        files.map(async (change) => ({
+          ...change,
+          before: await repoText(context.repoDir, change.file),
+        })),
+      );
+      await publication.mark();
       if (changes.length > 0) {
         await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
       await publishRows?.();
       await linkOpenedApp(context, app, "published");
-      return { app, message, ...(await releaseDraft(context, draft, marked)) };
+      return { app, message, ...(await publication.release()) };
     },
     { signal: context.signal },
   );

@@ -9,7 +9,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { DraftMark } from "../components/draft-mark.tsx";
 import { undoKeys } from "../navigation/keys.ts";
-import { publishable, Review } from "./review.tsx";
+import { neededNames, publishable, Review } from "./review.tsx";
 import { counted } from "../data/format.ts";
 import { sinceText } from "../data/when.ts";
 import type { DraftActions } from "./use-draft.ts";
@@ -47,7 +47,7 @@ function draftSummary(view: DraftView, timezone: string): string {
 
 /** What keeps Publish waiting, in words on the page, or nothing for a draft that is ready. */
 function Waiting({ view }: { view: DraftView }): ReactNode {
-  const problems = view.problems.length;
+  const problems = neededNames(view) === undefined ? view.problems.length : 0;
   const blocked = problems === 0 ? "" : `${counted(problems, "problem")} to fix.`;
   const undrawn = view.app === null ? "The draft can’t be drawn until its problems are fixed." : "";
   const said = [blocked, undrawn].filter(Boolean).join(" ");
@@ -62,13 +62,18 @@ function CubeDraftsNotice({ view }: { view: DraftView }): ReactNode {
     return null;
   }
   const names = listed([...new Set(drafts.map(({ name }) => name))]);
+  const needed = neededNames(view);
   return (
     <div
       role="status"
       data-export-hidden
       className="min-w-0 basis-full text-label wrap-anywhere text-fg-2"
     >
-      {drafts.length === 0 ? null : <p>{say("cubeDrafts", { names })}</p>}
+      {needed !== undefined ? (
+        <p>{say("neededDrafts", { names: needed })}</p>
+      ) : drafts.length === 0 ? null : (
+        <p>{say("cubeDrafts", { names })}</p>
+      )}
       {warnings.map((warning) => (
         <p key={warning} className="text-warning">
           {warning}
@@ -110,9 +115,11 @@ function Publish({
       className="ml-1"
       disabled={actions.busy || !publishable(view)}
       onClick={() => {
-        // Review holds the checks the person must accept, and says what happens to draft records.
+        // Review holds the checks the person must accept, and says what happens to draft records
+        // and which cube changes go with the app.
         const { saved, records } = view.customReview ?? {};
-        if (checksToAcknowledge(saved).length > 0 || records !== undefined) {
+        const more = records !== undefined || neededNames(view) !== undefined;
+        if (checksToAcknowledge(saved).length > 0 || more) {
           onReview();
         } else {
           actions.publish();

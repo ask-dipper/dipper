@@ -118,6 +118,8 @@ const DESCRIBED_KINDS = new Set([
   "cube.edit",
   "cube.access",
   "cube.review",
+  // Only in a set, beside the model it reads: core refuses a custom app there.
+  "app",
 ]);
 
 /** Whether every draft the call publishes is of a kind whose question says what it changes. */

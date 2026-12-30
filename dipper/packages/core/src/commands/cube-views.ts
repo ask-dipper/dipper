@@ -7,7 +7,7 @@ import { checkView, removeView } from "../cubes/view-lifecycle.ts";
 import { planView, type ViewPlan } from "../cubes/view-plan.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
-import { publishChecked } from "../model/publish.ts";
+import { publishSteps } from "../model/publish.ts";
 import { modelKept, type DraftStep, type KeptKind } from "../drafts/kind.ts";
 import { DraftRef, withDraftsOf } from "./draft-overlay.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
@@ -82,24 +82,16 @@ const preview: DraftStep = {
 };
 
 /** What draft.publish runs for a view: Cube checks its fields and audience, then it is committed. */
-const publish: DraftStep = {
-  output: Type.Object(Planned),
-  run: async ({ name, version }, context) =>
-    publishChecked(
-      context,
-      VIEW_DRAFTS,
-      { name, version },
-      {
-        plan: planView,
-        first: async (planned) => checkView(context, planned),
-        check: () => undefined,
-        commit: (plan) => ({
-          result: plannedOf(plan),
-          message: `${plan.changes ? "Change" : "Add"} Cube view "${plan.title}"`,
-        }),
-      },
-    ),
-};
+const publishing = publishSteps(Type.Object(Planned), {
+  drafts: VIEW_DRAFTS,
+  plan: planView,
+  first: checkView,
+  check: () => undefined,
+  commit: (_, plan) => ({
+    result: plannedOf(plan),
+    message: `${plan.changes ? "Change" : "Add"} Cube view "${plan.title}"`,
+  }),
+});
 
 export const viewKept: KeptKind = {
   ...modelKept({
@@ -112,7 +104,7 @@ export const viewKept: KeptKind = {
     Kept: Type.Object({ ...ViewDraftBody.properties, version: Version }),
   }),
   preview,
-  publish,
+  ...publishing,
 };
 
 const remove = defineCommand({

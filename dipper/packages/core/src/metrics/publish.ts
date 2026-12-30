@@ -53,11 +53,10 @@ export async function publishDraft<D extends { readonly cube: string; readonly t
 ): Promise<Planned> {
   return publishChecked(
     context,
-    drafts,
-    { name, version },
     {
+      drafts,
       plan,
-      first: async (planned) => {
+      first: async (_, planned) => {
         if (planned.reliesOn.length > 0) {
           const deps = planned.reliesOn.map(({ kind, name: dep }) => `${kind} ${dep}`).join(", ");
           return Promise.reject(
@@ -70,7 +69,7 @@ export async function publishDraft<D extends { readonly cube: string; readonly t
         return Promise.resolve();
       },
       check: (planned) => ({ what: planned.name, query: check(planned) }),
-      commit: async (planned, definition) => {
+      commit: async (_, planned, definition) => {
         const replaced = planned.retires.map((term) => `"${term.title}"`).join(", ");
         const added = `${planned.changes ? "Change" : "Add"} ${drafts.noun} "${definition.title}"`;
         return {
@@ -80,5 +79,6 @@ export async function publishDraft<D extends { readonly cube: string; readonly t
         };
       },
     },
+    { name, version },
   );
 }
