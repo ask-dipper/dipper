@@ -7,10 +7,13 @@ import { readAccessFile } from "../../access/file.ts";
 import { runCommand } from "../../registry.ts";
 import { coverageReply } from "../../cube/fake.ts";
 import { openSchedule } from "../../passes/open.ts";
+import { forgetOldRuns } from "../../passes/retention.ts";
 import type { OpenStores } from "../../store-types.ts";
 import { memoryStores } from "../../stores.ts";
 import { clientRepoWith } from "../../test/client-repo.ts";
 import { fakeCube } from "../../test/fake-cube.ts";
+import { fakeRunner } from "../../test/routines.ts";
+import type { RoutineRunner } from "../runner.ts";
 import { alertRoutine } from "../scenario.ts";
 import type { RoutineRun, StoredRoutine } from "../schema.ts";
 import type { RoutineCheck } from "./schema.ts";
@@ -51,6 +54,8 @@ interface Life {
   readonly up?: (hour: number) => boolean;
   readonly mailDown?: (hour: number) => boolean;
   readonly config?: string;
+  /** The agent the server has. Unset, it starts no routine with a prompt. */
+  readonly runner?: RoutineRunner;
   /** What someone does at the start of this hour. */
   readonly meanwhile?: (hour: number, repoDir: string) => Promise<void>;
 }
@@ -104,6 +109,7 @@ async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state
       sent.push(`${hourOf(Date.now())} ${subject}`);
       return Promise.resolve();
     },
+    ...(life.runner && { agent: async () => Promise.resolve({ routineRunner: life.runner }) }),
   });
   for (; hour < life.hours; hour += 1) {
     setSystemTime(new Date(START + hour * HOUR + 30_000));
@@ -115,6 +121,7 @@ async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state
       await schedule.onTimer("checks", { now: () => new Date() });
       setSystemTime(new Date(START + hour * HOUR + 90_000));
       await schedule.onTimer("checks", { now: () => new Date() });
+      await schedule.onTimer("routines", { now: () => new Date() });
     }
   }
   const runs = (await stores.routines.runs("low", { limit: 500 })).toReversed();
@@ -525,5 +532,87 @@ it("sends a message once when Dipper stops between sending it and saving that it
     await next.onTimer("work", { now });
   }
   expect(await stores.routines.runs("low", { limit: 5 })).toHaveLength(1);
+  expect(sent).toEqual(["Alert: Low"]);
+});
+
+it("sends once however long a daily check stays true, though its old runs are deleted", async () => {
+  // The run that sent is deleted after 90 days, whatever how many runs the check reads.
+  const meanwhile = async () => {
+    await forgetOldRuns(stores, new Date());
+  };
+  const { sent } = await play({ alert: {}, hours: 24 * 100, orders: () => 3, meanwhile });
+  expect(sent).toEqual(["day 0 09h Alert: Low"]);
+}, 120_000);
+
+/** An agent that counts the turns it starts, and is off while `off` says so. */
+function countingRunner(off: () => boolean = () => false) {
+  const started: string[] = [];
+  const inner = fakeRunner({
+    off: async () => Promise.resolve(off() ? "Chat is off." : undefined),
+  });
+  const runner: RoutineRunner = {
+    ...inner,
+    start: async (routine, options) => {
+      started.push(hourOf(Date.now()));
+      return inner.start(routine, options);
+    },
+  };
+  return { started, runner };
+}
+
+const WHY = { ...HOURLY, prompt: "Why are orders low?" };
+
+it("starts a check's work once however long the check stays true", async () => {
+  const { started, runner } = countingRunner();
+  await play({ alert: WHY, hours: 24 * 12, orders: () => 3, runner });
+  expect(started).toEqual(["day 0 01h"]);
+}, 120_000);
+
+it("starts the work a check called for once chat is back within a week", async () => {
+  const back = 24 * 2;
+  const { started, runner } = countingRunner(() => Date.now() < START + back * HOUR);
+  await play({ alert: WHY, hours: back + 3, orders: () => 3, runner });
+  expect(started).toEqual(["day 2 00h"]);
+}, 120_000);
+
+it("sends a message once when the database is away for a moment as its run is saved", async () => {
+  // No crash and no restart: one save fails, and the kernel tries the run again a second later.
+  const { work } = stores;
+  let mailed = false;
+  let failures = 0;
+  const change: typeof work.change = async (...asked) => {
+    if (mailed && failures === 0) {
+      failures += 1;
+      // The pass waits for the run it started, so the clock has to go on for its next try.
+      setTimeout(() => {
+        setSystemTime(new Date(START + HOUR + 35_000));
+      }, 20);
+      throw new Error("The connection was lost.");
+    }
+    return work.change(...asked);
+  };
+  const repoDir = await clientRepoWith("dipper.config.yaml", "timezone: America/New_York\n", false);
+  await stores.routines.create(
+    alertRoutine("low", OWNER, new Date(START).toISOString(), { name: "Low", ...HOURLY }),
+  );
+  const life: Life = { alert: HOURLY, hours: 2, orders: () => 3 };
+  fake.replies.push(...Array.from({ length: 9 }, () => replyTo(life, 1)));
+  const sent: string[] = [];
+  const server = openSchedule(
+    { repoDir, cube: fake.cube },
+    { ...stores, work: { ...work, change } },
+    {
+      report: () => undefined,
+      mail: async ({ subject }) => {
+        sent.push(subject);
+        mailed = true;
+        return Promise.resolve();
+      },
+    },
+  );
+  const now = () => new Date();
+  setSystemTime(new Date(START + HOUR + 30_000));
+  await server.onTimer("checks", { now });
+  expect(failures).toBe(1);
   expect(sent).toEqual(["Alert: Low"]);
 });

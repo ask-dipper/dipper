@@ -317,3 +317,47 @@ it("completes a one-off that ran, though its owner renamed it while it was going
   expect(await outcomes(id)).toEqual(["ran"]);
   expect(await read(id)).toMatchObject({ state: "completed", pausedReason: null });
 });
+
+it("completes a one-off renamed while it waited over a week for its owner's answer", async () => {
+  let answered = false;
+  const turn = { conversation: "chat", costUsd: 0.02, error: null } as const;
+  const { sam, create, after, read, outcomes } = await setup({
+    look: async () =>
+      Promise.resolve(
+        answered
+          ? { ...turn, outcome: "ran", summary: "Checked" }
+          : { ...turn, outcome: "waiting", summary: null, questionId: "q" },
+      ),
+  });
+  const runAt = "2026-11-18T14:00:00.000Z";
+  const id = await create({ name: "Follow up", prompt: "How were sales?", runAt });
+  await after(0.6);
+  expect(await outcomes(id)).toEqual(["waiting"]);
+  const renamed = await runCommand("routine.update", { id, name: "Sales follow-up" }, sam);
+  expect(renamed).toMatchObject({ ok: true });
+  await after(24 * 8);
+  answered = true;
+  await after(0.1);
+  await after(0.1);
+  expect(await outcomes(id)).toEqual(["ran"]);
+  expect(await read(id)).toMatchObject({ state: "completed", pausedReason: null });
+});
+
+it("runs a one-off again when its owner moved it to a later time while it was going", async () => {
+  let going = true;
+  const { look } = fakeRunner();
+  const { sam, create, after, read, started } = await setup({
+    look: async (...asked) => (going ? undefined : look(...asked)),
+  });
+  const once = { name: "Follow up", prompt: "How were sales?" };
+  const id = await create({ ...once, runAt: "2026-11-18T14:00:00.000Z" });
+  await after(0.6);
+  const moved = await runCommand("routine.update", { id, runAt: "2026-11-19T14:00:00.000Z" }, sam);
+  expect(moved).toMatchObject({ ok: true });
+  going = false;
+  await after(0.1);
+  expect((await read(id))?.state).toBe("active");
+  await after(24);
+  expect(started).toHaveLength(2);
+  expect((await read(id))?.state).toBe("completed");
+});

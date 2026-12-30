@@ -155,3 +155,27 @@ it("starts no history load while Dagster is still stopping the runs of one that 
   });
   expect(await histories.plan("orders")).toMatchObject({ blockedBy: "busy" });
 });
+
+it("can stop a history load that is failing, as its runs may still be going", async () => {
+  const { fake, histories } = await setup();
+  const failing = {
+    ...{ id: "busy", status: "FAILING", numPartitions: 1, partitionNames: [first] },
+    ...{ timestamp: 1, endTimestamp: null, hasCancelPermission: true, tags: [] },
+    runs: [{ status: "STARTED", hasTerminatePermission: true, tags: [] }],
+  };
+  const reply = (data: object) => ({ body: { data } });
+  fake.replies.push(
+    reply({ partitionBackfillOrError: { __typename: "PartitionBackfill", ...failing } }),
+    reply({ cancelPartitionBackfill: { __typename: "CancelBackfillSuccess" } }),
+    reply({
+      partitionBackfillOrError: { __typename: "PartitionBackfill", unfinishedRuns: [] },
+    }),
+    reply({
+      partitionBackfillOrError: {
+        ...{ __typename: "PartitionBackfill", ...failing },
+        status: "CANCELING",
+      },
+    }),
+  );
+  expect(await histories.cancel("busy")).toMatchObject({ status: "canceling" });
+});
