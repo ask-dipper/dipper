@@ -22,7 +22,7 @@ export const dbtDraftSummary = codeSummaryOf(
       return `${label}${kept.name} (version ${String(kept.version)}, last changed by ${kept.by})`;
     });
     return {
-      summary: `Publishes the dbt model ${name}, version ${String(version)}, in one commit with the drafts it reads: ${carried.join(", ")}.`,
+      summary: `Publishes the dbt model ${name}, version ${String(version)}, in one commit with these drafts: ${carried.join(", ")}.`,
       othersEdit: below.some(({ kept }) => kept.by !== context.person.email),
     };
   },

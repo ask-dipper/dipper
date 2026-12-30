@@ -50,6 +50,7 @@ UNSUCCESSFUL = frozenset({"error", "fail", "warn", "skipped"})
 
 # The manifest ``parse_build`` wrote, before a build compiled any SQL.
 PARSED_MANIFEST = "parsed-manifest.json"
+DBT_SCOPE = "analytics/dbt-scope"
 
 
 @dataclass(frozen=True)

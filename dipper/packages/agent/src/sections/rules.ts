@@ -272,6 +272,7 @@ const DBT: Rule = {
   lines: [
     `Changing a dbt model: the client's own dbt models, the tables cubes read, are added and changed from the chat.`,
     `- Use dbt.draft for a new model, dbt.get then dbt.edit for an existing one or an open draft. Prefer plain SQL. Keep existing safe Jinja, including nested macros, checked set values, bounded list and range loops and target conditions. Use a dbt.seed for configurable lists, empty header-only seeds included. Never ask for SQL you can read.`,
+    `- To check several independent dbt model drafts together, use dbt.edit on one open draft with include set to the other model names and versions from dbt.get. Check and preview that draft once. Show every included draft before asking to publish. If a scoped check stops, explain why before proposing a wider build.`,
     `- Build it with draft.check, kind dbt. After the run ends, read draft.check.get for how each model and test went. A developer finds the rows a test fails with warehouse.query, in the check's namespace. A failed check is fixed with a new draft and a new check.`,
     `- Show the person draft.preview: what the draft changes, what reads the model now, and any column it stops flagging as personal data. Then summarize the checked draft before you publish it.`,
     `- Review new models in short grouped bullets, updates by what changed. Use only safe values from the same checked draft version; never sample personal data, private text or identifiers and never pass off an invented value as observed.`,

@@ -4,7 +4,13 @@
 // name, and its latest check.
 import type { Context } from "../command.ts";
 import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "../loads/dbt-checks.ts";
-import { mustBeVersion, readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
+import {
+  mustBeVersion,
+  readDraft,
+  saveDraft,
+  type Drafts,
+  type Noun,
+} from "../drafts/versioned.ts";
 import { required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
@@ -61,6 +67,11 @@ export function scratchName(model: string): string {
   return `${model.slice(0, 31)}_${hash}`;
 }
 
+/** Only project edits request a project-wide build. Shared by check and publication. */
+export function dbtScope(noun: Noun): Record<string, string> {
+  return { "analytics/dbt-scope": noun === "dbt.project" ? "project" : "changes" };
+}
+
 /** The files a draft writes, as dbt_check builds them. */
 type FilesOf<D> = (context: Context, draft: D) => Promise<{ readonly files: readonly RepoFile[] }>;
 
@@ -86,7 +97,11 @@ async function checkDraft<D extends object>(
     message: `Check the draft of ${name}, version ${String(version)}`,
     tags: { [CHECK_TAGS.model]: name, [CHECK_TAGS.version]: String(version) },
   });
-  const start = { ref: commit, name: scratchName(name), tags };
+  const start = {
+    ref: commit,
+    name: scratchName(name),
+    tags: { ...tags, ...dbtScope(drafts.noun) },
+  };
   const run = await withWaiting(context, await checks.start(start, context.signal));
   return { run, commit, version };
 }

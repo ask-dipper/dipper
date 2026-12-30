@@ -63,6 +63,8 @@ def test_the_build_and_the_docs_job_never_overlap() -> None:
         for name, tags in jobs.items()
         if tags.get("analytics/run-lane") == "work"
     }
+    assert jobs["dbt_check"]["analytics/exclusive-resource"] == "dbt_project"
+    assert "analytics/exclusive-resource" not in jobs["dbt_rules"]
     assert writers
     assert set(writers.values()) == {"dbt_project"}
 

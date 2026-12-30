@@ -336,6 +336,93 @@ test("A draft doesn't publish over a file that changed on main, and only develop
   expect(await edit(viewer, macro)).toMatchObject(refusal("developer", "forbidden"));
 });
 
+test("Two independent edits use one checked commit and one publication build", async () => {
+  const { context, repoDir } = await setup();
+  const { loads } = await setUp();
+  loads.start.mockResolvedValue({ id: "build", status: "queued" });
+  const checks = passing();
+  const start = vi.fn(checks.start);
+  const developer = { ...context, loads, dbtChecks: { ...checks, start } };
+  for (const model of ["dim_channels", "dim_regions"]) {
+    const saved = await runCommand(
+      "dbt.draft",
+      {
+        model,
+        description: "One row per code.",
+        sql: "select 'west' as code",
+        key: ["code"],
+        columns: [
+          {
+            name: "code",
+            type: "varchar",
+            description: "Code.",
+            pii: false,
+            unique: true,
+            notNull: true,
+          },
+        ],
+      },
+      developer,
+    );
+    expect(saved).toMatchObject({ ok: true });
+  }
+  const include = [{ model: "dim_regions", version: 1 }];
+  const model = "dim_channels";
+  expect(await runCommand("dbt.edit", { model, version: 1, include }, developer)).toMatchObject({
+    ok: true,
+  });
+  const named = { kind: "dbt", name: model, version: 2 };
+  const latest: DbtChecks["latest"] = async (name) => {
+    const report = await checks.latest(name);
+    return report === undefined ? undefined : { ...report, version: 2 };
+  };
+  const withGroup = { ...developer, dbtChecks: { ...checks, start, latest } };
+  expect(await runCommand("draft.check", named, withGroup)).toMatchObject({ ok: true });
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(start.mock.calls[0]?.[0].tags["analytics/dbt-scope"]).toBe("changes");
+  expect(await runCommand("draft.preview", { kind: "dbt", name: model }, withGroup)).toMatchObject({
+    ok: true,
+    result: { with: include },
+  });
+  expect(await runCommand("draft.publish", named, withGroup)).toMatchObject({ ok: true });
+  expect(loads.start).toHaveBeenCalledTimes(1);
+  expect((await logOf(repoDir))[0]).toContain("dim_channels, dim_regions");
+  for (const table of ["dim_channels", "dim_regions"]) {
+    expect(
+      await readFile(join(repoDir, "transform/models/marts", `${table}.sql`), "utf8"),
+    ).toContain("select 'west'");
+  }
+});
+
+test("Checking and publishing a seed both request only affected models", async () => {
+  const { context } = await setup();
+  const { loads } = await setUp();
+  loads.start.mockResolvedValue({ id: "build", status: "queued" });
+  const checks = passing();
+  const start = vi.fn(checks.start);
+  const developer = { ...context, loads, dbtChecks: { ...checks, start } };
+  const named = { kind: "dbt.seed", name: "regions", version: 1 };
+  expect(
+    await runCommand(
+      "dbt.seed.draft",
+      {
+        seed: "regions",
+        description: "One row per region.",
+        csv: "region\nwest\n",
+        columns: [{ name: "region", type: "varchar", description: "Region.", pii: false }],
+      },
+      developer,
+    ),
+  ).toMatchObject({ ok: true });
+  expect(await runCommand("draft.check", named, developer)).toMatchObject({ ok: true });
+  expect(start.mock.calls[0]?.[0].tags["analytics/dbt-scope"]).toBe("changes");
+  expect(await runCommand("draft.publish", named, developer)).toMatchObject({ ok: true });
+  expect(loads.start.mock.calls[0]?.[0]).toMatchObject({
+    load: "dbt_build",
+    tags: { "analytics/dbt-scope": "changes" },
+  });
+});
+
 test("Only a developer can check the prepared project, pinned to the commit they saw.", async () => {
   const { repoDir, loads, context } = await setUp();
   const build = {
@@ -392,6 +479,7 @@ test("Only a developer can check the prepared project, pinned to the commit they
       "dipper/started-by": context.person.email,
       "dipper/surface": "web",
       "dipper/dbt-draft": `project/${commit}`,
+      "analytics/dbt-scope": "project",
     },
   });
   expect(loads.start).not.toHaveBeenCalled();

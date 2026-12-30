@@ -13,7 +13,7 @@ import { LoadRun } from "../loads/runner.ts";
 import { repoText, type RepoFile } from "../repo/files.ts";
 import type { Held } from "../repo/lock.ts";
 import type { DbtCheck as Check } from "../loads/dbt-checks.ts";
-import { checksOf, DBT_CHECKING } from "./draft-checks.ts";
+import { checksOf, DBT_CHECKING, dbtScope } from "./draft-checks.ts";
 import type { Previewed } from "./previewed.ts";
 import { readersOf } from "./uses.ts";
 
@@ -180,7 +180,7 @@ async function publishChecked<D extends object, F extends Writes>(
     };
   });
   // The commit stands, so the build starts whatever clearing the checks runs into.
-  const built = await startBuild(context, { [publishing.tag]: name });
+  const built = await startBuild(context, { ...dbtScope(drafts.noun), [publishing.tag]: name });
   // Each check passed and is the latest, so none is still running: its branch and scratch go.
   const checks: Cleared[] = [];
   for (const each of cleared) {
