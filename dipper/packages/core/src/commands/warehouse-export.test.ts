@@ -7,6 +7,7 @@ import type { Context } from "../command.ts";
 import { downloadWarehouse, runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { matching } from "../test/matching.ts";
+import { downloadLimits } from "../cube/download.ts";
 import { openAllRows } from "../warehouse/all-rows.ts";
 
 const SQL = 'select status, note from "lake"."raw"."refunds"';
@@ -41,7 +42,8 @@ function warehouseReturns(
   });
 }
 
-const save = async (context: Context) => runCommand("warehouse.export", { sql: SQL }, context);
+const save = async (context: Context, more: object = {}) =>
+  runCommand("warehouse.export", { sql: SQL, ...more }, context);
 
 beforeEach(async () => {
   repo = await draftsRepo(fake.cube);
@@ -82,15 +84,27 @@ it("refuses a query with more rows than a file holds, and gives none of them", a
   );
   expect(await save(li("warehouse"))).toMatchObject({
     ok: false,
-    error: { code: "invalid_input", message: matching(/more than 1,000,000 rows/) },
+    error: {
+      code: "over_limit",
+      message: matching(/more than the usual 1,000,000 rows.*pastLimit/),
+    },
   });
   expect(await readdir(cubeDrafts)).toEqual([]);
+});
+
+it("reads past the usual rows once whoever asks accepts that", async () => {
+  const page = Array.from({ length: 50_000 }, (_, i) => ({ i }));
+  warehouseReturns(page, { total: 1_000_001 });
+  const saved = await save(li("warehouse"), { pastLimit: true });
+  // It went on to the second page, which this Cube has no reply for.
+  expect(fake.queries).toHaveLength(2);
+  expect(saved).not.toMatchObject({ error: { code: "over_limit" } });
 });
 
 async function twoPages(second: string) {
   warehouseReturns([{ i: 1 }, { i: 2 }], { total: 3 });
   warehouseReturns([{ i: 3 }], { from: 3, whole: second });
-  const { pages, close } = await openAllRows(li("warehouse"), SQL, { pageSize: 2 });
+  const { pages, close } = await openAllRows(li("warehouse"), SQL, downloadLimits(false), 2);
   const rows: unknown[] = [];
   try {
     for await (const page of pages) {
@@ -120,7 +134,7 @@ it("fails when the rows run out before the first page's count", async () => {
   // Cube answers a page past the end of a shorter result with no rows, so nothing on it differs.
   warehouseReturns([{ i: 1 }, { i: 2 }], { total: 3 });
   warehouseReturns([], { total: 0 });
-  const { pages, close } = await openAllRows(li("warehouse"), SQL, { pageSize: 2 });
+  const { pages, close } = await openAllRows(li("warehouse"), SQL, downloadLimits(false), 2);
   const rows: unknown[] = [];
   let failure: unknown;
   try {

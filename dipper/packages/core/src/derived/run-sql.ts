@@ -10,7 +10,9 @@ import { callerStopped } from "../in-turn.ts";
 import { checkSqlColumns, SQL_READ_TIME_LIMIT_MS, type PagedQuery } from "../cube/all-rows.ts";
 import type { SqlPage } from "../cube/column-page.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "../cube/schema.ts";
-import { sqlTime, tooSlow, type SqlTime } from "./sql-time.ts";
+import type { CallContext } from "../calls/caller.ts";
+import { ACCEPTED, acceptedIn } from "../past-limit.ts";
+import { sqlTime, TIME_LIMIT_MS, tooSlow, type SqlTime } from "./sql-time.ts";
 import { loadTables, type LoadedTable, type SqlTable } from "./tables.ts";
 import { typedNulls } from "./typed-nulls.ts";
 
@@ -70,12 +72,38 @@ const statements = createGate({
   waitMs: 60_000,
 });
 
+/**
+ * SQL a person accepted past the usual limits, one run at a time, so it never holds more than one of
+ * the places above.
+ */
+const longer = createGate({
+  name: "long sql",
+  onMain: true,
+  slots: 1,
+  perOwner: 1,
+  waitingPerOwner: 32,
+  waiting: 64,
+  waitMs: ACCEPTED.queryMs,
+});
+
 /** Whom SQL runs for, so it takes its turn among theirs and stops when they stop waiting. */
 export interface SqlCaller {
   /** The person's email. */
   readonly owner: string;
   readonly signal: AbortSignal | undefined;
+  /** Whether the person accepted that it goes past the usual limits. */
+  readonly accepted?: boolean;
 }
+
+export const sqlCallerOf = (context: CallContext): SqlCaller => ({
+  owner: context.person.email,
+  signal: context.signal,
+  accepted: acceptedIn(context),
+});
+
+/** How long the caller's SQL may run. */
+export const sqlLimitMs = ({ accepted }: Pick<SqlCaller, "accepted">): number =>
+  accepted === true ? ACCEPTED.queryMs : TIME_LIMIT_MS;
 
 export interface SqlRun {
   /** One SELECT. It reads the tables by name and the parameters as $name. */
@@ -84,12 +112,14 @@ export interface SqlRun {
   readonly parameters?: SqlParameters;
   /** The time limit, when one request's runs share it. */
   readonly time?: SqlTime;
+  /** The most rows it returns, when not ROW_LIMIT, for a file that holds them all. */
+  readonly most?: number;
 }
 
 /**
  * Runs one SELECT over the tables. A table's columns are its member names with dots as
  * underscores, such as sales_net_revenue. A column the SQL leaves under that name goes back to
- * its member name, with its title and format. Returns at most ROW_LIMIT rows, and refuses a
+ * its member name, with its title and format. Returns at most run.most rows, and refuses a
  * result with two columns of one name or with more text than a result holds.
  */
 export async function runSqlOver(run: SqlRun, caller: SqlCaller): Promise<QueryResult> {
@@ -102,11 +132,12 @@ export async function runSqlOver(run: SqlRun, caller: SqlCaller): Promise<QueryR
         statements.run(owner, signal, statement),
       );
       return await statements.run(owner, signal, async () =>
-        select(connection, tables, run, signal),
+        select(connection, tables, { time: sqlTime(sqlLimitMs(caller)), ...run }, signal),
       );
     });
   const paged = run.tables.some(({ result }) => !Array.isArray(result.rows));
-  return paged ? reads.run(owner, signal, inDatabase) : inDatabase();
+  const inTurn = async () => (paged ? reads.run(owner, signal, inDatabase) : inDatabase());
+  return caller.accepted === true ? longer.run(owner, signal, inTurn) : inTurn();
 }
 
 /** Runs one SELECT over a query's rows, as the table `result`. */
@@ -166,7 +197,7 @@ function interruptAfter(
 async function select(
   connection: DuckDBConnection,
   tables: readonly LoadedTable[],
-  { sql, parameters = {}, time = sqlTime() }: SqlRun,
+  { sql, parameters = {}, time, most }: SqlRun & { readonly time: SqlTime },
   signal: AbortSignal | undefined,
 ): Promise<QueryResult> {
   const { StatementType } = await import("@duckdb/node-api");
@@ -184,7 +215,7 @@ async function select(
         );
       }
       bindParameters(statement, parameters);
-      return await readResult(await statement.stream(), tables, sql);
+      return await readResult(await statement.stream(), tables, sql, most);
     } catch (error) {
       throw signal?.aborted === true ? callerStopped(signal.reason) : failure(error, time.limitMs);
     } finally {

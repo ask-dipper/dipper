@@ -3,14 +3,16 @@
 import type { Readable } from "node:stream";
 import { Value } from "typebox/value";
 import type { Envelope } from "../calls/command.ts";
+import { duration } from "../duration.ts";
 import { CommandError } from "../errors.ts";
 import { hearingWaits } from "../gate.ts";
 import { startClock } from "./clock.ts";
-import { CONTAINER, LIMITS, type Limits } from "./limits.ts";
+import { CONTAINER, LIMITS, LONGER, type Limits } from "./limits.ts";
 import { linesOf } from "./lines.ts";
 import { RunLine, type RunDone } from "./protocol.ts";
 import type { Sandbox, SandboxProcess } from "./sandbox.ts";
 import { parsedJson } from "../json.ts";
+import { overLimit } from "../past-limit.ts";
 
 /** What one run is asked to do. */
 export interface Talk {
@@ -38,6 +40,8 @@ export interface Finished {
 }
 
 const stopped = (why: string) => new CommandError("invalid_input", `The run stopped: ${why}`);
+/** Stopped at a limit that a run may have more of (LONGER in limits.ts). */
+const atLimit = (why: string) => overLimit(`The run stopped: ${why}`);
 
 /** The last characters the container wrote on stderr, which say why it couldn't start. */
 function tailOf(stream: Readable): () => string {
@@ -48,12 +52,17 @@ function tailOf(stream: Readable): () => string {
   return () => tail.trim();
 }
 
+/** A function's own run already has the most that memory allows, so accepting more can't help it. */
+function tooMuchRead({ bytesIn }: Limits): CommandError {
+  const over = bytesIn < LONGER.bytesIn ? atLimit : stopped;
+  return over(`it read more than ${String(bytesIn / (1024 * 1024))} MB of results.`);
+}
+
 /** The run's deadline and the caller's signal, as one signal that stops the process. */
 function stopper(child: SandboxProcess, limits: Limits, caller: AbortSignal | undefined) {
   const stop = new AbortController();
-  const seconds = String(limits.ms / 1000);
   const clock = startClock(limits, () => {
-    stop.abort(stopped(`it took longer than ${seconds} seconds.`));
+    stop.abort(atLimit(`it took longer than ${duration(limits.ms)}.`));
   });
   const onCaller = () => {
     stop.abort(new CommandError("upstream", "The run was stopped before it finished."));
@@ -103,7 +112,7 @@ export async function converse(sandbox: Sandbox, talk: Talk): Promise<Finished> 
         return { done: message.done, calls, ms: Math.round(performance.now() - started) };
       }
       if (calls.length >= limits.calls) {
-        throw stopped(`it called more than ${String(limits.calls)} commands.`);
+        throw atLimit(`it called more than ${String(limits.calls)} commands.`);
       }
       const asked = { signal: stop.signal, show: message.show === true };
       const envelope = await hearingWaits(stop.onWait, async () =>
@@ -114,7 +123,7 @@ export async function converse(sandbox: Sandbox, talk: Talk): Promise<Finished> 
       const reply = `${JSON.stringify({ envelope })}\n`;
       bytesIn += Buffer.byteLength(reply);
       if (bytesIn > limits.bytesIn) {
-        throw stopped(`it read more than ${String(limits.bytesIn / (1024 * 1024))} MB of results.`);
+        throw tooMuchRead(limits);
       }
       child.stdin.write(reply);
     }

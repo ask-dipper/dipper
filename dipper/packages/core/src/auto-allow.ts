@@ -11,6 +11,7 @@
 import { asksFirst } from "./asks.ts";
 import type { Command } from "./command.ts";
 import { fieldsOf } from "./json.ts";
+import { pastLimitMs } from "./past-limit.ts";
 
 type Fields = ReturnType<typeof fieldsOf>;
 
@@ -264,6 +265,10 @@ export function mayAutoAllow(
   { name, effects }: Pick<Command, "name" | "effects">,
   input: unknown,
 ): boolean {
+  // A longer run changes nothing by it, and Stop ends it.
+  if (pastLimitMs(name, input) !== undefined) {
+    return true;
+  }
   const policy = Object.hasOwn(AUTO_ALLOW_POLICY, name) ? AUTO_ALLOW_POLICY[name] : undefined;
   if (effects === "external" || policy === undefined) {
     return false;

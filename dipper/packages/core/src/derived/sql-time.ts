@@ -1,6 +1,8 @@
 // How long SQL over rows may run (concept/datasets.md#derived-datasets). Only a running statement
 // uses the time up, so SQL that waited its turn isn't refused as slow.
-import { CommandError } from "../errors.ts";
+import { duration } from "../duration.ts";
+import type { CommandError } from "../errors.ts";
+import { overLimit } from "../past-limit.ts";
 
 export const TIME_LIMIT_MS = 30_000;
 
@@ -15,12 +17,7 @@ export interface SqlTime {
 
 /** The error for SQL that ran past the limit, whether it was stopped or never got a turn. */
 export function tooSlow(limitMs: number, options?: ErrorOptions): CommandError {
-  const seconds = String(limitMs / 1000);
-  return new CommandError(
-    "invalid_input",
-    `The SQL took longer than ${seconds} seconds. Simplify it.`,
-    options,
-  );
+  return overLimit(`The SQL took longer than ${duration(limitMs)}. Simplify it.`, options);
 }
 
 /** One limit, for one statement or for several that share it. */

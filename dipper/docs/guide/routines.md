@@ -80,7 +80,7 @@ routine that just does that. It uses no AI. Dipper shows you exactly what it wil
 when, and your yes lets it do that every time. Changing what it does asks you again.
 
 A saved function runs the same way for a routine as it does in chat, and can take up to
-10 minutes. When several slow ones are due together, some wait for their turn. Quick ones and
+10 minutes, or an hour if you allow it when Dipper asks. When several slow ones are due together, some wait for their turn. Quick ones and
 chat aren’t held up.
 
 Tools of [outside services](mcp-servers.md) follow their own settings: one set to

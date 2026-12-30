@@ -6,12 +6,13 @@ import { runCommand } from "../registry.ts";
 import { returnedFixture } from "../functions/fixtures.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { matching } from "../test/matching.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import type { Envelope } from "../calls/command.ts";
 import { callLine, doneLine, fakeSandbox } from "./fake.ts";
 import { LIMITS, type Limits } from "./limits.ts";
 import type { Sandbox } from "./sandbox.ts";
-import { calculationTurn, containerSlots, scriptTurn } from "./turns.ts";
+import { calculationTurn, containerSlots, inLongPlace, longRoom, scriptTurn } from "./turns.ts";
 
 const Reply = Type.Object({ envelope: Type.Unknown() });
 const GB = 1024 ** 3;
@@ -188,4 +189,24 @@ it("lets every code run finish a calculation it calls while code runs hold every
     expect(envelope).toMatchObject({ ok: true });
   }
   expect(replies).toHaveLength(4);
+});
+
+describe("a script the person accepted may take long", () => {
+  it("waits for a long place, and says so when none comes free", async () => {
+    const leave: (() => void)[] = [];
+    for (let place = longRoom.take(); place !== undefined; place = longRoom.take()) {
+      leave.push(place);
+    }
+    const work = async () => Promise.resolve("ran");
+    expect(await rejectionOf(inLongPlace(undefined, work, 20))).toMatchObject({
+      code: "upstream",
+      message: matching(/as many long jobs as it can/),
+    });
+    const waiting = inLongPlace(undefined, work, 5000);
+    leave.forEach((done) => {
+      done();
+    });
+    expect(await waiting).toBe("ran");
+    expect(await rejectionOf(inLongPlace(AbortSignal.abort(), work))).toBeInstanceOf(Error);
+  });
 });

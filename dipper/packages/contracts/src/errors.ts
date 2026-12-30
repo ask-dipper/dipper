@@ -19,6 +19,8 @@ export type ErrorCode =
   | "archived"
   /** Someone changed the thing since the caller read it, or two changes collide. Read it again. */
   | "conflict"
+  /** It stopped at a usual limit. The same call with pastLimit goes on, once the person accepts it. */
+  | "over_limit"
   /** A change in another tool may or may not have happened. Someone has to look before trying again. */
   | "unsure"
   /** A run stopped after it changed another tool. A new one would start over, so look there first. */

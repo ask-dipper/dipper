@@ -24,7 +24,7 @@ it("reads Cube's total with the first page, then the rest of the rows a page at 
     timezone: "America/New_York",
     modelGroups: async () => Promise.resolve(["everyone"]),
   };
-  const opened = await startDownload(100, 3)(cube, request);
+  const opened = await startDownload({ maxRows: 100, ms: 60_000 }, 3)(cube, request);
   expect(opened.first).toMatchObject({ total: 7 });
   expect(opened.first.rows).toHaveLength(3);
   const days = opened.first.rows.map((row) => row["orders.ordered_at.day"]);
@@ -32,7 +32,9 @@ it("reads Cube's total with the first page, then the rest of the rows a page at 
     days.push(...page.rows.map((row) => row["orders.ordered_at.day"]));
   }
   expect(days).toEqual([1, 2, 3, 4, 5, 6, 7].map((day) => `2025-03-0${String(day)}T00:00:00.000`));
-  expect(await rejectionOf(startDownload(6, 3)(cube, request))).toMatchObject({
-    code: "invalid_input",
+  expect(
+    await rejectionOf(startDownload({ maxRows: 6, ms: 60_000 }, 3)(cube, request)),
+  ).toMatchObject({
+    code: "over_limit",
   });
 });

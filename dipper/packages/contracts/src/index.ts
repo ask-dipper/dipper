@@ -283,6 +283,7 @@ export {
   Cell,
   ColumnType,
   CubeQuery,
+  DOWNLOAD_ACCEPTED_MS,
   DOWNLOAD_TIME_LIMIT_MS,
   Filter,
   GRANULARITIES,

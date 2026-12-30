@@ -12,9 +12,10 @@ import { CommandError } from "../errors.ts";
 import { parsedJson } from "../json.ts";
 import { rememberedResults } from "../remembered.ts";
 import { converse, type Finished, type Talk } from "../sandbox/converse.ts";
-import { LIMITS, type Limits } from "../sandbox/limits.ts";
+import { LIMITS, LONGER, type Limits } from "../sandbox/limits.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
-import { inCalculationTurn } from "../sandbox/turns.ts";
+import { inCalculationTurn, inLongPlace } from "../sandbox/turns.ts";
+import { ACCEPTED, acceptedIn } from "../past-limit.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { sharedWork } from "../shared-work.ts";
 import type { FunctionResult } from "./schema.ts";
@@ -25,13 +26,28 @@ export const CODE = "from dipper_data_core.sandbox.function_run import main\nmai
 
 /** Room for several tables of 10,000 rows. */
 const BYTES_OUT = 32 * 1024 * 1024;
-export const READING: Limits = { ...LIMITS, bytesOut: BYTES_OUT };
+const READING: Limits = { ...LIMITS, bytesOut: BYTES_OUT };
 /** For a function's own run, which nobody waits for. 100 MB of ordinary JSON takes under 1 GB in Python. */
-export const APART: Limits = {
+const APART: Limits = {
   ...{ ...READING, ms: 10 * 60_000 },
   ...{ calls: 1000, bytesIn: 100 * 1024 * 1024 },
 };
 export const PURE: Limits = { ...READING, waitMs: 0, calls: 0, bytesIn: 0 };
+
+/**
+ * Whether the function takes a long place from the start: the person accepted it, and nothing that
+ * runs it holds a place already, as its own run and a script do.
+ */
+export const takesLongPlace = (context: Context): boolean =>
+  acceptedIn(context) && context.functionRun === undefined && context.surface.name !== "sandbox";
+
+/** The limits of one that reads as it goes: its own run's, or those of whoever waits for it. */
+export function readingLimits(context: Context): Limits {
+  if (context.functionRun !== undefined) {
+    return acceptedIn(context) ? { ...APART, ms: ACCEPTED.functionMs, calls: 10_000 } : APART;
+  }
+  return takesLongPlace(context) ? { ...LONGER, bytesOut: BYTES_OUT } : READING;
+}
 
 /** What the sandbox answers (dipper_data_core.sandbox.function_run.Returned). */
 const Returned = Type.Object({
@@ -105,8 +121,9 @@ export async function calculated(
   const sandbox = sandboxOf(context);
   const { email } = context.person;
   const { functionRun } = context;
+  const { ms } = readingLimits(context);
   const day = context.now().toISOString().slice(0, 10);
-  const source = JSON.stringify([day, functionRun !== undefined, bundle.sources, given]);
+  const source = JSON.stringify([day, ms, bundle.sources, given]);
   const key = createHash("sha256").update(source).digest("hex");
   const kept = results.get(sandbox) ?? keptFor();
   results.set(sandbox, kept);
@@ -117,15 +134,20 @@ export async function calculated(
       given,
       call: denied,
       signal,
-      limits: functionRun === undefined ? PURE : { ...PURE, ms: APART.ms },
+      limits: { ...PURE, ms },
     });
     return { returned: returnedBy(given.name, finished), ms: finished.ms };
   };
+  // A run of its own already has its place (sandbox/turns.ts).
+  const turn: typeof inCalculationTurn = async (owner, stop, run) => {
+    if (functionRun !== undefined) {
+      return run();
+    }
+    return takesLongPlace(context) ? inLongPlace(stop, run) : inCalculationTurn(owner, stop, run);
+  };
   return kept.shared(JSON.stringify([email, key]), signalOf(context), async (signal) =>
     kept.remembered(key, signal, {
-      // A run of its own already has its place (sandbox/turns.ts).
-      turn: async (run) =>
-        functionRun === undefined ? inCalculationTurn(email, signal, run) : run(),
+      turn: async (run) => turn(email, signal, run),
       compute,
     }),
   );

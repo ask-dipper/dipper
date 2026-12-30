@@ -18,7 +18,9 @@ import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import type { Finished, Talk } from "../sandbox/converse.ts";
 import { CodeResult, type RunAsk, type ShownQuery } from "../sandbox/protocol.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
-import { scriptTurn } from "../sandbox/turns.ts";
+import { LIMITS, LONGER } from "../sandbox/limits.ts";
+import { longTurn, scriptTurn } from "../sandbox/turns.ts";
+import { acceptedIn, pastLimit, pastLimitMs, withPastLimit } from "../past-limit.ts";
 import { strict } from "../strict.ts";
 import { offers } from "../surface.ts";
 import { Value } from "typebox/value";
@@ -47,6 +49,9 @@ async function kept(
     return Promise.resolve({ ok: true as const, result: { asked: true, note: ASKED } });
   });
 }
+
+const ASKS_FOR_ITSELF =
+  "A script can't go past a usual limit by itself. Run the whole script with pastLimit: true, once the person accepts it.";
 
 /** The most queries one run may show, and the most rows of each: the AI model reads them all. */
 const SHOWN_QUERIES = 20;
@@ -118,7 +123,7 @@ function caller(
     throw new CommandError("forbidden", "A script can't start another code run.");
   }
   const surface = { name: "sandbox", within, ...(readOnly ? { readOnly } : {}) } as const;
-  return async (name, input, { signal, show }) => {
+  const call: Talk["call"] = async (name, input, { signal, show }) => {
     const as = { ...context, surface, signal };
     const command = find(name);
     if (within.name === "chat" && command !== undefined && offers(surface, command)) {
@@ -133,6 +138,10 @@ function caller(
     }
     return show && name === "query.run" ? keepShown(envelope, shown) : envelope;
   };
+  return async (name, input, asked) =>
+    !acceptedIn(context) && pastLimitMs(name, input) !== undefined
+      ? failure("forbidden", ASKS_FOR_ITSELF)
+      : call(name, input, asked);
 }
 
 /** The most of a failed run's prints that the error repeats. */
@@ -173,7 +182,12 @@ function resultOf({ done, calls, ms }: Finished, { asks, shown }: Kept): CodeRes
 }
 
 const CodeInput = Type.Object(
-  { code: Type.String({ minLength: 1, maxLength: 100_000, description: "Python source." }) },
+  {
+    code: Type.String({ minLength: 1, maxLength: 100_000, description: "Python source." }),
+    pastLimit: pastLimit(
+      "60 seconds, 100 calls and 10 MB of results, and 2 minutes for a query it runs or 30 seconds for its sql. The script may then take up to 10 minutes, 1,000 calls and 100 MB",
+    ),
+  },
   strict,
 );
 
@@ -192,8 +206,10 @@ async function runScript(
   const keep: Kept = { asks: [], shown: [] };
   const sandbox = sandboxOf(context);
   const { sources } = await functionsUsedBy(context, code);
-  const finished = await scriptTurn(sandbox, context.person.email, {
+  const accepted = acceptedIn(context);
+  const finished = await (accepted ? longTurn : scriptTurn)(sandbox, context.person.email, {
     code,
+    limits: accepted ? LONGER : LIMITS,
     functions: sources,
     signal: context.signal,
     call: caller(commands, context, readOnly, keep),
@@ -216,12 +232,10 @@ export function codeCommands(commands: Commands): Command[] {
       unasked: true,
       role: "viewer",
       agentsOnly: true,
-      run: async ({ code }, context) => {
-        const result = await runScript(
-          commands,
-          code,
-          context,
-          context.origin?.fromMessage === true,
+      run: async ({ code, pastLimit: accepted }, context) => {
+        const readOnly = context.origin?.fromMessage === true;
+        const result = await withPastLimit(context, accepted, async (as) =>
+          runScript(commands, code, as, readOnly),
         );
         if (result.asks !== undefined) {
           context.onCodeAsks?.(result.asks);
@@ -240,8 +254,10 @@ export function codeCommands(commands: Commands): Command[] {
       // The chat has code.run, which reads too.
       agent: false,
       agentsOnly: true,
-      run: async ({ code }, context) => ({
-        result: await runScript(commands, code, context, true),
+      run: async ({ code, pastLimit: accepted }, context) => ({
+        result: await withPastLimit(context, accepted, async (as) =>
+          runScript(commands, code, as, true),
+        ),
       }),
     }),
   ];

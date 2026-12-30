@@ -5,6 +5,7 @@ import Type, { type Static } from "typebox";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
 import { draftBody } from "../drafts/schemas.ts";
 import { OneRun } from "../loads/run-reader.ts";
+import { pastLimit } from "../past-limit.ts";
 import { strict } from "../strict.ts";
 
 const PART = "[a-z][a-z0-9_]{0,63}";
@@ -65,6 +66,9 @@ export const FunctionRunInput = Type.Object(
         description:
           "The code an earlier run of a draft gave. Runs only while the function and all it uses are still exactly that. A routine that runs a draft needs it.",
       }),
+    ),
+    pastLimit: pastLimit(
+      "10 minutes, 30 seconds of them to read its tables, and it may then take up to an hour",
     ),
   },
   strict,

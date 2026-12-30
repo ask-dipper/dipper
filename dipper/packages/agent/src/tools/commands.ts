@@ -7,7 +7,7 @@ import {
   commandDefinition,
   draft2020,
   failure,
-  QueryInput,
+  QueryRunInput,
   workUuid,
 } from "@dipper/core";
 import { Value } from "typebox/value";
@@ -82,7 +82,7 @@ function sharedQueryFailure(result: ToolExecutionResult): boolean {
 function periodReads() {
   const pending = new Map<string, Promise<ToolExecutionResult>>();
   return async (conversation: string, input: unknown, run: () => Promise<ToolExecutionResult>) => {
-    if (!Value.Check(QueryInput, input) || input.timeDimensions?.length !== 1) {
+    if (!Value.Check(QueryRunInput, input) || input.timeDimensions?.length !== 1) {
       return run();
     }
     const [time] = input.timeDimensions;

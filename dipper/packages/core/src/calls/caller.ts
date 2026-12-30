@@ -68,4 +68,9 @@ export interface CallContext {
    * then stop asking Cube. Unset where the caller always waits, as in the CLI.
    */
   readonly signal?: AbortSignal;
+  /**
+   * Set once the person accepted that this call goes past the usual limits (past-limit.ts). All that
+   * it runs goes past them too.
+   */
+  readonly pastLimit?: true | undefined;
 }

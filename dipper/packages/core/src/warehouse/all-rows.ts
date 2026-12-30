@@ -6,7 +6,13 @@
 // A page past the end of a result that shrank has no rows to carry one, so the rows are counted too.
 import type { Context } from "../command.ts";
 import type { Loaded } from "../cube/client.ts";
-import { PAGE_SIZE, startDownload, type OpenedQuery } from "../cube/download.ts";
+import {
+  DOWNLOAD_ROWS,
+  PAGE_SIZE,
+  startDownload,
+  type DownloadLimits,
+  type OpenedQuery,
+} from "../cube/download.ts";
 import { modelGroups } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
 import { openStandaloneCube } from "../model/cube-draft.ts";
@@ -24,8 +30,10 @@ const DIMENSIONS = [
   { name: "dipper_whole", sql: "dipper_whole", type: "string" },
 ];
 
-/** The most rows a file holds, as for a dataset's download. */
-export const MOST_SAVED = 1_000_000;
+/** The most rows a file usually holds, as for a dataset's download. */
+export const MOST_SAVED = DOWNLOAD_ROWS;
+/** The most once whoever saves it accepted more. Each page runs the whole query again. */
+export const MOST_ACCEPTED = 10_000_000;
 
 export interface AllRows {
   /** Each page's rows. Throws a CommandError for a failure after the first. */
@@ -74,9 +82,10 @@ function rowsOf(page: Loaded, whole: unknown): Record<string, unknown>[] {
 export async function openAllRows(
   context: Context,
   sql: string,
-  { most = MOST_SAVED, pageSize = PAGE_SIZE } = {},
+  limits: DownloadLimits,
+  pageSize = PAGE_SIZE,
 ): Promise<AllRows> {
-  const checked = fingerprinted(context, await checkedSql(context, sql, most));
+  const checked = fingerprinted(context, await checkedSql(context, sql, limits.maxRows));
   const { cube, close } = await openStandaloneCube(context, probeCube(CUBE, checked, DIMENSIONS));
   try {
     const groups = await modelGroups(context.repoDir);
@@ -87,7 +96,7 @@ export async function openAllRows(
       signal: context.signal,
       modelGroups: async () => Promise.resolve(groups),
     };
-    const opened = await inWarehouse(async () => startDownload(most, pageSize)(cube, request));
+    const opened = await inWarehouse(async () => startDownload(limits, pageSize)(cube, request));
     return { pages: pagesOf(opened), close };
   } catch (error) {
     await close();

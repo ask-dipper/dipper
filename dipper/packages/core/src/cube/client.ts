@@ -16,6 +16,7 @@ import { queryReader } from "./column-page.ts";
 import type { DecodedPage, DirectPage, FirstPageReader } from "./native-reader.ts";
 import { withFixedOrder, withoutHiddenOrder } from "./fixed-order.ts";
 import { deepFreeze } from "../deep-freeze.ts";
+import { duration } from "../duration.ts";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
 import type { JoinReach } from "./view-reach.ts";
@@ -70,6 +71,8 @@ export interface LoadRequest {
   readonly timezone: string;
   /** Fires when the caller stops waiting. Dipper then stops asking Cube. */
   readonly signal?: AbortSignal | undefined;
+  /** How long Cube may take, when not the usual 2 minutes. */
+  readonly timeoutMs?: number;
   /** The published model reach used to explain a join-path failure, loaded only if needed. */
   readonly readJoinReach?: () => Promise<JoinReach>;
   /**
@@ -247,6 +250,7 @@ export async function load<T = never>(
       ...cachePolicy(cube),
     },
     signal,
+    timeoutMs: request.timeoutMs,
     inlineLocation: filteredLocation(request.query),
   };
   try {
@@ -271,8 +275,8 @@ export async function load<T = never>(
  * the query keeps its turn: in line for another, its finished answer would wait there too.
  */
 async function answerTo(cube: CubeConnection, asked: CallRequest): Promise<Reply> {
-  // Cube has 2 minutes from when it is first asked. A query that waited its turn isn't slow.
-  const deadline = Date.now() + TIMEOUT_MS;
+  // Cube has its time from when it is first asked. A query that waited its turn isn't slow.
+  const deadline = Date.now() + (asked.timeoutMs ?? TIMEOUT_MS);
   for (;;) {
     const reply = await exchange(cube, asked, deadline);
     if (!reply.saysToAskAgain()) {
@@ -647,6 +651,8 @@ interface CallRequest {
   /** Sent as JSON in a POST. Without a body, the request is a GET. */
   readonly body?: object;
   readonly signal?: AbortSignal | undefined;
+  /** When not TIMEOUT_MS. */
+  readonly timeoutMs?: number | undefined;
 }
 
 async function call(cube: CubeConnection, request: CallRequest): Promise<unknown> {
@@ -669,7 +675,7 @@ async function exchange(
       return send(cube, request, deadline);
     });
   } catch (error) {
-    throw noReply(cubeUpstream(cube), error, request.signal);
+    throw noReply(cubeUpstream(cube, request), error, request.signal);
   }
   const bytes = await response.arrayBuffer().catch((error: unknown): never => {
     throw invalidJson(response.status, error);
@@ -694,10 +700,12 @@ async function send(
 }
 
 /** How Cube's failures to answer read. */
-function cubeUpstream(cube: CubeConnection): Upstream {
+function cubeUpstream(cube: CubeConnection, { path, timeoutMs }: CallRequest): Upstream {
   return {
     name: "Cube",
-    timedOut: said("cubeTimedOut"),
+    timedOut: said("cubeTimedOut", { time: duration(timeoutMs ?? TIMEOUT_MS) }),
+    // Only a query's own answer can be given longer.
+    ...(path === "/load" ? { timedOutCode: "over_limit" } : {}),
     unreachable: said("cubeUnreachable", { url: cube.apiUrl }),
   };
 }

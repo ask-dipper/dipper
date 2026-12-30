@@ -84,6 +84,10 @@ A saved function can take up to 10 minutes. When one isn’t done in about 20 se
 it’s still running, and you can carry on with something else in the same chat. The result appears
 there when it’s ready, and Dipper picks up where it left off.
 
+When a function, script or query needs longer than usual, Dipper asks before it goes on. Pick
+**Allow once** or **Allow for this conversation**. A function can then take up to an hour, and a
+script or query up to 10 minutes. Others’ long jobs may have to wait meanwhile.
+
 To end one early, ask Dipper to stop it. **Stop** in the chat ends what Dipper is doing at that
 moment, not a function that already runs by itself.
 

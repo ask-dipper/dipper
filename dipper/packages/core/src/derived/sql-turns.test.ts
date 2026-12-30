@@ -46,6 +46,23 @@ describe("sqlTurns", () => {
     ]);
   });
 
+  it("gives a request the person accepted 10 minutes in place of 30 seconds", async () => {
+    const lefts: (number | undefined)[] = [];
+    for (const accepted of [false, true]) {
+      const runSql = sqlTurns(
+        { ...CALLER, accepted },
+        {
+          runner: async ({ time }) => {
+            await time?.spend(async (left) => Promise.resolve(lefts.push(left)));
+            return EMPTY;
+          },
+        },
+      );
+      await runSql(RUN);
+    }
+    expect(lefts).toEqual([30_000, 600_000]);
+  });
+
   it("counts the time a statement runs, and none it waits", async () => {
     const { runSql, seen } = turnsOf({ waitMs: 40_000, statementMs: 10_000 });
     await Promise.all([runSql(RUN), runSql(RUN), runSql(RUN)]);
@@ -60,7 +77,7 @@ describe("sqlTurns", () => {
     const { runSql, seen } = turnsOf({ waitMs: 0, statementMs: 30_000 });
     await runSql(RUN);
     expect(await rejectionOf(runSql(RUN))).toMatchObject({
-      code: "invalid_input",
+      code: "over_limit",
       message: "The SQL took longer than 30 seconds. Simplify it.",
     });
     expect(seen).toHaveLength(1);

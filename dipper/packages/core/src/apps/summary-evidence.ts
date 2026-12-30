@@ -60,7 +60,7 @@ async function trend(card: DataComponent, reads: Reads) {
   const result = await reads.run(source).catch((error: unknown) => {
     if (
       error instanceof CommandError &&
-      error.code === "upstream" &&
+      (error.code === "upstream" || error.code === "over_limit") &&
       reads.signal?.aborted !== true
     ) {
       return null;

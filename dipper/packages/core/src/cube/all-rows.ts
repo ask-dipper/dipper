@@ -2,6 +2,7 @@
 // data gives a wrong answer, so it reads past the 10,000 rows a page or an AI model receives, a
 // page at a time in a fixed order, up to 1,000,000.
 import { Value } from "typebox/value";
+import { duration } from "../duration.ts";
 import { CommandError } from "../errors.ts";
 import { load, loadQuery, type CubeConnection, type LoadRequest } from "./client.ts";
 import { appendTo, columnReader, firstColumnReader, type SqlPage } from "./column-page.ts";
@@ -132,14 +133,15 @@ async function* everyPage(
   budget?: RowBudget,
   columns?: QueryResult["columns"],
 ): AsyncGenerator<SqlPage> {
-  const timeUp = AbortSignal.timeout(SQL_READ_TIME_LIMIT_MS);
+  const limitMs = Math.max(SQL_READ_TIME_LIMIT_MS, request.timeoutMs ?? 0);
+  const timeUp = AbortSignal.timeout(limitMs);
   const signal = AbortSignal.any([timeUp, ...(request.signal ? [request.signal] : [])]);
   try {
     yield* pagesUntil(cube, { ...request, signal }, budget, columns);
   } catch (error) {
     if (timeUp.aborted) {
-      const seconds = String(SQL_READ_TIME_LIMIT_MS / 1000);
-      throw new CommandError("upstream", said("sqlRowsTooSlow", { seconds }), { cause: error });
+      const time = duration(limitMs);
+      throw new CommandError("over_limit", said("sqlRowsTooSlow", { time }), { cause: error });
     }
     throw error;
   }

@@ -21,6 +21,35 @@ it("lists only commands that exist and ask first, and web.read", () => {
   expect(listed.filter((name) => !asking.has(name))).toEqual(["web.read"]);
 });
 
+describe("a longer run", () => {
+  const longer = { pastLimit: true };
+  const NAMED = { name: "workspace.forecast", ...longer };
+
+  it("can be allowed for one function or dataset, or for all a routine's queries or scripts", () => {
+    expect(grantTargetOf("function.run", NAMED)).toEqual({
+      target: "limit:workspace.forecast",
+      label: "Run workspace.forecast for up to 1 hour",
+    });
+    expect(grantTargetOf("dataset.run", { app: "sales", dataset: "orders", ...longer })).toEqual({
+      target: "limit:sales:orders",
+      label: "Run sales orders for up to 10 minutes",
+    });
+    expect(grantTargetOf("query.run", { measures: ["orders.count"], ...longer })?.target).toBe(
+      "limit:*",
+    );
+    // Within the usual limits, a read needs no permission.
+    expect(grantTargetOf("function.run", { name: "workspace.forecast" })).toBeUndefined();
+  });
+
+  it("holds for what it names alone", () => {
+    const grant = { command: "function.run", target: "limit:workspace.forecast" };
+    expect(isGrantable(grant)).toBe(true);
+    expect(grantMatches(grant, "function.run", NAMED)).toBe(true);
+    expect(grantMatches(grant, "function.run", { ...NAMED, name: "workspace.other" })).toBe(false);
+    expect(grantMatches(grant, "code.run", { code: "pass", ...longer })).toBe(false);
+  });
+});
+
 describe("grantTargetOf", () => {
   it.each([
     [

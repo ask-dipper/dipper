@@ -1,6 +1,8 @@
 // A code run's limits (concept/sandbox.md#security): starting values, to tune. A run over one
 // stops and says which.
 
+import { ACCEPTED } from "../past-limit.ts";
+
 export interface Limits {
   /**
    * How long a run may take, from starting its container to its last line, less the time commands
@@ -24,6 +26,12 @@ export const LIMITS: Limits = {
   calls: 100,
   bytesIn: 10 * 1024 * 1024,
   bytesOut: 1024 * 1024,
+};
+
+/** For a script the person accepted past those (past-limit.ts), as a saved function's own run has. */
+export const LONGER: Limits = {
+  ...{ ...LIMITS, ms: ACCEPTED.scriptMs },
+  ...{ calls: 1000, bytesIn: 100 * 1024 * 1024 },
 };
 
 /** What each run's container gets. */

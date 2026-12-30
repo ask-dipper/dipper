@@ -10,6 +10,8 @@ interface SamplePageProps {
   readonly app?: App;
   /** The state of each dataset the story's components read, by name. */
   readonly datasets?: Readonly<Record<string, Load<DatasetResult>>>;
+  /** The commands the page runs. Left out, the sample's. */
+  readonly api?: Page["api"];
   readonly children: ReactNode;
 }
 
@@ -17,12 +19,13 @@ interface SamplePageProps {
 export function SamplePage({
   app = WEEKLY_SALES,
   datasets = {},
+  api = sampleApi(),
   children,
 }: SamplePageProps): ReactNode {
   const page: Page = {
     app,
     inputs: {},
-    api: sampleApi(),
+    api,
     slotMap: {},
     datasets: new Map(Object.entries(datasets)),
     weekStart: "monday",

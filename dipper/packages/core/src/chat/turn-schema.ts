@@ -83,11 +83,17 @@ export const Question = Type.Object({
 });
 export type Question = Static<typeof Question>;
 
-const Kind = Type.Union([Type.Literal("ask"), Type.Literal("host"), Type.Literal("write")]);
+const Kind = Type.Union([
+  Type.Literal("ask"),
+  Type.Literal("host"),
+  Type.Literal("limit"),
+  Type.Literal("write"),
+]);
 
 /**
  * A set of questions the agent waits on, answered together by its ID. Its kind says who asks: the
- * agent's own `ask`, or Dipper before reading from a new web host or running a write.
+ * agent's own `ask`, or Dipper before reading from a new web host, going past a usual limit, or
+ * running a write.
  */
 export const OpenQuestions = Type.Object({
   id: Type.String(),

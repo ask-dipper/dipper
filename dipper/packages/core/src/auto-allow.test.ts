@@ -132,6 +132,7 @@ const ops = (...names: string[]) => ({ ops: names.map((op) => ({ op })) });
 describe("mayAutoAllow", () => {
   it.each([
     ["cube.remove", { cube: "coverage" }],
+    ["query.run", { measures: ["orders.count"], pastLimit: true }],
     ...[
       "dbt",
       "dbt.seed",

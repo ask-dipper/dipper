@@ -66,7 +66,13 @@ beforeAll(async () => {
 });
 
 /** Runs a script that makes these calls, and returns each reply and the run's envelope. */
-async function script(command: string, surface: Surface, steps: readonly Step[], error?: string) {
+async function script(
+  command: string,
+  surface: Surface,
+  steps: readonly Step[],
+  error?: string,
+  more: object = {},
+) {
   const replies: unknown[] = [];
   const asks: RunAsk[] = [];
   const worked: ScriptCall[] = [];
@@ -91,7 +97,12 @@ async function script(command: string, surface: Surface, steps: readonly Step[],
       return Promise.resolve();
     },
   };
-  return { envelope: await runCommand(command, { code: "pass" }, context), replies, asks, worked };
+  return {
+    envelope: await runCommand(command, { code: "pass", ...more }, context),
+    replies,
+    asks,
+    worked,
+  };
 }
 
 function refused(code: string, words: string) {
@@ -315,6 +326,31 @@ describe("a script's query", () => {
     const { replies } = await script("code.read", MCP_READS, [QUERY]);
     expect(replies[0]).toHaveProperty("envelope.result.rows.length", 200_000);
     expect(replies[0]).toHaveProperty("envelope.result.truncated", true);
+  });
+});
+
+describe("a script past its usual limits", () => {
+  const reads = (count: number): Step[] =>
+    Array.from({ length: count }, () => ({ command: "whoami" }));
+
+  it("says how to go on, and goes on once the person accepts it", async () => {
+    const stopped = await script("code.run", CHAT, reads(101));
+    expect(stopped).toMatchObject(refused("over_limit", "Dipper asks the person first."));
+    const outside = await script("code.read", CLI, reads(101));
+    expect(outside).toMatchObject(refused("over_limit", "give pastLimit: true"));
+    const accepted = await script("code.run", CHAT, reads(101), undefined, { pastLimit: true });
+    expect(accepted.envelope).toMatchObject({ ok: true });
+  });
+
+  it("can't take one of its queries past them by itself", async () => {
+    const longer = {
+      command: "query.run",
+      input: { measures: ["orders.count"], pastLimit: true },
+    };
+    const { replies } = await script("code.run", CHAT, [longer]);
+    expect(replies[0]).toMatchObject(refused("forbidden", "Run the whole script"));
+    const accepted = await script("code.run", CHAT, [longer], undefined, { pastLimit: true });
+    expect(accepted.replies[0]).toMatchObject({ envelope: { ok: true } });
   });
 });
 

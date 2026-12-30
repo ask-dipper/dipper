@@ -23,6 +23,7 @@ import { linkOpenedApp } from "../apps/subjects.ts";
 import { CommandError } from "../errors.ts";
 import { contextToRead } from "./app-cube-drafts.ts";
 import { openDownload, wholeCsv, type Csv, type OpenedDownload } from "./csv-download.ts";
+import { explainedPieces, pastLimit, withPastLimit } from "../past-limit.ts";
 
 const DatasetRequest = Type.Object(
   {
@@ -63,6 +64,9 @@ const RunInput = Type.Object(
     sparkline: Sparkline,
     splitBy: SplitBy,
     slice: Slice,
+    pastLimit: pastLimit(
+      "2 minutes for each query, and 30 seconds for SQL over rows. Each may then take up to 10 minutes",
+    ),
   },
   { additionalProperties: false },
 );
@@ -88,37 +92,43 @@ export const datasetRun = defineCommand({
   mcp: "analyst",
   thread: true,
   role: "viewer",
-  run: async (input, live) => {
-    if (input.sparkline === true && input.splitBy !== undefined) {
-      throw new CommandError("invalid_input", "Choose either sparkline or splitBy, not both.");
-    }
-    const app = await datasetApp(live, input);
-    if (app.analysis === true) {
-      return { result: await stepResult(live, app, input), asOf: null };
-    }
-    const extraMembers = [
-      ...(input.splitBy === undefined ? [] : [input.splitBy]),
-      ...(input.slice ?? []).map(({ member }) => member),
-    ];
-    const context = await contextToRead(live, app, input);
-    const asOf = await datasetCoverage(context, app, input.dataset, extraMembers);
-    const read = afterCoverage(context, asOf);
-    const request = {
-      app,
-      dataset: input.dataset,
-      inputs: await inputsIn(context, app, input),
-      draft: input.draft,
-      ...(input.slice === undefined ? {} : { slice: input.slice }),
-    };
-    const result =
-      input.sparkline === true
-        ? await runSparkline(read.context, request)
-        : input.splitBy !== undefined
-          ? await runSplit(read.context, request, input.splitBy)
-          : await runDataset(read.context, request);
-    return { result, asOf: read.asOf };
-  },
+  run: async (input, asked) =>
+    withPastLimit(asked, input.pastLimit, async (live) => runInput(live, input)),
 });
+
+async function runInput(
+  live: Context,
+  input: Static<typeof RunInput>,
+): Promise<{ result: DatasetResult; asOf: string | null }> {
+  if (input.sparkline === true && input.splitBy !== undefined) {
+    throw new CommandError("invalid_input", "Choose either sparkline or splitBy, not both.");
+  }
+  const app = await datasetApp(live, input);
+  if (app.analysis === true) {
+    return { result: await stepResult(live, app, input), asOf: null };
+  }
+  const extraMembers = [
+    ...(input.splitBy === undefined ? [] : [input.splitBy]),
+    ...(input.slice ?? []).map(({ member }) => member),
+  ];
+  const context = await contextToRead(live, app, input);
+  const asOf = await datasetCoverage(context, app, input.dataset, extraMembers);
+  const read = afterCoverage(context, asOf);
+  const request = {
+    app,
+    dataset: input.dataset,
+    inputs: await inputsIn(context, app, input),
+    draft: input.draft,
+    ...(input.slice === undefined ? {} : { slice: input.slice }),
+  };
+  const result =
+    input.sparkline === true
+      ? await runSparkline(read.context, request)
+      : input.splitBy !== undefined
+        ? await runSplit(read.context, request, input.splitBy)
+        : await runDataset(read.context, request);
+  return { result, asOf: read.asOf };
+}
 
 /** What the step's last run returned. Its rows are as old as that run, whatever Cube has now. */
 async function stepResult(
@@ -156,11 +166,21 @@ export const datasetDimensions = defineCommand({
   },
 });
 
+const ExportInput = Type.Object(
+  {
+    ...DatasetRequest.properties,
+    pastLimit: pastLimit(
+      "1,000,000 rows, or 10,000 of a derived dataset, within 5 minutes. A file may then hold every row, or 1,000,000 of a derived dataset over SQL, and take up to an hour",
+    ),
+  },
+  { additionalProperties: false },
+);
+
 const EXPORT = {
   name: "export.dataset",
   description:
-    "Exports every row of one of an app's datasets as CSV, up to 1,000,000, with the same input values as dataset.run. With a comparison, a period column marks each row current or comparison.",
-  input: DatasetRequest,
+    "Exports every row of one of an app's datasets as CSV, up to 1,000,000 unless pastLimit is true, with the same input values as dataset.run. With a comparison, a period column marks each row current or comparison.",
+  input: ExportInput,
   effects: "read",
   role: "viewer",
 } as const;
@@ -190,7 +210,21 @@ export async function openDatasetDownload(
   return openDownload(EXPORT, { input, context, delivery }, openExport);
 }
 
-async function openExport(input: Static<typeof DatasetRequest>, live: Context): Promise<Csv> {
+async function openExport(input: Static<typeof ExportInput>, asked: Context): Promise<Csv> {
+  return withPastLimit(asked, input.pastLimit, async (live) => {
+    const csv = await openCsv(input, live);
+    return {
+      filename: csv.filename,
+      pieces: explainedPieces(live, csv.pieces),
+      // Known only once its rows are read.
+      get asOf() {
+        return csv.asOf;
+      },
+    };
+  });
+}
+
+async function openCsv(input: Static<typeof DatasetRequest>, live: Context): Promise<Csv> {
   const app = await datasetApp(live, input);
   const context = await contextToRead(live, app, input);
   const asOf = app.analysis === true ? null : await datasetCoverage(context, app, input.dataset);

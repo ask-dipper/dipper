@@ -266,3 +266,6 @@ export const SQL_ROW_LIMIT = 1_000_000;
  * a little longer than this for it, so the person sees the failure instead of its own timeout.
  */
 export const DOWNLOAD_TIME_LIMIT_MS = 5 * 60_000;
+
+/** The same for a download the person accepted past the usual limits. */
+export const DOWNLOAD_ACCEPTED_MS = 60 * 60_000;

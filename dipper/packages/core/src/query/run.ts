@@ -3,7 +3,7 @@
 import { parseFixedDateRange, periodOf, resolveDates } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { todayIn } from "../dates/calendar.ts";
-import { runSql, type SqlCaller } from "../derived/run-sql.ts";
+import { runSql, sqlCallerOf } from "../derived/run-sql.ts";
 import { CommandError } from "../errors.ts";
 import type { SqlPage } from "../cube/column-page.ts";
 import { collected, loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
@@ -62,7 +62,7 @@ async function queryRows(input: QueryInput, context: Context): Promise<QueryResu
       return loadQuery(context.cube, request, counted);
     }
     const source = await openForSql(context.cube, request, counted);
-    return { ...(await runSql(source, sql, callerOf(context))), ...totalOf(source) };
+    return { ...(await runSql(source, sql, sqlCallerOf(context))), ...totalOf(source) };
   }
   const ranges = checkedRanges(query).map((range) => ({
     label: rangeName(range),
@@ -121,10 +121,6 @@ function stacked(ranges: readonly RangeRows[]): QueryResult {
     truncated: ranges.some(({ result }) => result.truncated),
     ...combinedTotal(ranges.map(({ result }) => result.total)),
   };
-}
-
-function callerOf({ person, signal }: Context): SqlCaller {
-  return { owner: person.email, signal };
 }
 
 export type Query = Omit<QueryInput, "sql" | "total">;
@@ -305,7 +301,7 @@ async function comparedSql(
     const input = await opened;
     const columns = rangeColumns(input);
     const pages = inOrder(input, first.label, others);
-    const caller = callerOf({ ...context, signal });
+    const caller = sqlCallerOf({ ...context, signal });
     // Only a large first range is worth streaming. Others wait for their rows without a database.
     const rows = "pages" in input ? { columns, pages } : await collected(pages, columns);
     const result = await runSql(rows, sql, caller);

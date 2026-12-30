@@ -6,21 +6,22 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { converse, type Talk } from "../sandbox/converse.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
-import { calculationTurn, scriptTurn } from "../sandbox/turns.ts";
-import { within } from "../upstream.ts";
+import { duration } from "../duration.ts";
+import { ACCEPTED, acceptedIn, overLimit } from "../past-limit.ts";
+import { calculationTurn, longTurn, scriptTurn } from "../sandbox/turns.ts";
 import { wrongCall } from "./arguments.ts";
 import {
   answered,
-  APART,
   calculated,
   CODE,
   denied,
   PURE,
-  READING,
+  readingLimits,
   resultOf,
   returnedBy,
   sandboxOf,
   signalOf,
+  takesLongPlace,
   type Calculated,
   type Given,
 } from "./calculate.ts";
@@ -88,11 +89,7 @@ export async function runFunction(
   const bundle = await wholeBundle(find, found);
   checkCode(name, code, bundle.sources);
   const call = bundle.reads ? await readsFor(name, bundle) : undefined;
-  // One deadline for every table, rather than one each.
-  const input = await readTables(
-    { ...context, signal: within(READ_MS, signalOf(context)) },
-    tables,
-  );
+  const input = await readInTime(context, name, tables);
   beforeChanges?.(input.asOf);
   const given = { name, tables: input.sent, params };
   const { returned, ms } =
@@ -112,6 +109,27 @@ export async function runFunction(
     waits: returned.waits,
     sources: bundle.sources,
   };
+}
+
+/** Reads every table within one deadline, rather than one each. */
+async function readInTime(
+  context: Context,
+  name: string,
+  tables: NonNullable<FunctionRunInput["tables"]>,
+): ReturnType<typeof readTables> {
+  const ms = acceptedIn(context) ? ACCEPTED.queryMs : READ_MS;
+  const timeUp = AbortSignal.timeout(ms);
+  const signal = signalOf(context);
+  const signals = signal === undefined ? [timeUp] : [timeUp, signal];
+  try {
+    return await readTables({ ...context, signal: AbortSignal.any(signals) }, tables);
+  } catch (error) {
+    if (timeUp.aborted && signal?.aborted !== true) {
+      const why = `Reading the rows for ${name} took longer than ${duration(ms)}. Ask for fewer rows.`;
+      throw overLimit(why, { cause: error });
+    }
+    throw error;
+  }
 }
 
 /** Runs a function that reads more for itself. Nobody else can be given what it read. */
@@ -134,11 +152,12 @@ async function reading({
     given,
     call,
     signal: signalOf(context),
-    limits: context.functionRun === undefined ? READING : APART,
+    limits: readingLimits(context),
   };
+  const turn = takesLongPlace(context) ? longTurn : scriptTurn;
   // A run of its own already has its place (sandbox/turns.ts).
   const finished = await (context.functionRun === undefined
-    ? scriptTurn(sandbox, context.person.email, talk)
+    ? turn(sandbox, context.person.email, talk)
     : converse(sandbox, talk));
   return { returned: returnedBy(given.name, finished), ms: finished.ms };
 }

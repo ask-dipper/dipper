@@ -15,9 +15,10 @@ const atEveryLevel = <const P extends string, const T extends string>(plain: P, 
 export const FAILURES = wording({
   // The numbers: Cube didn't give them, or the person may not have them.
   cubeTimedOut: {
+    vars: { time: "string" },
     text: {
-      plain: `The numbers took longer than 2 minutes, so Dipper stopped waiting. Try fewer days. If it keeps happening, tell a developer.`,
-      technical: "Cube didn't answer within 2 minutes.",
+      plain: `The numbers took longer than {time}, so Dipper stopped waiting. Try fewer days. If it keeps happening, tell a developer.`,
+      technical: "Cube didn't answer within {time}.",
     },
   },
   cubeUnreachable: {
@@ -76,12 +77,12 @@ export const FAILURES = wording({
     },
   },
   sqlRowsTooSlow: {
-    vars: { seconds: "string" },
+    vars: { time: "string" },
     text: {
       plain:
-        "There is so much data here that reading it took longer than {seconds} seconds. Ask for less, such as fewer days, or weeks instead of days.",
+        "There is so much data here that reading it took longer than {time}. Ask for less, such as fewer days, or weeks instead of days.",
       technical:
-        "Reading the rows for the SQL took longer than {seconds} seconds. Narrow the query, or group it more coarsely.",
+        "Reading the rows for the SQL took longer than {time}. Narrow the query, or group it more coarsely.",
     },
   },
   notInModel: {

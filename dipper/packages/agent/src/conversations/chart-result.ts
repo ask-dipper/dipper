@@ -1,6 +1,6 @@
 // Resolves a reference against the private, durable transcript, not the model's possibly compacted
 // context or the capped rows used for number tags.
-import { CommandError, Day, QueryInput, type ChartResult } from "@dipper/core";
+import { CommandError, Day, QueryRunInput, type ChartResult } from "@dipper/core";
 import type { Context } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import { Value } from "typebox/value";
@@ -18,7 +18,7 @@ interface Source {
 
 /** Reuse explicit query boundaries when the query had one fixed inclusive period. */
 function queryDates(input: unknown): ChartResult["dates"] {
-  if (!Value.Check(QueryInput, input) || input.timeDimensions?.length !== 1) {
+  if (!Value.Check(QueryRunInput, input) || input.timeDimensions?.length !== 1) {
     return undefined;
   }
   const dateRange = input.timeDimensions[0]?.dateRange;

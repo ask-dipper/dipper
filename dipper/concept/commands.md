@@ -17,6 +17,7 @@ export const appEdit = defineCommand({
 - **A command that starts a run says so.** A command whose result is a run in Dagster, such as `load.start`, `draft.check`, or `source.data.remove`, is marked `starts: "run"`, and so are `function.run` and `function.apply`, which give [a run of Dipper's own](functions.md#where-it-runs) when they take long, and a history load counts as one run that ends when all its days end. A test refuses a command that answers with a run and lacks the mark. In the chat the mark makes the run a [followed run](data-stack.md#runs). In the CLI, `--wait` on such a command waits until the run ends, prints how it ended, and exits with an error unless it succeeded; without it the command answers at once, as before. Claude and ChatGPT keep `run.wait`.
 - Role checks run inside the command layer, so the UI, CLI, Pi tools, and external MCP all get them. Pi's `beforeTool` hooks add only agent-specific steps, such as asking a person to confirm.
 - **The in-app agent asks before a write.** Before any write that takes effect straight away, such as archiving an app with `app.set` or `app.publish`, it asks the person, as in "Archive Weekly sales?". A yes covers that one call, with the same input: Dipper itself runs the call it kept with the question, once, as the person, and the answer reaches the agent with the result. The agent never sends the call again, so it can't change it. A refusal, or a new message in place of an answer, runs nothing, and a call that breaks partway is reported as possibly done and never run again. Its `app.publish` must name the version of the draft it read, so a yes never covers a change made to the draft after the person was asked: that publish is refused, and the agent reads the draft and asks again. Edits to a [draft](edit-lifecycle.md) don't ask. Dipper's question is the person's yes: once they have seen what a change does, the agent sends the call in that turn and never asks "Should I publish?" in words first. A recurring [routine](routines.md#permissions-and-grants) can hold target-scoped routine grants for eligible non-destructive commands.
+- **It asks the same way before a job goes [past a usual limit](#past-a-usual-limit).**
 - **An approval reads the same everywhere.** A question in chat, a request in [Inbox](inbox.md#requests), and the dialogs that publish a draft or [run a custom app's action](custom-apps.md) use one card. It shows the question, a short account of the change and the buttons, and keeps the rest under Details:
   - **What it does, in Dipper's own words.** One or two plain lines say what changes, for whom, and whether it can't be undone. They name no command, file or setting a person wouldn't know, and call a load and its schedule by their titles. They show on the card when there is no summary by AI, and open Details when there is one.
   - **Details,** closed until someone opens it, also holds the exact call as it will run, and how it works, such as a metric's SQL or the file Dipper commits. A custom app's details start open, since the app chose its inputs. What a call sends to an [outside service](mcp-servers.md) is never folded away.
@@ -61,6 +62,29 @@ export const appEdit = defineCommand({
 - **`view.open` moves the person, not the data.** It opens an app with input values, the Apps page with a search, a metric on the Metrics page, Home, Settings, the Data health page, or the Routines page. It is a read command: it checks the person can see the target and returns its title, its address, and a full link. The browser goes to the address, while the CLI and the external MCP return the link. Search's page actions use the same addresses ([interface](interface.md#search)).
 - The in-app agent doesn't get one tool per command. It sees the name of every command it may run in its prompt, gets details with `command.describe`, or one op's for a command that takes a list of ops, and runs most commands through one generic runner. A few, such as `query.run`, are loaded up front as their own typed tools ([agent runtime](agent-runtime.md#how-the-agent-sees-commands)).
 - **The "viewing as" picker.** In local development, a developer picks a person from `access.yaml` instead of signing in. A picked person runs read and write commands, with their role, groups, and Lock applied as for anyone. Adding `?bar=off` to the address hides the picker's strip, to see a page as that person sees it, and `?bar=on` shows it again. The browser remembers which, and the strip stays while nobody is picked. The picker is on only when the server listens on this machine with no public address. Anywhere else sign-in is required, and the picker never reaches a personal token ([hosting](hosting.md)).
+
+## Past a usual limit
+
+Dipper stops a slow or large job at a usual limit, so one job doesn't slow Dipper for everyone. The person who needs that job can accept the cost and let it go on.
+
+- `query.run`, `dataset.run`, `code.run`, `code.read`, `function.run`, `export.dataset` and `warehouse.export` take `pastLimit: true`. A job stopped at a usual limit fails with the code `over_limit`, and says how to go on.
+
+| Job | Usual limit | With `pastLimit` |
+| --- | --- | --- |
+| Cube's answer to a query | 2 minutes | 10 minutes |
+| SQL over rows | 30 seconds | 10 minutes |
+| A [script](sandbox.md#security) | 60 seconds, 100 calls, 10 MB | 10 minutes, 1,000 calls, 100 MB |
+| A [saved function's own run](functions.md#where-it-runs) | 10 minutes, 1,000 calls | 1 hour, 10,000 calls |
+| A dataset's CSV | 1,000,000 rows, 5 minutes | every row, 1 hour |
+| A derived dataset's CSV, when it is SQL | 10,000 rows | 1,000,000 rows |
+| `warehouse.export` | 1,000,000 rows, 5 minutes | 10,000,000 rows, 1 hour |
+
+- **In chat, Dipper asks first,** as in "Let this script run for up to 10 minutes?", with **Allow once**, **Allow for this conversation** and **Don't allow**. Unlike a write, the agent then makes the same call again, and Dipper lets only that exact call through. In Auto, Dipper may skip the question as it does for a write.
+- **In a recurring routine,** the choice is **Allow always for this routine**, a [grant](routines.md#permissions-and-grants) for one function, one dataset, or all its queries or its scripts. A routine without AI has it from the task its owner set up.
+- **On a page,** a CSV stopped at a limit asks "Download it anyway?" and says why.
+- **In the CLI and over MCP,** the caller gives `pastLimit`, once whoever it is for accepts it. A script can't give it to one of its own calls: the whole script goes past the limits or none of it does.
+- **Others keep their places.** Accepted SQL runs one at a time, and accepted scripts and functions run in the [places kept for long ones](functions.md#where-it-runs).
+- It never changes what a person can see or do, nor what the server's memory allows.
 
 ## The CLI
 

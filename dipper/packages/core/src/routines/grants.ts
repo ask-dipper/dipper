@@ -5,6 +5,7 @@
 // auto-allow.ts says, is never granted.
 import { changesWhoSees, givesOnlySchedule } from "../auto-allow.ts";
 import { presetChanges } from "../loads/calendar.ts";
+import { pastLimitTarget, takesPastLimit } from "../past-limit.ts";
 import type { RoutineGrant } from "./schema.ts";
 
 /** The concrete resource target derived from an eligible command call. */
@@ -245,6 +246,10 @@ function grantableCall(command: string, input: unknown) {
 
 /** Derives the concrete routine grant target and human label for a call, or undefined if disallowed. */
 export function grantTargetOf(command: string, input: unknown): RoutineGrantTarget | undefined {
+  const longer = pastLimitTarget(command, input);
+  if (longer !== undefined) {
+    return longer;
+  }
   const call = grantableCall(command, input);
   return call?.policy.derive(call.fields);
 }
@@ -255,6 +260,9 @@ export function grantMatches(
   command: string,
   input: unknown,
 ): boolean {
+  if (grant.command === command && grant.target === pastLimitTarget(command, input)?.target) {
+    return true;
+  }
   const call = grant.command === command ? grantableCall(command, input) : undefined;
   if (call === undefined) {
     return false;
@@ -276,6 +284,9 @@ export function isGrantable({
 }: Pick<RoutineGrant, "command" | "target">): boolean {
   // A draft's target starts with its kind, as metric:orders.aov does.
   const [kind] = target.split(":");
+  if (takesPastLimit(command)) {
+    return kind === "limit";
+  }
   return ROUTINE_GRANT_POLICY[command] !== undefined && !changesWhoSees(command, { kind });
 }
 

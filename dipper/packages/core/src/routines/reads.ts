@@ -4,9 +4,10 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { checkMembers } from "../cube/client.ts";
-import { QueryInput } from "../cube/schema.ts";
+import type { QueryInput } from "../cube/schema.ts";
 import { FunctionTable } from "../functions/schema.ts";
 import { withCalendarSwitch } from "../query/calendar-switch.ts";
+import { QueryRunInput } from "../query/input.ts";
 import { requestFor } from "../query/request.ts";
 import { callOf, type TaskCall } from "./schema.ts";
 
@@ -15,8 +16,9 @@ const Tables = Type.Object({ tables: Type.Record(Type.String(), FunctionTable) }
 
 function queriesOf(task: TaskCall): QueryInput[] {
   const { command, input } = callOf(task);
-  if (command === "query.run" && Value.Check(QueryInput, input)) {
-    return [input];
+  if (command === "query.run" && Value.Check(QueryRunInput, input)) {
+    const { pastLimit: _longer, ...query } = input;
+    return [query];
   }
   return command.startsWith("function.") && Value.Check(Tables, input)
     ? Object.values(input.tables).map(({ query }) => query)

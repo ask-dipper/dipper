@@ -3,8 +3,8 @@
 // one time limit, so a request holds at most one database's memory and threads, and its SQL runs
 // for at most the limit. Waiting for a turn uses up none of it.
 import type { QueryResult } from "../cube/schema.ts";
-import { runSqlOver, type SqlCaller, type SqlRun } from "./run-sql.ts";
-import { sqlTime, TIME_LIMIT_MS } from "./sql-time.ts";
+import { runSqlOver, sqlLimitMs, type SqlCaller, type SqlRun } from "./run-sql.ts";
+import { sqlTime } from "./sql-time.ts";
 
 export type RunSql = (run: SqlRun) => Promise<QueryResult>;
 
@@ -18,7 +18,7 @@ export interface Turns {
 /** Runs one request's SQL one run at a time, the runs together stopping after the limit. */
 export function sqlTurns(
   caller: SqlCaller,
-  { limitMs = TIME_LIMIT_MS, clock, runner = runSqlOver }: Turns = {},
+  { limitMs = sqlLimitMs(caller), clock, runner = runSqlOver }: Turns = {},
 ): RunSql {
   const time = sqlTime(limitMs, clock);
   let last: Promise<unknown> = Promise.resolve();

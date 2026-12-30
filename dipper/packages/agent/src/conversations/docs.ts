@@ -239,13 +239,20 @@ const Open = Type.Object({
   /** Whose turn asked, who alone can answer. One from before chats were shared has none: the owner. */
   by: Type.Optional(Type.String()),
   /**
-   * A question from `ask`, or Dipper's own question before reading from a new web host or running
-   * a write.
+   * A question from `ask`, or Dipper's own question before reading from a new web host, going past
+   * a usual limit, or running a write.
    */
-  kind: Type.Union([Type.Literal("ask"), Type.Literal("host"), Type.Literal("write")]),
+  kind: Type.Union([
+    Type.Literal("ask"),
+    Type.Literal("host"),
+    Type.Literal("limit"),
+    Type.Literal("write"),
+  ]),
   /** An `ask` was checked as it was asked. Dipper's own questions say more than one may. */
   questions: OpenQuestions.properties.questions,
   host: Type.Optional(Type.String()),
+  /** The call a "limit" set asks about, as hooks/past-limit.ts names it. */
+  longer: Type.Optional(Type.String()),
   /** Native transcript entry the write answers, scoped to this chat and only while open. */
   said: Type.Optional(Type.Integer({ minimum: 1 })),
   /** The write a "write" set asks about. */
@@ -281,6 +288,11 @@ const Answering = Type.Object({
   pending: Type.Array(Type.String()),
   /** Web hosts the person allowed in this conversation, for their own turns. */
   hosts: Type.Array(Type.String()),
+  /**
+   * The calls the person let go past a usual limit, each until it runs, or ANY_LONGER for all in
+   * this conversation. Optional, as `running` is.
+   */
+  longer: Type.Optional(Type.Array(Type.String())),
   /**
    * Writes the person allowed that the kernel is seeing through (allowed-work.ts), by their set's
    * ID. The answers wait for their results. Optional, since conversations from before it

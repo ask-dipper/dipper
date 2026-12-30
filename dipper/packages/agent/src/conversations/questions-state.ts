@@ -109,12 +109,36 @@ export async function hostAllowed(
   return own?.hosts.includes(host) === true;
 }
 
+/** Every call of the conversation, in place of one call's name. */
+const ANY_LONGER = "*";
+
+/** Whether the person let this call go past a usual limit. One allowed once is then used up. */
+export async function takeLonger(
+  tx: Tx,
+  id: ConversationId,
+  { by, call }: { readonly by: string; readonly call: string },
+): Promise<boolean> {
+  const { own } = await mine(tx, id, by);
+  const allowed = own.longer ?? [];
+  if (allowed.includes(ANY_LONGER)) {
+    return true;
+  }
+  if (!allowed.includes(call)) {
+    return false;
+  }
+  own.longer = allowed.filter((each) => each !== call);
+  return true;
+}
+
 function alreadyOpen(open: OpenSet, next: OpenSet): boolean {
   if (open.id === next.id) {
     return true;
   }
   if (next.host !== undefined) {
     return open.host === next.host && open.routineGrant?.target === next.routineGrant?.target;
+  }
+  if (next.longer !== undefined) {
+    return open.longer === next.longer;
   }
   return (
     next.call !== undefined &&
@@ -187,8 +211,10 @@ export async function waitingForAnswers(tx: Tx, id: ConversationId): Promise<boo
 export async function resetQuestions(tx: Tx, id: ConversationId): Promise<void> {
   const doc = await tx.doc(QuestionsDoc, id);
   doc.hosts = [];
+  doc.longer = [];
   for (const own of Object.values(doc.others ?? {})) {
     own.hosts = [];
+    own.longer = [];
   }
   doc.ran = {};
   doc.closed = {};
@@ -281,19 +307,22 @@ export async function deliveryOf(
 
 type Refused = Extract<AnswerOutcome, { ok: false }>;
 
-function recordOneShotHost(
+/** Keeps what an answer allows here, unless a routine's grant says it for every run. */
+function recordAllowed(
   { own }: Mine,
   open: OpenSet,
   permission: PermissionAnswer,
   grant: PendingGrant | undefined,
 ): void {
-  if (
-    open.kind === "host" &&
-    open.host !== undefined &&
-    permission.allowed &&
-    grant === undefined
-  ) {
+  if (!permission.allowed || grant !== undefined) {
+    return;
+  }
+  if (open.kind === "host" && open.host !== undefined) {
     own.hosts.push(open.host);
+  }
+  if (open.kind === "limit" && open.longer !== undefined) {
+    const allowed = permission.forConversation ? ANY_LONGER : open.longer;
+    own.longer = [...new Set([...(own.longer ?? []), allowed])];
   }
 }
 
@@ -318,15 +347,15 @@ function keepAnswer(
 const askedOf = (write: AllowedWrite): AskedWrite => ({ ...write, question: wordsOf(write) });
 
 /**
- * Settles one set of questions with checked answers, in the commit. An allowed host joins the
- * conversation's hosts unless scoped as a permanent routine grant.
+ * Settles one set of questions with checked answers, in the commit. An allowed host or longer call
+ * is kept with the conversation unless scoped as a permanent routine grant.
  */
 function settle(at: Mine, open: OpenSet, answers: Answer[]): PendingGrant | undefined {
   close(at.doc, open.id, at.approver ?? at.by);
   const permission = permissionAnswer(answers);
   const grant =
-    open.kind === "host" ? grantChosen(open.routineGrant, permission.alwaysForRoutine) : undefined;
-  recordOneShotHost(at, open, permission, grant);
+    open.kind === "ask" ? undefined : grantChosen(open.routineGrant, permission.alwaysForRoutine);
+  recordAllowed(at, open, permission, grant);
   keepAnswer(at, answerText(open.questions, answers), open, answers);
   return grant;
 }
@@ -622,8 +651,8 @@ export async function settleQuestions(
   if ("problem" in checked) {
     return { ok: false, message: checked.problem };
   }
-  if (open.kind === "host") {
-    await answer.beforeDecision?.("host");
+  if (open.kind === "host" || open.kind === "limit") {
+    await answer.beforeDecision?.(open.kind);
   }
   const cutOff = settleLost(person, lost);
   // Saving a standing grant is idempotent. Failure aborts this commit, leaving the card open.

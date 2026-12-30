@@ -198,13 +198,31 @@ describe("a function run by itself", () => {
         jest.advanceTimersByTime(11 * MINUTE);
         await hold.promise;
       };
-      expect(await ending("function.run", { name })).toContain("longer than 600 seconds");
+      expect(await ending("function.run", { name })).toContain("longer than 10 minutes");
       apis.world.play = async (ask) => {
         await (name === NAME ? reading(ask) : undefined);
         jest.advanceTimersByTime(9 * MINUTE);
       };
       expect(await ending("function.run", { name })).toBe("It ran.");
     }
+  });
+
+  it("has an hour once the person accepts it, and says how to ask for that", async () => {
+    apis.world.play = async (ask) => {
+      await reading(ask);
+      jest.advanceTimersByTime(11 * MINUTE);
+      await reading(ask);
+    };
+    const input = { name: NAME };
+    expect(await ending("function.run", input)).toContain("pastLimit: true");
+    expect(await ending("function.run", { ...input, pastLimit: true })).toBe("It ran.");
+    apis.world.play = async () => {
+      jest.advanceTimersByTime(61 * MINUTE);
+      await hold.promise;
+    };
+    expect(await ending("function.run", { ...input, pastLimit: true })).toBe(
+      "The run stopped: it took longer than 1 hour.",
+    );
   });
 
   // Each limit's last run that fits and first that doesn't, one to a test, since they take real time.

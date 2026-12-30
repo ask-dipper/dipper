@@ -4,14 +4,15 @@
 import type { Context } from "../command.ts";
 import type { Loaded } from "../cube/client.ts";
 import { readHeader } from "../cube/native-reader.ts";
-import { ROW_LIMIT } from "../cube/schema.ts";
+import { ROW_LIMIT, SQL_ROW_LIMIT } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { startDownload, type OpenedQuery } from "../cube/download.ts";
+import { downloadLimits, startDownload, type OpenedQuery } from "../cube/download.ts";
+import { acceptedIn, overLimit } from "../past-limit.ts";
 import { csvChunks, csvHeader, type Period } from "./csv.ts";
 import { mayFillBuckets } from "./buckets.ts";
 import { csvReader, fullPageHeader, type CsvPage } from "./native-csv.ts";
 import type { ResolvedValue } from "./query.ts";
-import { type DatasetResult, isDerived, type CubeDataset } from "@dipper/contracts";
+import { type DatasetResult, isDerived, isPython, type CubeDataset } from "@dipper/contracts";
 import { asRead, loadRequest, planDataset, runDataset, type DatasetRequest } from "./run.ts";
 import { findDataset } from "./run-find.ts";
 
@@ -23,7 +24,8 @@ interface Opened extends Omit<OpenedQuery<CsvPage>, "first"> {
 }
 
 /**
- * Opens a dataset's download: every row its query produces, up to 1,000,000 across its periods.
+ * Opens a dataset's download: every row its query produces, up to 1,000,000 across its periods
+ * unless the person accepted more.
  * A derived dataset's download is the rows its SQL or function returns, which dataset.run returns too.
  * A notebook step's is the rows its last run returned.
  * With a comparison, a period column marks each row current or comparison. Throws a CommandError
@@ -35,7 +37,13 @@ export async function openDatasetCsv(
 ): Promise<AsyncIterable<string>> {
   const dataset = findDataset(request.app, request.dataset);
   if (isDerived(dataset) || request.app.analysis === true) {
-    return derivedCsv(request.dataset, await runDataset(context, request));
+    const everyRow = acceptedIn(context);
+    // Only SQL can return more rows than a page takes. A function and a notebook step hold no more.
+    const more = isDerived(dataset) && !isPython(dataset) && request.app.analysis !== true;
+    return derivedCsv(request.dataset, await runDataset(context, { ...request, everyRow }), {
+      most: everyRow && more ? SQL_ROW_LIMIT : ROW_LIMIT,
+      more: more && !everyRow,
+    });
   }
   const plan = planDataset(context, request, dataset);
   const { comparison } = plan;
@@ -46,7 +54,7 @@ export async function openDatasetCsv(
           { period: "current", inputs: plan.current },
           { period: "comparison", inputs: comparison.inputs },
         ];
-  const open = startDownload();
+  const open = startDownload(downloadLimits(acceptedIn(context)));
   // A single page of time buckets can need missing dates inserted before it is written.
   const header = mayFillBuckets(dataset) ? fullPageHeader : readHeader;
   const opened = await Promise.all(
@@ -107,14 +115,16 @@ async function* csvPieces(
  * A derived dataset's CSV: the rows it returned, and the comparison's after them. Refuses a
  * result past the row limit, since the file couldn't say that rows are missing.
  */
-function derivedCsv(name: string, result: DatasetResult): AsyncIterable<string> {
+function derivedCsv(
+  name: string,
+  result: DatasetResult,
+  { most, more }: { readonly most: number; readonly more: boolean },
+): AsyncIterable<string> {
   const { columns, current, comparison } = result;
   if (current.truncated || comparison?.truncated === true) {
-    const limit = ROW_LIMIT.toLocaleString("en-US");
-    throw new CommandError(
-      "invalid_input",
-      `Dataset ${name} is derived and returns more than ${limit} rows, the most a derived dataset holds, so its CSV would leave some out. Narrow it, or group it more coarsely.`,
-    );
+    const limit = most.toLocaleString("en-US");
+    const message = `Dataset ${name} is derived and returns more than ${limit} rows, the most a derived dataset ${more ? "usually " : ""}holds, so its CSV would leave some out. Narrow it, or group it more coarsely.`;
+    throw more ? overLimit(message) : new CommandError("invalid_input", message);
   }
   function* pieces(): Generator<string> {
     yield csvHeader(columns, comparison !== null);

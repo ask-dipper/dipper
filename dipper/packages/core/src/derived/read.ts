@@ -11,15 +11,19 @@ import { cell, outputColumn } from "./output.ts";
 
 /** The most text a result holds, in characters. The row limit alone doesn't bound long cells. */
 const TEXT_LIMIT = 20_000_000;
+/** The same for a file of every row, which the person accepted. */
+const FILE_TEXT_LIMIT = 100_000_000;
 
 type Row = QueryResult["rows"][number];
 
-/** At most ROW_LIMIT rows of the result, and whether it left any out. */
+/** At most `most` rows of the result, and whether it left any out. */
 export async function readResult(
   result: DuckDBResult,
   tables: readonly LoadedTable[],
   sql: string,
+  most = ROW_LIMIT,
 ): Promise<QueryResult> {
+  const mostText = most > ROW_LIMIT ? FILE_TEXT_LIMIT : TEXT_LIMIT;
   const columns = outputColumns(result, tables, await projectedUnits(sql, tables));
   // Define every alias once as an own property, including names like "__proto__".
   const empty = Object.fromEntries<Row[string]>(columns.map(({ name }) => [name, null]));
@@ -30,7 +34,7 @@ export async function readResult(
     // Use DuckDB's JSON conversion directly on each vector. Building a second table of
     // converted rows would also decode the unused tail of the last chunk.
     const count = chunk.rowCount;
-    const wanted = Math.min(count, ROW_LIMIT - rows.length);
+    const wanted = Math.min(count, most - rows.length);
     const fields = columns.map((column, index) => {
       const vector = chunk.getColumnVector(index);
       const type = vector.type;
@@ -40,7 +44,7 @@ export async function readResult(
       return { column, read };
     });
     for (let index = 0; index < count; index += 1) {
-      if (rows.length === ROW_LIMIT) {
+      if (rows.length === most) {
         return { columns, rows, truncated: true };
       }
       const row = { ...empty };
@@ -51,10 +55,10 @@ export async function readResult(
           text += value.length;
         }
       }
-      if (text > TEXT_LIMIT) {
+      if (text > mostText) {
         throw new CommandError(
           "invalid_input",
-          "The SQL returns more than 20 million characters of text. Select fewer rows or columns, or shorter text.",
+          `The SQL returns more than ${String(mostText / 1_000_000)} million characters of text. Select fewer rows or columns, or shorter text.`,
         );
       }
       rows.push(row);

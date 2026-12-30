@@ -1,7 +1,7 @@
 // What a tool call sends back, as hosts read it: the same JSON as text, for hosts that read only
 // text, and as structured content.
 import { Screenshot, type Envelope } from "@dipper/core";
-import { QueryInput } from "@dipper/core/browser";
+import { QueryRunInput } from "@dipper/core/browser";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { Value } from "typebox/value";
 
@@ -44,7 +44,7 @@ export function appendPicture(
 
 /** Give the view the filters that ran, without changing the tool's text or structured result. */
 export function withQueryContext(called: CallToolResult, args: unknown): CallToolResult {
-  if (called.isError === true || !Value.Check(QueryInput, args)) {
+  if (called.isError === true || !Value.Check(QueryRunInput, args)) {
     return called;
   }
   const { timeDimensions, filters, segments, limit, sql } = args;

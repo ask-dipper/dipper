@@ -4,13 +4,25 @@
 import Type, { type Static } from "typebox";
 import { csvChunks, csvHeader } from "../apps/csv.ts";
 import { defineCommand, type Context } from "../command.ts";
+import { downloadLimits } from "../cube/download.ts";
+import { acceptedIn, explainedPieces, pastLimit, withPastLimit } from "../past-limit.ts";
 import type { Column } from "../cube/schema.ts";
 import { requireCubeDrafts } from "../model/cube-draft.ts";
-import { MOST_SAVED, openAllRows } from "../warehouse/all-rows.ts";
+import { MOST_ACCEPTED, MOST_SAVED, openAllRows } from "../warehouse/all-rows.ts";
 import { openDownload, wholeCsv, type Csv, type OpenedDownload } from "./csv-download.ts";
 import { WarehouseSelect } from "./warehouse.ts";
 
 const MOST = MOST_SAVED.toLocaleString("en-US");
+
+const ExportInput = Type.Object(
+  {
+    ...WarehouseSelect.properties,
+    pastLimit: pastLimit(
+      `${MOST} rows within 5 minutes. A file may then hold ${MOST_ACCEPTED.toLocaleString("en-US")}, and take up to an hour`,
+    ),
+  },
+  { additionalProperties: false },
+);
 
 type Cell = string | number | boolean | null;
 
@@ -50,16 +62,23 @@ async function* csvPieces(
   }
 }
 
-async function openCsv({ sql }: Static<typeof WarehouseSelect>, context: Context): Promise<Csv> {
-  requireCubeDrafts(context, "Querying the warehouse");
-  const { pages, close } = await openAllRows(context, sql);
-  return { filename: "warehouse-query.csv", pieces: csvPieces(pages), asOf: null, close };
+async function openCsv(input: Static<typeof ExportInput>, asked: Context): Promise<Csv> {
+  requireCubeDrafts(asked, "Querying the warehouse");
+  return withPastLimit(asked, input.pastLimit, async (context) => {
+    const accepted = acceptedIn(context);
+    const { pages, close } = await openAllRows(context, input.sql, {
+      maxRows: accepted ? MOST_ACCEPTED : MOST_SAVED,
+      ms: downloadLimits(accepted).ms,
+    });
+    const pieces = explainedPieces(context, csvPieces(pages));
+    return { filename: "warehouse-query.csv", pieces, asOf: null, close };
+  });
 }
 
 const EXPORT = {
   name: "warehouse.export",
-  description: `Runs one SELECT in the warehouse, as warehouse.query does, and saves every row as a CSV, up to ${MOST}, with long text whole. Developers and people with the warehouse scope only. A query with more rows is refused, never cut short, and so is one whose rows change while they are saved. Values are as the warehouse has them, personal data included. A query with no rows gives an empty file. export.dataset saves an app's dataset.`,
-  input: WarehouseSelect,
+  description: `Runs one SELECT in the warehouse, as warehouse.query does, and saves every row as a CSV, up to ${MOST} unless pastLimit is true, with long text whole. Developers and people with the warehouse scope only. A query with more rows is refused, never cut short, and so is one whose rows change while they are saved. Values are as the warehouse has them, personal data included. A query with no rows gives an empty file. export.dataset saves an app's dataset.`,
+  input: ExportInput,
   effects: "read",
   role: "developer",
   orWarehouse: true,

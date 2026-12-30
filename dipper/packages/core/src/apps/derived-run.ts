@@ -53,6 +53,7 @@ export function sqlOver(
   { sql, how }: SqlDataset,
   inputs: App["inputs"],
   runSql: RunSql,
+  most = ROW_LIMIT,
 ): Calculate {
   const prepared = prepareSql(sql, inputs ?? {});
   return async (tables, values) => ({
@@ -60,6 +61,7 @@ export function sqlOver(
       sql: prepared.sql,
       tables,
       parameters: sqlParameters(prepared, inputs ?? {}, values),
+      most,
     })),
     how,
   });
@@ -74,6 +76,8 @@ export interface DerivedRun {
   /** Runs a dataset declared above, as the person. */
   readonly upstream: (name: string) => Promise<Ran>;
   readonly calculate: Calculate;
+  /** The most rows SQL returns, when not ROW_LIMIT. */
+  readonly most?: number | undefined;
   /** Whether a function works the rows out. SQL over a function's rows isn't governed either. */
   readonly ungoverned?: boolean;
 }
@@ -135,7 +139,12 @@ function howOf({ how }: Worked, upstreams: readonly Upstream[]): Pick<Ungoverned
   return said.length === 0 ? {} : { how: [...new Set(said)] };
 }
 
-async function loadUpstreams({ app, name, upstream }: DerivedRun): Promise<Upstream[]> {
+async function loadUpstreams({
+  app,
+  name,
+  upstream,
+  most = ROW_LIMIT,
+}: DerivedRun): Promise<Upstream[]> {
   const datasets = app.datasets ?? {};
   const names = upstreamTables(datasets, name);
   if (names.length === 0) {
@@ -148,7 +157,7 @@ async function loadUpstreams({ app, name, upstream }: DerivedRun): Promise<Upstr
     names.map(async ({ alias, source: each }) => {
       const dataset = datasets[each];
       const derived = dataset !== undefined && isDerived(dataset);
-      return { name: alias, limit: derived ? ROW_LIMIT : SQL_ROW_LIMIT, ...(await upstream(each)) };
+      return { name: alias, limit: derived ? most : SQL_ROW_LIMIT, ...(await upstream(each)) };
     }),
   );
 }

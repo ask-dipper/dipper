@@ -13,13 +13,25 @@ import {
 import type { DirectPage, FirstPageReader, HeaderReader, PageReader } from "./native-reader.ts";
 import { withFixedOrder } from "./fixed-order.ts";
 import { memberOf } from "./personal.ts";
-import { DOWNLOAD_TIME_LIMIT_MS, type Column } from "./schema.ts";
+import { DOWNLOAD_ACCEPTED_MS, DOWNLOAD_TIME_LIMIT_MS, type Column } from "./schema.ts";
+import { duration } from "../duration.ts";
+import { overLimit } from "../past-limit.ts";
 import { said } from "../failure-words.ts";
 
 /** A download fetches this many rows a request, Cube's highest limit. */
 export const PAGE_SIZE = 50_000;
-/** The most rows one download may have. */
-const DOWNLOAD_LIMIT = 1_000_000;
+/** The most rows one download usually may have. */
+export const DOWNLOAD_ROWS = 1_000_000;
+
+export interface DownloadLimits {
+  readonly maxRows: number;
+  readonly ms: number;
+}
+const USUAL: DownloadLimits = { maxRows: DOWNLOAD_ROWS, ms: DOWNLOAD_TIME_LIMIT_MS };
+
+/** What a download may take, once the person accepted going past the usual limits or before. */
+export const downloadLimits = (accepted: boolean): DownloadLimits =>
+  accepted ? { maxRows: Number.POSITIVE_INFINITY, ms: DOWNLOAD_ACCEPTED_MS } : USUAL;
 
 type First<T> = T & { readonly columns: Column[]; readonly total: number };
 
@@ -56,21 +68,25 @@ interface Paging {
  * download's queries have more than maxRows in total. Every page, opened or read later, fails
  * once the download has taken longer than its time limit.
  */
-export function startDownload(maxRows = DOWNLOAD_LIMIT, pageSize = PAGE_SIZE): OpenQuery {
-  const rowsLeft = { count: maxRows };
-  const timeUp = AbortSignal.timeout(DOWNLOAD_TIME_LIMIT_MS);
+export function startDownload(
+  { maxRows, ms }: DownloadLimits = USUAL,
+  pageSize = PAGE_SIZE,
+): OpenQuery {
+  const asked = { queries: 0, rows: 0 };
+  const timeUp = AbortSignal.timeout(ms);
   const timed = async <T>(work: () => Promise<T>): Promise<T> => {
     try {
       return await work();
     } catch (error) {
       if (timeUp.aborted) {
-        const message = `The download took longer than ${duration(DOWNLOAD_TIME_LIMIT_MS)}. Narrow the filters and try again.`;
-        throw new CommandError("upstream", message, { cause: error });
+        const message = `The download took longer than ${duration(ms)}. Narrow the filters and try again.`;
+        throw overLimit(message, { cause: error });
       }
       throw error;
     }
   };
   return async (cube, request, prepare, header) => {
+    asked.queries += 1;
     const signal = AbortSignal.any([timeUp, ...(request.signal ? [request.signal] : [])]);
     const end = request.query.limit ?? Number.POSITIVE_INFINITY;
     return timed(async () => {
@@ -80,11 +96,9 @@ export function startDownload(maxRows = DOWNLOAD_LIMIT, pageSize = PAGE_SIZE): O
       const first = await load(cube, fixed, facts, { limit, offset: 0, total: true }, directFirst);
       const count = "count" in first ? first.count : first.rows.length;
       const complete = count < limit || count >= end;
-      rowsLeft.count -= complete ? count : Math.min(totalOf(first), end);
-      if (rowsLeft.count < 0) {
-        const most = maxRows.toLocaleString("en-US");
-        const message = `The download has more than ${most} rows. Narrow the filters and try again.`;
-        throw new CommandError("invalid_input", message);
+      asked.rows += complete ? count : Math.min(totalOf(first), end);
+      if (asked.rows > maxRows) {
+        throw tooManyRows(asked, maxRows);
       }
       const paging = { pageSize, end, facts, timed };
       const { columns } = first;
@@ -97,6 +111,22 @@ export function startDownload(maxRows = DOWNLOAD_LIMIT, pageSize = PAGE_SIZE): O
       };
     });
   };
+}
+
+/**
+ * How many rows it has, where that is known: another of its queries may still be counting, and the
+ * warehouse's stops at one row too many.
+ */
+function tooManyRows(
+  { queries, rows }: { readonly queries: number; readonly rows: number },
+  most: number,
+): CommandError {
+  const usual = most.toLocaleString("en-US");
+  const has =
+    queries === 1 && rows > most + 1
+      ? `${rows.toLocaleString("en-US")} rows, more than the usual ${usual}`
+      : `more than the usual ${usual} rows`;
+  return overLimit(`The download has ${has}. Narrow the filters and try again.`);
 }
 
 function firstReader<T>(
@@ -156,11 +186,6 @@ async function* pagesAfter<T extends Counted>(
     }
     next += limit;
   }
-}
-
-/** Such as 5 minutes, or 0.1 seconds for a test's short limit. */
-function duration(ms: number): string {
-  return ms % 60_000 === 0 ? `${String(ms / 60_000)} minutes` : `${String(ms / 1000)} seconds`;
 }
 
 /** Checks the caller's query before adding the internal ordering that paging needs. */

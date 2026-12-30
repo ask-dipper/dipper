@@ -17,6 +17,7 @@ import { functionApply } from "./function-apply.ts";
 import { functionApprovalList, functionApprovalRevoke } from "./function-approvals.ts";
 import { functionDraft, functionRemove } from "./function-drafts.ts";
 import { runDry } from "./function-run.ts";
+import { withPastLimit } from "../past-limit.ts";
 
 const Problems = Type.Optional(
   Type.Array(Type.String(), { description: "Why it can't run, when its file is wrong." }),
@@ -138,13 +139,14 @@ export function functionCommands(commands: Commands): Command[] {
         },
         params: { value: "orders.net_revenue", time: "orders.ordered_at.week" },
       },
-      run: async (input, context) => {
-        if (runsApart(context)) {
-          return runApart(context, commands, { command: "function.run", input }, FunctionResult);
-        }
-        const { result, asOf } = await runDry(run, context, input);
-        return { result, asOf };
-      },
+      run: async (input, asked) =>
+        withPastLimit(asked, input.pastLimit, async (context) => {
+          if (runsApart(context)) {
+            return runApart(context, commands, { command: "function.run", input }, FunctionResult);
+          }
+          const { result, asOf } = await runDry(run, context, input);
+          return { result, asOf };
+        }),
     }),
     functionApply(commands),
     functionApprovalList,

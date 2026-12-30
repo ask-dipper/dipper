@@ -23,6 +23,7 @@ import {
   type CubeDataset,
   type DerivedDataset,
 } from "@dipper/contracts";
+import { sqlCallerOf } from "../derived/run-sql.ts";
 import { sqlTurns } from "../derived/sql-turns.ts";
 import { CommandError } from "../errors.ts";
 import { readTable } from "../functions/tables.ts";
@@ -58,6 +59,8 @@ export interface DatasetRequest {
   readonly draft?: boolean | undefined;
   /** The most rows of a Cube dataset to return, for one that is shown rather than on a page. Adds no buckets. */
   readonly most?: number | undefined;
+  /** Return every row of SQL over rows, up to SQL_ROW_LIMIT, for a file the person accepted. */
+  readonly everyRow?: boolean | undefined;
 }
 
 /** What a dataset reads for the viewer's inputs: the current period, and the comparison if any. */
@@ -166,7 +169,8 @@ export function derivedRunner(
 ): (name: string, dataset: DerivedDataset, upstream: DerivedRun["upstream"]) => Promise<Ran> {
   const { app, draft } = request;
   const { inputs } = app;
-  const runSql = sqlTurns({ owner: context.person.email, signal: context.signal });
+  const most = request.everyRow === true ? SQL_ROW_LIMIT : ROW_LIMIT;
+  const runSql = sqlTurns(sqlCallerOf(context));
   return async (name, dataset, upstream) => {
     if (dataset.source === "warehouse") {
       throw onlyInAnalysis(name);
@@ -179,7 +183,8 @@ export function derivedRunner(
       upstream,
       calculate: isPython(dataset)
         ? functionOver(context, { app: app.id, name, dataset, inputs, draft })
-        : sqlOver(dataset, inputs, runSql),
+        : sqlOver(dataset, inputs, runSql, most),
+      most,
       ungoverned: isPython(dataset),
     });
   };

@@ -24,6 +24,7 @@ import {
   CustomPackageView,
   CustomRecord,
   DiscardedApp,
+  DOWNLOAD_ACCEPTED_MS,
   DOWNLOAD_TIME_LIMIT_MS,
   DraftView,
   DynamicSummaryResult,
@@ -92,7 +93,8 @@ import { reportSignedOut } from "./states/sign-in-ended.ts";
 /** Cube itself gives up after 2 minutes, so a reply later than this won't come. */
 const TIMEOUT_MS = 150_000;
 /** A download fails on the server at its own limit. Waiting past it shows that failure. */
-const DOWNLOAD_TIMEOUT_MS = DOWNLOAD_TIME_LIMIT_MS + 30_000;
+const waitFor = (accepted: boolean): number =>
+  (accepted ? DOWNLOAD_ACCEPTED_MS : DOWNLOAD_TIME_LIMIT_MS) + 30_000;
 /** A PDF or PNG may wait for the person's last one to finish, and then takes its own time. */
 const FILE_TIMEOUT_MS = RENDER_LIMIT_MS + 30_000;
 
@@ -317,24 +319,44 @@ async function runPulseMetric(metric: string, period: PulsePeriod): Promise<Home
 
 /**
  * Downloads a dataset's CSV, which the server writes while it pages through Cube. A failure
- * before the first line comes as the command's envelope. One after it cuts the connection.
+ * before the first line comes as the command's envelope. One after it cuts the connection. With
+ * `accepted`, the person let it go past the usual limits.
  */
-async function downloadCsv(app: string, dataset: string, inputs: Inputs): Promise<DatasetCsv> {
+async function downloadCsv(
+  app: string,
+  dataset: string,
+  inputs: Inputs,
+  accepted = false,
+): Promise<DatasetCsv> {
+  const started = performance.now();
+  const input = { app, dataset, inputs, ...(accepted ? { pastLimit: true } : {}) };
   return fetchAndRead(
     "/api/downloads/dataset",
-    { method: "POST", ...jsonBody({ app, dataset, inputs }) },
-    async (response) => readCsv(response, `${app}-${dataset}.csv`),
-    { timeoutMs: DOWNLOAD_TIMEOUT_MS, envelopes: true },
+    { method: "POST", ...jsonBody(input) },
+    async (response) =>
+      readCsv(response, `${app}-${dataset}.csv`, () =>
+        !accepted && performance.now() - started >= DOWNLOAD_TIME_LIMIT_MS
+          ? new ApiError("The download took longer than 5 minutes.", { code: "over_limit" })
+          : new ApiError("The download stopped before it finished. Try again."),
+      ),
+    { timeoutMs: waitFor(accepted), envelopes: true },
   );
 }
 
-async function readCsv(response: Response, fallback: string): Promise<DatasetCsv> {
+/** Reads the file. A connection cut on the way says nothing, so `cut` says why. */
+async function readCsv(
+  response: Response,
+  fallback: string,
+  cut: () => ApiError,
+): Promise<DatasetCsv> {
   if (response.headers.get("content-type")?.startsWith("text/csv") !== true) {
     successful(await readJson(response));
     throw new ApiError(UNREADABLE);
   }
   const csv = await response.blob().catch((error: unknown) => {
-    throw new ApiError("The download stopped before it finished. Try again.", { cause: error });
+    const why = cut();
+    why.cause = error;
+    throw why;
   });
   const filename = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "");
   return { filename: filename?.[1] ?? fallback, csv };

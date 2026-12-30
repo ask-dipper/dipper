@@ -21,7 +21,13 @@ import {
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { usePageChat } from "../page-chat.ts";
 import { AlertMeDialog, useAlertApi } from "./alert/alert-me.tsx";
-import { type Download, ExportFeedback, useComponentDownloads, useExports } from "./exports.tsx";
+import {
+  type Download,
+  ExportFeedback,
+  OverLimitDialog,
+  useComponentDownloads,
+  useExports,
+} from "./exports.tsx";
 import { MENU_ITEM } from "./more-menu.tsx";
 
 /** What the menu adds for a card drawn by code written for its app. */
@@ -218,7 +224,7 @@ export function CardActions({ id, title, dataset, shows, custom }: CardActionsPr
   const askAbout = usePageChat()?.askAbout;
   const alertApi = useAlertApi(dataset);
   const downloads = useCardDownloads(id, dataset, custom);
-  const { problem, working, run } = useExports();
+  const { problem, working, overLimit, run } = useExports();
   const [alertOpen, setAlertOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const { defer, onCloseAutoFocus } = useAfterMenuClose();
@@ -254,6 +260,7 @@ export function CardActions({ id, title, dataset, shows, custom }: CardActionsPr
         <ExportItems downloads={downloads} working={working} run={run} separated={hasTop} />
         {custom === undefined ? null : <CustomLine />}
       </ActionsMenu>
+      <OverLimitDialog overLimit={overLimit} returnFocusTo={triggerRef} />
       {alertApi && dataset !== undefined ? (
         <AlertMeDialog
           open={alertOpen}
