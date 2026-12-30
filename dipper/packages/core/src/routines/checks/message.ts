@@ -25,6 +25,7 @@ type Kind = AlertMessage["kind"];
 
 const SUBJECTS: Readonly<Record<Kind, (name: string) => string>> = {
   triggered: (name) => `Alert: ${name}`,
+  new_data: (name) => `New data: ${name}`,
   still_true: (name) => `Still true: ${name}`,
   cleared: (name) => `Back to normal: ${name}`,
   failing: (name) => `Alert not running: ${name}`,
@@ -33,6 +34,7 @@ const SUBJECTS: Readonly<Record<Kind, (name: string) => string>> = {
 
 const OPENINGS: Readonly<Record<Kind, (name: string) => string>> = {
   triggered: (name) => `Your alert "${name}" is now true.`,
+  new_data: (name) => `New data has come in for "${name}".`,
   still_true: (name) => `Your alert "${name}" is still true.`,
   cleared: (name) => `Your alert "${name}" is back to normal: its check is no longer true.`,
   failing: (name) =>

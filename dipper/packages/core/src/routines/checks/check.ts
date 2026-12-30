@@ -14,6 +14,7 @@ import { todayIn } from "../../dates/calendar.ts";
 import { membersRead, resolveDates, type DatasetResult } from "@dipper/contracts";
 import { CommandError } from "../../errors.ts";
 import { TRIGGERED } from "./preset.ts";
+import { dataUntil } from "./new-data.ts";
 import type { CheckData, CheckQuery, CheckReads, Finding } from "./schema.ts";
 import { withLimitFormat } from "./values.ts";
 
@@ -46,7 +47,11 @@ function datedQuery(
   };
 }
 
-export type Check = CheckReads & { readonly sql: string };
+export type Check = CheckReads & {
+  readonly sql: string;
+  /** Set when new data makes it true. */
+  readonly newData?: unknown;
+};
 
 /** Every Cube member the check's rows come from, through each dataset it copied. */
 export function checkMembers({ query, data }: CheckReads): string[] {
@@ -113,17 +118,8 @@ export interface Covered {
   readonly asOf: string | null;
 }
 
-/**
- * Runs the check on current data. Throws a CommandError when the query or the SQL fails, or the
- * SQL returns anything but one row with a boolean `triggered`, which is a failed run. It reads the
- * coverage of what the query reads, unless the caller already did and hands it over.
- */
-export async function runCheck(
-  context: Context,
-  check: Check,
-  covered?: Covered,
-): Promise<{ readonly result: Finding; readonly asOf: string | null }> {
-  const { result, asOf } = await answerOf(context, check, covered);
+/** The one row the check's SQL gave, and what it says. */
+function saidBy(result: QueryResult): Pick<Finding, "row" | "triggered"> {
   const [row] = result.rows;
   if (row === undefined || result.rows.length !== 1) {
     const count = result.truncated ? "more than 10,000" : String(result.rows.length);
@@ -141,7 +137,30 @@ export async function runCheck(
         : `The check's ${TRIGGERED} column must be true or false, and it is ${triggered === null ? "null" : typeof triggered === "number" ? "a number" : "text"}. A comparison with a missing value is null: use coalesce.`,
     );
   }
+  return { row, triggered };
+}
+
+/**
+ * Runs the check on current data. Throws a CommandError when the query or the SQL fails, or the
+ * SQL returns anything but one row with a boolean `triggered`, which is a failed run. It reads the
+ * coverage of what the query reads, unless the caller already did and hands it over. A check on new
+ * data goes by that coverage, and not by when a kept answer was worked out, so it fails without one.
+ */
+export async function runCheck(
+  context: Context,
+  check: Check,
+  known?: Covered,
+): Promise<{ readonly result: Finding; readonly asOf: string | null }> {
+  const until =
+    check.newData === undefined
+      ? undefined
+      : (known?.asOf ?? (await dataUntil(context, checkMembers(check))));
+  const covered = until === undefined ? known : { asOf: until };
+  const { result, asOf } = await answerOf(context, check, covered);
   const columns = withLimitFormat(result.columns, check);
   const { ungoverned } = result;
-  return { result: { triggered, columns, row, ...(ungoverned && { ungoverned }) }, asOf };
+  return {
+    result: { ...saidBy(result), columns, ...(ungoverned && { ungoverned }) },
+    asOf: until ?? asOf,
+  };
 }

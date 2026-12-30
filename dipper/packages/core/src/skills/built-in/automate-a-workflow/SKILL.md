@@ -23,6 +23,10 @@ to schedule or pause data loads—use `load.schedule.preview` and `load.schedule
     (`completed: true` avoids false triggers on unfinished days).
   - Use `preset` for thresholds (`goes above`, `falls below`, `reaches`) or a DuckDB
     `SELECT` over `result` returning one row with boolean `triggered` plus values to quote.
+  - Use `newData: true` in place of a condition to act each time new data comes in for
+    what the query reads, such as a briefing once the morning's loads are done. It looks
+    hourly when no `schedule` is given, and is refused where Dipper can't tell when the
+    data last changed.
   - Always backtest first with `routine.preview` and report whether it would fire now.
   - Optional check options: `repeatEveryHours`, `expireAfterSending`, `notifyWhenClear`.
 
@@ -34,7 +38,8 @@ to schedule or pause data loads—use `load.schedule.preview` and `load.schedule
   `function:<name>` or `command:<name>` (such as `command:function.apply` with reviewed
   `code`, no `seen`, and an explicit `limit`). Runs with no AI model or cost. Creating
   an action task routine is the standing permission for that exact call (Dipper chat
-  only, not external MCP).
+  only, not external MCP). `command:app.summary` with an `app` and `component` sends what a
+  dynamic summary says, written again first when it is due.
 - **AI (`prompt` and/or `skill`):** runs in a dedicated conversation (counts toward the
   10 active AI routines limit). If bound to a skill, load it with `skill.get` first, ask
   for any missing required inputs (never invent them), and pass them in `skillInputs`.

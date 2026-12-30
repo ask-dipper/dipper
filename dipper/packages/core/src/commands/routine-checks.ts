@@ -42,7 +42,7 @@ import { scheduleOf } from "./schedule.ts";
 export const routinePreview = defineCommand({
   name: "routine.preview",
   description:
-    "Runs a check on current data, as you, and says whether it is true now, with the row it returned. Give one of your routines by id, or a query, or data from routine.from_dataset, with a preset or sql to try before making one. Nothing is saved or sent.",
+    "Runs a check on current data, as you, and says whether it is true now, with the row it returned. Give one of your routines by id, or a query, or data from routine.from_dataset, with a preset, sql or newData to try before making one. Nothing is saved or sent.",
   input: Type.Object(
     {
       id: Type.Optional(Type.String({ description: "One of your routines that has a check." })),
@@ -59,9 +59,9 @@ export const routinePreview = defineCommand({
     const reading = query !== undefined || data !== undefined;
     const sql = reading ? checkSql({ query, data }, condition) : undefined;
     if (id === undefined && sql !== undefined) {
-      return runCheck(context, { query, data, sql });
+      return runCheck(context, { query, data, sql, newData: condition.newData });
     }
-    const only = !reading && condition.sql === undefined && condition.preset === undefined;
+    const only = !reading && Object.keys(condition).length === 0;
     if (id !== undefined && only) {
       const { check } = await ownedRoutine(context, id, "run its check");
       if (!check) {
@@ -71,7 +71,7 @@ export const routinePreview = defineCommand({
     }
     throw new CommandError(
       "invalid_input",
-      "Give a routine's id, or a query or data with a preset or sql, not both.",
+      "Give a routine's id, or a query or data with a preset, sql or newData, not both.",
     );
   },
 });

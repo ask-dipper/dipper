@@ -36,7 +36,7 @@ _Today_: Dipper keeps one record of the work it does or waits to do ([work](conc
 A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person, or with access of its own once an admin or developer hands it to the workspace. A one-off runs once. Active, paused, or completed.
 _Not_: always an agent, or always on a clock. A load's schedule belongs to the load
 _Avoid_: cron job, scheduled task, automation (as a noun)
-_Today_: a prompt or skill in a private chat, or one command or function without AI, or a message alone, on a time, with a check when it waits for a condition. New data can't start one
+_Today_: a prompt or skill in a private chat, or one command or function without AI, or a message alone, on a time, with a check when it waits for a condition or for new data
 
 **Connector**:
 An outside system Dipper connects to, such as Shopify or a helpdesk, with its key or sign-in and whatever brings in its data or its tools. It can add datasets, tasks, or both.

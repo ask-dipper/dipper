@@ -23,6 +23,7 @@ const ANALYST: readonly string[] = [
   "app.recent",
   "app.restore_version",
   "app.set",
+  "app.summary.get",
   "app.table.find",
   "app.table.restore",
   "app.workbook.create",

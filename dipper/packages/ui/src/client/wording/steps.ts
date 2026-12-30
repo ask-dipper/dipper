@@ -80,6 +80,8 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "app.component.shared": ["Read a shared component", "Reading a shared component"],
   "app.component.share": ["Drafted a shared component", "Drafting a shared component"],
   "app.component.unshare": ["Removed a shared component", "Removing a shared component"],
+  "app.summary": ["Read an app's summary", "Reading an app's summary"],
+  "app.summary.get": ["Read an app's summary", "Reading an app's summary"],
   "app.table.find": ["Looked up app records", "Looking up app records"],
   "app.table.restore": ["Restored draft records", "Restoring draft records"],
   "app.workbook.create": ["Created a spreadsheet", "Creating a spreadsheet"],

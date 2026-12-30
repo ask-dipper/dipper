@@ -12,6 +12,7 @@ import {
 } from "@dipper/contracts";
 import { Cell, QueryInput, QueryResult } from "../../cube/schema.ts";
 import { DateRangeValue } from "../../dates/expression.ts";
+import { Failing } from "../../schedule/failing.ts";
 import { SAME_AS } from "../../strict.ts";
 import { Preset } from "./preset.ts";
 
@@ -143,7 +144,7 @@ const CheckOptions = Type.Object(
 
 export const CheckChannel = Type.Enum(["inbox", "email", "both"]);
 
-/** The two ways to give the condition itself. Exactly one is given. */
+/** The three ways to give the condition itself. Exactly one is given. */
 export const CheckCondition = {
   preset: Type.Optional(Preset),
   sql: Type.Optional(
@@ -153,9 +154,15 @@ export const CheckCondition = {
         "The check in place of a preset: one DuckDB SELECT over the rows of the query or data, as the table result, with dots in member names as underscores. It returns exactly one row with a boolean column triggered, and any other columns the message should quote, such as value and threshold.",
     }),
   ),
+  newData: Type.Optional(
+    Type.Literal(true, {
+      description:
+        "In place of a condition on the numbers: true each time new data has come in for what the query or data reads. When several sources feed it, that is once all of them have more. Refused where Dipper can't tell when the data last changed.",
+    }),
+  ),
 };
 
-/** What a person sets on a check. Its condition is a preset or sql. */
+/** What a person sets on a check. Its condition is a preset, sql or newData. */
 const SETTINGS = {
   ...CheckReads,
   ...CheckCondition,
@@ -187,6 +194,15 @@ export type CheckChanges = Static<typeof CheckChanges>;
 export const RoutineCheck = Type.Object({
   ...CheckReads,
   sql: Type.String(),
+  newData: Type.Optional(
+    Type.Object(
+      { since: Type.String() },
+      {
+        description:
+          "Set on a check that is true each time new data comes in, with how far the data went when it was made.",
+      },
+    ),
+  ),
   channel: CheckChannel,
   note: Type.Union([Type.String(), Type.Null()]),
   options: CheckOptions,
@@ -233,7 +249,7 @@ export const CheckStanding = Type.Object({
   /** When its owner was last told of the turn to true it is still in, or null when they weren't. */
   toldAt: Type.Union([Type.String(), Type.Null()]),
   /** The failed runs in a row it is in: when the first was, and how many. */
-  failing: Type.Union([Type.Object({ since: Type.String(), count: Type.Integer() }), Type.Null()]),
+  failing: Type.Union([Failing, Type.Null()]),
 });
 export type CheckStanding = Static<typeof CheckStanding>;
 

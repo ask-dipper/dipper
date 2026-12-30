@@ -76,6 +76,19 @@ Dipper checks on the schedule and does the work only when the check turns true. 
 arrives in the routine’s own conversation instead of an alert message. For a regular briefing that
 arrives whatever the numbers say, make a [routine](routines.md) without a check.
 
+## Start on new data
+
+Some work should wait for the data and not for a number or a time. Ask for that:
+
+> Each time new orders data comes in, brief me on yesterday’s sales.
+
+Dipper looks every hour, unless you say otherwise, and starts once for each load. When
+several sources feed the numbers, it waits until all of them have more. Leave out the
+work and you only get a message that the data is in.
+
+If Dipper can’t tell when that data last changed, it says so. Use a time or a limit on a
+number then.
+
 ## Troubleshooting
 
 - **No message arrived.** Open the alert from **Routines**. Check where it’s sent

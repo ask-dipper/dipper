@@ -20,6 +20,7 @@ import {
 import type { FailureSettings } from "../../client-config/file.ts";
 import { doesWork, type Checking, type StoredRoutine } from "../schema.ts";
 import type { RoutineStore } from "../store.ts";
+import { isNew } from "./new-data.ts";
 import type { CheckResult, CheckStanding, Finding, RoutineCheck } from "./schema.ts";
 import { afterRun, standingBefore } from "./standing.ts";
 
@@ -90,7 +91,7 @@ function whyUnsent({ alert, kind }: AlertMessage, error: unknown): string {
     alert.channel === "email"
       ? "The email couldn't be sent."
       : "The message couldn't be delivered.";
-  return kind === "triggered" || kind === "still_true"
+  return kind === "triggered" || kind === "still_true" || kind === "new_data"
     ? `${what} It tries again the next time the check is true.`
     : what;
 }
@@ -189,6 +190,16 @@ async function outcomeOf(parts: RunParts, checked: Checked): Promise<Outcome> {
   }
 }
 
+/** Says of a check on new data whether there is any, which its query can't. */
+function onNewData(outcome: Outcome, check: RoutineCheck, before: CheckStanding): Outcome {
+  if (outcome.kind === "failed" || check.newData === undefined) {
+    return outcome;
+  }
+  const triggered = isNew(check.newData, outcome.asOf, before);
+  const row = { ...outcome.check.row, triggered };
+  return { ...outcome, check: { ...outcome.check, triggered, row } };
+}
+
 /** A check that is about to run, with the coverage read for it. */
 interface Checked {
   readonly check: RoutineCheck;
@@ -229,7 +240,9 @@ export async function runRoutineCheck(parts: RunParts, routine: Checking): Promi
   }
   let outcome: Outcome;
   try {
-    outcome = await outcomeOf(parts, { check, context, coverage });
+    const found = await outcomeOf(parts, { check, context, coverage });
+    // Whoever asks for a run now wants what new data would do.
+    outcome = parts.asked === true ? found : onNewData(found, check, standing);
   } catch (error) {
     const why = error instanceof Error ? error.message : "";
     return pause(parts, routine, `Its owner can no longer see what it reads. ${why}`.trim());
@@ -237,6 +250,7 @@ export async function runRoutineCheck(parts: RunParts, routine: Checking): Promi
   const cron = readableCron(routine.schedule ?? "");
   const situation = {
     options: check.options,
+    newData: check.newData !== undefined,
     standing,
     now: at,
     intraday: cron !== undefined && isIntraday(cron),

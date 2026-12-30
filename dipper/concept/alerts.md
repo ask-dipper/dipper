@@ -52,6 +52,16 @@ Every alert uses one mechanism: a dataset, then one `SELECT` over its rows. The 
 - **Data that something works out.** `data` holds the dataset's name, that dataset with every one it reads, and the inputs they name, each with the value to use as its default. It runs as an app runs it: Cube as the owner, then the [derived SQL](datasets.md#derived-datasets) or the [function](datasets.md#function-datasets). So a check can watch a forecast, or what `builtins.stats.anomaly` finds, which allows for trend and weekly patterns. It reads at most 10,000 rows of the last dataset, copies at most 20 datasets, and never holds a [notebook's own steps](notebooks.md#steps).
 - A preset watches a column of `data` by its name, and needs one row. A run says which columns there are, so `routine.from_dataset` runs the dataset to list them, and says so where there are several rows and the condition has to be SQL.
 
+### New data
+
+A check can be true each time new data comes in, whatever its numbers, as `newData: true` in place of a preset or SQL. "Brief me once the morning's orders are in" is one routine, and nobody has to guess when a load ends.
+
+- It goes by the [coverage](data-stack.md#freshness) of what its query or data reads, as a result's "as of" does. When several sources feed it, it is true once all of them go further.
+- What was there when it was made isn't new, so the first load after that is the first to make it true. Each load makes it true once.
+- It looks on the routine's schedule, each hour when none is given, and waits out the quiet period.
+- It is refused where Dipper can't tell when the data last changed. One that can no longer tell is a [failed run](#failed-runs).
+- Alone, it sends "New data" with how far the data goes. It can expire after sending. It can't repeat while true or tell when it clears, since it is over at once.
+
 ## From a component
 
 - "Alert me" in a component’s actions menu starts an alert from what the component shows. It is on a published app, for a component that reads a dataset.
@@ -89,7 +99,7 @@ Every alert uses one mechanism: a dataset, then one `SELECT` over its rows. The 
 - The options are set through `routine.create` and `routine.update`. The form doesn't offer them.
 - **Channels.** The owner chooses [Inbox](inbox.md), email or both in the alert form or on its page. A new check defaults to `both` where email is set up and to Inbox where it isn't, and `routine.update` can change its `channel`. An existing alert keeps its choice. Postmark sends plain text from the address sign-in emails use. Inbox works without Postmark and without an AI model.
 - Each alert's Inbox notices share one private conversation. Dipper writes them directly. If the chat service is down, Inbox keeps the notices readable. When both channels are chosen they work independently. A delivery to at least one counts as sent so the next check won't repeat a delivered message because another channel failed.
-- **The message** carries the alert's name, the owner's note, the columns of the check's row, the data's "as of", and links to the alert and its app. There are five: now true, still true, back to normal, not running, and paused. The last two say why.
+- **The message** carries the alert's name, the owner's note, the columns of the check's row, the data's "as of", and links to the alert and its app. There are six: now true, new data, still true, back to normal, not running, and paused. The last two say why.
 - **Personal data is never sent.** When anything the check reads, down through every dataset it copied, is a member flagged as PII, the message carries none of the check's values, whatever the owner's groups ([privacy](privacy-and-retention.md)). The SQL can rename a column, so Dipper can't tell which values came from that member.
 - **A function's numbers are marked.** The message says "Custom calculation" and how they were worked out, as an app does, since they aren't [governed](datasets.md#function-datasets).
 

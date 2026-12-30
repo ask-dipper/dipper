@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { aiKeysOf } from "../ai/keys.ts";
 import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
 import { clientRepo, contextIn, SALES } from "../test/client-repo.ts";
 import { failure } from "../test/command-error.ts";
 import { cubeForRequest } from "../cube/request.ts";
@@ -253,4 +254,42 @@ it("keeps the last text on Refresh where the web server has no AI model, and nam
   expect(await show(SAM, "refresh", noModel)).toMatchObject({ text, problem });
   const alone = await show(SAM, "refresh", { summaryWriter: undefined }).catch(String);
   expect(alone).toContain("needs Dipper's running web server");
+});
+
+it("leaves a summary that keeps failing longer each time, until somebody opens the app", async () => {
+  const due = APP.replace(
+    ", refresh: { kind: manual }",
+    ", refresh: { kind: interval, every: 1, unit: hours }",
+  );
+  const { context, repoDir } = await openedWith({ people: {} }, due);
+  let at = Date.parse("2026-11-18T15:00:00.000Z");
+  let tries = 0;
+  const now = () => new Date(at);
+  const summaryWriter: SummaryWriter = {
+    model: "openai/gpt-6-luna",
+    supportsImages: false,
+    generate: async () => {
+      tries += 1;
+      return Promise.reject(new CommandError("upstream", "The model is down."));
+    },
+  };
+  const as = (email: string): Context => ({ ...context(email), now, summaryWriter });
+  const pass = async () =>
+    runDueSummaries({
+      ...{ repoDir, weekStart: "monday", now },
+      contextOf: async (email) => Promise.resolve(as(email)),
+      report: () => undefined,
+    });
+  const triedAfter: number[] = [];
+  for (let minute = 0; minute < 180; minute += 5) {
+    const before = tries;
+    await pass();
+    if (tries > before) {
+      triedAfter.push(minute);
+    }
+    at += 5 * 60_000;
+  }
+  expect(triedAfter).toEqual([0, 5, 15, 35, 75, 155]);
+  await dynamicResult(as(LI), TARGET, "open");
+  expect(tries).toBe(triedAfter.length + 1);
 });

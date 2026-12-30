@@ -41,7 +41,12 @@ active routines that use AI, and 25 that don’t, such as alerts.
 
 To run a routine only when something happens, say what to wait for: “When orders drop below 50 in
 a day, find out why.” Dipper checks on the schedule and does the work only when that’s true. If a
-message is all you want, that’s an [alert](alerts.md).
+message is all you want, that’s an [alert](alerts.md). A routine can also
+[start on new data](alerts.md#start-on-new-data), so a morning briefing never runs before the
+night’s data is in.
+
+A routine can send a [dynamic summary](use-an-app.md#read-a-dynamic-summary) too: “Email me the
+summary on the Sales app each time new data comes in.”
 
 Every routine you have is under **Routines** in your account menu, alerts included.
 

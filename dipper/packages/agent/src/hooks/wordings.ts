@@ -58,13 +58,25 @@ import { OUTSIDE_WORDINGS } from "./outside-wording.ts";
 const EFFECT = "Takes effect straight away.";
 
 function timing(input: unknown) {
-  const asked = fieldsOf(input).get("schedule");
+  const given = fieldsOf(input);
+  // A check on new data looks each hour when nobody says how often.
+  const asked =
+    given.get("schedule") ?? (onNewData(given.get("check")) ? { every: "hour" } : undefined);
   const schedule = Value.Check(PlainSchedule, asked) ? cronOf(asked) : asked;
   return typeof schedule === "string" ? `${scheduleInWords(schedule)} · workspace time` : "";
 }
 
+const onNewData = (check: unknown): boolean => fieldsOf(check).get("newData") === true;
+
+/** When a check is true, for the end of a sentence. */
+const trueWhen = (check: unknown): string =>
+  onNewData(check) ? "new data comes in" : `${watchedBy(check) ?? "its check"} turns true`;
+
 /** What a routine's check watches for: its preset in words, when it has one. */
 function watchedBy(check: unknown): string | undefined {
+  if (onNewData(check)) {
+    return "new data";
+  }
   const preset = fieldsOf(check).get("preset");
   return Value.Check(Preset, preset) ? presetName(preset, preset.measure) : undefined;
 }
@@ -101,7 +113,7 @@ function checkedChatWording(input: unknown, check: unknown): Wording {
     question: asking("routine.create", input, undefined),
     effect: [
       timing(input),
-      `Looks at the data then, and runs only when ${watchedBy(check) ?? "its check"} turns true.`,
+      `Looks at the data then, and runs only when ${trueWhen(check)}.`,
       ...briefly(asked.map((each) => `When it does, it is asked: ${each}`)),
     ].join("\n"),
   };
@@ -188,7 +200,7 @@ const taskWording = (name: string) => (input: unknown, shown?: WritePreview) => 
     effect: [
       timing(input),
       fieldsOf(input).has("check")
-        ? `Each time ${watchedBy(fieldsOf(input).get("check")) ?? "its check"} turns true: ${each}`
+        ? `Each time ${trueWhen(fieldsOf(input).get("check"))}: ${each}`
         : `Each time it runs: ${each}`,
       shown?.summary,
       routineAction(task) === undefined
