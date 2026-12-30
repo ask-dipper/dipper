@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, setDefaultTimeout, setSystemTime } f
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readAccessFile } from "../../access/file.ts";
+import { runCommand } from "../../registry.ts";
 import { coverageReply } from "../../cube/fake.ts";
 import { openSchedule } from "../../passes/open.ts";
 import type { OpenStores } from "../../store-types.ts";
@@ -441,4 +442,88 @@ it("waits for its next time after someone changes it", async () => {
       ],
     }
   `);
+});
+
+it("sends once however long an hourly check stays true", async () => {
+  const { sent } = await play({ alert: HOURLY, hours: 24 * 12, orders: () => 3 });
+  expect(sent).toEqual(["day 0 01h Alert: Low"]);
+}, 120_000);
+
+it("pauses an hourly alert after as many days of failures as the workspace set", async () => {
+  const config = "alerts:\n  failures: { pause_after_days: 14 }\n";
+  const life = { alert: HOURLY, hours: 24 * 16, orders: () => undefined, config };
+  const { sent, state } = await play(life);
+  expect(sent).toEqual(["day 0 03h Alert not running: Low", "day 14 01h Alert paused: Low"]);
+  expect(state).toMatchObject(["paused", expect.any(String)]);
+}, 120_000);
+
+it("gives an alert its owner turned back on a fresh week before it pauses for failing", async () => {
+  // Cube is down for days 0 to 7, which pauses it, then back except for one blip on day 10.
+  const flaky = (hour: number) => (day(hour) <= 7 || day(hour) === 10 ? undefined : 50);
+  let resumed: unknown;
+  const meanwhile = async (hour: number, repoDir: string) => {
+    if (hour === 24 * 9 + 12) {
+      const sam = { ...fake.as(OWNER, repoDir), ...stores, now: () => new Date() };
+      resumed = await runCommand("routine.resume", { id: "low" }, sam);
+    }
+  };
+  const { state, sent } = await play({ alert: {}, hours: 24 * 12, orders: flaky, meanwhile });
+  expect(resumed).toMatchObject({ ok: true });
+  expect(sent).toEqual(["day 1 09h Alert not running: Low", "day 7 09h Alert paused: Low"]);
+  expect(state).toEqual(["active", null]);
+});
+
+it("sends nothing again from data that has stood still, however long it does", async () => {
+  const until = () => "2026-11-17T05:00:00.000Z";
+  const { sent } = await play({ alert: HOURLY, hours: 24 * 12, orders: () => 3, until });
+  expect(sent).toEqual(["day 0 01h Alert: Low"]);
+}, 120_000);
+
+it("sends a message once when Dipper stops between sending it and saving that it did", async () => {
+  const repoDir = await clientRepoWith("dipper.config.yaml", "timezone: America/New_York\n", false);
+  await stores.routines.create(
+    alertRoutine("low", OWNER, new Date(START).toISOString(), { name: "Low", ...HOURLY }),
+  );
+  const life: Life = { alert: HOURLY, hours: 2, orders: () => 3 };
+  fake.replies.push(...Array.from({ length: 9 }, () => replyTo(life, 1)));
+  const sent: string[] = [];
+  const serverOver = (work: OpenStores["work"], mailed: () => void) =>
+    openSchedule(
+      { repoDir, cube: fake.cube },
+      { ...stores, work },
+      {
+        report: () => undefined,
+        mail: async ({ subject }) => {
+          sent.push(subject);
+          mailed();
+          return Promise.resolve();
+        },
+      },
+    );
+  // The first server is gone as soon as the message is out, so it saves nothing more.
+  let gone = false;
+  const { work } = stores;
+  const change: typeof work.change = async (...asked) => {
+    if (gone) {
+      throw new Error("Dipper stopped.");
+    }
+    return work.change(...asked);
+  };
+  const first = serverOver({ ...work, change }, () => {
+    gone = true;
+  });
+  const now = () => new Date();
+  setSystemTime(new Date(START + HOUR + 30_000));
+  const pass = first.onTimer("checks", { now });
+  expect(await pass.catch((error: unknown) => error)).toMatchObject({ message: "Dipper stopped." });
+  expect(sent).toEqual(["Alert: Low"]);
+
+  // The next server takes the run over once its lease is out, and does it again a second later.
+  const next = serverOver(work, () => undefined);
+  for (const seconds of [120, 125]) {
+    setSystemTime(new Date(START + HOUR + seconds * 1000));
+    await next.onTimer("work", { now });
+  }
+  expect(await stores.routines.runs("low", { limit: 5 })).toHaveLength(1);
+  expect(sent).toEqual(["Alert: Low"]);
 });

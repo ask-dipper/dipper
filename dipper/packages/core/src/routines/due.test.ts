@@ -272,3 +272,48 @@ describe("a routine with a check and a prompt", () => {
     expect(await after(1)).toBe(0);
   });
 });
+
+it("starts the work of a check that turned true while chat was off, once chat is back", async () => {
+  let off: string | undefined;
+  const { stores, started, after } = await setup({ off: async () => Promise.resolve(off) });
+  const alert = alertRoutine("late", "sam@acme.com", new Date(START).toISOString(), {
+    prompt: "Why are orders low?",
+    schedule: "0 * * * *",
+  });
+  await stores.routines.create(alert);
+  const check = async (hour: number) => {
+    const at = new Date(START + hour * HOUR).toISOString();
+    const row = { orders_count: 3 };
+    const found = { at, outcome: "true", row, asOf: null, error: null } as const;
+    await addCheckRun(stores.work, "late", { ...found, sent: hour === 1 });
+  };
+  off = "Chat is off.";
+  // True and told of at hour 1. It stays true each hour after, which is nothing new to tell.
+  for (let hour = 1; hour <= 30; hour += 1) {
+    await check(hour);
+    await after(1);
+  }
+  expect(started).toHaveLength(0);
+  off = undefined;
+  await after(0.1);
+  expect(started).toHaveLength(1);
+});
+
+it("completes a one-off that ran, though its owner renamed it while it was going", async () => {
+  let going = true;
+  const done = { outcome: "ran", summary: "Checked", error: null } as const;
+  const { sam, create, after, read, outcomes } = await setup({
+    look: async () =>
+      Promise.resolve(going ? undefined : { ...done, conversation: "chat", costUsd: 0.02 }),
+  });
+  const runAt = "2026-11-18T14:00:00.000Z";
+  const id = await create({ name: "Follow up", prompt: "How were sales?", runAt });
+  await after(0.6);
+  const renamed = await runCommand("routine.update", { id, name: "Sales follow-up" }, sam);
+  expect(renamed).toMatchObject({ ok: true });
+  going = false;
+  await after(0.1);
+  await after(0.1);
+  expect(await outcomes(id)).toEqual(["ran"]);
+  expect(await read(id)).toMatchObject({ state: "completed", pausedReason: null });
+});
