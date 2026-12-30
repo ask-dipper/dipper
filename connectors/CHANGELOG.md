@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.11.0
+
 - Shopify sources can sign in with the client ID and secret of an app made
   in Shopify's Dev Dashboard, and renew its 24-hour access token themselves.
   New stores need this, since Shopify no longer lets them create an app with
