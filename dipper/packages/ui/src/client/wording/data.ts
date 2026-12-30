@@ -51,6 +51,12 @@ export const DATA = wording({
         "No load here says where its rows land yet, so there are no raw tables to look at.",
     },
   },
+  rawNotSetUp: {
+    text: {
+      plain:
+        "Raw tables can’t be shown, because the part of Dipper that brings data in isn’t set up here or needs an update. Whoever hosts Dipper can fix this.",
+    },
+  },
   // One table.
   findModel: { text: { plain: "Find a table", technical: "Find a model" } },
   chooseModel: { text: { plain: "Choose another table", technical: "Choose another model" } },

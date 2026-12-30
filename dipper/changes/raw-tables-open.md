@@ -1,0 +1,1 @@
+- **Raw tables** opens on a table of the source's own data instead of the loader's internal ones, which are listed last. Where Dipper isn't set up to bring data in, the page says so in plain words. Upgrade step: none.
