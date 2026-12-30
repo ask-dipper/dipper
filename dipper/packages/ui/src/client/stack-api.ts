@@ -38,6 +38,9 @@ import {
   KeySet,
   LineageBuilds,
   LineageGraph,
+  RefreshChoices,
+  RefreshPreview,
+  type RefreshRule,
   ListedDraft,
   LoadHistory,
   LoadList,
@@ -259,6 +262,12 @@ function modelAndRawCommands(run: Run) {
     /** Which models the dbt project's runs built since an instant, for how long, and why. */
     getLineageBuilds: async (since: string): Promise<LineageBuilds> =>
       run("lineage.builds", { since, limit: 3000 }, LineageBuilds),
+    /** What makes a model due for a build, and the loads a rule could follow. For developers. */
+    getRefreshRule: async (model: string): Promise<RefreshChoices> =>
+      run("lineage.refresh.get", { model }, RefreshChoices),
+    /** What another rule would change. It changes nothing. */
+    previewRefreshRule: async (model: string, rule: RefreshRule): Promise<RefreshPreview> =>
+      run("lineage.refresh.preview", { model, rule }, RefreshPreview),
     /** One of the client's models, with its columns. */
     getModel: async (model: string): Promise<ModelDetail> =>
       run("mart.get", { name: model }, ModelDetail),

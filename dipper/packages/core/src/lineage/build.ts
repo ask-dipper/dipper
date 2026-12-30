@@ -25,6 +25,7 @@ import {
 } from "./dagster.ts";
 import { LINEAGE_LAYER_ORDER, rawTableKey } from "./graph.ts";
 import { markRefresh } from "./refresh.ts";
+import { rulesIn } from "./refresh-yaml.ts";
 import type {
   LineageEdge,
   LineageEdgeOrigin,
@@ -390,6 +391,18 @@ async function cubeLineage(context: Context) {
   return { meta, model, reach, consumers, coverage: coverageByCube(freshness) };
 }
 
+/** A rule Dipper can't read leaves the graph as it is. lineage.refresh.get says what is wrong. */
+function readableRules(clientYaml: string | undefined): ReturnType<typeof rulesIn> {
+  try {
+    return rulesIn(clientYaml);
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return new Map();
+    }
+    throw error;
+  }
+}
+
 /** Builds the caller-scoped end-to-end workspace lineage graph. */
 export async function buildLineage(context: Context): Promise<LineageGraph> {
   const [
@@ -428,7 +441,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
     nodes.set(node.id, node);
   }
 
-  markRefresh(nodes, dagster.loadsByName);
+  markRefresh(nodes, dagster.loadsByName, readableRules(clientYaml));
 
   addDagsterEdges(edges, nodes, dagster);
   addDbtEdges(edges, nodes, feeds, rawTables);

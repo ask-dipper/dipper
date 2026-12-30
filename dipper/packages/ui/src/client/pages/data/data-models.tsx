@@ -23,6 +23,7 @@ import {
 import { ModelBrowse, type DraftParts } from "./model-browse.tsx";
 import { ModelCleanup } from "./model-cleanup.tsx";
 import { useDraftParts, type ModelDraftApi } from "./model-draft.tsx";
+import type { LineagePanelApi } from "./lineage/lineage-panel.tsx";
 import {
   builtFrom,
   draftOf,
@@ -47,7 +48,8 @@ type ModelsApi = Pick<
   | "getRun"
 > &
   ModelDraftApi &
-  LayersApi;
+  LayersApi &
+  LineagePanelApi;
 
 /**
  * The models LayersKnown read, with the cubes the lineage line needs. Cubes are left out where

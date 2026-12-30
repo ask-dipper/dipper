@@ -75,7 +75,7 @@ export function ruleWords({ refresh, layer }: LineageNode): string {
   if (rule === "automatic") {
     return on ? "Automatic, after loads it reads" : "By hand. Building after loads is off.";
   }
-  if (rule === "by_hand") {
+  if (rule === "by_hand" || (rule === "own_rule" && !on)) {
     return "By hand";
   }
   return on ? when.join(", ") : `Off (${when.join(", ")})`;

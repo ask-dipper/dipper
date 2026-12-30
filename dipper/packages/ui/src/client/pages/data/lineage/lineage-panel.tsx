@@ -9,9 +9,10 @@ import { LoadingLine } from "../../../states/skeleton.tsx";
 import { TileError } from "../../../states/tile-states.tsx";
 import { useLineage } from "../layers.tsx";
 import { LineageExplorer } from "./lineage-explorer.tsx";
+import type { RulesApi } from "./refresh-rule.tsx";
 import { withLineageParam } from "./lineage-view-url.ts";
 
-export type LineagePanelApi = Pick<Api, "calendar">;
+export type LineagePanelApi = Pick<Api, "calendar"> & RulesApi;
 
 interface LineagePanelProps {
   readonly target: LineageTarget;
@@ -66,6 +67,7 @@ export function LineagePanel({ target, api }: LineagePanelProps): ReactNode {
       initialShow={show}
       onShow={setShow}
       builds={builds}
+      rules={api}
     />
   );
 }

@@ -18,6 +18,7 @@ import { Browse } from "./browse.tsx";
 import type { CubeDraftApi } from "./cube-draft-panel.tsx";
 import type { CubeDraftKind } from "../../drafts/cube-kinds.ts";
 import { useKeptDrafts } from "../../drafts/use-kept-drafts.ts";
+import type { LineagePanelApi } from "./lineage/lineage-panel.tsx";
 import { LayerLoading, LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
 import { joinedTo } from "./view.ts";
 import { useWording } from "../../wording/level.tsx";
@@ -29,7 +30,8 @@ type DataApi = Pick<
   "organizeCubes" | "listCubes" | "runQuery" | "setCubeIcon" | "listKeptDrafts"
 > &
   CubeDraftApi &
-  LayersApi;
+  LayersApi &
+  LineagePanelApi;
 
 interface DataPageProps {
   readonly viewer?: string;

@@ -19,6 +19,7 @@ import {
   type BuildsRead,
   type LineageShow,
 } from "./builds.ts";
+import type { RulesApi } from "./refresh-rule.tsx";
 
 type ExploreScope = "connected" | "all";
 type LineageTrace = ReturnType<typeof traceConnected>;
@@ -33,6 +34,8 @@ export interface ExplorerOptions {
   readonly onShow?: ((show: LineageShow) => void) | undefined;
   /** What the Refresh and Execution time views read. */
   readonly builds?: BuildsRead | undefined;
+  /** How the Refresh view reads and tries out what makes a model due. */
+  readonly rules?: RulesApi | undefined;
   readonly onFocusNode: (node: LineageNode) => void;
   readonly onOpenNode: (node: LineageNode) => void;
 }
@@ -46,7 +49,7 @@ export interface ExplorerColumn {
 /** Everything the explorer's parts read and change, handed whole to each of them. */
 export interface Explorer extends Pick<
   ExplorerOptions,
-  "graph" | "focusId" | "clock" | "builds" | "onFocusNode" | "onOpenNode"
+  "graph" | "focusId" | "clock" | "builds" | "rules" | "onFocusNode" | "onOpenNode"
 > {
   readonly scope: ExploreScope;
   readonly setScope: (next: ExploreScope) => void;
@@ -123,6 +126,7 @@ export function useExplorer({
   initialShow = "links",
   onShow,
   builds,
+  rules,
   onFocusNode,
   onOpenNode,
 }: ExplorerOptions): Explorer {
@@ -163,6 +167,7 @@ export function useExplorer({
     },
     showFreshness: show === "freshness",
     builds,
+    rules,
     index,
     selectedId,
     toggleSelect: (id) => {

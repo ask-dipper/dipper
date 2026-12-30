@@ -66,13 +66,14 @@ export type LineageFreshness = Static<typeof LineageFreshness>;
 
 export const LineageRefresh = Type.Object(
   {
-    rule: Type.Enum(["schedule", "automatic", "by_hand"], {
+    rule: Type.Enum(["schedule", "automatic", "own_rule", "by_hand"], {
       description:
-        "schedule: a load's own schedules start it. automatic: built after the loads it reads. by_hand: nothing starts it.",
+        "schedule: a load's own schedules start it. automatic: built after the loads it reads. own_rule: a model that waits for the loads or time client.yaml names. by_hand: nothing starts it.",
     }),
     on: Type.Boolean({ description: "Whether the rule starts it now. False while switched off." }),
     when: Type.Array(Type.String(), {
-      description: "When a load's schedules run, in words, those that are on or else all of them.",
+      description:
+        "When a load's schedules run, in words, those that are on or else all of them. For own_rule, what makes the model due.",
     }),
   },
   { description: "What is set to refresh it, not what has. Unset when unknown." },
@@ -95,6 +96,12 @@ export const LineageNode = Type.Object({
   dagster: Type.Optional(LineageDagsterMeta),
   freshness: Type.Optional(LineageFreshness),
   refresh: Type.Optional(LineageRefresh),
+  runsEvery: Type.Optional(
+    Type.Number({
+      description:
+        "For a routine that is on: the shortest time between its runs, in minutes. How often it runs doesn't say how fresh its data must be.",
+    }),
+  ),
   affected: Type.Optional(
     Type.Literal(true, {
       description: "It is a stale or failed source, or data from one reaches it.",

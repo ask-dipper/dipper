@@ -10,8 +10,11 @@ regenerate with::
     UPDATE_CONTRACT=1 uv run pytest tests/test_jobs_contract.py
 """
 
+import json
+from pathlib import Path
 from typing import cast
 
+from analytics_client_config.model_refresh import SETTING, model_refresh_schema
 from analytics_client_config.run_tags import JOB_ROLE, LOADS_RAW, RUN_LANE, STARTABLE
 from dagster._config import ConfigType, ConfigTypeKind
 from dagster._config import Field as DagsterField
@@ -27,6 +30,8 @@ from analytics_transformations.defs import (
 )
 from tests.contract import hold, section
 
+# When a model with a refresh rule is due, by worked example (ADR 0123).
+DECISIONS = Path(__file__).with_name("refresh_cases.json")
 # Each drop job and what its run reports.
 DROP_METADATA = {
     dbt_check_drop.JOB_NAME: dbt_check_drop.METADATA,
@@ -96,6 +101,17 @@ def test_no_job_here_says_it_loads_raw_data() -> None:
     } == set()
 
 
+def rule_examples() -> list[dict[str, object]]:
+    """Each different rule the worked decisions use, under the first one's name."""
+    cases = cast("list[dict[str, object]]", json.loads(DECISIONS.read_text()))
+    found: dict[str, dict[str, object]] = {}
+    for case in cases:
+        found.setdefault(
+            json.dumps(case["rule"]), {"name": case["name"], "rule": case["rule"]}
+        )
+    return list(found.values())
+
+
 def test_the_contracts_jobs_match_the_code() -> None:
     # A check reports the same labels whether it passes or fails.
     report = dbt_check.Report(None, "", (), config_from_ref=False)
@@ -108,6 +124,12 @@ def test_the_contracts_jobs_match_the_code() -> None:
             dbt_rules.JOB_NAME: labels,
         },
         "model_results": build_evidence.contract(),
+        "model_refresh": {
+            "setting": f"dbt.{SETTING}",
+            "enforced": False,
+            "entry": model_refresh_schema(),
+            "examples": rule_examples(),
+        },
         "jobs": jobs(),
     }
     hold(dbt_jobs=record)

@@ -5,6 +5,8 @@ import { currentHome } from "../home/initial.ts";
 import type { HomeLayout } from "../home/layout.ts";
 import { numbers } from "../home/references.ts";
 import { widgetComponents, widgetDatasets } from "../home/widgets.ts";
+import { nextRun, readableCron } from "../schedule/cron.ts";
+import { MINUTE_MS } from "../schedule/local-time.ts";
 import { scheduleInWords } from "../schedule/words.ts";
 import { visibleAppFiles, type VisibleAppFile } from "../apps/files.ts";
 import type { Context } from "../command.ts";
@@ -102,6 +104,27 @@ function appConsumers(files: readonly VisibleAppFile[], targets: readonly Target
   return { nodes, edges };
 }
 
+/** The shortest time between a routine's next few runs, in minutes. None while it is paused. */
+function runsEvery(
+  { schedule, state }: StoredRoutine,
+  { timezone, now }: Context,
+): Pick<LineageNode, "runsEvery"> {
+  const cron = schedule === null || state === "paused" ? undefined : readableCron(schedule);
+  if (cron === undefined) {
+    return {};
+  }
+  const gaps: number[] = [];
+  let last = nextRun(cron, { timezone }, now());
+  while (last !== undefined && gaps.length < 12) {
+    const next = nextRun(cron, { timezone }, last);
+    if (next !== undefined) {
+      gaps.push((next.getTime() - last.getTime()) / MINUTE_MS);
+    }
+    last = next;
+  }
+  return gaps.length === 0 ? {} : { runsEvery: Math.min(...gaps) };
+}
+
 /** The cubes a routine's check reads. */
 function checkedIn({ query, sql }: RoutineCheck, targets: readonly Target[]): readonly Target[] {
   const queryText = JSON.stringify(query);
@@ -122,7 +145,8 @@ async function routineConsumers(
   const nodes: LineageNode[] = [];
   const edges: LineageEdge[] = [];
 
-  for (const { id: name, name: title, schedule, state, check } of routines.flatMap(withCheck)) {
+  for (const routine of routines.flatMap(withCheck)) {
+    const { id: name, name: title, schedule, state, check } = routine;
     const matched = checkedIn(check, targets);
     if (matched.length === 0) {
       continue;
@@ -134,6 +158,7 @@ async function routineConsumers(
       description: state === "paused" ? `Paused · ${about}` : about,
       href: pathOf({ page: "routines", routine: name }),
       consumerKind: "routine",
+      ...runsEvery(routine, context),
     });
     for (const target of matched) {
       edges.push(edgeOf(target.cube, id));

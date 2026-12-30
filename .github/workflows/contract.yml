@@ -29,11 +29,14 @@ on:
       - dipper/packages/core/src/dagster/model-results.ts
       - dipper/packages/core/src/dagster/pipe-checks.ts
       - dipper/packages/core/src/dagster/schedules.ts
+      - dipper/packages/core/src/lineage/refresh-schema.ts
+      - dipper/packages/core/src/lineage/refresh-yaml.ts
       - dipper/packages/core/src/loads/dbt-checks.ts
       - dipper/packages/core/src/loads/cadence.ts
       - dipper/packages/core/src/loads/calendar.ts
       - dipper/packages/core/src/loads/drop-runner.ts
       - dipper/packages/core/src/loads/history-trim-report.ts
+      - dipper/packages/core/src/toolkit/client-yaml.ts
       - dipper/packages/core/src/toolkit/connector-jobs.ts
       - dipper/packages/core/src/loads/runner.ts
       - dipper/packages/core/src/loads/pipe-checks.ts

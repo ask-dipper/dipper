@@ -1,0 +1,543 @@
+[
+  {
+    "name": "one load arrived",
+    "says": "Its scheduled refresh succeeded after the model last read.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-11-18T09:10:00Z",
+    "last_read": "2026-11-17T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-17T09:00:00Z",
+        "ended": "2026-11-17T09:08:00Z"
+      },
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      }
+    ],
+    "due": [
+      "2026-11-18T09:00:00+00:00"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "other loads arrive",
+    "says": "Only the named load makes it due, however many others arrive.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-11-18T08:00:00Z",
+    "last_read": "2026-11-17T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-17T09:00:00Z",
+        "ended": "2026-11-17T09:08:00Z"
+      },
+      {
+        "load": "orders_load",
+        "scheduled": "2026-11-18T07:45:00Z",
+        "ended": "2026-11-18T07:50:00Z"
+      }
+    ],
+    "due": [],
+    "waiting_for": [
+      "touchpoints_load"
+    ],
+    "period": null
+  },
+  {
+    "name": "already included",
+    "says": "Later loads of others don't make the same refresh due again.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-11-18T12:00:00Z",
+    "last_read": "2026-11-18T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      },
+      {
+        "load": "orders_load",
+        "scheduled": "2026-11-18T11:45:00Z",
+        "ended": "2026-11-18T11:50:00Z"
+      }
+    ],
+    "due": [],
+    "waiting_for": [
+      "touchpoints_load"
+    ],
+    "period": null
+  },
+  {
+    "name": "run again",
+    "says": "A second success of one scheduled refresh is not a new one.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-11-18T12:00:00Z",
+    "last_read": "2026-11-18T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      },
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T11:00:00Z"
+      }
+    ],
+    "due": [],
+    "waiting_for": [
+      "touchpoints_load"
+    ],
+    "period": null
+  },
+  {
+    "name": "failed build",
+    "says": "A build that failed moves no last read, so the refresh stays due.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-11-18T14:00:00Z",
+    "last_read": "2026-11-17T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      }
+    ],
+    "due": [
+      "2026-11-18T09:00:00+00:00"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "late retry",
+    "says": "The load failed, and a retry of the same scheduled refresh succeeded hours later.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-11-18T15:10:00Z",
+    "last_read": "2026-11-17T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T15:05:00Z"
+      }
+    ],
+    "due": [
+      "2026-11-18T09:00:00+00:00"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "two refreshes waited",
+    "says": "One build includes every refresh that arrived since the last.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-11-19T09:10:00Z",
+    "last_read": "2026-11-17T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      },
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-19T09:00:00Z",
+        "ended": "2026-11-19T09:08:00Z"
+      }
+    ],
+    "due": [
+      "2026-11-18T09:00:00+00:00",
+      "2026-11-19T09:00:00+00:00"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "arrived while reading",
+    "says": "A load that ended after the model began to read may not be in it, so it is due.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-11-18T09:30:00Z",
+    "last_read": "2026-11-18T09:07:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      }
+    ],
+    "due": [
+      "2026-11-18T09:00:00+00:00"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "both arrived, first order",
+    "says": "Both succeeded for the same date.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load",
+        "spend_load"
+      ]
+    },
+    "now": "2026-11-18T10:10:00Z",
+    "last_read": "2026-11-17T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      },
+      {
+        "load": "spend_load",
+        "scheduled": "2026-11-18T10:00:00Z",
+        "ended": "2026-11-18T10:05:00Z"
+      }
+    ],
+    "due": [
+      "2026-11-18"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "both arrived, other order",
+    "says": "The order they arrive in doesn't matter.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load",
+        "spend_load"
+      ]
+    },
+    "now": "2026-11-18T10:10:00Z",
+    "last_read": "2026-11-17T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "spend_load",
+        "scheduled": "2026-11-18T06:00:00Z",
+        "ended": "2026-11-18T06:05:00Z"
+      },
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T10:05:00Z"
+      }
+    ],
+    "due": [
+      "2026-11-18"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "one of two arrived",
+    "says": "It waits for the other load of that date.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load",
+        "spend_load"
+      ]
+    },
+    "now": "2026-11-18T09:10:00Z",
+    "last_read": "2026-11-17T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      }
+    ],
+    "due": [],
+    "waiting_for": [
+      "spend_load"
+    ],
+    "period": "2026-11-18"
+  },
+  {
+    "name": "dates don't mix",
+    "says": "Yesterday's success of one load doesn't stand in for today's.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load",
+        "spend_load"
+      ]
+    },
+    "now": "2026-11-18T09:10:00Z",
+    "last_read": "2026-11-16T12:00:00Z",
+    "arrivals": [
+      {
+        "load": "spend_load",
+        "scheduled": "2026-11-17T10:00:00Z",
+        "ended": "2026-11-17T10:05:00Z"
+      },
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      }
+    ],
+    "due": [],
+    "waiting_for": [
+      "spend_load"
+    ],
+    "period": "2026-11-18"
+  },
+  {
+    "name": "late past midnight",
+    "says": "A load scheduled for the 17th that succeeds on the 18th completes the 17th.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load",
+        "spend_load"
+      ]
+    },
+    "now": "2026-11-18T05:40:00Z",
+    "last_read": "2026-11-17T04:00:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-17T09:00:00Z",
+        "ended": "2026-11-17T09:08:00Z"
+      },
+      {
+        "load": "spend_load",
+        "scheduled": "2026-11-18T03:00:00Z",
+        "ended": "2026-11-18T05:30:00Z"
+      }
+    ],
+    "due": [
+      "2026-11-17"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "time of day passed",
+    "says": "Due at 6:00 AM New York time.",
+    "zone": "America/New_York",
+    "rule": {
+      "at": "06:00"
+    },
+    "now": "2026-11-18T11:00:00Z",
+    "last_read": "2026-11-18T09:00:00Z",
+    "arrivals": [],
+    "due": [
+      "2026-11-18"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "time of day to come",
+    "says": "Yesterday's 6:00 AM is in it and today's hasn't come.",
+    "zone": "America/New_York",
+    "rule": {
+      "at": "06:00"
+    },
+    "now": "2026-11-18T10:59:00Z",
+    "last_read": "2026-11-17T11:01:00Z",
+    "arrivals": [],
+    "due": [],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "built after its time",
+    "says": "A build a person started after 6:00 AM covers today.",
+    "zone": "America/New_York",
+    "rule": {
+      "at": "06:00"
+    },
+    "now": "2026-11-18T15:00:00Z",
+    "last_read": "2026-11-18T14:00:00Z",
+    "arrivals": [],
+    "due": [],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "not that weekday",
+    "says": "Saturday isn't a day it runs, and Friday is in it.",
+    "zone": "America/New_York",
+    "rule": {
+      "at": "06:00",
+      "weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "now": "2026-11-21T15:00:00Z",
+    "last_read": "2026-11-20T11:05:00Z",
+    "arrivals": [],
+    "due": [],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "clocks skip the time",
+    "says": "2:30 AM doesn't exist on March 8, so it is due at 3:00 AM.",
+    "zone": "America/New_York",
+    "rule": {
+      "at": "02:30"
+    },
+    "now": "2026-03-08T07:00:00Z",
+    "last_read": "2026-03-07T12:00:00Z",
+    "arrivals": [],
+    "due": [
+      "2026-03-08"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "before the skipped time",
+    "says": "A minute earlier it isn't due.",
+    "zone": "America/New_York",
+    "rule": {
+      "at": "02:30"
+    },
+    "now": "2026-03-08T06:59:00Z",
+    "last_read": "2026-03-07T12:00:00Z",
+    "arrivals": [],
+    "due": [],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "clocks repeat the time",
+    "says": "1:30 AM comes twice on November 1. The first doesn't count.",
+    "zone": "America/New_York",
+    "rule": {
+      "at": "01:30"
+    },
+    "now": "2026-11-01T05:45:00Z",
+    "last_read": "2026-10-31T12:00:00Z",
+    "arrivals": [],
+    "due": [],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "repeated time, once",
+    "says": "The second 1:30 AM is the one, and it counts once.",
+    "zone": "America/New_York",
+    "rule": {
+      "at": "01:30"
+    },
+    "now": "2026-11-01T06:30:00Z",
+    "last_read": "2026-10-31T12:00:00Z",
+    "arrivals": [],
+    "due": [
+      "2026-11-01"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "nobody recorded the last read",
+    "says": "The last refresh that arrived is due, since one build too many loses nothing.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-11-18T09:10:00Z",
+    "last_read": null,
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-17T09:00:00Z",
+        "ended": "2026-11-17T09:08:00Z"
+      },
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-11-18T09:08:00Z"
+      }
+    ],
+    "due": [
+      "2026-11-18T09:00:00+00:00"
+    ],
+    "waiting_for": [],
+    "period": null
+  },
+  {
+    "name": "too late to look for",
+    "says": "A refresh that arrives more than 14 days after its time meets nothing.",
+    "zone": "America/New_York",
+    "rule": {
+      "after": [
+        "touchpoints_load"
+      ]
+    },
+    "now": "2026-12-02T12:00:00Z",
+    "last_read": "2026-11-17T09:20:00Z",
+    "arrivals": [
+      {
+        "load": "touchpoints_load",
+        "scheduled": "2026-11-18T09:00:00Z",
+        "ended": "2026-12-02T11:00:00Z"
+      }
+    ],
+    "due": [],
+    "waiting_for": [
+      "touchpoints_load"
+    ],
+    "period": null
+  }
+]

@@ -6,6 +6,7 @@ import {
   SAMPLE_LINEAGE_NO_DAGSTER,
 } from "../../../../../stories/sample-lineage.ts";
 import { BUSY_DAY, NO_BUILDS, SAMPLE_BUILDS } from "../../../../../stories/sample-builds.ts";
+import { sampleRules } from "../../../../../stories/sample-rule.ts";
 import { SAMPLE_REFRESH } from "../../../../../stories/sample-refresh.ts";
 import { CARD } from "../../../components/card-style.ts";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
@@ -74,6 +75,33 @@ export const OneBuild: Story = {
     if (newest !== undefined) {
       await userEvent.click(newest);
     }
+  },
+};
+
+/** Attribution built once a day, after touchpoints: what follows it, and what that does to each. */
+export const RulePreview: Story = {
+  args: { ...refresh, initialShow: "refresh", rules: sampleRules() },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^fct_attribution, model/ }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Try another rule" }));
+    await userEvent.click(canvas.getByLabelText(/^After the loads you pick/));
+    await userEvent.click(canvas.getByLabelText("Ad touchpoints"));
+    await userEvent.click(canvas.getByRole("button", { name: "See what would change" }));
+    await canvas.findByRole("region", { name: "What would change" });
+  },
+};
+
+/** A stated limit the rule can't keep, which stops it. */
+export const RuleRefused: Story = {
+  args: { ...refresh, initialShow: "refresh", rules: sampleRules() },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^fct_attribution, model/ }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Try another rule" }));
+    await userEvent.click(canvas.getByLabelText(/^After the loads you pick/));
+    await userEvent.click(canvas.getByLabelText("Ad touchpoints"));
+    await userEvent.type(canvas.getByLabelText("Its data may be at most"), "12");
+    await userEvent.click(canvas.getByRole("button", { name: "See what would change" }));
+    await canvas.findByText("Can’t be used");
   },
 };
 

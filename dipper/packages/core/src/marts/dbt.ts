@@ -13,7 +13,7 @@ import { checkYaml } from "../parse.ts";
 import { modelFeeds, type Feeds } from "./feeds.ts";
 import { layerOf, readLayerFolders, type Layer, type LayerFolders } from "./layer.ts";
 import type { ModelColumn } from "./results.ts";
-import { schemaOf } from "./schema.ts";
+import { materializedOf, schemaOf } from "./schema.ts";
 
 /** Where a client repo keeps its dbt project (concept/hosting.md). */
 const DBT_DIR = "transform";
@@ -523,6 +523,26 @@ async function catalogFiles(repoDir: string) {
     sql,
   ]);
   return { config: project.config, models, built, entries };
+}
+
+/**
+ * How the project's files say dbt stores a model: table, incremental, view, or microbatch for an
+ * incremental one built by batches of time. Undefined where neither its SQL nor dbt_project.yml says.
+ */
+export async function readMaterialized(
+  repoDir: string,
+  model: string,
+): Promise<string | undefined> {
+  const { config, sql } = await martProject(repoDir);
+  const files = sql.filter(({ file }) => basename(file, ".sql") === model);
+  const [found] = await withText(repoDir, files);
+  if (found === undefined) {
+    return undefined;
+  }
+  const { inFolder, entry } = found;
+  const path = inFolder.replace(/\.sql$/, "").split(sep);
+  const stored = materializedOf(config, path, entry.text);
+  return stored === "incremental" && /['"]microbatch['"]/u.test(entry.text) ? "microbatch" : stored;
 }
 
 /** Models, seeds and snapshots with the dependencies of this same set of SQL files. */

@@ -411,3 +411,55 @@ test("contract.yml runs for each module the check reads names from", () => {
   );
   expect(missing).toEqual([]);
 });
+
+describe("when a model is due", () => {
+  const ENTRY = {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      after: { type: "array", items: { type: "string" }, minItems: 1 },
+      at: { type: "string" },
+      weekdays: { type: "array", items: { type: "integer" } },
+      max_age_hours: { type: "integer" },
+      reread_days: { type: "integer" },
+    },
+  };
+  const problemsWith = async (more: object): Promise<string[]> => {
+    const path = join(work, "model-refresh.json");
+    const Open = Type.Object({}, { additionalProperties: true });
+    const contract = Value.Parse(
+      Type.Object({ dbt_jobs: Open }, { additionalProperties: true }),
+      JSON.parse(readFileSync(contractOf(KNOWN), "utf8")),
+    );
+    const rules = {
+      setting: "dbt.model_refresh",
+      entry: ENTRY,
+      examples: [{ name: "one load arrived", rule: { after: ["spend_load"] } }],
+      ...more,
+    };
+    writeFileSync(
+      path,
+      JSON.stringify({ ...contract, dbt_jobs: { ...contract.dbt_jobs, model_refresh: rules } }),
+    );
+    return contractProblems(path, KNOWN);
+  };
+
+  test("Dipper writes rules the toolkit takes, and reads those in its examples", async () => {
+    expect(await problemsWith({})).toEqual([]);
+  });
+
+  test("a rule either side doesn't know is named", async () => {
+    const { max_age_hours: gone, ...others } = ENTRY.properties;
+    expect(gone).toBeDefined();
+    expect(await problemsWith({ entry: { ...ENTRY, properties: others } })).toEqual([
+      'It refuses the refresh rule {"after":["orders_load","spend_load"],"maxAgeHours":8784}.',
+      'It refuses the refresh rule {"maxAgeHours":1}.',
+    ]);
+    expect(
+      await problemsWith({ examples: [{ name: "a hold", rule: { until: "2026-12-01" } }] }),
+    ).toEqual(["Dipper can't read the refresh rule of a hold."]);
+    expect(await problemsWith({ setting: "dbt.rules" })).toEqual([
+      "Dipper writes refresh rules at dbt.model_refresh.m.",
+    ]);
+  });
+});

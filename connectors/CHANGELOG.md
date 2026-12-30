@@ -21,6 +21,11 @@ first whether an upgrade needs any step.
   runs have none
   ([ADR 0122](docs/adrs/0122-report-what-each-build-did-to-each-model.md)).
   Upgrade step: none.
+- `contract.json` publishes a format for rules on when a dbt model is due, after
+  loads it names or at a time of day, with example rules
+  ([ADR 0123](docs/adrs/0123-let-a-model-wait-for-the-loads-it-names.md)).
+  Nothing reads such a rule yet: `enforced` is `false`, and `client.yaml`
+  still refuses one. Upgrade step: none.
 - A load that shares its dataset with other jobs, as each table of a BigQuery
   connection does, names the tables it writes in its `analytics/raw-tables`
   tag. Upgrade step: none.

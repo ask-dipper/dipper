@@ -17,6 +17,7 @@ import { sampleHistory } from "./sample-history.ts";
 import { SAMPLE_BUILDS } from "./sample-builds.ts";
 import { SAMPLE_LINEAGE } from "./sample-lineage.ts";
 import { ACME_RUNS, cancelSampleRun, getSampleRun } from "./sample-runs.ts";
+import { sampleRules } from "./sample-rule.ts";
 import { sampleHome } from "./sample-home-metrics.ts";
 import { ACME_METRICS, ACME_TERMS } from "./sample-metrics.ts";
 import { sampleModels } from "./sample-models.ts";
@@ -339,6 +340,7 @@ export function sampleApi(commands: Partial<Api> = {}): Api {
     ...sampleModels(),
     getLineage: async () => Promise.resolve(SAMPLE_LINEAGE),
     getLineageBuilds: async () => Promise.resolve(SAMPLE_BUILDS),
+    ...sampleRules(),
     ...commands,
   });
 }

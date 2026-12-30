@@ -133,6 +133,7 @@ rules for implementing those choices.
 | 0120 | [Refresh incremental models once after loading history](0120-refresh-incremental-models-once-after-loading-history.md) | Proposed |
 | 0121 | [Persist rotating OAuth tokens in ingestion state](0121-persist-rotating-oauth-tokens-in-ingestion-state.md) | Accepted by the owner on 2026-12-27 |
 | 0122 | [Report what each build did to each model](0122-report-what-each-build-did-to-each-model.md) | Proposed |
+| 0123 | [Let a model wait for the loads it names](0123-let-a-model-wait-for-the-loads-it-names.md) | Proposed |
 
 ## Convention
 

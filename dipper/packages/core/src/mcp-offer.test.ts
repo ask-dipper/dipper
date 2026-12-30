@@ -182,6 +182,8 @@ const DEVELOPER_ONLY: readonly string[] = [
   "hub.restore",
   "lineage.builds",
   "lineage.get",
+  "lineage.refresh.get",
+  "lineage.refresh.preview",
   "load.history.adopt.apply",
   "load.history.adopt.preview",
   "load.history.adopt.status",

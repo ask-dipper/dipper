@@ -13,6 +13,7 @@ import {
 } from "./lineage-labels.tsx";
 import { BuildDetails } from "./build-details.tsx";
 import { readsBuilds } from "./builds.ts";
+import { RefreshRulePart } from "./refresh-rule.tsx";
 import type { Explorer } from "./use-explorer.ts";
 
 interface InspectorProps {
@@ -140,6 +141,9 @@ export function LineageInspector({ node, explorer }: InspectorProps): ReactNode 
       <InspectorDetails node={node} explorer={explorer} />
       <InspectorActions node={node} explorer={explorer} />
       {details ? <BuildDetails node={node} explorer={explorer} /> : null}
+      {explorer.show === "refresh" && explorer.rules !== undefined ? (
+        <RefreshRulePart node={node} api={explorer.rules} clock={explorer.clock} />
+      ) : null}
     </div>
   );
 }

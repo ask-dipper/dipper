@@ -59,6 +59,14 @@ export const Published = Type.Object({
         stored_kinds: Type.Array(Type.String()),
       }),
     ),
+    // When a model is due, with example rules. Toolkits up to 11.11.0 have no such rules.
+    model_refresh: Type.Optional(
+      Type.Object({
+        setting: Type.String(),
+        entry: Type.Record(Type.String(), Type.Unknown()),
+        examples: Type.Array(Type.Object({ name: Type.String(), rule: Type.Unknown() })),
+      }),
+    ),
     jobs: Type.Record(Type.String(), Settings),
   }),
   drop_jobs: Type.Object({
