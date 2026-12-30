@@ -12,6 +12,8 @@ export interface FluencyStore {
   /** The person's choice, or undefined until they make one. */
   readonly get: (person: string) => Promise<Fluency | undefined>;
   readonly set: (person: string, fluency: Fluency) => Promise<void>;
+  /** Drops the person's choice, so whoever has their address next starts without one. */
+  readonly forgetPerson: (person: string) => Promise<void>;
 }
 
 /** The level a person has: their choice, or until they make one, what fits the work their role does. */
@@ -35,6 +37,9 @@ export function sqlFluency(sql: Sql): FluencyStore {
     set: async (person, fluency) => {
       await sql.query(SET, [person, fluency]);
     },
+    forgetPerson: async (person) => {
+      await sql.query("DELETE FROM person_fluency WHERE person = $1", [person]);
+    },
   };
 }
 
@@ -45,6 +50,10 @@ export function memoryFluency(): FluencyStore {
     get: async (person) => Promise.resolve(choices.get(person)),
     set: async (person, fluency) => {
       choices.set(person, fluency);
+      return Promise.resolve();
+    },
+    forgetPerson: async (person) => {
+      choices.delete(person);
       return Promise.resolve();
     },
   };

@@ -175,6 +175,30 @@ it("never shows them to someone else who takes the ID", async () => {
   expect(await texts("cards", { kept: true }, ADMIN)).toEqual(["One", "Two"]);
 });
 
+it("never shows them to whoever is given the owner's address next, only to admins", async () => {
+  await fillDraft();
+  await ok("app.discard", { version: 1 });
+  for (const op of [
+    { op: "person.remove", email: OWNER },
+    { op: "person.add", email: OWNER, role: "editor" },
+  ]) {
+    const as = { ...repo.as(ADMIN), customState };
+    expect(await runCommand("access.edit", { ops: [op] }, as)).toMatchObject({ ok: true });
+  }
+  expect(await texts("cards", { kept: true })).toBe("not_found");
+  await ok("app.custom.create", NEW_APP);
+  expect(await call("app.table.restore", { table: "cards", draft: true })).toMatchObject({
+    ok: false,
+    error: { code: "not_found" },
+  });
+  await ok("app.discard", { version: 3 });
+
+  expect(await texts("cards", { kept: true }, ADMIN)).toEqual(["One", "Two"]);
+  await ok("app.custom.create", NEW_APP, ADMIN);
+  await ok("app.table.restore", { table: "cards", draft: true }, ADMIN);
+  expect(await texts("cards", { draft: true }, ADMIN)).toEqual(["One", "Two"]);
+});
+
 it("restores nothing when a record doesn't fit the table as it is now", async () => {
   await fillDraft();
   await ok("app.discard", { version: 1 });

@@ -106,6 +106,12 @@ export interface CustomAppStateStore {
   readonly getPreference: (key: PrefKey) => Promise<unknown>;
   readonly setPreference: (key: PrefKey, value: unknown, at: string) => Promise<void>;
   readonly deletePreference: (key: PrefKey) => Promise<void>;
+  /**
+   * Deletes the preferences of someone who left, whatever case their email was in, and keeps those
+   * of drafts, which hold a notebook's results, under another name. The records kept from drafts of
+   * theirs that were never published go under it too, for admins alone.
+   */
+  readonly retirePerson: (person: string, former: string) => Promise<void>;
   readonly findRecords: (query: RecordQuery) => Promise<CustomRecord[]>;
   readonly getRecord: (ref: RecordRef) => Promise<CustomRecord | undefined>;
   readonly insertRecord: (input: InsertRecordInput) => Promise<CustomRecord>;
@@ -201,6 +207,21 @@ function updateInMemory(
   };
   rowsFor(tables, input).set(input.id, next);
   return { status: "ok", record: cloneRecord(next) };
+}
+
+/** Drops the person's live preferences, and moves those of drafts to the other name. */
+function retirePrefs(prefs: Map<string, unknown>, person: string, former: string): void {
+  for (const [id, value] of [...prefs]) {
+    const [appId = "", scope, owner = "", ...key] = id.split("\0");
+    if (owner.toLowerCase() !== person) {
+      continue;
+    }
+    prefs.delete(id);
+    if (scope === "draft") {
+      const kept = `${owner}${former.slice(person.length)}`;
+      prefs.set(prefId({ appId, scope, person: kept, key: key.join("\0") }), value);
+    }
+  }
 }
 
 function deleteByPrefix(map: Map<string, unknown>, prefix: string): void {
@@ -333,6 +354,21 @@ function draftRecordsInMemory(
   };
 }
 
+const retireInMemory =
+  (
+    prefs: Map<string, unknown>,
+    keptAt: Map<string, KeptRow>,
+  ): CustomAppStateStore["retirePerson"] =>
+  async (person, former) => {
+    retirePrefs(prefs, person, former);
+    for (const [key, row] of [...keptAt]) {
+      if (samePerson(person, row.keptFor)) {
+        keptAt.set(key, { ...row, keptFor: former });
+      }
+    }
+    return Promise.resolve();
+  };
+
 /** In-memory custom app state store for local runs without Postgres and for unit tests. */
 export function memoryCustomState(): CustomAppStateStore {
   const prefs = new Map<string, unknown>();
@@ -351,6 +387,7 @@ export function memoryCustomState(): CustomAppStateStore {
       prefs.delete(prefId(key));
       return Promise.resolve();
     },
+    retirePerson: retireInMemory(prefs, keptAt),
     findRecords: async ({ appId, scope, table, filter, limit, access }) =>
       Promise.resolve(
         [...(tables.get(tableId({ appId, scope, table }))?.values() ?? [])]
