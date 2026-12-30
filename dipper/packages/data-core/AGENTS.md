@@ -4,7 +4,7 @@ Dipper's Python: the functions Dipper ships, and the `dipper` module that agent-
 a code run. Both run only in a code run's container. Run everything with uv from `dipper/`. The repo's [AGENTS.md](../../AGENTS.md)
 rules apply here too.
 
-- `src/dipper_data_core/functions/` holds saved functions. `stats/` has the nine Dipper ships as
+- `src/dipper_data_core/functions/` holds saved functions. `stats/` has the ten Dipper ships as
   `builtins.stats.*`: one file each, which `function.get` shows people as a model to copy, so keep
   them readable. `library.py` loads the functions a run was sent
   ([concept/functions.md](../../concept/functions.md)).

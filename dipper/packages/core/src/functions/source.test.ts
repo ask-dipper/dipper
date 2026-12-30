@@ -108,13 +108,14 @@ describe("changing a source's text", () => {
   });
 });
 
-it("describes all nine functions Dipper ships", async () => {
+it("describes all ten functions Dipper ships", async () => {
   const shipped = await builtInFunctions();
   expect(shipped.map(({ name }) => name)).toEqual(
     [
       "affinity",
       "anomaly",
       "cluster",
+      "compare_rows",
       "explain_change",
       "explain_difference",
       "explain_factors",

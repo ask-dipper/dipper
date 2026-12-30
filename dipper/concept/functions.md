@@ -1,6 +1,6 @@
 # Functions
 
-A function is saved Python that takes data, works something out, and returns data in a known shape. Dipper ships nine for the questions people ask about change and difference ([statistics](statistics.md)). A brand saves its own beside them, and functions call each other, so a pipeline is a function too.
+A function is saved Python that takes data, works something out, and returns data in a known shape. Dipper ships ten for the questions people ask about change and difference ([statistics](statistics.md)). A brand saves its own beside them, and functions call each other, so a pipeline is a function too.
 
 ## Where a function lives
 

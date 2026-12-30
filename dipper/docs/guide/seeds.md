@@ -7,7 +7,8 @@ commands: [dbt.seed.draft, dbt.seed.edit, dbt.seed.remove, draft.check, draft.ch
 # Upload a CSV as a lookup table
 
 Some useful data is small and lives nowhere but a file: monthly sales targets
-by region, a list mapping SKUs to product lines, your public holiday calendar.
+by region, a list mapping SKUs to product lines, your public holiday calendar, or
+the right spelling for names your tools write differently.
 Upload it as a CSV, and it becomes a table your reports can use, so you can
 chart actual sales against target.
 

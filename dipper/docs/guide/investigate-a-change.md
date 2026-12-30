@@ -48,6 +48,23 @@ workspaces where the code sandbox is set up.
    outage. A sale on the same day is a strong clue, though it isn’t proof on
    its own.
 
+## Check that two sets of data agree
+
+Ask Dipper to compare them, and say what names a row in each:
+
+> Compare stock in our store with the warehouse’s count, by SKU. Which are missing, and
+> which numbers are different?
+
+Dipper pairs the rows and lists what only one side has and each value that differs. It works
+for a supplier’s price list against yours, or for checking a move from one tool to another.
+
+- **Small gaps:** say how far apart two numbers may be, such as “ignore differences under
+  a cent.”
+- **Repeated SKUs:** a row Dipper can’t pair with exactly one other is listed for you to
+  check, never guessed.
+- **Names spelled several ways:** a developer can keep the corrections in
+  [a lookup table](seeds.md), so the two sides match next time.
+
 ## Save a calculation you’ll want again
 
 Ask Dipper to keep it: “Save that as a function we can all run.” Dipper writes it as a
@@ -59,7 +76,7 @@ Ask Dipper to keep it: “Save that as a function we can all run.” Dipper writ
 - Functions can use each other, so a saved one can be a step in the next: “Group our
   customers, then check which group’s orders are falling.”
 
-Ask “Which functions can I run?” to see yours beside the nine that come with Dipper.
+Ask “Which functions can I run?” to see yours beside the ten that come with Dipper.
 
 ## Read from another tool
 
