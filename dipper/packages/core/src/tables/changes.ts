@@ -739,4 +739,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
     `CREATE INDEX IF NOT EXISTS custom_app_record_kept
       ON custom_apps.record (kept_at) WHERE scope = 'kept'`,
   ],
+  // Who owned an app that was never published when its draft was discarded. No app says who may see
+  // the records that draft held, so only this person and admins do.
+  ["ALTER TABLE custom_apps.record ADD COLUMN IF NOT EXISTS kept_for text"],
 ];
