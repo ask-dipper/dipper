@@ -110,9 +110,14 @@ function EntryGroup({
             }}
           >
             {item.corrected === true ? <Tag>Corrected</Tag> : null}
+            {item.audience === undefined ? null : <Tag>Some people</Tag>}
             {item.activation === "on_demand" ? null : (
               <Tag tone="accent">
-                {item.activation === "always" ? "In every answer" : "Dipper follows this"}
+                {item.activation === "automatic"
+                  ? "Dipper follows this"
+                  : item.alwaysFor === undefined
+                    ? "In every answer"
+                    : "In some people’s answers"}
               </Tag>
             )}
           </Row>

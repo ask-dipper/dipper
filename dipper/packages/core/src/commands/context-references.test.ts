@@ -59,11 +59,12 @@ it("names each shared skill and what it uses, never what it says, and changes no
   const before = await logOf(repoDir);
   const { revision } = await preview();
   await skill("brief", `1. Call recall about ${SECRET}.\n2. Save it with note.create.`);
-  await skill("words", "1. Add the word to terms.yml.");
+  await skill("words", "1. Read terms.yml. 2. Use term.publish and term.remove.");
   const { references, problems, revision: after } = await preview();
   expect(references.found.map(({ kind, id, uses }) => [kind, id, uses])).toEqual([
     ["skill", "brief", "recall"],
     ["skill", "brief", "note.create"],
+    ["skill", "words", "term.*"],
     ["skill", "words", "terms.yml"],
   ]);
   expect(JSON.stringify(references)).not.toContain(SECRET);
@@ -84,16 +85,25 @@ it("reads an old automatic skill, takes recall only as a command, and leaves out
   expect(references.found).toHaveLength(1);
 });
 
-it("flags old assembly and scripts that set preferences or the brand without a title", async () => {
+it("flags old assembly, preferences set without a title, and every brand command that is gone", async () => {
   const { skill, preview } = await setup();
-  await skill("old", "Use context.assemble, memory.edit, memory.learn and brand.publish.");
+  await skill(
+    "old",
+    "Use context.assemble, memory.edit, memory.learn, brand.get, brand.history and brand.publish. Not brand.getaway.",
+  );
   const { references } = await preview();
   expect(references.found.map((entry) => entry.uses).toSorted()).toEqual([
+    "brand.get",
+    "brand.history",
     "brand.publish",
     "context.assemble",
     "memory.edit",
     "memory.learn",
   ]);
+  for (const { uses, now } of references.found.filter((entry) => entry.uses.startsWith("brand."))) {
+    expect(now).toStartWith(`${uses} is gone.`);
+    expect(now).toContain("note");
+  }
 });
 
 it("says nothing of a skill the person can't open, not even that there is one", async () => {

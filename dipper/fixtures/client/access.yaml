@@ -1,4 +1,5 @@
 # A made-up client's people and groups (concept/access.md), for tests and local development.
+workspaceId: 3e8e1d45-94bb-42fa-a754-d09f8ae140b1
 people:
   - { email: maya@acme.com, role: editor, admin: true, groups: [finance], scopes: [pii] }
   - { email: sam@acme.com, role: viewer, groups: [marketing] }

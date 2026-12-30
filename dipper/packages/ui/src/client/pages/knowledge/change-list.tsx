@@ -4,6 +4,7 @@
 import type { ContextChange } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
+import type { Session } from "../../api.ts";
 import type { Clock } from "../../data/clock.ts";
 import type { KnowledgeEntry } from "../../data/knowledge-link.ts";
 import { FieldChanges } from "./changes.tsx";
@@ -22,7 +23,7 @@ interface ChangeListProps {
   readonly api: EventNotesApi;
   readonly again: number;
   readonly items: readonly ContextChange[];
-  readonly me: string | null;
+  readonly session: Session;
   readonly clock: Clock;
   readonly onOpen: (entry: KnowledgeEntry) => void;
 }
@@ -65,7 +66,14 @@ function Links({
   );
 }
 
-export function ChangeList({ api, again, items, me, clock, onOpen }: ChangeListProps): ReactNode {
+export function ChangeList({
+  api,
+  again,
+  items,
+  session,
+  clock,
+  onOpen,
+}: ChangeListProps): ReactNode {
   return (
     <ul aria-label="Changes" className="divide-y">
       {items.map((change) => {
@@ -86,7 +94,7 @@ export function ChangeList({ api, again, items, me, clock, onOpen }: ChangeListP
                   {title}
                 </button>
                 <p className="text-caption text-fg-3">
-                  {[DONE[action], KINDS[type].one, fromWords(change, me, clock)]
+                  {[DONE[action], KINDS[type].one, fromWords(change, session.current, clock)]
                     .filter((part) => part !== "")
                     .join(" · ")}
                 </p>
@@ -95,7 +103,7 @@ export function ChangeList({ api, again, items, me, clock, onOpen }: ChangeListP
                 <FieldChanges changes={change.changes} clock={clock} />
               )}
               {type === "event" && action === "updated" ? (
-                <EventNotes entry={change} {...{ api, again, onOpen }} />
+                <EventNotes entry={change} {...{ api, session, again, onOpen }} />
               ) : null}
               <Links change={change} onOpen={onOpen} />
             </div>

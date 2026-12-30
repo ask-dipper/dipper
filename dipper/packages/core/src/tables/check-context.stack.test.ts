@@ -1,5 +1,7 @@
 // A frozen, synthetic database from before the document migration. Nothing here uses a client stack.
 import { expect, it } from "bun:test";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { newSubjectId } from "../repo/subject.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { clientRepo } from "../test/client-repo.ts";
@@ -16,9 +18,10 @@ const older = CHANGES.findIndex((change) =>
   ),
 );
 
+const workspace = newSubjectId();
+
 async function fill(tx: Queries) {
   const person = newSubjectId(),
-    workspace = newSubjectId(),
     note = newSubjectId();
   await tx.query("INSERT INTO note (workspace,id,version) VALUES ($1,$2,1)", [workspace, note]);
   for (const body of [
@@ -58,10 +61,10 @@ async function fill(tx: Queries) {
 
 it("checks old and current schemas without writing, reporting counts without a single private field", async () => {
   const sql = connect(name);
-  const migrate = storeMigration(
-    { databaseUrl: urlOf(name), repoDir: await clientRepo(true) },
-    fail,
-  );
+  const repoDir = await clientRepo(true);
+  const access = join(repoDir, "access.yaml");
+  await writeFile(access, `workspaceId: ${workspace}\n${await readFile(access, "utf8")}`);
+  const migrate = storeMigration({ databaseUrl: urlOf(name), repoDir }, fail);
   expect(await migrate?.("context")).toEqual({
     from: 0,
     to: 0,
@@ -92,5 +95,14 @@ it("checks old and current schemas without writing, reporting counts without a s
   });
   expect(await migrate?.("context")).toEqual(first);
   expect(await migrate?.()).toEqual({ from: older, to: CHANGES.length });
-  expect((await migrate?.("context"))?.context).toEqual(first?.context);
+  // The brand context is a note by now, with the same trouble.
+  const issues = (first?.context?.issues ?? []).map((issue) =>
+    issue.kind === "brand" ? { ...issue, kind: "note" as const } : issue,
+  );
+  expect((await migrate?.("context"))?.context).toEqual({
+    checked: 8,
+    issues: issues.toSorted((left, right) =>
+      `${left.kind}:${left.code}`.localeCompare(`${right.kind}:${right.code}`, "en"),
+    ),
+  });
 });

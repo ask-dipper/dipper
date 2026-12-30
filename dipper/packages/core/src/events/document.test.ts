@@ -51,6 +51,17 @@ describe("an event's document", () => {
     expect(savedEvent(eventToSave(body), besideDocument(body), "spring")).toEqual(body);
   });
 
+  it("says who the event is for and whether it is always given", () => {
+    const body: EventBody = {
+      ...LAUNCH,
+      ...{ activation: "always", audience: { admins: true, groups: ["finance"] } },
+      alwaysFor: { roles: ["editor"] },
+    };
+    expect(eventToSave(body)).toContain("activation: always");
+    expect(besideDocument(body)).toEqual({ dates: LAUNCH.dates });
+    expect(savedEvent(eventToSave(body), besideDocument(body), "spring")).toEqual(body);
+  });
+
   it.each([
     "type: note",
     "type: event\ntype: event",
@@ -133,6 +144,9 @@ describe("what is wrong with a saved event", () => {
     const limited = { ...LAUNCH, text: "Why.", access: { groups: ["marketing"] } };
     expect(eventProblem(row(OLD), [])).toBeUndefined();
     expect(eventProblem(documented(limited), ["marketing"])).toBeUndefined();
+    const audience = { groups: ["marketing"] };
+    expect(eventProblem(documented({ ...LAUNCH, audience }), ["marketing"])).toBeUndefined();
+    expect(eventProblem(documented({ ...LAUNCH, audience }), [])).toBe("unknown_group");
   });
 
   it.each<[string, unknown]>([

@@ -5,7 +5,7 @@ Roles decide what a person can do. Groups decide which apps a person can open, a
 ## Roles
 
 - **Viewer:** sees apps and hubs, asks questions, and changes the view.
-- **Editor:** everything a viewer can do, plus drafting and publishing apps and business terms, and saving hubs.
+- **Editor:** everything a viewer can do, plus drafting and publishing apps, and saving hubs.
 - **Developer:** everything an editor can do, plus building the data. Developers are the only role that does: sources and pipes, loads and their schedules, the client's dbt models, and the Cube model with its cubes, metrics, dimensions, joins, and the access policies that decide which groups see which Cube members ([metrics](metrics.md#who-changes-what), [data stack](data-stack.md), [connectors](connectors.md)). Developers can't edit Dipper itself or infrastructure.
 - **Admin** is a flag on a person, not a role, so a person can be an admin with any role. An admin manages who uses Dipper and what they see: people, groups and who is in them, scopes and who holds them, who may see an app or a hub, which groups see a cube ([metrics](metrics.md#changing-who-sees-a-cube)), and the workspace's settings, which include its [AI models, their keys, and spending limits](models-and-usage.md#providers-and-keys). Being an admin builds nothing: sources, pipes, loads, dbt models, cubes, and metrics take the developer role, so an admin who builds is a developer too. The keys sources sign in with are the exception: an admin sees which are set, enters them, and removes them ([connectors](connectors.md#the-key)), as they do the workspace's other keys.
 - **The Data page**, which browses the rows of the cubes a person's groups can query, takes an admin, a developer, or the `warehouse` scope ([interface](interface.md#data-page)). Only a developer changes a cube's icon there.
@@ -88,6 +88,8 @@ Admins and developers change `access.yaml` from Dipper, in the chat and the CLI,
 - **Where.** The chat and the CLI, and an MCP connection on the developer profile ([external MCP](external-mcp.md#profiles)). Not the analyst profile: Claude and ChatGPT don't change who can use Dipper or what anyone sees.
 
 ### Renaming and removing a group
+
+For both groups and scopes, change any [document audiences](business-context.md#who-reads-a-document) or automatic inclusion rules naming them first. Dipper refuses a rename or removal while a current note or event still uses the name in either field. A name on an earlier revision can't be assigned again, even to a different kind of holder. This prevents a new team from inheriting old text. Never reuse those names by hand in Git: a hand edit bypasses the check.
 
 A group's name is in more files than `access.yaml`, so renaming or removing one changes each file that names it, in one commit as the person, and its op goes in an `access.edit` of its own: `access.yaml` and its people, apps, `events.yaml`, skills, `mcp.yaml`, and the access policies of the Cube model's cubes and views. A change made this way never leaves a file that names a group `access.yaml` doesn't declare. Built-in groups can't be renamed or removed.
 

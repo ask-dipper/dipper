@@ -1,7 +1,7 @@
 ---
 title: See and fix what Dipper knows
 for: everyone
-commands: [context.search, context.get, context.history, context.changes, memory.list, memory.edit, memory.forget, memory.undo, memory.block.remove, discovery.consent.get, discovery.consent.set, discovery.suggestions, discovery.dismiss]
+commands: [context.always, context.search, context.get, context.history, context.changes, memory.list, memory.edit, memory.forget, memory.undo, memory.block.remove, discovery.consent.get, discovery.consent.set, discovery.suggestions, discovery.dismiss]
 ---
 
 # See and fix what Dipper knows
@@ -25,10 +25,32 @@ preferences are yours alone. Notes and preferences need [sign-in](sign-in.md).
    **What changed** lets you compare versions and open an earlier one. If you
    came here from **View activity** in chat, check which version the answer used.
 
-Dipper reads the **Brand context** in every chat. It follows **Instructions** for the
-work they apply to. It looks up [notes](notes.md), [events](events.md) and **Words**
-when it needs them. On a launch, open **Notes about this event** for what people
+Dipper follows **Instructions** for the work they apply to. It normally looks up
+[notes](notes.md) and [events](events.md) when it needs them. On a launch, open **Notes about this event** for what people
 have said about it. A change of date alone doesn’t tell you why it moved.
+
+A definition can be a note, too. For example, give “Sell-through” the alias “ST%” and explain how your team counts it. Dipper can use that note to explain the name even before there’s a [metric](metrics.md). Adding a metric later leaves the note alone.
+
+## Choose what Dipper always reads
+
+Open **In every answer** to see the documents Dipper starts with and roughly
+how many tokens they use together. A long note takes up that space even when
+the conversation is about something else. Private preferences and instructions
+aren’t part of this count.
+
+An admin can preview another person’s list. The preview leaves out anything
+the admin can’t read. When adding or revising a note, make two choices:
+
+1. **Who can read it.** For example, leave a note about how you count weeks
+   open to everyone who can see what it’s about. To keep a note private to a
+   team, choose that group here. Include yourself so you can still edit it.
+2. **When Dipper reads it.** Include the week convention in every answer for
+   Finance. Other teams can still find it by searching. Choose on demand to
+   stop including it automatically without deleting it.
+
+You can also ask in chat: “Keep a note that our weeks end on Saturdays.
+Everyone can look it up, but always read it for Finance.” Check the title,
+words and both choices before publishing. Ask in chat to do the same for an event. Shared conversations start only with documents for everyone.
 
 ## Fix or add something
 
@@ -36,14 +58,14 @@ have said about it. A change of date alone doesn’t tell you why it moved.
 - **Someone else’s note:** choose **Correct** and write what’s right. Your correction
   shows beside their note. Their words stay.
 - **Anything else:** use **Correct in chat** if you can change the entry.
-  Finish the message and send it. Editors can change events, words and instructions
-  for apps they can edit. Only admins can change brand context.
+  Finish the message and send it. Editors can change events and instructions
+  for apps they can edit. Only admins can change what Dipper always reads.
 - **Something new:** choose **Tell Dipper in chat** and describe what you want it
   to know, or **Add a note** to write a titled note yourself. To see your private
   drafts, choose **Notes**. Saving a draft leaves it private until you share it.
 
-**Remove** takes a note, event or word out of what Dipper uses. You can remove your own
-notes, admins any note they can read, and editors events and words.
+**Remove** takes a note or event out of what Dipper uses. You can remove your own
+notes, admins any note they can read, and editors events. Only an admin can remove something Dipper always reads.
 
 ## See or change what Dipper remembers about you
 

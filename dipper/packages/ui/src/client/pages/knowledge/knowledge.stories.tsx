@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { DESK_CHAT } from "../../../../stories/sample-desktop.ts";
-import { sampleKnowledge } from "../../../../stories/sample-knowledge.ts";
+import { adminSearch, sampleKnowledge } from "../../../../stories/sample-knowledge.ts";
 import { MAYA, sampleApi, sampleSession } from "../../../../stories/sample.ts";
 import { never } from "../../../../test/client/fake-api.ts";
 import { PageChatProvider } from "../../page-chat.ts";
@@ -29,7 +29,16 @@ type Story = StoryObj<typeof meta>;
 export const AboutTheCompany: Story = {};
 
 /** Developers and admins get more filters, what changed across entries, and each raw entry. */
-export const AsAnAdmin: Story = { args: { session: MAYA } };
+export const AsAnAdmin: Story = {
+  args: {
+    session: MAYA,
+    api: sampleApi({
+      ...sampleKnowledge,
+      searchContext: adminSearch,
+      getAlways: async (as = "maya@acme.com") => sampleKnowledge.getAlways(as),
+    }),
+  },
+};
 
 export const AboutYou: Story = { args: { part: "you" } };
 

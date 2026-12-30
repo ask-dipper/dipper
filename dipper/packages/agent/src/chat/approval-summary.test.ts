@@ -19,12 +19,18 @@ afterAll(() => {
 
 const TEXT = "Acme sells blankets to families in the north. ".repeat(12);
 
-/** A chat in which Dipper asks to replace the brand's context, and a summary the test lets go. */
+/** A chat in which Dipper asks to publish an event, and a summary the test lets go. */
 async function asking() {
   const summary = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>();
   const publish = fauxToolCall("run_command", {
-    command: "brand.publish",
-    input: { title: "About Acme", text: TEXT },
+    command: "event.publish",
+    input: {
+      id: "acme",
+      type: "launch",
+      title: "Acme opens",
+      dates: { start: "2026-11-10" },
+      text: TEXT,
+    },
   });
   const turns = [
     // The first call only gets the command set's rules back.

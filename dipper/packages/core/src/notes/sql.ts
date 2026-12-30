@@ -3,6 +3,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { readBody, StoredBody, writeBody } from "./document.ts";
+import { audienceOf } from "./history.ts";
 import { EvidenceLink } from "./schema.ts";
 import { instant, rowsOf, type Queries, type Sql, windowBounds } from "../db/sql.ts";
 import { SubjectRef } from "../repo/subject.ts";
@@ -123,6 +124,11 @@ export const NOTE_ERASURES: string[] = [
     FOR EACH ROW EXECUTE FUNCTION note_keeps()`,
 ];
 
+/** Whom an erased note was for, so what is left of it stays closed to everyone else. */
+export const NOTE_ERASURE_AUDIENCES: string[] = [
+  "ALTER TABLE note_erasure ADD COLUMN IF NOT EXISTS audience jsonb",
+];
+
 /** Notes pinned to a company brief, which no release had. A later change drops it. */
 export const NOTE_BRIEF: string[] = [
   `CREATE TABLE IF NOT EXISTS brief_entry (
@@ -167,8 +173,8 @@ const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_build_object('revision', w.revision, 'person', w.person, 'email', w.email,
         'at', ${instant("w.at")}, 'operation', w.operation)
       FROM note_withdrawal w WHERE w.workspace = n.workspace AND w.note = n.id) AS withdrawn,
-    (SELECT jsonb_build_object('person', e.person, 'email', e.email,
-        'at', ${instant("e.at")}, 'operation', e.operation)
+    (SELECT jsonb_strip_nulls(jsonb_build_object('person', e.person, 'email', e.email,
+        'at', ${instant("e.at")}, 'operation', e.operation, 'audience', e.audience))
       FROM note_erasure e WHERE e.workspace = n.workspace AND e.note = n.id) AS erased
   FROM note n
   WHERE n.workspace = $1
@@ -390,8 +396,8 @@ async function withdraw(sql: Sql, workspace: string, save: WithdrawalSave): Prom
   });
 }
 
-const ERASE = `INSERT INTO note_erasure (workspace, note, person, email, at, operation)
-  VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (workspace, note) DO NOTHING RETURNING note`;
+const ERASE = `INSERT INTO note_erasure (workspace, note, person, email, at, operation, audience)
+  VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) ON CONFLICT (workspace, note) DO NOTHING RETURNING note`;
 const REDACT = `UPDATE note_revision SET body = '{"text":""}'::jsonb, evidence = NULL
   WHERE workspace = $1 AND note = $2`;
 
@@ -408,7 +414,11 @@ async function erase(sql: Sql, workspace: string, save: ErasureSave): Promise<vo
       return;
     }
     const at = await timeOf(tx, workspace, id);
-    const added = await tx.query(ERASE, [workspace, id, person, email, at, operation]);
+    // The row is held, so nothing is published between this reading and the redaction.
+    const [note] = await find(tx, workspace, { ids: [id] });
+    const audience = note && audienceOf(note);
+    const kept = audience === undefined ? null : JSON.stringify(audience);
+    const added = await tx.query(ERASE, [workspace, id, person, email, at, operation, kept]);
     if (added.rows.length === 0) {
       return;
     }

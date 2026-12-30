@@ -4,7 +4,6 @@
 import { listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
-import type { Term } from "../terms/term.ts";
 import { CommandError } from "../errors.ts";
 import { measureOf, nameOf, type MetricDraft } from "./draft.ts";
 import { readExpression, type Expression } from "./expression.ts";
@@ -20,7 +19,6 @@ import {
   type Overlaid,
   type PlanOptions,
 } from "./draft-deps.ts";
-import { retireNotes, termsReplacedBy } from "./retire.ts";
 import { wordingWarnings } from "../model/wording-check.ts";
 import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
 import { printMeasure, type Measure } from "../model/write.ts";
@@ -42,8 +40,6 @@ export interface Plan {
   readonly warnings: string[];
   /** Warnings the person approving this draft must hear, including changes to a date or pii. */
   readonly cautions: string[];
-  /** The terms replaced by this member's names. */
-  readonly retires: Term[];
   /** Whether the model already has it, so this changes it in place. */
   readonly changes: boolean;
   /** Everything that uses the one it changes, in words a person can act on. */
@@ -186,20 +182,13 @@ export async function planChange(context: Context, draft: Drafted, change: Chang
     ...(dimension ? { dimension: true } : {}),
   });
   const cautions = warn?.(planned.visibleTo) ?? [];
-  const retires = await termsReplacedBy(context, draft);
   const wording = await wordingWarnings(context, [{ ...draft, name }], named.noun);
   return {
     name,
     file: home.file,
     ...planned,
     definition: printMeasure(member),
-    warnings: [
-      ...changeNotes(home.cube, named, was),
-      ...cautions,
-      ...wording,
-      ...retireNotes(retires, draft, named.noun),
-    ],
-    retires,
+    warnings: [...changeNotes(home.cube, named, was), ...cautions, ...wording],
     changes,
     uses: was?.uses ?? [],
     home: home.cube,

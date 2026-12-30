@@ -8,7 +8,6 @@ import type { Released } from "../apps/drafts/publication.ts";
 import type { HeldDraft, LoadPart } from "../drafts/kind.ts";
 import { CommandError } from "../errors.ts";
 import { plannedOf } from "../metrics/publish.ts";
-import { withoutTerms } from "../metrics/retire.ts";
 import { runInCube, writeChecked } from "../model/publish.ts";
 import type { RepoChange } from "../repo/files.ts";
 import { appDraftKind } from "./app-draft-kind.ts";
@@ -89,11 +88,8 @@ async function addMembers(
   }
   const under = editsOf(set);
   const ordered = await orderByDeps(context, loaded, { edits: under });
-  const { edits, entries, retires } = await planOrderedBatch(ordered, under);
+  const { edits, entries } = await planOrderedBatch(ordered, under);
   for (const [file, text] of edits) {
-    set.files.set(file, text);
-  }
-  for (const { file, text } of withoutTerms(retires)) {
     set.files.set(file, text);
   }
   for (const { loaded: item, plan } of entries) {

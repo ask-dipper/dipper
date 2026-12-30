@@ -1,6 +1,68 @@
-// The shared, authored part of context documents. Permissions, identity and activation
-// are resolved by Dipper, never taken from this header.
-import Type from "typebox";
+// Shared front matter. Identity and provenance always come from the owning store.
+import Type, { type Static } from "typebox";
+import { strict } from "../strict.ts";
+
+const selectors = { minItems: 1, maxItems: 100, uniqueItems: true };
+const names = Type.Array(
+  Type.String({ minLength: 1, maxLength: 128, pattern: "^[a-z][a-z0-9_]*$" }),
+  selectors,
+);
+export const Audience = Type.Object(
+  {
+    admins: Type.Optional(Type.Literal(true)),
+    roles: Type.Optional(Type.Array(Type.Enum(["viewer", "editor", "developer"]), selectors)),
+    groups: Type.Optional(names),
+    scopes: Type.Optional(names),
+    warehouse: Type.Optional(
+      Type.Literal(true, {
+        description: "Everyone who can read warehouse tables, including developers.",
+      }),
+    ),
+  },
+  {
+    ...strict,
+    minProperties: 1,
+    description:
+      "Any listed group, exact role, scope or flag matches. Admin is a flag, not a role.",
+  },
+);
+export type Audience = Static<typeof Audience>;
+
+/** Only company documents. Preferences stay private and instructions keep their own triggers. */
+export const DeliveryFields = {
+  audience: Type.Optional(
+    Type.Object(Audience.properties, {
+      ...strict,
+      minProperties: 1,
+      description:
+        "Who may read this, in addition to existing access checks. Omit for all otherwise eligible readers.",
+    }),
+  ),
+  activation: Type.Optional(
+    Type.Enum(["on_demand", "always"], {
+      description:
+        "Include in every eligible conversation (always), or find when needed (on_demand, the default).",
+    }),
+  ),
+  alwaysFor: Type.Optional(
+    Type.Object(Audience.properties, {
+      ...strict,
+      minProperties: 1,
+      description:
+        "Limit automatic inclusion to these readers. Requires always. Others with access can still search.",
+    }),
+  ),
+};
+const DeliverySchema = Type.Object(DeliveryFields, strict);
+export type Delivery = Static<typeof DeliverySchema>;
+
+export function deliveryOf({
+  activation = "on_demand",
+  audience,
+  alwaysFor,
+}: Delivery): Delivery & Required<Pick<Delivery, "activation">> {
+  return { activation, ...(audience && { audience }), ...(alwaysFor && { alwaysFor }) };
+}
 
 export const Title = Type.String({
   minLength: 1,

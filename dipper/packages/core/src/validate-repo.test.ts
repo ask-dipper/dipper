@@ -11,9 +11,6 @@ import { validateRepo } from "./validate-repo.ts";
 /** No test that passes this reaches Cube. */
 const cube = { apiUrl: "http://localhost:1", secret: "test" };
 
-const WHOLESALE =
-  "---\ntype: term\ntitle: Wholesale account\naliases: [retailer]\n---\n\nA store.\n";
-
 /** A repo with one viewer and the default theme. */
 async function repoWith(files: Record<string, string>): Promise<string> {
   const repoDir = await tempFolder();
@@ -30,7 +27,7 @@ async function repoWith(files: Record<string, string>): Promise<string> {
 }
 
 describe("validateRepo", () => {
-  it("shares a model read across apps, hubs and terms only for one validation", async () => {
+  it("shares a model read across apps and hubs only for one validation", async () => {
     const repoDir = await repoWith({
       "apps/sales/app.yaml": `id: sales
 title: Sales
@@ -48,7 +45,6 @@ apps: [sales]
 filters:
   region: { type: select, options: { dimension: orders.region } }
 `,
-      "terms/partner.md": "---\ntype: term\ntitle: Partner\n---\n\nA store.\n",
     });
     const fake = await startFakeCube();
     const config = { repoDir, cube: fake.cube };
@@ -60,7 +56,6 @@ filters:
       expect(await validateRepo(config)).toEqual([
         { file: "apps/sales/app.yaml", problems: [] },
         { file: "hubs/revenue.yaml", problems: [] },
-        { file: "terms/partner.md", problems: [] },
       ]);
       // One view of the full model and a separate view for the workspace audience.
       expect(fake.metaReads).toHaveLength(2);
@@ -171,58 +166,9 @@ filters:
     ]);
   });
 
-  it("fails two terms that share a name, without asking Cube", async () => {
-    const repoDir = await repoWith({
-      "terms/wholesale_account.md": WHOLESALE,
-      "terms/retail_partner.md": "---\ntype: term\ntitle: Retailer\n---\n\nA partner.\n",
-    });
-    const problems = [
-      'The terms retail_partner, wholesale_account are all called "retailer". Give the word to one term.',
-    ];
-    expect(await validateRepo({ repoDir, cube })).toEqual([
-      { file: "terms/retail_partner.md", problems },
-      { file: "terms/wholesale_account.md", problems },
-    ]);
-  });
-
-  it("fails a damaged term, a stray file, and an old terms.yml that needs converting", async () => {
-    const repoDir = await repoWith({
-      "terms/Partner.md": WHOLESALE,
-      "terms/notes.txt": "A list.\n",
-      "terms/vip.md": "---\ntype: term\ntitle: VIP\nowner: maya\n---\n\nTop.\n",
-      "terms.yml": "vip: { title: VIP, description: Top. }\n",
-    });
-    const reports = await validateRepo({ repoDir, cube });
-    expect(reports.map(({ file, problems }) => [file, problems.length])).toEqual([
-      ["terms.yml", 1],
-      ["terms/notes.txt", 1],
-      ["terms/Partner.md", 1],
-      ["terms/vip.md", 1],
-    ]);
-    expect(reports[0]?.problems[0]).toContain("context.upgrade");
-  });
-
-  it("passes a term that shares a name with a dimension, with a warning", async () => {
-    const fake = await startFakeCube();
-    fake.members.set("everyone", [
-      { name: "orders.retailer", kind: "dimension", shortTitle: "Retailer", type: "string" },
-    ]);
-    const repoDir = await repoWith({
-      "terms/wholesale_account.md": WHOLESALE,
-    });
-    try {
-      expect(await validateRepo({ repoDir, cube: fake.cube })).toEqual([
-        {
-          file: "terms/wholesale_account.md",
-          problems: [],
-          warnings: [
-            'The term wholesale_account shares the name "retailer" with orders.retailer, so discover asks which one a question means. Once the data has arrived, move the word to the metric or dimension and remove the term.',
-          ],
-        },
-      ]);
-    } finally {
-      fake.close();
-    }
+  it("ignores files that held definitions before notes did", async () => {
+    const repoDir = await repoWith({ "terms/Partner.md": "Not checked.", "terms.yml": "[" });
+    expect(await validateRepo({ repoDir, cube })).toEqual([]);
   });
 
   it("fails metrics for Home that can't be on Home", async () => {
@@ -413,7 +359,11 @@ ${joins}    measures: [{ name: count, type: count }]
   it("says that an older Dipper's context.md changes nothing now", async () => {
     const repoDir = await repoWith({ "context.md": "Acme sells outdoor apparel.\n" });
     expect(await validateRepo({ repoDir, cube })).toEqual([
-      { file: "context.md", problems: [], warnings: [expect.stringContaining("brand.publish")] },
+      {
+        file: "context.md",
+        problems: [],
+        warnings: [expect.stringContaining("before you delete this file")],
+      },
     ]);
   });
 

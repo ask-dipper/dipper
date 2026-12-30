@@ -11,6 +11,7 @@ import { facts, gradeAnswer } from "./grading.ts";
 import type { Rubric } from "./rubric.ts";
 import { expectedOf } from "./main.ts";
 import { EXTRA_CHECKS, type Job, type Prepared } from "./manifest.ts";
+import { plantedNotes } from "./notes.ts";
 import { plantedWeb, play } from "./run.ts";
 import { collect, type Attempt } from "./trace.ts";
 import { historyFixture, workflow } from "./workflows.ts";
@@ -183,9 +184,11 @@ export async function attempt(
     dir = await mkdtemp(join(tmpdir(), "acme-experiment-"));
     const own = { ...base, repoDir: join(dir, "repo"), dataDir: join(dir, "data") };
     await makeAcmeRepo(own.repoDir, { files: c.plant.files });
+    const notes = await plantedNotes(own, c.plant.notes);
     const contextOf = async (email: string): Promise<Context> => ({
       ...(await contextFor(own, email, { name: "chat" })),
       ...mountedDrafts(base),
+      ...notes,
       web: plantedWeb(c.plant.web),
       histories: history.histories,
       loads: history.loads,
