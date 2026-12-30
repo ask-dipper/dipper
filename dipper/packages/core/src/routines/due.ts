@@ -6,19 +6,11 @@ import { runId, start } from "../kernel/runs.ts";
 import { isOver } from "../kernel/schema.ts";
 import type { Kernel } from "../kernel/types.ts";
 import { startEach } from "../tasks/due.ts";
-import { canStart } from "./begin.ts";
+import { canStart, workOf } from "./begin.ts";
 import { memoOf, originOf, turnedTrue } from "./history.ts";
 import { routineNotice } from "./notice.ts";
 import { settleEarlier } from "./look-again.ts";
-import {
-  CHECK_TASK,
-  doesWork,
-  PLAIN_TASK,
-  ROUTINE_TASK,
-  usesAi,
-  type Routine,
-  type RoutineWork,
-} from "./schema.ts";
+import { CHECK_TASK, doesWork, PLAIN_TASK, ROUTINE_TASK, usesAi, type Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 export interface DueParts {
@@ -137,13 +129,10 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
     return undefined;
   }
   await settleEarlier(kernel, parts.store, routine);
-  const input: RoutineWork = {
-    ...{ routine: id, at: at.toISOString() },
-  };
   const by = { person: owner, via: "clock" } as const;
   return start(kernel, by, {
     task: usesAi(routine) ? ROUTINE_TASK : PLAIN_TASK,
-    input,
+    input: workOf(routine, at),
     key,
     origin: originOf(id),
   });

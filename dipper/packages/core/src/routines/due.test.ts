@@ -361,3 +361,50 @@ it("runs a one-off again when its owner moved it to a later time while it was go
   expect(started).toHaveLength(2);
   expect((await read(id))?.state).toBe("completed");
 });
+
+describe("a one-off its owner runs before its time", () => {
+  const set = { name: "Follow up", prompt: "How were sales?", runAt: "2026-11-19T14:00:00.000Z" };
+
+  /** Runs it a day early, edits it while that goes, and gives how often it ran after its time. */
+  async function early(change: object) {
+    let going = true;
+    const { look } = fakeRunner();
+    const kit = await setup({ look: async (...asked) => (going ? undefined : look(...asked)) });
+    const id = await kit.create(set);
+    const sam = { ...kit.sam, routineRunner: kit.runner };
+    expect(await runCommand("routine.run", { id }, sam)).toMatchObject({ ok: true });
+    expect(await runCommand("routine.update", { id, ...change }, sam)).toMatchObject({ ok: true });
+    going = false;
+    await kit.after(0.1);
+    const state = (await kit.read(id))?.state;
+    await kit.after(24 * 3);
+    return { state, ran: kit.started.length, end: (await kit.read(id))?.state };
+  }
+
+  it("doesn't run again at that time, though they renamed it meanwhile", async () => {
+    expect(await early({ name: "Sales" })).toEqual({
+      ...{ state: "completed", ran: 1, end: "completed" },
+    });
+  });
+
+  it("still runs at the later time they moved it to meanwhile", async () => {
+    expect(await early({ runAt: "2026-11-20T14:00:00.000Z" })).toEqual({
+      ...{ state: "active", ran: 2, end: "completed" },
+    });
+  });
+});
+
+it("leaves a one-off paused when its owner paused it while it was going", async () => {
+  let going = true;
+  const { look } = fakeRunner();
+  const { sam, create, after, read } = await setup({
+    look: async (...asked) => (going ? undefined : look(...asked)),
+  });
+  const runAt = "2026-11-18T14:00:00.000Z";
+  const id = await create({ name: "Follow up", prompt: "How were sales?", runAt });
+  await after(0.6);
+  expect(await runCommand("routine.pause", { id }, sam)).toMatchObject({ ok: true });
+  going = false;
+  await after(0.1);
+  expect(await read(id)).toMatchObject({ state: "paused", pausedReason: null });
+});
