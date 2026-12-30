@@ -171,7 +171,7 @@ function unreadDiscard(name: string, input: unknown): string | undefined {
 
 /**
  * Why the call can't be asked about, when it publishes a draft or throws one away without naming
- * the version the AI model read. The in-app agent, a script, and ask_together all refuse it before
+ * the version the AI model read. The in-app agent, a script, and a run_command batch all refuse it before
  * any question. The CLI and external MCP never come through here, so they may leave the version out.
  */
 export function unreadVersion(name: string, input: unknown): string | undefined {

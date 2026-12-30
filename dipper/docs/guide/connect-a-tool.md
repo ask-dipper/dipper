@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.remove, source.table.options, source.table.key.check, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set, source.connection.name.set]
+commands: [source.list, source.tables, source.key.list, source.key.form, source.key.check, source.add, source.remove, source.table.options, source.table.key.check, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set, source.connection.name.set]
 ---
 
 # Connect a tool

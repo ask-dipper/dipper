@@ -201,7 +201,7 @@ async function metricBatch(more = ""): Promise<JsonObject> {
   };
 }
 
-/** Two changes ask_together takes. */
+/** Two changes one run_command batch takes. */
 const TOGETHER = {
   calls: [
     {

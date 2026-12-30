@@ -29,8 +29,8 @@ Open your account menu in the top right corner and choose **Settings**:
 - **How technical Dipper talks:** Also under **Profile**. Move the slider to
   **Not technical**, **Good with data**, **Technical** or **Data engineer**, and
   read the same answer in each one's words. It changes how Dipper talks to you in
-  chat and on its pages, starting with **Data & safety** on custom apps, never what you
-  can see or do. Choose **Show technical details** there to switch the words just once. You can also tell Dipper in chat to be more
+  chat and on its pages, never what you can see or do. In **Data & safety** on a custom app,
+  choose **Show technical details** to switch the words just once. You can also tell Dipper in chat to be more
   or less technical. Claude and ChatGPT are asked to match it when they use Dipper, from
   the next time they connect, though their own settings may win.
 - **Appearance:** Switch between **Light**, **Dark** and **System** mode, and

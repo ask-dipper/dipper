@@ -1,4 +1,4 @@
-// Where each thing context.assemble gathered came from (concept/business-context.md#assembled-context).
+// Where each thing recall gathered came from (concept/business-context.md#assembled-context).
 // The chat page checks it too, so nothing here reaches a Node module.
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";

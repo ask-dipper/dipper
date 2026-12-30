@@ -312,7 +312,7 @@ async function openWrite(
   });
 }
 
-/** Keeps the exact calls the person can allow, whether from a code run, ask_together, or a cube draft batch. */
+/** Keeps the exact calls the person can allow, whether from a code run or a run_command batch. */
 export async function keepBatch(
   runtime: Runtime,
   from: AskingCall,

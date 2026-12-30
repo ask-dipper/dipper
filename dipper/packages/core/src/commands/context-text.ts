@@ -1,4 +1,4 @@
-// How context.assemble writes what it found, and how much of it (concept/business-context.md#assembled-context).
+// How recall writes what it found, and how much of it (concept/business-context.md#assembled-context).
 // Everything here was written by people, so each item sits in a labeled block it can't end, as
 // other untrusted text does, with its lines quoted so none can pass for another item's label.
 import { escapeAttribute, escapeClosingTag } from "../chat/closing-tag.ts";

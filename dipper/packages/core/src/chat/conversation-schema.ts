@@ -170,7 +170,7 @@ export const ToolDisplay = Type.Object({
   keyForm: Type.Optional(KeyForm),
   /** An outside API's key form, from connection.key.form (concept/connections.md#saving-one). */
   connectionForm: Type.Optional(ConnectionKeyForm),
-  /** What people wrote that the agent read, from context.assemble (concept/chat.md#a-run-in-progress). */
+  /** What people wrote that the agent read, from recall (concept/chat.md#a-run-in-progress). */
   context: Type.Optional(ContextRead),
   /**
    * A preference Dipper saved, from memory.learn (concept/business-context.md#personal-preferences).

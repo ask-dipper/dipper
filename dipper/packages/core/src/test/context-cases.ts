@@ -1,4 +1,4 @@
-// What context.assemble promises over any note store: the stand-in in the unit tests and the real
+// What recall promises over any note store: the stand-in in the unit tests and the real
 // Postgres in the stack tests.
 import { expect } from "bun:test";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
