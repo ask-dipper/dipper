@@ -164,3 +164,32 @@ export function draftsBehind(
     return names.has(cubeOf(draft) ?? draft.name);
   });
 }
+
+/** The names of the cubes and views a draft of a whole file holds. */
+const namesIn = (draft: OpenCubeDraft): string[] =>
+  draft.kind === "cube.edit" || draft.kind === "cube.view.edit"
+    ? [
+        ...definitions(draft.definition).map(({ cube }) => cube.name),
+        ...viewsIn(draft.definition).map(({ name }) => name),
+      ]
+    : [draft.name];
+
+/** The drafts that hold a member the app reads and the published model lacks. */
+export function draftsNeeded(
+  app: App,
+  live: readonly LiveFile[],
+  open: readonly OpenCubeDraft[],
+): OpenCubeDraft[] {
+  const known = new Set(
+    live
+      .flatMap(definitions)
+      .flatMap(({ cube }) => cubeMembers(cube).map(({ name }) => `${cube.name}.${name}`)),
+  );
+  const missing = membersOf(app).filter((member) => !known.has(member));
+  const cubes = new Set(missing.map(source));
+  return open.filter((draft) =>
+    draft.kind === "metric" || draft.kind === "segment" || draft.kind === "dimension"
+      ? missing.includes(draft.name)
+      : namesIn(draft).some((name) => cubes.has(name)),
+  );
+}

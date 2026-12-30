@@ -2,7 +2,7 @@
 // in functions/shared.ts.
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { readCustomPackage } from "./custom/draft.ts";
+import { readPackage } from "./package.ts";
 import { readApp } from "./files.ts";
 import { functionDatasets } from "./function-datasets.ts";
 import type { Context } from "../command.ts";
@@ -23,9 +23,9 @@ import { usesOf } from "../functions/source.ts";
 
 /** The functions an app declares. Throws when the person can't open the app. */
 export async function appFunctions(context: Context, app: string, draft = false): Promise<Found[]> {
-  const pkg = await readCustomPackage(context, app, draft);
-  return (pkg.app.custom?.capabilities.functions ?? []).flatMap((name) => {
-    const source = pkg.files[`functions/${name}.py`];
+  const { capabilities, files } = await readPackage(context, app, draft);
+  return (capabilities.functions ?? []).flatMap((name) => {
+    const source = files[`functions/${name}.py`];
     return source === undefined ? [] : [{ name: `apps.${app}.${name}`, source }];
   });
 }

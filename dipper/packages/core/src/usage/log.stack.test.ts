@@ -87,7 +87,8 @@ it("takes in every old action and outside change, with its times, details and ou
     },
     { ...base, operation: "a", outcome: null, finished: null },
   ]);
-  const change = { at, person: SAM, function: "workspace.pause", connection: "ads" };
+  const about = { function: "workspace.pause", connection: "ads", service: "connection" } as const;
+  const change = { at, person: SAM, ...about };
   const request = "ads PATCH /ads/1";
   expect(await log.changes({ limit: 10 })).toEqual([
     { ...change, id: "h", request, state: "unknown", status: null, answer: null },

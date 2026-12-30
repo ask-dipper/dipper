@@ -168,7 +168,7 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **More data sources:** files from chat as data (an image pasted into the chat is only looked at, see [chat](concept/chat.md#images)), provisional data and its promotion, source and change requests, Shopify webhooks, and pushed data.
 - **More for the sandbox:** scripts in skills, SQL of the agent's own beyond derived datasets and a developer's [warehouse queries](concept/data-stack.md#querying-the-warehouse), and model change proposals ([sandbox](concept/sandbox.md)).
 - **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack for [alerts](concept/alerts.md) and Slack and email for [routines](concept/routines.md) (with other recipients and shared Slack channels).
-- **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Routines page, alerts that start from a derived dataset, and checks backed by a function ([alerts](concept/alerts.md)).
+- **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, and a new alert from the Routines page ([alerts](concept/alerts.md)).
 - **More for components:** MCP datasets and agent-made themes.
 - **Saved scenarios and the planner app,** and the `table` input.
 - **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.

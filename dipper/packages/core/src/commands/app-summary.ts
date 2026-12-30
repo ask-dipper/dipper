@@ -27,8 +27,6 @@ const reading = async (
 const common = {
   output: DynamicSummaryResult,
   role: "viewer",
-  agent: false,
-  mcp: false,
 } as const;
 
 export const appSummaryGet = defineCommand({
@@ -36,8 +34,12 @@ export const appSummaryGet = defineCommand({
   name: "app.summary.get",
   description:
     "Reads the last dynamic summary for this view of the app without asking an AI model. Returns no text if this view has not been summarized yet.",
+  guidance:
+    "Another AI model wrote the text from the app's cards. Quote it as the app's summary, and check a number that matters with dataset.run.",
+  example: { app: "weekly-sales", component: "week_in_brief" },
   input: Type.Object(target, { additionalProperties: false }),
   effects: "read",
+  mcp: "analyst",
   run: async (input, context) => ({
     result: await dynamicResult(await reading(context, input), input, "saved"),
   }),
@@ -48,11 +50,17 @@ export const appSummary = defineCommand({
   name: "app.summary",
   description:
     "Shows a dynamic summary, asking the workspace's fast AI model for Markdown when the summary is missing or due. Refresh requests a new answer now. Generation needs the running web server and counts toward the monthly AI limit.",
+  guidance:
+    "To send a summary on a schedule, or each time new data comes in, give routine.create the task command:app.summary with the app and component: its text goes to the person's Inbox or email, with no chat.",
+  example: { app: "weekly-sales", component: "week_in_brief" },
   input: Type.Object(
     { ...target, refresh: Type.Optional(Type.Boolean()) },
     { additionalProperties: false },
   ),
+  // It changes nothing but the saved text, and spends money, so whoever may only read can't use it.
   effects: "write",
+  unasked: true,
+  mcp: false,
   run: async (input, context) => ({
     result: await dynamicResult(
       await reading(context, input),

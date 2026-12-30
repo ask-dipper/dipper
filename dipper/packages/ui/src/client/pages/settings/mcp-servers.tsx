@@ -120,6 +120,12 @@ function sharedNote({ setup }: McpServerView): string {
   return sharedWith.length === 0 ? "" : `. Same client as ${listed(sharedWith)}`;
 }
 
+/** Who it is for, once someone narrowed that with mcp.server.share. */
+function usersNote({ users }: McpServerView): string {
+  const named = [...(users?.groups ?? []), ...(users?.people ?? [])];
+  return users === undefined ? "" : `. Only for ${listed([...named, "developers", "admins"])}`;
+}
+
 function noteOf(server: McpServerView, clock: Clock | undefined): string {
   const secret = server.setup?.secret;
   const saved =
@@ -182,7 +188,7 @@ function WorkspaceServer({
       server={server}
       page="mcp-servers"
       api={api}
-      note={noteOf(server, clock)}
+      note={`${noteOf(server, clock)}${usersNote(server)}`}
       missing={missing.words}
       edited={edited}
       fix={

@@ -12,7 +12,7 @@ import { isTyping } from "../navigation/typing.ts";
 
 export type DraftCalls = Pick<
   Api,
-  "getDraft" | "undoChange" | "editApp" | "publishDraft" | "discardDraft"
+  "getDraft" | "undoChange" | "editApp" | "publishDraft" | "publishWithDrafts" | "discardDraft"
 > &
   Partial<Pick<Api, "testDraft">>;
 
@@ -382,8 +382,11 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     },
     publish: (acknowledge, records) => {
       void run(async () => {
+        const { needed = [] } = view?.cubeDrafts ?? {};
         const { warning } = await atSeen(seen, "publish", async (version) =>
-          api.publishDraft(app, version, acknowledge, records),
+          needed.length === 0
+            ? api.publishDraft(app, version, acknowledge, records)
+            : api.publishWithDrafts(app, version, needed),
         );
         finish({ how: "published", warning });
       }, "end");

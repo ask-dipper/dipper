@@ -26,7 +26,7 @@ const kept = new Map<string, { readonly until: number; readonly metas: Metas }>(
 
 async function keptMetas({ cube, repoDir }: Context): Promise<Metas> {
   const version = modelVersion(await modelFiles(repoDir, "model"));
-  const key = JSON.stringify([repoDir, cube.apiUrl, version]);
+  const key = JSON.stringify([repoDir, cube.apiUrl, version, cube.draft]);
   const found = kept.get(key);
   const now = performance.now();
   if (found !== undefined && found.until > now) {
@@ -42,7 +42,8 @@ async function keptMetas({ cube, repoDir }: Context): Promise<Metas> {
   return metas;
 }
 
-async function check(context: Context, app: App): Promise<string[]> {
+/** What a publish would refuse the app for, over the model the context reads. */
+export async function problemsOver(context: Context, app: App): Promise<string[]> {
   const metas = await keptMetas(context);
   return appCubeProblems({ ...context, cube: { ...context.cube, metas } }, app);
 }
@@ -64,7 +65,7 @@ export async function withCubeProblems(context: Context, view: DraftView): Promi
     late.resolve(undefined);
   }, WAIT_MS);
   try {
-    const problems = await Promise.race([check(context, view.app), late.promise]);
+    const problems = await Promise.race([problemsOver(context, view.app), late.promise]);
     if (problems === undefined) {
       return { ...view, unchecked: UNCHECKED };
     }

@@ -78,3 +78,27 @@ it("says when a draft isn't fully checked, beside what a discard keeps, and lets
   expect(screen.getByText(says)).toBeTruthy();
   expect(screen.getByRole("status").textContent).toBe(unchecked);
 });
+
+it("publishes the cube changes an app needs with it, and says which", () => {
+  let published = 0;
+  const cube = { kind: "cube.edit", name: "orders", version: 2 };
+  const change = { id: "1", by: "omar@acme.com", at: "2026-07-01T12:00:00Z", summary: "add Value" };
+  render(
+    <Review
+      view={{
+        ...draftView({ id: "reach", title: "Reach", layout: [] }),
+        changes: [change],
+        problems: ["orders.value isn't in the Cube model."],
+        cubeDrafts: { drafts: [cube], warnings: [], needed: [cube] },
+      }}
+      title="Reach"
+      timezone="America/New_York"
+      actions={{ ...DRAFT_ACTIONS, publish: () => (published += 1) }}
+      onClose={() => undefined}
+    />,
+  );
+  expect(screen.queryByText("Fix these before publishing")).toBeNull();
+  expect(screen.getByRole("note").textContent).toContain("needs changes to orders");
+  fireEvent.click(screen.getByRole("button", { name: "Publish together" }));
+  expect(published).toBe(1);
+});

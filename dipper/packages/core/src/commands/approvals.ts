@@ -2,7 +2,7 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { Value } from "typebox/value";
-import { discardOfDraft, recordsInDraft } from "../apps/custom/draft-records.ts";
+import { discardOfDraft, recordsInDraft } from "../apps/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import { restoresOverDraft } from "../asks.ts";
 import type { Commands, Context } from "../command.ts";
@@ -41,10 +41,11 @@ const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
   summary: appPublishSummary,
 };
 
-/** The same for draft.publish, by the kind of draft its input names. */
-const KIND_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map(
-  KINDS.map(({ noun, approval }) => [noun, approval]),
-);
+/** The same for draft.publish, by the kind of draft its input names. A set may hold an app's too. */
+const KIND_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map<
+  string,
+  DraftPublishApproval
+>([...KINDS.map(({ noun, approval }) => [noun, approval] as const), ["app", APP_PUBLISH_APPROVAL]]);
 
 /**
  * The drafts a draft.publish publishes together in one commit, when its input lists them under

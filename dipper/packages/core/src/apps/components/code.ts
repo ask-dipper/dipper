@@ -1,9 +1,11 @@
 // The code of custom components: an app's own (concept/custom-components.md#editing-and-publishing):
 // files in apps/<id>/components/, which a draft changes with component.code ops and a publish
-// commits with app.yaml, and with it the code of the shared components the app uses (shared.ts).
+// commits with app.yaml, and with it the code of the shared components the app uses (shared.ts). The
+// functions and tables those components use are in the app's folder too, changed with app.code ops.
 import {
+  AppCodePath,
+  CardFilePath,
   CodePath,
-  ComponentFilePath,
   custom,
   MAX_CUSTOM_FILE_BYTES,
   MAX_CUSTOM_FILES,
@@ -16,6 +18,7 @@ import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
 import { editedFiles, type FileEdit } from "../custom/edit-files.ts";
 import type { DraftEntry } from "../drafts/schema.ts";
+import { capabilitiesOf } from "../capabilities.ts";
 import { placedComponents } from "../tree.ts";
 
 /**
@@ -24,10 +27,17 @@ import { placedComponents } from "../tree.ts";
  */
 export type CodeFiles = Readonly<Record<string, string>>;
 
-/** Whether the path in the app's folder is one a component's file can have. */
-export const isCode = (path: string): boolean => Value.Check(ComponentFilePath, path);
+/** Whether the path is a function's or a table's in the app's folder, which its cards share. */
+const isAppCode = (path: string): boolean => Value.Check(AppCodePath, path);
+
+/** Whether the path in the app's folder is one of its components' code. */
+export const isCode = (path: string): boolean => Value.Check(CardFilePath, path);
 
 type CodeOp = Extract<AppOp, { op: "component.code" }>;
+type AppCodeOp = Extract<AppOp, { op: "app.code" }>;
+
+/** The component's folder in a path such as components/bubbles/index.tsx: bubbles. */
+export const folderIn = (path: string): string => path.split("/")[1] ?? "";
 
 /** The files under a folder, by their paths within it. */
 function within(files: CodeFiles, folder: string): Record<string, string> {
@@ -56,10 +66,10 @@ function requirePaths(name: string, { files = {} }: FileEdit): void {
   }
 }
 
-function limitProblem(name: string, files: CodeFiles): string | undefined {
+function limitProblem(owner: string, files: CodeFiles): string | undefined {
   const own = Object.entries(files);
   if (own.length > MAX_CUSTOM_FILES) {
-    return `The component ${name} can have at most ${String(MAX_CUSTOM_FILES)} files.`;
+    return `${owner} can have at most ${String(MAX_CUSTOM_FILES)} files.`;
   }
   const sizes = own.map(([path, text]) => ({ path, bytes: Buffer.byteLength(text) }));
   const large = sizes.find(({ bytes }) => bytes > MAX_CUSTOM_FILE_BYTES);
@@ -67,7 +77,7 @@ function limitProblem(name: string, files: CodeFiles): string | undefined {
     return `${large.path} is over the limit of ${String(MAX_CUSTOM_FILE_BYTES)} bytes for one file.`;
   }
   return sizes.reduce((total, { bytes }) => total + bytes, 0) > MAX_CUSTOM_TOTAL_BYTES
-    ? `The component ${name} is over the limit of ${String(MAX_CUSTOM_TOTAL_BYTES)} bytes in all.`
+    ? `${owner} is over the limit of ${String(MAX_CUSTOM_TOTAL_BYTES)} bytes in all.`
     : undefined;
 }
 
@@ -77,19 +87,41 @@ function limitProblem(name: string, files: CodeFiles): string | undefined {
  */
 export function editedCode(name: string, files: CodeFiles, edit: FileEdit): CodeFiles {
   requirePaths(name, edit);
-  const result = editedFiles(files, edit, { component: name });
-  const problem = limitProblem(name, result);
+  return editedWithin(`The component ${name}`, files, edit);
+}
+
+function editedWithin(owner: string, files: CodeFiles, edit: FileEdit): CodeFiles {
+  const result = editedFiles(files, edit, { owner });
+  const problem = limitProblem(owner, result);
   if (problem !== undefined) {
     throw new CommandError("invalid_input", problem);
   }
   return result;
 }
 
+/** The functions and tables among the files, by their paths in the app's folder. */
+export const appCodeIn = (files: CodeFiles): CodeFiles =>
+  Object.fromEntries(Object.entries(files).filter(([path]) => isAppCode(path)));
+
+/** The app's files with its functions or tables edited. */
+function editedAppCode(files: CodeFiles, op: AppCodeOp): CodeFiles {
+  mustEditFiles(op);
+  const others = Object.entries(files).filter(([path]) => !isAppCode(path));
+  return {
+    ...Object.fromEntries(others),
+    ...editedWithin("The app's folder", appCodeIn(files), op),
+  };
+}
+
+function mustEditFiles({ op, files, patches }: CodeOp | AppCodeOp): void {
+  if (files === undefined && patches === undefined) {
+    throw new CommandError("invalid_input", `${op} needs files, patches, or both.`);
+  }
+}
+
 /** The app's files with one of its components edited. */
 function edited(files: CodeFiles, op: CodeOp): CodeFiles {
-  if (op.files === undefined && op.patches === undefined) {
-    throw new CommandError("invalid_input", "component.code needs files, patches, or both.");
-  }
+  mustEditFiles(op);
   const prefix = `components/${op.name}/`;
   const others = Object.entries(files).filter(([path]) => !path.startsWith(prefix));
   const own = Object.entries(editedCode(op.name, filesIn(files, op.name), op));
@@ -103,6 +135,9 @@ function edited(files: CodeFiles, op: CodeOp): CodeFiles {
 export function withCode(files: CodeFiles, entry: DraftEntry): CodeFiles {
   if (entry.kind === "restore") {
     return Object.fromEntries(Object.entries(entry.files ?? {}).filter(([path]) => isCode(path)));
+  }
+  if (entry.op.op === "app.code") {
+    return editedAppCode(files, entry.op);
   }
   return entry.op.op === "component.code" ? edited(files, entry.op) : files;
 }
@@ -146,11 +181,22 @@ export const ownFolders = (app: App): string[] => [
 export const codeOf = (files: CodeFiles, { shared, folder }: CustomCard): Record<string, string> =>
   shared === undefined ? filesIn(files, folder ?? "") : within(files, shared);
 
-/** The app's own files that a card uses. A publish leaves the others out. */
+/**
+ * The app's own files that a card uses. A publish leaves the others out, except a table's, whose
+ * records outlast the last card that shows them.
+ */
 export function usedCode(app: App, files: CodeFiles): CodeFiles {
-  const folders = new Set(ownFolders(app));
+  const folders = ownFolders(app).map((folder) => `components/${folder}/`);
+  const functions = new Set(
+    (capabilitiesOf(app).functions ?? []).map((name) => `functions/${name}.py`),
+  );
   return Object.fromEntries(
-    Object.entries(files).filter(([path]) => folders.has(path.split("/")[1] ?? "")),
+    Object.entries(files).filter(
+      ([path]) =>
+        path.startsWith("tables/") ||
+        functions.has(path) ||
+        folders.some((folder) => path.startsWith(folder)),
+    ),
   );
 }
 

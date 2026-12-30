@@ -4,13 +4,14 @@
 // planned, and checked by Cube.
 import type { TSchema } from "typebox";
 import type { Context } from "../command.ts";
-import type { DraftStep } from "../drafts/kind.ts";
+import type { DraftStep, LoadPart } from "../drafts/kind.ts";
 import { namedVersion } from "../drafts/kind.ts";
 import type { Replacement } from "../drafts/replacement.ts";
 import { storeOf } from "../drafts/store.ts";
 import { mustBeReadVersion, replaced } from "../drafts/text-edit.ts";
 import { readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
-import { publishChecked } from "./publish.ts";
+import { CommandError } from "../errors.ts";
+import { publishSteps, type ModelPublishing } from "./publish.ts";
 import { identityWarnings } from "./subject-ids.ts";
 
 /** What every file draft stores beside the name it is kept by. */
@@ -111,8 +112,27 @@ interface Steps {
 export function fileEditSteps<D extends FileDraft, P extends FilePlan>(
   kind: FileEdits<D, P>,
   { Previewed, Told, message }: Steps,
-): { preview: DraftStep; publish: DraftStep } {
+): { preview: DraftStep; publish: DraftStep; together: LoadPart } {
   const { drafts, plan, check } = kind;
+  const publishing: ModelPublishing<D, P, ReturnType<typeof toldOf>> = {
+    drafts,
+    // The draft holds the whole file, so another draft's change to the file would be lost.
+    plan: async (context, definition) => {
+      if (context.modelEdits?.has(definition.file) === true) {
+        throw new CommandError(
+          "conflict",
+          `Another draft here changes ${definition.file} too, and ${drafts.noun} holds the whole file. Publish ${drafts.nameOf(definition)} on its own.`,
+        );
+      }
+      return plan(context, definition);
+    },
+    first: check,
+    check: () => undefined,
+    commit: (_, planned, definition) => ({
+      message: message(drafts.nameOf(definition)),
+      result: toldOf(planned),
+    }),
+  };
   return {
     preview: {
       output: Previewed,
@@ -127,20 +147,6 @@ export function fileEditSteps<D extends FileDraft, P extends FilePlan>(
         return { ...toldOf(planned), ...shown, version: kept.version, files };
       },
     },
-    publish: {
-      output: Told,
-      run: async (call, context) =>
-        publishChecked(
-          context,
-          drafts,
-          { name: call.name, version: namedVersion(call) },
-          {
-            plan,
-            first: async (planned) => check(context, planned),
-            check: () => undefined,
-            commit: (planned) => ({ message: message(call.name), result: toldOf(planned) }),
-          },
-        ),
-    },
+    ...publishSteps(Told, publishing, namedVersion),
   };
 }

@@ -8,6 +8,7 @@ import { NO_CHOICES } from "../mcp/policy.ts";
 import type { McpUses } from "../mcp/schema.ts";
 import { needsWebServer } from "../kept.ts";
 import type { McpServers } from "../mcp/service.ts";
+import { mayUseServer } from "../mcp/users.ts";
 import { lenderOf } from "../routines/workspace.ts";
 import { credentialAllowsWrite } from "../surface.ts";
 import { MANAGERS } from "./access-change.ts";
@@ -15,8 +16,16 @@ import { MANAGERS } from "./access-change.ts";
 /** Setting servers up is for developers and admins, and never over Dipper's own MCP server. */
 export const MCP_MANAGERS = { ...MANAGERS, mcp: false } as const;
 
+/** The server, for someone who may use it. */
 export async function mcpServer(context: Context, id: string): Promise<McpServer> {
-  return serverNamed(await readMcpServers(context.repoDir), id);
+  const server = serverNamed(await readMcpServers(context.repoDir), id);
+  if (!mayUseServer(context.person, server)) {
+    throw new CommandError(
+      "forbidden",
+      `Only some people here may use ${server.title}. A developer or an admin can add you with mcp.server.share.`,
+    );
+  }
+  return server;
 }
 
 /**

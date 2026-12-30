@@ -9,8 +9,7 @@ import { Day } from "../../dates/calendar.ts";
 import { CommandError, ifRefused, required } from "../../errors.ts";
 import { listed } from "../../listed.ts";
 import { openApp } from "../files.ts";
-import { readCustomPackage } from "./draft.ts";
-import type { CustomPackageView } from "./schema.ts";
+import { readPackage, type AppPackage } from "../package.ts";
 import type {
   CustomAppStateStore,
   CustomRecord,
@@ -42,8 +41,8 @@ function byteLength(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), "utf8");
 }
 
-function requirePreferencesEnabled(app: App): void {
-  if (app.custom?.capabilities.preferences !== true) {
+function requirePreferencesEnabled({ app, capabilities }: AppPackage): void {
+  if (capabilities.preferences !== true) {
     throw new CommandError(
       "forbidden",
       `Personal preferences aren't declared in ${app.title}'s capabilities.`,
@@ -51,11 +50,8 @@ function requirePreferencesEnabled(app: App): void {
   }
 }
 
-function requireDeclaredTable(
-  pkg: Pick<CustomPackageView, "app" | "tables">,
-  tableName: string,
-): CustomTableSchema {
-  const declared = pkg.app.custom?.capabilities.tables ?? [];
+function requireDeclaredTable(pkg: AppPackage, tableName: string): CustomTableSchema {
+  const declared = pkg.capabilities.tables ?? [];
   if (!declared.includes(tableName)) {
     throw new CommandError(
       "forbidden",
@@ -212,10 +208,15 @@ interface PreferenceInput {
 /** The store and the signed-in person's key for one preference, once the app declares them. */
 async function openPreference(context: Context, input: PreferenceInput) {
   const store = requireStore(context);
-  const { app } = await readCustomPackage(context, input.app, input.draft, []);
-  requirePreferencesEnabled(app);
+  const pkg = await readPackage(context, input.app, input.draft);
+  requirePreferencesEnabled(pkg);
   const { key } = input;
-  const where = { appId: app.id, scope: scopeOf(input.draft), person: context.person.email, key };
+  const where = {
+    appId: pkg.app.id,
+    scope: scopeOf(input.draft),
+    person: context.person.email,
+    key,
+  };
   return { store, where };
 }
 
@@ -268,7 +269,7 @@ async function keptAccessOf(context: Context, id: string): Promise<KeptAccess> {
 /** Opens a table the app declares. To write, the person must also pass the table's write policy. */
 async function openTable(context: Context, input: TableInput, use: "read" | "write") {
   const store = requireStore(context);
-  const pkg = await readCustomPackage(context, input.app, input.draft, []);
+  const pkg = await readPackage(context, input.app, input.draft);
   const schema = requireDeclaredTable(pkg, input.table);
   if (use === "write") {
     assertWriteAccess(pkg.app, schema, context.person);

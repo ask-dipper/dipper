@@ -16,7 +16,7 @@ import {
   App,
   AppCan,
   ComponentCode,
-  ComponentFilePath,
+  CardFilePath,
   AppId,
   AppSummary,
   Name,
@@ -36,9 +36,9 @@ export const AppTitle = Type.String({
 /** Who made a change, when, and its id, which app.draft.undo takes. */
 const Made = { id: Type.String({ minLength: 1 }), by: Email, at: Instant };
 
-const ComponentFiles = Type.Record(ComponentFilePath, Type.String(), {
+const ComponentFiles = Type.Record(CardFilePath, Type.String(), {
   ...strict,
-  description: "The code of the app's custom components.",
+  description: "The code of the app's custom components, with the functions and tables they use.",
 });
 
 /**
@@ -207,20 +207,30 @@ export const DraftChange = Type.Object(
 );
 export type DraftChange = Static<typeof DraftChange>;
 
+/** An open Cube draft at the version that was read. */
+const CubeDraftRead = Type.Object(
+  { kind: Type.String(), name: Type.String(), version: Type.Integer() },
+  strict,
+);
+
 /** The unpublished Cube changes a dashboard draft's preview reads, of those the person may see. */
 export const CubeDraftsRead = Type.Object(
   {
-    drafts: Type.Array(
-      Type.Object({ kind: Type.String(), name: Type.String(), version: Type.Integer() }, strict),
-    ),
+    drafts: Type.Array(CubeDraftRead),
     warnings: Type.Array(Type.String(), {
       description: "Each open draft left out of the preview, and why.",
     }),
+    needed: Type.Optional(
+      Type.Array(CubeDraftRead, {
+        description:
+          "Set when only these unpublished drafts keep the app from publishing. Publish them and the app in one commit with draft.publish: drafts holds each of these and the app as { kind: app, name: its id, version: the draft's }.",
+      }),
+    ),
   },
   {
     ...strict,
     description:
-      "Unpublished cube changes used in this preview. Publish any the app needs before app.publish.",
+      "Unpublished cube changes used in this preview. app.publish checks the published model, so an app that needs one is published together with it.",
   },
 );
 export type CubeDraftsRead = Static<typeof CubeDraftsRead>;
@@ -271,7 +281,7 @@ export const DraftView = Type.Object(
         ),
         {
           description:
-            "Each file of a custom component's code the draft changes, as published and as the draft has it. Null for a file that isn't there.",
+            "Each file of a custom component's code the draft changes, and of the functions and tables it uses, as published and as the draft has it. Null for a file that isn't there.",
         },
       ),
     ),

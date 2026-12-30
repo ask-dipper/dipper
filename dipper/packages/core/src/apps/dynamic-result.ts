@@ -15,6 +15,7 @@ import type { LimitReached } from "../usage/caps.ts";
 import type { UsageLedger } from "../usage/ledger.ts";
 import { summaryData, summaryImages } from "./summary-evidence.ts";
 import { DynamicSummaryResult } from "./summary-result.ts";
+import { failedAgain, Failing, retryAfterMs } from "../schedule/failing.ts";
 import { summaryDue } from "./summary-schedule.ts";
 import {
   checkSummaryView,
@@ -34,10 +35,13 @@ const Entry = Type.Object({
   checkedAt: Type.String(),
   revision: Type.Union([Type.String(), Type.Null()]),
   fingerprint: Type.Optional(Type.String()),
+  failing: Type.Optional(Failing),
 });
 type Entry = Static<typeof Entry>;
 const summaries = records("app-summary", Type.Array(Entry));
 const RETRY_MS = 5 * 60_000;
+/** Reads the saved one, asks for one that is due, as the clock or as a viewer, or writes it now. */
+type Mode = "saved" | "clock" | "open" | "refresh";
 const NO_FAST_MODEL = "A fast AI model isn't available for this summary.";
 const FAILED = "The summary couldn't refresh. Try again.";
 // Leave room for the 30s model call, booking, and the final access check before a web request times out.
@@ -87,7 +91,11 @@ async function compose(job: Generation, data: string): Promise<string> {
   return (contacts ? answer.text : maskContacts(answer.text)).trim().slice(0, 6000);
 }
 
-function due(ctx: Context, view: SummaryView, previous: Entry) {
+/** Nobody waits on the clock's own try, so it leaves one that keeps failing longer each time. */
+const retryMs = ({ failing }: Entry, mode: Mode): number =>
+  mode === "clock" ? retryAfterMs(failing?.count ?? 1) : RETRY_MS;
+
+function due(ctx: Context, view: SummaryView, previous: Entry, mode: Mode) {
   const { refresh } = view.summary;
   const now = ctx.now();
   const elapsed = now.getTime() - Date.parse(previous.checkedAt);
@@ -95,7 +103,7 @@ function due(ctx: Context, view: SummaryView, previous: Entry) {
     return false;
   }
   if (previous.problem !== undefined) {
-    return elapsed >= RETRY_MS;
+    return elapsed >= retryMs(previous, mode);
   }
   if (!refresh || refresh.kind === "freshness") {
     // Without Cube coverage we compare the actual query results, at most every five minutes.
@@ -211,6 +219,7 @@ async function generate(
     }
     const problem =
       error instanceof CommandError && error.code !== "upstream" ? error.message : FAILED;
+    const checkedAt = ctx.now().toISOString();
     next = {
       key: view.key,
       text: null,
@@ -218,7 +227,8 @@ async function generate(
       revision: null,
       ...previous,
       attempt: nextAttempt(previous),
-      checkedAt: ctx.now().toISOString(),
+      failing: failedAgain(previous?.failing, checkedAt),
+      checkedAt,
       problem,
     };
   }
@@ -229,10 +239,11 @@ async function generate(
 }
 
 /** A refresh that finished while we waited already satisfies a retry, even a forced one. */
-async function whenReady(job: Generation, seen: Entry | undefined, force: boolean) {
+async function whenReady(job: Generation, seen: Entry | undefined, mode: Mode) {
   const { ctx, view, target } = job;
+  const force = mode === "refresh";
   const latest = saved(ctx, view);
-  if (latest && (latest.attempt !== seen?.attempt || (!force && !due(ctx, view, latest)))) {
+  if (latest && (latest.attempt !== seen?.attempt || (!force && !due(ctx, view, latest, mode)))) {
     await checkSummaryView(ctx, target, view);
     return display(latest);
   }
@@ -249,7 +260,7 @@ async function whenReady(job: Generation, seen: Entry | undefined, force: boolea
 }
 
 /** What an app shows where nothing writes summaries: the last one, and why it can't be newer. */
-async function withoutWriter(context: Context, mode: "open" | "refresh", previous?: Entry) {
+async function withoutWriter(context: Context, mode: Mode, previous?: Entry) {
   if (context.served === true) {
     const problem =
       (await chatOffNow(context)) === "off"
@@ -268,7 +279,7 @@ async function withoutWriter(context: Context, mode: "open" | "refresh", previou
 export async function dynamicResult(
   context: Context,
   target: SummaryTarget,
-  mode: "saved" | "open" | "refresh",
+  mode: Mode,
 ): Promise<DynamicSummaryResult> {
   const ctx = {
     ...context,
@@ -277,7 +288,7 @@ export async function dynamicResult(
   };
   const view = await summaryView(ctx, target);
   const previous = saved(ctx, view);
-  if (mode === "saved" || (mode === "open" && previous && !due(ctx, view, previous))) {
+  if (mode === "saved" || (mode !== "refresh" && previous && !due(ctx, view, previous, mode))) {
     return display(previous);
   }
   if (view.sources.length === 0) {
@@ -291,9 +302,5 @@ export async function dynamicResult(
     return display(previous, NO_FAST_MODEL);
   }
   const job = { ctx, view, target, ledger, writer };
-  return withWriter(
-    libraryDir,
-    async () => whenReady(job, previous, mode === "refresh"),
-    ctx.signal,
-  );
+  return withWriter(libraryDir, async () => whenReady(job, previous, mode), ctx.signal);
 }

@@ -1,7 +1,12 @@
 // Review (concept/edit-lifecycle.md#app-drafts): what stops the draft from publishing,
 // whether publishing replaces changes made to the published app, and every change with who made it and when, each with Undo. Publish
 // commits the whole draft, and Discard drops it.
-import { checksToAcknowledge, type DraftChange, type DraftView } from "@dipper/core/browser";
+import {
+  checksToAcknowledge,
+  listed,
+  type DraftChange,
+  type DraftView,
+} from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import {
@@ -23,12 +28,22 @@ import { SavedChecksSection } from "./saved-checks.tsx";
 import { FileDiff } from "./file-diff.tsx";
 import type { DraftActions } from "./use-draft.ts";
 import { Unchecked } from "./unchecked.tsx";
+import { DRAFTS } from "../wording/drafts.ts";
+import { useWording } from "../wording/level.tsx";
 
 const HEADING = "text-caption font-semibold tracking-tight text-fg-2";
 
+/** The unpublished cube changes that publish with the app, when it can't be published without them. */
+export function neededNames({ cubeDrafts }: Pick<DraftView, "cubeDrafts">): string | undefined {
+  const names = new Set((cubeDrafts?.needed ?? []).map(({ name }) => name));
+  return names.size === 0 ? undefined : listed([...names]);
+}
+
 /** Whether Publish can run: the person may publish, there is something to, and nothing to fix. */
 export const publishable = (view: DraftView): boolean =>
-  view.can.edit && view.problems.length === 0 && (!view.published || view.changes.length > 0);
+  view.can.edit &&
+  (view.problems.length === 0 || neededNames(view) !== undefined) &&
+  (!view.published || view.changes.length > 0);
 
 interface ReviewProps {
   readonly view: DraftView;
@@ -41,6 +56,15 @@ interface ReviewProps {
 
 function Problems({ view, title, onClose }: Pick<ReviewProps, "view" | "title" | "onClose">) {
   const ask = usePageChat()?.ask;
+  const say = useWording(DRAFTS);
+  const needed = neededNames(view);
+  if (needed !== undefined) {
+    return (
+      <p role="note" className="rounded-card bg-warning-bg p-3 text-label text-foreground">
+        {say("neededDrafts", { names: needed })}
+      </p>
+    );
+  }
   if (view.problems.length === 0) {
     return null;
   }
@@ -191,6 +215,10 @@ function Discard({ actions, count, records }: DiscardProps): ReactNode {
  * The person's yes to publish though some saved checks prove nothing. It covers only the run it was
  * given on, so a new version or another run asks again.
  */
+/** A custom app's draft holds its files as they are, with no list of changes to undo one of. */
+export const takesUndo = ({ app, customReview }: DraftView): boolean =>
+  customReview === undefined || (app !== null && app.custom === undefined);
+
 function useAcceptance({ version, customReview }: DraftView) {
   const [acceptedRun, setAcceptedRun] = useState<string>();
   const run = `${String(version)} ${customReview?.saved?.ranAt ?? ""}`;
@@ -271,7 +299,7 @@ function PublishButton({
         actions.publish(checks, choice.records);
       }}
     >
-      {actions.busy ? "Working…" : "Publish"}
+      {actions.busy ? "Working…" : neededNames(view) === undefined ? "Publish" : "Publish together"}
     </Button>
   );
 }
@@ -306,7 +334,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
           <Changes
             changes={view.changes}
             timezone={timezone}
-            onUndo={canEdit && view.customReview === undefined ? actions.undo : undefined}
+            onUndo={canEdit && takesUndo(view) ? actions.undo : undefined}
             busy={actions.busy}
           />
           <Code code={view.code} />

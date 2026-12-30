@@ -4,7 +4,7 @@
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { readMcpServers, type McpServer } from "../mcp/file.ts";
+import { readMcpServers, serverNamed, type McpServer } from "../mcp/file.ts";
 import {
   McpChanged,
   McpPage,
@@ -79,7 +79,9 @@ export const mcpSignOut = defineCommand({
   role: "viewer",
   ...IN_PERSON,
   run: async ({ server: id }, context) => {
-    await mcpInPerson(context).signOut(await mcpServer(context, id), mcpPerson(context));
+    // Someone who may not use the server any more can still end their sign-in to it.
+    const server = serverNamed(await readMcpServers(context.repoDir), id);
+    await mcpInPerson(context).signOut(server, mcpPerson(context));
     return { result: { server: id } };
   },
 });

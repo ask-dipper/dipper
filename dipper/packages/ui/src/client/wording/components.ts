@@ -30,6 +30,13 @@ export const COMPONENTS = wording({
       data: "No segments are available for this app’s datasets.",
     },
   },
+  alertNeedsCondition: {
+    text: {
+      plain:
+        "This doesn’t show one single number to set a limit on. Say in chat which one to watch, such as the newest.",
+      data: "This dataset doesn’t return one row with a number, so a threshold has nothing to watch. Describe the condition in chat, such as the newest row.",
+    },
+  },
   customAlert: {
     vars: { measure: "string", dataset: "string", app: "string" },
     text: {

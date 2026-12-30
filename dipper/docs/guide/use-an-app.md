@@ -57,6 +57,9 @@ Choose **Refresh** for a new answer now. If it fails, check the time on the
 last result and choose **Retry**. Downloads use an existing answer and never
 ask the AI model for a new one.
 
+You can also ask for a summary in chat, or have a [routine](routines.md) send it
+to your Inbox or by email on a schedule or when new data comes in.
+
 ## Troubleshooting
 
 - **The page is empty.** Your filters probably exclude everything. Widen the

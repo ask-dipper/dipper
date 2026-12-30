@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefOb
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { useFrameTheme } from "../../../browser/frame-theme.ts";
 import { pressOnPage } from "../../../browser/sandbox-events.ts";
+import type { BridgeResponse, SandboxRequest } from "../../../custom-code/bridge.ts";
 import { readMessage, type FrameMessage, type Offer } from "./messages.ts";
 import { changedParts, type Sent } from "./sent.ts";
 import { trackPresses, type Presses } from "./set-input.ts";
@@ -17,6 +18,8 @@ export interface FrameHandlers {
   readonly onOffer: (offer: Offer | null) => void;
   /** Changes an input, or says why not. */
   readonly onSetInput: (name: string, value: unknown) => string | undefined;
+  /** Answers what the code asks Dipper for. */
+  readonly onRequest: (request: SandboxRequest) => Promise<BridgeResponse>;
 }
 
 export interface ComponentFrameProps {
@@ -130,8 +133,10 @@ function useHost(frame: FrameRef, parts: HostParts): void {
     const error = pressed ? handlers.onSetInput(name, value) : NOT_PRESSED;
     post({ type: "dipper:answer", id, ...(error === undefined ? {} : { error }) });
   };
-  const onPress = async (): Promise<void> => {
-    if (await presses().start()) {
+  const onPress = async (held: boolean): Promise<void> => {
+    if (!held) {
+      presses().end();
+    } else if (await presses().start()) {
       const init = { bubbles: true, cancelable: true, pointerType: "mouse" };
       dismissAround(frame.current, new PointerEvent("pointerdown", init));
       // A document's menus listen for the mouse, and a popover waits for the click.
@@ -154,11 +159,7 @@ function useHost(frame: FrameRef, parts: HostParts): void {
         handlers.onOffer(message.offer);
         break;
       case "dipper:press":
-        if (message.held) {
-          void onPress();
-        } else {
-          presses().end();
-        }
+        void onPress(message.held);
         break;
       case "dipper:escape": {
         const init = { key: "Escape", bubbles: true, cancelable: true };
@@ -167,6 +168,9 @@ function useHost(frame: FrameRef, parts: HostParts): void {
       }
       case "dipper:key":
         pressOnPage(message);
+        break;
+      case "dipper:request":
+        void handlers.onRequest(message).then(post);
         break;
       case "dipper:set-input":
         void answer(message.id, message.name, message.value);

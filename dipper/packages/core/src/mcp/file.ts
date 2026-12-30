@@ -1,6 +1,7 @@
 // mcp.yaml in the client repo: the MCP servers the chat can use and the workspace's limits on their
 // tools (concept/mcp-servers.md). It holds no key, secret, or sign-in.
 import Type, { type Static } from "typebox";
+import { NamedUsers } from "../access/named-users.ts";
 import { CommandError } from "../errors.ts";
 import { checkYaml, withProblems, type Checked } from "../parse.ts";
 import { checkRepoFile } from "../repo/files.ts";
@@ -21,6 +22,7 @@ const ServerEntry = Type.Object(
     reads: Type.Optional(McpUse),
     changes: Type.Optional(McpUse),
     tools: Type.Optional(Type.Record(Type.String({ minLength: 1 }), McpUse)),
+    users: Type.Optional(NamedUsers),
   },
   { additionalProperties: false },
 );
@@ -42,6 +44,8 @@ export interface McpServer {
   /** The header a shared key goes in. Unset, it goes in Authorization as a bearer token. */
   readonly keyHeader?: string | undefined;
   readonly limits: McpUses;
+  /** Who may use it, beside developers and admins. Unset, everyone may. */
+  readonly users?: NamedUsers | undefined;
 }
 
 /** Where a call to the server goes and as whom. A person's yes holds only while it stays the same. */
@@ -77,6 +81,7 @@ function serverOf(id: string, entry: ServerEntry): McpServer {
       changes: entry.changes ?? NEW_LIMITS.changes,
       tools: entry.tools ?? {},
     },
+    ...(entry.users === undefined ? {} : { users: entry.users }),
   };
 }
 

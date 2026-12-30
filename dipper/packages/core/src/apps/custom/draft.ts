@@ -2,14 +2,7 @@
 // reviewing, publishing (one atomic git commit), discarding, and data-preserving code restore.
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import {
-  mergePreservedTables,
-  type App,
-  type CustomSavedChecks,
-  type CustomReview,
-  type Dataset,
-} from "@dipper/contracts";
-import { stringify } from "yaml";
+import type { App, CustomSavedChecks, CustomReview, Dataset } from "@dipper/contracts";
 import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { isVersion, mustBeAt, stale, storeOf, type Stored } from "../../drafts/store.ts";
@@ -19,7 +12,6 @@ import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { setValues } from "../../repo/yaml-edit.ts";
-import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 import { draftBase, publishConflict, type PublishedApp } from "../drafts/draft.ts";
 import { withCubeProblems } from "../drafts/cube-problems.ts";
 import { appIn, formatted, SETTINGS, withLiveSettings, withSettings } from "../drafts/replay.ts";
@@ -35,7 +27,8 @@ import { restoreCommit } from "../subject-history.ts";
 import { firstPublication, linkOpenedApp } from "../subjects.ts";
 import { appCan, mustRestore, ownsPrivateDraft } from "../permissions.ts";
 import { packageChecks } from "./package-checks.ts";
-import { parseTablesIn, reviewCustomApp } from "./check.ts";
+import { reviewCustomApp } from "./check.ts";
+import { restoredFiles } from "./restored-tables.ts";
 import { editedFiles } from "./edit-files.ts";
 import {
   customFilesHash,
@@ -47,7 +40,7 @@ import type { CreateCustomInput, EditCustomInput } from "./input.ts";
 import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
 import {
-  discardedRecords,
+  keepDiscarded,
   draftRecords,
   recordsToDiscard,
   tablesToCopy,
@@ -201,35 +194,6 @@ function publishedFilesHash({ publishedFiles }: OpenedCustom): string | null {
 }
 
 /**
- * Sets a discarded draft's records aside and clears its preferences. When that fails the draft comes
- * back, so its records never wait for whoever next uses the ID.
- */
-async function keepDiscarded(
-  context: Context,
-  { app, publishedText, stored }: OpenedCustom,
-  version: number,
-): Promise<DiscardedRecords | undefined> {
-  if (context.customState === undefined) {
-    return undefined;
-  }
-  const published = publishedText !== undefined;
-  const now = context.now();
-  try {
-    const { kept } = await context.customState.settleDraft({
-      appId: app.id,
-      copy: [],
-      at: now.toISOString(),
-      // No app is left to say who may see them.
-      keptFor: published ? undefined : (app.owner ?? context.person.email),
-    });
-    return discardedRecords(kept, now, published);
-  } catch (error) {
-    await storeOf(context.drafts).update(app.id, version, stored.draft ?? null);
-    throw error;
-  }
-}
-
-/**
  * Replaces a custom app's draft, or discards it when `next` returns null. The version is checked
  * under the repo write lock, before `next` runs. Returns the records a discard kept.
  */
@@ -254,7 +218,12 @@ async function changeCustomDraft(
       if (version === undefined) {
         throw stale(id);
       }
-      return body === null ? keepDiscarded(context, opened, version) : undefined;
+      if (body !== null) {
+        return undefined;
+      }
+      const { app, publishedText } = opened;
+      const published = publishedText !== undefined;
+      return keepDiscarded(context, { app, published, draft: stored.draft, version });
     },
     { signal: context.signal },
   );
@@ -691,30 +660,6 @@ export async function discardCustomDraft(
   });
 }
 
-function tablesToRestore(files: Readonly<Record<string, string>>, version: string) {
-  const { tables, problems } = parseTablesIn(files);
-  if (problems.length > 0) {
-    throw new CommandError(
-      "invalid_input",
-      `Cannot restore the app safely. Check the table definitions in ${version}: ${problems.join(" ")}`,
-    );
-  }
-  return tables;
-}
-
-function buildRestoredFiles(
-  snapshotFiles: Readonly<Record<string, string>>,
-  tables: Readonly<Record<string, unknown>>,
-): Record<string, string> {
-  return Object.fromEntries([
-    ...Object.entries(snapshotFiles).filter(([path]) => !path.startsWith("tables/")),
-    ...Object.entries(tables).map(([name, schema]): [string, string] => [
-      `tables/${name}.yaml`,
-      stringify(schema, { ...WRITTEN_OUT, lineWidth: 100 }),
-    ]),
-  ]);
-}
-
 function prepareRestoredPackage(
   context: Context,
   id: string,
@@ -724,16 +669,7 @@ function prepareRestoredPackage(
 ): { readonly appYaml: string; readonly files: Record<string, string>; readonly summary: string } {
   mustRestore(opened.app, snapshot.appYaml, context.person);
   const short = commit.slice(0, 7);
-  const merged = mergePreservedTables(
-    tablesToRestore(opened.publishedFiles ?? {}, "the published app"),
-    tablesToRestore(snapshot.files, `version ${short}`),
-  );
-  if (!merged.ok) {
-    throw new CommandError(
-      "invalid_input",
-      `Cannot restore ${short} safely: ${merged.problems.join(" ")}`,
-    );
-  }
+  const { files, preserved } = restoredFiles(opened.publishedFiles ?? {}, snapshot.files, short);
   const appYaml = withSettings(
     formatted(snapshot.appYaml),
     formatted(opened.publishedText ?? snapshot.appYaml),
@@ -743,12 +679,9 @@ function prepareRestoredPackage(
   if (!checked.ok || checked.app.custom === undefined) {
     throw new CommandError("invalid_input", "That version of the custom app no longer checks.");
   }
-  const files = buildRestoredFiles(snapshot.files, merged.tables);
-  const preservedCount = merged.preservedTables.length + merged.preservedColumns.length;
-  const summary =
-    preservedCount > 0
-      ? `restore code from ${short} (preserving stored table schemas)`
-      : `restore the version from ${short}`;
+  const summary = preserved
+    ? `restore code from ${short} (preserving stored table schemas)`
+    : `restore the version from ${short}`;
   return { appYaml, files, summary };
 }
 
