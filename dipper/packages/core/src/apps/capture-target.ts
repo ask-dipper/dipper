@@ -2,6 +2,7 @@ import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { RenderTarget } from "./render.ts";
+import { FILE_ROWS } from "./render-limits.ts";
 import { placedComponents } from "./tree.ts";
 import { inputsToSearch } from "./url.ts";
 
@@ -60,4 +61,24 @@ export function pageTarget(
   }
   search.set("as", context.person.email);
   return { ...caller, url: `${context.webUrl}/apps/${app.id}?${search.toString()}` };
+}
+
+/** However many tables share a file, each shows at least this many rows. */
+const LEAST_ROWS = 20;
+
+/** The page drawn for a PDF or PNG, whose cards grow to show what they would otherwise scroll. */
+export function fileTarget(
+  target: RenderTarget,
+  app: App,
+  component: string | undefined,
+): RenderTarget {
+  // A notebook draws a table for each step nothing else shows.
+  const tables =
+    app.analysis === true
+      ? Object.keys(app.datasets ?? {}).length
+      : placedComponents(app).filter((placed) => placed.component.type === "table").length;
+  const share = component === undefined ? Math.floor(FILE_ROWS / Math.max(1, tables)) : FILE_ROWS;
+  const url = new URL(target.url);
+  url.searchParams.set("fileRows", String(Math.max(LEAST_ROWS, share)));
+  return { ...target, url: url.href };
 }

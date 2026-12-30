@@ -219,7 +219,7 @@ function SummaryBody({
   return (
     <div
       data-fit
-      data-summary-export={cachedOnly || undefined}
+      data-whole={cachedOnly || undefined}
       className="flex h-full flex-col gap-2 overflow-auto wrap-anywhere"
     >
       <FixedLabels component={component} />

@@ -37,14 +37,18 @@ export function MarkdownText({
   text,
   className,
   links = true,
+  whole = false,
 }: {
   text: string;
   className?: string;
   links?: boolean;
+  /** Its card grows to show all of it, as a file can't scroll (styles.css). */
+  whole?: boolean;
 }): ReactNode {
   return (
     <div
       data-fit
+      data-whole={whole || undefined}
       className={cn(
         "h-full overflow-auto text-body leading-6 [&_a]:underline [&_a]:decoration-line-strong [&_a]:underline-offset-2 hover:[&_a]:decoration-current [&_h1]:text-lead [&_h1]:font-semibold [&_h2]:font-semibold [&_li]:ml-4 [&_ol]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc",
         className,

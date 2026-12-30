@@ -3,7 +3,7 @@ import { openApp } from "../apps/files.ts";
 import { linkOpenedApp } from "../apps/subjects.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import { ExportedFile, AppId, Name, type App } from "@dipper/contracts";
-import { appCaptureTarget, checkPlaced } from "../apps/capture-target.ts";
+import { appCaptureTarget, checkPlaced, fileTarget } from "../apps/capture-target.ts";
 import { defineCommand } from "../command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { CommandError } from "../errors.ts";
@@ -41,7 +41,7 @@ export const exportApp = defineCommand({
     await linkOpenedApp(context, app, "published");
     const capture = context.capture ?? capturePage;
     const bytes = await capture({
-      ...appCaptureTarget(app, inputs, context, NO_DOWNLOADS),
+      ...fileTarget(appCaptureTarget(app, inputs, context, NO_DOWNLOADS), app, component),
       ...(context.signal === undefined ? {} : { signal: context.signal }),
       format,
       component,
