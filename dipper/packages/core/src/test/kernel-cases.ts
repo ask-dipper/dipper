@@ -759,6 +759,18 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     await store.clearContaining("{", ["command:list.add"], "ana");
     expect(await runOf(k, `${id}.a`)).toMatchObject({ input: null });
   },
+  "keeps the runs of someone who left, and their log, under another name": async (store) => {
+    const k = kitchen(store, [changing([])]);
+    const own = await go(k, "command:list.add");
+    const other = await go(k, "command:list.add", {}, { ...ANA, person: "ben" });
+    const log = await store.lines(own);
+    await store.retirePerson("ana", "ana (former)");
+    await store.retirePerson("ana", "ana (former again)");
+    expect(await store.list({ of: "ana" })).toEqual([]);
+    expect(await runOf(k, own)).toMatchObject({ person: "ana (former)", askedBy: "ana (former)" });
+    expect(await runOf(k, other)).toMatchObject({ person: "ben" });
+    expect(await store.lines(own)).toEqual(log);
+  },
   "does a yes at once on a server, beside slow work, and stops without waiting for it": async (
     store,
   ) => {

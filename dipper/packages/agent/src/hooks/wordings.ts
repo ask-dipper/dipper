@@ -409,6 +409,7 @@ function asking(name: string, input: unknown, title: string | undefined): string
  */
 const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
   "app.restore_version": ["replace"],
+  "metric.restore_version": ["replace"],
   "draft.discard": ["kind"],
   "draft.publish": ["kind"],
   "model.rename": ["kind"],

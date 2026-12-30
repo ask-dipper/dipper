@@ -73,11 +73,14 @@ function heading({ name, effects, role }: Command): string {
 function commandHelp(
   all: readonly Command[],
   command: Command,
-  options?: HelpOptions,
+  options: HelpOptions = {},
+  whole = false,
 ): { text: string } | { error: string } {
   try {
-    const details = describeForHelp(all, command, helpSelectors(options ?? {}));
-    return { text: formatCommandHelp(details, "dipper --as <email>") };
+    const selected = helpSelectors(options);
+    const details = describeForHelp(all, command, selected);
+    const asked = { prefix: "dipper --as <email>", selected, all: whole };
+    return { text: formatCommandHelp(details, asked) };
   } catch (error) {
     if (error instanceof CommandError) {
       return { error: error.message };
@@ -164,7 +167,7 @@ function workspaceHelp(
 ): { text: string } | { error: string } {
   const command = catalog.find(({ name }) => name === target);
   if (command !== undefined) {
-    return commandHelp(catalog, command, options);
+    return commandHelp(catalog, command, options, all);
   }
   if (hasSelector(options)) {
     return { error: "Name a command with --op, --component, or --field." };

@@ -76,9 +76,9 @@ function mustReachRows(ctx: Context, app: App): void {
 }
 
 /** Clears the rows the app kept, or says why they stay. The app's files are already gone. */
-async function clearRows(ctx: Context, id: string): Promise<{ rowsLeft?: string }> {
+async function clearRows(ctx: Context, { id, owner }: App): Promise<{ rowsLeft?: string }> {
   try {
-    await ctx.customState?.clearApp(id);
+    await ctx.customState?.clearApp(id, owner);
     return {};
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -135,7 +135,7 @@ export const appRemove = defineCommand({
       }));
       // Files Git never tracked, such as .DS_Store, would otherwise wait for the next app of this name.
       await rm(join(ctx.repoDir, dirname(primary)), { recursive: true, force: true });
-      const rows = keepsRows(app) ? await clearRows(ctx, id) : {};
+      const rows = keepsRows(app) ? await clearRows(ctx, app) : {};
       return { result: { app: id, ...rows } };
     }),
 });

@@ -108,6 +108,7 @@ export { SKIPPED_AT } from "./routines/decide.ts";
 export { type RoutineStore } from "./routines/store.ts";
 export { routineAction } from "./routines/calls.ts";
 export { callOf, TaskCall, type StoredRoutine } from "./routines/schema.ts";
+export { unflaggedWarning } from "./dbt/unflagged.ts";
 export { grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
@@ -171,6 +172,7 @@ export {
   commandDefinition,
   commands,
   commandsFor,
+  requireTheirs,
   commandsOn,
   downloadDataset,
   downloadWarehouse,

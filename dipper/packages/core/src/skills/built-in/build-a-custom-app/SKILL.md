@@ -40,7 +40,8 @@ For allowed npm packages, call `docs.get` with `{ "name": "custom-code-packages"
    records the draft holds. On a first publish, ask whether to copy them to the live app
    and pass `records: "copy"` or `"keep"`. Later publishes always leave them out. Records
    left out stay for 30 days: read them with `app.table.find` and `kept: true`, and add
-   them to the live app with `app.table.restore`.
+   them to the live app with `app.table.restore`. A discarded draft's records stay as long.
+   Before `app.discard`, tell the person what `app.draft.get` returns under `discard`.
 
 ## Testing calculations and interactions
 
@@ -98,6 +99,10 @@ tables or mix `pii` reads with shared tables on apps shared with non-`pii` users
 on-demand Python `functions/<name>.py` (label results **Custom calculation**), and
 allowlisted `actions` (`app.create`, `routine.create`, `dbt.draft`,
 `metric.draft`—confirmed outside the app).
+
+For a file the person takes elsewhere, use `dipper.download({ name, rows })`: a CSV or plain text
+file in any layout, headings included. Match a format they already use from a file they attach.
+Never use a link, a Blob or a data address, which the frame blocks.
 
 Import `{ dipper }` from `"@dipper/app-sdk"` (virtual module) and `@dipper/kit` or
 approved packages from `custom-code-packages`. No unapproved packages, no external

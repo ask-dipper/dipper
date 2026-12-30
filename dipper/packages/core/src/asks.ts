@@ -5,12 +5,15 @@
 import type { Command } from "./command.ts";
 import { fieldsOf } from "./json.ts";
 
+/** The commands that put an earlier version into a draft. */
+const RESTORES = new Set(["app.restore_version", "metric.restore_version"]);
+
 /**
  * Whether the call throws away the draft's changes, other editors' included, as app.discard does:
  * a restore with replace true (concept/edit-lifecycle.md, "Restore asks first").
  */
-function discardsDraft(name: string, input: unknown): boolean {
-  return name === "app.restore_version" && fieldsOf(input).get("replace") === true;
+export function restoresOverDraft(name: string, input: unknown): boolean {
+  return RESTORES.has(name) && fieldsOf(input).get("replace") === true;
 }
 
 /** Whether the call only turns off what Dipper keeps about the person, which is theirs to stop. */
@@ -42,5 +45,5 @@ export function asksFirst(
   ) {
     return false;
   }
-  return command.draft !== true || discardsDraft(command.name, input);
+  return command.draft !== true || restoresOverDraft(command.name, input);
 }

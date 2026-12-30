@@ -8,6 +8,7 @@
 import type { TSchema } from "typebox";
 import { Settings } from "typebox/system";
 import { Value } from "typebox/value";
+import { isRecord } from "../json.ts";
 
 type SchemaError = ReturnType<typeof Value.Errors>[number];
 
@@ -129,7 +130,51 @@ function tagsOf(schema: unknown): string[] {
     return [typeof constant === "string" ? constant : JSON.stringify(constant)];
   }
   const anyOf = schemaAt(schema, "#/anyOf");
-  return Array.isArray(anyOf) ? anyOf.flatMap((member: unknown) => tagsOf(member)) : [];
+  if (Array.isArray(anyOf)) {
+    return anyOf.flatMap((member: unknown) => tagsOf(member));
+  }
+  const listed = schemaAt(schema, "#/enum");
+  return Array.isArray(listed) ? listed.map(String) : [];
+}
+
+/** The key whose values tell a union's members apart, such as a date range's operator. */
+function tagOf(union: readonly unknown[]): string | undefined {
+  const properties = schemaAt(union[0], "#/properties");
+  return isRecord(properties)
+    ? Object.keys(properties).find((key) =>
+        union.every((member) => tagsOf(schemaAt(member, `#/properties/${key}`)).length > 0),
+      )
+    : undefined;
+}
+
+/**
+ * A union that has examples answers once. A value whose tag is a member's hears from that member,
+ * and any other hears the tags there are with the examples, in place of every member's complaint.
+ */
+function withExamples(schema: TSchema, value: unknown, errors: readonly SchemaError[]) {
+  let kept = [...errors];
+  for (const error of errors.filter(({ keyword }) => keyword === "anyOf")) {
+    const { schemaPath: union, instancePath: at } = error;
+    const examples = schemaAt(schema, `${union}/examples`);
+    const all = schemaAt(schema, `${union}/anyOf`);
+    const tag = Array.isArray(all) ? tagOf(all) : undefined;
+    if (!Array.isArray(examples) || !Array.isArray(all) || tag === undefined) {
+      continue;
+    }
+    const tags = all.map((member: unknown) => tagsOf(schemaAt(member, `#/properties/${tag}`)));
+    const given = schemaAt(value, `#${at}/${tag}`);
+    const picked = tags.findIndex((names) => typeof given === "string" && names.includes(given));
+    const message = `must be an object with ${tag} set to one of ${tags.flat().join(", ")}, such as ${examples.map((each) => JSON.stringify(each)).join(" or ")}`;
+    kept = kept.flatMap((each) => {
+      if (each === error) {
+        return picked === -1 ? [{ ...error, message }] : [];
+      }
+      return within(each, union, at) && !under(each.schemaPath, `${union}/anyOf/${String(picked)}`)
+        ? []
+        : [each];
+    });
+  }
+  return kept;
 }
 
 /** The tags a union rules out, grouped by the union and where it's checked, outermost first. */
@@ -204,9 +249,15 @@ function allErrors(schema: TSchema, value: unknown): SchemaError[] {
   }
 }
 
+/** The error in words, with the one value a constant takes, which TypeBox's own words leave out. */
+const worded = (error: SchemaError): Problem =>
+  error.keyword === "const"
+    ? { ...error, message: `must be ${JSON.stringify(error.params.allowedValue)}` }
+    : error;
+
 /** Why the value fails the schema, without the problems of union members its tags rule out. */
 export function taggedProblems(schema: TSchema, value: unknown): Problem[] {
-  const errors = allErrors(schema, value);
+  const errors = withExamples(schema, value, allErrors(schema, value));
   let kept = [...errors];
   const tags: Problem[] = [];
   for (const group of byUnion(schema, errors)) {
@@ -216,5 +267,5 @@ export function taggedProblems(schema: TSchema, value: unknown): Problem[] {
     kept = narrowed.errors;
     tags.push(...(narrowed.tag === undefined ? [] : [narrowed.tag]));
   }
-  return [...tags, ...kept];
+  return [...tags, ...kept.map(worded)];
 }

@@ -5,10 +5,43 @@ import { AppCheck, Expected, TreeSplit } from "../apps/check-result.ts";
 import { drawComponents } from "../apps/drawn.ts";
 import { InputValues } from "../apps/inputs.ts";
 import { AppId, Name } from "@dipper/contracts";
-import { defineCommand } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { appWithCode, FromDraft } from "../apps/drafts/draft.ts";
 import { overCubeDrafts } from "./app-cube-drafts.ts";
+
+/**
+ * The app to check. One never published is only a draft, so whoever can read that draft is told how
+ * to check it. Anyone else hears that there is no such app, as of one that isn't there.
+ */
+async function appToCheck(context: Context, id: string, draft: boolean | undefined) {
+  try {
+    return await appWithCode(context, id, draft);
+  } catch (error) {
+    const missing = error instanceof CommandError && error.code === "not_found";
+    if (missing && draft !== true && (await readsDraft(context, id))) {
+      throw new CommandError(
+        "not_found",
+        `${id} isn't published yet. Pass draft: true to check its draft.`,
+      );
+    }
+    throw error;
+  }
+}
+
+/** Whether the person can read the app's draft, by opening it as draft: true does. */
+async function readsDraft(context: Context, id: string): Promise<boolean> {
+  try {
+    await appWithCode(context, id, true);
+    return true;
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return false;
+    }
+    throw error;
+  }
+}
 
 export const appCheck = defineCommand({
   name: "app.check",
@@ -61,7 +94,7 @@ export const appCheck = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async (input, live) => {
-    const { app, files } = await appWithCode(live, input.app, input.draft);
+    const { app, files } = await appToCheck(live, input.app, input.draft);
     const { context, ...preview } =
       input.draft === true ? await overCubeDrafts(live, app) : { context: live };
     const inputs = await inputsIn(context, app, input);

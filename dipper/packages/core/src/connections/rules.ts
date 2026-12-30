@@ -7,6 +7,7 @@ import { mayRun } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
 import { addressProblem, takenHeader } from "../web/outside.ts";
+import { graphqlProblem } from "./graphql.ts";
 import type { Connection, ApiRequest } from "./schema.ts";
 
 const KEY = "{key}";
@@ -75,20 +76,8 @@ const overrides = (fields: Iterable<readonly [string, unknown]>): boolean =>
     ([name, value]) => OVERRIDE.test(name) && typeof value === "string" && CHANGES.test(value),
   );
 
-/** Whether a body asks a GraphQL API for a change. */
-function mutates(json: unknown): boolean {
-  if (Array.isArray(json)) {
-    return json.some(mutates);
-  }
-  const query = fieldsOf(json).get("query");
-  return typeof query === "string" && /\bmutation\b/u.test(query);
-}
-
-/** Why the body could make a change, at a path where a POST reads. */
+/** Why the body names another method, at a path where a POST reads. */
 function bodyProblem(json: unknown): string | undefined {
-  if (mutates(json)) {
-    return "only reads, so it can't send a GraphQL mutation";
-  }
   const each = Array.isArray(json) ? json : [json];
   return each.some((item) => overrides(fieldsOf(item)))
     ? "only reads, so a request can't name another method in its body"
@@ -99,14 +88,14 @@ function bodyProblem(json: unknown): string | undefined {
 function changeProblem(
   { id, reads }: Connection,
   { method = "GET", json }: ApiRequest,
-  under: string,
+  { at, under }: { readonly at: URL; readonly under: string },
 ): string | undefined {
   if (method === "GET") {
-    return undefined;
+    return graphqlProblem(at, undefined);
   }
   const listed = reads.some((path) => trimmed(path) === trimmed(under));
   if (method === "POST" && listed) {
-    return bodyProblem(json);
+    return graphqlProblem(at, json) ?? bodyProblem(json);
   }
   return method === "POST"
     ? `only reads, so it can't POST to ${under}. If a POST there changes nothing, a developer or an admin can save ${id} again with ${under} among the paths where a POST only reads`
@@ -190,9 +179,9 @@ export function checkedRequest(connection: Connection, request: ApiRequest): Che
   if (found === undefined) {
     throw refuse(`reaches only addresses under ${connection.url}`);
   }
-  const { at, under } = found;
+  const { at } = found;
   withParams(at, request.params);
-  const change = changeProblem(connection, request, under);
+  const change = changeProblem(connection, request, found);
   const problem =
     (connection.changes === true ? undefined : change) ?? formProblem(connection, request, at);
   if (problem !== undefined) {

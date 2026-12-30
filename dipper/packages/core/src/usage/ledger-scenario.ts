@@ -47,6 +47,8 @@ interface LedgerAnswers {
   /** A record of a dollar on the host's key and two on the workspace's own. */
   readonly booked: Booked;
   readonly hostAfter: number;
+  /** After Sam left and someone else got the address. */
+  readonly reused: PersonSpend[];
 }
 
 /** Adds the runs and returns what the ledger answers. */
@@ -54,7 +56,7 @@ export async function playLedger(ledger: UsageLedger): Promise<LedgerAnswers> {
   for (const each of RUNS) {
     await ledger.add(each);
   }
-  return {
+  const answers = {
     november: await ledger.spend("2026-11"),
     october: await ledger.spend("2026-10"),
     december: await ledger.spend("2026-12"),
@@ -71,6 +73,9 @@ export async function playLedger(ledger: UsageLedger): Promise<LedgerAnswers> {
     ]),
     hostAfter: await ledger.hostSpend("2026-11"),
   };
+  await ledger.retirePerson(SAM, "sam (former)");
+  await ledger.add(run("2026-11-06T09:00:00.000Z"));
+  return { ...answers, reused: await ledger.spend("2026-11") };
 }
 
 /** What every ledger answers for the scenario. */
@@ -106,4 +111,9 @@ export const LEDGER_ANSWERS = {
     person: { before: 2.25, after: 5.25 },
   },
   hostAfter: 5.75,
+  reused: [
+    { person: "sam (former)", costUsd: 5.25, runs: 5 },
+    { person: MAYA, costUsd: 3, runs: 1 },
+    { person: SAM, costUsd: 0.25, runs: 1 },
+  ],
 };

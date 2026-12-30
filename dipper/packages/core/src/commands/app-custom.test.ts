@@ -143,6 +143,37 @@ describe("app.custom.create, edit, get, and check", () => {
     expect(doc).toMatchObject({ ok: true, result: { name: "custom-app-sdk" } });
   });
 
+  it("records a file an app makes for whoever can open the app, and only for a custom app", async () => {
+    await createAndPublishCrm();
+    const file = async (person: string, input: object) =>
+      runCommand("export.browser", { app: "retention-crm", rows: 3, ...input }, repo.as(person));
+    const owner = repo.as("omar@acme.com");
+    expect(
+      await runCommand("export.browser", { app: "retention-crm", rows: 3 }, owner),
+    ).toMatchObject({ ok: true });
+    const logged = (await owner.audit?.list({})) ?? [];
+    expect(logged.filter(({ command }) => command === "export.browser")).toMatchObject([
+      {
+        person: "omar@acme.com",
+        outcome: "done",
+        metadata: { part: "app", variant: "published", reportedRows: 3 },
+      },
+    ]);
+    await repo.run("ana@acme.com", "app.custom.create", { app: "margin-lab", title: "Margin" });
+    expect(await file("ana@acme.com", { app: "margin-lab", draft: true })).toMatchObject({
+      ok: true,
+    });
+    for (const [person, input] of [
+      ["li@acme.com", { app: "margin-lab", draft: true }],
+      ["omar@acme.com", { app: "sales" }],
+      ["omar@acme.com", { rows: 10_001 }],
+      ["omar@acme.com", { name: "secret.csv" }],
+      ["sam@acme.com", {}],
+    ] as const) {
+      expect(await file(person, input)).toMatchObject({ ok: false });
+    }
+  });
+
   it("creates a private custom app draft visible only to owner and admins until shared", async () => {
     const created = await repo.run("ana@acme.com", "app.custom.create", {
       app: "margin-lab",

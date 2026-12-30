@@ -8,6 +8,7 @@ import { changesNothing } from "../connections/apply.ts";
 import { proposed, type Reached } from "../connections/propose.ts";
 import { checkPublished, reachOf } from "../connections/reach.ts";
 import type { OnChange } from "../connections/wanted.ts";
+import { tooLongToShow } from "../connections/words.ts";
 import { CommandError } from "../errors.ts";
 import { runFunction } from "../functions/run.ts";
 import type { FunctionResult, FunctionRunInput } from "../functions/schema.ts";
@@ -103,7 +104,9 @@ export async function runDry(
   const held: { readonly words: string }[] = [];
   let refused: CommandError | undefined;
   const change: OnChange = async ({ refusal, words }) => {
-    refused ??= refusal;
+    // A routine without a chat asks nobody at each run: its owner allowed the code and a limit.
+    const unseen = context.surface.name === "schedule" ? undefined : tooLongToShow(words);
+    refused ??= refusal ?? unseen;
     if (refused !== undefined) {
       throw refused;
     }

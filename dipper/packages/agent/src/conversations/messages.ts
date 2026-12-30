@@ -16,11 +16,13 @@ import type {
   Attachment,
   BarSelection,
   CsvFile,
+  CustomAppError,
   DriverNodeSelection,
   FileRef,
   PageContext,
 } from "../browser.ts";
 import { BAR_IMAGE_NOTE, barBlock } from "../attachments/bar-message.ts";
+import { appErrorBlock } from "../attachments/app-error-message.ts";
 import { nodeBlock } from "../attachments/node-message.ts";
 import { FILE_NOTE } from "../attachments/csv-files.ts";
 import { contentOf } from "../attachments/images.ts";
@@ -118,6 +120,8 @@ export interface Message {
   readonly bar?: BarSelection;
   /** Frozen browser data describing the driver-tree node this question is about. */
   readonly node?: DriverNodeSelection;
+  /** The custom app's error this message is about, sent as untrusted data. */
+  readonly appError?: CustomAppError;
   /** The page the person is on. Left out, the last page they sent stays. */
   readonly page?: PageContext;
   /** Sending again with the same ID sends nothing twice, as after a dropped connection. */
@@ -183,6 +187,7 @@ function selectionAttachments(message: Outgoing): TextContent[] {
   return [
     ...(message.bar === undefined ? [] : [barBlock(message.bar)]),
     ...(message.node === undefined ? [] : [nodeBlock(message.node)]),
+    ...(message.appError === undefined ? [] : [appErrorBlock(message.appError)]),
     ...(message.attached ?? []),
   ];
 }
@@ -223,6 +228,7 @@ export async function sendMessage(
           files: message.shownFiles?.length === 0 ? undefined : message.shownFiles,
           bar: message.bar,
           node: message.node,
+          appError: message.appError,
         }),
       },
       context,

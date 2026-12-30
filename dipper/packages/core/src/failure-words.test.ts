@@ -87,6 +87,7 @@ describe("a failed command", () => {
     const down: FluencyStore = {
       get: async () => Promise.reject(new Error("The database is down.")),
       set: async () => Promise.resolve(),
+      forgetPerson: async () => Promise.resolve(),
     };
     expect(await whyNoLoads(SESSION, down)).toEqual({ code: "not_set_up", message: PLAIN });
   });

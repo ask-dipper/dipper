@@ -97,7 +97,7 @@ export function keptItem(
 }
 
 function typedItem(data: MessageData, images: readonly ImageRef[]): HistoryItem {
-  const { requestId, text = "", files = [], bar, node } = data;
+  const { requestId, text = "", files = [], bar, node, appError } = data;
   return {
     type: "person",
     text,
@@ -106,6 +106,7 @@ function typedItem(data: MessageData, images: readonly ImageRef[]): HistoryItem 
     ...(files.length === 0 ? {} : { files }),
     ...(bar === undefined ? {} : { bar }),
     ...(node === undefined ? {} : { node }),
+    ...(appError === undefined ? {} : { appError }),
   };
 }
 

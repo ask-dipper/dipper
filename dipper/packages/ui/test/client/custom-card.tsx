@@ -10,7 +10,7 @@ import { CustomView } from "../../src/client/components/kinds/custom/custom-view
 import type { Load } from "../../src/client/data/load.ts";
 import { ReadyProvider } from "../../src/client/data/ready.tsx";
 import { useInputs, type ChangeInput } from "../../src/client/data/use-inputs.ts";
-import { PageChatProvider } from "../../src/client/page-chat.ts";
+import { PageChatProvider, type Message } from "../../src/client/page-chat.ts";
 import { PageProvider, type Page } from "../../src/client/page.ts";
 import { fakeApi } from "./fake-api.ts";
 
@@ -69,16 +69,16 @@ const bundled: NonNullable<AppApi["bundleComponent"]> = async () =>
 /** Draws the card on a page whose inputs are in the URL. `show` changes what the page holds. */
 export function draw(first: Drawn = {}): {
   readonly changes: unknown[][];
-  readonly asked: string[];
+  readonly asked: Message[];
   readonly drawn: boolean[];
   readonly show: (next: Drawn) => void;
 } {
   const changes: unknown[][] = [];
-  const asked: string[] = [];
+  const asked: Message[] = [];
   const drawn: boolean[] = [];
   const api = fakeApi({ bundleComponent: first.bundleComponent ?? bundled });
   const chat = {
-    ask: ({ text }: { readonly text: string }) => asked.push(text),
+    ask: (message: Message) => asked.push(message),
     open: () => undefined,
     conversations: undefined,
   };

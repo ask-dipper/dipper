@@ -79,7 +79,7 @@ export const appTableFind = defineCommand({
   summary: "Queries records stored in a custom app's operational table.",
   example: { app: "customer-workbench", table: "winback_notes", limit: 25 },
   description:
-    "Reads typed operational records stored by a custom app (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Enforces the caller's access to the app; draft: true reads isolated draft scratch records. kept: true reads the draft records a publish left out of the live app, which Dipper keeps for 30 days.",
+    "Reads typed operational records stored by a custom app (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Enforces the caller's access to the app; draft: true reads isolated draft scratch records. kept: true reads the draft records a publish left out of the live app or a discard dropped, which Dipper keeps for 30 days. For an app that was never published, only its owner and admins can read them.",
   guidance:
     "Use when a person asks about live operational records kept inside a custom app (notes, owners, stages, saved segments, or scenarios) alongside Cube metrics.",
   input: Type.Object(
@@ -92,7 +92,7 @@ export const appTableFind = defineCommand({
       kept: Type.Optional(
         Type.Boolean({
           description:
-            "Read the draft records a publish left out. Editors only. app.table.restore adds them to the live app.",
+            "Read the draft records a publish left out or a discard dropped. Editors only. app.table.restore adds them to the live app or a draft.",
         }),
       ),
     },
@@ -158,19 +158,23 @@ export const appTableInsertMany = defineCommand({
 
 export const appTableRestore = defineCommand({
   name: "app.table.restore",
-  summary: "Adds the draft records a publish left out to a custom app's live table.",
+  summary: "Adds the draft records a publish or a discard set aside to a custom app's table.",
   example: { app: "customer-workbench", table: "winback_notes" },
   description:
-    "Moves every draft record that publishing left out of one table into the live app, with who wrote each and when. Dipper keeps them for 30 days after the publish. Records already in the live table stay. Read them first with app.table.find and kept: true. Follows the table's write policy.",
+    "Moves every kept draft record of one table into the live app, with who wrote each and when: those a publish left out, and those of a discarded draft. Dipper keeps them for 30 days after that. draft: true moves them into the app's draft instead, for an app that was never published or a table the live app doesn't have. For an app whose only draft was discarded, first create it again with app.custom.create, the same ID and the same tables. Only its owner and admins can restore those. Records already in the table stay. Nothing moves when a record doesn't fit the table's columns. Read them first with app.table.find and kept: true. Follows the table's write policy.",
   guidance:
-    "Use when records entered in a custom app's draft are missing after it was published. Tell the person how many there are before restoring them.",
-  input: Type.Object({ app: AppId, table: Name }, strict),
+    "Use when records entered in a custom app's draft are missing after it was published or discarded. Tell the person how many there are before restoring them.",
+  input: Type.Object({ app: AppId, table: Name, draft: FromDraft }, strict),
   output: Type.Object({ app: AppId, table: Name, restored: Type.Integer({ minimum: 1 }) }, strict),
   effects: "write",
   mcp: "analyst",
   role: "editor",
   run: async (input, context) => ({
-    result: { ...input, restored: await restoreKeptRecords(context, input) },
+    result: {
+      app: input.app,
+      table: input.table,
+      restored: await restoreKeptRecords(context, input),
+    },
   }),
 });
 
@@ -185,7 +189,7 @@ export const appTableUpdate = defineCommand({
     version: 1,
   },
   description:
-    "Merges column updates validated against apps/<app>/tables/<table>.yaml. Pass version for optimistic concurrency; if the record changed since, returns conflict.",
+    "Merges column updates validated against apps/<app>/tables/<table>.yaml. Columns you leave out keep what other people saved, even at the same moment. Pass version for optimistic concurrency; if the record changed since, returns conflict.",
   input: Type.Object(
     {
       app: AppId,

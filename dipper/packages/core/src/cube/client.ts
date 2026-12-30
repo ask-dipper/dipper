@@ -89,6 +89,8 @@ const Described = {
   description: Type.Optional(Type.String()),
   /** Such as number, string, or time. */
   type: Type.Optional(Type.String()),
+  /** Such as percent. Cube also allows custom formats, which Dipper ignores. */
+  format: Type.Optional(Type.Unknown()),
   /**
    * The member's meta in the model, such as its aliases. Admins edit it from the chat, so whoever
    * reads it parses it, and a typo there can't stop every query.

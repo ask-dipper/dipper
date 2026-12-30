@@ -4,7 +4,7 @@ import Type, { type TInteger, type TObject, type TProperties, type TSchema } fro
 import { Value } from "typebox/value";
 import { hasRole, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { seesDraft } from "./authored.ts";
+import { retireAuthor, seesDraft } from "./authored.ts";
 import { CommandError } from "../errors.ts";
 import { ReadVersion, Version } from "./schemas.ts";
 import {
@@ -55,6 +55,8 @@ export interface DraftCall {
   readonly version?: number | undefined;
   /** Validated kind-specific extra fields declared by DraftStep.extraInput. */
   readonly extra?: Readonly<Record<string, unknown>> | undefined;
+  /** The kind has no preview, so draft.get alone shows its draft and the version. */
+  readonly unpreviewed?: boolean | undefined;
 }
 
 /** What draft.preview or draft.publish runs for one kind, and what that returns. */
@@ -79,11 +81,12 @@ export interface DraftKindMeta {
 }
 
 /** The version a publish names, for a kind that publishes only the version the person saw. */
-export function namedVersion({ name, version }: DraftCall): number {
+export function namedVersion({ name, version, unpreviewed }: DraftCall): number {
   if (version === undefined) {
+    const shown = unpreviewed === true ? "draft.get" : "draft.preview or draft.get";
     throw new CommandError(
       "invalid_input",
-      `Name the version of ${name}'s draft the person saw, from draft.preview or draft.get.`,
+      `Name the version of ${name}'s draft the person saw, from ${shown}.`,
     );
   }
   return version;
@@ -121,6 +124,8 @@ export interface KeptKind {
     context: Context,
     named: { readonly name: string; readonly expected: number | undefined },
   ) => Promise<unknown>;
+  /** Keeps the drafts of someone who left under another name (authored.ts). */
+  readonly retire: (context: Context, person: string, former: string) => Promise<void>;
   /** What draft.preview runs, when the kind has a preview. */
   readonly preview?: DraftStep;
   /** What draft.publish runs. */
@@ -189,6 +194,7 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
       version: Version,
     }),
     get: seen,
+    retire: async (context, person, former) => retireAuthor(drafts.store(context), person, former),
     list: async (context) =>
       (await listDrafts(drafts, context))
         .filter((kept) => sees(context, kept))

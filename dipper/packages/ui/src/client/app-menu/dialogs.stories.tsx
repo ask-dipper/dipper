@@ -1,9 +1,10 @@
 // Each dialog the app's "⋯" menu opens, open, with made-up groups and people.
 import type { AppCan } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
 import { ApiError } from "../api.ts";
-import { appSummary, never } from "../../../test/client/fake-api.ts";
-import { sampleApi } from "../../../stories/sample.ts";
+import { appSummary, draftView, never } from "../../../test/client/fake-api.ts";
+import { sampleApi, WEEKLY_SALES } from "../../../stories/sample.ts";
 import { MenuDialog, type DialogKind } from "./dialogs.tsx";
 import type { MenuApp } from "./types.ts";
 
@@ -137,3 +138,33 @@ export const Archive: Story = open("archive");
 
 /** Each published version. Restore puts one into the app's draft. */
 export const History: Story = open("history");
+
+/** Restoring over a draft asks first. */
+export const HistoryOverDraft: Story = {
+  args: {
+    ...History.args,
+    api: {
+      ...api,
+      getDraft: async () =>
+        Promise.resolve(
+          draftView(WEEKLY_SALES, {
+            changes: [
+              {
+                id: "c1",
+                by: "li@acme.com",
+                at: "2026-11-10T15:00:00.000Z",
+                summary: "Add input channel",
+              },
+            ],
+          }),
+        ),
+      restoreVersion: async () =>
+        Promise.reject(new ApiError("The app already has a draft.", { code: "conflict" })),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await dialog.findByRole("button", { name: "Restore: Add Weekly sales" }));
+    await dialog.findByRole("button", { name: "Discard them and restore" });
+  },
+};

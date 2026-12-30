@@ -173,10 +173,15 @@ async function originOf(context: Context, { command, input }: ApartCall): Promis
 }
 
 /** The newest run of the same, while it goes on or when it worked in the last 10 minutes. */
-async function recentOf({ work, now }: Context, origin: string): Promise<Ran | undefined> {
+async function recentOf(context: Context, origin: string): Promise<Ran | undefined> {
+  const { work, now } = context;
   const [last] = (await work?.newest([origin], 1)) ?? [];
-  if (last === undefined || !isOver(last)) {
-    return last && { result: goesOn(last) };
+  // An address can pass to someone else, who gets nothing of whoever had it before.
+  if (last === undefined || last.person !== personOf(context)) {
+    return undefined;
+  }
+  if (!isOver(last)) {
+    return { result: goesOn(last) };
   }
   const since = new Date(now().getTime() - RECENT_MS).toISOString();
   return (last.ended ?? "") > since ? ranOf(last) : undefined;

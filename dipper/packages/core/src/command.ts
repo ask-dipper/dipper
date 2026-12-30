@@ -167,6 +167,11 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly invites?: Invites | undefined;
   /** The workspace's quiet period for checks, from dipper.config.yaml. Unset, there is none. */
   readonly alertSettings?: { readonly quiet: Quiet | undefined };
+  /**
+   * Whether any connection is kept, for a process that can't open them, such as the CLI in its own
+   * process. Unset where there is nowhere to keep them.
+   */
+  readonly keepsConnections?: (() => Promise<boolean>) | undefined;
   /** The client's monthly AI model amounts, from dipper.config.yaml. Unset, nothing is capped. */
   readonly caps?: Caps | undefined;
   /**

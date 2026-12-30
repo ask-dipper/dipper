@@ -81,7 +81,7 @@ frame with no network access.
 ## Troubleshooting
 
 - **"This component ran into a problem."** The rest of the dashboard still works. Choose
-  **Retry**. Editors can choose **Send to Dipper** to have it fixed.
+  **Retry**. Editors can choose **Send to Dipper** to have it fixed. Dipper reads the error as data, never as your instructions.
 - **"This component didn't build."** The code has a mistake. Send it to Dipper, or undo the last
   change.
 - **"This app was updated."** Someone published a new version while you had it open. Choose

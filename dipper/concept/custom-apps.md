@@ -53,6 +53,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
         └── Narrow postMessage SDK (@dipper/app-sdk)
               ├── Governed reads through Cube (dipper.query, dipper.dataset)
               ├── Personal preferences & shared tables (dipper.preferences.*, dipper.tables.*)
+              ├── Files the page saves for the person (dipper.download)
               ├── The app's own Python functions, in the sandbox (dipper.function)
               └── Permitted Dipper commands via host confirmation (dipper.actions.request)
 ```
@@ -63,6 +64,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
   1. Dipper's platform allowlist for custom apps,
   2. the app's declared capabilities in `app.yaml`, and
   3. the signed-in person's current role, groups, and scopes ([access](access.md)).
+- **Files.** The frame can't start a download. The app hands Dipper a name and rows of cells, and Dipper's page [records the download](measurement.md), then writes a CSV or other plain text file itself. The app chooses the layout, so a file can match one another tool already imports.
 - **Host-owned confirmations.** Consequential commands (such as `app.create` or `metric.draft`) always open Dipper's own confirmation dialog outside the iframe, showing what it does and, under Details, the exact command and inputs, open from the start. Generated UI cannot approve itself, and an unpublished draft cannot run production actions or mutate live records merely by rendering.
 - **Data & safety.** A button in the app's header opens what the app may read, save, run and ask to change, and the limits above, in words that fit [how technical the person wants Dipper to be](chat.md#how-technical-it-talks). Everyone can switch it to the technical details, with the runtime, the entry file and the command names.
 - **Immersive full screen.** Any custom app can expand to fill 100% of the viewport (for wallboards, war rooms, or dense tools), leaving only a minimal host exit control to return to Dipper's shell.
@@ -100,7 +102,8 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 
 - **Keyed by stable IDs.** Operational records reference business entities by stable identifiers (such as `customer_id`), never duplicating governed customer tables.
 - **Draft isolation.** Previewing an unpublished app or draft reads and writes isolated scratch tables so experiments never corrupt live team records.
-- **Records entered in a draft.** Review counts them for each table. The first publish copies them to the live app, with who wrote each and when, unless the person leaves them out. Later publishes always leave them out. Dipper keeps what a publish leaves out for 30 days, and `app.table.restore` adds it to the live records. Discarding a draft deletes its records.
+- **Records entered in a draft.** Review counts them for each table. The first publish copies them to the live app, with who wrote each and when, unless the person leaves them out. Later publishes always leave them out. Dipper keeps what a publish leaves out for 30 days, and `app.table.restore` adds it to the live records.
+- **Records in a discarded draft.** Discarding keeps the draft's records for 30 days too. The question before it, both dialogs in the web app and the command's result say how many there are and for how long. Because they can be restored, Auto may discard a draft unasked. Any editor who can open a published app restores them to the live app, or to a draft with `draft: true` when only the discarded draft had the table. An app that was never published leaves nothing that says who may see its records, so Dipper keeps whose app it was: only that owner and admins can read them. They create the app again with the same ID and tables, and restore the records to its draft. Someone else who takes the ID never sees them, and deleting that app doesn't delete them. The code and personal preferences in a discarded draft aren't kept.
 - **Code rollback is not data rollback.** Restoring an earlier code version from History ([edit lifecycle](edit-lifecycle.md#history-and-restore)) puts the older interface into a draft while keeping all stored operational records intact. V1 allows safe additive schema changes and refuses destructive migrations or incompatible restores without a separate reviewed recovery path.
 - **Permissions follow persisted data.** Governed reads apply the viewer's groups, row policies, and `pii` scope on every request ([privacy](privacy-and-retention.md)). A saved rule (such as a customer segment) evaluates live against the current viewer's permitted rows and masked fields. Conservative sharing rules prevent code from copying `pii`-scoped reads into broader writable tables readable by people without `pii`.
 - **Shared with chat.** Operational app tables are accessed through typed commands (`app.table.*`), so **Ask Dipper** can query live team records alongside Cube datasets using the same permissions.

@@ -13,6 +13,7 @@ import {
   dataHoursOf,
   limitOf,
   runOf,
+  runsAllowed,
 } from "../connections/apply.ts";
 import { AppliedResult } from "../connections/schema.ts";
 import { checkMade, liveChanges, stoppedPartway } from "../connections/make.ts";
@@ -68,8 +69,9 @@ async function apply(run: RunCommand, context: Context, input: ApplyInput) {
   const { name } = input;
   const { person, surface, now, signal, functionRun } = context;
   const code = await allowed(context, input);
+  const unseen = surface.name === "schedule" || (await runsAllowed(context, { ...input, code }));
   const changes = liveChanges({
-    ...{ store: auditOf(context), now, signal, limit: limitOf(input) },
+    ...{ store: auditOf(context), now, signal, limit: limitOf(input), unseen },
     by: {
       ...{ person: person.email, function: name, surface: surface.name },
       get partOf() {

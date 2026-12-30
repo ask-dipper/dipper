@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, it } from "bun:test";
 import { sampleAi } from "../../../../stories/sample-ai.ts";
 import { SHOPIFY_FORM } from "../../../../stories/sample-setup.ts";
-import { MAYA, sampleApi } from "../../../../stories/sample.ts";
+import { MAYA, sampleApi, sampleSession } from "../../../../stories/sample.ts";
 import type { Api, Session } from "../../api.ts";
 import { ConnectToolPage } from "./connect.tsx";
 
@@ -218,4 +218,31 @@ it("saves a key changed while the one before it was being saved", async () => {
   await press("Test connection");
   expect(await screen.findByText("Shopify is connected")).toBeTruthy();
   expect(saved).toEqual(["made-up-id", "another-id"]);
+});
+
+it("opens to a developer who isn't an admin and to an admin who isn't a developer", async () => {
+  for (const session of [sampleSession({ role: "developer" }), MAYA]) {
+    open({}, session);
+    expect(await screen.findByRole("heading", { name: "Connect Shopify" })).toBeTruthy();
+    cleanup();
+  }
+});
+
+it("isn't there for an editor or a viewer, and asks for nothing", async () => {
+  let asked = 0;
+  for (const role of ["editor", "viewer"] as const) {
+    open(
+      {
+        getSourceKeyForm: async () => {
+          asked += 1;
+          return Promise.resolve(SHOPIFY_FORM);
+        },
+      },
+      sampleSession({ role }),
+    );
+    await act(async () => Promise.resolve());
+    expect(screen.getByRole("heading", { name: "This page isn’t available" })).toBeTruthy();
+    cleanup();
+  }
+  expect(asked).toBe(0);
 });

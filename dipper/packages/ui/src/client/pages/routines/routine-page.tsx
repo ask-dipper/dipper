@@ -40,6 +40,8 @@ import { useClock, type Clock } from "../../data/clock.ts";
 import { OUTCOMES, StateOf } from "../../routines/table.tsx";
 import { When } from "../../components/as-of-time.tsx";
 import { CARD } from "../../components/card-style.ts";
+import { COMPONENTS } from "../../wording/components.ts";
+import { SwitchableWording, TechnicalOnly, useWording } from "../../wording/level.tsx";
 
 type RoutinePageApi = Pick<
   Api,
@@ -114,6 +116,7 @@ export function RoutinePage({ api = dipperApi, id, me }: RoutinePageProps): Reac
       {channel === undefined ? null : (
         <SendTo
           channel={channel}
+          emailOff={routine.state === "loaded" ? routine.value.emailOff : undefined}
           save={async (chosen) =>
             send(
               (now) => ({
@@ -149,9 +152,11 @@ const channelOf = (
 /** Where a check's message goes, which its owner can change. */
 function SendTo({
   channel,
+  emailOff,
   save,
 }: {
   readonly channel: Channel;
+  readonly emailOff: string | undefined;
   readonly save: (channel: Channel) => Promise<unknown>;
 }): ReactNode {
   const [problem, setProblem] = useState<string>();
@@ -159,6 +164,7 @@ function SendTo({
     <div className={`${CARD} px-6 py-4`}>
       <Delivery
         value={channel}
+        emailOff={emailOff}
         onChange={(chosen) => {
           setProblem(undefined);
           save(chosen).catch((error: unknown) => {
@@ -235,14 +241,42 @@ function About({
           Open its app
         </Link>
       ) : null}
-      {check ? (
-        <Written title="Check">
-          <code className="font-mono text-caption">{check.sql}</code>
-        </Written>
-      ) : null}
+      {check ? <Check sql={check.sql} words={routine.checkInWords} /> : null}
       <Work routine={routine} before={check ? "When the check turns true" : "Each time"} />
     </section>
   );
+}
+
+/** What its check watches for: in words, with the SQL for whoever reads or asks for it. */
+function Check({
+  sql,
+  words,
+}: {
+  readonly sql: string;
+  readonly words: string | undefined;
+}): ReactNode {
+  return (
+    <SwitchableWording>
+      {(button) => (
+        <div className="flex flex-col items-start gap-1.5">
+          <Fact label="Check">
+            <CheckWords words={words} />
+          </Fact>
+          <TechnicalOnly>
+            <pre className="w-full overflow-x-auto rounded-control bg-sunken px-3 py-2 font-mono text-caption text-foreground">
+              {sql}
+            </pre>
+          </TechnicalOnly>
+          <div className="-ml-3">{button}</div>
+        </div>
+      )}
+    </SwitchableWording>
+  );
+}
+
+function CheckWords({ words }: { readonly words: string | undefined }): ReactNode {
+  const say = useWording(COMPONENTS);
+  return words ?? say("checkInSql");
 }
 
 /** The chat it runs in, for whoever may read that. */
@@ -307,8 +341,8 @@ function Written({ title, children }: { readonly title: string; readonly childre
 }
 
 /** The check's row as "value: 60,112, threshold: 50,000", without the column that says true or false. */
-function valuesOf(row: NonNullable<RoutineRun["check"]>["row"]): string {
-  return checkValues(row ?? {})
+function valuesOf({ row, columns }: NonNullable<RoutineRun["check"]>): string {
+  return checkValues(row ?? {}, columns)
     .map(([name, text]) => `${name}: ${text}`)
     .join(", ");
 }
@@ -322,7 +356,18 @@ function resultOf({ outcome, check }: RoutineRun): string {
 }
 
 const detailOf = ({ error, summary, check }: RoutineRun): string =>
-  error ?? summary ?? (check ? valuesOf(check.row) : "");
+  error ?? summary ?? (check ? valuesOf(check) : "");
+
+/** Whether its message went out, with why one that was due didn't, where the run kept it. */
+function ToldYou({ run: { check, outcome } }: { readonly run: RoutineRun }): ReactNode {
+  if (check?.unsent !== undefined) {
+    return `${check.sent ? "Yes" : "No"}. ${check.unsent}`;
+  }
+  if (outcome !== "ran" && check?.sent !== true) {
+    return <span className="text-fg-3">–</span>;
+  }
+  return check?.sent === false ? "No" : "Yes";
+}
 
 function Runs({ runs, clock }: { readonly runs: readonly RoutineRun[]; readonly clock: Clock }) {
   if (runs.length === 0) {
@@ -346,12 +391,8 @@ function Runs({ runs, clock }: { readonly runs: readonly RoutineRun[]; readonly 
             </TableCell>
             <TableCell className="font-medium">{resultOf(run)}</TableCell>
             <TableCell className="whitespace-normal">{detailOf(run)}</TableCell>
-            <TableCell>
-              {(run.check?.sent ?? run.outcome === "ran") ? (
-                "Yes"
-              ) : (
-                <span className="text-fg-3">–</span>
-              )}
+            <TableCell className="whitespace-normal">
+              <ToldYou run={run} />
             </TableCell>
           </TableRow>
         ))}

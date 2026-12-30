@@ -191,6 +191,7 @@ function PersonRowView({
       files={row.files}
       bar={row.bar}
       node={row.node}
+      appError={row.appError}
       onRemove={
         waiting === undefined || !mine
           ? undefined

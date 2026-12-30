@@ -16,6 +16,7 @@ import { McpServerId, McpToolName } from "../mcp/schema.ts";
 import { CodeResult } from "../sandbox/protocol.ts";
 import { KeyForm } from "../sources/schemas.ts";
 import { BarSelection } from "./bar-selection.ts";
+import { CustomAppError } from "./app-error.ts";
 import { DriverNodeSelection } from "./node-selection.ts";
 import { PlanStatus } from "./plan-status.ts";
 
@@ -223,6 +224,7 @@ export const HistoryItem = Type.Union([
     files: Type.Optional(Type.Array(FileRef)),
     bar: Type.Optional(BarSelection),
     node: Type.Optional(DriverNodeSelection),
+    appError: Type.Optional(CustomAppError),
   }),
   Type.Object({
     type: Type.Literal("agent"),
@@ -360,6 +362,7 @@ export const NewMessage = Type.Object(
     files: Type.Optional(Type.Array(CsvFile, { maxItems: MAX_FILES })),
     bar: Type.Optional(BarSelection),
     node: Type.Optional(DriverNodeSelection),
+    appError: Type.Optional(CustomAppError),
     page: Type.Optional(PageContext),
     requestId: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
   },

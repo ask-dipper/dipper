@@ -65,8 +65,8 @@ function settingsTitleOf(pathname: string, session: Session): string | undefined
     return undefined;
   }
   const id = decodeSegment(match[1]);
-  const section = SETTINGS_SECTIONS.find((item) => item.id === id);
-  return section?.offered(session) === true ? "Settings" : undefined;
+  const offered = SETTINGS_SECTIONS.some((item) => item.id === id && item.offered(session));
+  return offered ? "Settings" : undefined;
 }
 
 function staticTitleOf(pathname: string, session: Session): string | undefined {

@@ -1,0 +1,1 @@
+- Before a function changes something in another tool, the question shows all of each change instead of its first 300 characters. Dipper refuses a change over 10,000 characters, except in a routine or a function you already allowed. Upgrade step: none.

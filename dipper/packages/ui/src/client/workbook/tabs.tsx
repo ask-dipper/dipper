@@ -14,7 +14,11 @@ import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { useToast } from "../components/toast.tsx";
+import { useAdminHelp } from "../data/admin-help.ts";
+import { CHAT_ON, WHY_NO_CHAT } from "../data/chat-off.ts";
 import { errorMessage } from "../data/load.ts";
+import { adminsCan } from "../data/person.ts";
+import { Link } from "../navigation/router.tsx";
 import { TabMenu } from "./tab-menu.tsx";
 import type { SheetTab, Manage } from "./structure.ts";
 import { usePageChat } from "../page-chat.ts";
@@ -24,6 +28,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import type { Snapshot } from "./csv.ts";
@@ -47,10 +53,38 @@ interface TabsProps {
   readonly actions?: SheetActions | undefined;
 }
 
+/** Why company data is off in the menu, and who can change that: an admin gets the way there. */
+function NoData({ id }: { readonly id: string }): ReactNode {
+  const say = useWording(WORKBOOK);
+  const { chatOff, admin, admins } = useAdminHelp();
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel
+        id={id}
+        className="flex max-w-64 flex-col gap-1 text-caption font-normal wrap-anywhere text-fg-2"
+      >
+        <span>
+          {say("needsChat")} {chatOff === undefined ? null : WHY_NO_CHAT[chatOff]}
+        </span>
+        {chatOff === undefined || admin ? null : (
+          <span>{adminsCan(CHAT_ON[chatOff].can, admins)}</span>
+        )}
+      </DropdownMenuLabel>
+      {chatOff !== undefined && admin ? (
+        <DropdownMenuItem asChild>
+          <Link href="/settings/api">{CHAT_ON[chatOff].link}</Link>
+        </DropdownMenuItem>
+      ) : null}
+    </>
+  );
+}
+
 type Mode = "blank" | "csv";
 function NewTab({ open, full }: { readonly open: (mode: Mode) => void; readonly full: boolean }) {
   const say = useWording(WORKBOOK);
   const chat = usePageChat();
+  const why = useId();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -66,7 +100,12 @@ function NewTab({ open, full }: { readonly open: (mode: Mode) => void; readonly 
           <PlusIcon className="size-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="min-w-44">
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        className="min-w-44"
+        aria-describedby={chat ? undefined : why}
+      >
         <DropdownMenuItem
           onSelect={() => {
             open("blank");
@@ -80,7 +119,7 @@ function NewTab({ open, full }: { readonly open: (mode: Mode) => void; readonly 
           onSelect={() => {
             chat?.ask({ text: "" });
           }}
-          title={chat ? say("describeData") : "Chat is unavailable on this server."}
+          title={chat ? say("describeData") : undefined}
         >
           <DatabaseIcon aria-hidden="true" />
           {say("addData")}
@@ -93,6 +132,7 @@ function NewTab({ open, full }: { readonly open: (mode: Mode) => void; readonly 
           <FileUpIcon aria-hidden="true" />
           Upload CSV
         </DropdownMenuItem>
+        {chat ? null : <NoData id={why} />}
       </DropdownMenuContent>
     </DropdownMenu>
   );

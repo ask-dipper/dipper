@@ -8,7 +8,7 @@ import { hasContactMask } from "../privacy/mask.ts";
 import type { AuditStore, ChangeEnd, NewChange } from "../usage/audit.ts";
 import type { MadeChange } from "./schema.ts";
 import type { Sent, WantedChange } from "./wanted.ts";
-import { answerLine, recorded } from "./words.ts";
+import { answerLine, recorded, shortWords, tooLongToShow } from "./words.ts";
 
 const TOO_MANY = 429;
 
@@ -21,6 +21,8 @@ interface Maker {
   readonly signal: AbortSignal | undefined;
   /** The most changes one run makes. */
   readonly limit: number;
+  /** Whether a yes that lasts covers changes nobody is shown, so one may be too long to show. */
+  readonly unseen: boolean;
 }
 
 const UNKNOWN: ChangeEnd = { state: "unknown", status: null, answer: null };
@@ -40,15 +42,15 @@ async function send<T>({ signal }: Maker, wanted: WantedChange<T>): Promise<Sent
       const end = { state: "failed", status: null, answer: recorded(error.message) } as const;
       return { end, refusal: error };
     }
-    return { end: UNKNOWN, refusal: unsure(wanted.words) };
+    return { end: UNKNOWN, refusal: unsure(shortWords(wanted.words)) };
   }
 }
 
 /** Why the next change isn't sent, or undefined when it may be. */
 function refusalOf(
-  { limit, by }: Maker,
+  { limit, by, unseen }: Maker,
   { made, tool }: { readonly made: readonly MadeChange[]; readonly tool: string },
-  { refusal, sends }: WantedChange<unknown>,
+  { refusal, sends, words }: WantedChange<unknown>,
 ): CommandError | undefined {
   const last = made.at(-1);
   if (last?.state === "unknown") {
@@ -66,8 +68,9 @@ function refusalOf(
       `${by.function} reached its limit of ${counted(limit, "change")}, so Dipper sent nothing more.`,
     );
   }
-  if (refusal !== undefined) {
-    return refusal;
+  const refused = refusal ?? (unseen ? undefined : tooLongToShow(words));
+  if (refused !== undefined) {
+    return refused;
   }
   // The function saw [email] where a customer's address was.
   return hasContactMask(JSON.stringify(sends))
@@ -102,15 +105,16 @@ export function liveChanges(maker: Maker): LiveChanges {
         throw stopped;
       }
       const { tool, words } = wanted;
+      const request = shortWords(words);
       const id = randomUUID();
       // Holds until this one is written down with its answer, so nothing follows one that isn't.
-      stopped = new CommandError("upstream", `Dipper couldn't record a change: ${words}`);
+      stopped = new CommandError("upstream", `Dipper couldn't record a change: ${request}`);
       const at = now().toISOString();
       await store.addChange({ ...by, id, at, connection: tool, request: recorded(words) });
       const sent = await send(maker, wanted);
-      made.push({ request: words, ...sent.end });
+      made.push({ request, ...sent.end });
       last = tool;
-      const unknown = sent.end.state === "unknown" ? unsure(words) : undefined;
+      const unknown = sent.end.state === "unknown" ? unsure(request) : undefined;
       stopped = unknown ?? stopped;
       await store.endChange(id, now().toISOString(), sent.end);
       stopped = unknown;

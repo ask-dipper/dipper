@@ -462,6 +462,13 @@ describe("the changes a person is asked about", () => {
     expect(times).toBe(4);
   });
 
+  it("are never those of someone who had the address before", async () => {
+    await over(run("function.run", { name: NAME }));
+    await stores.work.retirePerson("omar@acme.com", "omar@acme.com (former)");
+    expect(await ask()).toMatchObject(CHANGES);
+    expect(times).toBe(2);
+  });
+
   it("are never none because the dry run failed or was stopped", async () => {
     apis.world.play = async () => Promise.reject(new Error("no such ad"));
     expect(await ending("function.run", { name: NAME })).toContain("no such ad");
