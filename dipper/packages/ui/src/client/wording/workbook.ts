@@ -8,6 +8,9 @@ const COPY_STAYS_TECHNICAL =
 
 export const WORKBOOK = wording({
   addData: { text: { plain: "Company data", technical: "Warehouse data" } },
+  needsChat: {
+    text: { plain: "Company data needs AI chat.", technical: "Warehouse data needs AI chat." },
+  },
   describeData: {
     text: {
       plain: "Tell Ask Dipper what data you want",
