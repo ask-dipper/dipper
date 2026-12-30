@@ -5,8 +5,11 @@ import {
   SAMPLE_LINEAGE,
   SAMPLE_LINEAGE_NO_DAGSTER,
 } from "../../../../../stories/sample-lineage.ts";
+import { NO_BUILDS, SAMPLE_BUILDS } from "../../../../../stories/sample-builds.ts";
+import { SAMPLE_REFRESH } from "../../../../../stories/sample-refresh.ts";
 import { CARD } from "../../../components/card-style.ts";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
+import { DAY_RANGE } from "./builds.ts";
 import { LineageExplorer } from "./lineage-explorer.tsx";
 
 const ignore = (): undefined => undefined;
@@ -44,7 +47,45 @@ export const WholeStack: Story = {
 export const FreshnessIssue: Story = {
   args: {
     focusId: "model:stg_shopify_costs__sale_costs",
-    initialShowFreshness: true,
+    initialShow: "freshness",
+  },
+};
+
+const refresh = {
+  graph: SAMPLE_REFRESH,
+  focusId: "model:fct_attribution",
+  builds: {
+    load: { state: "loaded", value: SAMPLE_BUILDS },
+    range: DAY_RANGE,
+    setRange: ignore,
+  },
+} as const;
+
+export const Refresh: Story = { args: { ...refresh, initialShow: "refresh" } };
+
+export const ExecutionTime: Story = { args: { ...refresh, initialShow: "time" } };
+
+/** A build picked, with the loads whose data it was the first to include marked on the timeline. */
+export const OneBuild: Story = {
+  args: { ...refresh, initialShow: "refresh" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^fct_attribution, model/ }));
+    const [newest] = canvas.getAllByRole("button", { name: /^Built 4:30 AM/ });
+    if (newest !== undefined) {
+      await userEvent.click(newest);
+    }
+  },
+};
+
+/** An older Dipper Connectors, whose builds don't say what they did. */
+export const BuildsUnknown: Story = {
+  args: {
+    ...refresh,
+    initialShow: "refresh",
+    builds: {
+      ...refresh.builds,
+      load: { state: "loaded", value: NO_BUILDS },
+    },
   },
 };
 

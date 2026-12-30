@@ -1,11 +1,12 @@
 // Top toolbar for the Layered Columns lineage explorer.
 import type { SayOf } from "@dipper/wording";
 import type { LineageGraph } from "@dipper/core/browser";
-import { AlertTriangleIcon, RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { SearchBox } from "../../../components/search-box.tsx";
 import { Segmented } from "../../../components/segmented.tsx";
+import { BuildsBar } from "./builds-bar.tsx";
+import { readsBuilds } from "./builds.ts";
 import type { Explorer } from "./use-explorer.ts";
 import { useWording } from "../../../wording/level.tsx";
 import { DATA } from "../../../wording/data.ts";
@@ -60,7 +61,7 @@ export function LineageControls({
   readonly onRefresh: (() => void) | undefined;
 }): ReactNode {
   const say = useWording(DATA);
-  const { graph, scope, showFreshness } = explorer;
+  const { graph, scope, show, builds } = explorer;
   return (
     <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-card px-4 py-2.5">
       <Segmented
@@ -81,22 +82,24 @@ export function LineageControls({
         className="w-56"
       />
 
-      <button
-        type="button"
-        aria-pressed={showFreshness}
-        onClick={explorer.toggleFreshness}
-        className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-caption font-medium transition-colors",
-          showFreshness
-            ? "border-warning bg-warning-bg text-warning"
-            : "border-border bg-card text-fg-2 hover:bg-hover hover:text-foreground",
-        )}
-      >
-        <AlertTriangleIcon className="size-3.5" aria-hidden="true" />
-        <span>Freshness</span>
-      </button>
+      <Segmented
+        label="What each item says"
+        look="view"
+        value={explorer.show}
+        onChange={explorer.setShow}
+        choices={[
+          { value: "links", label: "Links" },
+          { value: "freshness", label: "Freshness" },
+          { value: "refresh", label: "Refresh" },
+          { value: "time", label: "Execution time" },
+        ]}
+      />
 
       <RefreshButton onRefresh={onRefresh} />
+
+      {readsBuilds(show) && builds !== undefined ? (
+        <BuildsBar explorer={explorer} builds={builds} />
+      ) : null}
 
       {missingNotes(graph, say).map((note) => (
         <p key={note} className="basis-full text-caption text-fg-2">

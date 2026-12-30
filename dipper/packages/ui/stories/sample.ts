@@ -14,6 +14,7 @@ import { appSummary, CALENDAR, fakeApi } from "../test/client/fake-api.ts";
 import { ACME_CUBES, sampleQuery } from "./sample-data.ts";
 import { sampleLoads } from "./sample-health.ts";
 import { sampleHistory } from "./sample-history.ts";
+import { SAMPLE_BUILDS } from "./sample-builds.ts";
 import { SAMPLE_LINEAGE } from "./sample-lineage.ts";
 import { ACME_RUNS, cancelSampleRun, getSampleRun } from "./sample-runs.ts";
 import { sampleHome } from "./sample-home-metrics.ts";
@@ -337,6 +338,7 @@ export function sampleApi(commands: Partial<Api> = {}): Api {
     runQuery: sampleQuery,
     ...sampleModels(),
     getLineage: async () => Promise.resolve(SAMPLE_LINEAGE),
+    getLineageBuilds: async () => Promise.resolve(SAMPLE_BUILDS),
     ...commands,
   });
 }

@@ -25,6 +25,7 @@ import { LOADING, orNone, useLoad, type Load } from "../../data/load.ts";
 import { Selection } from "../../components/selection.tsx";
 import { Link } from "../../navigation/router.tsx";
 import { NotHerePage } from "../../states/not-here.tsx";
+import { DAY_RANGE, readsBuilds, type BuildsRead, type LineageShow } from "./lineage/builds.ts";
 import { listedModels, type Around, type Listed } from "./model-view.ts";
 import { useWording } from "../../wording/level.tsx";
 import { DATA } from "../../wording/data.ts";
@@ -41,6 +42,10 @@ interface Known {
   readonly lineage: Load<LineageGraph>;
   readonly ensureLineage: () => void;
   readonly refreshLineage: () => void;
+  /** The view picked in Lineage, kept as the focus moves from one item's page to another's. */
+  readonly show: LineageShow;
+  readonly setShow: (show: LineageShow) => void;
+  readonly builds: BuildsRead;
 }
 
 /** Unset outside LayersKnown. */
@@ -55,7 +60,10 @@ function emptyLayers(listed: readonly Listed[]): ReadonlySet<Layer> {
 }
 
 /** What the layers share: the models the row and the layers list, and the lineage each can show. */
-export type LayersApi = Pick<Api, "listModels" | "listCleanedTables" | "getLineage" | "calendar">;
+export type LayersApi = Pick<
+  Api,
+  "listModels" | "listCleanedTables" | "getLineage" | "getLineageBuilds" | "calendar"
+>;
 
 /**
  * Reads mart.list and source.tables once for the layers below it: the row learns which model
@@ -69,6 +77,19 @@ export function LayersKnown(props: {
   readonly children: ReactNode;
 }): ReactNode {
   return useContext(KnownContext) === undefined ? <ReadLayers {...props} /> : props.children;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** The builds the views of them read, over the range picked. They aren't read before one shows. */
+function useBuilds(api: LayersApi, wanted: boolean, again: number): BuildsRead {
+  const [range, setRange] = useState(DAY_RANGE);
+  const read = useCallback(
+    async () => api.getLineageBuilds(new Date(Date.now() - range.hours * HOUR_MS).toISOString()),
+    [api, range],
+  );
+  const load = useLoad(wanted ? read : undefined, { again });
+  return useMemo(() => ({ load, range, setRange }), [load, range]);
 }
 
 function ReadLayers({
@@ -88,6 +109,8 @@ function ReadLayers({
   );
   const readLineage = useCallback(async () => api.getLineage(), [api]);
   const lineage = useLoad(lineageRequested ? readLineage : undefined, { again: lineageAgain });
+  const [show, setShow] = useState<LineageShow>("links");
+  const builds = useBuilds(api, readsBuilds(show), lineageAgain);
   const ensureLineage = useCallback(() => {
     setLineageRequested(true);
   }, []);
@@ -101,8 +124,11 @@ function ReadLayers({
       lineage,
       ensureLineage,
       refreshLineage,
+      show,
+      setShow,
+      builds,
     }),
-    [models, lineage, ensureLineage, refreshLineage],
+    [models, lineage, ensureLineage, refreshLineage, show, builds],
   );
   return <KnownContext.Provider value={known}>{children}</KnownContext.Provider>;
 }
@@ -114,7 +140,7 @@ export const useKnownModels = (): Load<KnownModels> => useContext(KnownContext)?
  * The workspace lineage graph LayersKnown keeps across the layers, read the first time one shows
  * it. Loading outside LayersKnown.
  */
-export function useLineage(): {
+export function useLineage(): Partial<Pick<Known, "show" | "setShow" | "builds">> & {
   readonly load: Load<LineageGraph>;
   readonly refresh: () => void;
 } {
@@ -123,6 +149,9 @@ export function useLineage(): {
     known?.ensureLineage();
   }, [known]);
   return {
+    ...(known === undefined
+      ? {}
+      : { show: known.show, setShow: known.setShow, builds: known.builds }),
     load: known?.lineage ?? LOADING,
     refresh: () => {
       known?.refreshLineage();

@@ -64,6 +64,21 @@ export const LineageFreshness = Type.Object({
 });
 export type LineageFreshness = Static<typeof LineageFreshness>;
 
+export const LineageRefresh = Type.Object(
+  {
+    rule: Type.Enum(["schedule", "automatic", "by_hand"], {
+      description:
+        "schedule: a load's own schedules start it. automatic: built after the loads it reads. by_hand: nothing starts it.",
+    }),
+    on: Type.Boolean({ description: "Whether the rule starts it now. False while switched off." }),
+    when: Type.Array(Type.String(), {
+      description: "When a load's schedules run, in words, those that are on or else all of them.",
+    }),
+  },
+  { description: "What is set to refresh it, not what has. Unset when unknown." },
+);
+export type LineageRefresh = Static<typeof LineageRefresh>;
+
 export const LineageNode = Type.Object({
   id: Type.String(),
   name: Type.String(),
@@ -79,6 +94,7 @@ export const LineageNode = Type.Object({
   load: Type.Optional(Type.String()),
   dagster: Type.Optional(LineageDagsterMeta),
   freshness: Type.Optional(LineageFreshness),
+  refresh: Type.Optional(LineageRefresh),
   affected: Type.Optional(
     Type.Literal(true, {
       description: "It is a stale or failed source, or data from one reaches it.",

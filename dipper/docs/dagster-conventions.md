@@ -202,7 +202,7 @@ An answer lists the project runs, the models and the attempts. `lineage.builds -
   "until": "2026-11-18T18:00:00.000Z",
   "timezone": "America/New_York",
   "available": true,
-  "gap": "1 of 5 project runs left no report, as one that was stopped partway does. What they built is unknown and isn't counted.",
+  "gap": "1 of 8 project runs left no report, as one that was stopped partway does. What they built is unknown and isn't counted.",
   "runs": [
     {
       "id": "build-3",
@@ -232,7 +232,7 @@ An answer lists the project runs, the models and the attempts. `lineage.builds -
       "builds": 2,
       "failures": 0,
       "skips": 1,
-      "unchanged": 1,
+      "unchanged": 4,
       "lastSuccess": { "at": "2026-11-18T09:30:00.000Z", "run": "build-3" },
       "usualSeconds": 400,
       "samples": 2,
@@ -256,11 +256,14 @@ An answer lists the project runs, the models and the attempts. `lineage.builds -
       "loadsKnown": true
     }
   ],
+  "loads": [
+    { "load": "touchpoints_load", "run": "touchpoints-1", "endedAt": "2026-11-18T09:08:00.000Z" }
+  ],
   "truncated": false
 }
 ```
 
-(The four other runs, the two other attempts, and one load are cut here.) Where nothing is on record, the lists are empty and `gap` says why:
+(The seven other runs, the two other attempts, and most loads are cut here.) Where nothing is on record, the lists are empty and `gap` says why:
 
 ```json
 {
@@ -268,7 +271,9 @@ An answer lists the project runs, the models and the attempts. `lineage.builds -
   "gap": "This workspace has no Dagster, so no builds are recorded.",
   "runs": [],
   "models": [],
-  "attempts": []
+  "attempts": [],
+  "loads": [],
+  "truncated": false
 }
 ```
 

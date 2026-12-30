@@ -408,6 +408,12 @@ export {
   LineageNode,
 } from "./lineage/schema.ts";
 export {
+  LineageBuilds,
+  type ModelAttempt,
+  type ModelBuilds,
+  type ProjectRun,
+} from "./lineage/build-schema.ts";
+export {
   LINEAGE_LAYER_LABEL,
   LINEAGE_LAYER_ORDER,
   propagateStaleness,

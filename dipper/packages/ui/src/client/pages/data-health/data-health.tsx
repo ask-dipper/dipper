@@ -21,7 +21,7 @@ import { NOT_SET_UP } from "./parts.tsx";
 import { withLoggedError } from "./logged-error.ts";
 import { RunsCard } from "./timeline.tsx";
 import type { RunActions } from "./run-details.tsx";
-import { RANGES, rangeOf, type Range } from "./timeline-model.ts";
+import { RANGES, rangeOf, type Range } from "../../data/time-axis.ts";
 import { Updated } from "./updated.tsx";
 
 type HealthReads = Pick<Api, "listLoads" | "calendar" | "runHistory" | "getRun" | "loadHistory">;

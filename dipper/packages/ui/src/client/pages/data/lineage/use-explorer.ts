@@ -1,4 +1,4 @@
-// What the lineage explorer shows: the scope, search, and freshness picked, the selected card, the
+// What the lineage explorer shows: the scope, search, and view picked, the selected card, the
 // trace through it, and the columns and lines that leaves on screen.
 import {
   LINEAGE_LAYER_LABEL,
@@ -12,6 +12,13 @@ import {
 } from "@dipper/core/browser";
 import { useMemo, useState } from "react";
 import type { Clock } from "../../../data/clock.ts";
+import {
+  indexBuilds,
+  readsBuilds,
+  type BuildIndex,
+  type BuildsRead,
+  type LineageShow,
+} from "./builds.ts";
 
 type ExploreScope = "connected" | "all";
 type LineageTrace = ReturnType<typeof traceConnected>;
@@ -21,7 +28,11 @@ export interface ExplorerOptions {
   readonly focusId: string;
   readonly clock?: Clock | undefined;
   readonly initialScope?: ExploreScope | undefined;
-  readonly initialShowFreshness?: boolean | undefined;
+  readonly initialShow?: LineageShow | undefined;
+  /** Told of each view picked, so a page can keep it as the focus moves. */
+  readonly onShow?: ((show: LineageShow) => void) | undefined;
+  /** What the Refresh and Execution time views read. */
+  readonly builds?: BuildsRead | undefined;
   readonly onFocusNode: (node: LineageNode) => void;
   readonly onOpenNode: (node: LineageNode) => void;
 }
@@ -35,14 +46,18 @@ export interface ExplorerColumn {
 /** Everything the explorer's parts read and change, handed whole to each of them. */
 export interface Explorer extends Pick<
   ExplorerOptions,
-  "graph" | "focusId" | "clock" | "onFocusNode" | "onOpenNode"
+  "graph" | "focusId" | "clock" | "builds" | "onFocusNode" | "onOpenNode"
 > {
   readonly scope: ExploreScope;
   readonly setScope: (next: ExploreScope) => void;
   readonly search: string;
   readonly setSearch: (next: string) => void;
+  readonly show: LineageShow;
+  readonly setShow: (next: LineageShow) => void;
+  /** Whether the view marks what is stale or failed. */
   readonly showFreshness: boolean;
-  readonly toggleFreshness: () => void;
+  /** The builds, in the views that read them, once they load. */
+  readonly index: BuildIndex | undefined;
   readonly selectedId: string | undefined;
   readonly toggleSelect: (id: string) => void;
   readonly clearSelection: () => void;
@@ -105,13 +120,15 @@ export function useExplorer({
   focusId,
   clock,
   initialScope = "connected",
-  initialShowFreshness = false,
+  initialShow = "links",
+  onShow,
+  builds,
   onFocusNode,
   onOpenNode,
 }: ExplorerOptions): Explorer {
   const [scope, setScope] = useState(initialScope);
   const [search, setSearch] = useState("");
-  const [showFreshness, setShowFreshness] = useState(initialShowFreshness);
+  const [show, setShow] = useState(initialShow);
   // Kept with the focus it was made under, so a new focus opens with nothing selected.
   const [selection, setSelection] = useState<{ readonly focusId: string; readonly id: string }>();
   const selectedId = selection?.focusId === focusId ? selection.id : undefined;
@@ -125,6 +142,8 @@ export function useExplorer({
     [graph.edges, selectedId, focusId, focused],
   );
   const staleness = useMemo(() => propagateStaleness(graph), [graph]);
+  const read = readsBuilds(show) && builds?.load.state === "loaded" ? builds.load.value : undefined;
+  const index = useMemo(() => (read === undefined ? undefined : indexBuilds(read)), [read]);
   const visible = useVisible({ graph, scope, search, focused, trace });
 
   return {
@@ -137,10 +156,14 @@ export function useExplorer({
     setScope,
     search,
     setSearch,
-    showFreshness,
-    toggleFreshness: () => {
-      setShowFreshness((shown) => !shown);
+    show,
+    setShow: (next) => {
+      setShow(next);
+      onShow?.(next);
     },
+    showFreshness: show === "freshness",
+    builds,
+    index,
     selectedId,
     toggleSelect: (id) => {
       setSelection(id === selectedId ? undefined : { focusId, id });

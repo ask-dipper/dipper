@@ -19,7 +19,7 @@ interface LineagePanelProps {
 }
 
 export function LineagePanel({ target, api }: LineagePanelProps): ReactNode {
-  const { load, refresh } = useLineage();
+  const { load, refresh, show, setShow, builds } = useLineage();
   const clock = useClock(api);
 
   if (load.state === "loading") {
@@ -63,6 +63,9 @@ export function LineagePanel({ target, api }: LineagePanelProps): ReactNode {
       onFocusNode={handleFocus}
       onOpenNode={handleOpen}
       onRefresh={refresh}
+      initialShow={show}
+      onShow={setShow}
+      builds={builds}
     />
   );
 }

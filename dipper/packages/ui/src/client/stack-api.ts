@@ -36,6 +36,7 @@ import {
   KeptPipeDraft,
   type KeyForm,
   KeySet,
+  LineageBuilds,
   LineageGraph,
   ListedDraft,
   LoadHistory,
@@ -255,6 +256,9 @@ function modelAndRawCommands(run: Run) {
     listModels: async (): Promise<ModelSummary[]> => run("mart.list", {}, Type.Array(ModelSummary)),
     /** End-to-end lineage across raw loads, staging, dbt models, cubes, apps, and alerts. */
     getLineage: async (): Promise<LineageGraph> => run("lineage.get", {}, LineageGraph),
+    /** Which models the dbt project's runs built since an instant, for how long, and why. */
+    getLineageBuilds: async (since: string): Promise<LineageBuilds> =>
+      run("lineage.builds", { since, limit: 1000 }, LineageBuilds),
     /** One of the client's models, with its columns. */
     getModel: async (model: string): Promise<ModelDetail> =>
       run("mart.get", { name: model }, ModelDetail),

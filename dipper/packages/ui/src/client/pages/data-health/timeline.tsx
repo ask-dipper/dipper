@@ -8,21 +8,13 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Segmented } from "../../components/segmented.tsx";
 import type { Load } from "../../data/load.ts";
 import type { Clock } from "../../data/clock.ts";
+import { Axis } from "../../components/time-axis.tsx";
+import { RANGES, ticksOf, windowOf, type Range } from "../../data/time-axis.ts";
 import { HealthCard, NOT_SET_UP, Quiet, Ready } from "./parts.tsx";
 import { RunDetails, type RunActions } from "./run-details.tsx";
 import { InFlight } from "./timeline-in-flight.tsx";
 import { LaneRow } from "./timeline-lane.tsx";
-import {
-  lanesOf,
-  placeOf,
-  RANGES,
-  ticksOf,
-  windowOf,
-  type PastRun,
-  type Range,
-  type Tick,
-  type Window,
-} from "./timeline-model.ts";
+import { lanesOf, type PastRun } from "./timeline-model.ts";
 
 interface RunsCardProps {
   readonly history: Load<RunHistory>;
@@ -80,34 +72,6 @@ interface Selected {
   readonly key: string;
   readonly title: string;
   readonly anchor: HTMLElement;
-}
-
-/** How near now, across the window, a tick's label would run into "Now". */
-const TOO_NEAR_NOW = 4;
-
-/** The hours along the top of the timeline, and where now is. */
-function Axis({ ticks, window }: { readonly ticks: readonly Tick[]; readonly window: Window }) {
-  const now = placeOf(window.now, window);
-  const clear = ticks.filter(({ at }) => Math.abs(placeOf(at, window) - now) > TOO_NEAR_NOW);
-  return (
-    <div aria-hidden="true" className="relative h-6 border-b">
-      {clear.map(({ at, label }) => (
-        <span
-          key={at}
-          className="absolute -translate-x-1/2 text-caption whitespace-nowrap text-fg-3 tabular-nums"
-          style={{ left: `${String(placeOf(at, window))}%` }}
-        >
-          {label}
-        </span>
-      ))}
-      <span
-        className="absolute -translate-x-1/2 rounded-chip bg-foreground px-1.5 text-badge leading-[18px] font-semibold text-background"
-        style={{ left: `${String(now)}%` }}
-      >
-        Now
-      </span>
-    </div>
-  );
 }
 
 interface DetailsProps {

@@ -12,6 +12,8 @@ import {
   layerShortLabel,
   nodeFooterText,
 } from "./lineage-labels.tsx";
+import { cardBuilds } from "./build-words.ts";
+import { readsBuilds } from "./builds.ts";
 import type { Explorer } from "./use-explorer.ts";
 
 interface CardProps {
@@ -19,12 +21,29 @@ interface CardProps {
   readonly explorer: Explorer;
 }
 
-interface HealthBadge {
+/** What a card's footer says in place of its usual line. With no pill it is plain text. */
+interface Badge {
   readonly text: string;
-  readonly pill: string;
+  readonly pill?: string;
+  readonly share?: number;
 }
 
-function healthBadgeOf({ node, explorer }: CardProps): HealthBadge | undefined {
+function badgeOf({ node, explorer }: CardProps): Badge | undefined {
+  const { show, index, clock, staleness } = explorer;
+  if (readsBuilds(show)) {
+    const said = cardBuilds(node, show, index, clock);
+    // A table built a minute ago from old data is no fresher for it.
+    const behind = show === "refresh" && said?.pill === undefined && staleness.nodeIds.has(node.id);
+    return behind
+      ? { text: `${said?.text ?? "Builds unknown"} · old input`, ...HEALTH_PILL }
+      : said;
+  }
+  return healthBadgeOf({ node, explorer });
+}
+
+const HEALTH_PILL = { pill: HEALTH.stale.pill };
+
+function healthBadgeOf({ node, explorer }: CardProps): Badge | undefined {
   if (!explorer.showFreshness) {
     return undefined;
   }
@@ -66,7 +85,7 @@ function splitForTruncation(title: string): {
   return { head: title.slice(0, -TAIL), tail: title.slice(-TAIL) };
 }
 
-function cardLabel(node: LineageNode, isFocus: boolean, badge: HealthBadge | undefined): string {
+function cardLabel(node: LineageNode, isFocus: boolean, badge: Badge | undefined): string {
   const parts = [node.title, layerShortLabel(node).toLowerCase()];
   if (badge !== undefined) {
     parts.push(badge.text);
@@ -103,16 +122,19 @@ function CardFooter({
   node,
   explorer,
   badge,
-}: CardProps & { readonly badge: HealthBadge | undefined }): ReactNode {
+}: CardProps & { readonly badge: Badge | undefined }): ReactNode {
   return (
     <div className="mt-1 flex w-full min-w-0 items-center justify-between gap-1.5 text-badge text-fg-3">
       {badge === undefined ? (
         <span className="truncate tabular-nums">{nodeFooterText(node, explorer.clock)}</span>
       ) : (
         <span
+          title={badge.text}
           className={cn(
-            "rounded-full px-1.5 py-0.5 text-badge font-semibold tabular-nums",
-            badge.pill,
+            "truncate tabular-nums",
+            badge.pill === undefined
+              ? ""
+              : cn("rounded-full px-1.5 py-0.5 text-badge font-semibold", badge.pill),
           )}
         >
           {badge.text}
@@ -135,7 +157,7 @@ export function LineageCard({
 }: CardProps & {
   readonly registerCard: (id: string, el: HTMLElement | null) => void;
 }): ReactNode {
-  const badge = healthBadgeOf({ node, explorer });
+  const badge = badgeOf({ node, explorer });
   const isFocus = node.id === explorer.focusId;
   return (
     <button
@@ -176,6 +198,14 @@ export function LineageCard({
       </div>
 
       <CardFooter node={node} explorer={explorer} badge={badge} />
+      {badge?.share === undefined ? null : (
+        <span aria-hidden="true" className="mt-1.5 h-1 w-full rounded-full bg-sunken">
+          <span
+            className="block h-full rounded-full bg-info"
+            style={{ width: `${String(Math.max(2, badge.share * 100))}%` }}
+          />
+        </span>
+      )}
     </button>
   );
 }

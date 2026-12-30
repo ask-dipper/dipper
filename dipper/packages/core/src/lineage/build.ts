@@ -24,6 +24,7 @@ import {
   type DagsterSnapshot,
 } from "./dagster.ts";
 import { LINEAGE_LAYER_ORDER, rawTableKey } from "./graph.ts";
+import { markRefresh } from "./refresh.ts";
 import type {
   LineageEdge,
   LineageEdgeOrigin,
@@ -426,6 +427,8 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
   for (const node of consumers.nodes) {
     nodes.set(node.id, node);
   }
+
+  markRefresh(nodes, dagster.loadsByName);
 
   addDagsterEdges(edges, nodes, dagster);
   addDbtEdges(edges, nodes, feeds, rawTables);

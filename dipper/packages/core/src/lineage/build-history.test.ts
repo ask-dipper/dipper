@@ -311,7 +311,7 @@ describe("buildHistory", () => {
     const [last, , first] = buildHistory(BUILD_DAY, { ...DAY, model: "fct_attribution" }).attempts;
 
     expect(models.map(({ name, builds }) => [name, builds])).toEqual([
-      ["fct_sales", 4],
+      ["fct_sales", 7],
       ["fct_attribution", 2],
       ["fct_touchpoints", 1],
       ["stg_orders", 1],
@@ -321,8 +321,11 @@ describe("buildHistory", () => {
     expect(models.reduce((total, { builds }) => total + builds, 0)).toBe(
       runs.reduce((total, { counts }) => total + (counts?.built ?? 0), 0),
     );
-    expect(gap).toStartWith("1 of 5 project runs left no report");
+    expect(gap).toStartWith("1 of 8 project runs left no report");
     expect(loads.map(({ run }) => run)).toEqual([
+      "orders-build-8",
+      "orders-build-7",
+      "orders-build-6",
       "orders-5",
       "orders-4",
       "orders-3",

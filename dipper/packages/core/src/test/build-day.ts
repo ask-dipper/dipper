@@ -186,8 +186,41 @@ const stopped: BuildRun = buildRun("build-5", {
   tags: { "dipper/started-by": "omar@acme.com" },
 });
 
+/** An orders load later in the day, which only sales reads anew. */
+const salesOnly = (id: string, minute: (offset: number) => string, before: string): BuildRun =>
+  buildRun(id, {
+    askedAt: minute(0),
+    startedAt: minute(1),
+    endedAt: minute(4),
+    report: reportWith({
+      read_at: minute(1),
+      loads_since: before,
+      loads: [{ ...load(`orders-${id}`, "00:00"), ended_at: minute(0) }],
+      models: [
+        model(SALES, { since: before, started_at: minute(1), ended_at: minute(3), seconds: 140 }),
+      ],
+      unchanged: [ATTRIBUTION, TOUCHPOINTS, EXPORT],
+      last_built: {
+        [ATTRIBUTION]: at("09:30"),
+        [TOUCHPOINTS]: at("09:24"),
+        [EXPORT]: "2026-11-17T06:00:00.000Z",
+      },
+    }),
+  });
+
+const within = (hour: string) => (offset: number) => at(`${hour}:${String(10 + offset)}`);
+
 /** The day's runs, newest first, as Dagster lists them. */
 export const BUILD_DAY: BuildRuns = {
-  runs: [stopped, untimed, retried, failed, early],
+  runs: [
+    salesOnly("build-8", within("14"), at("13:11")),
+    salesOnly("build-7", within("13"), at("11:11")),
+    salesOnly("build-6", within("11"), at("09:47")),
+    stopped,
+    untimed,
+    retried,
+    failed,
+    early,
+  ],
   truncated: false,
 };

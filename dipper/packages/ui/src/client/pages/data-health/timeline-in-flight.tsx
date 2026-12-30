@@ -5,7 +5,8 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { formatCount } from "../../data/format.ts";
 import { runPartition, STATUS } from "./run-details.tsx";
-import { durationInWords, type PastRun } from "./timeline-model.ts";
+import { durationInWords } from "../../data/time-axis.ts";
+import type { PastRun } from "./timeline-model.ts";
 
 interface HistoryGroup {
   readonly id: string;

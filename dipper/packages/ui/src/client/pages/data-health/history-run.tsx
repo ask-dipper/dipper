@@ -17,7 +17,7 @@ import { spansWords } from "./history-days.ts";
 import type { Clock } from "../../data/clock.ts";
 import { When } from "../../components/as-of-time.tsx";
 import { STATUS } from "./run-details.tsx";
-import { durationInWords } from "./timeline-model.ts";
+import { durationInWords } from "../../data/time-axis.ts";
 
 /** How far a history load has come: loaded days, then failed ones, of the days asked. */
 function ProgressBar({ run }: { readonly run: HistoryLoad }): ReactNode {

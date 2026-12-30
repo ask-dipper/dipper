@@ -11,6 +11,8 @@ import {
   layerShortLabel,
   openActionLabel,
 } from "./lineage-labels.tsx";
+import { BuildDetails } from "./build-details.tsx";
+import { readsBuilds } from "./builds.ts";
 import type { Explorer } from "./use-explorer.ts";
 
 interface InspectorProps {
@@ -133,6 +135,7 @@ export function LineageInspector({ node, explorer }: InspectorProps): ReactNode 
     >
       <InspectorDetails node={node} explorer={explorer} />
       <InspectorActions node={node} explorer={explorer} />
+      {readsBuilds(explorer.show) ? <BuildDetails node={node} explorer={explorer} /> : null}
     </div>
   );
 }

@@ -64,9 +64,15 @@ naming them.
   map how Raw tables, Staging, Intermediate, Models, Cubes, Apps, Alerts and
   Home connect. Toggle **Connected only** vs. **Whole stack**, search with
   **Filter connected items…** (**Filter the whole stack…** in the wider view),
-  or turn on **Freshness** to highlight stale or
+  or pick **Freshness** to highlight stale or
   failed sources and everything downstream of them. Click any node to open its
   bottom inspector, then choose **Focus here** to recenter the map on it.
+- **See when tables refresh and how long they take:** On **lineage**, pick
+  **Refresh** for each load’s schedule and when each model was last built, or
+  **Execution time** for how long its builds took. Click a model to see its
+  loads and builds on one time line, and click a build for why it ran and which
+  loads it was the first to include. Model time adds up builds that ran side by
+  side, so it can be longer than the time on the clock.
 - **Ask which tables were rebuilt:** Ask in chat which models ran today, how
   long one takes, or why one was rebuilt. Dipper answers from what each build
   recorded, back to seven days, and says so when a build recorded nothing.
