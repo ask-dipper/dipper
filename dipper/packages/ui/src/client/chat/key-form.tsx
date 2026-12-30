@@ -7,6 +7,7 @@
 import type { ConnectionKeyForm, KeyForm, KeyStatus } from "@dipper/core/browser";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
+import { KeyStepsLink } from "../components/key-steps-link.tsx";
 import { KeyEntry, KeyFields, type SetKey } from "../components/key-entry.tsx";
 import { dayOf } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
@@ -106,14 +107,17 @@ export function KeyFormCard({ form, setKey, onSay }: KeyFormCardProps): ReactNod
   return (
     <KeyCard name={name} initial={form.key}>
       {(saved) => (
-        <KeyEntry
-          form={form}
-          setKey={setKey}
-          saved={(key) => {
-            saved(key);
-            say(`I saved the key for ${name}.`);
-          }}
-        />
+        <div>
+          <KeyStepsLink form={form} />
+          <KeyEntry
+            form={form}
+            setKey={setKey}
+            saved={(key) => {
+              saved(key);
+              say(`I saved the key for ${name}.`);
+            }}
+          />
+        </div>
       )}
     </KeyCard>
   );

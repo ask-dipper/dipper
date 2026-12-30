@@ -166,6 +166,7 @@ export const sourceKeyForm = defineCommand({
       sources: sharing,
       hosts: hostsOf(form),
       fields: form.fields,
+      ...(form.setup === undefined ? {} : { setup: form.setup }),
       key,
     };
     return { result };

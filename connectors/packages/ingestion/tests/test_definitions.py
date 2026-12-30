@@ -93,6 +93,7 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
         "google_sheets_tabs",
         "bigquery_key_check",
         "snowflake_key_check",
+        "shopify_connection_check",
     ):
         assert lanes.pop(name) == CHECK_LANE
     assert lanes.keys() >= {

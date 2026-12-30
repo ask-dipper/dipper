@@ -69,6 +69,7 @@ describe("source keys for an admin who only views", () => {
     const open = (context: Context) =>
       sources.filter((each) => mayRun(context.person, each)).map(({ name }) => name);
     expect(open(admin).toSorted()).toEqual([
+      "source.key.check",
       "source.key.form",
       "source.key.list",
       "source.key.remove",

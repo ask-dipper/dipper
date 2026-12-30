@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from typing import Literal, cast
 
 from analytics_ingestion.kit.runtime import read_settings
+from analytics_ingestion.kit.setup_guide import SetupGuide
 
 DIGITS_PATTERN = r"[0-9]+"
 GOOGLE_TOKEN_HOST = "oauth2.googleapis.com"
@@ -77,6 +78,8 @@ class SettingsFile:
     name: str
     hosts: tuple[str, ...]
     fields: tuple[Field, ...]
+    # The steps to the key, for a tool whose key takes some work to get.
+    setup: SetupGuide | None = None
 
     def parse(self, settings: Mapping[str, object]) -> dict[str, Value]:
         """The declared values; errors name the file and field, never a value."""
@@ -100,6 +103,7 @@ class SettingsFile:
         return {
             "hosts": list(self.hosts),
             "fields": [field.record() for field in self.fields],
+            **({} if self.setup is None else {"setup": self.setup.record()}),
         }
 
 

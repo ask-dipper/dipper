@@ -19,6 +19,7 @@ from analytics_ingestion.kit.settings_file import (
     text_value,
 )
 from analytics_ingestion.shopify.errors import ConfigurationError
+from analytics_ingestion.shopify.setup import GUIDE
 
 SETTINGS = SettingsFile(
     "shopify",
@@ -57,6 +58,7 @@ SETTINGS = SettingsFile(
             rule="an Admin API access token",
         ),
     ),
+    GUIDE,
 )
 
 
@@ -89,14 +91,22 @@ def _access(values: Mapping[str, Value]) -> str | AppCredentials:
     )
 
 
+def saved_credentials(env: Mapping[str, str]) -> ShopifyCredentials:
+    """The credential in ``shopify.json``, whatever it is to load."""
+    try:
+        values = SETTINGS.read(env)
+        access = _access(values)
+    except ValueError as error:
+        raise ConfigurationError(str(error)) from None
+    return ShopifyCredentials(text_value(values, "shop_domain"), access)
+
+
 def credentials_from_env(env: Mapping[str, str], source: str) -> ShopifyCredentials:
     """The store's credential, once the environment and destination of
     ``source``, the kit target such as ``shopify_orders``, are checked. Fail
     on missing or inconsistent configuration; never fall back to production."""
     try:
         _ = target(env, source)
-        values = SETTINGS.read(env)
-        access = _access(values)
     except ValueError as error:
         raise ConfigurationError(str(error)) from None
-    return ShopifyCredentials(text_value(values, "shop_domain"), access)
+    return saved_credentials(env)

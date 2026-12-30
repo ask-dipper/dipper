@@ -267,6 +267,12 @@ a tool can find the `tab_id` `client.yaml` needs from the title a person
 knows. It reads with the connection's key, reads no cells and loads nothing,
 and it is there before `client.yaml` lists the connection.
 
+The startable job `shopify_connection_check` tests the key in `shopify.json`
+for the data named in `choices`, such as `orders,products`. It reports
+`checks`, each passed or failed with what to do about it, and loads nothing.
+It needs no source in `client.yaml`. `contract.json` publishes the steps to that
+key under the form's `setup`, and `setup.check` names this job.
+
 The startable jobs `bigquery_key_check` and `snowflake_key_check` count how
 often a candidate `primary_key` repeats in a range of days of one table, before
 a first load merges on it ([guide](sql-keys.md#run-the-key-check)). They load

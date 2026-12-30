@@ -10,10 +10,13 @@ from analytics_client_config.sources import shopify as shopify_config
 
 from analytics_ingestion.kit.history_trim import HistoryTrim
 from analytics_ingestion.kit.reads import Reads, prunes
+from analytics_ingestion.kit.setup_guide import CHECK_FIELDS
+from analytics_ingestion.kit.source_job import SourceJob
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.registry import Declared, SourceDeclaration
 from analytics_ingestion.shopify.reports import ReportKind
 from analytics_ingestion.shopify.settings import SETTINGS
+from analytics_ingestion.shopify.setup import CHECK_JOB, check
 
 
 def _shopify(tables: object, only: Sequence[str] | None = None) -> Declared:
@@ -178,6 +181,27 @@ def _report(
     )
 
 
+CONNECTION_CHECK = SourceJob(
+    name=CHECK_JOB,
+    step="check_shopify_connection",
+    description=(
+        "Test the key in shopify.json: sign in to the store, see that the app has"
+        " the permissions the chosen data needs, and read one order or customer to"
+        " see that Shopify shares personal data with it. Loads and changes"
+        " nothing, and never reports what it read."
+    ),
+    settings={
+        "choices": (
+            "What the key should be able to load, separated by commas: orders,"
+            " products, customers, inventory, discounts, reports."
+        ),
+    },
+    run=check,
+    reports=("checks",),
+    items={"checks": CHECK_FIELDS},
+    max_seconds=120,
+)
+
 SOURCES: tuple[SourceDeclaration, ...] = (
     SourceDeclaration(
         name="shopify_orders",
@@ -192,6 +216,7 @@ SOURCES: tuple[SourceDeclaration, ...] = (
         incremental=True,
         reads=(Reads(prunes, "weekly"),),
         rows="Shopify order updates",
+        jobs=(CONNECTION_CHECK,),
     ),
     SourceDeclaration(
         name="shopify_customers",

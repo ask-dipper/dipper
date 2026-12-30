@@ -21,14 +21,24 @@ export interface Lookup {
   readonly options?: TableOption[];
 }
 
-/** Starts the lookup and reads it until it ends, the wait runs out, or the caller stops waiting. */
+/** Starts the lookup and waits for it. */
 async function readLookup(context: Context, lookup: TableLookup, asked: Asked): Promise<Looked> {
   const port = required(context.lookups, said("noLookups"));
   const started = await port.start(lookup.job, asked.settings, actor(context), context.signal);
+  return waitForLookup(context, started, lookup.entry);
+}
+
+/** Reads a started run until it ends, the wait runs out, or the caller stops waiting. */
+export async function waitForLookup(
+  context: Context,
+  started: LoadRun,
+  entry: string,
+): Promise<Looked> {
+  const port = required(context.lookups, said("noLookups"));
   const until = Date.now() + WAIT.ms;
   let latest: Looked = { run: started };
   for (;;) {
-    latest = (await port.read(started.id, lookup.entry, context.signal)) ?? latest;
+    latest = (await port.read(started.id, entry, context.signal)) ?? latest;
     const left = until - Date.now();
     if (runEnded(latest.run) || left <= 0 || context.signal?.aborted === true) {
       return latest;

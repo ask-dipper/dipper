@@ -27,6 +27,7 @@ export const NON_LOAD_JOBS = {
   google_sheets_tabs: "List a spreadsheet's tabs",
   bigquery_key_check: "Check a BigQuery table's key",
   snowflake_key_check: "Check a Snowflake table's key",
+  shopify_connection_check: "Test the Shopify key",
   source_drop: "Delete a source's data",
   source_table_drop: "Delete a removed table",
   source_table_empty: "Confirm an emptied table",

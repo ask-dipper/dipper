@@ -2,7 +2,9 @@
 // can draw a key form (concept/connectors.md#the-key).
 import Type, { type Static } from "typebox";
 import { Load } from "../loads/runner.ts";
+import { LoadRun } from "../loads/run.ts";
 import { KeyField } from "../toolkit/key-field.ts";
+import { readField, SetupGuide } from "../toolkit/setup-guide.ts";
 
 /** Whether a source's key is set, without its value. */
 export const KeyStatus = Type.Object({
@@ -102,6 +104,9 @@ export const SourceKeyList = Type.Object({
       connections: Type.Boolean({
         description: "Whether its key is entered for a named connection.",
       }),
+      guided: Type.Optional(
+        Type.Literal(true, { description: "Whether its form has the steps to get its key." }),
+      ),
     }),
     { description: "Library sources whose key has a form and isn't among connections." },
   ),
@@ -114,8 +119,28 @@ export const KeyForm = Type.Object({
   sources: Type.Array(Type.String(), { description: "Every source that reads the file." }),
   hosts: Type.Array(Type.String(), { description: "Where the loader sends the key." }),
   fields: Type.Array(KeyField),
+  setup: Type.Optional(SetupGuide),
   key: KeyStatus,
 });
+
+/** What the test of a key found. */
+export const KeyChecks = Type.Array(
+  Type.Object({
+    label: Type.String({ description: "What was checked, as it turned out." }),
+    state: Type.Enum(["passed", "failed"]),
+    fix: Type.String({ description: "What to do about a failure. Empty when it passed." }),
+    step: Type.String({ description: "The setup step that fixes it. Empty: the key itself." }),
+  }),
+  { minItems: 1 },
+);
+
+/** What source.key.check returns. */
+export const KeyChecked = Type.Object({
+  source: Type.String(),
+  run: LoadRun,
+  checks: Type.Optional(KeyChecks),
+});
+export type KeyChecked = Static<typeof KeyChecked>;
 
 export const AddedSource = Type.Object({
   source: Type.String(),
@@ -188,7 +213,7 @@ export function publicHostField(
  * its place. A form an old chat card kept may name unsafe fields, which stay as they were.
  */
 export function displayedHosts(
-  form: Pick<KeyForm, "hosts" | "fields">,
+  form: Pick<KeyForm, "hosts" | "fields" | "setup">,
   values: Readonly<Record<string, string>>,
 ): string[] {
   return form.hosts.map((host) => {
@@ -198,7 +223,7 @@ export function displayedHosts(
     if (field === undefined) {
       return host;
     }
-    const typed = values[field.name]?.trim();
-    return typed === undefined || typed === "" ? host : typed + (match?.[2] ?? "");
+    const typed = readField(form.setup, field.name, values[field.name] ?? "");
+    return typed === "" ? host : typed + (match?.[2] ?? "");
   });
 }

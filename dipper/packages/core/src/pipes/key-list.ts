@@ -134,6 +134,7 @@ function othersOf(found: Found, rows: readonly SourceKey[]): SourceKeyList["othe
     source: preset.source,
     label: labelOf(found, preset),
     connections: preset.connections,
+    ...(preset.form?.setup === undefined ? {} : { guided: true as const }),
   }));
 }
 

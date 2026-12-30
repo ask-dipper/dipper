@@ -218,6 +218,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "source.data.remove",
   "source.declare",
   "source.declared",
+  "source.key.check",
   "source.key.form",
   "source.key.list",
   "source.key.remove",

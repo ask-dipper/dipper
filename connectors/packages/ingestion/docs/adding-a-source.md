@@ -110,7 +110,10 @@ Every source also needs:
   never add a field for one table's case. A lookup the source offers beside
   its loads, such as the tabs of a spreadsheet, is a
   `kit.source_job.SourceJob` in `jobs`, which `defs/source_jobs.py` runs and
-  `contract.json` lists under `source_jobs`. Leave opening the pipeline
+  `contract.json` lists under `source_jobs`. When a person has to build
+  something in the tool to get its key, such as an app, declare the steps as a
+  `kit.setup_guide.SetupGuide` on the `SettingsFile` and a `SourceJob` that
+  tests the saved key, as `shopify/setup.py` does. Leave opening the pipeline
   and writing the rows to `kit.windowed.load`, which calls
   `kit.writes.open_writes` (see [Write policy](#write-policy)).
 - A declaration module under `packages/client-config/src/analytics_client_config/sources/`

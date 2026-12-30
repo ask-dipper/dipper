@@ -50,6 +50,14 @@ A new store connects through an app you make in Shopify’s Dev Dashboard. If
 Dipper’s Shopify key form doesn’t ask for a client ID, ask your host to upgrade
 Dipper Connectors first.
 
+In **Settings → AI and API keys**, choose **Add key**, then **Loading data**, then
+Shopify. Dipper asks what you want to load, then takes you through the app one step
+at a time, with the exact permissions to copy. At the end, **Test connection** signs
+in to your store and says what to fix if something is missing. A developer can then
+load the data from the same page.
+
+These are the steps it takes you through:
+
 1. In the [Dev Dashboard](https://shopify.dev/docs/apps/build/dev-dashboard/create-apps-using-dev-dashboard),
    open the organization that owns your store and create an app there.
 2. Choose the [read permissions](https://github.com/ask-dipper/dipper/blob/main/connectors/packages/ingestion/docs/credentials/shopify.md#scopes)
@@ -63,9 +71,10 @@ Dipper Connectors first.
    choose **Request access**. Shopify grants it right away.
 5. Install the app on your store. If you had already installed it, approve the
    new permissions in your Shopify admin.
-6. Ask Dipper to open the Shopify key form. Enter the store’s
+6. Enter the store’s
    `myshopify.com` address and the client ID and client secret from the app’s
-   settings. Leave the Admin API access token empty.
+   settings, then test the connection. If you use the plain key form instead,
+   leave the Admin API access token empty.
 
 Dipper Connectors renews the app’s access by itself. If your store already has
 a custom app made in the Shopify admin before 2026, enter only that app’s
