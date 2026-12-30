@@ -1,0 +1,17 @@
+# Cloudflare applies these to every file it serves from dist/. The "Get in touch" form posts only
+# to the site's own /api/interest. The page runs its own script and,
+# for Cloudflare Web Analytics, Cloudflare's beacon, which reports to the site's own /cdn-cgi/rum
+# and to cloudflareinsights.com. React writes a few style attributes, which
+# style-src-attr allows; style sheets and fonts still come only from the site. Pages keep
+# Cloudflare's default caching, which checks for a newer version on each visit.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=86400
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+
+# Built files carry a hash in their names, so a browser can keep them for good.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

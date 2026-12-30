@@ -1,0 +1,15 @@
+# Supply-chain rules, the same as dipper/'s.
+# Refuse versions published less than 7 days ago.
+minimumReleaseAge: 10080
+# Refuse a release that dropped the provenance its earlier versions had.
+trustPolicy: no-downgrade
+# Install scripts stay off. A package that needs one is reviewed and listed here.
+allowBuilds:
+  # The platform's own @esbuild and @cloudflare/workerd packages already carry the binaries;
+  # these scripts only check them.
+  esbuild: false
+  workerd: false
+  sharp: false
+
+saveExact: true
+engineStrict: true

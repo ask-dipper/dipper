@@ -1,0 +1,22 @@
+/* The sky behind the page. Its colors come from the sky tokens in tokens.css. */
+.home-sky {
+  --home-glow-height: 100px;
+  background:
+    radial-gradient(
+      ellipse at 87% var(--home-glow-height),
+      var(--theme-home-horizon),
+      transparent 62%
+    ),
+    linear-gradient(155deg, var(--theme-home-sky), var(--theme-home-sky-base));
+}
+.home-sky[data-sky="noon"] {
+  --home-glow-height: 60px;
+}
+.home-sky[data-sky="dusk"] {
+  --home-glow-height: 108px;
+}
+@media (prefers-color-scheme: dark) {
+  .home-sky[data-sky] {
+    --home-glow-height: 70px;
+  }
+}

@@ -1,0 +1,6 @@
+dist/
+build/
+.wrangler/
+pnpm-lock.yaml
+public/
+worker/worker-configuration.d.ts
