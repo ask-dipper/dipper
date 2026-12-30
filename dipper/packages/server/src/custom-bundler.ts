@@ -14,9 +14,10 @@ import {
   type CustomBundleOutput,
   type CustomBundler,
 } from "@dipper/core";
-import type { build, Plugin } from "vite";
+import type { build, InlineConfig, Plugin } from "vite";
 import { buildError, ENTRY, WORK_FOLDER } from "./custom-build-errors.ts";
 import { writeCode } from "./custom-files.ts";
+import type { loopGuards as LoopGuards } from "./custom-loops.ts";
 import { LOOP_GUARD, PLOTLY, resolvesFrom, sdkFile } from "./custom-packages.ts";
 import { baseStyles, utilityStyles } from "./custom-styles.ts";
 
@@ -255,19 +256,39 @@ function checkCss(css: string): void {
   }
 }
 
+/** What JavaScript allows between two words: spaces, line breaks and comments. */
+const SPACE = String.raw`\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/.*[\n\r\u2028\u2029]`;
+const GAP = `(?:${SPACE})*`;
+/** Every import.meta except import.meta.env, however it is spelled. */
+const IMPORT_META = new RegExp(
+  String.raw`\bimport${GAP}\.${GAP}meta\b(?!${GAP}\??\.${GAP}env\b)`,
+  "u",
+);
+/** An import() of a template with a gap in it, such as import(`./${name}.js`). */
+const IMPORT_PATTERN = new RegExp(
+  `\\bimport${GAP}\\((?:${SPACE}|\\()*\`(?:[^\`\\\\]|\\\\[^])*?\\$\\{`,
+  "u",
+);
+
 /**
- * Vite turns new URL("<path>", import.meta.url) into the file's contents, and resolves a relative
- * path itself without asking any resolver. The bundle is an IIFE, where import.meta has no
- * meaning, so an app module may not use it. This runs after TypeScript is compiled away, on the
- * same code Vite's asset step reads.
+ * Vite turns new URL("<path>", import.meta.url) into the file's contents and import.meta.glob, or an
+ * import() of a template, into a list of the files that match. It finds them all itself without
+ * asking any resolver. The bundle is an IIFE, where neither works, so an app module may not use
+ * them. This runs after TypeScript is compiled away, on the same code Vite's own steps read.
  */
-function importMetaGuard(realRoot: string): Plugin {
+function fileLookupGuard(realRoot: string): Plugin {
   return {
-    name: "dipper-no-import-meta-url",
+    name: "dipper-no-file-lookup",
     transform(code, id) {
       const [file = ""] = id.split("?");
-      if (isInside(realRoot, file) && /\bimport\s*\.\s*meta\s*\.\s*url\b/u.test(code)) {
-        refuseOutside("custom apps can't use import.meta.url.");
+      if (!isInside(realRoot, file)) {
+        return null;
+      }
+      if (IMPORT_META.test(code)) {
+        refuseOutside("custom code can't use import.meta.url, import.meta.glob or the like.");
+      }
+      if (IMPORT_PATTERN.test(code)) {
+        refuseOutside("import() needs the file's whole name, without ${} in it.");
       }
       return null;
     },
@@ -287,6 +308,18 @@ async function ownFile(realRoot: string, importer?: string): Promise<string | un
 function requireOwn(realRoot: string, importer: string, source: string): void {
   if (!isInside(realRoot, resolve(importer, "..", source))) {
     refuseOutside(`"${source}".`);
+  }
+}
+
+const WORKER = /[?&](?:worker|sharedworker)(?:[&=#]|$)/u;
+
+/** The frame runs no workers, and Vite builds one as a bundle of its own. */
+function refuseWorker(source: string): void {
+  if (WORKER.test(source)) {
+    throw new CommandError(
+      "invalid_input",
+      `Can't import "${source}": web workers don't run in custom code. Import the file without it.`,
+    );
   }
 }
 
@@ -328,6 +361,7 @@ function allowlistPlugin(realRoot: string, kind: CodeKind, testing: boolean): Pl
       if (realImporter === undefined) {
         return null;
       }
+      refuseWorker(source);
       if (source.startsWith(".") || source.startsWith("/")) {
         requireOwn(realRoot, realImporter, source);
         return null;
@@ -361,6 +395,12 @@ function allowlistPlugin(realRoot: string, kind: CodeKind, testing: boolean): Pl
   };
 }
 
+/** What keeps the code to its own files and the supplied packages. Every bundle needs all of it. */
+const fileGuards = (realRoot: string, kind: CodeKind, testing: boolean): Plugin[] => [
+  allowlistPlugin(realRoot, kind, testing),
+  fileLookupGuard(realRoot),
+];
+
 function extractAssets(result: Awaited<ReturnType<typeof build>>): { code: string; css: string } {
   const outputs = Array.isArray(result) ? result : [result];
   const first = outputs[0];
@@ -386,6 +426,47 @@ function authorPath(realRoot: string, id: string): string | undefined {
     : undefined;
 }
 
+/** How Vite builds the code in this folder. Exported so a test can try the worker's guards alone. */
+export function buildOptions(
+  realRoot: string,
+  input: CustomBundleInput,
+  loopGuards: typeof LoopGuards,
+): InlineConfig {
+  const { kind } = input;
+  const guards = () => fileGuards(realRoot, kind, input.test !== undefined);
+  return {
+    root: realRoot,
+    configFile: false,
+    mode: "production",
+    logLevel: "silent",
+    plugins: [
+      // First, so it reads the author's own text, with its lines.
+      ...(kind === "component" ? [loopGuards((id) => authorPath(realRoot, id))] : []),
+      ...guards(),
+    ],
+    // Vite builds a worker as a bundle of its own, which the plugins above never see.
+    worker: { plugins: guards },
+    // Named here, so Vite doesn't look for a PostCSS config, which is code it runs on this server.
+    // A CSS module could read any file here through "composes", so there are none.
+    css: { postcss: {}, modules: false },
+    resolve: { dedupe: ["react", "react-dom"] },
+    oxc: { jsx: { runtime: "automatic", development: false } },
+    define: { "process.env.NODE_ENV": JSON.stringify("production"), global: "globalThis" },
+    build: {
+      write: false,
+      minify: true,
+      cssCodeSplit: false,
+      lib: {
+        entry: join(realRoot, ENTRY),
+        formats: ["iife"],
+        name: "__DipperCustomApp",
+        fileName: "app",
+        cssFileName: "app",
+      },
+    },
+  };
+}
+
 async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOutput> {
   // Vite is slow to load, and a server that starts may never compile an app.
   const [vite, { loopGuards }] = await Promise.all([import("vite"), import("./custom-loops.ts")]);
@@ -394,40 +475,10 @@ async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOut
     await writeCode(workDir, input.files);
     const realRoot = await realpath(workDir);
     const entryFile = join(realRoot, ENTRY);
-    const { kind } = input;
     await writeFile(entryFile, entrySource(input), "utf8");
-    const result = await vite.build({
-      root: realRoot,
-      configFile: false,
-      mode: "production",
-      logLevel: "silent",
-      plugins: [
-        // First, so it reads the author's own text, with its lines.
-        ...(kind === "component" ? [loopGuards((id) => authorPath(realRoot, id))] : []),
-        allowlistPlugin(realRoot, kind, input.test !== undefined),
-        importMetaGuard(realRoot),
-      ],
-      // Named here, so Vite doesn't look for a PostCSS config, which is code it runs on this server.
-      // A CSS module could read any file here through "composes", so there are none.
-      css: { postcss: {}, modules: false },
-      resolve: { dedupe: ["react", "react-dom"] },
-      oxc: { jsx: { runtime: "automatic", development: false } },
-      define: { "process.env.NODE_ENV": JSON.stringify("production"), global: "globalThis" },
-      build: {
-        write: false,
-        minify: true,
-        cssCodeSplit: false,
-        lib: {
-          entry: entryFile,
-          formats: ["iife"],
-          name: "__DipperCustomApp",
-          fileName: "app",
-          cssFileName: "app",
-        },
-      },
-    });
+    const result = await vite.build(buildOptions(realRoot, input, loopGuards));
     const { code, css } = extractAssets(result);
-    const parts = [await baseStyles(kind), await utilityStyles(kind, input.files), css];
+    const parts = [await baseStyles(input.kind), await utilityStyles(input.kind, input.files), css];
     const styles = parts.filter((each) => each !== "").join("\n");
     // Of what the frame gets, so it changes with Dipper's own runtime, styles, and packages too.
     const hash = createHash("sha256").update(code).update("\0").update(styles).digest("hex");
