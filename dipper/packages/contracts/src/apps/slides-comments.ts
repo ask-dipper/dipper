@@ -15,7 +15,7 @@ export const CommentRegion = Type.Object(
 );
 export type CommentRegion = Static<typeof CommentRegion>;
 
-export const ElementCommentAnchor = Type.Object(
+const ElementCommentAnchor = Type.Object(
   {
     kind: Type.Literal("element"),
     slideId: SlideId,
@@ -23,9 +23,9 @@ export const ElementCommentAnchor = Type.Object(
   },
   strict,
 );
-export type ElementCommentAnchor = Static<typeof ElementCommentAnchor>;
+type ElementCommentAnchor = Static<typeof ElementCommentAnchor>;
 
-export const RegionCommentAnchor = Type.Object(
+const RegionCommentAnchor = Type.Object(
   {
     kind: Type.Literal("region"),
     slideId: SlideId,
@@ -34,12 +34,12 @@ export const RegionCommentAnchor = Type.Object(
   },
   strict,
 );
-export type RegionCommentAnchor = Static<typeof RegionCommentAnchor>;
+type RegionCommentAnchor = Static<typeof RegionCommentAnchor>;
 
 export const CommentAnchor = Type.Union([ElementCommentAnchor, RegionCommentAnchor]);
 export type CommentAnchor = Static<typeof CommentAnchor>;
 
-export const CommentMessage = Type.Object(
+const CommentMessage = Type.Object(
   {
     id: Type.String({ minLength: 1, maxLength: 64 }),
     author: Type.String({ minLength: 1, maxLength: 160 }),
@@ -50,7 +50,7 @@ export const CommentMessage = Type.Object(
   },
   strict,
 );
-export type CommentMessage = Static<typeof CommentMessage>;
+type CommentMessage = Static<typeof CommentMessage>;
 
 export const SlideCommentThread = Type.Object(
   {

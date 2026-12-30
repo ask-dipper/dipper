@@ -23,7 +23,7 @@ import {
 } from "./slides-pptx-import-xml.ts";
 import { readZipText, unzipArchive } from "./slides-unzip.ts";
 
-export interface ImportedPptxSummary {
+interface ImportedPptxSummary {
   readonly slideCount: number;
   readonly layoutCount: number;
   readonly chartCount: number;

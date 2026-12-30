@@ -122,19 +122,23 @@ function textShapeXml(
   return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(el.at.x, el.at.y, el.at.w, el.at.h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="24000" tIns="12000" rIns="24000" bIns="12000" wrap="square"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
 }
 
-const SHAPE_GEOM: Readonly<
-  Record<ShapeElement["shape"], { readonly geom: string; readonly av: string }>
-> = {
-  rect: { geom: "rect", av: "<a:avLst/>" },
-  rounded: { geom: "roundRect", av: '<a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst>' },
-  pill: { geom: "roundRect", av: '<a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst>' },
-  line: { geom: "rect", av: "<a:avLst/>" },
-  arrow: { geom: "rightArrow", av: "<a:avLst/>" },
-  divider: { geom: "rect", av: "<a:avLst/>" },
-};
+function shapeGeom(shape: ShapeElement["shape"]): { readonly geom: string; readonly av: string } {
+  switch (shape) {
+    case "rounded":
+      return { geom: "roundRect", av: '<a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst>' };
+    case "pill":
+      return { geom: "roundRect", av: '<a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst>' };
+    case "arrow":
+      return { geom: "rightArrow", av: "<a:avLst/>" };
+    case "rect":
+    case "line":
+    case "divider":
+      return { geom: "rect", av: "<a:avLst/>" };
+  }
+}
 
 function shapeXml(shapeId: number, el: ShapeElement, pal: PptxPalette): string {
-  const { geom, av } = SHAPE_GEOM[el.shape];
+  const { geom, av } = shapeGeom(el.shape);
   const defaultFill = el.shape === "pill" || el.shape === "divider" ? pal.accent : pal.surface;
   const fillHex = hexOf(el.fill, defaultFill);
   const strokeXml =

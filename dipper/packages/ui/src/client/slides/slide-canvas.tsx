@@ -44,16 +44,21 @@ interface DragState {
   readonly origin: SlideBox;
 }
 
-const HANDLES: readonly { readonly id: Handle; readonly cls: string }[] = [
-  { id: "nw", cls: "-top-1.5 -left-1.5 cursor-nwse-resize" },
-  { id: "ne", cls: "-top-1.5 -right-1.5 cursor-nesw-resize" },
-  { id: "sw", cls: "-bottom-1.5 -left-1.5 cursor-nesw-resize" },
-  { id: "se", cls: "-bottom-1.5 -right-1.5 cursor-nwse-resize" },
-  { id: "n", cls: "-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize" },
-  { id: "s", cls: "-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize" },
-  { id: "w", cls: "top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize" },
-  { id: "e", cls: "top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize" },
-];
+const HANDLE_CLS: Readonly<Record<Handle, string>> = {
+  nw: "-top-1.5 -left-1.5 cursor-nwse-resize",
+  ne: "-top-1.5 -right-1.5 cursor-nesw-resize",
+  sw: "-bottom-1.5 -left-1.5 cursor-nesw-resize",
+  se: "-bottom-1.5 -right-1.5 cursor-nwse-resize",
+  n: "-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize",
+  s: "-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize",
+  w: "top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize",
+  e: "top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize",
+};
+const HANDLE_IDS: readonly Handle[] = ["nw", "ne", "sw", "se", "n", "s", "w", "e"];
+const HANDLES: readonly { readonly id: Handle; readonly cls: string }[] = HANDLE_IDS.map((id) => ({
+  id,
+  cls: HANDLE_CLS[id],
+}));
 
 function clampBox(box: SlideBox): SlideBox {
   const w = Math.max(24, Math.min(SLIDE_WIDTH, Math.round(box.w)));

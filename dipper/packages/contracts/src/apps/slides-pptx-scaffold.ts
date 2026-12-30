@@ -6,7 +6,7 @@ export const NS_REL = "http://schemas.openxmlformats.org/package/2006/relationsh
 export const NS_OD = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 export const NS_P = "http://schemas.openxmlformats.org/presentationml/2006/main";
 export const NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
-export const NS_CT = "http://schemas.openxmlformats.org/package/2006/content-types";
+const NS_CT = "http://schemas.openxmlformats.org/package/2006/content-types";
 export const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 export const GRP_SP_PR =
   '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
@@ -47,7 +47,7 @@ function parseRgb(hex: string): readonly [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export function blendHex(baseHex: string, mixHex: string, weight: number): string {
+function blendHex(baseHex: string, mixHex: string, weight: number): string {
   const [r1, g1, b1] = parseRgb(baseHex);
   const [r2, g2, b2] = parseRgb(mixHex);
   const c = (a: number, b: number): string =>

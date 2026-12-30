@@ -421,7 +421,7 @@ export function createSlideFromLayout(
   };
 }
 
-/** Creates a starter element for the canvas Insert menu. */
+/** Creates a starter element for inserting onto a slide canvas. */
 export function starterSlideElement(
   kind: "text" | "number" | "shape" | "image",
   elementId: string,

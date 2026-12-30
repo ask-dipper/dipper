@@ -6,8 +6,8 @@ import { Name } from "./kinds/parts.ts";
 
 export const SLIDE_WIDTH = 1600;
 export const SLIDE_HEIGHT = 900;
-export const MAX_SLIDES = 100;
-export const MAX_SLIDE_ELEMENTS = 80;
+const MAX_SLIDES = 100;
+const MAX_SLIDE_ELEMENTS = 80;
 export const MIN_READABLE_FONT_SIZE = 14;
 
 export const SlideId = Type.String({
@@ -80,7 +80,7 @@ export const SlideTheme = Type.Object(
 );
 export type SlideTheme = Static<typeof SlideTheme>;
 
-export const TextRole = Type.Enum([
+const TextRole = Type.Enum([
   "eyebrow",
   "title",
   "subtitle",
@@ -89,7 +89,7 @@ export const TextRole = Type.Enum([
   "callout",
   "footnote",
 ]);
-export type TextRole = Static<typeof TextRole>;
+type TextRole = Static<typeof TextRole>;
 
 export const TextElement = Type.Object(
   {
@@ -110,8 +110,8 @@ export const TextElement = Type.Object(
 );
 export type TextElement = Static<typeof TextElement>;
 
-export const SlideChartType = Type.Enum(["line", "bar", "stacked_bar", "area", "scatter"]);
-export type SlideChartType = Static<typeof SlideChartType>;
+const SlideChartType = Type.Enum(["line", "bar", "stacked_bar", "area", "scatter"]);
+type SlideChartType = Static<typeof SlideChartType>;
 
 export const ChartElement = Type.Object(
   {
@@ -166,8 +166,8 @@ export const TableElement = Type.Object(
 );
 export type TableElement = Static<typeof TableElement>;
 
-export const ShapeKind = Type.Enum(["rect", "rounded", "pill", "line", "arrow", "divider"]);
-export type ShapeKind = Static<typeof ShapeKind>;
+const ShapeKind = Type.Enum(["rect", "rounded", "pill", "line", "arrow", "divider"]);
+type ShapeKind = Static<typeof ShapeKind>;
 
 export const ShapeElement = Type.Object(
   {
@@ -225,14 +225,14 @@ export const Slide = Type.Object(
 );
 export type Slide = Static<typeof Slide>;
 
-export const SlideFrozenDataset = Type.Object(
+const SlideFrozenDataset = Type.Object(
   {
     columns: Type.Array(Type.String({ minLength: 1 })),
     rows: Type.Array(Type.Record(Type.String(), Type.Union([Type.String(), Type.Number()]))),
   },
   strict,
 );
-export type SlideFrozenDataset = Static<typeof SlideFrozenDataset>;
+type SlideFrozenDataset = Static<typeof SlideFrozenDataset>;
 
 export const SlideFrozen = Type.Object(
   {
@@ -262,10 +262,10 @@ export const Slides = Type.Object(
 );
 export type Slides = Static<typeof Slides>;
 
-export const SlideCheckSeverity = Type.Enum(["error", "warning"]);
-export type SlideCheckSeverity = Static<typeof SlideCheckSeverity>;
+const SlideCheckSeverity = Type.Enum(["error", "warning"]);
+type SlideCheckSeverity = Static<typeof SlideCheckSeverity>;
 
-export const SlideCheckCode = Type.Enum([
+const SlideCheckCode = Type.Enum([
   "out_of_bounds",
   "text_overflow",
   "element_overlap",
@@ -274,7 +274,7 @@ export const SlideCheckCode = Type.Enum([
   "missing_dataset",
   "missing_image",
 ]);
-export type SlideCheckCode = Static<typeof SlideCheckCode>;
+type SlideCheckCode = Static<typeof SlideCheckCode>;
 
 export const SlideCheckIssue = Type.Object(
   {

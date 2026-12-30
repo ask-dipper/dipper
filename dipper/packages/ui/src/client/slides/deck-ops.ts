@@ -10,7 +10,7 @@ import {
   type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
 
-export function nextSlideItemId(prefix: string, existing: readonly string[]): string {
+function nextSlideItemId(prefix: string, existing: readonly string[]): string {
   const taken = new Set(existing);
   let n = existing.length + 1;
   while (taken.has(`${prefix}${String(n)}`)) {

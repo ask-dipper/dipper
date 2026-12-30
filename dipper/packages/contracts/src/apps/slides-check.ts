@@ -203,7 +203,7 @@ function checkOverlaps(slide: Slide): SlideCheckIssue[] {
 }
 
 /** Runs static layout, overflow, overlap, contrast, and binding checks on one slide. */
-export function checkSlide(
+function checkSlide(
   slide: Slide,
   defaultBackground?: string,
   datasetNames?: ReadonlySet<string>,

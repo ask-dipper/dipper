@@ -16,7 +16,7 @@ export interface SlideScale {
   readonly cy: number;
 }
 
-export function xmlUnescape(text: string): string {
+function xmlUnescape(text: string): string {
   return text
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
@@ -89,23 +89,29 @@ export function parseThemeXml(themeXml: string | undefined): SlideTheme {
   if (themeXml === undefined) {
     return { showSlideNumbers: true };
   }
-  const background = schemeColor(themeXml, "lt1");
-  const surface = schemeColor(themeXml, "lt2");
-  const ink = schemeColor(themeXml, "dk1");
-  const muted = schemeColor(themeXml, "dk2");
-  const accent = schemeColor(themeXml, "accent1");
-  const titleFont = schemeFont(themeXml, "majorFont");
-  const bodyFont = schemeFont(themeXml, "minorFont");
-  return {
-    ...(background === undefined ? {} : { background }),
-    ...(surface === undefined ? {} : { surface }),
-    ...(ink === undefined ? {} : { ink }),
-    ...(muted === undefined ? {} : { muted }),
-    ...(accent === undefined ? {} : { accent }),
-    ...(titleFont === undefined ? {} : { titleFont }),
-    ...(bodyFont === undefined ? {} : { bodyFont }),
-    showSlideNumbers: true,
+  const theme: {
+    background?: string;
+    surface?: string;
+    ink?: string;
+    muted?: string;
+    accent?: string;
+    titleFont?: string;
+    bodyFont?: string;
+    showSlideNumbers: boolean;
+  } = { showSlideNumbers: true };
+  const setIf = (key: keyof Omit<typeof theme, "showSlideNumbers">, val: string | undefined) => {
+    if (val !== undefined) {
+      theme[key] = val;
+    }
   };
+  setIf("background", schemeColor(themeXml, "lt1"));
+  setIf("surface", schemeColor(themeXml, "lt2"));
+  setIf("ink", schemeColor(themeXml, "dk1"));
+  setIf("muted", schemeColor(themeXml, "dk2"));
+  setIf("accent", schemeColor(themeXml, "accent1"));
+  setIf("titleFont", schemeFont(themeXml, "majorFont"));
+  setIf("bodyFont", schemeFont(themeXml, "minorFont"));
+  return theme;
 }
 
 function numAttr(tag: string, name: string): number {

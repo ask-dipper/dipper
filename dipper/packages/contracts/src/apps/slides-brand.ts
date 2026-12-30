@@ -108,14 +108,31 @@ export const STARTER_BRAND_THEMES: readonly WorkspaceSlideTheme[] = [
   },
 ];
 
+const FALLBACK_THEME_HEX: Readonly<Record<"background" | "surface" | "ink" | "accent", string>> = {
+  background: "#ffffff",
+  surface: "#f1f5f9",
+  ink: "#0f172a",
+  accent: "#d9574f",
+};
+
+/** Returns the theme color hex or a sensible default hex for color pickers. */
+export function themeColorOrDefault(
+  theme: SlideTheme,
+  key: "background" | "surface" | "ink" | "accent",
+): string {
+  return theme[key] ?? FALLBACK_THEME_HEX[key];
+}
+
 /** Checks WCAG contrast on explicit theme colors before saving a workspace brand theme. */
 export function validateWorkspaceTheme(theme: SlideTheme): string[] {
   const problems: string[] = [];
-  if (theme.background !== undefined && theme.ink !== undefined) {
-    const ratio = contrastRatio(theme.ink, theme.background);
+  if (theme.background !== undefined || theme.ink !== undefined) {
+    const bg = themeColorOrDefault(theme, "background");
+    const ink = themeColorOrDefault(theme, "ink");
+    const ratio = contrastRatio(ink, bg);
     if (ratio < 4.5) {
       problems.push(
-        `Ink color ${theme.ink} has low contrast (${ratio.toFixed(1)}:1, need 4.5:1) against ${theme.background}.`,
+        `Ink color ${ink} has low contrast (${ratio.toFixed(1)}:1, need 4.5:1) against ${bg}.`,
       );
     }
   }
@@ -213,21 +230,6 @@ export function createSlideFromWorkspaceLayout(
     ...(resolvedTitle === undefined ? {} : { title: resolvedTitle }),
     elements,
   };
-}
-
-const FALLBACK_THEME_HEX: Readonly<Record<"background" | "surface" | "ink" | "accent", string>> = {
-  background: "#ffffff",
-  surface: "#f1f5f9",
-  ink: "#0f172a",
-  accent: "#d9574f",
-};
-
-/** Returns the theme color hex or a sensible default hex for color pickers. */
-export function themeColorOrDefault(
-  theme: SlideTheme,
-  key: "background" | "surface" | "ink" | "accent",
-): string {
-  return theme[key] ?? FALLBACK_THEME_HEX[key];
 }
 
 /** Captures an existing slide as a reusable workspace layout preset or built-in override. */

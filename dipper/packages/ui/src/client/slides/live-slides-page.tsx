@@ -17,7 +17,7 @@ import type { SlideDatasetTable } from "./slide-chart.tsx";
 import { diffSlidesToOps } from "./deck-diff.ts";
 import { SlidesPage } from "./slides-page.tsx";
 
-export type LiveSlidesApi = Pick<AppApi, "runDataset"> &
+type LiveSlidesApi = Pick<AppApi, "runDataset"> &
   Partial<
     Pick<
       Api,
