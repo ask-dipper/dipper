@@ -25,7 +25,7 @@ export const FunctionName = Type.String({
 });
 
 /** Rows Dipper reads for a function, through the same model and access as query.run. */
-const FunctionTable = Type.Object(
+export const FunctionTable = Type.Object(
   {
     query: Type.Omit(QueryInput, ["sql", "total"]),
     includeIncomplete: Type.Optional(
