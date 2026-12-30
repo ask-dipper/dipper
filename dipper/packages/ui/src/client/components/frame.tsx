@@ -65,11 +65,15 @@ function savedNotice({ current, comparison }: DatasetResult): string {
   return `Showing the first ${formatCount(shown)} rows, and the CSV has only these.${more}`;
 }
 
-/** Whether a CSV has every row. A calculated dataset's holds what the card does, and refuses more. */
+/** Whether a CSV has every row. A calculated dataset's is refused when rows are cut. */
 function hasWholeCsv({ analysis, datasets }: App, name: string): boolean {
   const dataset = datasets?.[name];
   return analysis !== true && (dataset === undefined || !isDerived(dataset));
 }
+
+/** Where a cut dataset's other rows are. */
+const restOf = (app: App, name: string): string =>
+  hasWholeCsv(app, name) ? "Download the CSV for all of them." : "Narrow it to see others.";
 
 /** What a PDF or PNG leaves out of a longer table. */
 function fileNotice({ app, saved }: Page, name: string, shown: number, load: LoadedRows): string {
@@ -79,9 +83,9 @@ function fileNotice({ app, saved }: Page, name: string, shown: number, load: Loa
     return `${all} Download the CSV for all of them.`;
   }
   const first = `Showing the first ${formatCount(shown)} rows.`;
-  return saved !== true && hasWholeCsv(app, name)
-    ? `${first} Download the CSV for all of them.`
-    : `${first} The CSV has the first ${formatCount(length)}, and there are more.`;
+  return saved === true
+    ? `${first} The CSV has the first ${formatCount(length)}, and there are more.`
+    : `${first} ${restOf(app, name)}`;
 }
 
 /** What was left out of the dataset the card draws, and where the rest is, if it is anywhere. */
@@ -100,10 +104,7 @@ function cutNoticeOn(page: Page, name: string, listsRows: boolean): string | und
   if (saved === true) {
     return savedNotice(load.value);
   }
-  const rest = hasWholeCsv(app, name)
-    ? "Download the CSV for all of them."
-    : "Narrow it to see others.";
-  return `Showing the first ${formatCount(ROW_LIMIT)} rows. ${rest}`;
+  return `Showing the first ${formatCount(ROW_LIMIT)} rows. ${restOf(app, name)}`;
 }
 
 const HEADING = "min-w-0 flex-1 py-0.5 text-body font-semibold wrap-anywhere text-foreground";

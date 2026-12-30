@@ -1,5 +1,5 @@
 // A table in a PDF or PNG, which can't scroll to the rows it leaves out.
-import type { Component, DatasetResult } from "@dipper/core/browser";
+import type { App, Component, DatasetResult } from "@dipper/core/browser";
 import { render } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import { SamplePage } from "../../../stories/sample-page.tsx";
@@ -36,9 +36,9 @@ function InFile({ saved }: { readonly saved: boolean }) {
   );
 }
 
-const drawn = (value: DatasetResult, saved = false) =>
+const drawn = (value: DatasetResult, saved = false, app: App = WEEKLY_SALES) =>
   render(
-    <SamplePage app={WEEKLY_SALES} datasets={{ totals: { state: "loaded", value } }}>
+    <SamplePage app={app} datasets={{ totals: { state: "loaded", value } }}>
       <InFile saved={saved} />
     </SamplePage>,
   ).container;
@@ -54,6 +54,16 @@ it("draws every row a file has room for, and says how many it leaves out", () =>
   expect(saved.textContent).toContain(
     "Showing the first 30 rows. The CSV has the first 1,234, and there are more.",
   );
+});
+
+it("doesn't send a person to a calculated dataset's CSV, which is refused when rows are cut", () => {
+  const app: App = {
+    ...WEEKLY_SALES,
+    datasets: { totals: { source: "derived", sql: "SELECT 1 AS n" } },
+  };
+  const { textContent } = drawn(rows(1234, true), false, app);
+  expect(textContent).toContain("Showing the first 30 rows. Narrow it to see others.");
+  expect(textContent).not.toContain("CSV");
 });
 
 it("says nothing about a table that fits", () => {

@@ -225,7 +225,7 @@ function ColumnsCut({ scroller }: { readonly scroller: RefObject<HTMLElement | n
   }, [scroller]);
   return cut ? (
     <p className="pt-2 text-caption text-fg-2">
-      Some columns don’t fit. Download the CSV for all of them.
+      Some columns don’t fit. Open it in Dipper to see all of them.
     </p>
   ) : null;
 }
