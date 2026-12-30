@@ -327,6 +327,7 @@ export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
 export {
+  AddedSource,
   displayedHosts,
   KeyForm,
   KeySet,
@@ -334,6 +335,7 @@ export {
   SettingsChanged,
   type SourceKey,
   SourceKeyList,
+  SourceList,
 } from "./sources/schemas.ts";
 export { findTopPage, pathOf, topPage, type TopPageId, ViewOpened } from "./web/view.ts";
 export {

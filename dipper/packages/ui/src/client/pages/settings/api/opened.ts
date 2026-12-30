@@ -28,4 +28,6 @@ export function useOpened(): Opened {
 export const keyForm = (provider: string): string => `key:${provider}`;
 export const picker = (role: string): string => `picker:${role}`;
 export const sourceKeyForm = (file: string): string => `source-key:${file}`;
+/** What to load with a key that is saved, by its settings file. */
+export const turnOnForm = (file: string): string => `turn-on:${file}`;
 export const NEW_SOURCE_KEY = "new-source-key";

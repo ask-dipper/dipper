@@ -116,8 +116,8 @@ another tool, such as Shopify or Klaviyo, with who entered it and when. Choose
 **Add key**, then say what the key is for:
 
 - **Loading data** keeps the tool’s tables in your warehouse up to date.
-  Entering a key doesn’t turn a source on: a developer does that when they
-  [connect the tool](connect-a-tool.md).
+  Entering a key doesn’t turn a source on: a developer chooses **Turn on**
+  beside it and picks what to load ([connect a tool](connect-a-tool.md)).
 - **Reading** lets saved functions
   [look something up in the tool](investigate-a-change.md#read-from-another-tool).
   A developer or an admin adds it, with the tool’s address and a read-only key. In chat, Dipper

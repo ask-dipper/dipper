@@ -168,6 +168,7 @@ export type SourceKey = Static<typeof SourceKey>;
 export type SourceKeyList = Static<typeof SourceKeyList>;
 export type KeyForm = Static<typeof KeyForm>;
 export type AddedSource = Static<typeof AddedSource>;
+export type SourceList = Static<typeof SourceList>;
 export type RemovedSource = Static<typeof RemovedSource>;
 export type SettingsChanged = Static<typeof SettingsChanged>;
 export type KeySet = Static<typeof KeySet>;
