@@ -607,6 +607,39 @@ describe("routine.run of an alert", () => {
     expect(mails).toHaveLength(0);
   });
 
+  it("says which of its two channels an alert missed, and doesn't send it again", async () => {
+    await stores.routines.create({ ...LOW, check: { ...LOW.check, channel: "both" } });
+    const mail = async () => Promise.reject(new Error("Postmark refused it"));
+    ordersAre(3);
+    await open({ mail }).run("checks");
+    const [first] = await stores.routines.runs("low", { limit: 1 });
+    const missed = "It's in Inbox, but the email couldn't be sent.";
+    expect(first?.check).toMatchObject({ sent: true, unsent: missed });
+    expect(reported).toHaveLength(1);
+    // The owner was told, so the next check that is still true sends nothing.
+    setSystemTime(new Date(NOW.getTime() + 60 * 60_000));
+    ordersAre(3);
+    await open().run("checks");
+    expect(mails).toHaveLength(0);
+
+    ordersAre(3);
+    expect(await run("sam@acme.com", { mail: undefined })).toMatchObject({
+      result: {
+        checked: TOLD,
+        problem: "It's in Inbox, but not in email, which isn't set up for this Dipper.",
+      },
+    });
+    ordersAre(3);
+    const down = spyOn(stores.inbox, "get").mockRejectedValue(new Error("Inbox is down"));
+    try {
+      expect(await run("sam@acme.com")).toMatchObject({
+        result: { checked: TOLD, problem: "It went by email, but couldn't be added to Inbox." },
+      });
+    } finally {
+      down.mockRestore();
+    }
+  });
+
   it("keeps the alert in Inbox when the conversation store is unavailable", async () => {
     await stores.routines.create({ ...LOW, check: { ...LOW.check, channel: "inbox" } });
     ordersAre(3);

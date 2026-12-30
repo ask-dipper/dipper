@@ -1,2 +1,2 @@
-- **Alert me** and an alert's page no longer offer email where Dipper has none set up, and say why. `routine.create` and `routine.update` refuse it too. Alerts that already go by email keep working, and their page says email isn't set up. Upgrade step: none.
-- When an alert comes true but its message can't be sent, its page and `routine.runs` now say why. Upgrade step: none.
+- **Alert me** and an alert's page no longer offer email where Dipper has none set up, and say why. `routine.create` and `routine.update` refuse it too, and a new alert that names no channel goes to Inbox there instead of both. Alerts that already go by email keep working, and their page says email isn't set up. Upgrade step: none.
+- When an alert comes true but its message can't be sent, or reaches only one of Inbox and email, its page and `routine.runs` now say why. Upgrade step: none.

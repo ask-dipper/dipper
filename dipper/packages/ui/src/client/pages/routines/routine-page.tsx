@@ -361,7 +361,7 @@ const detailOf = ({ error, summary, check }: RoutineRun): string =>
 /** Whether its message went out, with why one that was due didn't, where the run kept it. */
 function ToldYou({ run: { check, outcome } }: { readonly run: RoutineRun }): ReactNode {
   if (check?.unsent !== undefined) {
-    return `No. ${check.unsent}`;
+    return `${check.sent ? "Yes" : "No"}. ${check.unsent}`;
   }
   if (outcome !== "ran" && check?.sent !== true) {
     return <span className="text-fg-3">–</span>;

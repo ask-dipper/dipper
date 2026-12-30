@@ -13,6 +13,10 @@ export const emailOff = ({ inboxMail }: Mailing): string | undefined =>
     ? "Email isn't set up for this Dipper, so messages can only go to Inbox. Whoever hosts Dipper can set it up."
     : undefined;
 
+/** Where an alert goes when nobody picks: both, or Inbox alone where nothing can go out by email. */
+export const alertChannel = (context: Mailing): "inbox" | "both" =>
+  emailOff(context) === undefined ? "both" : "inbox";
+
 /** Refuses a channel someone asks for that nothing can go out on. */
 export function refuseEmail(
   context: Mailing,

@@ -36,7 +36,9 @@ sees them. Inbox always works. Email needs your workspace to have email set up.
    below or reaches your threshold, and how often to check: every hour, every
    day or every week (in your workspace’s time zone). Under **Send to**, choose
    **Inbox**, **Email** or **Both**. Add a short note if you’d like a reminder in
-   the message, such as “Check the Meta campaigns.”
+   the message, such as “Check the Meta campaigns.” An alert you ask for in chat goes to both
+   unless you say otherwise, or to Inbox alone if your workspace has no email set up. If email is
+   set up later, turn it on from the alert’s page.
 4. Choose **Preview**. Dipper tests the check on current data and tells you
    “This would send now” or “This would not send now” without saving or sending
    anything. If it would fire right away and that’s not what you expected, tune
@@ -81,7 +83,7 @@ arrives whatever the numbers say, make a [routine](routines.md) without a check.
   stale data never triggers it. It also waits out your workspace’s **quiet
   period** if one is set, then runs once when that period ends. If a check was true
   and its message couldn’t be sent, the run says why under **Told you**, such as
-  when your workspace has no email set up.
+  when your workspace has no email set up. An alert sent to both says there if only one arrived.
 - **The email has no numbers in it.** If the check touches customer personal
   data, Dipper leaves the values out of the email for privacy. Follow the link
   in the email to view them in Dipper.

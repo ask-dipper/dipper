@@ -14,6 +14,13 @@ import type { AlertMessage, SentBy } from "./run.ts";
 const NO_EMAIL =
   "Email isn't set up for this Dipper, so nothing was sent. Choose Inbox, or ask whoever hosts Dipper to set email up.";
 
+/** What an alert that goes to both channels missed when only one took it. It isn't sent again. */
+const MISSED = {
+  email: "It's in Inbox, but the email couldn't be sent.",
+  noEmail: "It's in Inbox, but not in email, which isn't set up for this Dipper.",
+  inbox: "It went by email, but couldn't be added to Inbox.",
+};
+
 interface Channels {
   readonly inbox: InboxStore;
   readonly conversations: () => Promise<Pick<Conversations, "notice"> | undefined>;
@@ -73,10 +80,30 @@ async function post(
   });
 }
 
+/** Waits for each channel, and says which one missed the message. Throws when none took it. */
+async function settled(
+  { report }: Channels,
+  deliveries: readonly Promise<void>[],
+): Promise<string | undefined> {
+  const results = await Promise.allSettled(deliveries);
+  const failures = results.filter((result) => result.status === "rejected");
+  if (failures.length === results.length) {
+    throw failures[0]?.reason;
+  }
+  for (const failure of failures) {
+    report(failure.reason);
+  }
+  if (failures.length === 0) {
+    return undefined;
+  }
+  // Inbox is asked first, so its result is the first of the two.
+  return results[0]?.status === "rejected" ? MISSED.inbox : MISSED.email;
+}
+
 export function alertDelivery(
   config: Config,
   channels: Channels,
-): (message: AlertMessage, by: SentBy) => Promise<void> {
+): (message: AlertMessage, by: SentBy) => Promise<string | undefined> {
   return async (message, by) => {
     const { timezone } = await readClientConfig(config.repoDir);
     const written = writeMessage(message, { timezone, pagesUrl: pagesUrlOf(config) });
@@ -100,13 +127,7 @@ export function alertDelivery(
     if (!deliveries.length) {
       throw new CommandError("not_set_up", NO_EMAIL);
     }
-    const results = await Promise.allSettled(deliveries);
-    const failures = results.filter((result) => result.status === "rejected");
-    if (failures.length === results.length) {
-      throw failures[0]?.reason;
-    }
-    for (const failure of failures) {
-      channels.report(failure.reason);
-    }
+    const missed = await settled(channels, deliveries);
+    return channel === "both" && !channels.mail ? MISSED.noEmail : missed;
   };
 }

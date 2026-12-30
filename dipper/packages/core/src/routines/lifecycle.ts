@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { refuseEmail } from "./email.ts";
+import { alertChannel, refuseEmail } from "./email.ts";
 import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { cronLine } from "../schedule/plain.ts";
@@ -161,15 +161,17 @@ function checkCanChange(
 
 /** Resolves the routine's delivery channel, defaulting to both for check-only alerts and inbox otherwise. */
 function resolvedChannel(
+  context: Context,
   requested: StoredRoutine["channel"],
   checkChannel: StoredRoutine["channel"],
   fallback: StoredRoutine["channel"],
   alertOnly: boolean,
 ): NonNullable<StoredRoutine["channel"]> {
-  return requested ?? checkChannel ?? fallback ?? (alertOnly ? "both" : "inbox");
+  return requested ?? checkChannel ?? fallback ?? (alertOnly ? alertChannel(context) : "inbox");
 }
 
 function syncedChannel(
+  context: Context,
   found: Routine,
   rawCheck: StoredRoutine["check"],
   content: ValidatedContent,
@@ -177,6 +179,7 @@ function syncedChannel(
 ) {
   const alertOnly = Boolean(rawCheck) && !usesAi(content) && !("task" in content && content.task);
   const channel = resolvedChannel(
+    context,
     changes.channel,
     changes.check?.channel,
     found.channel ?? found.check?.channel,
@@ -201,7 +204,7 @@ export async function updateRoutine(
       ? (found.check ?? null)
       : await validCheck(as, changes.check, found.check);
   const content = await updatedContent(as, commands, { ...found, check: rawCheck }, changes);
-  const { channel, check } = syncedChannel(found, rawCheck, content, changes);
+  const { channel, check } = syncedChannel(context, found, rawCheck, content, changes);
   if (usesAi(content) && !usesAi(found)) {
     await startAi(context, found);
   }
@@ -341,7 +344,13 @@ export async function createRoutine(
   const name = await newName(context, input);
   const rawCheck = input.check && (await validCheck(context, input.check));
   const alertOnly = rawCheck !== undefined && !usesAi(input) && !input.task;
-  const channel = resolvedChannel(input.channel, input.check?.channel, undefined, alertOnly);
+  const channel = resolvedChannel(
+    context,
+    input.channel,
+    input.check?.channel,
+    undefined,
+    alertOnly,
+  );
   const check = rawCheck && { ...rawCheck, channel };
   const conversation = await createdIn(context, input, { kind: timing.kind, name });
   const at = now.toISOString();

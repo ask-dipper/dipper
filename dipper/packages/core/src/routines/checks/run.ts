@@ -48,8 +48,11 @@ export interface CheckParts {
   }>;
   /** The context a check runs in, as its owner, or undefined when they aren't listed. */
   readonly contextOf: (owner: string) => Promise<Context | undefined>;
-  /** Sends a message to the routine's owner. Unset, a message that is due isn't sent. */
-  readonly deliver?: (message: AlertMessage, by: SentBy) => Promise<void>;
+  /**
+   * Sends a message to the routine's owner, and says which channel it missed when only one of two
+   * took it. Unset, a message that is due isn't sent.
+   */
+  readonly deliver?: (message: AlertMessage, by: SentBy) => Promise<string | undefined>;
   /** Told of a failure that isn't a check's own, such as a message that couldn't be sent. */
   readonly report: (error: unknown) => void;
 }
@@ -99,8 +102,8 @@ async function send(parts: RunParts, message: AlertMessage): Promise<Told> {
     return { sent: false, unsent: whyUnsent(message, undefined) };
   }
   try {
-    await parts.deliver(message, { at: parts.at, run: parts.run });
-    return { sent: true };
+    const missed = await parts.deliver(message, { at: parts.at, run: parts.run });
+    return missed === undefined ? { sent: true } : { sent: true, unsent: missed };
   } catch (error) {
     parts.report(error);
     return { sent: false, unsent: whyUnsent(message, error) };

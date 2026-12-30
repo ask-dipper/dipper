@@ -67,3 +67,13 @@ it("keeps an alert that goes by email, says none can come, and lets its owner ch
     result: { check: { channel: "inbox" } },
   });
 });
+
+it("sends an alert to Inbox when nobody picks and there is no email, and to both otherwise", async () => {
+  for (const [context, channel] of [
+    [without, "inbox"],
+    [withEmail, "both"],
+  ] as const) {
+    const made = answer(RoutineView, await runCommand("routine.create", alert(), context));
+    expect(made).toMatchObject({ channel, check: { channel } });
+  }
+});

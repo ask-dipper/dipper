@@ -107,7 +107,7 @@ export const StoredRoutine = Type.Object({
   /** Optional command or function to run before the AI turn, or on its own without AI. */
   task: Type.Optional(Type.Union([TaskCall, Type.Null()])),
   delivery: RoutineDelivery,
-  /** Where reports and notices go: Inbox, email, or both. Defaults to both for alerts and inbox otherwise. */
+  /** Where reports and notices go: Inbox, email, or both. Defaults to both for alerts where email is set up, and inbox otherwise. */
   channel: Type.Optional(Type.Union([RoutineChannel, Type.Null()])),
   conversation: Type.Union([Type.String(), Type.Null()]),
   grants: Type.Array(RoutineGrant),
@@ -322,7 +322,8 @@ export const RoutineRunStarted = Type.Object({
   ),
   problem: Type.Optional(
     Type.String({
-      description: "Why a message that was due wasn't sent, or why the check can't run.",
+      description:
+        "Why a message that was due wasn't sent, which of its two channels it missed, or why the check can't run.",
     }),
   ),
 });

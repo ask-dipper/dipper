@@ -158,6 +158,7 @@ it("says why an alert that came true told nobody, and that email can't be picked
     // One kept before Dipper recorded why.
     run(3, {}),
     run(2, { sent: true }),
+    run(1, { sent: true, unsent: "It's in Inbox, but the email couldn't be sent." }),
   ]);
   expect(await screen.findByText(emailOff)).toBeTruthy();
   expect(screen.getByRole("radio", { name: "Email" }).getAttribute("aria-checked")).toBe("true");
@@ -167,5 +168,6 @@ it("says why an alert that came true told nobody, and that email can't be picked
     "No. The email couldn't be sent.",
     "No",
     "Yes",
+    "Yes. It's in Inbox, but the email couldn't be sent.",
   ]);
 });
