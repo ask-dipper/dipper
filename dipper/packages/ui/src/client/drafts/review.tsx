@@ -313,7 +313,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
         </div>
         <Problem text={actions.problem} className="text-body" />
         {canEdit ? (
-          <DialogFooter className="sm:justify-between">
+          <DialogFooter className="sm:items-center sm:justify-between">
             <Discard actions={actions} count={view.changes.length} records={view.discard?.says} />
             <PublishButton {...{ view, actions, acceptance, choice }} />
           </DialogFooter>

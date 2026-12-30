@@ -4,6 +4,7 @@ import type { RoutineView } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { CALENDAR, fakeApi } from "../../../../test/client/fake-api.ts";
 import { KEEPER } from "../../../../test/client/chat/sample-keeper.ts";
+import type { Api } from "../../api.ts";
 import { LevelProvider } from "../../wording/level.tsx";
 import { RoutinePage } from "./routine-page.tsx";
 import { RoutinesPage } from "./routines.tsx";
@@ -63,7 +64,7 @@ const PERCENTS = [
   { name: "threshold", title: "threshold", type: "number" as const, format: "percent" },
 ];
 
-const api = fakeApi({
+const commands: Partial<Api> = {
   calendar: async () => Promise.resolve(CALENDAR),
   whoami: async () => Promise.resolve(KEEPER),
   listRoutines: async () => Promise.resolve([ALERT, BRIEFING]),
@@ -82,6 +83,17 @@ const api = fakeApi({
         },
       },
     ]),
+};
+const api = fakeApi(commands);
+
+const withoutEmail = fakeApi({
+  ...commands,
+  getRoutine: async () =>
+    Promise.resolve({
+      ...ALERT,
+      emailOff:
+        "Email isn't set up for this Dipper, so messages can only go to Inbox. Whoever hosts Dipper can set it up.",
+    }),
 });
 
 /** The list while chat is off: what needs AI says it waits, and nothing points to the chat. */
@@ -100,4 +112,9 @@ export const AlertTechnical: StoryObj = {
       <RoutinePage api={api} id={ALERT.id} me={KEEPER.email} />
     </LevelProvider>
   ),
+};
+
+/** An alert made to send both, on a Dipper with no email: only Inbox can be picked. */
+export const AlertEmailOff: StoryObj = {
+  render: () => <RoutinePage api={withoutEmail} id={ALERT.id} me={KEEPER.email} />,
 };

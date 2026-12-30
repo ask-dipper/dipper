@@ -183,7 +183,8 @@ async function movedFrom(
   commit: string,
 ): Promise<{ readonly head: string; readonly metric: Placed } | undefined> {
   const id = memberId(now.member);
-  const [head] = (await revParseAtRoot(repoDir, ["--verify", "--quiet", `${commit}^1`])) ?? [];
+  // --revs-only prints nothing for the repo's first commit, which has no parent.
+  const [head] = (await revParseAtRoot(repoDir, ["--revs-only", `${commit}^1`])) ?? [];
   if (id === undefined || head === undefined) {
     return undefined;
   }
@@ -289,7 +290,7 @@ async function published(
  * keeps no history, or hasn't committed the metric yet.
  */
 export async function metricVersions(repoDir: string, live: MetricAt): Promise<MetricVersion[]> {
-  let [head] = (await revParseAtRoot(repoDir, ["--verify", "--quiet", "HEAD"])) ?? [];
+  let [head] = (await revParseAtRoot(repoDir, ["--revs-only", "HEAD"])) ?? [];
   let from = head === undefined ? undefined : await published(repoDir, head, live);
   const versions: MetricVersion[] = [];
   while (head !== undefined && from !== undefined) {

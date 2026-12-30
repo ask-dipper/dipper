@@ -1,1 +1,0 @@
-- When something goes wrong on a page, Dipper says why in words that fit the level you pick under Settings → Profile. Less technical people read “Dipper isn’t set up to bring data in here” where a developer reads which setting is missing. Upgrade step: none.
