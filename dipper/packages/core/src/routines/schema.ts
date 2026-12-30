@@ -255,6 +255,8 @@ export const RoutineWork = Type.Object({
   at: Type.String(),
   /** Whether its owner started it, so it runs even while the routine is paused. */
   manual: Type.Optional(Type.Boolean()),
+  /** The time a one-off was set for as it started, so one moved since still runs at its new time. */
+  runAt: Type.Optional(Type.String()),
 });
 export type RoutineWork = Static<typeof RoutineWork>;
 

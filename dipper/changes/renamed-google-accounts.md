@@ -1,0 +1,2 @@
+- When your company changes the address of your Google account, you can sign in to Dipper with the new address as soon as an admin lists it. Before, you were locked out, or signed in as whoever had been given your old address. Upgrade step: none.
+- An address that is taken off Dipper and later given to someone else no longer shows the former person's name and picture. Someone taken off and added back gets their name from Google again, or sets it in **Settings → Profile**. Upgrade step: none.

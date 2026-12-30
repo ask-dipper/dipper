@@ -71,7 +71,7 @@ export function checkTask(parts: CheckParts): Task {
       if (!asked && overtaken(routine, at)) {
         return { result: { run: null, stopped: null, message: false }, outcome: "changed" };
       }
-      const result = await runOrPause({ ...parts, at, asked }, routine);
+      const result = await runOrPause({ ...parts, at, run: call.id, asked }, routine);
       return { result, outcome: result.run?.outcome ?? "paused" };
     },
   });

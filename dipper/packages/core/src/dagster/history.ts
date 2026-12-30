@@ -234,12 +234,13 @@ type AssetNode = Static<typeof AssetNode>;
 const STATUSES: Readonly<Record<string, HistoryLoad["status"]>> = {
   REQUESTED: "running",
   CANCELING: "canceling",
+  // Something failed, and Dagster is still stopping its other runs. It then becomes FAILED.
+  FAILING: "canceling",
   CANCELED: "canceled",
   COMPLETED: "succeeded",
   COMPLETED_SUCCESS: "succeeded",
   COMPLETED_FAILED: "failed",
   FAILED: "failed",
-  FAILING: "failed",
 };
 
 /** Visit only the requested days in this run's range. A backfill can skip loaded days. */

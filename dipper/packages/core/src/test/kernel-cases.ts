@@ -5,6 +5,7 @@ import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import Type from "typebox";
 import { newBell } from "../kernel/bell.ts";
 import { answer, askAgain, retry, settle, start, stop, told, type Want } from "../kernel/runs.ts";
+import { newRun, over } from "../kernel/moves.ts";
 import type { Run } from "../kernel/schema.ts";
 import { advance, claim, drain, perform, recover } from "../kernel/steps.ts";
 import type { WorkStore } from "../kernel/store.ts";
@@ -263,6 +264,30 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     expect(lines.map(({ by }) => by)).toContain("ben");
     // A person's note goes with the words. Who let it go ahead stays.
     expect(lines.flatMap(({ because }) => because ?? [])).toEqual(["ben"]);
+  },
+
+  "finds the newest run by what it came to and when it ended": async (store) => {
+    const origin = "routine:low";
+    const began = "2026-11-02T14:00:00.000Z";
+    const by = { person: "ana", askedBy: "ana", via: "clock", origin } as const;
+    const ended = async (id: string, day: number, result: unknown) => {
+      const run = newRun({ id, task: "command:read", input: {}, ...by }, began);
+      await store.add(over(run, "done", `2026-11-0${String(day)}T14:00:00.000Z`, { result }), []);
+    };
+    await ended("told", 3, { message: true, run: { outcome: "true", row: { a: 1 } } });
+    await ended("untold", 4, { message: false, run: { outcome: "true", row: { a: 1 } } });
+    await ended("cleared", 5, { message: true, run: { outcome: "false" } });
+    await ended("nothing", 6, { message: true, run: null });
+    await ended("empty", 7, null);
+    const found = async (endedAfter: string) =>
+      (
+        await store.newest([origin], 5, {
+          ...{ endedAfter, result: { message: true, run: { outcome: "true" } } },
+        })
+      ).map(({ id }) => id);
+    expect(await found(began)).toEqual(["told"]);
+    expect(await found("2026-11-03T14:00:00.000Z")).toEqual([]);
+    expect(await store.newest([origin], 9)).toHaveLength(5);
   },
 
   "starts one run for one key, and none under a key that other work has": async (store) => {
