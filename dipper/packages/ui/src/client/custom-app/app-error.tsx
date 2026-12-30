@@ -8,6 +8,7 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 import { Bird } from "../brand/bird.tsx";
 import { useCopy } from "../components/copy.ts";
 import { usePageChat } from "../page-chat.ts";
+import { errorMessage } from "./error-message.ts";
 import { useWording } from "../wording/level.tsx";
 import { CUSTOM_APP } from "../wording/custom-app.ts";
 
@@ -15,23 +16,13 @@ import { CUSTOM_APP } from "../wording/custom-app.ts";
 type AppErrorKind = "build" | "runtime";
 
 export interface AppErrorProps {
-  /** The app's title, for the words sent to Dipper. */
+  /** The app's title, for what is sent to Dipper. */
   readonly title: string;
   readonly kind: AppErrorKind;
   /** The error as the bundler or the app reported it. */
   readonly message: string;
   /** Builds or loads the app again. Without it there is no button for that. */
   readonly onRetry?: (() => void) | undefined;
-}
-
-const WHAT_HAPPENED: Record<AppErrorKind, string> = {
-  build: "didn’t build",
-  runtime: "stopped with an error",
-};
-
-/** The words the chat gets: which app, what went wrong, and the error itself. */
-export function errorReport({ title, kind, message }: Omit<AppErrorProps, "onRetry">): string {
-  return `The custom app “${title}” ${WHAT_HAPPENED[kind]}. Can you look into it and fix it?\n\n${message}`;
 }
 
 const COPY_SHOWN = {
@@ -61,7 +52,7 @@ function CopyError({ text, primary }: { readonly text: string; readonly primary:
 
 export function AppError(props: AppErrorProps): ReactNode {
   const say = useWording(CUSTOM_APP);
-  const { kind, message, onRetry } = props;
+  const { title, kind, message, onRetry } = props;
   const ask = usePageChat()?.ask;
   return (
     <div
@@ -90,7 +81,7 @@ export function AppError(props: AppErrorProps): ReactNode {
               type="button"
               size="sm"
               onClick={() => {
-                ask({ text: errorReport(props) });
+                ask(errorMessage({ title, failed: kind, message }));
               }}
             >
               <MessageCircleIcon aria-hidden="true" />

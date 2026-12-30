@@ -211,6 +211,73 @@ describe("app.table.*", () => {
     expect(await remove()).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
+  it("keeps both people's changes when they update different columns of one record at once", async () => {
+    const table = "winback_notes";
+    const inserted = await call("omar@acme.com", "app.table.insert", {
+      table,
+      record: { customer_key: "cust_1", note: "First note" },
+    });
+    if (!inserted.ok || !Value.Check(CustomRecord, inserted.result)) {
+      throw new Error("Expected the record to be inserted.");
+    }
+    const { id } = inserted.result;
+    // Both requests have read the record before either saves it, as two web requests can.
+    const store = customState;
+    const bothRead = Promise.withResolvers<undefined>();
+    let reads = 0;
+    customState = {
+      ...store,
+      getRecord: async (ref) => {
+        const found = await store.getRecord(ref);
+        reads += 1;
+        if (reads === 2) {
+          bothRead.resolve(undefined);
+        }
+        if (reads <= 2) {
+          await bothRead.promise;
+        }
+        return found;
+      },
+    };
+    const saved = await Promise.all([
+      call("omar@acme.com", "app.table.update", { table, id, patch: { note: "Omar's note" } }),
+      call("li@acme.com", "app.table.update", { table, id, patch: { stage: "replied" } }),
+    ]);
+    expect(saved).toMatchObject([{ ok: true }, { ok: true }]);
+    const found = await store.getRecord({ appId: "retention-crm", scope: "live", table, id });
+    expect(found?.data).toMatchObject({ note: "Omar's note", stage: "replied" });
+  });
+
+  it("gives up with a conflict when a record changes on every try, and at once when given a version", async () => {
+    const table = "winback_notes";
+    const inserted = await call("omar@acme.com", "app.table.insert", {
+      table,
+      record: { customer_key: "cust_1", note: "First note" },
+    });
+    if (!inserted.ok || !Value.Check(CustomRecord, inserted.result)) {
+      throw new Error("Expected the record to be inserted.");
+    }
+    const { id } = inserted.result;
+    const store = customState;
+    let tries = 0;
+    customState = {
+      ...store,
+      updateRecord: async () => {
+        tries += 1;
+        return Promise.resolve({ status: "conflict" });
+      },
+    };
+    const update = { table, id, patch: { note: "Mine" } };
+    const busy = await call("omar@acme.com", "app.table.update", update);
+    expect(busy).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(JSON.stringify(busy)).toContain("this change wasn't saved. Try again.");
+    expect(tries).toBe(20);
+    tries = 0;
+    const old = await call("omar@acme.com", "app.table.update", { ...update, version: 1 });
+    expect(JSON.stringify(old)).toContain("changed since version 1. Reload and try again.");
+    expect(tries).toBe(1);
+  });
+
   it("enforces table write policies (viewers vs editors vs owner)", async () => {
     const viewerBlocked = await call("sam@acme.com", "app.table.insert", {
       table: "winback_notes",
@@ -245,7 +312,7 @@ describe("app.table.*", () => {
     expect(ownerAllowed.ok).toBe(true);
   });
 
-  it("isolates draft scratch records from live records and clears them on app.discard", async () => {
+  it("isolates draft scratch records from live records and keeps them aside on app.discard", async () => {
     await call("omar@acme.com", "app.table.insert", {
       table: "winback_notes",
       record: { customer_key: "cust_live", note: "Live note" },
@@ -270,7 +337,7 @@ describe("app.table.*", () => {
     const discarded = await call("omar@acme.com", "app.discard", {});
     expect(discarded.ok).toBe(true);
 
-    // Start a fresh draft and confirm the discarded scratch rows were cleared while live stays intact.
+    // Start a fresh draft and confirm the discarded scratch rows are out of it while live stays intact.
     await call("omar@acme.com", "app.custom.edit", {
       files: { "src/App.tsx": "export default function App() { return <main>v3</main>; }\n" },
     });

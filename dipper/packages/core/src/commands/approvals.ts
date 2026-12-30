@@ -2,7 +2,7 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { Value } from "typebox/value";
-import { recordsInDraft } from "../apps/custom/draft-records.ts";
+import { discardOfDraft, recordsInDraft } from "../apps/custom/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import type { Commands, Context } from "../command.ts";
 import { APPLY, ApplyInput, nowWords, proposedNow } from "../connections/apply.ts";
@@ -69,15 +69,27 @@ function discardsAppDraft(name: string, input: unknown): boolean {
   );
 }
 
-/** The changes a discard of an app's draft throws away, when it names the version that holds them. */
-async function discardSummary(as: Context, input: unknown): Promise<string | undefined> {
+/**
+ * The changes a discard of an app's draft throws away, when it names the version that holds them,
+ * and what becomes of the records entered in it. A restore leaves those in the draft.
+ */
+async function discardSummary(
+  as: Context,
+  name: string,
+  input: unknown,
+): Promise<string | undefined> {
   const fields = fieldsOf(input);
   const [app, version] = [fields.get("app"), fields.get("version")];
   if (typeof app !== "string" || typeof version !== "number") {
     return undefined;
   }
   const changes = await draftSummary(as, app, version);
-  return changes === undefined ? undefined : `Throws away these changes: ${changes.summary}`;
+  if (changes === undefined) {
+    return undefined;
+  }
+  const lost = `Throws away these changes: ${changes.summary}`;
+  const records = name === "app.discard" ? await discardOfDraft(as, app) : undefined;
+  return records === undefined ? lost : `${lost}. ${records.says}`;
 }
 
 /**
@@ -90,7 +102,7 @@ export async function removeSummary(
   input: unknown,
 ): Promise<string | undefined> {
   if (discardsAppDraft(name, input)) {
-    return discardSummary(as, input);
+    return discardSummary(as, name, input);
   }
   const snapshot = name === "dbt.snapshot.remove" ? fieldsOf(input).get("snapshot") : undefined;
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;
