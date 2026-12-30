@@ -46,7 +46,7 @@ it("lists what the agent read, and opens to its words", () => {
   expect(screen.getByText(CONTEXT.text)).toBeDefined();
 });
 
-const STEP = { callId: "a", tool: "context.assemble" };
+const STEP = { callId: "a", tool: "recall" };
 
 it.each(["saved", "live"])("shows what a %s reply read in the chat panel", async (kind) => {
   const asked: HistoryItem = { type: "person", text: "Why did orders dip?" };

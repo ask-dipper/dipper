@@ -38,7 +38,7 @@ export async function assemble(context: Context, input: object = {}): Promise<As
 async function assembled(context: Context, input: object): Promise<Assembled> {
   // Every surface runs on the same day, so the events near today don't move.
   const now = () => new Date("2026-11-18T14:00:00.000Z");
-  const reply = await runCommand("context.assemble", input, { ...context, now });
+  const reply = await runCommand("recall", input, { ...context, now });
   if (!reply.ok) {
     throw new Error(reply.error.message);
   }

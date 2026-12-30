@@ -90,7 +90,7 @@ it("asks about no change in a list that holds a refused one", async () => {
     { command: "load.schedule", input: OFF },
     { command: "load.schedule", input: { ...OFF, on: true } },
   ];
-  const refused = await answerTo("ask_together", { calls });
+  const refused = await answerTo("run_command", { calls });
   expect(refused.answer).toContain(`doesn't let Dipper change ${REFRESH.schedule}`);
   expect(refused.asked).toBe(0);
 });

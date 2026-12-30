@@ -86,7 +86,7 @@ export const Attempt = Type.Object(
   strict,
 );
 export type Attempt = Static<typeof Attempt>;
-const tools = new Set([...commands.map((c) => c.name), "ask", "plan", "report_gap"]);
+const tools = new Set([...commands.map((c) => c.name), "ask", "plan"]);
 const catalog = new Set(["command.describe", "command.list"]);
 const safeName = (name: string) => (tools.has(name) ? name : "unknown");
 type Tracer = NonNullable<AgentOptions["tracer"]>;

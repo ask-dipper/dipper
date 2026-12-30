@@ -7,7 +7,6 @@ import {
   ToolTask,
   type Extension,
 } from "@earendil-works/pi-durable";
-import { withCubeBatch } from "./hooks/cube-batch.ts";
 import { afterRound, runAtLimit, withLimitNotice } from "./hooks/run-limits.ts";
 import { labeled } from "./content/result-label.ts";
 import { checkHost } from "./hooks/web-hosts.ts";
@@ -16,26 +15,13 @@ import { askBatch, checkWrite } from "./hooks/writes.ts";
 import type { Runtime } from "./runtime.ts";
 import { sections } from "./sections/index.ts";
 import { askTool } from "./tools/ask.ts";
-import { askTogetherTool } from "./tools/ask-together.ts";
-import { gapTool } from "./tools/gap.ts";
-import { publishCubeDraftsTool } from "./tools/publish-cube-drafts.ts";
 import { planTool } from "./tools/plan.ts";
-import { thinkingTool } from "./tools/thinking.ts";
 import { runCommandTool, typedTools } from "./tools/commands.ts";
 
 export function dipperExtension(runtime: Runtime): Extension {
   return defineExtension({
     name: "dipper",
-    tools: [
-      ...typedTools(runtime),
-      runCommandTool(runtime),
-      publishCubeDraftsTool(runtime),
-      askTogetherTool(runtime),
-      askTool(runtime),
-      planTool(runtime),
-      thinkingTool(runtime),
-      ...(runtime.gaps === undefined ? [] : [gapTool(runtime, runtime.gaps)]),
-    ],
+    tools: [...typedTools(runtime), runCommandTool(runtime), askTool(runtime), planTool(runtime)],
     sections: sections(runtime),
     hooks: [
       hook(ToolTask, {
@@ -46,8 +32,7 @@ export function dipperExtension(runtime: Runtime): Extension {
         afterTool: async (call, result, api, context) => {
           const limited = await runAtLimit(runtime, api.conversationId, context);
           const asked = await askBatch(runtime, call, labeled(call, result), { api, context });
-          const offered = withCubeBatch(call, asked);
-          const shown = await withSetRules(runtime, call, offered, { api, context });
+          const shown = await withSetRules(runtime, call, asked, { api, context });
           return limited ? withLimitNotice(shown) : shown;
         },
       }),

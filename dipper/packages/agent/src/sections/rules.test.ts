@@ -38,10 +38,11 @@ it("keeps the guardrails for custom apps", () => {
 });
 
 it("tells every conversation when to gather what people wrote, and lists the command", () => {
-  expect(sharedRules().match(/run context\.assemble when/gu)).toHaveLength(1);
-  expect(sharedRules()).toContain("Skip it for lookups");
+  expect(sharedRules().match(/call recall when/gu)).toHaveLength(1);
+  expect(sharedRules()).toContain("Skip it only for simple metric lookups");
+  expect(sharedRules()).toContain("before saying Dipper has no data or searching external MCPs");
   expect(sharedRules()).toContain("in each new routine run");
-  expect(setOf("context.assemble")).toBeUndefined();
+  expect(setOf("recall")).toBeUndefined();
   expect(setOf("context.publish")).toBe("brand");
 });
 

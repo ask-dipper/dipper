@@ -61,7 +61,6 @@ export function registeredChatSteps(): string[] {
     stopRun: unavailable,
     report: unavailable,
     inBackground: unavailable,
-    gaps: { feedback: { reportGap: unavailable }, now: unavailable },
   });
   return (extension.tools ?? []).map(({ name }) => sourceOf({ name, arguments: {} }));
 }

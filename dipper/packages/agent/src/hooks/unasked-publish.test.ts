@@ -155,9 +155,9 @@ async function chat(
 
 const publish = (input: JsonObject) => ({ command: "draft.publish", input });
 
-/** Two new metrics, drafted, which a batch publishes in one commit. */
-async function metrics(more = ""): Promise<JsonObject> {
-  const drafts = [];
+/** Two new metrics, drafted, which a run_command batch publishes in one commit. */
+async function draftMetrics(more = ""): Promise<JsonObject[]> {
+  const drafts: JsonObject[] = [];
   for (const title of ["Big orders", "Huge orders"]) {
     const version = Value.Parse(
       Saved,
@@ -188,7 +188,17 @@ async function metrics(more = ""): Promise<JsonObject> {
     "everyone",
     names.map((name) => ({ name: `orders.${name}`, kind: "measure" })),
   );
-  return { drafts };
+  return drafts;
+}
+
+const metrics = async (more = ""): Promise<JsonObject> => ({ drafts: await draftMetrics(more) });
+
+/** Formats model drafts as a run_command batch. */
+async function metricBatch(more = ""): Promise<JsonObject> {
+  const drafts = await draftMetrics(more);
+  return {
+    calls: drafts.map((input) => ({ command: "draft.publish", input })),
+  };
 }
 
 /** Two changes ask_together takes. */
@@ -217,7 +227,7 @@ it.each([
 
 it("publishes a batch of drafts unasked, judging each", async () => {
   const judge = vi.fn(clear);
-  const ran = await chat("publish_cube_drafts", await metrics(), { judge });
+  const ran = await chat("run_command", await metricBatch(), { judge });
   expect(ran).toMatchObject({ commits: 1, asked: 0, changed: ["draft.publish"] });
   expect(judge.mock.calls.map(([{ input }]) => input)).toMatchObject([
     { name: "orders.big_orders" },
@@ -229,8 +239,8 @@ it("publishes a batch of drafts unasked, judging each", async () => {
   expect(ran.told).toContain("without asking");
 });
 
-it("makes several changes unasked through ask_together, and says how each went", async () => {
-  const ran = await chat("ask_together", TOGETHER);
+it("makes several changes unasked through run_command batch, and says how each went", async () => {
+  const ran = await chat("run_command", TOGETHER);
   expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["term.publish"] });
   expect(ran.told).toMatch(/1\. term\.publish.*2\. term\.publish/s);
 });
@@ -273,7 +283,7 @@ it("tells Jev who a cube.view.edit shows more to", async () => {
 
 it("tells Jev what each draft in a batch does", async () => {
   const judge = vi.fn<Judge>(clear);
-  await chat("publish_cube_drafts", await metrics(), { judge });
+  await chat("run_command", await metricBatch(), { judge });
   const [big, huge, ...more] = described(judge);
   expect(more).toEqual([]);
   expect(big).toMatch(/^Adds the metric "Big orders" to orders, for .*order_value > 200/s);
@@ -291,8 +301,8 @@ it("tells Jev what every draft of one draft.publish does", async () => {
 it("asks about a batch when Jev can't be sent all one draft changes", async () => {
   const decide = vi.fn<Decider>(async () => Promise.resolve({ ok: true, probabilities: YES }));
   const judge = jevJudge(decide, () => undefined);
-  const long = await metrics("Long. ".repeat(700));
-  expect(await chat("publish_cube_drafts", long, { judge })).toMatchObject({
+  const long = await metricBatch("Long. ".repeat(700));
+  expect(await chat("run_command", long, { judge })).toMatchObject({
     commits: 0,
     asked: 1,
   });
@@ -306,8 +316,8 @@ const onlyFirst = (): Judge => {
 const calls: [string, string, () => Promise<JsonObject>][] = [
   ["cube.edit", "run_command", async () => publish(await cubeEdit())],
   ["cube.view.edit", "run_command", async () => publish(await viewEdit())],
-  ["publish_cube_drafts", "publish_cube_drafts", metrics],
-  ["ask_together", "ask_together", async () => Promise.resolve(TOGETHER)],
+  ["model batch", "run_command", metricBatch],
+  ["general batch", "run_command", async () => Promise.resolve(TOGETHER)],
 ];
 
 it.each(calls)("asks once about %s when Jev is unsure, or in Manual", async (_name, tool, args) => {
@@ -381,9 +391,9 @@ it("asks, without Jev, when the draft moved past the version the publish names",
 
 it("sends a batch back to the agent when a draft moved past the version it names", async () => {
   const judge = vi.fn(clear);
-  const [first, second] = [await metrics(), await metrics()];
+  const [first, second] = [await metricBatch(), await metricBatch()];
   expect(second).not.toEqual(first);
-  const { commits, told } = await chat("publish_cube_drafts", first, { judge });
+  const { commits, told } = await chat("run_command", first, { judge });
   expect(commits).toBe(0);
   expect(told).toContain("Read the draft again");
   expect(judge).not.toHaveBeenCalled();

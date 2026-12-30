@@ -162,6 +162,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "event.publish": ["Saved an event", "Saving an event"],
   "event.remove": ["Removed an event", "Removing an event"],
   "calendar.get": ["Checked the brand's calendar", "Checking the brand's calendar"],
+  recall: ["Gathered what people wrote about this", "Gathering what people wrote about this"],
   "context.assemble": [
     "Gathered what people wrote about this",
     "Gathering what people wrote about this",

@@ -407,7 +407,7 @@ describe("configurable repetition-first pattern discovery", () => {
     const varied: readonly (readonly [string, readonly string[]])[] = [
       ["2026-03-04T16:00:00.000Z", ["query.run", "event.list"]],
       ["2026-03-10T18:00:00.000Z", ["query.run", "note.list"]],
-      ["2026-03-18T15:00:00.000Z", ["query.run", "context.assemble"]],
+      ["2026-03-18T15:00:00.000Z", ["query.run", "recall"]],
     ];
     for (const [index, [at, commands]] of varied.entries()) {
       const rootId = `varied-${String(index)}`;

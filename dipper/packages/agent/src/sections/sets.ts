@@ -47,7 +47,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
 ];
 
 /** Commands every conversation lists, though their group is in a set: reads most answers use. */
-const ALWAYS = new Set(["metric.list", "cube.list", "event.list", "context.assemble"]);
+const ALWAYS = new Set(["metric.list", "cube.list", "event.list"]);
 
 /** The set a command is listed under, or undefined for one every conversation lists. */
 export function setOf(command: string): string | undefined {

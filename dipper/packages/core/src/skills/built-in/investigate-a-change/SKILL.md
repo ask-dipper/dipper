@@ -5,10 +5,11 @@ description: Explain a change by aligning periods and checking events, contribut
 
 ## Establish the change and align periods
 
-Use this for “why?” and sustained shifts, not for a lookup. Start with the defined
-metric, scope, and comparison the person means. Check `discover` and reuse verified
-results. If two sources disagree, first load `verify-a-number` with `skill.get`.
-Don't explain a reporting gap as a change in the business.
+Use this for “why?” and sustained shifts, not for a lookup. Start by orienting with
+`discover` and calling `recall` for what people wrote about the topic (even if no Cube
+metric exists yet). Reuse verified results. If two sources disagree, first load
+`verify-a-number` with `skill.get`. Don't explain a reporting gap as a change in the
+business.
 
 - Honor explicit dates even if periods differ, and point out any mismatch. Use the
   workspace time zone and week start (`calendar.get` if unsure).
@@ -28,7 +29,7 @@ still matter to a target.
 
 ## Account for the difference
 
-1. Use `context.assemble` with the question for what people wrote about it, unless you
+1. Use `recall` with the question for what people wrote about it, unless you
    already have. Also check `event.list` for visible events over both periods. A
    matching date is a lead, not a cause. If a promotion affected one region, check
    that region against its own baseline and look for the same movement elsewhere.

@@ -15,8 +15,6 @@ There is no separate Analyze view. A chat button sits on every page, including t
 
 When the workspace [routes the first message](models-and-usage.md#routing-the-first-message), the router chooses the regular or fast model for the conversation. Chat uses the workspace default for that model, adjusted to a supported level. People have no per-conversation reasoning or provider speed setting. [Usage limits](models-and-usage.md#caps) still apply.
 
-The agent can use `set_thinking` to raise or lower reasoning for the rest of a turn. The next user message that reaches the model restores the default. Routine runs leave the level alone.
-
 ## Ask about a chart
 
 Use **Ask about this** to add the chart to the question, then name the series, date or category in the message. Hover over bars or lines or use the arrow keys to inspect values without opening chat.
@@ -239,7 +237,6 @@ Thumbs up and down on every answer, with an optional comment.
 
 - Both go to a review list for me with the conversation, and the feedback box says so before it's sent ([reading conversations](measurement.md#reading-conversations)). Feedback and the review list live in the stack's Postgres, and I read them on the stack with a CLI-only command, `dipper feedback-review`. The list also holds questions the agent couldn't answer with the Cube model, which go to the workspace's own developers.
 
-- **Gaps.** When the agent has looked and found nothing in the Cube model that answers a question, it files a gap with `report_gap`: one sentence of its own naming what is missing, never the person's words, names, or figures, kept with who asked and the conversation's id. Each developer in the workspace gets an [Inbox](inbox.md#reading-and-answering) item about it, which never says who asked. The agent tells the person what it couldn't answer, what it can answer instead, and that it is noted for their developers. Where the workspace has no developer, it says nobody was told. The stack's review list keeps the gap either way. It never files a gap for an unclear question, restricted data, or a failed command. It files none for a developer or a support account either: they [build](access.md#roles), so the agent says what the answer takes in dbt and in the Cube model and offers to do it then, with their say before anything is published. The agent reads the person's role in its prompt, so it doesn't have to look it up.
 
 A developer, admin or [support account](access.md#roles) can ask in chat to send feedback about Dipper, report a bug or suggest a feature. The agent drafts an issue with `feedback.file`. Dipper asks "File this issue with the Dipper team?" and shows the title, body and identifying details: the person's email, conversation ID and, when known, the stack address, client and release. Only with approval does Dipper send it to the team's private GitHub inbox, labeled `feedback`. It attaches no conversation or files. The agent gives the person the issue number. If Dipper can't verify that the repo is private, nothing is filed.
 

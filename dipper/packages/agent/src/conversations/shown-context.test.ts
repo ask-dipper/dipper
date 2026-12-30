@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { shownAfter } from "./shown.ts";
 
-const tool = "context.assemble";
+const tool = "recall";
 const NOTE = { kind: "note" as const, id: "n1", revision: "r1", author: "[email]" };
 const READ = {
   text: "> Checkout was down. Ask [email].",
