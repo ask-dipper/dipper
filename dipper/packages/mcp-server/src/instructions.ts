@@ -65,7 +65,7 @@ function brandSection(brandContext: string | undefined): string[] {
     "",
     ...(hasContactMask(brandContext)
       ? [
-          "[email] and [phone] hide contact details. Use context.get for the text the person may see.",
+          "[email] and [phone] hide contact details. Use brand.get for the text the person may see.",
           "",
         ]
       : []),

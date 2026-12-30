@@ -145,7 +145,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "term.remove": JUDGE,
   "event.publish": JUDGE,
   "event.remove": JUDGE,
-  "context.publish": JUDGE,
+  "brand.publish": JUDGE,
   // Skills. A personal one keeps no earlier text, so skill.edit and skill.delete ask.
   "skill.publish": JUDGE,
   "skill.remove": JUDGE,

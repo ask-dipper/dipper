@@ -22,7 +22,7 @@ it("lets every surface that can publish change a text with no contacts to overwr
   const as = await setup();
   for (const surface of surfaces) {
     const text = `Use [email] in the ${surface.name} template.`;
-    expect(await runCommand("context.publish", { text }, { ...as(), surface })).toMatchObject({
+    expect(await runCommand("brand.publish", { text }, { ...as(), surface })).toMatchObject({
       ok: true,
       result: { text },
     });
@@ -33,12 +33,12 @@ it("keeps every version, for admins alone, and warns about numbers that go stale
   const as = await setup();
   const text = "We sell tents. Wholesale is 40% of revenue.";
   const warnings = [expect.stringContaining('"40%"')];
-  const publish = async (email?: string) => runCommand("context.publish", { text }, as(email));
+  const publish = async (email?: string) => runCommand("brand.publish", { text }, as(email));
   expect(await publish("li@acme.com")).toMatchObject({ ok: false, error: { code: "forbidden" } });
   expect(await publish()).toMatchObject({ ok: true, result: { text, warnings } });
-  const read = await runCommand("context.get", {}, as("sam@acme.com"));
+  const read = await runCommand("brand.get", {}, as("sam@acme.com"));
   expect(read).toMatchObject({ ok: true, result: { text, warnings } });
-  expect(await runCommand("context.history", {}, as())).toMatchObject({
+  expect(await runCommand("brand.history", {}, as())).toMatchObject({
     result: {
       versions: [
         { version: 2, text, by: "maya@acme.com" },
@@ -46,7 +46,7 @@ it("keeps every version, for admins alone, and warns about numbers that go stale
       ],
     },
   });
-  expect(await runCommand("context.history", {}, as("sam@acme.com"))).toMatchObject({ ok: false });
+  expect(await runCommand("brand.history", {}, as("sam@acme.com"))).toMatchObject({ ok: false });
 });
 
 it("refuses to replace a version its writer hasn't read", async () => {
@@ -59,7 +59,7 @@ it("refuses to replace a version its writer hasn't read", async () => {
       return read;
     },
   });
-  expect(await runCommand("context.publish", { text: "Mine." }, as())).toMatchObject({
+  expect(await runCommand("brand.publish", { text: "Mine." }, as())).toMatchObject({
     ok: false,
     error: { code: "conflict" },
   });

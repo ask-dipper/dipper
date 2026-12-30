@@ -71,7 +71,7 @@ const SECRET_EVENT: readonly EventDraft[] = [
 ];
 
 async function publishBrand(workspace: Workspace, text: string): Promise<void> {
-  const reply = await runCommand("context.publish", { text }, await workspace.as(MAYA));
+  const reply = await runCommand("brand.publish", { text }, await workspace.as(MAYA));
   expect(reply).toMatchObject({ ok: true });
 }
 
