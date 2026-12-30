@@ -92,9 +92,12 @@ export function decide(situation: Situation, outcome: Outcome): Decision {
   return outcome.kind === "checked" ? checked(situation, outcome) : failed(situation, outcome);
 }
 
+/** Whether a run's message went out, and why one that was due didn't. */
+export type Told = Pick<CheckRun, "sent" | "unsent">;
+
 /** A run enters history only once delivery has been attempted or ruled out. */
-export function recordedRun(outcome: Outcome, at: Date, sent: boolean): CheckRun {
-  const common = { at: at.toISOString(), sent };
+export function recordedRun(outcome: Outcome, at: Date, told: Told): CheckRun {
+  const common = { at: at.toISOString(), ...told };
   if (outcome.kind === "failed") {
     return { ...common, outcome: "failed", row: null, asOf: null, error: outcome.error };
   }

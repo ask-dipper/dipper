@@ -9,6 +9,7 @@ import {
   CheckChannel,
   CheckFound,
   CheckInput,
+  EmailOff,
   RoutineCheck,
 } from "./checks/schema.ts";
 
@@ -196,6 +197,7 @@ export const RoutineView = Type.Object({
       description: "Why an active routine won't do its AI work for now, such as chat being off.",
     }),
   ),
+  emailOff: EmailOff,
   ...Type.Partial(OwnerFields).properties,
 });
 export type RoutineView = Static<typeof RoutineView>;

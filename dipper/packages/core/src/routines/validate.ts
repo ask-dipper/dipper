@@ -358,6 +358,8 @@ interface Known {
   /** chatWait's answer. */
   readonly waiting?: string | undefined;
   readonly checkInWords?: string | undefined;
+  /** emailOff's answer. */
+  readonly emailOff?: string | undefined;
 }
 
 /** What only its owner, or who looks after it, reads. */
@@ -370,9 +372,13 @@ const ownerFieldsOf = (routine: Routine): Partial<RoutineView> => ({
   grants: routine.grants.filter(isGrantable),
 });
 
-const knownOf = (routine: Routine, { waiting, checkInWords }: Known): Partial<RoutineView> => ({
+const knownOf = (
+  routine: Routine,
+  { waiting, checkInWords, emailOff }: Known,
+): Partial<RoutineView> => ({
   ...(checkInWords === undefined ? {} : { checkInWords }),
   ...(waiting !== undefined && needsChat(routine) ? { waiting } : {}),
+  ...(emailOff === undefined ? {} : { emailOff }),
 });
 
 /** Formats a routine for the caller, omitting what only its owner or keepers read for other admins. */

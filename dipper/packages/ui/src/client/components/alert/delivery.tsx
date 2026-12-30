@@ -23,21 +23,31 @@ export function delivery(channel: Channel): string {
 
 export function Delivery({
   value,
+  emailOff,
   onChange,
 }: {
   readonly value: Channel;
+  /** Why email can't be picked, on a Dipper with none set up. */
+  readonly emailOff?: string | undefined;
   readonly onChange: (value: Channel) => void;
 }): ReactNode {
   return (
-    <div className="flex flex-wrap items-center gap-3 text-label font-medium">
-      Send to
-      <Segmented<Channel>
-        value={value}
-        choices={choices}
-        look="range"
-        label="Send to"
-        onChange={onChange}
-      />
+    <div className="flex flex-col gap-1.5 text-label font-medium">
+      <div className="flex flex-wrap items-center gap-3">
+        Send to
+        <Segmented<Channel>
+          value={value}
+          choices={choices.map((choice) =>
+            choice.value === "inbox" ? choice : { ...choice, off: emailOff },
+          )}
+          look="range"
+          label="Send to"
+          onChange={onChange}
+        />
+      </div>
+      {emailOff === undefined ? null : (
+        <p className="text-caption font-normal text-fg-3">{emailOff}</p>
+      )}
     </div>
   );
 }

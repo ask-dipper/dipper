@@ -226,6 +226,13 @@ export const FAILURES = wording({
   },
 
   // What this Dipper has.
+  noEmail: {
+    text: {
+      plain: `Email isn't set up for this Dipper, so nothing can be sent there. Choose Inbox instead. ${ASK_HOST}`,
+      technical:
+        "This Dipper has no email set up, so channel can only be inbox. stack.config names the settings that set email up.",
+    },
+  },
   warehouseNotSetUp: {
     text: {
       plain: `Dipper isn't set up to show the original data here. ${ASK_HOST}`,

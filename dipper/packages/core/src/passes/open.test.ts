@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, setSystemTime, spyOn, afterEach } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import Type from "typebox";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -21,6 +22,7 @@ import type { Config } from "../config.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
 import { runCommand } from "../registry.ts";
 import type { SendMail } from "../email.ts";
+import { RoutineRun } from "../routines/schema.ts";
 import { commandStoresOf, type OpenStores } from "../store-types.ts";
 import { memoryStores } from "../stores.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -619,14 +621,37 @@ describe("routine.run of an alert", () => {
   it("says when there is no email to send on", async () => {
     await stores.routines.create(LOW);
     ordersAre(3);
+    const unsent =
+      "Email isn't set up for this Dipper, so nothing was sent. Choose Inbox, or ask whoever hosts Dipper to set email up.";
     const reply = await run("sam@acme.com", { mail: undefined });
     expect(reply).toMatchObject({
-      result: {
-        checked: { check: { sent: false } },
-        problem:
-          "This Dipper has no email set up, so nothing was sent. stack.config names the settings.",
-      },
+      result: { checked: { check: { sent: false } }, problem: unsent },
     });
+  });
+
+  it("keeps why a scheduled alert that came true told nobody, for its owner to read", async () => {
+    await stores.routines.create(LOW);
+    ordersAre(3);
+    const mail = async () => Promise.reject(new Error("Postmark refused sam@acme.com"));
+    await open({ mail }).run("checks");
+    const runs = async () =>
+      runCommand(
+        "routine.runs",
+        { id: "low" },
+        { ...fake.as("sam@acme.com", config.repoDir), ...stores },
+      );
+    const why = "The email couldn't be sent. It tries again the next time the check is true.";
+    expect(await runs()).toMatchObject({
+      result: [{ outcome: "ran", check: { triggered: true, sent: false, unsent: why } }],
+    });
+    // The next true check sends it, and has nothing to explain.
+    setSystemTime(new Date(NOW.getTime() + 60 * 60_000));
+    ordersAre(3);
+    await open().run("checks");
+    expect(mails).toHaveLength(1);
+    const [newest] = answer(Type.Array(RoutineRun), await runs());
+    expect(newest?.check).toMatchObject({ sent: true });
+    expect(newest?.check?.unsent).toBeUndefined();
   });
 
   it("promises another try only for a true check, the one message Dipper sends again", async () => {

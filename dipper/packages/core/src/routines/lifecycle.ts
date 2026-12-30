@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { refuseEmail } from "./email.ts";
 import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { cronLine } from "../schedule/plain.ts";
@@ -191,6 +192,7 @@ export async function updateRoutine(
 ): Promise<Routine> {
   const found = await ownedRoutine(context, id, "change it");
   checkCanChange(context, found, changes);
+  refuseEmail(context, changes.channel, changes.check?.channel);
   const now = context.now();
   const timing = updatedTiming(found, changes, now);
   const as = await asRoutine(context, found);
@@ -330,6 +332,7 @@ export async function createRoutine(
   input: RoutineCreateInput,
 ): Promise<Routine> {
   refuseMoreThanAlerts(context, input);
+  refuseEmail(context, input.channel, input.check?.channel);
   const owner = personKey(context.person.email);
   await checkActiveLimit(context, owner, input);
   const now = context.now();
@@ -337,10 +340,8 @@ export async function createRoutine(
   const content = await newContent(context, commands, input);
   const name = await newName(context, input);
   const rawCheck = input.check && (await validCheck(context, input.check));
-  const channel =
-    input.channel ??
-    input.check?.channel ??
-    (rawCheck && !usesAi(input) && !input.task ? "both" : "inbox");
+  const alertOnly = rawCheck !== undefined && !usesAi(input) && !input.task;
+  const channel = resolvedChannel(input.channel, input.check?.channel, undefined, alertOnly);
   const check = rawCheck && { ...rawCheck, channel };
   const conversation = await createdIn(context, input, { kind: timing.kind, name });
   const at = now.toISOString();

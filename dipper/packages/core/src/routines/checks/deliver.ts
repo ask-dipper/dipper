@@ -1,6 +1,7 @@
 // Both channels use the same PII-safe message. A failure on one never prevents the other.
 import type { Conversations } from "../../chat/conversations.ts";
 import { type Config, pagesUrlOf } from "../../config.ts";
+import { CommandError } from "../../errors.ts";
 import { readClientConfig } from "../../client-config/file.ts";
 import type { SendMail } from "../../email.ts";
 import { deliverNotice } from "../../inbox/deliver.ts";
@@ -8,6 +9,10 @@ import type { InboxItem } from "../../inbox/schema.ts";
 import type { InboxStore } from "../../inbox/store.ts";
 import { writeMessage, type WrittenMessage } from "./message.ts";
 import type { AlertMessage, SentBy } from "./run.ts";
+
+/** Why an alert that goes only by email told nobody, on a Dipper with none set up. */
+const NO_EMAIL =
+  "Email isn't set up for this Dipper, so nothing was sent. Choose Inbox, or ask whoever hosts Dipper to set email up.";
 
 interface Channels {
   readonly inbox: InboxStore;
@@ -93,7 +98,7 @@ export function alertDelivery(
       );
     }
     if (!deliveries.length) {
-      throw new Error("This stack has no email channel for alerts.");
+      throw new CommandError("not_set_up", NO_EMAIL);
     }
     const results = await Promise.allSettled(deliveries);
     const failures = results.filter((result) => result.status === "rejected");

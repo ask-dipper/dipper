@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { RoutineTransferInput, RoutineView } from "@dipper/core/browser";
+import type { RoutineRun, RoutineTransferInput, RoutineView } from "@dipper/core/browser";
 import { CALENDAR, fakeApi } from "../../../../test/client/fake-api.ts";
 import { KEEPER } from "../../../../test/client/chat/sample-keeper.ts";
 import { RoutinePage } from "./routine-page.tsx";
@@ -37,7 +37,7 @@ const click = async (name: string): Promise<void> => {
   });
 };
 
-function open(initial: RoutineView) {
+function open(initial: RoutineView, runs: RoutineRun[] = []) {
   let current = initial;
   const asked: unknown[] = [];
   const api = fakeApi({
@@ -45,7 +45,7 @@ function open(initial: RoutineView) {
     whoami: async () => Promise.resolve(KEEPER),
     listMcpServers: async () => Promise.resolve({ servers: [], known: [] }),
     getRoutine: async () => Promise.resolve(current),
-    routineRuns: async () => Promise.resolve([]),
+    routineRuns: async () => Promise.resolve(runs),
     transferRoutine: async (input: RoutineTransferInput) => {
       asked.push(["transfer", input]);
       current = {
@@ -143,4 +143,29 @@ it("says that a check somebody wrote is code", async () => {
 it("says why a routine waits for chat", async () => {
   open({ ...NO_TASK, prompt: "Sum up sales.", waiting: "Its AI work waits until chat is on." });
   expect(await screen.findByText("Its AI work waits until chat is on.")).toBeTruthy();
+});
+
+it("says why an alert that came true told nobody, and that email can't be picked", async () => {
+  const run = (hour: number, check: Partial<NonNullable<RoutineRun["check"]>>): RoutineRun => ({
+    ...{ at: `2026-11-05T1${String(hour)}:00:00.000Z`, outcome: "ran" as const },
+    ...{ summary: null, error: null, conversation: null, costUsd: null },
+    check: { triggered: true, row: null, asOf: null, sent: false, ...check },
+  });
+  const emailOff = "Email isn't set up for this Dipper.";
+  const kept = ALERT.check ? { ...ALERT.check, channel: "email" as const } : null;
+  open({ ...ALERT, owner: KEEPER.email, check: kept, emailOff }, [
+    run(4, { unsent: "The email couldn't be sent." }),
+    // One kept before Dipper recorded why.
+    run(3, {}),
+    run(2, { sent: true }),
+  ]);
+  expect(await screen.findByText(emailOff)).toBeTruthy();
+  expect(screen.getByRole("radio", { name: "Email" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("radio", { name: "Both" }).getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getAllByRole("row").map((row) => row.lastElementChild?.textContent)).toEqual([
+    "Told you",
+    "No. The email couldn't be sent.",
+    "No",
+    "Yes",
+  ]);
 });
