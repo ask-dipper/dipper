@@ -146,7 +146,7 @@ People review decks spatially — pointing at a specific chart, headline, or awk
   - Viewers and editors who can open the deck can leave comments, reply, mention coworkers, and resolve or reopen threads.
   - Only editors can trigger Dipper edits from a comment; a viewer's comment stays a team review note for an editor to act on.
   - Mentioning a slide or element in the main chat panel uses Dipper's existing pointing behavior — scrolling to the slide and highlighting the element — and selecting an element or region on the canvas can attach it straight to chat.
-- **Storage and privacy:** comments are stored in Dipper's workspace database (not committed to the slide YAML), follow the deck's visibility and group access, and never reveal restricted data to viewers without access.
+- **Storage and privacy:** comments are stored in Dipper's workspace database (not committed to the slide YAML), follow the deck's visibility and group access, and never reveal restricted data to viewers without access. Before a deck is published, only the editors who can open its draft see or change them. Discarding a deck that was never published, or removing a deck, deletes its comments, so a later deck with the same ID never shows them.
 
 ## Import and export
 

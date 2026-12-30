@@ -284,6 +284,8 @@ describe("slide decks", () => {
         },
       ],
     };
+    const deck = { app: "october-review", title: "October business review", slides: true };
+    expect((await repo.run("li@acme.com", "app.create", deck)).ok).toBe(true);
     const savedComments = await repo.run("li@acme.com", "app.slides.comments.save", {
       app: "october-review",
       threads: [thread],
