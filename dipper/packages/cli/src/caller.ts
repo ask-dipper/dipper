@@ -3,10 +3,19 @@
 import { fits, type Static, type TSchema } from "@dipper/core/browser";
 import { CallError, type Reply } from "./io.ts";
 
-/** The one command whose result has its own route, since its file has no size limit. */
-export const EXPORT_DATASET = "export.dataset";
+/** The commands whose CSV can be too big to hold, each with the server's route that streams it. */
+const STREAMED = {
+  "export.dataset": "/api/downloads/dataset",
+  "warehouse.export": "/api/downloads/warehouse",
+} as const;
 
-/** A dataset's CSV, arriving in pieces. */
+export type Streamed = keyof typeof STREAMED;
+
+export const isStreamed = (name: string): name is Streamed => Object.hasOwn(STREAMED, name);
+
+export const routeOf = (name: Streamed): string => STREAMED[name];
+
+/** A CSV, arriving in pieces. */
 export interface Download {
   readonly ok: true;
   readonly filename: string;
@@ -21,8 +30,8 @@ type Failed = Extract<Reply, { ok: false }>;
 /** Each throws a CallError when the command couldn't be run at all. */
 export interface Caller {
   readonly call: (name: string, input: unknown) => Promise<Reply>;
-  /** export.dataset, whose CSV is never held whole. */
-  readonly download: (input: unknown) => Promise<Download | Failed>;
+  /** A command whose CSV is never held whole. */
+  readonly download: (name: Streamed, input: unknown) => Promise<Download | Failed>;
 }
 
 /** A command's input, or another object by its fields. */

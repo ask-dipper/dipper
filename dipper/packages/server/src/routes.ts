@@ -29,6 +29,7 @@ export const ROUTES: Readonly<Partial<Record<`${Method} /${string}`, Route>>> = 
   "POST /api/commands/:name": { runs: "any" },
   "ALL /mcp{/*rest}": { runs: "any" },
   "POST /api/downloads/dataset": { runs: ["export.dataset"] },
+  "POST /api/downloads/warehouse": { runs: ["warehouse.export"] },
   "GET /api/custom-apps/:id/frame": { runs: ["app.custom.bundle"] },
   "GET /api/app-components/:app/:component/frame": { runs: ["app.component.bundle"] },
   "GET /api/app-components/:name/frame": { runs: ["app.component.shared.bundle"] },

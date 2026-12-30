@@ -386,10 +386,11 @@ In [registry.ts](packages/core/src/registry.ts), `runCommand` looks up the comma
 input.
 The [core map](packages/core/ARCHITECTURE.md) shows how the command groups fit together.
 
-**Browser CSV downloads** use `POST /api/downloads/dataset` because a whole CSV can exceed
-Node's string limit. Follow `sendDataset` in [commands.ts](packages/server/src/commands.ts)
+**CSV downloads** use `POST /api/downloads/dataset`, or `/warehouse` for `warehouse.export`,
+because a whole CSV can exceed Node's string limit. Follow `sendCsv` in [commands.ts](packages/server/src/commands.ts)
 to `downloadDataset` in the registry. It shares `call` and `checkedCall` with ordinary commands
-and streams the [export.dataset](packages/core/src/commands/datasets.ts) result in pieces.
+and streams the [export.dataset](packages/core/src/commands/datasets.ts) result in pieces, through
+[csv-download.ts](packages/core/src/commands/csv-download.ts).
 
 For a complete example, follow `load.start` into [loads.ts](packages/core/src/commands/loads.ts).
 To trace a versioned draft through publication, start with the kinds in [draft.ts](packages/core/src/commands/draft.ts) and their

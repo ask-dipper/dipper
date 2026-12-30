@@ -10,6 +10,7 @@ import {
   commandDefinition,
   contextFor,
   downloadDataset,
+  downloadWarehouse,
   failure,
   runCommand,
   sandboxHeaders,
@@ -143,7 +144,8 @@ export function commandRoutes(
     return readElsewhere(readers, asked, request, response);
   };
   router.post("/api/commands/:name", refuseExport, asPerson(sendCommand, onReader));
-  router.post("/api/downloads/dataset", asPerson(sendDataset));
+  router.post("/api/downloads/dataset", asPerson(sendCsv(downloadDataset)));
+  router.post("/api/downloads/warehouse", asPerson(sendCsv(downloadWarehouse)));
   router.get("/api/custom-apps/:id/frame", asPerson(sendCustomAppFrame));
   router.get("/api/app-components/:app/:component/frame", asPerson(sendComponentFrame));
   router.get("/api/app-components/:name/frame", asPerson(sendSharedFrame));
@@ -152,8 +154,10 @@ export function commandRoutes(
 
 /** A CSV in one JSON string can pass the longest string Node allows (issue #9). */
 function refuseExport(request: Request, response: Response, next: NextFunction): void {
-  if (request.params["name"] === "export.dataset") {
-    response.json(failure("invalid_input", DOWNLOAD_ONLY));
+  const route = DOWNLOADS.get(request.params["name"] ?? "");
+  if (route !== undefined) {
+    const message = `The web API sends this CSV from POST ${route}, which takes the same input.`;
+    response.json(failure("invalid_input", message));
     return;
   }
   next();
@@ -245,35 +249,40 @@ function stopOnClose(context: Context, response: Response): Context {
   return { ...context, signal: closing(response) };
 }
 
-const DOWNLOAD_ONLY =
-  "The web API sends a dataset's CSV from POST /api/downloads/dataset, which takes the same input.";
+/** The commands whose CSV has a route of its own. */
+const DOWNLOADS: ReadonlyMap<string | string[], string> = new Map([
+  ["export.dataset", "/api/downloads/dataset"],
+  ["warehouse.export", "/api/downloads/warehouse"],
+]);
 
 /**
- * export.dataset, sent as CSV while it pages through Cube. A failure before the first line comes
+ * export.dataset or warehouse.export, sent as CSV while it pages through Cube. A failure before the first line comes
  * back as JSON, like any command's. One after it cuts the connection, so the browser sees a
  * download that failed instead of a CSV with rows missing.
  */
-const sendDataset: PersonHandler = async ({ person, context }, request, response) => {
-  if (person.via === "render") {
-    response.status(403).json(failure("forbidden", RENDER_DOWNLOAD_REFUSAL));
-    return;
-  }
-  const input: unknown = request.body ?? {};
-  const opened = await downloadDataset(input, stopOnClose(context, response), "response");
-  if (!opened.ok) {
-    response.json(opened);
-    return;
-  }
-  const { filename, pieces, finish } = opened.download;
-  try {
-    response.setHeader("content-type", "text/csv; charset=utf-8");
-    response.setHeader("content-disposition", `attachment; filename="${filename}"`);
-    await sendData(request, response, pieces);
-  } finally {
-    // sendData destroys a broken pipeline rather than throwing. Source EOF alone is not delivery.
-    await finish(response.writableFinished);
-  }
-};
+const sendCsv =
+  (download: typeof downloadDataset): PersonHandler =>
+  async ({ person, context }, request, response) => {
+    if (person.via === "render") {
+      response.status(403).json(failure("forbidden", RENDER_DOWNLOAD_REFUSAL));
+      return;
+    }
+    const input: unknown = request.body ?? {};
+    const opened = await download(input, stopOnClose(context, response), "response");
+    if (!opened.ok) {
+      response.json(opened);
+      return;
+    }
+    const { filename, pieces, finish } = opened.download;
+    try {
+      response.setHeader("content-type", "text/csv; charset=utf-8");
+      response.setHeader("content-disposition", `attachment; filename="${filename}"`);
+      await sendData(request, response, pieces);
+    } finally {
+      // sendData destroys a broken pipeline rather than throwing. Source EOF alone is not delivery.
+      await finish(response.writableFinished);
+    }
+  };
 
 function frameErrorStatus(code: string): number {
   if (code === "forbidden") {

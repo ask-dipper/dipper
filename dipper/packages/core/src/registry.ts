@@ -116,7 +116,6 @@ import {
   datasetRun,
   exportDataset,
   openDatasetDownload,
-  type DatasetDownload,
 } from "./commands/datasets.ts";
 import { personalSkillCommands } from "./commands/personal-skills.ts";
 import { discover } from "./commands/discover.ts";
@@ -296,6 +295,8 @@ import { toolkitGet } from "./commands/toolkit.ts";
 import { workCommands } from "./commands/work.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { analysisRun } from "./commands/analysis.ts";
+import type { OpenedDownload } from "./commands/csv-download.ts";
+import { openWarehouseDownload, warehouseExport } from "./commands/warehouse-export.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { markCrash } from "./crash.ts";
 import { browsableOn, forPerson, inTheirWords, refusal, unknownCommand } from "./surface.ts";
@@ -533,6 +534,7 @@ export const commands: readonly Command[] = [
   stackMigrate,
   toolkitGet,
   warehouseCatalog,
+  warehouseExport,
   warehouseGet,
   warehouseQuery,
   analysisRun,
@@ -692,10 +694,27 @@ export async function downloadDataset(
   input: unknown,
   context: Context,
   delivery?: "response",
-): Promise<{ readonly ok: true; readonly download: DatasetDownload } | Failure> {
-  const opened = await call(
-    { name: exportDataset.name, input, context },
-    async (_command, current) => openDatasetDownload(input, current, delivery),
+): Promise<OpenedDownload> {
+  return download(exportDataset.name, openDatasetDownload, { input, context, delivery });
+}
+
+/** warehouse.export, sent the same way. */
+export async function downloadWarehouse(
+  input: unknown,
+  context: Context,
+  delivery?: "response",
+): Promise<OpenedDownload> {
+  return download(warehouseExport.name, openWarehouseDownload, { input, context, delivery });
+}
+
+async function download(
+  name: string,
+  open: typeof openDatasetDownload,
+  asked: { input: unknown; context: Context; delivery: "response" | undefined },
+): Promise<OpenedDownload> {
+  const { input, context, delivery } = asked;
+  const opened = await call({ name, input, context }, async (_command, current) =>
+    open(input, current, delivery),
   );
   return opened.ok ? opened : inTheirWords(opened, context);
 }

@@ -1,7 +1,7 @@
 ---
 title: Use Dipper from your terminal or an agent
 for: everyone
-commands: [command.list, command.describe, query.run, app.list, app.publish, export.dataset, view.screenshot, source.key.set, ai.key.set, mcp.secret.set, mcp.call]
+commands: [command.list, command.describe, query.run, app.list, app.publish, export.dataset, warehouse.export, view.screenshot, source.key.set, ai.key.set, mcp.secret.set, mcp.call]
 ---
 
 # Use Dipper from your terminal or an agent
@@ -61,6 +61,16 @@ Dipper, so it always matches what it can do.
 ```sh
 dipper export.dataset '{"app":"weekly-sales","dataset":"daily"}' --out daily.csv
 ```
+
+If you’re a developer or have the [warehouse scope](access.md#let-an-analyst-query-the-warehouse),
+you can also save your own query of the warehouse, up to 1,000,000 rows with their text whole:
+
+```sh
+dipper warehouse.export '{"sql":"SELECT sku, title FROM lake.marts.dim_products"}' --out products.csv
+```
+
+The file holds the values as the warehouse has them, customer details included, so check it
+before you share it.
 
 ## Let an agent use it
 

@@ -274,6 +274,17 @@ describe("--out", () => {
     });
   });
 
+  test("streams a warehouse query's CSV from its own route", async () => {
+    const host = await startHost({
+      "/api/downloads/warehouse": (_got, response) => {
+        response.writeHead(200, { "content-type": "text/csv; charset=utf-8" }).end(CSV);
+      },
+    });
+    const { run } = await laptop(token(host.url));
+    const input = '{"sql":"select 1 as n"}';
+    expect((await run(["warehouse.export", input, "--out", "-"])).raw).toBe(CSV);
+  });
+
   test("a download cut short leaves the earlier file and no partial one", async () => {
     const host = await startHost({
       "/api/downloads/dataset": (_got, response) => {

@@ -74,6 +74,7 @@ it("opens only commands that read, notebooks, and a metric's draft to an editor 
     "source.raw.look",
     "source.tables",
     "warehouse.catalog",
+    "warehouse.export",
     "warehouse.query",
   ]);
   const writes = opened.filter(({ effects }) => effects !== "read");

@@ -4,6 +4,7 @@
 import {
   contextFor,
   downloadDataset,
+  downloadWarehouse,
   openSchedule,
   storeMigration,
   postgresStores,
@@ -118,8 +119,9 @@ function processCaller(config: Config, email: string, io: Output): OpenCaller {
   };
   return {
     call: async (name, input) => runCommand(name, input, await context(name)),
-    download: async (input) => {
-      const answer = await downloadDataset(input, await context(), "response");
+    download: async (name, input) => {
+      const download = name === "warehouse.export" ? downloadWarehouse : downloadDataset;
+      const answer = await download(input, await context(), "response");
       return answer.ok ? { ok: true, ...answer.download } : answer;
     },
     close: async () => {
@@ -177,7 +179,7 @@ function withFallback(server: Caller, local: OpenCaller): OpenCaller {
   };
   return {
     call: async (name, input) => run(async (caller) => caller.call(name, input)),
-    download: async (input) => run(async (caller) => caller.download(input)),
+    download: async (name, input) => run(async (caller) => caller.download(name, input)),
     close: local.close,
   };
 }

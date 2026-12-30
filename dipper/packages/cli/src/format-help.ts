@@ -16,7 +16,7 @@ const OUT =
   "With --out <path>, a file in the result, such as a CSV, PNG, PDF or screenshot, is written to that path, and its path, type and size are printed in its place. --out - writes the file itself to stdout.";
 
 /** The commands whose help mentions --out, which works on any command whose result holds a file. */
-const HOLDS_FILE = new Set(["export.app", "export.dataset", "view.screenshot"]);
+const HOLDS_FILE = new Set(["export.app", "export.dataset", "view.screenshot", "warehouse.export"]);
 
 function permissions({
   role,

@@ -15,15 +15,14 @@ import { findDataset } from "../apps/run-find.ts";
 import { runDataset, runSparkline, runSplit } from "../apps/run.ts";
 import { listSplitDimensions } from "../apps/split.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { checkedCall, type Failure } from "../calls/command.ts";
 import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { Member } from "../cube/schema.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { appToRead, FromDraft, PublishedCubes } from "../apps/drafts/draft.ts";
 import { linkOpenedApp } from "../apps/subjects.ts";
 import { CommandError } from "../errors.ts";
-import { attempt, authorize, type FinishAudit } from "../usage/audit.ts";
 import { contextToRead } from "./app-cube-drafts.ts";
+import { openDownload, wholeCsv, type Csv, type OpenedDownload } from "./csv-download.ts";
 
 const DatasetRequest = Type.Object(
   {
@@ -174,36 +173,10 @@ export const exportDataset = defineCommand({
   agent: false,
   run: async (input, context) => {
     const download = await openExport(input, context);
-    let csv = "";
-    for await (const piece of download.pieces) {
-      csv += piece;
-    }
+    const csv = await wholeCsv(download);
     return { result: { filename: download.filename, csv }, asOf: download.asOf };
   },
 });
-
-/** A dataset's CSV, sent in pieces as it is written. */
-interface Csv {
-  readonly filename: string;
-  /** Throw a CommandError for a failure after the first piece. */
-  readonly pieces: AsyncIterable<string>;
-  readonly asOf: string | null;
-}
-
-export interface DatasetDownload extends Csv {
-  /** For a surface that owns the final write, even if the stream never started. */
-  readonly finish: (delivered: boolean) => Promise<void>;
-}
-
-async function* auditedPieces(source: AsyncIterable<string>, finish: FinishAudit) {
-  let complete = false;
-  try {
-    yield* source;
-    complete = true;
-  } finally {
-    await finish(complete ? "done" : "stopped");
-  }
-}
 
 /**
  * export.dataset's CSV in pieces, with the command's checks. registry.ts's downloadDataset runs it,
@@ -213,21 +186,8 @@ export async function openDatasetDownload(
   input: unknown,
   context: Context,
   delivery?: "response",
-): Promise<{ readonly ok: true; readonly download: DatasetDownload } | Failure> {
-  return checkedCall(EXPORT, { input, context }, async (checked) => {
-    const finish = await authorize(EXPORT.name, context);
-    const { operationId, ...child } = context;
-    const csv = await attempt(finish, async () => openExport(checked, child));
-    const download: DatasetDownload = {
-      filename: csv.filename,
-      get asOf() {
-        return csv.asOf;
-      },
-      pieces: delivery === "response" ? csv.pieces : auditedPieces(csv.pieces, finish),
-      finish: async (delivered) => finish(delivered ? "done" : "stopped"),
-    };
-    return { ok: true, download };
-  });
+): Promise<OpenedDownload> {
+  return openDownload(EXPORT, { input, context, delivery }, openExport);
 }
 
 async function openExport(input: Static<typeof DatasetRequest>, live: Context): Promise<Csv> {

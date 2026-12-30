@@ -22,6 +22,7 @@ const EXPORTS = new Set([
   "export.dataset",
   "answer.export",
   "conversation.answer.export",
+  "warehouse.export",
 ]);
 // Defer until the command has checked the export reference, locked the relevant
 // draft or established that an answer is a permission decision. The chat ones wait until the agent

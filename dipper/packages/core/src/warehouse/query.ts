@@ -31,7 +31,7 @@ export interface Queried {
  * The draft cube over a checked SELECT (warehouse/select.ts): one more row than the most, so a
  * query that had more says so, each as its number and its JSON.
  */
-async function checkedSql(context: Context, input: string, most: number): Promise<string> {
+export async function checkedSql(context: Context, input: string, most: number): Promise<string> {
   const kind = context.warehouse?.kind ?? context.cube.warehouse ?? "duckdb";
   if (context.cube.warehouse !== undefined && dbtSqlOf(kind) !== context.cube.warehouse) {
     throw new CommandError(
@@ -74,7 +74,7 @@ const NOT_A_NUMBER = /(?<=[:,[]\s*)-?(?:NaN|Infinity)(?=\s*[,}\]])/gu;
 const Row = Type.Record(Type.String(), Type.Unknown());
 
 /** A row's JSON, as the query's columns and their values. */
-function unpack(json: unknown): Record<string, unknown> {
+export function unpack(json: unknown): Record<string, unknown> {
   const text = typeof json === "string" ? json : "{}";
   let row: unknown;
   try {
