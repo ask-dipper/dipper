@@ -44,7 +44,7 @@ async function endOf({ store, routine }: Turn, child: Child): Promise<PlainEnd> 
 
 async function finish(turn: Turn, requestId: string, end: PlainEnd): Promise<Answer> {
   const at = new Date(turn.work.at);
-  return over(await finishRun(turn.store, turn.routine, { requestId, at, end }));
+  return over(await finishRun(turn.store, turn.routine, { requestId, at, work: turn.work, end }));
 }
 
 function begin(turn: Turn, task: TaskCall): Answer {

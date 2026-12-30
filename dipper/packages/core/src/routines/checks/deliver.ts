@@ -1,5 +1,4 @@
 // Both channels use the same PII-safe message. A failure on one never prevents the other.
-import { randomUUID } from "node:crypto";
 import type { Conversations } from "../../chat/conversations.ts";
 import { type Config, pagesUrlOf } from "../../config.ts";
 import { readClientConfig } from "../../client-config/file.ts";
@@ -8,7 +7,7 @@ import { deliverNotice } from "../../inbox/deliver.ts";
 import type { InboxItem } from "../../inbox/schema.ts";
 import type { InboxStore } from "../../inbox/store.ts";
 import { writeMessage, type WrittenMessage } from "./message.ts";
-import type { AlertMessage } from "./run.ts";
+import type { AlertMessage, SentBy } from "./run.ts";
 
 interface Channels {
   readonly inbox: InboxStore;
@@ -28,10 +27,9 @@ async function post(
   channels: Channels,
   { alert }: AlertMessage,
   { text }: WrittenMessage,
-  at: Date,
+  { at, run: requestId }: SentBy,
 ): Promise<void> {
   const { id, name, owner } = alert;
-  const requestId = randomUUID();
   const current = await channels.inbox.get(owner, `alert-${id}`);
   let conversation = current?.conversation;
   let synced = false;
@@ -73,15 +71,15 @@ async function post(
 export function alertDelivery(
   config: Config,
   channels: Channels,
-): (message: AlertMessage, at: Date) => Promise<void> {
-  return async (message, at) => {
+): (message: AlertMessage, by: SentBy) => Promise<void> {
+  return async (message, by) => {
     const { timezone } = await readClientConfig(config.repoDir);
     const written = writeMessage(message, { timezone, pagesUrl: pagesUrlOf(config) });
     const { owner: to, channel } = message.alert;
     const deliveries: Promise<void>[] = [];
     if (channel !== "email") {
       deliveries.push(
-        post(channels, message, written, at).then(() => {
+        post(channels, message, written, by).then(() => {
           channels.sent(message.kind, "inbox");
         }),
       );

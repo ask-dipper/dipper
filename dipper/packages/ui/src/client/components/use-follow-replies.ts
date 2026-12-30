@@ -6,7 +6,7 @@ interface ReplyScroll {
 }
 
 /** Keep the latest reply in view as charts and Markdown load, unless the reader scrolls up. */
-export function useFollowReplies(conversation: string | undefined, targetId?: string): ReplyScroll {
+export function useFollowReplies(conversation: string | undefined): ReplyScroll {
   const viewport = useRef<HTMLDivElement>(null);
   const contents = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -14,28 +14,6 @@ export function useFollowReplies(conversation: string | undefined, targetId?: st
     const list = contents.current;
     if (box === null || list === null) {
       return;
-    }
-    const source =
-      targetId !== undefined && targetId.length > 0 ? document.getElementById(targetId) : null;
-    if (source && list.contains(source)) {
-      // A routine can link straight to the message that started it. Keep that message
-      // in view as earlier charts load, until the reader chooses another position.
-      let position = box.scrollTop;
-      const anchor = new ResizeObserver(() => {
-        source.scrollIntoView({ block: "center" });
-        position = box.scrollTop;
-      });
-      const release = () => {
-        if (Math.abs(position - box.scrollTop) > 2) {
-          anchor.disconnect();
-        }
-      };
-      anchor.observe(list);
-      box.addEventListener("scroll", release);
-      return () => {
-        anchor.disconnect();
-        box.removeEventListener("scroll", release);
-      };
     }
     // The last bottom we followed, or undefined while the person reads older messages.
     let bottom: { top: number; height: number } | undefined = { top: 0, height: 0 };
@@ -65,6 +43,6 @@ export function useFollowReplies(conversation: string | undefined, targetId?: st
       observer.disconnect();
       box.removeEventListener("scroll", onScroll);
     };
-  }, [conversation, targetId]);
+  }, [conversation]);
   return { viewport, contents };
 }

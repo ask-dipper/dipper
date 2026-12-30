@@ -213,7 +213,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   })),
   "cube.change": singlePolicy("cube", "cube:", "Change cube"),
   "term.publish": singlePolicy("id", "term:", "Save business term"),
-  "context.publish": constantPolicy("Save brand context"),
+  "brand.publish": constantPolicy("Save brand context"),
   "app.set": { derive: appSetTarget },
   "app.publish": { derive: appPublishTarget },
   "hub.save": singlePolicy("id", "hub:", "Save hub"),

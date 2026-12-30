@@ -108,7 +108,7 @@ export function scatterData(
   const own = spec.series_label ?? columnLabel(y.column);
   const groupOf = (point: Point): string =>
     by === undefined ? own : String(point.row[by.name] ?? "–");
-  const { series } = assignSlots(
+  const series = assignSlots(
     by === undefined ? [own] : points.map(groupOf),
     by === undefined ? ownSlot(spec.colors, spec.y, own) : { ...slotMap[by.name], ...spec.colors },
   );

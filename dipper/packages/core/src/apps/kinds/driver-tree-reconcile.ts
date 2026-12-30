@@ -23,8 +23,6 @@ export interface EdgeAttribution {
   readonly rootSentiment?: "good" | "bad" | "neutral" | undefined;
   readonly shareOfParent: number | null;
   readonly impactShare: number | null;
-  readonly pp: number | null;
-  readonly childPctChange: number | null;
   readonly sentiment: "good" | "bad" | "neutral";
   readonly operator: "+" | "-" | "×" | "÷" | "ƒ" | "~";
   readonly mode: "variance" | "share" | "directional" | "pp";

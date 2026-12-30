@@ -45,7 +45,7 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
     () => "Change how the list of cubes is grouped?",
     `Everyone sees the new sections. The cubes themselves stay the same. ${NOW}`,
   ),
-  "context.publish": always(
+  "brand.publish": always(
     () => "Replace what Dipper knows about the company?",
     `Everyone’s chats read the new text, which is under Details, in place of the old one. ${NOW}`,
     "It is saved under your name, and earlier versions are kept.",

@@ -1,0 +1,1 @@
+- When a question or an app names no order, its rows no longer come back in the order of personal data you can't see. Rows that would have been are sorted by the groupings you can see, or left unsorted when there are none. Other lists keep their order, such as the top customers by sales with their names hidden. Upgrade step: none.

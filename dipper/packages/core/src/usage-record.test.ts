@@ -30,11 +30,11 @@ async function recording() {
 it("records ordinary reads as usage without starting work", async () => {
   const { context, store, usage } = await recording();
   const added = spyOn(context.work, "add");
-  await runCommand("context.get", {}, context);
+  await runCommand("brand.get", {}, context);
   await runCommand("app.get", { app: "sales" }, context);
   await usage.settled();
   expect(store.events()).toMatchObject([
-    { command: "context.get", ok: true },
+    { command: "brand.get", ok: true },
     { command: "app.get", ok: true },
   ]);
   expect(added).not.toHaveBeenCalled();
@@ -55,7 +55,7 @@ it("one user request with retries differs from a schedule under the same princip
     workId: "r_2",
   });
   for (const activity of [human, human, schedule]) {
-    await runCommand("context.get", {}, { ...context, activity });
+    await runCommand("brand.get", {}, { ...context, activity });
   }
   await usage.settled();
   const events = store.events();
@@ -72,9 +72,9 @@ it("one user request with retries differs from a schedule under the same princip
 
 it("links child attempts to the immediate parent without mutating reusable context", async () => {
   const { context, store, usage } = await recording();
-  const outer = { command: "context.get", input: {}, context };
-  await recorded(outer, async (child: Context) => runCommand("context.get", {}, child));
-  await runCommand("context.get", {}, context);
+  const outer = { command: "brand.get", input: {}, context };
+  await recorded(outer, async (child: Context) => runCommand("brand.get", {}, child));
+  await runCommand("brand.get", {}, context);
   await usage.settled();
   const [child, parent, next] = store.events().map((e) => e.activity);
   expect(parent?.attemptId).toBeString();
@@ -101,8 +101,8 @@ it("does not infer intent from surfaces, store input, or count rendering and pol
     { app: "sensitive-guess", trigger: "human", rootId: "fake-id" },
     context,
   );
-  await runCommand("context.get", {}, { ...context, surface: { name: "chat" } });
-  await runCommand("context.get", {}, { ...context, surface: { name: "web", via: "token" } });
+  await runCommand("brand.get", {}, { ...context, surface: { name: "chat" } });
+  await runCommand("brand.get", {}, { ...context, surface: { name: "web", via: "token" } });
   await usage.settled();
   const events = store.events();
   expect(events).toHaveLength(3);
@@ -336,7 +336,7 @@ it("personal usage cannot follow a reassigned email address", async () => {
 
 it("correlations leave with named usage, not in a second permanent log", async () => {
   const { context, store, usage } = await recording();
-  await runCommand("context.get", {}, context);
+  await runCommand("brand.get", {}, context);
   await usage.settled();
   expect(store.events()[0]?.activity?.attemptId).toBeString();
   await store.rollUp("2027-02-17");

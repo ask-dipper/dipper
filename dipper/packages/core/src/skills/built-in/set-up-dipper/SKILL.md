@@ -11,7 +11,7 @@ description: Interview an admin about the brand and draft its brand context. Add
    terms in Dipper chat, the person needs the editor or developer role. If they don't have it,
    offer a summary to share with someone who does. Explain what will be saved before asking the
    first question.
-2. Read what Dipper already knows: the brand context with `context.get`, and, for the parts
+2. Read what Dipper already knows: the brand context with `brand.get`, and, for the parts
    you can save, events with `event.list` and terms with `term.list`. Build on these; don't
    start over. Interview the admin, one short question at a time:
    - What the brand sells, to whom, and where.
@@ -26,7 +26,7 @@ description: Interview an admin about the brand and draft its brand context. Add
 4. Draft the brand context in Markdown from the answers. Open with what the company is and
    sells, not its story. Then its seasons and channels, and the words its team uses. Name
    metrics, never their values, and write no percentages or amounts. Show the admin the whole text, then publish it with
-   `context.publish` once they agree.
+   `brand.publish` once they agree.
 5. If you can save events here, check each with `event.preview`, with its dates and what it
    covered, and publish the ones the admin agrees with `event.publish`.
 6. If you can save terms here, check each with `term.preview`, and publish the ones the admin

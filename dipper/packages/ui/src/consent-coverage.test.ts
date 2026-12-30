@@ -9,7 +9,7 @@ const DESCRIBED = new Set([
   "hub",
   "event",
   "term",
-  "context",
+  "brand",
   "load",
   // Only alerts on this profile (core's routines/calls.ts).
   "routine",
