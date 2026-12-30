@@ -1,0 +1,1 @@
+- Developers who aren’t admins can now manage the keys to your other tools without chat, in **Settings → Keys to your tools**: add, replace and remove keys for loading, reading and making changes, then turn a source on and load it. AI models, their keys and spending stay with admins. Upgrade step: none.
