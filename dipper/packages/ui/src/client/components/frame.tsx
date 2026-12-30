@@ -10,6 +10,7 @@ import { useLevels } from "./dataset.ts";
 import { MetricTitle } from "./metric-card.tsx";
 import { CardTitle } from "./edit/card-title.tsx";
 import { CardMenu } from "./edit/menu.tsx";
+import { measuresShown } from "./edit/fields.ts";
 import { useEdit } from "../data/app-edit.ts";
 import { usePage } from "../page.ts";
 import { CardMapping } from "../inputs/card-mapping.tsx";
@@ -111,7 +112,8 @@ type BarProps = Pick<FrameProps, "id" | "title" | "dataset" | "metric" | "status
 /** The card's title bar: its title, unless the card is bare, and its actions. */
 function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): ReactNode {
   const editing = useEdit() !== undefined;
-  const ungoverned = useUngoverned(useCard(id));
+  const card = useCard(id);
+  const ungoverned = useUngoverned(card);
   return (
     <header
       // Editors drag titled cards by the bar, not its actions. Untitled notes move by the grip.
@@ -126,7 +128,15 @@ function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): Re
         <UngovernedTag mark={ungoverned} />
         {status}
         <CardFilters id={id} title={title ?? id} />
-        {editing ? null : <CardActions id={id} title={title} dataset={dataset} custom={custom} />}
+        {editing ? null : (
+          <CardActions
+            id={id}
+            title={title}
+            dataset={dataset}
+            shows={card && measuresShown(card)}
+            custom={custom}
+          />
+        )}
       </div>
     </header>
   );
