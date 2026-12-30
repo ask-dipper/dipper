@@ -2,26 +2,31 @@ import Type from "typebox";
 import { openApp } from "../apps/files.ts";
 import { linkOpenedApp } from "../apps/subjects.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
-import { ExportedFile, AppId, Name, type App } from "@dipper/contracts";
+import { buildSlidesPptx, ExportedFile, AppId, Name, SlideId, type App } from "@dipper/contracts";
 import { appCaptureTarget, checkPlaced, fileTarget } from "../apps/capture-target.ts";
 import { defineCommand } from "../command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { CommandError } from "../errors.ts";
 import { capturePage } from "../apps/render.ts";
 
-const TYPES = { pdf: "application/pdf", png: "image/png" } as const;
+const TYPES = {
+  pdf: "application/pdf",
+  png: "image/png",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+} as const;
 
 export const exportApp = defineCommand({
   name: "export.app",
   description:
-    "Renders an app with the person's access and input values, as a PDF of the whole app or a PNG of the app or one component. The result holds the file's name, type, and bytes in base64.",
+    "Renders an app with the person's access and input values, as a PDF of the whole app, a PNG of the app, component, or slide, or a native PowerPoint (.pptx) for slide decks. The result holds the file's name, type, and bytes in base64.",
   input: Type.Object(
     {
       app: AppId,
       inputs: Type.Optional(InputValues),
       hub: InHub,
-      format: Type.Enum(["pdf", "png"]),
+      format: Type.Enum(["pdf", "png", "pptx"]),
       component: Type.Optional(Name),
+      slide: Type.Optional(SlideId),
     },
     { additionalProperties: false },
   ),
@@ -36,17 +41,35 @@ export const exportApp = defineCommand({
     const inputs = await inputsIn(context, app, input);
     // Checked here so a bad value fails now, not as an error drawn inside the page.
     inputValues(app, inputs, context.weekStart);
-    const { format, component } = input;
+    const { format, component, slide } = input;
     checkComponent(app, format, component);
+    checkSlideTarget(app, format, slide);
     await linkOpenedApp(context, app, "published");
+    if (format === "pptx") {
+      if (app.slides === undefined) {
+        throw new CommandError(
+          "invalid_input",
+          `App ${app.id} is not a slide deck. Export a dashboard as PDF or PNG instead.`,
+        );
+      }
+      const bytes = buildSlidesPptx(app.slides);
+      return {
+        result: {
+          filename: `${app.id}.pptx`,
+          type: TYPES.pptx,
+          base64: Buffer.from(bytes).toString("base64"),
+        },
+      };
+    }
     const capture = context.capture ?? capturePage;
     const bytes = await capture({
-      ...fileTarget(appCaptureTarget(app, inputs, context, NO_DOWNLOADS), app, component),
+      ...fileTarget(appCaptureTarget(app, inputs, context, NO_DOWNLOADS, slide), app, component),
       ...(context.signal === undefined ? {} : { signal: context.signal }),
       format,
       component,
     });
-    const name = component === undefined ? app.id : `${app.id}-${component}`;
+    const suffix = slide ?? component;
+    const name = suffix === undefined ? app.id : `${app.id}-${suffix}`;
     return {
       result: {
         filename: `${name}.${format}`,
@@ -57,17 +80,43 @@ export const exportApp = defineCommand({
   },
 });
 
-function checkComponent(app: App, format: "pdf" | "png", component: string | undefined): void {
+function checkComponent(
+  app: App,
+  format: "pdf" | "png" | "pptx",
+  component: string | undefined,
+): void {
   if (component === undefined) {
     return;
   }
-  if (format === "pdf") {
+  if (format !== "png") {
     throw new CommandError(
       "invalid_input",
-      "A PDF holds the whole app. Leave out component, or ask for a PNG.",
+      "A PDF or PowerPoint holds the whole app. Leave out component, or ask for a PNG.",
     );
   }
   checkPlaced(app, component);
+}
+
+function checkSlideTarget(
+  app: App,
+  format: "pdf" | "png" | "pptx",
+  slide: string | undefined,
+): void {
+  if (slide === undefined) {
+    return;
+  }
+  if (app.slides === undefined) {
+    throw new CommandError("invalid_input", `App ${app.id} is not a slide deck.`);
+  }
+  if (format !== "png") {
+    throw new CommandError(
+      "invalid_input",
+      "A slide deck PDF or PowerPoint holds every visible slide. Leave out slide, or ask for a PNG.",
+    );
+  }
+  if (!app.slides.slides.some((item) => item.id === slide)) {
+    throw new CommandError("not_found", `Slide deck ${app.id} has no slide ${slide}.`);
+  }
 }
 
 const NO_DOWNLOADS =

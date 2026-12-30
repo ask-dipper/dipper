@@ -10,6 +10,7 @@ import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { filesIn, folderIn, sameCode, withCode, type CodeFiles } from "../components/code.ts";
 import { applyOp, reapplyOp, type Editing } from "../ops/apply.ts";
+import { isSlideOp, type SlideOp } from "../ops/slides.ts";
 import { listed, type AppOp, type App, type Component } from "@dipper/contracts";
 import { placedComponents } from "../tree.ts";
 import { keep, keptStart, type Replay, type Replayed, type Skipped } from "./replayed.ts";
@@ -244,9 +245,38 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "driver_tree.node.update": "change node in",
   "driver_tree.node.remove": "remove node from",
   "driver_tree.node.move": "move node in",
+  "slide.add": "add slide",
+  "slide.update": "change slide",
+  "slide.remove": "remove slide",
+  "slide.reorder": "reorder slides",
+  "slide.apply_layout": "apply layout to slide",
+  "slide.theme.set": "change deck theme",
+  "slide.element.add": "add element to slide",
+  "slide.element.update": "change element on slide",
+  "slide.element.remove": "remove element from slide",
+  "slide.freeze": "freeze deck numbers",
+  "slide.unfreeze": "unfreeze deck numbers",
 };
 
+function describeSlideOp(op: SlideOp): string {
+  if (op.op === "slide.add") {
+    return `add slide ${op.slide.title ?? op.slide.id}`;
+  }
+  if (
+    op.op === "slide.reorder" ||
+    op.op === "slide.theme.set" ||
+    op.op === "slide.freeze" ||
+    op.op === "slide.unfreeze"
+  ) {
+    return WORDS[op.op];
+  }
+  return "slide" in op ? `${WORDS[op.op]} ${op.slide}` : `${WORDS[op.op]} ${op.id}`;
+}
+
 function describeOp(op: AppOp, titleOf: TitleOf): string {
+  if (isSlideOp(op)) {
+    return describeSlideOp(op);
+  }
   if (op.op === "component.add") {
     return `add ${op.component.title ?? op.component.id}`;
   }

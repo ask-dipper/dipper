@@ -4,8 +4,9 @@ description: Design, draft, and verify a dashboard, report, or chart app. Use wh
 ---
 
 Start with the decision the reader needs to make. For a live grid with formulas or
-editable assumptions, load `build-a-spreadsheet` with `skill.get`. Don't create a
-second app to make a small change to an existing one.
+editable assumptions, load `build-a-spreadsheet` with `skill.get`; for a 16:9 presentation
+or slide deck, load `build-a-deck` with `skill.get`. Don't create a second app to make a
+small change to an existing one.
 
 ## Workflow
 

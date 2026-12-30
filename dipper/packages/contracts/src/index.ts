@@ -361,3 +361,78 @@ export {
   SharedComponentName,
 } from "./apps/kinds/custom.ts";
 export type { CustomComponent } from "./apps/kinds/custom.ts";
+export {
+  SLIDE_WIDTH,
+  SLIDE_HEIGHT,
+  MAX_SLIDES,
+  MAX_SLIDE_ELEMENTS,
+  MIN_READABLE_FONT_SIZE,
+  SlideId,
+  ElementId,
+  SlideBox,
+  SlideLayoutName,
+  SlideTheme,
+  TextRole,
+  TextElement,
+  SlideChartType,
+  ChartElement,
+  NumberElement,
+  TableElement,
+  ShapeKind,
+  ShapeElement,
+  ImageElement,
+  SlideElement,
+  Slide,
+  SlideFrozen,
+  SlideFrozenDataset,
+  Slides,
+  SlideCheckSeverity,
+  SlideCheckCode,
+  SlideCheckIssue,
+  SlideCheckResult,
+  BrandAsset,
+} from "./apps/slides.ts";
+export {
+  SLIDE_LAYOUTS,
+  buildLayoutElements,
+  createSlideFromLayout,
+  starterSlideElement,
+  starterSlides,
+  type SlideLayoutMeta,
+} from "./apps/slides-layouts.ts";
+export { checkSlide, checkSlideDeck, contrastRatio } from "./apps/slides-check.ts";
+export {
+  extractMetricTokens,
+  resolveMetricSegments,
+  type MetricTokenRef,
+  type ResolvedTextSegment,
+  type TokenDatasetLookup,
+} from "./apps/slides-tokens.ts";
+export {
+  CommentRegion,
+  ElementCommentAnchor,
+  RegionCommentAnchor,
+  CommentAnchor,
+  CommentMessage,
+  SlideCommentThread,
+  intersectingElementIds,
+} from "./apps/slides-comments.ts";
+export {
+  WorkspaceSlideTheme,
+  WorkspaceSlideLayout,
+  WorkspaceSlideLibrary,
+  STARTER_BRAND_THEMES,
+  validateWorkspaceTheme,
+  resolveWorkspaceLayouts,
+  createSlideFromWorkspaceLayout,
+  captureSlideAsLayout,
+  themeColorOrDefault,
+  type ResolvedSlideLayout,
+} from "./apps/slides-brand.ts";
+export { buildSlidesPptx } from "./apps/slides-pptx.ts";
+export {
+  importSlidesPptx,
+  type ImportedPptxDeck,
+  type ImportedPptxSummary,
+} from "./apps/slides-pptx-import.ts";
+export type { PptxDataset } from "./apps/slides-pptx-charts.ts";

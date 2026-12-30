@@ -424,9 +424,17 @@ async function settle(target: Locator): Promise<void> {
   }
 }
 
-/** One page as tall as the app, at screen width, so charts keep the layout they drew. */
+/** One page as tall as the app, or one 16:9 (1600x900) page per slide for slide decks. */
 async function pdfOf(page: Page): Promise<Buffer> {
   await inCodeFrames(page, "window.holdSize?.()");
+  const isSlides = (await page.locator("[data-slides-export]").count()) > 0;
+  if (isSlides) {
+    return page.pdf({
+      width: "1600px",
+      height: "900px",
+      printBackground: true,
+    });
+  }
   return page.pdf({
     width: `${String(VIEWPORT.width)}px`,
     height: `${String(await heightOf(page))}px`,

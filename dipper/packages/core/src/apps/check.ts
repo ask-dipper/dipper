@@ -19,6 +19,7 @@ import { blocksOf, placedComponents } from "./tree.ts";
 import { functionDatasetProblems, analysisProblems } from "./function-datasets.ts";
 import { unsupportedParts } from "./unsupported.ts";
 import { customAppProblems } from "./custom/check.ts";
+import { slidesProblems } from "./slides-check.ts";
 import { workbookProblems } from "./workbook.ts";
 
 export type Checked =
@@ -43,6 +44,7 @@ export function checkApp(value: unknown, weekStart: Weekday): Checked {
     ...accessProblems(value),
     ...workbookProblems(value),
     ...customAppProblems(value),
+    ...slidesProblems(value),
     ...layoutProblems(value),
     ...bindingProblems(value, weekStart),
     ...components

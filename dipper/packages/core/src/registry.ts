@@ -102,6 +102,13 @@ import {
   appEdit,
 } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
+import {
+  appSlidesBrandGet,
+  appSlidesBrandSave,
+  appSlidesCheck,
+  appSlidesCommentsList,
+  appSlidesCommentsSave,
+} from "./commands/app-slides.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
 import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
@@ -434,6 +441,11 @@ export const commands: readonly Command[] = [
   appEdit,
   appDraftGet,
   appCheck,
+  appSlidesBrandGet,
+  appSlidesBrandSave,
+  appSlidesCheck,
+  appSlidesCommentsList,
+  appSlidesCommentsSave,
   appDraftUndo,
   appDiscard,
   appPublish,

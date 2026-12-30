@@ -1,0 +1,116 @@
+// Pure deck mutation helpers for the Slides working view.
+import {
+  createSlideFromWorkspaceLayout,
+  SLIDE_HEIGHT,
+  SLIDE_WIDTH,
+  starterSlideElement,
+  type Slide,
+  type SlideElement,
+  type Slides,
+  type WorkspaceSlideLibrary,
+} from "@dipper/core/browser";
+
+export function nextSlideItemId(prefix: string, existing: readonly string[]): string {
+  const taken = new Set(existing);
+  let n = existing.length + 1;
+  while (taken.has(`${prefix}${String(n)}`)) {
+    n += 1;
+  }
+  return `${prefix}${String(n)}`;
+}
+
+export function patchElement(item: SlideElement, patch: Partial<SlideElement>): SlideElement {
+  const at = patch.at ?? item.at;
+  if (item.kind === "text") {
+    const textPatch = patch.kind === undefined || patch.kind === "text" ? patch : {};
+    return { ...item, ...textPatch, kind: "text", at };
+  }
+  return { ...item, at };
+}
+
+export function mapSlide(deck: Slides, slideId: string, fn: (slide: Slide) => Slide): Slides {
+  return {
+    ...deck,
+    slides: deck.slides.map((slide) => (slide.id === slideId ? fn(slide) : slide)),
+  };
+}
+
+export function insertSlideAfter(
+  deck: Slides,
+  afterIndex: number,
+  layoutId: string,
+  library?: WorkspaceSlideLibrary,
+): { next: Slides; id: string } {
+  const id = nextSlideItemId(
+    "s",
+    deck.slides.map((slide) => slide.id),
+  );
+  const slides = [...deck.slides];
+  slides.splice(afterIndex + 1, 0, createSlideFromWorkspaceLayout(id, layoutId, library));
+  return { next: { ...deck, slides }, id };
+}
+
+export function insertElementOnSlide(
+  deck: Slides,
+  slide: Slide,
+  kind: "text" | "number" | "shape" | "image",
+  firstAssetId?: string,
+): { next: Slides; id: string } {
+  const id = nextSlideItemId(
+    `${kind}_`,
+    slide.elements.map((item) => item.id),
+  );
+  const element = starterSlideElement(kind, id, firstAssetId);
+  return {
+    next: mapSlide(deck, slide.id, (s) => ({ ...s, elements: [...s.elements, element] })),
+    id,
+  };
+}
+
+export function duplicateElementOnSlide(
+  deck: Slides,
+  slide: Slide,
+  element: SlideElement,
+): { next: Slides; id: string } {
+  const id = nextSlideItemId(
+    "el_",
+    slide.elements.map((item) => item.id),
+  );
+  const copy: SlideElement = {
+    ...element,
+    id,
+    at: {
+      ...element.at,
+      x: Math.min(SLIDE_WIDTH - element.at.w, element.at.x + 28),
+      y: Math.min(SLIDE_HEIGHT - element.at.h, element.at.y + 28),
+    },
+  };
+  return { next: mapSlide(deck, slide.id, (s) => ({ ...s, elements: [...s.elements, copy] })), id };
+}
+
+export function moveSlideToIndex(deck: Slides, from: number, to: number): Slides {
+  if (from === to || from < 0 || to < 0 || from >= deck.slides.length || to >= deck.slides.length) {
+    return deck;
+  }
+  const slides = [...deck.slides];
+  const [moved] = slides.splice(from, 1);
+  if (moved !== undefined) {
+    slides.splice(to, 0, moved);
+  }
+  return { ...deck, slides };
+}
+
+export function duplicateSlideAt(deck: Slides, index: number): { next: Slides; id: string } {
+  const source = deck.slides[index];
+  if (source === undefined) {
+    return { next: deck, id: deck.slides[0]?.id ?? "s1" };
+  }
+  const id = nextSlideItemId(
+    "s",
+    deck.slides.map((s) => s.id),
+  );
+  const copy: Slide = { ...source, id, elements: source.elements.map((el) => ({ ...el })) };
+  const slides = [...deck.slides];
+  slides.splice(index + 1, 0, copy);
+  return { next: { ...deck, slides }, id };
+}

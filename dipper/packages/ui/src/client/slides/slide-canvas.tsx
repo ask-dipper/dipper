@@ -1,0 +1,456 @@
+// Scaled 1600x900 (16:9) slide canvas with optional direct hand editing (drag, resize, snap guides, inline text).
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  SLIDE_HEIGHT,
+  SLIDE_WIDTH,
+  type CommentAnchor,
+  type Slide,
+  type SlideBox,
+  type SlideCheckIssue,
+  type SlideCommentThread,
+  type SlideElement,
+} from "@dipper/core/browser";
+import { SlideElementView, type SlideRenderContext } from "./slide-elements.tsx";
+import { CommentOverlay } from "./comment-overlay.tsx";
+import { snapMoveBox, snapResizeBox, type GuideLine } from "./snap-guides.ts";
+
+interface SlideCanvasProps {
+  readonly slide: Slide;
+  readonly slideIndex: number;
+  readonly slideCount: number;
+  readonly context: SlideRenderContext;
+  readonly editable?: boolean | undefined;
+  readonly selectedId?: string | null | undefined;
+  readonly issues?: readonly SlideCheckIssue[] | undefined;
+  readonly showQaBadges?: boolean | undefined;
+  readonly commentMode?: boolean | undefined;
+  readonly comments?: readonly SlideCommentThread[] | undefined;
+  readonly activeCommentId?: string | null | undefined;
+  readonly onSelectComment?: ((id: string) => void) | undefined;
+  readonly onPinComment?: ((anchor: CommentAnchor) => void) | undefined;
+  readonly onSelect?: ((elementId: string | null) => void) | undefined;
+  readonly onUpdateElement?:
+    ((elementId: string, patch: Partial<SlideElement>) => void) | undefined;
+  readonly className?: string | undefined;
+}
+
+type Handle = "nw" | "ne" | "sw" | "se" | "e" | "w" | "n" | "s";
+
+interface DragState {
+  readonly mode: "move" | Handle;
+  readonly elementId: string;
+  readonly startX: number;
+  readonly startY: number;
+  readonly origin: SlideBox;
+}
+
+const HANDLES: readonly { readonly id: Handle; readonly cls: string }[] = [
+  { id: "nw", cls: "-top-1.5 -left-1.5 cursor-nwse-resize" },
+  { id: "ne", cls: "-top-1.5 -right-1.5 cursor-nesw-resize" },
+  { id: "sw", cls: "-bottom-1.5 -left-1.5 cursor-nesw-resize" },
+  { id: "se", cls: "-bottom-1.5 -right-1.5 cursor-nwse-resize" },
+  { id: "n", cls: "-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize" },
+  { id: "s", cls: "-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize" },
+  { id: "w", cls: "top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize" },
+  { id: "e", cls: "top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize" },
+];
+
+function clampBox(box: SlideBox): SlideBox {
+  const w = Math.max(24, Math.min(SLIDE_WIDTH, Math.round(box.w)));
+  const h = Math.max(12, Math.min(SLIDE_HEIGHT, Math.round(box.h)));
+  const x = Math.max(0, Math.min(SLIDE_WIDTH - w, Math.round(box.x)));
+  const y = Math.max(0, Math.min(SLIDE_HEIGHT - h, Math.round(box.y)));
+  return { ...box, x, y, w, h };
+}
+
+function resizedBox(origin: SlideBox, mode: Handle, dx: number, dy: number): SlideBox {
+  let { x, y, w, h } = origin;
+  if (mode.includes("e")) {
+    w += dx;
+  }
+  if (mode.includes("s")) {
+    h += dy;
+  }
+  if (mode.includes("w")) {
+    x += dx;
+    w -= dx;
+  }
+  if (mode.includes("n")) {
+    y += dy;
+    h -= dy;
+  }
+  return clampBox({ ...origin, x, y, w, h });
+}
+
+function useCanvasScale(ref: React.RefObject<HTMLDivElement | null>): number {
+  const [scale, setScale] = useState(0.5);
+  useEffect(() => {
+    const node = ref.current;
+    if (node === null) {
+      return undefined;
+    }
+    const update = (): void => {
+      const rect = node.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setScale(Math.min(rect.width / SLIDE_WIDTH, rect.height / SLIDE_HEIGHT));
+      }
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref]);
+  return scale;
+}
+
+function useElementDrag(
+  drag: DragState | null,
+  elements: readonly SlideElement[],
+  scale: number,
+  onUpdateElement: ((elementId: string, patch: Partial<SlideElement>) => void) | undefined,
+  onGuides: (guides: readonly GuideLine[]) => void,
+  onEnd: () => void,
+): void {
+  useEffect(() => {
+    if (drag === null || onUpdateElement === undefined) {
+      return undefined;
+    }
+    const others = elements.filter((item) => item.id !== drag.elementId);
+    const onMove = (event: globalThis.MouseEvent): void => {
+      const dx = (event.clientX - drag.startX) / Math.max(0.05, scale);
+      const dy = (event.clientY - drag.startY) / Math.max(0.05, scale);
+      if (drag.mode === "move") {
+        const snapped = snapMoveBox(
+          { ...drag.origin, x: drag.origin.x + dx, y: drag.origin.y + dy },
+          others,
+        );
+        onGuides(snapped.guides);
+        onUpdateElement(drag.elementId, {
+          at: clampBox({ ...drag.origin, x: snapped.x, y: snapped.y }),
+        });
+      } else {
+        const raw = resizedBox(drag.origin, drag.mode, dx, dy);
+        const snapped = snapResizeBox(raw, drag.mode, others);
+        onGuides(snapped.guides);
+        onUpdateElement(drag.elementId, { at: clampBox(snapped.box) });
+      }
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onEnd);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onEnd);
+    };
+  }, [drag, elements, onEnd, onGuides, onUpdateElement, scale]);
+}
+
+function ResizeHandles({
+  onStartDrag,
+}: {
+  readonly onStartDrag: (event: MouseEvent, mode: "move" | Handle) => void;
+}): ReactNode {
+  return HANDLES.map((handle) => (
+    <div
+      key={handle.id}
+      onMouseDown={(event) => {
+        onStartDrag(event, handle.id);
+      }}
+      className={`absolute size-3 rounded-full border-2 border-card bg-primary ${handle.cls}`}
+    />
+  ));
+}
+
+function boxPositionOf(element: SlideElement) {
+  return {
+    position: "absolute" as const,
+    left: `${String(element.at.x)}px`,
+    top: `${String(element.at.y)}px`,
+    width: `${String(element.at.w)}px`,
+    height: `${String(element.at.h)}px`,
+    zIndex: element.at.z ?? 1,
+  };
+}
+
+function CanvasElement(props: {
+  readonly element: SlideElement;
+  readonly context: SlideRenderContext;
+  readonly editable: boolean;
+  readonly isSelected: boolean;
+  readonly editingText: boolean;
+  readonly issue: SlideCheckIssue | undefined;
+  readonly onStartDrag: (event: MouseEvent, mode: "move" | Handle) => void;
+  readonly onStartEditText: () => void;
+  readonly onChangeText: (content: string) => void;
+  readonly onStopEditText: () => void;
+}): ReactNode {
+  const { element, editable, isSelected, issue } = props;
+  const frameClass = isSelected
+    ? "ring-2 ring-ring"
+    : issue !== undefined
+      ? "ring-2 ring-destructive"
+      : "";
+  return (
+    <div
+      onMouseDown={(event) => {
+        props.onStartDrag(event, "move");
+      }}
+      onDoubleClick={(event) => {
+        if (editable && element.kind === "text") {
+          event.stopPropagation();
+          props.onStartEditText();
+        }
+      }}
+      style={boxPositionOf(element)}
+      className={`${editable ? "cursor-move select-none" : ""} ${frameClass}`}
+    >
+      <SlideElementView
+        element={element}
+        context={props.context}
+        editingText={props.editingText}
+        onChangeText={props.onChangeText}
+        onStopEditingText={props.onStopEditText}
+      />
+      {issue !== undefined ? (
+        <div
+          title={issue.message}
+          className="pointer-events-none absolute -top-7 right-0 rounded-chip bg-destructive px-2 py-0.5 text-caption font-semibold text-destructive-foreground"
+        >
+          {issue.code.replaceAll("_", " ")}
+        </div>
+      ) : null}
+      {isSelected ? <ResizeHandles onStartDrag={props.onStartDrag} /> : null}
+    </div>
+  );
+}
+
+function SlideFooter({
+  context,
+  slideIndex,
+  slideCount,
+}: {
+  readonly context: SlideRenderContext;
+  readonly slideIndex: number;
+  readonly slideCount: number;
+}): ReactNode {
+  const theme = context.theme;
+  if (theme === undefined) {
+    return null;
+  }
+  const logo = theme.logoAsset === undefined ? undefined : context.assets[theme.logoAsset];
+  const showNumbers = theme.showSlideNumbers === true;
+  if (logo === undefined && theme.footer === undefined && !showNumbers) {
+    return null;
+  }
+  return (
+    <div className="pointer-events-none absolute right-20 bottom-6 left-20 flex items-center justify-between text-caption text-muted-foreground">
+      <div className="flex items-center gap-3">
+        {logo !== undefined ? (
+          <img src={logo.dataUrl} alt={logo.name} className="h-6 w-auto object-contain" />
+        ) : null}
+        {theme.footer !== undefined ? <span>{theme.footer}</span> : null}
+      </div>
+      {showNumbers ? (
+        <span className="tabular-nums">
+          {String(slideIndex + 1)} / {String(slideCount)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function SnapGuides({ guides }: { readonly guides: readonly GuideLine[] }): ReactNode {
+  return guides.map((guide, index) => {
+    const isElement = guide.source === "element";
+    if (guide.axis === "x") {
+      return (
+        <div
+          key={`x-${guide.source}-${String(guide.pos)}-${String(index)}`}
+          className={`pointer-events-none absolute border-l-2 ${
+            isElement ? "border-dashed border-ring" : "border-primary"
+          }`}
+          style={{
+            left: `${String(guide.pos)}px`,
+            top: `${String(guide.start)}px`,
+            height: `${String(Math.max(1, guide.end - guide.start))}px`,
+            zIndex: 999,
+          }}
+        />
+      );
+    }
+    return (
+      <div
+        key={`y-${guide.source}-${String(guide.pos)}-${String(index)}`}
+        className={`pointer-events-none absolute border-t-2 ${
+          isElement ? "border-dashed border-ring" : "border-primary"
+        }`}
+        style={{
+          top: `${String(guide.pos)}px`,
+          left: `${String(guide.start)}px`,
+          width: `${String(Math.max(1, guide.end - guide.start))}px`,
+          zIndex: 999,
+        }}
+      />
+    );
+  });
+}
+
+function issuesMapFor(
+  slideId: string,
+  issues: readonly SlideCheckIssue[],
+): Map<string, SlideCheckIssue> {
+  return new Map(
+    issues
+      .filter((issue) => issue.slideId === slideId && issue.elementId !== undefined)
+      .map((issue) => [issue.elementId ?? "", issue]),
+  );
+}
+
+function SlideElementsLayer(props: {
+  readonly elements: readonly SlideElement[];
+  readonly context: SlideRenderContext;
+  readonly editable: boolean;
+  readonly selectedId: string | null;
+  readonly activeEditingId: string | null;
+  readonly issueByElement: Map<string, SlideCheckIssue> | undefined;
+  readonly onBeginDrag: (element: SlideElement, event: MouseEvent, mode: "move" | Handle) => void;
+  readonly onStartEditText: (id: string) => void;
+  readonly onChangeText: (id: string, content: string) => void;
+  readonly onStopEditText: () => void;
+}): ReactNode {
+  const sorted = [...props.elements].sort((a, b) => (a.at.z ?? 1) - (b.at.z ?? 1));
+  return sorted.map((element) => (
+    <CanvasElement
+      key={element.id}
+      element={element}
+      context={props.context}
+      editable={props.editable}
+      isSelected={props.editable && props.selectedId === element.id}
+      editingText={props.activeEditingId === element.id}
+      issue={props.issueByElement?.get(element.id)}
+      onStartDrag={(event, mode) => {
+        props.onBeginDrag(element, event, mode);
+      }}
+      onStartEditText={() => {
+        props.onStartEditText(element.id);
+      }}
+      onChangeText={(content) => {
+        props.onChangeText(element.id, content);
+      }}
+      onStopEditText={props.onStopEditText}
+    />
+  ));
+}
+
+function stageStyleOf(scale: number, bg: string) {
+  return {
+    width: `${String(SLIDE_WIDTH)}px`,
+    height: `${String(SLIDE_HEIGHT)}px`,
+    transform: `scale(${String(scale)})`,
+    transformOrigin: "center center",
+    backgroundColor: bg,
+  };
+}
+
+function slideBgOf(slide: Slide, context: SlideRenderContext): string {
+  return slide.background ?? context.theme?.background ?? "var(--theme-card)";
+}
+
+function maybeCommentOverlay(props: SlideCanvasProps, scale: number): ReactNode {
+  if (props.onSelectComment === undefined || props.onPinComment === undefined) {
+    return null;
+  }
+  return (
+    <CommentOverlay
+      slide={props.slide}
+      scale={scale}
+      commentMode={props.commentMode === true}
+      comments={props.comments ?? []}
+      activeCommentId={props.activeCommentId ?? null}
+      onSelectComment={props.onSelectComment}
+      onPinComment={props.onPinComment}
+    />
+  );
+}
+
+function useSlideCanvasInteraction(props: SlideCanvasProps, scale: number) {
+  const editable = props.editable === true;
+  const selectedId = props.selectedId ?? null;
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [guides, setGuides] = useState<readonly GuideLine[]>([]);
+  const activeEditingId = editable && selectedId === editingTextId ? editingTextId : null;
+  useElementDrag(drag, props.slide.elements, scale, props.onUpdateElement, setGuides, () => {
+    setDrag(null);
+    setGuides([]);
+  });
+  const beginDrag = (element: SlideElement, event: MouseEvent, mode: "move" | Handle): void => {
+    if (!editable || activeEditingId === element.id) {
+      return;
+    }
+    event.stopPropagation();
+    props.onSelect?.(element.id);
+    setDrag({
+      mode,
+      elementId: element.id,
+      startX: event.clientX,
+      startY: event.clientY,
+      origin: element.at,
+    });
+  };
+  return { editable, selectedId, activeEditingId, guides, setEditingTextId, beginDrag };
+}
+
+export function SlideCanvas(props: SlideCanvasProps): ReactNode {
+  const { slide, slideIndex, slideCount, context } = props;
+  const hostRef = useRef<HTMLDivElement>(null);
+  const scale = useCanvasScale(hostRef);
+  const ix = useSlideCanvasInteraction(props, scale);
+  const issueByElement =
+    props.showQaBadges === true ? issuesMapFor(slide.id, props.issues ?? []) : undefined;
+
+  return (
+    <div
+      ref={hostRef}
+      className={`relative flex aspect-video w-full items-center justify-center overflow-hidden ${props.className ?? ""}`}
+      onMouseDown={() => {
+        if (ix.editable) {
+          ix.setEditingTextId(null);
+          props.onSelect?.(null);
+        }
+      }}
+    >
+      <div
+        className="relative shrink-0 overflow-hidden shadow-card"
+        style={stageStyleOf(scale, slideBgOf(slide, context))}
+      >
+        <SlideElementsLayer
+          elements={slide.elements}
+          context={context}
+          editable={ix.editable}
+          selectedId={ix.selectedId}
+          activeEditingId={ix.activeEditingId}
+          issueByElement={issueByElement}
+          onBeginDrag={ix.beginDrag}
+          onStartEditText={(id) => {
+            props.onSelect?.(id);
+            ix.setEditingTextId(id);
+          }}
+          onChangeText={(id, content) => {
+            props.onUpdateElement?.(id, { content });
+          }}
+          onStopEditText={() => {
+            ix.setEditingTextId(null);
+          }}
+        />
+        <SnapGuides guides={ix.guides} />
+        <SlideFooter context={context} slideIndex={slideIndex} slideCount={slideCount} />
+        {maybeCommentOverlay(props, scale)}
+      </div>
+    </div>
+  );
+}

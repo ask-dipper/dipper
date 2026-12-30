@@ -23,6 +23,7 @@ const BUILD: Readonly<Record<TemplateSummary["kind"], string>> = {
   notebook: "build-a-notebook",
   tree: "build-a-driver-tree",
   custom: "build-a-custom-app",
+  slides: "build-a-deck",
 };
 
 /** What every template's steps rely on: finding missing data, starting values and taking action. */
