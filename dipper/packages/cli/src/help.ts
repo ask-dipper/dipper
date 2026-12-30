@@ -24,7 +24,7 @@ const MCP =
   "mcp: Serve Dipper's MCP tools over stdio to an agent on this machine, such as Claude Code or Cursor, as one person. The developer profile adds the data stack, modeling, automation, and access commands; --profile analyst offers what Claude and ChatGPT get, and --read-only changes nothing. Without --as it connects the agent to the Dipper you signed in to with dipper login.";
 
 const REVIEW =
-  "feedback-review: Print chat ratings and questions left unanswered from the stack's database. Covers 30 days unless --days is given.";
+  "feedback-review: Print chat ratings and comments from the stack's database. Covers 30 days unless --days is given.";
 
 const HOST =
   "host: Run this machine's operator scripts, such as restarting a client or backing up its stack. dipper host lists them.";

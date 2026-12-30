@@ -329,15 +329,6 @@ async function playFeedback(store: FeedbackStore) {
   await store.rate({ ...up, rating: "down", comment: "On second thought." });
   await store.rate({ ...up, person: "maya@acme.com" });
   await store.rate({ ...up, conversation: "c2" });
-  const gap = {
-    at: "2026-11-12T10:00:00.000Z",
-    person: "sam@acme.com",
-    conversation: "c1",
-    call: "call-1",
-    missing: "No measure for returns by reason.",
-  };
-  await store.reportGap(gap);
-  await store.reportGap({ ...gap, missing: "Run again." });
   await store.rate({ ...up, at: "2026-11-12T09:00:00.000Z", conversation: "c3" });
   return {
     review: await store.review("2026-11-12T00:00:00.000Z"),
@@ -349,15 +340,14 @@ async function playFeedback(store: FeedbackStore) {
 
 it("keeps feedback as memory does, pointing at the conversation without its words", async () => {
   const sql = connect();
-  await sql.query("TRUNCATE chat_feedback, chat_gap");
+  await sql.query("TRUNCATE chat_feedback");
   const inPostgres = await playFeedback(sqlFeedback(sql));
   expect(inPostgres).toEqual(await playFeedback(memoryFeedback()));
   expect(inPostgres.sam).toEqual([
     { answer: 0, rating: "down" },
     { answer: 2, rating: "down" },
   ]);
-  expect(inPostgres.review.ratings).toHaveLength(1);
-  expect(inPostgres.review.gaps).toMatchObject([{ missing: "No measure for returns by reason." }]);
+  expect(inPostgres.review).toHaveLength(1);
   const { rows } = await sql.query(
     `SELECT column_name FROM information_schema.columns
      WHERE table_schema = 'public' AND table_name = 'chat_feedback' ORDER BY ordinal_position`,

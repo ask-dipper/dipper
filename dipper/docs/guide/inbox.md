@@ -12,10 +12,6 @@ questions and approvals first. You can also read reports from your
 [chats your coworkers share](ask-a-question.md#ask-together) and what’s
 [new in Dipper](home.md).
 
-Developers also see **Missing data**: something people asked chat for that your
-workspace doesn’t have, and how often. It doesn’t say who asked. Choose **Work out
-how to add it** to start on it in chat.
-
 ## Review an approval
 
 1. Open the item and check who requested the work. Review the target, dates and

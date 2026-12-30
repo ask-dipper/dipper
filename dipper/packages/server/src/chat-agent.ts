@@ -54,22 +54,15 @@ function logFailure(error: unknown): void {
 type ChatAgentOptions = Required<
   Pick<
     AgentOptions,
-    | "accounts"
-    | "contextOf"
-    | "feedback"
-    | "keychain"
-    | "ledger"
-    | "onAlert"
-    | "onError"
-    | "routines"
+    "accounts" | "contextOf" | "keychain" | "ledger" | "onAlert" | "onError" | "routines"
   >
 >;
 
 /**
  * The agent's options for this server: the person's context with the server's services, the ledger,
- * the review list its gaps go to, and the alert and failure logs. It names no tracer, so the
- * agent's runs are traced nowhere until a backend is added
- * (concept/measurement.md#errors-logs-and-traces). The services reach sign-in, so a person taken
+ * and the alert and failure logs. It names no tracer, so the agent's runs are traced nowhere until
+ * a backend is added (concept/measurement.md#errors-logs-and-traces). The services reach sign-in,
+ * so a person taken
  * off access.yaml in chat loses their sign-ins and tokens too; the token commands themselves
  * refuse chat.
  */
@@ -84,7 +77,6 @@ export function chatAgentOptions(
     contextOf,
     accounts: async () => (await services()).accounts,
     keychain: stores.keychain,
-    feedback: stores.feedback,
     ledger: stores.ledger,
     routines: stores.routines,
     onAlert: logAlert,

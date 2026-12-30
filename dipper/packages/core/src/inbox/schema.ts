@@ -35,6 +35,7 @@ export type InboxMessage = Static<typeof InboxMessage>;
 
 const Header = {
   id: Type.String(),
+  // Nothing makes a gap item now. Those Dipper sent before still open.
   source: Type.Enum(["routine", "alert", "approval", "work", "chat", "news", "gap"]),
   subject: Type.String(),
   starter: Type.String(),

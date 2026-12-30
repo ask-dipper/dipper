@@ -117,8 +117,8 @@ function daysOf(io: Io, days: string): number | undefined {
 }
 
 /**
- * Prints the stack's review list (concept/chat.md#feedback): ratings, comments, and the gaps the
- * agent reported, from the stack's own database.
+ * Prints the stack's review list (concept/chat.md#feedback): ratings and comments, from the
+ * stack's own database.
  */
 async function review(io: Io, days = "30"): Promise<number> {
   const count = daysOf(io, days);

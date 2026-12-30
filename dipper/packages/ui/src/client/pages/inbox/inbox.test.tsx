@@ -201,7 +201,7 @@ it("lets an admin stop stuck work from the notice, and says when nothing is left
   expect(screen.queryByRole("button", { name: "Stop it" })).toBeNull();
 });
 
-it("shows a developer what data is missing, with the button that works out how to add it", async () => {
+it("still shows an item about missing data that Dipper sent before it stopped", async () => {
   const [message] = one().messages;
   const offer = { label: "Work out how to add it", ask: "Read it in my Inbox." };
   const messages = message ? [{ ...message, text: "Asked for 4 times.", offer }] : [];

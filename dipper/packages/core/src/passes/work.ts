@@ -18,7 +18,6 @@ import type { PassRecord } from "../schedule/pass-store.ts";
 import type { PassName } from "../schedule/passes.ts";
 import { kernelOf } from "./kernel.ts";
 import { tellAdmins } from "./needing.ts";
-import { sendGaps } from "./gaps.ts";
 import { sendNews } from "./news.ts";
 import { forgetOldRuns } from "./retention.ts";
 import { advance, drain } from "../kernel/steps.ts";
@@ -264,13 +263,6 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
         const { timezone } = await readClientConfig(config.repoDir);
         return sendNews(stores, { repoDir: config.repoDir, timezone, now: now() });
       },
-    },
-    gaps: {
-      about:
-        "Tells the workspace's developers, in their Inboxes, of data people asked chat for that is missing.",
-      everyMinutes: 1,
-      run: async ({ now }) =>
-        sendGaps(setting.stores, { repoDir: setting.config.repoDir, now: now() }),
     },
   };
 }
