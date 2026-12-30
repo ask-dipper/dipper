@@ -35,6 +35,32 @@ it("shows a draft dbt.edit saved as its files and who saved it, and nothing else
   }
 });
 
+it("keeps templates intact across edits and refuses unsafe nested calls without replacing a draft", async () => {
+  const repoDir = await fixtureRepo();
+  try {
+    const who = authorIn(fake, "omar@acme.com", repoDir);
+    const edit = async (old: string, replacement: string, version = 0) =>
+      runCommand(
+        "dbt.edit",
+        { model: "fct_orders", ...(version ? { version } : {}), sql: [{ old, new: replacement }] },
+        who,
+      );
+    const template = "{% set marker = 'orders' %}\n-- {{ marker | upper }}";
+    expect(await edit("-- One row per non-test order,", template)).toMatchObject({ ok: true });
+    expect(await edit("upper", "lower", 1)).toMatchObject({ ok: true });
+    expect(await edit("marker | lower", "display(env_var('SECRET'))", 2)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    const got = answer(dbtGet.output, await runCommand("dbt.get", { name: "fct_orders" }, who));
+    expect(got).toMatchObject({
+      draft: { version: 2, sql: containing(template.replace("upper", "lower")) },
+    });
+  } finally {
+    await rm(repoDir, { recursive: true, force: true });
+  }
+});
+
 it("refuses YAML that dbt would run, from dbt.edit and dbt.draft alike", async () => {
   const repoDir = await fixtureRepo();
   try {
