@@ -48,22 +48,27 @@ export interface CheckParts {
   /** The context a check runs in, as its owner, or undefined when they aren't listed. */
   readonly contextOf: (owner: string) => Promise<Context | undefined>;
   /** Sends a message to the routine's owner. Unset, a message that is due isn't sent. */
-  readonly deliver?: (message: AlertMessage, at: Date) => Promise<void>;
+  readonly deliver?: (message: AlertMessage, by: SentBy) => Promise<void>;
   /** Told of a failure that isn't a check's own, such as a message that couldn't be sent. */
   readonly report: (error: unknown) => void;
 }
 
-export type RunParts = CheckParts & {
+/** The run a message comes from. It sends one at most. */
+export interface SentBy {
   /** When the run started. */
   readonly at: Date;
   /** The kernel's ID of the run, which it keeps when it is done again after a failed save. */
   readonly run: string;
-  /**
-   * True when a person asked for this run (routine.run). It then checks data that hasn't changed,
-   * and sends whenever the check is true, even if the owner was already told.
-   */
-  readonly asked?: boolean;
-};
+}
+
+export type RunParts = CheckParts &
+  SentBy & {
+    /**
+     * True when a person asked for this run (routine.run). It then checks data that hasn't changed,
+     * and sends whenever the check is true, even if the owner was already told.
+     */
+    readonly asked?: boolean;
+  };
 
 /** Leave the query, its filters, and the check SQL out of every channel. */
 function messageAlert(
@@ -79,7 +84,7 @@ async function send(parts: RunParts, message: AlertMessage): Promise<boolean> {
     return false;
   }
   try {
-    await parts.deliver(message, parts.at);
+    await parts.deliver(message, { at: parts.at, run: parts.run });
     return true;
   } catch (error) {
     parts.report(error);

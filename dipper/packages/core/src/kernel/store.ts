@@ -42,7 +42,7 @@ export interface ListRuns {
 }
 
 /** Which of an origin's runs to look among. */
-export interface NewestRuns {
+interface NewestRuns {
   /** Only runs that ended after this. */
   readonly endedAfter: string;
   /** Only runs whose result has all of this in it. */

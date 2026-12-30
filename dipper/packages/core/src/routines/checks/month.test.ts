@@ -486,11 +486,17 @@ it("sends nothing again from data that has stood still, however long it does", a
   expect(sent).toEqual(["day 0 01h Alert: Low"]);
 }, 120_000);
 
-it("sends a message once when Dipper stops between sending it and saving that it did", async () => {
+/** An hourly alert that tells its owner in Inbox and by email. */
+async function createTellingBoth(): Promise<void> {
+  const at = new Date(START).toISOString();
+  const low = alertRoutine("low", OWNER, at, { name: "Low", ...HOURLY });
+  await stores.routines.create({ ...low, check: { ...low.check, channel: "both" } });
+}
+const inboxMessages = async () => (await stores.inbox.get(OWNER, "alert-low"))?.messages;
+
+it("leaves one Inbox message when Dipper stops between sending it and saving that it did", async () => {
   const repoDir = await clientRepoWith("dipper.config.yaml", "timezone: America/New_York\n", false);
-  await stores.routines.create(
-    alertRoutine("low", OWNER, new Date(START).toISOString(), { name: "Low", ...HOURLY }),
-  );
+  await createTellingBoth();
   const life: Life = { alert: HOURLY, hours: 2, orders: () => 3 };
   fake.replies.push(...Array.from({ length: 9 }, () => replyTo(life, 1)));
   const sent: string[] = [];
@@ -531,8 +537,12 @@ it("sends a message once when Dipper stops between sending it and saving that it
     setSystemTime(new Date(START + HOUR + seconds * 1000));
     await next.onTimer("work", { now });
   }
-  expect(await stores.routines.runs("low", { limit: 5 })).toHaveLength(1);
-  expect(sent).toEqual(["Alert: Low"]);
+  expect(await stores.routines.runs("low", { limit: 5 })).toMatchObject([
+    { check: { sent: true } },
+  ]);
+  expect(await inboxMessages()).toHaveLength(1);
+  // An email can go out again. That is better than one that might never go out.
+  expect(sent).toEqual(["Alert: Low", "Alert: Low"]);
 });
 
 it("sends once however long a daily check stays true, though its old runs are deleted", async () => {
@@ -575,7 +585,7 @@ it("starts the work a check called for once chat is back within a week", async (
   expect(started).toEqual(["day 2 00h"]);
 }, 120_000);
 
-it("sends a message once when the database is away for a moment as its run is saved", async () => {
+it("leaves one Inbox message when the database is away for a moment as its run is saved", async () => {
   // No crash and no restart: one save fails, and the kernel tries the run again a second later.
   const { work } = stores;
   let mailed = false;
@@ -592,9 +602,7 @@ it("sends a message once when the database is away for a moment as its run is sa
     return work.change(...asked);
   };
   const repoDir = await clientRepoWith("dipper.config.yaml", "timezone: America/New_York\n", false);
-  await stores.routines.create(
-    alertRoutine("low", OWNER, new Date(START).toISOString(), { name: "Low", ...HOURLY }),
-  );
+  await createTellingBoth();
   const life: Life = { alert: HOURLY, hours: 2, orders: () => 3 };
   fake.replies.push(...Array.from({ length: 9 }, () => replyTo(life, 1)));
   const sent: string[] = [];
@@ -614,7 +622,8 @@ it("sends a message once when the database is away for a moment as its run is sa
   setSystemTime(new Date(START + HOUR + 30_000));
   await server.onTimer("checks", { now });
   expect(failures).toBe(1);
-  expect(sent).toEqual(["Alert: Low"]);
+  expect(await inboxMessages()).toHaveLength(1);
+  expect(sent).toEqual(["Alert: Low", "Alert: Low"]);
 });
 
 it("goes by the runs an alert already has when Dipper is updated", async () => {
