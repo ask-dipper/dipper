@@ -176,6 +176,14 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "brand.publish": ["Saved the brand context", "Saving the brand context"],
   "brand.history": ["Read earlier brand context", "Reading earlier brand context"],
   "context.search": ["Searched what people wrote", "Searching what people wrote"],
+  "context.upgrade.preview": [
+    "Checked which terms and instructions need updating",
+    "Checking which terms and instructions need updating",
+  ],
+  "context.upgrade": [
+    "Updated the format of terms and instructions",
+    "Updating the format of terms and instructions",
+  ],
   "context.get": ["Opened something people wrote", "Opening something people wrote"],
   "context.publish": ["Saved the brand context", "Saving the brand context"],
   "context.history": [

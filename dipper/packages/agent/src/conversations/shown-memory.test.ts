@@ -11,6 +11,7 @@ it("keeps that a preference was saved, and never its words, which the person may
   const receipt = {
     action: "added",
     category: "store",
+    title: "Default storefront",
     value: "US",
     previousValue: null,
     revision: 1,
