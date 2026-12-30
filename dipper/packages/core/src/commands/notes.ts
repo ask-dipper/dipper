@@ -39,7 +39,7 @@ const Text = Type.String({
   maxLength: 20_000,
   pattern: "\\S",
   description:
-    "The whole text, in Markdown. One thing someone observed or decided, and why, usually in a sentence or two. Write separate notes for separate things. Who the brand is, what it sells and how its team talks is the brand context, which context.publish changes, not a note. Correct a number or definition at its source instead.",
+    "The whole text, in Markdown. One thing someone observed or decided, and why, usually in a sentence or two. Write separate notes for separate things. Who the brand is, what it sells and how its team talks is the brand context, which brand.publish changes, not a note. Correct a number or definition at its source instead.",
 });
 
 function checkedDays(effective: Effective | null | undefined): { effective?: Effective } {

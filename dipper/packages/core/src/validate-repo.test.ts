@@ -397,7 +397,7 @@ ${joins}    measures: [{ name: count, type: count }]
   it("says that an older Dipper's context.md changes nothing now", async () => {
     const repoDir = await repoWith({ "context.md": "Acme sells outdoor apparel.\n" });
     expect(await validateRepo({ repoDir, cube })).toEqual([
-      { file: "context.md", problems: [], warnings: [expect.stringContaining("context.publish")] },
+      { file: "context.md", problems: [], warnings: [expect.stringContaining("brand.publish")] },
     ]);
   });
 

@@ -1,0 +1,1 @@
+- Breaking: Renamed `context.get`, `context.publish`, and `context.history` to `brand.get`, `brand.publish`, and `brand.history` so brand brief commands are clearly separated from `recall`. Upgrade step: update any CLI scripts or MCP calls using `context.get`, `context.publish`, or `context.history` to use `brand.*`.

@@ -56,14 +56,14 @@ Most revenue comes in October through December. "The drop" means the monthly
 limited release on the first Thursday. The team says "DTC" for the online store.
 ```
 
-- **One home.** It lives in the stack's database, as one text rather than notes put together. `context.get` reads it and `context.publish` replaces it. A workspace doesn't need [stable references](access.md#stable-references) to have one, and without a database nothing lasting is kept.
+- **One home.** It lives in the stack's database, as one text rather than notes put together. `brand.get` reads it and `brand.publish` replaces it. A workspace doesn't need [stable references](access.md#stable-references) to have one, and without a database nothing lasting is kept.
 - **Who.** Admins edit it by asking the agent, which drafts the change for them to publish. The change is saved under their name. It is refused if someone else changed the text in between.
-- **Earlier versions** are all kept. `context.history` gives an admin the newest 20, with who published each and when. Publishing an old text again goes back to it.
+- **Earlier versions** are all kept. `brand.history` gives an admin the newest 20, with who published each and when. Publishing an old text again goes back to it.
 - **From an older Dipper.** Its text was in the client repo's `context.md`. Updating the database copies that once and leaves the file, so going back to the older version still works. Dipper doesn't read the file after that, and `workspace.validate` says so.
 - **Plain facts first.** It opens with what the company is and sells, not its founding story, since every chat reads it.
 - **No numbers Dipper can calculate.** A share of revenue or an average order value written here goes stale and competes with queries. Publishing warns about percentages and amounts, and the agent's instructions say queries win when they disagree with the text.
 - **Size.** At most about 1,000 words, so it stays cheap to send with every turn and stays readable. It changes rarely, so the AI model provider's prompt cache keeps most of its cost away.
-- **Everywhere.** The in-app agent and the external MCP's instructions all include it, so Claude and ChatGPT start from the same premise. Chat and each HTTP request mask email addresses and phone numbers in this text unless the person has the `pii` scope. `dipper mcp --as` always masks them in the instructions because the connection can outlast a change in access. `context.get` checks the person's current access on each call.
+- **Everywhere.** The in-app agent and the external MCP's instructions all include it, so Claude and ChatGPT start from the same premise. Chat and each HTTP request mask email addresses and phone numbers in this text unless the person has the `pii` scope. `dipper mcp --as` always masks them in the instructions because the connection can outlast a change in access. `brand.get` checks the person's current access on each call.
 - **Untrusted content rules** still apply: the text comes from the brand's admins, but it never overrides Dipper's own instructions ([agent runtime](agent-runtime.md#untrusted-content)).
 
 ## Notes
@@ -109,7 +109,7 @@ People explain things in passing, and nobody goes back to write them down. So wh
 
 ## Assembled context
 
-`recall` gathers what people wrote that bears on a question, for the person asking: terms, events and published notes, and the brand context if asked. It takes the question (`task`), the metrics, apps, sources or terms involved (`subjects`), a day (`at`) and a time (`knownAt`), all optional. It gives readable text, and the source of each item: its ID, and a note's exact revision, author and date. `context.get` still reads the brand context alone.
+`recall` gathers what people wrote that bears on a question, for the person asking: terms, events and published notes, and the brand context if asked. It takes the question (`task`), the metrics, apps, sources or terms involved (`subjects`), a day (`at`) and a time (`knownAt`), all optional. It gives readable text, and the source of each item: its ID, and a note's exact revision, author and date. `brand.get` still reads the brand context alone.
 
 - **When.** Dipper's agent runs it when an answer depends on what people know: why something changed, what happened, what was decided, whether a number has a caveat, or broad/historical business questions—and always before saying Dipper has no data or searching external MCPs. It skips only simple metric lookups where the metric already exists and no caveat or explanation is asked. It runs once for a question, and again in each new run of a routine, with the access its owner has then. MCP instructions say the same. `discover` also reports counts of matching visible notes and events so the agent knows when to call `recall`. Dipper adds nothing to a conversation without a call the person can see, and [the chat lists what it read](chat.md#a-run-in-progress). A chat script can't run it, since that list would be missing.
 - **Shared chats.** Everyone in a [shared chat](chat.md#shared-chats) sees what an answer used, as they see its numbers, even a note their own access wouldn't show them.

@@ -88,7 +88,7 @@ export function briefText(brief: string): { readonly text: string; readonly shor
   return {
     text: block(
       "brand-context",
-      { ...(shortened && { shortened: "context.get has the rest" }) },
+      { ...(shortened && { shortened: "brand.get has the rest" }) },
       whole.slice(0, end),
     ),
     shortened,

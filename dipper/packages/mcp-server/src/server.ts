@@ -47,7 +47,7 @@ async function buildServer(
 ): Promise<McpServer> {
   const opened = await context();
   const ready = "error" in opened ? undefined : opened.context;
-  // Local stdio keeps these instructions even if access changes. Only context.get can
+  // Local stdio keeps these instructions even if access changes. Only brand.get can
   // check the person's current access on that connection.
   const [brandContext, fluency] = await Promise.all([
     ready && brandContextForModel(ready, person?.via !== "local"),
