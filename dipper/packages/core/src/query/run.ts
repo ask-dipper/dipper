@@ -1,6 +1,8 @@
 // The query engine behind query.run (concept/commands.md): Cube's query format, with
 // compareDateRange, ungrouped, total, and a SELECT over the rows Cube returns.
+import { parseFixedDateRange, periodOf, resolveDates } from "@dipper/contracts";
 import type { Context } from "../command.ts";
+import { todayIn } from "../dates/calendar.ts";
 import { runSql, type SqlCaller } from "../derived/run-sql.ts";
 import { CommandError } from "../errors.ts";
 import type { SqlPage } from "../cube/column-page.ts";
@@ -55,7 +57,7 @@ async function queryRows(input: QueryInput, context: Context): Promise<QueryResu
     return stacked(await everyRange(query, context, { ...counted, most: PYTHON_ROWS }));
   }
   if (!hasCompare(query)) {
-    const request = requestFor(context, withoutCompare(query));
+    const request = requestFor(context, withoutCompare(query, context));
     if (sql === undefined) {
       return loadQuery(context.cube, request, counted);
     }
@@ -64,7 +66,7 @@ async function queryRows(input: QueryInput, context: Context): Promise<QueryResu
   }
   const ranges = checkedRanges(query).map((range) => ({
     label: rangeName(range),
-    request: requestFor(context, withoutCompare(query, range)),
+    request: requestFor(context, withoutCompare(query, context, range)),
   }));
   return sql === undefined
     ? compared(ranges, context, counted)
@@ -95,7 +97,7 @@ async function everyRange(
 ): Promise<RangeRows[]> {
   const options = { ...counted, budget: { remaining: most } };
   const read = async (range?: DateRange): Promise<RangeRows> => {
-    const each = withoutCompare(query, range);
+    const each = withoutCompare(query, context, range);
     const result = await loadForSql(context.cube, requestFor(context, each), options);
     return {
       range: range ?? query.timeDimensions?.find((time) => time.dateRange !== undefined)?.dateRange,
@@ -134,17 +136,53 @@ function hasCompare(query: Query): boolean {
   return (query.timeDimensions ?? []).some((time) => time.compareDateRange !== undefined);
 }
 
+const SHORT_PERIODS: Readonly<Record<string, string>> = {
+  wtd: "this week",
+  mtd: "this month",
+  qtd: "this quarter",
+  ytd: "this year",
+};
+
+/** Resolves a relative dateRange string against context.now() when a simulated clock is active. */
+function resolveSimRange(range: DateRange | undefined, context: Context): DateRange | undefined {
+  if (context.simulatedClock !== true || typeof range !== "string") {
+    return range;
+  }
+  const phrase = SHORT_PERIODS[range.trim().toLowerCase()] ?? range;
+  const parsed = parseFixedDateRange(phrase);
+  if (parsed === undefined) {
+    return range;
+  }
+  const resolved = resolveDates(
+    parsed,
+    todayIn(context.timezone, context.now()),
+    context.weekStart,
+  );
+  if (resolved.match !== "in" || resolved.spans.length !== 1) {
+    return range;
+  }
+  const [span] = resolved.spans;
+  if (span === undefined || span.start === null || span.end === null) {
+    return range;
+  }
+  const { first, last } = periodOf(span);
+  return [first, last];
+}
+
 /** The query as Cube takes it, with each time dimension's range set by the caller. */
-function withoutCompare(query: Query, range?: DateRange): LoadQuery {
+function withoutCompare(query: Query, context: Context, range?: DateRange): LoadQuery {
   const { timeDimensions, ...rest } = query;
   if (timeDimensions === undefined) {
     return rest;
   }
   return {
     ...rest,
-    timeDimensions: timeDimensions.map(({ compareDateRange, ...time }) =>
-      compareDateRange === undefined || range === undefined ? time : { ...time, dateRange: range },
-    ),
+    timeDimensions: timeDimensions.map(({ compareDateRange, ...time }) => {
+      const selected =
+        compareDateRange === undefined || range === undefined ? time.dateRange : range;
+      const dateRange = resolveSimRange(selected, context);
+      return dateRange === undefined ? time : { ...time, dateRange };
+    }),
   };
 }
 

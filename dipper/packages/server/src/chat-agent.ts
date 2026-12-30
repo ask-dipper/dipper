@@ -3,7 +3,14 @@
 // ledger each run's AI model use is written to; and AI usage alerts and failures in the agent's
 // background work, in the server's log (concept/models-and-usage.md#caps).
 import type { AgentOptions } from "@dipper/agent";
-import { contextFor, type Config, type Context, type Stores, type UsageAlert } from "@dipper/core";
+import {
+  clockOf,
+  contextFor,
+  type Config,
+  type Context,
+  type Stores,
+  type UsageAlert,
+} from "@dipper/core";
 import type { Services } from "./services.ts";
 import { log, reportError } from "./telemetry/log.ts";
 
@@ -54,7 +61,7 @@ function logFailure(error: unknown): void {
 type ChatAgentOptions = Required<
   Pick<
     AgentOptions,
-    "accounts" | "contextOf" | "keychain" | "ledger" | "onAlert" | "onError" | "routines"
+    "accounts" | "contextOf" | "keychain" | "ledger" | "now" | "onAlert" | "onError" | "routines"
   >
 >;
 
@@ -78,6 +85,7 @@ export function chatAgentOptions(
     accounts: async () => (await services()).accounts,
     keychain: stores.keychain,
     ledger: stores.ledger,
+    now: clockOf(config),
     routines: stores.routines,
     onAlert: logAlert,
     onError: logFailure,

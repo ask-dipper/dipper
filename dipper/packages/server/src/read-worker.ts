@@ -13,6 +13,7 @@ import {
   NeedsMain,
   newSharedReads,
   postgresStores,
+  simClock,
   runCommand,
   type Envelope,
   type OpenStores,
@@ -122,12 +123,13 @@ async function close(stores: OpenStores): Promise<void> {
   port.close();
 }
 
+const now = simClock(start.config);
 const stores = await postgresStores(
   start.databaseUrl,
   (error) => {
     report("usage_store_failed", error);
   },
-  { connections: CONNECTIONS },
+  { connections: CONNECTIONS, ...(now === undefined ? {} : { now }) },
 );
 
 port.on("message", (raw: unknown) => {
