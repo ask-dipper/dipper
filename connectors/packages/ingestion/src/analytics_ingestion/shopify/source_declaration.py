@@ -14,9 +14,10 @@ from analytics_ingestion.kit.setup_guide import CHECK_FIELDS
 from analytics_ingestion.kit.source_job import SourceJob
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.registry import Declared, SourceDeclaration
+from analytics_ingestion.shopify.connection_check import check
 from analytics_ingestion.shopify.reports import ReportKind
 from analytics_ingestion.shopify.settings import SETTINGS
-from analytics_ingestion.shopify.setup import CHECK_JOB, check
+from analytics_ingestion.shopify.setup import CHECK_JOB
 
 
 def _shopify(tables: object, only: Sequence[str] | None = None) -> Declared:
