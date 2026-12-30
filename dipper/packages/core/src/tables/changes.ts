@@ -739,4 +739,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
     `CREATE INDEX IF NOT EXISTS custom_app_record_kept
       ON custom_apps.record (kept_at) WHERE scope = 'kept'`,
   ],
+  // What a check's next run needs to know of its earlier ones, which are deleted after 90 days
+  // (routines/checks/standing.ts).
+  ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS standing jsonb"],
 ];

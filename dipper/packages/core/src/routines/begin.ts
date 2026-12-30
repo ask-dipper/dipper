@@ -4,6 +4,15 @@ import type { TaskParts, Answer } from "../kernel/types.ts";
 import { RoutineResult, RoutineWork, type StoredRoutine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
+/** What a run of the routine's own work that starts now is told. */
+export const workOf = (
+  { id, runAt }: Pick<StoredRoutine, "id" | "runAt">,
+  at: Date,
+): RoutineWork => ({
+  ...{ routine: id, at: at.toISOString() },
+  ...(runAt === null ? {} : { runAt }),
+});
+
 /** One look at a run. */
 export interface Turn {
   readonly store: RoutineStore;

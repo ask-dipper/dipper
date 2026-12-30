@@ -739,17 +739,36 @@ it("shows stored notices during a chat outage and catches up the same alert conv
       ),
   });
   const check = { alert, check: "withheld" as const, asOf: null };
-  await deliver({ ...check, kind: "triggered" }, NOW);
+  await deliver({ ...check, kind: "triggered" }, { at: NOW, run: "r_1" });
   online = false;
-  await deliver({ ...check, kind: "cleared" }, NOW);
+  const second = { at: NOW, run: "r_2" };
+  await deliver({ ...check, kind: "cleared" }, second);
   const [row] = await stores.inbox.list(alert.owner);
   expect(row?.conversation).toBeUndefined();
   expect(row?.preview).toContain("back to normal");
   online = true;
-  await deliver({ ...check, kind: "triggered" }, NOW);
+  await deliver({ ...check, kind: "triggered" }, { at: NOW, run: "r_3" });
   expect(notices).toHaveLength(3);
   expect(conversations).toEqual([undefined, "one", "one"]);
   expect(sent).toEqual(["triggered", "cleared", "triggered"]);
   expect(notices[1]).toContain("back to normal");
   expect(await stores.inbox.list(alert.owner)).toMatchObject([{ conversation: "one" }]);
+
+  // Runs done again leave one message each, and the chat's copy settles one that waited for it.
+  online = false;
+  const third = { at: NOW, run: "r_4" };
+  await deliver({ ...check, kind: "cleared" }, third);
+  await deliver({ ...check, kind: "cleared" }, third);
+  await stores.inbox.mark(alert.owner, { id: `alert-${id}`, unread: false });
+  online = true;
+  await deliver({ ...check, kind: "cleared" }, second);
+  const saved = await stores.inbox.get(alert.owner, `alert-${id}`);
+  expect(saved?.messages.map((message) => message.id)).toEqual(["r_1", "r_2", "r_3", "r_4"]);
+  expect(saved?.messages.map((message) => "pendingNotice" in message)).toEqual([
+    ...[false, false, false, true],
+  ]);
+  await deliver({ ...check, kind: "cleared" }, third);
+  const caughtUp = await stores.inbox.get(alert.owner, `alert-${id}`);
+  expect(caughtUp?.messages).toHaveLength(4);
+  expect(caughtUp?.messages.at(-1)?.pendingNotice).toBeUndefined();
 });

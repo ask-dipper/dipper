@@ -41,6 +41,14 @@ export interface ListRuns {
   readonly limit?: number | undefined;
 }
 
+/** Which of an origin's runs to look among. */
+interface NewestRuns {
+  /** Only runs that ended after this. */
+  readonly endedAfter: string;
+  /** Only runs whose result has all of this in it. */
+  readonly result: Readonly<Record<string, unknown>>;
+}
+
 export interface WorkStore {
   /** Adds a run and its first lines. False when the id is already there. */
   readonly add: (run: Run, lines: readonly Line[]) => Promise<boolean>;
@@ -66,7 +74,11 @@ export interface WorkStore {
   /** The runs that came from something, such as a thread, oldest first. */
   readonly from: (origin: string) => Promise<readonly Run[]>;
   /** The newest runs that came from each of these, newest first, without the runs they started. */
-  readonly newest: (origins: readonly string[], each: number) => Promise<readonly Run[]>;
+  readonly newest: (
+    origins: readonly string[],
+    each: number,
+    which?: NewestRuns,
+  ) => Promise<readonly Run[]>;
   /** Runs that need someone (needsSomeone), newest first, 200 at most. */
   readonly needing: (which?: Needing) => Promise<readonly Run[]>;
   /** Top-level runs matching optional filters, most recently updated first. */
@@ -207,6 +219,22 @@ const numberIn = (value: unknown, field: string): number | undefined => {
   return typeof found === "number" ? found : undefined;
 };
 
+/** Whether the value has all of `part` in it, as Postgres's @> says for objects. */
+function holds(value: unknown, part: unknown): boolean {
+  if (typeof part !== "object" || part === null) {
+    return value === part;
+  }
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Object.entries(part).every(([key, each]) => holds(Reflect.get(value, key), each))
+  );
+}
+
+const matchesNewest = ({ ended, result }: Run, which: NewestRuns | undefined): boolean =>
+  which === undefined ||
+  (ended !== null && ended > which.endedAfter && holds(result, which.result));
+
 type History = Pick<WorkStore, "from" | "newest" | "needing" | "list" | "total">;
 
 function historyOf(runs: Kept, log: readonly Line[]): History {
@@ -215,10 +243,11 @@ function historyOf(runs: Kept, log: readonly Line[]): History {
   const tops = (origin: string): Run[] => from(origin).filter(({ parent }) => parent === null);
   return {
     from: async (origin) => Promise.resolve(from(origin)),
-    newest: async (origins, each) =>
+    newest: async (origins, each, which) =>
       Promise.resolve(
         origins.flatMap((origin) =>
           tops(origin)
+            .filter((run) => matchesNewest(run, which))
             .toReversed()
             .toSorted((a, b) => b.created.localeCompare(a.created))
             .slice(0, each),

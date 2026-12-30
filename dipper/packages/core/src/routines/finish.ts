@@ -4,8 +4,8 @@ import { isIntraday, readableCron } from "../schedule/cron.ts";
 import { decideRoutinePause, isLimit, skipMessage } from "./decide.ts";
 import { routineNotice } from "./notice.ts";
 import type { PlainEnd, PreviousRoutineRun, RoutineEnd, RoutineRunner } from "./runner.ts";
-import type { RoutineResult, StoredRoutine } from "./schema.ts";
-import type { RoutineStore } from "./store.ts";
+import type { RoutineResult, RoutineWork, StoredRoutine } from "./schema.ts";
+import { nextRoutineRevision, type RoutineStore } from "./store.ts";
 
 const RECENT_SUMMARIES = 20;
 const PAUSE_HISTORY_LIMIT = 250;
@@ -54,21 +54,52 @@ function resultOf({ at, end }: Finished): RoutineResult {
   };
 }
 
+/**
+ * Whether this run did what the one-off is still set to do. An edit made meanwhile, such as a new
+ * name, changes nothing about that, unless it turned the one-off off or moved it to a later time.
+ */
+function didIt(
+  now: StoredRoutine,
+  { updatedAt }: Pick<StoredRoutine, "updatedAt">,
+  { at, work }: Pick<Finished, "at" | "work">,
+): boolean {
+  const due = Date.parse(now.runAt ?? "");
+  // Someone can run it before its time, so a time still ahead isn't always a new one.
+  const ahead = due > at.getTime() && due !== Date.parse(work.runAt ?? "");
+  // A run from before runs kept their time says nothing of it, so there an edit is all that tells.
+  const moved = ahead && (work.runAt !== undefined || now.updatedAt !== updatedAt);
+  return !moved && (now.state === "active" || now.updatedAt === updatedAt);
+}
+
+/** How often it is read again when someone edits it just as it finishes. */
+const TRIES = 3;
+
 async function finishOneOff(
   store: RoutineStore,
   routine: StoredRoutine,
-  { at, outcome, error }: RoutineResult,
+  finished: Finished,
+  { outcome, error }: RoutineResult,
 ): Promise<void> {
   const change =
     outcome === "ran"
       ? { state: "completed" as const, pausedReason: null }
       : { state: "paused" as const, pausedReason: error ?? "The routine couldn't run." };
-  await store.setState(routine.id, { ...change, updatedAt: at }, routine.updatedAt);
+  for (let attempt = 0; attempt < TRIES; attempt += 1) {
+    const now = await store.get(routine.id);
+    if (now === undefined || !didIt(now, routine, finished)) {
+      return;
+    }
+    const updatedAt = nextRoutineRevision(now.updatedAt, finished.at);
+    if (await store.setState(routine.id, { ...change, updatedAt }, now.updatedAt)) {
+      return;
+    }
+  }
 }
 
 interface Finished {
   readonly requestId: string;
   readonly at: Date;
+  readonly work: Pick<RoutineWork, "runAt">;
   readonly end: RoutineEnd | PlainEnd;
   /** What its chat is reached through, for a routine that has one. */
   readonly runner?: RoutineRunner;
@@ -118,7 +149,7 @@ export async function finishRun(
   let paused: string | undefined;
   try {
     if (routine.kind === "one_off") {
-      await finishOneOff(store, routine, run);
+      await finishOneOff(store, routine, finished, run);
     } else {
       paused = await finishRecurring(store, routine, finished, run);
     }
