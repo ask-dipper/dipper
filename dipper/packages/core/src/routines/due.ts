@@ -58,14 +58,18 @@ export const workKey = (routine: string, checkRun: string): string =>
   `routine:${routine}:${checkRun}`;
 
 /** A check that turned true more than once meanwhile starts it once, for the newest time. */
-async function planOnCheck({ kernel }: DueParts, { id, updatedAt }: Routine): Promise<Plan> {
-  const run = await turnedTrue(kernel.store, id, new Date(updatedAt));
+async function planOnCheck(
+  { kernel }: DueParts,
+  { id, updatedAt }: Routine,
+  now: Date,
+): Promise<Plan> {
+  const run = await turnedTrue(kernel.store, id, { since: new Date(updatedAt), now });
   return run && { key: workKey(id, run.id) };
 }
 
 async function planFor(parts: DueParts, routine: Routine, at: Date): Promise<Plan> {
   if (routine.check) {
-    return planOnCheck(parts, routine);
+    return planOnCheck(parts, routine, at);
   }
   const { timezone } = parts;
   return routine.kind === "one_off"

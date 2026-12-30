@@ -3,6 +3,7 @@
 import { Value } from "typebox/value";
 import { isOver, type Run } from "../kernel/schema.ts";
 import type { WorkStore } from "../kernel/store.ts";
+import { LOOKBACK_MS } from "../schedule/cron.ts";
 import { CheckResult, type CheckRun } from "./checks/schema.ts";
 import {
   CHECK_TASK,
@@ -106,23 +107,21 @@ export async function goingChecks(work: WorkStore, routine: string): Promise<Run
   return runs.filter((run) => run.task === CHECK_TASK && !isOver(run) && !run.stuck);
 }
 
-/** How many runs to look back over for a check that turned true: a day of an hourly one. */
-const DAY = 24;
-
-/** The newest run of the check since then that found it true and had that to tell. */
+/**
+ * The newest run of the check that found it true and had that to tell, since then and within the
+ * week a time that passed is still made up for (schedule/cron.ts).
+ */
 export async function turnedTrue(
   work: WorkStore,
   routine: string,
-  since: Date,
+  { since, now }: { readonly since: Date; readonly now: Date },
 ): Promise<Run | undefined> {
-  const runs = await work.newest([originOf(routine)], DAY);
-  return runs.find(
-    (run) =>
-      run.ended !== null &&
-      new Date(run.ended) > since &&
-      checkOf(run)?.outcome === "true" &&
-      told(run),
-  );
+  const weekAgo = now.getTime() - LOOKBACK_MS;
+  const runs = await work.newest([originOf(routine)], 1, {
+    endedAfter: new Date(Math.max(since.getTime(), weekAgo)).toISOString(),
+    result: { message: true, run: { outcome: "true" } },
+  });
+  return runs[0];
 }
 
 /** A run as its owner reads it, or undefined while it starts or its turn goes on. */

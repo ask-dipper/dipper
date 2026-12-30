@@ -187,8 +187,10 @@ describe("an alert from before alerts were routines", () => {
       check: { sql: "SELECT 1", note: "Look" },
     });
     expect(await routines.runs("r", { limit: 10 })).toEqual([failed, told]);
-    expect(await turnedTrue(work, "r", new Date(watching?.updatedAt ?? 0))).toBeUndefined();
-    expect(await turnedTrue(work, "r", new Date(at))).toBeDefined();
+    const now = new Date("2026-11-04T00:00:00Z");
+    const since = new Date(watching?.updatedAt ?? 0);
+    expect(await turnedTrue(work, "r", { since, now })).toBeUndefined();
+    expect(await turnedTrue(work, "r", { since: new Date(at), now })).toBeDefined();
     expect(await routines.get("gone")).toMatchObject({
       ...{ state: "paused", pausedReason: "The alert that started it was removed." },
     });

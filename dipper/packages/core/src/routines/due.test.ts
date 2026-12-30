@@ -408,3 +408,17 @@ it("leaves a one-off paused when its owner paused it while it was going", async 
   await after(0.1);
   expect(await read(id)).toMatchObject({ state: "paused", pausedReason: null });
 });
+
+it("doesn't start the work of a check that turned true over a week ago", async () => {
+  let off: string | undefined = "Chat is off.";
+  const { stores, started, after } = await setup({ off: async () => Promise.resolve(off) });
+  const made = new Date(START).toISOString();
+  await stores.routines.create(alertRoutine("old", "sam@acme.com", made, { prompt: "Why?" }));
+  const at = new Date(START + HOUR).toISOString();
+  const found = { at, outcome: "true", row: null, asOf: null, error: null, sent: true } as const;
+  await addCheckRun(stores.work, "old", found);
+  await after(24 * 7 + 2);
+  off = undefined;
+  await after(0.1);
+  expect(started).toHaveLength(0);
+});
