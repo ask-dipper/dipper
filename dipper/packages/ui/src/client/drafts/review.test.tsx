@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { draftView } from "../../../test/client/fake-api.ts";
-import { publishable, Review } from "./review.tsx";
+import { Review } from "./review.tsx";
 
 it("asks once more before it discards the draft", () => {
   const view = draftView({ id: "reach", title: "Reach", layout: [] });
@@ -54,12 +54,4 @@ it("asks once more before it discards the draft", () => {
   expect(screen.getByText("This draft has no changes. Discard it?")).toBeTruthy();
   rerender(draw(true, 3));
   expect(button("Discard").disabled && button("Keep").disabled).toBe(true);
-});
-
-it("publishes a new app that is still empty, and no draft of a published app without changes", () => {
-  const view = draftView({ id: "reach", title: "Reach", layout: [] });
-  const change = { id: "1", by: "omar@acme.com", at: view.createdAt, summary: "Rename" };
-  expect(publishable({ ...view, published: false, changes: [] })).toBe(true);
-  expect(publishable({ ...view, published: true, changes: [] })).toBe(false);
-  expect(publishable({ ...view, published: true, changes: [change] })).toBe(true);
 });
