@@ -1,5 +1,5 @@
 // The client repo's files that can name a group, each with its kind: access.yaml, every app and
-// hub, every skill, and every YAML file of the Cube model, cubes and views alike.
+// hub, every skill, mcp.yaml, and every YAML file of the Cube model, cubes and views alike.
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { repoText } from "../repo/files.ts";
@@ -25,6 +25,7 @@ async function pathsIn(repoDir: string): Promise<[string, GroupFileKind][]> {
   );
   return [
     ["access.yaml", "access"],
+    ["mcp.yaml", "mcp"],
     ...(apps ?? [])
       .filter((name) => /^[^/]+\/app\.yaml$/.test(name))
       .map((name): [string, GroupFileKind] => [`apps/${name}`, "app"]),

@@ -8,6 +8,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { groupFiles, type GroupFile } from "../access/group-files.ts";
 import { namesGroup, removeGroupIn, renameGroupIn } from "../access/group-names.ts";
+import { withoutUsers } from "../mcp/clear-users.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
 import { checkDocumentNames } from "./document-names.ts";
 import { finishMove, readyMove } from "./access-names.ts";
@@ -48,7 +49,10 @@ function checkMovable(text: string, { kind, name, to }: Move): void {
 function moved(file: GroupFile, { name, to, refuse }: Move): string | undefined {
   refuse?.(name, file);
   if (to !== undefined) {
-    return renameGroupIn(file.kind, file.text, name, to);
+    // An earlier group may have had the new name, and left it here when it was removed in Git.
+    const text =
+      file.kind === "mcp" ? withoutUsers(file.text, { groups: new Set([to]) }) : file.text;
+    return renameGroupIn(file.kind, text, name, to);
   }
   const removed = removeGroupIn(file.kind, file.text, name, file.file);
   if ("refused" in removed) {
@@ -85,7 +89,7 @@ export async function moveName(context: Context, move: Move): Promise<Moved> {
       checkMovable(before, move);
       const files = (await groupFiles(context.repoDir)).filter(
         ({ file, kind: fileKind, text }) =>
-          file !== "access.yaml" && namesGroup(fileKind, text, name),
+          file !== "access.yaml" && (fileKind === "mcp" || namesGroup(fileKind, text, name)),
       );
       const accessKind = kind === "scope" ? "scopes" : "access";
       const access = moved({ file: "access.yaml", kind: accessKind, text: before }, move) ?? before;

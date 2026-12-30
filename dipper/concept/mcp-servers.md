@@ -98,6 +98,7 @@ helpdesk:
 ```
 
 - **It holds at the next call,** in chat, in a function, and in a routine as its owner. A routine the workspace owns needs a group that is named, and pauses when whoever lent it a sign-in may no longer use the server.
+- **It follows [access](access.md#renaming-and-removing-a-group).** Renaming a group renames it here, in the same commit. Removing a group or a person takes them out, so whoever has the name or the address next doesn't get the server.
 - **For anyone else the server isn't there.** `mcp.list` and the agent's prompt leave it out. A sign-in they already have stays until they end it, which they still can.
 
 ## Signing in
