@@ -10,6 +10,7 @@ import {
   type Arguments,
   type HostAction,
 } from "./arguments.ts";
+import { allProblem } from "./format-help.ts";
 import { argumentError, CallError, messageOf, reportFailure, type Io, type Output } from "./io.ts";
 import { runHostAction } from "./remote/host-commands.ts";
 import { runRemote } from "./remote/run-remote.ts";
@@ -39,9 +40,7 @@ function helpProblem({ values, positionals }: Arguments): string | undefined {
   if (positionals.length > most) {
     return "Help takes one namespace or command and no input.";
   }
-  return values.all === true && positionals.length === most
-    ? "Use --all without a namespace or command."
-    : undefined;
+  return values.all === true && positionals.length === most ? allProblem(values) : undefined;
 }
 
 const confirmsTool = (args: Arguments) =>

@@ -63,6 +63,7 @@ describe("local and hosted command help parity", () => {
       { op?: string; component?: string; field?: string },
     ])[] = [
       [["--op", "component.add"], { op: "component.add" }],
+      [["--op", "component.update"], { op: "component.update" }],
       [["--component", "map"], { component: "map" }],
       [["--component", "map", "--field", "metrics"], { component: "map", field: "metrics" }],
     ];

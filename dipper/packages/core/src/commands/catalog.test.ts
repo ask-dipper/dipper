@@ -44,6 +44,22 @@ it("says which commands can be waited on before a CLI starts them", async () => 
   expect(reply).toMatchObject({ ok: true, result: { name: "load.start", starts: "run" } });
 });
 
+it("says who may run a command it won't describe, as running it does", async () => {
+  const sam = fake.as("sam@acme.com", repoDir);
+  const refused = await runCommand("app.publish", {}, sam);
+  expect(refused).toMatchObject({
+    ok: false,
+    error: { code: "forbidden", message: "app.publish needs the editor role or higher." },
+  });
+  expect(await runCommand("command.describe", { name: "app.publish" }, sam)).toEqual(refused);
+  // A connection that never offers the command still knows nothing of it.
+  const analyst = { ...sam, surface: { name: "mcp", scope: "write" } as const };
+  expect(await runCommand("command.describe", { name: "dbt.edit" }, analyst)).toMatchObject({
+    ok: false,
+    error: { code: "not_found" },
+  });
+});
+
 describe("catalog batch lookup", () => {
   it("describes multiple commands in one call and lists missing ones", async () => {
     const context = fake.as("sam@acme.com", repoDir);
