@@ -102,6 +102,8 @@ interface Options {
   readonly approval?: ApprovalMode;
   /** What the chat's context also holds, such as a sandbox. */
   readonly extra?: Partial<Context>;
+  /** Told of each question left open. */
+  readonly asked?: (question: unknown) => void;
 }
 
 const done = fauxAssistantMessage("Done.");
@@ -112,7 +114,7 @@ const lastResult = (messages: readonly Message[]): string =>
 async function chat(
   tool: string,
   args: JsonObject,
-  { judge = clear, approval = "auto", extra = {} }: Options = {},
+  { judge = clear, approval = "auto", extra = {}, asked }: Options = {},
 ) {
   const before = await logOf(repoDir);
   let told = "";
@@ -150,6 +152,7 @@ async function chat(
   await agent.send(OMAR, id, { text: "Make and publish both changes." });
   await agent.idle(OMAR, id);
   const detail = await agent.get(OMAR, id);
+  detail?.questions.forEach((question) => asked?.(question));
   await stop();
   await agent.close();
   const log = await logOf(repoDir);
@@ -658,4 +661,32 @@ it("tells Jev the drafts a dbt model carries with it, and asks when one is someo
   await author.draftStores?.dbt?.update("fct_totals", 1, theirs);
   expect((await chat("run_command", call, { judge })).asked).toBe(1);
   expect(judge).toHaveBeenCalledTimes(1);
+});
+
+const HISTORY = [
+  { command: "load.history.extend", input: { load: "shopify", from: "2025-01-01" } },
+  { command: "load.history.start", input: { load: "shopify", from: "2025-01-01" } },
+];
+
+it("asks once to move a load's first day and load its days, with both on the card", async () => {
+  const asked = vi.fn<(question: unknown) => void>();
+  await chat("run_command", { calls: HISTORY }, { approval: "manual", asked });
+  expect(asked).toHaveBeenCalledTimes(1);
+  const card = JSON.stringify(asked.mock.calls[0]?.[0]);
+  expect(card).toMatch(/2025-01-01[^]*Load the history of[^]*from 2025-01-01/u);
+  expect(card).toContain("If the new first day can’t be saved, no days load.");
+});
+
+it("wants the new first day before the load that needs it", async () => {
+  const reversed = { calls: HISTORY.toReversed() };
+  const { asked, told } = await chat("run_command", reversed, { approval: "manual" });
+  expect(asked).toBe(0);
+  expect(told).toContain("List load.history.extend before load.history.start");
+});
+
+it("loads no days in Auto when their new first day can't be saved", async () => {
+  // This Dipper has no loads, so saving the day fails.
+  const { asked, told } = await chat("run_command", { calls: HISTORY });
+  expect(asked).toBe(0);
+  expect(told).toContain("2. load.history.start: Not run.");
 });
