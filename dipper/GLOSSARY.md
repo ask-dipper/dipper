@@ -62,7 +62,7 @@ _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
 **Context**:
-What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event, term, automatic instruction or personal preference.
+What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event, automatic instruction or personal preference.
 _Not_: a permission or the amount an AI model can hold at once, its "context window"
 _Avoid_: memory, knowledge base, profile
 
@@ -136,14 +136,10 @@ _Avoid_: calling it a metric
 A filter saved in the Cube model under a name, such as orders from returning customers.
 _Avoid_: using "segment" for a group
 
-**Term**:
-A business word the brand uses that has no data behind it yet, kept in its own Markdown file under `terms/`.
-_Avoid_: concept, placeholder metric
-
 **Note**:
-A titled, attributed account of what someone saw or decided and why, about the workspace or things in it such as an app or a metric. A draft is its author's alone until they publish it.
+A titled, attributed account of what someone saw or decided and why, about the workspace or things in it such as an app or a metric. It can also say what a word means here, whether or not Dipper has data for it. A draft is its author's alone until they publish it.
 _Not_: a **Home note**
-_Avoid_: comment, memory
+_Avoid_: comment, memory; "term" or "glossary entry" for one that explains a word
 
 **Topic**:
 A name people give related context documents so they can find them together. A subject identifies the particular thing a document is about and can limit who reads it. A topic does neither.

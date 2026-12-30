@@ -96,6 +96,16 @@ export const SAMPLE_NOTES: readonly NoteView[] = [
   DROP_MOVED,
 ];
 
+/** What a word means is a note like any other. */
+const SELL_THROUGH = note(17, {
+  title: "Sell-through",
+  text: "The share of the units a stockist bought that it has sold.",
+  aliases: ["ST%"],
+  author: "sam@acme.com",
+  recordedAt: "2026-11-06T14:00:00.000Z",
+  publishedAt: "2026-11-06T14:00:00.000Z",
+});
+
 /** In every answer, for everyone. */
 export const WHO_ACME = note(15, {
   title: "Who Acme is",
@@ -236,17 +246,7 @@ const DOCUMENTS: readonly ContextDocument[] = [
     name: "small-dashboards",
     subjects: [{ kind: "app", id: id(3), name: "weekly-sales" }],
   }),
-  document({
-    id: "term:sell-through",
-    type: "term",
-    title: "Sell-through",
-    source: "Glossary",
-    activation: "on_demand",
-    text: "The share of the units a stockist bought that it has sold.",
-    aliases: ["ST%"],
-    name: "sell-through",
-    termRevision: "a".repeat(64),
-  }),
+  noteDocument(SELL_THROUGH),
   noteDocument(WHO_ACME),
 ];
 

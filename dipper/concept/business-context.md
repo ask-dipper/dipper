@@ -4,9 +4,8 @@ Dipper keeps what people tell it as titled documents. Each one is Markdown with 
 
 | Document | What it says | When Dipper uses it | Where it lives |
 |---|---|---|---|
-| [Note](#notes) | Why we made a decision | Once published, on demand or always | Postgres |
+| [Note](#notes) | Why we made a decision, or what a word means here | Once published, on demand or always | Postgres |
 | [Event](#events) | When something happened or is planned | On charts, on demand or always | Postgres |
-| [Term](metrics.md#terms) | What we mean by a word we don't track yet | On a name lookup, search or always | The client repo, alongside the model |
 | [Instruction](skills.md#scoped-skills) | How to do a particular task | Automatically, for the approved tasks and subjects only | An automatic skill in the client repo |
 | [Preference](#personal-preferences) | How I like to work | In my own chats and personal routines while switched on | Postgres, private to me |
 
@@ -50,7 +49,7 @@ aliases: [Spring drop]
 
 ## Who reads a document
 
-A company description is an ordinary note about the workspace. The same fields work on a note, event or term. For example, anyone who can read this note can find it, but only the finance group starts with it:
+A company description is an ordinary note about the workspace. The same fields work on a note or an event. For example, anyone who can read this note can find it, but only the finance group starts with it:
 
 ```yaml
 ---
@@ -70,7 +69,7 @@ The body might say “We close the week on Saturday in London. A week labelled 5
 - **Editing.** Only admins can set or change these rules or change a document that is always included. Usual writing permissions still apply. Omit a field to keep it on update. Use `null` to clear an audience or `alwaysFor`, and `on_demand` to stop automatic inclusion and clear its audience for that purpose. [Names used in history](access.md#renaming-and-removing-a-group) cannot be recycled through Dipper.
 - **Starting text.** Chat refreshes it each turn. External MCP gives it to the host in the server instructions; a host can retain earlier instructions. Dipper masks contacts for the model as usual and always masks them for local MCP and shared chat. Shared chats start only with public, untargeted documents: no audience, group restriction or restricted subject. Nothing is ranked or silently cut to a token budget.
 - **Preview.** `context.always` lists the documents with an estimate for the combined Markdown (characters divided by four, rounded up). `full: true` includes that text. An admin may pass another person's email as `as`. Only show documents that person starts with and the admin can read, masked for both. Estimates exclude other prompt sections. Sources that could not be checked appear in `unavailable`.
-- **Upgrade.** The former brand description becomes one workspace note, with its current version always included. Older versions migrate with an admins-only audience. Follow the [upgrade steps](../docs/context-upgrade.md) before starting a new writer.
+- **Upgrade.** The former brand description becomes one workspace note, with its current version always included. Older versions migrate with an admins-only audience. Each business term in the client repo becomes a note too ([below](#terms-from-an-older-dipper)). Follow the [upgrade steps](../docs/context-upgrade.md) before starting a new writer.
 
 ## Notes
 
@@ -103,7 +102,17 @@ Notes need [sign-in](access.md), because each one belongs to a real person and i
 
 Each note is stored under its workspace's ID, which comes from `access.yaml` and never from a caller, so two workspaces that share a database can't reach each other's notes.
 
-Each fact has one home. Events and notes belong in the database, and terms and [skills](skills.md) in the client repo's files.
+Each fact has one home. Events and notes belong in the database, and [skills](skills.md) in the client repo's files. A number's meaning belongs to its [metric](metrics.md#defined-and-measured).
+
+### Terms from an older Dipper
+
+An older Dipper kept business terms as files, in `terms/` or `terms.yml` in the client repo. Updating the database turns each term there now into an ordinary published note about the workspace, once.
+
+- **What moves.** The title, aliases, topics, words, audience and when Dipper uses it.
+- **History.** Each version in Git becomes a version of the note, with the time and email of its commit. Words that were never committed have an unknown author. A term removed earlier stays removed.
+- **What can't be read.** A term that can't be read as it is now stops the whole update, and nothing changes until someone fixes it. An earlier version that can't be read is left out. The check before the update reports both.
+- **Whose they are.** A note belongs to the person who last changed the term, if `access.yaml` still lists that email. The usual [note rules](#notes) then decide who changes it. When nobody listed wrote it, an admin can withdraw it and write a new note.
+- **The files stay.** Going back to the older version still works. Dipper doesn't read them again or check them, so they can be deleted once the notes look right.
 
 ## Offering to keep the why
 
@@ -129,7 +138,7 @@ When someone asks “Why did the spring drop move?”, the agent searches for �
 
 ## Corrections become proposals
 
-When a person corrects the agent ("when I say sales, I mean net revenue"), the agent doesn't remember it quietly. It proposes a change to the right source: a term, an event or a note. The proposal follows that source's rules ([metrics](metrics.md#who-changes-what)), so someone can see every lasting change and who made it.
+When a person corrects the agent ("when I say sales, I mean net revenue"), the agent doesn't remember it quietly. It proposes a change to the right source: a metric, an event or a note. The proposal follows that source's rules ([metrics](metrics.md#who-changes-what)), so someone can see every lasting change and who made it.
 
 ## Personal preferences
 

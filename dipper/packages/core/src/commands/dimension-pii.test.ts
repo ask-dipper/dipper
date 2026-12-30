@@ -1,6 +1,6 @@
 // Taking a dimension's pii flag off (concept/metrics.md#changing-the-model), over made-up client
 // repos with a dbt project and a fake Cube.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
@@ -31,14 +31,9 @@ const EMAIL = {
 };
 
 it("only reads Cube wording when a dimension has aliases, preserving the order of warnings", async () => {
-  const { repoDir, who } = await omar();
-  await mkdir(join(repoDir, "terms"));
-  await writeFile(
-    join(repoDir, "terms/email.md"),
-    "---\ntype: term\ntitle: Customer email\n---\n\nEmail used for customer contact.\n",
-  );
+  const { who } = await omar();
   const first = await runCommand("dimension.draft", EMAIL, who);
-  expect(first).toMatchObject({ ok: true, result: { retires: [{ id: "email" }] } });
+  expect(first).toMatchObject({ ok: true });
   expect(fake.metaReads).toHaveLength(0);
   const second = await runCommand(
     "dimension.draft",
@@ -55,7 +50,6 @@ it("only reads Cube wording when a dimension has aliases, preserving the order o
         expect.stringContaining("written in the model by hand"),
         expect.stringContaining("takes the pii flag off"),
         expect.stringContaining("also names orders.count"),
-        expect.stringContaining('removes the term "Customer email"'),
       ],
     },
   });

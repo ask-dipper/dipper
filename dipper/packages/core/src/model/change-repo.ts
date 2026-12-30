@@ -24,7 +24,7 @@ export interface Edited<T> {
   readonly preserveMemberIds?: boolean;
   /**
    * Other files the change writes in the same commit, each with its new text, or undefined to
-   * remove it: a metric's publish removes the term the metric replaces.
+   * remove it, such as an app's other files.
    */
   readonly also?: readonly RepoChange[];
 }

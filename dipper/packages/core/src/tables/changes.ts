@@ -15,6 +15,8 @@ import {
 } from "../brand-context.ts";
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
+import type { LegacyTerm } from "../terms/history.ts";
+import { TERM_NOTES } from "./term-notes.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
 import {
   DELIVERED_SUGGESTIONS,
@@ -41,10 +43,12 @@ export interface Moved {
   readonly aiKeys: () => Promise<readonly SealedRow[]>;
   /** The text of the client repo's context.md, where an earlier Dipper kept the brand context. */
   readonly brandContext: () => Promise<string | undefined>;
-  /** Who the workspace and its people are, for the note the brand context becomes. */
+  /** Who the workspace and its people are, for the notes the brand context and terms become. */
   readonly noteHome: () => Promise<NoteHome>;
   /** The events in the client repo's events.yaml, where an earlier Dipper kept them. */
   readonly events: () => Promise<readonly Event[] | undefined>;
+  /** The terms in the client repo, where an earlier Dipper kept them, each with its versions. */
+  readonly terms: () => Promise<readonly LegacyTerm[]>;
 }
 
 type Step = string | ((tx: Queries, moved: Moved) => Promise<void>);
@@ -798,4 +802,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   [async (tx, { noteHome }) => moveBrandToNote(tx, noteHome), "DROP TABLE brand_context"],
   // Who an erased note was for, since erasing it clears the header that said so.
   NOTE_ERASURE_AUDIENCES,
+  // Each term in the client repo becomes a note. Its file stays, and nothing reads it again.
+  TERM_NOTES,
 ];

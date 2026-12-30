@@ -40,10 +40,6 @@ export const Planned = {
     description:
       "Everything that uses the one it changes: apps, hubs, skills, functions, settings files, other metrics, drafts, routines, and people's Home. Publishing changes what each shows, so tell the person before they publish. Empty for a new one.",
   }),
-  retires: Type.Array(Type.Object({ id: Type.String(), title: Type.String() }), {
-    description:
-      "The terms that go by one of its names. A term is a word with no data yet, so publishing removes them in the same commit.",
-  }),
   reliesOn: Type.Optional(
     Type.Array(DraftRef, {
       description:

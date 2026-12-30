@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { testAgent } from "../test/fixtures.ts";
+import { notesInMemory, type NoteRecord, type Stores } from "../test/notes.ts";
 import { afterAll, expect, it, vi } from "bun:test";
 import {
   contextFor,
@@ -26,31 +27,6 @@ afterAll(() => {
 });
 
 const AUTH = { secret: "s".repeat(32) };
-
-type Stores = NonNullable<NonNullable<Parameters<typeof contextFor>[3]>["stores"]>;
-type NoteStore = NonNullable<Stores["notes"]>;
-type NoteRecord = Awaited<ReturnType<NoteStore["find"]>>[number];
-
-function notesInMemory(notes: Map<string, NoteRecord>): NoteStore {
-  return {
-    find: async (_workspace, { ids }) =>
-      Promise.resolve([...notes.values()].filter((note) => ids?.includes(note.id) ?? true)),
-    save: async (_workspace, { note, revision, action }) => {
-      const at = new Date().toISOString();
-      const before = notes.get(note.id) ?? { ...note, revisions: [], actions: [] };
-      notes.set(note.id, {
-        ...before,
-        version: note.version + 1,
-        revisions: before.revisions.concat(revision ? { ...revision, at } : []),
-        actions: before.actions.concat(action ? { ...action, at } : []),
-      });
-      return Promise.resolve(true);
-    },
-    supersede: async () => Promise.reject(new Error("No test here replaces a note.")),
-    withdraw: async () => Promise.reject(new Error("No test here withdraws a note.")),
-    erase: async () => Promise.reject(new Error("No test here erases a note.")),
-  };
-}
 
 async function setup() {
   const repoDir = await fixtureRepo();
@@ -309,29 +285,42 @@ it("shows who a note is for and when it is included, against what holds today", 
   );
 });
 
-/** The current revision of the term, as the agent reads it before changing one. */
-async function termRevision(as: Parameters<typeof runCommand>[2], id: string): Promise<string> {
-  const reply = await runCommand("term.list", {}, as);
-  const Terms = Type.Array(Type.Object({ id: Type.String(), revision: Type.String() }));
-  const term = Value.Parse(Terms, reply.ok ? reply.result : reply).find((each) => each.id === id);
-  return term?.revision ?? "";
+const POPUP = {
+  id: "popup",
+  type: "launch",
+  title: "Pop-up",
+  dates: { start: "2026-11-10" },
+  text: "A shop open for a few days.",
+};
+
+/** The current revision of the event, as the agent reads it before changing one. */
+async function eventRevision(as: Parameters<typeof runCommand>[2]): Promise<string> {
+  const reply = await runCommand("event.list", {}, as);
+  const Events = Type.Array(
+    Type.Object({ id: Type.String(), revision: Type.Optional(Type.String()) }),
+  );
+  const events = Value.Parse(Events, reply.ok ? reply.result : reply);
+  return events.find(({ id }) => id === POPUP.id)?.revision ?? "";
 }
 
 it.each([
-  ["publishes an approved term when nothing changed under the open card", false],
-  ["won't publish an approved term once who can read it changed under the open card", true],
-])("%s", async (_name, changes) => {
+  ["publishes an approved event when nothing changed under the open card", undefined, true],
+  [
+    "won't publish an approved event once who can read it changed under the open card",
+    { audience: null },
+    false,
+  ],
+])("%s", async (_name, meanwhile, publishes) => {
   const { as, repoDir } = await setup();
   const email = "maya@acme.com";
   const readable = { ...cube.cube, metas: new Map() };
   const admin = { ...(await as(email)), cube: readable };
-  const words = { id: "popup", title: "Pop-up", description: "A shop open for a few days." };
-  const limited = { ...words, audience: { admins: true } };
-  expect(await runCommand("term.publish", limited, admin)).toMatchObject({ ok: true });
-  const revision = await termRevision(admin, words.id);
-  const change = { ...words, revision, description: "Our secret shop." };
+  const limited = { ...POPUP, audience: { admins: true } };
+  expect(await runCommand("event.publish", limited, admin)).toMatchObject({ ok: true });
+  const revision = await eventRevision(admin);
+  const change = { ...POPUP, revision, text: "Our secret shop." };
   const publish = fauxAssistantMessage(
-    fauxToolCall("run_command", { command: "term.publish", input: change }),
+    fauxToolCall("run_command", { command: "event.publish", input: change }),
     { stopReason: "toolUse" },
   );
   const { agent } = await testAgent({
@@ -339,61 +328,61 @@ it.each([
     apiUrl: cube.cube.apiUrl,
     captureContext: async (viewer) => ({ ...(await as(viewer)), cube: readable }),
     // The first call only gets the command set's rules back.
-    responses: [publish, publish, fauxAssistantMessage("It changed.")],
+    responses: [publish, publish, fauxAssistantMessage("Done.")],
   });
   try {
     const { id } = await agent.create(email, { approval: "manual" });
-    await agent.send(email, id, { text: "Change the pop-up term." });
+    await agent.send(email, id, { text: "Change the pop-up event." });
     await agent.idle(email, id);
     const [open] = (await agent.get(email, id))?.questions ?? [];
     expect(open?.questions[0]?.effect).toContain("Can read it: admins, if");
-    const opened = { ...words, revision, audience: null };
-    const latest = changes
-      ? await runCommand("term.publish", opened, admin)
-      : await runCommand("term.list", {}, admin);
-    expect(latest).toMatchObject({ ok: true });
+    const between =
+      meanwhile === undefined
+        ? await runCommand("event.list", {}, admin)
+        : await runCommand("event.publish", { ...POPUP, revision, ...meanwhile }, admin);
+    expect(between).toMatchObject({ ok: true });
     await agent.answer(email, id, open?.id ?? "", [{ question: 0, picked: ["Allow"] }]);
     await agent.idle(email, id);
-    const saved = JSON.stringify(await runCommand("term.list", {}, admin));
-    expect(saved).toContain(changes ? words.description : change.description);
-    expect(saved).not.toContain(changes ? change.description : words.description);
+    const saved = JSON.stringify(await runCommand("event.list", {}, admin));
+    expect(saved.includes(change.text)).toBe(publishes);
+    expect(saved.includes(POPUP.text)).toBe(!publishes);
   } finally {
     await agent.close();
   }
 });
 
-it("shows who a term is for, also when the change leaves that as it is", async () => {
+it("shows who an event is for, also when the change leaves that as it is", async () => {
   const { as } = await setup();
   const admin = { ...(await as("maya@acme.com")), cube: { ...cube.cube, metas: new Map() } };
-  const words = { id: "popup", title: "Pop-up", description: "A shop open for a few days." };
   const card = async (input: object) =>
-    writeQuestion("term.publish", input, await writePreview(admin, "term.publish", input));
-  expect((await card(words)).effect).not.toContain("Included:");
-  const pinned = { ...words, activation: "always", audience: { admins: true } };
+    writeQuestion("event.publish", input, await writePreview(admin, "event.publish", input));
+  expect((await card(POPUP)).effect).not.toContain("Included:");
+  const pinned = { ...POPUP, activation: "always", audience: { admins: true } };
   expect((await card(pinned)).effect).toContain(
     "Included: in every chat and connected AI app, for everyone who can read it",
   );
-  expect(await runCommand("term.publish", pinned, admin)).toMatchObject({ ok: true });
-  const kept = await card({ ...words, description: "A shop." });
+  expect(await runCommand("event.publish", pinned, admin)).toMatchObject({ ok: true });
+  const kept = await card({ ...POPUP, text: "A shop." });
   expect(kept.effect).toContain("Can read it: admins, if");
   // Auto asks about one every chat includes, whatever the call changes.
-  expect(await writePreview(admin, "term.publish", words)).toMatchObject({ asks: true });
-  expect(await writePreview(admin, "term.remove", { id: words.id })).toMatchObject({ asks: true });
-  const opened = await card({ ...words, audience: null });
+  expect(await writePreview(admin, "event.publish", POPUP)).toMatchObject({ asks: true });
+  const removal = { id: POPUP.id, revision: await eventRevision(admin) };
+  expect(await writePreview(admin, "event.remove", removal)).toMatchObject({ asks: true });
+  const opened = await card({ ...POPUP, audience: null });
   expect(opened.effect).toContain(
     "Can read it: anyone who can open what it’s about (today: admins, if",
   );
-  const unpinned = await card({ ...words, activation: "on_demand" });
+  const unpinned = await card({ ...POPUP, activation: "on_demand" });
   expect(unpinned.effect).toContain(
     "Included: only when Dipper looks it up (today: in every chat and connected AI app",
   );
-  const revision = await termRevision(admin, words.id);
-  const narrowed = { ...words, revision, alwaysFor: { roles: ["developer"] } };
+  const revision = await eventRevision(admin);
+  const narrowed = { ...POPUP, revision, alwaysFor: { roles: ["developer"] } };
   expect((await card(narrowed)).effect).toContain(
     "Included: in every chat and connected AI app of developers",
   );
-  expect(await runCommand("term.publish", narrowed, admin)).toMatchObject({ ok: true });
-  expect((await card({ ...words, alwaysFor: null })).effect).toContain(
+  expect(await runCommand("event.publish", narrowed, admin)).toMatchObject({ ok: true });
+  expect((await card({ ...POPUP, alwaysFor: null })).effect).toContain(
     "for everyone who can read it (today: in every chat and connected AI app of developers",
   );
 });

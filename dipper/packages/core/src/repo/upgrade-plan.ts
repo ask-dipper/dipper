@@ -5,7 +5,7 @@ import type { FileChange } from "./change.ts";
 export interface UpgradePlan {
   /** Each document it makes, without what the document says. */
   readonly files: readonly {
-    readonly kind: "term" | "instruction";
+    readonly kind: "instruction";
     readonly from: string;
     readonly to: string;
     /** Whether Dipper made the title from the name, so a person should look at it. */

@@ -39,6 +39,7 @@ import { readAccessFile } from "./access/file.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
 import { checkContext } from "./tables/check-context.ts";
+import { legacyTerms } from "./terms/history.ts";
 import { checkSchema, updateSchema, type SchemaUpdate } from "./tables/update.ts";
 import type { Config } from "./config.ts";
 import { readClientConfig } from "./client-config/file.ts";
@@ -144,6 +145,7 @@ async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<Sche
           brandContext: async () => oldBrandContextFile(repoDir),
           noteHome: async () => noteHome(await readAccessFile(repoDir)),
           events: async () => oldEventsFile(repoDir),
+          terms: async () => legacyTerms(repoDir),
         }),
     aiKeys: async () => savedAiKeys(files),
   });

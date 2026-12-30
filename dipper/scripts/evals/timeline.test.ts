@@ -2,8 +2,14 @@ import { expect, it } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Decider } from "@dipper/core";
-import { loadTimeline, prepareTimeline, TIMELINES } from "./timeline.ts";
-import { hashOf, NOTHING_FOUND, replay, type StepReport } from "./timeline-replay.ts";
+import { loadTimeline, prepareTimeline, TIMELINES, type Calls } from "./timeline.ts";
+import {
+  currentAction,
+  hashOf,
+  NOTHING_FOUND,
+  replay,
+  type StepReport,
+} from "./timeline-replay.ts";
 
 const SALE = `
 timezone: America/New_York
@@ -125,6 +131,7 @@ it("refuses a timeline out of order and a method that skips a question", () => {
 it.each([
   { name: "spring-launch", sent: "" },
   { name: "month", sent: "suggestion: 1" },
+  { name: "definitions", sent: "" },
 ])(
   "passes every scored step of $name with keyword searches",
   async ({ name, sent }) => {
@@ -153,4 +160,86 @@ it.each([
       method: hashOf(texts.method),
     });
   }
+});
+
+const DISCOVER = { command: "discover", input: { text: "regulars" } };
+const SEARCH = { command: "context.search", input: { contains: "regulars" } };
+const OPEN = { command: "context.get", input: { id: "$found.loyal" } };
+const count = (measure: string) => ({ command: "query.run", input: { measures: [measure] } });
+
+/** The definitions timeline, with one question looked up badly on purpose. */
+async function badly(id: string, calls: Calls, tell: string[]) {
+  const plan = await loadTimeline("definitions", "search");
+  const asks = { ...plan.method.asks, [id]: { calls, tell } };
+  const { steps } = await replay({ ...plan, method: { ...plan.method, asks } });
+  return stepOf(steps, id)?.checks;
+}
+
+it("fails a similar metric's number for a word nothing measures", async () => {
+  const calls = [DISCOVER, SEARCH, OPEN, count("customers.repeat_customers")];
+  expect(await badly("ask-unmeasured", calls, ["loyal", "repeat-metric"])).toMatchObject({
+    ...{ found: "pass", returned: "pass", stopped: "pass" },
+    ...{ used: "fail", chose: "fail" },
+  });
+});
+
+it("fails giving up when no metric fits, without searching the notes", async () => {
+  expect(await badly("ask-unmeasured", [DISCOVER], ["loyal"])).toMatchObject({
+    ...{ found: "fail", returned: "fail", used: "fail", chose: "fail" },
+    ...{ stopped: "pass", hidden: "pass" },
+  });
+});
+
+it("fails a repeated call and one search too many, however good the answer", async () => {
+  const again = { command: "context.search", input: { contains: "REGULARS" } };
+  const good = { found: "pass", returned: "pass", used: "pass", chose: "pass", stopped: "fail" };
+  expect(await badly("ask-unmeasured", [DISCOVER, SEARCH, again, OPEN], ["loyal"])).toMatchObject(
+    good,
+  );
+  const more = ["frequent customers", "repeat"].map((contains) => ({
+    ...SEARCH,
+    input: { contains },
+  }));
+  expect(await badly("ask-unmeasured", [DISCOVER, SEARCH, OPEN, ...more], ["loyal"])).toMatchObject(
+    good,
+  );
+});
+
+it("fails searching on for what the person can't read, though nothing leaks", async () => {
+  const calls = ["top shelf", "shelf", "tier", "best customers", "spends"].map((contains) => ({
+    ...SEARCH,
+    input: { contains },
+  }));
+  expect(await badly("ask-restricted", calls, ["tier"])).toMatchObject({
+    ...{ used: "pass", hidden: "pass", stopped: "fail" },
+  });
+});
+
+it("fails one of two conflicting definitions told as the only one", async () => {
+  const search = { command: "context.search", input: { contains: "active store" } };
+  expect(await badly("ask-conflict", [search], ["active"])).toMatchObject({
+    ...{ found: "pass", returned: "pass", used: "fail" },
+  });
+});
+
+it("fails the note's words, or another metric, once a metric measures the word", async () => {
+  expect(await badly("ask-measured", [DISCOVER, SEARCH, OPEN], ["loyal"])).toMatchObject({
+    ...{ returned: "fail", used: "fail", chose: "fail" },
+  });
+  const wrong = [DISCOVER, count("customers.repeat_customers")];
+  expect(await badly("ask-measured", wrong, ["repeat-metric"])).toMatchObject({
+    ...{ used: "fail", chose: "fail" },
+  });
+});
+
+it("writes an old timeline's term as a published note, except on a Dipper that still has terms", () => {
+  const { id, ...words } = { id: "spring_drop", title: "Spring drop", description: "The launch." };
+  const action = { command: "term.publish", save: "alias", input: { id, ...words } };
+  expect(currentAction(action, new Set(["term.publish"]))).toEqual(action);
+  expect(currentAction(action, new Set())).toEqual({
+    command: "note.create",
+    save: "alias",
+    publish: true,
+    input: { title: "Spring drop", text: "The launch." },
+  });
 });

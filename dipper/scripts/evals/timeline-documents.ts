@@ -1,6 +1,7 @@
 // What a timeline's commands made and what each read returned, by the names the timeline gives.
 // IDs are random, so a report that can be compared never holds one.
 import { isRecord } from "@dipper/core";
+import type { Metric } from "./timeline.ts";
 
 export interface Passage {
   /** The timeline's name for the document. */
@@ -60,8 +61,15 @@ function attributesOf(text: string): Map<string, string> {
   );
 }
 
+/** The measures a query asks for. */
+export function measuresOf(query: unknown): string[] {
+  const measures: unknown = isRecord(query) ? query["measures"] : undefined;
+  return Array.isArray(measures) ? measures.map(String) : [];
+}
+
 export class Documents {
   readonly #saved: Saved[] = [];
+  readonly #metrics: string[] = [];
 
   #named(name: string): Saved | undefined {
     return this.#saved.find((each) => each.name === name);
@@ -82,6 +90,12 @@ export class Documents {
       before.revisions.push(revision);
     }
     before.latest = result;
+  }
+
+  /** A metric, which is known by its name wherever it is defined or counted. */
+  measure({ save, name }: Pick<Metric, "save" | "name">): void {
+    this.#metrics.push(name);
+    this.save(save, { id: name });
   }
 
   /** The document's current revision. */
@@ -146,6 +160,14 @@ export class Documents {
     return [{ name, revision: at, text, id }];
   }
 
+  /** The metrics a record defines or gives a number for. */
+  #measured(record: Readonly<Record<string, unknown>>): Passage[] {
+    const text = JSON.stringify(record);
+    return this.#metrics
+      .filter((name) => ("description" in record && record["name"] === name) || name in record)
+      .flatMap((name) => this.#passage(name, undefined, text));
+  }
+
   /** Each document whose words a result holds. A bare reference, such as in a source list, isn't one. */
   read(result: unknown): Passage[] {
     return [...within(result)].flatMap((each) => {
@@ -155,11 +177,10 @@ export class Documents {
           return this.#passage(attributes.get("id"), attributes.get("revision"), block[0]);
         });
       }
-      // term.publish names the exact file bytes; context results also name the Git commit.
-      const revision = each["termRevision"] ?? each["revision"];
-      return WORDS.some((field) => field in each)
-        ? this.#passage(each["id"], revision, JSON.stringify(each))
+      const passages = WORDS.some((field) => field in each)
+        ? this.#passage(each["id"], each["revision"], JSON.stringify(each))
         : [];
+      return [...passages, ...this.#measured(each)];
     });
   }
 }

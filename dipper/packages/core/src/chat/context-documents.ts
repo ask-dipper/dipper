@@ -7,7 +7,7 @@ import { SubjectKind } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
 import { DeliveryFields } from "../schema/document.ts";
 
-export const ContextKind = Type.Enum(["note", "event", "term", "instruction", "preference"]);
+export const ContextKind = Type.Enum(["note", "event", "instruction", "preference"]);
 export type ContextKind = Static<typeof ContextKind>;
 export const Activation = Type.Enum(["always", "automatic", "on_demand"]);
 const text = Type.String();
@@ -17,12 +17,6 @@ export const ContextItem = Type.Object(
   {
     id: text,
     revision: text,
-    termRevision: Type.Optional(
-      Type.String({
-        description:
-          "The term file revision for term.publish and term.remove. The document revision identifies a point in Git history.",
-      }),
-    ),
     type: ContextKind,
     title: text,
     excerpt: text,

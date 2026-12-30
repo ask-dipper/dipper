@@ -182,7 +182,6 @@ import { queryRun } from "./commands/query.ts";
 import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
 import { skillResolve } from "./commands/skill-scoped.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
-import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
 import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
 import { personFluencySet, personNameSet, whoami } from "./commands/people.ts";
@@ -374,10 +373,6 @@ export const commands: readonly Command[] = [
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
-  termList,
-  termPreview,
-  termPublish,
-  termRemove,
   eventList,
   eventPreview,
   eventPublish,

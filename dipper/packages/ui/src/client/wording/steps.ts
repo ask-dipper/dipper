@@ -166,6 +166,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "dbt.seed.edit": ["Edited a seed row in draft", "Editing a seed row in draft"],
   "dbt.seed.draft": ["Saved a dbt seed's draft", "Saving a dbt seed's draft"],
   "dbt.seed.remove": ["Removed a dbt seed", "Removing a dbt seed"],
+  // Dipper has no term commands now. Old conversations still show their steps.
   "term.list": ["Read the business terms", "Reading the business terms"],
   "term.preview": ["Checked a business term", "Checking a business term"],
   "term.publish": ["Saved a business term", "Saving a business term"],
@@ -189,13 +190,10 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   ],
   "context.search": ["Searched what people wrote", "Searching what people wrote"],
   "context.upgrade.preview": [
-    "Checked which terms and instructions need updating",
-    "Checking which terms and instructions need updating",
+    "Checked which files need the new format",
+    "Checking which files need the new format",
   ],
-  "context.upgrade": [
-    "Updated the format of terms and instructions",
-    "Updating the format of terms and instructions",
-  ],
+  "context.upgrade": ["Moved files to the new format", "Moving files to the new format"],
   "context.get": ["Opened something people wrote", "Opening something people wrote"],
   "context.publish": ["Saved the brand context", "Saving the brand context"],
   "context.history": [
@@ -420,7 +418,10 @@ const PLAIN: Readonly<Record<string, Words>> = {
   "mart.rows": ["Read a table's rows", "Reading a table's rows"],
   "mart.sql": ["Read how a table is worked out", "Reading how a table is worked out"],
   "lineage.get": ["Checked where the data comes from", "Checking where the data comes from"],
-  "model.rename": ["Changed a name everywhere it is used", "Changing a name everywhere it is used"],
+  "model.rename": [
+    "Changed a name in the metrics and apps that use it",
+    "Changing a name in the metrics and apps that use it",
+  ],
   "cube.join.preview": ["Checked a link between two cubes", "Checking a link between two cubes"],
   "cube.join.add": ["Linked two cubes", "Linking two cubes"],
   "cube.join.remove": ["Removed a link between two cubes", "Removing a link between two cubes"],

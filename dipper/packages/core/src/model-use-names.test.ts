@@ -134,15 +134,15 @@ describe("what uses a metric", () => {
     expect(JSON.stringify(found)).not.toMatch(/hidden|secret|maya/i);
   });
 
-  it("finds a term that names it, and renames it there", async () => {
+  it("leaves a definition's own words alone, and doesn't count it", async () => {
     await mkdir(join(repoDir, "terms"));
     const file = join(repoDir, "terms/checkout.md");
     const text = "---\ntype: term\ntitle: Checkout\n---\n\nNot in orders.count.\n";
     await writeFile(file, text);
-    await commitAll(repoDir, "Add a term");
-    expect(await uses(omar)).toContain("the term checkout");
+    await commitAll(repoDir, "Define checkout");
+    expect((await uses(omar)).join()).not.toMatch(/checkout|term/);
     expect(await rename()).toMatchObject({ ok: true });
-    expect(await readFile(file, "utf8")).toBe(text.replace("count", "placed_count"));
+    expect(await readFile(file, "utf8")).toBe(text);
   });
 
   it("checks removed and changed members against one set of uses per edit", async () => {

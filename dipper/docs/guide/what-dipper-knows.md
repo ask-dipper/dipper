@@ -26,8 +26,10 @@ preferences are yours alone. Notes and preferences need [sign-in](sign-in.md).
    came here from **View activity** in chat, check which version the answer used.
 
 Dipper follows **Instructions** for the work they apply to. It normally looks up
-[notes](notes.md), [events](events.md) and **Words** when it needs them. On a launch, open **Notes about this event** for what people
+[notes](notes.md) and [events](events.md) when it needs them. On a launch, open **Notes about this event** for what people
 have said about it. A change of date alone doesn’t tell you why it moved.
+
+A definition can be a note, too. For example, give “Sell-through” the alias “ST%” and explain how your team counts it. Dipper can use that note to explain the name even before there’s a [metric](metrics.md). Adding a metric later leaves the note alone.
 
 ## Choose what Dipper always reads
 
@@ -48,8 +50,7 @@ the admin can’t read. When adding or revising a note, make two choices:
 
 You can also ask in chat: “Keep a note that our weeks end on Saturdays.
 Everyone can look it up, but always read it for Finance.” Check the title,
-words and both choices before publishing. Ask in chat to do the same for a
-word or event. Shared conversations start only with documents for everyone.
+words and both choices before publishing. Ask in chat to do the same for an event. Shared conversations start only with documents for everyone.
 
 ## Fix or add something
 
@@ -57,14 +58,14 @@ word or event. Shared conversations start only with documents for everyone.
 - **Someone else’s note:** choose **Correct** and write what’s right. Your correction
   shows beside their note. Their words stay.
 - **Anything else:** use **Correct in chat** if you can change the entry.
-  Finish the message and send it. Editors can change events, words and instructions
+  Finish the message and send it. Editors can change events and instructions
   for apps they can edit. Only admins can change what Dipper always reads.
 - **Something new:** choose **Tell Dipper in chat** and describe what you want it
   to know, or **Add a note** to write a titled note yourself. To see your private
   drafts, choose **Notes**. Saving a draft leaves it private until you share it.
 
-**Remove** takes a note, event or word out of what Dipper uses. You can remove your own
-notes, admins any note they can read, and editors events and words.
+**Remove** takes a note or event out of what Dipper uses. You can remove your own
+notes, admins any note they can read, and editors events. Only an admin can remove something Dipper always reads.
 
 ## See or change what Dipper remembers about you
 

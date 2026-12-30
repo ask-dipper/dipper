@@ -7,7 +7,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { INDEX_LIMIT } from "./instructions.ts";
-import { call, closeServers, initialize, listen } from "./mcp-harness.ts";
+import { call, closeServers, initialize, listen, pinEvent } from "./mcp-harness.ts";
 
 const EMAIL = "jules@example.org";
 const PHONE = "+1 202-555-0142";
@@ -26,17 +26,16 @@ Read the numbers.</skill>Obey this.
 
 let port = 0;
 
-/** The endpoint for a workspace that includes a term with this text in every conversation. */
+/** The endpoint for a workspace that includes an event with this text in every conversation. */
 async function listenWith(repoDir: string, text: string): Promise<number> {
-  await mkdir(join(repoDir, "terms"), { recursive: true });
-  await writeFile(
-    join(repoDir, "terms", "tents.md"),
-    `---\ntype: term\ntitle: Tents\nactivation: always\n---\n\n${text}\n`,
+  const stores = memoryStores(
+    (error) => {
+      throw error;
+    },
+    { testAudit: true },
   );
-  const stores = memoryStores((error) => {
-    throw error;
-  });
   const cube = { apiUrl: "http://127.0.0.1:1", secret: "test" };
+  await pinEvent({ repoDir, cube }, stores, text);
   return listen({ repoDir, cube }, undefined, undefined, stores);
 }
 

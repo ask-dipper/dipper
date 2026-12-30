@@ -88,7 +88,7 @@ const COMMAND_TOOLS: readonly CommandTool[] = [
   {
     tool: "discover",
     command: "discover",
-    hint: "Call this first to find the metric, dimension, and app names that query and dataset.run take. If ambiguous lists more than one match, ask the person which they mean. If match is partial or none, say plainly that no exact metric or term exists rather than substituting a similar metric. If a term is untracked, say so rather than substituting a similar metric.",
+    hint: "Call this first to find the metric, dimension, and app names that query and dataset.run take. If ambiguous lists more than one match, ask the person which they mean. If match is partial or none, say plainly that no exact metric exists rather than substituting a similar one, and search for what the word means with context.search: a word can be defined here and still not be measured.",
   },
   {
     tool: "query",

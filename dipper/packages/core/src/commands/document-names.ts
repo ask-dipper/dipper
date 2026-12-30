@@ -5,8 +5,6 @@ import { currentViewer } from "../access/subjects.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { liveRevision } from "../notes/history.ts";
-import { checkTerms } from "../terms/file.ts";
-import { earlierTermNames } from "./context-files.ts";
 
 async function inNotes(context: Context) {
   const { workspaceId, notes } = await currentViewer(context);
@@ -42,34 +40,18 @@ export async function checkDocumentNames(
   if (!added.size && removed === undefined) {
     return;
   }
-  const [{ live, all }, { terms }] = await Promise.all([
-    inNotes(context),
-    checkTerms(context.repoDir),
-  ]);
-  for (const name of terms.flatMap(deliveryNames)) {
-    live.add(name);
-    all.add(name);
-  }
+  const { live, all } = await inNotes(context);
   if (removed !== undefined && live.has(removed)) {
     throw new CommandError(
       "conflict",
-      `A published note or term names ${removed} in audience or alwaysFor. An admin with access must change that first.`,
+      `A published note names ${removed} in audience or alwaysFor. An admin with access must change that first.`,
     );
-  }
-  if (!added.size) {
-    return;
-  }
-  for (const name of await earlierTermNames(
-    context.repoDir,
-    terms.map((term) => term.id),
-  )) {
-    all.add(name);
   }
   for (const name of added) {
     if (all.has(name)) {
       throw new CommandError(
         "conflict",
-        `A note or term used ${name} in its audience. Choose a different name so nobody inherits its history.`,
+        `A note used ${name} in its audience. Choose a different name so nobody inherits its history.`,
       );
     }
   }

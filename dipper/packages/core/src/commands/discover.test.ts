@@ -59,7 +59,6 @@ describe("discover match status", () => {
       result: {
         match: "none",
         definitions: [],
-        terms: [],
         apps: [],
       },
     });
@@ -106,6 +105,21 @@ describe("discover match status", () => {
       ok: true,
       result: { definitions: [{ name: "orders.count" }, { name: "orders.placed" }] },
     });
+  });
+
+  it("leaves definitions of words to notes, and calls a metric's own name clear", async () => {
+    await mkdir(join(repoDir, "terms"), { recursive: true });
+    await writeFile(
+      join(repoDir, "terms", "refunds.md"),
+      "---\ntype: term\ntitle: Refund rate\naliases: [falcon]\n---\n\nThe falcon deal.\n",
+    );
+    const named = await call("Refund rate");
+    expect(named).toMatchObject({
+      ok: true,
+      result: { match: "exact", definitions: [{ name: "orders.refund_rate" }], ambiguous: [] },
+    });
+    expect(named.ok ? named.result : undefined).not.toHaveProperty("terms");
+    expect(await call("falcon")).toMatchObject({ ok: true, result: { match: "none" } });
   });
 
   it("omits match when listing everything with empty text", async () => {

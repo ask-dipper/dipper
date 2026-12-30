@@ -1,5 +1,5 @@
 ---
-# A made-up client's business term (concept/metrics.md#terms): a word with no data behind it yet.
+# An older definition imported once as a note (concept/business-context.md#terms-from-an-older-dipper).
 type: term
 title: Wholesale account
 aliases: [stockist, retailer, B2B account]

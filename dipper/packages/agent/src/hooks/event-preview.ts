@@ -1,4 +1,4 @@
-// Who a term or an event is for and when it is included, for the question about changing or removing
+// Who an event is for and when it is included, for the question about changing or removing
 // it (concept/business-context.md). A field the call leaves out keeps what is there, so this reads
 // the result and not the call. The person is always asked about one that every chat includes.
 import { fieldsOf, runCommand, type Context } from "@dipper/core";
@@ -7,7 +7,6 @@ import { Value } from "typebox/value";
 import type { WritePreview } from "../runtime.ts";
 import { Delivery, deliveryLines, isLimited } from "./note-delivery.ts";
 
-type Kind = "term" | "event";
 type Told = Pick<WritePreview, "summary" | "asks">;
 
 const Delivered = Type.Object(Delivery);
@@ -20,9 +19,9 @@ const UNCHECKED: Told = {
 };
 
 /** Nothing is said of one that is, and stays, open to everyone and found by search. */
-export async function publishedFor(as: Context, kind: Kind, input: unknown): Promise<Told> {
-  const reply = await runCommand(`${kind}.preview`, input, as);
-  const next = fieldsOf(reply.ok ? reply.result : {}).get(kind);
+export async function eventShown(as: Context, input: unknown): Promise<Told> {
+  const reply = await runCommand("event.preview", input, as);
+  const next = fieldsOf(reply.ok ? reply.result : {}).get("event");
   if (!reply.ok || !Value.Check(Placed, reply.result) || !Value.Check(Delivered, next)) {
     return UNCHECKED;
   }
@@ -34,8 +33,8 @@ export async function publishedFor(as: Context, kind: Kind, input: unknown): Pro
   };
 }
 
-export async function removedFor(as: Context, kind: Kind, input: unknown): Promise<Told> {
-  const reply = await runCommand(`${kind}.list`, {}, as);
+export async function eventRemovalShown(as: Context, input: unknown): Promise<Told> {
+  const reply = await runCommand("event.list", {}, as);
   const id = fieldsOf(input).get("id");
   const found =
     reply.ok && Value.Check(Listed, reply.result)

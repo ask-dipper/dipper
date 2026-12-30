@@ -150,8 +150,6 @@ function buildKnowledgeCommands(run: Run) {
       ),
     withdrawNote: async ({ id, revision }: NoteView): Promise<unknown> =>
       run("note.withdraw", { id, revision }, NoteView),
-    removeTerm: async (id: string, revision: string): Promise<unknown> =>
-      run("term.remove", { id, revision }, Type.Unknown()),
     removeEvent: async (id: string, revision: string | undefined): Promise<unknown> =>
       run("event.remove", { id, ...(revision === undefined ? {} : { revision }) }, Type.Unknown()),
   };

@@ -18,7 +18,7 @@ const RoleInput = Type.Union(
   [Type.Literal("viewer"), Type.Literal("editor"), Type.Literal("developer")],
   {
     description:
-      "viewer sees and asks; editor also makes apps, hubs, and terms; developer also changes the Cube model.",
+      "viewer sees and asks; editor also makes apps, hubs, and events; developer also changes the Cube model.",
   },
 );
 

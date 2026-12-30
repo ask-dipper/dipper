@@ -1,5 +1,5 @@
 // event.list, event.preview, event.publish, and event.remove (concept/business-context.md#events).
-// Editors change events with no approval, like terms, since an event changes no number.
+// Editors change events with no approval, since an event changes no number.
 import Type, { type Static } from "typebox";
 import { listGroups, parseAccess, policyNamesOf, type Person } from "../access/access.ts";
 import { checkDelivery } from "../access/audience.ts";

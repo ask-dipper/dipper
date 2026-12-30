@@ -3,7 +3,6 @@ import { Value } from "typebox/value";
 import { ContextAlways } from "../chat/context-documents.ts";
 import type { Context } from "../command.ts";
 import { runCommand, alwaysContextForModel } from "../registry.ts";
-import { termsFor } from "../terms/file.ts";
 import { memoryStores } from "../stores.ts";
 import { fail } from "../test/databases.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -30,6 +29,35 @@ async function preview(context: Context, as?: string) {
   }
   return Value.Parse(ContextAlways, result.result);
 }
+
+it("has one way to find an unmeasured concept: a note, including its aliases", async () => {
+  const space = await ready();
+  const maya = await space.as(MAYA);
+  for (const name of ["term.list", "term.preview", "term.publish", "term.remove"]) {
+    expect(await runCommand(name, {}, maya)).toMatchObject({
+      ok: false,
+      error: { code: "unknown_command" },
+    });
+  }
+  expect(await runCommand("context.search", { type: "term" }, maya)).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
+  const note = await publish(maya, {
+    title: "Wholesale account",
+    aliases: ["stockist"],
+    text: "A shop buying for resale.",
+  });
+  const result = await runCommand(
+    "context.search",
+    { grep: ["-i", "stockist"] },
+    await space.as(SAM),
+  );
+  expect(result).toMatchObject({
+    ok: true,
+    result: { items: [{ id: `note:${note.id}`, type: "note", title: "Wholesale account" }] },
+  });
+});
 
 it("keeps readable documents searchable outside the group that always gets them", async () => {
   const space = await ready();
@@ -122,7 +150,7 @@ it("keeps restricted context out of shared prompts and masks contact details bef
   expect(JSON.stringify(await preview(maya))).not.toContain("help@outside.example");
 });
 
-it("refuses to recycle group names that could open an old note or term", async () => {
+it("refuses to recycle group names that could open an past note revision", async () => {
   const space = await ready();
   const maya = await space.as(MAYA);
   const op = async (input: object) => runCommand("access.edit", { ops: [input] }, maya);
@@ -130,17 +158,14 @@ it("refuses to recycle group names that could open an old note or term", async (
   const remove = { op: "group.remove", group: "partners" };
   const conflict = { ok: false, error: { code: "conflict" } };
   expect(await op(create)).toMatchObject({ ok: true });
-  const term = { id: "web", title: "Web", description: "Our online store" };
-  const audience = { admins: true, groups: ["partners"] };
-  expect(await runCommand("term.publish", { ...term, audience }, maya)).toMatchObject({ ok: true });
-  expect(await op(remove)).toMatchObject(conflict);
-  const [{ revision } = {}] = await termsFor(maya);
-  expect(await runCommand("context.get", { id: "term:web" }, maya)).toMatchObject({
-    ok: true,
-    result: { termRevision: revision },
+  const partners = await publish(maya, {
+    title: "Our shop",
+    text: "Our online store",
+    audience: { admins: true, groups: ["partners"] },
   });
+  expect(await op(remove)).toMatchObject(conflict);
   expect(
-    await runCommand("term.publish", { ...term, audience: null, revision }, maya),
+    await runCommand("note.withdraw", { id: partners.id, revision: partners.revision }, maya),
   ).toMatchObject({ ok: true });
   expect(await op(remove)).toMatchObject({ ok: true });
   expect(await op(create)).toMatchObject(conflict);
@@ -161,17 +186,15 @@ it("refuses to recycle group names that could open an old note or term", async (
   expect(await op(another)).toMatchObject(conflict);
 });
 
-it("includes marked terms and dated events without turning them into instructions", async () => {
+it("includes marked notes and dated events without turning them into instructions", async () => {
   const space = await ready();
   const maya = await space.as(MAYA);
-  const term = {
-    id: "web",
+  await publish(maya, {
     title: "Web",
-    description: "Our online store",
+    text: "Our online store",
     activation: "always",
     alwaysFor: finance,
-  };
-  expect(await runCommand("term.publish", term, maya)).toMatchObject({ ok: true });
+  });
   const event = {
     id: "launch",
     type: "launch",

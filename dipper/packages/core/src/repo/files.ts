@@ -12,7 +12,7 @@ export interface FileReport {
   /** The file's path in the client repo, such as apps/weekly-sales/app.yaml. */
   readonly file: string;
   readonly problems: readonly string[];
-  /** Things to fix that are fine for a while, such as a term the model now has data for. */
+  /** Things to fix that are fine for a while, such as an obsolete file. */
   readonly warnings?: readonly string[];
 }
 

@@ -1,11 +1,12 @@
 // The local MCP stays connected while access.yaml changes, so each call checks access again.
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { fixtureRepo, memoryStores } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterEach, expect, it } from "bun:test";
+import { pinEvent } from "./mcp-harness.ts";
 import { localMcp } from "./stdio.ts";
 
 const open: ReturnType<typeof localMcp>[] = [];
@@ -26,14 +27,11 @@ const CONTACT = "jules@example.org or +1 202-555-0142";
 /** Connects on the developer profile, by default as Sam, a viewer. */
 async function connect(email = "sam@acme.com") {
   const repoDir = await fixtureRepo();
-  await mkdir(join(repoDir, "terms"), { recursive: true });
-  await writeFile(
-    join(repoDir, "terms", "tents.md"),
-    `---\ntype: term\ntitle: Tents\nactivation: always\n---\n\nContact ${CONTACT}.\n`,
-  );
   const input = new PassThrough();
   const output = new PassThrough();
   const cube = { apiUrl: "http://127.0.0.1:1", secret: "test" };
+  const stores = memoryStores(fail, { testAudit: true });
+  await pinEvent({ repoDir, cube }, stores, `Contact ${CONTACT}.`);
   open.push(
     localMcp(
       { repoDir, dataDir: repoDir, cube },
@@ -41,7 +39,7 @@ async function connect(email = "sam@acme.com") {
       {
         input,
         output,
-        stores: memoryStores(fail, { testAudit: true }),
+        stores,
         report: fail,
         logError: fail,
       },
@@ -108,31 +106,33 @@ it("keeps contacts out of lasting instructions and checks pii on each read", asy
   const masked = "Contact [email] or [phone]";
   expect(JSON.stringify(started)).toContain(masked);
   expect(JSON.stringify(started)).not.toContain(CONTACT);
-  expect(await read("term.list")).toContain(CONTACT);
+  expect(await read("event.list")).toContain(CONTACT);
   await setAccess("{ email: dev@acme.com, role: developer }");
-  const after = await read("term.list");
+  const after = await read("event.list");
   expect(after).toContain(masked);
   expect(after).not.toContain(CONTACT);
 });
 
 it("won't let an admin with pii publish the masked copy from local instructions", async () => {
   const { request, read } = await connect("maya@acme.com");
-  const before = await read("term.list");
+  const before = await read("event.list");
   const revision = /\\"id\\":\\"tents\\".*?\\"revision\\":\\"([^"\\]+)/.exec(before)?.[1];
   expect(revision).toBeDefined();
   const refused = await request("tools/call", {
     name: "run_write_command",
     arguments: {
-      command: "term.publish",
+      command: "event.publish",
       input: {
         id: "tents",
         revision,
+        type: "launch",
         title: "Tents",
-        description: "Contact [email] or [phone]. We sell tents.",
+        dates: { start: "2026-11-10" },
+        text: "Contact [email] or [phone]. We sell tents.",
       },
     },
   });
   expect(refused).toMatchObject({ result: { isError: true } });
-  expect(JSON.stringify(refused)).toContain("Placeholders could replace contact details");
-  expect(await read("term.list")).toContain(CONTACT);
+  expect(JSON.stringify(refused)).toContain("Placeholders could replace");
+  expect(await read("event.list")).toContain(CONTACT);
 });

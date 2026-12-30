@@ -16,6 +16,8 @@ import { memoryEvents } from "../../packages/core/src/events/store.ts";
 import { memoryNotes } from "../../packages/core/src/test/memory-notes.ts";
 import { makeAcmeRepo } from "../acme-repo.ts";
 import { plantedWeb } from "./run.ts";
+import type { Metric } from "./timeline.ts";
+import { measuresOf } from "./timeline-documents.ts";
 
 const PERSON: Surface = { name: "web", via: "session" };
 const CHAT: Surface = { name: "chat" };
@@ -45,6 +47,8 @@ export interface World {
   readonly now: () => Date;
   readonly cube: Context["cube"];
   readonly at: (instant: string) => void;
+  /** Gives the model these metrics from now on. */
+  readonly track: (metrics: readonly Metric[]) => void;
   /** Runs one command as the person, from the web app. Throws when it is refused. */
   readonly run: (email: string, command: string, input: unknown) => Promise<unknown>;
   readonly chat: (email: string) => Promise<Context>;
@@ -77,11 +81,57 @@ function storesOf(now: () => Date, onWrite: () => void): OpenStores {
   };
 }
 
+/** What Cube says to a query: one row of the tracked numbers, or that it has none of them. */
+function loaded(query: unknown, tracked: ReadonlyMap<string, Metric>) {
+  const asked = measuresOf(query);
+  const metrics = asked.flatMap((name) => tracked.get(name) ?? []);
+  if (metrics.length === 0 || metrics.length !== asked.length) {
+    return { status: 500, body: { error: "The timeline tracks no such metric." } };
+  }
+  const measures = Object.fromEntries(
+    metrics.map(({ name, title }) => [name, { type: "number", title }]),
+  );
+  const row = Object.fromEntries(metrics.map(({ name, value }) => [name, value]));
+  const annotation = { measures, dimensions: {}, timeDimensions: {} };
+  return { status: 200, body: { annotation, data: [row] } };
+}
+
+/** A fake Cube with only the metrics the timeline has tracked so far. */
+async function trackedCube() {
+  const tracked = new Map<string, Metric>();
+  const cube = await startFakeCube({
+    load: (query, response) => {
+      const { status, body } = loaded(query, tracked);
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end(JSON.stringify(body));
+    },
+  });
+  const track = (metrics: readonly Metric[]): void => {
+    for (const metric of metrics) {
+      const { name, title, description, aliases, groups = ["everyone"] } = metric;
+      tracked.set(name, metric);
+      const meta = aliases && { meta: { aliases } };
+      const member = {
+        name,
+        title,
+        description,
+        kind: "measure" as const,
+        type: "number",
+        ...meta,
+      };
+      for (const group of groups) {
+        cube.members.set(group, [...(cube.members.get(group) ?? []), member]);
+      }
+    }
+  };
+  return { cube, track };
+}
+
 export async function openWorld(start: string): Promise<World> {
   const dir = await mkdtemp(join(tmpdir(), "acme-timeline-"));
   const repoDir = join(dir, "repo");
   await makeAcmeRepo(repoDir);
-  const cube = await startFakeCube();
+  const { cube, track } = await trackedCube();
   let time = Date.parse(start);
   let changes = 0;
   const now = () => new Date(time);
@@ -119,6 +169,7 @@ export async function openWorld(start: string): Promise<World> {
     at: (instant) => {
       time = Date.parse(instant);
     },
+    track,
     run,
     // No page exists, so nothing a model reads comes from outside.
     chat: async (email) => ({ ...(await as(email, CHAT)), web: plantedWeb({}) }),

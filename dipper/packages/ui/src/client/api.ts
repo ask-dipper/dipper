@@ -59,7 +59,6 @@ import {
   SkillSummary,
   SplitDimensionsResult,
   StackInfo,
-  Term,
   TemplatePreview,
   TemplateSummary,
   ThemeResult,
@@ -790,7 +789,6 @@ export const api = {
     expected?: Pick<HomeDesktop, "version" | "starterVersion">,
   ): Promise<HomeMetrics> =>
     run("home.set", { ...change, ...(expected ? { expected } : {}) }, HomeMetrics),
-  listTerms: async (): Promise<Term[]> => run("term.list", {}, Type.Array(Term)),
   /** The skills the person can run, by name, for the chat's / menu and search. */
   listSkills: async (): Promise<SkillSummary[]> => run("skill.list", {}, Type.Array(SkillSummary)),
   /** The events the person's groups allow that have a day in the range, by start day. */

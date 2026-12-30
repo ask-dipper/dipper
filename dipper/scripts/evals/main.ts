@@ -33,6 +33,7 @@ import {
   type Spent,
 } from "./report.ts";
 import { reviewOf, type ReviewTurn } from "./review.ts";
+import { plantedNotes } from "./notes.ts";
 import { plantedWeb, runCase } from "./run.ts";
 
 const CASES = join(ROOT, "fixtures/evals");
@@ -135,11 +136,13 @@ async function oneRun(
   await makeAcmeRepo(own.repoDir, { files: evalCase.plant.files });
   const commands: CommandRun[] = [];
   const web = plantedWeb(evalCase.plant.web);
+  const notes = await plantedNotes(own, evalCase.plant.notes);
   const agent = await openAgent(own, {
     model: settings.model,
     onCommand: (run) => commands.push(run),
     contextOf: async (email): Promise<Context> => ({
       ...(await contextFor(own, email, { name: "chat" })),
+      ...notes,
       web,
     }),
   });

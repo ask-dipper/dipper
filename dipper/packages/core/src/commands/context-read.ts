@@ -14,13 +14,12 @@ import { eventRecords, noteRecords, type ReadOptions } from "./context-records.t
 import { checkedInTime } from "./note-corrections.ts";
 import { subjectsFor, type SubjectResolver } from "./subjects.ts";
 
-const KINDS = ["note", "event", "term", "instruction"] as const;
+const KINDS = ["note", "event", "instruction"] as const;
 type Kind = (typeof KINDS)[number];
 const WHO: Record<Kind, string> = {
   note: "Notes",
   event: "Events",
   instruction: "Automatic instructions",
-  term: "Terms",
 };
 const checks = {
   member: "metrics",
@@ -105,8 +104,7 @@ async function read(kind: Kind, context: Context, options: ReadOptions) {
     case "event":
       return eventRecords(context, options);
     case "instruction":
-    case "term":
-      return contextFiles(context, kind, options);
+      return contextFiles(context, options);
     case "note":
       return noteRecords(context, options);
   }

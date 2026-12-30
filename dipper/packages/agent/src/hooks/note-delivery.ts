@@ -1,4 +1,4 @@
-// Who may read a note, term or event and when Dipper includes it, in words for the card that publishes it
+// Who may read a note or an event and when Dipper includes it, in words for the card that publishes it
 // (concept/business-context.md). A setting this doesn't know fails the check, so nobody is asked
 // to allow one the card can't show.
 import { listed } from "@dipper/core";

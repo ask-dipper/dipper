@@ -47,7 +47,6 @@ import {
   folderUse,
   routineUse,
   personalSkillUse,
-  termUse,
   useWords,
   type Use,
 } from "./model-use-names.ts";
@@ -55,7 +54,6 @@ import { RoutineCheck } from "./routines/checks/schema.ts";
 import { hasRunOnce, Routine, TaskCall, type StoredRoutine } from "./routines/schema.ts";
 import type { RoutineText } from "./routines/store.ts";
 import { personalSkills, renamePersonal } from "./skills/personal.ts";
-import { OLD_TERMS_FILE, TERMS_DIR } from "./terms/file.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
 const FOLDERS = [
@@ -65,7 +63,7 @@ const FOLDERS = [
 ] as const;
 
 /** The files at the client repo's top that can name one. */
-const FILES = ["dipper.config.yaml", OLD_TERMS_FILE];
+const FILES = ["dipper.config.yaml"];
 
 /** Member lists in Cube queries and app datasets. */
 const QUERY_ARRAYS = ["measures", "dimensions", "segments", "timeDimensions"];
@@ -117,7 +115,7 @@ export const changeFile = (file: string, text: string, change: (text: string) =>
 /** Read the workspace once, even when an edit changes many members. */
 async function referenceFiles(repoDir: string): Promise<RepoFile[]> {
   const inFolders = await Promise.all(
-    [...FOLDERS.map(([folder]) => folder), TERMS_DIR].map(async (folder) =>
+    FOLDERS.map(async ([folder]) =>
       (await filesUnder(join(repoDir, folder))).map((file) => `${folder}/${file}`),
     ),
   );
@@ -137,7 +135,7 @@ async function referenceFiles(repoDir: string): Promise<RepoFile[]> {
   return [...read, ...functions, ...components];
 }
 
-/** Every file of the apps, hubs, skills, terms, functions, and components, and the top-level files, that matches. */
+/** Every file of the apps, hubs, skills, functions, and components, and the top-level files, that matches. */
 export async function filesNaming(
   repoDir: string,
   matches: (text: string) => boolean,
@@ -147,7 +145,7 @@ export async function filesNaming(
   );
 }
 
-/** The app, hub, or skill a file belongs to, or undefined for shared code, a term, or a top-level file. */
+/** The app, hub, or skill a file belongs to, or undefined for shared code or a top-level file. */
 function placeOf(file: string) {
   // An app or a skill is a folder, and a hub is one file: either way its id comes first.
   const [folder, id = ""] = file.split("/");
@@ -161,21 +159,18 @@ const wordsOf = (file: string): string =>
     .replace(/^functions\/(.*)\.py$/, "the function workspace.$1")
     .replace(/^components\/([^/]+)\/.*$/, "the component workspace.$1");
 
-const termIn = (file: string): string | undefined => /^terms\/(.*)\.md$/u.exec(file)?.[1];
-
 /** Resolve each app, hub, skill or shared code name once per plan, however many files match. */
 function fileNames(context: Context) {
   const known = new Map<string, Promise<Use>>();
-  const sharedUse = async (file: string): Promise<Use> => {
-    const term = termIn(file);
-    return term === undefined ? { words: wordsOf(file) } : termUse(context, term);
-  };
   const nameFile = async (file: string) => {
     const place = placeOf(file);
     const key = place === undefined ? wordsOf(file) : `${place.noun}:${place.id}`;
     let use = known.get(key);
     if (use === undefined) {
-      use = place === undefined ? sharedUse(file) : folderUse(context, place.noun, place.id);
+      use =
+        place === undefined
+          ? Promise.resolve({ words: wordsOf(file) })
+          : folderUse(context, place.noun, place.id);
       known.set(key, use);
     }
     return { file, key, use: await use };

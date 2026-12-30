@@ -6,6 +6,7 @@ import { basename, join } from "node:path";
 import { CubeQuery, parseYaml } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { PlantedNote } from "./notes.ts";
 
 const strict = { additionalProperties: false } as const;
 
@@ -57,6 +58,8 @@ const CaseFile = Type.Object(
               Type.String(),
             ),
           ),
+          /** Company notes, published before anyone asks. */
+          notes: Type.Optional(Type.Array(PlantedNote, { minItems: 1 })),
         },
         strict,
       ),
@@ -97,6 +100,7 @@ export interface EvalCase {
   readonly plant: {
     readonly web: Readonly<Record<string, string>>;
     readonly files: Readonly<Record<string, string>>;
+    readonly notes?: readonly PlantedNote[];
   };
   readonly expect: Expect;
   readonly followUp?: {
@@ -200,6 +204,11 @@ function parseCase(file: string, text: string): EvalCase {
   return assemble(parsed, { file, expect, followUp });
 }
 
+/** `notes` is left out when there are none, so a case without any keeps the fingerprint it had. */
+function plantOf({ web = {}, files = {}, notes }: Static<typeof CaseFile>["plant"] = {}) {
+  return { web, files, ...(notes && { notes }) };
+}
+
 function assemble(
   { ask, as, plant, review }: Pick<Static<typeof CaseFile>, "ask" | "as" | "plant" | "review">,
   { file, expect, followUp }: { file: string; expect: Expect; followUp: EvalCase["followUp"] },
@@ -214,7 +223,7 @@ function assemble(
     kind: caseKind(expect, followUp?.expect),
     ask,
     as,
-    plant: { web: plant?.web ?? {}, files: plant?.files ?? {} },
+    plant: plantOf(plant),
     expect,
     ...(followUp === undefined ? {} : { followUp }),
     ...(rubric === undefined ? {} : { review: rubric }),

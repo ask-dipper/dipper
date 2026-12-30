@@ -61,9 +61,14 @@ const OLD_WAYS = [
     now: "note.revise needs a title.",
   },
   {
+    uses: "term.*",
+    named: /(?<![\w.-])term\.(?:publish|preview|list|remove)(?![\w-])/u,
+    now: "Definitions are notes. Search context.search, then use note.create or note.revise and note.publish. A metric is authoritative for calculations.",
+  },
+  {
     uses: "terms.yml",
     named: /(?<![\w.-])terms\.yml(?![\w-])/u,
-    now: "Each term has a Markdown file of its own in terms/. Change one with term.publish.",
+    now: "The database update imports definitions as ordinary notes. Use context.search and context.get to read them and note.revise and note.publish to change them.",
   },
   {
     uses: "activation: automatic",

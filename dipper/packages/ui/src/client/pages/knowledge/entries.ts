@@ -7,7 +7,6 @@ import {
   CornerDownRightIcon,
   LightbulbIcon,
   UserRoundIcon,
-  WholeWordIcon,
   type LucideIcon,
 } from "lucide-react";
 import type { ContextQuery } from "../../knowledge-api.ts";
@@ -22,13 +21,12 @@ export const KINDS: Readonly<
   note: { plural: "Notes", one: "Note", icon: LightbulbIcon },
   instruction: { plural: "Instructions", one: "Instruction", icon: CornerDownRightIcon },
   event: { plural: "Events", one: "Event", icon: CalendarIcon },
-  term: { plural: "Words", one: "Word", icon: WholeWordIcon },
   // A preference is the person's own, so it is under About you and never in this list.
   preference: { plural: "Preferences", one: "Preference", icon: UserRoundIcon },
 };
 
 /** The kinds the company's list can hold. */
-export const COMPANY_KINDS = ["note", "instruction", "event", "term"] as const;
+export const COMPANY_KINDS = ["note", "instruction", "event"] as const;
 
 /** When Dipper reads an entry: a few words for a row, and a sentence for the entry itself. */
 export const USES: Readonly<

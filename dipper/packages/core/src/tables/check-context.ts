@@ -1,5 +1,7 @@
 // A local, read-only check before or after stack.migrate. Work in one snapshot even if writes
 // haven't stopped. Never return an ID, message or schema path: those can all contain private words.
+// The one exception is the path of a term file that has to be fixed by hand. stack.migrate runs this
+// only for the local CLI, whose operator can open the folder anyway.
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { listGroups } from "../access/access.ts";
@@ -10,9 +12,12 @@ import { eventProblem } from "../events/document.ts";
 import { preferenceProblem } from "../memory/document.ts";
 import { noteProblem } from "../notes/document.ts";
 import { Evidence } from "../notes/schema.ts";
+import { legacyTerms, type LegacyTerm } from "../terms/history.ts";
+import { CHANGES } from "./changes.ts";
+import { TERM_NOTES, termHomeProblem, termReadProblem, termToFix, tooLong } from "./term-notes.ts";
 
 const Issue = Type.Object({
-  kind: Type.Enum(["note", "event", "preference", "brand"]),
+  kind: Type.Enum(["note", "event", "preference", "brand", "term"]),
   code: Type.String({
     description:
       "title_derived means review the displayed title. Investigate all other codes before upgrading.",
@@ -24,9 +29,15 @@ type Issue = Static<typeof Issue>;
 export const ContextCheck = Type.Object({
   checked: Type.Integer({
     description:
-      "Stored rows checked, including past revisions and both a current preference and its history.",
+      "Stored rows checked, including past revisions and both a current preference and its history. Before the update that turns them into notes, it also counts each version of each term.",
   }),
   issues: Type.Array(Issue),
+  termProblem: Type.Optional(
+    Type.String({
+      description:
+        "With unreadable_terms, the first of the client repo's term files to fix, with general advice and never what it says. Fix it and check again for the next.",
+    }),
+  ),
 });
 type Report = Static<typeof ContextCheck>;
 
@@ -168,8 +179,39 @@ async function inspect(tx: Queries, context: Report, access: string): Promise<vo
     PreferenceRow,
     (row) => row.problem ?? preferenceProblem(row),
   );
-  const key = (item: Issue) => `${item.kind}:${item.code}`;
-  context.issues.sort((a, b) => key(a).localeCompare(key(b), "en"));
+}
+
+/** What would stop the update from turning the client repo's terms into notes. */
+async function inspectTerms(tx: Queries, context: Report, repoDir: string): Promise<void> {
+  let terms: readonly LegacyTerm[];
+  try {
+    terms = await legacyTerms(repoDir);
+  } catch (error) {
+    context.issues.push({ kind: "term", code: termReadProblem(error), count: 1 });
+    const problem = termToFix(error);
+    if (problem !== undefined) {
+      context.termProblem = problem;
+    }
+    return;
+  }
+  if (terms.length === 0) {
+    return;
+  }
+  context.checked += terms.reduce((sum, { versions }) => sum + versions.length, 0);
+  const counts = {
+    too_long: terms.filter(tooLong).length,
+    incomplete_history: terms.filter(({ incomplete }) => incomplete === true).length,
+  };
+  for (const [code, count] of Object.entries(counts)) {
+    if (count > 0) {
+      context.issues.push({ kind: "term", code, count });
+    }
+  }
+  const { workspace } = noteHome(await readAccessFile(repoDir));
+  const problem = await termHomeProblem(tx, workspace);
+  if (problem !== undefined) {
+    context.issues.push({ kind: "term", code: problem, count: 1 });
+  }
 }
 
 const Version = Type.Object({ version: Type.Integer() });
@@ -178,7 +220,7 @@ const present = `SELECT to_regclass('schema_version') IS NOT NULL AS numbered,
   coalesce(to_regclass('note_revision'),to_regclass('business_event_revision'),
     to_regclass('brand_context'),to_regclass('personal_preference')) IS NOT NULL AS written`;
 
-/** Before the database ever held context, there is nothing to check. A partial schema must
+/** Before the database ever held context, only the client repo's terms are left to check. A partial schema must
  * fail closed: saying zero rows were broken there could be mistaken for a successful upgrade. */
 export async function checkContext(
   sql: Sql,
@@ -197,6 +239,12 @@ export async function checkContext(
       }
       await inspect(tx, context, await readAccessFile(repoDir));
     }
+    // The files stay after the update, which reads them once.
+    if (repoDir !== undefined && from <= CHANGES.indexOf(TERM_NOTES)) {
+      await inspectTerms(tx, context, repoDir);
+    }
+    const key = (item: Issue) => `${item.kind}:${item.code}`;
+    context.issues.sort((a, b) => key(a).localeCompare(key(b), "en"));
     return { from, to: from, context };
   });
 }

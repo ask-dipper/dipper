@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { commitAll } from "../test/client-repo.ts";
 import { startFakeCube } from "../cube/fake.ts";
@@ -161,7 +161,7 @@ it("goes on without a slow or failing note database", async () => {
     const start = performance.now();
     const read = await search({ ...sam, notes: { ...memoryNotes(), find } });
     expect(performance.now() - start).toBeLessThan(4000);
-    expect(read.items.map((item) => item.type).toSorted()).toEqual(["event", "event", "term"]);
+    expect(read.items.map((item) => item.type).toSorted()).toEqual(["event", "event"]);
     expect(read.unavailable.join(" ")).toMatch(/notes/iu);
     expect(JSON.stringify(read)).not.toContain("db.internal");
   }
@@ -252,11 +252,14 @@ it("filters database events by explicit overlap with no nearby-event heuristic",
 it("keeps formatting revisions open without calling them a change in understanding", async () => {
   const workspace = await ready();
   const maya = await workspace.as("maya@acme.com");
-  const path = join(workspace.repoDir, "terms/stockist.md");
-  const before = await search(maya, { type: "term" });
-  await writeFile(path, (await readFile(path, "utf8")).replace("type: term", "type: 'term'"));
+  const path = await writeInstruction(workspace.repoDir);
+  const before = await search(maya, { type: "instruction" });
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace("type: instruction", "type: 'instruction'"),
+  );
   await commitAll(workspace.repoDir, "Quote a YAML value");
-  expect((await search(maya, { type: "term" })).items[0]?.revision).not.toEqual(
+  expect((await search(maya, { type: "instruction" })).items[0]?.revision).not.toEqual(
     before.items[0]?.revision,
   );
   const { revision, id } = before.items[0] ?? {};
@@ -264,7 +267,7 @@ it("keeps formatting revisions open without calling them a change in understandi
     ok: true,
     result: { revision },
   });
-  expect(await runCommand("context.changes", { type: "term" }, maya)).toMatchObject({
+  expect(await runCommand("context.changes", { type: "instruction" }, maya)).toMatchObject({
     ok: true,
     result: { items: [{ revision, action: "added" }] },
   });
@@ -273,23 +276,37 @@ it("keeps formatting revisions open without calling them a change in understandi
 it("names a file it can't read without saying what is in it", async () => {
   const workspace = await ready();
   await writeBrief(workspace);
-  await writeFile(join(workspace.repoDir, "terms/stockist.md"), "secret-term: [\n");
+  await writeFile(await writeInstruction(workspace.repoDir), "secret-rule: [\n");
   const read = await search(await workspace.as(SAM));
   expect(read.items.map(({ type }) => type).toSorted()).toEqual(["event", "event", "note"]);
-  expect(read.unavailable.join(" ")).toMatch(/term/iu);
-  expect(JSON.stringify(read)).not.toContain("secret-term");
+  expect(read.unavailable.join(" ")).toMatch(/instruction/iu);
+  expect(JSON.stringify(read)).not.toContain("secret-rule");
 });
 
-it("still gives terms and events where notes have no sign-in", async () => {
+async function writeInstruction(dir: string) {
+  const folder = join(dir, "skills/weekly-sales");
+  await mkdir(folder, { recursive: true });
+  const file = join(folder, "SKILL.md");
+  await writeFile(
+    file,
+    "---\ntype: instruction\nname: weekly-sales\ntitle: Weekly sales\ndescription: How to report sales.\nactivation: automatic\n---\n\nCheck returns.\n",
+  );
+  await commitAll(dir, "Weekly sales");
+  return file;
+}
+
+it("still gives instructions and events where notes have no sign-in", async () => {
   const workspace = workspaceOf(await noteRepo(), fake, { stores: storesOf(), signIn: false });
   await writeContext(workspace);
+  await writeInstruction(workspace.repoDir);
   const context = await workspace.as(SAM);
   const all = await search(context);
-  expect(all.items.map((item) => item.type).toSorted()).toEqual(["event", "event", "term"]);
+  expect(all.items.map((item) => item.type).toSorted()).toEqual(["event", "event", "instruction"]);
   expect(all.unavailable.join(" ")).toContain("sign-in");
-  const terms = await search(context, { grep: ["-il", "stockist"], type: "term" });
-  expect(terms.items).toMatchObject([{ id: "term:stockist", excerpt: "term:stockist" }]);
-  for (const contains of ["stockist", "WHOLESALE ACCOUNT"]) {
-    expect((await search(context, { contains })).items).toMatchObject([{ id: "term:stockist" }]);
+  const id = "instruction:weekly-sales";
+  const rules = await search(context, { grep: ["-il", "returns"], type: "instruction" });
+  expect(rules.items).toMatchObject([{ id, excerpt: id }]);
+  for (const contains of ["returns", "WEEKLY SALES"]) {
+    expect((await search(context, { contains })).items).toMatchObject([{ id }]);
   }
 });

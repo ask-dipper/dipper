@@ -28,17 +28,3 @@ export function DetailSkeleton(): ReactNode {
     </Shape>
   );
 }
-
-/** Two terms, each a title and a line. */
-export function TermsSkeleton(): ReactNode {
-  return (
-    <Shape className="flex flex-col divide-y">
-      {["w-32", "w-24"].map((width) => (
-        <div key={width} className="flex flex-col gap-1.5 px-5 py-3">
-          <Block className={cn("h-3.5", width)} />
-          <Block className="h-3 w-3/5" />
-        </div>
-      ))}
-    </Shape>
-  );
-}

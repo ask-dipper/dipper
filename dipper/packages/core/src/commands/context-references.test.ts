@@ -59,11 +59,12 @@ it("names each shared skill and what it uses, never what it says, and changes no
   const before = await logOf(repoDir);
   const { revision } = await preview();
   await skill("brief", `1. Call recall about ${SECRET}.\n2. Save it with note.create.`);
-  await skill("words", "1. Add the word to terms.yml.");
+  await skill("words", "1. Read terms.yml. 2. Use term.publish and term.remove.");
   const { references, problems, revision: after } = await preview();
   expect(references.found.map(({ kind, id, uses }) => [kind, id, uses])).toEqual([
     ["skill", "brief", "recall"],
     ["skill", "brief", "note.create"],
+    ["skill", "words", "term.*"],
     ["skill", "words", "terms.yml"],
   ]);
   expect(JSON.stringify(references)).not.toContain(SECRET);

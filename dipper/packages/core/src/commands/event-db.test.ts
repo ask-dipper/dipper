@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
@@ -9,7 +9,6 @@ import { EVENTS_FILE } from "../events/file.ts";
 import { NoteView } from "../notes/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
-import { revisionOf, termFile } from "../terms/file.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -227,62 +226,5 @@ describe("database business events", () => {
         await as("maya@acme.com", CLI),
       ),
     ).toMatchObject({ ok: true, result: { title: original.title } });
-  });
-
-  it("refuses placeholder contact overwrites in term.publish from AI surfaces but allows web and CLI", async () => {
-    const { repoDir, as, maya } = await setup();
-    const original = {
-      id: "vip_support",
-      title: "VIP support",
-      description: "Escalations go to vip@brand.example or 555-867-5309.",
-    };
-    expect(await runCommand("term.publish", original, maya)).toMatchObject({ ok: true });
-    const now = async () => ({
-      revision: revisionOf(await readFile(join(repoDir, termFile(original.id)), "utf8")),
-    });
-    const masked = { ...original, description: "Escalations go to [email] or [phone]." };
-
-    const aiSurfaces: Surface[] = [
-      { name: "chat" },
-      { name: "mcp", profile: "analyst", scope: "write" },
-      { name: "schedule" },
-    ];
-    const termMessage: unknown = expect.stringContaining("term.list");
-    for (const surface of aiSurfaces) {
-      expect(
-        await runCommand(
-          "term.publish",
-          { ...masked, ...(await now()) },
-          await as("maya@acme.com", surface),
-        ),
-      ).toMatchObject({
-        ok: false,
-        error: { code: "conflict", message: termMessage },
-      });
-    }
-    expect(await readFile(join(repoDir, termFile(original.id)), "utf8")).toContain(
-      "vip@brand.example",
-    );
-
-    expect(
-      await runCommand(
-        "term.publish",
-        { ...masked, ...(await now()) },
-        await as("maya@acme.com", SESSION),
-      ),
-    ).toMatchObject({
-      ok: true,
-      result: { description: masked.description },
-    });
-    expect(
-      await runCommand(
-        "term.publish",
-        { ...original, ...(await now()) },
-        await as("maya@acme.com", CLI),
-      ),
-    ).toMatchObject({
-      ok: true,
-      result: { description: original.description },
-    });
   });
 });

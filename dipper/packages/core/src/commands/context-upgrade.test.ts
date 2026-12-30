@@ -1,4 +1,4 @@
-// The one-time move of a client repo's terms.yml and automatic skills to documents.
+// The one-time move of a client repo's automatic skills to documents.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -67,10 +67,6 @@ async function oldRepo(files: Record<string, string> = {}) {
   return { repoDir, read, run, before: await logOf(repoDir) };
 }
 
-const A_REVISION: unknown = expect.any(String);
-
-const saying = (words: string): unknown => expect.stringContaining(words);
-
 function revisionOf(result: unknown): string {
   if (typeof result === "object" && result !== null && "revision" in result) {
     return String(result.revision);
@@ -83,8 +79,6 @@ it("previews without writing, then converts everything in one commit that can be
   const preview = resultOf(await run("context.upgrade.preview"));
   expect(preview).toMatchObject({
     files: [
-      { kind: "term", from: "terms.yml", to: "terms/vip.md", derivedTitle: false },
-      { kind: "term", from: "terms.yml", to: "terms/wholesale_account.md", derivedTitle: false },
       {
         kind: "instruction",
         from: "skills/small-dashboards/SKILL.md",
@@ -100,21 +94,8 @@ it("previews without writing, then converts everything in one commit that can be
   expect(existsSync(join(repoDir, "terms"))).toBe(false);
 
   const revision = revisionOf(preview);
-  expect(resultOf(await run("context.upgrade", { revision }))).toMatchObject({ converted: 3 });
-  expect(existsSync(join(repoDir, "terms.yml"))).toBe(false);
-  expect(await read("terms/vip.md")).toBe(
-    "---\n# Asked about by finance.\ntype: term\ntitle: VIP\n---\n\nA top buyer.\n",
-  );
-  expect(resultOf(await run("term.list"))).toEqual([
-    { id: "vip", revision: A_REVISION, title: "VIP", description: "A top buyer." },
-    {
-      id: "wholesale_account",
-      revision: A_REVISION,
-      title: "Wholesale account",
-      aliases: ["stockist", "B2B: account"],
-      description: "A store that buys to resell.\n\n- Never a **shopper**.",
-    },
-  ]);
+  expect(resultOf(await run("context.upgrade", { revision }))).toMatchObject({ converted: 1 });
+  expect(await read("terms.yml")).toBe(TERMS);
   const rule = await read("skills/small-dashboards/SKILL.md");
   // The steps people approved don't change by a character.
   expect(rule.endsWith(`---\n${STEPS}`)).toBe(true);
@@ -142,26 +123,16 @@ it("previews without writing, then converts everything in one commit that can be
 it("refuses when a file changed since the preview", async () => {
   const { repoDir, read, run } = await oldRepo();
   const revision = revisionOf(resultOf(await run("context.upgrade.preview")));
-  await writeFile(join(repoDir, "terms.yml"), TERMS.replace("top buyer", "big buyer"));
+  await writeFile(
+    join(repoDir, "skills/small-dashboards/SKILL.md"),
+    RULE.replace("six cards", "eight cards"),
+  );
   expect(await run("context.upgrade", { revision })).toMatchObject({
     ok: false,
     error: { code: "conflict" },
   });
-  expect(await read("terms.yml")).toContain("big buyer");
+  expect(await read("skills/small-dashboards/SKILL.md")).toContain("eight cards");
   expect(existsSync(join(repoDir, "terms"))).toBe(false);
-});
-
-it("finishes an upgrade that stopped partway, committing what it had written", async () => {
-  const { repoDir, run } = await oldRepo();
-  await mkdir(join(repoDir, "terms"));
-  await writeFile(
-    join(repoDir, "terms/vip.md"),
-    "---\n# Asked about by finance.\ntype: term\ntitle: VIP\n---\n\nA top buyer.\n",
-  );
-  const revision = revisionOf(resultOf(await run("context.upgrade.preview")));
-  expect(resultOf(await run("context.upgrade", { revision }))).toMatchObject({ converted: 3 });
-  expect((await git(repoDir, ["status", "--porcelain"])).trim()).toBe("");
-  expect(await git(repoDir, ["show", "HEAD:terms/vip.md"])).toContain("A top buyer.");
 });
 
 it("changes nothing when one record can't convert, and says which", async () => {
@@ -173,11 +144,7 @@ it("changes nothing when one record can't convert, and says which", async () => 
   });
   const preview = resultOf(await run("context.upgrade.preview"));
   expect(preview).toMatchObject({
-    problems: [
-      { file: "skills/small-dashboards/SKILL.md" },
-      { file: "terms.yml", problem: saying("odd") },
-      { file: "terms/vip.md", problem: saying("already") },
-    ],
+    problems: [{ file: "skills/small-dashboards/SKILL.md" }],
   });
   expect(JSON.stringify(preview)).not.toContain(long);
   expect(await run("context.upgrade", { revision: revisionOf(preview) })).toMatchObject({
@@ -188,10 +155,10 @@ it("changes nothing when one record can't convert, and says which", async () => 
   expect(existsSync(join(repoDir, "terms.yml"))).toBe(true);
 });
 
-it("doesn't show what a damaged terms.yml says", async () => {
+it("ignores even a damaged terms.yml because only the database update reads it", async () => {
   const { run } = await oldRepo({ "terms.yml": "secret_word: [\n" });
   const preview = resultOf(await run("context.upgrade.preview"));
-  expect(preview).toMatchObject({ problems: [{ file: "terms.yml" }] });
+  expect(preview).toMatchObject({ problems: [] });
   expect(JSON.stringify(preview)).not.toContain("secret_word");
 });
 
@@ -208,26 +175,6 @@ it("keeps the title a person gave an instruction, and one place to change it", a
   expect(rule).toContain("title: Six cards at most");
   expect(rule).not.toContain("dipperTitle");
   expect(checkSkill("small-dashboards", rule).skill?.disabled).toBe(true);
-});
-
-it("won't read or change terms until terms.yml is converted, and names the command", async () => {
-  const { read, run } = await oldRepo();
-  const vip = { id: "vip", title: "VIP", description: "Changed." };
-  for (const [name, input] of [
-    ["term.list", {}],
-    ["term.preview", vip],
-    ["term.publish", vip],
-    ["term.remove", { id: "vip" }],
-  ] as const) {
-    expect(await run(name, input)).toMatchObject({
-      ok: false,
-      error: {
-        code: "invalid_file",
-        message: saying("context.upgrade"),
-      },
-    });
-  }
-  expect(await read("terms.yml")).toBe(TERMS);
 });
 
 it("is for developers, and finds nothing to do in a new workspace", async () => {

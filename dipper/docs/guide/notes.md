@@ -152,7 +152,7 @@ details. It doesn’t look for notes when you only want a number. To see what it
 
 > What notes do we have about the Weekly sales app?
 
-To see notes beside the events and business terms for the same question, ask:
+To see notes beside the events for the same question, ask:
 
 > Gather what we’ve written about why wholesale orders fell in March.
 

@@ -1,7 +1,7 @@
 // The brand context's move into an ordinary note, on this run's Postgres (moveBrandToNote).
 import { describe, expect, it, onTestFinished } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -62,6 +62,8 @@ describe("the brand context", () => {
   /** A client repo with this context.md, whose access.yaml names the workspace, or doesn't yet. */
   async function repoWith(contextMd: string, workspace?: string): Promise<string> {
     const repoDir = await fixtureRepo();
+    // Terms become notes too (term-notes.stack.test.ts).
+    await rm(join(repoDir, "terms"), { recursive: true });
     await writeFile(join(repoDir, "context.md"), contextMd);
     const file = join(repoDir, "access.yaml");
     const access = (await readFile(file, "utf8")).replace(/^workspaceId:.*\n/mu, "");

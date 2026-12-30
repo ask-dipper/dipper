@@ -370,15 +370,20 @@ it("shows the person's drafts apart from what everyone reads", async () => {
   });
 });
 
-it("removes the term revision the editor saw, not a later change", async () => {
-  const removeTerm = vi.fn(async () => Promise.resolve(null));
-  show({ api: { removeTerm }, session: MAYA });
-  fireEvent.click(await row(/Sell-through/));
-  fireEvent.click(await screen.findByRole("button", { name: "Remove Sell-through" }));
-  fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));
+it("keeps what a word means as an ordinary note, found by its other name", async () => {
+  const searchContext = vi.fn(sampleKnowledge.searchContext);
+  show({ api: { searchContext } });
+  await row(/Who Acme is/);
+  const kinds = screen.getAllByRole("radio").map(({ textContent }) => textContent);
+  expect(kinds.slice(kinds.indexOf("All"))).toEqual(["All", "Notes", "Instructions", "Events"]);
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "ST%" } });
   await waitFor(() => {
-    expect(removeTerm).toHaveBeenCalledWith("sell-through", "a".repeat(64));
+    expect(screen.queryByText("Who Acme is")).toBeNull();
   });
+  fireEvent.click(await row(/Sell-through.*Note · You, Nov 6/));
+  const entry = await screen.findByRole("complementary", { name: "Note" });
+  expect(within(entry).getByText("ST%")).toBeDefined();
+  expect(within(entry).getByRole("button", { name: "Correct" })).toBeDefined();
 });
 
 it("changes what chat keeps through the chat, and removes an event with its own ID", async () => {

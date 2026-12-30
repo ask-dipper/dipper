@@ -20,7 +20,6 @@ export type ActionsApi = Pick<
   | "reviseNote"
   | "correctNote"
   | "withdrawNote"
-  | "removeTerm"
   | "removeEvent"
   | "listAccess"
 >;
@@ -207,26 +206,12 @@ export function NoteActions(props: NoteActionsProps): ReactNode {
 /** What the person starts typing in the chat to change an entry chat keeps. */
 const REQUESTS: Readonly<Partial<Record<ContextKind, (entry: ContextDocument) => string>>> = {
   event: ({ title }) => `Change the event “${title}”: `,
-  term: ({ title }) => `Change what “${title}” means: `,
   instruction: ({ name, title }) => `Change the instruction ${name ?? title}: `,
 };
 
 /** Who can change an entry that isn't a note: the same people its command lets. */
 const canChange = ({ role, admin }: Session, entry: ContextDocument): boolean =>
   (role === "editor" || role === "developer") && (entry.activation !== "always" || admin);
-
-/** The command that takes the entry away, for the kinds that have one. */
-function removal(
-  api: ActionsApi,
-  { event, type, name, termRevision }: ContextDocument,
-): (() => Promise<unknown>) | undefined {
-  if (event !== undefined) {
-    return async () => api.removeEvent(event.id, event.revision);
-  }
-  return type === "term" && name !== undefined && termRevision !== undefined
-    ? async () => api.removeTerm(name, termRevision)
-    : undefined;
-}
 
 export function OtherActions({
   api,
@@ -240,8 +225,7 @@ export function OtherActions({
   if (request === undefined || !canChange(session, entry)) {
     return null;
   }
-  const remove =
-    entry.type === "term" && entry.audience && !session.admin ? undefined : removal(api, entry);
+  const { event } = entry;
   return (
     <div className="flex flex-wrap gap-2">
       {askAbout === undefined ? null : (
@@ -255,11 +239,11 @@ export function OtherActions({
           Correct in chat
         </Button>
       )}
-      {remove === undefined ? null : (
+      {event === undefined ? null : (
         <ConfirmRemove
           name={entry.title}
           onConfirm={async () => {
-            await remove();
+            await api.removeEvent(event.id, event.revision);
             onClose();
             onChanged();
           }}

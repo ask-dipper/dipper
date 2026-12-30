@@ -4,14 +4,17 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { UsageEvent } from "../usage/events.ts";
+import { identityIn } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { analysisFixture, functionSandbox, returnedFixture } from "../functions/fixtures.ts";
 import type { FunctionResult } from "../functions/schema.ts";
+import { NoteView } from "../notes/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
+import { memoryNotes } from "../test/memory-notes.ts";
 import { clientRepo } from "../test/client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
-import { termsFor } from "../terms/file.ts";
 import { answer } from "../test/result.ts";
 import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import type { RoutineRunOptions } from "./runner.ts";
@@ -37,12 +40,15 @@ async function setup() {
   const repo = await clientRepo(false);
   await mkdir(join(repo, "functions"), { recursive: true });
   await writeFile(join(repo, "functions/weekly.py"), SOURCE);
-  const stores = memoryStores(
-    (error) => {
-      throw error;
-    },
-    { testAudit: true },
-  );
+  const stores = {
+    ...memoryStores(
+      (error) => {
+        throw error;
+      },
+      { testAudit: true },
+    ),
+    notes: memoryNotes(),
+  };
   const events: UsageEvent[] = [];
   let at = START;
   let result: FunctionResult = analysisFixture();
@@ -53,7 +59,7 @@ async function setup() {
     const { person } = context;
     return {
       ...{ ...context, person: demoted.has(email) ? { ...person, role: "viewer" } : person },
-      ...stores,
+      ...{ ...stores, signsIn: true },
       usage: { ...stores.usage, record: (event) => events.push(event) },
       ...{ now: () => new Date(at), timezone: "America/New_York" },
       sandbox: functionSandbox(() => ({ ...returnedFixture(result), problem })),
@@ -202,40 +208,33 @@ describe("a routine that runs a function", () => {
 describe("a routine that takes an action", () => {
   const pinned = { ...WEEKLY, task: PIN };
 
-  it("refuses to save a masked definition from chat when the routine runs", async () => {
+  it("refuses to save a masked note from chat when the routine runs", async () => {
     const { after, as, runs } = await setup();
     const maya = as("maya@acme.com");
-    const term = { id: "stockist", title: "Stockist" };
-    const say = async (description: string) => {
-      const saved = await runCommand("term.publish", { ...term, description }, maya);
-      expect(saved).toMatchObject({ ok: true });
-    };
-    const said = async () => (await termsFor(maya)).find(({ id }) => id === term.id)?.description;
-    const before = "Contact jules@example.org.";
-    await say(before);
-    const text = "Contact [email]. We sell tents.";
-    const task = { name: "command:term.publish", input: { ...term, description: text } };
+    expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
+    const { person, principalId } = identityIn(await readAccessFile(maya.repoDir), "maya@acme.com");
+    const editor = { ...maya, person, principalId };
+    const title = "Stockist";
+    const before = "A store that resells our tents. Contact jules@example.org.";
+    const { id, revision } = answer(
+      NoteView,
+      await runCommand("note.create", { title, text: before }, editor),
+    );
+    const text = "A store that resells our tents. Contact [email].";
+    const task = { name: "command:note.revise", input: { id, revision, title, text } };
     const created = await runCommand(
       "routine.create",
       { ...WEEKLY, task },
-      { ...maya, surface: { name: "chat" } },
+      { ...editor, surface: { name: "chat" } },
     );
-    const { id } = answer(RoutineView, created);
+    const routine = answer(RoutineView, created);
     await after(6);
-    expect((await runs(id))[0]).toMatchObject({
+    expect((await runs(routine.id))[0]).toMatchObject({
       outcome: "failed",
       error: saying("Placeholders could replace contact details"),
     });
-    expect(await said()).toBe(before);
-
-    // With no saved term, there is nothing the placeholder could replace.
-    const [{ revision } = {}] = await termsFor(maya);
-    expect(await runCommand("term.remove", { id: term.id, revision }, maya)).toMatchObject({
-      ok: true,
-    });
-    await after(7);
-    expect((await runs(id))[0]).toMatchObject({ outcome: "ran" });
-    expect(await said()).toBe(text);
+    const now = answer(NoteView, await runCommand("note.get", { id }, editor));
+    expect(now).toMatchObject({ revision, text: before });
   });
 
   it("does what it was set up to do each time, with nothing more to allow", async () => {

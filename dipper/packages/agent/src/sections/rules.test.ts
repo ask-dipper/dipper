@@ -66,3 +66,18 @@ it("keeps pinning a note to every chat an admin's own request, and never suggest
   expect(rules).toContain("context.always");
   expect(rules).not.toMatch(/brand\.(?:get|publish)|brand context/iu);
 });
+
+it("knows no terms, and says a word's meaning is a note", () => {
+  const rules = [sharedRules(), ...RULES.map(ruleText)].join("\n");
+  expect(rules).not.toMatch(/\bterm\.|\ba term\b|glossary/iu);
+  expect(rules).toContain("a note titled with the word");
+});
+
+it("says when a definition is only defined, which source governs, and when to stop looking", () => {
+  const rules = sharedRules();
+  expect(rules).toContain("A metric's own definition governs how its number is calculated");
+  expect(rules).toContain("Give the meaning and say you couldn't find a metric for it");
+  expect(rules).toContain("When a part is missing, name it and stop");
+  expect(rules).toContain("Never change the calculation to fit the note");
+  expect(rules).toContain("Never repeat a search, or run one more only to confirm");
+});
