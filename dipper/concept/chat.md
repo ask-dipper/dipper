@@ -235,8 +235,7 @@ The agent can take a picture of an app, or one of its components, to see what it
 
 Thumbs up and down on every answer, with an optional comment.
 
-- Both go to a review list for me with the conversation, and the feedback box says so before it's sent ([reading conversations](measurement.md#reading-conversations)). Feedback and the review list live in the stack's Postgres, and I read them on the stack with a CLI-only command, `dipper feedback-review`. The list also holds questions the agent couldn't answer with the Cube model, which go to the workspace's own developers.
-
+- Both go to a review list for me with the conversation, and the feedback box says so before it's sent ([reading conversations](measurement.md#reading-conversations)). Feedback and the review list live in the stack's Postgres, and I read them on the stack with a CLI-only command, `dipper feedback-review`.
 
 A developer, admin or [support account](access.md#roles) can ask in chat to send feedback about Dipper, report a bug or suggest a feature. The agent drafts an issue with `feedback.file`. Dipper asks "File this issue with the Dipper team?" and shows the title, body and identifying details: the person's email, conversation ID and, when known, the stack address, client and release. Only with approval does Dipper send it to the team's private GitHub inbox, labeled `feedback`. It attaches no conversation or files. The agent gives the person the issue number. If Dipper can't verify that the repo is private, nothing is filed.
 

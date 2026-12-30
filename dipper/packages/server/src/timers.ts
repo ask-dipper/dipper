@@ -36,7 +36,6 @@ const EVENTS: Readonly<Record<PassName, { readonly failed: string; readonly aliv
   retention: { failed: "retention_failed" },
   work: { failed: "work_failed", alive: "work_ran" },
   news: { failed: "news_failed" },
-  gaps: { failed: "gaps_failed" },
 };
 
 /** Every pass, each with a timer of its own, so a slow one holds up no other. */
@@ -50,7 +49,6 @@ const TIMED = [
   "usage_rollup",
   "work",
   "news",
-  "gaps",
 ] as const satisfies readonly PassName[];
 
 /** Those made each hour. The rest are made each minute. */

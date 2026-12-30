@@ -13,7 +13,6 @@ import {
   type ChatOffReason,
   type Context,
   type Conversations,
-  type FeedbackStore,
   type LedgerTotals,
   type RoutineRunner,
   type RoutineStore,
@@ -177,8 +176,6 @@ export interface AgentSetup extends ModelSettings {
    * log and report. Left out, it is thrown on its own, which ends a process that doesn't catch it.
    */
   readonly onError?: (error: unknown) => void;
-  /** Where the agent reports a question the Cube model can't answer. Left out, it can't. */
-  readonly feedback?: Pick<FeedbackStore, "reportGap">;
   /**
    * Told when the month's spend crosses 80% or 100% of fair use, or a limit, for the host to
    * log and report. The package itself prints nothing.

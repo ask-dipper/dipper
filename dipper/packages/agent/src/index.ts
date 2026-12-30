@@ -38,7 +38,6 @@ export interface AgentOptions extends Partial<
     | "experimentInstructions"
     | "contextOf"
     | "ledger"
-    | "feedback"
     | "onAlert"
     | "onError"
     | "tracer"

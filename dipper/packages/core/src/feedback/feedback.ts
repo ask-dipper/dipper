@@ -22,37 +22,14 @@ const Feedback = Type.Object({
 });
 export type Feedback = Static<typeof Feedback>;
 
-/**
- * A question the agent couldn't answer with the Cube model. `missing` is the agent's own words for
- * what the Cube model lacks, never the person's.
- */
-const Gap = Type.Object({
-  at: Type.String(),
-  /** Whose conversation it was, as personKey. */
-  person: Type.String(),
-  conversation: Type.String(),
-  /** The agent's tool call that reported it, so a call run again is kept once. */
-  call: Type.String(),
-  missing: Type.String(),
-});
-export type Gap = Static<typeof Gap>;
-
-/** The review list (concept/chat.md#feedback): ratings and gaps, oldest first. */
-export interface Review {
-  readonly ratings: readonly Feedback[];
-  readonly gaps: readonly Gap[];
-}
-
 /** The feedback tables: Postgres on a stack (sqlFeedback), or memory where there is none. */
 export interface FeedbackStore {
   /** Keeps the rating. A later one of the same answer by the same person takes its place. */
   readonly rate: (feedback: Feedback) => Promise<void>;
   /** The person's ratings in the conversation, in the answers' order. */
   readonly rated: (person: string, conversation: string) => Promise<Rated[]>;
-  /** Keeps the gap. The same call's gap again changes nothing. */
-  readonly reportGap: (gap: Gap) => Promise<void>;
-  /** The ratings and gaps sent at or after the instant. */
-  readonly review: (since: string) => Promise<Review>;
+  /** The review list (concept/chat.md#feedback): the ratings sent at or after the instant, oldest first. */
+  readonly review: (since: string) => Promise<Feedback[]>;
 }
 
 const RATE = `INSERT INTO chat_feedback (person, conversation, answer, rating, comment, at)
@@ -64,14 +41,8 @@ const RATED = `SELECT answer, rating FROM chat_feedback
   WHERE person = $1 AND conversation = $2
   ORDER BY answer`;
 
-const GAP = `INSERT INTO chat_gap (conversation, call, person, missing, at)
-  VALUES ($1, $2, $3, $4, $5)
-  ON CONFLICT (conversation, call) DO NOTHING`;
-
 const RATINGS = `SELECT person, conversation, answer, rating, comment, ${instant("at")} AS at
   FROM chat_feedback WHERE at >= $1 ORDER BY at, person, conversation, answer`;
-const GAPS = `SELECT person, conversation, call, missing, ${instant("at")} AS at
-  FROM chat_gap WHERE at >= $1 ORDER BY at, conversation, call`;
 
 /** Feedback in Postgres. */
 export function sqlFeedback(sql: Sql): FeedbackStore {
@@ -81,17 +52,11 @@ export function sqlFeedback(sql: Sql): FeedbackStore {
     },
     rated: async (person, conversation) =>
       rowsOf(Rated, (await sql.query(RATED, [person, conversation])).rows),
-    reportGap: async ({ conversation, call, person, missing, at }) => {
-      await sql.query(GAP, [conversation, call, person, missing, at]);
-    },
-    review: async (since) => ({
-      ratings: rowsOf(Feedback, (await sql.query(RATINGS, [since])).rows),
-      gaps: rowsOf(Gap, (await sql.query(GAPS, [since])).rows),
-    }),
+    review: async (since) => rowsOf(Feedback, (await sql.query(RATINGS, [since])).rows),
   };
 }
 
-const oldestFirst = <T extends { readonly at: string }>(items: readonly T[], since: string): T[] =>
+const oldestFirst = (items: readonly Feedback[], since: string): Feedback[] =>
   items
     .filter(({ at }) => Date.parse(at) >= Date.parse(since))
     .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at));
@@ -99,7 +64,6 @@ const oldestFirst = <T extends { readonly at: string }>(items: readonly T[], sin
 /** Feedback in memory. `all` is every rating it holds, for tests to read. */
 export function memoryFeedback(): FeedbackStore & { readonly all: () => readonly Feedback[] } {
   let kept: Feedback[] = [];
-  let gaps: Gap[] = [];
   const same = (a: Feedback, b: Feedback): boolean =>
     a.person === b.person && a.conversation === b.conversation && a.answer === b.answer;
   return {
@@ -115,14 +79,6 @@ export function memoryFeedback(): FeedbackStore & { readonly all: () => readonly
           .map(({ answer, rating }) => ({ answer, rating }))
           .toSorted((a, b) => a.answer - b.answer),
       ),
-    reportGap: async (gap) => {
-      const known = gaps.some(
-        (each) => each.conversation === gap.conversation && each.call === gap.call,
-      );
-      gaps = known ? gaps : [...gaps, gap];
-      return Promise.resolve();
-    },
-    review: async (since) =>
-      Promise.resolve({ ratings: oldestFirst(kept, since), gaps: oldestFirst(gaps, since) }),
+    review: async (since) => Promise.resolve(oldestFirst(kept, since)),
   };
 }

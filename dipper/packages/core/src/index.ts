@@ -292,7 +292,6 @@ export { contrastRatio } from "./theme/color.ts";
 export { askDipper, type CallCommand, type ChatReply } from "./chat/ask.ts";
 export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";
 export type { ErrorCode } from "./errors.ts";
-export type { FeedbackStore } from "./feedback/feedback.ts";
 export type {
   AnswerOutcome,
   BeforeAccess,

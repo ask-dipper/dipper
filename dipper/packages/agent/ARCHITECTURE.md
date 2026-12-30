@@ -21,7 +21,7 @@ flowchart TB
   agentts --> ext["extension.ts<br/>everything Dipper adds to Pi"]
 
   ext --> sections["sections/<br/>the prompt, in cache order"]
-  ext --> tools["tools/<br/>run_command, typed tools,<br/>ask, plan, report_gap"]
+  ext --> tools["tools/<br/>run_command, typed tools,<br/>ask, plan"]
   ext --> hooks["hooks/<br/>before and after each tool,<br/>after each round"]
 
   sections --> runtime["runtime.ts<br/>what tools and hooks reach:<br/>a person's context, the judge,<br/>the turn limit"]
