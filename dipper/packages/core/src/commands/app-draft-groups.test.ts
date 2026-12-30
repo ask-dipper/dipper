@@ -137,12 +137,50 @@ it("opens neither app, draft nor records to a new group by a removed one's name"
   expect(await kimReaches()).toEqual([]);
 });
 
-it("opens no dashboard's draft once its published app was deleted by hand in Git", async () => {
+async function deleteByHand(app: string): Promise<void> {
+  await rm(join(repo.repoDir, "apps", app), { recursive: true });
+  await commitAll(repo.repoDir, `Delete ${app} by hand`);
+}
+
+it("opens neither draft to a reused name once its app was deleted by hand in Git", async () => {
   await sharedWithBrand([MAYA]);
-  await rm(join(repo.repoDir, "apps/sales"), { recursive: true });
-  await commitAll(repo.repoDir, "Delete the app by hand");
+  await deleteByHand("sales");
+  await deleteByHand("ideas");
   await reuseBrand();
-  expect(await reached(KIM, "sales")).toEqual([]);
+  expect(await kimReaches()).toEqual([]);
+});
+
+it("keeps a draft from a group its app stopped being shared with once that is deleted by hand", async () => {
+  await sharedWithBrand([KIM]);
+  await works(OMAR, "app.set", { app: "ideas", visibility: "restricted" });
+  expect(await reached(KIM, "ideas", "notes")).toEqual([]);
+  await deleteByHand("ideas");
+  expect(await reached(KIM, "ideas", "notes")).toEqual([]);
+});
+
+it("keeps a custom app's draft and records for its owner and admins once it is deleted by hand", async () => {
+  await sharedWithBrand([KIM]);
+  await deleteByHand("ideas");
+  const drafted = { app: "ideas", table: "notes", draft: true };
+  for (const email of [OMAR, MAYA]) {
+    expect(await works(email, "app.draft.get", { app: "ideas" })).toMatchObject({
+      app: { title: "Secret ideas" },
+    });
+    expect(await works(email, "app.table.find", drafted)).toMatchObject({
+      records: [{ data: { text: "Hi" } }],
+    });
+  }
+  expect(await reached(KIM, "ideas", "notes")).toEqual([]);
+  const { version } = await repo.drafts.get("ideas");
+  await works(OMAR, "app.discard", { app: "ideas", version });
+  // app.discard sets the records aside, for the same people.
+  const kept = { app: "ideas", table: "notes", kept: true };
+  for (const email of [OMAR, MAYA]) {
+    expect(await works(email, "app.table.find", kept)).toMatchObject({
+      records: [{ data: { text: "Hi" } }],
+    });
+  }
+  expect(await run(KIM, "app.table.find", kept)).toMatchObject({ ok: false });
 });
 
 it("lets nobody share an app before it is published, so its draft names no group", async () => {
