@@ -39,6 +39,8 @@ RULES_LANE = {RUN_LANE: "rules"}
 EXCLUSIVE_RESOURCE = "analytics/exclusive-resource"
 # Builds and deletions must not change ownership of a dbt relation under one another.
 DBT_PROJECT = {EXCLUSIVE_RESOURCE: "dbt_project"}
+# A scoped publication requests changes; an explicit project check requests project.
+DBT_SCOPE = "analytics/dbt-scope"
 # Runs that share this tag's value draw from the same upstream API budget (for
 # example, ShopifyQL reports on one shop) and take turns, one at a time.
 API_BUDGET = "analytics/api-budget"
