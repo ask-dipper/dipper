@@ -8,11 +8,11 @@ import { useLoad } from "../../../data/load.ts";
 import { Loaded } from "../../../states/loaded.tsx";
 import { Block, Shape } from "../../../states/skeleton.tsx";
 import { TileError } from "../../../states/tile-states.tsx";
-import type { ApiSettingsApi } from "./page-state.ts";
+import type { ToolKeysApi } from "./page-state.ts";
 import { useSaving } from "./row-form.ts";
 
 interface SourceKeyFormProps {
-  readonly api: Pick<ApiSettingsApi, "getSourceKeyForm" | "setSourceKey">;
+  readonly api: Pick<ToolKeysApi, "getSourceKeyForm" | "setSourceKey">;
   /** Whose key it is, for a toast. */
   readonly name: string;
   readonly source: string;

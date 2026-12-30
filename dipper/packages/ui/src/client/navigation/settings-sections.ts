@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Session } from "../api.ts";
+import { managesKeys } from "../data/person.ts";
 
 export type SettingsSectionId =
   | "profile"
@@ -35,7 +36,7 @@ export type SettingsSectionId =
   | "stack";
 
 export interface SettingsSectionMeta {
-  /** The part of the address after /settings/. */
+  /** The part of the address after /settings/. Two entries share one when its name depends on who looks. */
   readonly id: SettingsSectionId;
   readonly label: string;
   readonly icon: LucideIcon;
@@ -48,8 +49,7 @@ export interface SettingsSectionMeta {
 // Tokens, connected apps, and sign-ins belong to the signed-in person, not someone picked in development.
 const own = (session: Session): boolean => session.signedIn && !session.picked;
 const admin = (session: Session): boolean => session.admin;
-const manager = (session: Session): boolean => session.admin || session.role === "developer";
-const stackViewer = (session: Session): boolean => manager(session) || session.support === true;
+const stackViewer = (session: Session): boolean => managesKeys(session) || session.support === true;
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
   {
@@ -117,6 +117,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
     aliases: ["settings", "llm", "models", "keys", "chat"],
   },
   {
+    // The same address for a developer who isn't an admin, who sees only that part of the page.
+    id: "api",
+    label: "Keys to your tools",
+    icon: PlugZapIcon,
+    half: "workspace",
+    offered: (session) => managesKeys(session) && !admin(session),
+    aliases: ["settings", "api", "sources", "connector", "connections"],
+  },
+  {
     id: "all-tokens",
     label: "All tokens",
     icon: KeyRoundIcon,
@@ -145,7 +154,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
     label: "MCP servers",
     icon: PlugIcon,
     half: "workspace",
-    offered: manager,
+    offered: managesKeys,
     aliases: ["settings", "tools", "integrations"],
   },
   {

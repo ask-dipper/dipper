@@ -54,6 +54,27 @@ export const Problems: Story = {
   },
 };
 
+/** The app is shared with people who can't see a metric the draft adds, so Publish waits. */
+export const SharedTooWidely: Story = {
+  args: {
+    view: {
+      ...DRAFT,
+      problems: ["The app is shared with marketing, which can't see margins.gross_margin."],
+    },
+  },
+};
+
+/** Cube was slow, so what a publish would refuse isn't known yet. */
+export const Unchecked: Story = {
+  args: {
+    view: {
+      ...DRAFT,
+      unchecked:
+        "Dipper couldn't finish checking this draft against your data. Publishing checks it again.",
+    },
+  },
+};
+
 const NO_CAPABILITY = { added: [], removed: [], unchanged: [] };
 const customDraft = (saved: CustomSavedChecks, problems: string[] = []): DraftView => ({
   ...DRAFT,

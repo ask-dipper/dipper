@@ -33,6 +33,10 @@ export function nameOf(name: string | undefined, email: string | null): string |
 export const isDeveloper = (session: Pick<Session, "role">): boolean =>
   session.role === "developer";
 
+/** Whether the person manages keys to other tools: developers, and admins whatever their role. */
+export const managesKeys = (session: Pick<Session, "role" | "admin">): boolean =>
+  session.admin || isDeveloper(session);
+
 /**
  * Whether the person may read the warehouse's own tables: developers, and whoever holds the
  * warehouse scope, which the session lists with their groups.

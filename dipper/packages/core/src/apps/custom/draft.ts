@@ -21,6 +21,7 @@ import { withWriteLock } from "../../repo/lock.ts";
 import { setValues } from "../../repo/yaml-edit.ts";
 import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 import { draftBase, publishConflict, type PublishedApp } from "../drafts/draft.ts";
+import { withCubeProblems } from "../drafts/cube-problems.ts";
 import { appIn, formatted, SETTINGS, withLiveSettings, withSettings } from "../drafts/replay.ts";
 import {
   publishMarker,
@@ -412,7 +413,7 @@ export async function readCustomDraftView(context: Context, id: string): Promise
   const published = opened.publishedText !== undefined;
   const records = app === undefined ? undefined : await draftRecords(context, app, !published);
   const discard = await recordsToDiscard(context, id, published);
-  return {
+  return withCubeProblems(context, {
     id: draft.app,
     version: opened.stored.version,
     published,
@@ -429,7 +430,7 @@ export async function readCustomDraftView(context: Context, id: string): Promise
     drift,
     problems: withSavedProblems(problems, saved),
     ...(discard === undefined ? {} : { discard }),
-  };
+  });
 }
 
 async function readDraftPackage(

@@ -20,6 +20,9 @@ shows all of them.
 enter access keys and turn sources on. Admins can enter, replace and remove
 access keys too, whatever their role.
 
+Both do it on the same page in **Settings**, which has two names. Developers see it as
+**Keys to your tools**. For admins, that is a part of **AI and API keys**.
+
 ## Turn on a connector
 
 1. Ask Dipper whether the tool has what you need.
@@ -31,10 +34,10 @@ access keys too, whatever their role.
 2. Give Dipper access. Most tools need an access key, which you create in that
    tool’s admin settings. Ask Dipper to open the key form for that tool.
    The form shows which addresses the key will be sent to. Check them,
-   then enter the key. Admins can also do this in **Settings → AI and API
-   keys**: choose **Add key**, then **Loading data**, and pick a ready-made connector. **Enter keys only in a form, never in a
-   chat message.**
-3. Turn on the data you want. In **Settings → AI and API keys**, a developer
+   then enter the key. You can also do this without chat, under **Keys to your
+   tools** in **Settings**: choose **Add key**, then **Loading data**, and pick a
+   ready-made connector. **Enter keys only in a form, never in a chat message.**
+3. Turn on the data you want. Under **Keys to your tools**, a developer
    chooses **Turn on** beside the saved key, picks what to load and the first day
    of history, then chooses **Turn on and load**. To add more later, open the
    key’s menu and choose **Turn on more data**. You can also ask in chat: Dipper asks for the settings this tool
@@ -50,7 +53,7 @@ A new store connects through an app you make in Shopify’s Dev Dashboard. If
 Dipper’s Shopify key form doesn’t ask for a client ID, ask your host to upgrade
 Dipper Connectors first.
 
-In **Settings → AI and API keys**, choose **Add key**, then **Loading data**, then
+Under **Keys to your tools** in **Settings**, choose **Add key**, then **Loading data**, then
 Shopify. Dipper asks what you want to load, then takes you through the app one step
 at a time, with the exact permissions to copy. At the end, **Test connection** signs
 in to your store and says what to fix if something is missing. A developer can then
