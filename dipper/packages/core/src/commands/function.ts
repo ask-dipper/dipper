@@ -8,8 +8,9 @@ import { builtInFunctions, workspaceFunctions, type Found } from "../functions/s
 import { connectionsIn, describeSource, serversIn, usesOf } from "../functions/source.ts";
 import { functionUserNames } from "../model-use-names.ts";
 import { functionApply } from "./function-apply.ts";
+import { functionApprovalList, functionApprovalRevoke } from "./function-approvals.ts";
 import { functionDraft, functionRemove } from "./function-drafts.ts";
-import { runHolding, type RunCommand } from "./function-run.ts";
+import { runDry, type RunCommand } from "./function-run.ts";
 
 const Problems = Type.Optional(
   Type.Array(Type.String(), { description: "Why it can't run, when its file is wrong." }),
@@ -103,7 +104,7 @@ export function functionCommands({ run }: { readonly run: RunCommand }): Command
     defineCommand({
       name: "function.run",
       description:
-        "Runs one saved Python function over rows Dipper reads as you, and returns its summary, values, and tables, labeled Custom calculation. Give each table a query as query.run takes it, and name columns in params as the query names them. Unfinished periods are left out, and a series with a missing period is refused. One that makes changes in another tool makes none here: they are listed under changes, for function.apply.",
+        "Runs one saved Python function over rows Dipper reads as you, and returns its summary, values, and tables, labeled Custom calculation. Give each table a query as query.run takes it, and name columns in params as the query names them. Unfinished periods are left out, and a series with a missing period is refused. One that makes changes in another tool makes none here: they are listed under changes, for function.apply, up to where it needs a reply to one.",
       guidance:
         "Use for a question a query alone can't answer: a trend, unusual periods, whether groups differ, what explains a change, or customer groups. Read function.list first for the names and arguments.",
       input: FunctionRunInput,
@@ -130,11 +131,13 @@ export function functionCommands({ run }: { readonly run: RunCommand }): Command
         params: { value: "orders.net_revenue", time: "orders.ordered_at.week" },
       },
       run: async (input, context) => {
-        const { result, asOf } = await runHolding(run, context, input);
+        const { result, asOf } = await runDry(run, context, input);
         return { result, asOf };
       },
     }),
     functionApply(run),
+    functionApprovalList,
+    functionApprovalRevoke,
     functionDraft,
     functionRemove,
   ];

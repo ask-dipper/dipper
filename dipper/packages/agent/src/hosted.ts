@@ -4,6 +4,7 @@ import {
   feedbackFooter,
   guidanceFor,
   runCommand,
+  runsAllowed,
   skillsFor,
   templateSkill,
   type Asked,
@@ -32,6 +33,7 @@ export function hostedBackend(
       const owner = await contextOf(email);
       return {
         ...owner,
+        runsAllowed: async (input) => runsAllowed(owner, input),
         mcpCallFirst: async (input) => mcpCallFirst(owner, input),
         addressRequest: async (input) => addressed(owner, input),
         run: async (name, input, call, answered) =>

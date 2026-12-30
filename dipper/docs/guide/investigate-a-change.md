@@ -101,14 +101,21 @@ A saved function can also make changes, such as pausing ads that lose money. It 
 key of its own, added in **Settings → AI and API keys** with **Add key**, then
 [**Making changes**](workspace-settings.md#add-keys-to-your-other-tools).
 
-1. Ask Dipper to run the function. It lists every change it would make and makes none.
-2. Check the list and answer the question. Dipper asks each time, whichever approval
-   setting you use, and sends only the changes you saw, each once.
-3. To repeat it, ask for a [routine](routines.md) that runs the function. Your yes then
-   covers that code, its inputs and a limit on how many changes each run makes.
+1. Ask Dipper to run the function. It lists the changes it would make and makes none. When
+   a later step needs the tool’s reply, such as a new order’s number, the list stops there
+   and says so.
+2. Check the list and answer the question. **Allow once** covers this run. **Allow until its
+   code changes** also lets it run for you later without asking, in chat or on a schedule,
+   with any inputs and up to the limit shown. You won’t see those changes before they’re
+   sent.
+3. To repeat it, ask for a [routine](routines.md) that runs the function.
 
-If the tool never answers, the change may have happened. Dipper doesn’t send it again, so
-look in the tool.
+Ask “Which functions can make changes without asking me?” to see what you allowed, or to
+take one back.
+
+If a run stops partway, the changes it already made stay, and Dipper lists them. If the tool
+never answers, the change may have happened. Dipper doesn’t send it again, so look in the
+tool before you run the function again.
 
 ## Turning a finding into a dashboard chart
 

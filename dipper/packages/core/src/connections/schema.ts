@@ -200,11 +200,11 @@ export const ApiAnswer = Type.Object({
 });
 export type ApiAnswer = Static<typeof ApiAnswer>;
 
-/** What the function is told of a change: it waits until the function ends, so it has no answer. */
+/** What a function is told of a change in a dry run, which sends none, so it has no answer. */
 export const Held = Type.Object({ held: Type.Literal(true) });
 export type Held = Static<typeof Held>;
 
-/** One change function.apply has just made, or tried to. */
+/** One change function.apply made, or tried to. */
 export const MadeChange = Type.Object({
   request: Type.String(),
   ...Type.Pick(OutsideChange, ["state", "status", "answer"]).properties,
@@ -216,10 +216,6 @@ export const AppliedResult = Type.Object({
   function: Type.String(),
   summary: Type.Optional(Type.String()),
   warnings: Type.Array(Type.String()),
-  changes: Type.Array(MadeChange),
-  unsent: Type.Integer({
-    minimum: 0,
-    description: "How many weren't sent, since the tool asked Dipper to slow down.",
-  }),
+  changes: Type.Array(MadeChange, { description: "Each change it made or tried, in order." }),
 });
 export type AppliedResult = Static<typeof AppliedResult>;

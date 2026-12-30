@@ -46,7 +46,15 @@ interface Options extends Pick<
   readonly web?: WebReader;
   readonly ports?: Pick<
     Context,
-    "attachedFiles" | "loads" | "histories" | "inboxMail" | "pagesUrl" | "work" | "caps"
+    | "attachedFiles"
+    | "loads"
+    | "histories"
+    | "inboxMail"
+    | "pagesUrl"
+    | "work"
+    | "caps"
+    | "connections"
+    | "sandbox"
   >;
   /** A client repo of the test's own, in place of the shared one. */
   readonly repoDir?: string;

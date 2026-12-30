@@ -94,7 +94,9 @@ def http(connection: str) -> Http:
     """An outside API, by the ID of a connection that connection.list gives.
 
     Dipper adds the key. A connection for reading refuses anything that could make a change. One for
-    changes keeps them until the function has ended. It works only in a saved function.
+    changes sends each one as the function makes it, when function.apply runs it, and gives the
+    API's answer. function.run only lists them, up to where the function reads such an answer. It
+    works only in a saved function.
     """
     return Http(connection, call)
 

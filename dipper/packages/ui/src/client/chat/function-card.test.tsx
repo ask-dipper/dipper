@@ -14,7 +14,7 @@ const RESULT: FunctionResult = {
 
 const changing = (requests: string[]): FunctionResult => ({
   ...RESULT,
-  changes: { requests, code: "c0de", seen: "5een" },
+  changes: { requests, code: "c0de" },
 });
 
 describe("a function that changes other tools", () => {
@@ -25,6 +25,12 @@ describe("a function that changes other tools", () => {
       "PATCH meta-ads/ads/2",
     ]);
     expect(screen.getByText(/these 2 changes/u).textContent).toContain("Nothing has been sent");
+  });
+
+  it("says when what follows depends on a reply", () => {
+    const changes = { requests: ["shop POST /orders"], code: "c0de" };
+    render(<FunctionCard result={{ ...RESULT, changes: { ...changes, waits: true } }} />);
+    expect(screen.getByText(/depends on what the tool answers/u)).toBeDefined();
   });
 
   it("says so when there is nothing to change", () => {

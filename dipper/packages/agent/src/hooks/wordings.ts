@@ -15,6 +15,7 @@ import {
   routineAction,
   type RunAsk,
   fieldsOf,
+  APPLY,
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
 import {
@@ -54,7 +55,7 @@ import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 import { PLAIN_WORDINGS } from "./plain-wording.ts";
 import { SETTINGS_WORDINGS } from "./settings-wording.ts";
 import { MCP_WORDINGS } from "./mcp-wording.ts";
-import { OUTSIDE_WORDINGS } from "./outside-wording.ts";
+import { APPLY_CHOICES, OUTSIDE_WORDINGS } from "./outside-wording.ts";
 
 const EFFECT = "Takes effect straight away.";
 
@@ -504,7 +505,7 @@ export function writeQuestion(name: string, input: unknown, shown: WritePreview)
     ...(sends === undefined
       ? { details: detailsOf(details, shown.details, exactCall(name, input)) }
       : { sends }),
-    options: YES_OR_NO,
+    options: name === APPLY ? APPLY_CHOICES : YES_OR_NO,
   };
 }
 

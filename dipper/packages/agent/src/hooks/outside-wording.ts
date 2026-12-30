@@ -1,12 +1,23 @@
 // What Dipper asks before a function changes something in another tool, and before an admin says who
 // may (concept/connections.md#making-changes). The list is Dipper's own, made from the requests the
 // function asked for, never from what the function or the AI model says of them.
-import { ApplyInput, applyWords, counted, dataHoursOf, fieldsOf } from "@dipper/core";
+import {
+  ApplyInput,
+  applyWords,
+  counted,
+  dataHoursOf,
+  fieldsOf,
+  LATER_STEPS,
+  limitOf,
+  listed,
+} from "@dipper/core";
 import { Value } from "typebox/value";
+import type { Question } from "../browser.ts";
+import { ALLOW_FUNCTION, ALLOW_ONCE } from "../conversations/permission-choices.ts";
 import type { WritePreview } from "../runtime.ts";
 import { textsOf, type Wording } from "./approval.ts";
 
-/** What a routine that applies a function's changes does each time, or what one yes makes now. */
+/** What a routine that applies a function's changes does each time, or what a yes in chat allows. */
 function applyWording(input: unknown, shown?: WritePreview): Wording | undefined {
   if (!Value.Check(ApplyInput, input)) {
     return undefined;
@@ -14,19 +25,36 @@ function applyWording(input: unknown, shown?: WritePreview): Wording | undefined
   const given = [input.tables, input.params].flatMap((each) =>
     each === undefined || Object.keys(each).length === 0 ? [] : [JSON.stringify(each)],
   );
-  const limits = `It makes none if it asks for more, or if its data is more than ${String(dataHoursOf(input))} hours old.`;
   const withInput = given.length === 0 ? "" : `Run with ${given.join(" and ")}. `;
+  const most = counted(limitOf(input), "change");
+  const stops = `It stops at ${most}, and the changes it made by then stay.`;
   if (shown?.summary === undefined) {
-    return { question: `${applyWords(input)}?`, effect: `${withInput}${limits}` };
+    const old = `It makes none if its data is more than ${String(dataHoursOf(input))} hours old.`;
+    return { question: `${applyWords(input)}?`, effect: `${withInput}${stops} ${old}` };
   }
+  const { tools = [], waits } = shown.changes ?? {};
   const count = shown.summary.split("\n").length;
-  const changes = counted(count, "change");
+  const changes = count === 1 ? "the change" : `the ${counted(count, "change")}`;
+  const now =
+    waits === true
+      ? `Starts with ${changes} shown. ${LATER_STEPS}`
+      : `Makes ${changes} shown, and they take effect there straight away.`;
   return {
-    question: `Make ${changes} in other tools with ${input.name}?`,
-    effect: `${withInput}Sends ${count === 1 ? "the change" : `the ${changes}`} shown, once. Takes effect there straight away.`,
+    question: `Let ${input.name} make changes in ${tools.length === 0 ? "other tools" : listed(tools)}?`,
+    effect: [
+      `${withInput}${now} ${stops}`,
+      `“${ALLOW_FUNCTION}” also lets it run again as you without asking, in chat or on a schedule, with any inputs and up to ${most} each time. You won’t see those changes before they’re sent.`,
+    ].join("\n\n"),
     sends: shown.summary,
   };
 }
+
+/** What the person can answer about a function that changes other tools now. */
+export const APPLY_CHOICES: Question["options"] = [
+  { label: ALLOW_FUNCTION, description: "Runs it now, and later without asking you." },
+  { label: ALLOW_ONCE, description: "Runs it now, and asks you again next time." },
+  { label: "Don't allow", description: "" },
+];
 
 function shareWording(input: unknown): Wording {
   const fields = fieldsOf(input);

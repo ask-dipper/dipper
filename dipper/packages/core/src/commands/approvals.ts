@@ -5,10 +5,18 @@ import { Value } from "typebox/value";
 import { recordsInDraft } from "../apps/custom/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import type { Commands, Context } from "../command.ts";
-import { APPLY, ApplyInput, nowWords, proposedNow } from "../connections/apply.ts";
+import {
+  APPLY,
+  ApplyInput,
+  limitOf,
+  nowWords,
+  overLimit,
+  proposedNow,
+} from "../connections/apply.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
+import type { Proposed } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
 import { KINDS } from "./draft.ts";
@@ -96,9 +104,28 @@ export async function removeSummary(
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;
 }
 
+interface ChangesShown {
+  readonly summary: string;
+  /** For a function run now, the tools it can change and whether the list stops early. */
+  readonly changes?: Pick<Proposed, "tools" | "waits">;
+}
+
+type Asked = ChangesShown | { readonly refusal: string };
+
+/** The changes a run in chat would make now, or why there is nothing to ask. */
+function toMakeNow(now: Proposed, input: ApplyInput): Asked {
+  if (now.requests.length === 0) {
+    return { refusal: `${input.name} would change nothing now.` };
+  }
+  const over = overLimit(now, limitOf(input));
+  return over === undefined
+    ? { summary: now.requests.join("\n"), changes: now }
+    : { refusal: `${over} Give a higher limit, up to 50, or have it do less.` };
+}
+
 /**
  * What a function would change in other tools if it ran now, for the question about changing them
- * and for the one about a routine that will. Dipper runs it, which only holds its changes, so the
+ * and for the one about a routine that will. Dipper runs it, which sends nothing, so the
  * list is never the AI model's word for it. Undefined for any other call.
  */
 export async function changesShown(
@@ -109,7 +136,7 @@ export async function changesShown(
     input,
     alone,
   }: { readonly name: string; readonly input: unknown; readonly alone: boolean },
-): Promise<{ readonly summary: string } | { readonly refusal: string } | undefined> {
+): Promise<Asked | undefined> {
   const task = name.startsWith("routine.") ? fieldsOf(input).get("task") : undefined;
   const call = Value.Check(TaskCall, task) ? callOf(task) : { command: name, input };
   if (call.command !== APPLY || !Value.Check(ApplyInput, call.input)) {
@@ -120,12 +147,9 @@ export async function changesShown(
   }
   try {
     const now = await proposedNow({ run }, as, call.input);
-    if (name !== APPLY) {
-      return { summary: nowWords(now) };
-    }
-    return now.requests.length === 0
-      ? { refusal: `${call.input.name} would change nothing now.` }
-      : { summary: now.requests.join("\n") };
+    return name === APPLY
+      ? toMakeNow(now, call.input)
+      : { summary: nowWords(now, limitOf(call.input)) };
   } catch (error) {
     if (error instanceof CommandError) {
       return { refusal: error.message };

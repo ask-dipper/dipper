@@ -3,11 +3,13 @@
 import { expect } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import type { Surface } from "../calls/caller.ts";
 import type { Envelope } from "../calls/command.ts";
 import type { Context } from "../command.ts";
 import { openDraftStores } from "../commands/draft.ts";
-import type { ApiRequest } from "../connections/schema.ts";
+import { ApiAnswer, ApiRequest, Held } from "../connections/schema.ts";
 import { connectionsOver, type Connections } from "../connections/service.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import { returnedFixture } from "../functions/fixtures.ts";
@@ -19,6 +21,7 @@ import { runCommand } from "../registry.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import { clientRepo, contextIn } from "./client-repo.ts";
 import { answer } from "./result.ts";
+import { memoryApprovals, type FunctionApprovalStore } from "../connections/approvals.ts";
 import { memoryAudit, type AuditStore } from "../usage/audit.ts";
 
 const WEB: Surface = { name: "web", via: "session" };
@@ -30,13 +33,44 @@ interface World {
   reply: (request: Request) => Response;
   requests: readonly object[];
   told: string;
+  /** Plays the function's own code in place of `requests`. What it throws is the function's error. */
+  play?: ((ask: Ask) => Promise<void>) | undefined;
 }
+
+/** What `dipper.http` gives a function: the answer, or the error it can catch. */
+type Ask = (request: ApiRequest) => Promise<ApiAnswer>;
+
+const Told = Type.Object({
+  envelope: Type.Union([
+    Type.Object({ ok: Type.Literal(true), result: Type.Union([ApiAnswer, Held]) }),
+    Type.Object({ ok: Type.Literal(false), error: Type.Object({ message: Type.String() }) }),
+  ]),
+});
+
+/** Ends a dry run where the function reads a reply that isn't there yet, as outside.py does. */
+class ReplyNeeded extends Error {}
+
+/** An answer to a change, which a dry run doesn't have. Only reading it ends the run. */
+const unanswered = (): ApiAnswer => {
+  const needed = (): never => {
+    throw new ReplyNeeded();
+  };
+  return Object.defineProperties(
+    { status: 0, headers: {}, text: "" },
+    {
+      status: { get: needed },
+      headers: { get: needed },
+      text: { get: needed },
+    },
+  );
+};
 
 interface Apis {
   readonly keychain: ReturnType<typeof memoryKeychain>;
   readonly world: World;
   readonly connections: (secret?: string) => Connections;
   readonly audit: AuditStore;
+  readonly approvals: FunctionApprovalStore;
   readonly as: (person: string, more?: Partial<Context>) => Context;
   readonly run: (
     person: string,
@@ -47,11 +81,48 @@ interface Apis {
   readonly publish: (name: string, source: string) => Promise<void>;
 }
 
+/** A sandbox where each function does what the world says, over the real pipe. */
+const playing = (world: World) =>
+  fakeSandbox(async (side) => {
+    // function.draft only loads the function, and doesn't run it.
+    if (((await side.read()) ?? "").includes('"check":true')) {
+      side.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
+      return;
+    }
+    const ask: Ask = async (request) => {
+      side.write(callLine("connection.request", request));
+      world.told = (await side.read()) ?? "";
+      const { envelope } = Value.Parse(Told, JSON.parse(world.told));
+      if (!envelope.ok) {
+        throw new Error(envelope.error.message);
+      }
+      return "held" in envelope.result ? unanswered() : envelope.result;
+    };
+    const all = async (): Promise<void> => {
+      for (const request of world.requests) {
+        await ask(Value.Parse(ApiRequest, request));
+      }
+    };
+    try {
+      await (world.play ?? all)(ask);
+      side.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
+    } catch (error) {
+      side.write(
+        doneLine(
+          error instanceof ReplyNeeded
+            ? { answer: JSON.stringify({ ...returnedFixture(), summary: null, waits: true }) }
+            : { error: String(error) },
+        ),
+      );
+    }
+  });
+
 export async function outsideApis(): Promise<Apis> {
   const repoDir = await clientRepo(true);
   const keychain = memoryKeychain();
   const draftStores = openDraftStores(memoryDrafts);
   const audit = memoryAudit();
+  const approvals = memoryApprovals();
   /** What the outside API was asked, what it answers, and what the function asks Dipper. */
   const world: World = {
     asked: [],
@@ -66,26 +137,17 @@ export async function outsideApis(): Promise<Apis> {
       world.asked.push(request);
       return Promise.resolve(world.reply(request));
     });
-  const sandbox = fakeSandbox(async (side) => {
-    // function.draft only loads the function, and doesn't run it.
-    if (!((await side.read()) ?? "").includes('"check":true')) {
-      for (const request of world.requests) {
-        side.write(callLine("connection.request", request));
-        world.told = (await side.read()) ?? "";
-      }
-    }
-    side.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
-  });
+  const sandbox = playing(world);
   /** One of the repo's people: ana and li are editors, omar a developer, maya an admin. */
   const as = (person: string, more: Partial<Context> = {}): Context => ({
     ...contextIn(repoDir, `${person}@acme.com`, { apiUrl: "http://localhost:1", secret: "test" }),
     surface: WEB,
     connections: connections(),
-    ...{ draftStores, audit, sandbox },
+    ...{ draftStores, audit, sandbox, functionApprovals: approvals },
     ...more,
   });
   return {
-    ...{ keychain, world, connections, audit, as },
+    ...{ keychain, world, connections, audit, approvals, as },
     run: async (
       person: string,
       name: string,

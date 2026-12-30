@@ -42,8 +42,8 @@ export function changeWords(request: ApiRequest): string {
 export const recorded = (text: string): string =>
   cut(maskContacts(text.slice(0, 4 * LONGEST)).replaceAll(UNSEEN, " "));
 
-/** A refused change as one line, such as `ads PATCH /campaigns/1 (403) Forbidden`. */
-export const refusalLine = ({ request, status, answer }: MadeChange): string =>
+/** A change with its answer as one line, such as `ads PATCH /campaigns/1 (403) Forbidden`. */
+export const answerLine = ({ request, status, answer }: MadeChange): string =>
   [request, status === null ? "" : `(${String(status)})`, answer ?? ""]
     .filter((part) => part !== "")
     .join(" ");

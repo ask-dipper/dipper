@@ -1,12 +1,13 @@
 // Runs a function for function.run and function.apply: which connections it may use, the commands
-// that answer its reads, and the changes it asked other tools for, which wait until it has ended
-// (concept/connections.md#making-changes).
+// that answer its reads, and what becomes of a change it asks another tool for. function.run only
+// lists it, and function.apply makes it (concept/connections.md#making-changes).
 import type { Context } from "../command.ts";
 import { finder } from "../apps/functions.ts";
 import { mayRun, type Envelope } from "../calls/command.ts";
+import { changesNothing } from "../connections/apply.ts";
 import { proposed } from "../connections/propose.ts";
 import { mayUse } from "../connections/rules.ts";
-import type { ApiRequest, Connection } from "../connections/schema.ts";
+import type { ApiAnswer, ApiRequest, Connection, Held } from "../connections/schema.ts";
 import { CODE_PUBLISHERS } from "../drafts/authored.ts";
 import { CommandError } from "../errors.ts";
 import { runFunction } from "../functions/run.ts";
@@ -69,11 +70,13 @@ async function changersOf(context: Context, name: string, bundle: Bundle): Promi
   return found;
 }
 
-/** Runs the reads a function makes, as the person, and keeps the changes it asks for. */
+type Change = (request: ApiRequest) => Promise<ApiAnswer | Held>;
+
+/** Runs the reads a function makes, as the person, and hands on the changes it asks for. */
 function readerFor(
   run: RunCommand,
   context: Context,
-  { name, bundle, hold }: RunOf & { readonly hold: (request: ApiRequest) => void },
+  { name, bundle, change }: RunOf & { readonly change: Change },
 ): Talk["call"] {
   const within = context.surface;
   const { connections, servers } = bundle;
@@ -93,8 +96,14 @@ function readerFor(
     );
   }
   const surface = { name: "sandbox", within, readOnly: true, connections, servers } as const;
-  return async (command, input, { signal }) =>
-    run(command, input, { ...context, surface, signal, holdChange: hold });
+  return async (command, input, { signal }) => {
+    const onChange: Change = async (request) => {
+      // A line the function wrote before the run was stopped can still be read after.
+      signal.throwIfAborted();
+      return change(request);
+    };
+    return run(command, input, { ...context, surface, signal, onChange });
+  };
 }
 
 interface RunOf {
@@ -102,37 +111,68 @@ interface RunOf {
   readonly bundle: Bundle;
 }
 
-interface Holding {
-  readonly result: FunctionResult;
-  readonly asOf: string | null;
-  readonly tablesAsOf: string | null;
-  /** The changes it asked for, in order. None was sent. */
-  readonly held: readonly ApiRequest[];
+interface Live {
+  /** Makes one change and gives the tool's answer. */
+  readonly change: Change;
+  /** Refuses a run that shouldn't change anything, before the function's code starts. */
+  readonly before: (tablesAsOf: string | null) => void;
 }
 
-/** Runs the function and gives its result, with what it would change in other tools. */
-export async function runHolding(
+type Ran = Awaited<ReturnType<typeof runFunction>>;
+
+async function runWith(
   run: RunCommand,
   context: Context,
   input: FunctionRunInput,
-): Promise<Holding> {
-  const held: ApiRequest[] = [];
+  { change, before }: { readonly change: Change } & Partial<Live>,
+): Promise<{ readonly ran: Ran; readonly changing: readonly Connection[] }> {
   let changing: readonly Connection[] = [];
-  const { result, asOf, tablesAsOf, sources } = await runFunction(context, input, {
+  const ran = await runFunction(context, input, {
     find: finder(context, input.draft ?? false),
     readsFor: async (name, bundle) => {
       checkPublished(context, name, bundle);
       changing = await changersOf(context, name, bundle);
-      const hold = (request: ApiRequest) => {
-        held.push(request);
-      };
-      return readerFor(run, context, { name, bundle, hold });
+      return readerFor(run, context, { name, bundle, change });
     },
+    beforeChanges:
+      before === undefined
+        ? undefined
+        : (tablesAsOf) => {
+            if (changing.length === 0) {
+              throw changesNothing(input.name);
+            }
+            before(tablesAsOf);
+          },
   });
+  return { ran, changing };
+}
+
+/** Runs the function and gives its result, with what it would change in other tools. Sends none. */
+export async function runDry(
+  run: RunCommand,
+  context: Context,
+  input: FunctionRunInput,
+): Promise<{ readonly result: FunctionResult; readonly asOf: string | null }> {
+  const held: ApiRequest[] = [];
+  const change: Change = async (request) => {
+    held.push(request);
+    return Promise.resolve({ held: true });
+  };
+  const { ran, changing } = await runWith(run, context, input, { change });
+  const { result, asOf, sources, waits } = ran;
   return {
-    result: changing.length > 0 ? { ...result, changes: proposed(held, sources) } : result,
+    result:
+      changing.length > 0
+        ? { ...result, changes: proposed({ held, changing, sources, waits }) }
+        : result,
     asOf,
-    tablesAsOf,
-    held,
   };
 }
+
+/** Runs the function and makes each change as it asks for it. */
+export const runLive = async (
+  run: RunCommand,
+  context: Context,
+  input: FunctionRunInput,
+  live: Live,
+): Promise<FunctionResult> => (await runWith(run, context, input, live)).ran.result;

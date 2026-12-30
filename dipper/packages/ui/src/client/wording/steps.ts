@@ -33,6 +33,11 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "connection.key.form": ["Showed a key form", "Showing a key form"],
   "connection.request": ["Looked in an outside tool", "Looking in an outside tool"],
   "function.apply": ["Made changes in another tool", "Making changes in another tool"],
+  "function.approval.list": [
+    "Read which functions run without asking",
+    "Reading which functions run without asking",
+  ],
+  "function.approval.revoke": ["Made a function ask you again", "Making a function ask you again"],
   "connection.share": ["Changed who may use an outside API", "Changing who may use an outside API"],
   "connection.changes": ["Read what changed in other tools", "Reading what changed in other tools"],
   "function.get": ["Read a function", "Reading a function"],

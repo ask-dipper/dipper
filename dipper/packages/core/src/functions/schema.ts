@@ -73,20 +73,31 @@ export type FunctionRunInput = Static<typeof FunctionRunInput>;
 /** Beside anything an AI model wrote part of, wherever it is shown. */
 export const AI_NOTE = "AI wrote part of this. Check it before relying on it.";
 
-/** What a function would change in other tools. None of it has happened (concept/connections.md#making-changes). */
-export const Proposed = Type.Object(
-  {
-    requests: Type.Array(Type.String(), {
-      description: "Each change it asked for, in order. None was made.",
+/** What the person is told of a list that stops where the function needs a reply. */
+export const LATER_STEPS =
+  "What it does after that depends on what the tool answers, so it can’t be listed yet.";
+
+/** What a function would change in other tools, from a dry run (concept/connections.md#making-changes). */
+export const Proposed = Type.Object({
+  requests: Type.Array(Type.String(), {
+    description: "Each change it asked for, in order. None was made.",
+  }),
+  code: Type.String({
+    description:
+      "Names the function's code as it ran, for function.apply. It differs once any of it changes.",
+  }),
+  tools: Type.Optional(
+    Type.Array(Type.String(), {
+      description: "The tools it can change. Chats from before this was kept have none.",
     }),
-    code: Type.String({
+  ),
+  waits: Type.Optional(
+    Type.Literal(true, {
       description:
-        "Names the function's code as it ran, for function.apply. It differs once any of it changes.",
+        "The run stopped where the function needs the reply to a change it hasn't made, so later steps aren't listed. That is no error.",
     }),
-    seen: Type.String({ description: "Names exactly this list, for function.apply." }),
-  },
-  strict,
-);
+  ),
+});
 export type Proposed = Static<typeof Proposed>;
 
 /** What function.run and ai.ask return. It is worked out from governed rows, and not governed itself. */

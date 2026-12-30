@@ -20,7 +20,7 @@ import type { AiKeys } from "./ai/keys.ts";
 import type { AiNetwork, SourceSetup } from "./config.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
 import type { HeldAnswers } from "./apps/held-answers.ts";
-import type { ApiRequest } from "./connections/schema.ts";
+import type { ApiAnswer, ApiRequest, Held } from "./connections/schema.ts";
 import type { Connections } from "./connections/service.ts";
 import type { Conversations } from "./chat/conversations.ts";
 import type { FetchedReleases } from "./github/releases.ts";
@@ -210,10 +210,15 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    */
   readonly connections?: Connections | undefined;
   /**
-   * Takes a change a function asked an outside API for, to make once the function has ended. Only a
-   * function's run sets it (connections/propose.ts).
+   * Takes a change a function asked an outside API for: function.apply makes it and gives the
+   * answer, and function.run only keeps it. Only a function's run sets it (connections/make.ts).
    */
-  readonly holdChange?: (request: ApiRequest) => void;
+  readonly onChange?: (request: ApiRequest) => Promise<ApiAnswer | Held>;
+  /**
+   * Set when the person answered the chat's question about a function.apply with a yes that lasts
+   * until the function's code changes. Only the chat sets it, from their answer.
+   */
+  readonly lastingYes?: boolean | undefined;
   /**
    * For an mcp.call the person allowed in the chat, where their question said it goes and as whom
    * (whereOf in mcp/file.ts). Only the chat sets it, from their answer, and mcp.call checks it.

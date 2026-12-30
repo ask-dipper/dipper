@@ -25,6 +25,7 @@ import { dipperNote } from "../content/notes.ts";
 import { allowedAnswer, refusedAnswer, type AskedWrite } from "./write-answer.ts";
 import { grantChosen, permissionAnswer, type PermissionAnswer } from "./permission-choices.ts";
 import {
+  APPLY,
   wordsOf,
   type AllowedWrite,
   type AnswerOutcome,
@@ -391,6 +392,9 @@ export async function writeAnswered(
   return writeOf(open, approver === undefined ? about : { ...about, approver }, checked.answers);
 }
 
+const lastingCall = (call: CommandCall): CommandCall =>
+  call.command === APPLY ? { ...call, lasting: true } : call;
+
 /** The write as the kernel keeps it, with what the person chose. */
 function writeOf(
   open: OpenSet,
@@ -401,6 +405,7 @@ function writeOf(
   const grant = grantChosen(open.routineGrant, permission.alwaysForRoutine);
   const write = {
     ...about,
+    calls: permission.untilCodeChanges ? about.calls.map(lastingCall) : about.calls,
     ...{ questions: open.questions, answers },
     ...(open.testRun === true && permission.wantsTestRun ? { testRun: true } : {}),
     ...(grant === undefined ? {} : { grant }),

@@ -11,6 +11,7 @@ import type {
   ToolHookCall,
 } from "@earendil-works/pi-durable";
 import {
+  APPLY,
   CommandError,
   asksFirst,
   canonical,
@@ -96,13 +97,16 @@ async function triggered({ command, input, as }: Write): Promise<McpCallFirst> {
   return "ask";
 }
 
-/** What happens before the call. A tool of an MCP server may be set to run without asking. */
+/** What happens before the call. A tool or a function may be set to run without asking. */
 async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
   if (as.origin?.fromMessage === true) {
     return triggered({ command, input, as });
   }
   if (!asksFirst(command, input)) {
     return "run";
+  }
+  if (command.name === APPLY) {
+    return (await as.runsAllowed?.(input)) === true ? "run" : "ask";
   }
   return command.name === "mcp.call" ? ((await as.mcpCallFirst?.(input)) ?? "ask") : "ask";
 }
@@ -261,6 +265,10 @@ interface AskingCall {
   readonly callId: string;
 }
 
+/** A note has its own card. A function's yes can last, so Dipper's own words say what it means. */
+const inOwnWords = (call: CommandCall | undefined): boolean =>
+  call?.command === APPLY || noteCard(call?.command) !== undefined;
+
 /**
  * Asks the person, then has a fast AI model sum up a long question for them. The question can be
  * answered the whole time: the summary only joins it when it is ready (concept/commands.md).
@@ -276,8 +284,7 @@ async function openWrite(
   const said = conversation && (await turnEntry(conversation))?.id;
   const { effect = "", details = "", sends = "" } = question;
   const asked = { question: question.question, effect, details: detailsOf(details, sends) };
-  const explain =
-    noteCard(set.call?.command) === undefined && worthExplaining(asked) ? as.explain : undefined;
+  const explain = !inOwnWords(set.call) && worthExplaining(asked) ? as.explain : undefined;
   await runtime.harness().commit(async (tx) => {
     await openQuestions(tx, conversationId, {
       ...set,

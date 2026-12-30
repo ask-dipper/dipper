@@ -5,8 +5,8 @@ import { Value } from "typebox/value";
 import { QueryResult } from "../cube/schema.ts";
 import { AppliedResult } from "../connections/schema.ts";
 import { changeLines } from "../connections/propose.ts";
-import { refusalLine } from "../connections/words.ts";
-import { FunctionResult } from "../functions/schema.ts";
+import { answerLine } from "../connections/words.ts";
+import { FunctionResult, LATER_STEPS } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
 import type { OneCall } from "../tasks/one.ts";
 import { grantTargetOf } from "./grants.ts";
@@ -34,9 +34,9 @@ const valueOf = (value: unknown): string =>
   typeof value === "string" ? value : JSON.stringify(value);
 
 /** What a function changed in other tools, with what each refusal said. */
-function appliedWords({ summary, warnings, changes, unsent }: AppliedResult): string[] {
+function appliedWords({ summary, warnings, changes }: AppliedResult): string[] {
   const made = changes.filter(({ state }) => state === "done").map(({ request }) => request);
-  const refused = changes.filter(({ state }) => state === "failed").map(refusalLine);
+  const refused = changes.filter(({ state }) => state === "failed").map(answerLine);
   return [
     summary ?? "",
     made.length === 0
@@ -45,9 +45,6 @@ function appliedWords({ summary, warnings, changes, unsent }: AppliedResult): st
     refused.length === 0
       ? ""
       : `${counted(refused.length, "change")} refused:\n${changeLines(refused)}`,
-    unsent === 0
-      ? ""
-      : `The tool asked Dipper to slow down, so ${counted(unsent, "change")} weren’t sent.`,
     warnings.join("\n"),
   ];
 }
@@ -64,7 +61,7 @@ function functionWords({ summary, warnings, values, tables, changes }: FunctionR
     ),
     changes === undefined || changes.requests.length === 0
       ? ""
-      : `It would make ${counted(changes.requests.length, "change")}, and made none:\n${changeLines(changes.requests)}`,
+      : `It would make ${counted(changes.requests.length, "change")}, and made none:\n${changeLines(changes.requests)}${changes.waits === true ? `\n${LATER_STEPS}` : ""}`,
     warnings.join("\n"),
   ];
 }
