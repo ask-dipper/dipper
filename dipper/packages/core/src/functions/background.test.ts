@@ -207,23 +207,27 @@ describe("a function run by itself", () => {
     }
   });
 
-  it("has 1,000 calls and 100 MB in chat, as in a routine", async () => {
-    jest.useRealTimers();
-    let calls = 1000;
-    apis.world.play = async (ask) => {
-      for (let i = 0; i < calls; i += 1) {
-        await reading(ask);
+  // Each limit's last run that fits and first that doesn't, one to a test, since they take real time.
+  it.each([
+    { calls: 1000, mb: 0, ends: "It ran." },
+    { calls: 1001, mb: 0, ends: "more than 1000 commands" },
+    { calls: 9, mb: 11, ends: "It ran." },
+    { calls: 10, mb: 11, ends: "more than 100 MB" },
+  ])(
+    "has 1,000 calls and 100 MB in chat, as in a routine: $calls calls of $mb MB",
+    async ({ calls, mb, ends }) => {
+      jest.useRealTimers();
+      if (mb > 0) {
+        apis.world.reply = () => new Response("a".repeat(mb * 1024 ** 2));
       }
-    };
-    expect(said(await run("function.run", { name: NAME }))).toBe("It ran.");
-    calls = 1001;
-    expect(said(await run("function.run", { name: NAME }))).toContain("more than 1000 commands");
-    calls = 9;
-    apis.world.reply = () => new Response("a".repeat(11 * 1024 ** 2));
-    expect(said(await run("function.run", { name: NAME }))).toBe("It ran.");
-    calls = 10;
-    expect(said(await run("function.run", { name: NAME }))).toContain("more than 100 MB");
-  });
+      apis.world.play = async (ask) => {
+        for (let i = 0; i < calls; i += 1) {
+          await reading(ask);
+        }
+      };
+      expect(said(await run("function.run", { name: NAME }))).toContain(ends);
+    },
+  );
 
   it("is recorded once, by its own run", async () => {
     apis.world.play = async (ask) => void (await reading(ask));
