@@ -9,10 +9,11 @@ it("asks once more before it discards the draft", () => {
   const log = (what: string) => () => {
     done.push(what);
   };
-  const draw = (busy: boolean, count: number) => (
+  const draw = (busy: boolean, count: number, records?: string) => (
     <Review
       view={{
         ...view,
+        ...(records === undefined ? {} : { discard: { tables: [], says: records } }),
         changes: Array.from({ length: count }, (_, i) => ({
           id: String(i),
           by: "omar@acme.com",
@@ -45,15 +46,24 @@ it("asks once more before it discards the draft", () => {
   expect(screen.getByText("Drop all 3 changes?")).toBeTruthy();
   fireEvent.click(button("Discard"));
   expect(done).toEqual(["discard"]);
+  const says = "This draft has 2 records in cards. Discarding keeps them for 30 days.";
+  expect(screen.queryByText(says)).toBeNull();
+  rerender(draw(false, 3, says));
+  expect(screen.getByText(says)).toBeTruthy();
   rerender(draw(true, 3));
   expect(button("Discard").disabled && button("Keep").disabled).toBe(true);
 });
 
-it("says when a draft isn't fully checked, and still lets it be published", () => {
+it("says when a draft isn't fully checked, beside what a discard keeps, and lets it publish", () => {
+  const says = "This draft has 2 records in cards. Discarding keeps them for 30 days.";
   const unchecked = "Dipper couldn't finish checking this draft against your data.";
   render(
     <Review
-      view={{ ...draftView({ id: "reach", title: "Reach", layout: [] }), unchecked }}
+      view={{
+        ...draftView({ id: "reach", title: "Reach", layout: [] }),
+        unchecked,
+        discard: { tables: [], says },
+      }}
       title="Reach"
       timezone="America/New_York"
       actions={DRAFT_ACTIONS}
@@ -62,4 +72,7 @@ it("says when a draft isn't fully checked, and still lets it be published", () =
   );
   expect(screen.getByRole("status").textContent).toBe(unchecked);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Publish" }).disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Discard draft…" }));
+  expect(screen.getByText(says)).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe(unchecked);
 });

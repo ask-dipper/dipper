@@ -37,6 +37,17 @@ function namesOf(component: Component, result: DatasetResult | undefined): reado
   return "y" in component ? component.y : [];
 }
 
+/**
+ * What the component measures, the main number first: a KPI's own, and a scatter plot's height
+ * before its x. None for a kind that names none, such as custom code or a table of every column.
+ */
+export function measuresShown(component: Component): readonly string[] {
+  if (component.type === "kpi") {
+    return [component.field];
+  }
+  return component.type === "scatter" ? [component.y, component.x] : namesOf(component, undefined);
+}
+
 /** The fields the component shows, in its order, each with its column in the dataset. */
 export function shownFields(component: Component, result: DatasetResult | undefined): ShownField[] {
   return namesOf(component, result).map((name) => ({

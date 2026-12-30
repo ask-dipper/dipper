@@ -5,7 +5,7 @@ import { AppId } from "@dipper/contracts";
 import { Cell, QueryInput, QueryResult } from "../../cube/schema.ts";
 import { DateRangeValue } from "../../dates/expression.ts";
 import { SAME_AS } from "../../strict.ts";
-import { Preset, TRIGGERED } from "./preset.ts";
+import { Preset } from "./preset.ts";
 
 /**
  * A date filter Dipper works out again at each run, in the client's calendar, so "the last 7
@@ -39,7 +39,15 @@ export const CheckQuery = Type.Object(
 export type CheckQuery = Static<typeof CheckQuery>;
 
 /** A measure a check can watch, with its title for a person. */
-const Checkable = Type.Object({ name: Type.String(), title: Type.String() });
+const Checkable = Type.Object({
+  name: Type.String(),
+  title: Type.String(),
+  format: Type.Optional(
+    Type.String({
+      description: "Such as percent, whose values are fractions: 0.02 is 2%.",
+    }),
+  ),
+});
 
 export const CheckStart = Type.Object({ query: CheckQuery, measures: Type.Array(Checkable) });
 export type CheckStart = Static<typeof CheckStart>;
@@ -125,6 +133,8 @@ export const CheckRun = Type.Object({
   outcome: Type.Enum(["true", "false", "skipped", "failed"]),
   /** The row the check returned, when it returned one. */
   row: Type.Union([Row, Type.Null()]),
+  /** The row's columns, with their formats. Runs kept before Dipper recorded them have none. */
+  columns: Type.Optional(QueryResult.properties.columns),
   /** How far the data was known complete when the check ran. Null when unknown, or it didn't run. */
   asOf: Type.Union([Type.String(), Type.Null()]),
   /** Why a failed run failed, or a skipped run was skipped. */
@@ -134,12 +144,40 @@ export const CheckRun = Type.Object({
 });
 export type CheckRun = Static<typeof CheckRun>;
 
+/**
+ * Where a check stands after its runs so far, which outlives them: they are deleted after 90 days.
+ * It holds nothing the check read.
+ */
+export const CheckStanding = Type.Object({
+  /** What it found the last time it had an answer, or null before that. */
+  answer: Type.Union([Type.Enum(["true", "false"]), Type.Null()]),
+  /** How far the data went then. */
+  asOf: Type.Union([Type.String(), Type.Null()]),
+  /** When its owner was last told of the turn to true it is still in, or null when they weren't. */
+  toldAt: Type.Union([Type.String(), Type.Null()]),
+  /** The failed runs in a row it is in: when the first was, and how many. */
+  failing: Type.Union([Type.Object({ since: Type.String(), count: Type.Integer() }), Type.Null()]),
+});
+export type CheckStanding = Static<typeof CheckStanding>;
+
+/**
+ * Where a check stands, as its routine keeps it. A run that is done again after a failed save goes
+ * by what stood before it, so it finds the same.
+ */
+export const SavedStanding = Type.Object({
+  /** The kernel's ID of the run it was saved by. */
+  run: Type.String(),
+  before: CheckStanding,
+  after: CheckStanding,
+});
+export type SavedStanding = Static<typeof SavedStanding>;
+
 /** What routine.runs says of a run that was a check. */
 export const CheckFound = Type.Object({
   triggered: Type.Union([Type.Boolean(), Type.Null()], {
     description: "Whether the check was true. Null when it had no answer.",
   }),
-  ...Type.Pick(CheckRun, ["row", "asOf", "sent"]).properties,
+  ...Type.Pick(CheckRun, ["row", "columns", "asOf", "sent"]).properties,
 });
 
 /** What a check's run came to: its record, or null when the routine was paused or changed first. */
@@ -151,21 +189,6 @@ export const CheckResult = Type.Object({
   message: Type.Boolean(),
 });
 export type CheckResult = Static<typeof CheckResult>;
-
-/**
- * The check's values as the app writes them, each with its column's name, without the column
- * that says true or false. A missing value is a dash.
- */
-export function checkValues(
-  row: Readonly<Record<string, Static<typeof Cell>>>,
-): [name: string, text: string][] {
-  return Object.entries(row)
-    .filter(([name]) => name !== TRIGGERED)
-    .map(([name, value]) => {
-      const written = typeof value === "number" ? value.toLocaleString("en-US") : String(value);
-      return [name, value === null ? "–" : written];
-    });
-}
 
 /** What a check finds on current data. */
 export const Finding = Type.Object({

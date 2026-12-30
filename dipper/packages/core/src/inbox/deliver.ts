@@ -11,7 +11,12 @@ interface Notice {
   readonly message: InboxMessage;
 }
 
-function noticeThread(notice: Notice, id: string, old: InboxItem | undefined): InboxThread {
+function noticeThread(
+  notice: Notice,
+  id: string,
+  old: InboxItem | undefined,
+  messages: InboxMessage[],
+): InboxThread {
   const { owner, message, source, subject } = notice;
   const conversation = notice.conversation ?? old?.conversation;
   return {
@@ -23,8 +28,22 @@ function noticeThread(notice: Notice, id: string, old: InboxItem | undefined): I
     updatedAt: message.at,
     version: (old?.version ?? 0) + 1,
     ...(conversation !== undefined ? { conversation } : {}),
-    messages: source !== "alert" ? [message] : [...(old?.messages ?? []), message],
+    messages,
   };
+}
+
+/**
+ * An alert's messages with this one. One that is sent again, as its run is done again after a failed
+ * save, takes the place of the first. Undefined when it would change nothing the person sees.
+ */
+function withMessage(old: InboxItem | undefined, message: InboxMessage) {
+  const messages = old?.messages ?? [];
+  const before = messages.find(({ id }) => id === message.id);
+  if (before === undefined) {
+    return [...messages, message];
+  }
+  const nowInChat = before.pendingNotice === true && message.pendingNotice !== true;
+  return nowInChat ? messages.map((each) => (each.id === message.id ? message : each)) : undefined;
 }
 
 /** An alert keeps its notices together. A routine already has its history in chat. */
@@ -37,7 +56,9 @@ export async function deliverNotice(store: InboxStore, notice: Notice): Promise<
     if (notice.source === "routine" && (old?.messages.at(-1)?.at ?? "") > notice.message.at) {
       return;
     }
-    if (await store.save(noticeThread(notice, id, old))) {
+    const messages =
+      notice.source === "alert" ? withMessage(old, notice.message) : [notice.message];
+    if (messages === undefined || (await store.save(noticeThread(notice, id, old, messages)))) {
       return;
     }
   }

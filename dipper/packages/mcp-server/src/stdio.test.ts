@@ -99,14 +99,14 @@ it("refuses every tool and skill prompt once the person is removed", async () =>
   expect(await recap()).not.toContain("<skill ");
 });
 
-it("keeps contacts out of lasting instructions and checks pii on each context.get", async () => {
+it("keeps contacts out of lasting instructions and checks pii on each brand.get", async () => {
   const { started, read, setAccess } = await connect("dev@acme.com");
   const masked = "Contact [email] or [phone]";
   expect(JSON.stringify(started)).toContain(masked);
   expect(JSON.stringify(started)).not.toContain(CONTACT);
-  expect(await read("context.get")).toContain(CONTACT);
+  expect(await read("brand.get")).toContain(CONTACT);
   await setAccess("{ email: dev@acme.com, role: developer }");
-  const after = await read("context.get");
+  const after = await read("brand.get");
   expect(after).toContain(masked);
   expect(after).not.toContain(CONTACT);
 });
@@ -117,18 +117,18 @@ it("won't let an admin with pii publish the masked brief from local instructions
   const publish = async (text: string) =>
     request("tools/call", {
       name: "run_write_command",
-      arguments: { command: "context.publish", input: { text } },
+      arguments: { command: "brand.publish", input: { text } },
     });
   const before = await saved();
   const extra = " We sell tents.";
   const refused = await publish(`Contact [email] or [phone].${extra}`);
   expect(refused).toMatchObject({ result: { isError: true } });
-  expect(JSON.stringify(refused)).toContain("context.get");
+  expect(JSON.stringify(refused)).toContain("brand.get");
   expect(await saved()).toBe(before);
 
   const reply = await request("tools/call", {
     name: "run_read_command",
-    arguments: { command: "context.get" },
+    arguments: { command: "brand.get" },
   });
   const brief = Type.Object({ result: Type.Object({ text: Type.String() }) });
   const read = Type.Object({ result: Type.Object({ structuredContent: brief }) });

@@ -6,6 +6,7 @@ import { pathOf } from "../../web/view.ts";
 import type { AlertMessage } from "./run.ts";
 import { TRIGGERED } from "./preset.ts";
 import type { Finding } from "./schema.ts";
+import { percentFormat } from "./values.ts";
 
 /** A message as a channel sends it. */
 export interface WrittenMessage {
@@ -45,12 +46,13 @@ function valueLines(check: Finding | "withheld"): string[] {
   if (check === "withheld") {
     return ["The check reads personal data, so its values aren't sent. Open Dipper to see them."];
   }
+  const percent = percentFormat(check.row, check.columns);
   return check.columns
     .filter(({ name }) => name !== TRIGGERED)
     .map((column) => {
       const { shortTitle, title, name } = column;
       const label = shortTitle ?? (title === name ? nameInWords(name) : title);
-      return `${label}: ${formatCell(check.row[name], column)}`;
+      return `${label}: ${formatCell(check.row[name], column, column.format === "percent" ? percent : undefined)}`;
     });
 }
 

@@ -11,6 +11,7 @@ import { runId, start } from "../kernel/runs.ts";
 import { isOver, type Run } from "../kernel/schema.ts";
 import { advance } from "../kernel/steps.ts";
 import type { Kernel } from "../kernel/types.ts";
+import { workOf } from "./begin.ts";
 import { routinesOf } from "./lifecycle.ts";
 import { memoOf, originOf } from "./history.ts";
 import { settleEarlier } from "./look-again.ts";
@@ -94,9 +95,8 @@ export async function runRoutineNow(
 /** Starts the run the scheduler would, though nothing is due. */
 async function startManual(kernel: Kernel, context: Context, routine: Routine, named?: string) {
   const { id } = routine;
-  const at = context.now().toISOString();
-  const input: RoutineWork = { routine: id, at, manual: true };
-  const key = named ?? `routine:${id}:manual:${at}`;
+  const input: RoutineWork = { ...workOf(routine, context.now()), manual: true };
+  const key = named ?? `routine:${id}:manual:${input.at}`;
   await linkWork(context, runId(key));
   return refusing(
     start(kernel, callerFor(context, routine), {

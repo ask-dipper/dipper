@@ -40,6 +40,8 @@ import { useClock, type Clock } from "../../data/clock.ts";
 import { OUTCOMES, StateOf } from "../../routines/table.tsx";
 import { When } from "../../components/as-of-time.tsx";
 import { CARD } from "../../components/card-style.ts";
+import { COMPONENTS } from "../../wording/components.ts";
+import { SwitchableWording, TechnicalOnly, useWording } from "../../wording/level.tsx";
 
 type RoutinePageApi = Pick<
   Api,
@@ -235,14 +237,42 @@ function About({
           Open its app
         </Link>
       ) : null}
-      {check ? (
-        <Written title="Check">
-          <code className="font-mono text-caption">{check.sql}</code>
-        </Written>
-      ) : null}
+      {check ? <Check sql={check.sql} words={routine.checkInWords} /> : null}
       <Work routine={routine} before={check ? "When the check turns true" : "Each time"} />
     </section>
   );
+}
+
+/** What its check watches for: in words, with the SQL for whoever reads or asks for it. */
+function Check({
+  sql,
+  words,
+}: {
+  readonly sql: string;
+  readonly words: string | undefined;
+}): ReactNode {
+  return (
+    <SwitchableWording>
+      {(button) => (
+        <div className="flex flex-col items-start gap-1.5">
+          <Fact label="Check">
+            <CheckWords words={words} />
+          </Fact>
+          <TechnicalOnly>
+            <pre className="w-full overflow-x-auto rounded-control bg-sunken px-3 py-2 font-mono text-caption text-foreground">
+              {sql}
+            </pre>
+          </TechnicalOnly>
+          <div className="-ml-3">{button}</div>
+        </div>
+      )}
+    </SwitchableWording>
+  );
+}
+
+function CheckWords({ words }: { readonly words: string | undefined }): ReactNode {
+  const say = useWording(COMPONENTS);
+  return words ?? say("checkInSql");
 }
 
 /** The chat it runs in, for whoever may read that. */
@@ -307,8 +337,8 @@ function Written({ title, children }: { readonly title: string; readonly childre
 }
 
 /** The check's row as "value: 60,112, threshold: 50,000", without the column that says true or false. */
-function valuesOf(row: NonNullable<RoutineRun["check"]>["row"]): string {
-  return checkValues(row ?? {})
+function valuesOf({ row, columns }: NonNullable<RoutineRun["check"]>): string {
+  return checkValues(row ?? {}, columns)
     .map(([name, text]) => `${name}: ${text}`)
     .join(", ");
 }
@@ -322,7 +352,7 @@ function resultOf({ outcome, check }: RoutineRun): string {
 }
 
 const detailOf = ({ error, summary, check }: RoutineRun): string =>
-  error ?? summary ?? (check ? valuesOf(check.row) : "");
+  error ?? summary ?? (check ? valuesOf(check) : "");
 
 function Runs({ runs, clock }: { readonly runs: readonly RoutineRun[]; readonly clock: Clock }) {
   if (runs.length === 0) {

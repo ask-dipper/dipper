@@ -1,4 +1,4 @@
-// context.get, context.history and context.publish: the brand context
+// brand.get, brand.history and brand.publish: the brand context
 // (concept/business-context.md#brand-context). Admins change it by asking the agent, which drafts
 // the text for them to publish. Every version is kept.
 import Type from "typebox";
@@ -17,7 +17,7 @@ const Warnings = Type.Array(Type.String(), {
 });
 
 export const contextGet = defineCommand({
-  name: "context.get",
+  name: "brand.get",
   description:
     "Returns the brand context: who the brand is, what it sells, its seasons and channels, and how its team talks. Null when the brand has none. Queries win when it disagrees with them.",
   input: NOTHING,
@@ -37,8 +37,8 @@ export const contextGet = defineCommand({
 });
 
 export const contextHistory = defineCommand({
-  name: "context.history",
-  description: `Returns the newest ${String(HISTORY_SIZE)} versions of the brand context, the current one first, with who published each and when. To go back to one, publish its text again with context.publish.`,
+  name: "brand.history",
+  description: `Returns the newest ${String(HISTORY_SIZE)} versions of the brand context, the current one first, with who published each and when. To go back to one, publish its text again with brand.publish.`,
   input: NOTHING,
   output: Type.Object({ versions: Type.Array(BrandVersion) }),
   effects: "read",
@@ -53,7 +53,7 @@ export const contextHistory = defineCommand({
 });
 
 export const contextPublish = defineCommand({
-  name: "context.publish",
+  name: "brand.publish",
   description:
     "Replaces the brand context with the text, under the person's name. Earlier versions are kept. Admins only. Show the person the whole text first. It returns warnings for numbers Dipper can calculate and for length, which the person should fix.",
   input: Type.Object(
@@ -77,14 +77,14 @@ export const contextPublish = defineCommand({
     if (risksReplacingContacts(context.surface, before?.text, text)) {
       throw new CommandError(
         "conflict",
-        "Placeholders could replace contact details in the brand context. If you can see those details, read the full text with context.get and edit that copy. Otherwise, edit the full text from the CLI.",
+        "Placeholders could replace contact details in the brand context. If you can see those details, read the full text with brand.get and edit that copy. Otherwise, edit the full text from the CLI.",
       );
     }
     const by = context.person.email;
     if (!(await store.publish({ text, by, replaces: before?.version ?? 0 }))) {
       throw new CommandError(
         "conflict",
-        "Someone else just changed the brand context. Read it again with context.get, then publish your change to that text.",
+        "Someone else just changed the brand context. Read it again with brand.get, then publish your change to that text.",
       );
     }
     return { result: { text, warnings: brandContextWarnings(text) } };

@@ -206,6 +206,10 @@ describe("mayAutoAllow", () => {
 
 describe("changesWhoSees", () => {
   it.each([
+    ["draft.publish", { kind: "metric", name: "orders.aov", version: 1 }],
+    ["draft.publish", { kind: "segment", name: "orders.big", version: 1 }],
+    ["draft.publish", { kind: "dimension", name: "orders.email", version: 1 }],
+    ["draft.publish", { kind: "cube.view", name: "sales", version: 1 }],
     ["draft.publish", { kind: "cube.access", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.edit", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.review", name: "orders", version: 1 }],

@@ -23,47 +23,56 @@ const comparison = {
 };
 const Count = Type.Integer({ minimum: 1, maximum: 1000 });
 
-export const DateRangeValue = Type.Union([
-  Type.Object(
-    {
-      operator: Type.Enum(["in_last", "not_in_last", "in_next"]),
-      count: Count,
-      unit: Unit,
-      completed: Type.Optional(
-        Type.Boolean({ description: "Whole periods only, leaving out the current one." }),
-      ),
-      ...comparison,
-    },
-    strict,
-  ),
-  Type.Object(
-    { operator: Type.Enum(["in_current", "not_in_current"]), unit: Unit, ...comparison },
-    strict,
-  ),
-  Type.Object(
-    {
-      operator: Type.Enum(["is", "is_not"]),
-      unit: Unit,
-      values: Type.Array(Day, {
-        minItems: 1,
-        maxItems: 1000,
-        description: "The first day of each period.",
-      }),
-      ...comparison,
-    },
-    strict,
-  ),
-  Type.Object(
-    {
-      operator: Type.Enum(["on", "before", "on_or_before", "after", "on_or_after"]),
-      date: Day,
-      ...comparison,
-    },
-    strict,
-  ),
-  Type.Object({ operator: Type.Literal("between"), start: Day, end: Day, ...comparison }, strict),
-  Type.Object({ operator: Type.Enum(["is_null", "is_not_null"]), ...comparison }, strict),
-]);
+export const DateRangeValue = Type.Union(
+  [
+    Type.Object(
+      {
+        operator: Type.Enum(["in_last", "not_in_last", "in_next"]),
+        count: Count,
+        unit: Unit,
+        completed: Type.Optional(
+          Type.Boolean({ description: "Whole periods only, leaving out the current one." }),
+        ),
+        ...comparison,
+      },
+      strict,
+    ),
+    Type.Object(
+      { operator: Type.Enum(["in_current", "not_in_current"]), unit: Unit, ...comparison },
+      strict,
+    ),
+    Type.Object(
+      {
+        operator: Type.Enum(["is", "is_not"]),
+        unit: Unit,
+        values: Type.Array(Day, {
+          minItems: 1,
+          maxItems: 1000,
+          description: "The first day of each period.",
+        }),
+        ...comparison,
+      },
+      strict,
+    ),
+    Type.Object(
+      {
+        operator: Type.Enum(["on", "before", "on_or_before", "after", "on_or_after"]),
+        date: Day,
+        ...comparison,
+      },
+      strict,
+    ),
+    Type.Object({ operator: Type.Literal("between"), start: Day, end: Day, ...comparison }, strict),
+    Type.Object({ operator: Type.Enum(["is_null", "is_not_null"]), ...comparison }, strict),
+  ],
+  {
+    // A value of another shape is answered with these (core's schema/union-errors.ts).
+    examples: [
+      { operator: "in_last", count: 30, unit: "day" },
+      { operator: "between", start: "2026-11-01", end: "2026-11-30" },
+    ],
+  },
+);
 export type DateRangeValue = Static<typeof DateRangeValue>;
 
 /** What the schema can't check: period starts follow the client's week start, and order. */

@@ -10,6 +10,7 @@ import {
   contextFor,
   postgresStores,
   readConfig,
+  requireTheirs,
   reviewSince,
   reviewText,
   validateRepo,
@@ -36,6 +37,9 @@ async function showHelp(
       const { config } = await localConfig(io);
       const surface = { name: "cli", via: "process", scope: "write" } as const;
       const context = await contextFor(config, email, surface);
+      if (target !== undefined) {
+        requireTheirs(target, context);
+      }
       scoped = commandsFor(context);
     }
   } catch (error) {

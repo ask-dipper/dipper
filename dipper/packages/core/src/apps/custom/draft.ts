@@ -21,6 +21,7 @@ import { withWriteLock } from "../../repo/lock.ts";
 import { setValues } from "../../repo/yaml-edit.ts";
 import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 import { draftBase, publishConflict, type PublishedApp } from "../drafts/draft.ts";
+import { withCubeProblems } from "../drafts/cube-problems.ts";
 import { appIn, formatted, SETTINGS, withLiveSettings, withSettings } from "../drafts/replay.ts";
 import {
   publishMarker,
@@ -28,7 +29,7 @@ import {
   withDraftRecovery,
   type DraftOpenOptions,
 } from "../drafts/publication.ts";
-import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
+import type { CustomDraft, DiscardedRecords, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, checkedFile, openApp } from "../files.ts";
 import { restoreCommit } from "../subject-history.ts";
 import { firstPublication, linkOpenedApp } from "../subjects.ts";
@@ -45,7 +46,14 @@ import {
 import type { CreateCustomInput, EditCustomInput } from "./input.ts";
 import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
-import { draftRecords, tablesToCopy, withRecords, type RecordsChoice } from "./draft-records.ts";
+import {
+  discardedRecords,
+  draftRecords,
+  recordsToDiscard,
+  tablesToCopy,
+  withRecords,
+  type RecordsChoice,
+} from "./draft-records.ts";
 import { starterPackage } from "./starter.ts";
 
 type StoredDraft = Stored<DraftBody>;
@@ -186,8 +194,37 @@ function publishedFilesHash({ publishedFiles }: OpenedCustom): string | null {
 }
 
 /**
+ * Sets a discarded draft's records aside and clears its preferences. When that fails the draft comes
+ * back, so its records never wait for whoever next uses the ID.
+ */
+async function keepDiscarded(
+  context: Context,
+  { app, publishedText, stored }: OpenedCustom,
+  version: number,
+): Promise<DiscardedRecords | undefined> {
+  if (context.customState === undefined) {
+    return undefined;
+  }
+  const published = publishedText !== undefined;
+  const now = context.now();
+  try {
+    const { kept } = await context.customState.settleDraft({
+      appId: app.id,
+      copy: [],
+      at: now.toISOString(),
+      // No app is left to say who may see them.
+      keptFor: published ? undefined : (app.owner ?? context.person.email),
+    });
+    return discardedRecords(kept, now, published);
+  } catch (error) {
+    await storeOf(context.drafts).update(app.id, version, stored.draft ?? null);
+    throw error;
+  }
+}
+
+/**
  * Replaces a custom app's draft, or discards it when `next` returns null. The version is checked
- * under the repo write lock, before `next` runs.
+ * under the repo write lock, before `next` runs. Returns the records a discard kept.
  */
 async function changeCustomDraft(
   context: Context,
@@ -195,8 +232,8 @@ async function changeCustomDraft(
   expected: number | undefined,
   action: "edit" | "discard",
   next: (opened: OpenedCustom) => DraftBody | null | Promise<DraftBody>,
-): Promise<void> {
-  await withWriteLock(
+): Promise<DiscardedRecords | undefined> {
+  return withWriteLock(
     context.repoDir,
     async (held) => {
       const opened = await openCustom(context, id, { change: true, held });
@@ -206,12 +243,11 @@ async function changeCustomDraft(
       if (opened.publishedText !== undefined || !ownsPrivateDraft(opened.app, context.person)) {
         await context.beforeEffect?.();
       }
-      if ((await storeOf(context.drafts).update(id, stored.version, body)) === undefined) {
+      const version = await storeOf(context.drafts).update(id, stored.version, body);
+      if (version === undefined) {
         throw stale(id);
       }
-      if (body === null) {
-        await context.customState?.clearDraftScope(id);
-      }
+      return body === null ? keepDiscarded(context, opened, version) : undefined;
     },
     { signal: context.signal },
   );
@@ -376,7 +412,8 @@ export async function readCustomDraftView(context: Context, id: string): Promise
   const saved = app === undefined ? undefined : await savedChecks(context, app, custom.files);
   const published = opened.publishedText !== undefined;
   const records = app === undefined ? undefined : await draftRecords(context, app, !published);
-  return {
+  const discard = await recordsToDiscard(context, id, published);
+  return withCubeProblems(context, {
     id: draft.app,
     version: opened.stored.version,
     published,
@@ -392,7 +429,8 @@ export async function readCustomDraftView(context: Context, id: string): Promise
     changed: [],
     drift,
     problems: withSavedProblems(problems, saved),
-  };
+    ...(discard === undefined ? {} : { discard }),
+  });
 }
 
 async function readDraftPackage(
@@ -631,13 +669,16 @@ async function commitCustomPublish(
   );
 }
 
-/** Discards a custom app draft, keeping any published files untouched. */
+/**
+ * Discards a custom app draft, keeping any published files untouched, and its records for a while
+ * so a person can restore them.
+ */
 export async function discardCustomDraft(
   context: Context,
   id: string,
   expected?: number,
-): Promise<void> {
-  await changeCustomDraft(context, id, expected, "discard", (opened) => {
+): Promise<DiscardedRecords | undefined> {
+  return changeCustomDraft(context, id, expected, "discard", (opened) => {
     customDraftIn(opened);
     return null;
   });

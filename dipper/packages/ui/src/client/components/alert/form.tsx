@@ -8,6 +8,7 @@ import {
   type CheckStart,
   type Comparison,
   type Finding,
+  type Preset,
   type RoutineView,
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
@@ -20,6 +21,7 @@ import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
 import { Delivery, delivery, type Channel } from "./delivery.tsx";
 import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
+import { isPercent, readThreshold, type Checkable } from "./threshold.ts";
 import { CustomChat } from "../custom-chat.tsx";
 import { useWording } from "../../wording/level.tsx";
 import { COMPONENTS } from "../../wording/components.ts";
@@ -32,6 +34,8 @@ interface AlertFormProps {
   /** The app the alert comes from, which its page and messages link back to. */
   readonly app: string;
   readonly dataset: string;
+  /** The measures the card shows, in its order. The form starts on the first a check can watch. */
+  readonly shows?: readonly string[] | undefined;
   readonly onClose: () => void;
 }
 
@@ -55,19 +59,28 @@ interface Draft {
   readonly note: string;
 }
 
+const measureIn = ({ measures }: CheckStart, measure: string): Checkable =>
+  measures.find(({ name }) => name === measure) ?? { name: measure, title: measure };
+
+/** What the card shows first, or the dataset's first where the card doesn't say, as custom code. */
+const firstMeasure = ({ measures }: CheckStart, shows: readonly string[]): string =>
+  shows.find((shown) => measures.some(({ name }) => name === shown)) ?? measures[0]?.name ?? "";
+
 /** The preset the person chose, once its threshold is a number, and what it is called until then. */
 function presetOf({ measure, comparison, ...draft }: Draft, start: CheckStart) {
-  const threshold = Number(draft.threshold);
-  const ready = draft.threshold.trim() !== "" && Number.isFinite(threshold);
-  const title = start.measures.find(({ name }) => name === measure)?.title ?? measure;
-  const preset = { measure, comparison, threshold: ready ? threshold : 0 };
-  const name = ready ? presetName(preset, title) : `${title} ${COMPARISONS[comparison].words}`;
-  return { ready, preset, name };
+  const checked = measureIn(start, measure);
+  const { value, problem } = readThreshold(draft.threshold, checked);
+  const { title, format } = checked;
+  if (value === undefined) {
+    return { problem, name: `${title} ${COMPARISONS[comparison].words}` };
+  }
+  const preset = { measure, comparison, threshold: value };
+  return { preset, name: presetName(preset, title, format) };
 }
 
 /** What the check would do now, such as "This would send now: value 60,112, threshold 50,000." */
-function previewWords({ triggered, row }: Finding): string {
-  const values = checkValues(row).map(([name, text]) => `${name} ${text}`);
+function previewWords({ triggered, row, columns }: Finding): string {
+  const values = checkValues(row, columns).map(([name, text]) => `${name} ${text}`);
   const verdict = triggered ? "This would send now" : "This would not send now";
   return values.length === 0 ? `${verdict}.` : `${verdict}: ${values.join(", ")}.`;
 }
@@ -105,32 +118,65 @@ function WhenAndWhere({ draft, change }: PartProps) {
   );
 }
 
-export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps): ReactNode {
-  const say = useWording(COMPONENTS);
-  const [draft, setDraft] = useState<Draft>({ ...FIRST, measure: start.measures[0]?.name ?? "" });
+/** The form's draft, and what its buttons do with it. */
+function useAlertDraft({ api, start, app, shows = [] }: AlertFormProps) {
+  const [draft, setDraft] = useState<Draft>(() => ({
+    ...FIRST,
+    measure: firstMeasure(start, shows),
+  }));
+  // A half-typed number isn't wrong yet, so its problem waits until the person moves on.
+  const [checked, setChecked] = useState(false);
   const [preview, setPreview] = useState<string>();
   const [made, setMade] = useState<RoutineView>();
   const { problem, busy, run } = useAction({ again: true });
-  const change = (changes: Partial<Draft>) => {
-    setDraft({ ...draft, ...changes });
-    setPreview(undefined);
+  const { preset, name, problem: unread } = presetOf(draft, start);
+  /** Does it with the preset, or shows why there is none yet. */
+  const withPreset = (act: (chosen: Preset) => Promise<void>) => {
+    setChecked(true);
+    if (preset !== undefined && !busy) {
+      run(async () => act(preset));
+    }
   };
-  const { ready, preset, name } = presetOf(draft, start);
-  const make = async () => {
-    const note = draft.note.trim();
-    const { channel } = draft;
-    const check = { query: start.query, preset, channel, app };
-    setMade(
-      await api.createAlert({
-        name: draft.name ?? name,
-        schedule: plainOf(draft.timing),
-        check: note === "" ? check : { ...check, note },
-      }),
-    );
+  return {
+    ...{ draft, preview, made, problem, busy },
+    name: draft.name ?? name,
+    unread: checked ? unread : undefined,
+    onLeave: () => {
+      setChecked(true);
+    },
+    change: (changes: Partial<Draft>) => {
+      setDraft({ ...draft, ...changes });
+      setPreview(undefined);
+      if (changes.threshold !== undefined) {
+        setChecked(false);
+      }
+    },
+    make: () => {
+      withPreset(async (chosen) => {
+        const note = draft.note.trim();
+        const check = { query: start.query, preset: chosen, channel: draft.channel, app };
+        setMade(
+          await api.createAlert({
+            name: draft.name ?? name,
+            schedule: plainOf(draft.timing),
+            check: note === "" ? check : { ...check, note },
+          }),
+        );
+      });
+    },
+    check: () => {
+      withPreset(async (chosen) => {
+        setPreview(previewWords(await api.previewCheck(start.query, chosen)));
+      });
+    },
   };
-  const check = async () => {
-    setPreview(previewWords(await api.previewCheck(start.query, preset)));
-  };
+}
+
+export function AlertForm(props: AlertFormProps): ReactNode {
+  const { start, app, dataset, onClose } = props;
+  const say = useWording(COMPONENTS);
+  const { draft, name, made, busy, change, unread, onLeave, make, check, preview, problem } =
+    useAlertDraft(props);
   if (made !== undefined) {
     return <Made alert={made} channel={draft.channel} />;
   }
@@ -139,12 +185,10 @@ export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps)
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready && !busy) {
-          run(make);
-        }
+        make();
       }}
     >
-      <Condition draft={draft} start={start} change={change} />
+      <Condition {...{ draft, start, change, onLeave }} problem={unread} />
       <CustomChat
         variant="outline"
         draft={say("customAlert", { measure: draft.measure, dataset, app })}
@@ -152,14 +196,12 @@ export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps)
         disabled={busy}
       />
       <WhenAndWhere {...{ draft, change }} />
-      <Words draft={draft} name={draft.name ?? name} change={change} />
+      <Words draft={draft} name={name} change={change} />
       <Footer
         preview={preview}
         problem={problem}
-        disabled={busy || !ready}
-        onPreview={() => {
-          run(check);
-        }}
+        disabled={busy || draft.threshold.trim() === ""}
+        onPreview={check}
       />
     </form>
   );
@@ -199,8 +241,20 @@ interface PartProps {
 }
 
 /** The measure, how it is compared, and the threshold. */
-function Condition({ draft, start, change }: PartProps & { readonly start: CheckStart }) {
+function Condition({
+  draft,
+  start,
+  change,
+  problem,
+  onLeave,
+}: PartProps & {
+  readonly start: CheckStart;
+  /** Why the threshold can't be read. */
+  readonly problem: string | undefined;
+  readonly onLeave: () => void;
+}) {
   const say = useWording(COMPONENTS);
+  const percent = isPercent(measureIn(start, draft.measure).format);
   return (
     <div className={LABEL}>
       Tell me when
@@ -227,15 +281,23 @@ function Condition({ draft, start, change }: PartProps & { readonly start: Check
         />
         <Input
           className="h-8 w-32"
-          aria-label="Threshold"
+          aria-label={percent ? "Threshold, in percent" : "Threshold"}
+          aria-invalid={problem !== undefined}
           inputMode="decimal"
-          placeholder="50000"
+          placeholder={percent ? "2" : "50,000"}
           value={draft.threshold}
           onChange={(event) => {
             change({ threshold: event.target.value });
           }}
+          onBlur={onLeave}
         />
+        {percent ? (
+          <span aria-hidden="true" className="font-normal text-fg-2">
+            %
+          </span>
+        ) : null}
       </div>
+      <Problem text={problem} className="font-normal" />
     </div>
   );
 }

@@ -71,6 +71,9 @@ export function SignInWays({ api, methods, error }: SignInProps): ReactNode {
 }
 
 function reason(error: string): string {
+  if (error === "address_changed") {
+    return "Your Google address has changed. Choose Continue with Google again to sign in with the new one.";
+  }
   return error === "not_listed"
     ? "That email can't sign in to this Dipper. Ask an admin to add you."
     : "That sign-in didn't work. Links work once, for 5 minutes. Try again.";

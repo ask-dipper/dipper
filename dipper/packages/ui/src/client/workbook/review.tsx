@@ -14,7 +14,6 @@ import type { Api } from "../api.ts";
 import { formatAsOf } from "../data/as-of.ts";
 import { useLoad } from "../data/load.ts";
 import { useAction } from "../data/action.ts";
-import { Unchecked } from "../drafts/unchecked.tsx";
 import { Problem } from "../states/problem.tsx";
 
 interface ReviewProps {
@@ -124,7 +123,6 @@ function Changes({ view, timezone }: { readonly view: DraftView; readonly timezo
       {view.problems.length > 0 ? (
         <Problem text={`Fix these issues before publishing. ${view.problems.join(", ")}`} />
       ) : null}
-      <Unchecked text={view.unchecked} />
     </>
   );
 }

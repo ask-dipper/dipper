@@ -6,10 +6,18 @@ import { Value } from "typebox/value";
 import { hasRole, type Person } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { Day } from "../../dates/calendar.ts";
-import { CommandError, required } from "../../errors.ts";
+import { CommandError, ifRefused, required } from "../../errors.ts";
+import { listed } from "../../listed.ts";
+import { openApp } from "../files.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomPackageView } from "./schema.ts";
-import type { CustomAppStateStore, CustomRecord, CustomStateScope } from "./state-store.ts";
+import type {
+  CustomAppStateStore,
+  CustomRecord,
+  CustomStateScope,
+  KeptAccess,
+  UpdateRecordResult,
+} from "./state-store.ts";
 
 const MAX_PREF_BYTES = 32_000;
 const MAX_RECORD_BYTES = 64_000;
@@ -242,11 +250,17 @@ interface TableInput {
   readonly draft?: boolean | undefined;
 }
 
-/** Kept records came from a draft, so only the people who could read the draft read them. */
-function assertKeptAccess(person: Person): void {
+/**
+ * The kept records the person may use. They came from a draft, so it takes an editor: one who can
+ * open the published app, or whoever owned an app that was never published.
+ */
+async function keptAccessOf(context: Context, id: string): Promise<KeptAccess> {
+  const { person } = context;
   if (!hasRole(person, "editor")) {
     throw new CommandError("forbidden", "Only editors can use the records kept from a draft.");
   }
+  const app = await openApp(context, id).catch(ifRefused(undefined, "not_found"));
+  return { person: person.email, admin: person.admin, published: app !== undefined };
 }
 
 /** Opens a table the app declares. To write, the person must also pass the table's write policy. */
@@ -265,29 +279,53 @@ function recordNotFound(id: string, table: string): CommandError {
   return new CommandError("not_found", `Record ${id} wasn't found in ${table}.`);
 }
 
-/** Queries records from a declared custom app operational table with the viewer's app access. */
-export async function findCustomRecords(
-  context: Context,
-  input: TableInput & {
-    readonly filter?: Readonly<Record<string, unknown>> | undefined;
-    readonly limit?: number | undefined;
-    readonly kept?: boolean | undefined;
-  },
-): Promise<{
+interface FindInput extends TableInput {
+  readonly filter?: Readonly<Record<string, unknown>> | undefined;
+  readonly limit?: number | undefined;
+  readonly kept?: boolean | undefined;
+}
+
+interface FoundRecords {
   readonly app: string;
   readonly table: string;
   readonly scope: CustomStateScope;
   readonly records: CustomRecord[];
-}> {
+}
+
+/** Reads kept records, whose app or table may be gone with the draft that held them. */
+async function findKept(
+  context: Context,
+  { app, table, draft, filter }: FindInput,
+  limit: number,
+): Promise<FoundRecords> {
+  if (draft === true) {
+    throw new CommandError("invalid_input", "Pass draft or kept, not both.");
+  }
+  const store = requireStore(context);
+  const access = await keptAccessOf(context, app);
+  const where = { appId: app, scope: "kept", table } as const;
+  const records = await store.findRecords({ ...where, filter, limit, access });
+  if (records.length === 0) {
+    const kept = (await store.countKept(app, access)).map((each) => each.table);
+    if (!kept.includes(table)) {
+      if (!access.published && kept.length > 0) {
+        const held = `The kept records of ${app} are in ${listed(kept)}, not ${table}.`;
+        throw new CommandError("not_found", held);
+      }
+      // Says when the app or the table was never there.
+      await openTable(context, { app, table }, "read");
+    }
+  }
+  return { app, table, scope: "kept", records };
+}
+
+/** Queries records from a declared custom app operational table with the viewer's app access. */
+export async function findCustomRecords(context: Context, input: FindInput): Promise<FoundRecords> {
   const { filter, limit = 100, kept = false } = input;
   if (kept) {
-    if (input.draft === true) {
-      throw new CommandError("invalid_input", "Pass draft or kept, not both.");
-    }
-    assertKeptAccess(context.person);
+    return findKept(context, input, limit);
   }
-  const { store, schema, where: opened } = await openTable(context, input, "read");
-  const where = kept ? { ...opened, scope: "kept" as const } : opened;
+  const { store, schema, where } = await openTable(context, input, "read");
   if (filter !== undefined) {
     assertKnownColumns(columnMap(schema), filter, schema.name);
   }
@@ -334,55 +372,111 @@ export async function insertCustomRecords(
   return store.insertRecords(rows);
 }
 
-/** Moves the records a publish left out of a table into the live app. */
-export async function restoreKeptRecords(
-  context: Context,
-  input: Pick<TableInput, "app" | "table">,
-): Promise<number> {
-  assertKeptAccess(context.person);
+/** More kept records than any one table holds, to check them all. */
+const EVERY_RECORD = 1_000_000;
+
+/** Throws when a kept record doesn't fit the table it would go to, which may have changed since. */
+function mustFit(schema: CustomTableSchema, records: readonly CustomRecord[]): void {
+  for (const { id, data } of records) {
+    try {
+      normalizeInsert(schema, data);
+    } catch (error) {
+      if (error instanceof CommandError) {
+        throw new CommandError(
+          error.code,
+          `Nothing was restored, since record ${id} doesn't fit ${schema.name} as it is now: ${error.message}`,
+        );
+      }
+      throw error;
+    }
+  }
+}
+
+/** Moves a table's kept records into the live app, or into its draft. */
+export async function restoreKeptRecords(context: Context, input: TableInput): Promise<number> {
+  const access = await keptAccessOf(context, input.app);
+  if (input.draft !== true && !access.published) {
+    const kept = await requireStore(context).countKept(input.app, access);
+    if (kept.length > 0) {
+      throw new CommandError(
+        "not_found",
+        `${input.app} isn't published, so its kept records can only go to its draft. Run app.table.restore with draft: true. If it has no draft, first create the app again with app.custom.create, the same ID and the same tables.`,
+      );
+    }
+  }
   const { store, schema, where } = await openTable(context, input, "write");
-  const restored = await store.restoreKept(where.appId, where.table);
+  const { appId, table } = where;
+  const kept = { appId, scope: "kept", table, access } as const;
+  mustFit(schema, await store.findRecords({ ...kept, limit: EVERY_RECORD }));
+  const to = input.draft === true ? "draft" : "live";
+  const restored = await store.restoreKept({ appId, table, to, access });
   if (restored === 0) {
     throw new CommandError("not_found", `No draft records are kept for ${schema.name}.`);
   }
   return restored;
 }
 
-/** Updates one schema-checked record, honoring optional optimistic concurrency version. */
-export async function updateCustomRecord(
+interface RecordUpdate extends TableInput {
+  readonly id: string;
+  readonly patch: Readonly<Record<string, unknown>>;
+  readonly version?: number | undefined;
+}
+
+/**
+ * How many times an update that names no version is tried. Each conflict means someone else's change
+ * was saved, so only a record many people change at once comes near it.
+ */
+const MOST_UPDATE_TRIES = 20;
+
+/** Merges the patch into the record as it is now, and saves it if nobody saved it meanwhile. */
+async function mergeOnce(
   context: Context,
-  input: TableInput & {
-    readonly id: string;
-    readonly patch: Readonly<Record<string, unknown>>;
-    readonly version?: number | undefined;
-  },
-): Promise<CustomRecord> {
-  const { store, schema, where } = await openTable(context, input, "write");
-  const { id, version } = input;
+  { store, schema, where }: Awaited<ReturnType<typeof openTable>>,
+  { id, patch, version }: RecordUpdate,
+): Promise<UpdateRecordResult> {
   const existing = await store.getRecord({ ...where, id });
   if (existing === undefined) {
-    throw recordNotFound(id, schema.name);
+    return { status: "not_found" };
   }
-  const data = normalizePatch(schema, existing.data, input.patch);
-  const updated = await store.updateRecord({
+  const data = normalizePatch(schema, existing.data, patch);
+  return store.updateRecord({
     ...where,
     id,
     entityKey: entityKeyOf(schema, data),
     data,
     person: context.person.email,
     at: context.now().toISOString(),
-    expectedVersion: version,
+    expectedVersion: version ?? existing.version,
   });
-  if (updated.status === "conflict") {
-    throw new CommandError(
-      "conflict",
-      `Record ${id} in ${schema.name} changed since version ${String(version)}. Reload and try again.`,
-    );
+}
+
+/**
+ * Updates one schema-checked record. With a version, a record that changed since is a conflict.
+ * Without one, the patch is merged again into what someone else just saved, so neither change is
+ * lost.
+ */
+export async function updateCustomRecord(
+  context: Context,
+  input: RecordUpdate,
+): Promise<CustomRecord> {
+  const opened = await openTable(context, input, "write");
+  const { id, version } = input;
+  const table = opened.schema.name;
+  for (let left = version === undefined ? MOST_UPDATE_TRIES : 1; left > 0; left -= 1) {
+    const updated = await mergeOnce(context, opened, input);
+    if (updated.status === "ok") {
+      return updated.record;
+    }
+    if (updated.status === "not_found") {
+      throw recordNotFound(id, table);
+    }
   }
-  if (updated.status === "not_found") {
-    throw recordNotFound(id, schema.name);
-  }
-  return updated.record;
+  throw new CommandError(
+    "conflict",
+    version === undefined
+      ? `Other people kept changing record ${id} in ${table}, so this change wasn't saved. Try again.`
+      : `Record ${id} in ${table} changed since version ${String(version)}. Reload and try again.`,
+  );
 }
 
 /** Deletes one record from a declared custom app operational table. */

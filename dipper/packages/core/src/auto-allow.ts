@@ -145,7 +145,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "term.remove": JUDGE,
   "event.publish": JUDGE,
   "event.remove": JUDGE,
-  "context.publish": JUDGE,
+  "brand.publish": JUDGE,
   // Skills. A personal one keeps no earlier text, so skill.edit and skill.delete ask.
   "skill.publish": JUDGE,
   "skill.remove": JUDGE,
@@ -163,6 +163,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.workbook.edit": (fields) => !opsOf(fields.get("ops")).includes("addWarehouse"),
   // `confirm` accepts what a refresh would change elsewhere, which only the person can.
   "app.workbook.refresh": (fields) => !fields.has("confirm"),
+  // Records entered in a custom app's draft stay for 30 days, so they can be restored.
   "app.discard": JUDGE,
   // Only the person accepts checks that failed.
   "app.publish": (fields) => !fields.has("acknowledge"),
@@ -227,19 +228,31 @@ const WHO_SEES = new Set([
 /** The app.set fields that change who sees or owns an app, or lock it. */
 const APP_ACCESS_FIELDS = ["visibility", "groups", "owner", "locked"];
 
-/** The kinds of draft whose publish can change who sees something. */
-const SEEN_KINDS = ["cube.access", "cube.edit", "cube.review", "cube.view.edit"];
+/**
+ * The kinds of draft whose publish can change who sees something: each names groups, or can take a
+ * column's personal-data flag off.
+ */
+const SEEN_KINDS = new Set([
+  "metric",
+  "segment",
+  "dimension",
+  "cube.view",
+  "cube.view.edit",
+  "cube.access",
+  "cube.edit",
+  "cube.review",
+]);
 
 /**
- * Whether the call can change who sees something: a command that carries it, a draft of who sees a
- * cube, of what is known of its columns, or of a cube's or a view's file, or an app setting that
- * changes who sees or owns the app, or locks it. A routine is never granted such a call
+ * Whether the call can change who sees something: a command that carries it, a draft of a metric, a
+ * segment, a dimension or a view, of who sees a cube, of what is known of its columns, or of a
+ * cube's file, or an app setting that changes who sees or owns the app, or locks it. A routine is never granted such a call
  * (routines/grants.ts), and a run_command batch never lists one. It says nothing of Auto.
  */
 export function changesWhoSees(name: string, input: unknown): boolean {
   const fields = fieldsOf(input);
   if (name === "draft.publish") {
-    return SEEN_KINDS.includes(String(fields.get("kind")));
+    return SEEN_KINDS.has(String(fields.get("kind")));
   }
   return (
     WHO_SEES.has(name) || (name === "app.set" && APP_ACCESS_FIELDS.some((key) => fields.has(key)))

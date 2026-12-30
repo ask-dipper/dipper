@@ -6,19 +6,11 @@ import { runId, start } from "../kernel/runs.ts";
 import { isOver } from "../kernel/schema.ts";
 import type { Kernel } from "../kernel/types.ts";
 import { startEach } from "../tasks/due.ts";
-import { canStart } from "./begin.ts";
+import { canStart, workOf } from "./begin.ts";
 import { memoOf, originOf, turnedTrue } from "./history.ts";
 import { routineNotice } from "./notice.ts";
 import { settleEarlier } from "./look-again.ts";
-import {
-  CHECK_TASK,
-  doesWork,
-  PLAIN_TASK,
-  ROUTINE_TASK,
-  usesAi,
-  type Routine,
-  type RoutineWork,
-} from "./schema.ts";
+import { CHECK_TASK, doesWork, PLAIN_TASK, ROUTINE_TASK, usesAi, type Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 export interface DueParts {
@@ -66,14 +58,18 @@ export const workKey = (routine: string, checkRun: string): string =>
   `routine:${routine}:${checkRun}`;
 
 /** A check that turned true more than once meanwhile starts it once, for the newest time. */
-async function planOnCheck({ kernel }: DueParts, { id, updatedAt }: Routine): Promise<Plan> {
-  const run = await turnedTrue(kernel.store, id, new Date(updatedAt));
+async function planOnCheck(
+  { kernel }: DueParts,
+  { id, updatedAt }: Routine,
+  now: Date,
+): Promise<Plan> {
+  const run = await turnedTrue(kernel.store, id, { since: new Date(updatedAt), now });
   return run && { key: workKey(id, run.id) };
 }
 
 async function planFor(parts: DueParts, routine: Routine, at: Date): Promise<Plan> {
   if (routine.check) {
-    return planOnCheck(parts, routine);
+    return planOnCheck(parts, routine, at);
   }
   const { timezone } = parts;
   return routine.kind === "one_off"
@@ -137,13 +133,10 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
     return undefined;
   }
   await settleEarlier(kernel, parts.store, routine);
-  const input: RoutineWork = {
-    ...{ routine: id, at: at.toISOString() },
-  };
   const by = { person: owner, via: "clock" } as const;
   return start(kernel, by, {
     task: usesAi(routine) ? ROUTINE_TASK : PLAIN_TASK,
-    input,
+    input: workOf(routine, at),
     key,
     origin: originOf(id),
   });

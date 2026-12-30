@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startFakeCube, type FakeCube, type FakeCubeOptions } from "../cube/fake.ts";
-import { draftsRepo, type DraftsRepo } from "../test/drafts-repo.ts";
+import { draftsRepo, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
 import { matching } from "../test/matching.ts";
 
 const APP = `id: sales
@@ -98,6 +98,39 @@ describe("a draft whose app is shared with a group that can't see what it adds",
     const edited = await repo.run("li@acme.com", "app.edit", { app: "sales", ops: ADD_MARGIN });
     expect(edited).toMatchObject({ ok: true, result: { problems: [] } });
     expect(edited).not.toHaveProperty("result.unchecked");
+  });
+});
+
+describe("a custom app shared with a group that can't see what it reads", () => {
+  const LAB = { app: "margin-lab", title: "Margin lab" };
+  const datasets = { gm: { measures: ["margins.gross_margin"] } };
+  const capabilities = { datasets: ["gm"], queries: [], tables: [], actions: [] };
+  const reads = { app: LAB.app, datasets, capabilities };
+
+  it("says so after an edit and in Review, as the publish does", async () => {
+    const repo = await shared();
+    await shareCustomApp(repo, LAB);
+    const says = {
+      ok: true,
+      result: { problems: [matching(/^Everyone .* can't see margins\.gross_margin/)] },
+    };
+    const edited = await repo.run("omar@acme.com", "app.custom.edit", reads);
+    expect(edited).toMatchObject(says);
+    expect(await repo.run("omar@acme.com", "app.draft.get", { app: LAB.app })).toMatchObject(says);
+    expect(await repo.run("omar@acme.com", "app.publish", { app: LAB.app })).toMatchObject({
+      ok: false,
+      error: { message: matching(/can't see margins\.gross_margin/) },
+    });
+  });
+
+  it("saves the edit when Cube is down, and says the draft isn't checked", async () => {
+    const repo = await shared();
+    await shareCustomApp(repo, LAB);
+    repo.fake.close();
+    expect(await repo.run("omar@acme.com", "app.custom.edit", reads)).toMatchObject({
+      ok: true,
+      result: { problems: [], unchecked: UNCHECKED },
+    });
   });
 });
 

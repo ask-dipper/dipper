@@ -302,26 +302,23 @@ export const inkOf = (look: Look): string =>
 interface TileProps {
   readonly look?: Look | undefined;
   readonly hub?: boolean | undefined;
-  /** A small tile sits in a heading, beside 14px text. */
-  readonly small?: boolean | undefined;
   readonly className?: string | undefined;
 }
 
 /** The square icon before each name: an app's, or a hub's. */
-export function Tile({ look = {}, hub = false, small = false, className }: TileProps): ReactNode {
+export function Tile({ look = {}, hub = false, className }: TileProps): ReactNode {
   const Shown = look.icon === undefined ? PLAIN[hub ? "hub" : "app"] : ICON[look.icon];
   return (
     <span
       aria-hidden="true"
       data-color={look.color}
       className={cn(
-        "flex shrink-0 items-center justify-center",
-        small ? "size-7 rounded-control" : "size-9 rounded-control",
+        "flex size-9 shrink-0 items-center justify-center rounded-control",
         look.color === undefined ? "bg-sunken text-fg-2" : TINT[look.color],
         className,
       )}
     >
-      <Shown className={small ? "size-4" : "size-[18px]"} />
+      <Shown className="size-[18px]" />
     </span>
   );
 }

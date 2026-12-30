@@ -263,7 +263,8 @@ export {
   type HomeStep,
   type HomeStepButton,
 } from "./home/steps.ts";
-export { CheckQuery, checkValues, CheckStart, Finding } from "./routines/checks/schema.ts";
+export { CheckQuery, CheckStart, Finding } from "./routines/checks/schema.ts";
+export { checkValues } from "./routines/checks/values.ts";
 export {
   callOf,
   hasRunOnce,
@@ -356,6 +357,7 @@ export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
 export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./ai/thinking.ts";
 export { BarSelection } from "./chat/bar-selection.ts";
+export { CustomAppError, MOST_ERROR_CHARACTERS } from "./chat/app-error.ts";
 export { DriverNodeSelection } from "./chat/node-selection.ts";
 export { PlanStatus, statusFrom, type RunStatus } from "./chat/plan-status.ts";
 export {

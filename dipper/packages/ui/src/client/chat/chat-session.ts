@@ -56,7 +56,7 @@ const refused = (error: unknown): boolean => hasCode(error, "conflict");
 const isAgain = (
   before: Unsent,
   conversation: string | undefined,
-  { text, images, files, bar, node }: Message,
+  { text, images, files, bar, node, appError }: Message,
 ): before is NonNullable<Unsent> =>
   before !== undefined &&
   before.conversation === conversation &&
@@ -64,7 +64,8 @@ const isAgain = (
   before.message.images === images &&
   before.message.files === files &&
   before.message.bar === bar &&
-  before.message.node === node;
+  before.message.node === node &&
+  before.message.appError === appError;
 
 async function whenOpen(opened: Promise<undefined>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -101,6 +102,7 @@ function historyPersonMessage(
     text: last.text,
     ...(last.bar === undefined ? {} : { bar: last.bar }),
     ...(last.node === undefined ? {} : { node: last.node }),
+    ...(last.appError === undefined ? {} : { appError: last.appError }),
   };
 }
 

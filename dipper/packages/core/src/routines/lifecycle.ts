@@ -21,6 +21,7 @@ import {
   type RoutineUpdateInput,
   type StoredRoutine,
 } from "./schema.ts";
+import { checkReads } from "./reads.ts";
 import { nextRoutineRevision, type RoutineSettings, type RoutineStore } from "./store.ts";
 import {
   asksInChat,
@@ -250,7 +251,12 @@ async function updatedContent(
     skillInputs: updatedInputs(existing, changes),
   };
   if (task !== null) {
-    return validateTask(context, commands, { ...asked, task }, existing.skill);
+    const content = await validateTask(context, commands, { ...asked, task }, existing.skill);
+    // One left as it was keeps its other settings open to change, whatever became of its data.
+    if (changes.task) {
+      await checkReads(context, changes.task);
+    }
+    return content;
   }
   return existing.check && !asksInChat(asked)
     ? NO_WORK
@@ -297,8 +303,10 @@ async function newContent(
   commands: Commands,
   input: RoutineCreateInput,
 ): Promise<ValidatedContent> {
-  if (input.task !== undefined) {
-    return validateTask(context, commands, input);
+  if (input.task) {
+    const content = await validateTask(context, commands, input);
+    await checkReads(context, input.task);
+    return content;
   }
   return input.check !== undefined && !asksInChat(input)
     ? NO_WORK
