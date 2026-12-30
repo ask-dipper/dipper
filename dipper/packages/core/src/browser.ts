@@ -145,7 +145,7 @@ export {
   waterfallSteps,
   type WaterfallStep,
 } from "./apps/kinds/driver-tree-waterfall.ts";
-export { csvGrid, csvHeader, csvRows } from "./apps/csv.ts";
+export { csvField, csvHeader, csvRows } from "./apps/csv.ts";
 export { answerCsv, answerFileName } from "./apps/answer-file.ts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";

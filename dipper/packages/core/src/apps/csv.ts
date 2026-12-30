@@ -41,7 +41,7 @@ function distinctHeaders(columns: readonly Column[], taken: readonly string[]): 
  */
 export function csvHeader(columns: readonly Column[], compared: boolean): string {
   const first = compared ? [PERIOD] : [];
-  return line([...first, ...distinctHeaders(columns, first).map(field)]);
+  return line([...first, ...distinctHeaders(columns, first).map((header) => csvField(header))]);
 }
 
 /** Write about 64K characters at a time, always ending on a whole row. */
@@ -60,7 +60,7 @@ export function* csvChunks(
   for (const row of rows) {
     let i = first;
     for (const name of names) {
-      fields[i] = field(row[name] ?? null);
+      fields[i] = csvField(row[name] ?? null);
       i += 1;
     }
     const text = line(fields);
@@ -83,13 +83,6 @@ export function csvRows(columns: readonly Column[], rows: readonly Row[], period
   return [...csvChunks(columns, rows, period)].join("");
 }
 
-/** Rows laid out by whoever made them, headings included, as text another tool can read. */
-export function csvGrid(rows: readonly (readonly Cell[])[], separator: string): string {
-  return rows
-    .map((row) => `${row.map((cell) => field(cell, separator)).join(separator)}\r\n`)
-    .join("");
-}
-
 function line(fields: readonly string[]): string {
   return `${fields.join(",")}\r\n`;
 }
@@ -98,7 +91,7 @@ function line(fields: readonly string[]): string {
  * Quotes a field that holds the separator, a quote, or line break, doubling its quotes. Text that starts
  * like a formula gets a leading apostrophe, so a spreadsheet shows it instead of running it.
  */
-function field(value: Cell, separator = ","): string {
+export function csvField(value: Cell, separator = ","): string {
   if (value === null) {
     return "";
   }

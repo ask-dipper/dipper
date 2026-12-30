@@ -3,7 +3,7 @@
 import {
   MAX_INTERACTION_FIELD,
   QueryInput,
-  csvGrid,
+  csvField,
   type CustomActionPreview,
   type InteractionRead,
 } from "@dipper/core/browser";
@@ -59,6 +59,13 @@ const DownloadPayload = Type.Object({
   ),
   separator: Type.Optional(Type.Enum([",", ";", "\t", "|"])),
 });
+
+/** The app's rows, headings included, as text another tool can read. */
+function fileText(rows: Static<typeof DownloadPayload>["rows"], separator: string): string {
+  return rows
+    .map((row) => `${row.map((cell) => csvField(cell, separator)).join(separator)}\r\n`)
+    .join("");
+}
 
 /** The file's name with nothing a file system reads as more than a name, ending as plain text does. */
 function fileName(name: string): string {
@@ -269,7 +276,7 @@ const HANDLERS: Readonly<Record<string, MethodHandler>> = {
       // A check proves the button works, and saves nothing.
       if (capture !== true) {
         await browserCsv({ app: appId, draft: isDraft }, rows.length, file, () =>
-          csvGrid(rows, separator),
+          fileText(rows, separator),
         );
       }
       return { name: file, rows: rows.length };
