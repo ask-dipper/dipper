@@ -1,0 +1,1 @@
+- Publishing the draft of a pipe or a dbt model on its page no longer shows an error after it worked. Upgrade step: none.

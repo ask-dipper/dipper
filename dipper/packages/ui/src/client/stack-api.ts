@@ -26,7 +26,6 @@ import {
   DbtModelName,
   DbtModelPreview,
   DEFAULT_CUBE_ICON,
-  DraftNamed,
   DraftSummary,
   GroupMembers,
   HistoryCanceled,
@@ -162,6 +161,12 @@ export interface Holding extends Named {
   readonly groups?: readonly string[];
 }
 
+/**
+ * A reply whose fields the page doesn't use. Each kind of draft answers a publish and a discard its
+ * own way, and by then the write is done, so no reply may read as a failure.
+ */
+const NOTHING_READ = Type.Unknown();
+
 /** How many rows the Models and Raw tables layers read: the most their commands give. */
 const ROWS_SHOWN = 50;
 
@@ -211,10 +216,10 @@ function metricAndDraftCommands(run: Run) {
     keptDraftSummary: async (draft: SeenDraft): Promise<DraftSummary> =>
       run("draft.summary", draft, DraftSummary),
     publishKeptDraft: async (draft: PublishedDraft): Promise<void> => {
-      await run("draft.publish", draft, DraftNamed);
+      await run("draft.publish", draft, NOTHING_READ);
     },
     discardKeptDraft: async (draft: SeenDraft): Promise<void> => {
-      await run("draft.discard", draft, DraftNamed);
+      await run("draft.discard", draft, NOTHING_READ);
     },
   };
 }
