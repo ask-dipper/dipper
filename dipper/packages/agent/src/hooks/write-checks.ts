@@ -1,4 +1,4 @@
-// Checks shared by direct writes, ask_together and the calls a script lists.
+// Checks shared by direct writes, run_command batches and the calls a script lists.
 import {
   asksFirst,
   canonical,

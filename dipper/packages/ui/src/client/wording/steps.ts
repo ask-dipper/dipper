@@ -351,7 +351,8 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   ],
   "command.list": COMMANDS,
   "command.describe": COMMANDS,
-  run_command: ["Tried to run a command", "Starting a command"],
+  // A single command shows as itself, so only a batch of changes shows as the runner.
+  run_command: ["Went through several changes", "Going through several changes"],
   ask: ["Asked you a question", "Asking you a question"],
   plan: ["Updated the plan", "Planning the work"],
   publish_cube_drafts: ["Went through several changes", "Going through several changes"],
@@ -482,7 +483,6 @@ const PLAIN: Readonly<Record<string, Words>> = {
     "Changed what a connected tool may do for you",
     "Changing what a connected tool may do for you",
   ],
-  run_command: ["Tried to do something", "Trying to do something"],
 };
 
 export const STEPS = wording(

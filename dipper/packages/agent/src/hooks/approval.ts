@@ -67,7 +67,7 @@ export const textsOf = (value: unknown): string[] =>
 
 /**
  * One question for several changes, each on its own line: what a code run listed, or
- * the drafts publish_cube_drafts was given.
+ * the drafts a run_command batch publishes.
  */
 export function batchQuestion({
   question,

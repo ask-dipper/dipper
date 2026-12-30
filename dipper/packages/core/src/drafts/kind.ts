@@ -72,7 +72,7 @@ export interface DraftKindMeta {
   readonly singular: string;
   /** Plural label for batch prompts, e.g. "metrics", "Cube views", "dbt models". */
   readonly plural: string;
-  /** Model family when this kind joins publish_cube_drafts batch approvals. */
+  /** Model family when this kind joins run_command model batches. */
   readonly batchable?: "cube" | "dbt";
   /** Command that saves drafts of this kind (e.g. "metric.draft"). */
   readonly draftCommand: string;

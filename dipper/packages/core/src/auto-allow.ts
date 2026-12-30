@@ -234,7 +234,7 @@ const SEEN_KINDS = ["cube.access", "cube.edit", "cube.review", "cube.view.edit"]
  * Whether the call can change who sees something: a command that carries it, a draft of who sees a
  * cube, of what is known of its columns, or of a cube's or a view's file, or an app setting that
  * changes who sees or owns the app, or locks it. A routine is never granted such a call
- * (routines/grants.ts), and ask_together never lists one. It says nothing of Auto.
+ * (routines/grants.ts), and a run_command batch never lists one. It says nothing of Auto.
  */
 export function changesWhoSees(name: string, input: unknown): boolean {
   const fields = fieldsOf(input);

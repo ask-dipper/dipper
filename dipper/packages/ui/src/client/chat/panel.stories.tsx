@@ -491,7 +491,7 @@ export const AskingWithASummary: Story = {
   },
 };
 
-/** Two changes asked about at once, as ask_together puts them. */
+/** Two changes asked about at once, as a run_command batch puts them. */
 const rescheduling = (summary?: string | null) =>
   sampleChat({
     history: [{ type: "person", text: "Refresh Squarespace at 11 every night, and turn it on." }],

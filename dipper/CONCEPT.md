@@ -73,7 +73,7 @@ Two things apply to all ten. **State** is every version of every item, which Git
 | Commands | TypeScript + TypeBox | One definition of every action, including role checks |
 | Identity | Better Auth | Sign-in for the UI and OAuth for external MCP, with one set of roles and groups |
 | Agent | Pi Durable | Chat, shared by everyone in it |
-| Functions | Python (pandas, SciPy, statsmodels, scikit-learn) | Saved Python on governed data: nine for statistics that ship with Dipper, and the brand's own |
+| Functions | Python (pandas, SciPy, statsmodels, scikit-learn) | Saved Python on governed data: ten for statistics that ship with Dipper, and the brand's own |
 | AI models | pi-ai: my ChatGPT subscription locally; for clients, DeepSeek on Fireworks, Claude on the Anthropic API, or any provider an admin adds that takes OpenAI's or Anthropic's request format | The in-app agent's AI model, metered against monthly caps for the workspace and each person |
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
 | Transform | Client's existing tables or dbt Core | dbt projects Dipper manages use plain SQL for staging and marts |
@@ -94,7 +94,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, what a run works out, isolation and limits |
 | | [Functions](concept/functions.md) | Saved Python functions: where they live, what a run gets and returns, and who writes them |
 | | [Connections](concept/connections.md) | Saved keys for outside APIs, how functions read and make changes through them, who may, the record, the keychain |
-| | [Statistics](concept/statistics.md) | The nine functions Dipper ships, for trends, anomalies, differences, groups, and what explains a change |
+| | [Statistics](concept/statistics.md) | The ten functions Dipper ships, for trends, anomalies, differences, groups, what explains a change, and whether two tables agree |
 | | [AI models and usage](concept/models-and-usage.md) | AI model providers and their keys, choosing models, metering, caps |
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |
 | Data | [Data stack](concept/data-stack.md) | Dipper Connectors, client dbt marts, Cube, and optional Dagster; freshness |

@@ -1,7 +1,7 @@
 // All write-permission question wording (concept/commands.md, "The in-app agent asks before a
 // write"): command-specific wordings (delegating large domain tables to access-wording.ts and
 // load-wording.ts), generic write questions, app.set setting verbs, recurring routine creation
-// questions, and batch questions for code runs and ask_together.
+// questions, and batch questions for code runs and run_command batches.
 import {
   callOf,
   commandDefinition,

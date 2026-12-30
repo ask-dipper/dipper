@@ -34,6 +34,8 @@ interface Options {
   /** The SQLite file to keep the conversation in. */
   readonly file?: string;
   readonly extra?: Partial<Context>;
+  /** Runs the script with the code_run tool, not run_command. */
+  readonly typed?: boolean;
 }
 
 /** What the AI model read of the script's result. */
@@ -48,7 +50,8 @@ function toldIn(messages: readonly Message[]) {
 /** Has the agent run one script that makes these calls, and returns what the chat then showed. */
 async function chatScript(steps: readonly ScriptStep[], options: Options = {}) {
   await using data = await mkdtempDisposable(join(tmpdir(), "script-steps-"));
-  const { email = "maya@acme.com", error, extra = {} } = options;
+  const { email = "maya@acme.com", error, extra = {}, typed = false } = options;
+  const input = { code: "pass" };
   const repoDir = options.repoDir ?? (await fixtureRepo());
   const seen: Message[][] = [];
   const sandbox = chatSandbox(steps, error === undefined ? {} : { error });
@@ -70,7 +73,9 @@ async function chatScript(steps: readonly ScriptStep[], options: Options = {}) {
         { stopReason: "toolUse" },
       ),
       fauxAssistantMessage(
-        fauxToolCall("run_command", { command: "code.run", input: { code: "pass" } }),
+        typed
+          ? fauxToolCall("code_run", input)
+          : fauxToolCall("run_command", { command: "code.run", input }),
         { stopReason: "toolUse" },
       ),
       ({ messages }) => {
@@ -111,6 +116,12 @@ it("opens the app a script created, and has the page read its changes again", as
   ]);
   expect(end).toMatchObject({ tool: "code.run", ok: true, changed: ["app.create"] });
   expect(text).toContain('"opened"');
+});
+
+it.each([true, false])("keeps the script beside its result (code_run tool: %p)", async (typed) => {
+  const { end, saved } = await chatScript([CREATE], { typed });
+  expect(end).toMatchObject({ tool: "code.run", script: { code: "pass" } });
+  expect(saved).toMatchObject({ script: { code: "pass" } });
 });
 
 it("does the same when the script fails after its commands worked", async () => {

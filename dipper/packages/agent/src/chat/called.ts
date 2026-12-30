@@ -3,24 +3,20 @@
 // (concept/sandbox.md).
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { CODE_RUN, sourceOf, type Call } from "../content/command-names.ts";
+import { CODE_RUN, inputOf, sourceOf, type Call } from "../content/command-names.ts";
 import { McpToolUsed } from "../browser.ts";
 import type { Called } from "../conversations/shown.ts";
 
-const CodeInput = Type.Object({ input: Type.Object({ code: Type.String() }) });
-
-const McpInput = Type.Object({ input: McpToolUsed });
+const CodeInput = Type.Object({ code: Type.String() });
 
 /** The call's command, and its script when it is a code run. */
 export function calledOf(call: Call): Called {
   const tool = sourceOf(call);
-  const args: unknown = call.arguments;
-  if (tool === "mcp.call" && Value.Check(McpInput, args)) {
-    return { tool, mcp: { server: args.input.server, tool: args.input.tool } };
+  const input = inputOf(call);
+  if (tool === "mcp.call" && Value.Check(McpToolUsed, input)) {
+    return { tool, mcp: { server: input.server, tool: input.tool } };
   }
-  return tool === CODE_RUN && Value.Check(CodeInput, args)
-    ? { tool, code: args.input.code }
-    : { tool };
+  return tool === CODE_RUN && Value.Check(CodeInput, input) ? { tool, code: input.code } : { tool };
 }
 
 /** What a step in the chat says ran. The script goes with its result. */
