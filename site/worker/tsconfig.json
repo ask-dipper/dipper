@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // The Worker runs on Cloudflare, so it checks against the runtime's types, which `pnpm types`
+  // writes from wrangler.jsonc, and not the browser's or Node's.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2024"],
+    "types": []
+  },
+  "include": ["index.ts", "worker-configuration.d.ts", "../src/interest-fields.ts"]
+}

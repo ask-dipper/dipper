@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // askdipper.com is mostly static files: Cloudflare serves dist/ with the headers in
+  // public/_headers. The one piece of code, worker/index.ts, runs only for /api/ and keeps what
+  // people send with the "Get in touch" form. The Worker keeps the name the first placeholder
+  // page used, so the domain, its HTTPS redirect rule, and the earlier versions stay with it.
+  "name": "askdipper-root",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "askdipper-interest",
+      "database_id": "d3888a32-cc9f-4a36-b27e-334da138e939",
+      "migrations_dir": "migrations",
+    },
+  ],
+  // Five sends a minute from one address is plenty for a person and slows a script down.
+  "ratelimits": [
+    { "name": "SENDS", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+  ],
+  // Each morning the Worker deletes form entries older than 12 months, as the privacy page says.
+  "triggers": { "crons": ["0 9 * * *"] },
+  "routes": [{ "pattern": "askdipper.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+}
