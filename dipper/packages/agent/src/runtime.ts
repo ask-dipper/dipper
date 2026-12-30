@@ -19,8 +19,10 @@ export interface WritePreview {
   readonly summary: string | undefined;
   /** How it works, such as a metric's SQL, for the question's Details. */
   readonly details?: string | undefined;
-  /** All a publish changes, when the summary doesn't say it all. Null when the AI model wrote it. */
+  /** All a publish changes, when the summary doesn't say it all. Null when Dipper can't describe it. */
   readonly described?: string | null;
+  /** Someone else last changed a draft Dipper can't fully describe, so the person is asked. */
+  readonly othersEdit?: boolean;
   readonly sheets?: ReadonlyMap<string, string>;
   /** Why the connected Dagster won't let it happen, so nobody is asked to allow it. */
   readonly refusal?: string;

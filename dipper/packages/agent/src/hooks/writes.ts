@@ -28,7 +28,8 @@ import {
 import { Value } from "typebox/value";
 import { noteCard } from "../note-cards.ts";
 import type { Question } from "../browser.ts";
-import { withText } from "../content/blocks.ts";
+import { textBlocks, withText } from "../content/blocks.ts";
+import { labeledOutput } from "../content/result-label.ts";
 import { turnEntry } from "../conversations/activity.ts";
 import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions, summarizeQuestion } from "../conversations/questions-state.ts";
@@ -47,8 +48,9 @@ import {
   type WritePreview,
 } from "../runtime.ts";
 import { CODE_RUN, inputOf, sourceOf } from "../content/command-names.ts";
-import { runsUnasked } from "./auto-allow.ts";
-import { routineCreateQuestion, runQuestion, writeQuestion } from "./wordings.ts";
+import { inAuto, runsUnasked } from "./auto-allow.ts";
+import { routineCreateQuestion, runQuestion, togetherQuestion, writeQuestion } from "./wordings.ts";
+import { ranTogether } from "../tools/run-together.ts";
 
 interface Write {
   readonly command: Command;
@@ -206,16 +208,6 @@ export async function checkWrite(
   }
 }
 
-/** Whether a stranger's message started the turn, or a recurring routine, which keep every question. */
-export async function keepsQuestions(
-  as: AgentContext,
-  conversation: ConversationId,
-): Promise<boolean> {
-  return (
-    as.origin?.fromMessage === true || (await recurringRoutineFor(as, conversation)) !== undefined
-  );
-}
-
 async function permissionRoutine(as: AgentContext, conversation: ConversationId) {
   if (as.origin?.fromMessage === true) {
     return undefined;
@@ -325,14 +317,41 @@ export async function keepBatch(
   await openWrite(runtime, { conversationId, callId, as }, { calls, question }, context);
 }
 
-/** Scripted writes always wait for an answer, even when a routine has a grant. */
+/**
+ * Runs the changes a script lists as a run_command batch would (tools/run-together.ts): unasked
+ * only when each may and each is a clear yes. Undefined when the person is to be asked.
+ */
+async function ranScript(
+  runtime: Runtime,
+  call: ToolHookCall,
+  { as, asks }: { readonly as: AgentContext; readonly asks: readonly RunAsk[] },
+  api: HookApi,
+  context: PiContext,
+): Promise<ToolExecutionResult | undefined> {
+  if (!(await inAuto(runtime, api, context))) {
+    return undefined;
+  }
+  const together = await togetherQuestion(as, asks);
+  if ("refused" in together) {
+    return undefined;
+  }
+  const { question, changes } = together;
+  const from = { conversationId: api.conversationId, callId: call.id, taskId: api.taskId };
+  const listed = { as, question: question.question, changes, asks };
+  return ranTogether(runtime, listed, from, context);
+}
+
+/**
+ * What the AI model reads of the changes a script lists: how each went when they ran unasked, or
+ * that the person was asked. A recurring routine's always ask, even when it has a grant.
+ */
 async function askScript(
   runtime: Runtime,
   call: ToolHookCall,
   asks: readonly RunAsk[],
   api: HookApi,
   context: PiContext,
-): Promise<string> {
+): Promise<string | ToolExecutionResult> {
   const rules = await checkSetRules(runtime, call, api, context, asks);
   if (rules !== undefined) {
     return `No changes listed under asks were queued for approval. ${rules.block}`;
@@ -355,8 +374,16 @@ async function askScript(
     if ("block" in spec) {
       return spec.block;
     }
+    const ran = await ranScript(runtime, call, { as, asks }, api, context);
+    if (ran !== undefined) {
+      return ran;
+    }
     await openWrite(runtime, { ...asking, as }, spec, context);
   } else {
+    const ran = await ranScript(runtime, call, { as, asks }, api, context);
+    if (ran !== undefined) {
+      return ran;
+    }
     const question = await runQuestion(as, asks);
     if ("refused" in question) {
       return `No changes listed under asks were queued for approval. ${question.refused}`;
@@ -382,5 +409,7 @@ export async function askBatch(
     return shown;
   }
   const note = await askScript(runtime, call, asks, api, context);
-  return withText(shown, note);
+  return typeof note === "string"
+    ? withText(shown, note)
+    : withText(shown, ...textBlocks(labeledOutput({ source: CODE_RUN }, note.output ?? [])));
 }

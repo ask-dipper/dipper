@@ -5,7 +5,10 @@ import { readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
-const Exchanged = Type.Object({ person: Type.String(), agentBefore: Type.String() });
+/** Set when the person picked the words as their answer to a question that ends agentBefore. */
+const picked = Type.Optional(Type.Literal(true));
+
+const Exchanged = Type.Object({ person: Type.String(), agentBefore: Type.String(), picked });
 
 /** What a multi-turn exchange is there to test. */
 const COVERS = [
@@ -32,6 +35,7 @@ const Exchange = Type.Object({
   earlier: Type.Optional(Type.Array(Exchanged)),
   person: Type.String(),
   agentBefore: Type.String(),
+  picked,
   command: Type.String(),
   input: Type.Unknown(),
   question: Type.String(),
