@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { basename, join } from "node:path";
-import type { Config } from "@dipper/core";
+import type { Config, OpenStores } from "@dipper/core";
 import { startServer } from "../src/server.ts";
 import { listedIn, startSignIn } from "../src/sign-in.ts";
 import { call, portOf } from "./http-harness.ts";
@@ -20,11 +20,14 @@ async function sessionCookie(port: number, email: string, delivery: () => string
   return cookiesOf(opened);
 }
 
-/** Keep the fixture key off process arguments and use the same authenticated route as the form. */
+/**
+ * Keep the fixture key off process arguments and use the same authenticated route as the form.
+ * The server refuses the change unless `stores` keep an action log.
+ */
 export async function submitFixtureKey(
   config: Config,
-  email: string,
-  input: unknown,
+  stores: OpenStores,
+  { email, input }: { readonly email: string; readonly input: unknown },
 ): Promise<string> {
   const { dataDir, repoDir, sources } = config;
   if (
@@ -53,7 +56,7 @@ export async function submitFixtureKey(
     });
     const server = await startServer(
       { ...config, webUrl: "http://127.0.0.1:0" },
-      { dev: false, signIn },
+      { dev: false, signIn, stores },
     );
     try {
       const port = portOf(server);

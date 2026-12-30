@@ -1,6 +1,6 @@
 # End-to-end check
 
-`pnpm e2e` runs Dipper with [its standard connector library](../../connectors/README.md) in Docker. It creates a fresh client repository, a local DuckLake with its own Postgres catalog, and a synthetic HTTPS API. It does not use any client's credentials, data, warehouse, or compute. The separate [Snowflake drill](snowflake-check.md) uses dedicated development infrastructure only, and [`--motherduck`](motherduck-check.md) runs this same check on a disposable MotherDuck database.
+`pnpm e2e` runs Dipper with [its standard connector library](../../connectors/README.md) in Docker. It creates a fresh client repository, a local DuckLake with its own Postgres catalog, a Postgres of its own for Dipper's action log and settings, and a synthetic HTTPS API. It does not use any client's credentials, data, warehouse, or compute. The separate [Snowflake drill](snowflake-check.md) uses dedicated development infrastructure only, and [`--motherduck`](motherduck-check.md) runs this same check on a disposable MotherDuck database.
 
 ## What it checks
 
@@ -22,6 +22,8 @@ pnpm e2e --bucket         # bucket-backed reader at a pinned Dipper Connectors r
 pnpm e2e --motherduck <token file>  # the same paths on MotherDuck
 pnpm e2e --keep           # leave this run's local stacks up for inspection
 ```
+
+The engine must share the scratch folder, which is in `TMPDIR`, and this checkout. Docker Desktop shares both already. Colima shares your home folder by default, but not macOS's own `TMPDIR`, so set `TMPDIR` to a folder it shares, such as one in your home folder. The engine must also publish container ports on this machine. Dagster starts loads through the engine's own Docker socket, `/var/run/docker.sock`. Its containers join the group that owns that socket, which the check looks up, so its permissions stay as they are.
 
 Run `pnpm e2e` when a change affects how the app and connector library work together. Use `pnpm test:stack` for Dipper's own synthetic stack tests. Neither command targets a real client.
 

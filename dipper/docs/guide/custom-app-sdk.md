@@ -180,8 +180,9 @@ enums, or add required columns without a default.
 ## Python function contract
 
 An app's function is written like any saved function. Place it at
-`functions/<name>.py`, open it with a docstring, and define `run(...)` with a
-type on every argument. A DataFrame it returns comes back under `tables`, and
+`functions/<name>.py`, open it with a docstring, and define `run(...)`. Give each
+argument a type: a value that doesn't fit its type is refused, and an argument without a
+type takes any value. A DataFrame it returns comes back under `tables`, and
 anything else under `values`. A number that isn't finite comes back as null.
 
 ```python

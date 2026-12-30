@@ -50,6 +50,8 @@ it("asks once more before it discards the draft", () => {
   expect(screen.queryByText(says)).toBeNull();
   rerender(draw(false, 3, says));
   expect(screen.getByText(says)).toBeTruthy();
+  rerender(draw(false, 0));
+  expect(screen.getByText("This draft has no changes. Discard it?")).toBeTruthy();
   rerender(draw(true, 3));
   expect(button("Discard").disabled && button("Keep").disabled).toBe(true);
 });

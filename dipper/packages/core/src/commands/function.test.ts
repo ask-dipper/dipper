@@ -63,6 +63,13 @@ const refused = (code: string, message: string) => ({
 });
 
 describe("function.draft", () => {
+  it("takes an argument without a type, and its help says so", async () => {
+    expect(LTV).toContain("def run(data):");
+    expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject({ ok: true });
+    const help = await run("ana", "command.describe", { name: "function.draft" });
+    expect(JSON.stringify(help)).toContain("an argument without a type takes any value");
+  });
+
   it("lets an editor draft a function once it loads, and no viewer", async () => {
     expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject({
       ok: true,
@@ -130,6 +137,18 @@ describe("function.draft", () => {
       refused("forbidden", "Someone else is drafting"),
     );
     expect(await run("ana", "draft.discard", named)).toMatchObject({ ok: true });
+  });
+
+  it("names only draft.get for the version to publish, since a function has no preview", async () => {
+    await draft("ana", "workspace.ltv", LTV);
+    const named = { kind: "function", name: "workspace.ltv" };
+    expect(await run("omar", "draft.publish", named)).toEqual({
+      ok: false,
+      error: {
+        code: "invalid_input",
+        message: "Name the version of workspace.ltv's draft the person saw, from draft.get.",
+      },
+    });
   });
 
   it("requires audit before a publisher replaces or discards another author's draft", async () => {

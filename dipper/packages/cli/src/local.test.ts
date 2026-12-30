@@ -150,6 +150,26 @@ test("help says who may run a command, as running it does", async () => {
   expect((await run([...AS_SAM, "help", "app.nothing"])).err).toContain("There is no CLI command");
 });
 
+test("help says what a command needs that isn't set up here, only to someone who may run it", async () => {
+  const { run } = await stack();
+  const dagster = (name: string) =>
+    `dipper: ${name} isn't offered here, because Dagster isn't connected. Set DIPPER_DAGSTER_URL.`;
+  const dev = ["--as", "dev@acme.com", "help"];
+  for (const name of ["dbt.draft", "load.list", "load"]) {
+    expect(await run([...dev, name])).toMatchObject({ code: 1, err: dagster(name) });
+  }
+  expect((await run([...dev, "function.draft"])).err).toContain("Set DIPPER_SANDBOX_IMAGE.");
+  expect(await run([...AS_SAM, "help", "dbt.draft"])).toMatchObject({
+    code: 1,
+    err: "dipper: dbt.draft needs the developer role or higher, or Dipper's support account.",
+  });
+  // Set up, it is the help, though nothing answers there.
+  const connected = await stack({ DIPPER_DAGSTER_URL: "http://127.0.0.1:1" });
+  expect((await connected.run([...dev, "dbt.draft"])).out).toContain(
+    "dbt.draft  (write, developer)",
+  );
+});
+
 test("help lists the registry's commands without a sign-in", async () => {
   const { run } = await stack();
   expect((await run([])).out).toContain("Topics (use dipper help <namespace> to browse)");

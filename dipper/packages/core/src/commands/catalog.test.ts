@@ -110,6 +110,15 @@ describe("catalog batch lookup", () => {
     const inspect = { name: "app.custom.interact" };
     expect(await runCommand("command.describe", inspect, dev)).toMatchObject({
       ok: false,
+      error: {
+        code: "not_set_up",
+        message: "app.custom.interact needs Dipper's web server (DIPPER_WEB_URL).",
+      },
+    });
+    // A credential that only reads still learns nothing of the writes it can't make.
+    const readOnly = { ...dev, surface: { ...dev.surface, scope: "read" as const } };
+    expect(await runCommand("command.describe", { name: "dbt.draft" }, readOnly)).toMatchObject({
+      ok: false,
       error: { code: "not_found" },
     });
     expect(
