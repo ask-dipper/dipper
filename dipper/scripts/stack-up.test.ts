@@ -33,7 +33,7 @@ function script(path: string, settings: Record<string, string> = {}) {
 }
 
 /** A Docker whose one-off Postgres container does this. */
-const docker =  async (container: string) =>
+const docker = async (container: string) =>
   tool("docker", `case "$*" in *" run "*) ${container} ;; *) echo "ran: $*" ;; esac`);
 
 beforeEach(async () => {
