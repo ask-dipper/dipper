@@ -8,6 +8,7 @@ import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { onEscape } from "../../../components/key-entry.tsx";
 import { SourceIcon } from "../../../components/source-icon.tsx";
 import { SourceKeyForm } from "./source-key-form.tsx";
+import { turnOnForm } from "./opened.ts";
 import type { PartProps } from "./page-state.ts";
 
 export type NewSource = SourceKeyList["others"][number];
@@ -16,16 +17,36 @@ interface NewSourceKeyProps extends PartProps {
   readonly adding: NewSource;
   /** The names its connections have already. */
   readonly taken: readonly string[];
+  /** Whether this person is a developer, who can turn a source on. */
+  readonly builds: boolean;
   readonly refresh: () => Promise<unknown>;
   readonly onClose: () => void;
 }
 
+/** What saving the key leads to: choosing what to load, or a line saying who does that. */
+function useSaved({ opened, adding, builds, refresh, toast, onClose }: NewSourceKeyProps) {
+  // A connection's tables are chosen in chat.
+  const picks = builds && !adding.connections;
+  const next = builds ? "Ask Dipper in chat to turn it on." : "Next, a developer turns it on.";
+  return async (here: () => boolean, file: string): Promise<void> => {
+    await refresh();
+    if (here()) {
+      onClose();
+      if (picks) {
+        opened.open(turnOnForm(file));
+      }
+    }
+    toast(`${adding.label} key saved.${picks ? "" : ` ${next}`}`, { success: true, ms: 8000 });
+  };
+}
+
 /** The new connection, over the list, until its key is saved. */
 export function NewSourceKey(props: NewSourceKeyProps): ReactNode {
-  const { api, adding, taken, refresh, toast, onClose } = props;
+  const { api, adding, taken, toast, onClose } = props;
   const [connection, setConnection] = useState<string>();
   const ready = !adding.connections || connection !== undefined;
   const panel = useRef<HTMLDivElement>(null);
+  const saved = useSaved(props);
   useEffect(() => {
     // Until a field takes the focus, the panel has it, so Escape works while the form is read.
     if (panel.current?.contains(document.activeElement) === false) {
@@ -57,16 +78,7 @@ export function NewSourceKey(props: NewSourceKeyProps): ReactNode {
             name={adding.label}
             source={adding.source}
             connection={connection}
-            onSaved={async (here) => {
-              await refresh();
-              if (here()) {
-                onClose();
-              }
-              toast(`${adding.label} key saved. Ask Dipper in chat to turn it on.`, {
-                success: true,
-                ms: 8000,
-              });
-            }}
+            onSaved={saved}
             toast={toast}
             onCancel={onClose}
           />

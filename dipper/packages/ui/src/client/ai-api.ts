@@ -2,6 +2,7 @@
 // Usage page. api.ts passes its own `run` here so fetch stays in api.ts alone. A key goes to the
 // server in a command's body and never comes back.
 import {
+  AddedSource,
   AiKeySaved,
   AiModelList,
   type AiModelsInput,
@@ -12,12 +13,15 @@ import {
   ConnectionChanged,
   type ConnectionKeyForm,
   ConnectionList,
+  HistoryStarted,
   KeyForm,
+  LoadStarted,
   SourceKeyList,
+  SourceList,
   type UsageLimitsInput,
   UsageStatus,
 } from "@dipper/core/browser";
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import type { Run } from "./stack-api.ts";
 
 /** A key for one provider, with the address the form showed. */
@@ -85,6 +89,17 @@ function buildAiCommands(run: Run) {
       run("source.key.form", keyOf(source, connection), KeyForm),
     removeSourceKey: async (source: string, connection?: string): Promise<unknown> =>
       run("source.key.remove", keyOf(source, connection), Type.Unknown()),
+    /** The library's sources, and which are on, for developers. */
+    listSources: async (): Promise<SourceList> => run("source.list", {}, SourceList),
+    /** Turns a source on, with its schedule off. Answers with its load once Dagster has it. */
+    turnOnSource: async (source: string, historyStart?: string): Promise<AddedSource> =>
+      run("source.add", { source, historyStart }, AddedSource),
+    /** Loads a source that is read whole each run. */
+    loadSource: async (load: string): Promise<Static<typeof LoadStarted>> =>
+      run("load.start", { load }, LoadStarted),
+    /** Loads every day of a source kept by day that isn't loaded yet. */
+    loadSourceDays: async (load: string): Promise<HistoryStarted> =>
+      run("load.history.start", { load }, HistoryStarted),
     /** What people call a source's connection. null takes the name away. */
     nameSourceConnection: async (
       source: string,

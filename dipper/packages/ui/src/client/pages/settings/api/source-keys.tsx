@@ -1,18 +1,25 @@
 // The keys that load data (concept/connectors.md#the-key): where each stands, with its form in place.
 import type { SayOf } from "@dipper/wording";
 import { listed, type SourceKey } from "@dipper/core/browser";
-import { PencilLineIcon, PlusIcon, type LucideIcon } from "lucide-react";
+import {
+  DatabaseIcon,
+  KeyRoundIcon,
+  PencilLineIcon,
+  PlusIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { DropdownMenuItem } from "../../../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU_ITEM } from "../../../components/more-menu.tsx";
 import { SourceIcon } from "../../../components/source-icon.tsx";
 import { Tag } from "../../../components/tag.tsx";
+import { TurnOnData } from "../../../components/turn-on-data.tsx";
 import { RenameConnection } from "./rename-connection.tsx";
 import { SourceKeyForm } from "./source-key-form.tsx";
 import type { NewSource } from "./new-source-key.tsx";
 import { EntryRow, KeyStanding, OpenFormButton } from "./entry-row.tsx";
 import { sourceKeyText, type Reader } from "./names.ts";
-import { sourceKeyForm } from "./opened.ts";
+import { sourceKeyForm, turnOnForm } from "./opened.ts";
 import type { PartProps } from "./page-state.ts";
 import { useFirstOf, useRowForm } from "./row-form.ts";
 import { RowMenu, type RowMenuProps } from "./row-menu.tsx";
@@ -88,59 +95,138 @@ function changesOf({
   };
 }
 
-function SourceKeyRow(props: SourceKeyRowProps): ReactNode {
-  const say = useWording(SETTINGS);
-  const { api, opened, reader, toast, canEnter, row, refresh, onAnother } = props;
-  const { source, connection, label, on, key } = row;
-  const form = useRowForm(opened, sourceKeyForm(row.file));
-  const after = useFirstOf(form.button, props.staying);
-  const editable = row.form && canEnter;
+/** What this person can do in the row, and the two forms that open under it. */
+function useSourceRow({
+  opened,
+  toast,
+  canEnter,
+  builds,
+  row,
+  refresh,
+  staying,
+}: SourceKeyRowProps) {
+  const { connection, label, on, key, file } = row;
+  const form = useRowForm(opened, sourceKeyForm(file));
+  const turnOn = useRowForm(opened, turnOnForm(file));
+  const after = useFirstOf(form.button, turnOn.button, staying);
+  // A connection's tables are chosen in chat, and a pipe is on once it is published.
+  const picks = builds && !row.pipe && connection === undefined;
   const saved = async (here: () => boolean): Promise<void> => {
     await refresh();
-    form.setNote(on ? undefined : `Next, ask Dipper in chat to turn ${label} on.`);
+    form.setNote(on ? undefined : nextStep(row, builds));
     if (here()) {
       form.close();
+      if (picks && !on) {
+        opened.open(turnOnForm(file));
+      }
     }
     toast(`${label} key saved.`, { success: true });
   };
+  return { form, turnOn, after, editable: row.form && canEnter, picks: picks && key.set, saved };
+}
+
+type RowState = ReturnType<typeof useSourceRow>;
+
+/** The next thing to do: turn it on once its key is saved, or else change its key. */
+function RowButton({ row, state }: { readonly row: SourceKey; readonly state: RowState }) {
+  const { form, turnOn, editable, picks } = state;
+  if (picks && !row.on) {
+    return <OpenFormButton form={turnOn} label="Turn on" name={row.label} quiet={false} />;
+  }
+  return editable ? (
+    <OpenFormButton
+      form={form}
+      label={row.key.set ? "Replace key" : "Add key"}
+      name={row.label}
+      quiet={row.key.set}
+    />
+  ) : null;
+}
+
+/** The form that is open under the row, if one is. */
+function RowForms({ state, ...props }: SourceKeyRowProps & { readonly state: RowState }) {
+  const { api, opened, toast, refresh, row } = props;
+  const { source, connection, label, file } = row;
+  const { form, turnOn, after, editable, picks, saved } = state;
+  if (form.open && editable) {
+    return (
+      <SourceKeyForm
+        {...{ api, source, connection, toast }}
+        name={label}
+        onSaved={saved}
+        onCancel={form.cancel}
+      />
+    );
+  }
+  return turnOn.open && picks ? (
+    <TurnOnData
+      {...{ api, file, toast }}
+      name={label}
+      onTurnedOn={refresh}
+      onClose={() => {
+        opened.close();
+        after.current?.focus();
+      }}
+    />
+  ) : null;
+}
+
+function SourceKeyRow(props: SourceKeyRowProps): ReactNode {
+  const say = useWording(SETTINGS);
+  const { opened, reader, row, onAnother } = props;
+  const state = useSourceRow(props);
+  const { editable, picks } = state;
+  // Whichever of the two the row's button doesn't open is in its menu.
+  const other = !picks
+    ? undefined
+    : row.on
+      ? { icon: DatabaseIcon, label: "Turn on more data…", form: turnOnForm(row.file) }
+      : editable
+        ? { icon: KeyRoundIcon, label: "Replace key…", form: sourceKeyForm(row.file) }
+        : undefined;
   return (
     <EntryRow
-      icon={<SourceIcon kind={row.pipe ? "pipe" : "library"} name={row.connector ?? source} />}
-      name={label}
+      icon={<SourceIcon kind={row.pipe ? "pipe" : "library"} name={row.connector ?? row.source} />}
+      name={row.label}
       tags={<Tag>Loads data</Tag>}
       about={aboutText(row, say)}
-      note={form.note}
+      note={state.form.note}
       standing={<Standing row={row} reader={reader} />}
       actions={
         <>
-          {editable ? (
-            <OpenFormButton
-              form={form}
-              label={key.set ? "Replace key" : "Add key"}
-              name={label}
-              quiet={key.set}
-            />
-          ) : null}
+          <RowButton row={row} state={state} />
           <SourceKeyMenu
             row={row}
             editable={editable}
-            after={after}
+            after={state.after}
             onAnother={onAnother}
             {...changesOf(props)}
-          />
+          >
+            {other === undefined ? null : (
+              <Item
+                icon={other.icon}
+                onSelect={() => {
+                  opened.open(other.form);
+                }}
+              >
+                {other.label}
+              </Item>
+            )}
+          </SourceKeyMenu>
         </>
       }
     >
-      {form.open && editable ? (
-        <SourceKeyForm
-          {...{ api, source, connection, toast }}
-          name={label}
-          onSaved={saved}
-          onCancel={form.cancel}
-        />
-      ) : null}
+      <RowForms {...props} state={state} />
     </EntryRow>
   );
+}
+
+/** What is left once a key is saved for something that isn't on. */
+function nextStep({ connection, label }: SourceKey, builds: boolean): string | undefined {
+  if (!builds) {
+    return `Next, a developer turns ${label} on.`;
+  }
+  return connection === undefined ? undefined : `Next, ask Dipper in chat to turn ${label} on.`;
 }
 
 interface SourceKeyMenuProps {
@@ -149,6 +235,8 @@ interface SourceKeyMenuProps {
   /** Has the focus once the menu goes with the key, or the row does. */
   readonly after: RefObject<HTMLElement | null>;
   readonly onAnother: (source: NewSource) => void;
+  /** The menu's first item, when the row has one of its own. */
+  readonly children: ReactNode;
   readonly onRemove: () => Promise<void>;
   /** For a connection this person can name. */
   readonly onRename: ((name: string | null) => Promise<void>) | undefined;
@@ -183,6 +271,7 @@ function SourceKeyMenu(props: SourceKeyMenuProps): ReactNode {
         }}
         remove={key.set ? removalOf(on, onRemove) : undefined}
       >
+        {props.children}
         {onRename === undefined ? null : (
           <Item
             icon={PencilLineIcon}

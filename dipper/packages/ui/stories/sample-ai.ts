@@ -14,6 +14,7 @@ import type {
   KeyStatus,
   SourceKey,
   SourceKeyList,
+  SourceList,
   UsageLimitsInput,
   UsageStatus,
 } from "@dipper/core/browser";
@@ -527,6 +528,66 @@ function usageReplies(first: UsageStatus): Partial<Api> {
   };
 }
 
+type Source = SourceList["sources"][number];
+
+const librarySource = (name: string, file: string, more: Partial<Source> = {}): Source => ({
+  source: name,
+  file,
+  form: true,
+  added: false,
+  key: SET,
+  cadences: ["daily"],
+  needs: ["history_start"],
+  takes: {},
+  ...more,
+});
+
+/** What Acme's saved keys can load: Shopify's products are on, and one source needs a setting. */
+const SOURCES: readonly Source[] = [
+  librarySource("shopify_customers", "shopify.json"),
+  librarySource("shopify_orders", "shopify.json"),
+  librarySource("shopify_products", "shopify.json", { added: true, needs: [] }),
+  librarySource("klaviyo", "klaviyo.json"),
+  librarySource("klaviyo_audience", "klaviyo.json", { needs: ["history_start", "account"] }),
+  librarySource("stripe", "stripe.json", { needs: [] }),
+];
+
+/** Turning sources on. Each is still loading when it is read again. */
+function turnOnReplies(): Partial<Api> {
+  const run = { id: "first-load", status: "running" } as const;
+  return {
+    listSources: async () => Promise.resolve({ sources: [...SOURCES] }),
+    turnOnSource: async (name, historyStart) =>
+      Promise.resolve({
+        source: name,
+        wrote: "",
+        key: SET,
+        next: "",
+        load: {
+          name: `${name}_load`,
+          title: name,
+          location: "sources",
+          settings: [],
+          schedules: [
+            { name: `${name}_refresh`, title: "Keep up to date", when: "", cron: "", on: false },
+          ],
+          ...(historyStart === undefined ? {} : { byDay: true }),
+        },
+      }),
+    loadSource: async () => Promise.resolve({ run }),
+    loadSourceDays: async () =>
+      Promise.resolve({
+        historyLoad: {
+          ...{ id: "days", status: "running", from: "2025-11-18", to: "2026-11-18" },
+          ...{ days: 366, loaded: 0, failed: 0, canceled: 0 },
+          startedAt: "2026-11-18T14:00:00.000Z",
+        },
+        alreadyLoaded: 0,
+        runs: 53,
+      }),
+  };
+}
+
 function sourceReplies(first: SourceKeyList): Partial<Api> {
   let list = first;
   const set = (source: string, key: KeyStatus): void => {
@@ -638,6 +699,7 @@ export function sampleAi(
     ...aiReplies(settings),
     ...usageReplies(usage),
     ...sourceReplies(sources),
+    ...turnOnReplies(),
     ...sampleConnections(),
   };
 }

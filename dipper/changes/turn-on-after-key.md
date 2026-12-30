@@ -1,0 +1,1 @@
+- After saving a tool’s key in **Settings → AI and API keys**, a developer can choose what to load, from which day, and start the first load right there, without going to chat. Upgrade step: none.

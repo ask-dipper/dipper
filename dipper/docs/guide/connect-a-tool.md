@@ -34,11 +34,14 @@ access keys too, whatever their role.
    then enter the key. Admins can also do this in **Settings → AI and API
    keys**: choose **Add key**, then **Loading data**, and pick a ready-made connector. **Enter keys only in a form, never in a
    chat message.**
-3. Ask Dipper to turn on the source. Dipper asks for the settings this tool
+3. Turn on the data you want. In **Settings → AI and API keys**, a developer
+   chooses **Turn on** beside the saved key, picks what to load and the first day
+   of history, then chooses **Turn on and load**. To add more later, open the
+   key’s menu and choose **Turn on more data**. You can also ask in chat: Dipper asks for the settings this tool
    needs, such as your shop ID, and shows how often the source can refresh.
    Check the settings and confirm.
-4. Turning a source on doesn’t fetch anything yet. [Load the data](load-data.md)
-   once and check the result. Then [switch on a schedule](schedules.md) so it
+4. Check the result of the first load. A source turned on in chat hasn’t
+   fetched anything yet, so [load the data](load-data.md) first. Then [switch on a schedule](schedules.md) so it
    stays current.
 
 ## Connect Shopify

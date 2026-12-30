@@ -16,8 +16,8 @@ interface SourceKeyFormProps {
   readonly name: string;
   readonly source: string;
   readonly connection: string | undefined;
-  /** The key is kept. `here` says whether this form is still open. */
-  readonly onSaved: (here: () => boolean) => Promise<void>;
+  /** The key is kept in `file`. `here` says whether this form is still open. */
+  readonly onSaved: (here: () => boolean, file: string) => Promise<void>;
   readonly toast: ShowToast;
   readonly onCancel: () => void;
 }
@@ -58,7 +58,7 @@ export function SourceKeyForm(props: SourceKeyFormProps): ReactNode {
           <KeyEntry
             form={form}
             setKey={async (...sent) => saving(api.setSourceKey(...sent))}
-            saved={() => void onSaved(here)}
+            saved={() => void onSaved(here, form.file)}
             onCancel={onCancel}
           />
         )}

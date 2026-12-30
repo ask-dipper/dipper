@@ -237,15 +237,27 @@ it("puts a limit back on Escape", async () => {
   expect(field).toHaveProperty("value", "20");
 });
 
-it("saves a connection's key with its own fields, and says how to turn it on", async () => {
+it("saves a connection's key with its own fields, and says who turns it on", async () => {
   const page = open();
   await press("Add key for Klaviyo");
   await type("Shop", "acme");
   await type("Admin API access token", KEY);
   expect(page.innerHTML).not.toContain(KEY);
   await press("Save key");
-  expect(await screen.findByText("Next, ask Dipper in chat to turn Klaviyo on.")).toBeTruthy();
+  expect(await screen.findByText("Next, a developer turns Klaviyo on.")).toBeTruthy();
   expect(await button("Replace key for Klaviyo")).toBeTruthy();
+});
+
+it("asks a developer what to load as soon as the key is saved", async () => {
+  const api = sampleApi(sampleAi());
+  render(<ApiSettingsSection api={api} session={{ ...MAYA, role: "developer" }} />);
+  await press("Add key for Klaviyo");
+  await type("Shop", "acme");
+  await type("Admin API access token", KEY);
+  await press("Save key");
+  expect(await screen.findByText("What should Dipper load from Klaviyo?")).toBeTruthy();
+  await press("Not now");
+  expect(await button("Turn on for Klaviyo")).toBeTruthy();
 });
 
 it("removes a connection's key only once its source is off", async () => {

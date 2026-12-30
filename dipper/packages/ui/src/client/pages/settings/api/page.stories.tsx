@@ -53,6 +53,17 @@ export const RenamingConnection: Story = {
   play: press("More for BigQuery Vendor"),
 };
 
+/** A developer chooses what else to load from a tool whose key is saved. */
+export const TurningOnData: Story = {
+  args: { session: { ...MAYA, role: "developer" } },
+  play: async (context) => {
+    await press("More for Shopify")(context);
+    await userEvent.click(
+      await within(document.body).findByRole("menuitem", { name: "Turn on more data…" }),
+    );
+  },
+};
+
 /** Nobody has asked anything yet, so nothing is spent. */
 const NOTHING_SPENT = {
   ...USAGE,
