@@ -136,6 +136,11 @@ describe("dispatchBridgeCall", () => {
     ["tables.delete", { table: "notes" }, "dipper.tables.delete requires { table, id }."],
     ["function", undefined, "dipper.function requires { name, params? }."],
     ["actions.request", {}, "dipper.actions.request requires { command, payload? }."],
+    [
+      "download",
+      { name: "order.csv", rows: [[{ sku: "A1" }]] },
+      "dipper.download requires { name, rows, separator? }: 1 to 10,000 rows, each a list of up to 200 cells that are text, a number, true, false or null.",
+    ],
     ["toString", {}, 'SDK method "toString" is not enabled.'],
   ])("refuses a bad %s call before it reaches the host", async (method, payload, error) => {
     const onNavigate = vi.fn();

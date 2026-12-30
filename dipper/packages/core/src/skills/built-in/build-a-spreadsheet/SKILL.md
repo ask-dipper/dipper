@@ -42,6 +42,8 @@ creating a duplicate. Inspect each command with `command.describe` before first 
 2. Write formulas, not their calculated values. For example, with units in B2 and price in
    B3 use `=B2*B3` for revenue. Store percentages as decimals (0.05) with percent formatting.
    Distinguish a missing input from zero and don't hide errors with a blanket zero fallback.
+   A row grows to fit wrapped text only while it has no height set, so don't set one on rows
+   with wrapped text. Leave titles unwrapped.
 3. Read the resulting values and inspect the impact on dependent tabs. Check one period
    independently, compare totals with the source, and look for shifted references,
    missing periods, and division by zero. Report any discrepancy instead of declaring

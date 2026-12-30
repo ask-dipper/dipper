@@ -2,13 +2,14 @@
 name: template-retention
 title: Customer retention
 kind: dashboard
+teams: [marketing, sales, leadership]
 description: How many customers come back, month by month.
 about: Groups customers by the month they first bought, then follows how many return. Useful for judging whether newer customers stick.
 ---
 
 Ask how many months to follow each group: 6 or 12.
 
-This needs a customer count, each customer's first purchase month, and the month of later purchases. If the workspace lacks one, say which, and stop before you build anything.
+This needs a customer count, each customer's first purchase month, and the month of later purchases. They usually come from the store or the checkout, so if you can't see them, ask which tool takes the orders and offer to connect it. With only a few months of orders, follow each group for as long as there is.
 
 Build, top to bottom:
 

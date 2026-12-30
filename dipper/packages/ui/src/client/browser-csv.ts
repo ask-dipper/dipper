@@ -6,7 +6,8 @@ import { download } from "./download.ts";
 
 type Source =
   | { conversation: string; call: string; revision?: string }
-  | { app: string; component: string; draft: boolean; revision: string };
+  | { app: string; component: string; draft: boolean; revision: string }
+  | { app: string; draft: boolean };
 
 export async function browserCsv(
   source: Source,
@@ -15,5 +16,5 @@ export async function browserCsv(
   make: () => string,
 ): Promise<void> {
   await run("export.browser", { ...source, rows }, Type.Object({ recorded: Type.Literal(true) }));
-  download(filename, "text/csv", new Blob([make()]));
+  download(filename, filename.endsWith(".csv") ? "text/csv" : "text/plain", new Blob([make()]));
 }

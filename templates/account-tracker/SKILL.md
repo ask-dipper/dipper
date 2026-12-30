@@ -2,6 +2,7 @@
 name: template-account-tracker
 title: Account tracker
 kind: custom
+teams: [sales, leadership]
 description: Move accounts through stages, with their numbers beside them.
 about: A shared board for accounts your team is working. Notes and stages save in the app, and each card shows live numbers.
 ---
