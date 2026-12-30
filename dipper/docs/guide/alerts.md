@@ -79,9 +79,9 @@ arrives whatever the numbers say, make a [routine](routines.md) without a check.
   and its last run.
   An alert skips a run when no new data has arrived since the last check, so
   stale data never triggers it. It also waits out your workspace’s **quiet
-  period** if one is set, then runs once when that period ends. If the runs look
-  normal and no message arrives, ask Dipper to run the alert now. It says if the workspace has no
-  email set up or the message couldn’t be sent.
+  period** if one is set, then runs once when that period ends. If a check was true
+  and its message couldn’t be sent, the run says why under **Told you**, such as
+  when your workspace has no email set up.
 - **The email has no numbers in it.** If the check touches customer personal
   data, Dipper leaves the values out of the email for privacy. Follow the link
   in the email to view them in Dipper.
