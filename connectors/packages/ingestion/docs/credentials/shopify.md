@@ -26,9 +26,13 @@ Who: a store owner, or staff with permission to develop and install apps.
 1. In Shopify's [Dev Dashboard](https://shopify.dev/docs/apps/build/dev-dashboard/create-apps-using-dev-dashboard),
    open the organization that owns the store and create an app from the
    dashboard. The sign-in works only when the app and the store belong to the
-   same organization.
-2. Create a version with the scopes below. Keep the default app URL and leave
-   the redirect URLs empty. Release it.
+   same organization. Paste the scopes below into Scopes, separated by commas,
+   but leave out `read_all_orders`: the form for a new app refuses it with
+   "Contains invalid scopes". Keep the default app URL and leave the redirect
+   URLs empty.
+2. For orders, create a second version of the app with the same scopes and
+   `read_all_orders`, and release it. Shopify accepts the scope once the app
+   exists.
 3. If a source below needs protected customer data, turn it on: open the
    app's Settings > Access requests, find Protected customer data access and
    choose Manage. Select the customer data, including the name, email, phone
@@ -36,7 +40,8 @@ Who: a store owner, or staff with permission to develop and install apps.
    away. Apps created since 10 December 2026
    [need this step](https://shopify.dev/changelog/posts/new-custom-apps-must-enable-access-to-protected-customer-data);
    on an older one the page may say Included by default.
-4. Install the app on the store.
+4. Install the app on the store. If it was installed before the second
+   version, approve the new scopes in the Shopify admin.
 5. Copy the client ID and client secret from the app's Settings.
 
 Each run signs in for an access token, which lasts 24 hours, and signs in
@@ -66,7 +71,8 @@ Grant only what the sources you run need. All are read scopes.
 
 Orders always need `read_all_orders`, even on a new store. An app made in the
 store's own organization
-[has it without approval](https://shopify.dev/docs/api/usage/access-scopes).
+[has it without approval](https://shopify.dev/docs/api/usage/access-scopes),
+from its second version on.
 One made in a Partner organization must first request it under Settings >
 Access requests.
 
