@@ -296,6 +296,7 @@ import { toolkitGet } from "./commands/toolkit.ts";
 import { workCommands } from "./commands/work.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { analysisRun } from "./commands/analysis.ts";
+import { warehouseExport } from "./commands/warehouse-export.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { markCrash } from "./crash.ts";
 import { browsableOn, forPerson, inTheirWords, refusal, unknownCommand } from "./surface.ts";
@@ -533,6 +534,7 @@ export const commands: readonly Command[] = [
   stackMigrate,
   toolkitGet,
   warehouseCatalog,
+  warehouseExport,
   warehouseGet,
   warehouseQuery,
   analysisRun,

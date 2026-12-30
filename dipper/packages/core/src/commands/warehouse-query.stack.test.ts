@@ -11,10 +11,12 @@ import { runCommand } from "../registry.ts";
 
 const config = readTestStack();
 
-async function query(sql: string): Promise<Envelope> {
+async function run(command: string, sql: string): Promise<Envelope> {
   const context = await contextFor(config, "dev@acme.com", { name: "chat" });
-  return runCommand("warehouse.query", { sql }, context);
+  return runCommand(command, { sql }, context);
 }
+
+const query = async (sql: string) => run("warehouse.query", sql);
 
 const Counted = Type.Object({
   ok: Type.Literal(true),
@@ -53,5 +55,15 @@ describe("warehouse.query against Cube", () => {
       "select table_schema from information_schema.tables where table_catalog = 'lake' and table_name = 'dim_products'",
     );
     expect(outcome).toMatchObject({ ok: true, result: { rows: [{ table_schema: "marts" }] } });
+  });
+
+  it("saves what an answer would leave out or cut, in the query's order", async () => {
+    const sql =
+      "select i, repeat('x', 300) as note from (select unnest(range(500)) as i) order by i desc";
+    const rows = Array.from({ length: 500 }, (_, i) => `${String(499 - i)},${"x".repeat(300)}`);
+    expect(await run("warehouse.export", sql)).toMatchObject({
+      ok: true,
+      result: { csv: `${["i,note", ...rows].join("\r\n")}\r\n` },
+    });
   });
 });
