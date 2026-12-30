@@ -4,10 +4,13 @@
 # It refuses a client whose dipper.env names another machine (stack/host.sh).
 # DIPPER_CLIENT_DIR names the folder, laid out as in concept/hosting.md#repos and its own git repo,
 # which is used in place. Unset, the client is Acme: its repo in ~/.dipper/acme/repo, made by
-# `pnpm stack` from fixtures/client, with today's local-only Cube secret.
+# `pnpm stack` from fixtures/client, with today's local-only Cube secret. A checkout whose dipper/.env
+# sets DIPPER_PORT_OFFSET runs an Acme of its own beside that one, named after the checkout's folder.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# A folder's name, as Docker allows it in a Compose project's.
+project_name() { basename "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' -; }
 
 if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
   if ! dir=$(cd "$DIPPER_CLIENT_DIR" 2>/dev/null && pwd); then
@@ -43,8 +46,8 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
     echo "Set DIPPER_PORT_OFFSET in $DIPPER_CLIENT_DIR/.env to a number from 1 to 99 that no other client uses." >&2
     exit 2
   fi
-  name=$(basename "$DIPPER_CLIENT_DIR" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' -)
-  export COMPOSE_PROJECT_NAME=dipper-$name
+  COMPOSE_PROJECT_NAME=dipper-$(project_name "$DIPPER_CLIENT_DIR")
+  export COMPOSE_PROJECT_NAME
   # Docker starts a client's stack again after the machine restarts (compose.yaml), but not a
   # copy of Acme's.
   if ! is_acme "$DIPPER_CLIENT_DIR"; then
@@ -90,14 +93,23 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
   fi
   offset=$DIPPER_PORT_OFFSET
 else
+  offset=${DIPPER_PORT_OFFSET:-0} acme=acme
+  if [[ $offset != 0 ]]; then
+    if [[ ! $offset =~ ^[1-9][0-9]?$ ]]; then
+      echo "Set DIPPER_PORT_OFFSET to a number from 1 to 99 that no other stack uses, or unset it for the shared Acme stack." >&2
+      exit 2
+    fi
+    acme=acme-$(project_name "$(dirname "$root")")
+  fi
   export COMPOSE_PROJECT_NAME=dipper
-  export DIPPER_REPO=$HOME/.dipper/acme/repo DIPPER_DATA_DIR=$HOME/.dipper/acme
+  # The underscore keeps it apart from every client's, which starts with dipper- (stack/down.sh).
+  if [[ $acme != acme ]]; then COMPOSE_PROJECT_NAME=dipper_$acme; fi
+  export DIPPER_REPO=$HOME/.dipper/$acme/repo DIPPER_DATA_DIR=$HOME/.dipper/$acme
   export DIPPER_CUBE_SECRET=local-dev-only
   # Acme's warehouse settings and lake (stack/acme.compose.yaml).
   export COMPOSE_FILE=$root/compose.yaml:$root/stack/acme.compose.yaml
   # What warehouse.get says of Acme's lake, as stack/acme.compose.yaml sets it for Cube.
   export CUBEJS_DB_TYPE=duckdb CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake
-  offset=0
 fi
 # The ports compose.yaml publishes the stack on, and the addresses Dipper reaches it at.
 export DIPPER_CUBE_PORT=$((4000 + offset)) DIPPER_POSTGRES_PORT=$((5432 + offset))

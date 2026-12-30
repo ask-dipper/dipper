@@ -132,18 +132,27 @@ export interface Stack {
   readonly dataDir: string;
 }
 
-/** The stacks `pnpm stack` and `pnpm web` keep on this machine: Acme, then each client. */
+/** The stacks `pnpm stack` and `pnpm web` keep here: Acme, each checkout's own Acme, then each client. */
 export function localStacks(): Stack[] {
   const root = join(homedir(), ".dipper");
   const clients = join(root, "clients");
   const names = existsSync(clients) ? readdirSync(clients).toSorted() : [];
+  const own = existsSync(root) ? readdirSync(root).toSorted().filter(isOwnAcme) : [];
   return [
     { name: "acme", dataDir: join(root, "acme") },
+    ...own.map((name) => ({ name, dataDir: join(root, name) })),
     ...names.map((name) => ({ name, dataDir: join(clients, name) })),
   ].filter(({ dataDir }) => existsSync(databaseOf(dataDir)));
 }
 
 /** The data folder `pnpm web` uses for a client's name, as stack/client.sh picks it. */
 export function stackDataDir(name: string): string {
-  return join(homedir(), ".dipper", name === "acme" ? "acme" : join("clients", name));
+  const root = join(homedir(), ".dipper");
+  const client = join(root, "clients", name);
+  return name === "acme" || (isOwnAcme(name) && !existsSync(client)) ? join(root, name) : client;
+}
+
+/** Whether the name is of an Acme stack that a checkout runs for itself (DIPPER_PORT_OFFSET). */
+function isOwnAcme(name: string): boolean {
+  return name.startsWith("acme-");
 }

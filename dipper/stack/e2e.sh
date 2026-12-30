@@ -26,6 +26,8 @@ while (($#)); do
 done
 
 # Never load a client's .env, the repo's .env, warehouse settings, or a remote Docker endpoint.
+# shellcheck source=stack/scratch.sh
+source "$root/stack/scratch.sh"
 clean=(env -i "PATH=$PATH" "HOME=$HOME" "TMPDIR=${TMPDIR:-/tmp}")
 endpoint=$("${clean[@]}" docker context inspect --format '{{(index .Endpoints "docker").Host}}')
 if [[ $endpoint != unix:///* ]]; then
