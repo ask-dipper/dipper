@@ -21,7 +21,7 @@ export const STATUS_WORD: Readonly<Record<ModelAttempt["status"], string>> = {
 };
 
 const WHY: Readonly<Record<string, string>> = {
-  new_load: "New data arrived in something it reads.",
+  new_load: "New data arrived in a source it reads.",
   unknown_input: "Dipper can’t tell whether something it reads changed, so it was built.",
   project_changed: "Its definition changed, or something it’s built from did.",
   not_built_before: "It hadn’t been built here before.",
@@ -45,8 +45,23 @@ const CAUSE: Readonly<Record<ProjectRun["cause"], string>> = {
   unknown: "Unknown",
 };
 
+/** A rerun carries the first run's loads, which didn't ask for it. */
 export const causeWords = ({ cause, loads }: ProjectRun): string =>
-  loads.length === 0 ? CAUSE[cause] : `${CAUSE[cause]}: ${loads.join(", ")}`;
+  loads.length === 0 || cause === "rerun" ? CAUSE[cause] : `${CAUSE[cause]}: ${loads.join(", ")}`;
+
+const RESULT: Readonly<Record<ProjectRun["status"], string>> = {
+  queued: "Waiting to start",
+  running: "Still going",
+  succeeded: "Succeeded",
+  failed: "Failed",
+  canceled: "Stopped",
+};
+
+/** How the project run went, which isn't how any one model did. */
+export const resultWords = ({ status, evidence }: ProjectRun): string =>
+  evidence === "partial"
+    ? `${RESULT[status]}. It ended before it said what it did to every model.`
+    : RESULT[status];
 
 /** What is set to refresh an item, which says nothing of whether it has been. */
 export function ruleWords({ refresh, layer }: LineageNode): string {
@@ -75,86 +90,145 @@ export interface CardBuilds {
   readonly share?: number;
 }
 
-/** What the card of an item with no builds to count says. */
-function cardOfOther(node: LineageNode, show: LineageShow): CardBuilds {
-  if (node.layer !== "raw") {
-    return { text: "No build of its own" };
-  }
+const VIEW = "View, read when opened";
+
+/** What a load's card says first when its own data is late or its last run failed. */
+const sourceTrouble = { stale: "Late", failed: "Load failed" } as const;
+
+function loadCard(node: LineageNode, show: LineageShow): CardBuilds {
   if (show === "time") {
     return { text: "Loaded, not built" };
   }
-  return {
-    text: node.refresh?.rule === "schedule" && !node.refresh.on ? "Schedule off" : ruleWords(node),
-  };
+  const { refresh, freshness } = node;
+  const rule = refresh?.rule === "schedule" && !refresh.on ? "Schedule off" : ruleWords(node);
+  return freshness === undefined || freshness.status === "fresh"
+    ? { text: rule }
+    : { text: `${sourceTrouble[freshness.status]} · ${rule}`, pill: HEALTH[freshness.status].pill };
 }
 
-function refreshCard(
-  model: ModelBuilds,
-  latest: ModelAttempt | undefined,
+const TROUBLE = {
+  failed: { word: "Last build failed", pill: HEALTH.failed.pill },
+  skipped: { word: "Skipped after a failure", pill: HEALTH.stale.pill },
+} as const;
+
+const OLD_INPUT = { word: "Old input", pill: HEALTH.stale.pill };
+
+function builtWords(
+  { stored, lastSuccess, builds }: ModelBuilds,
   clock: Clock | undefined,
-): CardBuilds {
-  if (latest?.status === "failed") {
-    return { text: "Last build failed", pill: HEALTH.failed.pill };
+): readonly string[] {
+  if (!stored) {
+    return [VIEW];
   }
-  if (latest?.status === "skipped") {
-    return { text: "Skipped after a failure", pill: HEALTH.stale.pill };
+  const ago = agoText(lastSuccess?.at, clock);
+  return [
+    ago === undefined ? "Last build unknown" : `Built ${ago}`,
+    ...(builds === 0 ? [] : [counted(builds, "build")]),
+  ];
+}
+
+function troubleOf({ latest }: ModelBuilds, behind: boolean) {
+  if (latest === "failed" || latest === "skipped") {
+    return TROUBLE[latest];
   }
-  const built = agoText(model.lastSuccess?.at, clock);
-  const last = built === undefined ? "Last build unknown" : `Built ${built}`;
-  return { text: `${last} · ${counted(model.builds, "build")}` };
+  return behind ? OLD_INPUT : undefined;
+}
+
+/** What is wrong comes first, since a card cuts a long line short. */
+function refreshCard(model: ModelBuilds, behind: boolean, clock: Clock | undefined): CardBuilds {
+  const trouble = troubleOf(model, behind);
+  const built = builtWords(model, clock).join(" · ");
+  return trouble === undefined
+    ? { text: built }
+    : {
+        text: `${trouble.word} · ${built.charAt(0).toLowerCase()}${built.slice(1)}`,
+        pill: trouble.pill,
+      };
 }
 
 function timeCard(model: ModelBuilds, most: number): CardBuilds {
-  const { modelSeconds, usualSeconds, missingDurations: missing } = model;
-  if (modelSeconds === undefined) {
-    return { text: missing === 0 ? "Not built" : "Time unknown" };
+  const { modelSeconds, usualSeconds, missingDurations: missing, stored } = model;
+  if (!stored) {
+    return { text: VIEW };
   }
-  const usual = usualSeconds === undefined ? "" : ` · usually ${tookWords(usualSeconds)}`;
+  if (modelSeconds === undefined) {
+    return { text: missing === 0 ? "No build recorded" : "Time unknown" };
+  }
   const unknown = missing === 0 ? "" : ` · ${String(missing)} unknown`;
+  const usual = usualSeconds === undefined ? "" : ` · usually ${tookWords(usualSeconds)}`;
   return {
-    text: `${tookWords(modelSeconds)}${usual}${unknown}`,
+    text: `${tookWords(modelSeconds)}${unknown}${usual}`,
     ...(most > 0 ? { share: modelSeconds / most } : {}),
   };
 }
 
-/** What the card says of its item's builds, or nothing until they are read. */
-export function cardBuilds(
-  node: LineageNode,
-  show: LineageShow,
-  index: BuildIndex | undefined,
-  clock: Clock | undefined,
-): CardBuilds | undefined {
+/** What a card's builds are read from. */
+export interface CardSource {
+  readonly show: LineageShow;
+  readonly index: BuildIndex | undefined;
+  readonly failed: boolean;
+  readonly clock: Clock | undefined;
+  /** Whether something the item reads is late or failed. */
+  readonly behind: boolean;
+}
+
+/** What the card says of its item's builds. */
+export function cardBuilds(node: LineageNode, source: CardSource): CardBuilds {
+  const { show, index, failed, clock, behind } = source;
+  if (node.layer === "raw") {
+    return loadCard(node, show);
+  }
+  const old = behind && show === "refresh";
+  const plain = (text: string): CardBuilds =>
+    old ? { text: `Old input · ${text}`, pill: HEALTH.stale.pill } : { text };
   if (!node.id.startsWith("model:")) {
-    return cardOfOther(node, show);
+    return plain("No build of its own");
   }
   if (index === undefined) {
-    return undefined;
+    return plain(failed ? "Builds unknown" : "Reading builds…");
   }
   const model = index.models.get(node.id);
   if (model === undefined) {
-    return { text: index.answer.available ? "No build recorded" : "Builds unknown" };
+    return plain(index.answer.available ? "No build recorded" : "Builds unknown");
   }
-  return show === "time"
-    ? timeCard(model, index.mostSeconds)
-    : refreshCard(model, index.attempts.get(node.id)?.[0], clock);
+  return show === "time" ? timeCard(model, index.mostSeconds) : refreshCard(model, old, clock);
 }
 
-const total = (values: readonly (number | undefined)[]): number =>
-  values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+/** The known values added up, or undefined where none is known. */
+function total(values: readonly (number | undefined)[]): number | undefined {
+  const known = values.filter((value) => value !== undefined);
+  return known.length === 0 ? undefined : known.reduce((sum, value) => sum + value, 0);
+}
+
+const timeOf = (seconds: number | undefined, what: string): string =>
+  seconds === undefined ? `${what} unknown` : `${tookWords(seconds)} ${what}`;
+
+function runWords(runs: readonly ProjectRun[]): string[] {
+  const like = (evidence: ProjectRun["evidence"]) =>
+    runs.filter((run) => run.evidence === evidence).length;
+  return [
+    counted(runs.length, "project run"),
+    ...(like("pending") === 0 ? [] : [`${String(like("pending"))} not finished`]),
+    ...(like("partial") === 0 ? [] : [`${String(like("partial"))} with a partial record`]),
+  ];
+}
 
 /** The project's runs in one line: how many, and in the time view, each kind of time apart. */
 export function summaryWords({ answer }: BuildIndex, show: LineageShow): string {
   const { runs } = answer;
   if (show === "refresh") {
     const built = total(runs.map(({ counts }) => counts?.built));
-    return `${counted(runs.length, "project run")} · ${counted(built, "model build")}`;
+    return [
+      ...runWords(runs),
+      built === undefined ? "model builds unknown" : counted(built, "model build"),
+    ].join(" · ");
   }
-  const missing = total(runs.map(({ missingDurations }) => missingDurations));
+  const missing = total(runs.map(({ missingDurations }) => missingDurations)) ?? 0;
   return [
-    counted(runs.length, "project run"),
-    `${tookWords(total(runs.map(({ queueSeconds }) => queueSeconds)))} waiting in the queue`,
-    `${tookWords(total(runs.map(({ elapsedSeconds }) => elapsedSeconds)))} on the clock`,
-    `${tookWords(total(runs.map(({ modelSeconds }) => modelSeconds)))} of model time`,
+    ...runWords(runs),
+    timeOf(total(runs.map(({ queueSeconds }) => queueSeconds)), "waiting in the queue"),
+    timeOf(total(runs.map(({ elapsedSeconds }) => elapsedSeconds)), "on the clock"),
+    timeOf(total(runs.map(({ modelSeconds }) => modelSeconds)), "of model time"),
     ...(missing === 0 ? [] : [`${counted(missing, "build")} of unknown length`]),
   ].join(" · ");
 }

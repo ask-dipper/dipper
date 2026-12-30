@@ -409,6 +409,7 @@ export {
 } from "./lineage/schema.ts";
 export {
   LineageBuilds,
+  type LoadInWindow,
   type ModelAttempt,
   type ModelBuilds,
   type ProjectRun,

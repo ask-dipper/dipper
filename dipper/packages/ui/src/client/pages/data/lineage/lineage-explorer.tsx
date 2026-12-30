@@ -2,6 +2,7 @@
 // Bezier connectors, click-to-inspect trace highlighting, search, and freshness propagation.
 import { useCallback, useRef, type ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
+import { readsBuilds } from "./builds.ts";
 import { LineageCard } from "./lineage-card.tsx";
 import { LineageControls } from "./lineage-controls.tsx";
 import { LineageInspector } from "./lineage-inspector.tsx";
@@ -182,13 +183,22 @@ export function LineageExplorer({
     <div
       onKeyDown={(event) => {
         if (event.key === "Escape" && selectedId !== undefined) {
+          innerRef.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus();
           explorer.clearSelection();
         }
       }}
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-control bg-sunken"
     >
       <LineageControls explorer={explorer} onRefresh={onRefresh} />
-      <div className="relative min-h-[360px] flex-1 overflow-x-auto overflow-y-hidden">
+      <div
+        className={cn(
+          "relative overflow-x-auto overflow-y-hidden",
+          // The build details below the map need room too, on a page that doesn't scroll.
+          selected !== undefined && readsBuilds(explorer.show)
+            ? "min-h-[150px] flex-[2_1_0%]"
+            : "min-h-[360px] flex-1",
+        )}
+      >
         {columns.length === 0 ? (
           <NoMatches explorer={explorer} />
         ) : (

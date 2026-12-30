@@ -21,6 +21,9 @@ first whether an upgrade needs any step.
   runs have none
   ([ADR 0122](docs/adrs/0122-report-what-each-build-did-to-each-model.md)).
   Upgrade step: none.
+- A load that shares its dataset with other jobs, as each table of a BigQuery
+  connection does, names the tables it writes in its `analytics/raw-tables`
+  tag. Upgrade step: none.
 
 ## 11.11.0
 

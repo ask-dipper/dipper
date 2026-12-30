@@ -1,9 +1,15 @@
 // lineage.builds against a fake Dagster: what it asks, what it reads, and who may run it.
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { dagsterReads } from "../dagster/client.ts";
+import { detailsOf } from "../dagster/overview.ts";
 import { startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
+import { CommandError } from "../errors.ts";
+import type { Runs } from "../loads/run-reader.ts";
+import type { Load, LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
+import { runsWith } from "../test/active-runs.ts";
+import { LOAD_DAY } from "../test/build-day.ts";
 import { at, ATTRIBUTION, model, reportWith, SALES } from "../test/build-runs.ts";
 import { contextIn } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -92,6 +98,50 @@ describe("lineage.builds", () => {
         createdBefore: seconds("18:00"),
       },
     });
+  });
+
+  it("lists the loads that ran, and still answers when Dagster can't list them", async () => {
+    const [first, ...rest] = LOAD_DAY.runs;
+    const others = first === undefined ? [] : [{ ...first, id: "x", job: "other_job" }];
+    const history = vi
+      .fn<Runs["history"]>()
+      .mockResolvedValueOnce({ runs: [...rest, ...others], truncated: false })
+      .mockRejectedValueOnce(new CommandError("upstream", "down"));
+    const orders: Load = {
+      name: "orders_load",
+      title: "Orders",
+      location: "ingestion",
+      settings: [],
+      schedules: [],
+    };
+    const loads: LoadRunner = {
+      list: vi.fn<LoadRunner["list"]>().mockResolvedValue([orders]),
+      locations: vi.fn<LoadRunner["locations"]>(),
+      start: vi.fn<LoadRunner["start"]>(),
+      switchSchedule: vi.fn<LoadRunner["switchSchedule"]>(),
+      reload: vi.fn<LoadRunner["reload"]>(),
+    };
+    const asked = context("omar@acme.com", { runs: { ...runsWith([]), history }, loads });
+    dagster.replies.push(reply(), reply(), reply(), reply());
+
+    const answered = await runCommand("lineage.builds", {}, asked);
+    const without = await runCommand("lineage.builds", {}, asked);
+
+    expect(answered).toMatchObject({ ok: true, result: { loadsTruncated: false } });
+    expect(JSON.stringify(answered)).toContain("orders-6");
+    // Only runs of loads, and this list holds just the one.
+    expect(JSON.stringify(answered)).not.toContain("other_job");
+    expect(JSON.stringify(answered)).not.toContain("touchpoints_load");
+    expect(without).toMatchObject({ ok: true, result: { loads: [], loadsTruncated: true } });
+  });
+
+  it("keeps the record of each model out of run.get, which more people may read", () => {
+    const entries = [
+      ...label(reportWith({ models: [model(SALES)] })),
+      { label: "said", text: "ok" },
+    ];
+
+    expect(detailsOf(entries)).toEqual({ kept_tables: "1", said: "ok" });
   });
 
   it("reads page after page, and stops at the runs it already has", async () => {

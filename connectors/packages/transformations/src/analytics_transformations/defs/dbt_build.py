@@ -26,7 +26,7 @@ repository. A ``ref`` pins the project and client.yaml to one commit.
 
 import os
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -50,11 +50,11 @@ from analytics_transformations import (
 )
 from analytics_transformations.build_evidence import (
     DagsterRun,
-    Evidence,
     Finished,
     Planned,
     evidence,
     not_started,
+    untouched,
 )
 from analytics_transformations.client_project import FULL_REFRESH, client_project
 from analytics_transformations.dbt_after_loads import (
@@ -81,13 +81,14 @@ from analytics_transformations.dbt_state import (
     today,
 )
 from analytics_transformations.defs.dbt_docs import docs_namespace
+from analytics_transformations.first_loads import Read
 from analytics_transformations.load_runs import (
     load_activity,
-    loads_between,
+    loads_since,
     succeeded,
 )
 from analytics_transformations.manifest_values import mapping
-from analytics_transformations.model_ledger import read_ledger, write_ledger
+from analytics_transformations.model_ledger import Ledger, read_ledger, write_ledger
 
 JOB_NAME = dbt_trigger.JOB_NAME
 SENSOR_NAME = "dbt_build_after_loads"
@@ -164,14 +165,16 @@ def _plan(request: _Request) -> _Plan:
     # A refresh records fresh evidence without consulting earlier builds.
     static = ref is None and snowflake_unchanged.trusted_profile(env)
     files = project_files(env, where) if static else ""
-    # Before the marks are read: a load that ends later may not be among them.
-    read_at = datetime.now(UTC)
+    # A load that ends while the marks are read may be among them or not.
+    start = datetime.now(UTC)
     if reusable and request.by_sensor and files:
         reused = snowflake_unchanged.reuse(env, files, kept, today(env))
         if reused is not None:
-            planned = Planned(read_at, reused.manifest, reused.inventory, reused.plan)
+            read = Read(start, datetime.now(UTC))
+            planned = Planned(read, reused.manifest, reused.inventory, reused.plan)
             return _Plan(planned, reused)
     skipped, manifest = read_inputs(env, where, views=ref is None, files=files)
+    read = Read(start, datetime.now(UTC))
     if request.refresh:
         history_refresh.check_models(manifest)
     if reusable:
@@ -179,18 +182,49 @@ def _plan(request: _Request) -> _Plan:
     else:
         scope: Scope = "history_refresh" if ref is None else "commit"
         plan = AfterLoads(EVERYTHING, scope=scope)
-    return _Plan(Planned(read_at, manifest, skipped, plan), None)
+    return _Plan(Planned(read, manifest, skipped, plan), None)
 
 
-def _report(request: _Request, planned: Planned, finished: Finished) -> Evidence:
-    """Say what dbt did, and note each model it built in the ledger."""
+Reported = Mapping[str, dg.MetadataValue]
+
+
+def _told[T](work: Callable[[], T], otherwise: T) -> T:
+    """A report never decides how a build ends: without one, what the build
+    did to each model is unknown."""
+    try:
+        return work()
+    except Exception:  # noqa: BLE001  # any problem here is worth only a warning
+        dg.get_dagster_logger().warning(
+            "Could not record what this build did to each model.", exc_info=True
+        )
+        return otherwise
+
+
+def _begin(request: _Request, planned: Planned) -> Ledger:
+    """Read the ledger, and take out what this build may change: if it is
+    killed, those models' last builds are unknown."""
     env, namespace = request.env, request.where.namespace
-    found = evidence(planned, finished, read_ledger(env, namespace), request.dagster)
-    write_ledger(env, namespace, found.ledger)
-    return found
+    ledger = read_ledger(env, namespace)
+    _told(lambda: write_ledger(env, namespace, untouched(planned, ledger)), None)
+    return ledger
 
 
-def _failed(request: _Request, plan: _Plan, error: RuntimeError) -> dg.Failure:
+def _report(
+    request: _Request, planned: Planned, finished: Finished, ledger: Ledger
+) -> Reported:
+    """Say what dbt did, and note each model it built in the ledger."""
+
+    def report() -> Reported:
+        found = evidence(planned, finished, ledger, request.dagster)
+        write_ledger(request.env, request.where.namespace, found.ledger)
+        return found.metadata()
+
+    return _told(report, {})
+
+
+def _failed(
+    request: _Request, plan: _Plan, ledger: Ledger, error: RuntimeError
+) -> dg.Failure:
     """Keep what a failed build finished, and say what it did to each model."""
     env, where, planned = request.env, request.where, plan.planned
     finished = Finished.read(where.target, passed=False)
@@ -200,22 +234,23 @@ def _failed(request: _Request, plan: _Plan, error: RuntimeError) -> dg.Failure:
     if checked := for_checks(nodes, planned.plan.retained):
         keep(env, where, planned.inventory, checked)
     reason = failure_reason(str(error), nodes)
-    metadata = _report(request, planned, finished).metadata()
+    metadata = _report(request, planned, finished, ledger)
     if request.refresh and history_refresh.refreshed(planned.manifest, nodes):
         return history_refresh.RefreshedWithErrors(reason, metadata=metadata)
     return dg.Failure(reason, metadata=metadata)
 
 
-def _run(request: _Request, plan: _Plan) -> tuple[Evidence, set[str]]:
+def _run(request: _Request, plan: _Plan) -> tuple[Reported, set[str]]:
     """Build what ``plan`` selects, and return what it did and the nodes."""
     env, where, planned = request.env, request.where, plan.planned
+    ledger = _begin(request, planned)
     if plan.idle:
-        return _report(request, planned, Finished()), set()
+        return _report(request, planned, Finished(), ledger), set()
     forget(env, where.namespace)
     try:
         dbt_build(env, where, planned.inventory, planned.plan.narrowing)
     except RuntimeError as error:
-        raise _failed(request, plan, error) from None
+        raise _failed(request, plan, ledger, error) from None
     if plan.reused is not None:
         reuse_parse(where, planned.manifest)
     finished = Finished.read(where.target, passed=True)
@@ -223,7 +258,7 @@ def _run(request: _Request, plan: _Plan) -> tuple[Evidence, set[str]]:
     done = dbt_state.Finished(succeeded.union(planned.plan.retained))
     keep(env, where, planned.inventory, done)
     built = {node.node for node in finished.nodes}
-    return _report(request, planned, finished), built
+    return _report(request, planned, finished, ledger), built
 
 
 def build(
@@ -254,6 +289,8 @@ def build(
             plan = _plan(request)
         except RuntimeError as error:
             raise dg.Failure(str(error), metadata=not_started()) from None
+        except dg.Failure as refusal:
+            raise dg.Failure(refusal.description, metadata=not_started()) from None
         report, built = _run(request, plan)
     left, skipped = plan.planned.plan, plan.planned.inventory
     return Built(
@@ -261,13 +298,13 @@ def build(
         skipped,
         len(set(left.views) - built),
         len(set(left.tables) - built),
-        report.metadata(),
+        report,
     )
 
 
 @dg.op(description="Run dbt build on the client's project.")
 def build_dbt_project(context: dg.OpExecutionContext, config: BuildConfig) -> None:
-    dagster = DagsterRun(context.run_id, loads_between(context.instance))
+    dagster = DagsterRun(context.run_id, loads_since(context.instance))
     with history_refresh.environment(context, config.ref) as env:
         by_sensor = AFTER_LOADS in context.run.tags and FULL_REFRESH not in env
         built = build(env, config.ref, by_sensor=by_sensor, dagster=dagster)

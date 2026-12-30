@@ -1,15 +1,18 @@
 """Read raw loads from the Dagster instance: the sensor that asks for a build
 and the build that says which loads it read (ADR 0122) see the same runs."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import dagster as dg
+from analytics_client_config.run_tags import DATASET, LOADS_RAW, TABLES
 
-# Backfills are internal to Dagster.
+# Backfills and the job behind its own Materialize button are internal to Dagster.
+from dagster._core.definitions.assets.job.asset_job import IMPLICIT_ASSET_JOB_NAME
 from dagster._core.execution.backfill import BulkActionsFilter, BulkActionStatus
 
 from analytics_transformations import dbt_trigger
+from analytics_transformations.first_loads import Load, Loads
 
 # The run tag Dagster gives each run of a backfill, which is how a history
 # load runs.
@@ -32,8 +35,16 @@ ENDED_HISTORY = [
 # the sensor looks this far back. A history load runs for hours or days; one
 # that runs longer asks for no build when it ends (ADR 0064).
 ENDED_LOOKBACK = timedelta(days=30)
-# The loads that succeeded after the first instant and by the second.
-LoadsBetween = Callable[[datetime, datetime], Sequence[dbt_trigger.Run]]
+# A run that may be writing, and one that no longer is, however it went.
+WRITING = [dg.DagsterRunStatus.STARTED, dg.DagsterRunStatus.CANCELING]
+OVER = [
+    dg.DagsterRunStatus.SUCCESS,
+    dg.DagsterRunStatus.FAILURE,
+    dg.DagsterRunStatus.CANCELED,
+]
+# The most loads of a kind a build reads to say which it includes.
+MOST_READ = 2000
+LoadsSince = Callable[[datetime], Loads]
 
 
 def as_run(record: dg.RunRecord, success: float | None = None) -> dbt_trigger.Run:
@@ -69,27 +80,52 @@ def succeeded(instance: dg.DagsterInstance, record: dg.RunRecord) -> dbt_trigger
     return as_run(record, events[0].timestamp if events else None)
 
 
-def no_loads(_after: datetime, _by: datetime) -> Sequence[dbt_trigger.Run]:
+def no_loads(_after: datetime) -> Loads:
     """For a build that runs outside Dagster."""
-    return ()
+    return Loads()
 
 
-def loads_between(instance: dg.DagsterInstance) -> LoadsBetween:
-    def read(after: datetime, by: datetime) -> Sequence[dbt_trigger.Run]:
-        # A run is updated last when it ends or later, so none is missed.
-        records = instance.get_run_records(
-            filters=dg.RunsFilter(
-                statuses=[dg.DagsterRunStatus.SUCCESS], updated_after=after
-            )
-        )
-        runs = (succeeded(instance, record) for record in records)
-        found = [
-            run
-            for run in runs
-            # A run whose success has no time may be an old one, edited since.
-            if dbt_trigger.is_load(run) and run.timed and after < run.at <= by
-        ]
-        return sorted(found, key=lambda run: run.at)
+def _moment(seconds: float | None) -> datetime | None:
+    return None if seconds is None else datetime.fromtimestamp(seconds, UTC)
+
+
+def _load(record: dg.RunRecord) -> Load:
+    run = record.dagster_run
+    dataset, tables = run.tags.get(DATASET), run.tags.get(TABLES)
+    return Load(
+        run.run_id,
+        run.job_name,
+        dataset.lower() if dataset else None,
+        frozenset(tables.lower().split()) if tables else None,
+        _moment(record.start_time),
+        _moment(record.end_time),
+        run.status is dg.DagsterRunStatus.SUCCESS,
+    )
+
+
+def loads_since(instance: dg.DagsterInstance) -> LoadsSince:
+    """Every load still running, or that ended in any way, after an instant."""
+
+    def read(after: datetime) -> Loads:
+        found: dict[str, Load] = {}
+        whole = True
+        for statuses, updated in ((WRITING, None), (OVER, after)):
+            for kind in (
+                dg.RunsFilter(statuses=statuses, updated_after=updated, tags=LOADS_RAW),
+                dg.RunsFilter(
+                    statuses=statuses,
+                    updated_after=updated,
+                    job_name=IMPLICIT_ASSET_JOB_NAME,
+                ),
+            ):
+                records = instance.get_run_records(filters=kind, limit=MOST_READ)
+                whole = whole and len(records) < MOST_READ
+                found.update(
+                    (record.dagster_run.run_id, _load(record))
+                    for record in records
+                    if dbt_trigger.is_load(as_run(record))
+                )
+        return Loads(tuple(found.values()), whole)
 
     return read
 

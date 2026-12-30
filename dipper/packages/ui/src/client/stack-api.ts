@@ -258,7 +258,7 @@ function modelAndRawCommands(run: Run) {
     getLineage: async (): Promise<LineageGraph> => run("lineage.get", {}, LineageGraph),
     /** Which models the dbt project's runs built since an instant, for how long, and why. */
     getLineageBuilds: async (since: string): Promise<LineageBuilds> =>
-      run("lineage.builds", { since, limit: 1000 }, LineageBuilds),
+      run("lineage.builds", { since, limit: 3000 }, LineageBuilds),
     /** One of the client's models, with its columns. */
     getModel: async (model: string): Promise<ModelDetail> =>
       run("mart.get", { name: model }, ModelDetail),

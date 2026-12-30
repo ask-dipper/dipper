@@ -807,23 +807,27 @@ doesn't. `contract.json` publishes its format and codes under
 | `not_loaded` | toolkit staging left out, since its raw tables have never loaded |
 | `last_built` | when each stored model this run didn't build last was |
 | `tests` | counts only: a test is not a build |
-| `loads` | loads that ended between `loads_since` and `read_at` |
+| `loads` | the loads its models name, with run, job and end |
 
-A model's `inputs` are the raw datasets it reads that changed since its own last
-successful build, which read them at `since`. A load of one of those datasets
-that ended after `since` is one the model is the first to include. Nothing else
-links a load to a model: two that ran close together are not evidence.
+A model's `loads` are places in the entry's `loads`: the ones whose data it was
+the first to read. A load is named only when it succeeded, started after the
+model's last successful build had read its inputs, and ended before this build
+began to. `loads_known` says whether those are all of them. It is false when
+another load overlapped either read, failed after it may have written, or can't
+be told, as for a client's own data that Dagster doesn't load. Two that ran
+close together are not evidence.
 
-What the entry doesn't know, it says: `inputs` is null when an input can't be
-compared, `since` when no earlier build is on record, and a time or duration
-when dbt gave none. It never holds SQL, rows or dbt's messages. A run that is
-killed reports nothing. Runs before this version have no entry.
+A missing time or duration is null, never zero. The entry never holds SQL, rows
+or dbt's messages. A run that is killed reports nothing, and one whose entry
+can't be made ends as it would have, with a warning in its log. Runs before
+this version have no entry.
 
 The history is the instance's own: it lasts as long as Dagster keeps the run,
 and later builds don't change it. When each model was last built, and from
 which inputs, is in `models.json` beside the kept build in
-`ANALYTICS_DBT_STATE_PATH`. A failed build doesn't clear it. Without that
-folder, or after deleting it, `since` and `last_built` start again as unknown.
+`ANALYTICS_DBT_STATE_PATH`. A failed build doesn't clear it, and one that is
+killed clears only the models it may have changed. Without that folder, or after
+deleting it, `last_built` and the loads start again as unknown.
 
 ### Where a run reads the project
 

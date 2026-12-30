@@ -233,6 +233,7 @@ An answer lists the project runs, the models and the attempts. `lineage.builds -
       "failures": 0,
       "skips": 1,
       "unchanged": 4,
+      "latest": "built",
       "lastSuccess": { "at": "2026-11-18T09:30:00.000Z", "run": "build-3" },
       "usualSeconds": 400,
       "samples": 2,
@@ -257,9 +258,17 @@ An answer lists the project runs, the models and the attempts. `lineage.builds -
     }
   ],
   "loads": [
-    { "load": "touchpoints_load", "run": "touchpoints-1", "endedAt": "2026-11-18T09:08:00.000Z" }
+    {
+      "load": "orders_load",
+      "run": "orders-6",
+      "status": "failed",
+      "startedAt": "2026-11-18T13:40:00.000Z",
+      "endedAt": "2026-11-18T13:44:00.000Z"
+    }
   ],
-  "truncated": false
+  "truncated": false,
+  "attemptsTruncated": false,
+  "loadsTruncated": false
 }
 ```
 
@@ -273,9 +282,12 @@ An answer lists the project runs, the models and the attempts. `lineage.builds -
   "models": [],
   "attempts": [],
   "loads": [],
-  "truncated": false
+  "truncated": false,
+  "attemptsTruncated": false,
+  "loadsTruncated": true
 }
 ```
 
 - **What each number counts.** `builds` counts successful builds of that model that ended in the window. `usualSeconds` is the median of those that recorded a time, and `samples` how many did. `modelSeconds` adds the successful and failed attempts that recorded one, and `missingDurations` counts those that didn't. A skipped model took no time. A run's `modelSeconds` covers the whole run, also the part before the window.
+- **What is cut.** `truncated` means more project runs than fit, at most 800, so the counts cover only those listed. `attemptsTruncated` means more attempts than `limit`: the counts cover them all. `loadsTruncated` means `loads` may miss some.
 - **Fixtures.** `packages/core/src/test/build-day.ts` is the synthetic day above, for a view or a test to draw from.

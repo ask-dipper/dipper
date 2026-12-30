@@ -15,7 +15,8 @@ import { RUN } from "./run-lists.ts";
 
 // Each page carries every run's report, so it is far shorter than a page of plain runs.
 const PAGE = 25;
-const MOST_RUNS = 500;
+/** A week of a build every fifteen minutes fits. */
+const MOST_RUNS = 800;
 /** How many runs before the window may be asked for the last builds they knew. */
 const EARLIER = 5;
 

@@ -7,6 +7,7 @@ import type { Ask } from "./ask.ts";
 import { buildRuns } from "./build-runs.ts";
 import { ENTRY, Entry, integerText } from "./run-events.ts";
 import { instant, Run, runOf } from "./job-runs.ts";
+import { MODEL_RESULTS } from "./model-results.ts";
 import { oneLine, Raised, raisedLine } from "./run-logs.ts";
 import { isStartable } from "./jobs.ts";
 import { Nullable, Tags } from "./reply.ts";
@@ -157,13 +158,16 @@ function said<K extends string>(
 /** Jobs Dagster makes for itself, such as the one behind "materialize" in its own pages. */
 const isOwn = (name: string): boolean => name.startsWith("__");
 
-/** What a run's step or an asset's build reported, by name, as text with secrets masked. */
+/**
+ * What a run's step or an asset's build reported, by name, as text with secrets masked. The report
+ * on each model is left out: lineage.builds reads it, for those who may see the models.
+ */
 export function detailsOf(entries: readonly Static<typeof Entry>[]): Record<string, string> {
   const details: Record<string, string> = {};
   for (const entry of entries) {
     const { label, text, jsonString } = entry;
     const value = text ?? integerText(entry) ?? jsonString;
-    if (value !== undefined && value !== "") {
+    if (value !== undefined && value !== "" && label !== MODEL_RESULTS.label) {
       details[label] = oneLine(value, MAX_DETAIL);
     }
   }

@@ -7,27 +7,33 @@ alike, that says for each model whether it was built, failed, was skipped or
 was left unchanged. It holds IDs, times and reasons only: never SQL, a row, or
 dbt's own messages. ``FORMAT`` changes when a reader must change.
 
-A model's ``inputs`` are the raw datasets upstream of it that loaded since its
-own last successful build, by the load marks ``dbt_after_loads`` compares, and
-``since`` is when that build read them. A load in ``loads`` of one of those
-datasets that ended after ``since`` is one the model is the first to include.
-``inputs`` is None where the marks can't say.
+A model's ``loads`` are positions in the report's own ``loads``: those whose
+data this build was the first of the model to include. ``loads_known`` says
+whether that is all of them (``first_loads``). Nothing here is a guess.
 """
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import get_args
 
 import dagster as dg
-from analytics_client_config.run_tags import DATASET
 
 from analytics_transformations.dbt_after_loads import TABLES, AfterLoads, Changes, Scope
 from analytics_transformations.dbt_runs import NodeResult, Unloaded, results
 from analytics_transformations.dbt_state import RELATION_TYPES, depends_on, descendants
-from analytics_transformations.dbt_trigger import Run
-from analytics_transformations.load_runs import LoadsBetween, no_loads
+from analytics_transformations.first_loads import (
+    LOOKBACK,
+    First,
+    Load,
+    Loads,
+    NewInput,
+    Read,
+    first,
+    listed,
+)
+from analytics_transformations.load_runs import LoadsSince, no_loads
 from analytics_transformations.manifest_values import (
     mapping,
     read_json,
@@ -77,7 +83,7 @@ class Timing:
 class Planned:
     """What a build had decided, and read, before dbt wrote anything."""
 
-    read_at: datetime
+    read: Read
     manifest: object
     inventory: Unloaded
     plan: AfterLoads
@@ -187,18 +193,29 @@ def upstream_sources(manifest: object, ids: Iterable[str]) -> dict[str, frozense
     return {id_: sources(id_) for id_ in ids}
 
 
-def _inputs(
-    sources: Collection[str], last: Success | None, now: Mapping[str, str]
-) -> list[str] | None:
+def _table(manifest: object, source: str) -> str:
+    entry = mapping(mapping(mapping(manifest)["sources"])[source])
+    return str(entry.get("identifier") or entry.get("name")).lower()
+
+
+def _new_input(
+    planned: Planned, sources: Collection[str], last: Success | None
+) -> NewInput | None:
+    """What changed upstream of a model since its last build, or None when
+    the marks can't say."""
     if last is None:
         return None
-    datasets: set[str] = set()
+    tables: dict[str, frozenset[str]] = {}
     for source in sources:
-        changed = _changed(last.marks.get(source), now.get(source))
+        marks = last.marks.get(source), planned.inventory.loads.get(source)
+        changed = _changed(*marks)
         if changed is None:
             return None
-        datasets |= changed
-    return sorted(datasets)
+        table = _table(planned.manifest, source)
+        for dataset in changed:
+            tables[dataset] = tables.get(dataset, frozenset()) | {table}
+    read = map(datetime.fromisoformat, (last.read_at, last.read_by))
+    return NewInput(Read(*read), tables)
 
 
 @dataclass(frozen=True)
@@ -254,13 +271,11 @@ def _tests(nodes: Sequence[NodeResult]) -> dict[str, int]:
     }
 
 
-def _load(run: Run) -> dict[str, str | None]:
-    dataset = run.tags.get(DATASET)
+def _load(load: Load) -> dict[str, str | None]:
     return {
-        "run": run.run_id,
-        "job": run.job,
-        "dataset": dataset.lower() if dataset else None,
-        "ended_at": run.at.isoformat(),
+        "run": load.run,
+        "job": load.job,
+        "ended_at": load.ended.isoformat() if load.ended else None,
     }
 
 
@@ -275,16 +290,12 @@ class Evidence:
         return {LABEL: dg.MetadataValue.json(dict(self.report))}
 
 
-# How far back a build looks for the loads it was the first to read.
-LOADS_LOOKBACK = timedelta(days=7)
-
-
 @dataclass(frozen=True)
 class DagsterRun:
     """The run a build belongs to, and how it reads the loads before it."""
 
     run_id: str = ""
-    loads: LoadsBetween = no_loads
+    loads: LoadsSince = no_loads
 
 
 @dataclass(frozen=True)
@@ -292,24 +303,35 @@ class _Models:
     """The entries of the nodes dbt reported, and the ledger after them."""
 
     entries: Sequence[Mapping[str, object]]
+    loads: Sequence[Load]
     ledger: Ledger
 
     def ids(self, *statuses: str) -> set[str]:
         return {str(each["id"]) for each in self.entries if each["status"] in statuses}
 
-    def loads_since(self, before: Ledger, read_at: datetime) -> datetime | None:
-        """The earliest instant a load read here first can have ended: the
-        oldest read of a model with new input, or else the last build's."""
-        reads = [str(each["since"]) for each in self.entries if each["inputs"]]
-        latest = max((last.read_at for last in before.values()), default=None)
-        since = min(reads) if reads else latest
-        if since is None:
-            return None
-        return max(datetime.fromisoformat(since), read_at - LOADS_LOOKBACK)
+
+def _first_loads(
+    new: Mapping[str, NewInput | None], read: Read, since: LoadsSince
+) -> Mapping[str, First]:
+    """The loads each model includes first, from one reading of the runs."""
+    oldest = min(
+        (each.last.after for each in new.values() if each and each.tables), default=None
+    )
+    found = since(max(oldest, read.after - LOOKBACK)) if oldest else Loads()
+    return {id_: first(each, read, found) for id_, each in new.items()}
+
+
+def _named(first: First, loads: Sequence[Load]) -> dict[str, object]:
+    at = {load.run: place for place, load in enumerate(loads)}
+    named = sorted(at[load.run] for load in first.loads if load.run in at)
+    return {
+        "loads": named,
+        "loads_known": first.known and len(named) == len(first.loads),
+    }
 
 
 def _models(
-    planned: Planned, finished: Finished, ledger: Ledger, run_id: str
+    planned: Planned, finished: Finished, ledger: Ledger, dagster: DagsterRun
 ) -> _Models:
     nodes = mapping(mapping(planned.manifest)["nodes"])
     ran = {
@@ -320,11 +342,19 @@ def _models(
         and result.status in OUTCOMES
     }
     sources, why = upstream_sources(planned.manifest, ran), Why.of(planned)
-    marks, kept = planned.inventory.loads, dict(ledger)
+    marks, read = planned.inventory.loads, planned.read
+    new = {
+        id_: _new_input(planned, sources[id_], ledger.get(id_))
+        for id_, outcome in ran.items()
+        if outcome != "skipped"
+    }
+    firsts = _first_loads(new, read, dagster.loads)
+    loads = listed(list(firsts.values()))
+    # dbt said nothing of what a run it left unfinished did to the rest.
+    kept = dict(ledger if finished.complete else untouched(planned, ledger))
     entries: list[Mapping[str, object]] = []
     for id_, outcome in sorted(ran.items()):
-        kind, last = _kind(nodes[id_]), ledger.get(id_)
-        timing = finished.timings.get(id_, Timing())
+        kind, timing = _kind(nodes[id_]), finished.timings.get(id_, Timing())
         skipped = outcome == "skipped"
         entries.append(
             {
@@ -333,15 +363,23 @@ def _models(
                 "status": outcome,
                 **asdict(timing),
                 "why": ["upstream_failed"] if skipped else why.reasons(id_, kind),
-                "inputs": _inputs(sources[id_], last, marks),
-                "since": last.read_at if last else None,
+                # A skipped model includes nothing new.
+                **_named(firsts.get(id_, First(known=True)), loads),
             }
         )
         if outcome == "built":
             ended = timing.ended_at or datetime.now(UTC).isoformat()
             seen = {each: marks[each] for each in sources[id_] if each in marks}
-            kept[id_] = Success(ended, planned.read_at.isoformat(), run_id, seen)
-    return _Models(entries, {id_: each for id_, each in kept.items() if id_ in nodes})
+            span = read.after.isoformat(), read.by.isoformat()
+            kept[id_] = Success(ended, *span, dagster.run_id, seen)
+    present = {id_: each for id_, each in kept.items() if id_ in nodes}
+    return _Models(entries, loads, present)
+
+
+def untouched(planned: Planned, ledger: Ledger) -> Ledger:
+    """The entries a build can't change: those of what it leaves in place."""
+    left = set(planned.plan.retained)
+    return {id_: each for id_, each in ledger.items() if id_ in left}
 
 
 def contract() -> dict[str, object]:
@@ -353,7 +391,7 @@ def contract() -> dict[str, object]:
         "statuses": sorted(set(OUTCOMES.values())),
         "reasons": list(REASONS),
         "stored_kinds": list(STORED),
-        "loads_lookback_days": LOADS_LOOKBACK.days,
+        "loads_lookback_days": LOOKBACK.days,
     }
 
 
@@ -370,7 +408,6 @@ def not_started() -> dict[str, dg.MetadataValue]:
         "not_loaded": nothing,
         "last_built": {},
         "tests": _tests([]),
-        "loads_since": None,
         "loads": nothing,
     }
     return {LABEL: dg.MetadataValue.json(report)}
@@ -380,16 +417,14 @@ def evidence(
     planned: Planned, finished: Finished, ledger: Ledger, dagster: DagsterRun
 ) -> Evidence:
     """What the build did to each relation of the project."""
-    models = _models(planned, finished, ledger, dagster.run_id)
+    models = _models(planned, finished, ledger, dagster)
     left = set(planned.plan.retained) if finished.complete else set[str]()
     unchanged = left - models.ids("built", "failed", "skipped")
     others = unchanged | models.ids("failed", "skipped")
     nodes = mapping(mapping(planned.manifest)["nodes"])
-    since = models.loads_since(ledger, planned.read_at)
-    loads = dagster.loads(since, planned.read_at) if since else ()
     report = {
         "format": FORMAT,
-        "read_at": planned.read_at.isoformat(),
+        "read_at": planned.read.after.isoformat(),
         "scope": planned.plan.scope,
         "complete": finished.complete,
         "models": models.entries,
@@ -401,7 +436,6 @@ def evidence(
             if _kind(nodes[id_]) in STORED
         },
         "tests": _tests(finished.nodes),
-        "loads_since": since.isoformat() if since else None,
-        "loads": [_load(run) for run in loads],
+        "loads": [_load(load) for load in models.loads],
     }
     return Evidence(report, models.ledger)

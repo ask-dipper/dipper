@@ -47,6 +47,9 @@ API_BUDGET = "analytics/api-budget"
 # can say where a source's data goes. A name only, never where the warehouse is
 # or how to sign in to it.
 DATASET = "analytics/dataset"
+# The raw tables a load writes, separated by spaces, where several jobs share
+# one dataset (ADR 0081). Without it a load may write any table there.
+TABLES = "analytics/raw-tables"
 # Tags on a schedule whose cadence client.yaml sets, so a tool such as Dipper
 # can change it: the setting's path, and the cadences the source's lane allows,
 # fastest first and separated by spaces.

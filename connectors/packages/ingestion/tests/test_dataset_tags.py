@@ -8,7 +8,7 @@ from pathlib import Path
 import dagster as dg
 import pytest
 from analytics_client_config import raw_dataset_name
-from analytics_client_config.run_tags import DATASET, startable_tags
+from analytics_client_config.run_tags import DATASET, TABLES, startable_tags
 
 from tests.test_contract import CONNECTIONS
 from tests.test_source_contract import load
@@ -34,6 +34,18 @@ def test_every_startable_load_names_its_dataset(
     assert len(found) > 10
     assert {job for job, name in found.items() if name is None} == set()
     assert all(NAME.fullmatch(name or "") for name in found.values())
+
+
+def test_loads_that_share_a_dataset_name_their_own_tables(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    loaded = load(monkeypatch, tmp_path)
+    tables = {job.name: (job.tags or {}).get(TABLES) for job in loaded.jobs or []}
+    bigquery = f"bigquery_{CONNECTIONS['bigquery']}"
+
+    assert tables[f"{bigquery}_items_load"] == "items items_keys"
+    # A load alone in its dataset has nothing to tell apart.
+    assert tables["klaviyo_load"] is None
 
 
 def test_a_load_names_the_dataset_its_source_writes(

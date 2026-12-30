@@ -131,6 +131,11 @@ export const ModelBuilds = Type.Object({
     minimum: 0,
     description: "Project runs that left it as it was, since none of its inputs changed.",
   }),
+  latest: Type.Optional(
+    Type.Enum(["built", "failed", "skipped"], {
+      description: "How its newest attempt in the window went. Unset when it had none.",
+    }),
+  ),
   lastSuccess: Type.Optional(
     Type.Object(
       {
@@ -154,6 +159,18 @@ export const ModelBuilds = Type.Object({
 });
 export type ModelBuilds = Static<typeof ModelBuilds>;
 
+const LoadInWindow = Type.Object({
+  load: LoadRead.properties.load,
+  run: LoadRead.properties.run,
+  status: Type.Enum(["queued", "running", "succeeded", "failed", "canceled"]),
+  history: Type.Optional(
+    Type.Literal(true, { description: "Set for a run of a history load, which loads past days." }),
+  ),
+  startedAt: Type.Optional(At("When it started")),
+  endedAt: Type.Optional(At("When it ended")),
+});
+export type LoadInWindow = Static<typeof LoadInWindow>;
+
 export const LineageBuilds = Type.Object({
   since: At("The start of the window"),
   until: At("The end of the window"),
@@ -170,13 +187,20 @@ export const LineageBuilds = Type.Object({
     description:
       "What was done to one model by one run, newest first. Views are listed only when model or run is given.",
   }),
-  loads: Type.Array(LoadRead, {
+  loads: Type.Array(LoadInWindow, {
     description:
-      "The loads that ended in the window, as the builds listed them, newest first. That one ended before a build is no sign it caused it.",
+      "The loads that ran in the window, however they ended, newest first. That one ended before a build is no sign it caused it.",
   }),
   truncated: Type.Boolean({
     description:
-      "True when there were more project runs or attempts than fit. The counts and times cover only the runs listed.",
+      "True when there were more project runs than fit, so the counts and times cover only the ones listed.",
+  }),
+  attemptsTruncated: Type.Boolean({
+    description:
+      "True when there were more attempts than fit. The counts and times cover them all.",
+  }),
+  loadsTruncated: Type.Boolean({
+    description: "True when some loads may be missing from loads.",
   }),
 });
 export type LineageBuilds = Static<typeof LineageBuilds>;

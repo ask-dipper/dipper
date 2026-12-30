@@ -9,7 +9,7 @@ from datetime import UTC, timedelta
 
 import dagster as dg
 from analytics_client_config import TIMED, Refresh
-from analytics_client_config.run_tags import READ_FROM
+from analytics_client_config.run_tags import READ_FROM, TABLES
 from dagster._core.definitions.unresolved_asset_job_definition import (
     UnresolvedAssetJobDefinition,
 )
@@ -306,7 +306,8 @@ def table_definitions(
         job_name = f"{prefix}_{table.name}_load"
         about = f"Load {source.name}.{table.name}."
         selection = dg.AssetSelection.assets(*(keys[t.name] for t in group))
-        jobs.append(load_job(job_name, selection, context.tags, about))
+        tags = {**context.tags, TABLES: " ".join(sorted(group_names))}
+        jobs.append(load_job(job_name, selection, tags, about))
         own = plan.table_schedules.get(table.name)
         cadence = own or plan.schedule
         if cadence is None:

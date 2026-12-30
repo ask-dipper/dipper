@@ -32,20 +32,21 @@ export const ModelResults = Type.Object({
       ended_at: Nullable(Type.String()),
       seconds: Nullable(Type.Number({ minimum: 0 })),
       why: Type.Array(Type.String()),
-      inputs: Nullable(Type.Array(Type.String())),
-      since: Nullable(Type.String()),
+      loads: Type.Array(Type.Integer({ minimum: 0 }), {
+        description:
+          "The loads whose data it was the first to read, as places in the report's loads.",
+      }),
+      loads_known: Type.Boolean(),
     }),
   ),
   unchanged: Type.Array(Type.String()),
   not_loaded: Type.Array(Type.String()),
   last_built: Type.Record(Type.String(), Type.String()),
   tests: Counts,
-  loads_since: Nullable(Type.String()),
   loads: Type.Array(
     Type.Object({
       run: Type.String(),
       job: Type.String(),
-      dataset: Nullable(Type.String()),
       ended_at: Type.String(),
     }),
   ),

@@ -1,16 +1,22 @@
 // Under the picked item in Lineage's Refresh and Execution time views: what is set to refresh it,
 // what its builds did, its timeline, and one build's own record.
-import type { LineageNode, ModelAttempt, ModelBuilds } from "@dipper/core/browser";
-import { useMemo, useState, type ReactNode } from "react";
+import type { LineageNode, ModelAttempt, ModelBuilds, ProjectRun } from "@dipper/core/browser";
+import { useState, type ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { StatusChip } from "../../../components/status-chip.tsx";
 import { formatAsOf } from "../../../data/as-of.ts";
 import type { Clock } from "../../../data/clock.ts";
 import { counted } from "../../../data/format.ts";
-import { windowOf } from "../../../data/time-axis.ts";
 import { BuildTimeline } from "./build-timeline.tsx";
-import { causeWords, ruleWords, STATUS_WORD, tookWords, whyWords } from "./build-words.ts";
-import { buildLanesOf, type BuildIndex } from "./builds.ts";
+import {
+  causeWords,
+  resultWords,
+  ruleWords,
+  STATUS_WORD,
+  tookWords,
+  whyWords,
+} from "./build-words.ts";
+import { attemptAt, isBuild, type BuildIndex, type BuildKey } from "./builds.ts";
 import type { Explorer } from "./use-explorer.ts";
 
 type Fact = readonly [name: string, value: string];
@@ -65,15 +71,27 @@ function successFact({ lastSuccess }: ModelBuilds, behind: boolean, clock: Clock
   return ["Last successful build", `${at(lastSuccess?.at, clock)}${old}`];
 }
 
-function factsOf(node: LineageNode, explorer: Explorer, index: BuildIndex, clock: Clock): Fact[] {
+const VIEW_IN_FULL =
+  "A view. It holds no rows of its own, so its builds say nothing of how old its data is.";
+
+function factsOf(
+  node: LineageNode,
+  explorer: Pick<Explorer, "builds" | "show" | "staleness">,
+  index: BuildIndex,
+  clock: Clock,
+): Fact[] {
   const rule: Fact = [node.layer === "raw" ? "Schedule" : "Refreshes", ruleWords(node)];
   if (!node.id.startsWith("model:")) {
     return [rule];
   }
+  const { truncated, available } = index.answer;
   const model = index.models.get(node.id);
-  const period = `Last ${explorer.builds?.range.word ?? "24 hours"}`;
+  const period = truncated ? "Newest runs" : `Last ${explorer.builds?.range.word ?? "24 hours"}`;
   if (model === undefined) {
-    return [rule, [period, index.answer.available ? "No build recorded" : "Unknown"]];
+    return [rule, [period, available ? "No build recorded" : "Unknown"]];
+  }
+  if (!model.stored) {
+    return [rule, ["Kind", VIEW_IN_FULL], [period, countWords(model)]];
   }
   const said =
     explorer.show === "time"
@@ -102,6 +120,16 @@ function loadsWords({ newLoads, loadsKnown, status }: ModelAttempt, clock: Clock
   return named === "" ? "Unknown" : `${named}, and maybe others the build couldn’t tell`;
 }
 
+const runFacts = (run: ProjectRun): Fact[] => [
+  ["Project run", run.id],
+  ["Its result", resultWords(run)],
+  ["What started the run", causeWords(run)],
+  ...(run.attempt === undefined ? [] : [["Repeats", run.attempt.of] as const]),
+  ["Waited in the queue", known(run.queueSeconds)],
+  ["Run on the clock", known(run.elapsedSeconds)],
+  ["Its models’ time in all", known(run.modelSeconds)],
+];
+
 function AttemptDetails({
   attempt,
   title,
@@ -125,20 +153,15 @@ function AttemptDetails({
       </p>
       <Facts
         facts={[
-          ["Started", at(attempt.startedAt, clock)],
-          ["Took", attempt.status === "skipped" ? "Nothing" : known(attempt.seconds)],
-          ["Why", whyWords(attempt.why)],
-          ["New loads in it", loadsWords(attempt, clock)],
-          ...(run === undefined
+          ...(attempt.status === "skipped"
             ? []
             : ([
-                ["Project run", run.id],
-                ["What started the run", causeWords(run)],
-                ...(run.attempt === undefined ? [] : [["Repeats", run.attempt.of] as const]),
-                ["Waited in the queue", known(run.queueSeconds)],
-                ["Run on the clock", known(run.elapsedSeconds)],
-                ["Its models’ time in all", known(run.modelSeconds)],
+                ["Started", at(attempt.startedAt, clock)],
+                ["Took", known(attempt.seconds)],
               ] as const)),
+          ["Why", whyWords(attempt.why)],
+          ["New loads in it", loadsWords(attempt, clock)],
+          ...(run === undefined ? [] : runFacts(run)),
         ]}
       />
     </section>
@@ -154,8 +177,13 @@ function endWords({ endedAt, run }: ModelAttempt, { runs }: BuildIndex, clock: C
   return at(endedAt, clock);
 }
 
-/** How many of its builds are listed. The rest are on the timeline. */
+/** How many of its builds are listed at first, and how many more each time. */
 const LISTED = 8;
+
+interface Picking {
+  readonly picked: BuildKey | undefined;
+  readonly pick: (key: BuildKey) => void;
+}
 
 function AttemptList({
   attempts,
@@ -163,26 +191,27 @@ function AttemptList({
   picked,
   pick,
   clock,
-}: {
+}: Picking & {
   readonly attempts: readonly ModelAttempt[];
   readonly index: BuildIndex;
-  readonly picked: ModelAttempt | undefined;
-  readonly pick: (attempt: ModelAttempt) => void;
   readonly clock: Clock;
 }): ReactNode {
+  const [shown, setShown] = useState(LISTED);
+  const chip = "inline-flex h-7 items-center gap-1.5 rounded-chip px-2 text-badge tabular-nums";
   return attempts.length === 0 ? null : (
     <ul aria-label="Newest builds" className="flex flex-wrap gap-1.5">
-      {attempts.slice(0, LISTED).map((attempt) => (
+      {attempts.slice(0, shown).map((attempt) => (
         <li key={attempt.run}>
           <button
             type="button"
-            aria-pressed={picked === attempt}
+            aria-pressed={isBuild(picked, attempt)}
             onClick={() => {
               pick(attempt);
             }}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-chip px-2 text-badge tabular-nums hover:bg-hover",
-              picked === attempt ? "bg-selected text-foreground" : "bg-sunken text-fg-2",
+              chip,
+              "hover:bg-hover",
+              isBuild(picked, attempt) ? "bg-selected text-foreground" : "bg-sunken text-fg-2",
             )}
           >
             <span className="font-semibold">{STATUS_WORD[attempt.status]}</span>
@@ -190,13 +219,39 @@ function AttemptList({
           </button>
         </li>
       ))}
+      {attempts.length <= shown ? null : (
+        <li>
+          <button
+            type="button"
+            onClick={() => {
+              setShown(shown + LISTED);
+            }}
+            className={cn(chip, "font-medium text-fg-2 underline hover:text-foreground")}
+          >
+            Show older builds
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
 
+/** The build picked, by what it is of, so reading the builds again keeps it, or lets it go. */
+function usePicked(index: BuildIndex): Picking & { readonly attempt: ModelAttempt | undefined } {
+  const [key, setKey] = useState<BuildKey>();
+  const attempt = attemptAt(index, key);
+  return {
+    attempt,
+    picked: attempt,
+    pick: ({ node, run }) => {
+      setKey(isBuild(attempt, { node, run }) ? undefined : { node, run });
+    },
+  };
+}
+
 function BuildRecord({
   node,
-  explorer,
+  explorer: { graph, builds, show, staleness },
   index,
   clock,
 }: {
@@ -205,17 +260,21 @@ function BuildRecord({
   readonly index: BuildIndex;
   readonly clock: Clock;
 }): ReactNode {
-  const { graph, builds } = explorer;
-  const [picked, setPicked] = useState<ModelAttempt>();
-  const lanes = useMemo(() => buildLanesOf(graph, node.id, index), [graph, node.id, index]);
-  const pick = (attempt: ModelAttempt) => {
-    setPicked(attempt === picked ? undefined : attempt);
-  };
+  const { attempt, picked, pick } = usePicked(index);
   const title = graph.nodes.find(({ id }) => id === picked?.node)?.title ?? node.title;
   return (
-    <div className="grid gap-x-8 gap-y-3 lg:grid-cols-[minmax(280px,360px)_1fr]">
-      <div className="flex min-w-0 flex-col gap-3">
-        <Facts facts={factsOf(node, explorer, index, clock)} />
+    <div
+      onKeyDown={(event) => {
+        // Escape closes the build's record first, and the item's details the next time.
+        if (event.key === "Escape" && attempt !== undefined) {
+          event.stopPropagation();
+          pick(attempt);
+        }
+      }}
+      className="grid gap-x-8 gap-y-3 xl:grid-cols-[minmax(280px,360px)_1fr]"
+    >
+      <div className="flex min-w-0 flex-col gap-3 px-1">
+        <Facts facts={factsOf(node, { builds, show, staleness }, index, clock)} />
         <AttemptList
           attempts={index.attempts.get(node.id) ?? []}
           index={index}
@@ -223,17 +282,18 @@ function BuildRecord({
           pick={pick}
           clock={clock}
         />
-        {picked === undefined ? null : (
-          <AttemptDetails attempt={picked} title={title} index={index} clock={clock} />
+        {attempt === undefined ? null : (
+          <AttemptDetails attempt={attempt} title={title} index={index} clock={clock} />
         )}
       </div>
-      {builds === undefined || !index.answer.available ? null : (
+      {builds === undefined || index.answer.runs.length === 0 ? null : (
         <BuildTimeline
-          lanes={lanes}
-          window={windowOf(builds.range, Date.parse(index.answer.until))}
+          graph={graph}
+          node={node.id}
+          index={index}
           range={builds.range}
           clock={clock}
-          picked={picked}
+          picked={attempt}
           pick={pick}
         />
       )}
@@ -248,17 +308,22 @@ export function BuildDetails({
   readonly node: LineageNode;
   readonly explorer: Explorer;
 }): ReactNode {
-  const { index, clock } = explorer;
+  const { index, clock, builds } = explorer;
   return (
-    <div className="flex max-h-[42vh] basis-full flex-col gap-3 overflow-y-auto overscroll-contain border-t border-line-faint pt-3">
+    <div className="basis-full border-t border-line-faint pt-3">
       {index === undefined || clock === undefined ? (
         <p className="text-caption text-fg-2">
-          {explorer.builds?.load.state === "failed"
-            ? "Its builds couldn’t be read."
-            : "Reading builds…"}
+          {builds?.load.state === "failed" ? "Its builds couldn’t be read." : "Reading builds…"}
         </p>
       ) : (
-        <BuildRecord key={node.id} node={node} explorer={explorer} index={index} clock={clock} />
+        <BuildRecord
+          key={node.id}
+          node={node}
+          explorer={explorer}
+          index={index}
+          // The builds' own time zone, so these times and the line above the map agree.
+          clock={{ ...clock, timezone: index.answer.timezone }}
+        />
       )}
     </div>
   );

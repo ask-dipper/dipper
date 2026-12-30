@@ -1,7 +1,7 @@
 // Hover-free node card in the Layered Columns lineage explorer. Click selects for inspection and
 // highlights its trace; double-click refocuses the explorer on that node.
 import type { LineageNode } from "@dipper/core/browser";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import {
   agoText,
@@ -29,19 +29,18 @@ interface Badge {
 }
 
 function badgeOf({ node, explorer }: CardProps): Badge | undefined {
-  const { show, index, clock, staleness } = explorer;
-  if (readsBuilds(show)) {
-    const said = cardBuilds(node, show, index, clock);
-    // A table built a minute ago from old data is no fresher for it.
-    const behind = show === "refresh" && said?.pill === undefined && staleness.nodeIds.has(node.id);
-    return behind
-      ? { text: `${said?.text ?? "Builds unknown"} · old input`, ...HEALTH_PILL }
-      : said;
-  }
-  return healthBadgeOf({ node, explorer });
+  const { show, index, clock, staleness, builds } = explorer;
+  return readsBuilds(show)
+    ? cardBuilds(node, {
+        show,
+        index,
+        failed: builds?.load.state === "failed",
+        clock,
+        // A table built a minute ago from old data is no fresher for it.
+        behind: staleness.nodeIds.has(node.id),
+      })
+    : healthBadgeOf({ node, explorer });
 }
-
-const HEALTH_PILL = { pill: HEALTH.stale.pill };
 
 function healthBadgeOf({ node, explorer }: CardProps): Badge | undefined {
   if (!explorer.showFreshness) {
@@ -150,6 +149,17 @@ function CardFooter({
   );
 }
 
+/** Keeps the picked card in view where the details under the map take some of its height. */
+function useRevealed(picked: boolean): RefObject<HTMLElement | null> {
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (picked && typeof card.current?.scrollIntoView === "function") {
+      card.current.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [picked]);
+  return card;
+}
+
 export function LineageCard({
   node,
   explorer,
@@ -159,6 +169,7 @@ export function LineageCard({
 }): ReactNode {
   const badge = badgeOf({ node, explorer });
   const isFocus = node.id === explorer.focusId;
+  const revealRef = useRevealed(node.id === explorer.selectedId && readsBuilds(explorer.show));
   return (
     <button
       type="button"
@@ -167,6 +178,7 @@ export function LineageCard({
       aria-current={isFocus ? "true" : undefined}
       ref={(el) => {
         registerCard(node.id, el);
+        revealRef.current = el;
       }}
       onClick={() => {
         explorer.toggleSelect(node.id);

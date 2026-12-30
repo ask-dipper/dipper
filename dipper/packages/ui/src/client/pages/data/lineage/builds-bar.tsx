@@ -1,13 +1,27 @@
 // Under Lineage's controls in the Refresh and Execution time views: how far back they look, the
 // project's runs in one line, and what is missing from them.
+import type { LineageBuilds } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Segmented } from "../../../components/segmented.tsx";
+import { formatAsOf } from "../../../data/as-of.ts";
+import type { Clock } from "../../../data/clock.ts";
 import { zoneWords, summaryWords } from "./build-words.ts";
 import { BUILD_RANGES, type BuildsRead } from "./builds.ts";
 import type { Explorer } from "./use-explorer.ts";
 
+/** When the oldest run counted was asked for, where there were more than fit. */
+function oldestRun(
+  { truncated, runs, timezone }: LineageBuilds,
+  clock: Clock | undefined,
+): string | undefined {
+  const first = truncated ? runs.at(-1)?.askedAt : undefined;
+  return first === undefined || clock === undefined
+    ? undefined
+    : formatAsOf(first, timezone, clock.now);
+}
+
 function Said({ explorer, load }: { readonly explorer: Explorer } & Pick<BuildsRead, "load">) {
-  const { index, show } = explorer;
+  const { index, show, clock } = explorer;
   if (load.state === "failed") {
     return (
       <p role="alert" className="text-bad">
@@ -24,6 +38,7 @@ function Said({ explorer, load }: { readonly explorer: Explorer } & Pick<BuildsR
     return <p>Reading builds…</p>;
   }
   const { answer } = index;
+  const oldest = oldestRun(answer, clock);
   return (
     <>
       {answer.runs.length === 0 ? null : (
@@ -32,11 +47,11 @@ function Said({ explorer, load }: { readonly explorer: Explorer } & Pick<BuildsR
         </p>
       )}
       {answer.gap === undefined ? null : <p className="basis-full">{answer.gap}</p>}
-      {answer.truncated ? (
+      {oldest === undefined ? null : (
         <p className="basis-full">
-          There were more builds than fit, so only the newest are counted.
+          There were more project runs than fit, so these numbers start at {oldest}.
         </p>
-      ) : null}
+      )}
     </>
   );
 }

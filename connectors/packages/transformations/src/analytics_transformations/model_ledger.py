@@ -3,7 +3,9 @@
 The kept build (``dbt_state``) answers "may this build do less?", so a failed
 build forgets it. This file answers "when was this model last built, and what
 had loaded by then?", so nothing forgets it: a build only replaces the entries
-of the models it built (ADR 0122). It sits beside the kept build in
+of the models it built (ADR 0122). A build takes out the entries of the models
+it may change before dbt starts, and puts them back when it reports, so one
+that is killed leaves them unknown and not wrong. It sits beside the kept build in
 ``ANALYTICS_DBT_STATE_PATH``, holds no SQL and no row of data, and only a
 ``dbt_build`` run, of which one runs at a time, writes it.
 """
@@ -25,12 +27,14 @@ FORMAT = 1
 
 @dataclass(frozen=True)
 class Success:
-    """A model's last successful build: when it ended, when that build read
-    its inputs, the Dagster run, and the load mark it then saw of each source
-    upstream of the model. Without a mark a source's loads are unknown."""
+    """A model's last successful build: when it ended, the instants between
+    which that build read its inputs, the Dagster run, and the load mark it
+    then saw of each source upstream of the model. Without a mark a source's
+    loads are unknown."""
 
     built_at: str
     read_at: str
+    read_by: str
     run: str
     marks: Mapping[str, str] = field(default_factory=dict[str, str])
 
@@ -41,9 +45,20 @@ Ledger = Mapping[str, Success]
 def _success(value: object) -> Success:
     entry = mapping(value)
     marks = {key: text(mark) for key, mark in mapping(entry["marks"]).items()}
-    built_at, read_at = text(entry["built_at"]), text(entry["read_at"])
-    _ = datetime.fromisoformat(built_at), datetime.fromisoformat(read_at)
-    return Success(built_at, read_at, str(entry["run"]), marks)
+    return Success(
+        built_at=_instant(entry["built_at"]),
+        read_at=_instant(entry["read_at"]),
+        read_by=_instant(entry["read_by"]),
+        run=str(entry["run"]),
+        marks=marks,
+    )
+
+
+def _instant(value: object) -> str:
+    """A time with no offset can't be compared with one that has."""
+    if datetime.fromisoformat(text(value)).tzinfo is None:
+        raise ValueError(f"{value} has no offset")
+    return text(value)
 
 
 def read_ledger(env: Mapping[str, str], namespace: str) -> Ledger:
@@ -57,7 +72,7 @@ def read_ledger(env: Mapping[str, str], namespace: str) -> Ledger:
         if kept.get("format") != FORMAT:
             return {}
         return {key: _success(each) for key, each in mapping(kept["models"]).items()}
-    except (FileNotFoundError, KeyError, ValueError):
+    except (OSError, KeyError, ValueError):
         return {}
 
 

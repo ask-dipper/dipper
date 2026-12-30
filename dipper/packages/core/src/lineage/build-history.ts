@@ -6,11 +6,13 @@ import type { BuildRun, BuildRuns } from "../dagster/reads.ts";
 import { STORED_KINDS, type ModelResults } from "../dagster/model-results.ts";
 import { BACKFILL_TAG, SCHEDULE_TAG, STARTED_BY_TAG } from "../dagster/queue.ts";
 import { AFTER_TRIM } from "../loads/drop-runner.ts";
+import type { RunHistory } from "../loads/run-reader.ts";
 import type {
   BuildCause,
   BuildCounts,
   BuildEvidence,
   LineageBuilds,
+  LoadInWindow,
   LoadRead,
   ModelAttempt,
   ModelBuilds,
@@ -161,29 +163,13 @@ function projectRunOf(run: BuildRun): ProjectRun {
   };
 }
 
-/**
- * The loads whose data the attempt was the first of its model to include: of a dataset the model
- * reads that changed, ended after the model's last build read its inputs. Two things that happened
- * near each other are not linked by that alone.
- */
+/** The loads whose data the attempt was the first of its model to include, as its run found them. */
 function newLoadsOf({ report, model }: Attempt): Pick<ModelAttempt, "newLoads" | "loadsKnown"> {
-  const { inputs, since } = model;
-  if (!Array.isArray(inputs) || typeof since !== "string") {
-    return { newLoads: [], loadsKnown: false };
-  }
-  const read = report.loads.filter(
-    ({ dataset, ended_at: ended }) =>
-      typeof dataset === "string" &&
-      inputs.includes(dataset) &&
-      Date.parse(ended) > Date.parse(since),
-  );
-  const datasets = new Set(read.map(({ dataset }) => dataset));
-  const wholeSpan =
-    typeof report.loads_since === "string" && Date.parse(report.loads_since) <= Date.parse(since);
-  return {
-    newLoads: read.map(loadOf),
-    loadsKnown: inputs.length === 0 || (wholeSpan && inputs.every((name) => datasets.has(name))),
-  };
+  const newLoads = model.loads.flatMap((place) => {
+    const load = report.loads[place];
+    return load === undefined ? [] : [loadOf(load)];
+  });
+  return { newLoads, loadsKnown: model.loads_known && newLoads.length === model.loads.length };
 }
 
 function modelAttemptOf(attempt: Attempt): ModelAttempt {
@@ -219,11 +205,12 @@ const lastBuildsIn = ({ last_built: left, models }: ModelResults): [string, stri
   ),
 ];
 
-/** Each model's latest known build, from every report read. */
-function latestBuilds({ runs, before }: BuildRuns): Map<string, string> {
+/** Each model's latest known build before `until`, from every report read. */
+function latestBuilds({ runs, before }: BuildRuns, until: number): Map<string, string> {
   const reports = [...runs, before].flatMap((run) => (run?.report ? [run.report] : []));
   const latest = new Map<string, string>();
-  for (const [id, at] of reports.flatMap(lastBuildsIn)) {
+  const inTime = reports.flatMap(lastBuildsIn).filter(([, at]) => Date.parse(at) < until);
+  for (const [id, at] of inTime) {
     const other = latest.get(id);
     if (other === undefined || Date.parse(at) > Date.parse(other)) {
       latest.set(id, at);
@@ -265,6 +252,7 @@ function modelBuildsOf(id: string, seen: Seen, earlier: string | undefined): Mod
     failures: countOf(models, "failed"),
     skips: countOf(models, "skipped"),
     unchanged: seen.unchanged,
+    ...known({ latest: models[0]?.status }),
     ...lastSuccessOf(attempts, earlier),
     ...(usualSeconds === undefined ? {} : { usualSeconds }),
     samples: samples.length,
@@ -304,29 +292,105 @@ const loadOf = ({ job, run, ended_at: endedAt }: ModelResults["loads"][number]):
   endedAt,
 });
 
-/** Several builds may list the same load. */
-function loadsIn(runs: readonly BuildRun[], within: (at: string) => boolean): LoadRead[] {
-  const loads = runs.flatMap(({ report }) => report?.loads ?? []);
-  return [...new Map(loads.map((load) => [load.run, loadOf(load)])).values()]
-    .filter(({ endedAt }) => within(endedAt))
-    .toSorted((one, other) => Date.parse(other.endedAt) - Date.parse(one.endedAt));
+/** The loads' runs of the window, as Dagster lists them. */
+export interface LoadRuns {
+  readonly runs: RunHistory["runs"];
+  readonly truncated: boolean;
 }
 
-function gapOf(runs: readonly BuildRun[], shown: number, { model }: Asked): string | undefined {
+const loadInWindow = (run: LoadRuns["runs"][number]): LoadInWindow => ({
+  load: run.job,
+  run: run.id,
+  status: run.status,
+  ...(run.backfillId === undefined ? {} : { history: true }),
+  ...known({ startedAt: run.startedAt, endedAt: run.endedAt }),
+});
+
+const lastSeen = ({ startedAt, endedAt }: LoadInWindow): number =>
+  Date.parse(endedAt ?? startedAt ?? "") || Number.POSITIVE_INFINITY;
+
+/** The loads that ran. Where Dagster couldn't list them, those a build recorded. */
+function loadsIn(
+  runs: readonly BuildRun[],
+  loads: LoadRuns | undefined,
+  within: (at: string) => boolean,
+): Pick<LineageBuilds, "loads" | "loadsTruncated"> {
+  const recorded = runs
+    .flatMap(({ report }) => report?.loads ?? [])
+    .map((load): LoadInWindow => ({ ...loadOf(load), status: "succeeded" }));
+  const listed = loads?.runs.map(loadInWindow) ?? [];
+  const each = new Map([...recorded, ...listed].map((load) => [load.run, load]));
+  return {
+    loads: [...each.values()]
+      .filter(({ endedAt }) => endedAt === undefined || within(endedAt))
+      .toSorted((one, other) => lastSeen(other) - lastSeen(one)),
+    loadsTruncated: loads?.truncated ?? true,
+  };
+}
+
+const TOO_OLD =
+  "These builds don't say what they did to each model. Dipper Connectors records it from its next release on, so update it, and later builds show here. Earlier ones stay unknown.";
+const UNREADABLE = "These builds report in a form this Dipper can't read. Update Dipper.";
+
+/** Why the one run asked for says nothing. */
+function gapOfRun({ status, unreadable }: BuildRun): string {
+  if (unreadable === true) {
+    return UNREADABLE;
+  }
+  return status === "canceled"
+    ? "This run was stopped before it could say what it built, so that is unknown."
+    : "This run left no report, so what it built is unknown. It was cut off partway, or it ran before Dipper Connectors recorded this.";
+}
+
+function gapOfAll(silent: readonly BuildRun[], reporting: boolean): string {
+  if (silent.some(({ unreadable }) => unreadable)) {
+    return UNREADABLE;
+  }
+  // Another run that reports, or one a person stopped, shows the toolkit isn't what is missing.
+  return reporting || silent.every(({ status }) => status === "canceled")
+    ? "Every project run in this window was stopped before it could say what it built, so that is unknown."
+    : TOO_OLD;
+}
+
+function gapOfRuns({ runs, before }: BuildRuns, asked: Asked): string | undefined {
   const ended = runs.filter((run) => evidenceOf(run) !== "pending");
   const silent = ended.filter(({ report }) => report === undefined);
-  if (silent.length > 0 && silent.length === ended.length) {
-    return silent.some(({ unreadable }) => unreadable)
-      ? "These builds report in a form this Dipper can't read. Update Dipper."
-      : "These builds don't say what they did to each model. Dipper Connectors records it from its next release on, so update it, and later builds show here. Earlier ones stay unknown.";
+  const [first] = silent;
+  if (first === undefined) {
+    return ended.length === 0 && runs.length > 0
+      ? "A project run is still going or waiting. What it does to each model shows once it ends."
+      : undefined;
   }
-  if (silent.length > 0) {
-    return `${String(silent.length)} of ${String(ended.length)} project runs left no report, as one that was stopped partway does. What they built is unknown and isn't counted.`;
+  if (asked.run !== undefined) {
+    return gapOfRun(first);
   }
-  if (model !== undefined && shown === 0) {
-    return `No project run in this window built ${model}, left it unchanged, or failed on it. Check its name with lineage.get.`;
-  }
-  return runs.length === 0 ? "The dbt project didn't run in this window." : undefined;
+  return silent.length === ended.length
+    ? gapOfAll(silent, before?.report !== undefined)
+    : `${String(silent.length)} of ${String(ended.length)} project runs left no report, as one that was stopped partway does. What they built is unknown and isn't counted.`;
+}
+
+/** Why the model asked for isn't there. */
+function gapOfModel(runs: readonly BuildRun[], node: string, model: string): string {
+  const waiting = runs
+    .flatMap(({ report }) => report?.not_loaded ?? [])
+    .some((id) => nodeOfDbt(id) === node);
+  return waiting
+    ? `${model} isn't built yet: its raw tables have never loaded.`
+    : `No project run in this window built ${model}, left it unchanged, or failed on it. Check its name with lineage.get.`;
+}
+
+function gapOf(
+  found: BuildRuns,
+  asked: Asked,
+  missing: string | undefined,
+): Pick<LineageBuilds, "gap"> {
+  const gap =
+    gapOfRuns(found, asked) ??
+    (asked.model === undefined || missing === undefined
+      ? undefined
+      : gapOfModel(found.runs, missing, asked.model)) ??
+    (found.runs.length === 0 ? "The dbt project didn't run in this window." : undefined);
+  return gap === undefined ? {} : { gap };
 }
 
 const onceEach = <T extends { readonly id: string }>(items: readonly T[]): T[] => [
@@ -346,7 +410,7 @@ const withEachModelOnce = (run: BuildRun): BuildRun =>
       };
 
 /** The history of a window or of one run. Runs and models repeated in a reply count once. */
-export function buildHistory(found: BuildRuns, asked: Asked): LineageBuilds {
+export function buildHistory(found: BuildRuns, asked: Asked, loads?: LoadRuns): LineageBuilds {
   const { since, until, timezone, model, run, limit } = asked;
   const from = Date.parse(since);
   const to = Date.parse(until);
@@ -360,7 +424,7 @@ export function buildHistory(found: BuildRuns, asked: Asked): LineageBuilds {
   const wanted = model === undefined || model.startsWith("model:") ? model : `model:${model}`;
   const within = (at: string): boolean =>
     run !== undefined || (Date.parse(at) >= from && Date.parse(at) < to);
-  const latest = latestBuilds(found);
+  const latest = latestBuilds(found, run === undefined ? to : Number.POSITIVE_INFINITY);
   const seen = [...byModel(runs, within)].filter(
     ([id]) => wanted === undefined || nodeOfDbt(id) === wanted,
   );
@@ -371,18 +435,18 @@ export function buildHistory(found: BuildRuns, asked: Asked): LineageBuilds {
     .flatMap(([, each]) => each.attempts)
     .filter((each) => wanted !== undefined || run !== undefined || STORED.has(each.model.kind))
     .toSorted(newestFirst);
-  const gap = gapOf(runs, seen.length, asked);
   return {
     since,
     until,
     timezone,
     available: runs.some(({ report }) => report !== undefined),
-    ...(gap === undefined ? {} : { gap }),
+    ...gapOf({ ...found, runs }, asked, seen.length === 0 ? wanted : undefined),
     runs: runs.map(projectRunOf),
     models,
     attempts: attempts.slice(0, limit).map(modelAttemptOf),
-    loads: loadsIn(runs, within),
-    truncated: found.truncated || attempts.length > limit,
+    ...loadsIn(runs, loads, within),
+    truncated: found.truncated,
+    attemptsTruncated: attempts.length > limit,
   };
 }
 
@@ -398,4 +462,6 @@ export const noHistory = ({ since, until, timezone }: Asked, gap: string): Linea
   attempts: [],
   loads: [],
   truncated: false,
+  attemptsTruncated: false,
+  loadsTruncated: true,
 });

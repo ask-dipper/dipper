@@ -1,7 +1,7 @@
 // What lineage.builds works out from each run's own report, on a synthetic day of builds.
 import { describe, expect, it } from "bun:test";
 import type { BuildRun } from "../dagster/reads.ts";
-import { BUILD_DAY } from "../test/build-day.ts";
+import { BUILD_DAY, LOAD_DAY } from "../test/build-day.ts";
 import {
   at,
   ATTRIBUTION,
@@ -168,25 +168,26 @@ describe("buildHistory", () => {
       builds: 1,
       failures: 0,
       skips: 1,
+      latest: "built",
       missingDurations: 0,
       lastSuccess: { at: at("10:17"), run: "b" },
     });
     expect(history.runs[0]).toMatchObject({ cause: "loads", attempt: { of: "a", number: 2 } });
   });
 
-  it("names the loads a model was the first to include, and only those it reads", () => {
+  it("names the loads a model was the first to include, as its run found them", () => {
     const loads = [
-      { run: "o-0", job: "orders_load", dataset: "raw_orders", ended_at: at("09:40") },
-      { run: "o-1", job: "orders_load", dataset: "raw_orders", ended_at: at("09:50") },
-      { run: "t-1", job: "touchpoints_load", dataset: "raw_touchpoints", ended_at: at("09:52") },
+      { run: "o-1", job: "orders_load", ended_at: at("09:50") },
+      { run: "t-1", job: "touchpoints_load", ended_at: at("09:52") },
     ];
-    const both = ["raw_orders", "raw_touchpoints"];
     const history = historyOf([
       buildRun("a", {
         report: reportWith({
           loads,
-          loads_since: at("09:30"),
-          models: [model(SALES), model(ATTRIBUTION, { inputs: both, since: at("09:30") })],
+          models: [
+            model(SALES, { loads: [0] }),
+            model(ATTRIBUTION, { loads: [0, 1], loads_known: false }),
+          ],
         }),
       }),
     ]);
@@ -196,20 +197,28 @@ describe("buildHistory", () => {
       return [attempt?.newLoads.map(({ run }) => run), attempt?.loadsKnown];
     };
     expect(loadsOf("model:fct_sales")).toEqual([["o-1"], true]);
-    expect(loadsOf("model:fct_attribution")).toEqual([["o-0", "o-1", "t-1"], true]);
+    expect(loadsOf("model:fct_attribution")).toEqual([["o-1", "t-1"], false]);
   });
 
-  it.each([
-    ["an input's loads can't be compared", { inputs: null }],
-    ["the model has no earlier build to compare with", { since: null }],
-    ["the changed dataset has no load on record", { inputs: ["raw_refunds"] }],
-    ["the loads read don't reach back to its last build", { since: at("01:00") }],
-  ])("says the loads are unknown when %s", (_, more) => {
-    const [attempt] = historyOf([
-      buildRun("a", { report: reportWith({ models: [model(SALES, more)] }) }),
-    ]).attempts;
+  it("says the loads aren't all known when the run names one it doesn't list", () => {
+    const report = reportWith({ models: [model(SALES, { loads: [3] })] });
+    const [attempt] = historyOf([buildRun("a", { report })]).attempts;
 
     expect(attempt).toMatchObject({ newLoads: [], loadsKnown: false });
+  });
+
+  it("lists every load that ran in the window, also those no build read", () => {
+    const { loads, loadsTruncated } = buildHistory(BUILD_DAY, DAY, LOAD_DAY);
+
+    expect(loads.slice(0, 3)).toMatchObject([
+      { run: "orders-7", status: "running" },
+      { run: "orders-build-8", load: "orders_load", status: "succeeded" },
+      { run: "orders-6", status: "failed", endedAt: at("13:44") },
+    ]);
+    expect(loads[0]).not.toHaveProperty("endedAt");
+    expect(loadsTruncated).toBe(false);
+    // Only those a build recorded, where Dagster couldn't list them.
+    expect(buildHistory(BUILD_DAY, DAY)).toMatchObject({ loadsTruncated: true });
   });
 
   it.each([
@@ -250,14 +259,44 @@ describe("buildHistory", () => {
     ]);
 
     expect(none).toMatchObject({ available: false, models: [], attempts: [] });
-    expect(none.gap).toContain("don't say what they did to each model");
     expect(none.runs.map(({ evidence }) => evidence)).toEqual(["missing", "pending"]);
     // Unknown, so no count of zero models built.
     expect(none.runs[0]).not.toHaveProperty("counts");
     expect(some.gap).toStartWith("1 of 3 project runs left no report");
     expect(some.runs.map(({ evidence }) => evidence)).toEqual(["missing", "complete", "partial"]);
-    expect(historyOf([buildRun("a", { unreadable: true })]).gap).toContain("Update Dipper");
-    expect(historyOf([]).gap).toBe("The dbt project didn't run in this window.");
+  });
+
+  const told = (report = reportWith()) => buildRun("told", { report });
+  const quiet = buildRun("a", { status: "failed" });
+  const stopped = buildRun("a", { status: "canceled" });
+  it.each([
+    ["an old toolkit", [quiet], {}, undefined, "update it"],
+    ["runs someone stopped", [stopped], {}, undefined, "stopped before"],
+    ["a run cut off on a toolkit that reports", [quiet], {}, told(), "stopped before"],
+    ["one run someone stopped", [stopped], { run: "a" }, undefined, "This run was stopped"],
+    ["one run that was cut off", [quiet], { run: "a" }, undefined, "cut off partway"],
+    ["a run still going", [buildRun("a", { status: "running" })], {}, undefined, "still going"],
+    ["a newer toolkit", [buildRun("a", { unreadable: true })], {}, undefined, "Update Dipper"],
+    ["no run", [], {}, undefined, "didn't run in this window"],
+    ["a model with a wrong name", [told()], { model: "fct_x" }, undefined, "Check its name"],
+    [
+      "a model whose raw tables never loaded",
+      [told(reportWith({ not_loaded: [STAGED_ORDERS] }))],
+      { model: "stg_orders" },
+      undefined,
+      "raw tables have never loaded",
+    ],
+  ])("explains the gap left by %s", (_, runs, asked, before, why) => {
+    expect(historyOf(runs, asked, before).gap).toContain(why);
+  });
+
+  it("knows no build that came after the window", () => {
+    const report = reportWith({ unchanged: [SALES], last_built: { [SALES]: at("11:30") } });
+    const run = buildRun("a", { askedAt: at("10:00"), endedAt: at("11:40"), report });
+    const until = { until: at("11:00") };
+    const early = buildRun("b", { report: reportWith({ unchanged: [SALES] }) });
+
+    expect(historyOf([run, early], until).models[0]).not.toHaveProperty("lastSuccess");
   });
 
   it("knows a model's last build from before the window", () => {
@@ -301,7 +340,8 @@ describe("buildHistory", () => {
     });
 
     expect(historyOf([run], { limit: 1 })).toMatchObject({
-      truncated: true,
+      truncated: false,
+      attemptsTruncated: true,
       models: [{ builds: 1 }, { builds: 1 }],
     });
   });

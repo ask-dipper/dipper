@@ -127,15 +127,19 @@ function InspectorActions({ node, explorer }: InspectorProps): ReactNode {
 }
 
 export function LineageInspector({ node, explorer }: InspectorProps): ReactNode {
+  const details = readsBuilds(explorer.show);
   return (
     <div
       role="region"
       aria-label={`Selected: ${node.title}`}
-      className="flex flex-wrap items-center justify-between gap-4 border-t border-border bg-card px-4 py-3"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-4 border-t border-border bg-card px-4 py-3",
+        details ? "min-h-0 flex-[3_1_auto] overflow-y-auto overscroll-contain" : "",
+      )}
     >
       <InspectorDetails node={node} explorer={explorer} />
       <InspectorActions node={node} explorer={explorer} />
-      {readsBuilds(explorer.show) ? <BuildDetails node={node} explorer={explorer} /> : null}
+      {details ? <BuildDetails node={node} explorer={explorer} /> : null}
     </div>
   );
 }

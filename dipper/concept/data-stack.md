@@ -271,11 +271,12 @@ The same path is meant to grow into a whole new pipe drafted from the chat, as M
 `lineage.builds` says which dbt models ran, when, for how long, and why, to the same people. It reads the last 24 hours, or a window of up to seven days, and one model or one run on request. It only reads: it starts nothing, queries no warehouse, and estimates no cost.
 
 - **A project run is not a model build.** Most runs build only what changed. So Dipper counts what each run says it did to each model (Dipper Connectors' ADR 0122), and never takes a run that succeeded as proof that a model was built. Only a build that succeeded moves a model's last successful build. Tests are counted apart.
-- **Two reasons, kept apart.** What started the project run (loads, a history load, a schedule, a person) and why the run chose a model (a new load of something it reads, a changed definition, a full build). A load is named as a model's cause only where the run's own record links them. Two things that happened close together are not linked.
+- **Two reasons, kept apart.** What started the project run (loads, a history load, a schedule, a person) and why the run chose a model (a new load of something it reads, a changed definition, a full build). A load is named as a model's cause only where the run's own record links them: it succeeded, and it ran wholly between the model's last build and this one. Two things that happened close together are not linked, and a list that may miss a load says so.
 - **Times.** A model's usual time is the median of its successful builds in the window, given with how many it is from. Its added time counts failed attempts too, and models that ran side by side each count in full, so it can exceed the time on the clock. A project run's wait in the queue and its time on the clock are given apart from that.
 - **Unknown is said, never zero.** A time nobody recorded is counted as missing and left out of the sums. A run that left no record, a load that can't be told, and a toolkit too old to record any of this each say so.
+- **Loads beside builds.** The answer lists the loads that ran in the window, failed and running ones too, so a view can line them up with the builds. Where Dagster can't list them, it gives those the builds recorded and says some may be missing.
 - **Reruns.** Each attempt is its own project run. A rerun names the run it repeats, so a failure and the retry that worked both show.
-- **No SQL, rows or log text.** dbt's messages stay in `run.logs`, for developers.
+- **No SQL, rows or log text.** dbt's messages stay in `run.logs`, for developers, and `run.get` leaves out the record of each model, which only those who may read the warehouse see.
 
 ## Python/TS boundary
 

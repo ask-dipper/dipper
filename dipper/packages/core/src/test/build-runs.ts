@@ -21,8 +21,8 @@ export const model = (id: string, more: Partial<Reported> = {}): Reported => ({
   ended_at: at("10:05"),
   seconds: 300,
   why: ["new_load"],
-  inputs: ["raw_orders"],
-  since: at("09:45"),
+  loads: [],
+  loads_known: true,
   ...more,
 });
 
@@ -36,7 +36,6 @@ export const reportWith = (more: Partial<ModelResults> = {}): ModelResults => ({
   not_loaded: [],
   last_built: {},
   tests: { passed: 0, warned: 0, failed: 0, skipped: 0 },
-  loads_since: at("09:45"),
   loads: [],
   ...more,
 });

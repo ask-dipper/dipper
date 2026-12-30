@@ -6,6 +6,7 @@ import {
   type LineageBuilds,
   type LineageGraph,
   type LineageNode,
+  type LoadInWindow,
   type ModelAttempt,
   type ModelBuilds,
   type ProjectRun,
@@ -48,21 +49,44 @@ export function indexBuilds(answer: LineageBuilds): BuildIndex {
   };
 }
 
-/** One thing that happened: a load that ended, or a run's try at one model. */
+/** One build picked, by what stays the same when the builds are read again. */
+export interface BuildKey {
+  readonly node: string;
+  readonly run: string;
+}
+
+export const isBuild = (one: BuildKey | undefined, other: BuildKey): boolean =>
+  one?.node === other.node && one.run === other.run;
+
+export const attemptAt = (
+  { attempts }: BuildIndex,
+  key: BuildKey | undefined,
+): ModelAttempt | undefined =>
+  key === undefined ? undefined : attempts.get(key.node)?.find((each) => isBuild(key, each));
+
+/** What a lane is of. "beside" is a model the item's loads feed too, that the item doesn't connect to. */
+export type LaneKind = "load" | "model" | "beside" | "output";
+
+/** One thing that happened: a load's run, or a project run's try at one model. */
 export interface Mark {
   readonly key: string;
-  readonly look: "load" | "untimed" | ModelAttempt["status"];
+  readonly look:
+    "load" | "load_failed" | "load_stopped" | "load_running" | "untimed" | ModelAttempt["status"];
   readonly from: number;
   readonly to: number;
   readonly attempt?: ModelAttempt;
-  /** The load's run, which an attempt names when it was the first to include its data. */
-  readonly loadRun?: string;
+  /** The loads' runs, which an attempt names when it was the first to include their data. */
+  readonly loadRuns: readonly string[];
+  /** How many of a kind stand too close together to draw apart. The newest is the one picked. */
+  readonly count: number;
 }
 
 export interface BuildLane {
   readonly id: string;
   readonly title: string;
-  readonly kind: "load" | "model" | "output";
+  readonly kind: LaneKind;
+  /** Why there is nothing to mark, for a lane with no marks. */
+  readonly empty: string;
   readonly marks: readonly Mark[];
 }
 
@@ -73,7 +97,7 @@ export interface BuildLanes {
 }
 
 /** How many lanes of each kind are drawn, so a wide trace stays readable. */
-const MOST: Readonly<Record<BuildLane["kind"], number>> = { load: 6, model: 8, output: 6 };
+const MOST: Readonly<Record<LaneKind, number>> = { load: 6, model: 8, beside: 4, output: 6 };
 
 /** Where an attempt goes on the axis. One with no recorded time is placed by its run. */
 function markOf(attempt: ModelAttempt, run: ProjectRun | undefined): Mark | undefined {
@@ -89,62 +113,120 @@ function markOf(attempt: ModelAttempt, run: ProjectRun | undefined): Mark | unde
     from: Date.parse(timed ? startedAt : placed),
     to: Date.parse(placed),
     attempt,
+    loadRuns: [],
+    count: 1,
   };
 }
 
+const LOAD_LOOK = {
+  queued: "load_running",
+  running: "load_running",
+  succeeded: "load",
+  failed: "load_failed",
+  canceled: "load_stopped",
+} as const satisfies Record<LoadInWindow["status"], Mark["look"]>;
+
+/** A load from its start to its end, or to now while it runs. */
+function loadMark({ run, status, startedAt, endedAt }: LoadInWindow, until: string): Mark {
+  const to = Date.parse(endedAt ?? until);
+  return {
+    key: `load ${run}`,
+    look: LOAD_LOOK[status],
+    from: startedAt === undefined ? to : Date.parse(startedAt),
+    to,
+    loadRuns: [run],
+    count: 1,
+  };
+}
+
+/** How many gaps long one mark drawn for several may get, so a busy day still shows its hours. */
+const LONGEST = 4;
+
+/** Oldest first, with those too close to their neighbor to tell apart drawn as one. */
+function spaced(marks: readonly Mark[], gap: number): readonly Mark[] {
+  const joins = (last: Mark | undefined, mark: Mark): last is Mark =>
+    last?.look === mark.look && mark.from - last.to < gap && mark.to - last.from < gap * LONGEST;
+  const shown: Mark[] = [];
+  for (const mark of marks.toSorted((one, other) => one.to - other.to)) {
+    const last = shown.at(-1);
+    if (joins(last, mark)) {
+      shown[shown.length - 1] = {
+        ...mark,
+        from: last.from,
+        loadRuns: [...last.loadRuns, ...mark.loadRuns],
+        count: last.count + 1,
+      };
+    } else {
+      shown.push(mark);
+    }
+  }
+  return shown;
+}
+
+/** Titled by the load's job, as a build's own record names it: one connector can have several. */
 function loadLanes(nodes: readonly LineageNode[], { answer }: BuildIndex): BuildLane[] {
-  const byLoad = Map.groupBy(
-    nodes.filter(({ layer }) => layer === "raw"),
-    ({ load, dagster }) => load ?? dagster?.job,
-  );
-  return [...byLoad].flatMap(([load, [first]]): BuildLane[] =>
-    load === undefined || first === undefined
-      ? []
-      : [
-          {
-            id: `load:${load}`,
-            title: first.group,
-            kind: "load",
-            marks: answer.loads
-              .filter((ended) => ended.load === load)
-              .map(({ run, endedAt }) => ({
-                key: `load ${run}`,
-                look: "load",
-                from: Date.parse(endedAt),
-                to: Date.parse(endedAt),
-                loadRun: run,
-              })),
-          },
-        ],
-  );
+  const loads = nodes
+    .filter(({ layer }) => layer === "raw")
+    .flatMap(({ load, dagster }) => load ?? dagster?.job ?? []);
+  return [...new Set(loads)].map((load) => ({
+    id: `load:${load}`,
+    title: load,
+    kind: "load",
+    empty: answer.loadsTruncated ? "Not known" : "Didn’t run in this time",
+    marks: answer.loads
+      .filter((each) => each.load === load)
+      .map((each) => loadMark(each, answer.until)),
+  }));
 }
 
 const isModel = ({ id }: LineageNode): boolean => id.startsWith("model:");
 
-/** The models that hold rows, and the picked one whatever it is. */
-function modelLanes(
-  nodes: readonly LineageNode[],
-  picked: string,
-  { models, attempts, runs }: BuildIndex,
-): BuildLane[] {
-  return nodes
-    .filter((node) => isModel(node) && (node.id === picked || models.get(node.id)?.stored === true))
-    .map(({ id, title }) => ({
-      id,
-      title,
-      kind: "model",
-      // Oldest first, so where two overlap the newer one is on top.
-      marks: (attempts.get(id) ?? []).toReversed().flatMap((attempt) => {
-        const mark = markOf(attempt, runs.get(attempt.run));
-        return mark === undefined ? [] : [mark];
-      }),
-    }));
+function unmarked({ available, attemptsTruncated }: LineageBuilds): string {
+  if (!available) {
+    return "Builds unknown";
+  }
+  return attemptsTruncated ? "Too many builds to draw this one’s" : "No build recorded";
 }
 
-const outputLanes = (nodes: readonly LineageNode[]): BuildLane[] =>
-  nodes
-    .filter(({ layer }) => layer === "cube" || layer === "consumer")
-    .map(({ id, title }) => ({ id, title, kind: "output", marks: [] }));
+function modelLane(
+  { id, title }: LineageNode,
+  kind: LaneKind,
+  { answer, attempts, models, runs }: BuildIndex,
+): BuildLane {
+  const stored = models.get(id)?.stored;
+  return {
+    id,
+    title,
+    kind,
+    empty: stored === false ? "A view, read when opened" : unmarked(answer),
+    marks: (attempts.get(id) ?? []).flatMap(
+      (attempt) => markOf(attempt, runs.get(attempt.run)) ?? [],
+    ),
+  };
+}
+
+const outputLane = ({ id, title }: LineageNode): BuildLane => ({
+  id,
+  title,
+  kind: "output",
+  empty: "No build of its own",
+  marks: [],
+});
+
+/** The other stored models the same loads feed, which show what the item's own timing sets apart. */
+function besideOf(
+  { edges, nodes }: LineageGraph,
+  connected: readonly LineageNode[],
+  { models }: BuildIndex,
+): LineageNode[] {
+  const own = new Set(connected.map(({ id }) => id));
+  const fed = new Set(
+    connected
+      .filter(({ layer }) => layer === "raw")
+      .flatMap(({ id }) => [...traceConnected(edges, id, { direction: "downstream" }).nodeIds]),
+  );
+  return nodes.filter(({ id }) => fed.has(id) && !own.has(id) && models.get(id)?.stored === true);
+}
 
 /** The first few lanes of a kind, always with the picked item's own. */
 function fitting(lanes: readonly BuildLane[], picked: string): readonly BuildLane[] {
@@ -155,11 +237,30 @@ function fitting(lanes: readonly BuildLane[], picked: string): readonly BuildLan
   return lanes.filter(({ id }) => kept.has(id));
 }
 
-/** The loads, models, and readers the item connects to, each with what happened to it. */
-export function buildLanesOf(graph: LineageGraph, picked: string, index: BuildIndex): BuildLanes {
+/**
+ * The loads, models, and readers the item connects to, each with what happened to it, and the other
+ * models its loads feed. Marks nearer than `gap` milliseconds are drawn as one.
+ */
+export function buildLanesOf(
+  graph: LineageGraph,
+  picked: string,
+  index: BuildIndex,
+  gap: number,
+): BuildLanes {
   const { nodeIds } = traceConnected(graph.edges, picked);
   const nodes = graph.nodes.filter(({ id }) => id === picked || nodeIds.has(id));
-  const kinds = [loadLanes(nodes, index), modelLanes(nodes, picked, index), outputLanes(nodes)];
-  const lanes = kinds.flatMap((each) => fitting(each, picked));
+  // The models that hold rows, and the picked one whatever it is.
+  const own = nodes.filter(
+    (node) => isModel(node) && (node.id === picked || index.models.get(node.id)?.stored === true),
+  );
+  const kinds = [
+    loadLanes(nodes, index),
+    own.map((node) => modelLane(node, "model", index)),
+    besideOf(graph, nodes, index).map((node) => modelLane(node, "beside", index)),
+    nodes.filter(({ layer }) => layer === "cube" || layer === "consumer").map(outputLane),
+  ];
+  const lanes = kinds
+    .flatMap((each) => fitting(each, picked))
+    .map((lane) => ({ ...lane, marks: spaced(lane.marks, gap) }));
   return { lanes, hidden: kinds.flat().length - lanes.length };
 }

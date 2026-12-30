@@ -4,12 +4,13 @@
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { HISTORY_DAYS, withinHistory } from "../dagster/run-window.ts";
-import { CommandError } from "../errors.ts";
-import { buildHistory, noHistory, type Asked } from "../lineage/build-history.ts";
+import { CommandError, ifRefused } from "../errors.ts";
+import { buildHistory, noHistory, type Asked, type LoadRuns } from "../lineage/build-history.ts";
 import { LineageBuilds } from "../lineage/build-schema.ts";
 import { buildLineage } from "../lineage/build.ts";
 import { extractNeighborhood, findLineageNodeId, markAffected } from "../lineage/graph.ts";
 import { LineageGraph } from "../lineage/schema.ts";
+import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { FOR_WAREHOUSE_READERS, READERS_ONLY } from "./roles.ts";
 
 const Direction = Type.Union(
@@ -64,7 +65,7 @@ export const lineageGet = defineCommand({
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ATTEMPTS = { usual: 200, most: 1000 } as const;
+const ATTEMPTS = { usual: 200, most: 3000 } as const;
 
 const BuildsInput = Type.Object(
   {
@@ -130,6 +131,26 @@ function askedOf(
   return { ...window, ...which, timezone, limit };
 }
 
+/** The window's runs of loads, or undefined where they can't be listed. The builds still show. */
+async function loadRunsIn(
+  { loads, runs, signal }: Context,
+  { since, until, run }: Asked,
+): Promise<LoadRuns | undefined> {
+  if (loads === undefined || runs === undefined || run !== undefined) {
+    return undefined;
+  }
+  const unlisted = ifRefused(undefined, "upstream", "not_set_up");
+  const [listed, history] = await Promise.all([
+    loads.list(signal).catch(unlisted),
+    runs.history({ since, until }, signal).catch(unlisted),
+  ]);
+  if (listed === undefined || history === undefined) {
+    return undefined;
+  }
+  const jobs = new Set(listed.map(({ name }) => name).filter((name) => name !== DBT_BUILD_JOB));
+  return { ...history, runs: history.runs.filter(({ job }) => jobs.has(job)) };
+}
+
 export const lineageBuilds = defineCommand({
   name: "lineage.builds",
   summary: "Says which dbt models ran in a window of time, when, for how long, and why.",
@@ -149,11 +170,14 @@ export const lineageBuilds = defineCommand({
       };
     }
     try {
-      const found = await context.dagster.builds(asked, context.signal);
+      const [found, loads] = await Promise.all([
+        context.dagster.builds(asked, context.signal),
+        loadRunsIn(context, asked),
+      ]);
       if (asked.run !== undefined && found.runs.length === 0) {
         throw new CommandError("not_found", `The dbt project has no run ${asked.run}.`);
       }
-      return { result: buildHistory(found, asked) };
+      return { result: buildHistory(found, asked, loads) };
     } catch (error) {
       if (error instanceof CommandError && error.code === "upstream") {
         return { result: noHistory(asked, error.message) };

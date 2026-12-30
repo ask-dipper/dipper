@@ -5,7 +5,7 @@ import {
   SAMPLE_LINEAGE,
   SAMPLE_LINEAGE_NO_DAGSTER,
 } from "../../../../../stories/sample-lineage.ts";
-import { NO_BUILDS, SAMPLE_BUILDS } from "../../../../../stories/sample-builds.ts";
+import { BUSY_DAY, NO_BUILDS, SAMPLE_BUILDS } from "../../../../../stories/sample-builds.ts";
 import { SAMPLE_REFRESH } from "../../../../../stories/sample-refresh.ts";
 import { CARD } from "../../../components/card-style.ts";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
@@ -74,6 +74,31 @@ export const OneBuild: Story = {
     if (newest !== undefined) {
       await userEvent.click(newest);
     }
+  },
+};
+
+/** On the Data page, whose card is as tall as the window leaves and doesn't grow. */
+export const OneBuildInShortWindow: Story = {
+  ...OneBuild,
+  render: (args) => (
+    <div className="bg-background p-6">
+      <div className={cn(CARD, "flex h-[520px] flex-col overflow-hidden p-4")}>
+        <LineageExplorer {...args} />
+      </div>
+    </div>
+  ),
+};
+
+/** Fifteen-minute builds, too close together to draw one by one. */
+export const BusyDay: Story = {
+  args: {
+    ...refresh,
+    focusId: "model:fct_sales",
+    initialShow: "refresh",
+    builds: { ...refresh.builds, load: { state: "loaded", value: BUSY_DAY } },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^fct_sales, model/ }));
   },
 };
 
