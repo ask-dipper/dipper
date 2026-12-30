@@ -267,7 +267,6 @@ function runtimeOf(
     inBackground: (work) => {
       work().catch(report);
     },
-    ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
     onCommand: setup.onCommand,
     experimentInstructions: setup.experimentInstructions,
   };

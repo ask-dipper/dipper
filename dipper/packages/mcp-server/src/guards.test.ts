@@ -132,7 +132,7 @@ describe("what hosts are told", () => {
   it("says when to gather what people wrote, before the brand's context", async () => {
     for (const path of [SAM, DEV]) {
       const text = await instructions(path);
-      const rule = text.indexOf("run context.assemble first");
+      const rule = text.indexOf("run recall first");
       expect(rule).toBeGreaterThan(0);
       expect(rule).toBeLessThan(text.indexOf("## The brand's own description"));
     }

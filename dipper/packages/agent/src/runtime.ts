@@ -1,14 +1,6 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
 import { CommandError } from "@dipper/core";
-import type {
-  Asked,
-  Context,
-  Envelope,
-  FeedbackStore,
-  Fluency,
-  Guidance,
-  Remembered,
-} from "@dipper/core";
+import type { Asked, Context, Envelope, Fluency, Guidance, Remembered } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
@@ -20,12 +12,6 @@ import { newestFirst } from "./content/transcript.ts";
 import { senderIn } from "./conversations/sender.ts";
 import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
-
-/** What the report_gap tool needs: where gaps are kept, and the time. */
-export interface GapReports {
-  readonly feedback: Pick<FeedbackStore, "reportGap">;
-  readonly now: () => Date;
-}
 
 /** What the person sees of the thing a write is about: its title, and what it changes or deletes. */
 export interface WritePreview {
@@ -125,8 +111,6 @@ export interface Runtime {
   readonly harness: () => Harness;
   /** Whether the AI model reads images, which view.screenshot sends it. */
   readonly seesImages: boolean;
-  /** Where the agent reports what the Cube model lacks. Left out, it has no tool to report with. */
-  readonly gaps?: GapReports;
   /** Told of each command the agent ran, with its result, as the evals ask. Left out, nothing is. */
   readonly onCommand?: ((run: CommandRun) => void) | undefined;
   /**

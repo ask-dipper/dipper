@@ -17,10 +17,8 @@ import {
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { afterAll, expect, it } from "bun:test";
-import { failed, messageText, said, withText } from "../content/blocks.ts";
+import { messageText, said } from "../content/blocks.ts";
 import { cardsIn, withScriptCards } from "../conversations/script-cards.ts";
-import { scriptBlock } from "../conversations/script-steps.ts";
-import { withCubeBatch } from "../hooks/cube-batch.ts";
 import { testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
 
@@ -191,23 +189,6 @@ it.each([undefined, "Oops."])("follows a run a script started: error %p", async 
     },
   );
   expect(detail).toMatchObject({ following: [{ id: "check-1" }] });
-});
-
-it("offers to publish drafts together after a script drafts one, even when it then fails", () => {
-  const call = { name: "run_command", arguments: { command: "code.run", input: { code: "pass" } } };
-  const steps = scriptBlock([{ command: "dbt.draft", input: {}, result: {} }]) ?? "";
-  const failedRun = withText(failed("invalid_input: Oops."), steps);
-  expect(withCubeBatch(call, failedRun)).toMatchObject({
-    control: { addTools: ["publish_cube_drafts"] },
-  });
-  const calls = [{ command: "draft.get", ok: true }];
-  const read = said(
-    JSON.stringify({ result: { label: "Custom calculation", printed: "", calls, ms: 1 } }),
-  );
-  expect(withCubeBatch(call, read)).toMatchObject({
-    control: { addTools: ["publish_cube_drafts"] },
-  });
-  expect(withCubeBatch(call, failed("invalid_input: Oops."))).not.toHaveProperty("control");
 });
 
 it.each([undefined, "Oops."])(

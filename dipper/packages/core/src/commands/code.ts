@@ -206,7 +206,7 @@ export function codeCommands(commands: Commands): Command[] {
   return [
     defineCommand({
       name: "code.run",
-      description: `Runs a Python script once in a sandbox with no network, which may chain any reads and draft edits, and returns what it printed and its answer. ${MODULE} A change that asks the person first, such as a publish, doesn't run in a script. In Dipper's chat the call returns {asked: true} and the result lists it under asks, and every change listed must qualify for ask_together or the list is refused. Elsewhere the call fails: make that change with a call of its own. In the chat, a command that shows the person something, such as draft.preview or view.open, fails too: call it by name. Read each set's rules first. Use web.read outside scripts. ${RUN_LIMITS}`,
+      description: `Runs a Python script once in a sandbox with no network, which may chain any reads and draft edits, and returns what it printed and its answer. ${MODULE} A change that asks the person first, such as a publish, doesn't run in a script. In Dipper's chat the call returns {asked: true} and the result lists it under asks, and every change listed must qualify for batched approval or the list is refused. Elsewhere the call fails: make that change with a call of its own. In the chat, a command that shows the person something, such as draft.preview or view.open, fails too: call it by name. Read each set's rules first. Use web.read outside scripts. ${RUN_LIMITS}`,
       input: CodeInput,
       output: CodeResult,
       // A run never replays: one interrupted is reported as possibly done. It asks nobody, since a

@@ -1,7 +1,7 @@
 ---
 title: Write down what you learned in a note
 for: everyone
-commands: [note.create, note.revise, note.publish, note.supersede, note.withdraw, note.erase, note.get, note.list, note.history, context.assemble, subject.initialize]
+commands: [note.create, note.revise, note.publish, note.supersede, note.withdraw, note.erase, note.get, note.list, note.history, recall, subject.initialize]
 ---
 
 # Write down what you learned in a note

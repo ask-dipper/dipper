@@ -22,10 +22,7 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
   command sets, and `sets.ts` lists the command sets, by command group, that the command sections
   are built from. `tool-guidance.ts` says when to use the typed tools. `index.ts` orders the
   sections so what changes least comes first.
-- `tools/` holds the tools. `commands.ts` gives a few typed tools plus one generic runner for
-  every other command; `ask`, `plan`, `report_gap`, `publish_cube_drafts`, and
-  `ask_together`, which asks once about several like changes, are not commands. In Auto,
-  `run-together.ts` runs either's changes without the question when each was clearly asked for.
+- `tools/` holds the tools. `commands.ts` gives the core typed tools (`discover`, `recall`, `query_run`, `code_run`) plus one generic runner (`run_command`, with native batching in `run-batch.ts`) for every other command; `ask` and `plan` are not commands. In Auto, `run-together.ts` runs batched changes without the question when each was clearly asked for.
 - `content/` is what every other folder may read: Pi's text blocks (`blocks.ts`), the tools' names
   (`command-names.ts`), the label each result gets (`result-label.ts`), and Dipper's notes. It
   imports no other folder.

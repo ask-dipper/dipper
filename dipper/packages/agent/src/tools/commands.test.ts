@@ -10,6 +10,37 @@ afterAll(() => {
   cube.close();
 });
 
+it("exposes the rebuilt top-level tool surface without removed tools", async () => {
+  const email = "maya@acme.com";
+  const seen = Promise.withResolvers<string[]>();
+  const { agent } = await testAgent({
+    repoDir: await fixtureRepo(),
+    apiUrl: cube.cube.apiUrl,
+    responses: [
+      ({ messages }) => {
+        const tools = messages.flatMap((m) => (m.role === "system" ? (m.toolsAdded ?? []) : []));
+        seen.resolve(tools.map((tool) => tool.name));
+        return fauxAssistantMessage("Ready.");
+      },
+    ],
+  });
+  try {
+    const { id } = await agent.create(email);
+    await agent.send(email, id, { text: "Hello" });
+    expect(await seen.promise).toEqual([
+      "discover",
+      "recall",
+      "query_run",
+      "code_run",
+      "run_command",
+      "ask",
+      "plan",
+    ]);
+  } finally {
+    await agent.close();
+  }
+});
+
 it("sends 2020-12 tuples for query order and date ranges before any tool runs", async () => {
   const email = "maya@acme.com";
   const seen = Promise.withResolvers<unknown>();

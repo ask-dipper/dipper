@@ -19,9 +19,11 @@ import {
   type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { chartResultIn } from "../conversations/chart-result.ts";
+import { failed } from "../content/blocks.ts";
 import { callContext, type Runtime } from "../runtime.ts";
 import { ranCommand, toolResult, type Call } from "../command-runtime/run.ts";
 import { QUERY, RUN_COMMAND, TYPED_COMMANDS, toolName } from "../content/command-names.ts";
+import { runBatch } from "./run-batch.ts";
 
 /**
  * Runs the command, and answers for one that broke instead of refusing (brokeReply). The host logs
@@ -113,13 +115,13 @@ function periodReads() {
   };
 }
 
-/** The typed tools. Each is a read command, so it is safe to run again after a crash. */
+/** The typed tools: read commands and unasked non-mutating commands like code.run. */
 export function typedTools(runtime: Runtime): ToolRegistration[] {
   const query = periodReads();
   return TYPED_COMMANDS.map((name) => {
     const command = commandDefinition(name);
-    if (command?.effects !== "read") {
-      throw new Error(`${name} isn't a read command, so it can't be a typed tool.`);
+    if (command === undefined || (command.effects !== "read" && command.unasked !== true)) {
+      throw new Error(`${name} asks before running, so it can't be a typed tool.`);
     }
     return defineTool({
       name: toolName(name),
@@ -127,7 +129,7 @@ export function typedTools(runtime: Runtime): ToolRegistration[] {
       // Anthropic checks every tool before the first turn. TypeBox emits draft 7 tuples
       // for query order and date ranges; the provider expects 2020-12 prefixItems.
       parameters: draft2020(command.toolInput ?? command.input),
-      replay: "safe",
+      replay: command.effects === "read" ? "safe" : "unsafe",
       execute: async (args, api, context) => {
         const run = async () => {
           const as = await callContext(runtime, api, context);
@@ -148,9 +150,11 @@ export function typedTools(runtime: Runtime): ToolRegistration[] {
   });
 }
 
-const RunInput = Type.Object(
+const ListedCall = Type.Object(
   {
-    command: Type.String({ description: "The command's name, such as app.set." }),
+    command: Type.String({
+      description: "The command's name, such as load.schedule or draft.publish.",
+    }),
     input: Type.Optional(
       Type.Record(Type.String(), Type.Unknown(), {
         description: "Input per command.describe.",
@@ -160,18 +164,53 @@ const RunInput = Type.Object(
   { additionalProperties: false },
 );
 
+const RunInput = Type.Object(
+  {
+    command: Type.Optional(
+      Type.String({
+        description: "Single command name, such as app.set. Omit when passing calls.",
+      }),
+    ),
+    input: Type.Optional(
+      Type.Record(Type.String(), Type.Unknown(), {
+        description: "Input per command.describe for a single command.",
+      }),
+    ),
+    calls: Type.Optional(
+      Type.Array(ListedCall, {
+        minItems: 2,
+        maxItems: 50,
+        description:
+          "Batch of 2 to 50 related write commands to request under one approval, in order (including draft.publish and cube.join.add batches). Omit command when passing calls.",
+      }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
 /**
- * Runs any command by name. It may write, so it never runs again after a crash: the AI model is
- * told the call was interrupted instead.
+ * Runs any command by name, or requests one approval for a batch of related write commands.
+ * It may write, so it never runs again after a crash: the AI model is told the call was
+ * interrupted instead.
  */
 export function runCommandTool(runtime: Runtime): ToolRegistration {
   return defineTool({
     name: RUN_COMMAND,
     description:
-      "Run a listed command as the person. Returns validation errors for incorrect input.",
+      "Run a listed command as the person, or pass calls (2–50 related write commands in order) to request one shared approval (including model draft.publish and cube.join.add batches). Returns validation errors for incorrect input.",
     parameters: RunInput,
     replay: "unsafe",
-    execute: async ({ command, input = {} }, api, context) => {
+    execute: async ({ command, input = {}, calls }, api, context) => {
+      if ((command === undefined) === (calls === undefined)) {
+        return failed("Give either command or calls, not both.");
+      }
+      if (calls !== undefined) {
+        const asks = calls.map(({ command: name, input: args = {} }) => ({
+          command: name,
+          input: args,
+        }));
+        return runBatch(runtime, asks, api, context);
+      }
       const as = await callContext(runtime, api, context);
       const chartResult = async (ref: string) => {
         const conversation = await runtime.harness().conversation(api.conversationId, context);
@@ -180,7 +219,7 @@ export function runCommandTool(runtime: Runtime): ToolRegistration {
       return traced(
         runtime,
         {
-          name: command,
+          name: command ?? "",
           operationId: workUuid("tool", String(api.conversationId), String(api.taskId)),
           input,
           as: { ...as, chartResult },

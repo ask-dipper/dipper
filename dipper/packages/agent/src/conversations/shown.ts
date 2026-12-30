@@ -236,7 +236,7 @@ type Card = (blocks: readonly string[]) => Omit<ToolDisplay, "image" | "images">
 /** The commands whose own result the chat draws. A script refuses each or carries it. */
 const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
   "answer.show": answerOf,
-  "context.assemble": contextOf,
+  recall: contextOf,
   "memory.learn": memoryOf,
   "draft.preview": (blocks) => ({ ...previewOf(blocks), ...cubePreviewOf(blocks) }),
   "app.custom.create": customPreviewOf,
@@ -246,9 +246,10 @@ const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
 };
 const cards = new Map<string, Card>([
   ...Object.entries(CARDS),
-  // No script can run these: one is for the chat alone, and old conversations keep the other's.
+  // No script can run these: one is for the chat alone, and old conversations keep the others.
   ["answer.chart", answerOf],
   ["answer.from_app", answerOf],
+  ["context.assemble", contextOf],
 ]);
 
 function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {

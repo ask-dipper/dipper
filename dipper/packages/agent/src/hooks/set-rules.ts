@@ -13,7 +13,7 @@ import { SetRulesDoc } from "../conversations/docs.ts";
 import { senderContext, type Runtime } from "../runtime.ts";
 import { scriptSteps } from "../conversations/script-steps.ts";
 import { setOf, setRules } from "../sections/sets.ts";
-import { ASK_TOGETHER, CODE_RUN, inputOf, sourceOf, type Call } from "../content/command-names.ts";
+import { CODE_RUN, RUN_COMMAND, inputOf, sourceOf, type Call } from "../content/command-names.ts";
 import { isPipeDraft } from "../conversations/write-input.ts";
 import { appsChanged, guidanceBlocks, type GuidanceBlock } from "./guidance.ts";
 import { chatWrite, TogetherInput } from "./write-checks.ts";
@@ -212,7 +212,7 @@ export async function checkSetRules(
 ): Promise<{ readonly block: string } | undefined> {
   const asked =
     listed ??
-    (call.name === ASK_TOGETHER && Value.Check(TogetherInput, call.arguments)
+    (call.name === RUN_COMMAND && Value.Check(TogetherInput, call.arguments)
       ? call.arguments.calls.map(({ command, input = {} }) => ({ command, input }))
       : undefined);
   const asks = asked ?? [{ command: sourceOf(call), input: inputOf(call) }];

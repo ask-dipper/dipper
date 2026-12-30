@@ -274,7 +274,7 @@ export function batchRefusal(command: Command, input: unknown): string | undefin
     return `${name} needs no permission, so run it yourself and leave it out.`;
   }
   if (name === "draft.publish" || name === "cube.join.add") {
-    return `${name} can't share this question. Ask about several model drafts or joins with publish_cube_drafts, which checks each version, and about one on its own.`;
+    return `${name} can't share a general batch question. Batch model drafts or joins together in run_command, which checks each version, or run one on its own.`;
   }
   if (changesWhoSees(name, input)) {
     return `${name} can change who sees it, so the person is asked about it on its own. Run it by itself.`;

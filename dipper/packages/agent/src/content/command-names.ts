@@ -12,25 +12,18 @@ export const CODE_RUN = "code.run";
 export const PLAN = "plan";
 
 /** The commands loaded up front, each as its own typed tool. Evals decide what joins. */
-export const TYPED_COMMANDS = ["discover", QUERY];
+export const TYPED_COMMANDS = ["discover", "recall", QUERY, CODE_RUN];
 
 /** The generic runner's name. */
 export const RUN_COMMAND = "run_command";
-
-/** The tool that asks the person once about several changes. */
-export const ASK_TOGETHER = "ask_together";
 
 /** A tool name providers accept, which can't hold dots: query.run is query_run. */
 export function toolName(command: string): string {
   return command.replaceAll(".", "_");
 }
 
-/** The deferred tool that publishes several cube drafts under one question. */
-export const PUBLISH_CUBE_DRAFTS = "publish_cube_drafts";
-
 /** Whether one call can run several commands, whose result then says what changed. */
-export const runsSeveral = (source: string): boolean =>
-  [CODE_RUN, ASK_TOGETHER, PUBLISH_CUBE_DRAFTS].includes(source);
+export const runsSeveral = (source: string): boolean => [CODE_RUN, RUN_COMMAND].includes(source);
 
 /** The commands that change what an app shows, by hand or in a script. */
 const APP_EDITS = new Set(["app.edit", "app.custom.edit", "app.workbook.edit"]);

@@ -45,29 +45,3 @@ export async function resetThinking(
     await conversation.configure({ thinkingLevel: target }, context);
   }
 }
-
-export type AdjustThinkingResult =
-  | { readonly ok: true; readonly level: ThinkingLevel }
-  | { readonly ok: false; readonly reason: "unsupported" };
-
-/** Adjusts thinking for the next steps of this run. */
-export async function adjustConversationThinking(
-  conversation: Conversation,
-  models: Models,
-  level: ThinkingLevel,
-): Promise<AdjustThinkingResult> {
-  const { model } = await conversation.agent(context);
-  const levels = thinkingLevelsOf(models, model);
-  if (model === undefined || levels.length <= 1) {
-    return { ok: false, reason: "unsupported" };
-  }
-  const clamped = defaultThinkingOf(models, model, level);
-  await conversation.configure({ thinkingLevel: clamped }, context);
-  await conversation.commit(async (tx) => {
-    const doc = await tx.doc(InfoDoc, conversation.id);
-    if (doc.routing !== undefined) {
-      doc.routing.thinkingChanges = (doc.routing.thinkingChanges ?? 0) + 1;
-    }
-  }, context);
-  return { ok: true, level: clamped };
-}

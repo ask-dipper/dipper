@@ -2,8 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runCommand } from "../registry.ts";
-import { fakeCube } from "../test/fake-cube.ts";
+import { memoryStores } from "../stores.ts";
 import { clientRepo, SALES } from "../test/client-repo.ts";
+import { fail } from "../test/databases.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import { memoryNotes } from "../test/memory-notes.ts";
+import { noteRepo, publish, SAM, workspaceOf } from "../test/note-cases.ts";
 
 const fake = fakeCube((cube) => {
   cube.members.set("everyone", [
@@ -108,5 +112,39 @@ describe("discover match status", () => {
     const reply = await call("");
     expect(reply.ok).toBe(true);
     expect(reply.ok ? reply.result : undefined).not.toHaveProperty("match");
+  });
+
+  it("reports counts of matching published notes and events under context", async () => {
+    const stores = { ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() };
+    const workspace = workspaceOf(await noteRepo(), fake, { stores });
+    const maya = await workspace.as("maya@acme.com");
+    expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
+    const sam = await workspace.as(SAM);
+    await publish(sam, { text: "Holiday slippers sold out 260 units on day one." });
+    expect(
+      await runCommand(
+        "event.publish",
+        {
+          id: "slippers-launch",
+          type: "launch",
+          title: "Holiday slippers launch",
+          dates: { start: "2026-12-01" },
+        },
+        maya,
+      ),
+    ).toMatchObject({ ok: true });
+
+    const found = await runCommand("discover", { text: "slippers" }, sam);
+    expect(found).toMatchObject({
+      ok: true,
+      result: {
+        definitions: [],
+        context: { notes: 1, events: 1 },
+      },
+    });
+
+    const missed = await runCommand("discover", { text: "cohort retention" }, sam);
+    expect(missed.ok).toBe(true);
+    expect(missed.ok ? missed.result : undefined).not.toHaveProperty("context");
   });
 });
