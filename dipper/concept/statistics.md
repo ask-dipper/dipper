@@ -1,10 +1,10 @@
 # Statistics
 
-Nine [functions](functions.md) ship with Dipper for the questions people ask about change and difference. They are ordinary functions with tested methods, so the same question on the same data gets the same answer, and the AI model explains a result instead of computing one. Anyone can read their source and copy it into a function of their own.
+Ten [functions](functions.md) ship with Dipper for the questions people ask about change and difference. They are ordinary functions with tested methods, so the same question on the same data gets the same answer, and the AI model explains a result instead of computing one. Anyone can read their source and copy it into a function of their own.
 
-## The nine
+## The ten
 
-Each is `builtins.stats.<name>`, takes one table, and names its columns by argument.
+Each is `builtins.stats.<name>`, takes one table (`compare_rows` takes two), and names its columns by argument.
 
 | Question | Function | Method |
 |---|---|---|
@@ -16,6 +16,7 @@ Each is `builtins.stats.<name>`, takes one table, and names its columns by argum
 | Which parts moved a total or an average? | `explain_change` | Splits the change between two periods by part, and an average's into rate and mix. The parts add up to the change. |
 | How much does each factor go with an outcome? | `explain_factors` | Regression with every factor at once, over rows or over time with lags. |
 | What outcome goes with these factor values? | `predict_outcome` | The same regression, with a likely range, checked on rows it hasn't seen. |
+| Do two tables agree, row by row? | `compare_rows` | Pairs rows by the columns that name them, then lists rows only one table has and values that differ. Exact, with a tolerance for numbers when one is given. A key that repeats is listed, never paired. |
 | What goes together? | `affinity` | How much more often two items share a basket than chance would have it. |
 
 `trend`, `anomaly`, and `test_difference` take a `by` column to answer for many groups at once. There is no forecast: `predict_outcome` answers "what if" from factors a person gives, never what next month will be.

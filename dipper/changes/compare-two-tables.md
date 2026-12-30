@@ -1,0 +1,1 @@
+- Ask Dipper whether two sets of data agree, such as your store's stock and your warehouse's, or a supplier's price list and yours. A new built-in function, `builtins.stats.compare_rows`, pairs the rows and lists what is missing, extra or different. Upgrade step: none.
