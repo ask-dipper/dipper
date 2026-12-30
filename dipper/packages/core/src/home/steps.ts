@@ -208,7 +208,7 @@ export const NEWS: readonly News[] = [
       "Edit a model without first rewriting its nested macros, simple variables, list loops or target conditions.",
     label: "See how to edit a table",
     page: "/docs/shape-tables.html",
-    picture: "A model draft with a list of columns and a loop that sums each one.",
+    picture: "A model’s SQL with the list of columns ringed above a loop that sums each one.",
   },
   {
     id: "see-what-dipper-knows",
