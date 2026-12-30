@@ -9,10 +9,11 @@ it("asks once more before it discards the draft", () => {
   const log = (what: string) => () => {
     done.push(what);
   };
-  const draw = (busy: boolean, count: number) => (
+  const draw = (busy: boolean, count: number, records?: string) => (
     <Review
       view={{
         ...view,
+        ...(records === undefined ? {} : { discard: { tables: [], says: records } }),
         changes: Array.from({ length: count }, (_, i) => ({
           id: String(i),
           by: "omar@acme.com",
@@ -45,6 +46,10 @@ it("asks once more before it discards the draft", () => {
   expect(screen.getByText("Drop all 3 changes?")).toBeTruthy();
   fireEvent.click(button("Discard"));
   expect(done).toEqual(["discard"]);
+  const says = "This draft has 2 records in cards. Discarding keeps them for 30 days.";
+  expect(screen.queryByText(says)).toBeNull();
+  rerender(draw(false, 3, says));
+  expect(screen.getByText(says)).toBeTruthy();
   rerender(draw(true, 3));
   expect(button("Discard").disabled && button("Keep").disabled).toBe(true);
 });

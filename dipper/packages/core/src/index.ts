@@ -171,6 +171,7 @@ export {
   commandDefinition,
   commands,
   commandsFor,
+  requireTheirs,
   commandsOn,
   downloadDataset,
   downloadWarehouse,

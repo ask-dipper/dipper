@@ -1,7 +1,7 @@
 ---
 title: Record events and brand context
 for: everyone
-commands: [event.list, event.preview, event.publish, event.remove, context.get, context.history, context.publish]
+commands: [event.list, event.preview, event.publish, event.remove, brand.get, brand.history, brand.publish]
 ---
 
 # Record events and brand context

@@ -94,7 +94,7 @@ function buildKnowledgeCommands(run: Run) {
       ),
     withdrawNote: async ({ id, revision }: NoteView): Promise<unknown> =>
       run("note.withdraw", { id, revision }, NoteView),
-    getBrandContext: async (): Promise<string | null> => (await run("context.get", {}, Brand)).text,
+    getBrandContext: async (): Promise<string | null> => (await run("brand.get", {}, Brand)).text,
     removeTerm: async (id: string): Promise<unknown> => run("term.remove", { id }, Type.Unknown()),
     removeEvent: async (id: string, revision: string | undefined): Promise<unknown> =>
       run("event.remove", { id, ...(revision === undefined ? {} : { revision }) }, Type.Unknown()),

@@ -9,34 +9,20 @@ interface Series {
   readonly slot: number | "other";
 }
 
-export interface Assignment {
-  /** Each distinct value, in order of first appearance. */
-  readonly series: readonly Series[];
-  /** Values given a free slot because colors.yaml doesn't map them, for the agent to offer to save. */
-  readonly unmapped: readonly string[];
-}
-
 /**
- * Assigns slots to a chart's values in order. Mapped values keep their slot. Unmapped values take
- * the slots no value of the dimension is mapped to, in order of appearance, so a slot means the
- * same value on every chart; values past those slots go to Other.
+ * Assigns a slot to each of a chart's distinct values, in order of first appearance. Mapped values
+ * keep their slot. Unmapped values take the slots no value of the dimension is mapped to, in order
+ * of appearance, so a slot means the same value on every chart; values past those slots go to Other.
  */
 export function assignSlots(
   values: readonly string[],
   slotMap: Readonly<Record<string, number>>,
-): Assignment {
+): readonly Series[] {
   const mapped = new Map(Object.entries(slotMap));
   const taken = new Set(mapped.values());
-  const free = SLOTS.filter((slot) => !taken.has(slot));
-  const series: Series[] = [];
-  const unmapped: string[] = [];
-  for (const value of new Set(values)) {
-    const mappedSlot = mapped.get(value);
-    const slot = mappedSlot ?? free[unmapped.length];
-    if (mappedSlot === undefined && slot !== undefined) {
-      unmapped.push(value);
-    }
-    series.push({ value, slot: slot ?? "other" });
-  }
-  return { series, unmapped };
+  const free = SLOTS.filter((slot) => !taken.has(slot)).values();
+  return [...new Set(values)].map((value) => ({
+    value,
+    slot: mapped.get(value) ?? free.next().value ?? "other",
+  }));
 }

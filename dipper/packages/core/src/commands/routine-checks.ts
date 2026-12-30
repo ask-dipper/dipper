@@ -9,7 +9,7 @@ import { appToRead } from "../apps/drafts/draft.ts";
 import { AppId, Name } from "@dipper/contracts";
 import { defineCommand, type Command, type Commands, type Context } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
-import { titleOf } from "../cube/wording.ts";
+import { formatOf, titleOf } from "../cube/wording.ts";
 import { CommandError } from "../errors.ts";
 import { runCheck } from "../routines/checks/check.ts";
 import { checkQueryOf } from "../routines/checks/from-dataset.ts";
@@ -94,7 +94,11 @@ export const routineFromDataset = defineCommand({
     );
     const measures = (query.measures ?? []).map((name) => {
       const measure = known.get(name);
-      return { name, title: measure === undefined ? name : titleOf(measure) };
+      if (measure === undefined) {
+        return { name, title: name };
+      }
+      const format = formatOf(measure);
+      return { name, title: titleOf(measure), ...(format === undefined ? {} : { format }) };
     });
     return { result: { query, measures } };
   },
@@ -148,7 +152,8 @@ async function shownTo(
     const why = mine ? ran.stopped : null;
     return { checked: null, problem: why ?? "The check can't run as its owner. They can see why." };
   }
-  const seen = mine ? ran.run : { ...ran.run, row: null, error: null };
+  const { columns: _columns, ...unread } = ran.run;
+  const seen = mine ? ran.run : { ...unread, row: null, error: null };
   const problem = await unsent(context, routine, ran);
   return {
     checked: checkRunView(seen, ran.message),

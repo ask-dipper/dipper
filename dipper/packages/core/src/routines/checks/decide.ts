@@ -103,6 +103,7 @@ export function recordedRun(outcome: Outcome, at: Date, sent: boolean): CheckRun
     ...common,
     outcome: check.triggered ? "true" : "false",
     row: check.row,
+    columns: check.columns,
     asOf,
     error: null,
   };

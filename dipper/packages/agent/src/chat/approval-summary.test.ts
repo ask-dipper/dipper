@@ -23,7 +23,7 @@ const TEXT = "Acme sells blankets to families in the north. ".repeat(12);
 async function asking() {
   const summary = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>();
   const publish = fauxToolCall("run_command", {
-    command: "context.publish",
+    command: "brand.publish",
     input: { text: TEXT },
   });
   const turns = [

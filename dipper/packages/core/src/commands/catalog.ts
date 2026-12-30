@@ -5,7 +5,7 @@
 import { firstSentence } from "../listed.ts";
 import Type, { IsObject } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import { mayCall } from "../calls/command.ts";
+import { mayCall, resultOf, whyNotTheirs } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";
 import { draft2020 } from "./json-schema.ts";
@@ -494,6 +494,25 @@ function describeBatch(all: readonly Command[], names: readonly string[], contex
   return missing.length === 0 ? { commands } : { commands, missing };
 }
 
+/**
+ * Throws what running a command says when the person's role or account can't run it, so help
+ * doesn't tell them that a command they hear of elsewhere isn't there.
+ */
+export function mustBeTheirs(
+  all: readonly Command[],
+  name: string,
+  { surface, person }: Pick<CatalogContext, "surface" | "person">,
+): void {
+  const command = all.find((each) => each.name === name);
+  const refused =
+    command !== undefined && browsableOn(surface, command)
+      ? whyNotTheirs(person, command)
+      : undefined;
+  if (refused !== undefined) {
+    resultOf(refused);
+  }
+}
+
 function describeSingle(
   all: readonly Command[],
   { name, op, type, field }: { name: string } & HelpSelector,
@@ -501,6 +520,7 @@ function describeSingle(
 ) {
   const command = availableCommands(all, context).find((each) => each.name === name);
   if (command === undefined) {
+    mustBeTheirs(all, name, context);
     throw new CommandError("not_found", `There is no command named ${name} that you can run.`);
   }
   return describeForHelp(all, command, { op, type, field });

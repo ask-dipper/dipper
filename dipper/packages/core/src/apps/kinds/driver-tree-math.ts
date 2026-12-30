@@ -195,15 +195,12 @@ function buildEdgeAttribution(input: BuildAttributionInput): EdgeAttribution {
     parent.prior !== null && delta === null ? null : computeShareOfParent(parent, child);
   const hasCompare = parent.prior !== null && delta !== null;
   const mode = edgeMode(parent.relation, hasCompare);
-  const pp = hasCompare && Math.abs(parent.prior) > 1e-9 ? delta / Math.abs(parent.prior) : null;
   const impactShare = hasCompare && totalAbsImpact > 1e-9 ? Math.abs(delta) / totalAbsImpact : null;
   return {
     delta,
     multiplier,
     shareOfParent,
     impactShare,
-    pp,
-    childPctChange: child.pctChange,
     sentiment: edgeSentiment(child, mode, delta, parent.direction),
     operator: operatorFor(parent.relation, child.node, index),
     mode,

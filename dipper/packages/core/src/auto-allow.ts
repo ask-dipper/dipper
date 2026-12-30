@@ -145,7 +145,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "term.remove": JUDGE,
   "event.publish": JUDGE,
   "event.remove": JUDGE,
-  "context.publish": JUDGE,
+  "brand.publish": JUDGE,
   // Skills. A personal one keeps no earlier text, so skill.edit and skill.delete ask.
   "skill.publish": JUDGE,
   "skill.remove": JUDGE,
@@ -163,6 +163,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.workbook.edit": (fields) => !opsOf(fields.get("ops")).includes("addWarehouse"),
   // `confirm` accepts what a refresh would change elsewhere, which only the person can.
   "app.workbook.refresh": (fields) => !fields.has("confirm"),
+  // Records entered in a custom app's draft stay for 30 days, so they can be restored.
   "app.discard": JUDGE,
   // Only the person accepts checks that failed.
   "app.publish": (fields) => !fields.has("acknowledge"),

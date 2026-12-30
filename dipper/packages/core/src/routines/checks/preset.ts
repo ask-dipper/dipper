@@ -25,7 +25,10 @@ export const Preset = Type.Object(
       { description: "above and below are strict. reaches also counts the threshold itself." },
     ),
     threshold: Type.Union([
-      Type.Number(),
+      Type.Number({
+        description:
+          "In the measure's own numbers. A percent measure holds a fraction, so 2% is 0.02.",
+      }),
       Type.Object(
         {
           target: Type.String({
@@ -63,8 +66,45 @@ export function presetSql({ measure, comparison, threshold }: Preset): string {
   ].join("\n");
 }
 
-/** What a routine with the preset is called until the person names it. */
-export function presetName({ comparison, threshold }: Preset, title: string): string {
-  const limit = typeof threshold === "number" ? String(threshold) : threshold.target;
+/**
+ * The preset a check's SQL was written from, given the measures its query names. Undefined for SQL
+ * that says anything more or less.
+ */
+export function presetIn(sql: string, measures: readonly string[] = []): Preset | undefined {
+  const limit = /^ {2}(\S+) AS threshold,$/mu.exec(sql)?.[1];
+  if (limit === undefined) {
+    return undefined;
+  }
+  const target = measures.find((name) => columnOf(name) === limit);
+  const threshold = target === undefined ? Number(limit) : { target };
+  return measures
+    .flatMap((measure) =>
+      (["above", "below", "reaches"] as const).map((comparison) => ({
+        ...{ measure, comparison, threshold },
+      })),
+    )
+    .find((preset) => presetSql(preset) === sql);
+}
+
+/** A fraction as a percent's number, such as 2.3 for 0.023, without the noise of floating point. */
+export const percentOf = (fraction: number): number => Number((fraction * 100).toPrecision(12));
+
+/** The threshold as the person reads it: 0.023 of a percent measure is 2.3%. */
+function limitText(threshold: Preset["threshold"], format: string | undefined): string {
+  if (typeof threshold !== "number") {
+    return threshold.target;
+  }
+  return format === "percent"
+    ? `${percentOf(threshold).toLocaleString("en-US", { maximumFractionDigits: 12, useGrouping: false })}%`
+    : String(threshold);
+}
+
+/** What a routine with the preset is called until the person names it. `format` is the measure's. */
+export function presetName(
+  { comparison, threshold }: Preset,
+  title: string,
+  format?: string,
+): string {
+  const limit = limitText(threshold, format);
   return `${title} ${COMPARISONS[comparison].words} ${limit}`;
 }

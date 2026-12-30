@@ -24,7 +24,8 @@ import {
   RoutineView,
   type Routine,
 } from "../routines/schema.ts";
-import { viewOfRoutine } from "../routines/validate.ts";
+import { checkInWords } from "../routines/checks/settings.ts";
+import { chatWait, viewOfRoutine } from "../routines/validate.ts";
 import { keeperOf, lendRoutine, takeRoutine, transferRoutine } from "../routines/workspace.ts";
 import { parseInstant } from "../schedule/cron.ts";
 import { routineRunCommand } from "./routine-checks.ts";
@@ -33,7 +34,10 @@ const OneRoutine = Type.Object({ id: Type.String() }, { additionalProperties: fa
 const MAX_RUNS = 500;
 
 const viewed = async (context: Context, routine: Routine): Promise<RoutineView> =>
-  viewOfRoutine(context, await keeperOf(context), routine);
+  viewOfRoutine(context, await keeperOf(context), routine, {
+    waiting: await chatWait(context, [routine]),
+    checkInWords: routine.check ? await checkInWords(context, routine.check) : undefined,
+  });
 
 export const routineList = defineCommand({
   name: "routine.list",
@@ -65,11 +69,12 @@ export const routineList = defineCommand({
       );
     }
     const keeper = await keeperOf(context);
-    const list = await routinesOf(context).list({ conversation });
+    const list = (await routinesOf(context).list({ conversation })).filter(
+      (routine) => everyone || keeper.has(routine),
+    );
+    const waiting = await chatWait(context, list);
     return {
-      result: list
-        .filter((routine) => everyone || keeper.has(routine))
-        .map((routine) => viewOfRoutine(context, keeper, routine)),
+      result: list.map((routine) => viewOfRoutine(context, keeper, routine, { waiting })),
     };
   },
 });
