@@ -3,8 +3,9 @@
 // only the files say how a member is calculated and which groups each cube's policy names.
 import Type, { type Static } from "typebox";
 import type { CubeQuery } from "../cube/schema.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
-import { liveFiles, namesUnder, perFile, type LiveFile } from "../repo/live-files.ts";
+import { liveFiles, namesUnder, perFile, perFiles, type LiveFile } from "../repo/live-files.ts";
 import { checkRead, hasConflictMarkers, readYaml, type Checked } from "../parse.ts";
 
 /** Where a client repo keeps its cubes. */
@@ -115,6 +116,9 @@ export async function modelFiles(
   );
   return [...live, ...edited].sort((a, b) => (a.file < b.file ? -1 : 1));
 }
+
+/** A version of the model's files, which changes when any of them does. */
+export const modelVersion = perFiles((files) => hashOf(JSON.stringify(files)));
 
 /** One parse of a model file, which each reader checks for the parts it reads. */
 export const modelYaml = perFile(({ text }) => readYaml(text));

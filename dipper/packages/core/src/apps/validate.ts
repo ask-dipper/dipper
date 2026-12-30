@@ -2,7 +2,7 @@
 // Members must exist, the app's `access` must be no wider than its members allow, and weekly
 // buckets need the client's custom week, as buckets of minutes need theirs (concept/access.md,
 // concept/datasets.md#dates).
-import { accessNames, type AccessNames } from "../access/access.ts";
+import { accessNames, policyNamesOf, type AccessNames } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { loadMeta, type CubeConnection, type Members } from "../cube/client.ts";
@@ -38,11 +38,20 @@ export async function validateApps(repo: Repo): Promise<FileReport[]> {
   );
 }
 
-/** One app's checks that need Cube, as `dipper validate` runs them, for an app about to publish. */
+/**
+ * One app's checks that need Cube, as `dipper validate` runs them, for a draft and for an app about
+ * to publish. They suggest only what the person can see.
+ */
 export async function appCubeProblems(context: Context, app: App): Promise<string[]> {
-  const { repoDir, cube, weekStart } = context;
+  const { repoDir, cube, weekStart, person } = context;
   const names = accessNames(await readAccessFile(repoDir));
-  const problems = await cubeProblems(app, { repoDir, cube, weekStart, ...names }, lookupFor(cube));
+  const lookup = lookupFor(cube);
+  const problems = await cubeProblems(
+    app,
+    { repoDir, cube, weekStart, ...names },
+    lookup,
+    async () => lookup.members(policyNamesOf(person)),
+  );
   return functionDatasets(app).length > 0 && context.sandbox === undefined
     ? [...problems, sandboxUnavailableError(context, "Function datasets").message]
     : problems;
@@ -73,7 +82,13 @@ async function segmentsIn(cube: CubeConnection, groups: readonly string[]): Prom
   return new Set(meta.cubes.flatMap((c) => (c.segments ?? []).map(({ name }) => name)));
 }
 
-async function cubeProblems(app: App, repo: Repo, lookup: Lookup): Promise<string[]> {
+/** `seen` is what the reader can see, for one who may not see the whole model. */
+async function cubeProblems(
+  app: App,
+  repo: Repo,
+  lookup: Lookup,
+  seen?: () => Promise<Members>,
+): Promise<string[]> {
   const { members } = lookup;
   const [model, reach] = await Promise.all([members(repo.groups), readModelReach(repo.repoDir)]);
   const used = membersOf(app);
@@ -89,7 +104,7 @@ async function cubeProblems(app: App, repo: Repo, lookup: Lookup): Promise<strin
     ...(await publishedComponentProblems(app, repo.repoDir)),
     ...weekProblems(app, model, repo.weekStart),
     ...minuteProblems(app, model),
-    ...multiFactProblems(app, model, reach),
+    ...(await multiFactProblems(app, { model, reach, seen })),
   ];
 }
 
@@ -156,11 +171,27 @@ function datasetQueryParts(dataset: CubeDataset, inputs: App["inputs"]): QueryPa
   };
 }
 
-function multiFactProblems(app: App, model: Members, reach: ModelReach): string[] {
+interface Splits {
+  readonly model: Members;
+  readonly reach: ModelReach;
+  readonly seen: (() => Promise<Members>) | undefined;
+}
+
+/** The splits no join allows. Only a draft that has one pays to read what its editor can see. */
+async function multiFactProblems(app: App, { model, reach, seen }: Splits): Promise<string[]> {
   if (reach.views.size === 0 && reach.cubes.size === 0) {
     return [];
   }
   const visible = visibleFromMembers(model, reach);
+  const problems = splitProblems(app, visible, reach);
+  if (problems.length === 0 || seen === undefined) {
+    return problems;
+  }
+  const { dimensions, cubes } = visibleFromMembers(await seen(), reach);
+  return splitProblems(app, { ...visible, dimensions, cubes }, reach);
+}
+
+function splitProblems(app: App, visible: VisibleSets, reach: ModelReach): string[] {
   return Object.entries(app.datasets ?? {}).flatMap(([name, dataset]) => {
     if (isDerived(dataset)) {
       return [];

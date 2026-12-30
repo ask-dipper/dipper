@@ -267,6 +267,18 @@ export const DraftView = Type.Object(
         "Whether the published file changed since the draft began, besides its settings. Publishing replaces those changes with the draft.",
     }),
     problems: Type.Array(Type.String(), { description: "Why the draft can't be published yet." }),
+    draws: Type.Optional(
+      Type.Literal(true, {
+        description:
+          "Set when the problems only stop a publish, such as who can see the data: the draft itself still draws.",
+      }),
+    ),
+    unchecked: Type.Optional(
+      Type.String({
+        description:
+          "Says that Cube didn't answer in time, so problems may lack what a publish would refuse. Read the draft again to check.",
+      }),
+    ),
     cubeDrafts: Type.Optional(CubeDraftsRead),
     driverTrees: Type.Optional(
       Type.Array(

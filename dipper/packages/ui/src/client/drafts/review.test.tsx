@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { draftView } from "../../../test/client/fake-api.ts";
+import { DRAFT_ACTIONS, draftView } from "../../../test/client/fake-api.ts";
 import { Review } from "./review.tsx";
 
 it("asks once more before it discards the draft", () => {
@@ -47,4 +47,19 @@ it("asks once more before it discards the draft", () => {
   expect(done).toEqual(["discard"]);
   rerender(draw(true, 3));
   expect(button("Discard").disabled && button("Keep").disabled).toBe(true);
+});
+
+it("says when a draft isn't fully checked, and still lets it be published", () => {
+  const unchecked = "Dipper couldn't finish checking this draft against your data.";
+  render(
+    <Review
+      view={{ ...draftView({ id: "reach", title: "Reach", layout: [] }), unchecked }}
+      title="Reach"
+      timezone="America/New_York"
+      actions={DRAFT_ACTIONS}
+      onClose={() => undefined}
+    />,
+  );
+  expect(screen.getByRole("status").textContent).toBe(unchecked);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Publish" }).disabled).toBe(false);
 });
