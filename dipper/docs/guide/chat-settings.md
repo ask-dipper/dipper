@@ -24,6 +24,10 @@ the top of the conversation to switch modes, even before your first message.
   the draft changes, so a draft that holds more than you asked for asks first. If Jev is unsure, Dipper asks you first.
   A request worded as a question counts, such as “can we publish Weekly sales?”
 
+Auto keeps going after you allow a change or pick an answer to Dipper’s question:
+what you asked for still counts. After you choose **Don’t allow**, Dipper asks
+before each change until you write or answer again.
+
 Without Jev, every chat uses **Manual** and the shield menu is hidden.
 A chat saved in Auto returns to Auto when Jev becomes available again.
 

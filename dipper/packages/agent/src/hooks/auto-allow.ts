@@ -117,6 +117,16 @@ async function judgedYes(
     : undefined;
 }
 
+/** Whether the conversation is in Auto, with a judge to ask. */
+export async function inAuto(
+  runtime: Unasking,
+  api: Pick<HookApi, "conversationId">,
+  context: PiContext,
+): Promise<boolean> {
+  const info = await runtime.harness().snapshot(InfoDoc, api.conversationId, context);
+  return modeOf(info, runtime.judge !== undefined) === "auto";
+}
+
 /**
  * Whether the changes may run unasked: only calls core lets run so, in Auto when the judge says the
  * person asked for each. One that must ask, or isn't a clear yes, has them all asked about. Keeps
@@ -132,27 +142,23 @@ async function runUnasked(
   if (changes.length === 0 || !changes.every((each) => mayAutoAllow(each.command, each.input))) {
     return false;
   }
-  const hasJudge = runtime.judge !== undefined;
-  const harness = runtime.harness();
-  const info = await harness.snapshot(InfoDoc, api.conversationId, context);
-  const mode = modeOf(info, hasJudge);
-  if (mode !== "auto") {
+  if (!(await inAuto(runtime, api, context))) {
     return false;
   }
   const probabilities = await judgedYes(runtime, changes, api, context);
   if (probabilities === undefined) {
     return false;
   }
-  return harness.commit(async (tx) => {
+  return runtime.harness().commit(async (tx) => {
     const now = await tx.doc(InfoDoc, api.conversationId);
-    if (modeOf(now, runtime.judge !== undefined) !== mode) {
+    if (modeOf(now, runtime.judge !== undefined) !== "auto") {
       return false;
     }
     await recordUnasked(tx, api.conversationId, {
       callId,
       line,
       probabilities: { ...probabilities },
-      mode,
+      mode: "auto",
     });
     return true;
   }, context);
@@ -177,6 +183,6 @@ export async function runTogetherUnasked(
   context: PiContext,
 ): Promise<boolean> {
   const each = changes.map((change) => change.question.replace(/\?$/, "")).join("; ");
-  const line = `${unaskedLine(question)}: ${each}`;
+  const line = changes.length === 1 ? unaskedLine(each) : `${unaskedLine(question)}: ${each}`;
   return runUnasked(runtime, { callId, line, changes }, api, context);
 }

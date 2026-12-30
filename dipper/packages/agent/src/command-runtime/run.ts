@@ -34,7 +34,7 @@ export interface Call {
   readonly name: string;
   readonly input: unknown;
   readonly as: AgentContext;
-  /** Whether the person allowed it on a card, so their last word is that answer. */
+  /** Whether the person allowed it on a card. */
   readonly answered?: boolean;
   readonly operationId?: string | undefined;
 }
@@ -57,7 +57,7 @@ export async function ranCommand(
   };
   // Before the AI model reads the result, so a run it started is followed from the start.
   const followed = async (ran: Pick<Ran, "name" | "input" | "envelope">): Promise<void> => {
-    await keepStarted(runtime.harness(), { ...ran, as, answered });
+    await keepStarted(runtime.harness(), { ...ran, as });
   };
   const scripted: ScriptCall[] = [];
   const onScriptCall = async (call: ScriptCall): Promise<void> => {

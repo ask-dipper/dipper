@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   authorIn,
+  chatSandbox,
   commitAll,
   logOf,
   memoryStores,
@@ -15,6 +16,7 @@ import {
   startFakeCube,
   type Context,
   type Decider,
+  type ScriptStep,
   type StoredRoutine,
 } from "@dipper/core";
 import type { JsonObject, Message } from "@earendil-works/pi-ai";
@@ -98,6 +100,8 @@ const clear: Judge = async () => Promise.resolve({ allow: true, probabilities: Y
 interface Options {
   readonly judge?: Judge;
   readonly approval?: ApprovalMode;
+  /** What the chat's context also holds, such as a sandbox. */
+  readonly extra?: Partial<Context>;
 }
 
 const done = fauxAssistantMessage("Done.");
@@ -108,17 +112,22 @@ const lastResult = (messages: readonly Message[]): string =>
 async function chat(
   tool: string,
   args: JsonObject,
-  { judge = clear, approval = "auto" }: Options = {},
+  { judge = clear, approval = "auto", extra = {} }: Options = {},
 ) {
   const before = await logOf(repoDir);
   let told = "";
   const calls = (name: string, input: JsonObject) =>
     fauxAssistantMessage(fauxToolCall(name, input), { stopReason: "toolUse" });
+  const again = ({ messages }: { readonly messages: readonly Message[] }) => {
+    told = lastResult(messages);
+    // A set whose rules hadn't come yet refuses the first call.
+    return told.includes("rules you haven't read") ? calls(tool, args) : done;
+  };
   const { agent } = await testAgent({
     repoDir,
     apiUrl: cube.cube.apiUrl,
     judge,
-    captureContext: async () => Promise.resolve(author),
+    captureContext: async () => Promise.resolve({ ...author, ...extra }),
     responses: [
       // Reading a draft brings the set's rules and the batch tool.
       calls("run_command", {
@@ -126,11 +135,9 @@ async function chat(
         input: { kind: "cube.edit", name: "products" },
       }),
       calls(tool, args),
-      ({ messages }) => {
-        told = lastResult(messages);
-        // A set whose rules hadn't come yet refuses the first call.
-        return told.includes("rules you haven't read") ? calls(tool, args) : done;
-      },
+      again,
+      // A script's own set and the set of what it lists can each refuse it once.
+      again,
       ({ messages }) => {
         told = lastResult(messages);
         return done;
@@ -247,6 +254,52 @@ it("makes several changes unasked through run_command batch, and says how each w
   const ran = await chat("run_command", TOGETHER);
   expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["term.publish"] });
   expect(ran.told).toMatch(/1\. term\.publish.*2\. term\.publish/s);
+});
+
+/** Runs a script that lists these changes under asks. */
+const script = async (asks: readonly ScriptStep[], options: Options = {}) =>
+  chat(
+    "run_command",
+    { command: "code.run", input: { code: "pass" } },
+    { ...options, extra: { ...options.extra, sandbox: chatSandbox(asks) } },
+  );
+
+it("makes the changes a script lists unasked, judging each", async () => {
+  const judge = vi.fn<Judge>(clear);
+  const ran = await script(TOGETHER.calls, { judge });
+  expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["term.publish"] });
+  expect(judge.mock.calls.map(([{ input }]) => input)).toMatchObject([
+    { id: "stockist" },
+    { id: "whale" },
+  ]);
+  expect(ran.unasked).toEqual([
+    expect.stringMatching(/^Ran without asking: Make these 2 changes: .*Stockist.*Whale/i),
+  ]);
+  expect(ran.told).toMatch(/without asking.*1\. term\.publish.*2\. term\.publish/s);
+});
+
+it("makes a script's one change unasked, named as its own question names it", async () => {
+  const judge = vi.fn<Judge>(clear);
+  const ran = await script([publish(await cubeEdit())], { judge });
+  expect(ran).toMatchObject({ commits: 1, asked: 0 });
+  expect(ran.unasked).toEqual([expect.stringMatching(/^Ran without asking: Publish .*orders/i)]);
+  const [description] = described(judge);
+  expect(description).toContain("Edits the cube orders.");
+});
+
+it("asks once about a script's changes when one isn't clear, may not run unasked, or in Manual", async () => {
+  for (const options of [{ judge: onlyFirst() }, { approval: "manual" as const }]) {
+    expect(await script(TOGETHER.calls, options)).toMatchObject({
+      commits: 0,
+      asked: 1,
+      unasked: [],
+    });
+  }
+  const refused = [
+    { command: "app.set", input: { app: "weekly-sales", title: "Weekly" } },
+    { command: "routine.remove", input: { id: "weekly" } },
+  ];
+  expect(await script(refused)).toMatchObject({ commits: 0, unasked: [] });
 });
 
 /** What the judge was told each change does, in Dipper's words. */
@@ -369,6 +422,7 @@ it.each(calls.slice(2))("asks about %s in a recurring routine", async (_n, tool,
   const judge = vi.fn(clear);
   const { commits, asked } = await chat(tool, input, { judge });
   expect({ commits, asked }).toEqual({ commits: 0, asked: 1 });
+  expect(await script(TOGETHER.calls, { judge })).toMatchObject({ commits: 0, asked: 1 });
   expect(judge).not.toHaveBeenCalled();
 });
 
