@@ -4,7 +4,7 @@ import {
   savedOperators,
   inputLabel,
 } from "@dipper/core/browser";
-import type { Input, FilterPicker, AppOp } from "@dipper/core/browser";
+import type { Input, FilterPicker, AppOp, OptionsResult } from "@dipper/core/browser";
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
@@ -48,21 +48,23 @@ interface Props {
   beside?: boolean;
 }
 /** The values a select offers, its own or Cube's. Other inputs have none. */
-export function useInputOptions(name: string, input: Input): Load<string[]> {
+export function useInputOptions(name: string, input: Input): Load<OptionsResult> {
   const { app, api } = usePage();
   // Only new options load again, not another change to the input.
   const listed = input.type === "select" ? input.options : undefined;
   const load = useLoad(
     useCallback(async () => {
       if (listed === undefined) {
-        return [];
+        return { options: [] };
       }
-      return Array.isArray(listed) ? listed : (await api.options(app.id, name)).options;
+      return Array.isArray(listed) ? { options: listed } : api.options(app.id, name);
     }, [api, app.id, name, listed]),
   );
   useReportDrawn(inputId(name), load.state !== "loading");
   return load;
 }
+const NO_OPTIONS: OptionsResult = { options: [] };
+
 export function FilterControl(props: Props): ReactNode {
   const { name, input, value } = props;
   const coverage = useCoverage();
@@ -102,7 +104,7 @@ export function FilterControl(props: Props): ReactNode {
           close={() => {
             setOpen(false);
           }}
-          options={load.state === "loaded" ? load.value : []}
+          options={load.state === "loaded" ? load.value : NO_OPTIONS}
           error={load.state === "failed" ? load.message : undefined}
         />
       ) : null}
@@ -112,7 +114,7 @@ export function FilterControl(props: Props): ReactNode {
 interface PanelProps extends Props {
   label: string;
   room: number | undefined;
-  options: string[];
+  options: OptionsResult;
   close: () => void;
   error: string | undefined;
 }
@@ -323,6 +325,7 @@ function Body({ state, props }: { state: State; props: PanelProps }) {
       ) : (
         <Values
           current={current}
+          name={props.name}
           label={label}
           input={input}
           multiple={next.multiple}

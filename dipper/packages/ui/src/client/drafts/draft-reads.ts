@@ -49,7 +49,7 @@ export function draftReads(
       : { summary: async (request, signal) => summary({ ...request, ...read }, signal) }),
     runDataset: async (app, dataset, inputs, options) =>
       reads.runDataset(app, dataset, inputs, { ...options, ...read }),
-    options: async (app, input) => reads.options(app, input, read),
+    options: async (app, input, asked) => reads.options(app, input, { ...asked, ...read }),
     ...draftCode(bundleComponent),
     ...(listSplitDimensions === undefined
       ? {}

@@ -1,6 +1,6 @@
 // One answer from a conversation, alone on a page. The server opens it in a headless browser to
 // draw the answer's PNG (packages/server/src/chat.ts), and waits for [data-ready].
-import { ANSWER } from "@dipper/core/browser";
+import { ANSWER, FILE_ROWS } from "@dipper/core/browser";
 import { Dipping } from "../states/dipping.tsx";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { Loaded } from "../states/loaded.tsx";
@@ -69,7 +69,7 @@ function Alone({ conversation, answer, callId, look, bundleShared }: AloneProps)
     <ReadyProvider value={report}>
       <AnswerToolsProvider value={tools}>
         <main data-ready={ready ? "" : undefined} className="mx-auto w-full max-w-3xl p-6">
-          <AnswerCard answer={answer} callId={callId} />
+          <AnswerCard answer={answer} callId={callId} fileRows={FILE_ROWS} />
         </main>
       </AnswerToolsProvider>
     </ReadyProvider>

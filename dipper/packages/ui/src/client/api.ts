@@ -802,8 +802,16 @@ export const api = {
     run("dataset.dimensions", { app, dataset, ...readOf(read) }, SplitDimensionsResult),
   filters: async (app: string, read: DraftRead = {}): Promise<FilterPicker> =>
     run("app.filters", { app, ...readOf(read) }, FilterPicker),
-  options: async (app: string, input: string, read: DraftRead = {}): Promise<OptionsResult> =>
-    run("input.options", { app, input, ...readOf(read) }, OptionsResult),
+  options: async (
+    app: string,
+    input: string,
+    { search, ...read }: DraftRead & { readonly search?: string } = {},
+  ): Promise<OptionsResult> =>
+    run(
+      "input.options",
+      { app, input, ...(search === undefined ? {} : { search }), ...readOf(read) },
+      OptionsResult,
+    ),
   exportDataset: downloadCsv,
   exportApp: async (request: AppExport): Promise<ExportedFile> =>
     renderedFile("/api/commands/export.app", { method: "POST", ...jsonBody(request) }),

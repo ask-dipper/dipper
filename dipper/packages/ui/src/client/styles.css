@@ -46,12 +46,13 @@
   padding-bottom: calc(env(safe-area-inset-bottom) + --spacing(--value(integer)));
 }
 
-/* In an export the saved briefing sets its own height. Let its grid rows grow too, so the
-   next card moves down and both the app and component capture include the final paragraph. */
-[data-layout]:has([data-summary-export]) {
+/* A file can't scroll, so in an export a table, a note and a saved briefing set their own height.
+   Let their grid rows grow too, so the next card moves down and both the app and component
+   capture include the last line. */
+[data-layout]:has([data-whole]) {
   grid-auto-rows: minmax(var(--row), auto);
 }
-[data-tile]:has([data-summary-export]) {
+[data-tile]:has([data-whole]) {
   height: auto;
   min-height: var(--tile-height);
 }

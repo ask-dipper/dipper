@@ -1,9 +1,18 @@
-import { FilterChoice, segmentOptions, todayIn, type Input } from "@dipper/core/browser";
+import {
+  FilterChoice,
+  segmentOptions,
+  todayIn,
+  type Input,
+  type OptionsResult,
+} from "@dipper/core/browser";
 import { Value } from "typebox/value";
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Checkbox } from "../../vendor/shadcn/checkbox.tsx";
 import { SearchIcon } from "lucide-react";
+import { formatCount } from "../data/format.ts";
+import { useLoad } from "../data/load.ts";
 import { usePage } from "../page.ts";
+import { Problem } from "../states/problem.tsx";
 import { DateRule } from "./date-range-control.tsx";
 import { segmentTitle } from "./multiple-choice.tsx";
 import {
@@ -18,11 +27,12 @@ import {
 const field =
   "h-8 w-full min-w-0 rounded-control border bg-card px-2.5 text-label text-foreground placeholder:text-fg-3 focus-visible:border-ring";
 interface Props {
+  name: string;
   input: Input;
   label: string;
   current: Form;
   multiple: boolean;
-  options: string[];
+  options: OptionsResult;
   change: (next: Form) => void;
 }
 export function Values(props: Props): ReactNode {
@@ -69,11 +79,99 @@ export function Values(props: Props): ReactNode {
     </div>
   );
 }
-function Options({ current, change, input, multiple, options }: Props) {
-  const [search, find] = useState("");
+/** How long typing pauses before Dipper looks in the warehouse for what was typed. */
+const PAUSE_MS = 250;
+
+/** The text once it has stayed the same for a moment. */
+function useSettled(text: string): string {
+  const [settled, settle] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      settle(text);
+    }, PAUSE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [text]);
+  return settled;
+}
+
+interface Found {
+  readonly list: OptionsResult;
+  readonly searching: boolean;
+  readonly problem?: string;
+}
+
+/** The values to pick from. A list with values left out is searched where all of them are. */
+function useFound(name: string, options: OptionsResult, text: string): Found {
+  const { app, api } = usePage();
+  const settled = useSettled(text);
+  const wanted = options.truncated === true && settled !== "" ? settled : undefined;
+  const load = useLoad(
+    useCallback(
+      async () =>
+        wanted === undefined ? undefined : api.options(app.id, name, { search: wanted }),
+      [api, app.id, name, wanted],
+    ),
+  );
+  if (options.truncated !== true || text === "") {
+    return { list: options, searching: false };
+  }
+  if (settled !== text || load.state === "loading") {
+    return { list: options, searching: true };
+  }
+  return load.state === "failed"
+    ? { list: options, searching: false, problem: load.message }
+    : { list: load.value ?? options, searching: false };
+}
+
+/** What the list says under its values: that it is looking, or that there are more. */
+function ListNote({ found, searched }: { readonly found: Found; readonly searched: boolean }) {
+  const { list, searching, problem } = found;
+  if (searching) {
+    return <p className="text-caption text-fg-3">Searching all values…</p>;
+  }
+  if (problem !== undefined) {
+    return <Problem text={problem} />;
+  }
+  const count = formatCount(list.options.length);
+  return list.truncated === true ? (
+    <p className="text-caption text-fg-2">
+      {searched
+        ? `Showing the first ${count} matches. Type more to narrow them.`
+        : `Showing the first ${count} values. Search to find others.`}
+    </p>
+  ) : null;
+}
+
+function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="relative">
+      <SearchIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-3"
+      />
+      <input
+        className={`${field} pl-8`}
+        type="search"
+        placeholder="Search values"
+        aria-label="Search values"
+        value={value}
+        onChange={(event) => {
+          onChange(event.currentTarget.value);
+        }}
+      />
+    </div>
+  );
+}
+
+function Options({ name, current, change, input, multiple, options }: Props) {
+  const [typed, find] = useState("");
+  const search = typed.trim();
+  const found = useFound(name, options, search);
   const segments = Boolean(segmentOptions(input));
-  const title = (name: string) => (segments ? segmentTitle(name) : choiceText(name));
-  const rows = [...new Set([...current.values, ...options])].filter((v) =>
+  const title = (value: string) => (segments ? segmentTitle(value) : choiceText(value));
+  const rows = [...new Set([...current.values, ...found.list.options])].filter((v) =>
     title(v).toLowerCase().includes(search.toLowerCase()),
   );
   function toggle(v: string) {
@@ -90,22 +188,7 @@ function Options({ current, change, input, multiple, options }: Props) {
       {segments ? (
         <p className="text-caption text-fg-3">All selected segments must match.</p>
       ) : null}
-      <div className="relative">
-        <SearchIcon
-          aria-hidden="true"
-          className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-3"
-        />
-        <input
-          className={`${field} pl-8`}
-          type="search"
-          placeholder="Search values"
-          aria-label="Search values"
-          value={search}
-          onChange={(e) => {
-            find(e.currentTarget.value);
-          }}
-        />
-      </div>
+      <SearchField value={typed} onChange={find} />
       <div className="max-h-40 overflow-y-auto">
         {rows.map((v) => (
           <label
@@ -123,8 +206,11 @@ function Options({ current, change, input, multiple, options }: Props) {
             {title(v)}
           </label>
         ))}
-        {!rows.length ? <p className="text-fg-3">No matching values</p> : null}
+        {!rows.length && !found.searching && found.problem === undefined ? (
+          <p className="text-fg-3">No matching values</p>
+        ) : null}
       </div>
+      <ListNote found={found} searched={search !== ""} />
     </div>
   );
 }
