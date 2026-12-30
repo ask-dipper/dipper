@@ -25,9 +25,9 @@ import type { DraftActions } from "./use-draft.ts";
 
 const HEADING = "text-caption font-semibold tracking-tight text-fg-2";
 
-/** Whether Publish can run: the person may publish, and nothing is left to fix. */
+/** Whether Publish can run: the person may publish, there is something to, and nothing to fix. */
 export const publishable = (view: DraftView): boolean =>
-  view.can.edit && view.problems.length === 0;
+  view.can.edit && view.problems.length === 0 && (!view.published || view.changes.length > 0);
 
 interface ReviewProps {
   readonly view: DraftView;
@@ -175,7 +175,11 @@ function Discard({ actions, count, records }: DiscardProps): ReactNode {
       )}
     >
       <span className="flex min-w-0 flex-col">
-        <span>Drop {count === 1 ? "the change" : `all ${String(count)} changes`}?</span>
+        <span>
+          {count === 0
+            ? "This draft has no changes. Discard it?"
+            : `Drop ${count === 1 ? "the change" : `all ${String(count)} changes`}?`}
+        </span>
         {records === undefined ? null : <span className="text-fg-2">{records}</span>}
       </span>
     </ConfirmAction>
