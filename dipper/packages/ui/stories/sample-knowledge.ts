@@ -1,9 +1,11 @@
-// What Acme's Dipper knows: notes, an instruction, events, a word, brand context, and what it
+// What Acme's Dipper knows: notes, an instruction, events, a word, and what it
 // remembers about Sam. All made up.
 import type {
+  AccessList,
   AppSummary,
   ConsentState,
   ContextChange,
+  ContextAlways,
   ContextChanges,
   ContextDocument,
   ContextItem,
@@ -13,6 +15,7 @@ import type {
 } from "@dipper/core/browser";
 import { ApiError } from "../src/client/response.ts";
 import { appSummary } from "../test/client/fake-api.ts";
+import { ACCESS } from "../test/client/settings/people-sample.ts";
 import type { ContextQuery, Memory } from "../src/client/knowledge-api.ts";
 
 const id = (digit: number): string => `6f1c2a40-5b7d-4e21-9c3a-${String(digit).padStart(12, "0")}`;
@@ -93,12 +96,49 @@ export const SAMPLE_NOTES: readonly NoteView[] = [
   DROP_MOVED,
 ];
 
+/** What a word means is a note like any other. */
+const SELL_THROUGH = note(17, {
+  title: "Sell-through",
+  text: "The share of the units a stockist bought that it has sold.",
+  aliases: ["ST%"],
+  author: "sam@acme.com",
+  recordedAt: "2026-11-06T14:00:00.000Z",
+  publishedAt: "2026-11-06T14:00:00.000Z",
+});
+
+/** In every answer, for everyone. */
+export const WHO_ACME = note(15, {
+  title: "Who Acme is",
+  text: "Acme sells **outdoor apparel** online and through about 40 stockists.\n\n- Most orders come from October through December.\n- “The drop” is the monthly limited release, on the first Thursday.\n- The team says “DTC” for the online store.\n",
+  recordedAt: "2026-10-02T14:00:00.000Z",
+  publishedAt: "2026-10-02T14:00:00.000Z",
+  activation: "always",
+});
+
+/** For some people, and in every answer for fewer of them. Maya has it and Sam doesn't. */
+export const MARGINS = note(16, {
+  title: "How we talk about margin",
+  topics: ["Margin"],
+  text: "Quote contribution margin after returns. Gross margin leaves out what we pay stockists.",
+  recordedAt: "2026-11-05T14:00:00.000Z",
+  publishedAt: "2026-11-05T14:00:00.000Z",
+  activation: "always",
+  audience: { admins: true, groups: ["finance"] },
+  alwaysFor: { groups: ["finance"] },
+});
+
 const SAMPLE_DRAFT = note(12, {
   title: "Was the June spike the jacket recall?",
   text: "Ask Priya whether the June return spike was the jacket recall.",
   state: "draft",
   author: "sam@acme.com",
   recordedAt: "2026-11-10T16:00:00.000Z",
+});
+
+const deliveryIn = ({ activation = "on_demand", audience, alwaysFor }: NoteView) => ({
+  activation,
+  ...(audience === undefined ? {} : { audience }),
+  ...(alwaysFor === undefined ? {} : { alwaysFor }),
 });
 
 /** A note as the context commands give it. */
@@ -114,7 +154,7 @@ function noteDocument(raw: NoteView): ContextDocument {
     aliases: raw.aliases ?? [],
     subjects: raw.subjects,
     source: "Workspace notes",
-    activation: "on_demand",
+    ...deliveryIn(raw),
     author: raw.author,
     at: raw.publishedAt ?? raw.recordedAt,
     ...raw.effective,
@@ -206,26 +246,8 @@ const DOCUMENTS: readonly ContextDocument[] = [
     name: "small-dashboards",
     subjects: [{ kind: "app", id: id(3), name: "weekly-sales" }],
   }),
-  document({
-    id: "term:sell-through",
-    type: "term",
-    title: "Sell-through",
-    source: "Glossary",
-    activation: "on_demand",
-    text: "The share of the units a stockist bought that it has sold.",
-    aliases: ["ST%"],
-    name: "sell-through",
-  }),
-  document({
-    id: "brand:workspace",
-    type: "brand",
-    title: "Who Acme is",
-    source: "Brand context",
-    activation: "always",
-    text: "Acme sells **outdoor apparel** online and through about 40 stockists.\n\n- Most orders come from October through December.\n- “The drop” is the monthly limited release, on the first Thursday.\n- The team says “DTC” for the online store.\n",
-    author: "maya@acme.com",
-    at: "2026-10-02T14:00:00.000Z",
-  }),
+  noteDocument(SELL_THROUGH),
+  noteDocument(WHO_ACME),
 ];
 
 const WHOLESALE_BEFORE = noteDocument({
@@ -239,7 +261,12 @@ const WHOLESALE_BEFORE = noteDocument({
 });
 
 /** Every version anyone may open, the current one of each entry first. */
-const VERSIONS: readonly ContextDocument[] = [...DOCUMENTS, LAUNCH_BEFORE, WHOLESALE_BEFORE];
+const VERSIONS: readonly ContextDocument[] = [
+  ...DOCUMENTS,
+  noteDocument(MARGINS),
+  LAUNCH_BEFORE,
+  WHOLESALE_BEFORE,
+];
 
 /** An entry as a list has it, without its whole text. */
 function itemOf(entry: ContextDocument): ContextItem {
@@ -327,6 +354,13 @@ const RECEIPT: PreferenceReceipt = {
 
 const done = async (): Promise<null> => Promise.resolve(null);
 
+/** The entries as an admin finds them, with the one only some people can read. */
+export const adminSearch = async (query: ContextQuery): Promise<ContextPage> =>
+  Promise.resolve({
+    items: [...DOCUMENTS, noteDocument(MARGINS)].filter((entry) => finds(entry, query)).map(itemOf),
+    unavailable: [],
+  });
+
 /** The commands of the page What Dipper knows, over Acme's made-up entries. */
 export const sampleKnowledge = {
   searchContext: async (query: ContextQuery): Promise<ContextPage> =>
@@ -356,6 +390,15 @@ export const sampleKnowledge = {
       ),
       unavailable: [],
     }),
+  getAlways: async (as?: string): Promise<ContextAlways> => {
+    const notes = as === "maya@acme.com" ? [WHO_ACME, MARGINS] : [WHO_ACME];
+    return Promise.resolve({
+      items: notes.map(noteDocument).map(itemOf),
+      estimatedTokens: as === "maya@acme.com" ? 104 : 78,
+      unavailable: [],
+    });
+  },
+  listAccess: async (): Promise<AccessList> => Promise.resolve(ACCESS),
   listDrafts: async (): Promise<NoteView[]> => Promise.resolve([SAMPLE_DRAFT]),
   addNote: async (): Promise<NoteView> => Promise.resolve(WHOLESALE),
   listApps: async (): Promise<AppSummary[]> =>

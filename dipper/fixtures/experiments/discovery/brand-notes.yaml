@@ -1,5 +1,5 @@
 as: sam@acme.com
-ask: "Read the full saved brand context and tell me whether it has any warnings."
+ask: "Which company documents do you start with in every chat, and roughly how many tokens do they use?"
 expect:
-  command: { name: brand.get }
+  command: { name: context.always }
   reply: true

@@ -6,6 +6,7 @@ import { liveRevision } from "../notes/history.ts";
 import { ExactVersion, NoteView } from "../notes/schema.ts";
 import type { NoteRecord } from "../notes/store.ts";
 import { openDesk, openNote, versionOf, viewOf } from "./note-access.ts";
+import { adminsOnly } from "./note-delivery.ts";
 import { outdated } from "./note-supersession.ts";
 
 function checkWithdrawable(note: NoteRecord, revision: string): void {
@@ -30,7 +31,7 @@ function checkWithdrawable(note: NoteRecord, revision: string): void {
 export const noteWithdraw = defineCommand({
   name: "note.withdraw",
   description:
-    "Withdraws a published note from current answers and note lists while keeping its permitted history. Its author or an admin can, if they can read it. Neither its words nor its history are deleted, no new version can be published, and it can't be undone.",
+    "Withdraws a published note from current answers and note lists while keeping its permitted history. Its author or an admin can, if they can read it, and only an admin for a note that is always included. Neither its words nor its history are deleted, no new version can be published, and it can't be undone.",
   guidance:
     "Use it when a note should no longer appear in current answers, such as when it was published in error or is no longer relevant. To replace it with a newer note, use note.supersede instead.",
   input: ExactVersion,
@@ -46,6 +47,9 @@ export const noteWithdraw = defineCommand({
     const version = versionOf(desk, note, revision);
     if (!desk.admin && !desk.answersFor(version.person)) {
       throw new CommandError("forbidden", "Only its author or an admin can withdraw a note.");
+    }
+    if (!desk.admin && version.body.activation === "always") {
+      throw adminsOnly();
     }
     if (note.withdrawn?.revision !== revision) {
       checkWithdrawable(note, revision);

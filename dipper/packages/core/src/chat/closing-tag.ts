@@ -1,4 +1,4 @@
-// Text an AI model reads inside a labeled block, such as <brand-context> or <skill>, must not be
+// Text an AI model reads inside a labeled block, such as <company-context> or <skill>, must not be
 // able to end its own block and follow it with text that looks like rules
 // (concept/agent-runtime.md). A real closing tag isn't the only risk: an AI model may read a
 // lookalike as one, so those are broken up too. The block's attributes, such as a skill's name and

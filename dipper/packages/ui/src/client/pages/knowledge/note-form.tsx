@@ -58,6 +58,8 @@ interface NoteFormProps extends Pick<FormProps, "save" | "onCancel"> {
   readonly topics?: readonly string[];
   /** What stands under the fields, such as who will read it. */
   readonly children?: ReactNode;
+  /** Choices beside the words: whether they are complete, and whether they differ from before. */
+  readonly choices?: { readonly ready: boolean; readonly changed: boolean };
   readonly onSave: (words: NoteWords) => Promise<unknown>;
 }
 
@@ -134,6 +136,7 @@ export function NoteForm({
   titleHint,
   topics = [],
   children,
+  choices = { ready: true, changed: false },
   onSave,
   ...props
 }: NoteFormProps): ReactNode {
@@ -146,7 +149,12 @@ export function NoteForm({
   return (
     <Form
       {...props}
-      ready={sent.title !== "" && sent.text !== "" && !same(sent, starts)}
+      ready={
+        sent.title !== "" &&
+        sent.text !== "" &&
+        choices.ready &&
+        (choices.changed || !same(sent, starts))
+      }
       onSave={async () => onSave(sent)}
     >
       <TitleField

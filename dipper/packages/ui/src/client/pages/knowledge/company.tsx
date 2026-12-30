@@ -11,6 +11,7 @@ import { listOf, useLoad } from "../../data/load.ts";
 import { navigate, useSearch } from "../../navigation/router.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { AddNote } from "./add-note.tsx";
+import { AlwaysRead, type AlwaysApi } from "./always.tsx";
 import { ChangeList } from "./change-list.tsx";
 import { Detail, DraftDetail, type DetailApi } from "./detail.tsx";
 import { draftsWith, isNarrowed, NO_FILTERS, queryOf, type Filters } from "./entries.ts";
@@ -20,6 +21,7 @@ import { useListing, useSettled, type Listing } from "./listing.ts";
 import { ShowMore } from "./show-more.tsx";
 
 export type CompanyApi = DetailApi &
+  AlwaysApi &
   Pick<Api, "searchContext" | "contextChanges" | "listDrafts" | "addNote" | "listApps">;
 
 const showEntry = (entry: KnowledgeEntry): void => {
@@ -167,7 +169,7 @@ function FoundChanges(props: FoundProps): ReactNode {
         <ChangeList
           {...{ api, again }}
           items={items}
-          me={session.current}
+          session={session}
           clock={clock}
           onOpen={showEntry}
         />
@@ -275,7 +277,8 @@ export function Company({ adding, onAdded, ...props }: CompanyProps): ReactNode 
   };
   return (
     <>
-      {adding ? <AddNote {...{ api, apps, topics }} onDone={added} /> : null}
+      {adding ? <AddNote {...{ api, session, apps, topics }} onDone={added} /> : null}
+      <AlwaysRead {...{ api, session, again }} ready={props.ready} onOpen={showEntry} />
       <FilterBar {...bar} {...{ apps, builder }} me={session.current} />
       <div
         className={cn(

@@ -4,7 +4,7 @@
 import Type, { type Static } from "typebox";
 import { Day } from "../dates/calendar.ts";
 import { SubjectId, SubjectKind, SubjectRef } from "../repo/subject.ts";
-import { DocumentFields } from "../schema/document.ts";
+import { DeliveryFields, DocumentFields } from "../schema/document.ts";
 import { strict } from "../strict.ts";
 
 /** A random ID, so a gap never tells a reader that a hidden draft exists. */
@@ -167,6 +167,7 @@ export const NoteView = Type.Object(
     ),
     topics: DocumentFields.topics,
     aliases: DocumentFields.aliases,
+    ...DeliveryFields,
     text: Type.String(),
     subjects: Type.Array(
       Type.Object({ kind: SubjectKind, id: SubjectId, name: Type.String() }, strict),

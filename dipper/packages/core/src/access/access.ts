@@ -6,6 +6,7 @@ import Type, { type Static } from "typebox";
 import { Role, type GroupInfo } from "./result.ts";
 export type { Role } from "./result.ts";
 import { CommandError } from "../errors.ts";
+import { warehouseAccess } from "./audience-match.ts";
 import { parseYaml } from "../parse.ts";
 import { isRoutineKey, personKey, routineKey } from "./person.ts";
 import { latestParsed } from "../repo/parsed-files.ts";
@@ -132,7 +133,7 @@ export function builds(person: Person): boolean {
  * scope (concept/access.md#warehouse-access).
  */
 export function readsWarehouse(person: Person): boolean {
-  return hasRole(person, "developer") || person.scopes?.includes(WAREHOUSE) === true;
+  return warehouseAccess(person);
 }
 
 /** Whether the person makes analyses: apps, so an editor, whose steps can read the warehouse. */

@@ -14,6 +14,9 @@ export const PLAN = "plan";
 /** The commands loaded up front, each as its own typed tool. Evals decide what joins. */
 export const TYPED_COMMANDS = ["discover", "context.search", "context.get", QUERY, CODE_RUN];
 
+/** The prompt section, and so the tag, that holds the notes every chat includes. */
+export const COMPANY_CONTEXT = "company-context";
+
 /** The generic runner's name. */
 export const RUN_COMMAND = "run_command";
 

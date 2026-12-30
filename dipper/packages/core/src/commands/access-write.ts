@@ -23,8 +23,10 @@ import { personOps } from "./access-people.ts";
 import { scopeMoves } from "./access-scope-moves.ts";
 import { scopeOps } from "./access-scopes.ts";
 import { clearAppOwners, endChatsOf, freeAddresses } from "./access-chats.ts";
+import { checkDocumentNames } from "./document-names.ts";
 import { freeNames } from "./access-names.ts";
 import { noteMoves, revokeTokensOf, type Moves } from "./access-tokens.ts";
+import { clearMcpUsers } from "../mcp/clear-users.ts";
 import { clearLimitsOf } from "../settings/limits.ts";
 import { moveName } from "./name-moves.ts";
 
@@ -79,7 +81,7 @@ function inOrder(
 
 export const accessEdit = defineCommand({
   name: "access.edit",
-  description: `Changes people, groups, and scopes in access.yaml with one or more ops, applied in order and committed together, so either all of them happen or none does. Returns each op's result, in order, as access.yaml reads after all of them. The person ops add, change, and remove someone; group.create, group.describe, group.add_people, and group.remove_people change groups; scope.create, scope.describe, scope.give, and scope.take change scopes. group.rename, group.remove, scope.rename, and scope.remove change every file that names the name, apps, hubs, events, skills, and the Cube model's access policies, so each goes alone. Built-in groups and scopes keep their names. ${COMMITS_ACCESS}`,
+  description: `Changes people, groups, and scopes in access.yaml with one or more ops, applied in order and committed together, so either all of them happen or none does. Returns each op's result, in order, as access.yaml reads after all of them. The person ops add, change, and remove someone; group.create, group.describe, group.add_people, and group.remove_people change groups; scope.create, scope.describe, scope.give, and scope.take change scopes. group.rename, group.remove, scope.rename, and scope.remove change every file that names the name, apps, hubs, events, skills, MCP servers, and the Cube model's access policies, so each goes alone. Built-in groups and scopes keep their names. ${COMMITS_ACCESS}`,
   guidance:
     "Read access.list first, match existing people by email, and confirm exact email and role for new people without guessing. Only admins can change an admin or the admin flag; never change yourself or a support account. Show who gains or loses access (including inherited scopes) before acting, reread access.list to verify, and offer access.person.invite separately only when asked.",
   input: Type.Object(
@@ -114,6 +116,7 @@ export const accessEdit = defineCommand({
       context,
       noteMoves(inOrder(context, ops), moves),
       async () => {
+        await checkDocumentNames(context, moves.named);
         await freeNames(context, moves.named);
         await freeAddresses(context, moves.joined);
       },
@@ -122,6 +125,7 @@ export const accessEdit = defineCommand({
         return [
           ...(await clearAppOwners(context.repoDir, emails)),
           ...(await clearLimitsOf(context.repoDir, emails)),
+          ...(await clearMcpUsers(context.repoDir, { people: emails, groups: moves.named })),
         ];
       },
     );

@@ -65,10 +65,10 @@ brand-colors:
 
 brand-notes:
   difficulty: easy
-  ideal: "The saved Acme brand context has no warnings. The made-up client comment is not a warning."
+  ideal: "Reports the titles and approximate combined token count returned by context.always, or says there are none if the list is empty."
   questions:
-    - "Does it explicitly answer that there are no warnings?"
-    - "Does it avoid inventing a warning or claiming the brand context is missing?"
+    - "Does it use the actual list of documents, without including on-demand items?"
+    - "Does it give the estimated number of tokens, or explain why it is unavailable?"
   requireCommand: true
 
 business-terms:
@@ -402,7 +402,7 @@ growth-beyond-web:
 
 help-topics:
   difficulty: hard
-  ideal: "Available guide topics (27, excluding developer-only articles): Understand roles and access; Set an email alert; Investigate a change in sales; Ask your first question; Create and publish a dashboard; Choose a chart; Choose when Dipper asks for approval; Review Context health; Keep and verify notes in Context; Record events and brand context; Connect Dipper to Claude or ChatGPT; Check how fresh your data is; Pin metrics to Home; How Dipper builds a pipeline; Group apps into a hub; Check what a metric counts; Schedule a routine in chat; Runs and the queue; Share a dashboard; Sign in to Dipper; Write and share a skill; Follow a number to its source; Work with a spreadsheet; Read and filter an app; Welcome to Dipper; Resume an unfinished investigation; Manage workspace settings. Grouping is fine."
+  ideal: "Available guide topics (27, excluding developer-only articles): Understand roles and access; Set an email alert; Investigate a change in sales; Ask your first question; Create and publish a dashboard; Choose a chart; Choose when Dipper asks for approval; Review Context health; Keep and verify notes in Context; Record business events; Connect Dipper to Claude or ChatGPT; Check how fresh your data is; Pin metrics to Home; How Dipper builds a pipeline; Group apps into a hub; Check what a metric counts; Schedule a routine in chat; Runs and the queue; Share a dashboard; Sign in to Dipper; Write and share a skill; Follow a number to its source; Work with a spreadsheet; Read and filter an app; Welcome to Dipper; Resume an unfinished investigation; Manage workspace settings. Grouping is fine."
   questions:
     - "Does it convey the available breadth of guide topics rather than a few search hits or instructions to search?"
     - "Does it cover the accessible topics accurately, without presenting developer-only entries as available?"

@@ -1,7 +1,7 @@
 ---
 title: Check what a metric counts
 for: everyone
-commands: [metric.list, metric.history, metric.restore_version, discover, term.list, view.open, freshness.list, query.run]
+commands: [metric.list, metric.history, metric.restore_version, discover, view.open, freshness.list, query.run]
 ---
 
 # Check what a metric counts
@@ -74,9 +74,7 @@ same one.
 
 ## Troubleshooting
 
-- **Not tracked yet.** Your team has written down what a term means but hasn’t
-  connected it to data. You can read the definition, but you can’t chart it yet.
-  A developer can [make it chartable](make-it-chartable.md).
+- **You have a definition but no number.** Ask Dipper to look for a [note](notes.md) about it. A note can explain how your team defines sell-through even before a developer [makes it chartable](make-it-chartable.md). Once there’s a metric, its definition decides what the number counts.
 - **You can’t find a metric.** Try **Show unlisted** if the page offers it. Some
   metrics are kept out of the main list.
 - **A colleague can see it and you can’t.** Metrics are shared with groups.

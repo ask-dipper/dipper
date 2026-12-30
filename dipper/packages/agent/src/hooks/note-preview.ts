@@ -3,6 +3,7 @@
 import { fieldsOf, findApp, hasContactMask, runCommand, type Context } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { Delivery, deliveryLines, isLimited } from "./note-delivery.ts";
 
 const Attribution = {
   id: Type.String(),
@@ -17,7 +18,8 @@ const Words = {
   aliases: Type.Optional(Type.Array(Type.String())),
   text: Type.String(),
 };
-const Named = Type.Object({ ...Attribution, ...Words, state: Type.String() });
+const Named = Type.Object({ ...Attribution, ...Words, ...Delivery, state: Type.String() });
+const Live = Type.Object({ ...Delivery, state: Type.Literal("published") });
 const Shown = Type.Object({
   corrects: Type.Optional(
     Type.Object({
@@ -30,6 +32,7 @@ const Shown = Type.Object({
   revision: Type.String(),
   state: Type.String(),
   ...Words,
+  ...Delivery,
   /** A draft from before notes had titles, which can't be published until it has one. */
   titleDerived: Type.Optional(Type.Boolean()),
   evidenceLabels: Type.Optional(Type.Array(Type.String())),
@@ -119,7 +122,7 @@ interface Preview {
 function noteLines(
   note: Static<typeof Shown>,
   subjects: readonly string[],
-  published: boolean,
+  live: Static<typeof Live> | undefined,
 ): string[] {
   const head = headed(note);
   return [
@@ -133,7 +136,8 @@ function noteLines(
         return `Evidence (${relation}): ${label} (${kind}) ${target}${version}${changed === true ? " (changed since cited)" : ""}`;
       },
     ),
-    ...replacing(note.state, published),
+    ...deliveryLines(note, live),
+    ...replacing(note.state, live !== undefined),
     ...corrections(note),
     ...(hasContactMask([...head, note.text].join("\n"))
       ? ["Contact details are hidden here. People allowed to see them will."]
@@ -143,60 +147,95 @@ function noteLines(
   ];
 }
 
+type Replies = Awaited<ReturnType<typeof runCommand>>;
+
+/** No preview, and when the read only failed for now, why, so the person can try again. */
+const unread = (reply: Replies): Preview => ({
+  summary: undefined,
+  ...(!reply.ok &&
+    reply.error.code === "upstream" && { refusal: reply.error.message, retryNote: true }),
+});
+
+/** Why this version can't be published, or undefined when it can. */
+function unpublishable(note: Static<typeof Shown>): string | undefined {
+  if (note.state === "replaced") {
+    return "This version was replaced. Revise the current version before publishing.";
+  }
+  return note.state === "draft" && note.titleDerived === true
+    ? "This draft was written before notes had titles. Revise it with a title before publishing."
+    : undefined;
+}
+
+/** The version with who gets it, beside who gets the published one it would replace. */
+async function besideLive(
+  as: Context,
+  note: Static<typeof Shown>,
+  /** The note's ID when a version of it is published. */
+  publishedId: unknown,
+): Promise<Preview> {
+  let live: Static<typeof Live> | undefined;
+  if (publishedId !== undefined) {
+    const reply = await runCommand("note.get", { id: publishedId }, as);
+    if (!reply.ok || !Value.Check(Live, reply.result)) {
+      const failed = unread(reply);
+      return {
+        refusal:
+          "You can’t read the published version this would replace, so Dipper can’t show what changes.",
+        ...failed,
+      };
+    }
+    live = reply.result;
+  }
+  const subjects = await Promise.all(note.subjects.map(async (subject) => about(as, subject)));
+  return { summary: noteLines(note, subjects, live).join("\n") };
+}
+
 /** Only a readable revision can supply a preview. */
 export async function noteShown(as: Context, input: unknown): Promise<Preview> {
   const fields = fieldsOf(input);
-  const id = fields.get("id");
-  const revision = fields.get("revision");
+  const [id, revision] = [fields.get("id"), fields.get("revision")];
   if (typeof revision !== "string") {
     return { summary: undefined };
   }
-  let noteEvidence: string | undefined;
-  let published = false;
+  const seen: { evidence?: string; published: boolean } = { published: false };
   const reply = await runCommand(
     "note.get",
     { id, revision, evidenceLabels: true },
     {
       ...as,
       previewEvidence: (digest, live) => {
-        noteEvidence = digest;
-        published = live;
+        seen.evidence = digest;
+        seen.published = live;
       },
     },
   );
   if (!reply.ok) {
-    return {
-      summary: undefined,
-      ...(reply.error.code === "upstream" && { refusal: reply.error.message, retryNote: true }),
-    };
+    return unread(reply);
   }
   const note = reply.result;
   if (!Value.Check(Shown, note) || note.revision !== revision) {
     return { summary: undefined };
   }
-  if (note.state === "replaced") {
-    return {
-      summary: undefined,
-      refusal: "This version was replaced. Revise the current version before publishing.",
-    };
+  const refusal = unpublishable(note);
+  if (refusal !== undefined || seen.evidence === undefined) {
+    return { summary: undefined, ...(refusal !== undefined && { refusal }) };
   }
-  if (note.state === "draft" && note.titleDerived === true) {
-    return {
-      summary: undefined,
-      refusal:
-        "This draft was written before notes had titles. Revise it with a title before publishing.",
-    };
-  }
-  if (noteEvidence === undefined) {
-    return { summary: undefined };
-  }
-  const subjects = await Promise.all(note.subjects.map(async (subject) => about(as, subject)));
-  return { noteEvidence, summary: noteLines(note, subjects, published).join("\n") };
+  return {
+    ...(await besideLive(as, note, seen.published ? id : undefined)),
+    noteEvidence: seen.evidence,
+  };
 }
 
 /** A published note in full: whose it is, what it is called and what it says. */
-const inFull = (note: Static<typeof Named>): string =>
-  [`${note.author}, ${note.publishedAt}`, ...headed(note), "", note.text].join("\n");
+function inFull(note: Static<typeof Named>): string {
+  return [
+    `${note.author}, ${note.publishedAt}`,
+    ...headed(note),
+    ...(isLimited(note) ? deliveryLines(note) : []),
+    "",
+    note.text,
+  ].join("\n");
+}
 
 /** Both notes in full, since the person says that one takes the other's place. */
 export async function replacementShown(as: Context, input: unknown): Promise<Preview> {

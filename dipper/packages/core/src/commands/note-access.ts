@@ -4,6 +4,7 @@
 // that doesn't open is not found, with no word that it exists. Every read and change of a note goes
 // through here, and what it returns is already masked.
 import { hasRole, type Person } from "../access/access.ts";
+import { matchesAudience } from "../access/audience.ts";
 import { managedBy } from "../access/file.ts";
 import { routineIdOf } from "../access/person.ts";
 import { currentAccount } from "../access/subjects.ts";
@@ -11,7 +12,7 @@ import type { Context } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { titleOf } from "../notes/document.ts";
-import { knownBy, liveRevision, publicationOf, stateOf } from "../notes/history.ts";
+import { audienceOf, knownBy, liveRevision, publicationOf, stateOf } from "../notes/history.ts";
 import type { Effective, NotesQuery, NoteView } from "../notes/schema.ts";
 import type {
   ErasureSave,
@@ -26,6 +27,7 @@ import { connectionOf, maskFor } from "../surface.ts";
 import { isWork } from "../tasks/schema.ts";
 import type { Entry } from "../usage/audit.ts";
 import { checkedInTime, correctionsFor, type CorrectionReader } from "./note-corrections.ts";
+import { checkNoteDelivery, deliveryOf, type DeliveryChange } from "./note-delivery.ts";
 import { evidenceFor } from "./note-evidence.ts";
 import { replacementsFor } from "./note-supersession.ts";
 import { subjectsFor, type SubjectResolver } from "./subjects.ts";
@@ -41,6 +43,8 @@ export interface Desk extends CorrectionReader {
   readonly edits: boolean;
   /** Whether they can withdraw another person's note they can read. */
   readonly admin: boolean;
+  /** Refuses a policy that isn't theirs to set, or that access.yaml doesn't bear out now. */
+  readonly checkDelivery: (change: DeliveryChange) => Promise<void>;
   readonly save: (save: NoteSave) => Promise<void>;
   readonly supersede: (save: SupersessionSave) => Promise<void>;
   readonly withdraw: (save: WithdrawalSave) => Promise<void>;
@@ -121,6 +125,7 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
     }
   }
   const resolve = resolver ?? subjectsFor(account).resolve;
+  const reads: Desk["reads"] = (audience) => matchesAudience(who, audience);
   const mask = await maskFor(account.viewer);
   const started = Date.now();
   const saved = async (save: Promise<boolean>): Promise<void> => {
@@ -139,11 +144,14 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
     targets: async (ids) => store.find(id, { ids }),
     actions: async (ids) =>
       ((await context.audit?.entries(ids)) ?? []).filter((entry) => seesEntry(who, entry)),
-    canOpen: async (note) => (await resolvedNote(resolve, note)) !== undefined,
+    reads,
+    canOpen: async (note, revision) => canOpen({ resolve, reads }, note, revision),
     checked: new Map(),
     originals: new Map(),
     edits: hasRole(who, "editor") || who.admin,
     admin: who.admin,
+    checkDelivery: async (change) =>
+      checkNoteDelivery({ repoDir: context.repoDir, person: who }, change),
     save: async (save) => saved(store.save(id, save)),
     supersede: async (save) => saved(store.supersede(id, save)),
     withdraw: async (save) => saved(store.withdraw(id, save)),
@@ -171,27 +179,44 @@ interface Opened {
   readonly subjects: NoteView["subjects"];
 }
 
+async function canOpen(
+  desk: Pick<Desk, "resolve" | "reads">,
+  note: NoteRecord,
+  revision: string,
+): Promise<boolean> {
+  const version = note.revisions.find((each) => each.id === revision);
+  return (
+    version !== undefined &&
+    desk.reads(version.body.audience) &&
+    (await resolvedNote(desk, note)) !== undefined
+  );
+}
+
 /**
  * Opens the note only when every one of its subjects opens. One whose access can't be checked, as
  * a metric's can't while Cube is down, stays closed: failing the call would tell the reader that a
- * note they may not see exists.
+ * note they may not see exists. Its audience is the whole record's, so never pass one cut to an
+ * earlier time.
  */
 async function opened(
-  { resolve, unchecked }: Pick<Desk, "resolve" | "unchecked">,
+  desk: Pick<Desk, "resolve" | "reads" | "unchecked">,
   note: NoteRecord,
 ): Promise<Opened | undefined> {
   try {
-    return await resolvedNote(resolve, note);
+    return await resolvedNote(desk, note);
   } catch {
-    unchecked?.();
+    desk.unchecked?.();
     return undefined;
   }
 }
 
 async function resolvedNote(
-  resolve: SubjectResolver,
+  { resolve, reads }: Pick<Desk, "resolve" | "reads">,
   note: NoteRecord,
 ): Promise<Opened | undefined> {
+  if (!reads(audienceOf(note))) {
+    return undefined;
+  }
   const found = await Promise.all(note.subjects.map(resolve));
   const subjects = found.flatMap((each) =>
     each === undefined ? [] : [{ kind: each.kind, id: each.id, name: each.name }],
@@ -206,7 +231,7 @@ export async function openNote(desk: Desk, id: string, writing = false): Promise
   const author = note?.revisions[0]?.person;
   if (writing && note !== undefined && author !== undefined && desk.answersFor(author)) {
     return required(
-      await checkedInTime(resolvedNote(desk.resolve, note), desk.remaining("save")),
+      await checkedInTime(resolvedNote(desk, note), desk.remaining("save")),
       missing().message,
       "not_found",
     );
@@ -214,13 +239,17 @@ export async function openNote(desk: Desk, id: string, writing = false): Promise
   return required(note && (await opened(desk, note)), missing().message, "not_found");
 }
 
-/** Whether this version is one the person may see, in a note that opened for them. */
+/**
+ * Whether this version is one the person may see, in a note that opened for them. A version keeps
+ * the audience it was written with, so opening a note to more people never opens its past.
+ */
 export const entitled = (
-  { drafts, answersFor }: Desk,
+  { drafts, answersFor, reads }: Desk,
   note: NoteRecord,
   revision: NoteRevision,
 ): boolean =>
-  (drafts && answersFor(revision.person)) || publicationOf(note, revision.id) !== undefined;
+  reads(revision.body.audience) &&
+  ((drafts && answersFor(revision.person)) || publicationOf(note, revision.id) !== undefined);
 
 /** One exact version, or not found where the person may not see it. */
 export function versionOf(desk: Desk, note: NoteRecord, id: string | undefined): NoteRevision {
@@ -254,13 +283,15 @@ function marksOf(
   };
 }
 
+/** Those versions as the reader sees them. One written for others is left out, whoever chose it. */
 export async function viewsOf(
   desk: Desk,
-  selected: Selection[],
+  chosen: readonly Selection[],
   labels = false,
   time?: string,
   loaded?: NoteRecord[],
 ): Promise<NoteView[]> {
+  const selected = chosen.filter(({ revision }) => desk.reads(revision.body.audience));
   const [links, evidence, replacements] = await Promise.all([
     correctionsFor(
       desk,
@@ -292,6 +323,7 @@ export async function viewsOf(
       ...titleOf(body, desk.mask),
       ...(body.topics && { topics: body.topics }),
       ...(body.aliases && { aliases: body.aliases }),
+      ...deliveryOf(body),
       text: body.text,
       subjects,
       author: email,
@@ -362,11 +394,15 @@ export async function openVersions(
       const note = knownBy(whole, time);
       const id = choose(note);
       const revision = note.revisions.find((each) => each.id === id);
-      if (revision === undefined || (at !== undefined && !covers(revision.body.effective, at))) {
+      if (
+        revision === undefined ||
+        !desk.reads(revision.body.audience) ||
+        (at !== undefined && !covers(revision.body.effective, at))
+      ) {
         return undefined;
       }
-      const open = await opened(desk, note);
-      return open && { ...open, revision };
+      const open = await opened(desk, whole);
+      return open && { ...open, note, revision };
     }),
   );
   return { open: versions.filter((version) => version !== undefined), loaded: notes };

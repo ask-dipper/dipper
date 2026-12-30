@@ -290,6 +290,15 @@ describe("configurable repetition-first pattern discovery", () => {
     const workflowEvents = FIVE_ADHOC.flatMap((at, index) => {
       const rootId = `wf-${String(index)}`;
       return [
+        // Reading the prompt isn't a step the person asked Dipper to repeat.
+        usageEvent({
+          at,
+          principalId: base.principalId,
+          rootId,
+          command: "context.always",
+          executor: "agent",
+          app: null,
+        }),
         usageEvent({
           at,
           principalId: base.principalId,

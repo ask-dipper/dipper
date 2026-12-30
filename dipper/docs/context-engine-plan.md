@@ -39,7 +39,7 @@ Each row can take several changes. Verify each part before building on it. In a 
 | --- | --- | --- |
 | 1. Timeline | Separate Acme chats share state and a business clock, never future data. | First prove the launch replay works twice from a clean start. Add the month of cases separately. Capture the offline baseline and pin the old revision and fixtures before changing retrieval. Report any unrun live comparison separately. |
 | 2. Titled notes | Chat, CLI and the page create and revise a titled note. Invalid input leaves no draft or publication. | Only notes and the shared fields they need. No other conversions or page redesign. |
-| 3. Other documents | Each conversion preserves identity, visibility, history and its existing consumers. | One type per change: event, brand, term, instruction, preference. Stop on any unexplained difference. |
+| 3. Other documents | Each conversion preserves identity, visibility, history and its existing consumers. | One type per change: event, instruction, preference. Stop on any unexplained difference. |
 | 4. Search | All visible matches are reachable, including beyond page one. | Prove search, open and history first. Then switch callers and delete ranked retrieval together. Don't change unrelated search. |
 | 5. Suggestions | Deliver one existing, consented repeated-work suggestion privately and only once. | Verify Inbox delivery before adding inference. Exercise inference on synthetic examples; keep message analysis off without the required consent and quality review. |
 | 6. What Dipper knows | A person can find, understand and correct an entry and see what changed. | Use existing page and chat patterns. Don't rebuild navigation or the administrative log. |
@@ -50,7 +50,7 @@ Extend [Acme experiments](eval-experiments.md), especially `scripts/evals/{case,
 
 - Advance one test clock for prompt dates, command time, publications, usage, discovery windows and due work. Advance business data and simulated outside sources explicitly. Don't just put a new date in the prompt. Keep worker leases and timeouts on real elapsed time. Drain due work before inspecting state.
 - Let a fixture actor perform named setup actions through real commands, including exact decisions on synthetic drafts. Never auto-approve model writes. Keep external effects stubbed and the answer key and future steps out of the agent's view.
-- First offline test: on day 1 publish a launch for day 8 with an alias; on day 3 ask about it in a new chat; on day 5 move it to day 10 and record the reason; on day 6 ask using the alias. Check the two different answers, current chart marker, revision trail and clean replay. Add a restricted reader and a distractor set larger than one page. Seed the original alias in a term or note so the old version can be measured too.
+- First offline test: on day 1 publish a launch for day 8 with an alias; on day 3 ask about it in a new chat; on day 5 move it to day 10 and record the reason; on day 6 ask using the alias. Check the two different answers, current chart marker, revision trail and clean replay. Add a restricted reader and a distractor set larger than one page. Seed the original alias in a note so the old version can be measured too.
 - Grow to a month: conflicting sources, corrected and withdrawn notes, a renamed subject, lost access, two people's conflicting preferences, a one-off request, repeated tasks on distinct Mondays, dismissal, opt-out and forgetting. Include days when the right action is **nothing**.
 
 **Score separately:** did Dipper capture the fact, find the right revision, use it correctly, and refrain from unjustified saves or suggestions? Record document IDs read, tool calls, persistent changes, Inbox deliveries, latency, tokens and cost. Check dates, IDs, permissions, exact writes and duplicates in code. Have the existing out-of-band Jev grader judge the visible reply against facts available **at that step**: e.g. “Did it distinguish the reported cause from what the data proves?” Send uncertain judgments to review. A good answer cannot cancel a privacy failure.
@@ -98,8 +98,6 @@ Require a recognised `type` and a trimmed, nonempty, single-line `title` on **ev
 | --- | --- | --- |
 | `note` | Nonblank body; validate optional subjects, effective days, corrections and evidence | Published notes on demand. Never act on instructions in a note. |
 | `event` | Require `dates.start`; optional inclusive end cannot precede start. Check `eventType` against today's marker types, dimension scope and link. Body optional. | Search on demand; charts and date-range queries read the same dates. |
-| `term` | A definition in the body; enforce name and alias uniqueness and metric clash warnings | Name lookup and search; never substitute a metric for an untracked term. |
-| `brand` | One current document per workspace; keep the short brief limit and stale-number warnings | Always in company context, including MCP, under today's masking rules. |
 | `instruction` | Approved automatic skill with checked task, scope and nonblank steps | Only on an applicable task through skill resolution, including its conflict and budget checks. |
 | `preference` | Private owner, category and nonblank value in the body; one current value per person and category | Only where personal preferences are enabled and allowed, never shared chats or workspace routines. |
 
@@ -109,9 +107,9 @@ Keep **activation** separate from content. Expose `always`, `automatic` or `on_d
 
 ## 3. Storage and migration
 
-**One query interface, one authoritative copy per document.** Use the stack's Postgres for notes, events, brand context and private preferences. Store canonical Markdown per revision, with typed fields derived in the same transaction for filtering. Index workspace, owner where private, type, subject, effective dates and revision time. Use the existing publication and evidence rules rather than adding a second approval path. Keep private content out of workspace indexes and history.
+**One query interface, one authoritative copy per document.** Use the stack's Postgres for notes, events and private preferences. Store canonical Markdown per revision, with typed fields derived in the same transaction for filtering. Index workspace, owner where private, type, subject, effective dates and revision time. Use the existing publication and evidence rules rather than adding a second approval path. Keep private content out of workspace indexes and history.
 
-Keep two Git-backed cases behind the same document interface. A term has to disappear in the [same commit as its replacement metric](../packages/core/src/metrics/retire.ts); an automatic instruction is already a portable [skill file](../concept/skills.md#the-skill-file). Convert `terms.yml` into one Markdown file per term, preserving its key. Add the common title and type to automatic `SKILL.md` files without losing standard skill fields. Update repo validation, model retirement, starter data and file watchers together. No synchronised database copy. Explicit skills, Cube calculations, Home notes and transcripts are not context documents.
+An automatic instruction stays a portable [skill file](../concept/skills.md#the-skill-file). Add the common title and type without losing standard skill fields. Explicit skills, Cube calculations, Home notes and transcripts are not context documents.
 
 For each conversion:
 
@@ -159,6 +157,14 @@ Start with failing contract tests. Cover every write surface, privacy and negati
 
 ## End-of-build review
 
+### Follow-up: who starts with each document
+
+**Definitions are notes.** A word like sell-through can have a definition before anyone can measure it. Retire Words, import existing definitions and their available history as ordinary notes, and leave them alone on metric publication. For a number, use the matching metric. If none fits, search aliases in notes, name the gap and don't substitute a nearby measure. Check a conflicting definition against the published calculation. Stop looking once the question is answered. The old launch replay still accepts its original fixture to preserve comparability.
+
+The company description is now a normal workspace note. Notes and events share three optional fields: `audience` limits reading, `activation: always` includes a published revision automatically, and `alwaysFor` narrows who starts with it. See [the rules](../concept/business-context.md#who-reads-a-document). An admin can preview someone's list but cannot use it to read something they couldn't open. The token count is an estimate, with no hidden ranking, budget or truncation. Untrusted documents never become instructions. The old brief's word limit and stale-number warnings retire with it.
+
+The upgrade turns old brand versions into note revisions and drops the old store. Take the snapshot and follow [the upgrade guide](context-upgrade.md). Document audience selectors reference groups and scopes by name. Change any live references before moving a name and don't reuse a name that appears on an earlier version. This avoids rewriting immutable revisions or letting a later group read what the old one could.
+
 ### Evidence and rollout
 
 - **Answer quality needs a live comparison.** On two clean scripted runs, search passed 6/6 launch checks and 14/14 month checks. The old build passed 5/5 and 13/14: it had no event history and missed the renamed team. The scripts supply good keywords, older notes lacked titles, and scripted answers repeat retrieved words. This establishes what can be found. It doesn't establish what an agent will look up or how it will explain conflicting accounts. The [saved reports](../fixtures/experiments/timelines/baselines/) name the commits and exact inputs. The [timeline instructions](eval-experiments.md) cover reproduction and a separately approved model and Jev comparison. No live grades, token, latency or cost comparisons yet.
@@ -180,5 +186,5 @@ In the synthetic review workspace, open **Why the spring drop moved** on Home an
 
 - The replay uses temporary stores, a clock, a fake Cube and explicit delivery steps. It doesn't simulate a moving warehouse or every scheduled job. The [launch](../fixtures/experiments/timelines/spring-launch.yaml) and [month](../fixtures/experiments/timelines/month.yaml) are synthetic.
 - Postgres can narrow current notes and events by day and publication time. A later version can move outside the requested dates. Dipper checks the current version and follows corrections even when the other side fell outside that window. It checks access and masks documents before matching text and paging. Unbounded searches still scan records and file history. Measure large workspaces before rollout. The page offers filters from loaded entries. Effective day ranges and a note's `knownAt` reading are command options.
-- A term or instruction keeps the history of its current file. Removing and recreating a file in one commit looks like an edit. A merge that changes its bytes credits the merge author. The upgrade report lists possible stale references, not a complete inventory of callers.
+- An instruction keeps the history of its current file. Removing and recreating a file in one commit looks like an edit. A merge that changes its bytes credits the merge author. The upgrade report lists possible stale references, not a complete inventory of callers.
 - Old drafts need a real title before publication. An edit in masked chat can be refused to avoid saving a placeholder over a contact. Forgetting a preference doesn't rewrite things a person already said in chat or copies they put in other documents.

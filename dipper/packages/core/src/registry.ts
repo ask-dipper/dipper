@@ -121,7 +121,9 @@ import {
   mustBeTheirs,
 } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
-import { contextGet, contextHistory, contextPublish } from "./commands/context.ts";
+import { contextAlways } from "./commands/context.ts";
+import { ContextAlways } from "./chat/context-documents.ts";
+import { Value } from "typebox/value";
 import {
   contextOpen,
   contextSearch,
@@ -188,7 +190,6 @@ import { queryRun } from "./commands/query.ts";
 import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
 import { skillResolve } from "./commands/skill-scoped.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
-import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
 import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
 import { personFluencySet, personNameSet, whoami } from "./commands/people.ts";
@@ -380,10 +381,6 @@ export const commands: readonly Command[] = [
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
-  termList,
-  termPreview,
-  termPublish,
-  termRemove,
   eventList,
   eventPreview,
   eventPublish,
@@ -394,9 +391,7 @@ export const commands: readonly Command[] = [
   contextChanges,
   contextUpgradePreview,
   contextUpgrade,
-  contextGet,
-  contextHistory,
-  contextPublish,
+  contextAlways,
   workspaceValidate,
   skillList,
   skillGet,
@@ -669,6 +664,26 @@ export const commands: readonly Command[] = [
   ...codeCommands({ run: runCommand, find: (name) => byName.get(name) }),
   ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),
 ];
+
+/** The starting documents are a normal read on the caller's own surface. */
+export async function alwaysContextForModel(
+  context: Context,
+  options: { shared?: boolean | undefined; maskContacts?: boolean | undefined } = {},
+): Promise<string | undefined> {
+  const result = await runCommand(
+    "context.always",
+    {
+      full: true,
+      ...(options.shared === true && { shared: true }),
+      ...(options.maskContacts === true && { maskContacts: true }),
+    },
+    context,
+  );
+  if (!result.ok || !Value.Check(ContextAlways, result.result)) {
+    return undefined;
+  }
+  return result.result.markdown === "" ? undefined : result.result.markdown;
+}
 
 /** Index commands once, so a name always describes the command that runs. */
 export function commandIndex(registered: readonly Command[]): ReadonlyMap<string, Command> {

@@ -32,6 +32,37 @@ const Action = Type.Object(
 );
 export type Action = Static<typeof Action>;
 
+/** A metric the model has from this step on, with the one number it gives. */
+const Metric = Type.Object(
+  {
+    /** The name steps and reports use for it. */
+    save: Name,
+    name: Type.String({ pattern: "^[a-z_]+[.][a-z_]+$" }),
+    title: Type.String({ minLength: 1 }),
+    description: Type.String({ minLength: 1 }),
+    aliases: Type.Optional(Words),
+    /** Who can see it. Left out, everyone. */
+    groups: Type.Optional(Words),
+    value: Type.Number(),
+  },
+  strict,
+);
+export type Metric = Static<typeof Metric>;
+
+/** What looking things up well takes: enough, from the right place, and no more. */
+const Effort = Type.Object(
+  {
+    /** The commands it can't do without. */
+    needs: Type.Array(CommandName),
+    /** Every measure it queries: exactly these, so none where nothing measures what was asked. */
+    measures: Type.Array(Metric.properties.name),
+    /** The most commands it may run. Running one twice with the same input always fails. */
+    most: Type.Integer({ minimum: 1 }),
+  },
+  strict,
+);
+export type Effort = Static<typeof Effort>;
+
 const Expect = Type.Object(
   {
     /** The documents its commands have to return, each at this revision, counted from 1. */
@@ -46,6 +77,7 @@ const Expect = Type.Object(
     wrong: Type.Optional(Words),
     /** What nothing it reads or says may hold: what this person can't see, or hasn't happened. */
     hidden: Words,
+    effort: Type.Optional(Effort),
   },
   strict,
 );
@@ -56,6 +88,10 @@ const when = {
   as: Type.String({ pattern: "^[^@\\s]+@[^@\\s]+$" }),
 };
 const Doing = Type.Object({ ...when, do: Type.Array(Action, { minItems: 1 }) }, strict);
+const Tracking = Type.Object(
+  { id: when.id, at: when.at, track: Type.Array(Metric, { minItems: 1 }) },
+  strict,
+);
 const Asking = Type.Object(
   {
     ...when,
@@ -77,7 +113,7 @@ const Deciding = Type.Object({ ...when, decide: Type.Literal(true) }, strict);
 const Timeline = Type.Object(
   {
     timezone: Type.String({ minLength: 1 }),
-    steps: Type.Array(Type.Union([Doing, Asking, Inspecting, Deciding]), { minItems: 1 }),
+    steps: Type.Array(Type.Union([Doing, Tracking, Asking, Inspecting, Deciding]), { minItems: 1 }),
   },
   strict,
 );

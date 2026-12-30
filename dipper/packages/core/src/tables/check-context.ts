@@ -1,18 +1,23 @@
 // A local, read-only check before or after stack.migrate. Work in one snapshot even if writes
 // haven't stopped. Never return an ID, message or schema path: those can all contain private words.
+// The one exception is the path of a term file that has to be fixed by hand. stack.migrate runs this
+// only for the local CLI, whose operator can open the folder anyway.
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import { brandProblem } from "../brand-context.ts";
+import { brandHomeProblem, brandProblem, noteHome } from "../brand-context.ts";
 import type { Queries, Sql } from "../db/sql.ts";
 import { eventProblem } from "../events/document.ts";
 import { preferenceProblem } from "../memory/document.ts";
 import { noteProblem } from "../notes/document.ts";
 import { Evidence } from "../notes/schema.ts";
+import { legacyTerms, type LegacyTerm } from "../terms/history.ts";
+import { CHANGES } from "./changes.ts";
+import { TERM_NOTES, termHomeProblem, termReadProblem, termToFix, tooLong } from "./term-notes.ts";
 
 const Issue = Type.Object({
-  kind: Type.Enum(["note", "event", "preference", "brand"]),
+  kind: Type.Enum(["note", "event", "preference", "brand", "term"]),
   code: Type.String({
     description:
       "title_derived means review the displayed title. Investigate all other codes before upgrading.",
@@ -24,9 +29,15 @@ type Issue = Static<typeof Issue>;
 export const ContextCheck = Type.Object({
   checked: Type.Integer({
     description:
-      "Stored rows checked, including past revisions and both a current preference and its history.",
+      "Stored rows checked, including past revisions and both a current preference and its history. Before the update that turns them into notes, it also counts each version of each term.",
   }),
   issues: Type.Array(Issue),
+  termProblem: Type.Optional(
+    Type.String({
+      description:
+        "With unreadable_terms, the first of the client repo's term files to fix, with general advice and never what it says. Fix it and check again for the next.",
+    }),
+  ),
 });
 type Report = Static<typeof ContextCheck>;
 
@@ -118,6 +129,8 @@ function inspectEvent(row: Static<typeof EventRow>, groups: readonly string[]): 
 }
 
 const brand = `SELECT text,to_jsonb(b)->>'document' AS document FROM brand_context b`;
+const Kept = Type.Object({ kept: Type.Boolean() });
+const BRAND_KEPT = "SELECT to_regclass('brand_context') IS NOT NULL AS kept";
 const BrandRow = Type.Object({ text: Type.String(), document });
 
 const preferences = `WITH history AS (
@@ -140,9 +153,23 @@ const PreferenceRow = Type.Object({
   problem: document,
 });
 
-async function inspect(tx: Queries, context: Report, groups: readonly string[]): Promise<void> {
-  await scan(tx, context, "note", notes, Note, inspectNote);
+/** Gone once the brand context is a note, which the note check covers. */
+async function inspectBrand(tx: Queries, context: Report, access: string): Promise<void> {
+  const { kept } = Value.Parse(Kept, (await tx.query(BRAND_KEPT)).rows[0]);
+  if (!kept) {
+    return;
+  }
   await scan(tx, context, "brand", brand, BrandRow, brandProblem);
+  const problem = await brandHomeProblem(tx, noteHome(access).workspace);
+  if (problem !== undefined) {
+    context.issues.push({ kind: "brand", code: problem, count: 1 });
+  }
+}
+
+async function inspect(tx: Queries, context: Report, access: string): Promise<void> {
+  const groups = listGroups(access);
+  await scan(tx, context, "note", notes, Note, inspectNote);
+  await inspectBrand(tx, context, access);
   await scan(tx, context, "event", events, EventRow, (row) => inspectEvent(row, groups));
   await scan(
     tx,
@@ -152,8 +179,39 @@ async function inspect(tx: Queries, context: Report, groups: readonly string[]):
     PreferenceRow,
     (row) => row.problem ?? preferenceProblem(row),
   );
-  const key = (item: Issue) => `${item.kind}:${item.code}`;
-  context.issues.sort((a, b) => key(a).localeCompare(key(b), "en"));
+}
+
+/** What would stop the update from turning the client repo's terms into notes. */
+async function inspectTerms(tx: Queries, context: Report, repoDir: string): Promise<void> {
+  let terms: readonly LegacyTerm[];
+  try {
+    terms = await legacyTerms(repoDir);
+  } catch (error) {
+    context.issues.push({ kind: "term", code: termReadProblem(error), count: 1 });
+    const problem = termToFix(error);
+    if (problem !== undefined) {
+      context.termProblem = problem;
+    }
+    return;
+  }
+  if (terms.length === 0) {
+    return;
+  }
+  context.checked += terms.reduce((sum, { versions }) => sum + versions.length, 0);
+  const counts = {
+    too_long: terms.filter(tooLong).length,
+    incomplete_history: terms.filter(({ incomplete }) => incomplete === true).length,
+  };
+  for (const [code, count] of Object.entries(counts)) {
+    if (count > 0) {
+      context.issues.push({ kind: "term", code, count });
+    }
+  }
+  const { workspace } = noteHome(await readAccessFile(repoDir));
+  const problem = await termHomeProblem(tx, workspace);
+  if (problem !== undefined) {
+    context.issues.push({ kind: "term", code: problem, count: 1 });
+  }
 }
 
 const Version = Type.Object({ version: Type.Integer() });
@@ -162,7 +220,7 @@ const present = `SELECT to_regclass('schema_version') IS NOT NULL AS numbered,
   coalesce(to_regclass('note_revision'),to_regclass('business_event_revision'),
     to_regclass('brand_context'),to_regclass('personal_preference')) IS NOT NULL AS written`;
 
-/** Before the database ever held context, there is nothing to check. A partial schema must
+/** Before the database ever held context, only the client repo's terms are left to check. A partial schema must
  * fail closed: saying zero rows were broken there could be mistaken for a successful upgrade. */
 export async function checkContext(
   sql: Sql,
@@ -179,8 +237,14 @@ export async function checkContext(
       if (repoDir === undefined) {
         throw new Error("The context check needs access.yaml.");
       }
-      await inspect(tx, context, listGroups(await readAccessFile(repoDir)));
+      await inspect(tx, context, await readAccessFile(repoDir));
     }
+    // The files stay after the update, which reads them once.
+    if (repoDir !== undefined && from <= CHANGES.indexOf(TERM_NOTES)) {
+      await inspectTerms(tx, context, repoDir);
+    }
+    const key = (item: Issue) => `${item.kind}:${item.code}`;
+    context.issues.sort((a, b) => key(a).localeCompare(key(b), "en"));
     return { from, to: from, context };
   });
 }

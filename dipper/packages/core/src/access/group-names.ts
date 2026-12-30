@@ -22,7 +22,7 @@ import { lineEnd, printYaml } from "../repo/yaml-print.ts";
  * What a file is, which decides where in it a group is named. "scopes" is access.yaml read for a
  * scope: people's and groups' scopes, and the scope's own entry.
  */
-export type GroupFileKind = "access" | "scopes" | "app" | "hub" | "skill" | "model";
+export type GroupFileKind = "access" | "scopes" | "app" | "hub" | "skill" | "mcp" | "model";
 
 /** Where each kind of file names a group, as dotted paths with * for a list's items. */
 const PLACES: Readonly<Record<GroupFileKind, readonly RegExp[]>> = {
@@ -35,6 +35,7 @@ const PLACES: Readonly<Record<GroupFileKind, readonly RegExp[]>> = {
   app: [/^access\.groups\.\*$/],
   hub: [/^access\.groups\.\*$/],
   skill: [/^access\.groups\.\*$/],
+  mcp: [/^[^.]+\.users\.groups\.\*$/],
   model: [
     /^(cubes|views)\.\*\.access_policy\.\*\.group$/,
     /^(cubes|views)\.\*\.access_policy\.\*\.groups\.\*$/,
@@ -157,7 +158,7 @@ function namingLists(doc: Document, kind: GroupFileKind, group: string): Naming[
 }
 
 /**
- * An app, hub, or SKILL.md without the group in its lists, as splices of the text, so
+ * An app, hub, SKILL.md, or mcp.yaml without the group in its lists, as splices of the text, so
  * every other line stays as it was. A list on one line is written again without the group; a
  * list with one item to a line loses the group's line. Refused when a skill would be
  * left with no group.
