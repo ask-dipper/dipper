@@ -35,7 +35,7 @@ def run(days: int):
 **A key saved for reading can't make a change through Dipper.** So nobody who can run a function, or write one, can use its key to change something in the tool.
 
 - **GET, and nothing else.** A `POST` goes only to a path that whoever saved the connection listed as only reading, such as a search or a report. Every other request is refused.
-- **No way around it.** Dipper refuses a request that names another method in its headers, its parameters, or its body, as some APIs allow, and one that asks a GraphQL API for a mutation.
+- **No way around it.** Dipper refuses a request that names another method in its headers, its parameters, or its body, as some APIs allow, and one that asks a GraphQL API for a mutation, in its address or its body. It also refuses one that names a saved GraphQL query by its ID without the query's text, since Dipper can't tell what that does.
 - **Only at its own address.** A request outside the saved address is refused, `..` included. The key goes in the header it was saved for, and a function can't set that header.
 - **The tool's own limit comes first.** Dipper can't know that an API keeps its GETs harmless. The form asks for a key that is read-only in the tool too.
 
