@@ -3,10 +3,13 @@
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, it } from "bun:test";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { parseAccess } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { memoryEvents } from "../events/store.ts";
+import { mayUse } from "../connections/rules.ts";
 import { connectionsOver } from "../connections/service.ts";
 import { openDraftStores } from "./draft.ts";
 import { memoryDrafts } from "../drafts/store.ts";
@@ -21,6 +24,7 @@ const fake = salesCube();
 const MAYA = "maya@acme.com";
 const LI = "li@acme.com";
 const SAM = "sam@acme.com";
+const ANA = "ana@acme.com";
 
 let repo: DraftsRepo;
 let shared: Partial<Context>;
@@ -129,4 +133,82 @@ it("does clear the last person's pins", async () => {
   await reuse(SAM, "viewer");
 
   expect(await works(SAM, "pin.list", {})).toEqual([]);
+});
+
+const Made = Type.Object({ id: Type.String() });
+
+it("keeps a renamed group's use of a connection", async () => {
+  await connections.save(
+    {
+      id: "mail",
+      title: "Mail",
+      url: "https://api.mail.example/v1",
+      header: "Authorization: Bearer {key}",
+      reads: [],
+      changes: true,
+      savedBy: MAYA,
+      savedAt: "2026-11-18T14:00:00.000Z",
+    },
+    "made-up-key",
+  );
+  await edit({ op: "group.create", group: "brand", description: "Brand", people: [SAM] });
+  await works(MAYA, "connection.share", { connection: "mail", people: [], groups: ["brand"] });
+  const maySamUseIt = async () => {
+    const mail = await connections.get("mail");
+    return mail !== undefined && mayUse(mail, await personNow(SAM));
+  };
+  expect(await maySamUseIt()).toBe(true);
+  await edit({ op: "group.rename", group: "brand", to: "studio" });
+
+  expect(await maySamUseIt()).toBe(true);
+});
+
+it("keeps a renamed group's view of a shared skill", async () => {
+  await edit({ op: "group.create", group: "brand", description: "Brand", people: [SAM] });
+  const { id } = Value.Parse(
+    Made,
+    await works(LI, "skill.create", {
+      title: "Launch list",
+      description: "How a launch runs.",
+      instructions: "1. Start from the brief.",
+      intendedAudience: "Brand",
+    }),
+  );
+  const audience = { people: [], groups: ["brand"], workspace: false };
+  await works(LI, "skill.share", { id, version: 1, audience });
+  expect(await run(SAM, "skill.inspect", { id })).toMatchObject({ ok: true });
+  await edit({ op: "group.rename", group: "brand", to: "studio" });
+
+  expect(await run(SAM, "skill.inspect", { id })).toMatchObject({ ok: true });
+});
+
+/** An event only the brand group sees, which Sam is in and Ana isn't. */
+async function brandEvent(): Promise<void> {
+  await edit({ op: "group.create", group: "brand", description: "Brand", people: [SAM, MAYA] });
+  await works(MAYA, "event.publish", {
+    id: "secret-launch",
+    title: "Secret launch",
+    type: "launch",
+    dates: { start: "2026-11-10" },
+    access: { groups: ["brand"] },
+  });
+  expect(await works(SAM, "event.list", {})).toMatchObject([{ id: "secret-launch" }]);
+  expect(await works(ANA, "event.list", {})).toEqual([]);
+}
+
+it("keeps a renamed group's view of an event", async () => {
+  await brandEvent();
+  await edit({ op: "group.rename", group: "brand", to: "studio" });
+
+  expect(await works(SAM, "event.list", {})).toMatchObject([{ id: "secret-launch" }]);
+});
+
+it("doesn't show a new group by an old name the old one's events", async () => {
+  await brandEvent();
+  await run(MAYA, "access.edit", { ops: [{ op: "group.remove", group: "brand" }] });
+  await run(MAYA, "access.edit", {
+    ops: [{ op: "group.create", group: "brand", description: "Brand news", people: [ANA] }],
+  });
+
+  expect(await works(ANA, "event.list", {})).toEqual([]);
 });

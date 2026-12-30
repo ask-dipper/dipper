@@ -169,6 +169,12 @@ export const AccessEdited = Type.Object({
         "Given only when someone was removed but Dipper couldn't clear all they left, such as their part in others' shared chats: what that leaves.",
     }),
   ),
+  oldName: Type.Optional(
+    Type.String({
+      description:
+        "Given only when a renamed or removed name couldn't be taken out of every connection, personal skill, and event: what that leaves.",
+    }),
+  ),
   results: Type.Array(
     Type.Union([
       PersonInfo,

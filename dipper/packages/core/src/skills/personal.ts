@@ -79,6 +79,25 @@ export function retirePersonal(
   });
 }
 
+/** Changes the groups skills are shared with. `change` gives the new ones, or undefined for none. */
+export function regroupPersonal(
+  ctx: Pick<Context, "libraryDir">,
+  change: (groups: readonly string[]) => string[] | undefined,
+): void {
+  if (ctx.libraryDir === undefined) {
+    return;
+  }
+  changeLibrary(ctx, (db) => {
+    for (const row of personalSkills.all(db)) {
+      const groups = change(row.audience.groups);
+      if (groups !== undefined) {
+        const audience = { ...row.audience, groups };
+        personalSkills.put(db, row.id, { ...row, audience, version: row.version + 1 });
+      }
+    }
+  });
+}
+
 export function personalMethods(ctx: Pick<Context, "person" | "libraryDir">): Skill[] {
   return personalSkills
     .list(ctx)

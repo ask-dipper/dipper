@@ -95,6 +95,7 @@ A group's name is in more files than `access.yaml`, so renaming or removing one 
 - **`group.remove`** takes the group out of every list that names it and drops each cube's access policy line for it. An app left with no group shows only to its owner and admins, as a new one does. People who saw something only through the group no longer see it.
 - **A removal that would open or close something by accident is refused.** An event or a skill only for the group, which would be left with no group, and a cube or view whose only access policy line is the group's, since a cube with no access policy is open to everyone. A policy line that names the group among others is refused too, so I change it by hand. The refusal says which file to change first.
 - **Drafts** keep the old name until they are published, when the usual check refuses a group `access.yaml` lacks.
+- **Connections, personal skills and events** are kept outside the client repo, so they change just before or after the commit. If a step fails, a name nobody is in may stay behind. Creating a group clears its name first. A personal skill shared only with a removed group goes back to its owner alone. A connection goes back to developers and admins.
 
 ### Renaming and removing a scope
 
