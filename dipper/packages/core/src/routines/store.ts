@@ -3,6 +3,7 @@
 import type { SendMail } from "../email.ts";
 import type { InboxStore } from "../inbox/store.ts";
 import { isoInstant, memoryItemStore } from "../schedule/store.ts";
+import type { SavedStanding } from "./checks/schema.ts";
 import type { Routine, RoutineGrant, RoutineRun, StoredRoutine } from "./schema.ts";
 
 /** A routine's new state, and when it changed. */
@@ -91,6 +92,10 @@ export interface RoutineStore {
   readonly setState: (id: string, change: RoutineStateChange, prev: string) => Promise<boolean>;
   /** Links a one-off routine's newly created conversation without bumping `updatedAt`. */
   readonly setConversation: (id: string, conversation: string) => Promise<void>;
+  /** Where its check stands, or undefined before a run saved that. */
+  readonly standing: (id: string) => Promise<SavedStanding | undefined>;
+  /** Saves where its check stands, without bumping `updatedAt`. */
+  readonly setStanding: (id: string, standing: SavedStanding) => Promise<void>;
   /** Removes the routine, if present. */
   readonly remove: (id: string) => Promise<void>;
   /** Deletes old runs from the table that they were kept in before the kernel had them. */
@@ -135,6 +140,7 @@ function matchesFilter(routine: StoredRoutine, filter: RoutineFilter | undefined
 /** Routines in memory. They last as long as the process. */
 export function memoryRoutines(): RoutineTable {
   const routines = new Map<string, StoredRoutine>();
+  const standings = new Map<string, SavedStanding>();
   const { listMatching, ...crud } = memoryItemStore<
     StoredRoutine,
     StoredRoutine,
@@ -142,6 +148,7 @@ export function memoryRoutines(): RoutineTable {
   >(routines, {
     normalize: copyRoutine,
     hydrate: copyRoutine,
+    onRemove: (id) => standings.delete(id),
   });
   return {
     ...crud,
@@ -149,6 +156,13 @@ export function memoryRoutines(): RoutineTable {
     setSettings: async (id, settings, prev) => crud.setState(id, settings, prev),
     setHolding: async (id, holding, prev) => crud.setState(id, holding, prev),
     forgetCopied: async () => Promise.resolve(0),
+    standing: async (id) => Promise.resolve(standings.get(id)),
+    setStanding: async (id, standing) => {
+      if (routines.has(id)) {
+        standings.set(id, structuredClone(standing));
+      }
+      return Promise.resolve();
+    },
     ...memoryRoutineEdits(routines),
   };
 }

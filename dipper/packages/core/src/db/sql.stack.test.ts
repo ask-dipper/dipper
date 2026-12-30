@@ -135,7 +135,7 @@ it("keeps how technical Dipper talks with each person as the store in memory doe
 
 it("takes a custom app's preferences from someone who left as the store in memory does", async () => {
   const sql = connect();
-  await sql.query("TRUNCATE custom_apps.preference");
+  await sql.query("TRUNCATE custom_apps.preference, custom_apps.record");
   expect(await playPreferences(sqlCustomState(sql))).toEqual(PREFERENCE_ANSWERS);
 });
 

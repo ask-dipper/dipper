@@ -125,6 +125,8 @@ const CLAIM = `UPDATE run SET state = 'running', holder = $1, lease = $2, poked 
 
 const NEWEST = `SELECT ${RUN_ROW} FROM unnest($1::text[]) AS wanted(name) CROSS JOIN LATERAL (
     SELECT * FROM run WHERE run.origin = wanted.name AND run.parent IS NULL
+      AND ($3::timestamptz IS NULL OR run.ended > $3)
+      AND ($4::jsonb IS NULL OR run.result @> $4::jsonb)
     ORDER BY run.created DESC, run.seq DESC LIMIT $2
   ) AS newest ORDER BY origin, created DESC, seq DESC`;
 
@@ -175,7 +177,11 @@ function sqlHistory(
   return {
     from: async (origin) =>
       runs(`SELECT ${RUN_ROW} FROM run WHERE origin = $1 ORDER BY seq`, [origin]),
-    newest: async (origins, each) => runs(NEWEST, [origins, each]),
+    newest: async (origins, each, which) =>
+      runs(NEWEST, [
+        ...[origins, each, which?.endedAfter ?? null],
+        which === undefined ? null : JSON.stringify(which.result),
+      ]),
     needing: async ({ of = null, untold = false } = {}) => runs(NEEDING, [of, untold]),
     list: async (which: ListRuns = {}) => {
       const trimmed = which.query?.trim().toLowerCase() ?? "";

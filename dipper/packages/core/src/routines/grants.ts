@@ -213,7 +213,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   })),
   "cube.change": singlePolicy("cube", "cube:", "Change cube"),
   "term.publish": singlePolicy("id", "term:", "Save business term"),
-  "context.publish": constantPolicy("Save brand context"),
+  "brand.publish": constantPolicy("Save brand context"),
   "app.set": { derive: appSetTarget },
   "app.publish": { derive: appPublishTarget },
   "hub.save": singlePolicy("id", "hub:", "Save hub"),
@@ -268,11 +268,17 @@ export function grantMatches(
 }
 
 /**
- * Whether a grant's command may still hold one. A grant saved before its command became never
- * granted, such as event.publish, lets nothing run and is left out of what the routine shows.
+ * Whether a grant may still be held. One saved before its command, or its kind of draft, became
+ * never granted, such as event.publish or a metric's draft, lets nothing run and is left out of
+ * what the routine shows.
  */
-export function isGrantable({ command }: Pick<RoutineGrant, "command">): boolean {
-  return ROUTINE_GRANT_POLICY[command] !== undefined;
+export function isGrantable({
+  command,
+  target,
+}: Pick<RoutineGrant, "command" | "target">): boolean {
+  // A draft's target starts with its kind, as metric:orders.aov does.
+  const [kind] = target.split(":");
+  return ROUTINE_GRANT_POLICY[command] !== undefined && !changesWhoSees(command, { kind });
 }
 
 /**

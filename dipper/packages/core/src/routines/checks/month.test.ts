@@ -4,13 +4,17 @@ import { afterEach, beforeEach, expect, it, setDefaultTimeout, setSystemTime } f
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readAccessFile } from "../../access/file.ts";
+import { runCommand } from "../../registry.ts";
 import { coverageReply } from "../../cube/fake.ts";
 import { openSchedule } from "../../passes/open.ts";
+import { forgetOldRuns } from "../../passes/retention.ts";
 import type { OpenStores } from "../../store-types.ts";
 import { memoryStores } from "../../stores.ts";
 import { clientRepoWith } from "../../test/client-repo.ts";
 import { fakeCube } from "../../test/fake-cube.ts";
-import { alertRoutine } from "../scenario.ts";
+import { fakeRunner } from "../../test/routines.ts";
+import type { RoutineRunner } from "../runner.ts";
+import { addCheckRun, alertRoutine } from "../scenario.ts";
 import type { RoutineRun, StoredRoutine } from "../schema.ts";
 import type { RoutineCheck } from "./schema.ts";
 
@@ -50,6 +54,8 @@ interface Life {
   readonly up?: (hour: number) => boolean;
   readonly mailDown?: (hour: number) => boolean;
   readonly config?: string;
+  /** The agent the server has. Unset, it starts no routine with a prompt. */
+  readonly runner?: RoutineRunner;
   /** What someone does at the start of this hour. */
   readonly meanwhile?: (hour: number, repoDir: string) => Promise<void>;
 }
@@ -103,6 +109,7 @@ async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state
       sent.push(`${hourOf(Date.now())} ${subject}`);
       return Promise.resolve();
     },
+    ...(life.runner && { agent: async () => Promise.resolve({ routineRunner: life.runner }) }),
   });
   for (; hour < life.hours; hour += 1) {
     setSystemTime(new Date(START + hour * HOUR + 30_000));
@@ -114,6 +121,7 @@ async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state
       await schedule.onTimer("checks", { now: () => new Date() });
       setSystemTime(new Date(START + hour * HOUR + 90_000));
       await schedule.onTimer("checks", { now: () => new Date() });
+      await schedule.onTimer("routines", { now: () => new Date() });
     }
   }
   const runs = (await stores.routines.runs("low", { limit: 500 })).toReversed();
@@ -441,4 +449,198 @@ it("waits for its next time after someone changes it", async () => {
       ],
     }
   `);
+});
+
+it("sends once however long an hourly check stays true", async () => {
+  const { sent } = await play({ alert: HOURLY, hours: 24 * 12, orders: () => 3 });
+  expect(sent).toEqual(["day 0 01h Alert: Low"]);
+}, 120_000);
+
+it("pauses an hourly alert after as many days of failures as the workspace set", async () => {
+  const config = "alerts:\n  failures: { pause_after_days: 14 }\n";
+  const life = { alert: HOURLY, hours: 24 * 16, orders: () => undefined, config };
+  const { sent, state } = await play(life);
+  expect(sent).toEqual(["day 0 03h Alert not running: Low", "day 14 01h Alert paused: Low"]);
+  expect(state).toMatchObject(["paused", expect.any(String)]);
+}, 120_000);
+
+it("gives an alert its owner turned back on a fresh week before it pauses for failing", async () => {
+  // Cube is down for days 0 to 7, which pauses it, then back except for one blip on day 10.
+  const flaky = (hour: number) => (day(hour) <= 7 || day(hour) === 10 ? undefined : 50);
+  let resumed: unknown;
+  const meanwhile = async (hour: number, repoDir: string) => {
+    if (hour === 24 * 9 + 12) {
+      const sam = { ...fake.as(OWNER, repoDir), ...stores, now: () => new Date() };
+      resumed = await runCommand("routine.resume", { id: "low" }, sam);
+    }
+  };
+  const { state, sent } = await play({ alert: {}, hours: 24 * 12, orders: flaky, meanwhile });
+  expect(resumed).toMatchObject({ ok: true });
+  expect(sent).toEqual(["day 1 09h Alert not running: Low", "day 7 09h Alert paused: Low"]);
+  expect(state).toEqual(["active", null]);
+});
+
+it("sends nothing again from data that has stood still, however long it does", async () => {
+  const until = () => "2026-11-17T05:00:00.000Z";
+  const { sent } = await play({ alert: HOURLY, hours: 24 * 12, orders: () => 3, until });
+  expect(sent).toEqual(["day 0 01h Alert: Low"]);
+}, 120_000);
+
+/** An hourly alert that tells its owner in Inbox and by email. */
+async function createTellingBoth(): Promise<void> {
+  const at = new Date(START).toISOString();
+  const low = alertRoutine("low", OWNER, at, { name: "Low", ...HOURLY });
+  await stores.routines.create({ ...low, check: { ...low.check, channel: "both" } });
+}
+const inboxMessages = async () => (await stores.inbox.get(OWNER, "alert-low"))?.messages;
+
+it("leaves one Inbox message when Dipper stops between sending it and saving that it did", async () => {
+  const repoDir = await clientRepoWith("dipper.config.yaml", "timezone: America/New_York\n", false);
+  await createTellingBoth();
+  const life: Life = { alert: HOURLY, hours: 2, orders: () => 3 };
+  fake.replies.push(...Array.from({ length: 9 }, () => replyTo(life, 1)));
+  const sent: string[] = [];
+  const serverOver = (work: OpenStores["work"], mailed: () => void) =>
+    openSchedule(
+      { repoDir, cube: fake.cube },
+      { ...stores, work },
+      {
+        report: () => undefined,
+        mail: async ({ subject }) => {
+          sent.push(subject);
+          mailed();
+          return Promise.resolve();
+        },
+      },
+    );
+  // The first server is gone as soon as the message is out, so it saves nothing more.
+  let gone = false;
+  const { work } = stores;
+  const change: typeof work.change = async (...asked) => {
+    if (gone) {
+      throw new Error("Dipper stopped.");
+    }
+    return work.change(...asked);
+  };
+  const first = serverOver({ ...work, change }, () => {
+    gone = true;
+  });
+  const now = () => new Date();
+  setSystemTime(new Date(START + HOUR + 30_000));
+  const pass = first.onTimer("checks", { now });
+  expect(await pass.catch((error: unknown) => error)).toMatchObject({ message: "Dipper stopped." });
+  expect(sent).toEqual(["Alert: Low"]);
+
+  // The next server takes the run over once its lease is out, and does it again a second later.
+  const next = serverOver(work, () => undefined);
+  for (const seconds of [120, 125]) {
+    setSystemTime(new Date(START + HOUR + seconds * 1000));
+    await next.onTimer("work", { now });
+  }
+  expect(await stores.routines.runs("low", { limit: 5 })).toMatchObject([
+    { check: { sent: true } },
+  ]);
+  expect(await inboxMessages()).toHaveLength(1);
+  // An email can go out again. That is better than one that might never go out.
+  expect(sent).toEqual(["Alert: Low", "Alert: Low"]);
+});
+
+it("sends once however long a daily check stays true, though its old runs are deleted", async () => {
+  // The run that sent is deleted after 90 days, whatever how many runs the check reads.
+  const meanwhile = async () => {
+    await forgetOldRuns(stores, new Date());
+  };
+  const { sent } = await play({ alert: {}, hours: 24 * 100, orders: () => 3, meanwhile });
+  expect(sent).toEqual(["day 0 09h Alert: Low"]);
+}, 120_000);
+
+/** An agent that counts the turns it starts, and is off while `off` says so. */
+function countingRunner(off: () => boolean = () => false) {
+  const started: string[] = [];
+  const inner = fakeRunner({
+    off: async () => Promise.resolve(off() ? "Chat is off." : undefined),
+  });
+  const runner: RoutineRunner = {
+    ...inner,
+    start: async (routine, options) => {
+      started.push(hourOf(Date.now()));
+      return inner.start(routine, options);
+    },
+  };
+  return { started, runner };
+}
+
+const WHY = { ...HOURLY, prompt: "Why are orders low?" };
+
+it("starts a check's work once however long the check stays true", async () => {
+  const { started, runner } = countingRunner();
+  await play({ alert: WHY, hours: 24 * 12, orders: () => 3, runner });
+  expect(started).toEqual(["day 0 01h"]);
+}, 120_000);
+
+it("starts the work a check called for once chat is back within a week", async () => {
+  const back = 24 * 2;
+  const { started, runner } = countingRunner(() => Date.now() < START + back * HOUR);
+  await play({ alert: WHY, hours: back + 3, orders: () => 3, runner });
+  expect(started).toEqual(["day 2 00h"]);
+}, 120_000);
+
+it("leaves one Inbox message when the database is away for a moment as its run is saved", async () => {
+  // No crash and no restart: one save fails, and the kernel tries the run again a second later.
+  const { work } = stores;
+  let mailed = false;
+  let failures = 0;
+  const change: typeof work.change = async (...asked) => {
+    if (mailed && failures === 0) {
+      failures += 1;
+      // The pass waits for the run it started, so the clock has to go on for its next try.
+      setTimeout(() => {
+        setSystemTime(new Date(START + HOUR + 35_000));
+      }, 20);
+      throw new Error("The connection was lost.");
+    }
+    return work.change(...asked);
+  };
+  const repoDir = await clientRepoWith("dipper.config.yaml", "timezone: America/New_York\n", false);
+  await createTellingBoth();
+  const life: Life = { alert: HOURLY, hours: 2, orders: () => 3 };
+  fake.replies.push(...Array.from({ length: 9 }, () => replyTo(life, 1)));
+  const sent: string[] = [];
+  const server = openSchedule(
+    { repoDir, cube: fake.cube },
+    { ...stores, work: { ...work, change } },
+    {
+      report: () => undefined,
+      mail: async ({ subject }) => {
+        sent.push(subject);
+        mailed = true;
+        return Promise.resolve();
+      },
+    },
+  );
+  const now = () => new Date();
+  setSystemTime(new Date(START + HOUR + 30_000));
+  await server.onTimer("checks", { now });
+  expect(failures).toBe(1);
+  expect(await inboxMessages()).toHaveLength(1);
+  expect(sent).toEqual(["Alert: Low", "Alert: Low"]);
+});
+
+it("goes by the runs an alert already has when Dipper is updated", async () => {
+  const none = { row: null, asOf: null } as const;
+  const ago = (days: number) => new Date(START - days * 24 * HOUR).toISOString();
+  const earlier = async (...runs: Parameters<typeof addCheckRun>[2][]) => {
+    for (const run of runs) {
+      await addCheckRun(stores.work, "low", run);
+    }
+  };
+  const told = { ...none, at: ago(80), outcome: "true", error: null, sent: true } as const;
+  const failed = { ...none, outcome: "failed", error: "Cube is down.", sent: false } as const;
+  const { sent } = await play({
+    ...{ alert: HOURLY, hours: 6, orders: (hour) => (hour < 4 ? undefined : 3) },
+    meanwhile: async (hour) =>
+      // Its owner changed it on day 0, after a week of failures, so it starts that count again.
+      hour === 0 ? earlier(told, { ...failed, at: ago(9) }, { ...failed, at: ago(1) }) : undefined,
+  });
+  expect(sent).toEqual(["day 0 03h Alert not running: Low"]);
 });

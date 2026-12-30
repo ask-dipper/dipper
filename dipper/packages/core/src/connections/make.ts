@@ -8,7 +8,7 @@ import { fieldsOf, parsedJson } from "../json.ts";
 import type { AuditStore, ChangeEnd, NewChange } from "../usage/audit.ts";
 import type { ApiAnswer, ApiRequest, MadeChange } from "./schema.ts";
 import type { Connections } from "./service.ts";
-import { changeWords, recorded, refusalLine } from "./words.ts";
+import { changeWords, recorded, refusalLine, shortWords } from "./words.ts";
 
 const TOO_MANY = 429;
 
@@ -58,7 +58,7 @@ async function makeOne(maker: Maker, request: ApiRequest): Promise<MadeChange> {
   await store.addChange({ ...by, id, at, connection, request: recorded(words) });
   const end = await sent(maker, request);
   await store.endChange(id, now().toISOString(), end);
-  return { request: words, ...end };
+  return { request: shortWords(words), ...end };
 }
 
 /** Makes the changes until one is unsure, or the tool says to slow down. */

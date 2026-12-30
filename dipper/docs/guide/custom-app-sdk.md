@@ -87,8 +87,10 @@ An app's first `app.publish` copies the draft's records to the live tables,
 unless you pass `records: "keep"`. Every later publish leaves them out. Dipper
 keeps the records a publish leaves out for 30 days: read them with
 `app.table.find` and `kept: true`, and add them to the live table with
-`app.table.restore`. `app.custom.check` with `draft: true` counts the draft's
-records under `review.records`. Draft preferences are cleared by every publish.
+`app.table.restore`. Discarding a draft keeps its records for 30 days too. Pass
+`draft: true` to `app.table.restore` to add them to a draft, for an app that was
+never published or a table the live app doesn't have. `app.custom.check` with `draft: true` counts the draft's
+records under `review.records`. Draft preferences are cleared by every publish and discard.
 
 To load several records at once from the CLI or an MCP client, use
 `app.table.insert_many`, which takes up to 500 and inserts all of them or none.
@@ -119,7 +121,7 @@ All table methods require `capabilities.tables: [<table>]` and a matching
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.update(table, id, patch, options?: { version?: number })`**
-  - Merges column updates. Pass `version` for optimistic concurrency; stale versions fail with a conflict.
+  - Merges column updates into the record as it is now, so two people changing different columns at once both keep their changes. Pass `version` to refuse instead when the record changed since; a stale version fails with a conflict.
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.delete(table, id)`**
@@ -216,7 +218,7 @@ Tailwind classes work, with names for Dipper's tokens such as `bg-card`,
 `text-ink-2`, and `text-good`.
 
 Relative imports (`./`, `../`) within the app folder are supported. External
-URLs, CSS `@import`, `import.meta.url`, `fetch`, `WebSocket`, `EventSource`,
+URLs, CSS `@import`, `import.meta.url`, `import.meta.glob`, `fetch`, `WebSocket`, `EventSource`,
 `localStorage`, `sessionStorage`, `document.cookie`, `window.parent`, and `eval`
 are blocked.
 

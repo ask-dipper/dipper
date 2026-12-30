@@ -6,7 +6,7 @@ import type { EntryRecord, InputEntry, JsonObject } from "@earendil-works/pi-dur
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { Answered } from "./docs.ts";
-import { BarSelection, DriverNodeSelection, FileRef } from "../browser.ts";
+import { BarSelection, CustomAppError, DriverNodeSelection, FileRef } from "../browser.ts";
 import type { BarSelection as SentBar, DriverNodeSelection as SentNode } from "../browser.ts";
 
 /** The kind of a person's message entry. */
@@ -25,6 +25,8 @@ const MessageData = Type.Object({
   files: Type.Optional(Type.Array(FileRef)),
   bar: Type.Optional(BarSelection),
   node: Type.Optional(DriverNodeSelection),
+  /** The custom app's error the message is about, which is never part of the person's text. */
+  appError: Type.Optional(CustomAppError),
   sets: Type.Optional(Type.Array(Answered)),
   /** Older entries refer to sets by index. */
   answered: Type.Optional(Type.Integer({ minimum: 0 })),
@@ -42,6 +44,7 @@ export interface SentMessage {
   readonly files?: readonly Static<typeof FileRef>[] | undefined;
   readonly bar?: SentBar | undefined;
   readonly node?: SentNode | undefined;
+  readonly appError?: CustomAppError | undefined;
   readonly sets?: readonly Static<typeof Answered>[] | undefined;
 }
 

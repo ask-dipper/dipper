@@ -5,7 +5,7 @@ import { codeName } from "../functions/code.ts";
 import type { Proposed } from "../functions/schema.ts";
 import { hasContactMask } from "../privacy/mask.ts";
 import type { ApiRequest } from "./schema.ts";
-import { changeWords } from "./words.ts";
+import { changeWords, shortWords } from "./words.ts";
 
 export function proposed(
   requests: readonly ApiRequest[],
@@ -35,6 +35,10 @@ export function changeLines(requests: readonly string[]): string {
   ].join("\n");
 }
 
+/** What it would change, for a message, with the start of each. */
+export const proposedLines = ({ requests }: Pick<Proposed, "requests">): string =>
+  changeLines(requests.map(shortWords));
+
 interface Allowed {
   readonly name: string;
   readonly code: string;
@@ -46,7 +50,7 @@ export function checkAllowed({ name, code, seen }: Allowed, now: Proposed): void
   const lists =
     now.requests.length === 0
       ? "It would change nothing now."
-      : `It would now make these changes:\n${changeLines(now.requests)}`;
+      : `It would now make these changes:\n${proposedLines(now)}`;
   if (now.code !== code) {
     throw new CommandError(
       "forbidden",

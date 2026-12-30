@@ -37,7 +37,8 @@ async function aboutOne(caller: Caller, target: string, values: Arguments["value
   const selected = helpSelectors(values);
   try {
     const input = { name: target, ...selected };
-    return formatCommandHelp(await readOf(caller, "command.describe", input, RemoteCommand));
+    const command = await readOf(caller, "command.describe", input, RemoteCommand);
+    return formatCommandHelp(command, { selected, all: values.all === true });
   } catch (error) {
     // A name with no dot can be a namespace, such as app, or a command, such as discover.
     if (
@@ -70,9 +71,6 @@ export async function remoteHelp(
   io: Output,
 ): Promise<number> {
   const target = positionals[0] === "help" ? positionals[1] : positionals[0];
-  if (values.all === true && target !== undefined) {
-    return argumentError(io, "Use --all without a namespace or command.");
-  }
   if (target === undefined && Object.keys(helpSelectors(values)).length > 0) {
     return argumentError(io, "Name a command with --op, --component, or --field.");
   }

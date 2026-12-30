@@ -166,6 +166,38 @@ export async function playKeychain(vault: Keychain): Promise<unknown> {
   return { kept, tokens, withoutClient, withoutSam, withoutServer: await read() };
 }
 
+/** A discarded draft of Sam's app that was never published, and another published app of the same ID. */
+async function playDiscarded(store: CustomAppStateStore): Promise<object> {
+  const at = "2026-12-01T10:00:00.000Z";
+  const where = { appId: "ideas", table: "notes" };
+  const note = { ...where, scope: "draft", entityKey: null, person: SAM, at } as const;
+  await store.insertRecords([
+    { ...note, id: "s1", data: { text: "s1" } },
+    { ...note, table: "cards", id: "s2", data: { text: "s2" } },
+  ]);
+  await store.settleDraft({ appId: "ideas", copy: [], at, keptFor: "Sam@acme.com" });
+  const editor = { person: MAYA, admin: false, published: true };
+  const sam = { person: SAM, admin: false, published: false };
+  const admin = { person: MAYA, admin: true, published: false };
+  const read = async (scope: "draft" | "kept", access?: typeof editor) =>
+    store.findRecords({ ...where, scope, limit: 10, access });
+  const discarded = {
+    editor: await store.countKept("ideas", editor),
+    editorReads: await read("kept", editor),
+    editorRestores: await store.restoreKept({ ...where, to: "live", access: editor }),
+    noAccess: await read("kept"),
+    sam: await store.countKept("ideas", sam),
+    admin: await store.countKept("ideas", admin),
+    samReads: await read("kept", sam),
+    restored: await store.restoreKept({ ...where, to: "draft", access: sam }),
+    draft: await read("draft"),
+  };
+  await store.clearApp("ideas", MAYA);
+  const afterRemove = await store.countKept("ideas", admin);
+  await store.clearApp("ideas", SAM);
+  return { discarded, afterRemove, afterOwnRemove: await store.countKept("ideas", admin) };
+}
+
 /** A first publish that copies one table, a restore of the other, and records past their time. */
 export async function playCustomRecords(store: CustomAppStateStore): Promise<unknown> {
   const draft = { appId: "ideas", scope: "draft", person: SAM } as const;
@@ -178,8 +210,11 @@ export async function playCustomRecords(store: CustomAppStateStore): Promise<unk
     data: { text: id },
     at,
   });
-  const read = async (table: string, scope: "live" | "draft" | "kept") =>
-    store.findRecords({ appId: "ideas", scope, table, limit: 10 });
+  // An editor who can open the published app.
+  const editor = { person: MAYA, admin: false, published: true };
+  const read = async (table: string, scope: "live" | "draft" | "kept", access = editor) =>
+    store.findRecords({ appId: "ideas", scope, table, limit: 10, access });
+  const restore = { appId: "ideas", table: "notes", to: "live", access: editor } as const;
   const inserted = await store.insertRecords([record("cards", "c1"), record("cards", "c2")]);
   await store.insertRecord(record("notes", "n1"));
   await store.insertRecord({ ...record("notes", "other"), appId: "ideas-2" });
@@ -190,11 +225,13 @@ export async function playCustomRecords(store: CustomAppStateStore): Promise<unk
   const again = await store.settleDraft(publish);
   const kept = await read("notes", "kept");
   const early = await store.forgetKept(at);
-  const restored = await store.restoreKept("ideas", "notes");
-  const restoredAgain = await store.restoreKept("ideas", "notes");
+  const restored = await store.restoreKept(restore);
+  const restoredAgain = await store.restoreKept(restore);
   await store.insertRecord(record("notes", "n2"));
   await store.settleDraft({ ...publish, copy: [] });
   const forgotten = await store.forgetKept("2026-12-01T10:00:00.001Z");
+  const live = { cards: await read("cards", "live"), notes: await read("notes", "live") };
+  const leftKept = await read("notes", "kept");
   return {
     inserted,
     before,
@@ -205,11 +242,11 @@ export async function playCustomRecords(store: CustomAppStateStore): Promise<unk
     restored,
     restoredAgain,
     forgotten,
-    cards: await read("cards", "live"),
-    notes: await read("notes", "live"),
-    leftKept: await read("notes", "kept"),
+    ...live,
+    leftKept,
     draftSort: await store.getPreference({ ...draft, key: "sort" }),
     otherApp: await store.countRecords("ideas-2", "draft"),
+    ...(await playDiscarded(store)),
   };
 }
 
@@ -219,20 +256,35 @@ export async function playPreferences(store: CustomAppStateStore): Promise<unkno
   const live = { appId: "ideas", scope: "live", person: "Sam@acme.com", key: "sort" } as const;
   const draft = { ...live, scope: "draft" } as const;
   const maya = { ...live, person: MAYA };
-  for (const key of [live, draft, maya, { ...draft, person: SAM }]) {
+  for (const key of [live, maya]) {
+    await store.setPreference(key, key.person, at);
+  }
+  const note = { appId: "ideas", table: "notes", scope: "draft", entityKey: null } as const;
+  await store.insertRecord({ ...note, id: "r1", person: SAM, data: {}, at });
+  await store.settleDraft({ appId: "ideas", copy: [], at, keptFor: "Sam@acme.com" });
+  for (const key of [draft, { ...draft, person: SAM }]) {
     await store.setPreference(key, key.person, at);
   }
   await store.retirePerson(SAM, `${SAM} (former)`);
-  return Promise.all(
+  const sam = { person: SAM, admin: false, published: false };
+  const kept = [
+    await store.countKept("ideas", sam),
+    await store.countKept("ideas", { ...sam, person: MAYA, admin: true }),
+  ];
+  const preferences = await Promise.all(
     [
       ...[live, draft, { ...draft, person: SAM }, maya],
       ...[draft.person, SAM].map((person) => ({ ...draft, person: `${person} (former)` })),
     ].map(async (key) => store.getPreference(key)),
   );
+  return { preferences, kept };
 }
 
 /** What playPreferences answers. */
-export const PREFERENCE_ANSWERS = [null, null, null, MAYA, "Sam@acme.com", SAM];
+export const PREFERENCE_ANSWERS = {
+  preferences: [null, null, null, MAYA, "Sam@acme.com", SAM],
+  kept: [[], [{ table: "notes", count: 1 }]],
+};
 
 /** What playCustomRecords answers, besides the records themselves. */
 export const CUSTOM_RECORD_ANSWERS = {
@@ -252,6 +304,25 @@ export const CUSTOM_RECORD_ANSWERS = {
   leftKept: [],
   draftSort: null,
   otherApp: [{ table: "notes", count: 1 }],
+  discarded: {
+    editor: [],
+    editorReads: [],
+    editorRestores: 0,
+    noAccess: [],
+    sam: [
+      { table: "cards", count: 1 },
+      { table: "notes", count: 1 },
+    ],
+    admin: [
+      { table: "cards", count: 1 },
+      { table: "notes", count: 1 },
+    ],
+    samReads: [{ id: "s1" }],
+    restored: 1,
+    draft: [{ id: "s1" }],
+  },
+  afterRemove: [{ table: "cards", count: 1 }],
+  afterOwnRemove: [],
 };
 
 /** A first edit, racing browsers, a workspace default, and a model rename. */

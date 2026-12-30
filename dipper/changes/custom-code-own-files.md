@@ -1,0 +1,1 @@
+- Fixed a security problem: the code of a custom app or component could read files from the server Dipper runs on, outside its own folder. It is now refused when the code is compiled. Importing a web worker, which never ran, now says so. Upgrade step: upgrade every hosted workspace to this release as soon as you can.

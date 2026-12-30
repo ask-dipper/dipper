@@ -43,7 +43,7 @@ it("tells every conversation when to gather what people wrote, and lists the com
   expect(sharedRules()).toContain("before saying Dipper has no data or searching external MCPs");
   expect(sharedRules()).toContain("in each new routine run");
   expect(setOf("recall")).toBeUndefined();
-  expect(setOf("context.publish")).toBe("brand");
+  expect(setOf("brand.publish")).toBe("brand");
 });
 
 it("tells every conversation when to offer to keep the why, and when not to", () => {

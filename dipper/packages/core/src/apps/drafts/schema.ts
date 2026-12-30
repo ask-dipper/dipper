@@ -225,6 +225,19 @@ export const CubeDraftsRead = Type.Object(
 );
 export type CubeDraftsRead = Static<typeof CubeDraftsRead>;
 
+/** The records entered in a custom app's draft, and what a discard does with them. */
+const DiscardRecords = Type.Object(
+  {
+    tables: Type.Array(TableCount),
+    says: Type.String({
+      description:
+        "Custom apps only: the counts and what discarding the draft does with the records, to tell the person before app.discard.",
+    }),
+  },
+  strict,
+);
+export type DiscardRecords = Static<typeof DiscardRecords>;
+
 /** What app.draft.get and every draft change return. */
 export const DraftView = Type.Object(
   {
@@ -267,6 +280,7 @@ export const DraftView = Type.Object(
         "Whether the published file changed since the draft began, besides its settings. Publishing replaces those changes with the draft.",
     }),
     problems: Type.Array(Type.String(), { description: "Why the draft can't be published yet." }),
+    discard: Type.Optional(DiscardRecords),
     cubeDrafts: Type.Optional(CubeDraftsRead),
     driverTrees: Type.Optional(
       Type.Array(
@@ -292,7 +306,27 @@ export type DraftView = Static<typeof DraftView>;
 
 export const AddedAnswer = Type.Object({ draft: DraftView, component: Name }, strict);
 export type AddedAnswer = Static<typeof AddedAnswer>;
-export const DiscardedApp = Type.Object({ app: AppId }, strict);
+
+const DiscardedRecords = Type.Object(
+  {
+    kept: Type.Array(TableCount, {
+      description:
+        "The records the draft held, which stay until keptUntil. Read them with app.table.find and kept: true, and restore them with app.table.restore.",
+    }),
+    keptUntil: Instant,
+    says: Type.String({
+      description: "The counts, how long they stay and who can restore them, to tell the person.",
+    }),
+  },
+  strict,
+);
+export type DiscardedRecords = Static<typeof DiscardedRecords>;
+
+/** What app.discard returns. */
+export const DiscardedApp = Type.Object(
+  { app: AppId, records: Type.Optional(DiscardedRecords) },
+  strict,
+);
 
 /** Where people review an app's draft in the web app. */
 const DraftLink = {

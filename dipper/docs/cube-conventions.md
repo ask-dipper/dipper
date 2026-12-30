@@ -482,7 +482,7 @@ dimensions:
 ```
 
 - **What the flag does.** People with the `pii` scope, and AI models working for them, see the real values. Everyone else sees `[hidden]` in place of each value, on every surface.
-- **No filtering or sorting.** People outside `pii` can't filter or sort by a flagged member, since a filter tells whether a value exists and a sort shows its order. They can still group by it, which gives one row per customer without saying who.
+- **No filtering or sorting.** People outside `pii` can't filter or sort by a flagged member, since a filter tells whether a value exists and a sort shows its order. They can still group by it, which gives one row per customer without saying who. When their query names no order and Cube's default would sort by a flagged member, Dipper sorts by the groupings they can see instead, or not at all. A default that sorts by a member they can see stays, so a limit still keeps the top rows.
 - **The flag lives in the Cube model.** Dipper doesn't read dbt's flags, so a column flagged in dbt needs the flag again on the Cube member.
 - **A backstop covers what a flag misses.** For people outside `pii`, Dipper masks any string that looks like an email address or a phone number before a result reaches an AI model.
 - **Expose less.** The safest member is one that isn't in the model. Prefer a hashed key or a count to the detail itself.

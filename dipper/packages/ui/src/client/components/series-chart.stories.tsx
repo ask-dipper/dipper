@@ -51,6 +51,30 @@ const ALONE: DatasetResult = { ...REVENUE_WEEKLY, comparison: null };
 
 export const Line: Story = { args: chartOf("line", ALONE) };
 
+/** The same weeks, with a value only in those named by their place. */
+const only = (...weeks: readonly number[]): DatasetResult => ({
+  ...ALONE,
+  current: {
+    ...ALONE.current,
+    rows: ALONE.current.rows.map((row, week) =>
+      weeks.includes(week) ? row : { ...row, [REVENUE.name]: null },
+    ),
+  },
+});
+
+/** One week alone, which has no line to join it to, so a dot marks it. */
+const ONE_WEEK: DatasetResult = {
+  ...ALONE,
+  current: { ...ALONE.current, rows: ALONE.current.rows.slice(0, 1) },
+};
+
+export const LineWithOnePoint: Story = { args: chartOf("line", ONE_WEEK) };
+
+/** A week with a gap on each side is a dot, beside weeks that a line joins. */
+export const LineWithGaps: Story = { args: chartOf("line", only(0, 1, 2, 4)) };
+
+export const AreaWithOnePoint: Story = { args: chartOf("area", ONE_WEEK) };
+
 export const LineWithComparison: Story = { args: chartOf("line", REVENUE_WEEKLY) };
 
 export const Bar: Story = { args: chartOf("bar", ALONE) };

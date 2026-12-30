@@ -104,9 +104,14 @@ them back by asking in chat, for example:
 
 > Restore the cards I entered in the idea board's draft.
 
-Restoring adds them to the records already in the live app. Discarding a draft
-deletes its records for good. Personal preferences set in a draft aren't kept
-after you publish.
+Restoring adds them to the records already in the live app. Personal preferences
+set in a draft aren't kept after you publish or discard it.
+
+**When you discard a draft**, Dipper also keeps its records for 30 days, and
+tells you how many before you confirm. For a published app, restore them the
+same way. If the app was never published, its owner or an admin can ask Dipper
+to create the app again with the same ID and tables, and to restore the records
+to the new draft. The discarded app's code isn't kept.
 
 ## Edit a published custom app and restore safely
 

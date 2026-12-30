@@ -1,5 +1,5 @@
 // One scenario for the routine store, which the stack test plays against Postgres.
-import type { CheckRun, RoutineCheck } from "./checks/schema.ts";
+import type { CheckRun, RoutineCheck, SavedStanding } from "./checks/schema.ts";
 import type { RoutineRun } from "./schema.ts";
 import { memoOf, originOf, withRuns } from "./history.ts";
 import { CHECK_TASK, ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
@@ -260,6 +260,28 @@ async function resumeRun(store: RoutineStore, work: WorkStore) {
   return { waits, spent, inChats, due: woken?.due, memo: woken && memoOf(woken) };
 }
 
+const STANDING: SavedStanding = {
+  run: "r_check:standing",
+  before: { answer: null, asOf: null, toldAt: null, failing: null },
+  after: {
+    ...{ answer: "true", asOf: "2026-11-19", toldAt: DONE_AT },
+    failing: { since: DONE_AT, count: 2 },
+  },
+};
+
+/** Where a check stands is kept beside its routine, which reads the same, and goes with it. */
+async function standings(store: RoutineStore) {
+  const saved = alertRoutine("standing", SAM, B_MADE);
+  await store.create(saved);
+  const first = await store.standing(saved.id);
+  await store.setStanding(saved.id, STANDING);
+  await store.setStanding("never-made", STANDING);
+  const kept = await store.standing(saved.id);
+  const updatedAt = (await store.get(saved.id))?.updatedAt;
+  await store.remove(saved.id);
+  return { first, kept, updatedAt, left: await store.standing(saved.id) };
+}
+
 /** Creates, updates, runs, searches, and removes routines, returning the observed results. */
 export async function playRoutines(table: RoutineTable, work: WorkStore): Promise<unknown> {
   const store = withRuns(table, work);
@@ -280,10 +302,12 @@ export async function playRoutines(table: RoutineTable, work: WorkStore): Promis
     concurrentEdits: await concurrentEdits(store),
     taskEdits: await taskEdits(store),
     checkEdits: await checkEdits(store, work),
+    standings: await standings(store),
   };
 }
 
 export const ROUTINE_ANSWERS = {
+  standings: { first: undefined, kept: STANDING, updatedAt: B_MADE, left: undefined },
   resumed: {
     waits: [
       {

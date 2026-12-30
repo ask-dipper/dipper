@@ -114,3 +114,33 @@ it("hides the owner menu for a routine that cannot move to the workspace", async
   expect(screen.queryByRole("button", { name: "Owned by you" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Owned by the workspace" })).toBeNull();
 });
+
+const { task: _task, ...NO_TASK } = TASK_ROUTINE;
+const SQL = "SELECT rate AS value,\n  0.02 AS threshold,\n  rate < 0.02 AS triggered\nFROM result";
+const ALERT: RoutineView = {
+  ...NO_TASK,
+  check: {
+    query: { measures: ["visits.rate"] },
+    sql: SQL,
+    ...{ channel: "inbox", note: null, options: {}, app: null },
+  },
+};
+
+it("says what an alert watches for in words, and keeps its SQL a press away", async () => {
+  open({ ...ALERT, checkInWords: "Conversion rate falls below 2%" });
+  await screen.findByText("Conversion rate falls below 2%");
+  expect(screen.queryByText(/AS triggered/u)).toBeNull();
+  await click("Show technical details");
+  expect(screen.getByText(/AS triggered/u).textContent).toBe(SQL);
+});
+
+it("says that a check somebody wrote is code", async () => {
+  open(ALERT);
+  await screen.findByText("Its condition is written as code.");
+  expect(screen.queryByText(/AS triggered/u)).toBeNull();
+});
+
+it("says why a routine waits for chat", async () => {
+  open({ ...NO_TASK, prompt: "Sum up sales.", waiting: "Its AI work waits until chat is on." });
+  expect(await screen.findByText("Its AI work waits until chat is on.")).toBeTruthy();
+});

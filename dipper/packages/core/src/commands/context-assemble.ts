@@ -686,7 +686,7 @@ export const contextAssemble = defineCommand({
       brief: Type.Optional(
         Type.Boolean({
           description:
-            "Whether to include the brand context. Left out, it isn't: chat and MCP instructions already carry it, and context.get reads it.",
+            "Whether to include the brand context. Left out, it isn't: chat and MCP instructions already carry it, and brand.get reads it.",
         }),
       ),
       size: Type.Optional(

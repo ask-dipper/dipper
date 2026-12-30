@@ -34,6 +34,8 @@ interface CardActionsProps {
   readonly id: string;
   readonly title?: string | undefined;
   readonly dataset?: string | undefined;
+  /** The measures the card shows, in its order. */
+  readonly shows?: readonly string[] | undefined;
   readonly custom?: CustomMenu | undefined;
 }
 
@@ -212,7 +214,7 @@ export function CustomLine(): ReactNode {
   );
 }
 
-export function CardActions({ id, title, dataset, custom }: CardActionsProps): ReactNode {
+export function CardActions({ id, title, dataset, shows, custom }: CardActionsProps): ReactNode {
   const askAbout = usePageChat()?.askAbout;
   const alertApi = useAlertApi(dataset);
   const downloads = useCardDownloads(id, dataset, custom);
@@ -258,6 +260,7 @@ export function CardActions({ id, title, dataset, custom }: CardActionsProps): R
           onOpenChange={setAlertOpen}
           api={alertApi}
           dataset={dataset}
+          shows={shows}
           title={title}
           returnFocusTo={triggerRef}
         />

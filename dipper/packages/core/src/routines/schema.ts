@@ -185,6 +185,17 @@ export const RoutineView = Type.Object({
     description:
       "When it next runs, as an ISO 8601 instant, or null when it is paused or completed.",
   }),
+  checkInWords: Type.Optional(
+    Type.String({
+      description:
+        "What its check watches for, such as Conversion rate falls below 2%. Left out of routine.list, and for a check somebody wrote as SQL.",
+    }),
+  ),
+  waiting: Type.Optional(
+    Type.String({
+      description: "Why an active routine won't do its AI work for now, such as chat being off.",
+    }),
+  ),
   ...Type.Partial(OwnerFields).properties,
 });
 export type RoutineView = Static<typeof RoutineView>;
@@ -255,6 +266,8 @@ export const RoutineWork = Type.Object({
   at: Type.String(),
   /** Whether its owner started it, so it runs even while the routine is paused. */
   manual: Type.Optional(Type.Boolean()),
+  /** The time a one-off was set for as it started, so one moved since still runs at its new time. */
+  runAt: Type.Optional(Type.String()),
 });
 export type RoutineWork = Static<typeof RoutineWork>;
 
