@@ -149,7 +149,7 @@ const filesOf = async (context: Context, draft: SeedDraft) => seedFilesOf(contex
 /** What draft.check and draft.check.get run for a dbt seed. */
 const seedCheck = dbtCheckOf(SEED_DRAFTS, filesOf, {
   about:
-    "A dbt seed is built with the project in a scratch namespace of the seed's own, which loads the seed's table with its column types, and runs its tests. Draft the seed with dbt.seed.draft first.",
+    "The check loads the seed's table in scratch, with its column types, and tests it and the models that use it. Draft the seed with dbt.seed.draft first.",
   reading:
     "A dbt seed's check says the same of the seed, each model, and each test. A value that doesn't fit its column's type fails the build: fix the type or the value, draft again, and check again.",
 });

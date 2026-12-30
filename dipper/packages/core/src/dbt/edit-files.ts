@@ -32,6 +32,7 @@ export interface PublishedModelFiles {
 
 /** The exact editable files and published base hashes for a model or an open draft. */
 export interface EditableModelFiles extends PublishedModelFiles {
+  readonly include?: NonNullable<DbtEditDraft["include"]>;
   readonly sqlBase?: string;
   readonly yamlBase?: string;
 }

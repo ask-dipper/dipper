@@ -7,8 +7,10 @@ namespace that build wrote (ADR 0079).
 
 import json
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 from typing import cast
 
+from analytics_transformations.dbt_after_loads import seed_marks
 from analytics_transformations.dbt_runs import (
     Narrowing,
     Unloaded,
@@ -58,15 +60,15 @@ def changed(
     return _listed(run_output(env, "ls", where, *options, *listed, *keys))
 
 
-def seeds_compared(manifest: object) -> bool:
-    """Whether dbt compares every seed's contents: it compares a seed over
-    1 MiB by its path alone."""
-    seeds = (
-        node
-        for node in manifest_nodes(manifest).values()
+def seeds_compared(manifest: object, project: Path, kept: KeptBuild) -> bool:
+    """For seeds dbt compares by path, require the production content digest."""
+    marks = seed_marks(manifest, project)
+    return all(
+        key in marks and marks[key] == kept.loads.get(key)
+        for key, node in manifest_nodes(manifest).items()
         if mapping(node)["resource_type"] == "seed"
+        and mapping(mapping(node)["checksum"])["name"] == "path"
     )
-    return all(mapping(mapping(seed)["checksum"])["name"] != "path" for seed in seeds)
 
 
 def _above(manifest: object, ids: Iterable[str]) -> set[str]:

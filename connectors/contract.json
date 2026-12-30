@@ -4284,6 +4284,7 @@
     "calendar": "analytics/calendar"
   },
   "dbt_jobs": {
+    "scope": "analytics/dbt-scope",
     "tag": {
       "analytics/startable": "true"
     },

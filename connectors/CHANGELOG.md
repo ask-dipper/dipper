@@ -14,6 +14,15 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: `dbt_check` waits for project writers and requires a compatible
+  build for draft checks. If a check cannot select the changes safely, it
+  stops before replacing scratch. Upgrade step: keep dbt state and run
+  `dbt_build` first. Set the run tag `analytics/dbt-scope=project` for an
+  explicit project check. Pinned checks with `config_from_ref` check the project.
+- `dbt_build` with `analytics/dbt-scope=changes` builds code changes and
+  pending data changes against a compatible same-day build. Upgrade step:
+  none. Untagged build jobs keep their existing behavior.
+
 ## 11.11.0
 
 - Shopify sources can sign in with the client ID and secret of an app made

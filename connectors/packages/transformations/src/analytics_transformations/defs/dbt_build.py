@@ -48,12 +48,12 @@ from pydantic import Field
 from analytics_transformations import dbt_trigger, history_refresh, snowflake_unchanged
 from analytics_transformations.client_project import FULL_REFRESH, client_project
 from analytics_transformations.dbt_after_loads import (
-    AfterLoads,
     after_loads,
+    publication,
     read_inputs,
 )
 from analytics_transformations.dbt_runs import (
-    EVERYTHING,
+    DBT_SCOPE,
     Unloaded,
     Where,
     dbt_build,
@@ -132,13 +132,17 @@ class Built:
 
 
 def build(
-    env: Mapping[str, str], ref: str | None = None, *, by_sensor: bool = False
+    env: Mapping[str, str],
+    ref: str | None = None,
+    *,
+    by_sensor: bool = False,
+    publishing: bool = False,
 ) -> Built:
     """Build in the environment's namespace and return the commit it built.
     An explicit ref pins the project and client.yaml to the same commit and
     re-creates every view. Toolkit staging whose raw tables have not loaded is
-    left out. Only a build the sensor started, ``by_sensor``, leaves a table
-    in place: one a person starts builds every table. ``env`` holds
+    left out. A sensor run or scoped publication may leave unaffected tables
+    in place. A manual build builds every table. ``env`` holds
     ``DBT_FULL_REFRESH`` only when ``history_refresh`` authorized it."""
     refresh = env.get(FULL_REFRESH) == "true"
     with (
@@ -168,9 +172,9 @@ def build(
                 if refresh:
                     history_refresh.check_models(manifest)
                 plan = (
-                    after_loads(manifest, kept, skipped, by_sensor=by_sensor)
-                    if reusable
-                    else AfterLoads(EVERYTHING)
+                    publication(manifest, kept, skipped)
+                    if publishing
+                    else after_loads(manifest, kept, skipped, by_sensor=by_sensor)
                 )
             else:
                 manifest = reused.manifest
@@ -211,7 +215,12 @@ def build(
 def build_dbt_project(context: dg.OpExecutionContext, config: BuildConfig) -> None:
     with history_refresh.environment(context, config.ref) as env:
         by_sensor = AFTER_LOADS in context.run.tags and FULL_REFRESH not in env
-        built = build(env, config.ref, by_sensor=by_sensor)
+        built = build(
+            env,
+            config.ref,
+            by_sensor=by_sensor,
+            publishing=context.run.tags.get(DBT_SCOPE) == "changes",
+        )
     commit, skipped = built.commit, built.skipped
     log_skipped(context.log, skipped)
     context.log.info(
@@ -331,6 +340,9 @@ def _history_key(
 def _covers(run: dg.DagsterRun) -> bool:
     """A waiting build that asks for a refresh it will be refused fails before
     it reads anything, so newer loads can't count on it."""
+    # A scoped publication can stop without writing if its baseline is gone.
+    if run.tags.get(DBT_SCOPE) == "changes":
+        return False
     if not HISTORY_REFRESH.items() <= run.tags.items():
         return True
     try:

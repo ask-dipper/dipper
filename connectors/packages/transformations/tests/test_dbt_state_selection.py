@@ -239,14 +239,24 @@ def test_unchanged_views_selects_a_clients_views() -> None:
     assert found.views == ("model.p.a",)
 
 
-def test_a_seed_compared_by_its_path_alone_is_found() -> None:
+def test_a_seed_compared_by_its_path_alone_is_found(tmp_path: Path) -> None:
     manifest = _manifest("duckdb")
     seed = {"resource_type": "seed", "checksum": {"name": "sha256"}}
     nodes = {**mapping(manifest["nodes"]), "seed.p.s": seed}
 
-    assert dbt_draft.seeds_compared({**manifest, "nodes": nodes})
+    graph = {**manifest, "nodes": nodes}
+    kept = dbt_state.KeptBuild(tmp_path, ())
+    assert dbt_draft.seeds_compared(graph, tmp_path, kept)
     seed["checksum"] = {"name": "path"}
-    assert not dbt_draft.seeds_compared({**manifest, "nodes": nodes})
+    assert not dbt_draft.seeds_compared(graph, tmp_path, kept)
+    seed.update(root_path=str(tmp_path), original_file_path="orders.csv")
+    csv = tmp_path / "orders.csv"
+    _ = csv.write_text("id\n1\n")
+    marks = dbt_after_loads.seed_marks(graph, tmp_path)
+    kept = dbt_state.KeptBuild(tmp_path, (), loads=marks)
+    assert dbt_draft.seeds_compared(graph, tmp_path, kept)
+    _ = csv.write_text("id\n2\n")
+    assert not dbt_draft.seeds_compared(graph, tmp_path, kept)
 
 
 def test_a_project_with_a_default_selector_is_not_narrowed() -> None:

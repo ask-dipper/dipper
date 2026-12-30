@@ -72,6 +72,26 @@ def test_reuse_views_seeds_and_snapshots_with_unchanged_inputs() -> None:
     assert set(plan.narrowing.select) == {"state:modified+", "resource_type:function"}
 
 
+def test_publication_includes_unbuilt_loads_and_code_changes() -> None:
+    graph = _graph(meta=PROMISE)
+    kept = replace(
+        KEPT, day="2026-12-22", macros={"macro.dbt.is_incremental": "if execute"}
+    )
+    now = replace(_now(**{FIRST: "orders:2"}), day=kept.day)
+
+    plan = after.publication(graph, kept, now)
+
+    assert set(plan.narrowing.select) == {
+        "state:modified+",
+        "fqn:p.orders",
+        "fqn:p.sales",
+        "resource_type:function",
+    }
+    assert plan.tables == (OTHER,)
+    assert plan.narrowing.state == kept.folder
+    assert not plan.narrowing.defer
+
+
 def test_daily_sensor_rebuilds_and_checks_everything_but_proven_seeds() -> None:
     graph = _graph(meta=PROMISE)
     kept = replace(

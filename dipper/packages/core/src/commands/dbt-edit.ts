@@ -4,7 +4,7 @@
 import Type from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { ModelName, type StoredDbtDraft } from "../dbt/draft.ts";
-import { DbtEdit, type DbtEditDraft } from "../dbt/edit-draft.ts";
+import { DbtEdit, IncludedDrafts, type DbtEditDraft } from "../dbt/edit-draft.ts";
 import {
   editableDraftFiles,
   mustBeFreshFile,
@@ -48,6 +48,7 @@ export const dbtGet: Command = defineCommand({
     draft: Type.Optional(
       Type.Object({
         ...ModelFileView.properties,
+        include: IncludedDrafts,
         version: Version,
         by: Type.String(),
         at: Type.String(),
@@ -181,14 +182,18 @@ function buildEditedDraft(
 
 export const dbtEdit: Command = defineCommand({
   name: "dbt.edit",
-  description: `Changes an existing dbt model (or tweaks an open dbt draft) by applying exact-match old -> new replacements to its SQL and/or YAML files, saving into the model's shared 'dbt' draft. ${ONLY} Read the files first with dbt.get. SQL replacements apply before YAML ones; any failed replacement leaves the draft unchanged. Keep safe nested macros, set values (literals, checked calls or integer settings), non-nested loops over up to 100 literal values, tuples, records or range steps, loop indexes, upper/lower/trim on scalar locals and if/elif on is_incremental(), target.name/type or record field comparisons, or loop.first/last. Use literal names in ref/source, and dbt.seed for configurable lists. Hooks, adapter calls, env_var and run_query are refused. Preserves comments, formatting, and YAML keys Dipper has no field for, while refusing edits to other models in a shared YAML file. Runs Dipper Connectors' dbt_rules check on save and chains with open model, seed, and snapshot drafts read via ref(). Use dbt.draft to create a brand-new model or add a YAML file to a bare model. Check with draft.check, preview with draft.preview, and publish with draft.publish (kind 'dbt').`,
+  description: `Changes an existing dbt model (or tweaks an open dbt draft) by applying exact-match old -> new replacements to its SQL and/or YAML files, saving into the model's shared 'dbt' draft. ${ONLY} Read the files first with dbt.get. SQL replacements apply before YAML ones; any failed replacement leaves the draft unchanged. Keep safe nested macros, set values (literals, checked calls or integer settings), non-nested loops over up to 100 literal values, tuples, records or range steps, loop indexes, upper/lower/trim on scalar locals and if/elif on is_incremental(), target.name/type or record field comparisons, or loop.first/last. Use literal names in ref/source, and dbt.seed for configurable lists. Hooks, adapter calls, env_var and run_query are refused. Preserves comments, formatting, and YAML keys Dipper has no field for, while refusing edits to other models in a shared YAML file. Runs Dipper Connectors' dbt_rules check on save and chains with open model, seed, and snapshot drafts read via ref(). For one check and one publication of independent model drafts, set include on one open draft to the other models and versions you read with dbt.get. You can change just include on an open draft. Use dbt.draft to create a brand-new model or add a YAML file to a bare model. Check with draft.check, preview with draft.preview, and publish with draft.publish (kind 'dbt').`,
   input: DbtEdit,
   output: DbtDraftOutput,
   effects: "write",
   draft: true,
   ...FOR_AUTHORS,
-  run: async ({ model, sql, yaml, version }, context) => {
-    if (sql === undefined && yaml === undefined) {
+  run: async ({ model, sql, yaml, version, include }, context) => {
+    if (
+      sql === undefined &&
+      yaml === undefined &&
+      (include === undefined || version === undefined || version === 0)
+    ) {
       throw new CommandError("invalid_input", "Give at least one replacement in sql or yaml.");
     }
     await mustBeFreeName(context, "model", model);
@@ -197,7 +202,11 @@ export const dbtEdit: Command = defineCommand({
     if (start.yamlFile !== undefined) {
       await mustBeFreshFile(context.repoDir, start.yamlFile, start.yamlBase);
     }
-    const definition = buildEditedDraft(model, start, { sql, yaml });
+    const group = include ?? start.include ?? [];
+    const definition = {
+      ...buildEditedDraft(model, start, { sql, yaml }),
+      ...(group.length > 0 ? { include: group } : {}),
+    };
     return saveModelDraft(context, definition, { expected });
   },
 });

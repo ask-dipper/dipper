@@ -68,6 +68,18 @@ Two related jobs have their own guides. To keep earlier versions of a record,
 such as a product’s old prices, [track changes to a row](snapshots.md). To add
 a small table you already have as a file, [upload a CSV](seeds.md).
 
+## Check several edits together
+
+Ask Dipper to check the open drafts of your tables together. For example,
+“Check the orders and receipts drafts together. Show me the changes before
+publishing.” Dipper can group them even when neither reads the other. The
+group shares one check, preview and publication. If someone edits a member,
+review the new version and update the group before checking again.
+
+With scoped builds, the check waits for a running build and reads unchanged
+tables from the last compatible build. If Dipper cannot identify what to
+build, it stops and tells you why. A whole-project check can cost more.
+
 ## What publishing and removing do
 
 Drafts and checks never touch live reports. They run in the test area, which

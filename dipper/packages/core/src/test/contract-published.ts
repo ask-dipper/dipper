@@ -49,6 +49,7 @@ export const Published = Type.Object({
     calendar: Type.String(),
   }),
   dbt_jobs: Type.Object({
+    scope: Type.Optional(Type.Literal("analytics/dbt-scope")),
     metadata: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
     jobs: Type.Record(Type.String(), Settings),
   }),

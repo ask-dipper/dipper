@@ -102,6 +102,22 @@ def after_loads(
     return unchanged_views(manifest, kept, skipped)
 
 
+def publication(
+    manifest: object, kept: KeptBuild | None, skipped: Unloaded
+) -> AfterLoads:
+    """Use the same code and data selectors as a same-day automatic run.
+    A publication cannot take the place of the first build of a new day."""
+    if kept is not None and kept.day and kept.day == skipped.day:
+        plan = after_loads(manifest, kept, skipped, by_sensor=True)
+        if plan.narrowing.select:
+            return plan
+    raise RuntimeError(
+        "Publication stopped before writing: no selective build is available "
+        "for today. The commit is saved. Review the last build and run "
+        "Build models explicitly to rebuild the project."
+    )
+
+
 def _daily(manifest: object, kept: KeptBuild, now: Unloaded) -> AfterLoads:
     """A new reporting day changes what a model may write, not a CSV.
     Only the static Snowflake path has compared every project file. Keep
@@ -126,7 +142,7 @@ def unchanged_views(
     skipped: Unloaded,
     affected: set[str] | None = None,
 ) -> AfterLoads:
-    """Leave unchanged toolkit views in place. Only a same-day sensor build
+    """Leave unchanged toolkit views in place. Only a same-day automatic build
     supplies ``affected``: it can also leave tables and unrelated tests out.
     dbt selects tests of rebuilt models eagerly and ``state:modified+`` adds
     project changes, including new and edited tests."""
