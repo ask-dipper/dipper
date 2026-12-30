@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import Type from "typebox";
 import { AppOp } from "@dipper/contracts";
 import { describeErrors } from "./describe.ts";
 
@@ -46,4 +47,12 @@ describe("a date default of the wrong shape", () => {
     expect(refusal(JSON.parse(first))).toBe("");
     expect(refusal(JSON.parse(second))).toBe("");
   });
+});
+
+it.each<[unknown, string]>([
+  [true, "/confirm must be true"],
+  ["apply", '/confirm must be "apply"'],
+])("names the one value a constant takes: %j", (allowed, said) => {
+  const schema = Type.Object({ confirm: Type.Unsafe({ const: allowed }) });
+  expect(describeErrors(schema, { confirm: "yes" })).toBe(said);
 });
