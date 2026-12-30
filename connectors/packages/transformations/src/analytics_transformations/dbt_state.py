@@ -320,13 +320,16 @@ def moved(manifest: object, kept: KeptBuild) -> set[str]:
     return {id_ for id_, found in now.items() if before.get(id_, found) != found}
 
 
-def descendants(manifest: object, ids: Iterable[str]) -> set[str]:
-    """``ids`` and every node that depends on one of them."""
+def descendants(
+    manifest: object, ids: Iterable[str], held: Collection[str] = ()
+) -> set[str]:
+    """``ids`` and every node that depends on one of them. A ``held`` model is
+    left as it is, so nothing gets through it."""
     children = mapping(mapping(manifest).get("child_map") or {})
     queue, seen = list(ids), set[str]()
     while queue:
         id_ = queue.pop()
-        if id_ not in seen:
+        if id_ not in seen and id_ not in held:
             seen.add(id_)
             queue += map(text, sequence(children.get(id_) or []))
     return seen

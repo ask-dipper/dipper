@@ -171,6 +171,16 @@ def _run(args: list[str], env: Mapping[str, str], verb: str, where: Where) -> st
 
 
 @dataclass(frozen=True)
+class Holds:
+    """What refresh rules decided for a build (ADR 0123): ``held``, the models
+    it leaves as they are, each with its dbt selector, and ``due``, those it
+    builds though no load of theirs is new."""
+
+    held: Mapping[str, str] = field(default_factory=dict[str, str])
+    due: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
 class Unloaded:
     """The toolkit's raw tables that have not loaded yet, as dbt selectors
     such as ``source:klaviyo.events``, and the toolkit models built on them.
@@ -191,11 +201,14 @@ class Unloaded:
     # A file match lets us plan. Only a lossless graph can execute SQL.
     files: str = ""
     json_graph: bool = False
+    holds: Holds = field(default_factory=Holds)
 
     def exclude(self) -> list[str]:
         """dbt selectors that leave out each table's toolkit descendants,
-        and nothing of the client's own."""
-        return [f"{table}+,{TOOLKIT}" for table in self.tables]
+        nothing of the client's own, and the models a refresh rule holds with
+        the tests that read them."""
+        unloaded = [f"{table}+,{TOOLKIT}" for table in self.tables]
+        return [*unloaded, *self.holds.held.values()]
 
 
 # The toolkit's dbt package, as a dbt selector.
@@ -338,6 +351,9 @@ def dbt_build(
     them, even when the build fails."""
     excluded = skip.exclude()
     options = ["--exclude", *excluded] if excluded else []
+    if skip.holds.held and not narrowing.select:
+        # Leave out each held model's tests, whatever the project's flags say.
+        options += ["--indirect-selection", "eager"]
     if skip.tracked and narrowing.select:
         options.append("--cache-selected-only")
     options.extend(narrowing.options())

@@ -21,11 +21,16 @@ first whether an upgrade needs any step.
   runs have none
   ([ADR 0122](docs/adrs/0122-report-what-each-build-did-to-each-model.md)).
   Upgrade step: none.
-- `contract.json` publishes a format for rules on when a dbt model is due, after
-  loads it names or at a time of day, with example rules
-  ([ADR 0123](docs/adrs/0123-let-a-model-wait-for-the-loads-it-names.md)).
-  Nothing reads such a rule yet: `enforced` is `false`, and `client.yaml`
-  still refuses one. Upgrade step: none.
+- A dbt model can wait for the loads it names, or for a time of day, and not
+  build after every load it reads. `dbt.model_refresh` in `client.yaml` holds
+  the rules, and `dbt_build` keeps them: other models build as before, a model
+  that waited catches up on everything loaded since, and an incremental model
+  never builds over a gap longer than its `reread_days`. Each run's
+  `model_results` says which models waited, for what, and which rules couldn't
+  be kept ([refresh rules](packages/transformations/README.md#refresh-rules),
+  [ADR 0123](docs/adrs/0123-let-a-model-wait-for-the-loads-it-names.md)).
+  Without a rule nothing changes. Upgrade step: none. Before going back to an
+  earlier version, remove the rules and let one `dbt_build` pass.
 - A load that shares its dataset with other jobs, as each table of a BigQuery
   connection does, names the tables it writes in its `analytics/raw-tables`
   tag. Upgrade step: none.

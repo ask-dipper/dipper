@@ -14,6 +14,7 @@ from dagster._core.events import DagsterEvent, DagsterEventType
 from dagster._core.execution.backfill import BulkActionStatus
 from dagster._core.remote_origin import RemoteJobOrigin, RemoteRepositoryOrigin
 
+from analytics_transformations import build_requests
 from analytics_transformations import dbt_trigger as module
 from analytics_transformations.defs import dbt_build
 from tests.build_runs import INGESTION, add_load, cursor_before, ended_backfill
@@ -300,7 +301,7 @@ def test_history_seen_after_the_read_shares_the_next_tick_with_new_loads(
             return module.Activity(frozenset(), (), read)
 
         with monkeypatch.context() as mp:
-            mp.setattr(dbt_build, "load_activity", earlier_read)
+            mp.setattr(build_requests, "load_activity", earlier_read)
             first = sensor.evaluate_tick(
                 dg.build_sensor_context(instance=instance, cursor=cursor)
             )

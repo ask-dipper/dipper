@@ -92,6 +92,8 @@ pipes:
   code location's `dbt_build_after_loads` sensor, which builds the client's
   dbt project once loads have changed raw data. See
   [building after loads](../../transformations/README.md#building-after-loads).
+  `dbt.model_refresh` lets a model wait for the loads it names or a time of day:
+  see [refresh rules](../../transformations/README.md#refresh-rules).
 - **Lake history and compaction.** On `warehouse: ducklake` or `motherduck`,
   `ducklake.time_travel_days` (default 7) is how many days of snapshots the
   lake keeps. In development and production, `lake_maintenance` runs every

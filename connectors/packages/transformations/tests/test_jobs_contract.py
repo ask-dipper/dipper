@@ -28,6 +28,8 @@ from analytics_transformations.defs import (
     dbt_model_drop,
     dbt_rules,
 )
+from analytics_transformations.refresh_gate import PARTIAL_BUILDS
+from analytics_transformations.refresh_report import refresh_contract
 from tests.contract import hold, section
 
 # When a model with a refresh rule is due, by worked example (ADR 0123).
@@ -126,7 +128,9 @@ def test_the_contracts_jobs_match_the_code() -> None:
         "model_results": build_evidence.contract(),
         "model_refresh": {
             "setting": f"dbt.{SETTING}",
-            "enforced": False,
+            "enforced": True,
+            "partial_builds_comment": PARTIAL_BUILDS,
+            **refresh_contract(),
             "entry": model_refresh_schema(),
             "examples": rule_examples(),
         },

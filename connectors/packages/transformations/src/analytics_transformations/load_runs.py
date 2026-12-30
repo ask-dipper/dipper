@@ -1,18 +1,30 @@
 """Read raw loads from the Dagster instance: the sensor that asks for a build
 and the build that says which loads it read (ADR 0122) see the same runs."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 
 import dagster as dg
-from analytics_client_config.run_tags import DATASET, LOADS_RAW, TABLES
+from analytics_client_config.run_tags import (
+    DATASET,
+    LOADS_RAW,
+    REPAIR_KEY,
+    TABLES,
+    refresh_schedule_name,
+)
 
 # Backfills and the job behind its own Materialize button are internal to Dagster.
 from dagster._core.definitions.assets.job.asset_job import IMPLICIT_ASSET_JOB_NAME
 from dagster._core.execution.backfill import BulkActionsFilter, BulkActionStatus
+from dagster._core.storage.tags import (
+    RUN_KEY_TAG,
+    SCHEDULE_NAME_TAG,
+    SCHEDULED_EXECUTION_TIME_TAG,
+)
 
 from analytics_transformations import dbt_trigger
 from analytics_transformations.first_loads import Load, Loads
+from analytics_transformations.refresh_rules import LOOKBACK, Arrival
 
 # The run tag Dagster gives each run of a backfill, which is how a history
 # load runs.
@@ -45,6 +57,7 @@ OVER = [
 # The most loads of a kind a build reads to say which it includes.
 MOST_READ = 2000
 LoadsSince = Callable[[datetime], Loads]
+Refreshes = Callable[[Sequence[str], datetime], Sequence[Arrival]]
 
 
 def as_run(record: dg.RunRecord, success: float | None = None) -> dbt_trigger.Run:
@@ -126,6 +139,51 @@ def loads_since(instance: dg.DagsterInstance) -> LoadsSince:
                     if dbt_trigger.is_load(as_run(record))
                 )
         return Loads(tuple(found.values()), whole)
+
+    return read
+
+
+def no_refreshes(_jobs: Sequence[str], _since: datetime) -> Sequence[Arrival]:
+    """For a build that runs outside Dagster."""
+    return ()
+
+
+def _arrival(run: dbt_trigger.Run) -> Arrival | None:
+    """The scheduled refresh a successful run was, or None for any other run:
+    a history load, a repair of older days, or one a person started anew. Running
+    a refresh again keeps its tags, so it stands for the same scheduled time."""
+    at = run.tags.get(SCHEDULED_EXECUTION_TIME_TAG)
+    if (
+        not at
+        or run.location != dbt_trigger.INGESTION_LOCATION
+        or run.backfill is not None
+        or run.tags.get(SCHEDULE_NAME_TAG) != refresh_schedule_name(run.job)
+        or run.tags.get(RUN_KEY_TAG, "").endswith(REPAIR_KEY)
+    ):
+        return None
+    scheduled = datetime.fromisoformat(at)
+    return Arrival(run.job, scheduled, run.at) if scheduled.tzinfo else None
+
+
+def refreshes(instance: dg.DagsterInstance) -> Refreshes:
+    """The scheduled refreshes of the named loads that succeeded after an
+    instant, and those before it that may be part of the same date."""
+
+    def read(jobs: Sequence[str], since: datetime) -> Sequence[Arrival]:
+        found: list[Arrival] = []
+        for job in jobs:
+            records = instance.get_run_records(
+                filters=dg.RunsFilter(
+                    job_name=job,
+                    statuses=[dg.DagsterRunStatus.SUCCESS],
+                    updated_after=since - LOOKBACK,
+                    tags={SCHEDULE_NAME_TAG: refresh_schedule_name(job)},
+                ),
+                limit=MOST_READ,
+            )
+            arrivals = (_arrival(succeeded(instance, each)) for each in records)
+            found += [each for each in arrivals if each is not None]
+        return found
 
     return read
 

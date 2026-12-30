@@ -3,14 +3,20 @@ runs alert, when the client's dbt project builds, and how long a DuckLake
 keeps its history."""
 
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
+from analytics_client_config.model_refresh import (
+    SETTING,
+    ModelRefresh,
+    model_refresh,
+)
 from analytics_client_config.reader import Reader
 
 PLATFORM_SETTINGS = {
     "alerts": ("slack",),
     "alerts.slack": ("dagster_url",),
-    "dbt": ("build_after_loads", "full_refresh_after_history"),
+    "dbt": ("build_after_loads", "full_refresh_after_history", SETTING),
     "ducklake": ("time_travel_days",),
 }
 
@@ -40,6 +46,10 @@ class Dbt:
     # A build the sensor requests for loaded history may need to reread
     # older rows than an incremental model usually sees.
     full_refresh_after_history: bool = False
+    # What makes each named model due; one it does not name is Automatic.
+    model_refresh: Mapping[str, ModelRefresh] = field(
+        default_factory=dict[str, ModelRefresh]
+    )
 
 
 @dataclass(frozen=True)
@@ -66,11 +76,17 @@ def alerts(reader: Reader) -> Alerts:
 
 def dbt(reader: Reader) -> Dbt:
     reader.only(*PLATFORM_SETTINGS["dbt"])
+    after_loads = reader.boolean("build_after_loads", default=False)
+    rules = model_refresh(reader.child(SETTING)) if reader.has(SETTING) else {}
+    if not after_loads and any(rule.trigger for rule in rules.values()):
+        # Every build is then one a person starts, which builds every model.
+        raise reader.error("needs build_after_loads: true for after or at", SETTING)
     return Dbt(
-        build_after_loads=reader.boolean("build_after_loads", default=False),
+        build_after_loads=after_loads,
         full_refresh_after_history=reader.boolean(
             "full_refresh_after_history", default=False
         ),
+        model_refresh=rules,
     )
 
 

@@ -43,6 +43,7 @@ from analytics_client_config.run_tags import (
     TIME_SETTING,
     WEEKLY_AUDIT_ROLE,
     WORK_LANE,
+    refresh_schedule_name,
     startable_tags,
 )
 from dagster._core.definitions.run_request import InstigatorType
@@ -196,10 +197,6 @@ RefreshRequests = Callable[
 ]
 
 
-def _refresh_name(job: str) -> str:
-    return f"{job.removesuffix('_load')}_refresh_schedule"
-
-
 def refresh_schedule(
     spec: ScheduleSpec,
     schedule: Refresh,
@@ -212,7 +209,7 @@ def refresh_schedule(
     canceling. Otherwise it runs the whole job once, or delegates to
     ``requests`` for partition and asset selection."""
     job = spec.job
-    name = _refresh_name(job)
+    name = refresh_schedule_name(job)
     timer = Timer(
         cron(schedule.refresh, name, at=schedule.at), time_zone, schedule.calendar
     )
@@ -314,7 +311,7 @@ def refresh_off(
     # A manual audit doesn't enable either automatic schedule.
     if dry_run(context):
         return None
-    name = _refresh_name(job)
+    name = refresh_schedule_name(job)
     on = context.instance.all_instigator_state(
         instigator_type=InstigatorType.SCHEDULE,
         instigator_statuses={InstigatorStatus.RUNNING},
@@ -348,7 +345,7 @@ def capture_time(job: str, tags: Mapping[str, str], started: datetime) -> dateti
     at = tags.get(SCHEDULED_EXECUTION_TIME_TAG)
     if (
         not at
-        or tags.get(SCHEDULE_NAME_TAG) != _refresh_name(job)
+        or tags.get(SCHEDULE_NAME_TAG) != refresh_schedule_name(job)
         or _new_observation(tags)
     ):
         return started

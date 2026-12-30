@@ -15,8 +15,10 @@ no build while it runs; it asks for one when it ends, however it ended, if
 any of its loads succeeded (ADR 0064).
 
 One dbt build covers enabled staging, client marts and their tests in the
-environment's namespace (ADR 0037, ADR 0044). The sensor builds only affected
-tables and tests after the first build of the day (ADR 0079, 0086, 0093).
+environment's namespace (ADR 0037, ADR 0044). A build after loads leaves a model
+with a refresh rule as it is until the rule makes it due (ADR 0123). The sensor
+builds only affected tables and tests after the first build of the day (ADR
+0079, 0086, 0093).
 On Snowflake, matching project files and live marks can let a sensor run
 finish without starting dbt (ADR 0117). The step lists unloaded toolkit
 staging in ``skipped_raw_tables`` and ``skipped_models``; a client model that
@@ -26,17 +28,19 @@ repository. A ``ref`` pins the project and client.yaml to one commit.
 
 import os
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import MappingProxyType
 
 import dagster as dg
 from analytics_client_config import load
+from analytics_client_config.model_refresh import ModelRefresh
 from analytics_client_config.run_tags import (
     AFTER_LOADS,
     DBT_PROJECT,
-    HISTORY_REFRESH,
+    REFRESH_DUE,
     WORK_LANE,
     startable_tags,
 )
@@ -46,6 +50,7 @@ from analytics_transformations import (
     dbt_state,
     dbt_trigger,
     history_refresh,
+    refresh_build,
     snowflake_unchanged,
 )
 from analytics_transformations.build_evidence import (
@@ -56,6 +61,7 @@ from analytics_transformations.build_evidence import (
     not_started,
     untouched,
 )
+from analytics_transformations.build_requests import build_waits, tick
 from analytics_transformations.client_project import FULL_REFRESH, client_project
 from analytics_transformations.dbt_after_loads import (
     AfterLoads,
@@ -83,21 +89,15 @@ from analytics_transformations.dbt_state import (
 from analytics_transformations.defs.dbt_docs import docs_namespace
 from analytics_transformations.first_loads import Read
 from analytics_transformations.load_runs import (
-    load_activity,
     loads_since,
-    succeeded,
+    refreshes,
 )
-from analytics_transformations.manifest_values import mapping
 from analytics_transformations.model_ledger import Ledger, read_ledger, write_ledger
+from analytics_transformations.refresh_build import Refresh
+from analytics_transformations.refresh_schedules import refresh_schedules
 
 JOB_NAME = dbt_trigger.JOB_NAME
 SENSOR_NAME = "dbt_build_after_loads"
-# A build that has been asked for and has not started yet.
-WAITING = [
-    dg.DagsterRunStatus.QUEUED,
-    dg.DagsterRunStatus.NOT_STARTED,
-    dg.DagsterRunStatus.STARTING,
-]
 # Run monitoring stops a build that runs longer, so a hung build does not hold
 # the dbt project's tag, and lake maintenance, forever (ADR 0078).
 MAX_RUNTIME = timedelta(hours=4)
@@ -141,7 +141,7 @@ class _Request:
     dagster: DagsterRun
 
     @property
-    def refresh(self) -> bool:
+    def full_refresh(self) -> bool:
         return self.env.get(FULL_REFRESH) == "true"
 
 
@@ -152,37 +152,60 @@ class _Plan:
 
     planned: Planned
     reused: snowflake_unchanged.Reuse | None
+    # What the models' refresh rules decided, and what each model last read.
+    refresh: Refresh
 
     @property
     def idle(self) -> bool:
         return self.reused is not None and self.reused.idle
 
 
+def _refresh(
+    request: _Request, read: Read, manifest: object, inventory: Unloaded
+) -> Refresh:
+    return refresh_build.decide(
+        request.env,
+        request.where,
+        manifest,
+        inventory,
+        at=read.after,
+        automatic=request.by_sensor,
+        refreshes=request.dagster.refreshes,
+    )
+
+
 def _plan(request: _Request) -> _Plan:
     env, where, ref = request.env, request.where, request.ref
-    reusable = ref is None and not request.refresh
+    reusable = ref is None and not request.full_refresh
     kept = last_build(env, where, where.namespace) if reusable else None
     # A refresh records fresh evidence without consulting earlier builds.
     static = ref is None and snowflake_unchanged.trusted_profile(env)
     files = project_files(env, where) if static else ""
+    ruled = refresh_build.has_rules(env, where.namespace)
     # A load that ends while the marks are read may be among them or not.
     start = datetime.now(UTC)
-    if reusable and request.by_sensor and files:
+    if reusable and request.by_sensor and files and not ruled:
         reused = snowflake_unchanged.reuse(env, files, kept, today(env))
         if reused is not None:
             read = Read(start, datetime.now(UTC))
             planned = Planned(read, reused.manifest, reused.inventory, reused.plan)
-            return _Plan(planned, reused)
-    skipped, manifest = read_inputs(env, where, views=ref is None, files=files)
+            refresh = _refresh(request, read, reused.manifest, reused.inventory)
+            return _Plan(planned, reused, refresh)
+    views = ref is None or ruled
+    skipped, manifest = read_inputs(env, where, views=views, files=files)
     read = Read(start, datetime.now(UTC))
-    if request.refresh:
+    if request.full_refresh:
         history_refresh.check_models(manifest)
+    refresh = _refresh(request, read, manifest, skipped)
+    skipped = replace(skipped, holds=refresh.gate.holds(manifest))
     if reusable:
         plan = after_loads(manifest, kept, skipped, by_sensor=request.by_sensor)
     else:
         scope: Scope = "history_refresh" if ref is None else "commit"
         plan = AfterLoads(EVERYTHING, scope=scope)
-    return _Plan(Planned(read, manifest, skipped, plan), None)
+    plan = replace(plan, held=refresh.gate.held)
+    planned = Planned(read, manifest, skipped, plan, refresh.gate.states)
+    return _Plan(planned, None, refresh)
 
 
 Reported = Mapping[str, dg.MetadataValue]
@@ -233,16 +256,56 @@ def _failed(
         reuse_parse(where, planned.manifest)
     if checked := for_checks(nodes, planned.plan.retained):
         keep(env, where, planned.inventory, checked)
+    plan.refresh.finish(env, where, finished, planned.manifest)
     reason = failure_reason(str(error), nodes)
     metadata = _report(request, planned, finished, ledger)
-    if request.refresh and history_refresh.refreshed(planned.manifest, nodes):
+    if request.full_refresh and history_refresh.refreshed(planned.manifest, nodes):
         return history_refresh.RefreshedWithErrors(reason, metadata=metadata)
     return dg.Failure(reason, metadata=metadata)
+
+
+def _rebuilt(
+    request: _Request, plan: _Plan, first: Finished, ledger: Ledger
+) -> Finished:
+    """Rebuild whole each model that waited longer than its SQL reads again."""
+    env, where, planned = request.env, request.where, plan.planned
+    models, done = plan.refresh.gate.rebuild, [first]
+    if not models:
+        return first
+
+    def did(step: Finished) -> None:
+        plan.refresh.finish(env, where, step, planned.manifest)
+        done.append(done[-1].then(step))
+
+    try:
+        refresh_build.rebuild(
+            env, where, planned.manifest, planned.inventory, models, did
+        )
+    except RuntimeError as error:
+        reason = failure_reason(str(error), done[-1].nodes)
+        report = _report(request, planned, done[-1], ledger)
+        raise dg.Failure(reason, metadata=report) from None
+    return done[-1]
+
+
+def _all_asked_for(request: _Request, plan: _Plan, report: Reported) -> None:
+    """A build a person starts is for every model, so it fails when it had to
+    leave one as it was. After loads, the report and a warning say so."""
+    if problems := plan.refresh.gate.problems:
+        dg.get_dagster_logger().warning("Refresh rules: %s", " ".join(problems))
+    stopped = plan.refresh.gate.stopped
+    if not stopped or request.by_sensor:
+        return
+    failure = (
+        history_refresh.RefreshedWithErrors if request.full_refresh else dg.Failure
+    )
+    raise failure(f"Built all but: {' '.join(stopped)}", metadata=report)
 
 
 def _run(request: _Request, plan: _Plan) -> tuple[Reported, set[str]]:
     """Build what ``plan`` selects, and return what it did and the nodes."""
     env, where, planned = request.env, request.where, plan.planned
+    plan.refresh.begin(env, where)
     ledger = _begin(request, planned)
     if plan.idle:
         return _report(request, planned, Finished(), ledger), set()
@@ -254,11 +317,15 @@ def _run(request: _Request, plan: _Plan) -> tuple[Reported, set[str]]:
     if plan.reused is not None:
         reuse_parse(where, planned.manifest)
     finished = Finished.read(where.target, passed=True)
+    plan.refresh.finish(env, where, finished, planned.manifest)
+    finished = _rebuilt(request, plan, finished, ledger)
     succeeded = {node.node for node in finished.nodes if node.status == "success"}
     done = dbt_state.Finished(succeeded.union(planned.plan.retained))
     keep(env, where, planned.inventory, done)
     built = {node.node for node in finished.nodes}
-    return _report(request, planned, finished, ledger), built
+    report = _report(request, planned, finished, ledger)
+    _all_asked_for(request, plan, report)
+    return report, built
 
 
 def build(
@@ -304,9 +371,11 @@ def build(
 
 @dg.op(description="Run dbt build on the client's project.")
 def build_dbt_project(context: dg.OpExecutionContext, config: BuildConfig) -> None:
-    dagster = DagsterRun(context.run_id, loads_since(context.instance))
+    instance = context.instance
+    dagster = DagsterRun(context.run_id, loads_since(instance), refreshes(instance))
     with history_refresh.environment(context, config.ref) as env:
-        by_sensor = AFTER_LOADS in context.run.tags and FULL_REFRESH not in env
+        asked = {AFTER_LOADS, REFRESH_DUE} & context.run.tags.keys()
+        by_sensor = bool(asked) and FULL_REFRESH not in env
         built = build(env, config.ref, by_sensor=by_sensor, dagster=dagster)
     commit, skipped = built.commit, built.skipped
     log_skipped(context.log, skipped)
@@ -326,86 +395,12 @@ def build_dbt_project(context: dg.OpExecutionContext, config: BuildConfig) -> No
     context.add_output_metadata(metadata)
 
 
-def _history_key(
-    activity: dbt_trigger.Activity, runs: Sequence[dbt_trigger.Run]
-) -> str | None:
-    ends = (
-        (b.ended, b.backfill_id)
-        for b in activity.ended_history
-        if b.jobs and b.backfill_id in activity.completed_history
-    )
-    late = (
-        (run.at, run.run_id)
-        for run in runs
-        # Without the time of its success, a load may be one already built.
-        if run.timed
-        and run.backfill in activity.completed_history
-        and dbt_trigger.is_load(run)
-    )
-    return history_refresh.request_key(ends, late)
-
-
-def _covers(run: dg.DagsterRun) -> bool:
-    """A waiting build that asks for a refresh it will be refused fails before
-    it reads anything, so newer loads can't count on it."""
-    if not HISTORY_REFRESH.items() <= run.tags.items():
-        return True
-    try:
-        ops = mapping(run.run_config.get("ops", {}))
-        op = mapping(ops.get(build_dbt_project.name, {}))
-        ref = mapping(op.get("config", {})).get("ref")
-    except ValueError:
-        return False
-    return history_refresh.startable(run, ref)
-
-
-def _tick(
-    context: dg.SensorEvaluationContext, full_refresh: bool
-) -> dg.RunRequest | dg.SkipReason:
-    """With no cursor yet, the sensor starts from now: loads from before it
-    ran ask for no build."""
-    instance = context.instance
-    cursor = context.cursor
-    if not cursor:
-        context.update_cursor(datetime.now(UTC).isoformat())
-        return dg.SkipReason("Watching loads from now on")
-    after = datetime.fromisoformat(cursor)
-    # Backfills first: each end they see is then no later than the runs read
-    # below, so a load updated before that end is among those runs.
-    activity = load_activity(instance, after)
-    records = instance.get_run_records(
-        filters=dg.RunsFilter(
-            statuses=[dg.DagsterRunStatus.SUCCESS], updated_after=after
-        )
-    )
-    # Don't spend a run key on a load the cursor will see again, or let a tag
-    # edit bring back one it has passed.
-    activity = activity.at_read()
-    runs = [
-        run
-        for run in (succeeded(instance, record) for record in records)
-        if after < run.at <= activity.read
-    ]
-    key = _history_key(activity, runs) if full_refresh else None
-    waiting = instance.get_run_records(
-        filters=dg.RunsFilter(
-            job_name=JOB_NAME, statuses=WAITING, tags=HISTORY_REFRESH if key else None
-        )
-    )
-    covered = any(_covers(record.dagster_run) for record in waiting)
-    decision = dbt_trigger.decide(runs, cursor, covered, activity)
-    context.update_cursor(decision.cursor)
-    request = decision.request
-    if key and isinstance(request, dg.RunRequest):
-        return dg.RunRequest(
-            run_key=f"{JOB_NAME}:history:{key}",
-            tags={**request.tags, **HISTORY_REFRESH},
-        )
-    return request
-
-
 def build_definitions(
-    build_after_loads: bool, *, full_refresh_after_history: bool = False
+    build_after_loads: bool,
+    *,
+    full_refresh_after_history: bool = False,
+    rules: Mapping[str, ModelRefresh] = MappingProxyType({}),
+    zone: str = "UTC",
 ) -> dg.Definitions:
     job = dg.JobDefinition(
         graph_def=dg.GraphDefinition(name=JOB_NAME, node_defs=[build_dbt_project]),
@@ -428,7 +423,7 @@ def build_definitions(
     )
 
     def evaluate(context: dg.SensorEvaluationContext) -> dg.RunRequest | dg.SkipReason:
-        return _tick(context, full_refresh_after_history)
+        return tick(context, full_refresh_after_history)
 
     sensor = dg.SensorDefinition(
         name=SENSOR_NAME,
@@ -445,12 +440,16 @@ def build_definitions(
             else dg.DefaultSensorStatus.STOPPED
         ),
     )
-    return dg.Definitions(jobs=[job], sensors=[sensor])
+    schedules = refresh_schedules(rules, job, zone, build_waits)
+    return dg.Definitions(jobs=[job], sensors=[sensor], schedules=schedules)
 
 
 @dg.definitions
 def defs() -> dg.Definitions:
-    dbt = load(os.environ).dbt
+    client = load(os.environ)
     return build_definitions(
-        dbt.build_after_loads, full_refresh_after_history=dbt.full_refresh_after_history
+        client.dbt.build_after_loads,
+        full_refresh_after_history=client.dbt.full_refresh_after_history,
+        rules=client.dbt.model_refresh,
+        zone=client.reporting_time_zone,
     )

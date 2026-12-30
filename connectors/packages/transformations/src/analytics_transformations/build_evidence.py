@@ -33,7 +33,12 @@ from analytics_transformations.first_loads import (
     first,
     listed,
 )
-from analytics_transformations.load_runs import LoadsSince, no_loads
+from analytics_transformations.load_runs import (
+    LoadsSince,
+    Refreshes,
+    no_loads,
+    no_refreshes,
+)
 from analytics_transformations.manifest_values import (
     mapping,
     read_json,
@@ -41,6 +46,8 @@ from analytics_transformations.manifest_values import (
     text,
 )
 from analytics_transformations.model_ledger import Ledger, Success
+from analytics_transformations.refresh_gate import RuleState
+from analytics_transformations.refresh_report import refresh_report
 
 LABEL = "model_results"
 FORMAT = 1
@@ -60,6 +67,7 @@ REASONS = (
     "new_load",
     "not_built_before",
     "project_changed",
+    "refresh_rule",
     "unknown",
     "unknown_input",
     "upstream_failed",
@@ -87,6 +95,8 @@ class Planned:
     manifest: object
     inventory: Unloaded
     plan: AfterLoads
+    # What the build did about each model's refresh rule (ADR 0123).
+    refresh: Sequence[RuleState] = ()
 
 
 @dataclass(frozen=True)
@@ -103,6 +113,15 @@ class Finished:
         """A build that passed with no result had nothing to run."""
         nodes = results(target)
         return Finished(nodes, _timings(target), passed or bool(nodes))
+
+    def then(self, later: "Finished") -> "Finished":
+        """This build and a further step of it, whose word on a node is last."""
+        again = {node.node for node in later.nodes}
+        return Finished(
+            [*(node for node in self.nodes if node.node not in again), *later.nodes],
+            {**self.timings, **later.timings},
+            self.complete and later.complete,
+        )
 
 
 def _instant(value: object) -> str | None:
@@ -234,11 +253,12 @@ class Why:
             "project_changed": changes.project,
             "not_built_before": changes.missing,
             "always_builds": changes.varies,
+            "refresh_rule": changes.due,
         }
         return Why(
             planned,
             {
-                why: frozenset(descendants(planned.manifest, ids))
+                why: frozenset(descendants(planned.manifest, ids, changes.held))
                 for why, ids in starts.items()
             },
         )
@@ -296,6 +316,7 @@ class DagsterRun:
 
     run_id: str = ""
     loads: LoadsSince = no_loads
+    refreshes: Refreshes = no_refreshes
 
 
 @dataclass(frozen=True)
@@ -409,6 +430,7 @@ def not_started() -> dict[str, dg.MetadataValue]:
         "last_built": {},
         "tests": _tests([]),
         "loads": nothing,
+        "refresh": nothing,
     }
     return {LABEL: dg.MetadataValue.json(report)}
 
@@ -419,8 +441,10 @@ def evidence(
     """What the build did to each relation of the project."""
     models = _models(planned, finished, ledger, dagster)
     left = set(planned.plan.retained) if finished.complete else set[str]()
-    unchanged = left - models.ids("built", "failed", "skipped")
-    others = unchanged | models.ids("failed", "skipped")
+    others = left - models.ids("built", "failed", "skipped")
+    # A model that waits for its rule isn't up to date, so it isn't unchanged.
+    unchanged = others - set(planned.plan.held)
+    others |= models.ids("failed", "skipped")
     nodes = mapping(mapping(planned.manifest)["nodes"])
     report = {
         "format": FORMAT,
@@ -437,5 +461,6 @@ def evidence(
         },
         "tests": _tests(finished.nodes),
         "loads": [_load(load) for load in models.loads],
+        "refresh": refresh_report(planned.refresh, ledger),
     }
     return Evidence(report, models.ledger)

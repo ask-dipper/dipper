@@ -90,13 +90,55 @@ would be left out without an error. Nothing in dbt's files says that number for
 certain, so `reread_days` is required, and the person who knows the SQL gives
 it.
 
-`contract.json` publishes the entry's schema and example rules under
-`dbt_jobs.model_refresh`. The rules come from the worked decisions in
+**Only an automatic build leaves a model waiting.** One that the sensor or a
+time of day starts holds back each model whose rule isn't met, with the tests
+that read it. Everything else builds as before, and nothing reaches a model
+through one that waits. What other builds do is fixed:
+
+| Build | A model with a rule |
+| --- | --- |
+| After loads, or at a rule's time | waits, unless a line below applies |
+| First build, or its table is gone | is built |
+| Its SQL, anything upstream of it, a macro or a project setting changed | is built, since its rows no longer match its definition |
+| Started by a person, or of a commit when changes are published | is built, and has then read everything loaded |
+| Full refresh after a history load, where a client opted in | is built |
+| Its rule was removed while it waited | is built by the next build |
+
+A history load on its own meets no rule. So a client that wants loaded history
+in a waiting model at once starts a build.
+
+**One file remembers what each model read.** `refresh.json`, beside the kept
+build, holds for each stored model the instant its last successful build began
+to read and a digest of its definition then. A build changes only the entries of
+the models it built, so a restart, a failed build or a build of the rest of the
+project takes nothing from a waiting model. When the file is missing, the
+[0122](0122-report-what-each-build-did-to-each-model.md) ledger says when the
+model last read, and the model is built once.
+
+**A gap longer than `reread_days` stops the model, whoever starts the build.**
+It is rebuilt whole when its project sets `meta: {history_rebuildable: true}`
+and doesn't protect it with `full_refresh: false`, the promise
+[0120](0120-refresh-incremental-models-once-after-loading-history.md)
+already uses. Otherwise it stays as it is and due, and the report says what to
+do. A build a person started then fails, after building the rest, because they
+asked for that model too. Removing the rule doesn't lift the stop: the gap is
+in the data.
+
+**A rule that can't be kept isn't applied, and says so.** Holding a model back
+needs a remembered read and a build that may leave nodes out. So a rule isn't
+applied without `ANALYTICS_DBT_STATE_PATH`, with a default selector, with a
+setting that can't be compared, for a view or a microbatch model, or when the
+project's own `on-run-end` hook reads the run's results. Such a hook may take a
+partial build for a whole one. One that allows for it says so with the comment
+`{# reads partial builds #}`. The model then builds after any load, as without
+a rule, because old data is the worse surprise, and every report names the
+problem.
+
+`contract.json` publishes the entry's schema, example rules and the reasons a
+report gives, under `dbt_jobs.model_refresh`. The examples come from the worked
+decisions in
 [`refresh_cases.json`](../../packages/transformations/tests/refresh_cases.json),
-which test the code here.
-Its `enforced` flag says whether a build holds models to their rules. Until it
-does, `client.yaml` refuses the setting, so no rule can look active and do
-nothing.
+which test the code here. Its `enforced` flag says that builds keep the rules.
 
 ## Alternatives
 
@@ -105,6 +147,9 @@ nothing.
 - **A schedule per model as a job of its own.** Two builds could write the same
   project at once, and each would need its own copy of the rules for tests,
   history and coverage.
+- **Failing every automatic build while a model is stopped.** The rest of the
+  project is fine, and a client's alerts would repeat every 15 minutes. The
+  report carries it instead.
 - **Counting each load that succeeded as consumed.** It needs a list per model
   that must survive restarts. One instant per model says the same.
 
@@ -114,5 +159,13 @@ nothing.
 - A waiting model and everything built from it serve older data on purpose.
   Their freshness must say so, and a model that joins the waiting path with a
   direct one holds one load's data at two ages.
+- A test that compares a waiting model with another runs only when the waiting
+  model is built.
+- A load that ends while a build reads its inputs may be read by that build and
+  still make the model due once more. One extra build is better than a lost one.
+- On Snowflake, a client with a rule loses the shortcut that ends an idle build
+  without starting dbt ([0117](0117-compare-snowflake-build-inputs-by-table.md)).
+- An older toolkit refuses the setting and doesn't know what waited, so going
+  back needs the rules removed, and a build that passes, first.
 - A wrong `reread_days` can still lose rows. The number is a statement by the
   client, checked against the rule's interval and never guessed.

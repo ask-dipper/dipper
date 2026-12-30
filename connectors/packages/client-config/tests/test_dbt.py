@@ -1,6 +1,7 @@
 import pytest
 
 from analytics_client_config import ConfigError, Dbt, parse
+from analytics_client_config.model_refresh import AfterLoads, ModelRefresh
 from tests.test_config import MINIMAL
 
 
@@ -33,3 +34,16 @@ def test_build_after_loads_turns_on_automatic_builds() -> None:
 def test_invalid_dbt_settings_name_the_field(extra: str, message: str) -> None:
     with pytest.raises(ConfigError, match=message):
         _ = parse(MINIMAL + extra, "client.yaml")
+
+
+def test_a_model_may_wait_for_the_loads_it_names() -> None:
+    rule = "model_refresh: {fct: {after: [touch_load]}}"
+    config = parse(MINIMAL + "dbt: {build_after_loads: true, " + rule + "}\n")
+    assert config.dbt.model_refresh == {
+        "fct": ModelRefresh(AfterLoads(("touch_load",)))
+    }
+    # A rule that no automatic build would read can't look active.
+    with pytest.raises(ConfigError, match=r"model_refresh.*build_after_loads: true"):
+        _ = parse(MINIMAL + "dbt: {" + rule + "}\n")
+    age = "dbt: {model_refresh: {fct: {max_age_hours: 30}}}\n"
+    assert parse(MINIMAL + age).dbt.model_refresh["fct"].max_age_hours == 30

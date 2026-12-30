@@ -82,10 +82,14 @@ class Changes:
     # Nodes whose data no mark or file can vouch for.
     varies: frozenset[str] = frozenset()
     retest: frozenset[str] = frozenset()
+    # Models whose refresh rule is met, and those one leaves as they are.
+    due: frozenset[str] = frozenset()
+    held: frozenset[str] = frozenset()
 
     def affected(self, manifest: object) -> set[str]:
-        starts = (self.loads, self.unmarked, self.project, self.missing, self.varies)
-        return descendants(manifest, frozenset[str]().union(*starts)) | self.retest
+        why = (self.loads, self.unmarked, self.project, self.missing, self.varies)
+        starts = self.due.union(*why)
+        return (descendants(manifest, starts, self.held) | self.retest) - self.held
 
 
 @dataclass(frozen=True)
@@ -100,10 +104,12 @@ class AfterLoads:
     other: tuple[str, ...] = ()
     scope: Scope = "manual"
     changes: Changes | None = None
+    # Models that wait for their refresh rule, whatever has loaded.
+    held: tuple[str, ...] = ()
 
     @property
     def retained(self) -> tuple[str, ...]:
-        return (*self.views, *self.tables, *self.other)
+        return (*self.views, *self.tables, *self.other, *self.held)
 
 
 def read_inputs(
@@ -310,6 +316,8 @@ def _changes(manifest: object, kept: KeptBuild, skipped: Unloaded) -> Changes:
         varies=frozenset(_varying(found, readers, skipped)),
         # A changed unit test needs its own model but does not change its data.
         retest=frozenset(tested(manifest, changed_unit_tests(manifest, kept))),
+        due=skipped.holds.due,
+        held=frozenset(skipped.holds.held),
     )
 
 

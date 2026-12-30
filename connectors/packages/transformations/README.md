@@ -803,11 +803,12 @@ doesn't. `contract.json` publishes its format and codes under
 | `read_at` | when it began to read what had changed |
 | `complete` | false when dbt stopped before it reported every model |
 | `models` | each model, seed and snapshot dbt ran: `built`, `failed` or `skipped` after a failure, its `started_at`, `ended_at` and `seconds`, and `why` |
-| `unchanged` | the ones left in place |
+| `unchanged` | the ones left in place because nothing changed; a model that waits for its rule isn't among them |
 | `not_loaded` | toolkit staging left out, since its raw tables have never loaded |
 | `last_built` | when each stored model this run didn't build last was |
 | `tests` | counts only: a test is not a build |
 | `loads` | the loads its models name, with run, job and end |
+| `refresh` | each model with a [refresh rule](#refresh-rules): its `state`, `why`, what it is `waiting_for`, when it last read (`read_at`), when each source it read had last loaded by then (`loaded`), and any `problem` to fix |
 
 A model's `loads` are places in the entry's `loads`: the ones whose data it was
 the first to read. A load is named only when it succeeded, started after the
@@ -828,6 +829,61 @@ which inputs, is in `models.json` beside the kept build in
 `ANALYTICS_DBT_STATE_PATH`. A failed build doesn't clear it, and one that is
 killed clears only the models it may have changed. Without that folder, or after
 deleting it, `last_built` and the loads start again as unknown.
+
+### Refresh rules
+
+By default a model builds after any load it reads. `dbt.model_refresh` in
+`client.yaml` lets a stored model wait instead
+([ADR 0123](../../docs/adrs/0123-let-a-model-wait-for-the-loads-it-names.md)):
+
+```yaml
+dbt:
+  build_after_loads: true
+  model_refresh:
+    fct_attribution:
+      after: [touchpoints_load]  # each scheduled refresh; several: all, for one date
+      max_age_hours: 30          # how old its data may get; starts nothing
+    fct_plan:
+      at: "06:00"                # in the reporting time zone
+      weekdays: [1, 2, 3, 4, 5]
+    fct_events:                  # incremental
+      after: [touchpoints_load]
+      reread_days: 4             # how many days of changed rows its SQL reads again
+```
+
+A rule changes when a model builds, never what it reads: once due, it reads
+everything loaded by then. Only a load's scheduled refresh counts, not an audit,
+a repair, a history load or a new run started by hand. Running a failed refresh
+again does. `after` and `at` need `build_after_loads: true`.
+
+Only builds after loads, and those the `dbt_build_at_…` schedules start, leave a
+model waiting. A build you start, one of a commit and an opted-in full refresh
+after history build it too. So does a change to its SQL or to anything it reads
+from. The tests that read a waiting model wait with it.
+
+To turn a rule on, restart or reload the code locations after changing
+`client.yaml`. Saving it builds nothing. The next `dbt_build` report lists the
+rule under `refresh`:
+
+| `state` | Means |
+| --- | --- |
+| `builds` | this build built it, or tried to |
+| `waiting` | nothing has made it due since `read_at` |
+| `stopped` | building it could leave rows out; `problem` says what to do |
+| `not_applied` | the rule can't be kept, so the model builds after any load |
+
+**Recover a stopped model.** It waited longer than its SQL reads again, as after
+a long outage. If every row can be recreated from raw data, set
+`meta: {history_rebuildable: true}` on it: the next build rebuilds it whole. If
+its SQL reads further back than `reread_days` says, correct the number.
+
+**Go back to Automatic** by removing the entry. The next build builds what
+waited. Do this, and let one build pass, before going back to an earlier toolkit
+version: it refuses the setting and doesn't know what waited.
+
+**Keep these rules safe** by keeping `ANALYTICS_DBT_STATE_PATH`. What each model
+last read is in `refresh.json` there. After losing it, each table with a rule is
+built once, and an incremental model stops unless it can be rebuilt whole.
 
 ### Where a run reads the project
 

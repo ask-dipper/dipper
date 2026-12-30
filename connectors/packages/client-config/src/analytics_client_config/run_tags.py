@@ -68,6 +68,11 @@ TIME_SETTING = "analytics/time-setting"
 # Base rule and the applied calendar, for schedule discovery and verification.
 CALENDAR = "analytics/calendar"
 DEPENDENCY_DAY = "analytics/dependency-day"
+# How the run key of a scheduled run that only repairs older days ends.
+REPAIR_KEY = ":repair"
+# The instant a dbt model's own refresh rule made it due, on a build that no load
+# asked for (ADR 0123).
+REFRESH_DUE = "analytics/refresh-due"
 # The loads the dbt build sensor saw.
 AFTER_LOADS = "analytics/after-loads"
 # An opted-in project must read all history, including old incremental rows.
@@ -78,6 +83,11 @@ HISTORY_WRITTEN = "analytics/history-refresh-written"
 READ_FROM = "analytics/read_from"
 # The declared columns the raw upgrade sensor asked a run to add.
 FINGERPRINT_TAG = "analytics/raw-upgrade-fingerprint"
+
+
+def refresh_schedule_name(job: str) -> str:
+    """The schedule of a load's regular refresh, apart from its audits."""
+    return f"{job.removesuffix('_load')}_refresh_schedule"
 
 
 def startable_tags(role: JobRole) -> dict[str, str]:

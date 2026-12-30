@@ -4340,6 +4340,7 @@
         "new_load",
         "not_built_before",
         "project_changed",
+        "refresh_rule",
         "unknown",
         "unknown_input",
         "upstream_failed",
@@ -4355,7 +4356,31 @@
     },
     "model_refresh": {
       "setting": "dbt.model_refresh",
-      "enforced": false,
+      "enforced": true,
+      "partial_builds_comment": "{# reads partial builds #}",
+      "states": [
+        "builds",
+        "not_applied",
+        "stopped",
+        "waiting"
+      ],
+      "whys": [
+        "default_selector",
+        "gap_too_long",
+        "last_read_unknown",
+        "no_state",
+        "not_automatic",
+        "not_built_before",
+        "not_stored",
+        "project_changed",
+        "reread_unknown",
+        "results_hook",
+        "rule_removed",
+        "trigger_met",
+        "trigger_not_met",
+        "unknown_model",
+        "unreadable_settings"
+      ],
       "entry": {
         "type": "object",
         "additionalProperties": false,
@@ -4817,7 +4842,8 @@
       ],
       "dbt": [
         "build_after_loads",
-        "full_refresh_after_history"
+        "full_refresh_after_history",
+        "model_refresh"
       ],
       "ducklake": [
         "time_travel_days"
