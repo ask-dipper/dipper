@@ -19,7 +19,6 @@ from tests.client_repository import (
 )
 from tests.model_build import rows
 from tests.shopify_order_fixtures import GOOD_LINES, GOOD_ORDERS, write_raw
-from tests.starting_points import Env, StartingPoints
 
 SAMPLE_CLIENT = Path(__file__).parents[3] / "examples/sample-client/transform"
 
@@ -45,7 +44,8 @@ TOTAL_PATH = "transform/models/marts/fct_orders__total.sql"
 EVENTS = "model.analytics_toolkit.stg_klaviyo__events"
 
 
-def _sample(_projects: StartingPoints, tmp_path: Path) -> Env:
+def sample(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    """The sample client with a second mart that reads the first, built once."""
     repo = tmp_path / "client"
     _ = shutil.copytree(SAMPLE_CLIENT, repo / "transform")
     yml = repo / "transform/models/marts/_marts__models.yml"
@@ -64,13 +64,7 @@ def _sample(_projects: StartingPoints, tmp_path: Path) -> Env:
         "ANALYTICS_TOOLKIT_DBT": str(DBT),
     }
     _ = dbt_build.build(env)
-    return env
-
-
-def sample(projects: StartingPoints) -> tuple[Path, Env]:
-    """The sample client with a second mart that reads the first, built once."""
-    folder, env = projects.copy(_sample)
-    return folder / "client", env
+    return repo, env
 
 
 def nodes_of(metadata: Mapping[str, object]) -> set[str]:
@@ -84,18 +78,13 @@ def schemas(database: Path) -> set[str]:
     return {str(name) for (name,) in found}
 
 
-def _failed_test(projects: StartingPoints, tmp_path: Path) -> Env:
-    _, env = projects.copy(_sample)
+def failed_test(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    """The sample client after a build that failed only the test of order lines,
+    which no other model reads: one line was loaded twice."""
+    repo, env = sample(tmp_path)
     database = tmp_path / "warehouse.duckdb"
     database.unlink()
     write_raw(database, GOOD_ORDERS, [*GOOD_LINES, GOOD_LINES[0]])
     with pytest.raises(dg.Failure, match="shopify_staged_lines_unique_line"):
         _ = dbt_build.build(env)
-    return env
-
-
-def failed_test(projects: StartingPoints) -> tuple[Path, Env]:
-    """The sample client after a build that failed only the test of order lines,
-    which no other model reads: one line was loaded twice."""
-    folder, env = projects.copy(_failed_test)
-    return folder / "client", env
+    return repo, env

@@ -2,6 +2,8 @@
 0079): a check builds only what its draft changes and reads the rest from that
 build."""
 
+from pathlib import Path
+
 import dagster as dg
 import duckdb
 import pytest
@@ -12,13 +14,12 @@ from tests.client_repository import (
 )
 from tests.dbt_check_builds import DAILY, TOTAL, TOTAL_PATH, nodes_of, sample, schemas
 from tests.model_build import rows
-from tests.starting_points import StartingPoints
 
 pytestmark = pytest.mark.dbt("fqn:*", "source:*")
 
 
-def test_a_check_builds_only_what_the_draft_changes(projects: StartingPoints) -> None:
-    repo, env = sample(projects)
+def test_a_check_builds_only_what_the_draft_changes(tmp_path: Path) -> None:
+    repo, env = sample(tmp_path)
     body = (repo / DAILY).read_text() + "-- Reviewed.\n"
     commit = commit_file(repo, DAILY, body, branch="draft")
 
@@ -34,16 +35,16 @@ def test_a_check_builds_only_what_the_draft_changes(projects: StartingPoints) ->
     )
     assert not any(node.startswith("model.analytics_toolkit.") for node in built)
     assert meta["deferred_to"] == dg.MetadataValue.text("local")
-    assert "local_check_daily_staging" not in schemas(repo.parent / "warehouse.duckdb")
-    with duckdb.connect(str(repo.parent / "warehouse.duckdb"), read_only=True) as con:
+    assert "local_check_daily_staging" not in schemas(tmp_path / "warehouse.duckdb")
+    with duckdb.connect(str(tmp_path / "warehouse.duckdb"), read_only=True) as con:
         total = con.execute(
             "select order_count from local_check_daily_marts.fct_orders__total"
         ).fetchone()
     assert total == (3,)
 
 
-def test_a_check_finds_what_a_draft_breaks_downstream(projects: StartingPoints) -> None:
-    repo, env = sample(projects)
+def test_a_check_finds_what_a_draft_breaks_downstream(tmp_path: Path) -> None:
+    repo, env = sample(tmp_path)
     # The unit test's days stay; every loaded order, in July, goes.
     where = "where not is_test and order_date < '2026-06-01'"
     body = (repo / DAILY).read_text().replace("where not is_test", where)
@@ -55,8 +56,8 @@ def test_a_check_finds_what_a_draft_breaks_downstream(projects: StartingPoints) 
     assert failure.value.metadata["deferred_to"] == dg.MetadataValue.text("local")
 
 
-def test_a_check_runs_a_changed_unit_test(projects: StartingPoints) -> None:
-    repo, env = sample(projects)
+def test_a_check_runs_a_changed_unit_test(tmp_path: Path) -> None:
+    repo, env = sample(tmp_path)
     yml = "transform/models/marts/_marts__models.yml"
     wrong = (repo / yml).read_text().replace("order_count: 2}", "order_count: 5}")
     commit = commit_file(repo, yml, wrong, branch="draft")
@@ -66,9 +67,9 @@ def test_a_check_runs_a_changed_unit_test(projects: StartingPoints) -> None:
 
 
 def test_a_check_leaves_nothing_of_an_earlier_check_of_its_name(
-    projects: StartingPoints,
+    tmp_path: Path,
 ) -> None:
-    repo, env = sample(projects)
+    repo, env = sample(tmp_path)
     daily = (repo / DAILY).read_text()
     _ = commit_file(repo, DAILY, daily + "-- Reviewed.\n", branch="draft")
     _ = dbt_check.check(env, "draft", "again")
@@ -79,7 +80,7 @@ def test_a_check_leaves_nothing_of_an_earlier_check_of_its_name(
 
     assert report.metadata()["deferred_to"] == dg.MetadataValue.text("local")
     found = rows(
-        repo.parent / "warehouse.duckdb",
+        tmp_path / "warehouse.duckdb",
         "select table_name from information_schema.tables "
         "where table_schema = 'local_check_again_marts'",
     )

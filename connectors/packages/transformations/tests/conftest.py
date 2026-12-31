@@ -71,7 +71,6 @@ from tests import dbt_selection
 from tests.client_files import CHECK_CLIENT
 from tests.manifest_key import Key, manifest_key
 from tests.project_build import ProjectBuild, build_project
-from tests.starting_points import StartingPoints
 
 Output = str | bytes | None
 Completed = subprocess.CompletedProcess[Output]
@@ -374,11 +373,6 @@ def project_build(tmp_path_factory: pytest.TempPathFactory) -> ProjectBuild:
     """Build the real project once per test process (ADR 0026)."""
     with dbt_selection.unaccounted():
         return build_project(tmp_path_factory.mktemp("project"))
-
-
-@pytest.fixture(scope="session")
-def projects(tmp_path_factory: pytest.TempPathFactory) -> StartingPoints:
-    return StartingPoints(tmp_path_factory.mktemp("projects"))
 
 
 @pytest.fixture(autouse=True)

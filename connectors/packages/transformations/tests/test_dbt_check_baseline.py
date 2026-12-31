@@ -27,15 +27,14 @@ from tests.dbt_check_builds import (
 )
 from tests.model_build import rows
 from tests.shopify_order_fixtures import GOOD_LINES, GOOD_ORDERS, write_raw
-from tests.starting_points import StartingPoints
 
 pytestmark = pytest.mark.dbt("fqn:*", "source:*")
 
 
 def test_publication_applies_the_committed_change_and_keeps_unrelated_views(
-    projects: StartingPoints, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    repo, env = sample(projects)
+    repo, env = sample(tmp_path)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     # Use the same process settings for the baseline and the publication.
@@ -54,29 +53,29 @@ def test_publication_applies_the_committed_change_and_keeps_unrelated_views(
     kept = output.step_output_data.metadata["kept_views"]
     assert isinstance(kept, dg.IntMetadataValue) and (kept.value or 0) > 0
     assert rows(
-        repo.parent / "warehouse.duckdb",
+        tmp_path / "warehouse.duckdb",
         "select order_count from local_marts.fct_orders__total",
     ) == [(13,)]
 
 
 def test_a_publication_without_a_baseline_cannot_rebuild_everything(
-    projects: StartingPoints,
+    tmp_path: Path,
 ) -> None:
-    repo, env = sample(projects)
+    repo, env = sample(tmp_path)
     dbt_state.forget(env, "local")
     _ = commit_file(repo, TOTAL_PATH, TOTAL.replace("sum(", "10 + sum("))
     with pytest.raises(dg.Failure, match="Build models"):
         _ = dbt_build.build(env, publishing=True)
     assert rows(
-        repo.parent / "warehouse.duckdb",
+        tmp_path / "warehouse.duckdb",
         "select order_count from local_marts.fct_orders__total",
     ) == [(3,)]
 
 
 def test_a_check_a_build_overlaps_fails(
-    projects: StartingPoints, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    repo, env = sample(projects)
+    repo, env = sample(tmp_path)
     body = (repo / DAILY).read_text() + "-- Reviewed.\n"
     commit = commit_file(repo, DAILY, body, branch="draft")
     build = dbt_check.dbt_build
@@ -99,10 +98,8 @@ def test_a_check_a_build_overlaps_fails(
     assert failure.value.metadata["deferred_to"] == dg.MetadataValue.text("local")
 
 
-def test_missing_state_preserves_the_previous_scratch_build(
-    projects: StartingPoints,
-) -> None:
-    repo, env = sample(projects)
+def test_missing_state_preserves_the_previous_scratch_build(tmp_path: Path) -> None:
+    repo, env = sample(tmp_path)
     commit = commit_file(repo, TOTAL_PATH, TOTAL + "-- Reviewed.\n", branch="draft")
     _ = dbt_check.check(env, commit, "again")
     dbt_state.forget(env, "local")
@@ -112,22 +109,22 @@ def test_missing_state_preserves_the_previous_scratch_build(
 
     assert not nodes_of(failure.value.metadata)
     assert rows(
-        repo.parent / "warehouse.duckdb",
+        tmp_path / "warehouse.duckdb",
         "select order_count from local_check_again_marts.fct_orders__total",
     ) == [(3,)]
 
 
 def test_an_empty_selection_cannot_pass_or_build_unrelated_models(
-    projects: StartingPoints,
+    tmp_path: Path,
 ) -> None:
-    repo, env = sample(projects)
+    repo, env = sample(tmp_path)
     commit = commit_file(repo, "transform/README.md", "Notes.\n", branch="draft")
 
     with pytest.raises(dg.Failure, match="no runnable changes") as failure:
         _ = dbt_check.check(env, commit, "same")
 
     assert not nodes_of(failure.value.metadata)
-    assert "local_check_same_staging" not in schemas(repo.parent / "warehouse.duckdb")
+    assert "local_check_same_staging" not in schemas(tmp_path / "warehouse.duckdb")
 
 
 def test_a_draft_that_changes_only_unloaded_staging_stops(
