@@ -2,10 +2,14 @@
 // read or make changes through. Browser code imports this, so it reaches nothing.
 import { OutsideChange } from "../usage/outside-change.ts";
 import Type, { type Static } from "typebox";
+import { NamedUsers } from "../access/named-users.ts";
 import { ONE_LINE } from "../mcp/schema.ts";
 
+/** A connection's ID, or an MCP server's: both are named the same way. */
+export const OUTSIDE_ID = "^[a-z][a-z0-9-]{0,39}$";
+
 export const ConnectionId = Type.String({
-  pattern: "^[a-z][a-z0-9-]{0,39}$",
+  pattern: OUTSIDE_ID,
   description:
     'The connection\'s ID, such as klaviyo: lowercase letters, digits and dashes. A function names it as dipper.http("klaviyo").',
 });
@@ -80,14 +84,6 @@ const ApiPath = Type.String({
 });
 const ApiParams = Type.Record(Type.String(), Type.Union([Plain, Type.Array(Plain)]));
 
-const Names = Type.Array(Type.String({ minLength: 1, maxLength: 254 }), {
-  uniqueItems: true,
-  maxItems: 100,
-});
-
-/** Who may use a connection that makes changes, beside developers and admins. */
-export const ConnectionUsers = { people: Names, groups: Names };
-
 export const Connection = Type.Object({
   id: Type.String(),
   title: Type.String(),
@@ -98,7 +94,7 @@ export const Connection = Type.Object({
   /** Set for one that can make changes. It is chosen as the key is saved, and never changes. */
   changes: Type.Optional(Type.Literal(true)),
   /** Set once an admin names someone. */
-  users: Type.Optional(Type.Object(ConnectionUsers)),
+  users: Type.Optional(NamedUsers),
   savedBy: Type.String(),
   savedAt: Type.String(),
 });
@@ -200,11 +196,11 @@ export const ApiAnswer = Type.Object({
 });
 export type ApiAnswer = Static<typeof ApiAnswer>;
 
-/** What the function is told of a change: it waits until the function ends, so it has no answer. */
+/** What a function is told of a change in a dry run, which sends none, so it has no answer. */
 export const Held = Type.Object({ held: Type.Literal(true) });
 export type Held = Static<typeof Held>;
 
-/** One change function.apply has just made, or tried to. */
+/** One change function.apply made, or tried to. */
 export const MadeChange = Type.Object({
   request: Type.String(),
   ...Type.Pick(OutsideChange, ["state", "status", "answer"]).properties,
@@ -216,10 +212,6 @@ export const AppliedResult = Type.Object({
   function: Type.String(),
   summary: Type.Optional(Type.String()),
   warnings: Type.Array(Type.String()),
-  changes: Type.Array(MadeChange),
-  unsent: Type.Integer({
-    minimum: 0,
-    description: "How many weren't sent, since the tool asked Dipper to slow down.",
-  }),
+  changes: Type.Array(MadeChange, { description: "Each change it made or tried, in order." }),
 });
 export type AppliedResult = Static<typeof AppliedResult>;

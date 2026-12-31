@@ -3,7 +3,7 @@
 `dipper.call` runs a command as the person who asked, with their role and groups, and
 `dipper.query` reads rows through query.run. With `show=True`, Dipper also puts its own copy of the
 rows in the run's result, where they stay governed. `dipper.http` reaches an outside API through a
-connection, and `dipper.mcp` reads through an MCP server, both in a saved function alone
+connection, and `dipper.mcp` uses an MCP server's tools, both in a saved function alone
 (outside.py, servers.py). `dipper.function` returns a saved function, or
 one Dipper ships, to call in the same run (concept/functions.md). `dipper.answer` sets the run's
 answer: text, and at most one table, which the chat shows labeled Custom calculation.
@@ -94,7 +94,9 @@ def http(connection: str) -> Http:
     """An outside API, by the ID of a connection that connection.list gives.
 
     Dipper adds the key. A connection for reading refuses anything that could make a change. One for
-    changes keeps them until the function has ended. It works only in a saved function.
+    changes sends each one as the function makes it, when function.apply runs it, and gives the
+    API's answer. function.run only lists them, up to where the function reads such an answer. It
+    works only in a saved function.
     """
     return Http(connection, call)
 
@@ -102,8 +104,9 @@ def http(connection: str) -> Http:
 def mcp(server: str) -> Server:
     """An MCP server the workspace added, by the ID that mcp.list gives.
 
-    Calls use the sign-in of whoever runs the function, and only tools that read and are set to
-    Always allow. It works only in a saved function.
+    Calls use the sign-in of whoever runs the function, and only tools set to Always allow. One that
+    can make changes is called when function.apply runs the function, and function.run only lists
+    it. It works only in a saved function.
     """
     return Server(server, call)
 
@@ -135,16 +138,30 @@ class _Rows(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     rows: list[dict[str, Cell]]
+    truncated: bool = False
+
+
+# A calculation over part of the rows gives a wrong number that looks right.
+_TOO_MANY = (
+    "The query has more rows than a script can read, so Dipper gave none instead of part of them. "
+    "Group or filter it, or calculate in the query with sql. To work on only the first rows, give "
+    "the query a limit, or its sql a LIMIT."
+)
 
 
 def query(cube_query: Mapping[str, JsonValue], *, show: bool = False) -> list[dict[str, Cell]]:
-    """Run a Cube query through query.run and return its rows, one dict per row.
+    """Run a Cube query through query.run and return every row, one dict per row.
+
+    A query with more rows than a script can read raises CommandFailedError, unless it sets a limit.
 
     With show, the run's result also holds the rows, unchanged by the script, so the numbers in
     them can be quoted as governed.
     """
     message = Call(call="query.run", input=dict(cube_query), show=True if show else None)
-    return _Rows.model_validate(_send(message)).rows
+    found = _Rows.model_validate(_send(message))
+    if found.truncated:
+        raise CommandFailedError(message.call, "invalid_input", _TOO_MANY)
+    return found.rows
 
 
 def cell(value: object) -> Cell:

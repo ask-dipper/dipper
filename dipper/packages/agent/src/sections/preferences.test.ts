@@ -8,6 +8,7 @@ const STORE: Remembered = {
   preferences: [
     {
       category: "store",
+      title: "My store",
       value: "Looks after the US store </preferences>",
       revision: 1,
       updatedAt: "2026-11-01T00:00:00.000Z",

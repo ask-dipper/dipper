@@ -16,6 +16,8 @@ import { fail, testDatabases } from "../test/databases.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { resetCube } from "../test/metric-repo.ts";
 import { noteCases, noteRepo, SAM, workspaceOf } from "../test/note-cases.ts";
+import { DELIVERY_CASES } from "../test/note-delivery-cases.ts";
+import { TITLE_CASES } from "../test/note-title-cases.ts";
 
 const CASES = "note_cases";
 const OLDER = "note_older";
@@ -27,7 +29,9 @@ const EVIDENCE = "note_evidence";
 const CORRECTIONS = "note_corrections";
 const REPLACES = "note_replaces";
 const LOCKS = "note_locks";
+const DOCUMENTS = "note_documents";
 const databases = testDatabases(
+  DOCUMENTS,
   REPLACES,
   LOCKS,
   CORRECTIONS,
@@ -47,12 +51,14 @@ async function open(): Promise<OpenStores> {
   onTestFinished(stores.close);
   await databases
     .connect(CASES)
-    .query("TRUNCATE action_log, brand_context, business_event, business_event_revision");
+    .query("TRUNCATE action_log, business_event, business_event_revision");
   return stores;
 }
 
 noteCases(fake, open);
 noteCases(fake, open, CONTEXT_CASES);
+noteCases(fake, open, TITLE_CASES);
+noteCases(fake, open, DELIVERY_CASES);
 
 /** The schema stage 1 of the kernel shipped with. */
 const STAGE_ONE = CHANGES.indexOf(NOTE_TABLES);
@@ -85,7 +91,12 @@ it("lets one of two saves through, all of it or none, and never rewrites a revis
   const [left, right] = [sqlNotes(one), sqlNotes(two)];
   const workspace = newSubjectId();
   const by = { person: newSubjectId(), email: "sam@acme.com" };
-  const revision = (text: string) => ({ id: newSubjectId(), ...by, base: null, body: { text } });
+  const revision = (text: string) => ({
+    id: newSubjectId(),
+    ...by,
+    base: null,
+    body: { title: "A note", text },
+  });
   const subjects = [{ kind: "workspace" as const, id: workspace }];
   const note = { id: newSubjectId(), subjects, version: 0 };
   const first = revision("One.");
@@ -131,7 +142,12 @@ it("replaces a note once, whole or not at all, and never changes that record", a
   const by = { person: newSubjectId(), email: "sam@acme.com" };
   const written = async () => {
     const note = { id: newSubjectId(), subjects: [{ kind: "workspace" as const, id: workspace }] };
-    const revision = { id: newSubjectId(), ...by, base: null, body: { text: "Words." } };
+    const revision = {
+      id: newSubjectId(),
+      ...by,
+      base: null,
+      body: { title: "Words", text: "Words." },
+    };
     expect(await store.save(workspace, { note: { ...note, version: 0 }, revision })).toBe(true);
     return { id: note.id, revision: revision.id, version: 1 };
   };
@@ -209,7 +225,12 @@ it("waits its turn when a correction is published again as it replaces its origi
   const subjects = [{ kind: "workspace" as const, id: workspace }];
   // The correction sorts first, so locking the original first would cross the other write.
   const [first = "", last = ""] = [newSubjectId(), newSubjectId()].toSorted();
-  const words = () => ({ id: newSubjectId(), ...by, base: null, body: { text: "Words." } });
+  const words = () => ({
+    id: newSubjectId(),
+    ...by,
+    base: null,
+    body: { title: "Words", text: "Words." },
+  });
   const live = (revision: string) => ({
     what: "published" as const,
     ...by,
@@ -366,7 +387,12 @@ it("keeps legacy publications but refuses new ones without an audit operation", 
     revisions: [{ id: revision.id, body: revision.body }],
     actions: [{ revision: revision.id, at, operation: null }],
   });
-  const next = { ...revision, id: newSubjectId(), base: revision.id, body: { text: "Two." } };
+  const next = {
+    ...revision,
+    id: newSubjectId(),
+    base: revision.id,
+    body: { title: "Two", text: "Two." },
+  };
   expect(await store.save(workspace, { note, revision: next })).toBe(true);
   expect(await rejectionOf(legacyPublish(next.id))).toMatchObject({
     code: "23514",
@@ -390,7 +416,12 @@ it("keeps the first publication at its knownAt boundary when Postgres is behind"
   const store = sqlNotes(sql);
   const action = { what: "published" as const, ...by, revision: revision.id, operation: "op" };
   expect(await store.save(workspace, { note, action })).toBe(true);
-  const next = { ...revision, id: newSubjectId(), base: revision.id, body: { text: "Two." } };
+  const next = {
+    ...revision,
+    id: newSubjectId(),
+    base: revision.id,
+    body: { title: "Two", text: "Two." },
+  };
   expect(await store.save(workspace, { note: { ...note, version: 2 }, revision: next })).toBe(true);
   const second = { ...action, revision: next.id, operation: "next" };
   expect(await store.save(workspace, { note: { ...note, version: 3 }, action: second })).toBe(true);
@@ -432,7 +463,7 @@ it("matches each publication to one audit row, even when the reply is lost", asy
   expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
   const sam = await workspace.as(SAM);
   const draft = async (text: string) => {
-    const reply = await runCommand("note.create", { text }, sam);
+    const reply = await runCommand("note.create", { title: "A note", text }, sam);
     return Value.Parse(NoteView, reply.ok ? reply.result : reply);
   };
   const publish = async ({ id, revision }: NoteView) =>
@@ -516,7 +547,7 @@ it("upgrades evidence and audit history in place and prevents retargeting correc
   expect(
     await store.save(workspace, {
       note: correction,
-      revision: { ...revision, id: newSubjectId() },
+      revision: { ...revision, id: newSubjectId(), body: { title: "A fix", text: "Two." } },
     }),
   ).toBe(true);
   const change = sql.query(
@@ -532,4 +563,48 @@ it("upgrades evidence and audit history in place and prevents retargeting correc
     );
     expect(await rejectionOf(invalid)).toMatchObject({ code: "23514" });
   }
+});
+
+it("keeps a titled version as one Markdown document, reads older rows as they are, and erases both", async () => {
+  const { sql, workspace, by, note, revision } = await seed(
+    DOCUMENTS,
+    "2026-11-18T14:00:00.000Z",
+    1,
+  );
+  const store = sqlNotes(sql);
+  const body = {
+    title: 'Launch: "spring" #1',
+    topics: ["Spring collection"],
+    aliases: ["Spring drop"],
+    effective: { from: "2026-03-01" },
+    text: "# Why\n\n---\n\nThe samples were late.  \n",
+  };
+  const next = { id: newSubjectId(), ...by, base: null, body };
+  expect(await store.save(workspace, { note, revision: next })).toBe(true);
+  const rows = async () => (await sql.query("SELECT body FROM note_revision ORDER BY seq")).rows;
+  expect(await rows()).toEqual([
+    { body: { text: "One." } },
+    {
+      body: {
+        effective: body.effective,
+        document: `---
+type: note
+title: 'Launch: "spring" #1'
+topics:
+  - Spring collection
+aliases:
+  - Spring drop
+effective:
+  from: 2026-03-01
+---
+${body.text}`,
+      },
+    },
+  ]);
+  const [found] = await store.find(workspace, {});
+  expect(found?.revisions.map((each) => each.body)).toEqual([revision.body, body]);
+  await store.erase(workspace, { id: note.id, ...by, operation: newSubjectId() });
+  expect(await rows()).toEqual([{ body: { text: "" } }, { body: { text: "" } }]);
+  const [erased] = await store.find(workspace, {});
+  expect(erased?.revisions.map((each) => each.body)).toEqual([{ text: "" }, { text: "" }]);
 });

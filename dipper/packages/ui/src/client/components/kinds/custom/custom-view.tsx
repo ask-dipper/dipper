@@ -11,11 +11,13 @@ import { Frame } from "../../frame.tsx";
 import { useLoad, type Load } from "../../../data/load.ts";
 import { useReportDrawn } from "../../../data/ready.tsx";
 import { useSearch } from "../../../navigation/location.tsx";
+import { ActionApprovalDialog } from "../../action-approval-dialog.tsx";
 import { errorMessage } from "../../../custom-app/error-message.ts";
 import { usePageChat } from "../../../page-chat.ts";
 import { usePage } from "../../../page.ts";
 import { Block, Shape } from "../../../states/skeleton.tsx";
 import { TileError, TileRestricted } from "../../../states/tile-states.tsx";
+import { useCardRequests } from "./card-requests.ts";
 import { ComponentFrame, type FrameHandlers } from "./component-frame.tsx";
 import { useCustomCards } from "./context.ts";
 import type { Offer } from "./messages.ts";
@@ -262,7 +264,7 @@ function useCapturing(): boolean {
 }
 
 /** The code's bundle, its data, what it has said, and what the page does with that. */
-function useCode(component: CustomComponent, near: boolean) {
+function useCode(component: CustomComponent, near: boolean, onRequest: FrameHandlers["onRequest"]) {
   const page = usePage();
   const { chart } = useCustomCards();
   const { held, newest, set } = useBurst();
@@ -304,6 +306,7 @@ function useCode(component: CustomComponent, near: boolean) {
       }
       return undefined;
     },
+    onRequest,
   };
   const settled = stopped || (data.state === "loaded" && ran.drawn);
   return { of, ran, bundle, data, sent, chart, failure, stopped, settled, handlers, reload };
@@ -326,8 +329,10 @@ export function CustomView({ component }: { readonly component: CustomComponent 
   const { app, api, changed } = usePage();
   const { answer } = useCustomCards();
   const unavailable = api.bundleComponent === undefined;
-  const [box, near] = useNear(useCapturing());
-  const code = useCode(component, near);
+  const capturing = useCapturing();
+  const [box, near] = useNear(capturing);
+  const requests = useCardRequests(component, capturing);
+  const code = useCode(component, near, requests.answer);
   const { bundle, data, ran, stopped } = code;
   useReportDrawn(id, unavailable || code.settled);
   const offer = !stopped && data.state === "loaded" ? ran.offer : null;
@@ -369,6 +374,7 @@ export function CustomView({ component }: { readonly component: CustomComponent 
             onRetry={code.reload}
           />
         )}
+        <ActionApprovalDialog preview={requests.asked} onDecision={requests.decide} />
       </div>
     </Frame>
   );

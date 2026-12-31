@@ -3,10 +3,11 @@
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
-import { liveRevision } from "../notes/history.ts";
+import { audienceOf, liveRevision } from "../notes/history.ts";
 import { ExactVersion, NoteView } from "../notes/schema.ts";
-import type { NoteRecord } from "../notes/store.ts";
+import type { NoteRecord, NoteRevision } from "../notes/store.ts";
 import { strict } from "../strict.ts";
+import { adminsOnly, audienceWithin } from "./note-delivery.ts";
 import { type Desk, openDesk, openNote, versionOf, viewOf } from "./note-access.ts";
 import { notReplaced, outdated } from "./note-supersession.ts";
 
@@ -26,19 +27,32 @@ async function published(desk: Desk, { id, revision }: ExactVersion) {
 
 /**
  * Whether everyone who can read the original can read the replacement, whoever they are: it is about
- * nothing the original isn't. Every reader of a note can open the workspace itself.
+ * nothing the original isn't, and for everyone the original is for. Every reader of a note can open the workspace itself.
  */
 function readableByAll(original: NoteRecord, replacement: NoteRecord): boolean {
   const about = new Set(original.subjects.map(({ kind, id }) => `${kind}:${id}`));
-  return replacement.subjects.every(
-    ({ kind, id }) => kind === "workspace" || about.has(`${kind}:${id}`),
+  return (
+    audienceWithin(audienceOf(original), audienceOf(replacement)) &&
+    replacement.subjects.every(({ kind, id }) => kind === "workspace" || about.has(`${kind}:${id}`))
   );
+}
+
+function checkMayReplace(desk: Desk, { person, body }: NoteRevision): void {
+  if (!desk.edits && !desk.answersFor(person)) {
+    throw new CommandError(
+      "forbidden",
+      "Only its author, an editor, a developer or an admin can mark a note as replaced.",
+    );
+  }
+  if (!desk.admin && body.activation === "always") {
+    throw adminsOnly();
+  }
 }
 
 export const noteSupersede = defineCommand({
   name: "note.supersede",
   description:
-    "Marks a published note as replaced by another published note. Its author, an editor, a developer or an admin can, if they can read both. Every reader of the original sees which note replaced it. Neither note's words change, no new version of the original can be published, and it can't be undone.",
+    "Marks a published note as replaced by another published note. Its author, an editor, a developer or an admin can, if they can read both. Only an admin can for a note that is always included. Every reader of the original sees which note replaced it. Neither note's words change, no new version of the original can be published, and it can't be undone.",
   guidance:
     "Use it when a newer note takes the place of an old one. To fix part of a note, write a correction with note.create instead. The replacement must be about the same things as the original, or fewer of them.",
   input: Type.Object(
@@ -70,12 +84,7 @@ export const noteSupersede = defineCommand({
     const next = await openNote(desk, replacement.id);
     // Before the role check, whose refusal would say that another person's draft exists.
     versionOf(desk, next.note, replacement.revision);
-    if (!desk.edits && !desk.answersFor(version.person)) {
-      throw new CommandError(
-        "forbidden",
-        "Only its author, an editor, a developer or an admin can mark a note as replaced.",
-      );
-    }
+    checkMayReplace(desk, version);
     if (!done) {
       await published(desk, replacement);
       await notReplaced(desk, note, "Another note already replaced this one.");
@@ -87,7 +96,7 @@ export const noteSupersede = defineCommand({
       if (!readableByAll(note, next.note)) {
         throw new CommandError(
           "conflict",
-          "The replacement covers things that not every reader of the original can see. Publish a replacement about the same things as the original.",
+          "The replacement covers things that not every reader of the original can see. Publish a replacement about the same things, for the same people, as the original.",
         );
       }
       const operation = required(

@@ -1,8 +1,9 @@
 // note.*: write, publish and read back durable notes (concept/business-context.md#notes).
 // note-access.ts decides who sees what.
 import Type, { type Static } from "typebox";
-import { defineCommand } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
+import { NoteText, wordsOf } from "../notes/document.ts";
 import { knownBy, lastPublished, liveRevision, stateOf } from "../notes/history.ts";
 import {
   Effective,
@@ -13,8 +14,16 @@ import {
   NoteView,
   RevisionId,
 } from "../notes/schema.ts";
-import type { NoteRecord, NoteRevision } from "../notes/store.ts";
-import { risksReplacingContacts } from "../surface.ts";
+import type {
+  NoteBody,
+  NewRevision,
+  NoteRecord,
+  NoteRevision,
+  TitledBody,
+} from "../notes/store.ts";
+import { Aliases, Audience, DeliveryFields, Title, Topics } from "../schema/document.ts";
+import { hasContactMask } from "../privacy/mask.ts";
+import { feedsModel, risksReplacingContacts } from "../surface.ts";
 import { newSubjectId, SubjectRef } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
 import {
@@ -31,16 +40,9 @@ import {
 } from "./note-access.ts";
 import { checkedEvidence, publicationEvidence } from "./note-evidence.ts";
 import { originalFor } from "./note-corrections.ts";
+import { deliveryFrom, deliveryOf, inheriting } from "./note-delivery.ts";
 import { notReplaced, outdated } from "./note-supersession.ts";
 import { SubjectName } from "./subjects.ts";
-
-const Text = Type.String({
-  minLength: 1,
-  maxLength: 20_000,
-  pattern: "\\S",
-  description:
-    "The whole text, in Markdown. One thing someone observed or decided, and why, usually in a sentence or two. Write separate notes for separate things. Who the brand is, what it sells and how its team talks is the brand context, which brand.publish changes, not a note. Correct a number or definition at its source instead.",
-});
 
 function checkedDays(effective: Effective | null | undefined): { effective?: Effective } {
   if (!effective) {
@@ -53,13 +55,54 @@ function checkedDays(effective: Effective | null | undefined): { effective?: Eff
   return { effective };
 }
 
-function written(
-  { me }: Desk,
-  base: string | null,
-  body: NoteRevision["body"],
-): Omit<NoteRevision, "at"> {
+/** An empty list is kept as none. */
+function labels({ topics, aliases }: Pick<TitledBody, "topics" | "aliases">) {
+  return {
+    ...(topics?.[0] !== undefined && { topics }),
+    ...(aliases?.[0] !== undefined && { aliases }),
+  };
+}
+
+/** Refuses a masked copy saved over the contact details it hides. */
+function noLostContacts(context: Context, kept: readonly NoteRevision[], next: string): void {
+  if (kept.some(({ body }) => risksReplacingContacts(context.surface, wordsOf(body), next))) {
+    throw new CommandError(
+      "conflict",
+      "Placeholders could replace contact details in the note. If you can see those details, read the full text with note.get and edit that copy. Otherwise, edit the full text from the CLI.",
+    );
+  }
+}
+
+/** The policy a change starts from: what readers have now, within what the original allows. */
+function liveDelivery(
+  note: NoteRecord,
+  original: Parameters<typeof inheriting>[1],
+): ReturnType<typeof inheriting> {
+  const live = note.revisions.find((each) => each.id === liveRevision(note));
+  return inheriting(live ? deliveryOf(live.body) : {}, original);
+}
+
+/** Every task would read the placeholders of a masked copy, where people's real details belong. */
+function noPlaceholders(
+  context: Context,
+  body: Pick<NoteBody, "activation" | "title" | "topics" | "aliases" | "text">,
+): void {
+  if (
+    body.activation === "always" &&
+    feedsModel(context.surface) &&
+    hasContactMask(wordsOf(body))
+  ) {
+    throw new CommandError(
+      "conflict",
+      "The note has placeholders where contact details were hidden, and every task would read them. Write it without them, or write the full text from the CLI.",
+    );
+  }
+}
+
+function written({ me }: Desk, base: string | null, body: TitledBody): NewRevision {
   // Postgres keeps no zero byte and no half of a character, and nobody's words are changed for them.
-  if (body.text.includes("\0") || !body.text.isWellFormed()) {
+  const words = wordsOf(body);
+  if (words.includes("\0") || !words.isWellFormed()) {
     throw invalidInput("The note has a zero byte or half of a character. Remove it and try again.");
   }
   return { id: newSubjectId(), ...me, base, body };
@@ -89,11 +132,11 @@ async function correction(
   desk: Desk,
   corrects: ExactVersion,
   surface: Parameters<typeof risksReplacingContacts>[0],
-  text: string,
+  words: string,
   creating = false,
 ) {
   const original = await originalFor(desk, corrects, creating);
-  if (risksReplacingContacts(surface, original.text, text)) {
+  if (risksReplacingContacts(surface, original.words, words)) {
     throw new CommandError(
       "conflict",
       "Placeholders could replace contact details in the note. Write the correction without placeholders.",
@@ -102,17 +145,34 @@ async function correction(
   return original;
 }
 
+/** Check before saving: the reply and the approval preview both include the draft itself. */
+async function draftDesk(context: Context): Promise<Desk> {
+  const desk = await openDesk(context);
+  if (!desk.drafts) {
+    throw new CommandError(
+      "forbidden",
+      "Work on your note in a private chat or What Dipper knows.",
+    );
+  }
+  return desk;
+}
+
 export const noteCreate = defineCommand({
   name: "note.create",
   description:
     "Writes a private note or correction about the workspace, or about apps, metrics, sources or other subjects. Only its author reads it until note.publish. What it is about can't change later.",
   example: {
+    title: "Why weekly sales is small",
     text: "We keep this dashboard small because the CEO reads it on her phone between meetings.",
     subjects: [{ kind: "app", name: "weekly-sales" }],
   },
   input: Type.Object(
     {
-      text: Text,
+      title: Title,
+      topics: Type.Optional(Topics),
+      aliases: Type.Optional(Aliases),
+      ...DeliveryFields,
+      text: NoteText,
       evidence: Type.Optional(EvidenceInput),
       corrects: Type.Optional(
         Type.Object(ExactVersion.properties, {
@@ -136,20 +196,28 @@ export const noteCreate = defineCommand({
   output: NoteView,
   effects: "write",
   draft: true,
-  mcp: "analyst",
+  mcp: false,
   role: "viewer",
-  run: async ({ text, subjects, effective, evidence, corrects }, context) => {
-    const desk = await openDesk(context);
+  run: async ({ subjects, effective, evidence, corrects, ...words }, context) => {
+    const desk = await draftDesk(context);
     const asked = subjects ?? [{ kind: "workspace" as const, name: "workspace" }];
     if (corrects && subjects) {
       throw invalidInput(
         "Omit subjects: a correction is about exactly what the original is about.",
       );
     }
-    const original = corrects && (await correction(desk, corrects, context.surface, text, true));
+    const original =
+      corrects && (await correction(desk, corrects, context.surface, wordsOf(words), true));
     const about = original?.subjects ?? (await subjectsOf(desk, asked));
+    const before = inheriting({}, original);
+    const delivery = deliveryFrom(words, before);
+    await desk.checkDelivery({ next: delivery, before, author: desk.me.person, original });
+    noPlaceholders(context, { ...words, ...delivery });
     const revision = {
-      ...written(desk, null, { text, ...checkedDays(effective) }),
+      ...written(desk, null, {
+        ...{ title: words.title, ...labels(words), ...delivery, text: words.text },
+        ...checkedDays(effective),
+      }),
       ...(await checkedEvidence(desk, evidence)),
     };
     const note = { id: newSubjectId(), subjects: about, version: 0, ...(corrects && { corrects }) };
@@ -158,9 +226,12 @@ export const noteCreate = defineCommand({
   },
 });
 
-/** Nobody puts words under another person's name, whatever their role. A routine's managers may under its own. */
-function own({ answersFor }: Desk, revision: NoteRevision): void {
-  if (!answersFor(revision.person)) {
+/**
+ * Nobody puts words under another person's name, whatever their role. A routine's managers may under
+ * its own. An admin may take over a published note that is always included, under their own name.
+ */
+function own({ answersFor }: Desk, revision: NoteRevision, takenOver = false): void {
+  if (!answersFor(revision.person) && !takenOver) {
     throw new CommandError(
       "forbidden",
       "Only its author changes or publishes these words. Write a note of your own.",
@@ -195,11 +266,44 @@ async function current(desk: Desk, note: NoteRecord, base: string | null): Promi
 export const noteRevise = defineCommand({
   name: "note.revise",
   description:
-    "Writes a new private draft from one version of your own note. The published version stays as it is until note.publish.",
+    "Writes a new private draft from one version of your own note, or, for an admin, from any published note that is always included. The published version stays as it is until note.publish.",
   input: Type.Object(
     {
       ...ExactVersion.properties,
-      text: Text,
+      title: Title,
+      topics: Type.Optional(
+        Type.Array(Topics.items, {
+          ...Topics,
+          description:
+            "Subjects in plain words for grouping related notes. These don't grant access. Left out, they stay. Give [] to clear them.",
+        }),
+      ),
+      aliases: Type.Optional(
+        Type.Array(Aliases.items, {
+          ...Aliases,
+          description:
+            "Other names someone might search for. Left out, they stay. Give [] to clear them.",
+        }),
+      ),
+      activation: Type.Optional(
+        Type.Enum(["always", "on_demand"], {
+          description:
+            "Only an admin changes it. Left out, it stays. Give on_demand to stop including the note in every task, which also removes alwaysFor.",
+        }),
+      ),
+      audience: Type.Optional(
+        Type.Union([Audience, Type.Null()], {
+          description:
+            "Who may read it, beside access to what it is about. Only an admin changes it. Left out, it stays. Null opens it to everyone with that access.",
+        }),
+      ),
+      alwaysFor: Type.Optional(
+        Type.Union([Audience, Type.Null()], {
+          description:
+            "Whose tasks include it, out of those who may read it. Only an admin changes it. Left out, it stays. Null includes it for all of them.",
+        }),
+      ),
+      text: NoteText,
       evidence: Type.Optional(EvidenceInput),
       effective: Type.Optional(
         Type.Union([Effective, Type.Null()], {
@@ -212,35 +316,46 @@ export const noteRevise = defineCommand({
   output: NoteView,
   effects: "write",
   draft: true,
-  mcp: "analyst",
+  mcp: false,
   role: "viewer",
-  run: async ({ id, revision, text, effective, evidence }, context) => {
-    const desk = await openDesk(context);
+  run: async ({ id, revision, effective, evidence, ...given }, context) => {
+    const desk = await draftDesk(context);
     const { note } = await openNote(desk, id, true);
     const from = versionOf(desk, note, revision);
-    own(desk, from);
-    if (note.corrects) {
-      await correction(desk, note.corrects, context.surface, text);
-    }
+    const pinned = liveRevision(note) === from.id && from.body.activation === "always";
+    own(desk, from, desk.admin && pinned);
+    const original =
+      note.corrects && (await correction(desk, note.corrects, context.surface, wordsOf(given)));
     const base = stateOf(note, from) === "draft" ? from.base : from.id;
     await current(desk, note, base);
     // A draft may have removed details that are still in the published note it replaces.
-    const published =
-      base === from.id ? undefined : note.revisions.find((each) => each.id === base)?.body.text;
-    if (
-      risksReplacingContacts(context.surface, from.body.text, text) ||
-      risksReplacingContacts(context.surface, published, text)
-    ) {
-      throw new CommandError(
-        "conflict",
-        "Placeholders could replace contact details in the note. If you can see those details, read the full text with note.get and edit that copy. Otherwise, edit the full text from the CLI.",
-      );
-    }
+    const kept = note.revisions.filter((each) => each.id === from.id || each.id === base);
+    noLostContacts(context, kept, wordsOf(given));
+    const mine = !desk.answersFor(from.person) || from.person === desk.me.person;
+    const delivery = deliveryFrom(given, inheriting(deliveryOf(from.body), original));
+    await desk.checkDelivery({
+      next: delivery,
+      before: liveDelivery(note, original),
+      author: mine ? desk.me.person : from.person,
+      original,
+    });
+    noPlaceholders(context, {
+      ...{ title: given.title, ...labels({ ...from.body, ...given }), text: given.text },
+      ...delivery,
+    });
     const days = effective === undefined ? from.body.effective : effective;
     const next = {
-      ...written(desk, base, { text, ...checkedDays(days) }),
+      ...written(desk, base, {
+        ...{
+          title: given.title,
+          ...labels({ ...from.body, ...given }),
+          ...delivery,
+          text: given.text,
+        },
+        ...checkedDays(days),
+      }),
       // A routine's note stays the routine's, whoever looks after it and changes the words.
-      ...(from.person === desk.me.person ? {} : { person: from.person, email: from.email }),
+      ...(mine ? {} : { person: from.person, email: from.email }),
       ...(await checkedEvidence(desk, evidence, from.evidence)),
     };
     await desk.save({ note, revision: next });
@@ -251,21 +366,34 @@ export const noteRevise = defineCommand({
 export const notePublish = defineCommand({
   name: "note.publish",
   description:
-    "Publishes one exact version of your own note to everyone with access to every subject it is about. It replaces the version published before, which stays in the history. The workspace then keeps the note, with your name on it.",
+    "Publishes one exact version of your own note to everyone with access to every subject it is about, or those of them its audience names. It replaces the version published before, which stays in the history. The workspace then keeps the note, with your name on it.",
   input: ExactVersion,
   output: NoteView,
   effects: "write",
-  mcp: "analyst",
+  mcp: false,
   role: "viewer",
   run: async ({ id, revision }, context) => {
-    const desk = await openDesk(context);
+    const desk = await draftDesk(context);
     const { note } = await openNote(desk, id, true);
     const version = versionOf(desk, note, revision);
     own(desk, version);
     if (liveRevision(note) !== revision) {
       await current(desk, note, stateOf(note, version) === "draft" ? version.base : revision);
+      if (version.body.title === undefined) {
+        throw new CommandError(
+          "conflict",
+          "This draft is from before notes had titles. Give it one with note.revise, then publish that version.",
+        );
+      }
       // Keep the pinned revision even if a cited notebook has since changed.
       const original = note.corrects && (await originalFor(desk, note.corrects));
+      // Whoever drafted it may have lost the right to since, and a name in it may be gone.
+      await desk.checkDelivery({
+        next: deliveryOf(version.body),
+        before: liveDelivery(note, original),
+        author: version.person,
+        original,
+      });
       const digest = await publicationEvidence(desk, version, original?.preview);
       if (context.approvedEvidence !== undefined && context.approvedEvidence !== digest) {
         throw new CommandError(

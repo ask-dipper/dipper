@@ -156,7 +156,21 @@ type SelectProps = Omit<ControlProps, "input"> & {
 function SelectControl({ name, input, value, onChange }: SelectProps) {
   const load = useInputOptions(name, input);
   const label = inputLabel(name, input);
-  const list = load.state === "loaded" ? load.value : [];
+  const { options: list, truncated } =
+    load.state === "loaded" ? load.value : { options: [], truncated: false };
+  if (truncated === true) {
+    // This one can search the values its list has no room for.
+    return (
+      <FilterControl
+        name={name}
+        input={input}
+        value={value}
+        onChange={(_name, next) => {
+          onChange(next);
+        }}
+      />
+    );
+  }
   if (input.multiple === true) {
     return (
       <MultipleChoice

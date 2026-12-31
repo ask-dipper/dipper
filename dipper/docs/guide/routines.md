@@ -41,7 +41,12 @@ active routines that use AI, and 25 that don’t, such as alerts.
 
 To run a routine only when something happens, say what to wait for: “When orders drop below 50 in
 a day, find out why.” Dipper checks on the schedule and does the work only when that’s true. If a
-message is all you want, that’s an [alert](alerts.md).
+message is all you want, that’s an [alert](alerts.md). A routine can also
+[start on new data](alerts.md#start-on-new-data), so a morning briefing never runs before the
+night’s data is in.
+
+A routine can send a [dynamic summary](use-an-app.md#read-a-dynamic-summary) too: “Email me the
+summary on the Sales app each time new data comes in.”
 
 Every routine you have is under **Routines** in your account menu, alerts included.
 
@@ -73,6 +78,10 @@ at any time.
 When the job is the same every time, such as starting a load each Monday, ask for a
 routine that just does that. It uses no AI. Dipper shows you exactly what it will do and
 when, and your yes lets it do that every time. Changing what it does asks you again.
+
+A saved function runs the same way for a routine as it does in chat, and can take up to
+10 minutes. When several slow ones are due together, some wait for their turn. Quick ones and
+chat aren’t held up.
 
 Tools of [outside services](mcp-servers.md) follow their own settings: one set to
 **Always allow** runs without asking in a routine too, and one set to **Ask first**

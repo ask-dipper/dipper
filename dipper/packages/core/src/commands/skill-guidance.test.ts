@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
 import { Value } from "typebox/value";
@@ -37,10 +37,10 @@ async function setup() {
     await mkdir(join(repoDir, "skills", name), { recursive: true });
     await writeFile(
       join(repoDir, "skills", name, "SKILL.md"),
-      `---\nname: ${name}\ndescription: Guidance.\nactivation: automatic\napplies:\n${scope}  tasks: [edit]\nsummary: ${says}\n---\n\n${says}\n`,
+      `---\nname: ${name}\ndescription: Guidance.\ntype: instruction\ntitle: ${name}\nactivation: automatic\napplies:\n${scope}  tasks: [edit]\nsummary: ${says}\n---\n\n${says}\n`,
     );
   };
-  return { maya, id, save };
+  return { repoDir, maya, id, save };
 }
 
 it("finds guidance for the app being changed, and none for another", async () => {
@@ -63,4 +63,18 @@ it("has the person settle guidance that may disagree, and stops where nobody can
   expect(asked?.text).toContain("Show every table.");
   expect(asked?.stop).toBe(false);
   expect(await guidanceFor(maya, "weekly-sales", true)).toMatchObject({ stop: true });
+});
+
+it("waits when what covers the app is still in the old format, and only then", async () => {
+  const { repoDir, maya, id, save } = await setup();
+  await save("small", "Keep it to six cards.", id);
+  const file = join(repoDir, "skills/small/SKILL.md");
+  const text = await readFile(file, "utf8");
+  await writeFile(file, text.replace("type: instruction\ntitle: small\n", ""));
+  const asked = await guidanceFor(maya, "weekly-sales", false);
+  expect(asked?.text).toContain("context.upgrade");
+  expect(asked?.text).not.toContain("six cards");
+  expect(asked?.stop).toBe(false);
+  expect(await guidanceFor(maya, "weekly-sales", true)).toMatchObject({ stop: true });
+  expect(await guidanceFor(maya, "margins", false)).toBeUndefined();
 });

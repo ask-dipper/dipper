@@ -1,7 +1,7 @@
 // What Dipper says uses a metric, to someone who can't open all of it, and what a rename reaches
 // outside the repo (concept/metrics.md#changing-or-removing-one, #renaming-one).
-import { beforeEach, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { alertRoutine } from "./routines/scenario.ts";
@@ -10,7 +10,7 @@ import type { Context } from "./command.ts";
 import type { Envelope } from "./calls/command.ts";
 import { changeLibrary } from "./library/db.ts";
 import { onlyMe } from "./library/share-schema.ts";
-import { memoryBrandContext } from "./brand-context.ts";
+import { memoryEvents } from "./events/store.ts";
 import { modelUses, refuseUsedJoin, renameInStores } from "./model-uses.ts";
 import { readModel } from "./model/model.ts";
 import { runCommand } from "./registry.ts";
@@ -21,6 +21,7 @@ import { memoryWork } from "./kernel/store.ts";
 import type { PersonalSkill } from "./skills/personal-schema.ts";
 import { personalSkills } from "./skills/personal.ts";
 import { commitAll, SALES } from "./test/client-repo.ts";
+import { memoryNotes } from "./test/memory-notes.ts";
 import { cubeReply, fakeCube } from "./test/fake-cube.ts";
 import { authorIn, repoWithModel, resetCube } from "./test/metric-repo.ts";
 
@@ -131,6 +132,17 @@ describe("what uses a metric", () => {
     expect(found).toContain("the app broken");
     expect(found.filter((each) => each.includes("you can't open"))).toEqual(HIDDEN);
     expect(JSON.stringify(found)).not.toMatch(/hidden|secret|maya/i);
+  });
+
+  it("leaves a definition's own words alone, and doesn't count it", async () => {
+    await mkdir(join(repoDir, "terms"));
+    const file = join(repoDir, "terms/checkout.md");
+    const text = "---\ntype: term\ntitle: Checkout\n---\n\nNot in orders.count.\n";
+    await writeFile(file, text);
+    await commitAll(repoDir, "Define checkout");
+    expect((await uses(omar)).join()).not.toMatch(/checkout|term/);
+    expect(await rename()).toMatchObject({ ok: true });
+    expect(await readFile(file, "utf8")).toBe(text);
   });
 
   it("checks removed and changed members against one set of uses per edit", async () => {
@@ -257,15 +269,33 @@ describe("a rename", () => {
     });
   });
 
-  it("reaches the brand context", async () => {
-    omar = { ...omar, brandContext: memoryBrandContext("Growth means orders.count.") };
-    expect(await uses(omar)).toContain("the brand context");
-    expect(JSON.stringify(await rename())).toContain("the brand context");
-    expect(await omar.brandContext?.latest()).toMatchObject({
-      version: 2,
-      text: "Growth means orders.placed_count.",
-      by: "omar@acme.com",
-    });
+  it("names an event to those it is for, and counts it for anyone else", async () => {
+    const events = memoryEvents();
+    const actor = { person: null, email: MAYA };
+    const save = async (slug: string, access?: { groups: string[] }) =>
+      events.save({
+        ...{ slug, version: 0, actor, reporter: { ...actor, at: MADE }, operation: null },
+        body: {
+          ...{ type: "other", title: "Why orders.count moved", dates: { start: "2026-11-10" } },
+          ...(access && { access }),
+        },
+      });
+    await save("open-day");
+    await save("secret-layoffs", { groups: ["owners"] });
+    omar = { ...omar, events };
+    const found = await uses(omar);
+    expect(found).toContain("the event open-day");
+    expect(found).toContain("one event you can't open");
+    expect(JSON.stringify(found)).not.toContain("secret-layoffs");
+  });
+
+  it("leaves notes alone, since each holds its author's words", async () => {
+    const notes = memoryNotes();
+    const read = spyOn(notes, "find");
+    omar = { ...omar, notes };
+    await uses(omar);
+    await rename();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("leaves a run due before it to start, for a prompt and a check", async () => {

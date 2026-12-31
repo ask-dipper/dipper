@@ -88,7 +88,7 @@ const COMMAND_TOOLS: readonly CommandTool[] = [
   {
     tool: "discover",
     command: "discover",
-    hint: "Call this first to find the metric, dimension, and app names that query and dataset.run take. If ambiguous lists more than one match, ask the person which they mean. If match is partial or none, say plainly that no exact metric or term exists rather than substituting a similar metric. If a term is untracked, say so rather than substituting a similar metric.",
+    hint: "Call this first to find the metric, dimension, and app names that query and dataset.run take. If ambiguous lists more than one match, ask the person which they mean. If match is partial or none, say plainly that no exact metric exists rather than substituting a similar one, and search for what the word means with context.search: a word can be defined here and still not be measured.",
   },
   {
     tool: "query",
@@ -227,7 +227,7 @@ function registerCommandTools(
 
 /** What a script may use, for both run tools. code.read's and code.run's descriptions say more. */
 const SCRIPTS =
-  "`import dipper`: dipper.query(cube_query) returns rows as a list of dicts, dipper.call(command, input) runs any other command and returns its result, print() and dipper.answer(text, table=rows_or_dataframe) return what you need, and pandas, NumPy, SciPy, scikit-learn and DuckDB are installed. Pass show=True to dipper.query for numbers you'll quote: those rows come back unchanged under shown, and stay governed. Anything a script calculates isn't a governed metric: say how you worked it out. One script has 100 calls and 60 seconds, not counting up to 60 more while commands it calls wait their turn. If it says code runs aren't set up, run the commands one at a time.";
+  "`import dipper`: dipper.query(cube_query) returns every row as a list of dicts, and fails past 200,000 rows, or 10,000 from its sql, unless you set a limit, dipper.call(command, input) runs any other command and returns its result, print() and dipper.answer(text, table=rows_or_dataframe) return what you need, and pandas, NumPy, SciPy, scikit-learn and DuckDB are installed. Pass show=True to dipper.query for numbers you'll quote: those rows come back unchanged under shown, and stay governed. Anything a script calculates isn't a governed metric: say how you worked it out. One script has 100 calls and 60 seconds, not counting up to 60 more while commands it calls wait their turn. If it says code runs aren't set up, run the commands one at a time.";
 
 /**
  * What run_read_command and run_write_command tell hosts. They name few commands, so a new command

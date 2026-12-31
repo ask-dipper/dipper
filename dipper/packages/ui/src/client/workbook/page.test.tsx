@@ -163,6 +163,26 @@ it("updates changed source data even at the same revision and skips an unchanged
   expect(preview).toHaveBeenCalledWith(linked, updated, cell);
 });
 
+it("says over another tab that a warehouse tab left rows out", async () => {
+  const cut = "Shows the first 999 of 1,200 rows, all that fit.";
+  const orders: WorkbookSheet = {
+    id: "orders",
+    kind: "warehouse",
+    name: "Orders",
+    source: { layout: "flat", dataset: { measures: ["orders.count"] } },
+    placement: {
+      preview: "0".repeat(64),
+      refreshedAt: "2026-01-04T00:00:00Z",
+      rows: [],
+      columns: [],
+    },
+    status: { loadedAt: "2026-01-04T00:00:00Z", truncated: true, cut, canSnapshot: false },
+    cells: {},
+  };
+  await open({ ...start, sheets: [...start.sheets, orders] });
+  expect(screen.getByText(`Orders · ${cut}`)).toBeDefined();
+});
+
 it("does not replace a cell the person began editing during the read", async () => {
   const { refresh, preview, editing, selection } = await open();
   const reply = refresh();

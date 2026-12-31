@@ -39,6 +39,9 @@ its **…** menu and choose **Export CSV** for the underlying rows or **Export
 PNG** for the image. In chat, open an answer’s **…** menu and choose
 **Download CSV** or **Download PNG**.
 
+A PDF or PNG can’t scroll, so its tables grow to show up to 200 rows between them.
+A longer table says how many rows it leaves out. Download its CSV for the rest.
+
 ## Before you share
 
 A visibility change applies straight away. It doesn’t wait for a draft to be

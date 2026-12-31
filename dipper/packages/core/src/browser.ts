@@ -24,7 +24,12 @@ export {
   DESK_COLUMNS,
   DESK_ROWS,
 } from "./home/layout.ts";
-export { TemplatePreview, TemplateSummary } from "./templates/schema.ts";
+export {
+  TEMPLATE_TEAMS,
+  TemplatePreview,
+  TemplateSummary,
+  type TemplateTeam,
+} from "./templates/schema.ts";
 export { HomeAttention } from "./home/updates.ts";
 export { homeTileAt, homeSizes, foldDesk } from "./home/grid.ts";
 export { arrange } from "./home/arrange.ts";
@@ -72,9 +77,10 @@ export {
 } from "./access/result.ts";
 export { deviceScope, readDeviceScope, type DeviceRequest } from "./access/device-request.ts";
 export { ANSWER, type AnswerParts } from "./apps/answer.ts";
-export { RENDER_LIMIT_MS } from "./apps/render-limits.ts";
+export { FILE_ROWS, RENDER_LIMIT_MS } from "./apps/render-limits.ts";
 export { csvSheet, type CsvSheet } from "./apps/workbook/csv-sheet.ts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
+export { capabilitiesOf } from "./apps/capabilities.ts";
 export { cardReads } from "./apps/components/reads.ts";
 export { ComponentBundleResult } from "./apps/components/schema.ts";
 export { CustomBundleResult, CustomPackageView } from "./apps/custom/schema.ts";
@@ -140,7 +146,7 @@ export {
   waterfallSteps,
   type WaterfallStep,
 } from "./apps/kinds/driver-tree-waterfall.ts";
-export { csvHeader, csvRows } from "./apps/csv.ts";
+export { csvField, csvHeader, csvRows } from "./apps/csv.ts";
 export { answerCsv, answerFileName } from "./apps/answer-file.ts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";
@@ -209,7 +215,6 @@ export {
 export { Calculation } from "./model/metric-result.ts";
 export { DraftPreview, SegmentPreviewResult } from "./model/segment-preview-result.ts";
 export { Event, EventType, lastDay } from "./events/event.ts";
-export { Term } from "./terms/term.ts";
 export { SkillSummary } from "./skills/summary.ts";
 export { CHART_BACKGROUNDS, chartVariables, PALETTES } from "./theme/palette.ts";
 export { assignSlots } from "./theme/slots.ts";
@@ -263,7 +268,7 @@ export {
   type HomeStep,
   type HomeStepButton,
 } from "./home/steps.ts";
-export { CheckQuery, CheckStart, Finding } from "./routines/checks/schema.ts";
+export { CheckStart, Finding, type CheckReads } from "./routines/checks/schema.ts";
 export { checkValues } from "./routines/checks/values.ts";
 export {
   callOf,
@@ -318,7 +323,7 @@ export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory, RunLog } from "./loads/run-reader.ts";
-export { WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
+export { isWork, WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
 export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
@@ -353,7 +358,7 @@ export {
   type MentionKind,
 } from "./chat/mentions.ts";
 
-export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
+export { AI_NOTE, FunctionResult, LATER_STEPS } from "./functions/schema.ts";
 export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./ai/thinking.ts";
 export { BarSelection } from "./chat/bar-selection.ts";
@@ -395,10 +400,22 @@ export {
   Sharing,
 } from "./chat/conversation-schema.ts";
 export { ContextRead } from "./notes/context-source.ts";
+export {
+  changesBetween,
+  ContextItem,
+  ContextAlways,
+  ContextPage,
+  ContextDocument,
+  ContextChange,
+  ContextChanges,
+  ContextKind,
+} from "./chat/context-documents.ts";
 export type { SubjectRef } from "./repo/subject.ts";
 export { NoteView } from "./notes/schema.ts";
+export { Audience as DocumentAudience } from "./schema/document.ts";
+export { matchesAudience } from "./access/audience-match.ts";
 export { MemorySnapshot, PreferenceReceipt } from "./memory/store.ts";
-export { ConsentState, type Suggestion, Suggestions } from "./discovery/store.ts";
+export { ConsentState, type Suggestion } from "./discovery/store.ts";
 export { ShownAnswer } from "./apps/answer.ts";
 export {
   LineageConsumerKind,

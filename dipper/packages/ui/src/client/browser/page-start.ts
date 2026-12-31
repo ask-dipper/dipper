@@ -70,10 +70,7 @@ export const PAGE_STARTS: readonly PageStart[] = [
   {
     paths: ["/metrics"],
     code: ["metrics/metrics.tsx"],
-    reads: [
-      ["metric.list", { include_unlisted: true }],
-      ["term.list", {}],
-    ],
+    reads: [["metric.list", { include_unlisted: true }]],
   },
   {
     paths: ["/data/models", "/data/models/:model", "/data/staging", "/data/staging/:model"],
@@ -104,7 +101,7 @@ export const PAGE_STARTS: readonly PageStart[] = [
   {
     paths: ["/knowledge"],
     code: ["knowledge/knowledge.tsx"],
-    reads: [KEEPS_NOTES, ["term.list", {}], CALENDAR],
+    reads: [KEEPS_NOTES, ["context.search", {}], ["context.always", {}], CALENDAR],
   },
   {
     paths: ["/knowledge/you"],

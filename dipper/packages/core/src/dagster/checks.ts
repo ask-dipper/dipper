@@ -169,6 +169,7 @@ function reportOf(event: ReportEvent | undefined): Omit<DbtCheck, "run" | "versi
   const { entries, reason } = reported(event);
   const commit = textOf(entries, "commit");
   const namespace = textOf(entries, "namespace");
+  const deferredTo = textOf(entries, "deferred_to");
   const failed = entries.find((each) => each.label === "failed")?.intValue;
   const step = stepOf(textOf(entries, "step"));
   return {
@@ -176,6 +177,7 @@ function reportOf(event: ReportEvent | undefined): Omit<DbtCheck, "run" | "versi
     problems: problemsOf(jsonOf(entries, "problems")),
     ...(commit === undefined ? {} : { commit }),
     ...(namespace === undefined ? {} : { namespace }),
+    ...(deferredTo === undefined ? {} : { deferredTo }),
     ...(typeof failed === "number" ? { failed } : {}),
     ...(reason === undefined ? {} : { reason }),
     nodes: nodesOf(jsonOf(entries, "nodes")),

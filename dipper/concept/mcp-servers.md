@@ -83,6 +83,24 @@ A new server starts with reads on Always allow and changes on Ask first.
 
 **What a server's marks are worth.** Dipper takes a tool's read-only mark (`readOnlyHint`) as the server gives it. It reads a server's tools again when its last copy is over five minutes old, so a mark that changes counts within that time. Dipper can't check that a mark is true, and doesn't notice when a tool keeps its name and starts to do something else. For a server the workspace doesn't trust, set both groups to Ask first or Never allow.
 
+## Who may use one
+
+Everyone in the workspace, until a developer or an admin names people and groups with `mcp.server.share`. Then only those may, beside developers and admins, who always may. It is the rule [connections that make changes](connections.md#making-changes) have, kept as `users` under the server in `mcp.yaml`:
+
+```yaml
+helpdesk:
+  title: Helpdesk
+  url: https://mcp.helpdesk.example/mcp
+  sign_in: person
+  users:
+    people: [sam@acme.com]
+    groups: [support]
+```
+
+- **It holds at the next call,** in chat, in a function, and in a routine as its owner. A routine the workspace owns needs a group that is named, and pauses when whoever lent it a sign-in may no longer use the server.
+- **It follows [access](access.md#renaming-and-removing-a-group).** Renaming a group renames it here, in the same commit. Removing a group or a person takes them out, so whoever has the name or the address next doesn't get the server.
+- **For anyone else the server isn't there.** `mcp.list` and the agent's prompt leave it out. A sign-in they already have stays until they end it, which they still can.
+
 ## Signing in
 
 With `sign_in: person`, each person signs in to the server's provider as themselves, with OAuth. The service then sees that person, and lets them do what their account there may do. Nobody uses anyone else's sign-in, except a routine someone [lends theirs](#a-lent-sign-in).
@@ -139,7 +157,7 @@ The agent sees the servers' names in its prompt. It finds a tool with `mcp.tool.
 - **Contact masking.** For a person without the `pii` scope, email addresses and phone numbers in an answer are masked before the AI model sees them, as in any result ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)). Names, street addresses, and the text of messages are not. A call whose arguments hold a mask, such as `[email]`, is refused, so the mask is never sent as if it were an address.
 - **Limits.** Dipper waits up to 60 seconds for an answer and keeps the first 30,000 characters, or 45 KB in a script that takes more bytes than English, saying when it cut the rest. Data an answer holds beside its text is added to the text. Pictures, sound, and files come back as a line that says one was there.
 - **No retry.** A call that fails or runs out of time isn't sent again, since it may have worked. The agent checks first.
-- **Usage events** ([measurement](measurement.md#usage-events)) record that `mcp.call` ran: who ran it, when, how long it took, and whether it worked. They don't record the server, the tool, what was sent, or the answer. The conversation holds those.
+- **Usage events** ([measurement](measurement.md#usage-events)) record that `mcp.call` ran: who ran it, when, how long it took, and whether it worked. They don't record the server, the tool, what was sent, or the answer. The conversation holds those, and a change is also in [the record](connections.md#the-record).
 
 ## In a function
 
@@ -159,9 +177,10 @@ def run(query: str):
 
 - **Any number of calls,** to one server or several, each able to use what the last one answered. They count toward the run's [time and command calls](sandbox.md#security). An answer has `text`, and `json()` when the tool gave data.
 - **As whoever runs it.** Each call uses that person's own sign-in, or in a routine its owner's, never the author's. The workspace's limits and the person's own are read at every call.
-- **It only reads, and never asks.** A tool that can make changes is refused, whatever its setting, and so is one that isn't on Always allow, since nobody is there to answer.
+- **Only tools set to Always allow,** since nobody is there to answer a question while it runs. The stricter of the workspace's setting and the person's own counts, read again at every call, so one tightened during a run holds at once. Allowing the function doesn't change that. A tool on Ask first or Never allow is refused, and the refusal names the tool and where its setting is changed. For a tool that can make changes, that ends the run, a dry one too, so nobody allows a function that would stop there.
+- **It can make changes,** the same way as [through a connection](connections.md#making-changes). `function.run` lists the calls that could change something and makes none. `function.apply` makes each one and gives the function the tool's real answer. The same yes, limit, check for hidden contact details, and record cover both kinds, and one limit counts them together. After a call that failed without an answer, Dipper sends nothing more in that run. When the tool itself answers that it failed, that counts as a refusal: it stops the function, unless the function catches it. A function that only reads needs neither `function.apply` nor a yes.
 - **Anyone's own, without a publish.** An editor can run a draft they wrote, by hand or in [their own routine](routines.md#a-routine-without-ai), since they could make the same calls in chat. Only publishing it for everyone takes a developer or an admin, because it then reads with other people's sign-ins. The server's ID is written out in the source, and the question before a publish names each one. An app's own function can't call tools.
-- **Never beside a connection.** One function can't use both `dipper.mcp` and `dipper.http`. Its author could otherwise have it send what someone else's sign-in reads to another service.
+- **Several services in one function.** One function can use several servers and [connections](connections.md) together, so it can pass what it reads in one to another. Its author decides what, and the reading is done with the sign-in of whoever runs it. The question before a publish names every server and connection, and the question before its changes names them again. Both say that it can pass on what it reads. A run that only reads isn't asked about, and its requests can hold what it read elsewhere too.
 - **Not with a lent sign-in.** Someone can change a function's code without touching the routine that runs it, so a routine the workspace owns can't use a person's sign-in this way. A server with a shared key works.
 - **Not from Claude, ChatGPT, or the web API.** They can't run such a function, and Claude and ChatGPT can't set up a routine that does.
 
@@ -171,11 +190,12 @@ def run(query: str):
 |---|---|---|
 | `mcp.list` | Everyone | The servers, whether the person is signed in, and the limits. Developers and admins also see each server's setup and the known servers not added yet |
 | `mcp.server.add`, `mcp.server.edit`, `mcp.server.remove` | Developers and admins | Change `mcp.yaml` |
+| `mcp.server.share` | Developers and admins | Names who may use a server, or opens it to everyone |
 | `mcp.limit.set` | Developers and admins | The workspace's limits |
 | `mcp.choice.set` | Everyone | The person's own settings |
 | `mcp.tool.list` | Everyone | Every tool, for Settings. Not in the chat |
 | `mcp.tool.find`, `mcp.tool.get`, `mcp.call` | Everyone | Only in the chat and on the CLI |
-| `mcp.read` | A saved function's run | One call of a tool that only reads. Also on the CLI |
+| `mcp.read` | A saved function's run | One call of a tool. One that can make changes only in a function's run. For reading, also on the CLI |
 | `mcp.signin.start`, `mcp.signin.finish`, `mcp.signout` | Everyone | Only in the web app and on the CLI |
 | `mcp.provider.get`, `mcp.secret.set`, `mcp.secret.remove` | Developers and admins | Only in the web app and on the CLI |
 
@@ -183,9 +203,7 @@ None has an adapter for the external MCP, on either profile.
 
 ## Deferred
 
-- Limiting a server to some groups. Today everyone in the workspace can use every server.
-- Changes to another service through a function, under the same yes as [`function.apply`](connections.md#making-changes).
 - Apps that call tools. An app would read with a sign-in someone lends it. Before it is shared, that person confirms the servers and tools it reads, that it uses their account, who will see the results, and each input viewers may change, with a stronger warning for free text. The loan covers the published code, so it ends when someone else changes that code, and sharing the app more widely asks again.
-- An audit log of calls.
+- A log of calls that only read. Changes are in [the record](connections.md#the-record).
 - Servers' own forms, which ask the person something in the middle of a call (elicitation).
 - Sending mail from Gmail, which needs those forms.

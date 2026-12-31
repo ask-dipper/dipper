@@ -29,7 +29,7 @@ export type Envelope =
     };
 
 /** What a command's run function returns. */
-interface Outcome<T> {
+export interface Outcome<T> {
   readonly result: T;
   readonly asOf?: string | null;
 }
@@ -197,6 +197,7 @@ const MADE_BY_PEOPLE = new Set([
   "app.custom.create",
   "app.workbook.create",
   "function.apply",
+  "function.approval.revoke",
   "mcp.choice.set",
   "skill.copy",
   "skill.create",

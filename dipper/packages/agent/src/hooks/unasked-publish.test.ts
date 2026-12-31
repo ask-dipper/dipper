@@ -1,11 +1,13 @@
 // Publishing model edits in Auto (concept/commands.md): alone or together, they run without
 // Dipper's question when the person clearly asked for each, and are asked about otherwise.
-import { mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   authorIn,
+  chatSandbox,
   commitAll,
   logOf,
+  memoryAppDrafts,
   memoryStores,
   repoWithModel,
   resetCube,
@@ -15,6 +17,7 @@ import {
   startFakeCube,
   type Context,
   type Decider,
+  type ScriptStep,
   type StoredRoutine,
 } from "@dipper/core";
 import type { JsonObject, Message } from "@earendil-works/pi-ai";
@@ -52,12 +55,22 @@ beforeEach(async () => {
   repoDir = await repoWithModel();
   await mkdir(join(repoDir, "model/views"), { recursive: true });
   await writeFile(join(repoDir, "model/views/totals.yml"), VIEW);
-  await commitAll(repoDir, "Add totals");
+  await mkdir(join(repoDir, "transform/models/marts"), { recursive: true });
+  await writeFile(join(repoDir, "transform/dbt_project.yml"), "name: acme\nprofile: dipper\n");
+  const orders = "select 1 as order_id";
+  await writeFile(join(repoDir, "transform/models/marts/fct_orders.sql"), orders);
+  const app = "apps/weekly-sales";
+  await cp(join("fixtures/client", app), join(repoDir, app), { recursive: true });
+  await commitAll(repoDir, "Add an app, totals and a dbt project");
   await reviewed(repoDir, "orders", [{ name: "order_value", pii: false }]);
   resetCube(cube);
   cube.replies.push(...Array.from({ length: 12 }, () => EMPTY));
   cube.members.get("everyone")?.push({ name: "totals.count", kind: "measure" });
-  author = { ...authorIn(cube, OMAR, repoDir), surface: { name: "chat" } };
+  author = {
+    ...authorIn(cube, OMAR, repoDir),
+    surface: { name: "chat" },
+    drafts: memoryAppDrafts(),
+  };
   await saved("cube.edit", {
     cube: "products",
     edits: [{ old: "title: Products", new: "title: Goods" }],
@@ -94,6 +107,10 @@ const clear: Judge = async () => Promise.resolve({ allow: true, probabilities: Y
 interface Options {
   readonly judge?: Judge;
   readonly approval?: ApprovalMode;
+  /** What the chat's context also holds, such as a sandbox. */
+  readonly extra?: Partial<Context>;
+  /** Told of each question left open. */
+  readonly asked?: (question: unknown) => void;
 }
 
 const done = fauxAssistantMessage("Done.");
@@ -104,17 +121,22 @@ const lastResult = (messages: readonly Message[]): string =>
 async function chat(
   tool: string,
   args: JsonObject,
-  { judge = clear, approval = "auto" }: Options = {},
+  { judge = clear, approval = "auto", extra = {}, asked }: Options = {},
 ) {
   const before = await logOf(repoDir);
   let told = "";
   const calls = (name: string, input: JsonObject) =>
     fauxAssistantMessage(fauxToolCall(name, input), { stopReason: "toolUse" });
+  const again = ({ messages }: { readonly messages: readonly Message[] }) => {
+    told = lastResult(messages);
+    // A set whose rules hadn't come yet refuses the first call.
+    return told.includes("rules you haven't read") ? calls(tool, args) : done;
+  };
   const { agent } = await testAgent({
     repoDir,
     apiUrl: cube.cube.apiUrl,
     judge,
-    captureContext: async () => Promise.resolve(author),
+    captureContext: async () => Promise.resolve({ ...author, ...extra }),
     responses: [
       // Reading a draft brings the set's rules and the batch tool.
       calls("run_command", {
@@ -122,11 +144,9 @@ async function chat(
         input: { kind: "cube.edit", name: "products" },
       }),
       calls(tool, args),
-      ({ messages }) => {
-        told = lastResult(messages);
-        // A set whose rules hadn't come yet refuses the first call.
-        return told.includes("rules you haven't read") ? calls(tool, args) : done;
-      },
+      again,
+      // A script's own set and the set of what it lists can each refuse it once.
+      again,
       ({ messages }) => {
         told = lastResult(messages);
         return done;
@@ -139,6 +159,7 @@ async function chat(
   await agent.send(OMAR, id, { text: "Make and publish both changes." });
   await agent.idle(OMAR, id);
   const detail = await agent.get(OMAR, id);
+  detail?.questions.forEach((question) => asked?.(question));
   await stop();
   await agent.close();
   const log = await logOf(repoDir);
@@ -201,19 +222,13 @@ async function metricBatch(more = ""): Promise<JsonObject> {
   };
 }
 
+const hub = (id: string, title: string) => ({
+  command: "hub.save",
+  input: { id, title, apps: ["weekly-sales"] },
+});
+
 /** Two changes one run_command batch takes. */
-const TOGETHER = {
-  calls: [
-    {
-      command: "term.publish",
-      input: { id: "stockist", title: "Stockist", description: "A shop that sells us." },
-    },
-    {
-      command: "term.publish",
-      input: { id: "whale", title: "Whale", description: "A very big customer." },
-    },
-  ],
-};
+const TOGETHER = { calls: [hub("stockists", "Stockists"), hub("whales", "Whales")] };
 
 it.each([
   ["cube.edit", cubeEdit, "orders"],
@@ -239,10 +254,82 @@ it("publishes a batch of drafts unasked, judging each", async () => {
   expect(ran.told).toContain("without asking");
 });
 
+it("publishes an app in the same commit as the metrics it reads", async () => {
+  const [big] = await draftMetrics();
+  const edit = {
+    app: "check",
+    ops: [{ op: "dataset.add", name: "big", dataset: { measures: ["orders.big_orders"] } }],
+  };
+  resultOf(await runCommand("app.create", { app: "check", title: "Check" }, author));
+  const version = Value.Parse(Saved, resultOf(await runCommand("app.edit", edit, author))).version;
+  const judge = vi.fn(clear);
+  const ran = await chat(
+    "run_command",
+    {
+      calls: [
+        { command: "draft.publish", input: big ?? {} },
+        { command: "app.publish", input: { app: "check", version } },
+      ],
+    },
+    { judge },
+  );
+  expect(ran).toMatchObject({ commits: 1, asked: 0, changed: ["draft.publish"] });
+  expect(described(judge)).toMatchObject([
+    expect.stringContaining("Big orders"),
+    expect.stringMatching(/big/i),
+  ]);
+});
+
 it("makes several changes unasked through run_command batch, and says how each went", async () => {
   const ran = await chat("run_command", TOGETHER);
-  expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["term.publish"] });
-  expect(ran.told).toMatch(/1\. term\.publish.*2\. term\.publish/s);
+  expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["hub.save"] });
+  expect(ran.told).toMatch(/1\. hub\.save.*2\. hub\.save/s);
+});
+
+/** Runs a script that lists these changes under asks. */
+const script = async (asks: readonly ScriptStep[], options: Options = {}) =>
+  chat(
+    "run_command",
+    { command: "code.run", input: { code: "pass" } },
+    { ...options, extra: { ...options.extra, sandbox: chatSandbox(asks) } },
+  );
+
+it("makes the changes a script lists unasked, judging each", async () => {
+  const judge = vi.fn<Judge>(clear);
+  const ran = await script(TOGETHER.calls, { judge });
+  expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["hub.save"] });
+  expect(judge.mock.calls.map(([{ input }]) => input)).toMatchObject([
+    { id: "stockists" },
+    { id: "whales" },
+  ]);
+  expect(ran.unasked).toEqual([
+    expect.stringMatching(/^Ran without asking: Save these 2 hubs: .*Stockist.*Whale/i),
+  ]);
+  expect(ran.told).toMatch(/without asking.*1\. hub\.save.*2\. hub\.save/s);
+});
+
+it("makes a script's one change unasked, named as its own question names it", async () => {
+  const judge = vi.fn<Judge>(clear);
+  const ran = await script([publish(await cubeEdit())], { judge });
+  expect(ran).toMatchObject({ commits: 1, asked: 0 });
+  expect(ran.unasked).toEqual([expect.stringMatching(/^Ran without asking: Publish .*orders/i)]);
+  const [description] = described(judge);
+  expect(description).toContain("Edits the cube orders.");
+});
+
+it("asks once about a script's changes when one isn't clear, may not run unasked, or in Manual", async () => {
+  for (const options of [{ judge: onlyFirst() }, { approval: "manual" as const }]) {
+    expect(await script(TOGETHER.calls, options)).toMatchObject({
+      commits: 0,
+      asked: 1,
+      unasked: [],
+    });
+  }
+  const refused = [
+    { command: "app.set", input: { app: "weekly-sales", title: "Weekly" } },
+    { command: "routine.remove", input: { id: "weekly" } },
+  ];
+  expect(await script(refused)).toMatchObject({ commits: 0, unasked: [] });
 });
 
 /** What the judge was told each change does, in Dipper's words. */
@@ -365,6 +452,7 @@ it.each(calls.slice(2))("asks about %s in a recurring routine", async (_n, tool,
   const judge = vi.fn(clear);
   const { commits, asked } = await chat(tool, input, { judge });
   expect({ commits, asked }).toEqual({ commits: 0, asked: 1 });
+  expect(await script(TOGETHER.calls, { judge })).toMatchObject({ commits: 0, asked: 1 });
   expect(judge).not.toHaveBeenCalled();
 });
 
@@ -397,4 +485,235 @@ it("sends a batch back to the agent when a draft moved past the version it names
   expect(commits).toBe(0);
   expect(told).toContain("Read the draft again");
   expect(judge).not.toHaveBeenCalled();
+});
+
+/** Drafts of code and settings, whose question can't say all that changes inside them. */
+const FUNCTION = "workspace.order_total";
+const COMPONENT = "workspace.ring";
+const kept = <D>(name: string, definition: D, by = OMAR) => ({
+  name,
+  definition,
+  by,
+  at: "2026-11-18T14:00:00.000Z",
+});
+/** What a publish of a draft takes. */
+type CodeDraft = JsonObject & { readonly name: string };
+
+const model = (name: string, from: string) => ({
+  model: name,
+  description: "Orders, one row each.",
+  sql: `select order_id from {{ ref('${from}') }}`,
+  columns: [
+    {
+      name: "order_id",
+      type: "varchar",
+      description: "Names one order.",
+      pii: false,
+    },
+  ],
+});
+
+/** Saves a draft of each kind as this person, and names what its publish takes. */
+const CODE: Readonly<Record<string, (by?: string) => Promise<CodeDraft>>> = {
+  function: async (by) => {
+    const source = '"""Adds up orders."""\n\n\ndef run(data):\n    return data\n';
+    const body = kept(FUNCTION, { name: FUNCTION, source }, by);
+    await author.draftStores?.function?.update(FUNCTION, 0, body);
+    return { kind: "function", name: FUNCTION, version: 1 };
+  },
+  component: async (by) => {
+    const files = {
+      "index.tsx": "// A ring.\nexport default function Ring() { return <b>one</b>; }\n",
+      "options.json": "{}",
+    };
+    const body = kept(COMPONENT, { name: COMPONENT, files }, by);
+    await author.draftStores?.component?.update(COMPONENT, 0, body);
+    return { kind: "component", name: COMPONENT, version: 1 };
+  },
+  dbt: async (by) => {
+    const body = kept("fct_totals", model("fct_totals", "fct_orders"), by);
+    await author.draftStores?.dbt?.update("fct_totals", 0, body);
+    return { kind: "dbt", name: "fct_totals", version: 1 };
+  },
+  "dbt.seed": async (by) => {
+    const columns = [{ name: "tag", type: "varchar", description: "A tag.", pii: false }];
+    const seed = { seed: "order_tags", description: "Order tags.", csv: "tag\nvip\n", columns };
+    await author.draftStores?.["dbt.seed"]?.update("order_tags", 0, kept("order_tags", seed, by));
+    return { kind: "dbt.seed", name: "order_tags", version: 1 };
+  },
+  "dbt.project": async (by) => {
+    const file = {
+      file: "transform/macros/net.sql",
+      text: "{% macro net(a) %}{{ a }}{% endmacro %}\n",
+    };
+    const name = "dbt_project_files";
+    const body = kept(name, { description: "Adds a macro.", files: [file] }, by);
+    await author.draftStores?.["dbt.project"]?.update(name, 0, body);
+    return { kind: "dbt.project", name, version: 1 };
+  },
+  "source.pipe": async (by) => {
+    const pipe = {
+      pipe: "tickets",
+      description: "Support tickets.",
+      hosts: ["api.tickets.test"],
+      keys: [],
+      client: { base_url: "https://api.tickets.test" },
+      resources: [{ name: "tickets", endpoint: "tickets" }],
+    };
+    await author.draftStores?.["source.pipe"]?.update("tickets", 0, kept("tickets", pipe, by));
+    return { kind: "source.pipe", name: "tickets", version: 1, pii: { tickets: [] } };
+  },
+};
+const codeKinds = Object.keys(CODE);
+async function drafted(kind: string, by?: string): Promise<CodeDraft> {
+  const draft = await CODE[kind]?.(by);
+  if (draft === undefined) {
+    throw new Error(`No draft of the kind ${kind}.`);
+  }
+  return draft;
+}
+
+/** Dipper Connectors' check of a dbt draft, passed on the commit draft.check gave it. */
+async function checkedDbt(draft: JsonObject): Promise<void> {
+  let latest: Awaited<ReturnType<NonNullable<Context["dbtChecks"]>["latest"]>>;
+  const run = { id: "check-1", load: "dbt_check", status: "succeeded" as const };
+  const start = async () => Promise.resolve(run);
+  author = {
+    ...author,
+    dbtChecks: {
+      start: async ({ ref }) => {
+        latest = { run, version: 1, commit: ref, failed: 0, problems: [], nodes: [] };
+        return start();
+      },
+      latest: async () => Promise.resolve(latest),
+      rules: { start, latest: async () => Promise.resolve(undefined) },
+    },
+  };
+  resultOf(await runCommand("draft.check", draft, author));
+}
+
+it.each(["function", "component", "dbt", "dbt.seed", "dbt.project"])(
+  "publishes a %s draft unasked on a clear yes",
+  async (kind) => {
+    const draft = await drafted(kind);
+    author = {
+      ...author,
+      bundleCustomApp: async () => Promise.resolve({ code: "one", css: "", hash: "h" }),
+    };
+    if (kind.startsWith("dbt")) {
+      await checkedDbt(draft);
+    }
+    const judge = vi.fn<Judge>(clear);
+    const { commits, asked, unasked, told } = await chat("run_command", publish(draft), { judge });
+    expect({ commits, asked, told }).toMatchObject({ commits: 1, asked: 0 });
+    expect(unasked).toEqual([expect.stringContaining(draft.name)]);
+    const [judged, ...more] = judge.mock.calls.map(([call]) => call);
+    expect(more).toEqual([]);
+    expect(judged?.input).toEqual(draft);
+    expect(judged?.question).toContain(draft.name);
+  },
+);
+
+it.each(["dbt", "source.pipe"])(
+  "runs a %s publish unasked, which still refuses a draft nobody checked",
+  async (kind) => {
+    const { commits, asked, unasked, told } = await chat(
+      "run_command",
+      publish(await drafted(kind)),
+    );
+    expect({ commits, asked }).toEqual({ commits: 0, asked: 0 });
+    expect(unasked).toHaveLength(1);
+    expect(told).toMatch(/check/i);
+  },
+);
+
+it.each(codeKinds)("asks about a %s draft when Jev is unsure, or in Manual", async (kind) => {
+  const draft = publish(await drafted(kind));
+  for (const options of [{ judge: unsure }, { approval: "manual" as const }]) {
+    const { commits, asked, unasked } = await chat("run_command", draft, options);
+    expect({ commits, asked, unasked }).toEqual({ commits: 0, asked: 1, unasked: [] });
+  }
+});
+
+it.each(codeKinds)(
+  "asks about a %s draft that moved on, or that someone else changed, without Jev",
+  async (kind) => {
+    const judge = vi.fn(clear);
+    const draft = await drafted(kind, "li@acme.com");
+    for (const each of [draft, { ...draft, version: 2 }]) {
+      const { commits, asked } = await chat("run_command", publish(each), { judge });
+      expect({ commits, asked }).toEqual({ commits: 0, asked: 1 });
+    }
+    expect(judge).not.toHaveBeenCalled();
+  },
+);
+
+/** Two dbt drafts in one batch, the second by whoever is named. */
+const dbtBatch = async (by?: string): Promise<JsonObject> => ({
+  calls: [publish(await drafted("dbt")), publish(await drafted("dbt.seed", by))],
+});
+
+it("judges each dbt draft of a batch, and asks once when one isn't a clear yes", async () => {
+  const judge = vi.fn<Judge>(clear);
+  const batch = await dbtBatch();
+  const ran = await chat("run_command", batch, { judge });
+  expect(ran.asked).toBe(0);
+  expect(ran.unasked).toEqual([expect.stringMatching(/fct_totals.*order_tags/)]);
+  expect(judge.mock.calls.map(([{ input }]) => input)).toMatchObject([
+    { name: "fct_totals" },
+    { name: "order_tags" },
+  ]);
+  expect(await chat("run_command", batch, { judge: onlyFirst() })).toMatchObject({
+    commits: 0,
+    asked: 1,
+  });
+});
+
+it("asks about a dbt batch when someone else changed one of its drafts", async () => {
+  const judge = vi.fn(clear);
+  const { commits, asked } = await chat("run_command", await dbtBatch("li@acme.com"), { judge });
+  expect({ commits, asked }).toEqual({ commits: 0, asked: 1 });
+  expect(judge).not.toHaveBeenCalled();
+});
+
+it("tells Jev the drafts a dbt model carries with it, and asks when one is someone else's", async () => {
+  const top = kept("fct_top", model("fct_top", "fct_totals"));
+  await author.draftStores?.dbt?.update("fct_top", 0, top);
+  const call = publish({ kind: "dbt", name: "fct_top", version: 1 });
+  await drafted("dbt");
+  const judge = vi.fn<Judge>(clear);
+  expect((await chat("run_command", call, { judge })).asked).toBe(0);
+  expect(described(judge)[0]).toContain("fct_totals (version 1");
+  const theirs = kept("fct_totals", model("fct_totals", "fct_orders"), "li@acme.com");
+  await author.draftStores?.dbt?.update("fct_totals", 1, theirs);
+  expect((await chat("run_command", call, { judge })).asked).toBe(1);
+  expect(judge).toHaveBeenCalledTimes(1);
+});
+
+const HISTORY = [
+  { command: "load.history.extend", input: { load: "shopify", from: "2025-01-01" } },
+  { command: "load.history.start", input: { load: "shopify", from: "2025-01-01" } },
+];
+
+it("asks once to move a load's first day and load its days, with both on the card", async () => {
+  const asked = vi.fn<(question: unknown) => void>();
+  await chat("run_command", { calls: HISTORY }, { approval: "manual", asked });
+  expect(asked).toHaveBeenCalledTimes(1);
+  const card = JSON.stringify(asked.mock.calls[0]?.[0]);
+  expect(card).toMatch(/2025-01-01[^]*Load the history of[^]*from 2025-01-01/u);
+  expect(card).toContain("If the new first day can’t be saved, no days load.");
+});
+
+it("wants the new first day before the load that needs it", async () => {
+  const reversed = { calls: HISTORY.toReversed() };
+  const { asked, told } = await chat("run_command", reversed, { approval: "manual" });
+  expect(asked).toBe(0);
+  expect(told).toContain("List load.history.extend before load.history.start");
+});
+
+it("loads no days in Auto when their new first day can't be saved", async () => {
+  // This Dipper has no loads, so saving the day fails.
+  const { asked, told } = await chat("run_command", { calls: HISTORY });
+  expect(asked).toBe(0);
+  expect(told).toContain("2. load.history.start: Not run.");
 });

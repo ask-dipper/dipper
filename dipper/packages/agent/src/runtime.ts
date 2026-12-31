@@ -1,6 +1,15 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import { CommandError } from "@dipper/core";
-import type { Asked, Context, Envelope, Fluency, Guidance, Remembered } from "@dipper/core";
+import { CommandError, sharedChatProblem } from "@dipper/core";
+import type {
+  Asked,
+  Context,
+  Envelope,
+  Fluency,
+  Guidance,
+  Proposed,
+  StartedFunction,
+  Remembered,
+} from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
@@ -19,13 +28,21 @@ export interface WritePreview {
   readonly summary: string | undefined;
   /** How it works, such as a metric's SQL, for the question's Details. */
   readonly details?: string | undefined;
-  /** All a publish changes, when the summary doesn't say it all. Null when the AI model wrote it. */
+  /** All a publish changes, when the summary doesn't say it all. Null when Dipper can't describe it. */
   readonly described?: string | null;
+  /** Someone else last changed a draft Dipper can't fully describe, so the person is asked. */
+  readonly othersEdit?: boolean;
+  /** The person is asked in Auto too, as when every chat includes what the call changes. */
+  readonly asks?: true;
   readonly sheets?: ReadonlyMap<string, string>;
   /** Why the connected Dagster won't let it happen, so nobody is asked to allow it. */
   readonly refusal?: string;
   /** For a call to an MCP server, where it goes and as whom, in full. */
   readonly server?: string;
+  /** For a function that changes other tools, which ones, and whether its list stops early. */
+  readonly changes?: Partial<Pick<Proposed, "passes" | "tools" | "waits">>;
+  /** The run that works out what to ask about, when the refusal is that it goes on. */
+  readonly started?: StartedFunction;
   readonly retryNote?: boolean;
   readonly noteEvidence?: string;
 }
@@ -34,7 +51,8 @@ export interface WritePreview {
 export type McpCallFirst = "run" | "ask" | { readonly block: string };
 
 export interface PromptContent {
-  readonly brand: () => Promise<string | undefined>;
+  /** The notes the person always gets. A shared chat gets only what everyone may read. */
+  readonly company: (shared: boolean) => Promise<string | undefined>;
   readonly skills: () => Promise<string | undefined>;
   /** The workspace's MCP servers. */
   readonly mcpServers: () => Promise<string | undefined>;
@@ -58,6 +76,7 @@ type CallContext = Pick<
   | "approvedBy"
   | "approvedEvidence"
   | "confirmed"
+  | "lastingYes"
 >;
 
 /** What the agent uses of a person's context. Its command and prompt readers are bound to them. */
@@ -68,6 +87,8 @@ export type AgentContext = Pick<
   CallContext & {
     /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
     readonly addressRequest?: (input: unknown) => Promise<unknown>;
+    /** Whether the person lets this function.apply run unasked. Left out, each asks. */
+    readonly runsAllowed?: (input: unknown) => Promise<boolean>;
     readonly mcpCallFirst?: (input: unknown) => Promise<McpCallFirst>;
     readonly run: (
       name: string,
@@ -87,6 +108,8 @@ export type AgentContext = Pick<
       name: string,
       input: unknown,
       detail?: "full" | "names",
+      /** Ends a preview that takes long, once the person stops the run. */
+      signal?: AbortSignal,
     ) => Promise<WritePreview>;
   };
 
@@ -230,6 +253,19 @@ export async function personIn(
     : {};
   return {
     ...as,
-    origin: { conversation, ...source, ...(info.investigation ? { fromMessage: true } : {}) },
+    // The preview reads as this person, outside the command's execution context.
+    preview: async (name, input, detail, signal) => {
+      const refusal =
+        info.shared === true ? sharedChatProblem(name, as.person.routine !== undefined) : undefined;
+      return refusal !== undefined
+        ? { title: undefined, summary: undefined, refusal }
+        : as.preview(name, input, detail, signal);
+    },
+    origin: {
+      conversation,
+      ...source,
+      ...(info.shared === true && { shared: true as const }),
+      ...(info.investigation ? { fromMessage: true } : {}),
+    },
   };
 }

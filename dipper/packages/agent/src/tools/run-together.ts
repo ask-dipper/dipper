@@ -2,14 +2,14 @@
 // messages already asked for each (hooks/auto-allow.ts, concept/commands.md). Each runs as the
 // person through its own command and checks, in the order given, as it would after their Allow.
 import type { Context as PiContext } from "@earendil-works/chord/context";
-import { workUuid, type Envelope, type RunAsk, type ScriptCall } from "@dipper/core";
+import { buildsOn, workUuid, type Envelope, type RunAsk, type ScriptCall } from "@dipper/core";
 import type { ConversationId, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { ranCommand } from "../command-runtime/run.ts";
 import { said, textBlocks, withText } from "../content/blocks.ts";
 import { scriptBlock } from "../conversations/script-steps.ts";
 import { runTogetherUnasked, type Shown } from "../hooks/auto-allow.ts";
 import { chatWrite } from "../hooks/write-checks.ts";
-import { keepsQuestions } from "../hooks/writes.ts";
+import { keepsQuestions } from "../routines/routine-grants.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 
 /** The tool call that lists the changes. */
@@ -63,7 +63,10 @@ async function wentOne(
   }
 }
 
-/** Runs the calls in order. After one that may have taken effect, the rest don't run. */
+/**
+ * Runs the calls in order. After one that may have taken effect, the rest don't run, nor do they
+ * from one that builds on a change that failed.
+ */
 async function ranEach(
   runtime: Runtime,
   { as, asks }: Together,
@@ -72,10 +75,12 @@ async function ranEach(
 ): Promise<ToolExecutionResult> {
   const lines: string[] = [];
   const worked: ScriptCall[] = [];
-  let unsure = false;
+  const failed: RunAsk[] = [];
+  let stopped = false;
   for (const [index, { command, input }] of asks.entries()) {
     const at = `${String(index + 1)}. ${command}`;
-    if (unsure) {
+    stopped ||= failed.some((earlier) => buildsOn({ command, input }, earlier));
+    if (stopped) {
       lines.push(`${at}: Not run.`);
       continue;
     }
@@ -87,10 +92,12 @@ async function ranEach(
       String(index),
     );
     const went = await wentOne(runtime, { name: command, input, as, operationId }, context);
-    unsure = went.unsure;
+    stopped = went.unsure;
     lines.push(`${at}: ${went.text}`);
     if (went.envelope?.ok === true) {
       worked.push({ command, input, result: went.envelope.result });
+    } else {
+      failed.push({ command, input });
     }
   }
   const told = said(

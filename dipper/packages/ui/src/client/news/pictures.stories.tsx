@@ -10,6 +10,7 @@ import type {
 } from "@dipper/core/browser";
 import { composeStory, type Meta, type StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
+import { within } from "storybook/test";
 import trackerDark from "../../../stories/news/template-account-tracker-dark.webp";
 import trackerLight from "../../../stories/news/template-account-tracker-light.webp";
 import retentionDark from "../../../stories/news/template-retention-dark.webp";
@@ -30,9 +31,14 @@ import summaryMeta, { Briefing } from "../components/kinds/dynamic-summary.stori
 import metroMeta, { Ranking } from "../components/map.stories.tsx";
 import appMeta, { EditingADraft } from "../pages/app/app-page.stories.tsx";
 import healthMeta, { CustomSchedule } from "../pages/data-health/data-health.stories.tsx";
+import { SqlSource } from "../pages/data/sql-source.tsx";
 import homeMeta, { HillsDesktop } from "../pages/home/home.stories.tsx";
 import { OpenedApp } from "../pages/app/opened-app.tsx";
 import { InboxPage } from "../pages/inbox/inbox.tsx";
+import knowledgeMeta, {
+  AboutTheCompany,
+  AsAnAdmin,
+} from "../pages/knowledge/knowledge.stories.tsx";
 import aiMeta, { Everything } from "../pages/settings/api/page.stories.tsx";
 import mcpMeta, { ServerTools } from "../pages/settings/mcp.stories.tsx";
 import settingsMeta, { ProfileMoreTechnical } from "../pages/settings/settings.stories.tsx";
@@ -242,6 +248,8 @@ const Mcp = composeStory(ServerTools, mcpMeta);
 const Metros = composeStory(Ranking, metroMeta);
 const Summary = composeStory(Briefing, summaryMeta);
 const Loads = composeStory(CustomSchedule, healthMeta);
+const Knows = composeStory(AboutTheCompany, knowledgeMeta);
+const Always = composeStory(AsAnAdmin, knowledgeMeta);
 
 /** Runs a story's own steps, such as opening a menu, inside the picture. */
 const playOf =
@@ -414,6 +422,71 @@ export const CreateASpreadsheet: Story = {
             timezone="America/New_York"
           />
         </div>
+      </Crop>
+    </NewsStage>
+  ),
+};
+
+export const EditDbtTemplates: Story = {
+  render: () => (
+    <NewsStage ring={(root) => root.querySelector("code span.text-look-plum")}>
+      <div className="absolute inset-x-12 top-10">
+        <SqlSource
+          fromConnectors={false}
+          source={{
+            state: "loaded",
+            value: {
+              file: "models/marts/fct_daily_orders.sql",
+              sql: `{% set fields = ['sales', 'tax', 'shipping'] %}
+
+select
+    order_date
+    {% for field in fields %}
+    , sum({{ field }}) as total_{{ field }}
+    {% endfor %}
+from {{ ref('orders') }}
+group by order_date`,
+            },
+          }}
+        />
+      </div>
+    </NewsStage>
+  ),
+};
+
+export const SeeWhatDipperKnows: Story = {
+  render: () => (
+    <NewsStage
+      ring={(root) => wordsIn(root, "When Dipper reads it")?.parentElement}
+      play={async (root) => {
+        const note = await within(root).findByRole("button", {
+          name: /Why the spring launch moved/,
+        });
+        note.click();
+        // Its topic lists what else was written about the launch, beside the open note.
+        const topic = await within(root).findByRole("button", { name: "Spring collection" });
+        topic.click();
+      }}
+    >
+      <Crop screen={966} x={13} y={275} zoom={0.66} className="top-4 h-[373px]">
+        <Knows />
+      </Crop>
+    </NewsStage>
+  ),
+};
+
+export const ChooseWhatDipperAlwaysReads: Story = {
+  render: () => (
+    <NewsStage
+      ring={(root) => root.querySelector('section[aria-label="In every answer"]')}
+      play={async (root) => {
+        const summary = await within(root).findByRole("button", { name: /^In every answer: 2/ });
+        summary.click();
+        await within(root).findByRole("button", { name: "How we talk about margin" });
+      }}
+    >
+      <Crop screen={800} x={0} y={108} zoom={0.775}>
+        <Always />
       </Crop>
     </NewsStage>
   ),

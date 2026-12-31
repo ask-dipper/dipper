@@ -15,7 +15,13 @@ from pathlib import Path
 from typing import cast
 
 from analytics_client_config.model_refresh import SETTING, model_refresh_schema
-from analytics_client_config.run_tags import JOB_ROLE, LOADS_RAW, RUN_LANE, STARTABLE
+from analytics_client_config.run_tags import (
+    DBT_SCOPE,
+    JOB_ROLE,
+    LOADS_RAW,
+    RUN_LANE,
+    STARTABLE,
+)
 from dagster._config import ConfigType, ConfigTypeKind
 from dagster._config import Field as DagsterField
 
@@ -119,6 +125,7 @@ def test_the_contracts_jobs_match_the_code() -> None:
     report = dbt_check.Report(None, "", (), config_from_ref=False)
     labels = list(report.metadata())
     record = {
+        "scope": DBT_SCOPE,
         "tag": STARTABLE,
         "metadata": {
             dbt_build.JOB_NAME: [build_evidence.LABEL],

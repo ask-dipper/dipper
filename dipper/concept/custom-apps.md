@@ -4,7 +4,7 @@ Implemented (v1). See [First release scope and deferred work](#first-release-sco
 
 A custom app is a third app type alongside [grid dashboards](apps.md) and [spreadsheets](spreadsheets.md). A person asks Dipper for a tool in chat, tries an isolated preview right away, saves it to Apps, and keeps improving it with their workspace. A custom app owns the full page below Dipper's app header (and can enter immersive full screen), runs custom React/TypeScript/JavaScript UI from a curated library catalog, reads governed data through Cube, invokes on-demand Python functions in the [sandbox](sandbox.md), keeps personal preferences and shared typed records, and requests permitted Dipper actions through Dipper's own confirmation dialog.
 
-Standard reports stay dashboards and formula models stay spreadsheets. A custom app is for when the interaction itself needs custom code: a retention CRM with notes and live segments, a Black Friday elasticity simulator with custom charts, an inventory planner, an office TV trading display, or a data operations console. **Dipper's design system and charts are available, never required.** A custom app may bring its own visual identity, styling, layout, and tables.
+Standard reports stay dashboards and formula models stay spreadsheets. When one card of a dashboard needs to save a note, run a function, or ask for an action, that card [declares the same capabilities](custom-components.md#what-a-card-may-do), and the page stays a dashboard. A custom app is for when the interaction itself needs custom code: a retention CRM with notes and live segments, a Black Friday elasticity simulator with custom charts, an inventory planner, an office TV trading display, or a data operations console. **Dipper's design system and charts are available, never required.** A custom app may bring its own visual identity, styling, layout, and tables.
 
 ## Creation and editing flow
 
@@ -53,6 +53,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
         └── Narrow postMessage SDK (@dipper/app-sdk)
               ├── Governed reads through Cube (dipper.query, dipper.dataset)
               ├── Personal preferences & shared tables (dipper.preferences.*, dipper.tables.*)
+              ├── Files the page saves for the person (dipper.download)
               ├── The app's own Python functions, in the sandbox (dipper.function)
               └── Permitted Dipper commands via host confirmation (dipper.actions.request)
 ```
@@ -63,6 +64,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
   1. Dipper's platform allowlist for custom apps,
   2. the app's declared capabilities in `app.yaml`, and
   3. the signed-in person's current role, groups, and scopes ([access](access.md)).
+- **Files.** The frame can't start a download. The app hands Dipper a name and rows of cells, and Dipper's page [records the download](measurement.md), then writes a CSV or other plain text file itself. The app chooses the layout, so a file can match one another tool already imports.
 - **Host-owned confirmations.** Consequential commands (such as `app.create` or `metric.draft`) always open Dipper's own confirmation dialog outside the iframe, showing what it does and, under Details, the exact command and inputs, open from the start. Generated UI cannot approve itself, and an unpublished draft cannot run production actions or mutate live records merely by rendering.
 - **Data & safety.** A button in the app's header opens what the app may read, save, run and ask to change, and the limits above, in words that fit [how technical the person wants Dipper to be](chat.md#how-technical-it-talks). Everyone can switch it to the technical details, with the runtime, the entry file and the command names.
 - **Immersive full screen.** Any custom app can expand to fill 100% of the viewport (for wallboards, war rooms, or dense tools), leaving only a minimal host exit control to return to Dipper's shell.

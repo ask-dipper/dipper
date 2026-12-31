@@ -1,6 +1,6 @@
 // code.run and code.read (concept/sandbox.md): what a script may call from each surface, and which
 // rows stay governed. A stand-in plays the container.
-import Type from "typebox";
+import Type, { type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
@@ -179,7 +179,9 @@ describe("commands the chat follows with a step of its own", () => {
     expect(CHAT_STEPS).toEqual({
       "answer.show": "alone",
       "connection.key.form": "alone",
-      recall: "alone",
+      "context.search": "alone",
+      "context.get": "alone",
+      "context.history": "alone",
       "draft.preview": "alone",
       "source.key.form": "alone",
       "view.open": "alone",
@@ -213,7 +215,12 @@ describe("commands the chat follows with a step of its own", () => {
       ],
     ]);
     const chat = commandsOn({ name: "sandbox", within: CHAT });
-    const shown = chat.filter(({ output }) => shows.has(output)).map(({ name }) => name);
+    // One that can also answer with a run counts by what it gives otherwise.
+    const kinds = (output: TSchema): readonly TSchema[] =>
+      Type.IsUnion(output) ? output.anyOf : [output];
+    const shown = chat
+      .filter(({ output }) => kinds(output).some((kind) => shows.has(kind)))
+      .map(({ name }) => name);
     expect(shown).toContain("app.edit");
     expect(shown).toContain("function.run");
     expect(shown.filter((name) => !Object.hasOwn(CHAT_STEPS, name))).toEqual([]);
@@ -264,6 +271,50 @@ describe("who runs scripts", () => {
     expect((await script("code.read", CHAT, [])).envelope).toMatchObject(unknown);
     expect((await script("code.run", CLI, [])).envelope).toMatchObject({ ok: true });
     expect((await script("code.read", CLI, [])).envelope).toMatchObject({ ok: true });
+  });
+});
+
+describe("a script's query", () => {
+  const QUERY = { command: "query.run", input: { measures: ["orders.count"] } };
+  const manyRows = (count: number) => ({
+    ...COUNT,
+    data: Array.from({ length: count }, (_, i) => ({ "orders.count": String(i) })),
+  });
+  const setReplies = (...replies: Record<string, unknown>[]) => {
+    cube.replies.length = 0;
+    cube.replies.push(...replies);
+  };
+
+  it("gives every row past the 10,000 a page gets, so a calculation covers them all", async () => {
+    setReplies(manyRows(10_001), manyRows(12_000));
+    const { replies } = await script("code.read", MCP_READS, [QUERY]);
+    expect(replies[0]).toHaveProperty("envelope.result.rows.length", 12_000);
+    expect(replies[0]).toHaveProperty("envelope.result.truncated", false);
+  });
+
+  it("gives every row of each date range it compares", async () => {
+    cube.members.set("everyone", [
+      { name: "orders.count", kind: "measure", type: "number" },
+      { name: "orders.ordered_at", kind: "dimension", type: "time" },
+    ]);
+    setReplies(manyRows(6000), manyRows(6000));
+    const time = {
+      dimension: "orders.ordered_at",
+      compareDateRange: ["last month", "this month"],
+    };
+    const input = { ...QUERY.input, timeDimensions: [time] };
+    const { replies } = await script("code.read", MCP_READS, [{ ...QUERY, input }]);
+    expect(replies[0]).toHaveProperty("envelope.result.rows.length", 12_000);
+    expect(replies[0]).toHaveProperty("envelope.result.truncated", false);
+    expect(replies[0]).toHaveProperty("envelope.result.rows.0.compareDateRange", "last month");
+    expect(replies[0]).toHaveProperty("envelope.result.rows.11999.compareDateRange", "this month");
+  });
+
+  it("says rows are left out when there are more than a script can read", async () => {
+    setReplies(manyRows(10_001), ...Array.from({ length: 5 }, () => manyRows(50_000)));
+    const { replies } = await script("code.read", MCP_READS, [QUERY]);
+    expect(replies[0]).toHaveProperty("envelope.result.rows.length", 200_000);
+    expect(replies[0]).toHaveProperty("envelope.result.truncated", true);
   });
 });
 

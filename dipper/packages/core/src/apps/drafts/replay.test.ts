@@ -82,7 +82,7 @@ const OPS = {
     node: "aov_node",
     position: 0,
   },
-} satisfies Record<Exclude<AppOp["op"], "component.code">, AppOp>;
+} satisfies Record<Exclude<AppOp["op"], "component.code" | "app.code" | `slide.${string}`>, AppOp>;
 
 const CASES = Object.values(OPS).map((op): [string, AppOp] => [op.op, op]);
 

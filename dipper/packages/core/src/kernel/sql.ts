@@ -197,7 +197,7 @@ function sqlHistory(
         ]),
       ),
     clearContaining: async (words, tasks, finishedOf) => {
-      await sql.query(CLEAR_CONTAINING, [tasks, asStored(words), finishedOf ?? null]);
+      await sql.query(CLEAR_CONTAINING, [tasks, NOTED, finishedOf ?? null, asStored(words)]);
     },
   };
 }
@@ -212,17 +212,25 @@ const retireIn =
     await sql.query(RETIRE, [person, former]);
   };
 
-const CLEAR_CONTAINING = `UPDATE run SET input = 'null', title = NULL, work = NULL, memo = NULL, result = NULL, question = NULL, error = NULL
+/** The fact of the action stays. Only its words go with the work that held them. */
+const CLEAR_LOG = `UPDATE action_log SET shown = NULL, target = NULL, error = NULL, body = NULL,
+  because = CASE WHEN what = ANY($2) THEN NULL ELSE because END`;
+
+const CLEAR_CONTAINING = `WITH cleared AS (
+  UPDATE run SET input = 'null', title = NULL, work = NULL, memo = NULL, result = NULL, question = NULL, error = NULL
   WHERE task = ANY($1)
     AND ($3::text IS NULL OR (person = $3 AND ended IS NOT NULL AND NOT ${PARENT_OPEN}))
     AND EXISTS (
-      SELECT 1 FROM unnest($2::text[]) AS stored(words)
+      SELECT 1 FROM unnest($4::text[]) AS stored(words)
       WHERE strpos(coalesce(input::text, ''), words) > 0
-        OR strpos(coalesce(title, ''), words) > 0
+        OR strpos(coalesce(to_jsonb(title)::text, ''), words) > 0
         OR strpos(coalesce(work::text, ''), words) > 0
         OR strpos(coalesce(result::text, ''), words) > 0
         OR strpos(coalesce(memo::text, ''), words) > 0
-    )`;
+    )
+  RETURNING id
+)
+${CLEAR_LOG} WHERE run IN (SELECT id FROM cleared)`;
 
 export function sqlWork(sql: Sql): WorkStore {
   const runs: ReadRuns = async (text, values) => rowsOf(Run, (await sql.query(text, values)).rows);
@@ -275,12 +283,7 @@ export function sqlWork(sql: Sql): WorkStore {
            WHERE origin = $1`,
           [origin],
         );
-        await tx.query(
-          `UPDATE action_log SET shown = NULL, target = NULL, error = NULL, body = NULL,
-             because = CASE WHEN what = ANY($2) THEN NULL ELSE because END
-           WHERE origin = $1`,
-          [origin, NOTED],
-        );
+        await tx.query(`${CLEAR_LOG} WHERE origin = $1`, [origin, NOTED]);
       }),
     forget: async (before, task) => (await sql.query(FORGET, [before, task ?? null])).rows.length,
   };

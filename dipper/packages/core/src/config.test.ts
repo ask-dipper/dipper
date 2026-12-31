@@ -1,15 +1,20 @@
 // The web addresses readConfig accepts: the listener may use HTTP on this machine, and the public
 // address people and MCP clients reach is HTTPS only (concept/hosting.md).
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import {
   aiNetworkOf,
   aiServerKey,
   clientSettings,
+  clockOf,
   pickerIsOn,
   readConfig,
   readWorkerCount,
   readWorkerEnv,
   serverAddresses,
+  simClock,
   toolEnv,
 } from "./config.ts";
 
@@ -232,5 +237,55 @@ describe("DIPPER_READ_WORKERS", () => {
       "PATH",
       "PGSSLMODE",
     ]);
+  });
+});
+
+describe("DIPPER_SIM_CLOCK_FILE", () => {
+  it("reads an advancing ISO-8601 timestamp on a local stack without restarting", () => {
+    const dir = mkdtempSync(join(tmpdir(), "dipper-sim-clock-"));
+    try {
+      const file = join(dir, "clock.txt");
+      writeFileSync(file, "2026-04-15T14:00:00Z\n");
+      const config = readConfig({
+        ...BASE,
+        DIPPER_WEB_URL: LISTENER,
+        DIPPER_SIM_CLOCK_FILE: file,
+      });
+      expect(config.simClockFile).toBe(file);
+      const clock = clockOf(config);
+      expect(clock().toISOString()).toBe("2026-04-15T14:00:00.000Z");
+
+      writeFileSync(file, "2026-05-02T09:30:00Z\n");
+      expect(clock().toISOString()).toBe("2026-05-02T09:30:00.000Z");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("returns undefined from simClock when unset and fails loudly on bad timestamps", () => {
+    const dir = mkdtempSync(join(tmpdir(), "dipper-sim-clock-"));
+    try {
+      expect(simClock(readConfig(BASE))).toBeUndefined();
+      const file = join(dir, "bad.txt");
+      writeFileSync(file, "2026-04-15");
+      const clock = clockOf(readConfig({ ...BASE, DIPPER_SIM_CLOCK_FILE: file }));
+      expect(() => clock()).toThrow("ISO-8601 timestamp");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses relative paths and non-local stacks", () => {
+    expect(() => readConfig({ ...BASE, DIPPER_SIM_CLOCK_FILE: "clock.txt" })).toThrow(
+      "absolute path",
+    );
+    expect(() =>
+      readConfig({
+        ...BASE,
+        DIPPER_WEB_URL: LISTENER,
+        DIPPER_PUBLIC_URL: "https://acme.askdipper.com",
+        DIPPER_SIM_CLOCK_FILE: "/tmp/clock.txt",
+      }),
+    ).toThrow("local stack");
   });
 });

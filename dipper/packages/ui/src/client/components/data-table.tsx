@@ -11,7 +11,7 @@ import {
 } from "@dipper/core/browser";
 import { useTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
-import { memo, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { TableBody, TableRow } from "../../vendor/shadcn/table.tsx";
 import { columnLabel, formatCell } from "../data/format.ts";
 import { CellValue, PaintedCell } from "./table-cell.tsx";
@@ -57,6 +57,11 @@ interface DataTableProps {
    * does. Without it a resize lasts only while the page is open.
    */
   readonly onWidth?: ((field: string, width: number | undefined) => void) | undefined;
+  /**
+   * The most rows to draw in a file, all of them at once, since a file can't scroll. The card grows
+   * to show them (styles.css), and its frame says how many it leaves out.
+   */
+  readonly fileRows?: number | undefined;
 }
 
 const NO_RESIZE: Resized = { cells: undefined, widths: {} };
@@ -97,13 +102,14 @@ const NO_FORMATS: Formats = {};
 const NO_PAINT: Painted = {};
 
 /** Run in the scroller's own component so its ref is set when the virtualizer measures it. */
-function useVirtualRows(count: number, rowHeight: number) {
+function useVirtualRows(rows: number, rowHeight: number, fileRows: number | undefined) {
+  const count = Math.min(rows, fileRows ?? rows);
   const scroller = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scroller.current,
     estimateSize: () => rowHeight,
-    overscan: 10,
+    overscan: fileRows ?? 10,
   });
   return { scroller, virtualizer };
 }
@@ -135,6 +141,7 @@ export function DataTable({
   painted = NO_PAINT,
   partial = false,
   onWidth,
+  fileRows,
 }: DataTableProps): ReactNode {
   const shown = useMemo(() => shownColumns(result.columns, columns), [result.columns, columns]);
   const { rows: data } = result.current;
@@ -150,10 +157,9 @@ export function DataTable({
   const { widths, wraps, edges } = useWidths(shown, cells, widest, onWidth);
   const { table, sorted } = useSorting(shown, data);
   const rowHeight = rowHeightOf(shown, cells);
-  const { scroller, virtualizer } = useVirtualRows(data.length, rowHeight);
+  const { scroller, virtualizer } = useVirtualRows(data.length, rowHeight, fileRows);
   return (
-    // The right padding is room for a scrollbar the browser draws over the content.
-    <div ref={scroller} data-fit className="h-full overflow-auto pr-3">
+    <Scroller box={scroller} inFile={fileRows !== undefined}>
       <table className="w-full caption-bottom text-body">
         <TableColumns columns={shown} widths={widths} />
         <TableHeaders table={table} columns={shown} widths={widths} edges={edges} />
@@ -179,8 +185,49 @@ export function DataTable({
           />
         )}
       </table>
+    </Scroller>
+  );
+}
+
+interface ScrollerProps {
+  readonly box: RefObject<HTMLDivElement | null>;
+  readonly inFile: boolean;
+  readonly children: ReactNode;
+}
+
+/** The part of the card that scrolls. In a file it is as tall as its rows instead. */
+function Scroller({ box, inFile, children }: ScrollerProps): ReactNode {
+  return (
+    // The right padding is room for a scrollbar the browser draws over the content.
+    <div ref={box} data-fit data-whole={inFile || undefined} className="h-full overflow-auto pr-3">
+      {children}
+      {inFile ? <ColumnsCut scroller={box} /> : null}
     </div>
   );
+}
+
+/** Says in a file that the table is wider than its card, where a page would let it scroll. */
+function ColumnsCut({ scroller }: { readonly scroller: RefObject<HTMLElement | null> }): ReactNode {
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const box = scroller.current;
+    const table = box?.querySelector("table");
+    if (box === null || table === null || table === undefined) {
+      return undefined;
+    }
+    const sizes = new ResizeObserver(() => {
+      setCut(table.offsetWidth > box.clientWidth);
+    });
+    sizes.observe(table);
+    return () => {
+      sizes.disconnect();
+    };
+  }, [scroller]);
+  return cut ? (
+    <p className="pt-2 text-caption text-fg-2">
+      Some columns don’t fit. Download the CSV for all of them.
+    </p>
+  ) : null;
 }
 
 interface ValueProps {

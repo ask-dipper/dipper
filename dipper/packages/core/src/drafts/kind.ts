@@ -6,14 +6,17 @@ import { hasRole, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { retireAuthor, seesDraft } from "./authored.ts";
 import { CommandError } from "../errors.ts";
+import type { RepoChange } from "../repo/files.ts";
+import type { Held } from "../repo/lock.ts";
 import { ReadVersion, Version } from "./schemas.ts";
 import {
+  codeSummaryOf,
   dropDraft,
   listDrafts,
   missingDraft,
   mustBeVersion,
   readDraft,
-  summaryOf,
+  undoDraft,
   type DraftPublishApproval,
   type Drafts,
   type Kept as Stored,
@@ -80,6 +83,37 @@ export interface DraftKindMeta {
   readonly draftCommand: string;
 }
 
+/** The lock-side steps of a publish: refuse a draft that moved on, and clear it once committed. */
+export interface HeldDraft {
+  readonly verify: (held: Held) => Promise<void>;
+  readonly clear: (held: Held) => Promise<unknown>;
+}
+
+/** One draft of a change set, planned over the drafts before it. */
+interface PlannedPart {
+  /** The files it writes, its own first. */
+  readonly files: readonly RepoChange[];
+  /** Other inputs that must still match when it is written. */
+  readonly checkedInputs?: string;
+  readonly message: string;
+  /** What the kind's own publish answers with. */
+  readonly result: unknown;
+  /** The kind's own checks, over the drafts before it. */
+  readonly first: () => Promise<void>;
+  /** Has Cube run what it adds, in a context that holds the whole set. */
+  readonly check: (all: Context) => Promise<void>;
+}
+
+/** A draft at the version a change set names (commands/change-set.ts). */
+interface SetPart extends HeldDraft {
+  readonly plan: (over: Context) => Promise<PlannedPart>;
+}
+
+export type LoadPart = (
+  context: Context,
+  named: { readonly name: string; readonly version?: number | undefined },
+) => Promise<SetPart>;
+
 /** The version a publish names, for a kind that publishes only the version the person saw. */
 export function namedVersion({ name, version, unpreviewed }: DraftCall): number {
   if (version === undefined) {
@@ -124,12 +158,16 @@ export interface KeptKind {
     context: Context,
     named: { readonly name: string; readonly expected: number | undefined },
   ) => Promise<unknown>;
+  /** Takes out the draft's last change, and returns the draft as it then is. */
+  readonly undo: KeptKind["discard"];
   /** Keeps the drafts of someone who left under another name (authored.ts). */
   readonly retire: (context: Context, person: string, former: string) => Promise<void>;
   /** What draft.preview runs, when the kind has a preview. */
   readonly preview?: DraftStep;
   /** What draft.publish runs. */
   readonly publish?: DraftStep;
+  /** How a draft joins others in one commit, for a kind that can. */
+  readonly together?: LoadPart;
 }
 
 /** What any kind of draft brings to draft.get, draft.list, and draft.discard. */
@@ -154,29 +192,37 @@ export interface Kept<D extends object> {
   readonly listed: Listing<D>;
 }
 
-/** The kind as draft.get, draft.list, and draft.discard take it. */
-export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
-  const { drafts, listed, sees = () => true } = kind;
-  const { noun } = drafts;
-  const key = kind.key ?? noun;
+function metaOf<D extends object>(kind: Kept<D>): DraftKindMeta {
+  const { noun, command } = kind.drafts;
   const singular = kind.singular ?? noun;
-  const seen = async (context: Context, name: string): Promise<Stored<D>> => {
-    const kept = await readDraft(drafts, context, name);
-    if (!sees(context, kept)) {
-      throw missingDraft(drafts, name);
-    }
-    return kept;
-  };
-  const meta: DraftKindMeta = {
+  return {
     noun,
     singular,
     plural: kind.plural ?? `${singular}s`,
     ...(kind.batchable === undefined ? {} : { batchable: kind.batchable }),
-    draftCommand: drafts.command ?? `${noun}.draft`,
+    draftCommand: command ?? `${noun}.draft`,
+  };
+}
+
+/** The kind as draft.get, draft.list, draft.undo, and draft.discard take it. */
+export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
+  const { drafts, listed, sees = () => true } = kind;
+  const { noun } = drafts;
+  const key = kind.key ?? noun;
+  const seen = async (
+    context: Context,
+    { name, expected }: { readonly name: string; readonly expected?: number | undefined },
+  ): Promise<Stored<D>> => {
+    const kept = await readDraft(drafts, context, name);
+    if (!sees(context, kept)) {
+      throw missingDraft(drafts, name);
+    }
+    mustBeVersion(kept, expected);
+    return kept;
   };
   return {
     noun,
-    meta,
+    meta: metaOf(kind),
     ...(kind.unpreviewed === undefined ? {} : { unpreviewed: kind.unpreviewed }),
     approval: kind.approval,
     openStore: drafts.openStore,
@@ -193,7 +239,7 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
       at: Type.String(),
       version: Version,
     }),
-    get: seen,
+    get: async (context, name) => seen(context, { name }),
     retire: async (context, person, former) => retireAuthor(drafts.store(context), person, former),
     list: async (context) =>
       (await listDrafts(drafts, context))
@@ -206,11 +252,15 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
           at,
           version,
         })),
+    // Changes only the version whose author we checked, even if the caller omitted it.
     discard: async (context, named) => {
-      // Discard only the version whose author we checked, even if the caller omitted it.
-      const visible = await seen(context, named.name);
-      mustBeVersion(visible, named.expected);
+      const visible = await seen(context, named);
       return dropDraft(drafts, context, { name: named.name, expected: visible.version });
+    },
+    undo: async (context, named) => {
+      const visible = await seen(context, named);
+      await undoDraft(drafts, context, { name: named.name, expected: visible.version });
+      return seen(context, { name: named.name });
     },
   };
 }
@@ -240,11 +290,14 @@ interface Reach {
 
 /** Says what outside services the code reaches, which whoever publishes it allows everyone. */
 function outsideWords({ connections = [], servers = [] }: Reach): string {
-  const through =
-    connections.length === 0 ? "" : ` It uses these connections: ${connections.join(", ")}.`;
-  return servers.length === 0
-    ? through
-    : `${through} It reads these MCP servers with the sign-in of whoever runs it: ${servers.join(", ")}.`;
+  const reached = [...connections, ...servers].length;
+  return [
+    connections.length === 0 ? "" : ` It uses these connections: ${connections.join(", ")}.`,
+    servers.length === 0
+      ? ""
+      : ` It uses these MCP servers with the sign-in of whoever runs it: ${servers.join(", ")}.`,
+    reached < 2 ? "" : ` It can pass what it reads in one to the other${reached > 2 ? "s" : ""}.`,
+  ].join("");
 }
 
 /**
@@ -264,11 +317,12 @@ export function authoredKind<D extends { readonly name: string }>({
     ...kind,
     approval: {
       guidance,
-      summary: summaryOf(drafts, async ({ name, definition }, context) => {
+      summary: codeSummaryOf(drafts, async ({ name, definition }, context) => {
         const reached = await reach(context, definition);
         const { changes, usedBy } = reached;
         const also = usedBy.length === 0 ? "" : ` It changes ${usedBy.join(", ")} too.`;
-        return `${changes ? "Changes" : "Adds"} the ${drafts.noun} ${name} for everyone.${also}${outsideWords(reached)}`;
+        const summary = `${changes ? "Changes" : "Adds"} the ${drafts.noun} ${name} for everyone.${also}${outsideWords(reached)}`;
+        return { summary, described: null };
       }),
     },
     orAdmin: true,

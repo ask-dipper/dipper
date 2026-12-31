@@ -1,4 +1,5 @@
 // What the process that runs the passes hands them: its config, its stores and what it can do.
+import type { IntentSource } from "../ai-calls/preference-intent.ts";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import type { SendMail } from "../email.ts";
@@ -28,8 +29,13 @@ export interface ScheduleServices {
    * models, or turn chat off, while the server runs. Unset outside the web server.
    */
   readonly agent?: () => Promise<
-    Pick<Context, "routineRunner" | "summaryWriter" | "aiCatalog" | "conversations">
+    Pick<Context, "routineRunner" | "summaryWriter" | "quickWriter" | "aiCatalog" | "conversations">
   >;
+  /**
+   * Reads what a person wrote for lasting choices. Unset everywhere: it needs a provider approved
+   * for it and rules for how long the evidence is kept (ai-calls/preference-intent.ts).
+   */
+  readonly intent?: IntentSource | undefined;
   /** What the chat does of the writes people allow in it, once it is open. */
   readonly chat?: (() => ChatWork | undefined) | undefined;
   /** The outside APIs a routine's function can reach. Unset outside the web server. */

@@ -92,7 +92,9 @@ function summary(access: Access, source: WarehouseSource, table: Table) {
   const count = table.truncated
     ? `Limited to ${shown} rows. Some results are omitted.`
     : `${shown} ${table.rows.length === 1 ? "row" : "rows"}`;
-  lines.push(`${source.layout === "monthly" ? "Monthly pivot" : "Flat table"} · ${count}`);
+  lines.push(
+    `${source.layout === "monthly" ? "Monthly pivot" : "Flat table"} · ${table.cut ?? count}`,
+  );
   return lines.join("\n");
 }
 
@@ -184,6 +186,7 @@ export async function warehouse(
     status: {
       loadedAt: result.positions.refreshedAt,
       truncated: result.table.truncated,
+      ...(result.table.cut === undefined ? {} : { cut: result.table.cut }),
       canSnapshot: everyone !== undefined && stale === undefined && !changes.missing,
       ...(stale === undefined ? {} : { stale }),
       ...(changes.missing

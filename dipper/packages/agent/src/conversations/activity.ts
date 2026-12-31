@@ -11,6 +11,7 @@ import type { Context as PiContext } from "@earendil-works/chord/context";
 import type {
   Conversation,
   ConversationId,
+  EntryId,
   EntryRecord,
   Harness,
   Submission,
@@ -84,17 +85,27 @@ function routineOrigin(entry: EntryRecord): PendingOrigin | undefined {
   };
 }
 
+/** Whether the message is the person's answers to questions. */
+function answers(entry: EntryRecord): boolean {
+  const message = messageDataOf(entry);
+  return message !== undefined && (message.sets ?? message.answered) !== undefined;
+}
+
 /** Answers continue the same request. An automatic follow-up may only use the instruction
  * it explicitly follows, never a later human message in that conversation. */
-export async function turnEntry(conversation: Conversation): Promise<EntryRecord | undefined> {
-  for await (const entry of newestFirst(conversation)) {
+export async function turnEntry(
+  conversation: Conversation,
+  newest?: EntryId,
+): Promise<EntryRecord | undefined> {
+  for await (const entry of newestFirst(conversation, newest)) {
     const said = followedSaidOf(entry);
     if (said !== undefined) {
-      return said === null ? entry : entryById(conversation, said);
+      const named = said === null ? entry : await entryById(conversation, said);
+      // A run can follow an answer the person picked, which continues the request before it.
+      return named !== undefined && answers(named) ? turnEntry(conversation, named.id) : named;
     }
-    const message = messageDataOf(entry);
     if (
-      (message && message.sets === undefined && message.answered === undefined) ||
+      (messageDataOf(entry) !== undefined && !answers(entry)) ||
       routineTurnOf(entry) !== undefined
     ) {
       return entry;

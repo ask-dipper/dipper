@@ -145,10 +145,7 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
                 Write and revise private note drafts, publish notes to the workspace under your
                 name, and replace or withdraw notes.
               </li>
-              <li>
-                Propose or approve scoped skills, manage events and terms, edit the brand
-                description and start data loads.
-              </li>
+              <li>Propose or approve scoped skills, manage events and start data loads.</li>
               <li>
                 Manage, pause or run your alerts and send you email, even if an alert is paused.
               </li>

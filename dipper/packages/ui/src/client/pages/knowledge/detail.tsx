@@ -1,57 +1,50 @@
-// One entry beside the list: its whole text, where it came from, and ways to put it right.
-// Developers and admins also get its history and the entry as Dipper keeps it.
-import type { NoteView } from "@dipper/core/browser";
+// One entry beside the list: its whole text, where it came from, when Dipper reads it, what changed
+// in it, and ways to put it right. Developers and admins also get the entry as Dipper keeps it.
+import type { AppSummary, ContextDocument, NoteView } from "@dipper/core/browser";
 import { XIcon } from "lucide-react";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import type { Api, Session } from "../../api.ts";
+import type { Session } from "../../api.ts";
 import { CARD } from "../../components/card-style.ts";
-import { ConfirmRemove } from "../../components/confirm-remove.tsx";
-import { markdownPreview } from "../../components/markdown-preview.ts";
-import { MarkdownText } from "../../components/markdown.tsx";
 import { More } from "../../components/more.tsx";
 import { Tag } from "../../components/tag.tsx";
-import { useAction } from "../../data/action.ts";
 import type { Clock } from "../../data/clock.ts";
+import type { KnowledgeEntry } from "../../data/knowledge-link.ts";
+import { memberLabel } from "../../data/member-label.ts";
 import { useLoad } from "../../data/load.ts";
-import { dayOf } from "../../data/when.ts";
-import { usePageChat } from "../../page-chat.ts";
 import { Loaded } from "../../states/loaded.tsx";
-import { Problem } from "../../states/problem.tsx";
-import { isDraft, isMarkdown, KINDS, writerOf, type Entry } from "./entries.ts";
-import { NoteForm } from "./note-form.tsx";
+import { NoteActions, OtherActions, type ActionsApi } from "./actions.tsx";
+import { EntryText } from "./changes.tsx";
+import { audienceWords, deliveryOf, deliveryWords } from "./delivery.ts";
+import { aboutWords, fromWords, KINDS, USES, whenWords, writerOf } from "./entries.ts";
+import { History, type HistoryApi } from "./history.tsx";
+import { EventNotes, type EventNotesApi } from "./event-notes.tsx";
 
-export type DetailApi = Pick<
-  Api,
-  | "noteHistory"
-  | "publishNote"
-  | "reviseNote"
-  | "correctNote"
-  | "withdrawNote"
-  | "removeTerm"
-  | "removeEvent"
-  | "getSkillSteps"
->;
+export type DetailApi = ActionsApi & HistoryApi & EventNotesApi;
 
-interface DetailProps {
+interface PanelProps {
   readonly api: DetailApi;
-  readonly entry: Entry;
   readonly session: Session;
   readonly builder: boolean;
   readonly clock: Clock;
-  /** Reads the list again after a change, and closes this when the entry is gone. */
+  readonly apps: readonly AppSummary[];
+  /** Topics other entries have, offered while the person types. */
+  readonly topics: readonly string[];
+  /** Counts the changes made on the page, each of which reads the entry again. */
+  readonly again: number;
+  readonly onOpen: (entry: KnowledgeEntry) => void;
+  readonly onTopic: (topic: string) => void;
+  /** Reads the list and the entry again after a change. */
   readonly onChanged: () => void;
   readonly onClose: () => void;
 }
 
-function Fact({
-  name,
-  children,
-}: {
-  readonly name: string;
-  readonly children: ReactNode;
-}): ReactNode {
+interface EntryProps extends PanelProps {
+  readonly entry: ContextDocument;
+}
+
+function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <h3 className="text-caption font-medium text-fg-3">{name}</h3>
@@ -60,293 +53,317 @@ function Fact({
   );
 }
 
-const HISTORY = {
-  draft: "wrote a draft of",
-  published: "published",
-  replaced: "published",
-  withdrawn: "published, now removed,",
-  erased: "published, now erased,",
-} as const;
-
-function History({
-  api,
-  id,
-  me,
-  clock,
+function OpenLink({
+  children,
+  onClick,
 }: {
-  readonly api: DetailApi;
-  readonly id: string;
-  readonly me: string | null;
-  readonly clock: Clock;
+  readonly children: ReactNode;
+  readonly onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-left font-medium wrap-anywhere text-foreground underline underline-offset-2 hover:text-fg-2"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The panel every entry opens in, a draft's too. */
+function Panel({
+  label,
+  tag,
+  title,
+  onClose,
+  children,
+}: {
+  readonly label: string;
+  readonly tag: string;
+  readonly title?: string;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
 }): ReactNode {
-  const load = useLoad(useCallback(async () => api.noteHistory(id), [api, id]));
   return (
-    <Fact name="History">
-      <Loaded load={load}>
-        {(versions) => (
-          <ul className="flex flex-col gap-1">
-            {versions.map(({ revision, state, author, recordedAt, publishedAt, text }) => (
-              <li key={revision}>
-                {dayOf(publishedAt ?? recordedAt, clock.now, clock.timezone)}:{" "}
-                {writerOf(author, me)} {HISTORY[state]} “{markdownPreview(text)}”
-              </li>
-            ))}
-          </ul>
-        )}
-      </Loaded>
+    <aside
+      aria-label={label}
+      className={cn(CARD, "flex min-w-0 flex-col gap-4 p-5 max-lg:order-first")}
+    >
+      <div className="flex items-center justify-between">
+        <Tag>{tag}</Tag>
+        <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}>
+          <XIcon aria-hidden />
+        </Button>
+      </div>
+      {title === undefined ? null : (
+        <h2 className="text-lead font-semibold wrap-anywhere text-foreground">{title}</h2>
+      )}
+      {children}
+    </aside>
+  );
+}
+
+/** Whether this is what Dipper goes by today, with nothing said against it. */
+const holds = ({ state, supersededBy, corrected }: ContextDocument): boolean =>
+  state === "published" && supersededBy === undefined && corrected !== true;
+
+/** What no longer holds, first, so nobody reads on without knowing. */
+function Standing(props: EntryProps): ReactNode {
+  const { entry, onOpen } = props;
+  const { id, state, supersededBy, corrected, note } = entry;
+  return (
+    <div className="flex flex-col gap-2 rounded-control bg-warning-bg px-3 py-2.5 text-label text-foreground">
+      {state === "replaced" ? (
+        <p>
+          This is an earlier version.{" "}
+          <OpenLink
+            onClick={() => {
+              onOpen({ id });
+            }}
+          >
+            See it as it is today
+          </OpenLink>
+        </p>
+      ) : null}
+      {state === "withdrawn" ? <p>This was removed, so Dipper no longer uses it.</p> : null}
+      {supersededBy === undefined ? null : (
+        <p>
+          Another entry took its place:{" "}
+          <OpenLink
+            onClick={() => {
+              onOpen({ id: supersededBy });
+            }}
+          >
+            {note?.supersededBy?.title ?? "Open it"}
+          </OpenLink>
+        </p>
+      )}
+      {corrected === true ? <Corrections {...props} /> : null}
+    </div>
+  );
+}
+
+function Corrections({ entry: { note }, session, onOpen }: EntryProps): ReactNode {
+  return (
+    <div>
+      <p>Someone corrected this. Read the correction with it.</p>
+      <ul>
+        {(note?.correctedBy ?? []).map(({ id, revision, title, author }) => (
+          <li key={revision}>
+            <OpenLink
+              onClick={() => {
+                onOpen({ id: `note:${id}` });
+              }}
+            >
+              {title}
+            </OpenLink>{" "}
+            by {writerOf(author, session.current)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Topics({ entry: { topics }, onTopic }: EntryProps): ReactNode {
+  return topics.length === 0 ? null : (
+    <Fact name="Topics">
+      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        {topics.map((topic) => (
+          <OpenLink
+            key={topic}
+            onClick={() => {
+              onTopic(topic);
+            }}
+          >
+            {topic}
+          </OpenLink>
+        ))}
+      </div>
     </Fact>
   );
 }
 
-function Steps({ api, name }: { readonly api: DetailApi; readonly name: string }): ReactNode {
-  const load = useLoad(useCallback(async () => api.getSkillSteps(name), [api, name]));
+/** What only an event has: who it is for, and a page about it. */
+function EventFacts({ entry: { event } }: EntryProps): ReactNode {
+  const scope = Object.entries(event?.scope ?? {});
   return (
-    <Fact name="What Dipper follows">
-      <Loaded load={load}>
-        {(text) => <MarkdownText text={text} className="h-auto text-label" />}
-      </Loaded>
-    </Fact>
+    <>
+      {scope.length === 0 ? null : (
+        <Fact name="Only for">
+          {scope.map(([name, values]) => `${memberLabel(name)}: ${values.join(", ")}`).join("; ")}
+        </Fact>
+      )}
+      {event?.link === undefined ? null : (
+        <Fact name="More about it">
+          <a
+            className="underline underline-offset-2"
+            href={event.link}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {event.link}
+          </a>
+        </Fact>
+      )}
+    </>
   );
 }
 
-/** What a note has beside its words: what backs it up, and who said it is wrong. */
-function NoteFacts({ note, me }: { readonly note: NoteView; readonly me: string | null }) {
-  const { evidenceLabels = [], correctedBy = [], corrects } = note;
+/** What a note has beside its words: what backs it up, and the note it corrects. */
+function NoteFacts({ entry, session, onOpen }: EntryProps): ReactNode {
+  const { evidenceLabels = [], corrects } = entry.note ?? {};
+  const { corrects: corrected } = entry;
   return (
     <>
       {evidenceLabels.length === 0 ? null : (
         <Fact name="Backed up by">{evidenceLabels.join(", ")}</Fact>
       )}
-      {corrects === undefined ? null : (
+      {corrects === undefined || corrected === undefined ? null : (
         <Fact name="Corrects">
-          {writerOf(corrects.author, me)}
-          {corrects.excerpt === undefined ? "" : `: “${markdownPreview(corrects.excerpt)}”`}
-        </Fact>
-      )}
-      {correctedBy.length === 0 ? null : (
-        <Fact name="Corrected by">
-          {correctedBy.map(({ author }) => writerOf(author, me)).join(", ")}
+          <OpenLink
+            onClick={() => {
+              onOpen({ id: corrected, revision: corrects.revision });
+            }}
+          >
+            {corrects.title}
+          </OpenLink>{" "}
+          by {writerOf(corrects.author, session.current)}
         </Fact>
       )}
     </>
   );
 }
 
-function Facts({ api, entry, session, builder, clock }: DetailProps): ReactNode {
-  const { about, by, at } = entry;
-  const day = at === undefined ? undefined : dayOf(at, clock.now, clock.timezone);
-  const from = [by, day].filter((part) => part !== undefined).join(", ");
+/** An entry anyone who can open what it is about can read has nothing to say here. */
+const Readers = ({
+  audience,
+}: {
+  readonly audience: ContextDocument["audience"] | undefined;
+}): ReactNode =>
+  audience === undefined ? null : (
+    <Fact name="Who can read it">Only {audienceWords(audience)}</Fact>
+  );
+
+const usedWords = ({ activation, alwaysFor }: ContextDocument): string =>
+  activation === "automatic"
+    ? USES.automatic.long
+    : deliveryWords(deliveryOf({ activation, alwaysFor }));
+
+function Facts(props: EntryProps): ReactNode {
+  const { entry, session, clock, apps } = props;
+  const when = whenWords(entry, clock);
+  const from = fromWords(entry, session.current, clock);
   return (
     <>
-      <Fact name={entry.kind === "event" ? "When" : "About"}>{about}</Fact>
-      {from === "" ? null : <Fact name="From">{from}</Fact>}
-      {entry.kind === "note" ? <NoteFacts note={entry.raw} me={session.current} /> : null}
-      {entry.kind === "instruction" ? <Steps api={api} name={entry.raw.name} /> : null}
-      {builder && entry.kind === "note" ? (
-        <History api={api} id={entry.raw.id} me={session.current} clock={clock} />
+      {when === undefined ? null : <Fact name="When">{when}</Fact>}
+      <Fact name="About">{aboutWords(entry, apps)}</Fact>
+      <Topics {...props} />
+      {entry.aliases.length === 0 ? null : (
+        <Fact name="Also called">{entry.aliases.join(", ")}</Fact>
+      )}
+      <EventFacts {...props} />
+      <NoteFacts {...props} />
+      {entry.summary === undefined ? null : (
+        <Fact name="Short version, which Dipper may read instead">{entry.summary}</Fact>
+      )}
+      {from === "" ? null : (
+        <Fact name="From">
+          {from}
+          {entry.source === "" || entry.author === undefined ? null : (
+            <span className="block text-caption text-fg-3">{entry.source}</span>
+          )}
+        </Fact>
+      )}
+      <Readers audience={entry.audience} />
+      <Fact name="When Dipper reads it">{usedWords(entry)}</Fact>
+    </>
+  );
+}
+
+function Actions(props: EntryProps): ReactNode {
+  const { entry } = props;
+  // An earlier version is there to read. What is wrong is put right in the one that holds today.
+  if (entry.state !== "published" || entry.supersededBy !== undefined) {
+    return null;
+  }
+  return entry.note === undefined ? (
+    <OtherActions {...props} />
+  ) : (
+    <NoteActions key={entry.revision} {...props} note={entry.note} />
+  );
+}
+
+function Entry(props: EntryProps): ReactNode {
+  const { api, entry, session, builder, clock, again, onOpen, onClose } = props;
+  const { one } = KINDS[entry.type];
+  return (
+    <Panel label={one} tag={one} title={entry.title} onClose={onClose}>
+      {holds(entry) ? null : <Standing {...props} />}
+      {entry.description === undefined ? null : (
+        <p className="text-body wrap-anywhere text-foreground">{entry.description}</p>
+      )}
+      {entry.text.trim() === "" ? null : <EntryText text={entry.text} />}
+      <Actions {...props} />
+      {entry.type === "event" && entry.state === "published" ? (
+        <EventNotes {...{ api, entry, session, again, onOpen }} onAdded={props.onChanged} />
       ) : null}
+      <Facts {...props} />
+      <More label="What changed">
+        <History {...{ api, clock, again, onOpen }} id={entry.id} me={session.current} />
+      </More>
       {builder ? (
         <More label="Raw entry">
           <pre className="max-h-80 overflow-auto rounded-chip bg-sunken p-3 font-mono text-caption whitespace-pre-wrap wrap-anywhere text-fg-2">
-            {JSON.stringify(entry.raw, null, 2)}
+            {JSON.stringify(entry, null, 2)}
           </pre>
         </More>
       ) : null}
-    </>
+    </Panel>
   );
 }
 
-const mine = (note: NoteView, session: Session): boolean =>
-  note.author.toLowerCase() === session.current?.toLowerCase();
-
-type NoteActionsProps = Pick<DetailProps, "api" | "session" | "onChanged" | "onClose"> & {
-  readonly note: NoteView;
-};
-
-/** The box for new words, which replace the person's own or stand beside someone else's. */
-function NoteEditor({
-  api,
-  note,
-  own,
-  onDone,
-}: Pick<NoteActionsProps, "api" | "note"> & {
-  readonly own: boolean;
-  readonly onDone: (saved: boolean) => void;
-}): ReactNode {
-  return (
-    <NoteForm
-      label={own ? "The note" : "Your correction"}
-      placeholder="What is right instead?"
-      {...(own ? { starts: note.text } : {})}
-      save={own ? "Save" : "Publish correction"}
-      onCancel={() => {
-        onDone(false);
-      }}
-      onSave={async (text) => {
-        await (own ? api.reviseNote(note, text) : api.correctNote(note, text));
-        onDone(true);
-      }}
-    />
+/** Opens an entry, or one exact version of it, whether or not the list shows it. */
+export function Detail({
+  open: { id, revision },
+  ...props
+}: PanelProps & { readonly open: KnowledgeEntry }): ReactNode {
+  const { api, again, onClose } = props;
+  const load = useLoad(
+    useCallback(async () => api.getContext(id, revision), [api, id, revision]),
+    { again },
   );
-}
-
-/** A person changes their own note. Beside someone else's they write a correction of their own. */
-function NoteActions({ api, note, session, onChanged, onClose }: NoteActionsProps): ReactNode {
-  const [editing, setEditing] = useState(false);
-  const { busy, problem, run } = useAction({ again: true });
-  const own = mine(note, session);
-  if (editing) {
-    return (
-      <NoteEditor
-        {...{ api, note, own }}
-        onDone={(saved) => {
-          setEditing(false);
-          if (saved) {
-            onChanged();
-          }
-        }}
-      />
-    );
+  if (load.state === "loaded") {
+    return <Entry {...props} entry={load.value} />;
   }
-  const draft = note.state === "draft";
   return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        {draft ? (
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() => {
-              run(async () => {
-                await api.publishNote(note);
-                onChanged();
-              });
-            }}
-          >
-            Share it
-          </Button>
-        ) : null}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setEditing(true);
-          }}
-        >
-          Correct
-        </Button>
-        {!draft && (own || session.admin) ? (
-          <ConfirmRemove
-            name="this note"
-            onConfirm={async () => {
-              await api.withdrawNote(note);
-              onClose();
-              onChanged();
-            }}
-          />
-        ) : null}
-      </div>
-      <Problem text={problem} />
-    </>
-  );
-}
-
-/** What the person starts typing in the chat to change an entry chat keeps. */
-function changeRequest(entry: Entry): string | undefined {
-  switch (entry.kind) {
-    case "event":
-      return `Change the event “${entry.raw.title}”: `;
-    case "word":
-      return `Change what “${entry.raw.title}” means: `;
-    case "instruction":
-      return `Change the instruction ${entry.raw.name}: `;
-    case "brand":
-      return "Change our brand context: ";
-    case "note":
-    case "change":
-      return undefined;
-  }
-}
-
-/** Who can change an entry that isn't a note: the same people its command lets. */
-function canChange({ kind }: Entry, { role, admin }: Session): boolean {
-  return kind === "brand" ? admin : role === "editor" || role === "developer";
-}
-
-function OtherActions({ api, entry, session, onChanged, onClose }: DetailProps): ReactNode {
-  const askAbout = usePageChat()?.askAbout;
-  const draft = changeRequest(entry);
-  if (draft === undefined || !canChange(entry, session)) {
-    return null;
-  }
-  const remove =
-    entry.kind === "event"
-      ? async () => api.removeEvent(entry.raw.id, entry.raw.revision)
-      : entry.kind === "word"
-        ? async () => api.removeTerm(entry.raw.id)
-        : undefined;
-  return (
-    <div className="flex flex-wrap gap-2">
-      {askAbout === undefined ? null : (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            askAbout({ draft });
-          }}
-        >
-          Correct in chat
-        </Button>
-      )}
-      {remove === undefined ? null : (
-        <ConfirmRemove
-          name={entry.text}
-          onConfirm={async () => {
-            await remove();
-            onClose();
-            onChanged();
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function EntryText({ entry }: { readonly entry: Entry }): ReactNode {
-  const look = "max-h-96 overflow-y-auto text-body leading-relaxed wrap-anywhere text-foreground";
-  return isMarkdown(entry) ? (
-    <MarkdownText
-      text={entry.text}
-      className={cn(
-        look,
-        "h-auto [&_:is(h1,h2,h3)]:mb-2 [&_li]:mb-1.5 [&_li]:ml-5 [&_ul]:mb-2 [&_ol]:mb-2",
-      )}
-    />
-  ) : (
-    <p className={cn(look, "whitespace-pre-wrap")}>{entry.text}</p>
-  );
-}
-
-export function Detail(props: DetailProps): ReactNode {
-  const { entry, onClose } = props;
-  return (
-    <aside
-      aria-label={KINDS[entry.kind].one}
-      className={cn(CARD, "flex min-w-0 flex-col gap-4 p-5 max-lg:order-first")}
-    >
-      <div className="flex items-center justify-between">
-        <Tag>{isDraft(entry) ? "Draft, only you can see it" : KINDS[entry.kind].one}</Tag>
-        <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}>
-          <XIcon aria-hidden />
-        </Button>
-      </div>
-      <EntryText entry={entry} />
-      <Facts {...props} />
-      {entry.kind === "note" ? (
-        <NoteActions key={entry.key} {...props} note={entry.raw} />
+    <Panel label="Entry" tag="Entry" onClose={onClose}>
+      {load.state === "failed" && load.code === "not_found" ? (
+        <p className="text-body text-fg-2">This entry isn’t here any more, or you can’t open it.</p>
       ) : (
-        <OtherActions {...props} />
+        <Loaded load={load}>{() => null}</Loaded>
       )}
-    </aside>
+    </Panel>
+  );
+}
+
+/** A note only its author can read. Dipper doesn't go by it until they share it. */
+export function DraftDetail({
+  draft,
+  ...props
+}: PanelProps & { readonly draft: NoteView }): ReactNode {
+  const { apps, onClose } = props;
+  const { title, text, subjects, topics = [], aliases = [] } = draft;
+  return (
+    <Panel label="Draft" tag="Draft, only you can see it" title={title} onClose={onClose}>
+      <EntryText text={text} />
+      <NoteActions {...props} note={draft} />
+      <Fact name="About">{aboutWords({ type: "note", subjects }, apps)}</Fact>
+      {topics.length === 0 ? null : <Fact name="Topics">{topics.join(", ")}</Fact>}
+      {aliases.length === 0 ? null : <Fact name="Also called">{aliases.join(", ")}</Fact>}
+      <Readers audience={draft.audience} />
+      <Fact name="When it’s shared">{deliveryWords(deliveryOf(draft))}</Fact>
+    </Panel>
   );
 }

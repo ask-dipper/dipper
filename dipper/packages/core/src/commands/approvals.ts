@@ -2,14 +2,24 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { Value } from "typebox/value";
-import { discardOfDraft, recordsInDraft } from "../apps/custom/draft-records.ts";
+import { discardOfDraft, recordsInDraft } from "../apps/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import { restoresOverDraft } from "../asks.ts";
 import type { Commands, Context } from "../command.ts";
-import { APPLY, ApplyInput, nowWords, proposedNow } from "../connections/apply.ts";
+import {
+  APPLY,
+  ApplyInput,
+  changesNothing,
+  limitOf,
+  nowWords,
+  overLimit,
+  runOf,
+} from "../connections/apply.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
+import { resultOf } from "../calls/command.ts";
+import { FunctionResult, StartedFunction, type Proposed } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
 import { metricDraftSummary } from "../metrics/summary.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
@@ -31,10 +41,11 @@ const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
   summary: appPublishSummary,
 };
 
-/** The same for draft.publish, by the kind of draft its input names. */
-const KIND_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map(
-  KINDS.map(({ noun, approval }) => [noun, approval]),
-);
+/** The same for draft.publish, by the kind of draft its input names. A set may hold an app's too. */
+const KIND_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map<
+  string,
+  DraftPublishApproval
+>([...KINDS.map(({ noun, approval }) => [noun, approval] as const), ["app", APP_PUBLISH_APPROVAL]]);
 
 /**
  * The drafts a draft.publish publishes together in one commit, when its input lists them under
@@ -79,8 +90,10 @@ async function discardSummary(
   const fields = fieldsOf(input);
   const [app, metric, version] = ["app", "metric", "version"].map((key) => fields.get(key));
   if (typeof metric === "string" && typeof version === "number") {
-    const draft = await metricDraftSummary(as, metric, version);
-    return draft && `Throws away the metric's draft, which says: ${draft.summary}`;
+    const { summary } = (await metricDraftSummary(as, metric, version)) ?? {};
+    return summary === undefined
+      ? undefined
+      : `Throws away the metric's draft, which says: ${summary}`;
   }
   if (typeof app !== "string" || typeof version !== "number") {
     return undefined;
@@ -110,9 +123,53 @@ export async function removeSummary(
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;
 }
 
+interface ChangesShown {
+  readonly summary: string;
+  /** For a function run now, the tools it uses and whether the list stops early. */
+  readonly changes?: Pick<Proposed, "passes" | "tools" | "waits">;
+}
+
+/** Why it isn't asked about now, with the run that works out what to ask, if it still goes on. */
+interface NotYet {
+  readonly refusal: string;
+  readonly started?: StartedFunction;
+}
+
+type Asked = ChangesShown | NotYet;
+
+/** The changes a run in chat would make now, or why there is nothing to ask. */
+function toMakeNow(now: Proposed, input: ApplyInput): Asked {
+  if (now.requests.length === 0) {
+    return { refusal: `${input.name} would change nothing now.` };
+  }
+  const over = overLimit(now, limitOf(input));
+  return over === undefined
+    ? { summary: now.requests.join("\n"), changes: now }
+    : { refusal: `${over} Give a higher limit, up to 50, or have it do less.` };
+}
+
+/** What a run of exactly this code would change now, or that Dipper is still working that out. */
+async function proposedNow(
+  run: Commands["run"],
+  context: Context,
+  input: ApplyInput,
+): Promise<Proposed | NotYet> {
+  const { name } = input;
+  const as = { ...context, recentRun: true };
+  const result = resultOf(await run("function.run", runOf(input), as));
+  if (Value.Check(StartedFunction, result)) {
+    const refusal = `The person can't be asked yet: Dipper is still working out what ${name} would change, as run ${result.run.id}. Say so and end your turn. Once it ends, run this again with the same input, and Dipper asks them.`;
+    return { refusal, started: result };
+  }
+  if (!Value.Check(FunctionResult, result) || result.changes === undefined) {
+    throw changesNothing(name);
+  }
+  return result.changes;
+}
+
 /**
  * What a function would change in other tools if it ran now, for the question about changing them
- * and for the one about a routine that will. Dipper runs it, which only holds its changes, so the
+ * and for the one about a routine that will. Dipper runs it, which sends nothing, so the
  * list is never the AI model's word for it. Undefined for any other call.
  */
 export async function changesShown(
@@ -123,7 +180,7 @@ export async function changesShown(
     input,
     alone,
   }: { readonly name: string; readonly input: unknown; readonly alone: boolean },
-): Promise<{ readonly summary: string } | { readonly refusal: string } | undefined> {
+): Promise<Asked | undefined> {
   const task = name.startsWith("routine.") ? fieldsOf(input).get("task") : undefined;
   const call = Value.Check(TaskCall, task) ? callOf(task) : { command: name, input };
   if (call.command !== APPLY || !Value.Check(ApplyInput, call.input)) {
@@ -133,13 +190,13 @@ export async function changesShown(
     return { refusal: `Run ${name} by itself, so the person sees each change.` };
   }
   try {
-    const now = await proposedNow({ run }, as, call.input);
-    if (name !== APPLY) {
-      return { summary: nowWords(now) };
+    const now = await proposedNow(run, as, call.input);
+    if ("refusal" in now) {
+      return now;
     }
-    return now.requests.length === 0
-      ? { refusal: `${call.input.name} would change nothing now.` }
-      : { summary: now.requests.join("\n") };
+    return name === APPLY
+      ? toMakeNow(now, call.input)
+      : { summary: nowWords(now, limitOf(call.input)) };
   } catch (error) {
     if (error instanceof CommandError) {
       return { refusal: error.message };

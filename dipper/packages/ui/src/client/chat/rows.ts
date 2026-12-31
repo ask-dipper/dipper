@@ -119,7 +119,13 @@ export type Row =
   /** The runs Dipper waits on while the agent isn't working (concept/chat.md#a-followed-run). */
   | { readonly kind: "waiting"; readonly runs: readonly FollowedRun[] }
   /** Dipper's own line, such as when a run the agent started ended (concept/chat.md#a-followed-run). */
-  | { readonly kind: "dipper"; readonly text: string; readonly inbox?: string | undefined }
+  | {
+      readonly kind: "dipper";
+      readonly text: string;
+      readonly inbox?: string | undefined;
+      /** What a function's run that ended worked out. */
+      readonly analysis?: FunctionResult | undefined;
+    }
   /** Scheduled routine run start divider (concept/routines.md#runs-and-memory). */
   | {
       readonly kind: "divider";
@@ -310,7 +316,7 @@ function dipperRow(item: Extract<HistoryItem, { readonly type: "dipper" }>): Row
       ? { inbox: item.inbox + (item.message !== undefined ? `#${item.message}` : "") }
       : {};
   return item.at === undefined
-    ? { kind: "dipper", text: item.text, ...source }
+    ? { kind: "dipper", text: item.text, analysis: item.analysis, ...source }
     : {
         kind: "divider",
         ...source,
@@ -384,7 +390,7 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
     } else if (segment.kind === "item") {
       rows.push(...historyRows([segment.item], conversation));
     } else if (segment.kind === "dipper") {
-      rows.push({ kind: "dipper", text: segment.text });
+      rows.push(segment);
     } else {
       const ok = segment.state === "running" ? undefined : segment.state === "ok";
       transcript.addStep({

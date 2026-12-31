@@ -2,11 +2,12 @@
 name: template-experiment
 title: Experiment readout
 kind: notebook
+teams: [marketing]
 description: Did the test work, and how sure are we?
 about: Compares two groups and reports the difference with its uncertainty, in plain words.
 ---
 
-Ask what the test was meant to change, and where to find who saw which version. If no table has that, ask the person to add one, and stop there.
+Ask what the test was meant to change, and where to find who saw which version. That's often in the testing tool, so if no table has it, ask which one ran the test and offer to connect it. Meanwhile they can paste each group's size and result, which is enough for most of these steps.
 
 Add these steps:
 

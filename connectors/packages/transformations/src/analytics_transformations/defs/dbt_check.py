@@ -43,7 +43,12 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import dagster as dg
-from analytics_client_config.run_tags import CHECK_LANE, startable_tags
+from analytics_client_config.run_tags import (
+    CHECK_LANE,
+    DBT_PROJECT,
+    DBT_SCOPE,
+    startable_tags,
+)
 from pydantic import Field
 
 from analytics_transformations.client_project import client_project
@@ -191,17 +196,37 @@ class _Plan:
 def _plan(
     env: Mapping[str, str], where: Where, skipped: Unloaded, manifest: object
 ) -> _Plan:
-    """Build only what the draft changes when the environment's namespace
-    keeps a build to read the rest from; build everything when it keeps
-    none, the draft changes nothing dbt builds (ADR 0079), or it reads what a
-    data test of that build failed (ADR 0111)."""
+    """A draft never expands to an unselected build or passes on an empty diff."""
     namespace = docs_namespace(env)
-    narrow = narrowable(manifest) and seeds_compared(manifest)
-    kept = last_build(env, where, namespace) if narrow else None
-    kept = kept if kept is not None and same_macros(manifest, kept) else None
-    modified = [] if kept is None else changed(env, where, kept, skipped)
-    if kept is None or not modified or reads_failed(manifest, kept, modified):
-        return _Plan()
+    if not narrowable(manifest):
+        raise RuntimeError(
+            "Project selectors, hooks or contracts prevent a scoped check."
+        )
+    kept = last_build(env, where, namespace)
+    if kept is None:
+        raise RuntimeError(
+            f"Stopped before building: no compatible build of {namespace}. "
+            "Check the last dbt_build and its settings before trying again."
+        )
+    if not seeds_compared(manifest, where.project, kept):
+        raise RuntimeError(
+            "A large seed changed or has no saved checksum. "
+            "Check the project explicitly."
+        )
+    if not same_macros(manifest, kept):
+        raise RuntimeError("Macros changed. Check the project explicitly.")
+    modified = changed(env, where, kept, skipped)
+    if not modified:
+        raise RuntimeError(
+            "dbt found no runnable changes. Check the draft diff and unloaded sources. "
+            "No models or tests ran."
+        )
+    if reads_failed(manifest, kept, modified):
+        raise RuntimeError(
+            "This draft depends on data that failed tests in the last build. "
+            "Resolve the failing tests before checking again: "
+            + ", ".join(kept.failed_tests)
+        )
     return _Plan(draft_changes(manifest, kept, skipped, modified), kept, namespace)
 
 
@@ -234,7 +259,13 @@ def _still_kept(env: Mapping[str, str], plan: _Plan) -> None:
         )
 
 
-def run_check(env: Mapping[str, str], draft: CheckConfig, *, build: bool) -> Report:
+def run_check(
+    env: Mapping[str, str],
+    draft: CheckConfig,
+    *,
+    build: bool,
+    project_check: bool = False,
+) -> Report:
     """As ``check``; ``build=False`` stops after the model checks, so the
     warehouse is never opened."""
     ref, name, config_from_ref = draft.ref, draft.name, draft.config_from_ref
@@ -257,17 +288,21 @@ def run_check(env: Mapping[str, str], draft: CheckConfig, *, build: bool) -> Rep
                 step = "build"
                 skipped = unloaded(dbt_env, where)
                 reject_skipped_dependents(manifest, skipped)
-                plan = _plan(dbt_env, where, skipped, manifest)
+                plan = (
+                    _Plan()
+                    if project_check or config_from_ref
+                    else _plan(dbt_env, where, skipped, manifest)
+                )
                 deferred_to = plan.deferred_to
                 # Start from an empty scratch namespace, so none of an
                 # earlier check of this name is left to read.
                 _ = run_operation(dbt_env, DROP_NAMESPACE, {}, where)
                 _build(dbt_env, where, skipped, plan)
-                if skipped.models and not results(where.target):
+                if not results(where.target):
                     tables = ", ".join(skipped.tables) or "none"
                     raise RuntimeError(
-                        "dbt check ran no models or tests because every enabled "
-                        f"toolkit model's raw tables have not loaded yet ({tables})"
+                        "dbt check ran no models or tests. Check the selection "
+                        f"and unloaded raw tables ({tables})."
                     )
                 step = "rules"
                 check_compiled(
@@ -308,8 +343,11 @@ def run_check(env: Mapping[str, str], draft: CheckConfig, *, build: bool) -> Rep
 def check_dbt_draft(
     context: dg.OpExecutionContext, config: CheckConfig
 ) -> dg.Output[None]:
-    report = check(
-        os.environ, config.ref, config.name, config_from_ref=config.config_from_ref
+    report = run_check(
+        os.environ,
+        config,
+        build=True,
+        project_check=context.run.tags.get(DBT_SCOPE) == "project",
     )
     log_skipped(context.log, report.skipped)
     context.log.info("dbt check passed in %s", report.namespace)
@@ -332,12 +370,13 @@ job = dg.JobDefinition(
     description=(
         "Check a draft of the client's dbt project from a branch or commit of "
         "its repository: parse it, run the toolkit's model checks, and build "
-        "it with every test into a scratch namespace named for the draft. "
+        "the changes and their downstream tests in scratch. "
+        f"Use {DBT_SCOPE}=project for the entire project. "
         "Reports each model's and test's outcome, never a row. Needs the "
         "client repository mounted."
     ),
     executor_def=dg.in_process_executor,
-    tags={**startable_tags("check"), **CHECK_LANE},
+    tags={**startable_tags("check"), **CHECK_LANE, **DBT_PROJECT},
 )
 
 defs = dg.Definitions(jobs=[job])

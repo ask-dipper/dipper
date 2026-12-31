@@ -1,24 +1,20 @@
 ---
-title: Record events and brand context
+title: Record business events
 for: everyone
-commands: [event.list, event.preview, event.publish, event.remove, brand.get, brand.history, brand.publish]
+commands: [event.list, event.preview, event.publish, event.remove]
 ---
 
-# Record events and brand context
+# Record business events
 
 Six months from now, someone will look at a sharp spike on your sales chart and
 wonder what happened. Was it your Black Friday sale, a press mention or a site
 outage? Recording **events** pins those dates straight onto your charts and lets
 Dipper check for overlapping events whenever you [investigate a change](investigate-a-change.md).
 
-You can also keep a short **brand context** summary — who your brand is, what
-you sell, your seasons and how your team talks — so Dipper speaks your language
-from the first question in every chat. To record why something happened or was
-decided, [write a note](notes.md).
+To record why something happened or was decided, [write a note](notes.md).
 
-**Who can do this:** Everyone can read brand context and see the events their
-groups have access to. Editors and developers add, update and remove events.
-Admins update the workspace’s brand context.
+**Who can do this:** You can see events you have access to. Editors and developers
+add, update and remove events. An admin can also choose who [always gets an event](what-dipper-knows.md#choose-what-dipper-always-reads).
 
 ## Record a sale, launch or outage
 
@@ -35,8 +31,8 @@ saving:
    optionally limit an event to specific channels or products, and restrict it
    to specific groups if it shouldn’t be visible workspace-wide.
 
-2. Check Dipper’s preview — the title, type, dates and who will see it — then
-   confirm. Dipper saves it in the workspace’s database for everyone who can see
+2. Check the title, type, dates and who will see it. A start date is required.
+   The end date, a description, topics and other names are optional. Dipper saves it in the workspace’s database for everyone who can see
    it, keeping its history and letting notes link to it.
 3. Look for the marker on any time-series line, bar or stacked bar chart that
    covers those dates. Hover over, tap or tab to a marker to read the event’s
@@ -45,29 +41,11 @@ saving:
    days, and can compare one promotion against another (such as this year’s
    Black Friday against last year’s).
 
-To change or remove an event later, just ask in chat — for example, “Extend the
-Spring Sale event through April 15” or “Remove the duplicate outage event from
-March 3.”
-
-## Keep your brand context current
-
-Brand context is one short overview of your business (kept under 1,000 words).
-Dipper reads it at the start of every chat and shares it with [Claude or ChatGPT](external-chat.md) when connected.
-
-1. Ask Dipper “Show our brand context” to read what’s currently written.
-2. As an admin, ask Dipper to update it with durable facts about your business —
-   for example, your main product lines, fiscal calendar, wholesale vs. DTC
-   channels, or shorthand terms your team uses:
-
-   > Add to our brand context that “Club” means our monthly subscription box and
-   > that our peak season runs October through December.
-
-3. Review the full updated text Dipper shows you, then confirm to publish it.
-   Dipper keeps the earlier versions, so an admin can ask to go back to one.
-
-Keep numbers and percentages out of brand context — Dipper warns you if it spots
-currency amounts or percentages, because live warehouse queries always win over
-static text.
+To change a date, ask “Extend the Spring Sale through April 15 and keep the
+other details.” Check that the new version still has the topics, other names
+and description you want. Open the event in [What Dipper knows](what-dipper-knows.md)
+to see **What changed** and **Notes about this event**. To remove a duplicate,
+ask in chat or choose **Remove** on the event.
 
 ## Common questions
 

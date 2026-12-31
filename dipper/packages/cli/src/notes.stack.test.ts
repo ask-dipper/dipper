@@ -38,15 +38,22 @@ it("needs the sign-in database, then stable IDs, and says so each time", async (
   await refused(signIn, "subject.initialize");
   expect(await run(signIn, "maya", "subject.initialize")).toMatchObject({ ok: true });
   const text = "Written from the CLI.";
-  const draft = await run(signIn, "sam", "note.create", JSON.stringify({ text }));
+  const draft = await run(
+    signIn,
+    "sam",
+    "note.create",
+    JSON.stringify({ title: "From the CLI", text }),
+  );
   expect(draft).toMatchObject({ ok: true, result: { state: "draft" } });
   const printedDraft = JSON.stringify(draft);
   const id = printedField(printedDraft, "id");
   const revision = printedField(printedDraft, "revision");
   const exact = JSON.stringify({ id, revision });
   expect(await run(signIn, "sam", "note.publish", exact)).toMatchObject({ ok: true });
-  expect(await run(signIn, "priya", "note.list")).toMatchObject({
-    ok: true,
-    result: { notes: [{ id, text, author: "sam@acme.com" }] },
-  });
+  // Migrated workspaces can already have published notes. Match Sam's exact revision among them.
+  const listed = await run(signIn, "priya", "note.list");
+  const notes: unknown = expect.arrayContaining([
+    expect.objectContaining({ id, revision, text, author: "sam@acme.com" }),
+  ]);
+  expect(listed).toMatchObject({ ok: true, result: { notes } });
 }, 60_000);

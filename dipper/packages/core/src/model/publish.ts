@@ -2,6 +2,7 @@
 // the changed file first, from a draft the live model never holds, then the file is written and
 // committed as the person. Every kind of model edit goes through here.
 import { isDeepStrictEqual } from "node:util";
+import type { TSchema } from "typebox";
 import type { Context } from "../command.ts";
 import { loadQuery, type CubeConnection } from "../cube/client.ts";
 import { modelGroups } from "../cube/request.ts";
@@ -14,10 +15,10 @@ import {
   type Drafts,
   type Kept,
 } from "../drafts/versioned.ts";
+import type { DraftCall, DraftStep, HeldDraft, LoadPart } from "../drafts/kind.ts";
 import type { RepoChange } from "../repo/files.ts";
-import type { Held } from "../repo/lock.ts";
 import { CommandError } from "../errors.ts";
-import { changeRepoFile, type Edited } from "./change-repo.ts";
+import { withRepoChange, type Edited } from "./change-repo.ts";
 import { refuseBrokenViews } from "./view-check.ts";
 import { withSavedDraft, type DraftFile } from "./cube-draft.ts";
 
@@ -35,7 +36,7 @@ interface FileChange extends RepoChange {
   /** The draft's placeholder for a removed file, so Cube does not read the live copy. */
   readonly draftText?: string;
   readonly beside?: readonly DraftFile[];
-  /** Files written alongside it, including non-model files such as terms.yml. */
+  /** Files written alongside it, including non-model files such as an app's. */
   readonly also?: readonly RepoChange[];
   /** Other inputs that must still match when Cube checked the file. */
   readonly checkedInputs?: string;
@@ -58,18 +59,24 @@ export interface Checked<P extends FileChange, T> {
   readonly commit: (planned: P) => Omit<Edited<T>, "text"> | Promise<Omit<Edited<T>, "text">>;
 }
 
-interface DraftPublish<D, P extends FileChange, T> {
+/** How one kind of draft is published, on its own or with others in one commit. */
+export interface ModelPublishing<D extends object, P extends FileChange, T> {
+  readonly drafts: Drafts<D>;
   readonly plan: (context: Context, definition: D) => Promise<P>;
-  readonly first?: (planned: P, definition: D) => Promise<void>;
-  readonly check: Checked<P, T>["check"];
-  readonly commit: (planned: P, definition: D) => ReturnType<Checked<P, T>["commit"]>;
+  /** A check of the plan that runs before Cube's, and throws to refuse the publish. */
+  readonly first?: (context: Context, planned: P, definition: D) => Promise<void>;
+  /** What Cube runs once the change is in the model. Undefined when there is nothing left to run. */
+  readonly check: (planned: P) => Omit<Checking, "done"> | undefined;
+  readonly commit: (
+    context: Context,
+    planned: P,
+    definition: D,
+  ) => ReturnType<Checked<P, T>["commit"]>;
 }
 
 /** A publish starts with a version we can verify and clear under the write lock. */
-export interface ModelDraft<D> {
+export interface ModelDraft<D> extends HeldDraft {
   readonly kept: Kept<D>;
-  readonly verify: () => Promise<void>;
-  readonly clear: (held: Held) => Promise<boolean>;
 }
 
 export async function loadForPublish<D extends object>(
@@ -93,9 +100,8 @@ export async function loadForPublish<D extends object>(
 /** Cube checks the starting draft outside the lock. The commit and cleanup hold it together. */
 export async function publishChecked<D extends object, P extends FileChange, T>(
   context: Context,
-  drafts: Drafts<D>,
+  { drafts, plan, first, check, commit }: ModelPublishing<D, P, T>,
   { name, version }: { readonly name: string; readonly version: number | undefined },
-  { plan, first, check, commit }: DraftPublish<D, P, T>,
 ): Promise<T> {
   const draft = await loadForPublish(context, drafts, { name, version });
   const { definition } = draft.kept;
@@ -104,12 +110,76 @@ export async function publishChecked<D extends object, P extends FileChange, T>(
     {
       done: "published",
       plan: async () => plan(context, definition),
-      ...(first && { first: async (planned: P) => first(planned, definition) }),
+      ...(first && { first: async (planned: P) => first(context, planned, definition) }),
       check,
-      commit: async (planned) => commit(planned, definition),
+      commit: async (planned) => commit(context, planned, definition),
     },
     [draft],
   );
+}
+
+/** The same publish as publishChecked, as one part of a change set. */
+function partOf<D extends object, P extends FileChange, T>({
+  drafts,
+  plan,
+  first,
+  check,
+  commit,
+}: ModelPublishing<D, P, T>): LoadPart {
+  return async (context, named) => {
+    const { kept, verify, clear } = await loadForPublish(context, drafts, named);
+    const { definition } = kept;
+    return {
+      verify,
+      clear,
+      plan: async (over) => {
+        const planned = await plan(over, definition);
+        const {
+          also = planned.also ?? [],
+          message,
+          result,
+        } = await commit(over, planned, definition);
+        return {
+          files: [{ file: planned.file, text: planned.text }, ...(planned.beside ?? []), ...also],
+          ...(planned.checkedInputs === undefined ? {} : { checkedInputs: planned.checkedInputs }),
+          message,
+          result,
+          first: async () => first?.(over, planned, definition),
+          check: async (all) => {
+            const checking = check(planned);
+            if (checking !== undefined) {
+              await runInCube(all, all.cube, { ...checking, done: "published" });
+            }
+          },
+        };
+      },
+    };
+  };
+}
+
+/** The query a plan carries for Cube to run, for a plan that may have none. */
+export const ownCheck = ({
+  check,
+  name,
+}: {
+  readonly check?: CubeQuery | undefined;
+  readonly name: string;
+}): Omit<Checking, "done"> | undefined => check && { what: name, query: check };
+
+/** A kind's draft.publish, and how its drafts join a change set. */
+export function publishSteps<D extends object, P extends FileChange, T>(
+  output: TSchema,
+  publishing: ModelPublishing<D, P, T>,
+  versionOf: (call: DraftCall) => number | undefined = ({ version }) => version,
+): { readonly publish: DraftStep; readonly together: LoadPart } {
+  return {
+    publish: {
+      output,
+      run: async (call, context) =>
+        publishChecked(context, publishing, { name: call.name, version: versionOf(call) }),
+    },
+    together: partOf(publishing),
+  };
 }
 
 /** Only model files belong in Cube's draft. Non-model edits still have to match at commit. */
@@ -149,7 +219,7 @@ function sameChange(checked: FileChange, again: FileChange): boolean {
 export async function writeChecked<P extends FileChange, T>(
   context: Context,
   { done, plan, first, check, conflict, commit }: Checked<P, T>,
-  drafts: readonly ModelDraft<object>[] = [],
+  drafts: readonly HeldDraft[] = [],
 ): Promise<T> {
   const planned = await plan();
   await refuseBrokenViews(
@@ -170,12 +240,10 @@ export async function writeChecked<P extends FileChange, T>(
       }
     });
   }
-  return changeRepoFile(
-    context,
-    planned.file,
-    async (): Promise<Edited<T>> => {
+  return withRepoChange(context, async (change, held) => {
+    const result = await change(planned.file, async (): Promise<Edited<T>> => {
       for (const draft of drafts) {
-        await draft.verify();
+        await draft.verify(held);
       }
       const again = await plan();
       if (!sameChange(planned, again)) {
@@ -191,13 +259,12 @@ export async function writeChecked<P extends FileChange, T>(
         ...(again.also === undefined ? {} : { also: again.also }),
         ...(await commit(again)),
       };
-    },
-    async (held) => {
-      for (const draft of drafts) {
-        await draft.clear(held);
-      }
-    },
-  );
+    });
+    for (const draft of drafts) {
+      await draft.clear(held);
+    }
+    return result;
+  });
 }
 
 /**

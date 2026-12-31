@@ -95,7 +95,14 @@ export const DatasetResult = Type.Object({
 export type DatasetResult = Static<typeof DatasetResult>;
 
 /** The options of a select input, which input.options lists. */
-export const OptionsResult = Type.Object({ options: Type.Array(Type.String()) });
+export const OptionsResult = Type.Object({
+  options: Type.Array(Type.String()),
+  truncated: Type.Optional(
+    Type.Boolean({
+      description: "True when the dimension has more values. Pass search to find the others.",
+    }),
+  ),
+});
 export type OptionsResult = Static<typeof OptionsResult>;
 
 /** One dimension value pinning an ad-hoc dataset slice (`notSet` when null). */
@@ -128,8 +135,12 @@ export type SplitDimensionsResult = Static<typeof SplitDimensionsResult>;
 
 /** A file export.app made, ready to save or attach. */
 export const ExportedFile = Type.Object({
-  filename: Type.String({ description: "Such as weekly-sales.pdf." }),
-  type: Type.Enum(["application/pdf", "image/png"]),
+  filename: Type.String({ description: "Such as weekly-sales.pdf or monthly-review.pptx." }),
+  type: Type.Enum([
+    "application/pdf",
+    "image/png",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ]),
   base64: Type.String({ description: "The file's bytes in base64." }),
 });
 export type ExportedFile = Static<typeof ExportedFile>;

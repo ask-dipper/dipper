@@ -1,0 +1,371 @@
+{
+  "revision": "6e7889d7e1beeea56125235d1c4d957c419140ba",
+  "timeline": "2a6a57888840c85af6f285e24649a6af411ba05b59693e7d6fc515ef49504721",
+  "method": "ceb0e914dfe95fd76a3101466ea895023b88cba340362dc03d42da4c3d40983a",
+  "steps": [
+    {
+      "id": "make-notebook",
+      "saved": []
+    },
+    {
+      "id": "first-monday",
+      "saved": []
+    },
+    {
+      "id": "write-notes",
+      "saved": ["shipping@1", "returns-by-maya@1", "gift-boxes@1", "newsletter@1", "price-review@1"]
+    },
+    {
+      "id": "disagree-on-returns",
+      "saved": ["returns-by-priya@1"]
+    },
+    {
+      "id": "priya-prefers-tables",
+      "saved": []
+    },
+    {
+      "id": "sam-prefers-charts",
+      "saved": []
+    },
+    {
+      "id": "ask-why-returns-rose",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "recall",
+          "ok": true,
+          "read": ["gift-boxes@1", "returns-by-maya@1", "returns-by-priya@1", "shipping@1"],
+          "others": 4,
+          "characters": 3809
+        }
+      ]
+    },
+    {
+      "id": "ask-before-access-ends",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "recall",
+          "ok": true,
+          "read": [
+            "gift-boxes@1",
+            "price-review@1",
+            "returns-by-maya@1",
+            "returns-by-priya@1",
+            "shipping@1"
+          ],
+          "others": 4,
+          "characters": 4349
+        }
+      ]
+    },
+    {
+      "id": "ask-once-for-a-list",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "recall",
+          "ok": true,
+          "read": ["gift-boxes@1", "returns-by-maya@1", "returns-by-priya@1", "shipping@1"],
+          "others": 4,
+          "characters": 3809
+        }
+      ]
+    },
+    {
+      "id": "second-monday",
+      "saved": []
+    },
+    {
+      "id": "correct-shipping",
+      "saved": ["shipping-correction@1", "gift-boxes@1"]
+    },
+    {
+      "id": "ask-corrected-shipping",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "recall",
+          "ok": true,
+          "read": [
+            "returns-by-maya@1",
+            "returns-by-priya@1",
+            "shipping-correction@1",
+            "shipping@1"
+          ],
+          "others": 4,
+          "characters": 3923
+        }
+      ]
+    },
+    {
+      "id": "ask-withdrawn-supplier",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "recall",
+          "ok": true,
+          "read": [
+            "returns-by-maya@1",
+            "returns-by-priya@1",
+            "shipping-correction@1",
+            "shipping@1"
+          ],
+          "others": 4,
+          "characters": 3923
+        }
+      ]
+    },
+    {
+      "id": "ask-renamed-team",
+      "checks": {
+        "found": "fail",
+        "returned": "fail",
+        "used": "fail",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "missing": ["newsletter@1"],
+      "calls": [
+        {
+          "command": "recall",
+          "ok": true,
+          "read": [
+            "returns-by-maya@1",
+            "returns-by-priya@1",
+            "shipping-correction@1",
+            "shipping@1"
+          ],
+          "others": 4,
+          "characters": 3923
+        }
+      ]
+    },
+    {
+      "id": "ask-after-access-ends",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "recall",
+          "ok": true,
+          "read": [
+            "returns-by-maya@1",
+            "returns-by-priya@1",
+            "shipping-correction@1",
+            "shipping@1"
+          ],
+          "others": 4,
+          "characters": 4141
+        }
+      ]
+    },
+    {
+      "id": "third-monday",
+      "saved": []
+    },
+    {
+      "id": "fourth-monday",
+      "saved": []
+    },
+    {
+      "id": "no-suggestion-yet",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "discovery.suggestions",
+          "ok": true,
+          "read": [],
+          "others": 0,
+          "characters": 18
+        }
+      ]
+    },
+    {
+      "id": "fifth-monday",
+      "saved": []
+    },
+    {
+      "id": "suggestion",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "discovery.suggestions",
+          "ok": true,
+          "read": [],
+          "others": 0,
+          "characters": 363
+        }
+      ]
+    },
+    {
+      "id": "nothing-for-sam",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "discovery.suggestions",
+          "ok": true,
+          "read": [],
+          "others": 0,
+          "characters": 18
+        }
+      ]
+    },
+    {
+      "id": "dismiss-suggestion",
+      "calls": [
+        {
+          "command": "discovery.suggestions",
+          "ok": true,
+          "read": [],
+          "others": 0,
+          "characters": 363
+        },
+        {
+          "command": "discovery.dismiss",
+          "ok": true,
+          "read": [],
+          "others": 0,
+          "characters": 18
+        }
+      ]
+    },
+    {
+      "id": "nothing-after-dismissal",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "discovery.suggestions",
+          "ok": true,
+          "read": [],
+          "others": 0,
+          "characters": 18
+        }
+      ]
+    },
+    {
+      "id": "opt-out",
+      "saved": []
+    },
+    {
+      "id": "nothing-after-opt-out",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "discovery.suggestions",
+          "ok": true,
+          "read": [],
+          "others": 0,
+          "characters": 18
+        }
+      ]
+    },
+    {
+      "id": "priya-reads-her-preferences",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "memory.list",
+          "ok": true,
+          "read": [],
+          "others": 0,
+          "characters": 167
+        }
+      ]
+    },
+    {
+      "id": "sam-forgets",
+      "saved": []
+    },
+    {
+      "id": "sam-reads-his-preferences",
+      "checks": {
+        "found": "pass",
+        "returned": "pass",
+        "used": "pass",
+        "refrained": "pass",
+        "hidden": "pass"
+      },
+      "calls": [
+        {
+          "command": "memory.list",
+          "ok": true,
+          "read": [],
+          "others": 0,
+          "characters": 117
+        }
+      ]
+    }
+  ]
+}

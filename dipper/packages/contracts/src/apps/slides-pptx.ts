@@ -1,0 +1,460 @@
+// Native widescreen (16:9, 13.333" x 7.5") PowerPoint (.pptx) exporter for Dipper Slides.
+import {
+  SLIDE_HEIGHT,
+  SLIDE_WIDTH,
+  type BrandAsset,
+  type NumberElement,
+  type ShapeElement,
+  type Slide,
+  type Slides,
+  type TextElement,
+} from "./slides.ts";
+import { resolveMetricSegments } from "./slides-tokens.ts";
+import {
+  buildChartFrameXml,
+  buildChartPartXml,
+  buildTableFrameXml,
+  type PptxDataset,
+} from "./slides-pptx-charts.ts";
+import { buildEmbeddedImage } from "./slides-pptx-media.ts";
+import {
+  buildScaffoldEntries,
+  EMU_PER_PX,
+  GRP_SP_PR,
+  hexOf,
+  NS_A,
+  NS_OD,
+  NS_P,
+  NS_REL,
+  paletteOf,
+  XML_DECL,
+  xmlEscape,
+  type PptxPalette,
+} from "./slides-pptx-scaffold.ts";
+import { buildZip, textZipEntry, type ZipEntry } from "./slides-zip.ts";
+
+// 1600px logical canvas maps to 13.333" (960pt), so 1 canvas px = 0.60 pt.
+const PX_TO_PT = 0.6;
+
+const ROLE_PT: Readonly<Record<NonNullable<TextElement["role"]>, number>> = {
+  eyebrow: 10,
+  title: 24,
+  subtitle: 14,
+  heading: 16,
+  body: 12,
+  callout: 22,
+  footnote: 10,
+};
+
+function resolvePlainText(
+  content: string,
+  datasets: Readonly<Record<string, PptxDataset>>,
+): string {
+  return resolveMetricSegments(content, datasets)
+    .map((seg) => (seg.kind === "text" ? seg.text : (seg.value ?? seg.raw)))
+    .join("");
+}
+
+function alignAttr(align?: "left" | "center" | "right"): string {
+  return align === "center" ? "ctr" : align === "right" ? "r" : "l";
+}
+
+interface ParaStyle {
+  readonly size: number;
+  readonly bold: boolean;
+  readonly italic: boolean;
+  readonly colorHex: string;
+  readonly font: string;
+  readonly align: string;
+  readonly spcAft?: number | undefined;
+}
+
+function paragraphsXml(text: string, style: ParaStyle): string {
+  const spcAft =
+    style.spcAft === undefined
+      ? ""
+      : `<a:spcAft><a:spcPts val="${String(style.spcAft)}"/></a:spcAft>`;
+  return text
+    .split("\n")
+    .map((line) => {
+      const rPr = `<a:rPr lang="en-US" sz="${String(style.size)}" b="${style.bold ? "1" : "0"}" i="${style.italic ? "1" : "0"}"><a:solidFill><a:srgbClr val="${style.colorHex}"/></a:solidFill><a:latin typeface="${xmlEscape(style.font)}"/></a:rPr>`;
+      return `<a:p><a:pPr algn="${style.align}">${spcAft}</a:pPr><a:r>${rPr}<a:t>${xmlEscape(line)}</a:t></a:r></a:p>`;
+    })
+    .join("");
+}
+
+function xfrmXml(x: number, y: number, w: number, h: number): string {
+  return `<a:xfrm><a:off x="${String(Math.round(x * EMU_PER_PX))}" y="${String(Math.round(y * EMU_PER_PX))}"/><a:ext cx="${String(Math.round(w * EMU_PER_PX))}" cy="${String(Math.round(h * EMU_PER_PX))}"/></a:xfrm>`;
+}
+
+const HEADING_ROLES = new Set(["title", "heading", "callout"]);
+const MUTED_ROLES = new Set(["subtitle", "footnote"]);
+
+function textColorOf(el: TextElement, pal: PptxPalette): string {
+  const role = el.role ?? "body";
+  const fallback = role === "eyebrow" ? pal.accent : MUTED_ROLES.has(role) ? pal.muted : pal.ink;
+  return hexOf(el.color, fallback);
+}
+
+const BOLD_ROLES = new Set(["title", "eyebrow", "heading"]);
+
+function textShapeXml(
+  shapeId: number,
+  el: TextElement,
+  datasets: Readonly<Record<string, PptxDataset>>,
+  pal: PptxPalette,
+): string {
+  const role = el.role ?? "body";
+  const pt = el.fontSize !== undefined ? Math.round(el.fontSize * PX_TO_PT) : ROLE_PT[role];
+  const fill =
+    el.background === undefined
+      ? "<a:noFill/>"
+      : `<a:solidFill><a:srgbClr val="${hexOf(el.background, pal.surface)}"/></a:solidFill>`;
+  const body = paragraphsXml(resolvePlainText(el.content, datasets), {
+    size: Math.max(900, pt * 100),
+    bold: el.bold === true || BOLD_ROLES.has(role),
+    italic: el.italic === true,
+    colorHex: textColorOf(el, pal),
+    font: HEADING_ROLES.has(role) ? pal.titleFont : pal.bodyFont,
+    align: alignAttr(el.align),
+    spcAft: role === "body" ? 400 : undefined,
+  });
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(el.at.x, el.at.y, el.at.w, el.at.h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="24000" tIns="12000" rIns="24000" bIns="12000" wrap="square"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
+}
+
+function shapeGeom(shape: ShapeElement["shape"]): { readonly geom: string; readonly av: string } {
+  switch (shape) {
+    case "rounded":
+      return { geom: "roundRect", av: '<a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst>' };
+    case "pill":
+      return { geom: "roundRect", av: '<a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst>' };
+    case "arrow":
+      return { geom: "rightArrow", av: "<a:avLst/>" };
+    case "rect":
+    case "line":
+    case "divider":
+      return { geom: "rect", av: "<a:avLst/>" };
+  }
+}
+
+function shapeXml(shapeId: number, el: ShapeElement, pal: PptxPalette): string {
+  const { geom, av } = shapeGeom(el.shape);
+  const defaultFill = el.shape === "pill" || el.shape === "divider" ? pal.accent : pal.surface;
+  const fillHex = hexOf(el.fill, defaultFill);
+  const strokeXml =
+    el.stroke === undefined
+      ? `<a:ln><a:noFill/></a:ln>`
+      : `<a:ln w="${String(Math.round((el.strokeWidth ?? 1) * 12700))}"><a:solidFill><a:srgbClr val="${hexOf(el.stroke, pal.border)}"/></a:solidFill></a:ln>`;
+  const label =
+    el.label === undefined
+      ? '<a:p><a:endParaRPr lang="en-US"/></a:p>'
+      : paragraphsXml(el.label, {
+          size: 1100,
+          bold: true,
+          italic: false,
+          colorHex: el.shape === "pill" ? "FFFFFF" : pal.ink,
+          font: pal.bodyFont,
+          align: "ctr",
+        });
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(el.at.x, el.at.y, el.at.w, el.at.h)}<a:prstGeom prst="${geom}">${av}</a:prstGeom><a:solidFill><a:srgbClr val="${fillHex}"/></a:solidFill>${strokeXml}</p:spPr><p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/>${label}</p:txBody></p:sp>`;
+}
+
+function numberValueOf(el: NumberElement, datasets: Readonly<Record<string, PptxDataset>>): string {
+  const row = el.dataset === undefined ? undefined : datasets[el.dataset]?.rows[0];
+  const raw = row === undefined || el.measure === undefined ? undefined : row[el.measure];
+  return raw === undefined ? (el.value ?? "—") : String(raw);
+}
+
+function deltaHexOf(el: NumberElement, pal: PptxPalette): string {
+  if (el.positive === undefined) {
+    return pal.muted;
+  }
+  const good = el.better === "lower" ? !el.positive : el.positive;
+  if (pal.isDark) {
+    return good ? "34D399" : "F87171";
+  }
+  return good ? "0C736A" : "C62F2B";
+}
+
+function numberCardXml(
+  shapeId: number,
+  el: NumberElement,
+  datasets: Readonly<Record<string, PptxDataset>>,
+  pal: PptxPalette,
+): string {
+  const val = numberValueOf(el, datasets);
+  const body = [
+    paragraphsXml(el.label, {
+      size: 1100,
+      bold: false,
+      italic: false,
+      colorHex: pal.muted,
+      font: pal.bodyFont,
+      align: "l",
+      spcAft: 300,
+    }),
+    paragraphsXml(val, {
+      size: 2800,
+      bold: true,
+      italic: false,
+      colorHex: pal.ink,
+      font: pal.titleFont,
+      align: "l",
+      spcAft: 250,
+    }),
+    el.delta === undefined
+      ? ""
+      : paragraphsXml(el.delta, {
+          size: 1100,
+          bold: true,
+          italic: false,
+          colorHex: deltaHexOf(el, pal),
+          font: pal.bodyFont,
+          align: "l",
+        }),
+    el.footnote === undefined
+      ? ""
+      : paragraphsXml(el.footnote, {
+          size: 900,
+          bold: false,
+          italic: false,
+          colorHex: pal.muted,
+          font: pal.bodyFont,
+          align: "l",
+        }),
+  ].join("");
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(el.at.x, el.at.y, el.at.w, el.at.h)}<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 6000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="${pal.surface}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="${pal.border}"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr lIns="160000" tIns="130000" rIns="160000" bIns="120000" anchor="ctr" wrap="square"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
+}
+
+function footerShapesXml(
+  shapeId: number,
+  slideNum: number,
+  totalSlides: number,
+  deck: Slides,
+  pal: PptxPalette,
+): string[] {
+  if (slideNum === 1) {
+    return [];
+  }
+  const out: string[] = [];
+  const footerY = SLIDE_HEIGHT - 44;
+  if (deck.theme?.footer !== undefined && deck.theme.footer.trim() !== "") {
+    const body = paragraphsXml(deck.theme.footer, {
+      size: 950,
+      bold: false,
+      italic: false,
+      colorHex: pal.muted,
+      font: pal.bodyFont,
+      align: "l",
+    });
+    out.push(
+      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="deck_footer"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(72, footerY, 700, 28)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
+    );
+  }
+  if (deck.theme?.showSlideNumbers === true) {
+    const body = paragraphsXml(`${String(slideNum)} / ${String(totalSlides)}`, {
+      size: 950,
+      bold: false,
+      italic: false,
+      colorHex: pal.muted,
+      font: pal.bodyFont,
+      align: "r",
+    });
+    out.push(
+      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId + 1)}" name="deck_page_num"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(SLIDE_WIDTH - 192, footerY, 120, 28)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
+    );
+  }
+  return out;
+}
+
+interface SlideBuildState {
+  readonly deck: Slides;
+  readonly slide: Slide;
+  readonly slideNum: number;
+  readonly totalSlides: number;
+  readonly datasets: Readonly<Record<string, PptxDataset>>;
+  readonly assets: Readonly<Record<string, BrandAsset>>;
+  readonly pal: PptxPalette;
+  readonly chartCounter: { count: number };
+  readonly mediaCounter: { count: number };
+}
+
+interface BuiltSlide {
+  readonly slideXml: string;
+  readonly relsXml: string;
+  readonly notesXml: string | undefined;
+  readonly extraEntries: readonly ZipEntry[];
+  readonly chartPaths: readonly string[];
+  readonly mediaExts: readonly string[];
+}
+
+interface SlideAcc {
+  readonly shapes: string[];
+  readonly rels: string[];
+  readonly extraEntries: ZipEntry[];
+  readonly chartPaths: string[];
+  readonly mediaExts: string[];
+  relId: number;
+}
+
+function appendElement(
+  el: Slide["elements"][number],
+  shapeId: number,
+  ctx: SlideBuildState,
+  acc: SlideAcc,
+): void {
+  if (el.kind === "text") {
+    acc.shapes.push(textShapeXml(shapeId, el, ctx.datasets, ctx.pal));
+    return;
+  }
+  if (el.kind === "shape") {
+    acc.shapes.push(shapeXml(shapeId, el, ctx.pal));
+    return;
+  }
+  if (el.kind === "number") {
+    acc.shapes.push(numberCardXml(shapeId, el, ctx.datasets, ctx.pal));
+    return;
+  }
+  if (el.kind === "table") {
+    acc.shapes.push(buildTableFrameXml(shapeId, el, ctx.datasets[el.dataset], ctx.pal));
+    return;
+  }
+  if (el.kind === "chart") {
+    ctx.chartCounter.count += 1;
+    const chartPath = `ppt/charts/chart${String(ctx.chartCounter.count)}.xml`;
+    const rid = `rId${String(acc.relId)}`;
+    acc.relId += 1;
+    acc.rels.push(
+      `<Relationship Id="${rid}" Type="${NS_OD}/chart" Target="../charts/chart${String(ctx.chartCounter.count)}.xml"/>`,
+    );
+    acc.extraEntries.push(
+      textZipEntry(chartPath, buildChartPartXml(el, ctx.datasets[el.dataset], ctx.pal)),
+    );
+    acc.chartPaths.push(`/${chartPath}`);
+    acc.shapes.push(buildChartFrameXml(shapeId, el, rid));
+    return;
+  }
+  const img = buildEmbeddedImage(shapeId, el, ctx.assets, ctx.pal, acc.relId, ctx.mediaCounter);
+  if (img !== undefined) {
+    acc.shapes.push(img.shapeXml);
+    acc.rels.push(...img.rels);
+    acc.extraEntries.push(...img.entries);
+    acc.mediaExts.push(...img.exts);
+    acc.relId = img.nextRelId;
+  }
+}
+
+function buildNotesXml(notes: string | undefined, pal: PptxPalette): string | undefined {
+  if (notes === undefined || notes.trim() === "") {
+    return undefined;
+  }
+  const body = paragraphsXml(notes, {
+    size: 1200,
+    bold: false,
+    italic: false,
+    colorHex: "1F2430",
+    font: pal.bodyFont,
+    align: "l",
+  });
+  return `${XML_DECL}<p:notes xmlns:a="${NS_A}" xmlns:r="${NS_OD}" xmlns:p="${NS_P}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>${GRP_SP_PR}<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${body}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`;
+}
+
+function buildOneSlide(ctx: SlideBuildState): BuiltSlide {
+  const sorted = [...ctx.slide.elements].sort((a, b) => (a.at.z ?? 1) - (b.at.z ?? 1));
+  const acc: SlideAcc = {
+    shapes: [],
+    rels: [
+      `<Relationship Id="rId1" Type="${NS_OD}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>`,
+    ],
+    extraEntries: [],
+    chartPaths: [],
+    mediaExts: [],
+    relId: 2,
+  };
+  let shapeId = 2;
+  for (const el of sorted) {
+    appendElement(el, shapeId, ctx, acc);
+    shapeId += 1;
+  }
+  acc.shapes.push(...footerShapesXml(shapeId, ctx.slideNum, ctx.totalSlides, ctx.deck, ctx.pal));
+
+  const notesXml = buildNotesXml(ctx.slide.notes, ctx.pal);
+  if (notesXml !== undefined) {
+    acc.rels.push(
+      `<Relationship Id="rId${String(acc.relId)}" Type="${NS_OD}/notesSlide" Target="../notesSlides/notesSlide${String(ctx.slideNum)}.xml"/>`,
+    );
+  }
+  const bgHex = hexOf(ctx.slide.background, ctx.pal.bg);
+  const slideXml = `${XML_DECL}<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_OD}" xmlns:p="${NS_P}"><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="${bgHex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>${GRP_SP_PR}${acc.shapes.join("")}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+  const relsXml = `${XML_DECL}<Relationships xmlns="${NS_REL}">${acc.rels.join("")}</Relationships>`;
+  return {
+    slideXml,
+    relsXml,
+    notesXml,
+    extraEntries: acc.extraEntries,
+    chartPaths: acc.chartPaths,
+    mediaExts: acc.mediaExts,
+  };
+}
+
+/** Generates a native widescreen (16:9) PowerPoint (.pptx) archive from a Dipper slide deck. */
+export function buildSlidesPptx(
+  deck: Slides,
+  liveDatasets: Readonly<Record<string, PptxDataset>> = {},
+  assets: Readonly<Record<string, BrandAsset>> = {},
+): Uint8Array {
+  const datasets = deck.frozen?.datasets ?? liveDatasets;
+  const pal = paletteOf(deck.theme);
+  const visible = deck.slides.filter((slide) => slide.hidden !== true);
+  const slides = visible.length > 0 ? visible : deck.slides;
+  const entries: ZipEntry[] = [];
+  const notesIndices: number[] = [];
+  const chartPaths: string[] = [];
+  const mediaExts = new Set<string>();
+  const chartCounter = { count: 0 };
+  const mediaCounter = { count: 0 };
+
+  slides.forEach((slide, index) => {
+    const num = index + 1;
+    const built = buildOneSlide({
+      deck,
+      slide,
+      slideNum: num,
+      totalSlides: slides.length,
+      datasets,
+      assets,
+      pal,
+      chartCounter,
+      mediaCounter,
+    });
+    entries.push(
+      textZipEntry(`ppt/slides/slide${String(num)}.xml`, built.slideXml),
+      textZipEntry(`ppt/slides/_rels/slide${String(num)}.xml.rels`, built.relsXml),
+      ...built.extraEntries,
+    );
+    chartPaths.push(...built.chartPaths);
+    for (const ext of built.mediaExts) {
+      mediaExts.add(ext);
+    }
+    if (built.notesXml !== undefined) {
+      notesIndices.push(num);
+      entries.push(
+        textZipEntry(`ppt/notesSlides/notesSlide${String(num)}.xml`, built.notesXml),
+        textZipEntry(
+          `ppt/notesSlides/_rels/notesSlide${String(num)}.xml.rels`,
+          `${XML_DECL}<Relationships xmlns="${NS_REL}"><Relationship Id="rId1" Type="${NS_OD}/slide" Target="../slides/slide${String(num)}.xml"/><Relationship Id="rId2" Type="${NS_OD}/notesMaster" Target="../notesMasters/notesMaster1.xml"/></Relationships>`,
+        ),
+      );
+    }
+  });
+
+  const scaffold = buildScaffoldEntries({
+    title: deck.slides[0]?.title ?? "Dipper Slides",
+    slideCount: slides.length,
+    notesIndices,
+    chartPaths,
+    mediaExts,
+    pal,
+  });
+  return buildZip([...scaffold, ...entries]);
+}

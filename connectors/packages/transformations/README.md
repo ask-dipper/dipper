@@ -808,7 +808,7 @@ doesn't. `contract.json` publishes its format and codes under
 | `last_built` | when each stored model this run didn't build last was |
 | `tests` | counts only: a test is not a build |
 | `loads` | the loads its models name, with run, job and end |
-| `refresh` | each model with a [refresh rule](#refresh-rules): its `state`, `why`, what it is `waiting_for`, when it last read (`read_at`), when each source it read had last loaded by then (`loaded`), whether it is `still_due` after this build, and any `problem` to fix |
+| `refresh` | each model with a [refresh rule](#refresh-rules): the `rule` it went by, its `state`, `why`, what it is `waiting_for`, when it last read (`read_at`), when each source it read had last loaded by then (`loaded`), whether it is `still_due` after this build, and any `problem` to fix |
 
 A model's `loads` are places in the entry's `loads`: the ones whose data it was
 the first to read. A load is named only when it succeeded, started after the
@@ -860,10 +860,10 @@ An incremental model that reads a waiting one gets its rows late too. Give it a
 rule of its own with `reread_days`, or the rule upstream isn't applied
 (`incremental_downstream`).
 
-Only builds after loads, and those the `dbt_build_at_…` schedules start, leave a
-model waiting. A build you start, one of a commit and an opted-in full refresh
-after history build it too. So does a change to its SQL or to anything it reads
-from. The tests that read a waiting model wait with it. A model stays due until
+Builds after loads, those the `dbt_build_at_…` schedules start and those that
+publish a change leave a model waiting. An untagged build you start, one of a
+commit and an opted-in full refresh after history build it too. So does a change
+to its SQL or to anything it reads from, once published. The tests that read a waiting model wait with it. A model stays due until
 its build and all its tests pass. Running an automatic build again in Dagster is
 an automatic build: to build a waiting model, start a new one.
 
@@ -907,6 +907,13 @@ for the local mount.
 as Dipper may start it through Dagster's API. Its optional `ref` setting is
 listed in `contract.json` under `dbt_jobs`. With no `ref`, manual and sensor
 runs use the usual project and mounted client settings.
+
+For a publication, set the run tag `analytics/dbt-scope=changes`. This uses the
+same-day automatic selection: dbt's changed nodes and their descendants plus
+any data changes since that build. If no compatible selective plan is available,
+the run stops before writing. A queued publication therefore cannot consume a
+load event. Check the last build and request an ordinary build explicitly if
+necessary.
 
 Of the jobs marked startable, only `dbt_build` carries `analytics/job-role: build`.
 Draft and history trim checks carry `check`, and jobs that drop models or
@@ -968,7 +975,8 @@ does not contain `client.yaml` as a regular file, the check fails.
 
 The run reads the project from that commit, runs `dbt parse` and the
 [model checks](#model-checks) and `analytics_missing_raw_tables`, drops what
-an earlier check of that name left, then runs `dbt build` with every test into the
+an earlier check of that name left after selecting the work, then runs
+`dbt build` with the selected tests into the
 namespace `<environment>_check_<name>`, so its schemas, such as
 `development_check_orders_marts`, sit apart from the ones people read. Just as
 in `dbt_build`, `dbt_check` skips toolkit
@@ -990,17 +998,19 @@ what depends on it, and
 every function, with their tests. It reads every other node from
 that build's relations in the environment's namespace (dbt's `--defer
 --favor-state --defer-state`), and its `deferred_to` metadata names that namespace. A
-breakage downstream of the draft still fails the check. A draft that changes
-nothing dbt builds but toolkit staging left out for unloaded raw tables, or a
-check with no kept build, builds everything, and
-`deferred_to` is empty. So does a project with an `on-run-end` hook of its
-own or a profile that reads a `DBT_ENV_SECRET_` variable, one that names a
-default selector, has
-a versioned model with an enforced contract, or has a seed over 1 MiB, which
-dbt compares by its path alone, a draft that changes any macro, which a model
-can call while it builds without dbt noting it, and a run whose flags make a
-warning fail or filter resource types. A
-narrowed run selects each selected model's tests (`--indirect-selection
+breakage downstream of the draft still fails the check.
+
+The check stops before replacing scratch if there is no compatible build,
+dbt finds no runnable changes, a dependency failed a test, the project cannot
+be narrowed safely or a macro changed. For seeds over 1 MiB, the saved and
+current content digests must match. Run a successful `dbt_build` with
+`ANALYTICS_DBT_STATE_PATH` set before checking individual drafts.
+
+The queue serializes warehouse checks and writers with the existing
+`analytics/exclusive-resource=dbt_project` tag. `dbt_rules` remains independent.
+Only an explicit `analytics/dbt-scope=project` run tag or a pinned project
+check with `config_from_ref: true` requests the whole project in scratch.
+These checks do not defer. A narrowed run selects each selected model's tests (`--indirect-selection
 eager`) whatever the flags say. A deferred table
 holds the rows of that build, not those loaded since. A check that a build of
 the environment's namespace overlapped, on DuckLake or Snowflake, may have

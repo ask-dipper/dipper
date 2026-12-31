@@ -39,7 +39,9 @@ export function kernelOf(
       if (context === undefined) {
         throw new Later("Its owner is no longer listed in access.yaml.", 1000);
       }
-      return { ...context, now };
+      // A task may show an app's summary, which only the web server's AI model writes.
+      const summaryWriter = (await agent?.())?.summaryWriter;
+      return { ...context, now, summaryWriter };
     }),
     ...(agent === undefined
       ? []
@@ -48,6 +50,7 @@ export function kernelOf(
             store: routines,
             work: stores.work,
             runner: async () => (await agent()).routineRunner,
+            now,
           }),
         ]),
   ]);

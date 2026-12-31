@@ -36,7 +36,7 @@ _Today_: Dipper keeps one record of the work it does or waits to do ([work](conc
 A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person, or with access of its own once an admin or developer hands it to the workspace. A one-off runs once. Active, paused, or completed.
 _Not_: always an agent, or always on a clock. A load's schedule belongs to the load
 _Avoid_: cron job, scheduled task, automation (as a noun)
-_Today_: a prompt or skill in a private chat, or one command or function without AI, or a message alone, on a time, with a check when it waits for a condition. New data can't start one
+_Today_: a prompt or skill in a private chat, or one command or function without AI, or a message alone, on a time, with a check when it waits for a condition or for new data
 
 **Connector**:
 An outside system Dipper connects to, such as Shopify or a helpdesk, with its key or sign-in and whatever brings in its data or its tools. It can add datasets, tasks, or both.
@@ -48,7 +48,7 @@ _Today_: those that load data are on the Data health page, those with tools are 
 One block in an app's layout. Most show a dataset, and one can start a run. Governed components ship with Dipper.
 _Not_: where a calculation lives, which is a dataset or a metric
 _Avoid_: widget, tile, card (for the block itself)
-_Today_: a component runs only what it needs to show itself. A custom app, which draws its own page, can run its functions and ask to run five commands
+_Today_: a component runs only what it needs to show itself, unless code draws it. A custom component and a custom app can each run their app's functions and ask to run four commands
 
 **App**:
 A page people open to read and work with data: a dashboard, spreadsheet, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
@@ -62,10 +62,9 @@ _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
 **Context**:
-What Dipper knows and reads before it acts: terms, events, notes, and the brand context.
-_Not_: a permission or a rule, or what an AI model can hold at once, which is its "context window"
+What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event, automatic instruction or personal preference.
+_Not_: a permission or the amount an AI model can hold at once, its "context window"
 _Avoid_: memory, knowledge base, profile
-_Today_: each has its own commands, and `context.*` covers only the brand context
 
 ## Customers and people
 
@@ -137,14 +136,14 @@ _Avoid_: calling it a metric
 A filter saved in the Cube model under a name, such as orders from returning customers.
 _Avoid_: using "segment" for a group
 
-**Term**:
-A business word the brand uses that has no data behind it yet, kept in `terms.yml`.
-_Avoid_: concept, placeholder metric
-
 **Note**:
-An attributed account of what someone saw or decided and why, about the workspace or things in it such as an app or a metric. A draft is its author's alone until they publish it.
+A titled, attributed account of what someone saw or decided and why, about the workspace or things in it such as an app or a metric. It can also say what a word means here, whether or not Dipper has data for it. A draft is its author's alone until they publish it.
 _Not_: a **Home note**
-_Avoid_: comment, memory
+_Avoid_: comment, memory; "term" or "glossary entry" for one that explains a word
+
+**Topic**:
+A name people give related context documents so they can find them together. A subject identifies the particular thing a document is about and can limit who reads it. A topic does neither.
+_Not_: an alias, another name for one entry
 
 **Home note**:
 Text a person places on their own [Home](concept/interface.md#home). Only they see it, and the `note.*` commands never read it.
@@ -159,9 +158,13 @@ Something that happened or will happen to the brand on given dates, such as a sa
 A sale event is a "promotion event".
 _Avoid_: annotation, campaign
 
-**Brand context**:
-A short written description of the brand and how its team talks, which every chat reads.
-_Avoid_: company brief, memory, profile, system prompt
+**Document audience**:
+The people who can read a document, provided they also have access to what it describes.
+_Not_: the people Dipper automatically reads it for, who can be a smaller group
+
+**Always included**:
+A document Dipper reads at the start of a conversation without anyone having to search for it. A note about the company can be included for everyone, or a calendar convention just for Finance.
+_Avoid_: brand context, system prompt
 
 **Cube model**:
 The client's governed definitions and calculations in Cube.
@@ -278,7 +281,7 @@ A typed value something needs before it runs. An app's input is a control on the
 _Avoid_: argument, parameter, variable
 
 **Custom component**:
-A component drawn by code written for one app. Dipper runs its datasets, passes it the results, and owns the card around it. The data it receives is governed; what its code works out from that data isn't.
+A component drawn by code written for one app. Dipper runs its datasets, passes it the results, and owns the card around it. It can save records, run functions, and ask for actions when its card says so. The data it receives is governed; what its code works out from that data isn't.
 _Avoid_: widget, plugin, custom app (which fills the whole page)
 
 **Reference line**:
@@ -320,7 +323,7 @@ The everyday word for a routine that only checks a condition and sends its owner
 _Avoid_: notification, monitor, subscription
 
 **Check**:
-A routine's query, SQL and its `triggered` result. It is how a routine works out its condition. Alone it is an alert.
+The data a routine reads, the SQL over it and its `triggered` result. It is how a routine works out its condition. Alone it is an alert.
 _Avoid_: rule
 
 **Threshold**:
@@ -361,6 +364,10 @@ _Avoid_: work in progress, unsaved changes
 **Publish**:
 Committing a draft or other change to the client repo so everyone sees it.
 _Avoid_: save, deploy
+
+**Change set**:
+Several drafts published as one change, such as a dashboard with the cube and metrics it reads. All of it goes live, or none does.
+_Avoid_: batch, release
 
 **Draft version**:
 A count of the changes made to a draft. A change or publish that names an older count is refused,

@@ -278,13 +278,16 @@ function Shown({
 }): ReactNode {
   const { id, title } = component;
   const height = useHeight(component, step);
+  const { fileRows } = usePage();
+  // A file can't scroll, so a table there is as tall as its rows.
+  const grows = fileRows !== undefined && component.type === "table";
   const hidden = useHidden(component, step);
   const drawn = (
     <div className="flex min-w-0 flex-col gap-2">
       {title === undefined ? null : (
         <h3 className="text-body font-medium wrap-anywhere text-fg-2">{title}</h3>
       )}
-      <div style={{ height: px(height) }}>
+      <div style={grows ? undefined : { height: px(height) }}>
         {hidden ? <Hidden id={id} /> : <ComponentView component={component} />}
       </div>
     </div>

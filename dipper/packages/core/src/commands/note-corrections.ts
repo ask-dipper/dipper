@@ -1,6 +1,7 @@
 // A correction is a note of its own. Only follow one hop, never the words or
 // evidence of a whole chain. Required subjects are identical at both ends.
 import { CommandError } from "../errors.ts";
+import { titleOf, wordsOf } from "../notes/document.ts";
 import { knownBy, lastPublished, liveRevision, publicationOf } from "../notes/history.ts";
 import type { ExactVersion, NoteView } from "../notes/schema.ts";
 import type { NoteRecord, NoteFilter } from "../notes/store.ts";
@@ -10,8 +11,6 @@ export interface CorrectionReader extends EvidenceReader {
   /** Already authorized during this save or preview, not a second lookup after it. */
   readonly originals: Map<string, NoteRecord>;
   readonly find: (filter: NoteFilter) => Promise<NoteRecord[]>;
-  /** Hides contact details this surface may not show the person. */
-  readonly mask: <T>(value: T) => T;
 }
 
 export async function checkedInTime<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -49,6 +48,7 @@ function detail(
   const text = version.body.text;
   const link = {
     ...target,
+    title: titleOf(version.body, desk.mask).title,
     author: version.email,
     publishedAt: action.at,
     ...(target.revision !== live && { newer: true as const }),
@@ -56,7 +56,7 @@ function detail(
   // Mask before truncating so even a half address can't pass through.
   const excerpt = Array.from(desk.mask(text)).slice(0, 180).join("");
   return {
-    text,
+    words: wordsOf(version.body),
     link,
     preview: desk.mask({
       ...link,
@@ -64,6 +64,7 @@ function detail(
       ...(version.person === desk.me.person && { author: "Your note" }),
     }),
     live,
+    ...(version.body.audience && { audience: version.body.audience }),
     subjects: original.subjects,
   };
 }
@@ -78,7 +79,7 @@ export async function originalFor(
   const allowed =
     note &&
     publicationOf(note, target.revision) &&
-    checkedInTime(desk.canOpen(note), desk.remaining("save"));
+    checkedInTime(desk.canOpen(note, target.revision), desk.remaining("save"));
   const visible = creating ? await allowed?.catch(() => false) : await allowed;
   if (creating && visible !== true) {
     throw new CommandError(
@@ -116,12 +117,19 @@ async function incoming(
       const cut = knownBy(record, time);
       const live = liveRevision(cut);
       const action = live === undefined ? undefined : publicationOf(cut, live);
-      if (!corrects || !action || !(await desk.canOpen(record))) {
+      const version = cut.revisions.find((each) => each.id === live);
+      if (!corrects || !action || !version || !(await desk.canOpen(record, version.id))) {
         return;
       }
       const at = key(corrects);
       const links = byTarget.get(at) ?? [];
-      links.push({ id, revision: action.revision, author: action.email, publishedAt: action.at });
+      links.push({
+        id,
+        revision: action.revision,
+        title: titleOf(version.body, desk.mask).title,
+        author: action.email,
+        publishedAt: action.at,
+      });
       byTarget.set(at, links);
     }),
   );
@@ -151,11 +159,17 @@ async function outgoing(
     ...desk.originals.values(),
     ...(ids.length ? await desk.targets(ids) : []),
   ];
-  const originals = new Map(records.map((note) => [note.id, knownBy(note, time)]));
+  const originals = new Map(records.map((note) => [note.id, note]));
   await Promise.all(
     targets.map(async (target) => {
-      const original = originals.get(target.id);
-      if (original && publicationOf(original, target.revision) && (await desk.canOpen(original))) {
+      const whole = originals.get(target.id);
+      const original = whole && knownBy(whole, time);
+      if (
+        whole &&
+        original &&
+        publicationOf(original, target.revision) &&
+        (await desk.canOpen(whole, target.revision))
+      ) {
         byTarget.set(key(target), detail(desk, original, target, true).link);
       }
     }),

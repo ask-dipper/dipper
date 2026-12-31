@@ -3,6 +3,7 @@
 // names and passes the code their results.
 import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
+import { APP_CODE, CardCapabilities } from "../custom.ts";
 import { answerTitle, common, Field, Name, Title, titled, type KindFacts } from "./parts.ts";
 
 const TYPE = "custom";
@@ -24,9 +25,12 @@ export const CodePath = Type.String({
   description: "A file in the component's folder, such as index.tsx or parts/row.tsx.",
 });
 
-/** The same file under the app's folder, such as components/channel-bubbles/index.tsx. */
-export const ComponentFilePath = Type.String({
-  pattern: `^components/${FOLDER}/${FOLDERS}${PART}\\.(?:tsx|ts|jsx|js|css|json)$`,
+/**
+ * A file in a grid app's folder that its cards' code is made of: a component's own, such as
+ * components/channel-bubbles/index.tsx, or a function or a table they share.
+ */
+export const CardFilePath = Type.String({
+  pattern: `^(?:components/${FOLDER}/${FOLDERS}${PART}\\.(?:tsx|ts|jsx|js|css|json)|${APP_CODE})$`,
   maxLength: 180,
 });
 
@@ -92,6 +96,7 @@ const schema = Type.Object(
       }),
     ),
     options: CardOptions,
+    capabilities: Type.Optional(CardCapabilities),
   },
   strict,
 );
@@ -131,7 +136,12 @@ const entryOf = (component: Sourced): string =>
   folderOf(component) === undefined ? SHARED_ENTRY : component.source.split("/").slice(2).join("/");
 
 /** The card as an answer has it. */
-const answerOf = ({ source, options, ...card }: CustomComponent): Static<typeof answer> => ({
+const answerOf = ({
+  source,
+  options,
+  capabilities: _capabilities,
+  ...card
+}: CustomComponent): Static<typeof answer> => ({
   type: TYPE,
   source,
   ...titled(card),

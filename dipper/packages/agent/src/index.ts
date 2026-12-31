@@ -42,6 +42,7 @@ export interface AgentOptions extends Partial<
     | "onError"
     | "tracer"
     | "onCommand"
+    | "now"
     | "routines"
   >
 > {

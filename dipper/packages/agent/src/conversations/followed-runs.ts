@@ -19,7 +19,7 @@ import { instructionIdFor } from "./turn-instruction.ts";
 const context = BACKGROUND_CONTEXT;
 
 /** Turns Dipper starts in a row, with no message from the person, before it only adds the line. */
-const QUIET_TURNS = 5;
+const QUIET_TURNS = 20;
 
 /** A command call as the agent ran it, and what came back. */
 export interface Ran {
@@ -27,11 +27,6 @@ export interface Ran {
   readonly input: unknown;
   readonly as: Pick<Context, "person" | "origin">;
   readonly envelope: Envelope;
-  /**
-   * Whether the person allowed it on a card. Their last word is then that answer, not a message
-   * they typed, so a run it starts carries no instruction of theirs.
-   */
-  readonly answered?: boolean | undefined;
 }
 
 /** How a run is named among those a conversation follows, such as "run:abc". */
@@ -71,13 +66,15 @@ export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
     return;
   }
   const starter = personKey(ran.as.person.email);
-  const said = ran.answered === true ? undefined : await instructionIdFor(harness, conversation);
+  const said = await instructionIdFor(harness, conversation);
   await harness.commit(async (tx) => {
     const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
     const kept = doc.conversations[conversation];
+    const others = (kept?.runs ?? []).filter((run) => !runs.some((each) => sameRun(each, run)));
     doc.conversations[conversation] = {
       owner: kept?.owner ?? starter,
-      runs: [...(kept?.runs ?? []), ...runs],
+      // A dry run a question waits for can be named again while it goes on.
+      runs: [...others, ...runs],
       quiet: kept?.quiet ?? 0,
       by: { ...kept?.by, ...Object.fromEntries(runs.map((run) => [runKey(run), starter])) },
       ...withSaid(kept?.said, runs, said),

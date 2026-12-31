@@ -102,6 +102,14 @@ import {
   appEdit,
 } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
+import {
+  appSlidesBrandGet,
+  appSlidesBrandSave,
+  appSlidesCheck,
+  appSlidesCommentsList,
+  appSlidesCommentsSave,
+  appSlidesImport,
+} from "./commands/app-slides.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
 import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
@@ -113,8 +121,16 @@ import {
   mustBeTheirs,
 } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
-import { contextGet, contextHistory, contextPublish } from "./commands/context.ts";
-import { contextAssemble } from "./commands/context-assemble.ts";
+import { contextAlways } from "./commands/context.ts";
+import { ContextAlways } from "./chat/context-documents.ts";
+import { Value } from "typebox/value";
+import {
+  contextOpen,
+  contextSearch,
+  contextVersions,
+  contextChanges,
+} from "./commands/context-search.ts";
+import { contextUpgrade, contextUpgradePreview } from "./commands/context-upgrade.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
   datasetDimensions,
@@ -180,7 +196,6 @@ import { queryRun } from "./commands/query.ts";
 import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
 import { skillResolve } from "./commands/skill-scoped.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
-import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
 import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
 import { personFluencySet, personNameSet, whoami } from "./commands/people.ts";
@@ -192,6 +207,7 @@ import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
 import {
   mcpChoiceSet,
   mcpLimitSet,
+  mcpServerShare,
   mcpList,
   mcpServerAdd,
   mcpServerEdit,
@@ -332,7 +348,7 @@ export const commands: readonly Command[] = [
   answerChart,
   appAddAnswer,
   ...componentCommands,
-  ...functionCommands({ run: async (...input) => runCommand(...input) }),
+  ...functionCommands(everyCommand),
   metricList,
   ...draftKeptCommands,
   metricDraft,
@@ -376,18 +392,17 @@ export const commands: readonly Command[] = [
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
-  termList,
-  termPreview,
-  termPublish,
-  termRemove,
   eventList,
   eventPreview,
   eventPublish,
   eventRemove,
-  contextAssemble,
-  contextGet,
-  contextHistory,
-  contextPublish,
+  contextOpen,
+  contextSearch,
+  contextVersions,
+  contextChanges,
+  contextUpgradePreview,
+  contextUpgrade,
+  contextAlways,
   workspaceValidate,
   skillList,
   skillGet,
@@ -433,6 +448,12 @@ export const commands: readonly Command[] = [
   appEdit,
   appDraftGet,
   appCheck,
+  appSlidesBrandGet,
+  appSlidesBrandSave,
+  appSlidesCheck,
+  appSlidesCommentsList,
+  appSlidesCommentsSave,
+  appSlidesImport,
   appDraftUndo,
   appDiscard,
   appPublish,
@@ -527,6 +548,7 @@ export const commands: readonly Command[] = [
   mcpServerEdit,
   mcpServerRemove,
   mcpLimitSet,
+  mcpServerShare,
   mcpChoiceSet,
   mcpToolList,
   mcpToolFind,
@@ -654,6 +676,26 @@ export const commands: readonly Command[] = [
   ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),
 ];
 
+/** The starting documents are a normal read on the caller's own surface. */
+export async function alwaysContextForModel(
+  context: Context,
+  options: { shared?: boolean | undefined; maskContacts?: boolean | undefined } = {},
+): Promise<string | undefined> {
+  const result = await runCommand(
+    "context.always",
+    {
+      full: true,
+      ...(options.shared === true && { shared: true }),
+      ...(options.maskContacts === true && { maskContacts: true }),
+    },
+    context,
+  );
+  if (!result.ok || !Value.Check(ContextAlways, result.result)) {
+    return undefined;
+  }
+  return result.result.markdown === "" ? undefined : result.result.markdown;
+}
+
 /** Index commands once, so a name always describes the command that runs. */
 export function commandIndex(registered: readonly Command[]): ReadonlyMap<string, Command> {
   const index = new Map<string, Command>();
@@ -763,7 +805,7 @@ async function call<T extends { readonly ok: boolean }>(
   try {
     return await recorded<T | Failure>(
       { command: name, input, context },
-      async (current) => refusal(command, current.surface, input) ?? run(command, current),
+      async (current) => refusal(command, current, input) ?? run(command, current),
     );
   } catch (error) {
     markCrash(name, error);

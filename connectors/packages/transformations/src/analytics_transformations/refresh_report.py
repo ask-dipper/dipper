@@ -6,7 +6,7 @@ oldest data it holds had last been loaded. Both are as the build left them.
 The job itself says which rules the code location holds, so a caller that wrote
 one can check that it took effect without starting a build."""
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import get_args
@@ -15,7 +15,7 @@ from analytics_client_config.model_refresh import EVERY_DAY, AfterLoads, ModelRe
 
 from analytics_transformations.first_loads import Read
 from analytics_transformations.model_ledger import Ledger, Success
-from analytics_transformations.refresh_gate import RuleState, State, Why
+from analytics_transformations.refresh_gate import Gate, State, Why
 
 # The metadata of ``dbt_build`` that says which rules it holds. A code location
 # too old to hold one has no such entry; one with no rule has an empty one.
@@ -59,13 +59,14 @@ class Built:
 
 
 def refresh_report(
-    states: Sequence[RuleState], ledger: Ledger, built: Built, read: Read
+    gate: Gate, ledger: Ledger, built: Built, read: Read
 ) -> list[Mapping[str, object]]:
     """The entries, with ``ledger`` as this build left it. A model is still due
     when this build should have built it and didn't, or a test of it did not
     pass."""
     entries: list[Mapping[str, object]] = []
-    for state in states:
+    for state in gate.states:
+        rule = gate.rules.get(state.model)
         read_at = read.after if state.id in built.ids else state.read_at
         entries.append(
             {
@@ -73,6 +74,7 @@ def refresh_report(
                 "id": state.id,
                 "state": state.state,
                 "why": state.why,
+                "rule": None if rule is None else _rule(rule),
                 "waiting_for": list(state.waiting_for),
                 "period": state.period,
                 "still_due": state.state == "stopped"

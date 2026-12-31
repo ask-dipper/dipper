@@ -40,6 +40,7 @@ from tests.evidence_fixture import (
 )
 
 REPORT = "model.p.report"
+RULES = {"attribution": ModelRefresh(AfterLoads(("touches_load",)), max_age_hours=30)}
 MORE_ORDERS = "db.raw_orders=1783158600.5:2;rows=4"
 MORE_TOUCHES = "db.raw_touches=1783157400.5:1;rows=10"
 WAITS = RuleState(
@@ -61,7 +62,7 @@ def _planned(at: datetime, marks: Mapping[str, str], state: RuleState) -> Planne
         "config": {"materialized": "table"},
         "depends_on": {"nodes": [SALES, ATTRIBUTION]},
     }
-    gate = Gate([state])
+    gate = Gate([state], rules=RULES)
     return replace(
         planned,
         manifest={**mapping(planned.manifest), "nodes": {**nodes, REPORT: report}},
@@ -149,6 +150,8 @@ def test_a_waiting_models_entry_does_not_move() -> None:
     before = _before()
     waits = _state(_while_waiting(before))
 
+    # A reader can tell an entry of a rule that has changed since.
+    assert waits["rule"] == {"after": ["touches_load"], "max_age_hours": 30}
     assert waits["read_at"] == (T0 - timedelta(minutes=16)).isoformat()
     assert _while_waiting(before).ledger[ATTRIBUTION] == before[ATTRIBUTION]
 

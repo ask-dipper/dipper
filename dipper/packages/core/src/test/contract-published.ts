@@ -49,6 +49,7 @@ export const Published = Type.Object({
     calendar: Type.String(),
   }),
   dbt_jobs: Type.Object({
+    scope: Type.Optional(Type.Literal("analytics/dbt-scope")),
     metadata: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
     // What a build says it did to each model. Toolkits up to 11.11.0 report none.
     model_results: Type.Optional(

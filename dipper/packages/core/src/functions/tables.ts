@@ -5,13 +5,10 @@ import { membersOf } from "../cube/client.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { afterCoverage, coverageOf } from "../query/coverage.ts";
-import { everyRow, RANGE_COLUMN, rangeColumns, type RangeRows } from "../query/run.ts";
+import { everyRow, PYTHON_ROWS, RANGE_COLUMN, rangeColumns, type RangeRows } from "../query/run.ts";
 import { maskFor } from "../surface.ts";
 import { axisOf, checkSpacing, finishedRows } from "./periods.ts";
 import type { FunctionTable } from "./schema.ts";
-
-/** The most rows one table may have. More would not fit the sandbox beside pandas. */
-const TABLE_ROWS = 200_000;
 
 type Row = QueryResult["rows"][number];
 
@@ -86,7 +83,7 @@ export async function readTable(
   context: Context,
   name: string,
   table: FunctionTable,
-  most = TABLE_ROWS,
+  most = PYTHON_ROWS,
 ): Promise<Pick<ReadTables, "warnings" | "asOf"> & Pick<QueryResult, "columns" | "rows">> {
   const { query } = table;
   const asOf = await coverageOf(context, membersOf(query));

@@ -59,7 +59,6 @@ describe("discover match status", () => {
       result: {
         match: "none",
         definitions: [],
-        terms: [],
         apps: [],
       },
     });
@@ -108,19 +107,37 @@ describe("discover match status", () => {
     });
   });
 
+  it("leaves definitions of words to notes, and calls a metric's own name clear", async () => {
+    await mkdir(join(repoDir, "terms"), { recursive: true });
+    await writeFile(
+      join(repoDir, "terms", "refunds.md"),
+      "---\ntype: term\ntitle: Refund rate\naliases: [falcon]\n---\n\nThe falcon deal.\n",
+    );
+    const named = await call("Refund rate");
+    expect(named).toMatchObject({
+      ok: true,
+      result: { match: "exact", definitions: [{ name: "orders.refund_rate" }], ambiguous: [] },
+    });
+    expect(named.ok ? named.result : undefined).not.toHaveProperty("terms");
+    expect(await call("falcon")).toMatchObject({ ok: true, result: { match: "none" } });
+  });
+
   it("omits match when listing everything with empty text", async () => {
     const reply = await call("");
     expect(reply.ok).toBe(true);
     expect(reply.ok ? reply.result : undefined).not.toHaveProperty("match");
   });
 
-  it("reports counts of matching published notes and events under context", async () => {
+  it("leaves searching written context to context.search", async () => {
     const stores = { ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() };
     const workspace = workspaceOf(await noteRepo(), fake, { stores });
     const maya = await workspace.as("maya@acme.com");
     expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
     const sam = await workspace.as(SAM);
-    await publish(sam, { text: "Holiday slippers sold out 260 units on day one." });
+    await publish(sam, {
+      title: "Holiday slippers",
+      text: "Holiday slippers sold out 260 units on day one.",
+    });
     expect(
       await runCommand(
         "event.publish",
@@ -135,13 +152,8 @@ describe("discover match status", () => {
     ).toMatchObject({ ok: true });
 
     const found = await runCommand("discover", { text: "slippers" }, sam);
-    expect(found).toMatchObject({
-      ok: true,
-      result: {
-        definitions: [],
-        context: { notes: 1, events: 1 },
-      },
-    });
+    expect(found).toMatchObject({ ok: true, result: { definitions: [] } });
+    expect(found.ok ? found.result : undefined).not.toHaveProperty("context");
 
     const missed = await runCommand("discover", { text: "cohort retention" }, sam);
     expect(missed.ok).toBe(true);

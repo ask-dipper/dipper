@@ -1,36 +1,29 @@
 import { mcpServersSection } from "./mcp-servers.ts";
 import type { PromptContent } from "./runtime.ts";
 import {
-  brandContextForModel,
+  alwaysContextForModel,
   escapeClosingTag,
   fluencyOf,
-  MAX_BRAND_WORDS,
   rememberedOf,
   skillsFor,
   type Context,
 } from "@dipper/core";
+import { COMPANY_CONTEXT } from "./content/command-names.ts";
 import { skillsSection } from "./conversations/skill-run.ts";
 
 /**
- * The brand context, cut at MAX_BRAND_WORDS, or undefined when the brand has none. A closing tag
- * inside the text can't end its section early.
+ * Every note the person always gets, whole, or undefined when there is none. A shared chat gets
+ * only what everyone may read, since everyone in it sees the answers. A closing tag inside the text
+ * can't end its section early.
  */
-async function brandContext(owner: Context): Promise<string | undefined> {
-  const whole = await brandContextForModel(owner);
-  if (whole === undefined) {
-    return undefined;
-  }
-  const text = escapeClosingTag(whole, "brand-context");
-  const words = text.trim().split(/\s+/);
-  if (words.length <= MAX_BRAND_WORDS) {
-    return text.trim();
-  }
-  return `${words.slice(0, MAX_BRAND_WORDS).join(" ")}\n(The brand context is cut here, at ${String(MAX_BRAND_WORDS)} words.)`;
+async function companyContext(owner: Context, shared: boolean): Promise<string | undefined> {
+  const text = await alwaysContextForModel(owner, { shared });
+  return text === undefined ? undefined : escapeClosingTag(text, COMPANY_CONTEXT);
 }
 
 export function promptContent(owner: Context): PromptContent {
   return {
-    brand: async () => brandContext(owner),
+    company: async (shared) => companyContext(owner, shared),
     skills: async () => skillsSection(await skillsFor(owner)),
     mcpServers: async () => mcpServersSection(owner),
     fluency: async () => fluencyOf(owner),

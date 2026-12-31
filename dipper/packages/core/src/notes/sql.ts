@@ -2,8 +2,10 @@
 // Every key starts with the workspace, so a row can't join another workspace's note.
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { readBody, StoredBody, writeBody } from "./document.ts";
+import { audienceOf } from "./history.ts";
 import { EvidenceLink } from "./schema.ts";
-import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
+import { instant, rowsOf, type Queries, type Sql, windowBounds } from "../db/sql.ts";
 import { SubjectRef } from "../repo/subject.ts";
 import {
   Erasure,
@@ -122,6 +124,11 @@ export const NOTE_ERASURES: string[] = [
     FOR EACH ROW EXECUTE FUNCTION note_keeps()`,
 ];
 
+/** Whom an erased note was for, so what is left of it stays closed to everyone else. */
+export const NOTE_ERASURE_AUDIENCES: string[] = [
+  "ALTER TABLE note_erasure ADD COLUMN IF NOT EXISTS audience jsonb",
+];
+
 /** Notes pinned to a company brief, which no release had. A later change drops it. */
 export const NOTE_BRIEF: string[] = [
   `CREATE TABLE IF NOT EXISTS brief_entry (
@@ -133,14 +140,27 @@ export const NOTE_BRIEF: string[] = [
   )`,
 ];
 
+// These ISO days sort in calendar order regardless of the database locale. Keep these expressions
+// in step with the indexes in changes.ts. A missing end leaves that side open. Publication times
+// are displayed to the millisecond, so the last millisecond includes its fractional part.
+const CANDIDATES = ` AND n.id IN (
+  SELECT p.note FROM note_action p JOIN note_revision r
+    ON p.workspace = r.workspace AND p.note = r.note AND p.revision = r.id
+  WHERE p.workspace = $1
+    AND ($5::text IS NULL OR coalesce(r.body #>> '{effective,to}', '9999-12-31') COLLATE "C" >= $5)
+    AND ($6::text IS NULL OR coalesce(r.body #>> '{effective,from}', '') COLLATE "C" <= $6)
+    AND ($7::timestamptz IS NULL OR p.at >= $7)
+    AND ($8::timestamptz IS NULL OR p.at < $8 + interval '1 millisecond'))`;
+
 // One statement, so a note is never read half-way through a save.
 const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
       FROM note_subject s WHERE s.workspace = n.workspace AND s.note = n.id) AS subjects,
-    CASE WHEN $4::uuid[] IS NOT NULL THEN '[]'::jsonb ELSE
     (SELECT jsonb_agg(jsonb_build_object('id', r.id, 'person', r.person, 'email', r.email,
         'at', ${instant("r.at")}, 'base', r.base, 'body', r.body, 'evidence', r.evidence) ORDER BY r.seq)
-      FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id) END AS revisions,
+      FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id
+        AND ($4::uuid[] IS NULL OR EXISTS (SELECT 1 FROM note_action q
+          WHERE q.workspace = r.workspace AND q.note = r.note AND q.revision = r.id))) AS revisions,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('what', a.what, 'person', a.person,
         'email', a.email, 'at', ${instant("a.at")}, 'revision', a.revision,
         'operation', a.operation)
@@ -153,8 +173,8 @@ const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_build_object('revision', w.revision, 'person', w.person, 'email', w.email,
         'at', ${instant("w.at")}, 'operation', w.operation)
       FROM note_withdrawal w WHERE w.workspace = n.workspace AND w.note = n.id) AS withdrawn,
-    (SELECT jsonb_build_object('person', e.person, 'email', e.email,
-        'at', ${instant("e.at")}, 'operation', e.operation)
+    (SELECT jsonb_strip_nulls(jsonb_build_object('person', e.person, 'email', e.email,
+        'at', ${instant("e.at")}, 'operation', e.operation, 'audience', e.audience))
       FROM note_erasure e WHERE e.workspace = n.workspace AND e.note = n.id) AS erased
   FROM note n
   WHERE n.workspace = $1
@@ -172,7 +192,9 @@ const Row = Type.Object({
   corrects_id: Type.Union([Type.String(), Type.Null()]),
   corrects_revision: Type.Union([Type.String(), Type.Null()]),
   subjects: Type.Array(SubjectRef),
-  revisions: Type.Array(Type.Object({ ...NoteRevision.properties, evidence: Type.Unknown() })),
+  revisions: Type.Array(
+    Type.Object({ ...NoteRevision.properties, body: StoredBody, evidence: Type.Unknown() }),
+  ),
   actions: Type.Array(NoteAction),
   superseded: Type.Union([Supersession, Type.Null()]),
   withdrawn: Type.Union([Withdrawal, Type.Null()]),
@@ -182,10 +204,13 @@ const Row = Type.Object({
 async function find(
   sql: Queries,
   workspace: string,
-  { ids, subjects, correcting }: NoteFilter,
+  { ids, subjects, correcting, published }: NoteFilter,
 ): Promise<NoteRecord[]> {
   const about = subjects === undefined ? null : JSON.stringify(subjects);
-  const { rows } = await sql.query(FIND, [workspace, ids ?? null, about, correcting ?? null]);
+  const keys = [workspace, ids ?? null, about, correcting ?? null];
+  const { rows } = await (published
+    ? sql.query(FIND + CANDIDATES, [...keys, ...windowBounds(published)])
+    : sql.query(FIND, keys));
   // Check links separately. A damaged or unrecognized link can't close the note or its siblings.
   return rowsOf(Row, rows).map(
     ({ corrects_id, corrects_revision, superseded, withdrawn, erased, ...row }) => ({
@@ -197,7 +222,8 @@ async function find(
       ...(superseded && { superseded }),
       ...(withdrawn && { withdrawn }),
       ...(erased && { erased }),
-      revisions: row.revisions.map(({ evidence, ...revision }) => {
+      revisions: row.revisions.map(({ evidence, body, ...kept }) => {
+        const revision = { ...kept, body: readBody(body) };
         const links = Value.Check(Type.Array(Type.Unknown()), evidence)
           ? evidence
               .slice(0, 20)
@@ -222,7 +248,7 @@ const ACTION = `INSERT INTO note_action
   (workspace, note, what, person, email, at, revision, operation)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
 // Each row is held. Even if the clock goes back, each save needs its own millisecond for knownAt.
-const NOW = `SELECT ${instant(`GREATEST(date_trunc('milliseconds', clock_timestamp()),
+const NOW = `SELECT ${instant(`GREATEST(date_trunc('milliseconds', COALESCE($3::timestamptz, clock_timestamp())),
     GREATEST(
       (SELECT max(at) FROM note_revision WHERE workspace = $1 AND note = ANY ($2::uuid[])),
       (SELECT max(at) FROM note_action WHERE workspace = $1 AND (note = ANY ($2::uuid[]) OR note IN
@@ -234,12 +260,20 @@ const NOW = `SELECT ${instant(`GREATEST(date_trunc('milliseconds', clock_timesta
     ) + interval '1 millisecond')`)} AS at`;
 const Now = Type.Object({ at: Type.String() });
 
-async function timeOf(tx: Queries, workspace: string, ...notes: string[]): Promise<string> {
-  const [now] = rowsOf(Now, (await tx.query(NOW, [workspace, notes])).rows);
-  if (now === undefined) {
+async function timeOf(
+  tx: Queries,
+  workspace: string,
+  now: (() => Date) | undefined,
+  ...notes: string[]
+): Promise<string> {
+  const [at] = rowsOf(
+    Now,
+    (await tx.query(NOW, [workspace, notes, now?.().toISOString() ?? null])).rows,
+  );
+  if (at === undefined) {
     throw new Error("Postgres gave no time for a note.");
   }
-  return now.at;
+  return at.at;
 }
 
 /**
@@ -277,7 +311,12 @@ async function claim(tx: Queries, workspace: string, { note }: NoteSave): Promis
   return true;
 }
 
-async function add(tx: Queries, workspace: string, save: NoteSave): Promise<boolean> {
+async function add(
+  tx: Queries,
+  workspace: string,
+  save: NoteSave,
+  now?: () => Date,
+): Promise<boolean> {
   // Publication on the original takes its row. Re-read after taking both rows
   // so a concurrent publication cannot invalidate the preview.
   if (save.originalLive !== undefined && save.note.corrects) {
@@ -300,7 +339,7 @@ async function add(tx: Queries, workspace: string, save: NoteSave): Promise<bool
     return false;
   }
   const { note, revision, action } = save;
-  const at = await timeOf(tx, workspace, note.id);
+  const at = await timeOf(tx, workspace, now, note.id);
   if (revision) {
     const { id, person, email, base, body } = revision;
     const values = [
@@ -311,7 +350,7 @@ async function add(tx: Queries, workspace: string, save: NoteSave): Promise<bool
       email,
       at,
       base,
-      JSON.stringify(body),
+      JSON.stringify(writeBody(body)),
       revision.evidence === undefined ? null : JSON.stringify(revision.evidence),
     ];
     await tx.query(REVISION, values);
@@ -329,7 +368,12 @@ const SUPERSEDE = `INSERT INTO note_supersession
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`;
 
 /** False when either note changed, with nothing kept of the attempt. */
-async function supersede(sql: Sql, workspace: string, save: SupersessionSave): Promise<boolean> {
+async function supersede(
+  sql: Sql,
+  workspace: string,
+  save: SupersessionSave,
+  now?: () => Date,
+): Promise<boolean> {
   const { original, replacement, person, email, operation } = save;
   const changed = new Error("A note changed.");
   try {
@@ -340,7 +384,7 @@ async function supersede(sql: Sql, workspace: string, save: SupersessionSave): P
           throw changed;
         }
       }
-      const at = await timeOf(tx, workspace, original.id, replacement.id);
+      const at = await timeOf(tx, workspace, now, original.id, replacement.id);
       const by = [replacement.id, replacement.revision, person, email];
       await tx.query(SUPERSEDE, [workspace, original.id, original.revision, ...by, at, operation]);
     });
@@ -358,25 +402,35 @@ const WITHDRAW = `INSERT INTO note_withdrawal
   VALUES ($1, $2, $3, $4, $5, $6, $7)`;
 
 /** False when the note changed, with nothing kept of the attempt. */
-async function withdraw(sql: Sql, workspace: string, save: WithdrawalSave): Promise<boolean> {
+async function withdraw(
+  sql: Sql,
+  workspace: string,
+  save: WithdrawalSave,
+  now?: () => Date,
+): Promise<boolean> {
   const { note, person, email, operation } = save;
   return sql.transaction(async (tx) => {
     if ((await tx.query(BUMP, [workspace, note.id, note.version])).rows.length === 0) {
       return false;
     }
-    const at = await timeOf(tx, workspace, note.id);
+    const at = await timeOf(tx, workspace, now, note.id);
     await tx.query(WITHDRAW, [workspace, note.id, note.revision, person, email, at, operation]);
     return true;
   });
 }
 
-const ERASE = `INSERT INTO note_erasure (workspace, note, person, email, at, operation)
-  VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (workspace, note) DO NOTHING RETURNING note`;
+const ERASE = `INSERT INTO note_erasure (workspace, note, person, email, at, operation, audience)
+  VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) ON CONFLICT (workspace, note) DO NOTHING RETURNING note`;
 const REDACT = `UPDATE note_revision SET body = '{"text":""}'::jsonb, evidence = NULL
   WHERE workspace = $1 AND note = $2`;
 
 /** Redacts every revision of the note in place. No-op when absent or already erased. */
-async function erase(sql: Sql, workspace: string, save: ErasureSave): Promise<void> {
+async function erase(
+  sql: Sql,
+  workspace: string,
+  save: ErasureSave,
+  now?: () => Date,
+): Promise<void> {
   const { id, person, email, operation } = save;
   await sql.transaction(async (tx) => {
     const found = await tx.query(
@@ -387,8 +441,12 @@ async function erase(sql: Sql, workspace: string, save: ErasureSave): Promise<vo
     if (row === undefined) {
       return;
     }
-    const at = await timeOf(tx, workspace, id);
-    const added = await tx.query(ERASE, [workspace, id, person, email, at, operation]);
+    const at = await timeOf(tx, workspace, now, id);
+    // The row is held, so nothing is published between this reading and the redaction.
+    const [note] = await find(tx, workspace, { ids: [id] });
+    const audience = note && audienceOf(note);
+    const kept = audience === undefined ? null : JSON.stringify(audience);
+    const added = await tx.query(ERASE, [workspace, id, person, email, at, operation, kept]);
     if (added.rows.length === 0) {
       return;
     }
@@ -397,12 +455,12 @@ async function erase(sql: Sql, workspace: string, save: ErasureSave): Promise<vo
   });
 }
 
-export function sqlNotes(sql: Sql): NoteStore {
+export function sqlNotes(sql: Sql, now?: () => Date): NoteStore {
   return {
     find: async (workspace, filter) => find(sql, workspace, filter),
-    save: async (workspace, save) => sql.transaction(async (tx) => add(tx, workspace, save)),
-    supersede: async (workspace, save) => supersede(sql, workspace, save),
-    withdraw: async (workspace, save) => withdraw(sql, workspace, save),
-    erase: async (workspace, save) => erase(sql, workspace, save),
+    save: async (workspace, save) => sql.transaction(async (tx) => add(tx, workspace, save, now)),
+    supersede: async (workspace, save) => supersede(sql, workspace, save, now),
+    withdraw: async (workspace, save) => withdraw(sql, workspace, save, now),
+    erase: async (workspace, save) => erase(sql, workspace, save, now),
   };
 }

@@ -43,7 +43,7 @@ export function writeTarget(
   }
   const group = commandGroup(name);
   const fields = fieldsOf(input);
-  // A term, an event or a hub being saved goes by its title, and a skill by its ID.
+  // An event or a hub being saved goes by its title, and a skill by its ID.
   const key = [group, "title", "id"].find((each) => typeof fields.get(each) === "string");
   return PARTS.find(({ of }) => name.startsWith(of)) ?? { label: group, key: key ?? group };
 }

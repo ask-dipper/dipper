@@ -2,10 +2,11 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
-import { fixtureRepo, memoryBrandContext, memoryStores } from "@dipper/core";
+import { fixtureRepo, memoryStores } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterEach, expect, it } from "bun:test";
+import { pinEvent } from "./mcp-harness.ts";
 import { localMcp } from "./stdio.ts";
 
 const open: ReturnType<typeof localMcp>[] = [];
@@ -26,10 +27,11 @@ const CONTACT = "jules@example.org or +1 202-555-0142";
 /** Connects on the developer profile, by default as Sam, a viewer. */
 async function connect(email = "sam@acme.com") {
   const repoDir = await fixtureRepo();
-  const brandContext = memoryBrandContext(`Contact ${CONTACT}.`);
   const input = new PassThrough();
   const output = new PassThrough();
   const cube = { apiUrl: "http://127.0.0.1:1", secret: "test" };
+  const stores = memoryStores(fail, { testAudit: true });
+  await pinEvent({ repoDir, cube }, stores, `Contact ${CONTACT}.`);
   open.push(
     localMcp(
       { repoDir, dataDir: repoDir, cube },
@@ -37,7 +39,7 @@ async function connect(email = "sam@acme.com") {
       {
         input,
         output,
-        stores: { ...memoryStores(fail, { testAudit: true }), brandContext },
+        stores,
         report: fail,
         logError: fail,
       },
@@ -76,7 +78,7 @@ async function connect(email = "sam@acme.com") {
     );
   const setAccess = async (people: string) =>
     writeFile(join(repoDir, "access.yaml"), `people: [${people}]\n`);
-  return { request, read, setAccess, started, brandContext };
+  return { request, read, setAccess, started };
 }
 
 it("still refuses a write through the read tool after the person becomes a developer", async () => {
@@ -99,41 +101,38 @@ it("refuses every tool and skill prompt once the person is removed", async () =>
   expect(await recap()).not.toContain("<skill ");
 });
 
-it("keeps contacts out of lasting instructions and checks pii on each brand.get", async () => {
+it("keeps contacts out of lasting instructions and checks pii on each read", async () => {
   const { started, read, setAccess } = await connect("dev@acme.com");
   const masked = "Contact [email] or [phone]";
   expect(JSON.stringify(started)).toContain(masked);
   expect(JSON.stringify(started)).not.toContain(CONTACT);
-  expect(await read("brand.get")).toContain(CONTACT);
+  expect(await read("event.list")).toContain(CONTACT);
   await setAccess("{ email: dev@acme.com, role: developer }");
-  const after = await read("brand.get");
+  const after = await read("event.list");
   expect(after).toContain(masked);
   expect(after).not.toContain(CONTACT);
 });
 
-it("won't let an admin with pii publish the masked brief from local instructions", async () => {
-  const { request, brandContext } = await connect("maya@acme.com");
-  const saved = async () => (await brandContext.latest())?.text ?? "";
-  const publish = async (text: string) =>
-    request("tools/call", {
-      name: "run_write_command",
-      arguments: { command: "brand.publish", input: { text } },
-    });
-  const before = await saved();
-  const extra = " We sell tents.";
-  const refused = await publish(`Contact [email] or [phone].${extra}`);
-  expect(refused).toMatchObject({ result: { isError: true } });
-  expect(JSON.stringify(refused)).toContain("brand.get");
-  expect(await saved()).toBe(before);
-
-  const reply = await request("tools/call", {
-    name: "run_read_command",
-    arguments: { command: "brand.get" },
+it("won't let an admin with pii publish the masked copy from local instructions", async () => {
+  const { request, read } = await connect("maya@acme.com");
+  const before = await read("event.list");
+  const revision = /\\"id\\":\\"tents\\".*?\\"revision\\":\\"([^"\\]+)/.exec(before)?.[1];
+  expect(revision).toBeDefined();
+  const refused = await request("tools/call", {
+    name: "run_write_command",
+    arguments: {
+      command: "event.publish",
+      input: {
+        id: "tents",
+        revision,
+        type: "launch",
+        title: "Tents",
+        dates: { start: "2026-11-10" },
+        text: "Contact [email] or [phone]. We sell tents.",
+      },
+    },
   });
-  const brief = Type.Object({ result: Type.Object({ text: Type.String() }) });
-  const read = Type.Object({ result: Type.Object({ structuredContent: brief }) });
-  const { text } = Value.Parse(read, reply).result.structuredContent.result;
-  expect(text).toBe(before);
-  await publish(text + extra);
-  expect(await saved()).toBe(text + extra);
+  expect(refused).toMatchObject({ result: { isError: true } });
+  expect(JSON.stringify(refused)).toContain("Placeholders could replace");
+  expect(await read("event.list")).toContain(CONTACT);
 });

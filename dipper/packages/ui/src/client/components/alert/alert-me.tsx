@@ -13,7 +13,10 @@ import { Problem } from "../../states/problem.tsx";
 import type { AlertStartCommands } from "../../stack-api.ts";
 import { useLoad } from "../../data/load.ts";
 import { usePage } from "../../page.ts";
+import { COMPONENTS } from "../../wording/components.ts";
+import { useWording } from "../../wording/level.tsx";
 import { focusBack } from "../action-dialog.tsx";
+import { CustomChat } from "../custom-chat.tsx";
 
 // Load the form when someone first opens it.
 const AlertForm = lazy(async () => ({ default: (await import("./form.tsx")).AlertForm }));
@@ -23,13 +26,16 @@ function Starting({
   api,
   dataset,
   shows,
+  title,
   onClose,
 }: {
   readonly api: AlertStartCommands;
   readonly dataset: string;
   readonly shows: readonly string[] | undefined;
+  readonly title: string | undefined;
   readonly onClose: () => void;
 }) {
+  const say = useWording(COMPONENTS);
   const { app, inputs } = usePage();
   const start = useLoad(
     useCallback(
@@ -44,6 +50,19 @@ function Starting({
   }
   if (start.state === "failed") {
     return <Problem text={start.message} className="text-body" />;
+  }
+  if (start.value.noPreset !== undefined) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-body text-fg-2">{say("alertNeedsCondition")}</p>
+        <CustomChat
+          variant="outline"
+          draft={say("customAlert", { measure: title ?? dataset, dataset, app: app.id })}
+          onClose={onClose}
+          disabled={false}
+        />
+      </div>
+    );
   }
   return (
     <Suspense fallback={null}>
@@ -110,6 +129,7 @@ export function AlertMeDialog({
             api={api}
             dataset={dataset}
             shows={shows}
+            title={title}
             onClose={() => {
               onOpenChange(false);
             }}

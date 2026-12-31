@@ -1,6 +1,7 @@
 // Which note replaced another (concept/business-context.md#notes). The mark shows only to a reader who
 // can open the replacement now. To anyone else the original reads as if nothing had replaced it.
 import { CommandError } from "../errors.ts";
+import { titleOf } from "../notes/document.ts";
 import type { NoteView } from "../notes/schema.ts";
 import type { NoteRecord } from "../notes/store.ts";
 import { checkedInTime, type CorrectionReader } from "./note-corrections.ts";
@@ -28,8 +29,10 @@ export async function replacementsFor(
     await Promise.all(
       replaced.map(async ({ id, superseded: { by, email, at } }) => {
         const replacement = known.get(by.id);
-        if (replacement !== undefined && (await desk.canOpen(replacement))) {
-          marks.set(id, { ...by, markedBy: email, markedAt: at });
+        const version = replacement?.revisions.find((each) => each.id === by.revision);
+        if (replacement && version && (await desk.canOpen(replacement, by.revision))) {
+          const { title } = titleOf(version.body, desk.mask);
+          marks.set(id, { ...by, title, markedBy: email, markedAt: at });
         }
       }),
     );

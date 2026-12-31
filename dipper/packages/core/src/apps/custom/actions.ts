@@ -8,7 +8,7 @@ import type { Command, Context } from "../../command.ts";
 import { resultOf, type Envelope } from "../../calls/command.ts";
 import { CommandError } from "../../errors.ts";
 import { describeErrors } from "../../schema/describe.ts";
-import { readCustomPackage } from "./draft.ts";
+import { readPackage } from "../package.ts";
 import { exactCall } from "../../calls/exact-call.ts";
 import type { CustomActionPreview, CustomActionRunResult } from "./schema.ts";
 
@@ -47,14 +47,10 @@ export async function previewCustomAction(
   },
 ): Promise<CustomActionPreview> {
   if (input.draft === true) {
-    throw new CommandError(
-      "forbidden",
-      "Publish this custom app before running Dipper actions from it.",
-    );
+    throw new CommandError("forbidden", "Publish this app before running Dipper actions from it.");
   }
-  const pkg = await readCustomPackage(context, input.app, false, []);
-  const declared = pkg.app.custom?.capabilities.actions ?? [];
-  assertAllowlisted(input.command, declared, pkg.app.title);
+  const { app, capabilities } = await readPackage(context, input.app);
+  assertAllowlisted(input.command, capabilities.actions ?? [], app.title);
   const target = commands.find(input.command);
   if (target === undefined) {
     throw new CommandError("not_found", `Unknown Dipper command ${input.command}.`);
@@ -65,8 +61,8 @@ export async function previewCustomAction(
   }
   const allowed = hasRole(context.person, target.role);
   return {
-    app: pkg.app.id,
-    appTitle: pkg.app.title,
+    app: app.id,
+    appTitle: app.title,
     command: target.name,
     summary: target.summary ?? target.description.split(".")[0] ?? target.name,
     description: target.description,

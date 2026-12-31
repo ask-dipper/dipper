@@ -15,6 +15,7 @@ import { Value } from "typebox/value";
 import { approvalConversations } from "../conversations/approval-mode.ts";
 import { createConversation, ownConversation, type Store } from "../conversations/conversations.ts";
 import { InfoDoc, Unasked } from "../conversations/docs.ts";
+import { objectOf } from "../conversations/message-entry.ts";
 import { questionSnapshot, recordUnasked } from "../conversations/questions-state.ts";
 import type { ApprovalMode } from "../browser.ts";
 import { instructionIdFor } from "../conversations/turn-instruction.ts";
@@ -57,10 +58,10 @@ async function saved(approval?: ApprovalMode) {
     });
   }, context);
   const judge = vi.fn<Judge>(async () => Promise.resolve({ allow: true, probabilities: YES }));
-  const runs = async (hasJudge: boolean) =>
+  const runs = async (hasJudge: boolean, asks?: true) =>
     runsUnasked(
       { harness: () => harness, ...(hasJudge ? { judge } : {}) },
-      RENAME,
+      asks ? { ...RENAME, shown: { summary: undefined, asks } } : RENAME,
       { conversationId: conversation.id },
       context,
     );
@@ -138,6 +139,132 @@ it("stops at card answers and empty messages, even when looking for the precedin
       earlier: [],
     });
   }
+});
+
+const permission = (picked: string, kind = "write") => ({
+  kind,
+  questions: [
+    {
+      header: "Permission",
+      question: "Publish Weekly sales?",
+      options: [
+        { label: "Allow", description: "" },
+        { label: "Don't allow", description: "" },
+      ],
+    },
+  ],
+  answers: [{ question: 0, picked: [picked] }],
+});
+const choice = (answers: object[], more: object[] = []) => ({
+  kind: "ask",
+  questions: [
+    {
+      header: "Drafts",
+      question: "Which drafts should I publish?",
+      options: [
+        { label: "Both", description: "Weekly sales and Returns" },
+        { label: "Delete them", description: "Discards every draft" },
+      ],
+    },
+    ...more,
+  ],
+  answers,
+});
+const answers = (...sets: object[]) => ({
+  kind: "dipper.message",
+  data: objectOf({ by: MAYA, sets }),
+});
+
+it.each(["write", "host"])("goes on with the typed request after an allowed %s", async (kind) => {
+  const { conversation, harness, append } = await saved("auto");
+  await append(shown("Two drafts are ready."));
+  const message = await append(typed("Publish both."));
+  await append(shown("Asking about the first."));
+  await append(answers(permission("Allow", kind)));
+  const said = {
+    person: "Publish both.",
+    agentBefore: "Two drafts are ready.",
+    earlier: [{ person: "Rename weekly sales to Weekly revenue.", agentBefore: "" }],
+  };
+  expect(await saidIn(conversation)).toEqual(said);
+  await append(answers(permission("Allow", kind)));
+  expect(await saidIn(conversation)).toEqual(said);
+  expect(await instructionIdFor(harness, String(conversation.id))).toBe(message.id);
+  await append(typed("And the third."));
+  expect(await saidIn(conversation)).toMatchObject({
+    person: "And the third.",
+    agentBefore: "Asking about the first.",
+    earlier: [{ person: "Rename weekly sales to Weekly revenue." }, { person: "Publish both." }],
+  });
+});
+
+it("never passes a refusal to reach an older request", async () => {
+  const { conversation, harness, append } = await saved("auto");
+  const refusal = answers(choice([{ question: 0, picked: ["Both"] }]), permission("Don't allow"));
+  await append(refusal);
+  expect(await saidIn(conversation)).toBeUndefined();
+  await append(answers(permission("Allow")));
+  expect(await saidIn(conversation)).toBeUndefined();
+  const message = await append(typed("Load the orders."));
+  expect(await saidIn(conversation)).toMatchObject({ person: "Load the orders.", earlier: [] });
+  await append(answers(permission("Allow")));
+  await append({
+    kind: "dipper.followed",
+    data: { line: "Done", carried: true, said: message.id },
+  });
+  expect(await instructionIdFor(harness, String(conversation.id))).toBe(message.id);
+  await append(refusal);
+  await append({
+    kind: "dipper.followed",
+    data: { line: "Done", carried: true, said: message.id },
+  });
+  expect(await saidIn(conversation)).toBeUndefined();
+});
+
+it("reads a picked answer as the person's words, with its question and no option they left", async () => {
+  const { conversation, harness, append } = await saved("auto");
+  await append(shown("Two drafts are ready."));
+  const picked = await append(
+    answers(permission("Allow"), choice([{ question: 0, picked: ["Both"], note: "today" }])),
+  );
+  const said = await saidIn(conversation);
+  expect(said).toEqual({
+    person: "Both (today)",
+    agentBefore:
+      'Two drafts are ready.\n\nWhich drafts should I publish?\n"Both": Weekly sales and Returns',
+    picked: true,
+    earlier: [{ person: "Rename weekly sales to Weekly revenue.", agentBefore: "" }],
+  });
+  expect(JSON.stringify(said)).not.toContain("Delete");
+  expect(await instructionIdFor(harness, String(conversation.id))).toBe(picked.id);
+});
+
+it("numbers several answers, keeps typed ones and says which were left blank", async () => {
+  const { conversation, append } = await saved("auto");
+  const more = ["Load them now?", "Rename them?"].map((question) => ({
+    header: "More",
+    question,
+    options: [
+      { label: "Yes", description: "" },
+      { label: "No", description: "" },
+    ],
+  }));
+  await append(
+    answers(
+      choice(
+        [
+          { question: 0, other: "Only Returns" },
+          { question: 2, picked: ["No"] },
+        ],
+        more,
+      ),
+    ),
+  );
+  expect(await saidIn(conversation)).toMatchObject({
+    person: "1. Only Returns\n2. (left blank)\n3. No",
+    agentBefore: "1. Which drafts should I publish?\n2. Load them now?\n3. Rename them?",
+    picked: true,
+  });
 });
 
 it("reads only the original instruction for a followed run or one-off routine", async () => {
@@ -230,4 +357,12 @@ it("still reads a record kept before modes, which has no mode", async () => {
   const t = await saved("manual");
   await t.harness.commit(async (tx) => recordUnasked(tx, t.conversation.id, before), context);
   expect(await t.kept()).toEqual([before]);
+});
+
+it("asks in Auto when the preview says so, without asking the judge", async () => {
+  const { runs, judge, kept } = await saved("auto");
+  expect(await runs(true, true)).toBe(false);
+  expect(judge).not.toHaveBeenCalled();
+  expect(await kept()).toEqual([]);
+  expect(await runs(true)).toBe(true);
 });

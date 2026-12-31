@@ -22,7 +22,7 @@ import { ADDED_CALENDAR } from "../cubes/calendar-file.ts";
 import { CALENDAR } from "../cube/built-in.ts";
 import { ADDED_COVERAGE, withCoverageCube } from "../cubes/coverage-file.ts";
 import { compileDraftAhead } from "../model/cube-draft.ts";
-import { publishChecked } from "../model/publish.ts";
+import { publishSteps } from "../model/publish.ts";
 import { modelKept, type DraftStep, type KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 import { MODEL_NAME } from "../model/names.ts";
@@ -77,62 +77,54 @@ function repeats(key: Key, mart: string, counted: { rows: number; keys: number }
  * What draft.publish runs for a cube: Cube runs every metric and counts a key dbt doesn't test,
  * then the new file is committed. It never changes a cube that is there.
  */
-const cubePublish: DraftStep = {
-  output: Type.Object(PlannedCube),
-  run: async ({ name: cube, version }, context) =>
-    publishChecked(
-      context,
-      CUBE_DRAFTS,
-      { name: cube, version },
-      {
-        plan: planCube,
-        first: async (planned, draft) => {
-          const { keyCheck, key, lookupCounts } = planned;
-          const [repeated] = [
-            ...(await lookupRepeats(context, lookupCounts)),
-            ...(await joinRepeats(context, planned)),
-          ];
-          if (repeated !== undefined) {
-            throw new CommandError("invalid_input", repeated);
-          }
-          await runJoins(context, planned);
-          if (keyCheck === undefined) {
-            return;
-          }
-          const { rows, keys } = await countKey(context, keyCheck);
-          if (rows !== keys) {
-            throw new CommandError("invalid_input", repeats(key, draft.mart, { rows, keys }));
-          }
-        },
-        check: ({ members, onCalendar }) => {
-          // A field of the calendar has Cube run the cube's join to it.
-          const across = onCalendar ? [`${CALENDAR}.is_weekend`] : [];
-          const metrics = members.filter(({ kind }) => kind === "metric").map(({ name }) => name);
-          if (metrics.length > 0) {
-            return {
-              what: metrics.join(", "),
-              query: { measures: metrics, ...(onCalendar && { dimensions: across }), limit: 1 },
-            };
-          }
-          // A cube of dimensions only is run by its dimensions.
-          const dimensions = members.map(({ name }) => name);
-          return {
-            what: dimensions.join(", "),
-            query: { dimensions: [...dimensions, ...across], limit: 1 },
-          };
-        },
-        commit: async (planned, draft) => {
-          const coverage = await withCoverageCube(context, { ...draft, table: planned.table });
-          const added = `${coverage.length === 0 ? "" : ADDED_COVERAGE}${planned.beside.length === 0 ? "" : ADDED_CALENDAR}`;
-          return {
-            also: [...coverage, ...planned.beside],
-            message: `Add cube "${draft.title}"${added}`,
-            result: plannedOf(planned),
-          };
-        },
-      },
-    ),
-};
+const publishing = publishSteps(Type.Object(PlannedCube), {
+  drafts: CUBE_DRAFTS,
+  plan: planCube,
+  first: async (context, planned, draft) => {
+    const { keyCheck, key, lookupCounts } = planned;
+    const [repeated] = [
+      ...(await lookupRepeats(context, lookupCounts)),
+      ...(await joinRepeats(context, planned)),
+    ];
+    if (repeated !== undefined) {
+      throw new CommandError("invalid_input", repeated);
+    }
+    await runJoins(context, planned);
+    if (keyCheck === undefined) {
+      return;
+    }
+    const { rows, keys } = await countKey(context, keyCheck);
+    if (rows !== keys) {
+      throw new CommandError("invalid_input", repeats(key, draft.mart, { rows, keys }));
+    }
+  },
+  check: ({ members, onCalendar }) => {
+    // A field of the calendar has Cube run the cube's join to it.
+    const across = onCalendar ? [`${CALENDAR}.is_weekend`] : [];
+    const metrics = members.filter(({ kind }) => kind === "metric").map(({ name }) => name);
+    if (metrics.length > 0) {
+      return {
+        what: metrics.join(", "),
+        query: { measures: metrics, ...(onCalendar && { dimensions: across }), limit: 1 },
+      };
+    }
+    // A cube of dimensions only is run by its dimensions.
+    const dimensions = members.map(({ name }) => name);
+    return {
+      what: dimensions.join(", "),
+      query: { dimensions: [...dimensions, ...across], limit: 1 },
+    };
+  },
+  commit: async (context, planned, draft) => {
+    const coverage = await withCoverageCube(context, { ...draft, table: planned.table });
+    const added = `${coverage.length === 0 ? "" : ADDED_COVERAGE}${planned.beside.length === 0 ? "" : ADDED_CALENDAR}`;
+    return {
+      also: [...coverage, ...planned.beside],
+      message: `Add cube "${draft.title}"${added}`,
+      result: plannedOf(planned),
+    };
+  },
+});
 
 export const cubeKept: KeptKind = {
   ...modelKept({
@@ -147,5 +139,5 @@ export const cubeKept: KeptKind = {
     },
   }),
   preview: cubePreview,
-  publish: cubePublish,
+  ...publishing,
 };

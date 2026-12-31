@@ -19,6 +19,7 @@ import type { PassName } from "../schedule/passes.ts";
 import { kernelOf } from "./kernel.ts";
 import { tellAdmins } from "./needing.ts";
 import { sendNews } from "./news.ts";
+import { sendSuggestions } from "./suggestions.ts";
 import { forgetOldRuns } from "./retention.ts";
 import { advance, drain } from "../kernel/steps.ts";
 
@@ -263,6 +264,12 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
         const { timezone } = await readClientConfig(config.repoDir);
         return sendNews(stores, { repoDir: config.repoDir, timezone, now: now() });
       },
+    },
+    suggestions: {
+      about:
+        "Looks for work each person repeats, only for those who said yes and after they do more of it, and sends one suggestion to their Inbox.",
+      everyMinutes: 5,
+      run: async (turn) => sendSuggestions(setting, turn),
     },
   };
 }

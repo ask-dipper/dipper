@@ -37,6 +37,8 @@ export { withMemberIds } from "./model/subject-ids.ts";
 export { newSubjectId } from "./repo/subject.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
+  clockOf,
+  simClock,
   toolEnv,
   pickerIsOn,
   clientsFolder,
@@ -82,6 +84,7 @@ export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
 export type { ScheduleServices } from "./passes/setting.ts";
 export { chatTasks, wordsOf } from "./chat/allowed.ts";
+export { buildsOn } from "./chat/builds-on.ts";
 export {
   CommandCall,
   PendingGrant,
@@ -223,9 +226,18 @@ export { mcpIconOf } from "./commands/mcp-servers.ts";
 export { mcpUseOf } from "./commands/mcp-tools.ts";
 export { KNOWN_MCP_SERVERS, withClientOf } from "./mcp/known.ts";
 export { readMcpServers, whereOf, type McpServer } from "./mcp/file.ts";
+export { mcpServersFor } from "./mcp/users.ts";
 export { clientDocument, MCP_CLIENT_PATH } from "./mcp/oauth.ts";
 export { openConnections } from "./connections/service.ts";
-export { ApplyInput, applyWords, dataHoursOf } from "./connections/apply.ts";
+export {
+  APPLY,
+  ApplyInput,
+  applyWords,
+  dataHoursOf,
+  limitOf,
+  runsAllowed,
+} from "./connections/apply.ts";
+export { LATER_STEPS, type Proposed } from "./functions/schema.ts";
 export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";
@@ -238,6 +250,7 @@ export { DraftPreview } from "./model/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
 export { memoryKeychain, type Keychain } from "./keychain/store.ts";
+export { memoryAppDrafts } from "./apps/drafts/draft.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
@@ -253,7 +266,7 @@ export {
   type FinishAudit,
 } from "./usage/audit.ts";
 export { accessOf, knownScopes, type GrantDetails } from "./access/grants.ts";
-export { brandContextForModel, MAX_BRAND_WORDS, memoryBrandContext } from "./brand-context.ts";
+export { alwaysContextForModel } from "./registry.ts";
 // For other packages' tests: a copy of fixtures/client, a small Cube model, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { commitAll, fixtureRepo, logOf } from "./test/client-repo.ts";
@@ -289,6 +302,7 @@ export { guidanceFor, type Guidance } from "./commands/skill-guidance.ts";
 export { MemoryLearned } from "./commands/memory.ts";
 export { inTurn } from "./in-turn.ts";
 export { isRoutineKey, personKey } from "./access/person.ts";
+export { sharedChatProblem } from "./surface.ts";
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";
@@ -308,7 +322,7 @@ export type {
 } from "./chat/conversations.ts";
 export { chatFileIn } from "./chat/conversations.ts";
 
-export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
+export { AI_NOTE, FunctionResult, type StartedFunction } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export type { ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";

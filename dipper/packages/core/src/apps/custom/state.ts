@@ -9,8 +9,7 @@ import { Day } from "../../dates/calendar.ts";
 import { CommandError, ifRefused, required } from "../../errors.ts";
 import { listed } from "../../listed.ts";
 import { openApp } from "../files.ts";
-import { readCustomPackage } from "./draft.ts";
-import type { CustomPackageView } from "./schema.ts";
+import { readPackage, type AppPackage } from "../package.ts";
 import type {
   CustomAppStateStore,
   CustomRecord,
@@ -22,6 +21,8 @@ import type {
 const MAX_PREF_BYTES = 32_000;
 const MAX_RECORD_BYTES = 64_000;
 const MAX_TEXT_LENGTH = 10_000;
+/** Records a page holds unless the caller asks for more or fewer. */
+const FOUND = 100;
 
 type Column = CustomTableSchema["columns"][number];
 
@@ -40,8 +41,8 @@ function byteLength(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), "utf8");
 }
 
-function requirePreferencesEnabled(app: App): void {
-  if (app.custom?.capabilities.preferences !== true) {
+function requirePreferencesEnabled({ app, capabilities }: AppPackage): void {
+  if (capabilities.preferences !== true) {
     throw new CommandError(
       "forbidden",
       `Personal preferences aren't declared in ${app.title}'s capabilities.`,
@@ -49,11 +50,8 @@ function requirePreferencesEnabled(app: App): void {
   }
 }
 
-function requireDeclaredTable(
-  pkg: Pick<CustomPackageView, "app" | "tables">,
-  tableName: string,
-): CustomTableSchema {
-  const declared = pkg.app.custom?.capabilities.tables ?? [];
+function requireDeclaredTable(pkg: AppPackage, tableName: string): CustomTableSchema {
+  const declared = pkg.capabilities.tables ?? [];
   if (!declared.includes(tableName)) {
     throw new CommandError(
       "forbidden",
@@ -210,10 +208,15 @@ interface PreferenceInput {
 /** The store and the signed-in person's key for one preference, once the app declares them. */
 async function openPreference(context: Context, input: PreferenceInput) {
   const store = requireStore(context);
-  const { app } = await readCustomPackage(context, input.app, input.draft, []);
-  requirePreferencesEnabled(app);
+  const pkg = await readPackage(context, input.app, input.draft);
+  requirePreferencesEnabled(pkg);
   const { key } = input;
-  const where = { appId: app.id, scope: scopeOf(input.draft), person: context.person.email, key };
+  const where = {
+    appId: pkg.app.id,
+    scope: scopeOf(input.draft),
+    person: context.person.email,
+    key,
+  };
   return { store, where };
 }
 
@@ -266,7 +269,7 @@ async function keptAccessOf(context: Context, id: string): Promise<KeptAccess> {
 /** Opens a table the app declares. To write, the person must also pass the table's write policy. */
 async function openTable(context: Context, input: TableInput, use: "read" | "write") {
   const store = requireStore(context);
-  const pkg = await readCustomPackage(context, input.app, input.draft, []);
+  const pkg = await readPackage(context, input.app, input.draft);
   const schema = requireDeclaredTable(pkg, input.table);
   if (use === "write") {
     assertWriteAccess(pkg.app, schema, context.person);
@@ -282,30 +285,35 @@ function recordNotFound(id: string, table: string): CommandError {
 interface FindInput extends TableInput {
   readonly filter?: Readonly<Record<string, unknown>> | undefined;
   readonly limit?: number | undefined;
+  readonly offset?: number | undefined;
   readonly kept?: boolean | undefined;
 }
 
+/** The records of one page, and how many match on every page. */
 interface FoundRecords {
   readonly app: string;
   readonly table: string;
   readonly scope: CustomStateScope;
   readonly records: CustomRecord[];
+  readonly total: number;
 }
 
 /** Reads kept records, whose app or table may be gone with the draft that held them. */
 async function findKept(
   context: Context,
-  { app, table, draft, filter }: FindInput,
-  limit: number,
+  { app, table, draft, filter, limit = FOUND, offset }: FindInput,
 ): Promise<FoundRecords> {
   if (draft === true) {
     throw new CommandError("invalid_input", "Pass draft or kept, not both.");
   }
   const store = requireStore(context);
   const access = await keptAccessOf(context, app);
-  const where = { appId: app, scope: "kept", table } as const;
-  const records = await store.findRecords({ ...where, filter, limit, access });
-  if (records.length === 0) {
+  const query = { appId: app, scope: "kept", table, filter, access } as const;
+  const [records, total] = await Promise.all([
+    store.findRecords({ ...query, limit, offset }),
+    store.countFound(query),
+  ]);
+  if (total === 0) {
     const kept = (await store.countKept(app, access)).map((each) => each.table);
     if (!kept.includes(table)) {
       if (!access.published && kept.length > 0) {
@@ -316,21 +324,25 @@ async function findKept(
       await openTable(context, { app, table }, "read");
     }
   }
-  return { app, table, scope: "kept", records };
+  return { app, table, scope: "kept", records, total };
 }
 
 /** Queries records from a declared custom app operational table with the viewer's app access. */
 export async function findCustomRecords(context: Context, input: FindInput): Promise<FoundRecords> {
-  const { filter, limit = 100, kept = false } = input;
+  const { filter, limit = FOUND, offset, kept = false } = input;
   if (kept) {
-    return findKept(context, input, limit);
+    return findKept(context, input);
   }
   const { store, schema, where } = await openTable(context, input, "read");
   if (filter !== undefined) {
     assertKnownColumns(columnMap(schema), filter, schema.name);
   }
-  const records = await store.findRecords({ ...where, filter, limit });
-  return { app: where.appId, table: where.table, scope: where.scope, records };
+  const query = { ...where, filter };
+  const [records, total] = await Promise.all([
+    store.findRecords({ ...query, limit, offset }),
+    store.countFound(query),
+  ]);
+  return { app: where.appId, table: where.table, scope: where.scope, records, total };
 }
 
 /** Inserts one schema-checked record into a declared custom app operational table. */

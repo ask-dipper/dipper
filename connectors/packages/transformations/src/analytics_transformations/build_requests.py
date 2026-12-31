@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
 import dagster as dg
-from analytics_client_config.run_tags import HISTORY_REFRESH
+from analytics_client_config.run_tags import DBT_SCOPE, HISTORY_REFRESH
 
 from analytics_transformations import dbt_trigger, history_refresh
 from analytics_transformations.load_runs import load_activity, succeeded
@@ -43,6 +43,9 @@ def _history_key(
 def _covers(run: dg.DagsterRun) -> bool:
     """A waiting build that asks for a refresh it will be refused fails before
     it reads anything, so newer loads can't count on it."""
+    # A scoped publication can stop without writing if its baseline is gone.
+    if run.tags.get(DBT_SCOPE) == "changes":
+        return False
     if not HISTORY_REFRESH.items() <= run.tags.items():
         return True
     try:

@@ -7,6 +7,7 @@ import {
   hasContactMask,
   KNOWN_MCP_SERVERS,
   listed,
+  mcpServersFor,
   mcpUseOf,
   readMcpServers,
   whereOf,
@@ -17,9 +18,9 @@ import {
 import type { McpCallFirst, WritePreview } from "./runtime.ts";
 
 /** The servers in mcp.yaml, or none while the file is broken, so chats go on without them. */
-async function serversOf(as: Context) {
+async function serversOf(as: Context, read = readMcpServers) {
   try {
-    return await readMcpServers(as.repoDir);
+    return await read(as.repoDir);
   } catch (error) {
     if (error instanceof CommandError) {
       return [];
@@ -28,9 +29,9 @@ async function serversOf(as: Context) {
   }
 }
 
-/** The prompt's list. Who is signed in changes too often to say here: mcp.list has it. */
+/** The prompt's list, of the servers the person may use. Who is signed in changes too often to say here: mcp.list has it. */
 export async function mcpServersSection(as: Context): Promise<string | undefined> {
-  const servers = await serversOf(as);
+  const servers = await serversOf(as, async (repoDir) => mcpServersFor(repoDir, as.person));
   if (servers.length === 0) {
     return undefined;
   }

@@ -8,7 +8,7 @@ import { runCheckNow } from "../routines/checks/task.ts";
 import type { Checking } from "../routines/schema.ts";
 import type { CheckedNow, CheckRunner } from "../routines/runner.ts";
 import { chatOffReason } from "../ai/settings-file.ts";
-import type { Config } from "../config.ts";
+import { clockOf, type Config } from "../config.ts";
 import { readClientConfig } from "../client-config/file.ts";
 import { CommandError } from "../errors.ts";
 import { leases, type Alone } from "../schedule/lease.ts";
@@ -61,8 +61,6 @@ function kindOf(error: unknown): string {
   return error instanceof Error ? error.constructor.name : typeof error;
 }
 
-const clock = (): Date => new Date();
-
 const leaseOf = (pass: PassName): string => `pass:${pass}`;
 
 /** When the pass is next made or has work, where it has run before and this process can make it. */
@@ -93,6 +91,7 @@ function timesOf(last: PassRecord | undefined) {
 interface Opened extends Setting {
   readonly passes: Readonly<Record<PassName, Pass>>;
   readonly alone: Alone;
+  readonly now: () => Date;
 }
 
 /** Does the pass's work and keeps how it went. A turn the process stopped is no failure. */
@@ -147,7 +146,7 @@ async function make(opened: Opened, name: PassName, turn: Turn): Promise<PassRes
 async function runNow(opened: Opened, name: PassName): Promise<PassResult | "running"> {
   try {
     refuse(await unavailableOf(opened.passes[name]));
-    return await make(opened, name, { now: clock });
+    return await make(opened, name, { now: opened.now });
   } catch (error) {
     if (error instanceof CommandError) {
       throw error;
@@ -192,7 +191,7 @@ async function onTimer(
 }
 
 async function passStatus(
-  { passes }: Opened,
+  { passes, now: clock }: Opened,
   name: PassName,
   last: PassRecord | undefined,
   running: boolean,
@@ -245,7 +244,7 @@ async function checkNow(
   const report = (error: unknown): void => {
     opened.services.report("checks", error);
   };
-  return runCheckNow(kernelOf(opened, clock, report), checkParts(opened, report), routine, by);
+  return runCheckNow(kernelOf(opened, opened.now, report), checkParts(opened, report), routine, by);
 }
 
 /** Opens the passes over a client's stores. Nothing runs until a timer or a person asks. */
@@ -254,11 +253,12 @@ export function openSchedule(
   stores: ScheduleStores,
   services: ScheduleServices,
 ): OpenSchedule {
+  const now = clockOf(config);
   const alone = leases(stores.passes, (error) => {
     services.report("checks", error);
   });
   const setting = { config, stores, services };
-  const opened: Opened = { ...setting, alone, passes: passesOf(setting) };
+  const opened: Opened = { ...setting, alone, passes: passesOf(setting), now };
   return {
     status: async () => statusOf(opened),
     run: async (name) => runNow(opened, name),
@@ -270,9 +270,9 @@ export function openSchedule(
         services.report("work", error);
       };
       if (services.agent !== undefined) {
-        lookAgain(stores.routines, stores.work, clock()).catch(report);
+        lookAgain(stores.routines, stores.work, now()).catch(report);
       }
-      return startWorker(kernelOf(opened, clock), { report });
+      return startWorker(kernelOf(opened, now), { report });
     },
   };
 }

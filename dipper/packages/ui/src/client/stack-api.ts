@@ -15,7 +15,7 @@ import {
   Whoami,
   RevokedAccess,
   SessionInfo,
-  type CheckQuery,
+  type CheckReads,
   CheckStart,
   Finding,
   CleanedTables,
@@ -115,8 +115,7 @@ type RoutineCheck = NonNullable<RoutineView["check"]>;
 interface NewAlert {
   readonly name: string;
   readonly schedule: PlainSchedule;
-  readonly check: {
-    readonly query: CheckQuery;
+  readonly check: CheckReads & {
     readonly preset: Preset;
     readonly channel?: RoutineCheck["channel"];
     readonly note?: string;
@@ -534,15 +533,15 @@ function accountCommands(run: Run) {
 
 function routineCommands(run: Run) {
   return {
-    /** The query a check on one of an app's datasets starts from, with the page's input values. */
+    /** What a check on one of an app's datasets reads, with the page's input values. */
     checkFromDataset: async (
       app: string,
       dataset: string,
       inputs: Readonly<Record<string, unknown>>,
     ): Promise<CheckStart> => run("routine.from_dataset", { app, dataset, inputs }, CheckStart),
     /** What the check would find now. Nothing is saved or sent. */
-    previewCheck: async (query: CheckQuery, preset: Preset): Promise<Finding> =>
-      run("routine.preview", { query, preset }, Finding),
+    previewCheck: async (reads: CheckReads, preset: Preset): Promise<Finding> =>
+      run("routine.preview", { ...reads, preset }, Finding),
     createAlert: async (alert: NewAlert): Promise<RoutineView> =>
       run("routine.create", alert, RoutineView),
     /** The signed-in person's routines, alerts among them. */

@@ -1,6 +1,7 @@
 // Shared operations for versioned drafts kept by name (metrics, segments, dimensions, cubes,
 // Cube views, cube access, dbt models, and pipes). Each feature supplies its name and store, while
 // writes use the client repo's write lock and check the version the caller read.
+import { isDeepStrictEqual } from "node:util";
 import type { DraftBodies, DraftStores, OpenStore } from "./stores.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -44,17 +45,24 @@ export interface DraftTold {
   /** How it works, such as a metric's SQL, which the question keeps under Details. */
   readonly details?: string;
   /**
-   * All of what changes, when the summary counts some of it. Null when the AI model wrote the
-   * summary, so Dipper has no description of its own.
+   * All of what changes, when the summary counts some of it. Null when Dipper can't describe it:
+   * the AI model wrote the summary, or the draft is code or settings.
    */
   readonly described?: string | null;
+}
+
+/** The same for any draft, with the summary left undefined when Dipper has nothing to say of it. */
+interface DraftShown extends Omit<DraftTold, "summary"> {
+  readonly summary: string | undefined;
+  /** Someone else last changed what Dipper can't fully describe, so the person is always asked. */
+  readonly othersEdit?: boolean;
 }
 
 export type DraftSummary = (
   context: Context,
   name: string,
   version: number,
-) => Promise<DraftTold | undefined>;
+) => Promise<DraftShown | undefined>;
 
 /** What the approval gate needs to ask a person before publishing a draft. */
 export interface DraftPublishApproval {
@@ -65,9 +73,6 @@ export interface DraftPublishApproval {
 /** What draft.publish's guidance says for most kinds. */
 export const PREVIEWED =
   "Show the person the draft with draft.preview, then run draft.publish with the version it returns.";
-
-/** A kind whose question says nothing of what its draft changes, or says it in its own words. */
-export const unsummed = async (): Promise<undefined> => Promise.resolve(undefined);
 
 /** Every draft of the kind, by name. */
 export async function listDrafts<D extends Definition>(
@@ -108,7 +113,7 @@ export async function readDraft<D extends Definition>(
  */
 export function summaryOf<D extends Definition>(
   drafts: Drafts<D>,
-  say: (kept: Kept<D>, context: Context) => Promise<DraftTold | string | undefined>,
+  say: (kept: Kept<D>, context: Context) => Promise<DraftShown | string>,
 ): DraftSummary {
   return async (context, name, version) => {
     try {
@@ -122,6 +127,24 @@ export function summaryOf<D extends Definition>(
       throw error;
     }
   };
+}
+
+/** What there is to say of a draft of code or settings when its question already says it. */
+export const UNDESCRIBED: DraftShown = { summary: undefined, described: null };
+
+/**
+ * summaryOf for a draft of code or settings, such as a dbt model or a function, whose summary can't
+ * say all that changes inside it. It marks one that someone else last changed.
+ */
+export function codeSummaryOf<D extends Definition>(
+  drafts: Drafts<D>,
+  say: (kept: Kept<D>, context: Context) => Promise<DraftShown> = async () =>
+    Promise.resolve(UNDESCRIBED),
+): DraftSummary {
+  return summaryOf(drafts, async (kept, context) => {
+    const told = await say(kept, context);
+    return kept.by === context.person.email ? told : { ...told, othersEdit: true };
+  });
 }
 
 /** Throws when the draft read isn't at the version the caller read. */
@@ -184,7 +207,37 @@ export async function saveDraft<D extends Definition>(
     mustBeAt(name, stored, expected);
     await beforeReplacing(context, stored.draft);
     const at = context.now().toISOString();
-    return store.update(name, stored.version, { name, definition, by: context.person.email, at });
+    const next = { name, definition, by: context.person.email, at };
+    const same = isDeepStrictEqual(stored.draft?.definition, definition);
+    return store.update(name, stored.version, next, same ? "leave" : "add");
+  });
+}
+
+/** Puts a draft back to what it held before its last change, as a change of its own. */
+export async function undoDraft<D extends Definition>(
+  drafts: Drafts<D>,
+  context: Context,
+  { name, expected }: { readonly name: string; readonly expected: number | undefined },
+): Promise<void> {
+  const store = storeOf(drafts.store(context));
+  await changeLocked(context, name, async () => {
+    await drafts.beforeSave?.(context, name);
+    const stored = await store.get(name);
+    if (stored.draft === undefined) {
+      throw missingDraft(drafts, name);
+    }
+    mustBeAt(name, stored, expected);
+    const before = stored.earlier?.at(-1);
+    if (before === undefined) {
+      throw new CommandError(
+        "not_found",
+        `The draft of ${name} has no earlier change to go back to. To drop the whole draft, use draft.discard.`,
+      );
+    }
+    await beforeReplacing(context, stored.draft);
+    const at = context.now().toISOString();
+    const next = { ...before, by: context.person.email, at };
+    return store.update(name, stored.version, next, "undo");
   });
 }
 

@@ -5,12 +5,14 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { isRoutineKey } from "../access/person.ts";
 import type { Context } from "../command.ts";
+import { parsedJson } from "../json.ts";
 import { answer, forgetFrom, runId, start } from "../kernel/runs.ts";
 import { isAsking, isOver } from "../kernel/schema.ts";
 import { advance } from "../kernel/steps.ts";
 import { defineTask, Refused, type Caller, type Kernel, type Task } from "../kernel/types.ts";
 import { effectId, forWork, resolveOrigin, workKey } from "../tasks/activity.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
+import { buildsOn } from "./builds-on.ts";
 import {
   AllowedWrite,
   CommandCall,
@@ -92,6 +94,25 @@ function wentOf(ended: readonly Ended[], calls: number): string {
   return summary;
 }
 
+const askOf = ({ command, input }: CommandCall) => ({
+  command,
+  input: parsedJson(input),
+});
+
+/** The call to make next, or undefined when the rest don't run. */
+function nextOf(calls: readonly CommandCall[], runs: readonly Child[]): CommandCall | undefined {
+  const call = calls[runs.length];
+  const last = runs.at(-1);
+  // After one that may or may not have happened, nothing that could build on it runs.
+  const sure = last === undefined || last.state === "done" || last.state === "failed";
+  if (call === undefined || !sure) {
+    return undefined;
+  }
+  // Nor does one that builds on a change that failed, or anything after it.
+  const failed = runs.flatMap((ran, index) => (endOf(ran).ok ? [] : (calls[index] ?? [])));
+  return failed.some((earlier) => buildsOn(askOf(call), askOf(earlier))) ? undefined : call;
+}
+
 /** Asks, then makes the calls in order, since one may build on another, then tells the chat. */
 const allowedTask = ({ tell }: ChatWork): Task =>
   defineTask({
@@ -109,10 +130,8 @@ const allowedTask = ({ tell }: ChatWork): Task =>
       if (last !== undefined && !isOver(last)) {
         return { wait: { runs: true } };
       }
-      const call = calls[runs.length];
-      // After one that may or may not have happened, nothing that could build on it runs.
-      const goesOn = last === undefined || last.state === "done" || last.state === "failed";
-      if (call !== undefined && goesOn) {
+      const call = nextOf(calls, runs);
+      if (call !== undefined) {
         const asked = wordsOf(write);
         const input = {
           conversation,

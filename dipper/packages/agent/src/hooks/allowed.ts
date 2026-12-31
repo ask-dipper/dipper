@@ -2,6 +2,7 @@
 // the call it kept with its question, as the person who allowed it, so what runs is exactly what
 // the person saw: the AI model doesn't send the call again, and can't change it on the way.
 import {
+  APPLY,
   CommandError,
   Refused,
   unreadVersion,
@@ -45,14 +46,23 @@ async function changedSince(
 }
 
 /** The work log may keep this error. Never copy a command's private details into it. */
-function requireKnownOutcome(envelope: Envelope): void {
-  if (!envelope.ok && envelope.error.code === "unsure") {
+function requireKnownOutcome({ command }: CommandCall, envelope: Envelope): void {
+  // function.apply names each change it made and the one in doubt, which the person has to know.
+  if (command !== APPLY && !envelope.ok && envelope.error.code === "unsure") {
     throw new CommandError(
       "unsure",
       "Dipper couldn't confirm the outcome of the approved command.",
     );
   }
 }
+
+/** What the person's answer adds to the call, for the command to hold to. */
+const answeredWith = ({ noteEvidence, lasting, server }: CommandCall) => ({
+  ...(noteEvidence === undefined ? {} : { approvedEvidence: noteEvidence }),
+  ...(lasting === undefined ? {} : { lastingYes: lasting }),
+  // mcp.call sends nothing when the server isn't what the person saw any more.
+  ...(server === undefined ? {} : { confirmed: server }),
+});
 
 /**
  * Runs the call as the person who allowed it, from that conversation, through the registry, so role
@@ -85,9 +95,7 @@ async function ran(
     activity: options.activity,
     partOf: options.partOf,
     approvedBy: options.approver,
-    ...(call.noteEvidence === undefined ? {} : { approvedEvidence: call.noteEvidence }),
-    // mcp.call sends nothing when the server isn't what the person saw any more.
-    ...(call.server === undefined ? {} : { confirmed: call.server }),
+    ...answeredWith(call),
   };
   const allowed = {
     name: call.command,
@@ -97,7 +105,7 @@ async function ran(
     operationId: options.operationId,
   };
   const { envelope, result } = await ranCommand(runtime, allowed);
-  requireKnownOutcome(envelope);
+  requireKnownOutcome(call, envelope);
   const text = textBlocks(result.output ?? []).join("\n");
   const testRun =
     options.testRun === true && call.command === "routine.create" && envelope.ok

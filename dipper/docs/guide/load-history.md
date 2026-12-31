@@ -28,6 +28,8 @@ earlier, load missing days and cancel a history load.
    yet. Dagster takes up to half a minute to check the new date, and you can
    load the new days once it has. A connector your team built keeps its first
    day in its own settings, so [change it there](build-a-connector.md).
+   In chat, you can ask for both at once. Dipper asks one question with the new
+   date and the days to load, and loads nothing if the date can’t be saved.
 3. Under **Load history**, set the first and last days you want. Dipper shows
    how many days that covers and roughly how many runs it will take, skipping
    days already loaded unless you ask to reload them. Check those numbers, then

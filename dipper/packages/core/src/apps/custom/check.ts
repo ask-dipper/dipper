@@ -10,7 +10,7 @@ import {
   checkTableMigrations,
   diffCapabilities,
   type App,
-  type CustomApp,
+  type CustomCapabilities,
   type CustomCheckItem,
   type CustomFileStatus,
   type CustomReview,
@@ -150,11 +150,11 @@ function checkFileLimits(files: Readonly<Record<string, string>>): string[] {
 }
 
 function checkFunctionDeclarations(
-  custom: CustomApp,
+  capabilities: CustomCapabilities,
   files: Readonly<Record<string, string>>,
 ): string[] {
   const problems: string[] = [];
-  const declared = new Set(custom.capabilities.functions ?? []);
+  const declared = new Set(capabilities.functions ?? []);
   for (const fn of declared) {
     const path = `functions/${fn}.py`;
     if (!Object.hasOwn(files, path)) {
@@ -173,21 +173,16 @@ function checkFunctionDeclarations(
 }
 
 function checkDeclarations(
-  custom: CustomApp,
+  capabilities: CustomCapabilities,
   files: Readonly<Record<string, string>>,
   tables: Readonly<Record<string, CustomTableSchema>>,
 ): { readonly problems: string[]; readonly preserved: string[] } {
-  const problems = Object.hasOwn(files, custom.entry)
-    ? []
-    : [`Custom app entry file ${custom.entry} is missing.`];
-  const declaredTables = new Set(custom.capabilities.tables ?? []);
-  for (const table of declaredTables) {
-    if (!Object.hasOwn(tables, table)) {
-      problems.push(`Declared table ${table} is missing tables/${table}.yaml.`);
-    }
-  }
+  const declaredTables = new Set(capabilities.tables ?? []);
+  const problems = [...declaredTables]
+    .filter((table) => !Object.hasOwn(tables, table))
+    .map((table) => `Declared table ${table} is missing tables/${table}.yaml.`);
   const preserved = Object.keys(tables).filter((name) => !declaredTables.has(name));
-  problems.push(...checkFunctionDeclarations(custom, files));
+  problems.push(...checkFunctionDeclarations(capabilities, files));
   return { problems, preserved };
 }
 
@@ -256,6 +251,51 @@ function migrationCheckItem(
   );
 }
 
+interface Declared {
+  readonly capabilities: CustomCapabilities | undefined;
+  readonly files: Readonly<Record<string, string>>;
+}
+
+/** What code may do and the files behind it, against what is published. */
+export interface DeclaredReview extends Pick<
+  CustomReview,
+  "capabilities" | "migrations" | "tables"
+> {
+  /** What doesn't match, apart from what a change to a table would lose. */
+  readonly problems: readonly string[];
+  readonly checks: readonly CustomCheckItem[];
+}
+
+/**
+ * Reviews what code may do: whether its functions and tables are there, what a publish adds or
+ * takes away, and whether the records already saved still fit. `also` is what else doesn't match.
+ */
+export function reviewDeclared(
+  { capabilities = {}, files }: Declared,
+  published: Declared,
+  also: readonly string[] = [],
+): DeclaredReview {
+  const { tables, problems: unread } = parseTablesIn(files);
+  const declarations = checkDeclarations(capabilities, files, tables);
+  const migrations = checkTableMigrations(parseTablesIn(published.files).tables, tables);
+  const problems = [...unread, ...also, ...declarations.problems];
+  return {
+    capabilities: diffCapabilities(published.capabilities, capabilities),
+    migrations,
+    tables: Object.values(tables),
+    problems,
+    checks: [
+      checkItem(
+        "Declared capabilities",
+        problems.length === 0,
+        "Declared datasets, tables, functions, and actions match package files.",
+        `${String(problems.length)} declaration mismatch(es).`,
+      ),
+      migrationCheckItem(migrations, declarations.preserved),
+    ],
+  };
+}
+
 interface ReviewCustomInput {
   readonly app: App;
   readonly files: Readonly<Record<string, string>>;
@@ -306,15 +346,14 @@ export function reviewCustomApp({
     throw new Error(`App ${app.id} is not a custom app.`);
   }
   const limitProblems = checkFileLimits(files);
-  const parsed = parseTablesIn(files);
-  const publishedParsed = parseTablesIn(publishedFiles ?? {});
-  const declarations = checkDeclarations(custom, files, parsed.tables);
+  const declared = reviewDeclared(
+    { capabilities: custom.capabilities, files },
+    { capabilities: publishedApp?.custom?.capabilities, files: publishedFiles ?? {} },
+    Object.hasOwn(files, custom.entry) ? [] : [`Custom app entry file ${custom.entry} is missing.`],
+  );
   const safetyProblems = Object.entries(files)
     .filter(([path]) => isCodeSource(path))
     .flatMap(([path, content]) => sourceProblems(path, content, "app"));
-  const capabilities = diffCapabilities(publishedApp?.custom?.capabilities, custom.capabilities);
-  const migrations = checkTableMigrations(publishedParsed.tables, parsed.tables);
-  const mismatches = declarations.problems.length + parsed.problems.length;
   const checks: CustomCheckItem[] = [
     entryCheckItem(custom.entry, files, limitProblems),
     checkItem(
@@ -323,13 +362,7 @@ export function reviewCustomApp({
       "All imports are packages Dipper supplies, and no blocked browser patterns were found.",
       `${String(safetyProblems.length)} safety issue(s) found in src/.`,
     ),
-    checkItem(
-      "Declared capabilities",
-      mismatches === 0,
-      "Declared datasets, tables, functions, and actions match package files.",
-      `${String(mismatches)} declaration mismatch(es).`,
-    ),
-    migrationCheckItem(migrations, declarations.preserved),
+    ...declared.checks,
   ];
   const tests = interactionProblems(files);
   if (tests.length > 0) {
@@ -339,18 +372,17 @@ export function reviewCustomApp({
   const problems = [
     ...tests,
     ...limitProblems,
-    ...parsed.problems,
-    ...declarations.problems,
+    ...declared.problems,
     ...safetyProblems,
-    ...migrations.problems,
+    ...declared.migrations.problems,
   ];
   return {
     review: {
       files: fileStatusesOf(files, publishedFiles),
-      capabilities,
-      migrations,
+      capabilities: declared.capabilities,
+      migrations: declared.migrations,
       checks,
-      tables: Object.values(parsed.tables),
+      tables: declared.tables,
     },
     problems,
   };

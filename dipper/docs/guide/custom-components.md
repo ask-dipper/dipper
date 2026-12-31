@@ -42,6 +42,20 @@ setting for anything you change often.
 A component can change the dashboard's filters when you click it, if you ask Dipper for that. It
 can only change the filters it was set up for, and only when you click or type in it.
 
+## Save notes or run a calculation from the card
+
+A card can do more than draw, if you ask Dipper for it. For example:
+
+> Add a card where the team can leave a note on each channel, and show the latest five.
+
+A card can save records everyone on the dashboard shares, remember each person's own settings, run
+a Python calculation, and ask to make a routine, an app, a metric or a dbt model. Dipper always
+asks you before it makes one.
+
+**Review** lists what a card can newly do before you publish. While you try the draft, what you
+save stays in the draft. The first time you publish the dashboard, choose whether to copy it. Later
+publishes leave it out, and Dipper keeps it for 30 days in case you want it back.
+
 ## Download its data
 
 The card's **…** menu has **Export CSV** for the data behind it and **Export PNG** for a picture.

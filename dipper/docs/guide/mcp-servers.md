@@ -1,7 +1,7 @@
 ---
 title: Use other services in chat
 for: everyone
-commands: [mcp.list, mcp.server.add, mcp.server.edit, mcp.server.remove, mcp.limit.set, mcp.choice.set]
+commands: [mcp.list, mcp.server.add, mcp.server.edit, mcp.server.remove, mcp.server.share, mcp.limit.set, mcp.choice.set]
 ---
 
 # Use other services in chat
@@ -206,16 +206,27 @@ ask for a summary too. It can make several calls and use more than one service.
   If its code changes, the routine pauses until you allow it again.
 - To share one, ask a developer or an admin to publish it. Anyone can then run it, and it
   always uses the sign-in of the person running it, or of the routine’s owner.
-- It uses only tools that read and are set to **Always allow**.
+- It uses only tools set to **Always allow**, for the workspace and for you.
+- It can make changes too, such as replying to a ticket. Dipper first shows you what it would
+  change and asks. You can allow it once, or until its code changes.
+- One function can use several services, so it can put what it read in one into another, such as
+  a ticket’s details into an order. Dipper says so before you allow it, and names each service.
 - A routine handed to the workspace can’t use a person’s sign-in this way. One shared
   key works.
+
+## Keep a service to some people
+
+Everyone can use a server until a developer or an admin says otherwise. Ask in chat, such
+as “only the support group may use the helpdesk”. Developers and admins can always use it,
+and nobody else sees it any more. Ask to open it to everyone again to undo it.
 
 ## What the service and the AI model see
 
 What Dipper sends a tool goes to that service, and what the tool answers goes to
 the AI model. If you don’t have the `pii` scope, Dipper hides email addresses and
 phone numbers in the answers, but not names or what people wrote. Answers stay in
-your conversation like any other result.
+your conversation like any other result. Developers and admins can list the changes Dipper
+made in other services. With your own sign-in, that list names the tool, not what you sent.
 
 ## Troubleshooting
 

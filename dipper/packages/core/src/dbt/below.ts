@@ -43,7 +43,14 @@ const refsOf = (sql: string): readonly string[] => {
 
 function carriedRefs(item: CarriedDraft): readonly string[] {
   if (item.kind === "dbt") {
-    return refsOf(item.kept.definition.sql);
+    const draft = item.kept.definition;
+    if (isDbtEditDraft(draft) && draft.include !== undefined) {
+      throw new CommandError(
+        "conflict",
+        `${draft.model} already groups other drafts. Remove its group with dbt.edit before including it in another check.`,
+      );
+    }
+    return refsOf(draft.sql);
   }
   if (item.kind === "dbt.snapshot") {
     const def = item.kept.definition;
@@ -76,6 +83,30 @@ async function openBelow(context: Context, exclude: string): Promise<Map<string,
   return open;
 }
 
+/** Resolve explicit members separately from refs. A missing ref can be published;
+ * a missing or changed group member must never silently leave the set. */
+function includedModels(draft: StoredDbtDraft, open: ReadonlyMap<string, CarriedDraft>): string[] {
+  const members = isDbtEditDraft(draft) ? (draft.include ?? []) : [];
+  const names = new Set<string>();
+  for (const { model, version } of members) {
+    if (model === draft.model || names.has(model)) {
+      throw new CommandError(
+        "invalid_input",
+        `include must list each other model only once: ${model}.`,
+      );
+    }
+    const item = open.get(model);
+    if (item?.kind !== "dbt" || item.kept.version !== version) {
+      throw new CommandError(
+        "conflict",
+        `No open model draft of ${model} at version ${String(version)}. Read dbt.get and update include on ${draft.model} with dbt.edit.`,
+      );
+    }
+    names.add(model);
+  }
+  return [...names];
+}
+
 /**
  * The open drafts the draft reads, all the way down, the lowest first. Throws when one of them
  * reads the draft back.
@@ -100,7 +131,7 @@ async function draftsBelow(context: Context, draft: StoredDbtDraft): Promise<Car
       }
     }
   };
-  visit(refsOf(draft.sql), [draft.model]);
+  visit([...refsOf(draft.sql), ...includedModels(draft, open)], [draft.model]);
   return below;
 }
 

@@ -1,7 +1,14 @@
 // The box every component draws in: its title, hover actions menu, a notice when its dataset has
 // rows left out, and its own loading, error, and restricted states, so one failed dataset leaves
 // the rest of the page working (concept/interface.md#shared-states).
-import { placedComponents, ROW_LIMIT, type Component } from "@dipper/core/browser";
+import {
+  isDerived,
+  placedComponents,
+  ROW_LIMIT,
+  type App,
+  type Component,
+  type DatasetResult,
+} from "@dipper/core/browser";
 import { SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatCount } from "../data/format.ts";
@@ -12,19 +19,20 @@ import { CardTitle } from "./edit/card-title.tsx";
 import { CardMenu } from "./edit/menu.tsx";
 import { measuresShown } from "./edit/fields.ts";
 import { useEdit } from "../data/app-edit.ts";
-import { usePage } from "../page.ts";
+import { usePage, type Page } from "../page.ts";
 import { CardMapping } from "../inputs/card-mapping.tsx";
 import { CardFilters, useFilterHighlight } from "../inputs/coverage.tsx";
 import { CardActions, type CustomMenu } from "./card-actions.tsx";
 
 const cutNotice = (name: string): string =>
   `Showing the first ${formatCount(ROW_LIMIT)} rows of ${name}.`;
-const CUT_NOTICE = `Showing the first ${formatCount(ROW_LIMIT)} rows. Download the CSV for all of them.`;
 
 interface FrameProps {
   readonly id: string;
   readonly title?: string | undefined;
   readonly dataset?: string | undefined;
+  /** It lists the dataset's rows one by one, so a PDF or PNG may not have room for all of them. */
+  readonly listsRows?: boolean | undefined;
   /** Other datasets it reads. Their rows aren't in its CSV. */
   readonly also?: readonly string[] | undefined;
   /** The Cube member of the one metric the component shows, whose card its title opens. */
@@ -40,6 +48,7 @@ interface FrameProps {
 }
 
 type DatasetLoad = NonNullable<ReturnType<ReturnType<typeof usePage>["datasets"]["get"]>>;
+type LoadedRows = Extract<DatasetLoad, { state: "loaded" }>;
 
 /** Whether the dataset's rows, or its comparison's, were cut at the row limit. */
 function isCut(load: DatasetLoad | undefined): boolean {
@@ -47,6 +56,54 @@ function isCut(load: DatasetLoad | undefined): boolean {
     load?.state === "loaded" &&
     (load.value.current.truncated || load.value.comparison?.truncated === true)
   );
+}
+
+/** What a chat answer says, whose CSV has the rows its conversation saved and no more. */
+function savedNotice({ current, comparison }: DatasetResult): string {
+  const shown = Math.max(current.rows.length, comparison?.rows.length ?? 0);
+  const more = shown < ROW_LIMIT ? ` Ask for more to see up to ${formatCount(ROW_LIMIT)}.` : "";
+  return `Showing the first ${formatCount(shown)} rows, and the CSV has only these.${more}`;
+}
+
+/** Whether a CSV has every row. A calculated dataset's holds what the card does, and refuses more. */
+function hasWholeCsv({ analysis, datasets }: App, name: string): boolean {
+  const dataset = datasets?.[name];
+  return analysis !== true && (dataset === undefined || !isDerived(dataset));
+}
+
+/** What a PDF or PNG leaves out of a longer table. */
+function fileNotice({ app, saved }: Page, name: string, shown: number, load: LoadedRows): string {
+  const { length } = load.value.current.rows;
+  const all = `Showing the first ${formatCount(shown)} of ${formatCount(length)} rows.`;
+  if (!isCut(load)) {
+    return `${all} Download the CSV for all of them.`;
+  }
+  const first = `Showing the first ${formatCount(shown)} rows.`;
+  return saved !== true && hasWholeCsv(app, name)
+    ? `${first} Download the CSV for all of them.`
+    : `${first} The CSV has the first ${formatCount(length)}, and there are more.`;
+}
+
+/** What was left out of the dataset the card draws, and where the rest is, if it is anywhere. */
+function cutNoticeOn(page: Page, name: string, listsRows: boolean): string | undefined {
+  const { app, datasets, saved, fileRows } = page;
+  const load = datasets.get(name);
+  if (load?.state !== "loaded") {
+    return undefined;
+  }
+  if (listsRows && fileRows !== undefined && load.value.current.rows.length > fileRows) {
+    return fileNotice(page, name, fileRows, load);
+  }
+  if (!isCut(load)) {
+    return undefined;
+  }
+  if (saved === true) {
+    return savedNotice(load.value);
+  }
+  const rest = hasWholeCsv(app, name)
+    ? "Download the CSV for all of them."
+    : "Narrow it to see others.";
+  return `Showing the first ${formatCount(ROW_LIMIT)} rows. ${rest}`;
 }
 
 const HEADING = "min-w-0 flex-1 py-0.5 text-body font-semibold wrap-anywhere text-foreground";
@@ -162,13 +219,16 @@ function Notices({
   id,
   dataset,
   also = [],
-}: Pick<FrameProps, "id" | "dataset" | "also">): ReactNode {
-  const { datasets } = usePage();
+  listsRows = false,
+}: Pick<FrameProps, "id" | "dataset" | "also" | "listsRows">): ReactNode {
+  const page = usePage();
+  const { datasets } = page;
   const card = useCard(id);
+  const notice = dataset === undefined ? undefined : cutNoticeOn(page, dataset, listsRows);
   const cut = (name: string): boolean => isCut(datasets.get(name));
   return (
     <>
-      {dataset !== undefined && cut(dataset) ? <p>{CUT_NOTICE}</p> : null}
+      {notice === undefined ? null : <p>{notice}</p>}
       {also
         .filter((name) => name !== dataset && cut(name))
         .map((name) => (
@@ -196,7 +256,7 @@ function lookOf({ bare, briefing }: FrameProps): typeof LOOK.titled {
   return bare === true ? LOOK.bare : briefing === true ? LOOK.briefing : LOOK.titled;
 }
 export function Frame(props: FrameProps): ReactNode {
-  const { id, title, dataset, metric, status, custom, children } = props;
+  const { id, title, dataset, metric, status, custom, listsRows, children } = props;
   const { datasets, changed, embedded } = usePage();
   const highlighted = useFilterHighlight(id);
   const look = lookOf(props);
@@ -210,7 +270,7 @@ export function Frame(props: FrameProps): ReactNode {
       >
         {status}
         <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
-        <Notices id={id} dataset={dataset} also={props.also} />
+        <Notices id={id} dataset={dataset} also={props.also} listsRows={listsRows} />
         <UngovernedNote id={id} />
       </section>
     );
@@ -240,7 +300,7 @@ export function Frame(props: FrameProps): ReactNode {
         <CardMapping id={id} title={menuTitle(props)}>
           <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
         </CardMapping>
-        <Notices id={id} dataset={dataset} also={props.also} />
+        <Notices id={id} dataset={dataset} also={props.also} listsRows={listsRows} />
       </div>
     </section>
   );

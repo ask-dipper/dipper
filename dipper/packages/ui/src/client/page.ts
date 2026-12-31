@@ -14,6 +14,13 @@ export interface Page {
   readonly api: AppApi;
   readonly slotMap: ThemeResult["colors"];
   readonly datasets: ReadonlyMap<string, Load<DatasetResult>>;
+  /** The rows are the ones a conversation saved, so nothing here can read the rest of them. */
+  readonly saved?: boolean;
+  /**
+   * Set on the page a PDF or PNG is made of: how many rows each table shows. Its cards grow to show
+   * what they would otherwise scroll.
+   */
+  readonly fileRows?: number | undefined;
   /** Grouping for a saved chat result without an executable dataset. */
   readonly savedGrouping?: readonly string[] | undefined;
   readonly weekStart: Weekday;

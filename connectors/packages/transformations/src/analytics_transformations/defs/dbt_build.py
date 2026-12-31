@@ -40,6 +40,7 @@ from analytics_client_config.model_refresh import ModelRefresh
 from analytics_client_config.run_tags import (
     AFTER_LOADS,
     DBT_PROJECT,
+    DBT_SCOPE,
     REFRESH_DUE,
     WORK_LANE,
     startable_tags,
@@ -67,6 +68,7 @@ from analytics_transformations.dbt_after_loads import (
     AfterLoads,
     Scope,
     after_loads,
+    publication,
     read_inputs,
 )
 from analytics_transformations.dbt_runs import (
@@ -162,7 +164,9 @@ class _Plan:
 
 
 def _refresh(request: _Request, read: Read, parsed: Parsed) -> Refresh:
-    asked = Asked(read.after, request.by_sensor, request.dagster.refreshes)
+    # Publishing a change is for what it changes, as a build after loads is.
+    automatic = request.by_sensor or request.dagster.publishing
+    asked = Asked(read.after, automatic, request.dagster.refreshes)
     return refresh_build.decide(request.env, request.where, parsed, asked)
 
 
@@ -191,7 +195,9 @@ def _plan(request: _Request) -> _Plan:
         history_refresh.check_models(manifest)
     refresh = _refresh(request, read, Parsed(manifest, skipped))
     skipped = replace(skipped, holds=refresh.gate.holds(manifest))
-    if reusable:
+    if request.dagster.publishing:
+        plan = publication(manifest, kept, skipped)
+    elif reusable:
         plan = after_loads(manifest, kept, skipped, by_sensor=request.by_sensor)
     else:
         scope: Scope = "history_refresh" if ref is None else "commit"
@@ -284,10 +290,11 @@ def _rebuilt(
 
 def _all_asked_for(request: _Request, plan: _Plan, report: Reported) -> None:
     """A build a person starts is for every model, so it fails when it had to
-    leave one as it was. After loads, the report and a warning say so."""
+    leave one as it was, and a published change when that was one it touches.
+    After loads, the report and a warning say so."""
     if problems := plan.refresh.gate.problems:
         dg.get_dagster_logger().warning("Refresh rules: %s", " ".join(problems))
-    stopped = plan.refresh.gate.stopped
+    stopped = plan.refresh.stopped(publishing=request.dagster.publishing)
     if not stopped or request.by_sensor:
         return
     failure = (
@@ -331,8 +338,8 @@ def build(
     """Build in the environment's namespace and return the commit it built.
     An explicit ref pins the project and client.yaml to the same commit and
     re-creates every view. Toolkit staging whose raw tables have not loaded is
-    left out. Only a build the sensor started, ``by_sensor``, leaves a table
-    in place: one a person starts builds every table. ``env`` holds
+    left out. A sensor run or scoped publication may leave unaffected tables
+    in place. A manual build builds every table. ``env`` holds
     ``DBT_FULL_REFRESH`` only when ``history_refresh`` authorized it."""
     refresh = env.get(FULL_REFRESH) == "true"
     with (
@@ -365,7 +372,10 @@ def build(
 @dg.op(description="Run dbt build on the client's project.")
 def build_dbt_project(context: dg.OpExecutionContext, config: BuildConfig) -> None:
     instance = context.instance
-    dagster = DagsterRun(context.run_id, loads_since(instance), refreshes(instance))
+    publishing = context.run.tags.get(DBT_SCOPE) == "changes"
+    dagster = DagsterRun(
+        context.run_id, loads_since(instance), refreshes(instance), publishing
+    )
     with history_refresh.environment(context, config.ref) as env:
         asked = {AFTER_LOADS, REFRESH_DUE} & context.run.tags.keys()
         by_sensor = bool(asked) and FULL_REFRESH not in env

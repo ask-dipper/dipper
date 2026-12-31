@@ -23,7 +23,7 @@ Business intelligence is one use: orders come in, become models and metrics, and
 | Bring in | [Connectors](concept/connectors.md), a client's own pipes, [tables a client already has](concept/data-stack.md#who-runs-the-stack), and a function that reads an [outside API](concept/connections.md) | Files from chat as data, and pushed data |
 | Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
 | Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
-| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes), up to 50 at a time, on a schedule too | Sending a large table's rows, such as every customer's score |
+| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes) in one or several of them, up to 50 a run, each able to use the last one's reply, on a schedule too | Sending a large table's rows, such as every customer's score |
 
 So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
 
@@ -75,7 +75,7 @@ Two things apply to all ten. **State** is every version of every item, which Git
 | Agent | Pi Durable | Chat, shared by everyone in it |
 | Functions | Python (pandas, SciPy, statsmodels, scikit-learn) | Saved Python on governed data: ten for statistics that ship with Dipper, and the brand's own |
 | AI models | pi-ai: my ChatGPT subscription locally; for clients, DeepSeek on Fireworks, Claude on the Anthropic API, or any provider an admin adds that takes OpenAI's or Anthropic's request format | The in-app agent's AI model, metered against monthly caps for the workspace and each person |
-| Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
+| Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition |
 | Transform | Client's existing tables or dbt Core | dbt projects Dipper manages use plain SQL for staging and marts |
 | Ingestion | Client's loaders or Dipper Connectors | Dipper Connectors loads and stages source data and publishes coverage |
 | Warehouse | DuckLake, MotherDuck or Snowflake | Cube reads the client's warehouse; Acme uses DuckLake with DuckDB for compute |
@@ -99,8 +99,8 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |
 | Data | [Data stack](concept/data-stack.md) | Dipper Connectors, client dbt marts, Cube, and optional Dagster; freshness |
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
-| | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
-| | [Business context](concept/business-context.md) | Today’s events, notes, brand context and corrections as proposals |
+| | [Metrics and dimensions](concept/metrics.md) | Definitions in the Cube model, targets, `discover`, who changes what, the Metrics page |
+| | [Business context](concept/business-context.md) | Who can read each document, what Dipper always reads, how it finds the rest and follows corrections, private preferences and suggestions about repeated work |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
 | | [The guide](concept/guide.md) | Public articles for people, which the agent reads too |
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
@@ -111,6 +111,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Custom components](concept/custom-components.md) | A card in a grid app drawn by its own code, with the app's data, filters, and downloads |
 | | [Custom code](concept/custom-code.md) | The packages, styles, and limits of the code in custom apps and components |
 | | [Notebooks](concept/notebooks.md) | Deeper work over cubes, warehouse tables and Python: steps, how they run, who sees them |
+| | [Slides](concept/slides.md) | Proposed: data-backed 16:9 slide decks, free canvas with typed elements, full-screen presenting, spatial comments, and PDF/PowerPoint/Google Slides I/O |
 | | [Themes](concept/themes.md) | The palette, series colors, validation |
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
@@ -168,7 +169,7 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **More data sources:** files from chat as data (an image pasted into the chat is only looked at, see [chat](concept/chat.md#images)), provisional data and its promotion, source and change requests, Shopify webhooks, and pushed data.
 - **More for the sandbox:** scripts in skills, SQL of the agent's own beyond derived datasets and a developer's [warehouse queries](concept/data-stack.md#querying-the-warehouse), and model change proposals ([sandbox](concept/sandbox.md)).
 - **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack for [alerts](concept/alerts.md) and Slack and email for [routines](concept/routines.md) (with other recipients and shared Slack channels).
-- **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Routines page, alerts that start from a derived dataset, and checks backed by a function ([alerts](concept/alerts.md)).
+- **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, and a new alert from the Routines page ([alerts](concept/alerts.md)).
 - **More for components:** MCP datasets and agent-made themes.
 - **Saved scenarios and the planner app,** and the `table` input.
 - **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.

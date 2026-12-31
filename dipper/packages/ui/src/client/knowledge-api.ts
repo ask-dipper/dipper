@@ -1,110 +1,157 @@
 // Commands for the page What Dipper knows (concept/interface.md#what-dipper-knows) and the chat's
 // memory receipt. api.ts passes its own `run` here so fetch stays in api.ts alone.
 import {
+  type DocumentAudience as Audience,
+  ContextAlways,
+  type ContextItem,
+  type ContextKind,
   ConsentState,
+  ContextChanges,
+  ContextDocument,
+  ContextPage,
   MemorySnapshot,
   NoteView,
   PreferenceReceipt,
   type SubjectRef,
-  type Suggestion,
-  Suggestions,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { ApiError } from "./response.ts";
 import type { Run } from "./stack-api.ts";
 
 const NotePage = Type.Object({ notes: Type.Array(NoteView), more: Type.Boolean() });
-const Versions = Type.Object({ versions: Type.Array(NoteView) });
 const Memory = Type.Object({ enabled: Type.Boolean(), ...MemorySnapshot.properties });
-const Brand = Type.Object({ text: Type.Union([Type.String(), Type.Null()]) });
-const Steps = Type.Object({ instructions: Type.String() });
 const Receipt = Type.Object({ receipt: Type.Union([PreferenceReceipt, Type.Null()]) });
 const Subject = Type.Object({ name: Type.String() });
 const Edited = Type.Object({ receipt: PreferenceReceipt });
 
-/** One audited action, as far as the page shows it. */
-const Change = Type.Object({
-  operation: Type.String(),
-  command: Type.String(),
-  person: Type.String(),
-  at: Type.String(),
-  outcome: Type.Union([Type.String(), Type.Null()]),
-});
-export type Change = Static<typeof Change>;
-const Changes = Type.Object({ actions: Type.Array(Change) });
-
 export type Memory = Static<typeof Memory>;
-
-/** What a person writes down, and the app it is about. Without one, it is about the company. */
-interface NewNote {
-  readonly text: string;
-  readonly app?: string | undefined;
+interface PreferenceLabels {
+  readonly title: string;
+  readonly topics?: readonly string[];
+  readonly aliases?: readonly string[];
 }
+
+/** What a person writes in a note. A revision that sends an empty list clears the topics. */
+export interface NoteWords {
+  readonly title: string;
+  readonly text: string;
+  readonly topics: readonly string[];
+  /** Other names someone might look for it by. */
+  readonly aliases: readonly string[];
+}
+
+/**
+ * Who may read a note and when Dipper reads it, which only an admin sets. What is left out stays as
+ * it is, and null takes a limit away.
+ */
+export interface NoteDelivery {
+  readonly activation?: "always" | "on_demand";
+  readonly audience?: Audience | null;
+  readonly alwaysFor?: Audience | null;
+}
+
+/** What a form for a note saves. */
+export type NoteChange = NoteWords & NoteDelivery;
+
+/** Without a subject it is about the company. */
+type NewNote = NoteChange &
+  (
+    | { readonly app?: string; readonly event?: never }
+    | { readonly event: string; readonly app?: never }
+  );
+
+/** Which entries to read. Each part narrows the others, and none lists everything. */
+export interface ContextQuery {
+  readonly contains?: string;
+  readonly type?: ContextKind;
+  readonly topic?: string;
+  readonly subject?: SubjectRef | { readonly kind: SubjectRef["kind"]; readonly name: string };
+  readonly author?: string;
+  readonly source?: string;
+  readonly activation?: ContextItem["activation"];
+  /** An instant. Only what was written from then on. */
+  readonly since?: string;
+}
+
+/** The next page of a list, which starts where the page before it said. */
+const following = (after: string | undefined) => (after === undefined ? {} : { after });
 
 /** More pages than anyone reads by hand, so a list that never ends can't hold the page. */
 const MAX_PAGES = 40;
 
-function buildKnowledgeCommands(run: Run) {
-  const notes = async (show: "published" | "mine"): Promise<NoteView[]> => {
-    const found: NoteView[] = [];
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const after = found.at(-1)?.id;
-      // Each page starts after the last note of the one before, so they can't be read together.
-      const next = await run(
-        "note.list",
-        { show, ...(after === undefined ? {} : { after }) },
-        NotePage,
-      );
-      found.push(...next.notes);
-      if (!next.more) {
-        break;
-      }
+async function privateDrafts(run: Run): Promise<NoteView[]> {
+  const found: NoteView[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const after = found.at(-1)?.id;
+    // Each page starts after the last note of the one before, so they can't be read together.
+    const next = await run("note.list", { show: "mine", ...following(after) }, NotePage);
+    found.push(...next.notes);
+    if (!next.more) {
+      break;
     }
-    return found;
-  };
+  }
+  return found;
+}
+
+function buildKnowledgeCommands(run: Run) {
   const publishNote = async ({ id, revision }: Pick<NoteView, "id" | "revision">) =>
     run("note.publish", { id, revision }, NoteView);
+  const reviseNote = async ({ id, revision }: NoteView, words: NoteChange): Promise<NoteView> =>
+    run("note.revise", { id, revision, ...words }, NoteView);
   return {
-    /** Every published note the person may read, or their own drafts. */
-    listNotes: notes,
+    /** Everything written down that the person may read, a page at a time. */
+    searchContext: async (query: ContextQuery, after?: string): Promise<ContextPage> =>
+      run("context.search", { ...query, ...following(after) }, ContextPage),
+    /** One entry as it is today, or one exact version of it. */
+    getContext: async (id: string, revision?: string): Promise<ContextDocument> =>
+      run("context.get", { id, ...(revision === undefined ? {} : { revision }) }, ContextDocument),
+    contextHistory: async (id: string, after?: string): Promise<ContextPage> =>
+      run("context.history", { id, ...following(after) }, ContextPage),
+    /** What changed across every entry, for developers and admins. */
+    contextChanges: async (query: ContextQuery, after?: string): Promise<ContextChanges> =>
+      run("context.changes", { ...query, ...following(after) }, ContextChanges),
+    /** What Dipper reads before every answer to the person, or to someone an admin picks. */
+    getAlways: async (as?: string): Promise<ContextAlways> =>
+      run("context.always", as === undefined ? {} : { as }, ContextAlways),
+    /** The person's own notes that nobody else can read yet. */
+    listDrafts: async () => privateDrafts(run),
     publishNote,
-    noteHistory: async (id: string): Promise<NoteView[]> =>
-      (await run("note.history", { id }, Versions)).versions,
-    addNote: async ({ text, app }: NewNote): Promise<NoteView> =>
-      publishNote(
+    addNote: async ({ app, event, ...words }: NewNote): Promise<NoteView> => {
+      const about =
+        event !== undefined
+          ? { kind: "event", id: event }
+          : app !== undefined
+            ? { kind: "app", name: app }
+            : undefined;
+      return publishNote(
         await run(
           "note.create",
-          { text, ...(app === undefined ? {} : { subjects: [{ kind: "app", name: app }] }) },
+          {
+            ...words,
+            ...(about && { subjects: [about] }),
+          },
           NoteView,
         ),
-      ),
-    /** New words for the person's own note. */
-    reviseNote: async (note: NoteView, text: string): Promise<NoteView> =>
-      publishNote(
-        await run("note.revise", { id: note.id, revision: note.revision, text }, NoteView),
-      ),
+      );
+    },
+    /** New words for the person's own draft, which nobody else can read until they share it. */
+    reviseDraft: reviseNote,
+    /** New words for the person's own published note, which everyone who read it now reads. */
+    reviseNote: async (note: NoteView, words: NoteChange): Promise<NoteView> =>
+      publishNote(await reviseNote(note, words)),
     /** A correction beside someone else's note, which keeps their words. */
-    correctNote: async (note: NoteView, text: string): Promise<NoteView> =>
+    correctNote: async (note: NoteView, words: NoteChange): Promise<NoteView> =>
       publishNote(
         await run(
           "note.create",
-          { text, corrects: { id: note.id, revision: note.revision } },
+          { ...words, corrects: { id: note.id, revision: note.revision } },
           NoteView,
         ),
       ),
     withdrawNote: async ({ id, revision }: NoteView): Promise<unknown> =>
       run("note.withdraw", { id, revision }, NoteView),
-    getBrandContext: async (): Promise<string | null> => (await run("brand.get", {}, Brand)).text,
-    removeTerm: async (id: string): Promise<unknown> => run("term.remove", { id }, Type.Unknown()),
     removeEvent: async (id: string, revision: string | undefined): Promise<unknown> =>
       run("event.remove", { id, ...(revision === undefined ? {} : { revision }) }, Type.Unknown()),
-    /** What a subject is called today. Refused for one the person can't open. */
-    getSubjectName: async (subject: SubjectRef): Promise<string> =>
-      (await run("subject.resolve", subject, Subject)).name,
-    getSkillSteps: async (name: string): Promise<string> =>
-      (await run("skill.get", { name }, Steps)).instructions,
-    /** The latest things people did, for developers and admins. */
-    listChanges: async (): Promise<Change[]> => (await run("usage.audit", {}, Changes)).actions,
   };
 }
 
@@ -132,8 +179,25 @@ function buildPersonalCommands(run: Run) {
     getMemory: async (): Promise<Memory> => run("memory.list", {}, Memory),
     memoryReceipt: async (category: string): Promise<PreferenceReceipt | null> =>
       (await run("memory.receipt", { category }, Receipt)).receipt,
-    editMemory: async (category: string, value: string): Promise<PreferenceReceipt> =>
-      (await run("memory.edit", { category, value }, Edited)).receipt,
+    /** A new value for a preference. Its labels go with it, since the command drops any left out. */
+    editMemory: async (
+      category: string,
+      value: string,
+      { title, topics, aliases }: PreferenceLabels,
+    ): Promise<PreferenceReceipt> =>
+      (
+        await run(
+          "memory.edit",
+          {
+            category,
+            value,
+            title,
+            ...(topics === undefined ? {} : { topics }),
+            ...(aliases === undefined ? {} : { aliases }),
+          },
+          Edited,
+        )
+      ).receipt,
     undoMemory: async (category: string): Promise<unknown> =>
       run("memory.undo", { category }, Type.Unknown()),
     forgetMemory: async (category: string): Promise<unknown> =>
@@ -145,14 +209,6 @@ function buildPersonalCommands(run: Run) {
       readonly memory?: boolean;
       readonly routineSuggestions?: boolean;
     }): Promise<ConsentState> => run("discovery.consent.set", change, ConsentState),
-    listSuggestions: async (): Promise<Suggestion[]> =>
-      (await run("discovery.suggestions", {}, Suggestions)).suggestions,
-    dismissSuggestion: async (patternKey: string, taken?: boolean): Promise<unknown> =>
-      run(
-        "discovery.dismiss",
-        { patternKey, ...(taken === true ? { taken: true } : {}) },
-        Type.Unknown(),
-      ),
   };
 }
 

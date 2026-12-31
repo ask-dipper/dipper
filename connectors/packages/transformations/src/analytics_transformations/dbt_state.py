@@ -23,10 +23,11 @@ A build that wrote every relation and failed only data tests is kept too, with
 those tests, for checks alone: a check whose draft reads nothing they tested
 need not fail on them (ADR 0111). The next build still builds everything.
 
-A run whose settings (``dbt_settings``) differ from the kept ones reads no
-kept build, as when none is kept: it builds everything. A build forgets the
-kept build before it writes, so any other failed build leaves none, and a check
-that a build overlapped builds everything again. The kept files hold no secret and
+Settings that differ from the kept ones rule out reuse. A build forgets the
+kept build before writing. When reuse is unsafe, ordinary builds cover the
+project, while scoped checks and publications stop. The queue keeps checks
+and project writers apart, and a deferred check also verifies the build
+identity after reading. The kept files hold no secret and
 no row of data: the manifest is the one dbt parsed before the build, without
 the SQL it compiled.
 """

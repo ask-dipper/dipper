@@ -55,6 +55,7 @@ const ReaderConfig = Type.Object(
     warehouse: Type.Optional(
       Type.Object({ kind: Type.String(), database: Type.Optional(Type.String()) }, closed),
     ),
+    simClockFile: Type.Optional(Type.String()),
   } satisfies Record<Exclude<keyof Config, Secrets>, TSchema>,
   closed,
 );

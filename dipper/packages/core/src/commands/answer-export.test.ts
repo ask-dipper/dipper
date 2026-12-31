@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import { AnswerFile } from "../apps/saved-answer.ts";
-import type { ShownAnswer } from "../apps/answer.ts";
+import { Answer, type ShownAnswer } from "../apps/answer.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
@@ -36,6 +36,44 @@ it("saves a query's rows as a CSV", async () => {
   const { base64 } = Value.Parse(AnswerFile, answer.ok ? answer.result : undefined);
   const text = Buffer.from(base64, "base64").toString();
   expect(text.split("\r\n")[1]).toBe("paid,3");
+});
+
+const orders = (rows: number) => ({
+  ...ROWS,
+  data: Array.from({ length: rows }, (_row, at) => ({
+    "orders.status": `status ${String(at)}`,
+    "orders.count": "1",
+  })),
+});
+
+it("says an answer has more rows than it shows, and leaves the limit out of what it saves", async () => {
+  fake.replies.push(orders(501));
+  const shown = await runCommand("answer.show", REQUEST, as());
+  const { app, result } = Value.Parse(Answer, shown.ok ? shown.result : undefined);
+  expect(result.current.rows).toHaveLength(500);
+  expect(result.current.truncated).toBe(true);
+  expect(app.datasets).toEqual({ answer: REQUEST.dataset });
+});
+
+it("takes a limit the question asks for as all there is to show", async () => {
+  fake.replies.push(orders(3));
+  const dataset = { ...REQUEST.dataset, limit: 3 };
+  expect(await runCommand("answer.show", { ...REQUEST, dataset }, as())).toMatchObject({
+    ok: true,
+    result: { result: { current: { truncated: false } } },
+  });
+});
+
+it("saves every row as a CSV, and fails rather than leave some out", async () => {
+  fake.replies.push(orders(501));
+  const input = { format: "csv", ...REQUEST };
+  const saved = await runCommand("answer.export", input, as());
+  const { base64 } = Value.Parse(AnswerFile, saved.ok ? saved.result : undefined);
+  expect(Buffer.from(base64, "base64").toString().trim().split("\r\n")).toHaveLength(502);
+  fake.replies.push(orders(10_001));
+  const refused = await runCommand("answer.export", input, as());
+  expect(refused).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  expect(JSON.stringify(refused)).toContain("more than 10,000 rows");
 });
 
 it("draws a PNG on a page lent for as long as it takes", async () => {

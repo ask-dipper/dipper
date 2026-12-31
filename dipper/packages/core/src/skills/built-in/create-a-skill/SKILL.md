@@ -32,8 +32,11 @@ Confirm which kind fits before drafting:
    - An editor who can edit that app or analysis can publish or remove guidance
      scoped solely to that subject's permanent ID (`subject.resolve`) and
      `tasks: [edit]`. Broader scopes require an admin/developer or an `inbox.request`.
-   - Set front matter: `activation: automatic`, `applies: { subjects: [{ kind, id }], tasks: [edit] }`,
+   - Set front matter: `type: instruction`, a one-line `title` in plain words (e.g.
+     "Small dashboards"), `activation: automatic`, `applies: { subjects: [{ kind, id }], tasks: [edit] }`,
      and a concise `summary` (≤400 characters) carrying the full rule.
+     `topics` and `aliases` are optional lists of other words people find it by. Leave
+     `type: instruction` off any skill that isn't automatic.
 
 ## 2. Write a clean `SKILL.md`
 

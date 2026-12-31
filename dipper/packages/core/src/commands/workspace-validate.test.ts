@@ -1,5 +1,5 @@
 // workspace.validate runs dipper validate's checks for whoever builds the workspace.
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
@@ -11,11 +11,12 @@ const fake = salesCube();
 it("names each file with a problem, and counts the rest", async () => {
   const repoDir = await clientRepo(false);
   await writeFile(join(repoDir, "dipper.config.yaml"), "timezone: UTC\n");
-  await writeFile(join(repoDir, "terms.yml"), "partner: { title: Partner }\n");
+  await mkdir(join(repoDir, "hubs"));
+  await writeFile(join(repoDir, "hubs/trade.yaml"), "id: trade\n");
   const answer = await runCommand("workspace.validate", {}, fake.as("omar@acme.com", repoDir));
   expect(answer).toMatchObject({
     ok: true,
-    result: { ok: false, checked: 2, files: [{ file: "terms.yml", warnings: [] }] },
+    result: { ok: false, checked: 2, files: [{ file: "hubs/trade.yaml", warnings: [] }] },
   });
 });
 

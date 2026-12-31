@@ -175,7 +175,7 @@ def test_no_build_of_any_kind_skips_rows_over_a_long_gap(automatic: bool) -> Non
     stopped = gate({"fct": RULE}, build, late)
     assert _only(stopped).why == "gap_too_long"
     assert stopped.held == (MODEL,)
-    assert stopped.stopped
+    assert stopped.stopped()
 
     safe = _manifest("incremental", meta={"history_rebuildable": True})
     rebuilt = gate({"fct": RULE}, replace(build, manifest=safe), late)

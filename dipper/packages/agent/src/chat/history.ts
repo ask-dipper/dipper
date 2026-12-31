@@ -258,7 +258,7 @@ function readEntry(entry: EntryRecord, reading: Reading): void {
   }
   const followed = followedOf(entry);
   if (followed !== undefined) {
-    reading.items.push({ type: "dipper", text: followed });
+    reading.items.push({ type: "dipper", ...followed });
     return;
   }
   if (readRoutineEntry(entry, reading)) {

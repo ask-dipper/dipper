@@ -1,6 +1,5 @@
 // Store interfaces shared across commands, context wiring, and database adapters, kept free of
 // database driver imports so command.ts and context.ts never depend on pg.
-import type { BrandContextStore } from "./brand-context.ts";
 import type { FluencyStore } from "./access/fluency.ts";
 import type { DiscoveryStore } from "./discovery/store.ts";
 import type { EventStore } from "./events/store.ts";
@@ -13,6 +12,7 @@ import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { HomeDeskStore } from "./home/desk-store.ts";
 import type { HomeMirror } from "./home/mirror/store.ts";
 import type { PulseStore } from "./home/pulse-store.ts";
+import type { FunctionApprovalStore } from "./connections/approvals.ts";
 import type { McpChoiceStore } from "./mcp/choices.ts";
 import type { Keychain } from "./keychain/store.ts";
 import type { RoutineStore } from "./routines/store.ts";
@@ -46,8 +46,6 @@ export interface CommandStores {
   readonly work: WorkStore;
   /** Durable notes (concept/business-context.md#notes). Unset without the sign-in database. */
   readonly notes?: NoteStore | undefined;
-  /** Who the brand is, in one text (concept/business-context.md#brand-context). */
-  readonly brandContext: BrandContextStore;
   /** Structured business events and authority markers. Unset without the sign-in database. */
   readonly events?: EventStore | undefined;
   /** Independent personal consent switches and 90-day routine suggestions (#1155, #1154). */
@@ -58,7 +56,8 @@ export interface CommandStores {
   readonly fluency: FluencyStore;
   /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */
   readonly mcpChoices: McpChoiceStore;
-  /** What functions changed in other tools (concept/connections.md#the-record). */
+  /** Which functions each person lets change other tools unasked (concept/connections.md#making-changes). */
+  readonly functionApprovals: FunctionApprovalStore;
   /** Custom app per-user preferences and shared operational tables (concept/custom-apps.md). */
   readonly customState?: CustomAppStateStore | undefined;
 }

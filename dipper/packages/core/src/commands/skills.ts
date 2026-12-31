@@ -52,6 +52,9 @@ export const skillGet = defineCommand({
 function summaryOf({
   name,
   kind,
+  title,
+  topics,
+  aliases,
   description,
   activation,
   applies,
@@ -62,6 +65,9 @@ function summaryOf({
   return {
     name,
     kind,
+    ...(title === undefined ? {} : { title }),
+    ...(topics === undefined ? {} : { topics: [...topics] }),
+    ...(aliases === undefined ? {} : { aliases: [...aliases] }),
     description,
     ...(activation === undefined ? {} : { activation }),
     ...(applies === undefined ? {} : { applies }),

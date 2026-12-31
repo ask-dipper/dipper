@@ -1,4 +1,5 @@
 // All Postgres-backed stores tested together against their own database on this run's Postgres.
+import { memoryApprovals, sqlApprovals } from "../connections/approvals.ts";
 import { expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
@@ -21,6 +22,7 @@ import {
   playChoices,
   playChanges,
   playFluency,
+  playApprovals,
   playPreferences,
   PREFERENCE_ANSWERS,
   playMcpChoices,
@@ -148,6 +150,12 @@ it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory d
   expect(await playKeychain(sqlKeychain(sql))).toEqual(await playKeychain(memoryKeychain()));
 });
 
+it("keeps which functions run without asking as the store in memory does", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE function_approval");
+  expect(await playApprovals(sqlApprovals(sql))).toEqual(await playApprovals(memoryApprovals()));
+});
+
 it("keeps what functions changed in other tools as the store in memory does", async () => {
   const sql = connect();
   await sql.query("TRUNCATE action_log");
@@ -155,13 +163,19 @@ it("keeps what functions changed in other tools as the store in memory does", as
   expect(kept).toEqual(await playChanges(memoryAudit()));
   expect(kept).toMatchObject({
     latest: [
-      { id: "c", state: "failed", status: 404 },
+      { id: "d", service: "mcp", function: null, state: "unknown" },
+      { id: "c", service: "connection", state: "failed", status: 404 },
       { id: "b", state: "unknown" },
     ],
     ads: [{ id: "c" }, { id: "a" }],
     cleared: 1,
     again: 0,
-    left: [{ id: "c" }, { id: "b" }, { id: "a", function: "workspace.pause", request: null }],
+    left: [
+      { id: "d" },
+      { id: "c" },
+      { id: "b" },
+      { id: "a", function: "workspace.pause", request: null },
+    ],
     actions: [],
   });
 });

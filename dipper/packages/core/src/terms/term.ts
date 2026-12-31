@@ -1,15 +1,24 @@
-// What term.list returns, as a schema with no Node modules, so browser code can parse it too
-// (concept/metrics.md#terms). file.ts reads the terms.
+// A business term, which Dipper kept in the client repo before notes held such definitions. Only
+// the import of them into notes uses it (history.ts).
 import Type, { type Static } from "typebox";
+import { Aliases, DeliveryFields, Title, Topics } from "../schema/document.ts";
+import { strict } from "../strict.ts";
 
-export const Term = Type.Object({
-  id: Type.String({ description: "The term's id in terms.yml, such as wholesale_account." }),
-  title: Type.String({ description: "The name people see." }),
-  aliases: Type.Optional(
-    Type.Array(Type.String(), {
-      description: "Other words people use for it, such as stockist for wholesale account.",
-    }),
-  ),
-  description: Type.String({ description: "What the word means to the brand." }),
-});
+/** The longest a definition may be. */
+export const MAX_DEFINITION = 40_000;
+
+/** A term's id, which names its file, so it can't hold a path. */
+export const TermId = Type.String({ pattern: "^[a-z][a-z0-9_]*$", maxLength: 200 });
+
+export const Term = Type.Object(
+  {
+    id: TermId,
+    title: Title,
+    topics: Type.Optional(Topics),
+    aliases: Type.Optional(Aliases),
+    ...DeliveryFields,
+    description: Type.String({ minLength: 1, maxLength: MAX_DEFINITION }),
+  },
+  strict,
+);
 export type Term = Static<typeof Term>;

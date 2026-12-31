@@ -105,15 +105,17 @@ class World:
         self.arrivals.append(Arrival(job, now, now))
 
     def build(
-        self, *, automatic: bool = True, ref: str | None = None
+        self, *, automatic: bool = True, ref: str | None = None, publish: bool = False
     ) -> dict[str, object]:
-        """The build after loads, or one a person starts; what it reports."""
+        """The build after loads, or one a person starts, or one that publishes
+        a change; what it reports."""
 
         def refreshes(jobs: Sequence[str], _since: datetime) -> Sequence[Arrival]:
             return [each for each in self.arrivals if each.job in jobs]
 
-        run = DagsterRun("run", no_loads, refreshes)
-        built = dbt_build.build(self.env, ref, by_sensor=automatic, dagster=run)
+        run = DagsterRun("run", no_loads, refreshes, publish)
+        by_sensor = automatic and not publish
+        built = dbt_build.build(self.env, ref, by_sensor=by_sensor, dagster=run)
         return mapping(built.evidence[LABEL].value)
 
     def file(self, name: str, body: str) -> None:

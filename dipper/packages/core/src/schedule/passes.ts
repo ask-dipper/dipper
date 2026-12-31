@@ -14,6 +14,7 @@ export const PASS_NAMES = [
   "retention",
   "work",
   "news",
+  "suggestions",
 ] as const;
 
 export const PassName = Type.Enum([...PASS_NAMES]);
@@ -66,7 +67,7 @@ export const PassResult = Type.Object({
   pass: PassName,
   acted: Type.Integer({
     description:
-      "How many things were due and done: checks run, routines started, summaries written, tiles read, builds started, old runs deleted, news sent, or 1 for a rollup.",
+      "How many things were due and done: checks run, routines started, summaries written, tiles read, builds started, old runs deleted, news or suggestions sent, or 1 for a rollup.",
   }),
   errors: Type.Array(Type.String(), {
     description: "The kind of each failure in one thing it did. The rest were still done.",

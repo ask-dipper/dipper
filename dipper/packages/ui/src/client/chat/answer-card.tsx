@@ -68,12 +68,16 @@ interface AnswerCardProps {
   readonly answer: ShownAnswer;
   /** The call that made the answer, which names it to the server. */
   readonly callId: string;
+  /** How many rows a table shows where the card is drawn for a PNG (page.ts). */
+  readonly fileRows?: number | undefined;
 }
 
-export function AnswerCard({ answer, callId }: AnswerCardProps): ReactNode {
+export function AnswerCard({ answer, callId, fileRows }: AnswerCardProps): ReactNode {
   const { look } = useAnswerTools();
   return (
-    <Loaded load={look}>{(value) => <Drawn answer={answer} callId={callId} look={value} />}</Loaded>
+    <Loaded load={look}>
+      {(value) => <Drawn answer={answer} callId={callId} look={value} fileRows={fileRows} />}
+    </Loaded>
   );
 }
 
@@ -94,7 +98,7 @@ function useCards(theme: Look["theme"], callId: string) {
   return { colors, cards };
 }
 
-function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): ReactNode {
+function Drawn({ answer, callId, look, fileRows }: AnswerCardProps & { look: Look }): ReactNode {
   const { theme, weekStart, timezone } = look;
   const { bundleShared } = useAnswerTools();
   const component = useMemo(() => componentOf(answer), [answer]);
@@ -109,9 +113,11 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
       datasets: new Map([[ANSWER, { state: "loaded", value: markedResult(answer) }]]),
       weekStart,
       timezone,
+      saved: true,
       savedGrouping: answer.analysis?.grouping,
+      fileRows,
     }),
-    [answer, component, bundleShared, theme.colors, weekStart, timezone],
+    [answer, component, bundleShared, theme.colors, weekStart, timezone, fileRows],
   );
   const { colors, cards } = useCards(theme, callId);
   if (component === undefined) {
@@ -124,7 +130,7 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
       <div className="group/answer relative min-w-0 [&_[data-component]>header]:pr-7">
         <PageProvider value={page}>
           <CustomCardsProvider value={cards}>
-            <div data-answer={callId} className={drawingOf(shown).answerHeight}>
+            <div data-answer={callId} className={answerHeight(shown, fileRows)}>
               {/* Two answers' charts share a name, and each draws in once (draw-in.tsx). */}
               <DrawnScope id={callId}>
                 <ComponentView component={shown} />
@@ -147,6 +153,12 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
     </section>
   );
 }
+
+/** A table for a PNG is as tall as its rows, since a file can't scroll. */
+const answerHeight = (shown: Drawable, fileRows: number | undefined): string | undefined =>
+  fileRows !== undefined && shown.type === "table"
+    ? "flex flex-col"
+    : drawingOf(shown).answerHeight;
 
 /**
  * Where the menu sits: the card's top-right corner, level with its title. With a mouse it shows on

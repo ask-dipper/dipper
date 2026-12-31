@@ -16,6 +16,7 @@ export async function runAs(
       activity: as.activity,
       operationId: as.operationId,
       partOf: as.partOf,
+      ...(as.lastingYes === undefined ? {} : { lastingYes: as.lastingYes }),
       ...(as.approvedEvidence === undefined ? {} : { approvedEvidence: as.approvedEvidence }),
       ...(onCodeAsks === undefined ? {} : { onCodeAsks }),
       ...(onScriptCall === undefined ? {} : { onScriptCall }),

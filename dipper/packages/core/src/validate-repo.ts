@@ -1,5 +1,5 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
-// or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
+// or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml,
 // mcp.yaml, skills, functions, shared components, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
@@ -17,7 +17,6 @@ import { dateWarnings } from "./cubes/date-check.ts";
 import { preAggregationReports } from "./cubes/pre-aggregations.ts";
 import { viewReports } from "./model/view-check.ts";
 import { homeMetricProblems } from "./home/tile.ts";
-import { definitionsOf } from "./cube/definitions.ts";
 import type { Context } from "./command.ts";
 import { readClientConfig } from "./client-config/file.ts";
 import { loadMeta } from "./cube/client.ts";
@@ -30,7 +29,6 @@ import { EVENTS_FILE, hasOldEventsFile } from "./events/file.ts";
 import { validateComponents } from "./apps/components/shared.ts";
 import { validateFunctions } from "./functions/validate.ts";
 import { validateSkills } from "./skills/repo.ts";
-import { checkTermsFile, clashesWithCubeModel, TERMS_FILE } from "./terms/file.ts";
 import { validateTheme } from "./theme/load.ts";
 
 /**
@@ -55,7 +53,6 @@ export async function validateRepo(
     validateApps(repo),
     validateHubs(repo),
     validateTheme(config.repoDir, client.theme),
-    validateTerms(repo),
     oldEventsReport(config.repoDir),
     validateMcp(config.repoDir),
     oldBrandContextReport(config.repoDir),
@@ -128,7 +125,7 @@ async function validateMcp(repoDir: string): Promise<FileReport[]> {
     : [{ file: MCP_FILE, problems: "problems" in checked ? checked.problems : [] }];
 }
 
-/** Says that an older Dipper's context.md changes nothing, so nobody edits it in vain. */
+/** Says that an older Dipper's context.md changes nothing, so nobody edits it in vain or loses it. */
 async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
   return (await oldBrandContextFile(repoDir)) === undefined
     ? []
@@ -137,28 +134,8 @@ async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
           file: "context.md",
           problems: [],
           warnings: [
-            "Dipper keeps the brand context in its database now and copied this file there once. Change it with brand.publish, and delete this file.",
+            "Dipper no longer reads this file. Updating the database copies it once into a published note. Check that the note is there and says what you need before you delete this file.",
           ],
         },
       ];
-}
-
-/**
- * Checks terms.yml, then warns about each term name a metric or dimension also has. Every group in
- * access.yaml together sees every member in the model.
- */
-async function validateTerms({ repoDir, cube, groups }: Repo): Promise<FileReport[]> {
-  const checked = await checkTermsFile(repoDir);
-  if (checked === undefined) {
-    return [];
-  }
-  if ("problems" in checked) {
-    return [{ file: TERMS_FILE, problems: checked.problems }];
-  }
-  if (checked.value.length === 0) {
-    return [{ file: TERMS_FILE, problems: [] }];
-  }
-  const members = definitionsOf(await loadMeta(cube, groups));
-  const warnings = clashesWithCubeModel(checked.value, members);
-  return [{ file: TERMS_FILE, problems: [], ...(warnings.length === 0 ? {} : { warnings }) }];
 }

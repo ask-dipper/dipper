@@ -1,15 +1,17 @@
 // Runs a saved function once in a fresh sandbox (concept/functions.md#a-run). Dipper reads its
 // tables first, as the person, and sends them with its source. One that reads nothing more runs with
-// no way to call Dipper, and its result is kept for the next equal run. One that does may only read.
+// no way to call Dipper, and its result is kept for the next equal run. One that does is run each time,
+// and only function.apply lets it change another tool.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import type { Talk } from "../sandbox/converse.ts";
+import { converse, type Talk } from "../sandbox/converse.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
 import { calculationTurn, scriptTurn } from "../sandbox/turns.ts";
 import { within } from "../upstream.ts";
 import { wrongCall } from "./arguments.ts";
 import {
   answered,
+  APART,
   calculated,
   CODE,
   denied,
@@ -18,6 +20,7 @@ import {
   resultOf,
   returnedBy,
   sandboxOf,
+  signalOf,
   type Calculated,
   type Given,
 } from "./calculate.ts";
@@ -51,6 +54,8 @@ interface Ran {
   readonly asOf: string | null;
   /** How current the tables it was given are, whatever else it read. */
   readonly tablesAsOf: string | null;
+  /** Whether a dry run stopped where the function needs the reply to a change. */
+  readonly waits: boolean;
   /** The source of it and of each function it uses, by name. */
   readonly sources: Bundle["sources"];
 }
@@ -65,9 +70,12 @@ export async function runFunction(
   {
     find,
     readsFor,
+    beforeChanges,
   }: {
     readonly find: Find;
     readonly readsFor: (name: string, bundle: Bundle) => Promise<Talk["call"]>;
+    /** Set for a run that makes changes. Refuses one that shouldn't, before its code starts. */
+    readonly beforeChanges?: ((tablesAsOf: string | null) => void) | undefined;
   },
 ): Promise<Ran> {
   // Refused before any table is read.
@@ -81,7 +89,11 @@ export async function runFunction(
   checkCode(name, code, bundle.sources);
   const call = bundle.reads ? await readsFor(name, bundle) : undefined;
   // One deadline for every table, rather than one each.
-  const input = await readTables({ ...context, signal: within(READ_MS, context.signal) }, tables);
+  const input = await readTables(
+    { ...context, signal: within(READ_MS, signalOf(context)) },
+    tables,
+  );
+  beforeChanges?.(input.asOf);
   const given = { name, tables: input.sent, params };
   const { returned, ms } =
     call === undefined
@@ -97,6 +109,7 @@ export async function runFunction(
     // What a function reads for itself has no known time.
     asOf: bundle.reads ? null : input.asOf,
     tablesAsOf: input.asOf,
+    waits: returned.waits,
     sources: bundle.sources,
   };
 }
@@ -115,13 +128,17 @@ async function reading({
   readonly given: Given;
   readonly call: Talk["call"];
 }): Promise<Calculated> {
-  const finished = await scriptTurn(sandbox, context.person.email, {
+  const talk = {
     code: CODE,
     functions: bundle.sources,
     given,
     call,
-    signal: context.signal,
-    limits: READING,
-  });
+    signal: signalOf(context),
+    limits: context.functionRun === undefined ? READING : APART,
+  };
+  // A run of its own already has its place (sandbox/turns.ts).
+  const finished = await (context.functionRun === undefined
+    ? scriptTurn(sandbox, context.person.email, talk)
+    : converse(sandbox, talk));
   return { returned: returnedBy(given.name, finished), ms: finished.ms };
 }

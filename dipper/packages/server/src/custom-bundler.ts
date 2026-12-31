@@ -59,6 +59,7 @@ export const dipper = {
     current: () => invoke("user.current", {}),
   },
   navigate: (path) => invoke("navigate", { path }),
+  download: (file) => invoke("download", file),
   preferences: {
     get: (key) => invoke("preferences.get", { key }),
     set: (key, value) => invoke("preferences.set", { key, value }),
@@ -69,6 +70,13 @@ export const dipper = {
         table,
         ...(filter === undefined ? {} : { filter }),
         ...(options?.limit === undefined ? {} : { limit: options.limit }),
+      }),
+    page: (table, filter, options) =>
+      invoke("tables.page", {
+        table,
+        ...(filter === undefined ? {} : { filter }),
+        ...(options?.limit === undefined ? {} : { limit: options.limit }),
+        ...(options?.offset === undefined ? {} : { offset: options.offset }),
       }),
     insert: (table, record) => invoke("tables.insert", { table, record }),
     update: (table, id, patch, options) =>

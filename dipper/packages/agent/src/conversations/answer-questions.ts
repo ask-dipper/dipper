@@ -14,7 +14,7 @@ import {
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { noteCard } from "../note-cards.ts";
-import { writableConversation, touch, type Store } from "./conversations.ts";
+import { infoFor, writableConversation, touch, type Store } from "./conversations.ts";
 import {
   askerOf,
   closeWrite,
@@ -25,7 +25,7 @@ import {
   type ReadyAnswers,
 } from "./questions-state.ts";
 import { whileRunning } from "./running.ts";
-import type { ReadNoteQuestion } from "../chat/note-questions.ts";
+import { privateApproval, type ReadNoteQuestion } from "../chat/note-questions.ts";
 import { originOfEntry } from "./activity.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -153,6 +153,27 @@ async function answerWrite(
   return { ok: true };
 }
 
+/** The question can predate the first invitation. Never reopen a personal draft on Allow. */
+async function approvalProblem(
+  store: Store,
+  id: string,
+  answering: Answering,
+  { calls }: AllowedWrite,
+): Promise<string | undefined> {
+  const problem = privateApproval(calls, answering.as.by);
+  if (problem !== undefined && (await infoFor(store, id))?.shared === true) {
+    return problem;
+  }
+  const call = calls.find((item) => noteCard(item.command) !== undefined);
+  if (call !== undefined) {
+    const question = await answering.readNote(call);
+    if (question.notePreview === undefined) {
+      return question.effect ?? question.question;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Answers one set of the agent's open questions. The first valid answer wins, and a later one is
  * refused. Once no set is left open and no allowed write is running, the answers reach the agent
@@ -178,11 +199,10 @@ export async function answerQuestions(
   if ("problem" in write) {
     return { ok: false, message: write.problem };
   }
-  const call = write.write.calls.find((item) => noteCard(item.command) !== undefined);
-  if (write.allowed && call !== undefined) {
-    const question = await answering.readNote(call);
-    if (question.notePreview === undefined) {
-      return { ok: false, message: question.effect ?? question.question };
+  if (write.allowed) {
+    const message = await approvalProblem(store, id, answering, write.write);
+    if (message !== undefined) {
+      return { ok: false, message };
     }
   }
   const at = { harness: store.harness, conversation: conversation.id };

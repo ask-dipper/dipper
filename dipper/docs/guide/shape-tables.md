@@ -1,7 +1,7 @@
 ---
 title: Shape tables for reporting
 for: developers
-commands: [source.declared, source.declare, dbt.draft, dbt.get, dbt.edit, draft.check, draft.check.get, draft.preview, draft.publish, draft.discard, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
+commands: [source.declared, source.declare, dbt.draft, dbt.get, dbt.edit, draft.check, draft.check.get, draft.preview, draft.publish, draft.undo, draft.discard, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
 ---
 
 # Shape tables for reporting
@@ -34,9 +34,19 @@ to leave out.
 
    To change an existing table, describe only what should change. Dipper writes
    plain SQL with safe dbt Jinja (`ref()`, `source()`, `this`, `config()` without
-   SQL hooks, macros, and incremental blocks). Loops, arbitrary `{% if %}` or
-   `{% set %}` blocks, Jinja filters, and project `vars:` aren't drafted in Dipper;
-   put configurable lists in a [seed](seeds.md) instead.
+   SQL hooks, nested macros, and incremental blocks). You can keep simple
+   templates too. Set a name to a number, a quoted identifier, a date expression,
+   a checked macro result or an integer setting like `var('days', 7) | int`.
+   Loop over a literal list or a range of up to 100 items. Lists can hold
+   simple values, tuples of the same length or records with the same fields.
+   Use `loop.index` or `loop.index0` for position and `upper`, `lower` or
+   `trim` on a local value. Conditions can compare a record field, `target.name`
+   or `target.type` to a string, or test `loop.first` or `loop.last`.
+   Put loops and target conditions after the opening `select` or `with`.
+   Keep names in `ref()` and `source()` literal so Dipper can follow them
+   in every branch. Nested loops, SQL hooks, environment reads and calls to
+   the warehouse adapter aren't supported. Put configurable lists in a
+   [seed](seeds.md) instead.
 3. Read the draft. This is where mistakes are cheapest to catch. Check:
 
    - what makes a row unique, such as the order ID
@@ -57,6 +67,18 @@ to leave out.
 Two related jobs have their own guides. To keep earlier versions of a record,
 such as a product’s old prices, [track changes to a row](snapshots.md). To add
 a small table you already have as a file, [upload a CSV](seeds.md).
+
+## Check several edits together
+
+Ask Dipper to check the open drafts of your tables together. For example,
+“Check the orders and receipts drafts together. Show me the changes before
+publishing.” Dipper can group them even when neither reads the other. The
+group shares one check, preview and publication. If someone edits a member,
+review the new version and update the group before checking again.
+
+With scoped builds, the check waits for a running build and reads unchanged
+tables from the last compatible build. If Dipper cannot identify what to
+build, it stops and tells you why. A whole-project check can cost more.
 
 ## What publishing and removing do
 

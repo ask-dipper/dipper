@@ -8,11 +8,26 @@ export const TemplateId = Type.String({
   description: "The template's ID, which app.template.list returns.",
 });
 
+/** The teams the gallery can be narrowed to, in its order. */
+export const TEMPLATE_TEAMS = [
+  "leadership",
+  "finance",
+  "marketing",
+  "operations",
+  "sales",
+] as const;
+export type TemplateTeam = (typeof TEMPLATE_TEAMS)[number];
+
 /** What a template's SKILL.md says for the gallery, beside a skill's own fields. */
 export const TemplateHeader = Type.Object({
   title: Type.String({ minLength: 1, maxLength: 60 }),
-  kind: Type.Enum(["dashboard", "spreadsheet", "notebook", "tree", "custom"], {
+  kind: Type.Enum(["dashboard", "spreadsheet", "notebook", "tree", "custom", "slides"], {
     description: "The kind of app it makes. tree is a full-page driver tree.",
+  }),
+  teams: Type.Array(Type.Enum([...TEMPLATE_TEAMS]), {
+    minItems: 1,
+    uniqueItems: true,
+    description: "Every team it suits. sales covers support too.",
   }),
   description: Type.String({ minLength: 1, maxLength: 100, description: "One line on it." }),
   about: Type.String({

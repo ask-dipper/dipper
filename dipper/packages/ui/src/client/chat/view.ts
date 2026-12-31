@@ -8,7 +8,7 @@ import type {
   OpenQuestions,
   ToolDisplay,
 } from "@dipper/agent/browser";
-import type { Sharing } from "@dipper/core/browser";
+import type { FunctionResult, Sharing } from "@dipper/core/browser";
 import type { Message } from "../page-chat.ts";
 
 /**
@@ -19,7 +19,11 @@ export type Segment =
   | { readonly kind: "text"; readonly text: string; readonly entryId?: string }
   | ({ readonly kind: "person" } & Submitted)
   /** Dipper's own line, such as when a run the agent started ended. It is saved once it shows. */
-  | { readonly kind: "dipper"; readonly text: string }
+  | {
+      readonly kind: "dipper";
+      readonly text: string;
+      readonly analysis?: FunctionResult | undefined;
+    }
   /** What someone else in a shared chat wrote or answered. */
   | { readonly kind: "item"; readonly item: HistoryItem }
   | (Readonly<ToolDisplay> & {

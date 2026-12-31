@@ -101,8 +101,8 @@ through and when each had last read, and its own gap starts there once they
 move on. That needs `reread_days` for every incremental model downstream.
 Without it the rule upstream isn't applied, and the report names the reason.
 
-**Only an automatic build leaves a model waiting.** One that the sensor or a
-time of day starts holds back each model whose rule isn't met, with the tests
+**Only a build for what changed leaves a model waiting.** One that the sensor
+or a time of day starts, or that publishes a change, holds back each model whose rule isn't met, with the tests
 that read it. Everything else builds as before, and nothing reaches a model
 through one that waits. What other builds do is fixed:
 
@@ -111,7 +111,8 @@ through one that waits. What other builds do is fixed:
 | After loads, or at a rule's time | waits, unless a line below applies |
 | First build, or its table is gone | is built |
 | Its SQL, anything upstream of it, a macro or a project setting changed | is built, since its rows no longer match its definition |
-| Started by a person, or of a commit when changes are published. Running an automatic build again is still automatic | is built, and has then read everything loaded |
+| Started by a person, or of a commit. Running an automatic build again is still automatic | is built, and has then read everything loaded |
+| Publishes a change, tagged `analytics/dbt-scope=changes` | goes by the lines above: it is built if the change touches it, and waits otherwise |
 | Full refresh after a history load, where a client opted in | is built |
 | Its rule was removed while it waited | is built by the next build |
 
@@ -133,7 +134,7 @@ and doesn't protect it with `full_refresh: false`, the promise
 [0120](0120-refresh-incremental-models-once-after-loading-history.md)
 already uses. Otherwise it stays as it is and due, and the report says what to
 do. A build a person started then fails, after building the rest, because they
-asked for that model too. Removing the rule doesn't lift the stop: the gap is
+asked for that model too, and so does one that publishes a change to it. Removing the rule doesn't lift the stop: the gap is
 in the data.
 
 **Rebuilds come after the main build, in the order of the graph.** A model that

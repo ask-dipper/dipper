@@ -122,5 +122,5 @@ Each client has monthly amounts in `dipper.config.yaml`, in US dollars. Each is 
 - **People who leave** lose their own limit the next time an admin changes one.
 - **A stopped request counts.** Most providers say what an answer used only at its end. On a host key, one that is stopped or cut off counts as about its size: the text sent and the answer so far. That holds before any answer shows too, and for the summary Dipper makes of a long conversation. Each counts once.
 - **What isn't counted:** TypeSafe's charges for Jev, and a server that reports no token use, which is recorded as $0.
-- **Runaway guard.** A single run stops after 25 turns and reports that it stopped, so one looping conversation can't use up the month.
+- **Runaway guard.** A single run stops after 100 turns, counted through any compaction, and reports that it stopped, so one looping conversation can't use up the month.
 - `usage.status` (read) shows the month so far to admins and me, with each person's spend and limit, the spend on host keys, the host limit, and whether an admin may raise the workspace's. Anyone else sees only their own.

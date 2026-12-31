@@ -30,11 +30,11 @@ async function recording() {
 it("records ordinary reads as usage without starting work", async () => {
   const { context, store, usage } = await recording();
   const added = spyOn(context.work, "add");
-  await runCommand("brand.get", {}, context);
+  await runCommand("event.list", {}, context);
   await runCommand("app.get", { app: "sales" }, context);
   await usage.settled();
   expect(store.events()).toMatchObject([
-    { command: "brand.get", ok: true },
+    { command: "event.list", ok: true },
     { command: "app.get", ok: true },
   ]);
   expect(added).not.toHaveBeenCalled();
@@ -55,7 +55,7 @@ it("one user request with retries differs from a schedule under the same princip
     workId: "r_2",
   });
   for (const activity of [human, human, schedule]) {
-    await runCommand("brand.get", {}, { ...context, activity });
+    await runCommand("event.list", {}, { ...context, activity });
   }
   await usage.settled();
   const events = store.events();
@@ -72,9 +72,9 @@ it("one user request with retries differs from a schedule under the same princip
 
 it("links child attempts to the immediate parent without mutating reusable context", async () => {
   const { context, store, usage } = await recording();
-  const outer = { command: "brand.get", input: {}, context };
-  await recorded(outer, async (child: Context) => runCommand("brand.get", {}, child));
-  await runCommand("brand.get", {}, context);
+  const outer = { command: "event.list", input: {}, context };
+  await recorded(outer, async (child: Context) => runCommand("event.list", {}, child));
+  await runCommand("event.list", {}, context);
   await usage.settled();
   const [child, parent, next] = store.events().map((e) => e.activity);
   expect(parent?.attemptId).toBeString();
@@ -101,8 +101,8 @@ it("does not infer intent from surfaces, store input, or count rendering and pol
     { app: "sensitive-guess", trigger: "human", rootId: "fake-id" },
     context,
   );
-  await runCommand("brand.get", {}, { ...context, surface: { name: "chat" } });
-  await runCommand("brand.get", {}, { ...context, surface: { name: "web", via: "token" } });
+  await runCommand("event.list", {}, { ...context, surface: { name: "chat" } });
+  await runCommand("event.list", {}, { ...context, surface: { name: "web", via: "token" } });
   await usage.settled();
   const events = store.events();
   expect(events).toHaveLength(3);
@@ -206,6 +206,31 @@ it("keeps an origin it can't resolve unknown, even on a signed-in person's own s
   }
 });
 
+it("only marks work from a private chat as eligible for personal suggestions", async () => {
+  const { context, store, usage } = await recording();
+  const chat: Context = { ...context, surface: { name: "chat" } };
+  const activity = activityOrigin({
+    trigger: "human",
+    executor: "agent",
+    initiator: chat.person.email,
+  });
+  for (const origin of [
+    { conversation: "private" },
+    { conversation: "shared", shared: true as const },
+    { conversation: "routine", routine: "team-weekly" },
+  ]) {
+    await runCommand("event.list", {}, { ...chat, origin, activity });
+  }
+  await usage.settled();
+  const [own, team, routine] = store.events();
+  expect(own?.activity).toMatchObject({ privateChat: true, trigger: "human" });
+  for (const event of [team, routine]) {
+    expect(event?.activity).not.toHaveProperty("privateChat");
+    expect(event?.activity?.trigger).toBe("human");
+  }
+  expect(JSON.stringify(store.events())).not.toContain("conversation");
+});
+
 it("still names the agent as what ran a call whose link to the message is missing", async () => {
   const { context, store, usage } = await recording();
   const chat: Context = { ...context, surface: { name: "chat" } };
@@ -270,7 +295,8 @@ it("links notes and activity to the same subjects without recording the note's w
     expect(await runCommand("subject.resolve", subject, author)).toMatchObject({ ok: true });
   }
   const text = "This dashboard was kept small on purpose.";
-  const note = await runCommand("note.create", { text, subjects }, author);
+  const title = "Kept small for a reason";
+  const note = await runCommand("note.create", { title, text, subjects }, author);
   await usage.settled();
   const refs = store
     .events()
@@ -279,6 +305,7 @@ it("links notes and activity to the same subjects without recording the note's w
   expect(refs).toMatchObject([{ kind: "app" }, { kind: "workspace" }]);
   expect(note).toMatchObject({ ok: true, result: { subjects: refs } });
   expect(JSON.stringify(store.events())).not.toContain(text);
+  expect(JSON.stringify(store.events())).not.toContain(title);
 });
 
 it("a recent app follows its identity through a rename, never a replacement with the old name", async () => {
@@ -336,7 +363,7 @@ it("personal usage cannot follow a reassigned email address", async () => {
 
 it("correlations leave with named usage, not in a second permanent log", async () => {
   const { context, store, usage } = await recording();
-  await runCommand("brand.get", {}, context);
+  await runCommand("event.list", {}, context);
   await usage.settled();
   expect(store.events()[0]?.activity?.attemptId).toBeString();
   await store.rollUp("2027-02-17");

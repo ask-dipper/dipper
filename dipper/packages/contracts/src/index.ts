@@ -229,6 +229,8 @@ export {
   MAX_CUSTOM_TOTAL_BYTES,
   CapabilityListDiff,
   CustomApp,
+  AppCodePath,
+  CardCapabilities,
   CustomCapabilities,
   CustomCheckItem,
   CustomDraftRecords,
@@ -270,6 +272,7 @@ export {
   MAX_WORKBOOK_CELLS,
   MAX_WORKBOOK_BYTES,
   type WorkbookSheet,
+  troubleWith,
 } from "./apps/workbook.ts";
 export { position, addressOf, rectangle, addresses, definedReference } from "./apps/coordinates.ts";
 export { COMPONENT_TYPES, shrunkTooFar, smallestSize, usualSizeOf } from "./apps/sizes.ts";
@@ -347,7 +350,7 @@ export {
   custom,
   CodeName,
   CodePath,
-  ComponentFilePath,
+  CardFilePath,
   ComponentOption,
   ComponentOptions,
   OPTIONS_FILE,
@@ -358,3 +361,51 @@ export {
   SharedComponentName,
 } from "./apps/kinds/custom.ts";
 export type { CustomComponent } from "./apps/kinds/custom.ts";
+export {
+  SLIDE_WIDTH,
+  SLIDE_HEIGHT,
+  SlideId,
+  SlideBox,
+  SlideLayoutName,
+  SlideTheme,
+  TextElement,
+  ChartElement,
+  NumberElement,
+  TableElement,
+  ShapeElement,
+  ImageElement,
+  SlideElement,
+  Slide,
+  Slides,
+  SlideCheckIssue,
+  SlideCheckResult,
+  BrandAsset,
+} from "./apps/slides.ts";
+export {
+  SLIDE_LAYOUTS,
+  buildLayoutElements,
+  createSlideFromLayout,
+  starterSlideElement,
+  starterSlides,
+} from "./apps/slides-layouts.ts";
+export { checkSlideDeck } from "./apps/slides-check.ts";
+export { resolveMetricSegments } from "./apps/slides-tokens.ts";
+export {
+  CommentRegion,
+  CommentAnchor,
+  SlideCommentThread,
+  intersectingElementIds,
+} from "./apps/slides-comments.ts";
+export {
+  WorkspaceSlideTheme,
+  WorkspaceSlideLibrary,
+  STARTER_BRAND_THEMES,
+  validateWorkspaceTheme,
+  resolveWorkspaceLayouts,
+  createSlideFromWorkspaceLayout,
+  captureSlideAsLayout,
+  themeColorOrDefault,
+  type ResolvedSlideLayout,
+} from "./apps/slides-brand.ts";
+export { buildSlidesPptx } from "./apps/slides-pptx.ts";
+export { importSlidesPptx, type ImportedPptxDeck } from "./apps/slides-pptx-import.ts";

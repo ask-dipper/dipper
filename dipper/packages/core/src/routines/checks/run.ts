@@ -2,12 +2,11 @@
 // check, what it finds, the message it calls for, and the state that leaves the routine in.
 import type { Context } from "../../command.ts";
 import { coverageOf } from "../../query/coverage.ts";
-import { membersOf } from "../../cube/client.ts";
 import { visibleMeta } from "../../cube/request.ts";
 import { personalMembers } from "../../cube/personal.ts";
 import { CommandError } from "../../errors.ts";
 import type { WorkStore } from "../../kernel/store.ts";
-import { runCheck, type Covered } from "./check.ts";
+import { checkMembers, runCheck, type Covered } from "./check.ts";
 import { isIntraday, readableCron, type Quiet } from "../../schedule/cron.ts";
 import {
   decide,
@@ -21,6 +20,7 @@ import {
 import type { FailureSettings } from "../../client-config/file.ts";
 import { doesWork, type Checking, type StoredRoutine } from "../schema.ts";
 import type { RoutineStore } from "../store.ts";
+import { isNew } from "./new-data.ts";
 import type { CheckResult, CheckStanding, Finding, RoutineCheck } from "./schema.ts";
 import { afterRun, standingBefore } from "./standing.ts";
 
@@ -91,7 +91,7 @@ function whyUnsent({ alert, kind }: AlertMessage, error: unknown): string {
     alert.channel === "email"
       ? "The email couldn't be sent."
       : "The message couldn't be delivered.";
-  return kind === "triggered" || kind === "still_true"
+  return kind === "triggered" || kind === "still_true" || kind === "new_data"
     ? `${what} It tries again the next time the check is true.`
     : what;
 }
@@ -110,12 +110,12 @@ async function send(parts: RunParts, message: AlertMessage): Promise<Told> {
   }
 }
 
-/** Whether the query reads a member flagged as personal data. True when Cube can't say. */
-async function readsPersonal({ query }: RoutineCheck, context: Context): Promise<boolean> {
+/** Whether anything the check reads is flagged as personal data. True when Cube can't say. */
+async function readsPersonal(check: RoutineCheck, context: Context): Promise<boolean> {
   try {
     const meta = await visibleMeta(context);
     const flagged = personalMembers(meta);
-    return membersOf(query).some((member) => flagged.has(member));
+    return checkMembers(check).some((member) => flagged.has(member));
   } catch (error) {
     if (error instanceof CommandError) {
       return true;
@@ -159,9 +159,9 @@ export async function pause(
 type Coverage = Covered | { readonly error: unknown };
 
 /** Reads the coverage once for the run: it decides whether the check runs, and dates its result. */
-async function coverageFor({ query }: RoutineCheck, context: Context): Promise<Coverage> {
+async function coverageFor(check: RoutineCheck, context: Context): Promise<Coverage> {
   try {
-    return { asOf: await coverageOf(context, membersOf(query)) };
+    return { asOf: await coverageOf(context, checkMembers(check)) };
   } catch (error) {
     // Not handled here: the check's run fails with it (outcomeOf).
     return { error };
@@ -188,6 +188,16 @@ async function outcomeOf(parts: RunParts, checked: Checked): Promise<Outcome> {
     parts.report(error);
     return { kind: "failed", error: "The check couldn't run." };
   }
+}
+
+/** Says of a check on new data whether there is any, which its query can't. */
+function onNewData(outcome: Outcome, check: RoutineCheck, before: CheckStanding): Outcome {
+  if (outcome.kind === "failed" || check.newData === undefined) {
+    return outcome;
+  }
+  const triggered = isNew(check.newData, outcome.asOf, before);
+  const row = { ...outcome.check.row, triggered };
+  return { ...outcome, check: { ...outcome.check, triggered, row } };
 }
 
 /** A check that is about to run, with the coverage read for it. */
@@ -230,7 +240,9 @@ export async function runRoutineCheck(parts: RunParts, routine: Checking): Promi
   }
   let outcome: Outcome;
   try {
-    outcome = await outcomeOf(parts, { check, context, coverage });
+    const found = await outcomeOf(parts, { check, context, coverage });
+    // Whoever asks for a run now wants what new data would do.
+    outcome = parts.asked === true ? found : onNewData(found, check, standing);
   } catch (error) {
     const why = error instanceof Error ? error.message : "";
     return pause(parts, routine, `Its owner can no longer see what it reads. ${why}`.trim());
@@ -238,6 +250,7 @@ export async function runRoutineCheck(parts: RunParts, routine: Checking): Promi
   const cron = readableCron(routine.schedule ?? "");
   const situation = {
     options: check.options,
+    newData: check.newData !== undefined,
     standing,
     now: at,
     intraday: cron !== undefined && isIntraday(cron),

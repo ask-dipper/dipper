@@ -1,13 +1,13 @@
 ---
 title: Write down what you learned in a note
 for: everyone
-commands: [note.create, note.revise, note.publish, note.supersede, note.withdraw, note.erase, note.get, note.list, note.history, recall, subject.initialize]
+commands: [note.create, note.revise, note.publish, note.supersede, note.withdraw, note.erase, note.get, note.list, note.history, context.search, context.get, context.history, subject.initialize]
 ---
 
 # Write down what you learned in a note
 
 A number rarely explains itself. A **note** keeps what someone saw or decided, and
-why, attached to the app, metric or source it’s about. When a colleague asks about
+why, attached to the app, event, metric or source it’s about. When a colleague asks about
 that dashboard next spring, the reason is still there with your name on it.
 
 **Who can do this:** Anyone can write and publish notes. Your workspace needs
@@ -15,13 +15,20 @@ that dashboard next spring, the reason is still there with your name on it.
 
 ## Write and publish a note
 
-When you tell Dipper in chat why something happened or what you decided, it may offer
-to keep that as a note. Check the words and choose **Allow** to save it, or
+When you tell Dipper in a private chat why something happened or what you decided, it may offer
+to keep that as a note. Check the title and words and choose **Allow** to save it, or
 **Don’t allow**. It offers once in a chat at most.
 
 To write one yourself, open **What Dipper knows** from your picture at the top right
 and choose **Add a note**. Pick the app it’s about, or leave it about the whole
-company. You can also write one in chat:
+company. Give it a title, such as “Why the launch moved”. Put “Spring collection”
+under **Topics** to group it with the launch. Add “Spring drop” under **Also called**
+so a colleague can find it by that name. Neither field changes who can read it.
+
+To attach a note to the launch itself, open the event, then **Notes about this event**
+and **Add a note about this event**. Only people who can see the event can read it.
+
+You can also write one in a private chat:
 
 1. Open **Ask** and say what to record and what it’s about:
 
@@ -32,12 +39,16 @@ company. You can also write one in chat:
    can’t change later, so write a new note if you picked the wrong thing. You can
    also say which days it covers.
 2. Dipper saves a draft that only you can read. Ask for changes until it’s right.
-3. Ask Dipper to publish it. Dipper shows the exact text and asks first. The
+3. Ask Dipper to publish it. Dipper shows the exact title and text and asks first. The
    workspace then keeps the note, even if you leave.
+
+If you share the chat before approving, the preview closes and the draft stays private.
+Open **What Dipper knows** or start a private chat to finish it. People you invite
+can still read what you already said in the chat.
 
 To change a published note, ask Dipper to revise it. The published text stays until
 you publish the new one, and the earlier versions stay in its history. Only the
-author can change a note’s words.
+author can change a note’s words, except that an admin can revise a note that Dipper always reads. The new version names the admin as its author.
 
 ## Correct a published note
 
@@ -96,7 +107,7 @@ Its author or an admin who can read it can withdraw it. The note leaves current 
 
 If a note contains sensitive text that must be removed from every version and stored work copy,
 an admin can erase it from the terminal with `dipper note.erase '{"id":"...","confirm":true}'`.
-Dipper erases the text, effective days and evidence links across every draft and published
+Dipper erases the title, topics, other names, text, effective days and evidence links across every draft and published
 version, leaving a content-free record of the erasure. Previously quoted text in append-only
 chat transcripts, backups or outside AI providers may remain.
 
@@ -141,15 +152,18 @@ details. It doesn’t look for notes when you only want a number. To see what it
 
 > What notes do we have about the Weekly sales app?
 
-To see notes beside the events and business terms for the same question, ask:
+To see notes beside the events for the same question, ask:
 
 > Gather what we’ve written about why wholesale orders fell in March.
 
-You get only what you can open, with each note’s date. A corrected note comes with its
-correction. If there’s too much to show, Dipper lists what it left out.
+You get only what you can open. In **View activity**, **What Dipper found**
+shows search results. **What Dipper read** links to the version it opened.
+Follow **Corrected** to check a correction before relying on the original.
 
-You can also ask for your own drafts, for notes about a certain day, or for a note’s
-earlier versions.
+Choose **Notes** to see your drafts. They stay private until you choose
+**Share it**. On a draft from before notes had titles, choose **Correct** and
+give it a title first. For an earlier version of a published note, open
+**What changed**. You can also ask what Dipper knew on a particular day.
 
 ## Who can read it
 
@@ -157,13 +171,15 @@ Everyone who has access to **everything** the note is about can read it once it�
 published. If you lose access to one of those things, you can’t open the note
 either, even if you wrote it. Being an admin doesn’t change that.
 
-A shared chat is different. Everyone in it sees what Dipper used to answer, even a note
-they couldn’t open themselves.
+Everyone in a shared chat sees the published notes Dipper used to answer, even
+ones they couldn’t open themselves. Work on drafts in a private chat or **What
+Dipper knows**. A shared chat or an external AI app can’t open your drafts.
+If you share an old chat, people still see what was already in it.
 
-## Notes, events and brand context
+## Notes and events
 
 - An [event](events.md) marks a date on your charts, such as a sale or an outage.
-- [Brand context](events.md) is the short summary Dipper reads in every chat.
+- An admin can [include a note about your company in every answer](what-dipper-knows.md#choose-what-dipper-always-reads).
 - A **note** explains one thing. Dipper reads it when it bears on your question.
 
 A [Home note](home.md) is separate. It’s text you place on your own Home, only for you.

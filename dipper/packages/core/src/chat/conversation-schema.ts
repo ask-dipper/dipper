@@ -171,7 +171,7 @@ export const ToolDisplay = Type.Object({
   keyForm: Type.Optional(KeyForm),
   /** An outside API's key form, from connection.key.form (concept/connections.md#saving-one). */
   connectionForm: Type.Optional(ConnectionKeyForm),
-  /** What people wrote that the agent read, from recall (concept/chat.md#a-run-in-progress). */
+  /** What the agent found or opened (concept/chat.md#a-run-in-progress). */
   context: Type.Optional(ContextRead),
   /**
    * A preference Dipper saved, from memory.learn (concept/business-context.md#personal-preferences).
@@ -258,6 +258,7 @@ export const HistoryItem = Type.Union([
     inbox: Type.Optional(Type.String()),
     message: Type.Optional(Type.String()),
     text: Type.String(),
+    analysis: Type.Optional(FunctionResult),
     at: Type.Optional(Type.String()),
     quiet: Type.Optional(Type.Boolean()),
   }),

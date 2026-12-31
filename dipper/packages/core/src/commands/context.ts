@@ -1,92 +1,108 @@
-// brand.get, brand.history and brand.publish: the brand context
-// (concept/business-context.md#brand-context). Admins change it by asking the agent, which drafts
-// the text for them to publish. Every version is kept.
-import Type from "typebox";
-import { brandContextWarnings, BrandVersion } from "../brand-context.ts";
-import { defineCommand } from "../command.ts";
+// The same selection drives the model's starting text and What Dipper knows.
+// Previewing another person can only narrow what the caller can read.
+import Type, { type Static } from "typebox";
+import { Value } from "typebox/value";
+import { findPerson } from "../access/access.ts";
+import { matchesAudience } from "../access/audience.ts";
+import { readAccessFile } from "../access/file.ts";
+import { currentViewer } from "../access/subjects.ts";
+import { ContextAlways, ContextDocument } from "../chat/context-documents.ts";
+import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { kept } from "../kept.ts";
-import { NOTHING } from "../strict.ts";
-import { risksReplacingContacts } from "../surface.ts";
+import { maskContacts } from "../privacy/mask.ts";
+import { strict } from "../strict.ts";
+import { maskForModel } from "../surface.ts";
+import { rendered } from "./context-grep.ts";
+import { excerpt, listingOf } from "./context-page.ts";
+import { documentsFor } from "./context-read.ts";
 
-const HISTORY_SIZE = 20;
-
-const Warnings = Type.Array(Type.String(), {
-  description:
-    "What to fix that doesn't stop the text from being used, such as a percentage or a length past about 1,000 words.",
-});
-
-export const contextGet = defineCommand({
-  name: "brand.get",
-  description:
-    "Returns the brand context: who the brand is, what it sells, its seasons and channels, and how its team talks. Null when the brand has none. Queries win when it disagrees with them.",
-  input: NOTHING,
-  output: Type.Object({ text: Type.Union([Type.String(), Type.Null()]), warnings: Warnings }),
-  effects: "read",
-  mcp: "analyst",
-  role: "viewer",
-  run: async (_input, { brandContext }) => {
-    const text = (await brandContext?.latest())?.text;
-    return {
-      result: {
-        text: text ?? null,
-        warnings: text === undefined ? [] : brandContextWarnings(text),
-      },
-    };
-  },
-});
-
-export const contextHistory = defineCommand({
-  name: "brand.history",
-  description: `Returns the newest ${String(HISTORY_SIZE)} versions of the brand context, the current one first, with who published each and when. To go back to one, publish its text again with brand.publish.`,
-  input: NOTHING,
-  output: Type.Object({ versions: Type.Array(BrandVersion) }),
-  effects: "read",
-  mcp: "analyst",
-  role: "viewer",
-  admin: true,
-  run: async (_input, context) => ({
-    result: {
-      versions: await kept(context.brandContext, "The brand context is").history(HISTORY_SIZE),
-    },
-  }),
-});
-
-export const contextPublish = defineCommand({
-  name: "brand.publish",
-  description:
-    "Replaces the brand context with the text, under the person's name. Earlier versions are kept. Admins only. Show the person the whole text first. It returns warnings for numbers Dipper can calculate and for length, which the person should fix.",
-  input: Type.Object(
-    {
-      text: Type.String({
+const Preview = Type.Object(
+  {
+    as: Type.Optional(
+      Type.String({
         minLength: 1,
-        description:
-          "The whole text, in Markdown. Open with what the company is and sells, in a plain sentence or two, not its story. Then its customers, seasons and channels, and the words its team uses. No percentages or amounts of money.",
+        maxLength: 320,
+        description: "Preview this person's starting documents by email. Admins only.",
       }),
-    },
-    { additionalProperties: false },
-  ),
-  output: Type.Object({ text: Type.String(), warnings: Warnings }),
-  effects: "write",
-  mcp: "analyst",
-  role: "viewer",
-  admin: true,
-  run: async ({ text }, context) => {
-    const store = kept(context.brandContext, "The brand context is");
-    const before = await store.latest();
-    if (risksReplacingContacts(context.surface, before?.text, text)) {
-      throw new CommandError(
-        "conflict",
-        "Placeholders could replace contact details in the brand context. If you can see those details, read the full text with brand.get and edit that copy. Otherwise, edit the full text from the CLI.",
-      );
-    }
-    const by = context.person.email;
-    if (!(await store.publish({ text, by, replaces: before?.version ?? 0 }))) {
-      throw new CommandError(
-        "conflict",
-        "Someone else just changed the brand context. Read it again with brand.get, then publish your change to that text.",
-      );
-    }
-    return { result: { text, warnings: brandContextWarnings(text) } };
+    ),
+    full: Type.Optional(
+      Type.Boolean({ description: "Include the full Markdown Dipper starts with." }),
+    ),
+    shared: Type.Optional(
+      Type.Boolean({ description: "Limit to public documents as for a shared conversation." }),
+    ),
+    maskContacts: Type.Optional(
+      Type.Boolean({ description: "Hide contacts even when allowed to see them." }),
+    ),
   },
+  strict,
+);
+type Preview = Static<typeof Preview>;
+
+function publicDocument(doc: ContextDocument) {
+  return (
+    !doc.audience &&
+    !doc.alwaysFor &&
+    !doc.event?.access &&
+    doc.subjects.every((ref) => ref.kind === "workspace" || doc.type === "event")
+  );
+}
+
+async function included(viewer: Context, options: Preview) {
+  const { documents, unavailable } = await documentsFor(viewer, { always: true });
+  const shared = options.shared === true || viewer.origin?.shared === true;
+  const mask = options.maskContacts === true || shared ? maskContacts : await maskForModel(viewer);
+  const visible = documents.filter(
+    (doc) => doc.activation === "always" && (!shared || publicDocument(doc)),
+  );
+  const selected = visible.map((doc) => Value.Parse(ContextDocument, mask(doc)));
+  return { selected, unavailable };
+}
+
+async function forTarget(viewer: Context, options: Preview, readable: ContextDocument[]) {
+  if (options.as === undefined) {
+    return readable.filter((doc) => matchesAudience(viewer.person, doc.alwaysFor));
+  }
+  const person = findPerson(await readAccessFile(viewer.repoDir), options.as);
+  const target = await currentViewer({ ...viewer, person, principalId: undefined });
+  const other = await included(target, options);
+  const allowed = new Map(readable.map((doc) => [doc.id, doc.revision]));
+  const mask = await maskForModel(viewer);
+  return other.selected
+    .filter(
+      (doc) =>
+        allowed.get(doc.id) === doc.revision && matchesAudience(target.person, doc.alwaysFor),
+    )
+    .map((doc) => Value.Parse(ContextDocument, mask(doc)));
+}
+
+async function preview(context: Context, options: Preview): Promise<ContextAlways> {
+  const viewer = await currentViewer(context);
+  if (options.as !== undefined && !viewer.person.admin) {
+    throw new CommandError(
+      "forbidden",
+      "Only admins may preview another person's starting context.",
+    );
+  }
+  const { selected, unavailable } = await included(viewer, options);
+  const docs = await forTarget(viewer, options, selected);
+  const markdown = docs.map((doc) => `## ${doc.id} (${doc.revision})\n${rendered(doc)}`).join("\n");
+  return {
+    items: docs.map((doc) => listingOf(doc, excerpt(doc.text))),
+    estimatedTokens: Math.ceil(markdown.length / 4),
+    unavailable,
+    ...(options.full === true && { markdown }),
+  };
+}
+
+export const contextAlways = defineCommand({
+  name: "context.always",
+  description:
+    "Lists company documents included automatically and their approximate combined token cost per conversation. Admins can preview another person's list by email, limited to what the admin can also read. Excludes private preferences and instruction triggers.",
+  input: Preview,
+  output: ContextAlways,
+  effects: "read",
+  role: "viewer",
+  mcp: "analyst",
+  run: async (input, context) => ({ result: await preview(context, input) }),
 });

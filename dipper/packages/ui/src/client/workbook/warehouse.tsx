@@ -59,6 +59,9 @@ function Snapshot({
         setName={setName}
         problem={valid ? undefined : "Use a valid sheet name of up to 31 characters."}
       />
+      {sheet.status?.cut === undefined ? null : (
+        <p className="text-caption text-fg-2">{`The copy has the same rows. ${sheet.status.cut}`}</p>
+      )}
     </ActionDialog>
   );
 }
@@ -138,14 +141,16 @@ function SourceButton({ sheet, refreshed }: SourceDetails) {
 
 function SourceStatus({ sheet }: Pick<Props, "sheet">) {
   const { status } = sheet;
-  const detail = status?.stale ?? status?.notice;
-  if (status?.truncated !== true && detail === undefined) {
+  if (status === undefined) {
     return null;
   }
-  return (
+  const { stale, notice, truncated, cut = truncated ? "Limited result" : undefined } = status;
+  const said = [cut, stale ?? notice].filter((text) => text !== undefined);
+  return said.length === 0 ? null : (
     <p role="status" className="flex basis-full flex-wrap gap-x-3 pb-1 font-medium">
-      {status?.truncated === true ? <span>Limited result</span> : null}
-      {detail === undefined ? null : <span>{detail}</span>}
+      {said.map((text) => (
+        <span key={text}>{text}</span>
+      ))}
     </p>
   );
 }

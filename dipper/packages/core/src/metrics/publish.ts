@@ -1,6 +1,6 @@
 // Publishes a drafted metric or segment (concept/metrics.md#adding-a-metric): Cube runs it first
 // from a draft the live model never holds, then the cube's file is written and committed as the
-// person, with any term it replaces removed in the same commit.
+// person.
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import type { Drafts } from "../drafts/versioned.ts";
@@ -8,7 +8,6 @@ import { CommandError } from "../errors.ts";
 import { publishChecked } from "../model/publish.ts";
 import type { DraftRef } from "./draft-deps.ts";
 import type { Plan } from "./plan.ts";
-import { withoutTerms } from "./retire.ts";
 
 /** What a draft or a publish tells its author about the change it planned. */
 export interface Planned {
@@ -16,7 +15,6 @@ export interface Planned {
   readonly file: string;
   readonly visibleTo: string[];
   readonly warnings: string[];
-  readonly retires: { id: string; title: string }[];
   readonly changes: boolean;
   readonly uses: string[];
   readonly reliesOn?: DraftRef[];
@@ -24,7 +22,7 @@ export interface Planned {
 
 /** The parts of a plan its author is told. */
 export function plannedOf(plan: Plan): Planned {
-  const { name, file, visibleTo, warnings, retires, changes, uses, reliesOn } = plan;
+  const { name, file, visibleTo, warnings, changes, uses, reliesOn } = plan;
   return {
     changes,
     uses,
@@ -32,7 +30,6 @@ export function plannedOf(plan: Plan): Planned {
     file,
     visibleTo,
     warnings,
-    retires: retires.map(({ id, title }) => ({ id, title })),
     ...(reliesOn.length > 0 ? { reliesOn: [...reliesOn] } : {}),
   };
 }
@@ -53,11 +50,10 @@ export async function publishDraft<D extends { readonly cube: string; readonly t
 ): Promise<Planned> {
   return publishChecked(
     context,
-    drafts,
-    { name, version },
     {
+      drafts,
       plan,
-      first: async (planned) => {
+      first: async (_, planned) => {
         if (planned.reliesOn.length > 0) {
           const deps = planned.reliesOn.map(({ kind, name: dep }) => `${kind} ${dep}`).join(", ");
           return Promise.reject(
@@ -70,15 +66,11 @@ export async function publishDraft<D extends { readonly cube: string; readonly t
         return Promise.resolve();
       },
       check: (planned) => ({ what: planned.name, query: check(planned) }),
-      commit: async (planned, definition) => {
-        const replaced = planned.retires.map((term) => `"${term.title}"`).join(", ");
-        const added = `${planned.changes ? "Change" : "Add"} ${drafts.noun} "${definition.title}"`;
-        return {
-          also: await withoutTerms(context, planned.retires),
-          message: replaced === "" ? added : `${added}, in place of the term ${replaced}`,
-          result: plannedOf(planned),
-        };
-      },
+      commit: (_, planned, definition) => ({
+        message: `${planned.changes ? "Change" : "Add"} ${drafts.noun} "${definition.title}"`,
+        result: plannedOf(planned),
+      }),
     },
+    { name, version },
   );
 }

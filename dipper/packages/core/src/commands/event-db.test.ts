@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
@@ -9,7 +9,6 @@ import { EVENTS_FILE } from "../events/file.ts";
 import { NoteView } from "../notes/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
-import { TERMS_FILE } from "../terms/file.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -104,7 +103,11 @@ describe("database business events", () => {
     const draft = parseNote(
       await runCommand(
         "note.create",
-        { text: "Explains the sale.", subjects: [{ kind: "event", id: first.subjectId }] },
+        {
+          title: "Why the sale",
+          text: "Explains the sale.",
+          subjects: [{ kind: "event", id: first.subjectId }],
+        },
         sam,
       ),
     );
@@ -144,6 +147,37 @@ describe("database business events", () => {
       await runCommand("event.remove", { id: current.id, revision: current.revision }, maya),
     ).toMatchObject({ ok: true, result: { id: current.id } });
     expect(await runCommand("event.list", {}, maya)).toMatchObject({ ok: true, result: [] });
+  });
+
+  it("keeps an event's topics, other names, and words, and saves nothing it couldn't read", async () => {
+    const { maya, stores } = await setup();
+    const event = {
+      ...{ id: "spring", type: "launch", title: "Spring launch", dates: { start: "2026-03-05" } },
+      ...{ topics: ["Spring collection"], aliases: ["Spring drop"], text: "# Why\n\nIt's spring." },
+    };
+    expect(await runCommand("event.preview", event, maya)).toMatchObject({
+      result: { event, replaces: null },
+    });
+    for (const bad of [
+      { title: "Two\nlines" },
+      { title: " " },
+      { text: " " },
+      { topics: [""] },
+      { scope: { sales_channel: ["x".repeat(70_000)] } },
+    ]) {
+      const refused = await runCommand("event.publish", { ...event, ...bad }, maya);
+      expect(refused).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    }
+    expect(await runCommand("event.list", {}, maya)).toMatchObject({ result: [] });
+    expect(await runCommand("event.publish", event, maya)).toMatchObject({ result: event });
+    const { subjectId = "", revision } = firstEvent(await runCommand("event.list", {}, maya));
+    const { topics: _topics, ...without } = event;
+    const changed = await runCommand("event.publish", { ...without, revision }, maya);
+    expect(changed).not.toHaveProperty("result.topics");
+    expect(await stores.events?.list({ history: true, id: subjectId })).toMatchObject([
+      { version: 2, body: { title: event.title } },
+      { version: 1, body: { topics: event.topics } },
+    ]);
   });
 
   it("refuses placeholder contact overwrites in event.publish from AI surfaces but allows web and CLI", async () => {
@@ -192,45 +226,5 @@ describe("database business events", () => {
         await as("maya@acme.com", CLI),
       ),
     ).toMatchObject({ ok: true, result: { title: original.title } });
-  });
-
-  it("refuses placeholder contact overwrites in term.publish from AI surfaces but allows web and CLI", async () => {
-    const { repoDir, as, maya } = await setup();
-    const original = {
-      id: "vip_support",
-      title: "VIP support",
-      description: "Escalations go to vip@brand.example or 555-867-5309.",
-    };
-    expect(await runCommand("term.publish", original, maya)).toMatchObject({ ok: true });
-    const masked = { ...original, description: "Escalations go to [email] or [phone]." };
-
-    const aiSurfaces: Surface[] = [
-      { name: "chat" },
-      { name: "mcp", profile: "analyst", scope: "write" },
-      { name: "schedule" },
-    ];
-    const termMessage: unknown = expect.stringContaining("term.list");
-    for (const surface of aiSurfaces) {
-      expect(
-        await runCommand("term.publish", masked, await as("maya@acme.com", surface)),
-      ).toMatchObject({
-        ok: false,
-        error: { code: "conflict", message: termMessage },
-      });
-    }
-    expect(await readFile(join(repoDir, TERMS_FILE), "utf8")).toContain("vip@brand.example");
-
-    expect(
-      await runCommand("term.publish", masked, await as("maya@acme.com", SESSION)),
-    ).toMatchObject({
-      ok: true,
-      result: { description: masked.description },
-    });
-    expect(
-      await runCommand("term.publish", original, await as("maya@acme.com", CLI)),
-    ).toMatchObject({
-      ok: true,
-      result: { description: original.description },
-    });
   });
 });

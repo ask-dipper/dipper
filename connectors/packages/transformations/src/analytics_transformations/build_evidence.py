@@ -302,11 +302,13 @@ class Evidence:
 
 @dataclass(frozen=True)
 class DagsterRun:
-    """The run a build belongs to, and how it reads the loads before it."""
+    """The run a build belongs to, whether it is to publish a change, and how
+    it reads the loads before it."""
 
     run_id: str = ""
     loads: LoadsSince = no_loads
     refreshes: Refreshes = no_refreshes
+    publishing: bool = False
 
 
 @dataclass(frozen=True)
@@ -466,9 +468,7 @@ def evidence(
         },
         "tests": _tests(finished.nodes),
         "loads": [_load(load) for load in models.loads],
-        "refresh": refresh_report(
-            planned.refresh.states, models.ledger, built, planned.read
-        ),
+        "refresh": refresh_report(planned.refresh, models.ledger, built, planned.read),
         "cannot_wait": planned.refresh.cannot_wait,
     }
     return Evidence(report, models.ledger)

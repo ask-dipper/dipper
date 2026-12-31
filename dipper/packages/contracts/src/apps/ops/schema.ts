@@ -4,8 +4,18 @@ import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
 import { AppId } from "../id.ts";
 import { At, Component, Dataset, Input, Name } from "../schema.ts";
+import { AppCodePath } from "../custom.ts";
 import { CodeName, CodePath } from "../kinds/custom.ts";
 import { DriverNodeSchema } from "../kinds/driver-tree.ts";
+import {
+  ElementId,
+  Slide,
+  SlideElement,
+  SlideFrozen,
+  SlideId,
+  SlideLayoutName,
+  SlideTheme,
+} from "../slides.ts";
 import { SIZE_GUIDE } from "../sizes.ts";
 
 /**
@@ -57,36 +67,51 @@ const RemoveComponent = Type.Object(
   { op: Type.Literal("component.remove"), id: Name },
   about("Removes a component from the page."),
 );
-const PatchCode = Type.Object(
-  {
-    path: CodePath,
-    find: Type.String({ minLength: 1, description: "The exact text to replace, found once." }),
-    replace: Type.String(),
-    all: Type.Optional(Type.Boolean({ description: "Replaces every match." })),
-  },
-  strict,
-);
+/** Whole files and small changes to them, by the paths this schema allows. */
+const codeEdits = <Path extends typeof CodePath>(path: Path, folder: string) => ({
+  files: Type.Optional(
+    Type.Record(path, Type.Union([Type.String(), Type.Null()]), {
+      ...strict,
+      minProperties: 1,
+      description: `Each file's whole text by its path in ${folder}. Null removes the file.`,
+    }),
+  ),
+  patches: Type.Optional(
+    Type.Array(
+      Type.Object(
+        {
+          path,
+          find: Type.String({
+            minLength: 1,
+            description: "The exact text to replace, found once.",
+          }),
+          replace: Type.String(),
+          all: Type.Optional(Type.Boolean({ description: "Replaces every match." })),
+        },
+        strict,
+      ),
+      {
+        minItems: 1,
+        maxItems: 100,
+        description: "Small changes to files already there, made in order after files.",
+      },
+    ),
+  ),
+});
 export const ComponentCode = Type.Object(
   {
     op: Type.Literal("component.code"),
     name: CodeName,
-    files: Type.Optional(
-      Type.Record(CodePath, Type.Union([Type.String(), Type.Null()]), {
-        ...strict,
-        minProperties: 1,
-        description: "Each file's whole text by its path in the folder. Null removes the file.",
-      }),
-    ),
-    patches: Type.Optional(
-      Type.Array(PatchCode, {
-        minItems: 1,
-        maxItems: 100,
-        description: "Small changes to files already there, made in order after files.",
-      }),
-    ),
+    ...codeEdits(CodePath, "the folder"),
   },
   about(
     "Writes the code of a custom component, in the app's components/<name>/ folder. Put it before the component.add that names it. Read the guide build-a-custom-component first.",
+  ),
+);
+const AppCode = Type.Object(
+  { op: Type.Literal("app.code"), ...codeEdits(AppCodePath, "the app's folder") },
+  about(
+    "Writes the Python functions and the tables that the app's custom components name in their capabilities. Put it before the component.add or component.update that names them.",
   ),
 );
 const MoveComponent = Type.Object(
@@ -194,6 +219,85 @@ const MoveDriverTreeNode = Type.Object(
   about("Moves a driver_tree node to another parent or position among its parent's children."),
 );
 
+const AddSlide = Type.Object(
+  {
+    op: Type.Literal("slide.add"),
+    slide: Slide,
+    at: Type.Optional(Type.Integer({ minimum: 0 })),
+  },
+  about("Adds a slide to a slide deck, at the given index or at the end."),
+);
+const UpdateSlide = Type.Object(
+  {
+    op: Type.Literal("slide.update"),
+    id: SlideId,
+    set: changes("slide.add"),
+  },
+  about("Updates a slide's title, layout, notes, hidden flag, or background."),
+);
+const RemoveSlide = Type.Object(
+  { op: Type.Literal("slide.remove"), id: SlideId },
+  about("Removes a slide from a slide deck."),
+);
+const ReorderSlides = Type.Object(
+  {
+    op: Type.Literal("slide.reorder"),
+    order: Type.Array(SlideId, { minItems: 1 }),
+  },
+  about("Reorders the slides in a slide deck to match the given list of slide IDs."),
+);
+const ApplySlideLayout = Type.Object(
+  {
+    op: Type.Literal("slide.apply_layout"),
+    id: SlideId,
+    layout: SlideLayoutName,
+  },
+  about("Applies a built-in layout preset to a slide, replacing its elements with starter slots."),
+);
+const SetSlideTheme = Type.Object(
+  {
+    op: Type.Literal("slide.theme.set"),
+    theme: SlideTheme,
+  },
+  about("Sets the deck's brand styling tokens (colors, fonts, logo, footer, slide numbers)."),
+);
+const AddSlideElement = Type.Object(
+  {
+    op: Type.Literal("slide.element.add"),
+    slide: SlideId,
+    element: SlideElement,
+  },
+  about("Adds a typed element (text, chart, number, table, shape, or image) to a slide."),
+);
+const UpdateSlideElement = Type.Object(
+  {
+    op: Type.Literal("slide.element.update"),
+    slide: SlideId,
+    id: ElementId,
+    set: changes("slide.element.add"),
+  },
+  about("Updates fields or canvas coordinates (at) on one element in a slide."),
+);
+const RemoveSlideElement = Type.Object(
+  {
+    op: Type.Literal("slide.element.remove"),
+    slide: SlideId,
+    id: ElementId,
+  },
+  about("Removes an element from a slide."),
+);
+const FreezeSlides = Type.Object(
+  {
+    op: Type.Literal("slide.freeze"),
+    frozen: SlideFrozen,
+  },
+  about("Freezes a slide deck's dataset values as an approved snapshot."),
+);
+const UnfreezeSlides = Type.Object(
+  { op: Type.Literal("slide.unfreeze") },
+  about("Unfreezes a slide deck so its charts, numbers, and metric tokens read live data again."),
+);
+
 export const MAX_APP_EDIT_OPS = 100;
 
 export const AppOp = Type.Union([
@@ -201,6 +305,7 @@ export const AppOp = Type.Union([
   UpdateComponent,
   RemoveComponent,
   ComponentCode,
+  AppCode,
   MoveComponent,
   ResizeComponent,
   AddDataset,
@@ -229,6 +334,17 @@ export const AppOp = Type.Union([
   UpdateDriverTreeNode,
   RemoveDriverTreeNode,
   MoveDriverTreeNode,
+  AddSlide,
+  UpdateSlide,
+  RemoveSlide,
+  ReorderSlides,
+  ApplySlideLayout,
+  SetSlideTheme,
+  AddSlideElement,
+  UpdateSlideElement,
+  RemoveSlideElement,
+  FreezeSlides,
+  UnfreezeSlides,
 ]);
 export type AppOp = Static<typeof AppOp>;
 

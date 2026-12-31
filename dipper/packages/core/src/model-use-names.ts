@@ -7,6 +7,8 @@ import { isRoutineKey, personOf } from "./access/person.ts";
 import type { Context } from "./command.ts";
 import { appsDrawnBy } from "./apps/components/users.ts";
 import { usersOf } from "./apps/functions.ts";
+import { canSeeEvent } from "./events/file.ts";
+import type { EventBody } from "./events/document.ts";
 import { readHub, seen } from "./hubs/files.ts";
 import { canRead } from "./library/audience.ts";
 import { repoText } from "./repo/files.ts";
@@ -20,7 +22,7 @@ type FolderNoun = "app" | "hub" | "skill";
 /** One thing that uses a metric: in words, or as its kind when the person can't open it. */
 export type Use =
   | { readonly words: string }
-  | { readonly hidden: FolderNoun | "app draft" | "routine" | "personal skill" };
+  | { readonly hidden: FolderNoun | "app draft" | "event" | "routine" | "personal skill" };
 
 /** Names first, then counts: "2 routines you can't open", "one app you can't open". */
 export function useWords(uses: readonly Use[]): string[] {
@@ -66,12 +68,24 @@ export async function folderUse(context: Context, noun: FolderNoun, id: string):
   return (await MAY_NAME[noun](context, id)) ? { words: `the ${noun} ${id}` } : { hidden: noun };
 }
 
+/** The routines whose check copied a dataset the function works out (concept/alerts.md#from-a-component). */
+async function checksOn(context: Context, name: string): Promise<Use[]> {
+  const routines = (await context.routines?.list()) ?? [];
+  return routines
+    .filter(({ check }) =>
+      Object.values(check?.data?.datasets ?? {}).some(
+        (dataset) => dataset.source === "function" && dataset.function === name,
+      ),
+    )
+    .map((routine) => routineUse(context, routine));
+}
+
 /**
- * What uses the published function: each function by its name, and the apps the person can't open
- * as a count, one for each app however many of its functions use it.
+ * What uses the published function: each function by its name, and the apps and alerts the person
+ * can't open as a count, one for each app however many of its functions use it.
  */
 export async function functionUserNames(context: Context, name: string): Promise<string[]> {
-  const users = await usersOf(context, name);
+  const [users, checks] = await Promise.all([usersOf(context, name), checksOn(context, name)]);
   const apps = new Set(users.flatMap(({ app }) => app ?? []));
   const uses = await Promise.all(
     [...apps].map(async (app) => [app, await folderUse(context, "app", app)] as const),
@@ -80,7 +94,7 @@ export async function functionUserNames(context: Context, name: string): Promise
   const open = users.filter(({ app }) => app === undefined || !hidden.has(app));
   // Sorted, since the disk lists files in no set order.
   const names = open.map((user) => user.name).toSorted();
-  return useWords([...names.map((words) => ({ words })), ...hidden.values()]);
+  return useWords([...names.map((words) => ({ words })), ...hidden.values(), ...checks]);
 }
 
 /** The apps drawn by the published component: each by its name, and those the person can't open as a count. */
@@ -96,6 +110,13 @@ export async function appDraftUse(context: Context, app: string): Promise<Use> {
     ? { words: `the draft of the app ${app}` }
     : { hidden: "app draft" };
 }
+
+/** An event, named to whoever it is for. */
+export const eventUse = (
+  { person }: Pick<Context, "person">,
+  slug: string,
+  body: Pick<EventBody, "access" | "audience">,
+): Use => (canSeeEvent(person, body) ? { words: `the event ${slug}` } : { hidden: "event" });
 
 /** A routine, which its owner and admins may know of. */
 export function routineUse(

@@ -1,7 +1,7 @@
 // Shared helpers for the client repo's files.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CommandError, ifMissing } from "../errors.ts";
+import { ifMissing } from "../errors.ts";
 import type { Checked } from "../parse.ts";
 
 /**
@@ -12,7 +12,7 @@ export interface FileReport {
   /** The file's path in the client repo, such as apps/weekly-sales/app.yaml. */
   readonly file: string;
   readonly problems: readonly string[];
-  /** Things to fix that are fine for a while, such as a term the model now has data for. */
+  /** Things to fix that are fine for a while, such as an obsolete file. */
   readonly warnings?: readonly string[];
 }
 
@@ -41,33 +41,4 @@ export async function checkRepoFile<T>(
 ): Promise<Checked<T> | undefined> {
   const text = await repoText(repoDir, file);
   return text === undefined ? undefined : check(text);
-}
-
-/**
- * A checked file's items: none where the file is missing. Throws invalid_file where it has
- * problems, in the words `saying` makes of them.
- */
-export function itemsOf<T>(
-  checked: Checked<T[]> | undefined,
-  saying: (problems: readonly string[]) => string,
-): T[] {
-  if (checked === undefined) {
-    return [];
-  }
-  if ("problems" in checked) {
-    throw new CommandError("invalid_file", saying(checked.problems));
-  }
-  return checked.value;
-}
-
-/** The items in a file's text, for a change to build on. Throws when the file has problems. */
-export function itemsToChange<T>(
-  file: string,
-  text: string | undefined,
-  check: (text: string) => Checked<T[]>,
-): T[] {
-  return itemsOf(
-    text === undefined ? undefined : check(text),
-    () => `${file} has problems, so Dipper can't change it. Run workspace.validate.`,
-  );
 }

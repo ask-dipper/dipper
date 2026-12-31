@@ -47,6 +47,12 @@ export const DbtCheck = Type.Object({
   namespace: Type.Optional(
     Type.String({ description: "Where it built the draft, such as production_check_fct_refunds." }),
   ),
+  deferredTo: Type.Optional(
+    Type.String({
+      description:
+        "The namespace supplying unchanged models when the draft reused an existing build.",
+    }),
+  ),
   failed: Type.Optional(
     Type.Integer({ description: "How many models and tests failed, once it has run." }),
   ),

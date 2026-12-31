@@ -1,7 +1,7 @@
 ---
 title: Explore tables and lineage on the Data page
 for: developers
-commands: [cube.list, cube.change, cube.review, query.run, mart.list, mart.get, mart.sql, mart.rows, source.tables, source.raw.look, lineage.get, lineage.builds, draft.preview, draft.publish, draft.discard]
+commands: [cube.list, cube.change, cube.review, query.run, mart.list, mart.get, mart.sql, mart.rows, source.tables, source.raw.look, lineage.get, lineage.builds, draft.preview, draft.publish, draft.undo, draft.discard]
 ---
 
 # Explore tables and lineage on the Data page

@@ -3,11 +3,32 @@
 // a caller's input, so two workspaces that ever share a database can't reach each other's notes.
 import Type, { type Static } from "typebox";
 import { SubjectId, type SubjectRef } from "../repo/subject.ts";
+import {
+  Audience,
+  DeliveryFields,
+  DocumentFields,
+  type DocumentWindow,
+  Title,
+} from "../schema/document.ts";
 import { strict } from "../strict.ts";
 import { Effective, Evidence, ExactVersion } from "./schema.ts";
 
 /** Who did it: the stable ID decides access, the email is the one they had then. */
 const By = { person: SubjectId, email: Type.String(), at: Type.String() };
+
+/** What the author wrote. Only a version from before notes had titles, or an erased one, has none. */
+const NoteBody = Type.Object(
+  {
+    ...DocumentFields,
+    title: Type.Optional(Title),
+    ...DeliveryFields,
+    text: Type.String(),
+    effective: Type.Optional(Effective),
+  },
+  strict,
+);
+export type NoteBody = Static<typeof NoteBody>;
+export type TitledBody = NoteBody & { readonly title: string };
 
 export const NoteRevision = Type.Object(
   {
@@ -16,7 +37,7 @@ export const NoteRevision = Type.Object(
     /** The published revision this one was written to replace. Null when there was none. */
     base: Type.Union([SubjectId, Type.Null()]),
     evidence: Type.Optional(Evidence),
-    body: Type.Object({ text: Type.String(), effective: Type.Optional(Effective) }, strict),
+    body: NoteBody,
   },
   strict,
 );
@@ -62,7 +83,15 @@ export const Withdrawal = Type.Object(
 export type Withdrawal = Static<typeof Withdrawal>;
 
 /** That an admin erased this note's text from every revision, leaving a content-free record. */
-export const Erasure = Type.Object({ ...By, operation: Type.String() }, strict);
+export const Erasure = Type.Object(
+  {
+    ...By,
+    operation: Type.String(),
+    /** Who the note was for when it was erased, since nothing else is left to say it. */
+    audience: Type.Optional(Audience),
+  },
+  strict,
+);
 export type Erasure = Static<typeof Erasure>;
 
 /** A note's subjects never change, so removing one can't widen who reads it. */
@@ -79,12 +108,15 @@ export interface NoteRecord {
   readonly erased?: Erasure;
 }
 
+/** A version to save, which always has a title. */
+export type NewRevision = Omit<NoteRevision, "at" | "body"> & { readonly body: TitledBody };
+
 /** One save: a new note where `version` is 0, or an addition to the note at that version. */
 export interface NoteSave {
   readonly note: Pick<NoteRecord, "id" | "subjects" | "version" | "corrects">;
   /** Recheck under lock that the original publication shown at approval is still current. */
   readonly originalLive?: string;
-  readonly revision?: Omit<NoteRevision, "at">;
+  readonly revision?: NewRevision;
   readonly action?: Omit<NoteAction, "at" | "operation"> & { readonly operation: string };
 }
 
@@ -106,7 +138,9 @@ export interface ErasureSave extends Pick<Erasure, "person" | "email" | "operati
 
 /** Notes that meet every condition given. */
 export interface NoteFilter {
-  /** Reverse lookup: published corrections only. No revision bodies are needed. */
+  /** A publication met these bounds. Read the whole record to decide which version is current. */
+  readonly published?: DocumentWindow;
+  /** Reverse lookup: published corrections only, with only the versions that were published. */
   readonly correcting?: readonly string[];
   readonly ids?: readonly string[] | undefined;
   /** Describes any of these. */

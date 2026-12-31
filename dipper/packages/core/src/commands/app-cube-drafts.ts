@@ -2,20 +2,21 @@
 // publish checks read this model. See concept/edit-lifecycle.md#app-drafts.
 import type { App } from "@dipper/contracts";
 import { policyNamesOf } from "../access/access.ts";
-import { withCubeProblems } from "../apps/drafts/cube-problems.ts";
+import { problemsOver, withCubeProblems } from "../apps/drafts/cube-problems.ts";
 import { changeAppDraft, readDraftView, type NextAppDraft } from "../apps/drafts/draft.ts";
 import type { CubeDraftsRead, DraftView } from "../apps/drafts/schema.ts";
 import { mayRun } from "../calls/command.ts";
 import type { Context } from "../command.ts";
 import { cubeCouldNotRun } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, ifRefused } from "../errors.ts";
 import { overlaidModel } from "../model/cube-draft.ts";
 import { modelFiles, modelVersion } from "../model/model.ts";
 import { offers } from "../surface.ts";
-import { draftsBehind } from "./app-cube-sources.ts";
-import { allOpenCubeDrafts, layFitting, type OpenCubeDraft } from "./draft-overlay.ts";
+import { draftsBehind, draftsNeeded } from "./app-cube-sources.ts";
+import { allOpenCubeDrafts, layFitting, overlayOf, type OpenCubeDraft } from "./draft-overlay.ts";
 import { draftQuery } from "./draft-query.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 interface OverCubeDrafts {
   readonly context: Context;
@@ -178,5 +179,42 @@ async function withPreview(context: Context, view: DraftView): Promise<DraftView
     withCubeProblems(context, view),
     overCubeDrafts(context, view.app),
   ]);
-  return cubeDrafts === undefined ? checked : { ...checked, cubeDrafts };
+  if (cubeDrafts === undefined) {
+    return checked;
+  }
+  const needed = checked.draws === true ? await neededBy(context, view.app) : [];
+  return {
+    ...checked,
+    cubeDrafts: { ...cubeDrafts, ...(needed.length === 0 ? {} : { needed }) },
+  };
+}
+
+/**
+ * The open drafts that hold what the published model lacks for this app, with those they build on,
+ * when publishing them with it is all it takes. For the people who may publish them.
+ */
+async function neededBy(context: Context, app: App): Promise<CubeDraftsRead["drafts"]> {
+  if (!mayRun(context.person, FOR_AUTHORS)) {
+    return [];
+  }
+  const [live, open] = await Promise.all([
+    modelFiles(context.repoDir, "model"),
+    allOpenCubeDrafts(context),
+  ]);
+  const holding = draftsNeeded(app, live, open);
+  if (holding.length === 0) {
+    return [];
+  }
+  try {
+    const { edits, drafts } = await overlayOf(context, holding);
+    const problems = await problemsOver(await overlaidModel(context, edits), app);
+    return problems.length === 0 ? drafts : [];
+  } catch (error) {
+    return ifRefused<CubeDraftsRead["drafts"]>(
+      [],
+      "conflict",
+      "invalid_input",
+      "invalid_file",
+    )(error);
+  }
 }

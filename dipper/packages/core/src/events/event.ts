@@ -4,6 +4,7 @@ import { strict } from "../strict.ts";
 import Type, { type Static } from "typebox";
 import { Day } from "../dates/calendar.ts";
 import { SubjectId } from "../repo/subject.ts";
+import { DeliveryFields, DocumentFields } from "../schema/document.ts";
 
 export const EventType = Type.Enum(
   ["promotion", "launch", "price_change", "outage", "press", "other"],
@@ -11,7 +12,7 @@ export const EventType = Type.Enum(
 );
 export type EventType = Static<typeof EventType>;
 
-const EventId = Type.String({
+export const EventId = Type.String({
   pattern: "^[a-z0-9]+(-[a-z0-9]+)*$",
   description: "Lowercase letters and digits joined by hyphens, such as bfcm-2026.",
 });
@@ -35,7 +36,8 @@ export const EventDraft = Type.Object(
   {
     id: EventId,
     type: EventType,
-    title: Type.String({ minLength: 1, description: "What happened, as people would say it." }),
+    ...DocumentFields,
+    ...DeliveryFields,
     dates: EventDates,
     scope: Type.Optional(
       Type.Record(Type.String(), Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }), {
@@ -47,6 +49,14 @@ export const EventDraft = Type.Object(
       Type.String({
         pattern: "^https?://[^\\s/]+",
         description: "An http or https page about it.",
+      }),
+    ),
+    text: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 20_000,
+        pattern: "\\S",
+        description: "Anything more to say about it, in Markdown. Most events need none.",
       }),
     ),
     access: Type.Optional(
@@ -97,3 +107,6 @@ export type Event = Static<typeof Event>;
 export function lastDay(event: { readonly dates: EventDates }): string {
   return event.dates.end ?? event.dates.start;
 }
+
+export const endsBeforeStart = (event: { readonly dates: EventDates }): boolean =>
+  lastDay(event) < event.dates.start;

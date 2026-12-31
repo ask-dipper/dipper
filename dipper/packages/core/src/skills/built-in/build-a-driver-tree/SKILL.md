@@ -12,7 +12,7 @@ inputs, IDs, and unrelated branches. For a new app load `build-a-dashboard` with
 for the draft, review, and publication steps.
 
 Start with the root's definition, units, period, and comparison. Find the real measures
-with `discover`. Sketch one equation in business terms and confirm any ambiguous
+with `discover`. Sketch one equation in plain words and confirm any ambiguous
 definitions. For example, revenue equals units times realized revenue per unit only
 when the amounts and units cover the same transactions. A plausible story isn't proof.
 

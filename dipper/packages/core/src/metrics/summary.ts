@@ -18,9 +18,8 @@ const TAKES: Readonly<Record<string, string>> = {
 
 /** What one kind of draft adds, said in a sentence. */
 interface Said {
-  /** Who would see it, and the terms it replaces. */
+  /** Who would see it. */
   readonly visibleTo: readonly string[];
-  readonly retires: readonly { readonly title: string }[];
   readonly noun: "metric" | "segment" | "dimension";
   /** Whether the model already has it, so publishing changes it. */
   readonly changes: boolean;
@@ -34,7 +33,7 @@ interface Said {
 }
 
 /** What a draft does, to which member, what uses it, and who would see it. */
-export function subjectOf(said: Omit<Said, "retires" | "description" | "how">): string {
+export function subjectOf(said: Omit<Said, "description" | "how">): string {
   const { visibleTo, noun, changes, uses, title, cube } = said;
   const does = changes ? `Changes the ${noun} "${title}" in` : `Adds the ${noun} "${title}" to`;
   const used = uses.length === 0 ? "" : `, used by ${listed(uses)}`;
@@ -43,10 +42,8 @@ export function subjectOf(said: Omit<Said, "retires" | "description" | "how">): 
 }
 
 function told(said: Said): DraftTold {
-  const { retires, noun, description, how } = said;
-  const terms = retires.map((term) => `"${term.title}"`).join(", ");
-  const retiring = terms === "" ? "" : ` Removes the term ${terms}, which the ${noun} replaces.`;
-  return { summary: `${subjectOf(said)} to query. ${description}${retiring}`, details: `${how}.` };
+  const { description, how } = said;
+  return { summary: `${subjectOf(said)} to query. ${description}`, details: `${how}.` };
 }
 
 /** The metric the draft would add: its title, cube, description, calculation, and who would see it. */

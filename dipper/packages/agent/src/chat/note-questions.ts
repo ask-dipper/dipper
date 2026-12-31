@@ -1,6 +1,6 @@
 // A publication card keeps the command, not the draft. Read it as the current viewer
 // when the card opens, on explicit retry and before accepting an Allow.
-import type { CommandCall } from "@dipper/core";
+import { isRoutineKey, sharedChatProblem, type CommandCall } from "@dipper/core";
 import type { OpenQuestions, Question } from "../browser.ts";
 import type { OpenSet } from "../conversations/docs.ts";
 import type { ChatBackend, WritePreview } from "../runtime.ts";
@@ -93,10 +93,48 @@ function waiting(call: CommandCall, mine: boolean): Question {
   };
 }
 
+/** Also check a batch that was waiting for an answer at the first invitation. */
+export function privateApproval(calls: readonly CommandCall[], by: string): string | undefined {
+  for (const call of calls) {
+    const problem = sharedChatProblem(call.command, isRoutineKey(by));
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  return undefined;
+}
+
+function closedQuestion(effect: string): Question {
+  return {
+    header: "Permission",
+    question: "This request can’t be approved in a shared chat.",
+    effect,
+    options: [{ label: "Don't allow", description: "" }],
+  };
+}
+
+async function questionsFor(
+  { call, calls, questions }: OpenSet,
+  sharedBy: string | undefined,
+  mine: boolean,
+  read: ReadNoteQuestion | undefined,
+): Promise<Question[]> {
+  if (sharedBy !== undefined) {
+    const reason = privateApproval(calls ?? (call ? [call] : []), sharedBy);
+    if (reason !== undefined) {
+      return [closedQuestion(reason)];
+    }
+  }
+  if (call === undefined || noteCard(call.command) === undefined) {
+    return questions;
+  }
+  return [mine && read ? await read(call) : waiting(call, mine)];
+}
+
 /** Streams and deferred snapshots never block on a preview. Only the person
  * who may answer gets a checking state or can ask for the full card. */
 export async function displayedQuestions(
-  { id, kind, questions, call, by }: OpenSet,
+  set: OpenSet,
   {
     you,
     owner,
@@ -110,11 +148,10 @@ export async function displayedQuestions(
     read?: ReadNoteQuestion | undefined;
   },
 ): Promise<OpenQuestions> {
+  const { id, kind, by } = set;
   const asker = by ?? owner ?? you;
   const mine = [you, ...looksAfter].includes(asker);
-  const shown =
-    call !== undefined && noteCard(call.command) !== undefined
-      ? [mine && read ? await read(call) : waiting(call, mine)]
-      : questions;
-  return { id, kind, questions: shown, ...(owner === undefined ? {} : { by: mine ? you : asker }) };
+  const author = owner === undefined ? {} : { by: mine ? you : asker };
+  const questions = await questionsFor(set, owner === undefined ? undefined : asker, mine, read);
+  return { id, kind, questions, ...author };
 }

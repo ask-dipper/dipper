@@ -23,9 +23,13 @@ const BUILD: Readonly<Record<TemplateSummary["kind"], string>> = {
   notebook: "build-a-notebook",
   tree: "build-a-driver-tree",
   custom: "build-a-custom-app",
+  slides: "build-a-deck",
 };
 
-async function readTemplate(folder: URL, id: string): Promise<Template> {
+/** What every template's steps rely on: finding missing data, starting values and taking action. */
+const SHARED = "SHARED.md";
+
+async function readTemplate(folder: URL, id: string, shared: string): Promise<Template> {
   const file = `${id}/SKILL.md`;
   const text = await readFile(new URL(file, folder), "utf8");
   const { skill, problems } = checkSkill(`template-${id}`, text);
@@ -33,27 +37,30 @@ async function readTemplate(folder: URL, id: string): Promise<Template> {
     throw new Error(`The ${id} template has problems: ${problems.join(" ")}`);
   }
   const [, yaml = ""] = MARKDOWN_PARTS.exec(text) ?? [];
-  const { title, kind, description, about } = parseYaml(TemplateHeader, yaml, file);
+  const { title, kind, teams, description, about } = parseYaml(TemplateHeader, yaml, file);
   return {
-    summary: { id, skill: skill.name, title, kind, description, about },
+    summary: { id, skill: skill.name, title, kind, teams, description, about },
     skill: {
       ...skill,
       kind: "built-in",
       audience: kind === "notebook" ? "analysts" : "editors",
       builds: true,
       file: `dipper:templates/${file}`,
-      instructions: `Build a new app from the “${title}” template. Load ${BUILD[kind]} with skill.get first, for how to build one.\n\n${skill.instructions}`,
+      instructions: `Build a new app from the “${title}” template. Load ${BUILD[kind]} with skill.get first, for how to build one.\n\n${skill.instructions}\n\n${shared}`,
     },
   };
 }
 
 /** Every template in the folder, sorted by title, with its file checked. */
 export async function readTemplates(folder: URL): Promise<Template[]> {
-  const entries = await readdir(folder, { withFileTypes: true });
+  const [entries, shared] = await Promise.all([
+    readdir(folder, { withFileTypes: true }),
+    readFile(new URL(SHARED, folder), "utf8"),
+  ]);
   const templates = await Promise.all(
     entries
       .filter((entry) => entry.isDirectory())
-      .map(async ({ name }) => readTemplate(folder, name)),
+      .map(async ({ name }) => readTemplate(folder, name, shared)),
   );
   return templates.toSorted((a, b) => a.summary.title.localeCompare(b.summary.title, "en"));
 }

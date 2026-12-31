@@ -1,6 +1,6 @@
 // Made-up definitions for stories and tests: Acme's metrics, with a target and nuances, and the
 // words it uses that have no data yet.
-import type { MetricList, Term } from "@dipper/core/browser";
+import type { MetricList } from "@dipper/core/browser";
 
 const WEEKLY_SALES_APP = { id: "weekly-sales", title: "Weekly sales" };
 const DAILY_PULSE_APP = { id: "daily-pulse", title: "Daily pulse" };
@@ -130,19 +130,3 @@ export const ACME_METRICS: MetricList = {
   ],
   can: { editWording: false, openCalculation: false, addMetric: false, draftMetric: false },
 };
-
-/** Words Acme uses that have no data yet. */
-export const ACME_TERMS: Term[] = [
-  {
-    id: "influencer",
-    title: "Influencer",
-    aliases: ["creator", "ambassador"],
-    description: "A creator paid in product or cash to post about Acme.",
-  },
-  {
-    id: "wholesale_account",
-    title: "Wholesale account",
-    aliases: ["stockist", "retailer", "B2B account"],
-    description: "A store that buys from Acme at wholesale prices.",
-  },
-];

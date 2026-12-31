@@ -72,6 +72,15 @@ class Refresh:
     progress: Progresses
     definitions: Mapping[str, str]
 
+    def stopped(self, *, publishing: bool) -> list[str]:
+        """What to do about each model that had to be left as it was: of all,
+        or, when ``publishing``, of those changed since they were last built."""
+        if not publishing:
+            return self.gate.stopped()
+        last = {id_: each.definition for id_, each in self.progress.items()}
+        now = self.definitions.items()
+        return self.gate.stopped({id_ for id_, each in now if last.get(id_) != each})
+
     def begin(self, env: Mapping[str, str], where: Where) -> None:
         """Note what this build leaves waiting, before dbt writes anything: if
         a rule is then removed, its model's gap is still known."""

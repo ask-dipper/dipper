@@ -302,3 +302,16 @@ it("draws a tall app's picture clear of the bars that stay at the top", async ()
     expect((await shot("sticky")).equals(await shot("static"))).toBe(true);
   });
 }, 30_000);
+
+it("refuses a PNG too tall for Chromium to draw to the end", async () => {
+  const app = () =>
+    `<body style="margin:0"><main data-app data-ready style="height:21000px"></main>`;
+  await serving(app, async (origin) => {
+    const url = `${origin}/apps/tall`;
+    expect(await rejectionOf(capturePage({ url, format: "png", owner: SAM }))).toHaveProperty(
+      "message",
+      "The app is 21000 pixels tall, more than the 20000 a PNG can show. Download the PDF, or one card's PNG, instead.",
+    );
+    expect((await capturePage({ url, format: "pdf", owner: SAM })).length).toBeGreaterThan(0);
+  });
+}, 30_000);

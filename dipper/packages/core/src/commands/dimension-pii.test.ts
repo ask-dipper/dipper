@@ -31,13 +31,9 @@ const EMAIL = {
 };
 
 it("only reads Cube wording when a dimension has aliases, preserving the order of warnings", async () => {
-  const { repoDir, who } = await omar();
-  await writeFile(
-    join(repoDir, "terms.yml"),
-    "email:\n  title: Customer email\n  description: Email used for customer contact.\n",
-  );
+  const { who } = await omar();
   const first = await runCommand("dimension.draft", EMAIL, who);
-  expect(first).toMatchObject({ ok: true, result: { retires: [{ id: "email" }] } });
+  expect(first).toMatchObject({ ok: true });
   expect(fake.metaReads).toHaveLength(0);
   const second = await runCommand(
     "dimension.draft",
@@ -54,7 +50,6 @@ it("only reads Cube wording when a dimension has aliases, preserving the order o
         expect.stringContaining("written in the model by hand"),
         expect.stringContaining("takes the pii flag off"),
         expect.stringContaining("also names orders.count"),
-        expect.stringContaining('removes the term "Customer email"'),
       ],
     },
   });

@@ -1,293 +1,197 @@
-// What Dipper knows about the company, as one list of entries (concept/interface.md#what-dipper-knows).
-// Each comes from its own command, which has already left out what the person can't open.
-import type {
-  AppSummary,
-  Event,
-  NoteView,
-  SkillSummary,
-  SubjectRef,
-  Term,
-} from "@dipper/core/browser";
-import { daysBetween, todayIn } from "@dipper/core/browser";
-import type { Level } from "@dipper/wording";
+// The words, filters and groups for what Dipper knows about the company
+// (concept/interface.md#what-dipper-knows). The commands find the entries and have already left out
+// what the person can't open.
+import type { AppSummary, ContextItem, ContextKind, NoteView } from "@dipper/core/browser";
 import {
-  BookOpenIcon,
   CalendarIcon,
   CornerDownRightIcon,
-  HistoryIcon,
   LightbulbIcon,
-  WholeWordIcon,
+  UserRoundIcon,
   type LucideIcon,
 } from "lucide-react";
-import type { Api } from "../../api.ts";
-import type { Change } from "../../knowledge-api.ts";
-import { doneText } from "../../chat/steps.ts";
-import { orNone, settle, type Load } from "../../data/load.ts";
+import type { ContextQuery } from "../../knowledge-api.ts";
+import type { Clock } from "../../data/clock.ts";
 import { memberLabel } from "../../data/member-label.ts";
 import { nameOf } from "../../data/person.ts";
 import { dayOf } from "../../data/when.ts";
 
-export type Kind = "note" | "instruction" | "event" | "word" | "brand" | "change";
-
 export const KINDS: Readonly<
-  Record<Kind, { readonly plural: string; readonly one: string; readonly icon: LucideIcon }>
+  Record<ContextKind, { readonly plural: string; readonly one: string; readonly icon: LucideIcon }>
 > = {
   note: { plural: "Notes", one: "Note", icon: LightbulbIcon },
   instruction: { plural: "Instructions", one: "Instruction", icon: CornerDownRightIcon },
   event: { plural: "Events", one: "Event", icon: CalendarIcon },
-  word: { plural: "Words", one: "Word", icon: WholeWordIcon },
-  brand: { plural: "Brand context", one: "Brand context", icon: BookOpenIcon },
-  change: { plural: "Changes", one: "Change", icon: HistoryIcon },
+  // A preference is the person's own, so it is under About you and never in this list.
+  preference: { plural: "Preferences", one: "Preference", icon: UserRoundIcon },
 };
-const EVERYONE: readonly Kind[] = ["note", "instruction", "event", "word", "brand"];
 
-/** The kinds of entry the person has a filter for. */
-export const kindsFor = (builder: boolean): readonly Kind[] =>
-  builder ? [...EVERYONE, "change"] : EVERYONE;
+/** The kinds the company's list can hold. */
+export const COMPANY_KINDS = ["note", "instruction", "event"] as const;
 
-interface Shown {
-  readonly key: string;
-  readonly text: string;
-  readonly about: string;
-  /** Who or what it came from, in words. */
-  readonly by?: string | undefined;
-  /** The day or time it was written, for sorting and filtering. */
-  readonly at?: string | undefined;
-}
+/** When Dipper reads an entry: a few words for a row, and a sentence for the entry itself. */
+export const USES: Readonly<
+  Record<ContextItem["activation"], { readonly short: string; readonly long: string }>
+> = {
+  always: { short: "Always read", long: "Dipper reads this every time it answers." },
+  automatic: {
+    short: "Followed when it applies",
+    long: "Dipper follows this by itself when the work is about the same thing.",
+  },
+  on_demand: {
+    short: "Looked up when needed",
+    long: "Dipper looks this up when a question is about it.",
+  },
+};
 
-export type Entry = Shown &
-  (
-    | { readonly kind: "note"; readonly raw: NoteView }
-    | { readonly kind: "instruction"; readonly raw: SkillSummary }
-    | { readonly kind: "event"; readonly raw: Event }
-    | { readonly kind: "word"; readonly raw: Term }
-    | { readonly kind: "brand"; readonly raw: { readonly text: string } }
-    | { readonly kind: "change"; readonly raw: Change }
-  );
+export const COMPANY = "The whole company";
 
-export type EntriesApi = Pick<
-  Api,
-  | "listNotes"
-  | "listTerms"
-  | "listEvents"
-  | "listSkills"
-  | "listApps"
-  | "getSubjectName"
-  | "getBrandContext"
-  | "listChanges"
->;
-
-const COMPANY = "The whole company";
+type Subject = ContextItem["subjects"][number];
 
 /** A subject as people call it: an app by its title, and a number by its own part of the name. */
-function subjectWords(
-  { kind, name }: { readonly kind: string; readonly name: string },
+export function subjectWords(
+  { kind, name }: Pick<Subject, "kind" | "name">,
   apps: readonly AppSummary[],
 ): string {
   if (kind === "workspace") {
     return COMPANY;
   }
-  if (kind === "member") {
+  if (name === undefined) {
+    return "Something without a name";
+  }
+  if (kind === "member" || kind === "event") {
     return memberLabel(name);
   }
   return apps.find(({ id }) => id === name)?.title ?? name;
+}
+
+/** What an entry is about, in words. An event is about its own days, which stand elsewhere. */
+export function aboutWords(
+  { type, subjects }: Pick<ContextItem, "type" | "subjects">,
+  apps: readonly AppSummary[],
+): string {
+  const about = subjects.filter(({ kind }) => type !== "event" || kind !== "event");
+  return about.length === 0
+    ? COMPANY
+    : about.map((subject) => subjectWords(subject, apps)).join(", ");
 }
 
 /** The person's name in a list, or "You". */
 export const writerOf = (email: string, me: string | null): string =>
   email.toLowerCase() === me?.toLowerCase() ? "You" : (nameOf(undefined, email) ?? email);
 
-function noteEntry(raw: NoteView, me: string | null, apps: readonly AppSummary[]): Entry {
-  return {
-    kind: "note",
-    key: `note:${raw.id}:${raw.revision}`,
-    text: raw.text,
-    about: raw.subjects.map((subject) => subjectWords(subject, apps)).join(", "),
-    by: writerOf(raw.author, me),
-    at: raw.publishedAt ?? raw.recordedAt,
-    raw,
-  };
+/** Who wrote it and when, such as "Priya, Nov 9". Without a person, where it came from. */
+export function fromWords(
+  { author, source, at }: Pick<ContextItem, "author" | "source" | "at">,
+  me: string | null,
+  clock: Clock,
+): string {
+  return [
+    author === undefined ? source : writerOf(author, me),
+    at === undefined ? "" : dayOf(at, clock.now, clock.timezone),
+  ]
+    .filter((part) => part !== "")
+    .join(", ");
 }
 
-/** The days an event covers, such as "Nov 24 to Dec 1". */
-function daysOf({ dates: { start, end } }: Event, now: Date): string {
-  const first = dayOf(start, now, "UTC");
-  return end === undefined || end === start ? first : `${first} to ${dayOf(end, now, "UTC")}`;
+/** The days an entry is about, such as "Nov 24 to Dec 1". They are days, not moments. */
+function daysWords(
+  { from, to }: { readonly from?: string | undefined; readonly to?: string | undefined },
+  { now }: Clock,
+): string | undefined {
+  const day = (at: string): string => dayOf(at, now, "UTC");
+  if (from === undefined) {
+    return to === undefined ? undefined : `Until ${day(to)}`;
+  }
+  if (to === undefined) {
+    return `From ${day(from)}`;
+  }
+  return from === to ? day(from) : `${day(from)} to ${day(to)}`;
 }
 
-function eventEntry(raw: Event, me: string | null, now: Date): Entry {
-  const { by, at } = raw.updated ?? raw.added;
-  return {
-    kind: "event",
-    key: `event:${raw.id}`,
-    text: raw.title,
-    about: daysOf(raw, now),
-    by: writerOf(by, me),
-    at,
-    raw,
-  };
-}
-
-const wordEntry = (raw: Term): Entry => ({
-  kind: "word",
-  key: `word:${raw.id}`,
-  text: `${raw.title}: ${raw.description}`,
-  about: COMPANY,
-  raw,
-});
-
-/**
- * An instruction Dipper follows by itself, or nothing for one about something the person can't
- * open. The rest of the skills are ones someone picks, so they aren't here.
- */
-async function instructionEntry(
-  api: Pick<EntriesApi, "getSubjectName">,
-  raw: SkillSummary,
-  apps: readonly AppSummary[],
-): Promise<Entry[]> {
-  const subjects: readonly SubjectRef[] = raw.applies?.subjects ?? [];
-  const names = await Promise.all(
-    subjects.map(async (subject) => {
-      const name = await orNone(api.getSubjectName(subject));
-      return name === undefined ? undefined : subjectWords({ kind: subject.kind, name }, apps);
-    }),
-  );
-  return names.includes(undefined)
-    ? []
-    : [
-        {
-          kind: "instruction",
-          key: `instruction:${raw.name}`,
-          text: raw.description,
-          about: names.length === 0 ? COMPANY : names.join(", "),
-          raw,
-        },
-      ];
-}
-
-const changeEntry = (raw: Change, me: string | null, level: Level): Entry => ({
-  kind: "change",
-  key: `change:${raw.operation}`,
-  text: doneText(raw.command, level),
-  about: raw.outcome === "done" ? "Done" : "Didn’t finish",
-  by: writerOf(raw.person, me),
-  at: raw.at,
-  raw,
-});
-
-export interface Known {
-  readonly entries: readonly Entry[];
-  /** Why the notes aren't here, such as on a Dipper with no sign-in. */
-  readonly notesProblem: string | undefined;
-}
-
-const valueOf = <T>(load: Load<readonly T[]>): readonly T[] =>
-  load.state === "loaded" ? load.value : [];
-
-/** Newest first. What has no date of its own comes last. */
-const newestFirst = (a: Entry, b: Entry): number => (b.at ?? "").localeCompare(a.at ?? "");
-
-export async function readKnown(
-  api: EntriesApi,
-  {
-    me,
-    builder,
-    now,
-    level,
-  }: {
-    readonly me: string | null;
-    readonly builder: boolean;
-    readonly now: Date;
-    readonly level: Level;
-  },
-): Promise<Known> {
-  const [notes, drafts, terms, events, skills, apps, brand, changes] = await Promise.all([
-    settle(api.listNotes("published")),
-    orNone(api.listNotes("mine")),
-    api.listTerms(),
-    api.listEvents({}),
-    api.listSkills(),
-    api.listApps(),
-    api.getBrandContext(),
-    builder ? orNone(api.listChanges()) : undefined,
-  ]);
-  const instructions = await Promise.all(
-    skills
-      .filter(({ activation }) => activation === "automatic")
-      .map(async (skill) => instructionEntry(api, skill, apps)),
-  );
-  // The file can hold comments for whoever edits it, which aren't part of what it says.
-  const brandText = (brand ?? "").replaceAll(/<!--[\s\S]*?-->/g, "").trim();
-  const entries: Entry[] = [
-    ...(drafts ?? []).map((note) => noteEntry(note, me, apps)),
-    ...valueOf(notes).map((note) => noteEntry(note, me, apps)),
-    ...instructions.flat(),
-    ...events.map((event) => eventEntry(event, me, now)),
-    ...terms.map(wordEntry),
-    ...(changes ?? []).map((change) => changeEntry(change, me, level)),
-  ];
-  const brandEntry: Entry[] =
-    brandText === ""
-      ? []
-      : [
-          {
-            kind: "brand",
-            key: "brand",
-            text: brandText,
-            about: COMPANY,
-            raw: { text: brandText },
-          },
-        ];
-  return {
-    entries: [...entries.toSorted(newestFirst), ...brandEntry],
-    notesProblem: notes.state === "failed" ? notes.message : undefined,
-  };
-}
+/** An event with one day is on it, where a note with only a first day is still open. */
+export const whenWords = (item: ContextItem, clock: Clock): string | undefined =>
+  item.type === "event"
+    ? daysWords({ ...item, to: item.to ?? item.from }, clock)
+    : daysWords(item, clock);
 
 export interface Filters {
-  readonly words: string;
-  readonly kind: Kind | "all";
-  readonly about: string;
+  /** A kind of entry, or what changed across all of them. */
+  readonly kind: (typeof COMPANY_KINDS)[number] | "all" | "changes";
+  readonly topic: string;
+  readonly about: Subject | undefined;
   readonly by: string;
+  readonly source: string;
+  readonly use: ContextItem["activation"] | "";
   /** How many days back, or "" for any time. */
   readonly days: string;
 }
 
-export const NO_FILTERS: Filters = { words: "", kind: "all", about: "", by: "", days: "" };
+export const NO_FILTERS: Filters = {
+  kind: "all",
+  topic: "",
+  about: undefined,
+  by: "",
+  source: "",
+  use: "",
+  days: "",
+};
 
-function recent(at: string | undefined, days: string, now: Date): boolean {
-  if (days === "") {
-    return true;
-  }
-  return at !== undefined && daysBetween(at.slice(0, 10), todayIn("UTC", now)) <= Number(days);
+export const isNarrowed = (filters: Filters): boolean =>
+  Object.entries(filters).some(
+    ([name, value]) => name !== "kind" && value !== "" && value !== undefined,
+  ) || !["all", "changes"].includes(filters.kind);
+
+/** A subject as one value a select can hold. */
+export const subjectKey = ({ kind, id }: Pick<Subject, "kind" | "id">): string => `${kind}:${id}`;
+
+const DAY_MS = 86_400_000;
+
+/** The filters as the commands take them. */
+export function queryOf(
+  contains: string,
+  { kind, topic, about, by, source, use, days }: Filters,
+  now: Date,
+): ContextQuery {
+  return {
+    ...(contains === "" ? {} : { contains }),
+    ...(kind === "all" || kind === "changes" ? {} : { type: kind }),
+    ...(topic === "" ? {} : { topic }),
+    ...(about === undefined ? {} : { subject: { kind: about.kind, id: about.id } }),
+    ...(by === "" ? {} : { author: by }),
+    ...(source === "" ? {} : { source }),
+    ...(use === "" ? {} : { activation: use }),
+    ...(days === ""
+      ? {}
+      : { since: new Date(now.getTime() - Number(days) * DAY_MS).toISOString() }),
+  };
 }
 
-/** Whether people write the entry in Markdown. An event's or a word's text is plain. */
-export const isMarkdown = ({ kind }: Entry): boolean => kind === "note" || kind === "brand";
-
-/** A note the person wrote and hasn't shared. */
-export const isDraft = (entry: Entry): boolean =>
-  entry.kind === "note" && entry.raw.state === "draft";
+export interface Group {
+  readonly name: string;
+  readonly items: readonly ContextItem[];
+}
 
 /**
- * With no kind picked, the list is what Dipper goes by: no log of changes, which would bury the
- * rest, and no drafts, such as one the person chose not to save for everyone.
+ * Entries under their first topic, or else what they are about. Groups and the entries in them keep
+ * the order the command gave, so another page adds to the list without moving what is there.
  */
-const ofKind = (entry: Entry, kind: Filters["kind"]): boolean =>
-  kind === "all" ? entry.kind !== "change" && !isDraft(entry) : entry.kind === kind;
+export function groupsOf(
+  items: readonly ContextItem[],
+  topic: string,
+  apps: readonly AppSummary[],
+): readonly Group[] {
+  const groups = new Map<string, ContextItem[]>();
+  for (const item of items) {
+    const name = topic === "" ? (item.topics[0] ?? aboutWords(item, apps)) : topic;
+    groups.set(name, [...(groups.get(name) ?? []), item]);
+  }
+  return [...groups].map(([name, found]) => ({ name, items: found }));
+}
 
-export function matching(
-  entries: readonly Entry[],
-  { words, kind, about, by, days }: Filters,
-  now: Date,
-): readonly Entry[] {
+/** The person's drafts that hold the words. They are the person's own, so no search covers them. */
+export function draftsWith(drafts: readonly NoteView[], words: string): readonly NoteView[] {
   const wanted = words.trim().toLowerCase();
-  return entries.filter(
-    (entry) =>
-      ofKind(entry, kind) &&
-      (about === "" || entry.about === about) &&
-      (by === "" || entry.by === by) &&
-      recent(entry.at, days, now) &&
-      `${entry.text} ${entry.about} ${entry.by ?? ""}`.toLowerCase().includes(wanted),
+  return drafts.filter(({ title, text, topics = [], aliases = [] }) =>
+    [title, text, ...topics, ...aliases].some((part) => part.toLowerCase().includes(wanted)),
   );
 }

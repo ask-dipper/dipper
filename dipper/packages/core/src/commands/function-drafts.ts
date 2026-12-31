@@ -53,7 +53,7 @@ const Planned = {
     description: "The connections it reads outside APIs through.",
   }),
   servers: Type.Array(Type.String(), {
-    description: "The MCP servers it reads through, with the sign-in of whoever runs it.",
+    description: "The MCP servers it uses, with the sign-in of whoever runs it.",
   }),
   changes: Type.Boolean({ description: "True when publishing changes a published function." }),
 };
@@ -176,7 +176,7 @@ export const functionKind: KeptKind = {
 export const functionRemove = defineCommand({
   name: "function.remove",
   description:
-    "Removes a published function from the client repo and commits the change as the person. Developers and admins only. Refused while another function or an app uses it. One Dipper ships can't be removed.",
+    "Removes a published function from the client repo and commits the change as the person. Developers and admins only. Refused while another function, an app or an alert uses it. One Dipper ships can't be removed.",
   input: Type.Object({ name: WorkspaceFunction }, { additionalProperties: false }),
   output: Type.Object({ file: Type.String() }),
   effects: "write",
@@ -193,7 +193,7 @@ export const functionRemove = defineCommand({
       if (users.length > 0) {
         throw new CommandError(
           "invalid_input",
-          `${name} is used by ${users.join(", ")}. Change those first, with function.draft, app.edit or app.custom.edit.`,
+          `${name} is used by ${users.join(", ")}. Change those first, with function.draft, app.edit, app.custom.edit or routine.update.`,
         );
       }
     };

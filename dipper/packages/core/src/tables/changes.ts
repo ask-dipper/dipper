@@ -6,16 +6,29 @@
 // add, rename, or retype a table, column, or index, add a change at the end.
 
 import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.ts";
-import { BRAND_TABLES, copyOldBrandContext } from "../brand-context.ts";
+import {
+  BRAND_DOCUMENTS,
+  BRAND_TABLES,
+  copyOldBrandContext,
+  moveBrandToNote,
+  type NoteHome,
+} from "../brand-context.ts";
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
+import type { LegacyTerm } from "../terms/history.ts";
+import { TERM_NOTES } from "./term-notes.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
-import { DISCOVERY_TABLES, PATTERN_SUGGESTION_TABLES } from "../discovery/sql.ts";
+import {
+  DELIVERED_SUGGESTIONS,
+  DISCOVERY_TABLES,
+  PATTERN_SUGGESTION_TABLES,
+} from "../discovery/sql.ts";
 import type { Event } from "../events/event.ts";
-import { copyOldEvents, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
-import { MEMORY_TABLES } from "../memory/sql.ts";
+import { copyOldEvents, EVENT_DOCUMENTS, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
+import { MEMORY_DOCUMENTS, MEMORY_TABLES } from "../memory/sql.ts";
 import {
   NOTE_BRIEF,
+  NOTE_ERASURE_AUDIENCES,
   NOTE_ERASURES,
   NOTE_OPERATIONS,
   NOTE_SUPERSESSIONS,
@@ -30,8 +43,12 @@ export interface Moved {
   readonly aiKeys: () => Promise<readonly SealedRow[]>;
   /** The text of the client repo's context.md, where an earlier Dipper kept the brand context. */
   readonly brandContext: () => Promise<string | undefined>;
+  /** Who the workspace and its people are, for the notes the brand context and terms become. */
+  readonly noteHome: () => Promise<NoteHome>;
   /** The events in the client repo's events.yaml, where an earlier Dipper kept them. */
   readonly events: () => Promise<readonly Event[] | undefined>;
+  /** The terms in the client repo, where an earlier Dipper kept them, each with its versions. */
+  readonly terms: () => Promise<readonly LegacyTerm[]>;
 }
 
 type Step = string | ((tx: Queries, moved: Moved) => Promise<void>);
@@ -745,4 +762,46 @@ export const CHANGES: readonly (readonly Step[])[] = [
   // Who owned an app that was never published when its draft was discarded. No app says who may see
   // the records that draft held, so only this person and admins do.
   ["ALTER TABLE custom_apps.record ADD COLUMN IF NOT EXISTS kept_for text"],
+  // Suggestions reach the Inbox, so each keeps what it proposes and which version of it.
+  DELIVERED_SUGGESTIONS,
+  // Events, the brand context, and preferences as Markdown documents. Rows from before keep none.
+  EVENT_DOCUMENTS,
+  BRAND_DOCUMENTS,
+  MEMORY_DOCUMENTS,
+  // Index the same bounds on legacy and new revisions, without rewriting old rows. The days
+  // sit beside the words so note erasure removes both. Preference indexes remain owner-only.
+  [
+    `CREATE INDEX note_revision_from ON note_revision
+      (workspace, (coalesce(body #>> '{effective,from}', '')) COLLATE "C")`,
+    `CREATE INDEX note_revision_to ON note_revision
+      (workspace, (coalesce(body #>> '{effective,to}', '9999-12-31')) COLLATE "C")`,
+    "CREATE INDEX note_revision_time ON note_revision (workspace, at)",
+    "CREATE INDEX note_publication_time ON note_action (workspace, at)",
+    `CREATE INDEX business_event_start ON business_event_revision
+      ((coalesce(body #>> '{dates,start}', '')) COLLATE "C")`,
+    `CREATE INDEX business_event_end ON business_event_revision
+      ((coalesce(body #>> '{dates,end}', body #>> '{dates,start}', '9999-12-31')) COLLATE "C")`,
+    "CREATE INDEX business_event_time ON business_event_revision (at)",
+    "CREATE INDEX brand_context_time ON brand_context (at)",
+    "CREATE INDEX personal_preference_time ON personal_preference_revision (workspace, person, at)",
+  ],
+  // Which functions each person lets change other tools without asking, until their code changes
+  // (connections/approvals.ts).
+  [
+    `CREATE TABLE IF NOT EXISTS function_approval (
+      person text NOT NULL,
+      function text NOT NULL,
+      code text NOT NULL,
+      change_limit integer NOT NULL,
+      data_hours integer NOT NULL,
+      at timestamptz NOT NULL,
+      PRIMARY KEY (person, function)
+    )`,
+  ],
+  // The brand context becomes a note that every conversation starts with, and has no other copy.
+  [async (tx, { noteHome }) => moveBrandToNote(tx, noteHome), "DROP TABLE brand_context"],
+  // Who an erased note was for, since erasing it clears the header that said so.
+  NOTE_ERASURE_AUDIENCES,
+  // Each term in the client repo becomes a note. Its file stays, and nothing reads it again.
+  TERM_NOTES,
 ];

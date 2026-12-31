@@ -5,7 +5,8 @@ A model is held back only when all of this is certain: its rule can be kept, it
 is in the warehouse, it is defined as when it last read, and nothing has made it
 due since. Otherwise it is built. A rule that can't be kept safely is not
 applied: its model builds after any load, as without one, and the report says
-so. A build a person starts, or one of a commit, holds nothing back.
+so. A build a person starts, or one of a commit, holds nothing back. One that
+publishes a change goes by the rules, and so builds what the change touches.
 
 An incremental model reads only so many days again. Once rows have waited
 longer than that to reach it (``refresh_gap``), an ordinary build would leave
@@ -15,7 +16,7 @@ and otherwise left as it is until a person decides. Models are decided after
 those they read, since one that waits keeps new rows from the next.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Literal
@@ -140,16 +141,22 @@ class Gate:
     reread: Mapping[str, int | None] = field(default_factory=dict[str, int | None])
     # Why no model of this project could wait, with a rule or without one.
     cannot_wait: str | None = None
+    # The rules it went by, by the model's name.
+    rules: Mapping[str, ModelRefresh] = field(default_factory=dict[str, ModelRefresh])
 
     @property
     def held(self) -> tuple[str, ...]:
         """The models this build leaves as they are, start to finish."""
         return tuple(each.id for each in self.states if each.id and each.state in LEFT)
 
-    @property
-    def stopped(self) -> list[str]:
-        """What a build a person started must fail for: they asked for all."""
-        return [each.problem or "" for each in self.states if each.state == "stopped"]
+    def stopped(self, touched: Collection[str] | None = None) -> list[str]:
+        """What a build a person started must fail for: they asked for all
+        models, or only for those ``touched`` by the change they published."""
+        return [
+            each.problem or ""
+            for each in self.states
+            if each.state == "stopped" and (touched is None or each.id in touched)
+        ]
 
     @property
     def problems(self) -> list[str]:
@@ -166,8 +173,8 @@ class Gate:
 
 @dataclass(frozen=True)
 class Build:
-    """What a build knows before it decides. ``automatic`` is one the sensor
-    asked for: only that one leaves a model waiting."""
+    """What a build knows before it decides. ``automatic`` is one that loads
+    or a published change asked for: only that one leaves a model waiting."""
 
     manifest: object
     inventory: Unloaded
@@ -470,4 +477,5 @@ def gate(rules: _Rules, build: Build, past: Past) -> Gate:
         tuple(each.state.id for each in found if each.rebuild and each.state.id),
         {models[name][0]: ruled[name].reread_days for name in ruled if name in models},
         cannot_wait,
+        rules,
     )

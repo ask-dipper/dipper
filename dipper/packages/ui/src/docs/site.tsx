@@ -28,6 +28,7 @@ export const navigation = [
       "hubs",
       "share-an-app",
       "spreadsheets",
+      "slides",
     ],
   },
   {

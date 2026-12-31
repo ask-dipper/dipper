@@ -29,7 +29,8 @@ export function TableView({ component }: { component: TableComponent }): ReactNo
         : read,
     [read, labels],
   );
-  const dataset = usePage().app.datasets?.[component.dataset];
+  const { app, fileRows } = usePage();
+  const dataset = app.datasets?.[component.dataset];
   const levels = useLevels(component);
   useReportDrawn(component.id, load.state !== "loading" && !levels.waiting);
   const grouping = dataset === undefined ? [] : datasetGrouping(dataset);
@@ -44,7 +45,7 @@ export function TableView({ component }: { component: TableComponent }): ReactNo
             update(component.id, { cells: withCellPart(component.cells, field, "width", width) }),
           );
   return (
-    <Frame id={component.id} title={title} dataset={component.dataset}>
+    <Frame id={component.id} title={title} dataset={component.dataset} listsRows>
       <Loaded load={load} tile={TILE}>
         {(result) =>
           hasNoRows(result) ? (
@@ -58,6 +59,7 @@ export function TableView({ component }: { component: TableComponent }): ReactNo
               painted={levels}
               partial={dataset !== undefined && "limit" in dataset}
               onWidth={onWidth}
+              fileRows={fileRows}
             />
           )
         }

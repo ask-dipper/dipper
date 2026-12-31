@@ -17,6 +17,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { workbookSummary } from "./hooks/workbook-wording.ts";
 import { noteShown, replacementShown, withdrawalShown } from "./hooks/note-preview.ts";
+import { eventRemovalShown, eventShown } from "./hooks/event-preview.ts";
 import { mcpPreview } from "./mcp-servers.ts";
 import { compactEdit } from "./hooks/workbook-impact.ts";
 import { writeTarget } from "./conversations/write-input.ts";
@@ -144,6 +145,8 @@ const REBUILT = new Map<
 >([
   ["load.schedule.apply", schedulesShown],
   ["lineage.refresh.apply", refreshShown],
+  ["event.publish", eventShown],
+  ["event.remove", eventRemovalShown],
   ["note.publish", noteShown],
   ["note.supersede", replacementShown],
   ["note.withdraw", withdrawalShown],
@@ -159,7 +162,7 @@ async function publishSummary(
   name: string,
   input: unknown,
 ): Promise<
-  Pick<WritePreview, "summary" | "details" | "described" | "refusal"> &
+  Pick<WritePreview, "summary" | "details" | "described" | "othersEdit" | "refusal" | "asks"> &
     Partial<Pick<WritePreview, "title">>
 > {
   const rebuilt = REBUILT.get(name);

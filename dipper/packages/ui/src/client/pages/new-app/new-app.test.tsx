@@ -135,6 +135,21 @@ it("brings the closest templates forward as someone types, and shows none withou
   expect(screen.queryByRole("list", { name: "Templates" })).toBeNull();
 });
 
+it("narrows the templates to a team, and shows one under each team it suits", async () => {
+  open(true);
+  await cards();
+  const team = (name: string): void => {
+    fireEvent.click(screen.getByRole("radio", { name }));
+  };
+  expect(screen.queryByRole("radio", { name: "Finance" })).toBeNull();
+  team("Leadership");
+  expect(await cards()).toEqual(["/new/weekly-numbers"]);
+  team("Sales and support");
+  expect(await cards()).toEqual(["/new/support-load"]);
+  team("Operations");
+  expect(await cards()).toEqual(["/new/support-load", "/new/weekly-numbers"]);
+});
+
 it("asks Dipper to build the template someone uses", async () => {
   const value = {
     conversations: [],

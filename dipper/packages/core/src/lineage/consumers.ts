@@ -126,8 +126,11 @@ function runsEvery(
 }
 
 /** The cubes a routine's check reads. */
-function checkedIn({ query, sql }: RoutineCheck, targets: readonly Target[]): readonly Target[] {
-  const queryText = JSON.stringify(query);
+function checkedIn(
+  { query, data, sql }: RoutineCheck,
+  targets: readonly Target[],
+): readonly Target[] {
+  const queryText = JSON.stringify(query ?? data);
   // A flat SQL name like orders_count can only refer to a member the query already names.
   return targets.filter(({ usedIn }) => usedIn(queryText) || usedIn(sql));
 }

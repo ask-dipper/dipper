@@ -2,6 +2,7 @@
 // reads as the published app's, each asking for the draft.
 import type { DraftView } from "@dipper/core/browser";
 import type { AppApi, DraftRead } from "../api.ts";
+import { canBridge } from "../custom-code/bridge.ts";
 
 /**
  * Which open Cube drafts the page's data was read with. The page draws afresh when it changes, so
@@ -42,6 +43,7 @@ export function draftReads(
   const { filters, summary, listSplitDimensions, bundleComponent } = reads;
   return {
     ...(publishedCubes ? { datasetSource: reads } : {}),
+    ...(canBridge(reads) ? { bridge: reads } : {}),
     ...catalogs(reads),
     ...(filters === undefined ? {} : { filters: async (app) => filters(app, read) }),
     ...(summary === undefined
@@ -49,7 +51,7 @@ export function draftReads(
       : { summary: async (request, signal) => summary({ ...request, ...read }, signal) }),
     runDataset: async (app, dataset, inputs, options) =>
       reads.runDataset(app, dataset, inputs, { ...options, ...read }),
-    options: async (app, input) => reads.options(app, input, read),
+    options: async (app, input, asked) => reads.options(app, input, { ...asked, ...read }),
     ...draftCode(bundleComponent),
     ...(listSplitDimensions === undefined
       ? {}

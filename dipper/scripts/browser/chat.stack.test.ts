@@ -223,10 +223,18 @@ test("shows the evidence and the exact original before publishing a correction f
   await run("subject.initialize", {});
   const app = await run("subject.resolve", { kind: "app", name: "weekly-sales" });
   const evidence = [{ kind: "app", id: app.get("id"), relation: "supports" }];
-  const original = await run("note.create", { text: "Kept small for tablets." });
+  const original = await run("note.create", {
+    title: "Why sales is small",
+    text: "Kept small for tablets.",
+  });
   const corrects = { id: original.get("id"), revision: original.get("revision") };
   await run("note.publish", corrects);
-  const draft = await run("note.create", { text: "Kept small for phones.", evidence, corrects });
+  const draft = await run("note.create", {
+    title: "Phones, not tablets",
+    text: "Kept small for phones.",
+    evidence,
+    corrects,
+  });
   const input = { id: String(draft.get("id")), revision: String(draft.get("revision")) };
   const browser = await openBrowser({
     email,

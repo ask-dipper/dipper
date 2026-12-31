@@ -18,7 +18,7 @@ import {
 import { SNAPSHOT_DRAFTS } from "../dbt/stored.ts";
 import { snapshotFilesOf, snapshotRemoval } from "../dbt/snapshot-files.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
-import { PREVIEWED, readDraft, unsummed } from "../drafts/versioned.ts";
+import { codeSummaryOf, PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
 import { developerKept } from "../loads/draft-checks.ts";
 import { previewed } from "../dbt/publish.ts";
@@ -72,7 +72,7 @@ export const dbtSnapshotDraft = defineCommand({
 });
 
 const dbtSnapshotKept = developerKept({
-  approval: { guidance: PREVIEWED, summary: unsummed },
+  approval: { guidance: PREVIEWED, summary: codeSummaryOf(SNAPSHOT_DRAFTS) },
   drafts: SNAPSHOT_DRAFTS,
   key: "snapshot",
   singular: "dbt snapshot",
@@ -88,7 +88,7 @@ const filesOf = async (context: Context, draft: StoredSnapshot) => snapshotFiles
 /** What draft.check and draft.check.get run for a dbt snapshot. */
 const snapshotCheck = dbtCheckOf(SNAPSHOT_DRAFTS, filesOf, {
   about:
-    "A dbt snapshot is built with the project in a scratch namespace of the snapshot's own, which records the snapshot once, and runs its tests: one current row for each key, and a unique id for each version. It can't show a change being recorded, which takes two builds. Draft the snapshot with dbt.snapshot.draft first.",
+    "A dbt snapshot check records the snapshot once in scratch and runs its tests: one current row for each key, and a unique id for each version. It can't show a change being recorded, which takes two builds. Draft the snapshot with dbt.snapshot.draft first.",
   reading:
     "A dbt snapshot's check says the same of the snapshot, each model, and each test, and a failed one stops at the same steps.",
 });

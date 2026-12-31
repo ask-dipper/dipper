@@ -153,9 +153,10 @@ reads the run every 15 seconds until it ends, prints the result with how each ru
 Use `app.edit` with one or more operations to change an app draft. Read back the draft with
 `app.draft.get` before publishing its version with `app.publish`.
 
-`pnpm acme:reset` puts Acme's repo in `~/.dipper/acme/repo` back to the fixture. To run against
-another client, set `DIPPER_CLIENT_DIR` to its folder; settings come from its own `.env`
-([.env.example](.env.example)).
+`pnpm acme:reset` puts Acme's repo in `~/.dipper/acme/repo` back to the fixture. To run a second Acme
+beside it, such as in another worktree, set `DIPPER_PORT_OFFSET` in that checkout's `dipper/.env`
+([stack guide](stack/AGENTS.md#an-acme-stack-of-your-own)). To run against another client, set
+`DIPPER_CLIENT_DIR` to its folder; settings come from its own `.env` ([.env.example](.env.example)).
 
 To use Dipper from a coding agent on this machine, such as Claude Code or Cursor, add a stdio MCP
 server that runs `pnpm --silent dipper mcp --as dev@acme.com` from this folder. It offers every
@@ -199,7 +200,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | Command           | When                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------ |
 | `pnpm test packages/core/src/commands/loads.test.ts` | Run one test file with Bun. Add `-t "name"` to select tests by name |
-| `pnpm check-fast` | After any change. Formatting, docs, and the quick checks. The push hook runs it too        |
+| `pnpm check-fast` | After any change. Formatting, docs, new commands' words, and other quick checks. The push hook runs it too |
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
 | `pnpm e2e`        | Runs Dipper with its connector library on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |

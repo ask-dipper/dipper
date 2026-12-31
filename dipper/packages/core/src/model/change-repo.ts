@@ -1,10 +1,9 @@
 // Applies client-repo edits after checking model impact, then commits them as the person
 // (concept/edit-lifecycle.md).
-import type { Person } from "../access/access.ts";
 import { refuseSharedValues } from "../access/edit.ts";
 import type { Context } from "../command.ts";
 import { compileAhead } from "../cube/compile-ahead.ts";
-import { CommandError } from "../errors.ts";
+import type { CommandError } from "../errors.ts";
 import { isCubeFile, withMemberIds } from "./subject-ids.ts";
 import { refuseBrokenViews } from "./view-check.ts";
 import { applyRepoChanges, type FileChange } from "../repo/change.ts";
@@ -25,7 +24,7 @@ export interface Edited<T> {
   readonly preserveMemberIds?: boolean;
   /**
    * Other files the change writes in the same commit, each with its new text, or undefined to
-   * remove it: a metric's publish removes the term the metric replaces.
+   * remove it, such as an app's other files.
    */
   readonly also?: readonly RepoChange[];
 }
@@ -118,37 +117,6 @@ export async function withRepoChange<T>(
     void compileAhead(context, context.cube);
   }
   return done;
-}
-
-/** What `removeById` needs to know about one kind of item in a repo file. */
-export interface Removal<T> {
-  readonly file: string;
-  /** What the item is called in messages, such as "event". */
-  readonly kind: string;
-  readonly itemsIn: (text: string | undefined) => T[];
-  readonly drop: (text: string, id: string) => string;
-  /** Items the person may not see read as missing. Everything is visible when left out. */
-  readonly visible?: (person: Person, item: T) => boolean;
-}
-
-/** Removes the item with this id from the file and commits it. Throws not_found when missing. */
-export async function removeById<T extends { id: string; title: string }>(
-  context: Context,
-  id: string,
-  removal: Removal<T>,
-): Promise<T> {
-  const { file, kind, itemsIn, drop, visible = () => true } = removal;
-  return changeRepoFile(context, file, (before) => {
-    const removed = itemsIn(before).find((item) => item.id === id);
-    if (before === undefined || removed === undefined || !visible(context.person, removed)) {
-      throw new CommandError("not_found", `There is no ${kind} ${id}.`);
-    }
-    return {
-      text: drop(before, id),
-      message: `Remove ${kind} "${removed.title}"`,
-      result: removed,
-    };
-  });
 }
 
 /** Removes one file and commits it. `gone` is the refusal when it isn't there, and `check` may refuse. */

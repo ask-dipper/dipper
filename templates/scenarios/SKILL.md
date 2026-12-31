@@ -2,6 +2,7 @@
 name: template-scenarios
 title: Revenue scenarios
 kind: spreadsheet
+teams: [finance, leadership]
 description: Compare a low, expected, and high case for the year.
 about: Three cases side by side, built from a few assumptions and last year’s actual numbers.
 ---
@@ -14,4 +15,4 @@ Make three tabs:
 2. **Actuals:** a live tab of monthly revenue for the year before the one being planned.
 3. **Scenarios:** a row for each month and a column for each case. Each cell is last year's month grown by the case's rate, plus its one-off changes. Total each case, and show its difference from the expected one. Chart the three cases by month.
 
-Every case is a formula. If last year has missing months, say which, and leave them for the person to fill in.
+Every case is a formula. If last year has missing months, estimate them from the months around them, mark which, and let the person change them.

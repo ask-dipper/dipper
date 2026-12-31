@@ -2,7 +2,8 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { testAgent } from "../test/fixtures.ts";
-import { expect, it, vi } from "bun:test";
+import { notesInMemory, type NoteRecord, type Stores } from "../test/notes.ts";
+import { afterAll, expect, it, vi } from "bun:test";
 import {
   contextFor,
   fieldsOf,
@@ -12,6 +13,7 @@ import {
   startFakeCube,
 } from "@dipper/core";
 import { ConversationDetail, type OpenQuestions } from "../browser.ts";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { hostedBackend } from "../hosted.ts";
 import { noteQuestionFor, noteChecks } from "../chat/note-questions.ts";
@@ -19,36 +21,16 @@ import { writePreview } from "../write-preview.ts";
 import { batchProblem } from "./write-checks.ts";
 import { writeQuestion } from "./wordings.ts";
 
+const cube = await startFakeCube();
+afterAll(() => {
+  cube.close();
+});
+
 const AUTH = { secret: "s".repeat(32) };
-
-type Stores = NonNullable<NonNullable<Parameters<typeof contextFor>[3]>["stores"]>;
-type NoteStore = NonNullable<Stores["notes"]>;
-type NoteRecord = Awaited<ReturnType<NoteStore["find"]>>[number];
-
-function notesInMemory(): NoteStore {
-  const notes = new Map<string, NoteRecord>();
-  return {
-    find: async (_workspace, { ids }) =>
-      Promise.resolve([...notes.values()].filter((note) => ids?.includes(note.id) ?? true)),
-    save: async (_workspace, { note, revision, action }) => {
-      const at = new Date().toISOString();
-      const before = notes.get(note.id) ?? { ...note, revisions: [], actions: [] };
-      notes.set(note.id, {
-        ...before,
-        version: note.version + 1,
-        revisions: before.revisions.concat(revision ? { ...revision, at } : []),
-        actions: before.actions.concat(action ? { ...action, at } : []),
-      });
-      return Promise.resolve(true);
-    },
-    supersede: async () => Promise.reject(new Error("No test here replaces a note.")),
-    withdraw: async () => Promise.reject(new Error("No test here withdraws a note.")),
-    erase: async () => Promise.reject(new Error("No test here erases a note.")),
-  };
-}
 
 async function setup() {
   const repoDir = await fixtureRepo();
+  const notes = new Map<string, NoteRecord>();
   const stores: Stores = {
     ...memoryStores(
       (error) => {
@@ -56,7 +38,7 @@ async function setup() {
       },
       { testAudit: true },
     ),
-    notes: notesInMemory(),
+    notes: notesInMemory(notes),
   };
   const as = async (email: string, surface: Parameters<typeof contextFor>[2] = { name: "chat" }) =>
     contextFor(
@@ -81,19 +63,35 @@ async function setup() {
     }
     return { id, revision };
   };
-  return { as, author, run, repoDir };
+  // Leaves the notes as a release before titles kept them.
+  const forgetTitles = () => {
+    for (const [id, note] of notes) {
+      const revisions = note.revisions.map(({ body, ...rest }) => {
+        const { title: _title, ...words } = body;
+        return { ...rest, body: words };
+      });
+      notes.set(id, { ...note, revisions });
+    }
+  };
+  return { as, author, run, repoDir, forgetTitles };
 }
 
 it("shows the exact words of a note before publishing, and nothing of one it can't read", async () => {
   const { as, author, run } = await setup();
   const first = await run("note.create", {
+    title: "Why jo@outside.example is asked",
+    topics: ["Dashboards"],
+    aliases: ["Small cards"],
     text: "Keep it small.\n\n**Ask** jo@outside.example first.",
     effective: { from: "2026-06-01" },
   });
   const preview = await writePreview(author, "note.publish", first);
   const card = writeQuestion("note.publish", first, preview);
-  expect(card.question).toBe("Save this note for everyone?");
+  expect(card.question).toBe("Publish this note?");
   expect(preview.summary).toContain("About: the whole company");
+  expect(preview.summary).toStartWith(
+    "Title: Why [email] is asked\nTopics: Dashboards\nAlso called: Small cards\n",
+  );
   expect(preview.summary).toContain("Days: from 2026-06-01");
   expect(preview.summary).toContain("Contact details are hidden here.");
   expect(preview.summary).toContain("Keep it small.\n\n**Ask** ");
@@ -103,7 +101,12 @@ it("shows the exact words of a note before publishing, and nothing of one it can
   expect(JSON.stringify(card)).not.toContain("Keep it small.");
 
   await run("note.publish", first);
-  const next = await run("note.revise", { ...first, text: "Keep it smaller.", effective: null });
+  const next = await run("note.revise", {
+    ...first,
+    title: "A note",
+    text: "Keep it smaller.",
+    effective: null,
+  });
   const second = await writePreview(author, "note.publish", next);
   expect(second.summary).toContain("Replaces the published version.");
   expect(second.summary).not.toContain("Days:");
@@ -134,7 +137,7 @@ it("shows the exact words of a note before publishing, and nothing of one it can
 it("shows both notes before one is marked as replaced, and asks nothing when one is hidden", async () => {
   const { as, author, run } = await setup();
   const note = async (text: string) => {
-    const draft = await run("note.create", { text });
+    const draft = await run("note.create", { title: "A note", text });
     await run("note.publish", draft);
     return draft;
   };
@@ -144,7 +147,7 @@ it("shows both notes before one is marked as replaced, and asks nothing when one
   ];
   const input = { original, replacement };
   const shown = await writePreview(author, "note.supersede", input);
-  expect(shown.summary).toContain("Old words.");
+  expect(shown.summary).toContain("Title: A note\n\nOld words.");
   expect(shown.summary).toContain("Call [email].");
   const card = writeQuestion("note.supersede", input, shown);
   expect(card.question).toBe("Mark this note as replaced?");
@@ -159,7 +162,7 @@ it("shows both notes before one is marked as replaced, and asks nothing when one
     question: "This note can’t be marked as replaced.",
     options: [{ label: "Don't allow" }],
   });
-  const draft = await run("note.create", { text: "Private." });
+  const draft = await run("note.create", { title: "A note", text: "Private." });
   const hidden = await writePreview(await as("maya@acme.com"), "note.supersede", {
     original,
     replacement: draft,
@@ -174,7 +177,7 @@ it("shows both notes before one is marked as replaced, and asks nothing when one
 
 it("shows the published note before withdrawing it, and asks nothing for a draft", async () => {
   const { as, author, run } = await setup();
-  const draft = await run("note.create", { text: "Call jo@outside.example." });
+  const draft = await run("note.create", { title: "A note", text: "Call jo@outside.example." });
   expect((await writePreview(author, "note.withdraw", draft)).summary).toBeUndefined();
   await run("note.publish", draft);
   const shown = await writePreview(author, "note.withdraw", draft);
@@ -202,6 +205,7 @@ it("shows the published note before withdrawing it, and asks nothing for a draft
 it("previews the cited revision, not a copy of the evidence", async () => {
   const { as, author, run, repoDir } = await setup();
   const target = await run("note.create", {
+    title: "A note",
     text: "Do not copy this.",
     subjects: [{ kind: "app", name: "weekly-sales" }],
   });
@@ -212,6 +216,7 @@ it("previews the cited revision, not a copy of the evidence", async () => {
   const found = await runCommand("subject.resolve", { kind: "app", name: "weekly-sales" }, author);
   const app = fieldsOf(found.ok ? found.result : {}).get("id");
   const draft = await run("note.create", {
+    title: "A note",
     text: "New account.",
     evidence: [
       { kind: "note", relation: "contradicts", ...target },
@@ -221,28 +226,188 @@ it("previews the cited revision, not a copy of the evidence", async () => {
   const preview = await writePreview(author, "note.publish", draft);
   expect(preview.summary).toContain("Evidence (supports): weekly-sales (app)");
   expect(preview.summary).toMatch(
-    /Evidence \(contradicts\): Your note, \d{4}-\d{2}-\d{2} \(note\)/u,
+    /Evidence \(contradicts\): A note, \[email\], \d{4}-\d{2}-\d{2} \(note\)/u,
   );
   expect(preview.summary).toContain(`${target.id} revision ${target.revision}`);
   expect(preview.summary).not.toContain("Do not copy this.");
   const other = await as("priya@acme.com");
   const citation = await run(
     "note.create",
-    { text: "See also", evidence: [{ kind: "note", ...target, relation: "supports" }] },
+    {
+      title: "A note",
+      text: "See also",
+      evidence: [{ kind: "note", ...target, relation: "supports" }],
+    },
     other,
   );
   const otherCard = await writePreview(other, "note.publish", citation);
-  expect(otherCard.summary).toContain("Evidence (supports): [email], ");
+  expect(otherCard.summary).toContain("Evidence (supports): A note, [email], ");
   await rm(join(repoDir, "apps/weekly-sales/subject.id"));
   const unseen = await writePreview(author, "note.publish", draft);
   expect(unseen.summary).toBeUndefined();
   expect(JSON.stringify(unseen)).not.toContain(target.id);
 });
 
+it("shows who a note is for and when it is included, against what holds today", async () => {
+  const { as, run } = await setup();
+  const admin = await as("maya@acme.com");
+  const draft = { title: "What we sell", text: "Tents and stoves." };
+  const first = await run("note.create", draft, admin);
+  const plain = await writePreview(admin, "note.publish", first);
+  expect(plain.summary).toContain("Can read it: anyone who can open what it’s about\n");
+  expect(plain.summary).toContain("Included: only when Dipper looks it up\n");
+  await run("note.publish", first, admin);
+
+  const pinned = await run(
+    "note.revise",
+    {
+      ...first,
+      ...draft,
+      activation: "always",
+      audience: { admins: true, roles: ["developer"] },
+      alwaysFor: { admins: true },
+    },
+    admin,
+  );
+  const shown = await writePreview(admin, "note.publish", pinned);
+  expect(shown.summary).toContain(
+    "Can read it: admins or developers, if they can open what it’s about (today: anyone who can open what it’s about)",
+  );
+  expect(shown.summary).toContain(
+    "Included: in every chat and connected AI app of admins, if they can read it (today: only when Dipper looks it up)",
+  );
+  // The policy is part of what was approved, so the same words under another one ask again.
+  expect(shown.noteEvidence).not.toBe(plain.noteEvidence);
+  await run("note.publish", pinned, admin);
+  const { id, revision } = pinned;
+  expect((await writePreview(admin, "note.withdraw", { id, revision })).summary).toContain(
+    "Included: in every chat and connected AI app of admins",
+  );
+});
+
+const POPUP = {
+  id: "popup",
+  type: "launch",
+  title: "Pop-up",
+  dates: { start: "2026-11-10" },
+  text: "A shop open for a few days.",
+};
+
+/** The current revision of the event, as the agent reads it before changing one. */
+async function eventRevision(as: Parameters<typeof runCommand>[2]): Promise<string> {
+  const reply = await runCommand("event.list", {}, as);
+  const Events = Type.Array(
+    Type.Object({ id: Type.String(), revision: Type.Optional(Type.String()) }),
+  );
+  const events = Value.Parse(Events, reply.ok ? reply.result : reply);
+  return events.find(({ id }) => id === POPUP.id)?.revision ?? "";
+}
+
+it.each([
+  ["publishes an approved event when nothing changed under the open card", undefined, true],
+  [
+    "won't publish an approved event once who can read it changed under the open card",
+    { audience: null },
+    false,
+  ],
+])("%s", async (_name, meanwhile, publishes) => {
+  const { as, repoDir } = await setup();
+  const email = "maya@acme.com";
+  const readable = { ...cube.cube, metas: new Map() };
+  const admin = { ...(await as(email)), cube: readable };
+  const limited = { ...POPUP, audience: { admins: true } };
+  expect(await runCommand("event.publish", limited, admin)).toMatchObject({ ok: true });
+  const revision = await eventRevision(admin);
+  const change = { ...POPUP, revision, text: "Our secret shop." };
+  const publish = fauxAssistantMessage(
+    fauxToolCall("run_command", { command: "event.publish", input: change }),
+    { stopReason: "toolUse" },
+  );
+  const { agent } = await testAgent({
+    repoDir,
+    apiUrl: cube.cube.apiUrl,
+    captureContext: async (viewer) => ({ ...(await as(viewer)), cube: readable }),
+    // The first call only gets the command set's rules back.
+    responses: [publish, publish, fauxAssistantMessage("Done.")],
+  });
+  try {
+    const { id } = await agent.create(email, { approval: "manual" });
+    await agent.send(email, id, { text: "Change the pop-up event." });
+    await agent.idle(email, id);
+    const [open] = (await agent.get(email, id))?.questions ?? [];
+    expect(open?.questions[0]?.effect).toContain("Can read it: admins, if");
+    const between =
+      meanwhile === undefined
+        ? await runCommand("event.list", {}, admin)
+        : await runCommand("event.publish", { ...POPUP, revision, ...meanwhile }, admin);
+    expect(between).toMatchObject({ ok: true });
+    await agent.answer(email, id, open?.id ?? "", [{ question: 0, picked: ["Allow"] }]);
+    await agent.idle(email, id);
+    const saved = JSON.stringify(await runCommand("event.list", {}, admin));
+    expect(saved.includes(change.text)).toBe(publishes);
+    expect(saved.includes(POPUP.text)).toBe(!publishes);
+  } finally {
+    await agent.close();
+  }
+});
+
+it("shows who an event is for, also when the change leaves that as it is", async () => {
+  const { as } = await setup();
+  const admin = { ...(await as("maya@acme.com")), cube: { ...cube.cube, metas: new Map() } };
+  const card = async (input: object) =>
+    writeQuestion("event.publish", input, await writePreview(admin, "event.publish", input));
+  expect((await card(POPUP)).effect).not.toContain("Included:");
+  const pinned = { ...POPUP, activation: "always", audience: { admins: true } };
+  expect((await card(pinned)).effect).toContain(
+    "Included: in every chat and connected AI app, for everyone who can read it",
+  );
+  expect(await runCommand("event.publish", pinned, admin)).toMatchObject({ ok: true });
+  const kept = await card({ ...POPUP, text: "A shop." });
+  expect(kept.effect).toContain("Can read it: admins, if");
+  // Auto asks about one every chat includes, whatever the call changes.
+  expect(await writePreview(admin, "event.publish", POPUP)).toMatchObject({ asks: true });
+  const removal = { id: POPUP.id, revision: await eventRevision(admin) };
+  expect(await writePreview(admin, "event.remove", removal)).toMatchObject({ asks: true });
+  const opened = await card({ ...POPUP, audience: null });
+  expect(opened.effect).toContain(
+    "Can read it: anyone who can open what it’s about (today: admins, if",
+  );
+  const unpinned = await card({ ...POPUP, activation: "on_demand" });
+  expect(unpinned.effect).toContain(
+    "Included: only when Dipper looks it up (today: in every chat and connected AI app",
+  );
+  const revision = await eventRevision(admin);
+  const narrowed = { ...POPUP, revision, alwaysFor: { roles: ["developer"] } };
+  expect((await card(narrowed)).effect).toContain(
+    "Included: in every chat and connected AI app of developers",
+  );
+  expect(await runCommand("event.publish", narrowed, admin)).toMatchObject({ ok: true });
+  expect((await card({ ...POPUP, alwaysFor: null })).effect).toContain(
+    "for everyone who can read it (today: in every chat and connected AI app of developers",
+  );
+});
+
+it("asks for a title before publishing a draft from before notes had them", async () => {
+  const { author, run, forgetTitles } = await setup();
+  const draft = await run("note.create", { title: "A note", text: "Keep it small." });
+  forgetTitles();
+  const shown = await writePreview(author, "note.publish", draft);
+  expect(shown.summary).toBeUndefined();
+  expect(shown.refusal).toContain("Revise it with a title");
+  const titled = await run("note.revise", {
+    ...draft,
+    title: "Small cards",
+    text: "Keep it small.",
+  });
+  expect((await writePreview(author, "note.publish", titled)).summary).toStartWith(
+    "Title: Small cards\n",
+  );
+});
+
 it("requires fresh approval for older cards and mismatched evidence", async () => {
   const { as, run } = await setup();
   const read = noteQuestionFor(hostedBackend(as, {}), "sam@acme.com");
-  const draft = await run("note.create", { text: "Review this again." });
+  const draft = await run("note.create", { title: "A note", text: "Review this again." });
   const call = { command: "note.publish", input: JSON.stringify(draft) };
   for (const kept of [call, { ...call, noteEvidence: "different" }]) {
     const card = await read(kept);
@@ -253,17 +418,86 @@ it("requires fresh approval for older cards and mismatched evidence", async () =
 });
 
 type PendingCard = (preview?: false | string, viewer?: string) => Promise<OpenQuestions>;
-async function checkSharing(placeholder: OpenQuestions, pending: PendingCard, visitor: string) {
+const publishing = (input: { id: string; revision: string }) => [
+  fauxAssistantMessage(
+    fauxToolCall("run_command", {
+      command: "command.describe",
+      input: { name: "note.publish" },
+    }),
+    { stopReason: "toolUse" },
+  ),
+  fauxAssistantMessage(fauxToolCall("run_command", { command: "note.publish", input }), {
+    stopReason: "toolUse",
+  }),
+  fauxAssistantMessage("Done."),
+];
+
+it("takes back a pending note preview and refuses Allow when the chat is shared", async () => {
+  const { repoDir, as, author, run } = await setup();
+  const email = "sam@acme.com";
+  const visitor = "maya@acme.com";
+  const input = await run("note.create", {
+    title: "Private plan",
+    text: "Only the author can read.",
+  });
+  const previews: string[] = [];
+  const { agent } = await testAgent({
+    repoDir,
+    apiUrl: "http://localhost:1",
+    captureContext: async (viewer) => {
+      previews.push(viewer);
+      return as(viewer);
+    },
+    responses: publishing(input),
+  });
+  try {
+    const { id } = await agent.create(email);
+    await agent.send(email, id, { text: "Publish my note." });
+    await agent.idle(email, id);
+    const open = (await agent.get(email, id))?.questions[0];
+    if (!open) {
+      throw new Error("Expected a pending publication.");
+    }
+    expect(open.questions[0]?.notePreview).toContain("Only the author");
+    await agent.invite(email, id, [visitor], async () => Promise.resolve());
+    previews.length = 0;
+    for (const viewer of [visitor, email]) {
+      for (const mode of [false, open.id, undefined] as const) {
+        const card = (await agent.get(viewer, id, mode))?.questions[0]?.questions[0];
+        checkClosed(card);
+      }
+    }
+    expect(previews).toEqual([]);
+    const allow = [{ question: 0, picked: ["Allow"] }];
+    const denied = await agent.answer(email, id, open.id, allow);
+    expect(denied).toEqual({
+      ok: false,
+      message: "Work on your note in a private chat or What Dipper knows.",
+    });
+    expect(
+      (await agent.answer(email, id, open.id, [{ question: 0, picked: ["Don't allow"] }])).ok,
+    ).toBe(true);
+    await agent.idle(email, id);
+    expect(await runCommand("note.get", input, author)).toMatchObject({
+      result: { state: "draft" },
+    });
+  } finally {
+    await agent.close();
+  }
+});
+
+function checkClosed(card: OpenQuestions["questions"][number] | undefined) {
+  expect(card?.checkingNote).toBeUndefined();
+  expect(card?.retryNote).toBeUndefined();
+  expect(card?.notePreview).toBeUndefined();
+  expect(card?.options.map((o) => o.label)).toEqual(["Don't allow"]);
+}
+
+function checkWaiting(placeholder: OpenQuestions) {
   expect(placeholder.questions[0]?.checkingNote).toBe(true);
   expect(placeholder.questions[0]?.options.map((o) => o.label)).toEqual(["Don't allow"]);
-  for (const mode of [false, placeholder.id, undefined] as const) {
-    const other = (await pending(mode, visitor)).questions[0];
-    expect(other?.checkingNote).toBeUndefined();
-    expect(other?.retryNote).toBeUndefined();
-    expect(other?.notePreview).toBeUndefined();
-    expect(other?.options.map((o) => o.label)).toEqual(["Don't allow"]);
-  }
 }
+
 async function slowChecks(
   open: OpenQuestions,
   pending: PendingCard,
@@ -318,6 +552,7 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
   const input = await run(
     "note.create",
     {
+      title: "A note",
       text: "Only the author can read.",
       evidence: [{ kind: "member", id: metric, relation: "contradicts" }],
     },
@@ -341,19 +576,7 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
         ? { ...context, cube: down ? context.cube : { ...fake.cube, metas: new Map() } }
         : { ...context, signsIn: false };
     },
-    responses: [
-      fauxAssistantMessage(
-        fauxToolCall("run_command", {
-          command: "command.describe",
-          input: { name: "note.publish" },
-        }),
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage(fauxToolCall("run_command", { command: "note.publish", input }), {
-        stopReason: "toolUse",
-      }),
-      fauxAssistantMessage("Done."),
-    ],
+    responses: publishing(input),
   });
   try {
     const { id } = await agent.create(email);
@@ -377,12 +600,9 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
       return open;
     };
     const open = await pending();
-    const visitor = "maya@acme.com";
-    await agent.invite(email, id, [visitor], async () => Promise.resolve());
     const placeholder = await pending(false);
     previews.length = 0;
-    await checkSharing(placeholder, pending, visitor);
-    expect(previews).toEqual([]);
+    checkWaiting(placeholder);
     expect(await pending("another-set")).toEqual(placeholder);
     expect(previews).toEqual([]);
     await slowChecks(
@@ -447,16 +667,23 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
 
 it("binds approval to a masked excerpt and warns when a correction addresses an older version", async () => {
   const { as, author, run } = await setup();
-  const original = await run("note.create", { text: "Contact jo@outside.example today." });
+  const original = await run("note.create", {
+    title: "A note",
+    text: "Contact jo@outside.example today.",
+  });
   await run("note.publish", original);
-  const draft = await run("note.create", { text: "Tomorrow instead.", corrects: original });
+  const draft = await run("note.create", {
+    title: "A note",
+    text: "Tomorrow instead.",
+    corrects: original,
+  });
   const first = await writePreview(author, "note.publish", draft);
   expect(first.summary).toContain("Corrects:");
   expect(first.summary).toContain(original.revision);
   expect(first.summary).toContain("Contact [email] today.");
   expect(first.summary).not.toContain("jo@outside.example");
   expect(first.summary).not.toContain("newer version");
-  const next = await run("note.revise", { ...original, text: "Change" });
+  const next = await run("note.revise", { ...original, title: "A note", text: "Change" });
   await run("note.publish", next);
   const second = await writePreview(author, "note.publish", draft);
   expect(second.summary).toContain("A newer version");
@@ -474,16 +701,17 @@ it("binds approval to a masked excerpt and warns when a correction addresses an 
 it("masks a contact that crosses the excerpt boundary and explains a replaced correction", async () => {
   const { author, run } = await setup();
   const original = await run("note.create", {
+    title: "A note",
     text: `${"word ".repeat(34)}private.person@outside.example`,
   });
   await run("note.publish", original);
-  const first = await run("note.create", { text: "Tomorrow", corrects: original });
+  const first = await run("note.create", { title: "A note", text: "Tomorrow", corrects: original });
   const shown = await writePreview(author, "note.publish", first);
   expect(shown.summary).toContain("[email]");
   expect(shown.summary).not.toContain("private");
   expect(shown.summary).toContain("Corrects: Your note");
   await run("note.publish", first);
-  const next = await run("note.revise", { ...first, text: "Later" });
+  const next = await run("note.revise", { ...first, title: "A note", text: "Later" });
   await run("note.publish", next);
   expect((await writePreview(author, "note.publish", first)).refusal).toContain(
     "This version was replaced",
@@ -492,7 +720,7 @@ it("masks a contact that crosses the excerpt boundary and explains a replaced co
 
 it("joins overlapping checks of the same card but never reuses a finished preview", async () => {
   const { as, run } = await setup();
-  const draft = await run("note.create", { text: "One" });
+  const draft = await run("note.create", { title: "A note", text: "One" });
   let reads = 0;
   const backend = hostedBackend(async (email) => {
     reads += 1;
@@ -510,7 +738,7 @@ it("joins overlapping checks of the same card but never reuses a finished previe
 
 it("expires a stuck shared check and lets the same viewer retry", async () => {
   const { as, run } = await setup();
-  const draft = await run("note.create", { text: "One" });
+  const draft = await run("note.create", { title: "A note", text: "One" });
   const held = Promise.withResolvers<undefined>();
   let reads = 0;
   const backend = hostedBackend(async (email) => {

@@ -24,7 +24,9 @@ import { useAppAhead } from "../../data/app-edit.ts";
 import { drawKey } from "../../layout/edit/draw-key.ts";
 import { EditToggle, useEditMode } from "../../layout/edit/mode.tsx";
 import { WorkbookPage, workbookDisplay } from "../../workbook/page.tsx";
+import { DraftNote } from "../../custom-app/draft-data-note.tsx";
 import { CustomAppPage } from "../../custom-app/custom-app-page.tsx";
+import { LiveSlidesPage } from "../../slides/live-slides-page.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { ArchivedRestore } from "../../states/archived.tsx";
 import { usePageTitle } from "../../states/title.ts";
@@ -53,6 +55,9 @@ export type PageApi = AppApi &
     | "runAnalysis"
     | "editWorkbook"
     | "refreshWorkbook"
+  > &
+  Partial<
+    Pick<Api, "getSlideBrand" | "saveSlideBrand" | "listSlideComments" | "saveSlideComments">
   >;
 
 /** Opens the app again, as after a restore or a publish, with a line to show in a toast. */
@@ -175,17 +180,73 @@ interface LiveBodyProps extends LivePageProps {
   readonly draftState: DraftOnPage;
 }
 
-function LivePageBody({
+function LiveSlidesBody({
   app,
-  draft: start,
+  settings,
+  heading,
+  draftState,
+  api,
+}: Pick<LiveBodyProps, "app" | "settings" | "heading" | "draftState" | "api">): ReactNode {
+  const active = draftState.view?.app ?? app;
+  if (app.slides === undefined) {
+    return null;
+  }
+  return (
+    <LiveSlidesPage
+      appId={app.id}
+      title={settings.title}
+      heading={heading}
+      app={{ datasets: active.datasets, slides: active.slides ?? app.slides }}
+      hasDraft={draftState.view !== undefined}
+      editable={settings.can.edit}
+      api={api}
+    />
+  );
+}
+
+function LiveStandardBody({
+  app,
   settings,
   published,
   heading,
   draftState,
   api,
-  reopen,
-  ...page
-}: LiveBodyProps): ReactNode {
+  page,
+}: {
+  readonly app: LiveApp;
+  readonly settings: MenuApp;
+  readonly published: App;
+  readonly heading: ReactNode;
+  readonly draftState: DraftOnPage;
+  readonly api: PageApi;
+  readonly page: Setting;
+}): ReactNode {
+  const shown = { title: settings.title, heading, draft: draftState, editor: app.can.edit, api };
+  return published.analysis === true ? (
+    <AnalysisPage id={app.id} app={published} {...shown} {...page} />
+  ) : (
+    <Drafted
+      app={published}
+      headingDescription={settings.description ?? null}
+      {...shown}
+      {...page}
+    />
+  );
+}
+
+function LivePageBody(props: LiveBodyProps): ReactNode {
+  const {
+    app,
+    draft: start,
+    settings,
+    published,
+    heading,
+    draftState,
+    api,
+    reopen,
+    // Without the draft the page opened with, which would replace draftState.
+    ...page
+  } = props;
   if (app.workbook) {
     return (
       <WorkbookPage
@@ -196,7 +257,8 @@ function LivePageBody({
         {...workbookDisplay(app.workbook, app.outputs, start)}
         latest={settings.workbookRevision ?? app.workbook.revision}
         editable={settings.can.edit}
-        {...{ heading, reopen }}
+        heading={heading}
+        reopen={reopen}
       />
     );
   }
@@ -212,17 +274,10 @@ function LivePageBody({
       />
     );
   }
-  const shown = { title: settings.title, heading, draft: draftState, editor: app.can.edit, api };
-  return published.analysis === true ? (
-    <AnalysisPage id={app.id} app={published} {...shown} {...page} />
-  ) : (
-    <Drafted
-      app={published}
-      headingDescription={settings.description ?? null}
-      {...shown}
-      {...page}
-    />
-  );
+  if (app.slides) {
+    return <LiveSlidesBody {...props} />;
+  }
+  return <LiveStandardBody {...{ app, settings, published, heading, draftState, api, page }} />;
 }
 
 /**
@@ -282,6 +337,69 @@ function LivePage(props: LivePageProps): ReactNode {
   );
 }
 
+interface UnpublishedBodyProps extends Setting {
+  readonly id: string;
+  readonly drawn: App | undefined;
+  readonly title: string;
+  readonly heading: ReactNode;
+  readonly draft: DraftOnPage;
+  readonly api: PageApi;
+}
+
+function UnpublishedBody(props: UnpublishedBodyProps): ReactNode {
+  const { id, drawn, title, heading, draft, api, ...page } = props;
+  if (drawn?.custom !== undefined) {
+    return (
+      <CustomAppPage
+        app={drawn}
+        title={title}
+        heading={heading}
+        timezone={page.timezone}
+        draft={draft}
+        api={api}
+      />
+    );
+  }
+  if (drawn?.slides !== undefined) {
+    return (
+      <LiveSlidesPage
+        appId={id}
+        title={title}
+        heading={heading}
+        app={{ datasets: drawn.datasets, slides: drawn.slides }}
+        hasDraft
+        editable
+        api={api}
+      />
+    );
+  }
+  if (drawn?.analysis === true) {
+    return (
+      <AnalysisPage
+        id={id}
+        app={undefined}
+        editor
+        draft={draft}
+        title={title}
+        heading={heading}
+        api={api}
+        {...page}
+      />
+    );
+  }
+  return (
+    <Drafted
+      app={undefined}
+      draft={draft}
+      editor
+      title={title}
+      heading={heading}
+      api={api}
+      {...page}
+    />
+  );
+}
+
 /** An app that was never published: its draft alone, for the editors who can see it. */
 function UnpublishedPage(props: DraftPageProps & { readonly id: string }): ReactNode {
   const { id, draft: start, api, reopen, ...page } = props;
@@ -293,37 +411,15 @@ function UnpublishedPage(props: DraftPageProps & { readonly id: string }): React
   return (
     <>
       <TabTitle title={title} />
-      {drawn?.custom !== undefined ? (
-        <CustomAppPage
-          app={drawn}
-          title={title}
-          heading={heading}
-          timezone={page.timezone}
-          draft={draft}
-          api={api}
-        />
-      ) : drawn?.analysis === true ? (
-        <AnalysisPage
-          id={id}
-          app={undefined}
-          editor
-          draft={draft}
-          title={title}
-          heading={heading}
-          api={api}
-          {...page}
-        />
-      ) : (
-        <Drafted
-          app={undefined}
-          draft={draft}
-          editor
-          title={title}
-          heading={heading}
-          api={api}
-          {...page}
-        />
-      )}
+      <UnpublishedBody
+        id={id}
+        drawn={drawn}
+        title={title}
+        heading={heading}
+        draft={draft}
+        api={api}
+        {...page}
+      />
     </>
   );
 }
@@ -387,6 +483,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
     <>
       {/* With a draft, its heading says why a change failed. A first gesture has no draft yet. */}
       <Notice text={view === undefined ? actions.problem : undefined} />
+      <DraftNote view={view} />
       {shown === undefined ? (
         // A draft that can't be drawn, of an app that was never published: its heading alone.
         <div className="p-6">{head}</div>

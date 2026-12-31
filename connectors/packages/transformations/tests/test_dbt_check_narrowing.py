@@ -12,6 +12,7 @@ import pytest
 from dulwich import porcelain
 
 from analytics_transformations import dbt_state
+from analytics_transformations.build_evidence import DagsterRun
 from analytics_transformations.dbt_runs import EVERYTHING, Narrowing, Unloaded, Where
 from analytics_transformations.defs import dbt_build, dbt_check
 from analytics_transformations.manifest_values import mapping, sequence, text
@@ -165,6 +166,47 @@ def test_a_build_after_a_failed_test_builds_everything(tmp_path: Path) -> None:
         _ = dbt_build.build(env, by_sensor=True)
 
 
+def test_publication_applies_the_committed_change_and_keeps_unrelated_views(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, env = _sample(tmp_path)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    # Use the same process settings for the baseline and the publication.
+    job = dbt_build.build_definitions(False).resolve_job_def(dbt_build.JOB_NAME)
+    assert job.execute_in_process().success
+    _ = commit_file(repo, TOTAL_PATH, TOTAL.replace("sum(", "10 + sum("))
+
+    result = job.execute_in_process(tags={"analytics/dbt-scope": "changes"})
+
+    assert result.success
+    [output] = [
+        event
+        for event in result.all_node_events
+        if event.event_type == dg.DagsterEventType.STEP_OUTPUT
+    ]
+    kept = output.step_output_data.metadata["kept_views"]
+    assert isinstance(kept, dg.IntMetadataValue) and (kept.value or 0) > 0
+    assert rows(
+        tmp_path / "warehouse.duckdb",
+        "select order_count from local_marts.fct_orders__total",
+    ) == [(13,)]
+
+
+def test_a_publication_without_a_baseline_cannot_rebuild_everything(
+    tmp_path: Path,
+) -> None:
+    repo, env = _sample(tmp_path)
+    dbt_state.forget(env, "local")
+    _ = commit_file(repo, TOTAL_PATH, TOTAL.replace("sum(", "10 + sum("))
+    with pytest.raises(dg.Failure, match="Build models"):
+        _ = dbt_build.build(env, dagster=DagsterRun(publishing=True))
+    assert rows(
+        tmp_path / "warehouse.duckdb",
+        "select order_count from local_marts.fct_orders__total",
+    ) == [(3,)]
+
+
 def test_a_check_runs_a_changed_unit_test(tmp_path: Path) -> None:
     repo, env = _sample(tmp_path)
     yml = "transform/models/marts/_marts__models.yml"
@@ -201,17 +243,33 @@ def test_a_check_a_build_overlaps_fails(
     assert failure.value.metadata["deferred_to"] == dg.MetadataValue.text("local")
 
 
-def test_a_check_that_changes_nothing_dbt_builds_builds_everything(
+def test_an_empty_selection_cannot_pass_or_build_unrelated_models(
     tmp_path: Path,
 ) -> None:
     repo, env = _sample(tmp_path)
     commit = commit_file(repo, "transform/README.md", "Notes.\n", branch="draft")
 
-    report = dbt_check.check(env, commit, "same")
+    with pytest.raises(dg.Failure, match="no runnable changes") as failure:
+        _ = dbt_check.check(env, commit, "same")
 
-    meta = report.metadata()
-    assert meta["deferred_to"] == dg.MetadataValue.text("")
-    assert "model.analytics_toolkit.stg_shopify_orders__orders" in _nodes(meta)
+    assert not _nodes(failure.value.metadata)
+    assert "local_check_same_staging" not in _schemas(tmp_path / "warehouse.duckdb")
+
+
+def test_missing_state_preserves_the_previous_scratch_build(tmp_path: Path) -> None:
+    repo, env = _sample(tmp_path)
+    commit = commit_file(repo, TOTAL_PATH, TOTAL + "-- Reviewed.\n", branch="draft")
+    _ = dbt_check.check(env, commit, "again")
+    dbt_state.forget(env, "local")
+
+    with pytest.raises(dg.Failure, match="no compatible build") as failure:
+        _ = dbt_check.check(env, commit, "again")
+
+    assert not _nodes(failure.value.metadata)
+    assert rows(
+        tmp_path / "warehouse.duckdb",
+        "select order_count from local_check_again_marts.fct_orders__total",
+    ) == [(3,)]
 
 
 def test_a_check_leaves_nothing_of_an_earlier_check_of_its_name(
@@ -235,7 +293,7 @@ def test_a_check_leaves_nothing_of_an_earlier_check_of_its_name(
     assert {str(name) for (name,) in found} == {"fct_orders__total"}
 
 
-def test_a_draft_that_changes_only_unloaded_staging_checks_everything(
+def test_a_draft_that_changes_only_unloaded_staging_stops(
     tmp_path: Path,
 ) -> None:
     repo = toolkit_repository(tmp_path)
@@ -251,8 +309,8 @@ def test_a_draft_that_changes_only_unloaded_staging_checks_everything(
     body = (repo / rel).read_text() + "\n-- Reviewed.\n"
     commit = commit_file(repo, rel, body, branch="draft")
 
-    report = dbt_check.check(env, commit, "unloaded")
+    with pytest.raises(dg.Failure, match="no runnable changes") as failure:
+        _ = dbt_check.check(env, commit, "unloaded")
 
-    meta = report.metadata()
-    assert meta["deferred_to"] == dg.MetadataValue.text("")
-    assert "model.analytics_toolkit.stg_shopify_orders__orders" in _nodes(meta)
+    assert not _nodes(failure.value.metadata)
+    assert "local_check_unloaded_staging" not in _schemas(tmp_path / "warehouse.duckdb")
