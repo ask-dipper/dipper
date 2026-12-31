@@ -3,6 +3,7 @@ a stack's ingestion container. Uses only the standard library, so the
 previous release's image runs them too.
 
     python - run JOB [DAY]    start a job, for a day if it loads by day, and wait
+    python - check REF        check the whole client project at a commit
     python - settle           wait until no run is in progress; none failed
     python - names FILE       on the host: the previous release's
                               raw_schema_names.json on standard input, the
@@ -27,6 +28,9 @@ LAUNCH = """mutation Launch($params: ExecutionParams!) {
       ... on LaunchRunSuccess { run { runId } }
       ... on PythonError { message } } }"""
 RUN = "query Run($id: ID!) { runOrError(runId: $id) { ... on Run { status } } }"
+FAILURES = """query Failures($id: ID!) { logsForRun(runId: $id) {
+    ... on EventConnection { events { ... on ExecutionStepFailureEvent {
+      error { message cause { message } } } } } } }"""
 RUNS = "{ runsOrError { ... on Runs { results { runId jobName status } } } }"
 
 Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
@@ -69,7 +73,7 @@ def graphql(query: str, variables: Json = None) -> Json:
     return at(result, "data")
 
 
-def run(job: str, day: str | None, config: Json = None) -> None:
+def run(job: str, tags: dict[str, str], config: Json = None) -> None:
     """Start one of the release's own jobs and wait for it to succeed."""
     for repository in items(at(graphql(JOBS), "repositoriesOrError", "nodes")):
         if any(
@@ -78,9 +82,6 @@ def run(job: str, day: str | None, config: Json = None) -> None:
             break
     else:
         raise RehearsalError(f"No {job} job in this stack")
-    tags: list[Json] = (
-        [] if day is None else [{"key": "dagster/partition", "value": day}]
-    )
     launched = at(
         graphql(
             LAUNCH,
@@ -92,7 +93,9 @@ def run(job: str, day: str | None, config: Json = None) -> None:
                         "jobName": job,
                     },
                     "runConfigData": config or {},
-                    "executionMetadata": {"tags": tags},
+                    "executionMetadata": {
+                        "tags": [{"key": key, "value": tags[key]} for key in tags]
+                    },
                 }
             },
         ),
@@ -107,7 +110,10 @@ def run(job: str, day: str | None, config: Json = None) -> None:
         time.sleep(2)
         status = at(graphql(RUN, {"id": run_id}), "runOrError", "status")
     if status != "SUCCESS":
-        raise RehearsalError(f"{job} run {run_id}: {status}")
+        # The drills load only fixtures, so a reason quotes no client's data.
+        events = items(at(graphql(FAILURES, {"id": run_id}), "logsForRun", "events"))
+        reasons = json.dumps([event for event in events if event])
+        raise RehearsalError(f"{job} run {run_id}: {status} {reasons}")
 
 
 def settle() -> None:
@@ -162,13 +168,15 @@ def main(arguments: list[str]) -> int:
     try:
         match arguments:
             case ["run", job]:
-                run(job, None)
+                run(job, {})
             case ["run", job, day]:
-                run(job, day)
+                run(job, {"dagster/partition": day})
             case ["check", ref]:
+                # The drill checks the commit it just built, which changes
+                # nothing, so only a check of the whole project can run.
                 run(
                     "dbt_check",
-                    None,
+                    {"analytics/dbt-scope": "project"},
                     {
                         "ops": {
                             "check_dbt_draft": {

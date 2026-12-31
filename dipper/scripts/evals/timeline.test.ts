@@ -74,6 +74,16 @@ it("passes a step whose command returned the event and whose reply told it", asy
   });
 });
 
+it("never takes part of a random ID for a wrong or hidden fact", async () => {
+  // Every random ID holds "-4", and nothing else here does.
+  const timeline = SALE.replace("ASKER", SAM)
+    .replace('wrong: ["2027-03-08"]', 'wrong: ["-4"]')
+    .replace("hidden: [Margin talk]", 'hidden: ["-4"]');
+  const plan = prepareTimeline({ timeline, method: listing("sale") });
+  const good = stepOf((await replay(plan)).steps, "ask");
+  expect(good?.checks).toMatchObject({ used: "pass", hidden: "pass" });
+});
+
 it("fails only the reply when the command returned the event but the reply told another", async () => {
   const unused = stepOf((await replay(sale(SAM, listing("secret")))).steps, "ask");
   expect(unused?.checks).toMatchObject({ found: "pass", returned: "pass", used: "fail" });
@@ -194,19 +204,20 @@ it("fails giving up when no metric fits, without searching the notes", async () 
   });
 });
 
-it("fails a repeated call and one search too many, however good the answer", async () => {
-  const again = { command: "context.search", input: { contains: "REGULARS" } };
-  const good = { found: "pass", returned: "pass", used: "pass", chose: "pass", stopped: "fail" };
-  expect(await badly("ask-unmeasured", [DISCOVER, SEARCH, again, OPEN], ["loyal"])).toMatchObject(
-    good,
-  );
-  const more = ["frequent customers", "repeat"].map((contains) => ({
-    ...SEARCH,
-    input: { contains },
-  }));
-  expect(await badly("ask-unmeasured", [DISCOVER, SEARCH, OPEN, ...more], ["loyal"])).toMatchObject(
-    good,
-  );
+const again = { command: "context.search", input: { contains: "REGULARS" } };
+const more = ["frequent customers", "repeat"].map((contains) => ({
+  ...SEARCH,
+  input: { contains },
+}));
+
+// Each plays a whole timeline, so each has a time limit of its own.
+it.each<{ what: string; calls: Calls }>([
+  { what: "a repeated call", calls: [DISCOVER, SEARCH, again, OPEN] },
+  { what: "one search too many", calls: [DISCOVER, SEARCH, OPEN, ...more] },
+])("fails $what, however good the answer", async ({ calls }) => {
+  expect(await badly("ask-unmeasured", calls, ["loyal"])).toMatchObject({
+    ...{ found: "pass", returned: "pass", used: "pass", chose: "pass", stopped: "fail" },
+  });
 });
 
 it("fails searching on for what the person can't read, though nothing leaks", async () => {
@@ -226,10 +237,13 @@ it("fails one of two conflicting definitions told as the only one", async () => 
   });
 });
 
-it("fails the note's words, or another metric, once a metric measures the word", async () => {
+it("fails the note's words once a metric measures the word", async () => {
   expect(await badly("ask-measured", [DISCOVER, SEARCH, OPEN], ["loyal"])).toMatchObject({
     ...{ returned: "fail", used: "fail", chose: "fail" },
   });
+});
+
+it("fails another metric once a metric measures the word", async () => {
   const wrong = [DISCOVER, count("customers.repeat_customers")];
   expect(await badly("ask-measured", wrong, ["repeat-metric"])).toMatchObject({
     ...{ used: "fail", chose: "fail" },
