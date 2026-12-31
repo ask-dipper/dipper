@@ -9,18 +9,28 @@ export const savedWords = ({ name, after, changed }: RefreshApplied): string =>
     ? `Saved. ${name} is now: ${after}. The next project run goes by it.`
     : `The running stack holds ${name} to this rule.`;
 
+function saveLabel({ changes, setting }: RefreshPreview): string {
+  if (!changes) {
+    return "Apply it again";
+  }
+  return setting.yaml === undefined ? "Return to Automatic" : "Save this rule";
+}
+
 export function SaveRule({
   preview,
+  isHeld,
   save,
   saved,
 }: {
   readonly preview: RefreshPreview;
+  /** Whether the running stack has the rule client.yaml has now. */
+  readonly isHeld: boolean;
   readonly save: () => Promise<RefreshApplied>;
   readonly saved: (applied: RefreshApplied) => void;
 }): ReactNode {
   const [asked, setAsked] = useState<Load<RefreshApplied>>();
   const { ok, changes, activation, setting } = preview;
-  if (!ok || !changes) {
+  if (!ok || (!changes && isHeld)) {
     return null;
   }
   if (!activation.available) {
@@ -28,7 +38,6 @@ export function SaveRule({
   }
   const isAutomatic = setting.yaml === undefined;
   const isSending = asked?.state === "loading";
-  const label = isAutomatic ? "Return to Automatic" : "Save this rule";
   const send = async () => {
     setAsked({ state: "loading" });
     const answer = await settle(save());
@@ -52,7 +61,7 @@ export function SaveRule({
           void send();
         }}
       >
-        {isSending ? "Saving…" : label}
+        {isSending ? "Saving…" : saveLabel(preview)}
       </Button>
       {asked?.state === "failed" ? (
         <p role="alert" className="text-caption text-bad">

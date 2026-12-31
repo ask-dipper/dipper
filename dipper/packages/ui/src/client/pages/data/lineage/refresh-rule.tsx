@@ -75,7 +75,7 @@ function RuleNow({
           }}
         />
       ) : null}
-      {open || problem !== undefined ? null : (
+      {open || (problem !== undefined && Object.keys(choices.rule).length === 0) ? null : (
         <Button
           ref={(button) => {
             if (closedRef.current) {

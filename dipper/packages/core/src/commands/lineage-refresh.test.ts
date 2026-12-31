@@ -444,6 +444,28 @@ describe("how old data gets", () => {
     expect(codes(gone, "warning")).toContain("rule_upstream");
   });
 
+  it("refuses while a model downstream is stored in a way that may leave rows out", async () => {
+    const reader = async (config: string) =>
+      writeRefreshRepo(repoDir, {
+        "transform/models/marts/fct_custom.sql": `{{ config(${config}) }}\nselect * from {{ ref('fct_attribution') }}`,
+      });
+    await reader("materialized='append_only'");
+    const refused = await preview("fct_attribution", { after: ["touchpoints_load"] });
+    expect(refused).toMatchObject({ ok: false });
+    const blocked = refused.findings.filter(({ level }) => level === "blocker");
+    expect(blocked.map(({ node }) => node)).toEqual(["model:fct_custom"]);
+
+    await reader("tags=['x']");
+    const unsure = await preview("fct_attribution", { after: ["touchpoints_load"] });
+    expect(unsure.findings.map(({ code }) => code)).toContain("kind_unknown");
+  });
+
+  it("limits the age of a stored model only", async () => {
+    const rule = { maxAgeHours: 48 };
+    expect(await preview("fct_recent", rule)).toMatchObject({ ok: false });
+    expect(await preview("fct_events", rule)).toMatchObject({ ok: true });
+  });
+
   it("never takes an incremental model for a table", async () => {
     const report = reportWith({ models: [built("model.acme.fct_sales", { kind: "incremental" })] });
     const context = refreshContext(fake, repoDir, {

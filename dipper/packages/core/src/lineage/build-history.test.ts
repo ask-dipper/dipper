@@ -331,6 +331,7 @@ describe("buildHistory", () => {
   it("counts a run that left a model waiting apart from one that found nothing to do", () => {
     const rule = (more: Partial<RuleResult>): RuleResult => ({
       ...{ model: "fct_attribution", id: ATTRIBUTION, state: "waiting", why: "trigger_not_met" },
+      rule: { after: ["touchpoints_load"] },
       ...{ waiting_for: ["touchpoints_load"], still_due: false, period: null },
       ...{ read_at: at("09:00"), loaded: {}, problem: null, ...more },
     });
@@ -353,6 +354,24 @@ describe("buildHistory", () => {
     expect(attempt).toMatchObject({ rule: "trigger_met" });
     expect(history.runs.at(-1)).toMatchObject({ cause: "refresh_rule" });
     expect(history.models.find(({ name }) => name === "fct_sales")).toMatchObject({ waits: 0 });
+  });
+
+  it("forgets a rule that the newest run no longer names, or that was taken out", () => {
+    const entry: RuleResult = {
+      ...{ model: "fct_attribution", id: ATTRIBUTION, state: "waiting", why: "trigger_not_met" },
+      ...{ rule: { at: "06:00" }, waiting_for: [], still_due: false, period: null },
+      ...{ read_at: at("09:00"), loaded: {}, problem: null },
+    };
+    const models = [model(ATTRIBUTION)];
+    const ruleAfter = (refresh: RuleResult[]) =>
+      historyOf([
+        buildRun("b", { report: reportWith({ models, refresh }) }),
+        buildRun("a", { report: reportWith({ models, refresh: [entry] }) }),
+      ]).models.find(({ name }) => name === "fct_attribution")?.rule;
+
+    expect(ruleAfter([entry])).toBeDefined();
+    expect(ruleAfter([])).toBeUndefined();
+    expect(ruleAfter([{ ...entry, state: "builds", rule: null }])).toBeUndefined();
   });
 
   it("leaves out an old run Dagster lists since someone edited its tags", () => {

@@ -10,6 +10,7 @@ import {
   AFTER_TOUCHPOINTS,
   PREVIEW_ONLY,
   SAMPLE_CHOICES,
+  WAITING,
   sampleRules,
 } from "../../../../../stories/sample-rule.ts";
 import { ApiError } from "../../../api.ts";
@@ -208,6 +209,35 @@ test("a view says why it takes no rule", async () => {
   });
   expect(await (await part()).findByText("It is a view.")).not.toBeNull();
   expect(screen.queryByRole("button", { name: CHANGE })).toBeNull();
+});
+
+test("a rule on a model that has since become a view can still be taken out", async () => {
+  const rule = { after: ["touchpoints_load"] };
+  open({
+    getRefreshRule: async () =>
+      Promise.resolve({ ...SAMPLE_CHOICES, rule, kind: "view", problem: "It is a view." }),
+  });
+  expect(await (await part()).findByRole("button", { name: CHANGE })).not.toBeNull();
+});
+
+test("a rule the running stack doesn't have can be applied again", async () => {
+  const rule = { after: ["touchpoints_load"] };
+  const standing = { ...WAITING, state: "not_held" as const };
+  const applyRefreshRule = mock(async () => new Promise<never>(() => undefined));
+  open({
+    getRefreshRule: async () => Promise.resolve({ ...SAMPLE_CHOICES, rule, standing }),
+    previewRefreshRule: async () => Promise.resolve({ ...AFTER_TOUCHPOINTS, changes: false }),
+    applyRefreshRule,
+  });
+  const found = await part();
+  await found.findByRole("button", { name: CHANGE });
+  press(CHANGE);
+  press("See what would change");
+  fireEvent.click(await found.findByRole("button", { name: "Apply it again" }));
+
+  // What is being saved can't change until that ends.
+  expect(applyRefreshRule).toHaveBeenCalledTimes(1);
+  expect(found.getByRole("group", { name: "Another rule" }).matches(":disabled")).toBe(true);
 });
 
 test("a load points at its own schedule", () => {

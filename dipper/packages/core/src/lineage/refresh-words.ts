@@ -60,6 +60,20 @@ function daysWords(weekdays: readonly number[] = []): string {
 
 const timeWords = (at: string): string => clockTime(Number(at.slice(0, 2)), Number(at.slice(3)));
 
+/** The whole rule on one line, its limit and the days its SQL reads again included. */
+export function ruleInFull(rule: RefreshRule, titleOf?: (load: string) => string): string {
+  const { maxAgeHours, rereadDays } = rule;
+  return [
+    ruleWords(rule, titleOf),
+    ...(maxAgeHours === undefined
+      ? []
+      : [`with data at most ${counted(maxAgeHours, "hour").replace(/^hour$/u, "1 hour")} old`]),
+    ...(rereadDays === undefined
+      ? []
+      : [`reading ${counted(rereadDays, "day").replace(/^day$/u, "1 day")} again`]),
+  ].join(", ");
+}
+
 /** What makes the model due. Loads go by the names people gave them, where those are known. */
 export function ruleWords(
   { after, at, weekdays }: RefreshRule,

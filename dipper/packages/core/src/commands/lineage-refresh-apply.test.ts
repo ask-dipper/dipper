@@ -93,6 +93,44 @@ describe("lineage.refresh.apply", () => {
     });
   });
 
+  it.each(["\n", "\r\n"])("changes no other character of client.yaml", async (newline) => {
+    const text = [
+      "warehouse:   { type: ducklake,  threads: 010 }  # odd spacing",
+      "account: 00123",
+      "dbt:",
+      "  build_after_loads: true",
+      "",
+      "# The sources.",
+      "sources:",
+      "    orders: { code: 0x1F, on: yes }",
+      "    note: >-",
+      "        a long",
+      "        line",
+      "",
+    ].join(newline);
+    await writeFile(join(repoDir, "client.yaml"), text);
+    await commitAll(repoDir, "Odd");
+    const { context } = await live();
+
+    expect(await save(context, { rule: RULE })).toMatchObject({ changed: true });
+    const rule = ["  model_refresh:", "    fct_attribution:", "      after:"];
+    expect(await yaml()).toBe(
+      text.replace(
+        `true${newline}`,
+        `${["true", ...rule, "        - touchpoints_load"].join(newline)}${newline}`,
+      ),
+    );
+    expect(await save(context, { rule: {} })).toMatchObject({ changed: true });
+    expect(await yaml()).toBe(text);
+  });
+
+  it("says the whole rule, its limit included", async () => {
+    const { context } = await live();
+    expect(await save(context, { rule: { ...RULE, maxAgeHours: 48 } })).toMatchObject({
+      after: "After Touchpoints succeeds, with data at most 48 hours old",
+    });
+  });
+
   it("returns the model to Automatic and leaves the file as it was before the rule", async () => {
     const before = await yaml();
     const { context } = await live();

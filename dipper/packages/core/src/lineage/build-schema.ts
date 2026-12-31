@@ -102,7 +102,7 @@ export const ModelAttempt = Type.Object({
   seconds: Type.Optional(Seconds("How long it took. Unset when unknown, which is never zero.")),
   why: Type.Array(Type.String(), {
     description:
-      "Why the run chose it: new_load, unknown_input (an input whose loads can't be compared), project_changed, not_built_before, always_builds, whole_project, upstream_failed, refresh_rule (its own rule made it due), or unknown.",
+      "Why the run chose it: new_load, unknown_input (an input whose loads can't be compared), project_changed, not_built_before, always_builds, whole_project, upstream_failed, refresh_rule (its refresh rule, or that of a model it reads, made it due), or unknown.",
   }),
   rule: Type.Optional(
     Type.String({

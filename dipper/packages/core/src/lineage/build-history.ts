@@ -286,13 +286,19 @@ function modelBuildsOf(id: string, seen: Seen, earlier: string | undefined): Mod
   };
 }
 
-/** Runs come newest first, so the first to speak of a model's rule says where it stands. */
-function noteRules({ refresh = [] }: ModelResults, seenOf: (id: string) => Seen): void {
+/** The newest run that says anything of rules says where each stands: one it leaves out is gone. */
+function noteRules(
+  { refresh = [] }: ModelResults,
+  seenOf: (id: string) => Seen,
+  isNewest: boolean,
+): void {
   for (const rule of refresh) {
     if (typeof rule.id === "string") {
       const seen = seenOf(rule.id);
       seen.waits += LEFT.has(rule.state) ? 1 : 0;
-      seen.rule ??= rule;
+      if (isNewest && rule.rule !== null) {
+        seen.rule = rule;
+      }
     }
   }
 }
@@ -305,6 +311,7 @@ function byModel(runs: readonly BuildRun[], within: (at: string) => boolean) {
     found.set(id, seen);
     return seen;
   };
+  const newest = runs.find(({ report }) => report?.refresh !== undefined)?.report;
   for (const run of runs) {
     const { report } = run;
     if (report === undefined) {
@@ -318,7 +325,7 @@ function byModel(runs: readonly BuildRun[], within: (at: string) => boolean) {
     }
     if (within(endOf(run))) {
       report.unchanged.forEach((id) => (seenOf(id).unchanged += 1));
-      noteRules(report, seenOf);
+      noteRules(report, seenOf, report === newest);
     }
   }
   return found;

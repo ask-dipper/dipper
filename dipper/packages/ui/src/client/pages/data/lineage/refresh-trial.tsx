@@ -50,10 +50,13 @@ function useTrial({ node, api }: RuleProps, choices: RefreshChoices) {
 function TrialForm({
   choices,
   trial: { form, change, ask, preview },
+  isSaving,
   cancel,
 }: {
   readonly choices: RefreshChoices;
   readonly trial: ReturnType<typeof useTrial>;
+  /** What is being saved is what the form says, so it can't change until that ends. */
+  readonly isSaving: boolean;
   readonly cancel: () => void;
 }): ReactNode {
   const missing = missingIn(form);
@@ -65,7 +68,6 @@ function TrialForm({
   return (
     <form
       ref={formRef}
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (missing === undefined) {
@@ -73,20 +75,26 @@ function TrialForm({
         }
       }}
     >
-      <RefreshForm choices={choices} form={form} change={change} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="submit"
-          size="sm"
-          disabled={missing !== undefined || preview?.state === "loading"}
-        >
-          {preview?.state === "loading" ? "Working it out…" : "See what would change"}
-        </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={cancel}>
-          Cancel
-        </Button>
-        {missing === undefined ? null : <span className="text-caption text-fg-3">{missing}</span>}
-      </div>
+      <fieldset
+        aria-label="Another rule"
+        disabled={isSaving}
+        className="flex min-w-0 flex-col gap-4"
+      >
+        <RefreshForm choices={choices} form={form} change={change} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="submit"
+            size="sm"
+            disabled={missing !== undefined || preview?.state === "loading"}
+          >
+            {preview?.state === "loading" ? "Working it out…" : "See what would change"}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+            Cancel
+          </Button>
+          {missing === undefined ? null : <span className="text-caption text-fg-3">{missing}</span>}
+        </div>
+      </fieldset>
     </form>
   );
 }
@@ -94,11 +102,13 @@ function TrialForm({
 function Answer({
   load,
   clock,
+  isHeld,
   save,
   saved,
 }: {
   readonly load: Load<Preview>;
   readonly clock: Clock | undefined;
+  readonly isHeld: boolean;
   readonly save: (version: string) => Promise<RefreshApplied>;
   readonly saved: (applied: RefreshApplied) => void;
 }): ReactNode {
@@ -115,6 +125,7 @@ function Answer({
       <SaveRule
         key={preview.version}
         preview={preview}
+        isHeld={isHeld}
         save={async () => save(preview.version)}
         saved={saved}
       />
@@ -135,11 +146,21 @@ export function Trial({
 }): ReactNode {
   const trial = useTrial(rule, choices);
   const { form, preview } = trial;
+  const [isSaving, setIsSaving] = useState(false);
+  const save = async (version: string) => {
+    setIsSaving(true);
+    try {
+      return await rule.api.applyRefreshRule(rule.node.id, ruleOf(form), version);
+    } finally {
+      setIsSaving(false);
+    }
+  };
   return (
     <div className="grid gap-x-8 gap-y-4 xl:grid-cols-[minmax(280px,360px)_1fr]">
       <TrialForm
         choices={choices}
         trial={trial}
+        isSaving={isSaving}
         cancel={() => {
           trial.reset();
           close();
@@ -150,7 +171,8 @@ export function Trial({
           <Answer
             load={preview}
             clock={rule.clock}
-            save={async (version) => rule.api.applyRefreshRule(rule.node.id, ruleOf(form), version)}
+            isHeld={choices.standing?.state !== "not_held"}
+            save={save}
             saved={saved}
           />
         )}

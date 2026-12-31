@@ -123,7 +123,9 @@ test("a model that waits for its rule looks neither wrong nor up to date", () =>
 
 test("a build says when it went past the model's rule, and why", () => {
   const why = ["new_load", "refresh_rule"];
-  expect(whyWords({ why, rule: "trigger_met" })).toEndWith("Its refresh rule made it due.");
+  expect(whyWords({ why, rule: "trigger_met" })).toEndWith(
+    "A refresh rule made it, or something it reads, due.",
+  );
   expect(whyWords({ why: ["whole_project"], rule: "not_automatic" })).toBe(
     "This run built the whole project. A run someone started builds every model, whatever its rule.",
   );
