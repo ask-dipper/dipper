@@ -1,4 +1,6 @@
 import { expect, it } from "bun:test";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import { commands } from "../registry.ts";
 import { guidePages } from "./pages.ts";
 
@@ -21,4 +23,21 @@ it("lists every command a page's text uses", async () => {
       .map((name) => `${page.name}: ${name}`);
   });
   expect(unlisted).toEqual([]);
+});
+
+const Example = Type.Object({ command: Type.String(), input: Type.Unknown() });
+
+it("shows only commands' JSON that the commands take", async () => {
+  const pages = await guidePages();
+  const examples = pages.flatMap((page) =>
+    [...page.text.matchAll(/```json\n(\{\s*"command"[\s\S]*?)```/gu)].map(([, json = ""]) => {
+      return { page: page.name, ...Value.Parse(Example, JSON.parse(json)) };
+    }),
+  );
+  expect(examples).not.toEqual([]);
+  const refused = examples.filter(({ command: name, input }) => {
+    const command = commands.find((each) => each.name === name);
+    return command === undefined || !Value.Check(command.input, input);
+  });
+  expect(refused).toEqual([]);
 });

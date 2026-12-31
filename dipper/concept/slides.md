@@ -1,10 +1,22 @@
 # Slides
 
-**Proposed, not shipped.** A slide deck is an app type alongside [dashboards](apps.md), [spreadsheets](spreadsheets.md), [custom apps](custom-apps.md), and [notebooks](notebooks.md).
+A slide deck is an app type alongside [dashboards](apps.md), [spreadsheets](spreadsheets.md), [custom apps](custom-apps.md), and [notebooks](notebooks.md).
 
 A team can ask Dipper for a presentation built on its governed data, refine individual slides by hand or through pinned comments, present it full screen, and export it to PDF, PowerPoint, or Google Slides.
 
 Dipper is built for recurring, data-backed decks — weekly reviews, monthly business reviews, board updates, campaign recaps, and strategy memos — where the same deck can refresh for the next period and every figure traces back to a [metric](metrics.md). It is not trying to replace a general design tool for one-off keynotes.
+
+Built: making a deck in chat, editing it by hand, layouts and company themes, presenting full screen, live numbers, freezing them, comments on a spot, checking the layout, bringing in a PowerPoint file, and exporting to PowerPoint, PDF and PNG.
+
+Not built:
+
+- **Starting one from New app,** and deck templates. Today a person asks in chat.
+- **Changing a deck's dates on its page.** It reads its inputs' defaults.
+- **Numbers in their metric's format,** and metric hover cards.
+- **Uploaded images and logos.** An image shows only from a web address.
+- **`custom` elements,** and pictures of the slides for the agent to look at. The check works from sizes and positions alone.
+- **Dipper answering inside a comment's thread,** and mentioning coworkers there. Sending comments to Dipper asks in the chat.
+- **Presenter view, exporting to Google Slides, and bringing in a PDF.**
 
 ## The finished experience
 
@@ -176,11 +188,12 @@ Imported files are treated as untrusted content under Dipper's [agent runtime ru
 
 Everything a person does on the page goes through typed commands, reachable from the CLI, chat, and web UI:
 
-- `app.slides.edit` — typed ops on slides and elements (add, move, resize, restyle, reorder, set notes, apply layout, freeze/unfreeze) in the shared draft.
-- `app.slides.check` — runs layout, overflow, overlap, and contrast checks on a draft and renders slide previews.
-- `app.slides.import` — extracts a theme/layouts or drafts a deck from a `.pptx` or `.pdf`.
+- `app.edit` — typed ops on slides and elements (add, move, resize, restyle, reorder, set notes, apply layout, freeze/unfreeze) in the shared draft.
+- `app.slides.check` — runs layout, overflow, overlap, and contrast checks on a draft.
+- `app.slides.import` — reads a theme, layouts and slides from a `.pptx`.
+- `app.slides.brand.get`, `app.slides.brand.save` — the workspace's deck themes and layouts.
 - `export.app` — extended with `format: pptx` and `format: google_slides` alongside `pdf` (one page per slide for decks) and `png` (single slide).
-- `comment.list`, `comment.add`, `comment.reply`, `comment.resolve` — spatial comments attached to a slide, element, or region.
+- `app.slides.comments.list`, `app.slides.comments.add`, `app.slides.comments.reply`, `app.slides.comments.resolve` — spatial comments attached to a slide, element, or region.
 
 Role rules match the rest of Dipper:
 

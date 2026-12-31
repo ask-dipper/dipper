@@ -1,0 +1,1 @@
+- The guide to slide decks and the skills for reviewing and importing one give steps that work: before, Dipper followed examples it then refused, and offered to read a PowerPoint file that chat can't take. Upgrade step: none.
