@@ -22,6 +22,32 @@ uv run dipper-sim restore ./runs/demo ./runs/demo/checkpoints/day-010
 
 ## Connecting to a Dipper stack
 
-Point Dipper's `DIPPER_SIM_CLOCK_FILE` at `<run_dir>/clock.txt` (an absolute path) and mount/point
-Cube at `<run_dir>/lake/`. On each tick, `dipper-sim` writes the new ISO-8601 timestamp atomically
-to `clock.txt` so Dipper advances in lockstep without restarting.
+1. Generate local TLS certificates for the mock services:
+
+   ```bash
+   uv run dipper-sim mock-certs ./runs/demo/tls
+   ```
+
+2. Start Dipper's Compose stack with the sim overlay (`sim/docker/sim.compose.yaml`), which runs
+   Mock Klaviyo and Mock Supplier/ERP at `172.30.0.50:443` (`klaviyo.sim.test`, `erp.sim.test`) and
+   allows only that single address through Smokescreen:
+
+   ```bash
+   SIM_RUN_DIR="$PWD/runs/demo" SIM_TLS_DIR="$PWD/runs/demo/tls" \
+     docker compose -f ../dipper/compose.yaml -f docker/sim.compose.yaml up -d
+   ```
+
+3. Start Dipper on the host with:
+
+   ```bash
+   NODE_EXTRA_CA_CERTS="$PWD/runs/demo/tls/sim-ca.crt" \
+   DIPPER_SIM_CLOCK_FILE="$PWD/runs/demo/clock.txt" \
+     pnpm web
+   ```
+
+4. Wire `mcp.yaml` (for chat) and `connection.save` (for Python functions) to:
+   - Mock Klaviyo MCP: `https://klaviyo.sim.test/klaviyo/mcp` · REST: `https://klaviyo.sim.test/klaviyo/v1`
+   - Mock Supplier/ERP MCP: `https://erp.sim.test/erp/mcp` · REST: `https://erp.sim.test/erp/v1`
+
+Every inbound read and write-out is logged to `<run_dir>/mock_api_calls.jsonl` and mutates
+`<run_dir>/world.json` so subsequent ticks reflect the consequences.

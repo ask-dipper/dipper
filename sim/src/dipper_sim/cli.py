@@ -9,7 +9,9 @@ from datetime import date
 from pathlib import Path
 
 from dipper_sim.checkpoint import create_checkpoint, restore_checkpoint
+from dipper_sim.mock_server import build_server
 from dipper_sim.runner import DEFAULT_PASSES, init_run, tick_day, world_path
+from dipper_sim.tls import generate_tls_bundle
 from dipper_sim.world import load_world
 
 
@@ -45,6 +47,16 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_status = sub.add_parser("status", help="Print current world state summary")
     p_status.add_argument("run_dir", type=Path)
+
+    p_certs = sub.add_parser("mock-certs", help="Generate local CA + server TLS certs")
+    p_certs.add_argument("out_dir", type=Path)
+
+    p_serve = sub.add_parser("mock-serve", help="Run Mock Klaviyo & Supplier/ERP HTTPS+MCP server")
+    p_serve.add_argument("run_dir", type=Path)
+    p_serve.add_argument("--host", default="127.0.0.1")
+    p_serve.add_argument("--port", type=int, default=8443)
+    p_serve.add_argument("--tls-dir", type=Path, default=None)
+    p_serve.add_argument("--api-key", default=None)
 
     return parser
 
@@ -137,6 +149,44 @@ def main(argv: list[str] | None = None) -> int:
                 indent=2,
             )
         )
+        return 0
+
+    if args.command == "mock-certs":
+        bundle = generate_tls_bundle(args.out_dir)
+        print(
+            json.dumps(
+                {
+                    "ca_cert": str(bundle.ca_cert),
+                    "server_cert": str(bundle.server_cert),
+                    "server_key": str(bundle.server_key),
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.command == "mock-serve":
+        import os
+
+        certfile = args.tls_dir / "mock.crt" if args.tls_dir is not None else None
+        keyfile = args.tls_dir / "mock.key" if args.tls_dir is not None else None
+        api_key = args.api_key or os.environ.get("SIM_MOCK_API_KEY") or None
+        server = build_server(
+            args.run_dir,
+            host=args.host,
+            port=args.port,
+            certfile=certfile,
+            keyfile=keyfile,
+            api_key=api_key,
+        )
+        scheme = "https" if certfile is not None else "http"
+        print(f"Mock Klaviyo & ERP listening on {scheme}://{args.host}:{args.port}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.server_close()
         return 0
 
     return 1
