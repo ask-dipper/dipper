@@ -41,7 +41,8 @@ def watch(loader: type, method: str) -> None:
     original = getattr(loader, method)
 
     def wrapped(self, given):
-        name = getattr(given, "name", None) or getattr(given, "__name__", "?")
+        # A spec has a name; a module may define one of its own.
+        name = getattr(given, "__name__", None) or given.name
         before = memory()
         stack.append([0, 0])
         try:
