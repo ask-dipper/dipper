@@ -21,7 +21,8 @@ or investors. Check all four dimensions in order and propose concrete edits in t
   dataset and matches the period stated on the cover slide.
 - Flag any hard-coded numbers in prose that contradict a chart or table on the same slide,
   and replace them with inline metric tokens where appropriate.
-- Confirm whether an approved deck should be frozen (`slide.freeze`) before sharing.
+- Ask whether an approved deck should keep today's numbers. If so, tell the person to choose
+  **View → Freeze numbers** on the deck's page before publishing.
 
 ## 3. Narrative & chart-to-claim alignment
 

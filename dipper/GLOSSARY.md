@@ -51,7 +51,7 @@ _Avoid_: widget, tile, card (for the block itself)
 _Today_: a component runs only what it needs to show itself, unless code draws it. A custom component and a custom app can each run their app's functions and ask to run four commands
 
 **App**:
-A page people open to read and work with data: a dashboard, spreadsheet, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
+A page people open to read and work with data: a dashboard, spreadsheet, notebook, slide deck, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
 _Not_: Home, which is each person's own page
 _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 
@@ -253,6 +253,10 @@ _Today_: described apart from commands
 
 **Workbook**:
 The sheets in one spreadsheet app. Each sheet has a tab. A warehouse tab shows the read-only result of a saved dataset.
+
+**Slide deck**:
+An app shown as 16:9 slides, to present or export, whose charts and numbers read the workspace's data.
+_Avoid_: presentation, slideshow
 
 **Custom app**:
 A full-page app built with custom React/TypeScript/JavaScript code from the [packages Dipper supplies](concept/custom-code.md), running in a sandboxed iframe with governed Cube reads, optional Dipper-managed operational tables, on-demand Python functions, and host-owned approvals.
