@@ -146,12 +146,17 @@ def single(bench: Bench) -> None:
     bench.run("warm_load", bench.orders(DAILY))
     bench.run("warm_build", bench.build())
     bench.run("load_10k", bench.orders(WEEKLY))
-    bench.phase("grow", lambda: bench.grow(1, 10))
     for _ in range(3):
         bench.run("load_10k", bench.orders(WEEKLY))
+        # A load prunes the orders the shop doesn't list, so copy them again.
+        bench.phase("grow", lambda: bench.grow(1, 10))
         bench.run("pipe_300k", bench.pipe("bench_300k"))
         bench.run("build_120k", bench.build())
         bench.run("check_120k", bench.check())
+    bench.phase("grow", lambda: bench.grow(10, 100))
+    for _ in range(3):
+        bench.run("build_1000k", bench.build())
+    bench.run("check_1000k", bench.check())
     bench.idle("after_load", 120)
 
 
@@ -231,7 +236,8 @@ def five_large(bench: Bench) -> None:
         bench.run(f"check_1000k_{turn}", bench.check())
         bench.run(
             f"five_large_{turn}",
-            *(bench.orders(WEEKLY), bench.pipe("bench_1000k")),
+            # An orders load would prune the copies while the others read them.
+            *(bench.pipe("bench_1000k"), bench.pipe("bench_300k")),
             *(bench.build(), bench.check(), bench.rules()),
         )
 
