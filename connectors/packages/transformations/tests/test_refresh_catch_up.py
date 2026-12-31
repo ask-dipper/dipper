@@ -106,3 +106,34 @@ def test_a_protected_model_is_never_rebuilt(world: World) -> None:
     world.touchpoints()
 
     assert state(world.build(), "fct_events")["state"] == "stopped"
+
+
+def test_a_model_built_from_a_stopped_one_is_due_once_that_moves_on(
+    world: World,
+) -> None:
+    reads = REFERENCE.replace("source('raw_shop', 'orders')", "ref('fct_events')")
+    world.file("fct_reader.sql", reads)
+    world.rules(fct_events=INCREMENTAL, fct_reader=RULE)
+    _ = world.build()
+    world.orders()
+    _ = world.build()
+    world.wait(10)
+    # A change and a load make both due, and the gap stops the first.
+    world.file(
+        "fct_events.sql", _events().replace("select id,", "select id * 10 as id,")
+    )
+    world.touchpoints()
+    report = world.build()
+    assert state(report, "fct_events")["state"] == "stopped"
+    assert "fct_reader" in built(report)
+
+    # Nothing new has loaded, and still what it lacked is on its way.
+    world.rules(fct_events={**RULE, "reread_days": 30}, fct_reader=RULE)
+    report = world.build()
+    assert "fct_events" in built(report)
+    found = state(report, "fct_reader")
+    assert (found["state"], found["why"]) == ("builds", "read_stopped")
+    query = "select id from local_marts.{} order by id"
+    assert rows(world.database, query.format("fct_reader")) == rows(
+        world.database, query.format("fct_events")
+    )
