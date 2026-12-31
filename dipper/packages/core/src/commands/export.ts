@@ -2,11 +2,21 @@ import Type from "typebox";
 import { openApp } from "../apps/files.ts";
 import { linkOpenedApp } from "../apps/subjects.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
-import { buildSlidesPptx, ExportedFile, AppId, Name, SlideId, type App } from "@dipper/contracts";
+import {
+  buildSlidesPptx,
+  ExportedFile,
+  AppId,
+  Name,
+  SlideId,
+  slideTable,
+  type App,
+  type SlideTable,
+} from "@dipper/contracts";
 import { appCaptureTarget, checkPlaced, fileTarget } from "../apps/capture-target.ts";
-import { defineCommand } from "../command.ts";
+import { runDataset } from "../apps/run.ts";
+import { defineCommand, type Context } from "../command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, ifRefused } from "../errors.ts";
 import { capturePage } from "../apps/render.ts";
 
 const TYPES = {
@@ -52,7 +62,10 @@ export const exportApp = defineCommand({
           `App ${app.id} is not a slide deck. Export a dashboard as PDF or PNG instead.`,
         );
       }
-      const bytes = buildSlidesPptx(app.slides);
+      const bytes = buildSlidesPptx(
+        app.slides,
+        app.slides.frozen === undefined ? await slideTables(context, app, inputs) : {},
+      );
       return {
         result: {
           filename: `${app.id}.pptx`,
@@ -79,6 +92,23 @@ export const exportApp = defineCommand({
     };
   },
 });
+
+/** The deck's datasets as the person may read them. One that is restricted for them is left out. */
+async function slideTables(
+  context: Context,
+  app: App,
+  inputs: Readonly<Record<string, unknown>>,
+): Promise<Record<string, SlideTable>> {
+  const read = await Promise.all(
+    Object.keys(app.datasets ?? {}).map(async (dataset) => {
+      const result = await runDataset(context, { app, dataset, inputs, draft: undefined }).catch(
+        ifRefused(undefined, "restricted"),
+      );
+      return result === undefined ? [] : [[dataset, slideTable(result.current.rows)] as const];
+    }),
+  );
+  return Object.fromEntries(read.flat());
+}
 
 function checkComponent(
   app: App,

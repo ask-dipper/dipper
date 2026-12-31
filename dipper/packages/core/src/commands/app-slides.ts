@@ -1,6 +1,7 @@
 // Slide deck commands: visual QA, workspace brand library persistence, spatial comments, and PPTX import.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -9,6 +10,7 @@ import {
   BrandAsset,
   captureSlideAsLayout,
   checkSlideDeck,
+  CommentAnchor,
   createSlideFromWorkspaceLayout,
   importSlidesPptx,
   intersectingElementIds,
@@ -29,7 +31,12 @@ import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
 import { openAppDraft, publishedText } from "../apps/drafts/draft.ts";
 import { findApp } from "../apps/files.ts";
-import { commentsPath } from "../apps/slides-comments.ts";
+import {
+  changeSlideComments,
+  changeSlideThread,
+  readSlideComments,
+} from "../apps/slides-comments.ts";
+import { feedsModel } from "../surface.ts";
 import { readPreviewedDraft } from "./app-cube-drafts.ts";
 
 const BRAND_FILE = "slides-brand.yaml";
@@ -74,20 +81,6 @@ async function openSlides(context: Context, id: string): Promise<Slides> {
     throw notADeck(id);
   }
   return app.slides;
-}
-
-async function readSlideComments(repoDir: string, appId: string): Promise<SlideCommentThread[]> {
-  let raw: string;
-  try {
-    raw = await readFile(commentsPath(repoDir, appId), "utf8");
-  } catch (err) {
-    if (isMissingFile(err)) {
-      return [];
-    }
-    throw err;
-  }
-  const parsed: unknown = JSON.parse(raw);
-  return Value.Check(COMMENTS_RESULT, parsed) ? [...parsed.threads] : [];
 }
 
 export const appSlidesCheck = defineCommand({
@@ -227,37 +220,97 @@ export const appSlidesCommentsList = defineCommand({
   },
 });
 
-export const appSlidesCommentsSave = defineCommand({
-  name: "app.slides.comments.save",
+const CommentText = Type.String({ minLength: 1, maxLength: 4000 });
+const ThreadId = Type.String({ minLength: 1, maxLength: 64, description: "The thread's id." });
+
+/** What the caller says, signed by the server: who, when, and whether Dipper wrote it for them. */
+function signed(text: string, context: Context): SlideCommentThread["messages"][number] {
+  return {
+    id: randomUUID(),
+    author: context.person.email,
+    role: feedsModel(context.surface) ? "dipper" : "person",
+    text,
+    at: context.now().toISOString(),
+  };
+}
+
+export const appSlidesCommentsAdd = defineCommand({
+  name: "app.slides.comments.add",
   description:
-    "Persists spatial comment threads for a slide deck. Anyone who can open the deck may.",
-  input: Type.Object({ app: AppId, threads: Type.Array(SlideCommentThread) }, strict),
+    "Pins a comment to an element or a region of a slide, signed with the caller's name. Anyone who can open the deck may. The new thread is first in the result.",
+  input: Type.Object(
+    {
+      app: AppId,
+      anchor: CommentAnchor,
+      text: CommentText,
+      aimedAtDipper: Type.Optional(
+        Type.Boolean({ description: "True when it asks Dipper for a change to the deck." }),
+      ),
+    },
+    strict,
+  ),
   output: COMMENTS_RESULT,
   effects: "write",
   mcp: false,
   role: "viewer",
-  run: async ({ app: id, threads }, context) => {
-    const { slides } = await openSlides(context, id);
-    const normalized = threads.map((thread) => {
-      if (thread.anchor.kind !== "region" || thread.anchor.elementIds.length > 0) {
-        return thread;
-      }
-      const slide = slides.find((s) => s.id === thread.anchor.slideId);
-      if (slide === undefined) {
-        return thread;
-      }
-      return {
-        ...thread,
-        anchor: {
-          ...thread.anchor,
-          elementIds: intersectingElementIds(thread.anchor.box, slide.elements),
-        },
-      };
+  run: async ({ app, anchor, text, aimedAtDipper }, context) => {
+    const { slides } = await openSlides(context, app);
+    const slide = slides.find((each) => each.id === anchor.slideId);
+    const message = signed(text, context);
+    const thread: SlideCommentThread = {
+      id: randomUUID(),
+      appId: app,
+      anchor:
+        anchor.kind === "region" && anchor.elementIds.length === 0 && slide !== undefined
+          ? { ...anchor, elementIds: intersectingElementIds(anchor.box, slide.elements) }
+          : anchor,
+      status: "open",
+      ...(aimedAtDipper === true ? { aimedAtDipper } : {}),
+      messages: [message],
+      createdAt: message.at,
+    };
+    const threads = await changeSlideComments(context, app, (all) => [thread, ...all]);
+    return { result: { threads } };
+  },
+});
+
+export const appSlidesCommentsReply = defineCommand({
+  name: "app.slides.comments.reply",
+  description:
+    "Replies to a comment thread on a slide deck, signed with the caller's name. Anyone who can open the deck may.",
+  input: Type.Object({ app: AppId, thread: ThreadId, text: CommentText }, strict),
+  output: COMMENTS_RESULT,
+  effects: "write",
+  mcp: false,
+  role: "viewer",
+  run: async ({ app, thread, text }, context) => {
+    await openSlides(context, app);
+    const message = signed(text, context);
+    const threads = await changeSlideThread(context, app, thread, (now) => ({
+      ...now,
+      messages: [...now.messages, message],
+    }));
+    return { result: { threads } };
+  },
+});
+
+export const appSlidesCommentsResolve = defineCommand({
+  name: "app.slides.comments.resolve",
+  description:
+    "Resolves a comment thread on a slide deck, or opens it again with resolved: false. Anyone who can open the deck may.",
+  input: Type.Object({ app: AppId, thread: ThreadId, resolved: Type.Boolean() }, strict),
+  output: COMMENTS_RESULT,
+  effects: "write",
+  mcp: false,
+  role: "viewer",
+  run: async ({ app, thread, resolved }, context) => {
+    await openSlides(context, app);
+    const by = { resolvedBy: context.person.email, resolvedAt: context.now().toISOString() };
+    const threads = await changeSlideThread(context, app, thread, (now) => {
+      const { resolvedBy: _by, resolvedAt: _at, ...open } = now;
+      return resolved ? { ...open, status: "resolved", ...by } : { ...open, status: "open" };
     });
-    const target = commentsPath(context.repoDir, id);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, `${JSON.stringify({ threads: normalized }, null, 2)}\n`, "utf8");
-    return { result: { threads: normalized } };
+    return { result: { threads } };
   },
 });
 

@@ -2,7 +2,7 @@ import { expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import type { Capture } from "../apps/render.ts";
 import { draftsRepo } from "../test/drafts-repo.ts";
-import { fakeCube } from "../test/fake-cube.ts";
+import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube();
 
@@ -54,4 +54,34 @@ it("shares a file's rows between its tables, and gives one table all of them", a
   // An AI model looks at the page as people see it, at a size it can take in.
   await runCommand("view.screenshot", { app: "sales" }, context);
   expect(rows).toEqual(["100", "200", null]);
+});
+
+const DECK = `id: sales
+title: Orders
+owner: li@acme.com
+access: { visibility: restricted, groups: [finance] }
+datasets:
+  totals: { measures: [orders.count] }
+layout: []
+slides:
+  version: 1
+  slides:
+    - id: s1
+      elements:
+        - id: count
+          kind: text
+          at: { x: 0, y: 0, w: 600, h: 80 }
+          content: "Sold {{totals.orders.count}} orders"
+`;
+
+it("puts the deck's own numbers in a PowerPoint", async () => {
+  fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+  fake.replies.push(
+    cubeReply([{ "orders.count": "1234" }], { measures: { "orders.count": "Orders" } }),
+  );
+  const repo = await draftsRepo(fake.cube, DECK);
+  const result = await repo.run("li@acme.com", "export.app", { app: "sales", format: "pptx" });
+  expect(result).toMatchObject({ ok: true });
+  const base64 = /"base64":"([^"]+)"/u.exec(JSON.stringify(result))?.[1] ?? "";
+  expect(Buffer.from(base64, "base64").toString()).toContain("Sold 1234 orders");
 });

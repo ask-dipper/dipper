@@ -1,106 +1,83 @@
-// Diffs two Slides states into typed AppOp[] for persisting direct canvas edits to Dipper drafts.
+// Diffs two decks into the ops that turn the first into the second, for saving hand edits to the
+// draft. Each op names only what changed, so it leaves alone what someone else changed meanwhile.
 import type { AppOp, Slide, SlideElement, Slides } from "@dipper/core/browser";
 
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** The fields that differ, as an op sets them: null removes one. Undefined when none do. */
+function changedFields(prev: object, next: object): Record<string, unknown> | undefined {
+  const before = new Map<string, unknown>(Object.entries(prev));
+  const after = new Map<string, unknown>(Object.entries(next));
+  const set = [...new Set([...before.keys(), ...after.keys()])]
+    .filter((key) => !sameJson(before.get(key), after.get(key)))
+    .map((key) => [key, after.get(key) ?? null] as const);
+  return set.length === 0 ? undefined : Object.fromEntries(set);
+}
+
 function diffSlideElements(
-  slideId: string,
+  slide: string,
   prevEls: readonly SlideElement[],
   nextEls: readonly SlideElement[],
 ): AppOp[] {
-  const ops: AppOp[] = [];
   const prevById = new Map(prevEls.map((el) => [el.id, el]));
-  const nextById = new Map(nextEls.map((el) => [el.id, el]));
-
-  for (const el of prevEls) {
-    if (!nextById.has(el.id)) {
-      ops.push({ op: "slide.element.remove", slide: slideId, id: el.id });
-    }
-  }
-  for (const el of nextEls) {
+  const kept = new Set(nextEls.map((el) => el.id));
+  const removed = prevEls
+    .filter((el) => !kept.has(el.id))
+    .map((el): AppOp => ({ op: "slide.element.remove", slide, id: el.id }));
+  const changed = nextEls.flatMap((el): AppOp[] => {
     const before = prevById.get(el.id);
     if (before === undefined) {
-      ops.push({ op: "slide.element.add", slide: slideId, element: el });
-    } else if (!sameJson(before, el)) {
-      ops.push({ op: "slide.element.update", slide: slideId, id: el.id, set: el });
+      return [{ op: "slide.element.add", slide, element: el }];
     }
-  }
-  return ops;
+    const set = changedFields(before, el);
+    return set === undefined ? [] : [{ op: "slide.element.update", slide, id: el.id, set }];
+  });
+  return [...removed, ...changed];
 }
 
-function diffSlideMeta(prev: Slide, next: Slide): AppOp | undefined {
-  const set: {
-    title?: string;
-    notes?: string;
-    hidden?: boolean;
-    background?: string;
-  } = {};
-  let changed = false;
-  if (prev.title !== next.title && next.title !== undefined) {
-    set.title = next.title;
-    changed = true;
-  }
-  if (prev.notes !== next.notes && next.notes !== undefined) {
-    set.notes = next.notes;
-    changed = true;
-  }
-  if (prev.hidden !== next.hidden && next.hidden !== undefined) {
-    set.hidden = next.hidden;
-    changed = true;
-  }
-  if (prev.background !== next.background && next.background !== undefined) {
-    set.background = next.background;
-    changed = true;
-  }
-  return changed ? { op: "slide.update", id: next.id, set } : undefined;
+function diffSlide(prev: Slide, next: Slide): AppOp[] {
+  const { elements: prevEls, ...before } = prev;
+  const { elements: nextEls, ...after } = next;
+  const set = changedFields(before, after);
+  return [
+    ...(set === undefined ? [] : [{ op: "slide.update", id: next.id, set } as const]),
+    ...diffSlideElements(next.id, prevEls, nextEls),
+  ];
 }
 
 function diffDeckGlobals(prev: Slides, next: Slides): AppOp[] {
   const ops: AppOp[] = [];
-  if (!sameJson(prev.theme, next.theme) && next.theme !== undefined) {
-    ops.push({ op: "slide.theme.set", theme: next.theme });
+  if (!sameJson(prev.theme, next.theme)) {
+    ops.push({ op: "slide.theme.set", theme: next.theme ?? {} });
   }
-  if (prev.frozen === undefined && next.frozen !== undefined) {
-    ops.push({ op: "slide.freeze", frozen: next.frozen });
-  } else if (prev.frozen !== undefined && next.frozen === undefined) {
-    ops.push({ op: "slide.unfreeze" });
+  if (!sameJson(prev.frozen, next.frozen)) {
+    ops.push(
+      next.frozen === undefined
+        ? { op: "slide.unfreeze" }
+        : { op: "slide.freeze", frozen: next.frozen },
+    );
   }
   return ops;
 }
 
-/** Converts a Slides before/after transition into typed AppOp[] for app.edit. */
+/** The ops that turn one deck into the other, for app.edit. */
 export function diffSlidesToOps(prev: Slides, next: Slides): AppOp[] {
-  const ops = diffDeckGlobals(prev, next);
-  const prevById = new Map(prev.slides.map((s) => [s.id, s]));
-  const nextById = new Map(next.slides.map((s) => [s.id, s]));
-
-  for (const slide of prev.slides) {
-    if (!nextById.has(slide.id)) {
-      ops.push({ op: "slide.remove", id: slide.id });
-    }
-  }
-  for (const slide of next.slides) {
-    const before = prevById.get(slide.id);
-    if (before === undefined) {
-      ops.push({ op: "slide.add", slide });
-      continue;
-    }
-    const metaOp = diffSlideMeta(before, slide);
-    if (metaOp !== undefined) {
-      ops.push(metaOp);
-    }
-    ops.push(...diffSlideElements(slide.id, before.elements, slide.elements));
-  }
-
-  const nextOrder = next.slides.map((s) => s.id);
-  const appendedOrder = [
-    ...prev.slides.map((s) => s.id).filter((id) => nextById.has(id)),
-    ...next.slides.map((s) => s.id).filter((id) => !prevById.has(id)),
+  const prevById = new Map(prev.slides.map((slide) => [slide.id, slide]));
+  const order = next.slides.map((slide) => slide.id);
+  const kept = prev.slides.map((slide) => slide.id).filter((id) => order.includes(id));
+  const added = order.filter((id) => !prevById.has(id));
+  return [
+    ...diffDeckGlobals(prev, next),
+    ...next.slides.flatMap((slide): AppOp[] => {
+      const before = prevById.get(slide.id);
+      return before === undefined ? [{ op: "slide.add", slide }] : diffSlide(before, slide);
+    }),
+    // After the adds, since a deck always keeps a slide.
+    ...prev.slides
+      .filter((slide) => !order.includes(slide.id))
+      .map((slide): AppOp => ({ op: "slide.remove", id: slide.id })),
+    ...(sameJson([...kept, ...added], order) ? [] : [{ op: "slide.reorder", order } as const]),
   ];
-  if (!sameJson(appendedOrder, nextOrder)) {
-    ops.push({ op: "slide.reorder", order: nextOrder });
-  }
-  return ops;
 }

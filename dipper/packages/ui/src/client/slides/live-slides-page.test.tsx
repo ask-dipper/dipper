@@ -1,0 +1,216 @@
+// A deck's page over its shared draft: what a hand edit and a comment send, and what shows after.
+import type {
+  App,
+  DatasetResult,
+  DraftView,
+  SlideCommentThread,
+  Slides,
+} from "@dipper/core/browser";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "bun:test";
+import type { ReactNode } from "react";
+import {
+  CALENDAR,
+  DRAFT_ACTIONS,
+  draftView,
+  fakeApi,
+  liveApp,
+  THEME,
+} from "../../../test/client/fake-api.ts";
+import { ApiError } from "../api.ts";
+import { useDraft } from "../drafts/use-draft.ts";
+import { AppPage } from "../pages/app/app-page.tsx";
+import { LiveSlidesPage } from "./live-slides-page.tsx";
+
+afterEach(cleanup);
+
+const slide = (id: string, notes: string): Slides["slides"][number] => ({
+  id,
+  notes,
+  elements: [
+    {
+      id: `${id}_words`,
+      kind: "text",
+      at: { x: 0, y: 0, w: 900, h: 80 },
+      content: "Sold {{totals.orders}}",
+    },
+  ],
+});
+const app = (...slides: Slides["slides"]): App => ({
+  id: "review",
+  title: "Review",
+  owner: "li@acme.com",
+  datasets: { totals: { measures: ["orders.count"] } },
+  layout: [],
+  slides: { version: 1, slides },
+});
+/** What every deck's page reads besides its draft. */
+const READS = {
+  listSlideComments: async () => Promise.resolve([]),
+  getSlideBrand: async () => Promise.resolve({ version: 1 as const, themes: [], layouts: [] }),
+};
+
+function Deck({ start, api }: { start: DraftView; api: ReturnType<typeof fakeApi> }): ReactNode {
+  const draft = useDraft({ api, app: "review", start, editor: true, onEnd: () => undefined });
+  const drawn = draft.view?.app;
+  return drawn?.slides === undefined ? null : (
+    <LiveSlidesPage
+      appId="review"
+      title="Review"
+      heading={<p>{draft.actions.problem ?? "Saved"}</p>}
+      app={{ slides: drawn.slides }}
+      draft={draft}
+      editable
+      api={api}
+    />
+  );
+}
+
+const hide = () => {
+  const [button] = screen.getAllByRole("button", { name: "Hide slide" });
+  if (button === undefined) {
+    throw new Error("No slide is shown.");
+  }
+  fireEvent.click(button);
+};
+const hidden = () => screen.queryAllByRole("button", { name: "Show slide" }).length;
+
+it("sends only the person's own edit, on top of what someone else changed meanwhile", async () => {
+  let now = draftView(app(slide("s1", "Old"), slide("s2", "Old")));
+  const editApp = vi.fn(async () => {
+    now = draftView(app({ ...slide("s1", "Old"), hidden: true }, slide("s2", "Theirs")), {
+      version: 3,
+    });
+    return Promise.resolve(now);
+  });
+  const getDraft = vi.fn(async () => Promise.resolve(now));
+  const api = fakeApi({ ...READS, editApp, getDraft });
+  render(<Deck start={now} api={api} />);
+  now = draftView(app(slide("s1", "Old"), slide("s2", "Theirs")), { version: 2 });
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+    await Promise.resolve();
+  });
+  hide();
+  await waitFor(() => {
+    expect(editApp).toHaveBeenCalledTimes(1);
+  });
+  expect(editApp).toHaveBeenCalledWith("review", [
+    { op: "slide.update", id: "s1", set: { hidden: true } },
+  ]);
+  expect(hidden()).toBe(1);
+});
+
+it("shows the deck as it was, and why, when an edit is refused", async () => {
+  const start = draftView(app(slide("s1", "Old")));
+  const api = fakeApi({
+    editApp: async () => Promise.reject(new ApiError("Not allowed.")),
+    getDraft: async () => Promise.resolve(start),
+    ...READS,
+  });
+  render(<Deck start={start} api={api} />);
+  hide();
+  expect(hidden()).toBe(1);
+  await screen.findByText("Not allowed.");
+  await waitFor(() => {
+    expect(hidden()).toBe(0);
+  });
+});
+
+it("sends an edit still waiting when the page closes", () => {
+  const edit = vi.fn(async () => Promise.resolve());
+  const view = draftView(app(slide("s1", "Old")));
+  const { unmount } = render(
+    <LiveSlidesPage
+      appId="review"
+      title="Review"
+      app={{ slides: { version: 1, slides: [slide("s1", "Old")] } }}
+      draft={{ view, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
+      editable
+      api={fakeApi(READS)}
+    />,
+  );
+  hide();
+  unmount();
+  expect(edit).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a reply that wasn't saved, and names who wrote each comment", async () => {
+  const at = "2026-12-30T15:00:00Z";
+  const thread: SlideCommentThread = {
+    id: "c1",
+    appId: "review",
+    anchor: { kind: "element", slideId: "s1", elementId: "s1_words" },
+    status: "open",
+    createdAt: at,
+    messages: [{ id: "m1", author: "omar@acme.com", role: "person", text: "Too long", at }],
+  };
+  const replyToSlideComment = vi.fn(async () => Promise.reject(new ApiError("Not saved.")));
+  render(
+    <LiveSlidesPage
+      appId="review"
+      title="Review"
+      app={{ slides: { version: 1, slides: [slide("s1", "")] } }}
+      draft={{ view: undefined, show: () => undefined, actions: DRAFT_ACTIONS }}
+      editable
+      api={fakeApi({
+        ...READS,
+        listSlideComments: async () => Promise.resolve([thread]),
+        replyToSlideComment,
+      })}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Comments" }));
+  expect(await screen.findByText("Omar")).toBeDefined();
+  fireEvent.click(screen.getByText("Too long"));
+  const reply = screen.getByRole("textbox", { name: "Reply to comment" });
+  fireEvent.change(reply, { target: { value: "Agreed" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText("Not saved.");
+  expect(replyToSlideComment).toHaveBeenCalledWith("review", "c1", "Agreed");
+  expect(reply).toHaveProperty("value", "Agreed");
+});
+
+it("draws a file's slides once their numbers are read", async () => {
+  const rows = Promise.withResolvers<DatasetResult>();
+  const runDataset = vi.fn(async () => rows.promise);
+  const api = fakeApi({
+    getApp: async () => Promise.resolve(liveApp(app(slide("s1", "")))),
+    theme: async () => Promise.resolve(THEME),
+    calendar: async () => Promise.resolve(CALENDAR),
+    runDataset,
+  });
+  window.history.replaceState(null, "", "/apps/review?slidesExport=1");
+  const { container } = render(<AppPage id="review" api={api} />);
+  await waitFor(() => {
+    expect(runDataset).toHaveBeenCalledTimes(1);
+  });
+  expect(container.querySelector("[data-ready]")).toBeNull();
+  rows.resolve({
+    columns: [],
+    current: { dates: null, rows: [{ orders: "1234" }], truncated: false },
+    comparison: null,
+    note: null,
+  });
+  await waitFor(() => {
+    expect(container.querySelector("[data-ready]")?.textContent).toContain("Sold 1234");
+  });
+  window.history.replaceState(null, "", "/");
+});
+
+it("publishes and undoes a deck from its own page", async () => {
+  const deck = app(slide("s1", ""));
+  const api = fakeApi({
+    ...READS,
+    getApp: async () => Promise.reject(new ApiError("No app.", { code: "not_found" })),
+    getDraft: async () => Promise.resolve(draftView(deck)),
+    theme: async () => Promise.resolve(THEME),
+    calendar: async () => Promise.resolve(CALENDAR),
+    listPins: async () => Promise.resolve([]),
+    runDataset: async () => Promise.reject(new ApiError("Restricted.")),
+  });
+  render(<AppPage id="review" api={api} />);
+  expect(await screen.findByRole("button", { name: "Publish 1 change" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Hide slide" })).toBeDefined();
+});

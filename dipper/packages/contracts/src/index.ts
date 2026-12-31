@@ -407,5 +407,6 @@ export {
   themeColorOrDefault,
   type ResolvedSlideLayout,
 } from "./apps/slides-brand.ts";
+export { slideTable, type SlideTable } from "./apps/slides-tables.ts";
 export { buildSlidesPptx } from "./apps/slides-pptx.ts";
 export { importSlidesPptx, type ImportedPptxDeck } from "./apps/slides-pptx-import.ts";

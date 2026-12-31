@@ -55,6 +55,14 @@ describe("slide decks", () => {
     });
     expect(edited.ok).toBe(true);
 
+    const at = { x: 1000, y: 52, w: 200, h: 36, z: 3 };
+    const moved = await repo.run("li@acme.com", "app.edit", {
+      app: "october-review",
+      ops: [{ op: "slide.element.update", slide: "s2", id: "badge", set: { at } }],
+    });
+    expect(moved.ok).toBe(true);
+    expect(JSON.stringify(moved)).toContain(JSON.stringify(at));
+
     const checked = await repo.run("li@acme.com", "app.slides.check", { app: "october-review" });
     expect(checked.ok).toBe(true);
     const parsed = checked.ok ? Value.Parse(SlideCheckResult, checked.result) : undefined;
@@ -266,35 +274,5 @@ describe("slide decks", () => {
     const reloadedBrand = await repo.run("li@acme.com", "app.slides.brand.get", {});
     expect(reloadedBrand.ok).toBe(true);
     expect(JSON.stringify(reloadedBrand)).toContain("acme_custom");
-
-    const thread = {
-      id: "c_1",
-      appId: "october-review",
-      anchor: { kind: "element", slideId: "s1", elementId: "cover_title" },
-      status: "open",
-      aimedAtDipper: true,
-      createdAt: "2026-12-30T15:00:00Z",
-      messages: [
-        {
-          id: "m_1",
-          author: "Li",
-          role: "person",
-          text: "Tighten headline",
-          at: "2026-12-30T15:00:00Z",
-        },
-      ],
-    };
-    const deck = { app: "october-review", title: "October business review", slides: true };
-    expect((await repo.run("li@acme.com", "app.create", deck)).ok).toBe(true);
-    const savedComments = await repo.run("li@acme.com", "app.slides.comments.save", {
-      app: "october-review",
-      threads: [thread],
-    });
-    expect(savedComments.ok).toBe(true);
-    const listedComments = await repo.run("li@acme.com", "app.slides.comments.list", {
-      app: "october-review",
-    });
-    expect(listedComments.ok).toBe(true);
-    expect(JSON.stringify(listedComments)).toContain("Tighten headline");
   });
 });

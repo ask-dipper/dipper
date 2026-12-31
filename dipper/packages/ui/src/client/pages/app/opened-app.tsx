@@ -55,10 +55,12 @@ export type PageApi = AppApi &
     | "runAnalysis"
     | "editWorkbook"
     | "refreshWorkbook"
+    | "listSlideComments"
+    | "addSlideComment"
+    | "replyToSlideComment"
+    | "resolveSlideComment"
   > &
-  Partial<
-    Pick<Api, "getSlideBrand" | "saveSlideBrand" | "listSlideComments" | "saveSlideComments">
-  >;
+  Partial<Pick<Api, "getSlideBrand" | "saveSlideBrand">>;
 
 /** Opens the app again, as after a restore or a publish, with a line to show in a toast. */
 export type Reopen = (said?: Said) => void;
@@ -180,24 +182,62 @@ interface LiveBodyProps extends LivePageProps {
   readonly draftState: DraftOnPage;
 }
 
+/** A deck under its draft's heading, whose Undo, Review, and Publish every app has. */
+function SlidesBody({
+  id,
+  shown,
+  title,
+  heading,
+  timezone,
+  draft,
+  editable,
+  api,
+}: {
+  readonly id: string;
+  readonly shown: Pick<App, "datasets"> & { readonly slides: NonNullable<App["slides"]> };
+  readonly title: string;
+  readonly heading: ReactNode;
+  readonly timezone: string;
+  readonly draft: DraftOnPage;
+  readonly editable: boolean;
+  readonly api: PageApi;
+}): ReactNode {
+  const { view, actions } = draft;
+  return (
+    <>
+      {/* With a draft, its heading says why a change failed. A first gesture has no draft yet. */}
+      <Notice text={view === undefined ? actions.problem : undefined} />
+      <LiveSlidesPage
+        appId={id}
+        title={title}
+        heading={<PageHeading {...{ view, title, timezone, actions, heading }} />}
+        app={shown}
+        draft={draft}
+        editable={editable}
+        api={api}
+      />
+    </>
+  );
+}
+
 function LiveSlidesBody({
   app,
   settings,
   heading,
   draftState,
+  timezone,
   api,
-}: Pick<LiveBodyProps, "app" | "settings" | "heading" | "draftState" | "api">): ReactNode {
+}: LiveBodyProps): ReactNode {
   const active = draftState.view?.app ?? app;
-  if (app.slides === undefined) {
-    return null;
-  }
-  return (
-    <LiveSlidesPage
-      appId={app.id}
+  const slides = active.slides ?? app.slides;
+  return slides === undefined ? null : (
+    <SlidesBody
+      id={app.id}
+      shown={{ ...active, slides }}
       title={settings.title}
       heading={heading}
-      app={{ datasets: active.datasets, slides: active.slides ?? app.slides }}
-      hasDraft={draftState.view !== undefined}
+      timezone={timezone}
+      draft={draftState}
       editable={settings.can.edit}
       api={api}
     />
@@ -362,12 +402,13 @@ function UnpublishedBody(props: UnpublishedBodyProps): ReactNode {
   }
   if (drawn?.slides !== undefined) {
     return (
-      <LiveSlidesPage
-        appId={id}
+      <SlidesBody
+        id={id}
+        shown={{ ...drawn, slides: drawn.slides }}
         title={title}
         heading={heading}
-        app={{ datasets: drawn.datasets, slides: drawn.slides }}
-        hasDraft
+        timezone={page.timezone}
+        draft={draft}
         editable
         api={api}
       />

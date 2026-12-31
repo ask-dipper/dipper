@@ -58,6 +58,7 @@ import {
   RENDER_LIMIT_MS,
   SkillSummary,
   SlideCommentThread,
+  type CommentAnchor,
   SplitDimensionsResult,
   StackInfo,
   TemplatePreview,
@@ -420,6 +421,11 @@ const PINS = Type.Array(PinnedApp);
  * Every command the page runs. Tests pass their own. The calls that draw an app take `draft`: true
  * reads the app as its draft would publish it, which only its editors may.
  */
+const slideComments = async (verb: string, input: object): Promise<SlideCommentThread[]> => {
+  const saved = Type.Object({ threads: Type.Array(SlideCommentThread) });
+  return (await run(`app.slides.comments.${verb}`, input, saved)).threads;
+};
+
 export const api = {
   session: async (): Promise<Session> => parsed(Session, await getJson("/api/session")),
   /**
@@ -837,25 +843,26 @@ export const api = {
     run("app.slides.brand.get", {}, WorkspaceSlideLibrary),
   saveSlideBrand: async (library: WorkspaceSlideLibrary): Promise<WorkspaceSlideLibrary> =>
     run("app.slides.brand.save", { library }, WorkspaceSlideLibrary),
-  listSlideComments: async (app: string): Promise<readonly SlideCommentThread[]> =>
-    (
-      await run(
-        "app.slides.comments.list",
-        { app },
-        Type.Object({ threads: Type.Array(SlideCommentThread) }),
-      )
-    ).threads,
-  saveSlideComments: async (
+  listSlideComments: async (app: string): Promise<SlideCommentThread[]> =>
+    slideComments("list", { app }),
+  addSlideComment: async (
     app: string,
-    threads: readonly SlideCommentThread[],
-  ): Promise<readonly SlideCommentThread[]> =>
-    (
-      await run(
-        "app.slides.comments.save",
-        { app, threads },
-        Type.Object({ threads: Type.Array(SlideCommentThread) }),
-      )
-    ).threads,
+    comment: {
+      readonly anchor: CommentAnchor;
+      readonly text: string;
+      readonly aimedAtDipper: boolean;
+    },
+  ): Promise<SlideCommentThread[]> => slideComments("add", { app, ...comment }),
+  replyToSlideComment: async (
+    app: string,
+    thread: string,
+    text: string,
+  ): Promise<SlideCommentThread[]> => slideComments("reply", { app, thread, text }),
+  resolveSlideComment: async (
+    app: string,
+    thread: string,
+    resolved: boolean,
+  ): Promise<SlideCommentThread[]> => slideComments("resolve", { app, thread, resolved }),
   ...stackCommands(run),
   ...inboxCommands(run),
   ...aiCommands(run),

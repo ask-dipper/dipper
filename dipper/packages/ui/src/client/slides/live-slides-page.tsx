@@ -1,65 +1,36 @@
 // Live backend-connected host for Dipper Slides inside OpenedApp:
-// 1) Runs Cube datasets, 2) Persists canvas edits to draft via api.editApp,
+// 1) Runs Cube datasets, 2) Persists canvas edits to the shared draft,
 // 3) Exports real PDF/PNG/PPTX via export.app, 4) Persists comments & hands off to Dipper chat,
 // 5) Persists workspace brand themes & company layouts.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   buildSlidesPptx,
   type App,
   type ExportedFile,
   type SlideCommentThread,
   type Slides,
+  type SlideTable,
   type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
 import type { Api, AppApi } from "../api.ts";
 import { usePageChat } from "../page-chat.ts";
-import type { SlideDatasetTable } from "./slide-chart.tsx";
-import { diffSlidesToOps } from "./deck-diff.ts";
+import type { DraftOnPage } from "../drafts/use-draft.ts";
+import { useDeckComments, type CommentsApi } from "./deck-comments.ts";
+import { readSlideTables } from "./slide-tables.ts";
 import { SlidesPage } from "./slides-page.tsx";
 
 type LiveSlidesApi = Pick<AppApi, "runDataset"> &
-  Partial<
-    Pick<
-      Api,
-      | "editApp"
-      | "exportApp"
-      | "getSlideBrand"
-      | "saveSlideBrand"
-      | "listSlideComments"
-      | "saveSlideComments"
-    >
-  >;
+  CommentsApi &
+  Partial<Pick<Api, "exportApp" | "getSlideBrand" | "saveSlideBrand">>;
 
 interface LiveSlidesPageProps {
   readonly appId: string;
   readonly title: string;
   readonly heading?: ReactNode;
   readonly app: { readonly datasets?: App["datasets"] | undefined; readonly slides: Slides };
-  readonly hasDraft: boolean;
+  readonly draft: DraftOnPage;
   readonly editable: boolean;
   readonly api: LiveSlidesApi;
-}
-
-function cellToPrimitive(val: unknown): string | number {
-  if (typeof val === "number" || typeof val === "string") {
-    return val;
-  }
-  if (typeof val === "boolean") {
-    return String(val);
-  }
-  return val === null || val === undefined ? "" : JSON.stringify(val);
-}
-
-function toSlideTable(rows: readonly Readonly<Record<string, unknown>>[]): SlideDatasetTable {
-  const columns = rows[0] === undefined ? [] : Object.keys(rows[0]);
-  const cleanRows = rows.map((row) => {
-    const out: Record<string, string | number> = {};
-    for (const col of columns) {
-      out[col] = cellToPrimitive(row[col]);
-    }
-    return out;
-  });
-  return { columns, rows: cleanRows };
 }
 
 function triggerFileDownload(file: ExportedFile): void {
@@ -81,7 +52,7 @@ function triggerFileDownload(file: ExportedFile): void {
 function triggerPptxDownload(
   appId: string,
   deck: Slides,
-  datasets: Readonly<Record<string, SlideDatasetTable>>,
+  datasets: Readonly<Record<string, SlideTable>>,
 ): void {
   const bytes = buildSlidesPptx(deck, datasets);
   const copy = new Uint8Array(bytes.byteLength);
@@ -126,39 +97,23 @@ function useLiveSlideDatasets(
   datasetKey: string,
   hasDraft: boolean,
   runDataset: LiveSlidesApi["runDataset"],
-): Readonly<Record<string, SlideDatasetTable>> {
-  const [datasets, setDatasets] = useState<Readonly<Record<string, SlideDatasetTable>>>({});
+): Readonly<Record<string, SlideTable>> {
+  const [datasets, setDatasets] = useState<Readonly<Record<string, SlideTable>>>({});
   useEffect(() => {
     const names = datasetKey === "" ? [] : datasetKey.split(",");
     if (names.length === 0) {
       return undefined;
     }
     const controller = new AbortController();
-    void Promise.all(
-      names.map(async (name) => {
-        try {
-          const answer = await runDataset(
-            appId,
-            name,
-            {},
-            { draft: hasDraft, signal: controller.signal },
-          );
-          return [name, toSlideTable(answer.current.rows)] as const;
-        } catch {
-          return undefined;
-        }
-      }),
-    ).then((entries) => {
-      if (controller.signal.aborted) {
-        return;
+    // A dataset that can't be read leaves its own elements empty, and the rest of the deck shows.
+    void readSlideTables(
+      names,
+      async (name) => runDataset(appId, name, {}, { draft: hasDraft, signal: controller.signal }),
+      () => true,
+    ).then((tables) => {
+      if (!controller.signal.aborted) {
+        setDatasets(tables);
       }
-      const next: Record<string, SlideDatasetTable> = {};
-      for (const entry of entries) {
-        if (entry !== undefined) {
-          next[entry[0]] = entry[1];
-        }
-      }
-      setDatasets(next);
     });
     return () => {
       controller.abort();
@@ -167,68 +122,21 @@ function useLiveSlideDatasets(
   return datasets;
 }
 
-function runLiveExport(
+async function downloadExport(
   appId: string,
-  deck: Slides,
-  datasets: Readonly<Record<string, SlideDatasetTable>>,
   api: LiveSlidesApi,
-  format: "pdf" | "png" | "pptx",
+  format: "pdf" | "png",
   slideId: string,
-): void {
-  if (format === "pptx") {
-    triggerPptxDownload(appId, deck, datasets);
-    return;
-  }
+): Promise<void> {
   if (api.exportApp === undefined) {
-    if (format === "pdf" && typeof window.print === "function") {
-      window.print();
-    }
-    return;
+    throw new Error("This page can't make a file of the deck.");
   }
-  void api
-    .exportApp({ app: appId, inputs: {}, format, ...(format === "png" ? { slide: slideId } : {}) })
-    .then(triggerFileDownload)
-    .catch(() => undefined);
+  const slide = format === "png" ? { slide: slideId } : {};
+  triggerFileDownload(await api.exportApp({ app: appId, inputs: {}, format, ...slide }));
 }
 
-function useLiveSlideHandlers(
-  appId: string,
-  initialDeck: Slides,
-  editable: boolean,
-  datasets: Readonly<Record<string, SlideDatasetTable>>,
-  api: LiveSlidesApi,
-) {
+function useSendToDipper(appId: string) {
   const pageChat = usePageChat();
-  const savedDeckRef = useRef<Slides>(initialDeck);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => {
-    savedDeckRef.current = initialDeck;
-  }, [initialDeck]);
-
-  const handleChangeDeck = useCallback(
-    (next: Slides) => {
-      if (!editable || api.editApp === undefined) {
-        return;
-      }
-      clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => {
-        const ops = diffSlidesToOps(savedDeckRef.current, next);
-        if (ops.length > 0) {
-          savedDeckRef.current = next;
-          void api.editApp?.(appId, ops).catch(() => undefined);
-        }
-      }, 350);
-    },
-    [api, appId, editable],
-  );
-
-  const handleExport = useCallback(
-    (format: "pdf" | "png" | "pptx", slideId: string) => {
-      runLiveExport(appId, savedDeckRef.current, datasets, api, format, slideId);
-    },
-    [api, appId, datasets],
-  );
-
   const handleSendToDipper = useCallback(
     (threads: readonly SlideCommentThread[], deck: Slides) => {
       if (threads.length === 0) {
@@ -244,12 +152,11 @@ function useLiveSlideHandlers(
     [appId, pageChat],
   );
 
-  return { handleChangeDeck, handleExport, handleSendToDipper, hasChat: pageChat !== undefined };
+  return pageChat === undefined ? undefined : handleSendToDipper;
 }
 
-function useWorkspaceSlideMeta(appId: string, api: LiveSlidesApi) {
+function useBrandLibrary(api: LiveSlidesApi): WorkspaceSlideLibrary | undefined {
   const [brandLibrary, setBrandLibrary] = useState<WorkspaceSlideLibrary | undefined>(undefined);
-  const [comments, setComments] = useState<readonly SlideCommentThread[] | undefined>(undefined);
   useEffect(() => {
     let active = true;
     void api
@@ -260,19 +167,11 @@ function useWorkspaceSlideMeta(appId: string, api: LiveSlidesApi) {
         }
       })
       .catch(() => undefined);
-    void api
-      .listSlideComments?.(appId)
-      .then((list) => {
-        if (active) {
-          setComments(list);
-        }
-      })
-      .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [api, appId]);
-  return { brandLibrary, comments };
+  }, [api]);
+  return brandLibrary;
 }
 
 export function LiveSlidesPage({
@@ -280,14 +179,20 @@ export function LiveSlidesPage({
   title,
   heading,
   app,
-  hasDraft,
+  draft,
   editable,
   api,
 }: LiveSlidesPageProps): ReactNode {
   const datasetKey = Object.keys(app.datasets ?? {}).join(",");
-  const datasets = useLiveSlideDatasets(appId, datasetKey, hasDraft, api.runDataset);
-  const { brandLibrary, comments } = useWorkspaceSlideMeta(appId, api);
-  const handlers = useLiveSlideHandlers(appId, app.slides, editable, datasets, api);
+  const datasets = useLiveSlideDatasets(
+    appId,
+    datasetKey,
+    draft.view !== undefined,
+    api.runDataset,
+  );
+  const comments = useDeckComments(appId, api);
+  const brandLibrary = useBrandLibrary(api);
+  const sendToDipper = useSendToDipper(appId);
   const initialSlideId =
     typeof window !== "undefined"
       ? (new URLSearchParams(window.location.search).get("slide") ?? undefined)
@@ -303,16 +208,19 @@ export function LiveSlidesPage({
       editable={editable}
       initialSlideId={initialSlideId}
       initialBrandLibrary={brandLibrary}
-      initialComments={comments}
-      onChangeDeck={handlers.handleChangeDeck}
+      comments={comments}
+      onSaveEdits={editable ? draft.actions.edit : undefined}
       onChangeBrandLibrary={(next) => {
         void api.saveSlideBrand?.(next).catch(() => undefined);
       }}
-      onChangeComments={(next) => {
-        void api.saveSlideComments?.(appId, next).catch(() => undefined);
+      onSendToDipper={sendToDipper}
+      onExport={async (format, slideId, deck) => {
+        if (format === "pptx") {
+          triggerPptxDownload(appId, deck, datasets);
+        } else {
+          await downloadExport(appId, api, format, slideId);
+        }
       }}
-      onSendToDipper={handlers.hasChat ? handlers.handleSendToDipper : undefined}
-      onExport={handlers.handleExport}
     />
   );
 }
