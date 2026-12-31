@@ -55,6 +55,7 @@ code that reads it land together, and Dipper must still read released contracts.
   owning component's container and update its docs. `scripts/check-python.sh` holds the Python gates.
 - Pull requests have no CI, so a PR shows no checks; never wait for them. CI (`connectors.yml`) runs on
   main after the merge. While fixing, rerun only the failing test; run `scripts/platform local check` once at most.
+- Work whose memory grows with its data in a new way gets a scenario in [`scripts/memory/`](scripts/memory/README.md).
 - For documentation-only changes, verify paths, links, and instruction symlinks.
   Report checks actually run and distinguish local validation from deployment.
 - Keep secrets out of source and output. Live integration and deployment commands

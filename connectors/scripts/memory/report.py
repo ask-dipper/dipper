@@ -23,7 +23,7 @@ from values import Json, fields, items, number, parse
 
 MB = 1_000_000
 # What the measurement itself adds, left out of every total.
-HARNESS = {"shopify-fixture", "object-store", "permissions"}
+HARNESS = {"shopify-fixture", "object-store", "permissions", "buildkit"}
 TOTAL = "everything at once"
 
 
@@ -117,6 +117,8 @@ def _container(described: Json, samples: list[Sample]) -> Container:
     name = labels.get("com.docker.compose.service", described.get("image", "unknown"))
     if labels.get("com.docker.compose.oneoff") == "True":
         name = "permissions"
+    if str(name).startswith("moby/buildkit"):
+        name = "buildkit"
     limit = number(described.get("limit")) / MB
     return Container("run" if run else str(name), run, limit, samples)
 

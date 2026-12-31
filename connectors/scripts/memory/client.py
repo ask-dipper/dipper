@@ -11,23 +11,13 @@ from pathlib import Path
 from scenarios import PIPES
 from values import Json
 
-DATED = [
-    "shopify_orders",
-    "shopify_customers",
-    "shopify_discounts",
-    "loop_returns",
-    "meta_ads_objects",
-    "meta_ads_insights",
-    "meta_ads_breakdowns",
-    "google_ads",
-    "ga4",
-    "google_search_console",
-    "klaviyo",
-    "gorgias",
-    "tiktok_ads",
-    "postscript",
+HOURLY = [
+    *("shopify_orders", "shopify_customers", "shopify_discounts", "loop_returns"),
+    *("meta_ads_objects", "meta_ads_insights", "google_ads", "klaviyo"),
+    *("gorgias", "tiktok_ads"),
 ]
-UNDATED = ["shopify_products", "shopify_inventory", "okendo"]
+DAILY = ["meta_ads_breakdowns", "ga4", "google_search_console", "postscript"]
+WITHOUT_HISTORY = ["shopify_products", "shopify_inventory", "okendo"]
 REPORTS = 20
 PIPE = """hosts: [fixture.myshopify.com]
 client:
@@ -173,11 +163,13 @@ def _models(folder: Path) -> None:
 
 
 def _config() -> Json:
-    sources: Json = {name: {"schedule": {"refresh": "daily"}} for name in UNDATED}
-    for name in DATED:
+    sources: Json = {
+        name: {"schedule": {"refresh": "daily"}} for name in WITHOUT_HISTORY
+    }
+    for name in [*HOURLY, *DAILY]:
         sources[name] = {
             "history_start": "2026-01-01",
-            "schedule": {"refresh": "hourly"},
+            "schedule": {"refresh": "hourly" if name in HOURLY else "daily"},
         }
     sources["loop_returns"] = {
         "shop_id": "gid://shopify/Shop/1",
