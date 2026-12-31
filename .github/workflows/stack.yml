@@ -1,22 +1,12 @@
-# Measures the memory of the hosted Dipper on made-up data (dipper/scripts/memory/README.md).
-# Started by hand only, on any branch:
-#
-#   gh workflow run dipper-memory.yml --ref <branch>
-#
-# It checks nothing, blocks nothing and may only read this repository.
-name: Dipper memory
+# TEMPORARY, on this branch only: measures memory (dipper/prototypes/memory). Never merge this file.
+name: stack
 
 on:
   workflow_dispatch:
     inputs:
-      growth:
-        description: Minutes of repeated everyday work to look for leaks in (0 for none)
-        type: number
-        default: 0
-
-concurrency:
-  group: dipper-memory-${{ github.ref }}
-  cancel-in-progress: true
+      jobs:
+        description: A JSON list of {name, run, cube}
+        required: true
 
 permissions:
   contents: read
@@ -26,16 +16,18 @@ defaults:
     working-directory: dipper
 
 jobs:
-  measure:
+  memory:
+    name: ${{ matrix.job.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        repeat: [1, 2, 3]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
+        job: ${{ fromJSON(inputs.jobs) }}
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /dipper/
@@ -47,7 +39,8 @@ jobs:
           working-directory: dipper
           enable-cache: true
       - uses: ./dipper/scripts/actions/setup-node-pnpm
-      - run: pnpm setup:duckdb && pnpm setup:native
+      - run: pnpm setup:duckdb
+      - run: pnpm setup:native
       - name: Install gVisor, as a host has
         run: |
           curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor.gpg
@@ -56,52 +49,50 @@ jobs:
           sudo runsc install
           sudo systemctl restart docker
       - run: pnpm --filter @dipper/core exec playwright install --with-deps chromium-headless-shell
-      - run: pnpm --filter @dipper/ui build
+      - name: Build the client, without the docs step, which fails on main
+        run: cd packages/ui && pnpm exec vite build && node src/compress-assets.ts && pnpm build:mcp
+      - run: stack/check-web-build.sh
       - run: env -u CI pnpm stack
-      - name: Give Acme the scripted AI model
-        working-directory: /home/runner/.dipper/acme/repo
-        run: |
-          cat >> dipper.config.yaml <<'YAML'
-
-          models: { primary: scripted/large, fast: scripted/large }
-          ai_providers:
-            scripted:
-              api: openai-completions
-              base_url: http://127.0.0.1:9797/v1
-              keyless: true
-              models: [{ id: large, context_window: 200000, max_output: 8000, price: { input: 0, output: 0 } }]
-          YAML
-          git -c user.name=Memory -c user.email=memory@acme.com commit -qam "Use a scripted AI model"
-      # A server may have no swap, and swap would hide memory from the numbers.
-      - run: sudo swapoff -a
-      - name: Measure
+      - name: Open Cube's inspector, and set what an experiment changes
+        if: ${{ !matrix.job.plain }}
         env:
-          GROWTH: ${{ inputs.growth }}
+          CUBE: ${{ toJSON(matrix.job.cube) }}
         run: |
-          mkdir -p /tmp/memory
-          sudo "$(which node)" scripts/memory/sampler.ts /tmp/memory/samples.jsonl &
-          pnpm measure:memory /tmp/memory --growth "$GROWTH"
-      - if: always()
-        uses: actions/upload-artifact@v6
+          node -e '
+            const cube = JSON.parse(process.env.CUBE || "null") ?? {};
+            cube.environment = { ...cube.environment, NODE_OPTIONS: `--inspect=127.0.0.1:9229 ${cube.environment?.NODE_OPTIONS ?? ""}`.trim() };
+            require("fs").writeFileSync("/tmp/cube.json", JSON.stringify({ services: { cube } }));'
+          stack/client.sh bash -c 'COMPOSE_FILE=$COMPOSE_FILE:/tmp/cube.json docker compose up -d --wait --no-deps --no-build cube'
+      - name: Apply the candidate changes, on this runner only
+        if: matrix.job.patch
+        run: git -C .. apply dipper/prototypes/memory/experiments/candidates.patch
+      - name: Machine
+        run: nproc; free -m; node --version; docker version --format '{{.Server.Version}}'; runsc --version
+      - name: Whether a code run's container starts
+        run: |
+          docker image ls dipper-sandbox
+          echo '' | timeout 60 docker run --rm --interactive --name=try --network=none --read-only --tmpfs=/tmp:rw,noexec,nosuid,size=64m --user=65534:65534 --cap-drop=ALL --security-opt=no-new-privileges --cpus=2 --memory=2g --memory-swap=2g --pids-limit=64 --runtime=runsc -- dipper-sandbox:local 2>&1 | tail -5 || true
+          journalctl -u docker --no-pager -n 15 | cut -c1-400 || true
+      - name: Measure
+        timeout-minutes: ${{ matrix.job.minutes || 60 }}
+        env:
+          MEMORY_OUT: ${{ runner.temp }}/memory
+          RUN: ${{ matrix.job.run }}
+        run: |
+          eval "set -- $RUN"
+          node prototypes/memory/"$@"
+      - name: Summary
+        if: always()
+        run: |
+          node prototypes/memory/summary.mjs "$RUNNER_TEMP/memory" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/memory/heap-b.heapsnapshot" ]; then node --max-old-space-size=6000 prototypes/memory/heapdiff.mjs "$RUNNER_TEMP"/memory/heap-{a,b}.heapsnapshot; fi
+          if [ -f "$RUNNER_TEMP/memory/cube-b.heapsnapshot" ]; then node --max-old-space-size=9000 prototypes/memory/heapdiff.mjs "$RUNNER_TEMP"/memory/cube-{a,b}.heapsnapshot; fi
+          rm -f "$RUNNER_TEMP"/memory/*.heapsnapshot
+          tail -40 "$RUNNER_TEMP/memory/web.log" || true
+      - uses: actions/upload-artifact@v6
+        if: always()
         with:
-          name: memory-${{ matrix.repeat }}
-          path: /tmp/memory
-          retention-days: 14
-
-  report:
-    needs: measure
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /dipper/
-            /.github/
-      - uses: ./dipper/scripts/actions/setup-node-pnpm
-      - uses: actions/download-artifact@v6
-        with:
-          path: /tmp/memory
-      - run: node scripts/memory/report.ts /tmp/memory/memory-* | tee "$GITHUB_STEP_SUMMARY"
+          name: memory-${{ matrix.job.name }}
+          path: ${{ runner.temp }}/memory
+          retention-days: 5
+          compression-level: 9
