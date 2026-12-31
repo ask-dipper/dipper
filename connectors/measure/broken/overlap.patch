@@ -1,0 +1,13 @@
+diff --git a/connectors/packages/transformations/src/analytics_transformations/defs/dbt_check.py b/connectors/packages/transformations/src/analytics_transformations/defs/dbt_check.py
+index 606abb45a..88368e5ec 100644
+--- a/connectors/packages/transformations/src/analytics_transformations/defs/dbt_check.py
++++ b/connectors/packages/transformations/src/analytics_transformations/defs/dbt_check.py
+@@ -252,7 +252,7 @@ def _deferred(plan: _Plan) -> object:
+ 
+ 
+ def _still_kept(env: Mapping[str, str], plan: _Plan) -> None:
+-    if plan.kept is not None and not still_kept(env, plan.deferred_to, plan.kept):
++    if plan.kept is None and not still_kept(env, plan.deferred_to, plan.kept):
+         raise RuntimeError(
+             f"a dbt build of {plan.deferred_to} ran while the check read from "
+             "it; run the check again"

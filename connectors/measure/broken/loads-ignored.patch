@@ -1,0 +1,13 @@
+diff --git a/connectors/packages/transformations/src/analytics_transformations/dbt_after_loads.py b/connectors/packages/transformations/src/analytics_transformations/dbt_after_loads.py
+index 09be5beaf..b247931c8 100644
+--- a/connectors/packages/transformations/src/analytics_transformations/dbt_after_loads.py
++++ b/connectors/packages/transformations/src/analytics_transformations/dbt_after_loads.py
+@@ -254,7 +254,7 @@ def _affected(manifest: object, kept: KeptBuild, skipped: Unloaded) -> set[str]:
+     changing = {
+         id_
+         for id_ in mapping(mapping(manifest).get("sources") or {})
+-        if loads.get(id_) is None or loads[id_] != kept.loads.get(id_)
++        if loads.get(id_) is None
+     }
+     macros = mapping(mapping(manifest).get("macros") or {})
+     dynamic = {

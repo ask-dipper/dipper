@@ -1,0 +1,13 @@
+diff --git a/connectors/packages/transformations/src/analytics_transformations/dbt_state.py b/connectors/packages/transformations/src/analytics_transformations/dbt_state.py
+index aba16bcbe..be58d968e 100644
+--- a/connectors/packages/transformations/src/analytics_transformations/dbt_state.py
++++ b/connectors/packages/transformations/src/analytics_transformations/dbt_state.py
+@@ -292,7 +292,7 @@ def _uncompared(manifest: object) -> dict[str, list[str]]:
+     the very same inputs in a different order."""
+     return {
+         id_: [
+-            *sorted(depends_on(node, "nodes")),
++            *depends_on(node, "nodes"),
+             *(f"tag:{tag}" for tag in _tags(node)),
+         ]
+         for id_, node in manifest_nodes(manifest).items()

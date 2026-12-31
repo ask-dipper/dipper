@@ -1,0 +1,13 @@
+diff --git a/connectors/packages/transformations/src/analytics_transformations/dbt_state.py b/connectors/packages/transformations/src/analytics_transformations/dbt_state.py
+index aba16bcbe..b03156249 100644
+--- a/connectors/packages/transformations/src/analytics_transformations/dbt_state.py
++++ b/connectors/packages/transformations/src/analytics_transformations/dbt_state.py
+@@ -211,7 +211,7 @@ def forget(env: Mapping[str, str], namespace: str) -> None:
+     """Keep no build for ``namespace``, before a build writes to it."""
+     folder = _folder(env, namespace)
+     if folder is not None:
+-        (folder / BUILD).unlink(missing_ok=True)
++        pass
+ 
+ 
+ def _kept(folder: Path) -> Mapping[str, object] | None:

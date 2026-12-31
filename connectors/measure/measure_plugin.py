@@ -88,6 +88,29 @@ def _parse(cls, config, **options):
 ManifestLoader.get_full_manifest = classmethod(_parse)
 
 
+def pytest_addoption(parser):
+    parser.addoption("--measure-order", default="")
+
+
+def pytest_collection_modifyitems(config, items):
+    order = config.getoption("--measure-order")
+    if order == "reverse":
+        items.reverse()
+    elif order:
+        # Files keep together, so each keeps its worker; the seed orders both.
+        import random
+
+        files = {}
+        for item in items:
+            files.setdefault(item.path, []).append(item)
+        groups = list(files.values())
+        rng = random.Random(order)
+        rng.shuffle(groups)
+        for group in groups:
+            rng.shuffle(group)
+        items[:] = [item for group in groups for item in group]
+
+
 def pytest_sessionstart(session):
     for found in session.config.pluginmanager.get_plugins():
         if hasattr(found, "_manifest_key") and hasattr(found, "_full_manifest"):
