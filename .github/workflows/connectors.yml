@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       matrix:
-        description: JSON list of {name, ref, shard, files, options, patch}
+        description: JSON list of {name, ref, shard, files, options, patch, base_files}
         type: string
         required: true
       runner:
@@ -37,6 +37,7 @@ jobs:
           FILES: ${{ matrix.files }}
           OPTIONS: ${{ matrix.options }}
           PATCH: ${{ matrix.patch }}
+          BASE_FILES: ${{ matrix.base_files }}
         run: |
           cp -r connectors/measure "$RUNNER_TEMP/measure"
           git rm -rq --cached connectors && rm -rf connectors
@@ -46,6 +47,8 @@ jobs:
           # Read main's image cache; leave none of this branch's.
           sed -i '/cache_to/d' connectors/deploy/compose/gha-cache.yaml
           cp "$RUNNER_TEMP/measure/measure_plugin.py" connectors/packages/transformations/
+          # Variants: a file as main has it, or the product broken on purpose.
+          for file in $BASE_FILES; do git checkout 1acf117cb -- "$file"; done
           if [ -n "$PATCH" ]; then git apply "$RUNNER_TEMP/measure/$PATCH"; fi
           {
             echo "MEASURE_SHARD='$SHARD'"
