@@ -39,8 +39,10 @@ lake_compose() {
 lake_down() {
     lake_compose stop daemon webserver >/dev/null || :
     lake_runs=$(docker ps -aq --filter "label=analytics/project=$lake_project") || return
+    # A run container removes itself when it ends, so Docker may already be
+    # removing one. One that stays makes `down` fail on the volumes it mounts.
     # shellcheck disable=SC2086 # Docker prints one id per run container.
-    [ -z "$lake_runs" ] || docker rm -f $lake_runs >/dev/null || return
+    [ -z "$lake_runs" ] || docker rm -f $lake_runs >/dev/null || :
     lake_compose down --volumes --remove-orphans
 }
 lake_cleanup() {
