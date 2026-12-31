@@ -1,0 +1,18 @@
+workspaceId: 7c4b9e21-8f34-4a5d-9c12-1b6d3e7a90f4
+people:
+  - { email: maya@acme.com, role: editor, admin: true, groups: [finance], scopes: [pii] }
+  - { email: ana@acme.com, role: editor, groups: [marketing] }
+  - { email: omar@acme.com, role: editor, groups: [ops] }
+  - { email: sam@acme.com, role: viewer, admin: true, groups: [finance, marketing, ops] }
+  - { email: dev@acme.com, role: developer, groups: [finance, marketing, ops], scopes: [pii] }
+  - email: support@dipper.dev
+    role: developer
+    support: true
+    groups: [finance, marketing, ops]
+    scopes: [pii, warehouse]
+groups:
+  finance: Margins, COGS, and PO approvals
+  marketing: Email campaigns and customer segments
+  ops: Inventory levels and supplier purchasing
+scopes:
+  pii: Customer contact details

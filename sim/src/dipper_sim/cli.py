@@ -4,14 +4,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import date
 from pathlib import Path
 
+from dipper_sim.audit import audit_run, format_audit_markdown
 from dipper_sim.checkpoint import create_checkpoint, restore_checkpoint
 from dipper_sim.dipper_client import CliDipperClient, SimulatedDipperClient
-from dipper_sim.episodes import ARC1_PILOT_EPISODES
+from dipper_sim.director import Director, OpenAiCompatibleDirector, RuleBasedDirector
+from dipper_sim.episodes import ARC1_PILOT_EPISODES, FULL_180_DAY_EPISODES
+from dipper_sim.export_demo import export_demo_workspace
 from dipper_sim.mock_server import build_server
+from dipper_sim.personas import CoworkerBrain, OpenAiCompatibleCoworker, ScriptedCoworker
 from dipper_sim.runner import DEFAULT_PASSES, init_run, tick_day, world_path
 from dipper_sim.season import run_season
 from dipper_sim.tls import generate_tls_bundle
@@ -61,15 +66,53 @@ def _build_parser() -> argparse.ArgumentParser:
     p_serve.add_argument("--tls-dir", type=Path, default=None)
     p_serve.add_argument("--api-key", default=None)
 
-    p_pilot = sub.add_parser("pilot", help="Run the 30-day Arc 1 v0 pilot season")
-    p_pilot.add_argument("run_dir", type=Path)
-    p_pilot.add_argument("--days", type=int, default=30)
-    p_pilot.add_argument("--live", action="store_true", help="Call a real Dipper stack via CLI")
-    p_pilot.add_argument("--dipper-dir", type=Path, default=None)
-    p_pilot.add_argument("--run-dbt", action="store_true")
-    p_pilot.add_argument("--dbt-dir", type=Path, default=None)
-    p_pilot.add_argument("--run-schedules", action="store_true")
-    p_pilot.add_argument("--database-url", default=None)
+    for cmd_name, help_text, default_days in (
+        ("pilot", "Run the 30-day Arc 1 v0 pilot season", 30),
+        ("season", "Run the full 180-day 3-arc simulation season", 180),
+    ):
+        p = sub.add_parser(cmd_name, help=help_text)
+        p.add_argument("run_dir", type=Path)
+        p.add_argument("--days", type=int, default=default_days)
+        p.add_argument("--live", action="store_true", help="Call a real Dipper stack via CLI")
+        p.add_argument("--dipper-dir", type=Path, default=None)
+        p.add_argument("--run-dbt", action="store_true")
+        p.add_argument("--dbt-dir", type=Path, default=None)
+        p.add_argument("--run-schedules", action="store_true")
+        p.add_argument("--database-url", default=None)
+        p.add_argument(
+            "--llm-base-url",
+            default=None,
+            help="OpenAI-compatible base URL for LLM fake coworkers (or SIM_LLM_BASE_URL)",
+        )
+        p.add_argument(
+            "--llm-model",
+            default=None,
+            help="Model for LLM coworkers/DM (default: gpt-6.2-sol)",
+        )
+        p.add_argument(
+            "--llm-thinking",
+            default="medium",
+            help="Reasoning effort for LLM coworkers/DM (default: medium)",
+        )
+        p.add_argument(
+            "--llm-api-key-env",
+            default="OPENAI_API_KEY",
+            help="Env var holding the LLM API key (never pass secrets as CLI flags)",
+        )
+        p.add_argument(
+            "--llm-dm",
+            action="store_true",
+            help="Also use the LLM for the Outer-Loop World Director (DM)",
+        )
+
+    p_audit = sub.add_parser("audit", help="Generate a ranked product-gap audit report from logs")
+    p_audit.add_argument("run_dir", type=Path)
+    p_audit.add_argument("--out", type=Path, default=None)
+
+    p_export = sub.add_parser("export-demo", help="Export a clean run to seed demo.askdipper.com")
+    p_export.add_argument("run_dir", type=Path)
+    p_export.add_argument("out_dir", type=Path)
+    p_export.add_argument("--allow-errors", action="store_true")
 
     return parser
 
@@ -179,8 +222,6 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "mock-serve":
-        import os
-
         certfile = args.tls_dir / "mock.crt" if args.tls_dir is not None else None
         keyfile = args.tls_dir / "mock.key" if args.tls_dir is not None else None
         api_key = args.api_key or os.environ.get("SIM_MOCK_API_KEY") or None
@@ -202,40 +243,108 @@ def main(argv: list[str] | None = None) -> int:
             server.server_close()
         return 0
 
-    if args.command == "pilot":
+    if args.command in ("pilot", "season"):
         if args.live:
             if args.dipper_dir is None:
                 raise SystemExit("--dipper-dir is required when --live is set")
             client = CliDipperClient(dipper_dir=args.dipper_dir, run_dir=args.run_dir)
         else:
             client = SimulatedDipperClient(args.run_dir)
+
+        brain, director = _resolve_brains(
+            base_url=args.llm_base_url or os.environ.get("SIM_LLM_BASE_URL"),
+            model=args.llm_model or os.environ.get("SIM_LLM_MODEL"),
+            thinking=args.llm_thinking,
+            api_key_env=args.llm_api_key_env,
+            use_llm_dm=args.llm_dm,
+        )
+        episodes = FULL_180_DAY_EPISODES if args.command == "season" else ARC1_PILOT_EPISODES
         summary = run_season(
             args.run_dir,
             days=args.days,
-            episodes=ARC1_PILOT_EPISODES,
+            episodes=episodes,
             dipper=client,
+            brain=brain,
+            director=director,
             run_dbt=args.run_dbt,
             dbt_dir=args.dbt_dir,
             run_schedules=args.run_schedules,
             dipper_dir=args.dipper_dir,
             database_url=args.database_url,
         )
+        report = audit_run(args.run_dir)
+        report_file = args.run_dir / "audit_report.md"
+        report_file.write_text(format_audit_markdown(report), encoding="utf8")
         print(
             json.dumps(
                 {
+                    "mode": args.command,
                     "days_run": summary.days_run,
                     "episode_days": summary.episode_days,
                     "quiet_days": summary.quiet_days,
                     "checkpoints_created": list(summary.checkpoints_created),
                     "total_mock_api_calls": summary.total_mock_api_calls,
                     "total_errors": summary.total_errors,
+                    "findings": len(report.findings),
+                    "audit_report": str(report_file),
                 },
                 indent=2,
             )
         )
         return 0
 
+    if args.command == "audit":
+        report = audit_run(args.run_dir)
+        md = format_audit_markdown(report)
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(md, encoding="utf8")
+            print(json.dumps({"audit_report": str(args.out), "findings": len(report.findings)}))
+        else:
+            print(md)
+        return 0
+
+    if args.command == "export-demo":
+        exported = export_demo_workspace(args.run_dir, args.out_dir, allow_errors=args.allow_errors)
+        print(json.dumps({"exported": str(exported)}))
+        return 0
+
     return 1
+
+
+def _resolve_brains(
+    *,
+    base_url: str | None,
+    model: str | None,
+    thinking: str | None = "medium",
+    api_key_env: str,
+    use_llm_dm: bool,
+) -> tuple[CoworkerBrain, Director]:
+    if not base_url and not model:
+        return ScriptedCoworker(), RuleBasedDirector()
+    if not base_url:
+        raise SystemExit("Set --llm-base-url (or SIM_LLM_BASE_URL) to enable LLM coworkers/DM.")
+    resolved_model = model or "gpt-6.2-sol"
+    api_key = os.environ.get(api_key_env, "")
+    if not api_key:
+        raise SystemExit(f"Environment variable {api_key_env} is not set.")
+    brain: CoworkerBrain = OpenAiCompatibleCoworker(
+        base_url=base_url,
+        api_key=api_key,
+        model=resolved_model,
+        reasoning_effort=thinking,
+    )
+    director: Director = (
+        OpenAiCompatibleDirector(
+            base_url=base_url,
+            api_key=api_key,
+            model=resolved_model,
+            reasoning_effort=thinking,
+        )
+        if use_llm_dm
+        else RuleBasedDirector()
+    )
+    return brain, director
 
 
 if __name__ == "__main__":

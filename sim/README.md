@@ -15,12 +15,41 @@ uv run dipper-sim init ./runs/demo --start-date 2026-01-01 --history-days 150
 # Advance 10 quiet days (data + clock file; add --run-dbt / --run-schedules when wired to a Dipper stack)
 uv run dipper-sim tick ./runs/demo --days 10
 
+# Run the 30-day Arc 1 pilot or full 180-day 3-arc season (add --live --dipper-dir ../dipper for live Dipper)
+uv run dipper-sim pilot ./runs/demo --days 30
+uv run dipper-sim season ./runs/demo --days 180
+
+# Generate a ranked product-gap audit report & export a clean passing run to seed demo.askdipper.com
+uv run dipper-sim audit ./runs/demo --out ./runs/demo/audit_report.md
+uv run dipper-sim export-demo ./runs/demo ./runs/demo-export
+
 # Snapshot and replay from a checkpoint
 uv run dipper-sim checkpoint ./runs/demo
 uv run dipper-sim restore ./runs/demo ./runs/demo/checkpoints/day-010
 ```
 
-## Connecting to a Dipper stack
+## One-command live run (real Dipper + Cube + Smokescreen + Mock MCPs)
+
+```bash
+cd sim
+
+# 30-day Arc 1 pilot with scripted coworkers
+./scripts/live-pilot.sh ./runs/live-pilot
+
+# 30-day pilot (or --season for 180 days) with LLM fake coworkers + LLM DM (gpt-6.2-sol, medium thinking)
+OPENAI_API_KEY=... ./scripts/live-pilot.sh ./runs/live-llm \
+  --llm-base-url https://api.openai.com/v1 \
+  --llm-model gpt-6.2-sol \
+  --llm-thinking medium \
+  --llm-dm
+```
+
+`live-pilot.sh` uses an isolated Compose project (`dipper_sim`, port offset `27` → Cube `4027`,
+Postgres `5459`, Smokescreen `4777`), mounts `sim/client/` (pre-wired with `access.yaml`,
+`mcp.yaml`, and Cube models over the simulation's DuckLake), runs `dipper-sim pilot --live`, and
+writes the ranked audit report to `<run_dir>/audit_report.md`.
+
+## Manual stack setup
 
 1. Generate local TLS certificates for the mock services:
 
