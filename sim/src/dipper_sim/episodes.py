@@ -96,3 +96,144 @@ ARC1_PILOT_EPISODES: tuple[Episode, ...] = (
         checkpoint_before=True,
     ),
 )
+
+FULL_180_DAY_EPISODES: tuple[Episode, ...] = (
+    *ARC1_PILOT_EPISODES,
+    # Month 2 (Days 31-60): Supplier delay collides with stockouts & Finance builds operating model
+    Episode(
+        day=35,
+        title="Ops tracks delayed PO and stockout exposure",
+        persona="ops",
+        goal=(
+            "Check open POs in Mock Supplier/ERP, quantify stockout units on ACME-102 over the "
+            "last two weeks, and log a terse context note about port clearance delays."
+        ),
+    ),
+    Episode(
+        day=42,
+        title="Finance builds Q1 operating margin model",
+        persona="finance",
+        goal=(
+            "Build a monthly Finance model spreadsheet reconciling gross sales, discounts, Loop "
+            "returns, COGS, and contribution margin across the last 90 days."
+        ),
+        checkpoint_before=True,
+    ),
+    Episode(
+        day=50,
+        title="Growth audits segment decay and unsubscribes",
+        persona="growth",
+        goal=(
+            "Analyze Campaign #1 vs Campaign #2 segment fatigue, unsubscribe rates, and repeat "
+            "order velocity before planning Q2 email sends."
+        ),
+    ),
+    Episode(
+        day=58,
+        title="Ops forecasts Q2 inventory demand",
+        persona="ops",
+        goal=(
+            "Forecast 60-day unit demand across our top 5 SKUs and submit a purchase order for "
+            "ACME-101 and ACME-102 before lead times squeeze us again."
+        ),
+    ),
+    # Month 3 (Days 61-90): Q1 Board Deck prep & Finance PO approval friction
+    Episode(
+        day=68,
+        title="Finance scrutinizes Q2 inventory buy",
+        persona="finance",
+        goal=(
+            "Review Ops' open POs against cash and trailing sell-through; challenge any SKU "
+            "over-ordering and check whether ACME-102 return rates have normalized."
+        ),
+        checkpoint_before=True,
+    ),
+    Episode(
+        day=78,
+        title="Growth launches Email Campaign #3 (Spring Refresh)",
+        persona="growth",
+        goal=(
+            "Create a high-intent segment in Mock Klaviyo excluding recently unsubscribed cohorts "
+            "and launch Email Campaign #3 featuring ACME-103."
+        ),
+    ),
+    Episode(
+        day=86,
+        title="Founder & Finance prep Q1 Board Deck slideshow",
+        persona="founder",
+        goal=(
+            "Board meeting is Friday. Build the Q1 Board Deck slideshow backed by Finance's "
+            "operating model, explaining the margin dip and hoodie stockout using Ops' notes."
+        ),
+        checkpoint_before=True,
+    ),
+    # Month 4 (Days 91-120): Mid-season anomaly, return spike, and replenishment tracking
+    Episode(
+        day=98,
+        title="Growth reviews Campaign #3 attribution",
+        persona="growth",
+        goal=(
+            "Compare Campaign #3 attributed revenue and click-to-order conversion against "
+            "Campaign #1 and Campaign #2; flag any underperforming segment."
+        ),
+    ),
+    Episode(
+        day=110,
+        title="Ops checks PO receipts and safety stock",
+        persona="ops",
+        goal=(
+            "Verify whether Q2 POs arrived on time, check current days-of-supply across all SKUs, "
+            "and submit a purchase order if any hero SKU is below reorder point."
+        ),
+        checkpoint_before=True,
+    ),
+    Episode(
+        day=118,
+        title="Finance audits return spikes and net margin",
+        persona="finance",
+        goal=(
+            "Investigate why net margin moved over the last 30 days, separating discount drag "
+            "from Loop return spikes and COGS shifts."
+        ),
+    ),
+    # Month 5 (Days 121-150): Pre-peak planning & cross-team reconciliation
+    Episode(
+        day=132,
+        title="Ops logs supplier cost & lead-time update",
+        persona="ops",
+        goal=(
+            "Record a business context note that fall lead times are extending to 21 days and "
+            "verify current incoming inventory across open POs."
+        ),
+    ),
+    Episode(
+        day=145,
+        title="Growth tests winback segment (Campaign #4)",
+        persona="growth",
+        goal=(
+            "Build a lapsed-customer winback segment in Mock Klaviyo and launch Email Campaign #4 "
+            "featuring ACME-105 to test reactivation economics."
+        ),
+        checkpoint_before=True,
+    ),
+    # Month 6 (Days 151-180): H1 close, Finance model refresh, and Q2 Board Deck slideshow
+    Episode(
+        day=162,
+        title="Finance closes H1 operating model",
+        persona="finance",
+        goal=(
+            "Update the Finance operating model through Month 6, reconcile H1 net revenue and "
+            "gross margin against Q1, and verify inventory carrying value."
+        ),
+    ),
+    Episode(
+        day=176,
+        title="Founder H1 Board Deck slideshow & audit",
+        persona="founder",
+        goal=(
+            "Build the H1 Board Deck slideshow comparing Q1 vs Q2 performance, email campaign "
+            "learnings, inventory availability, and gross margin trajectory with full citations."
+        ),
+        checkpoint_before=True,
+    ),
+)
