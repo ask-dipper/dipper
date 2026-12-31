@@ -111,6 +111,7 @@ try {
   await main();
 } finally {
   stopHeap.abort();
+  for (const [said, n] of model.refusals) log(`refused scripts x${n}`, JSON.stringify(said));
   model.close();
   try { execFileSync("sudo", ["pkill", "-f", "[s]ampler.mjs"], { stdio: "ignore" }); } catch {}
   sampler.kill();
