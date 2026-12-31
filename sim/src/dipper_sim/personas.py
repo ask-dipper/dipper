@@ -148,10 +148,19 @@ class ScriptedCoworker:
 class OpenAiCompatibleCoworker:
     """Live LLM coworker using any OpenAI-compatible `/v1/chat/completions` endpoint."""
 
-    def __init__(self, *, base_url: str, api_key: str, model: str, timeout_s: int = 60) -> None:
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str,
+        model: str = "gpt-6.2-sol",
+        reasoning_effort: str | None = "medium",
+        timeout_s: int = 60,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
+        self.reasoning_effort = reasoning_effort
         self.timeout_s = timeout_s
 
     def next_message(
@@ -171,11 +180,12 @@ class OpenAiCompatibleCoworker:
         if not history:
             messages.append({"role": "user", "content": "Start the conversation with Dipper now."})
 
+        req_body: dict[str, Any] = {"model": self.model, "messages": messages}
+        if self.reasoning_effort:
+            req_body["reasoning_effort"] = self.reasoning_effort
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
-            data=json.dumps({"model": self.model, "messages": messages, "temperature": 0.4}).encode(
-                "utf8"
-            ),
+            data=json.dumps(req_body).encode("utf8"),
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key}",

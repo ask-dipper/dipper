@@ -87,7 +87,12 @@ def _build_parser() -> argparse.ArgumentParser:
         p.add_argument(
             "--llm-model",
             default=None,
-            help="Model name for LLM coworkers/DM (or SIM_LLM_MODEL)",
+            help="Model for LLM coworkers/DM (default: gpt-6.2-sol)",
+        )
+        p.add_argument(
+            "--llm-thinking",
+            default="medium",
+            help="Reasoning effort for LLM coworkers/DM (default: medium)",
         )
         p.add_argument(
             "--llm-api-key-env",
@@ -249,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         brain, director = _resolve_brains(
             base_url=args.llm_base_url or os.environ.get("SIM_LLM_BASE_URL"),
             model=args.llm_model or os.environ.get("SIM_LLM_MODEL"),
+            thinking=args.llm_thinking,
             api_key_env=args.llm_api_key_env,
             use_llm_dm=args.llm_dm,
         )
@@ -310,23 +316,31 @@ def _resolve_brains(
     *,
     base_url: str | None,
     model: str | None,
+    thinking: str | None = "medium",
     api_key_env: str,
     use_llm_dm: bool,
 ) -> tuple[CoworkerBrain, Director]:
     if not base_url and not model:
         return ScriptedCoworker(), RuleBasedDirector()
-    if not base_url or not model:
-        raise SystemExit("Set both --llm-base-url and --llm-model to enable LLM coworkers/DM.")
+    if not base_url:
+        raise SystemExit("Set --llm-base-url (or SIM_LLM_BASE_URL) to enable LLM coworkers/DM.")
+    resolved_model = model or "gpt-6.2-sol"
     api_key = os.environ.get(api_key_env, "")
     if not api_key:
         raise SystemExit(f"Environment variable {api_key_env} is not set.")
     brain: CoworkerBrain = OpenAiCompatibleCoworker(
         base_url=base_url,
         api_key=api_key,
-        model=model,
+        model=resolved_model,
+        reasoning_effort=thinking,
     )
     director: Director = (
-        OpenAiCompatibleDirector(base_url=base_url, api_key=api_key, model=model)
+        OpenAiCompatibleDirector(
+            base_url=base_url,
+            api_key=api_key,
+            model=resolved_model,
+            reasoning_effort=thinking,
+        )
         if use_llm_dm
         else RuleBasedDirector()
     )
