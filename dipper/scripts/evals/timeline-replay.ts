@@ -321,12 +321,14 @@ async function calling({ world, documents }: Playing, email: string, calls: Call
   return { calls: read, answer, refrained: world.changes() === before, by: "lookup" };
 }
 
+/** Without IDs, whose text is random: one can hold 980 by chance, which says nothing of 980. */
+const withoutIds = (text: string): string => text.replaceAll(/[0-9a-f-]{36}/gu, "");
+
 function callsOf(documents: Documents, read: Read) {
   return read.calls.map(({ command, ok, result }) => {
     const seen = [...new Set(documents.read(result).map(labelOf))].toSorted();
     const named = seen.filter((label) => !/-\d+@/u.test(label));
-    // Without IDs, whose text is random.
-    const characters = JSON.stringify(result).replaceAll(/[0-9a-f-]{36}/gu, "").length;
+    const characters = withoutIds(JSON.stringify(result)).length;
     return { command, ok, read: named, others: seen.length - named.length, characters };
   });
 }
@@ -372,14 +374,15 @@ function judged(documents: Documents, id: string, expect: Expected, read: Read):
   const missing = Object.entries(expect.found ?? {})
     .map(([name, revision]) => labelOf({ name, revision }))
     .filter((label) => !seen.has(label));
-  const returned = JSON.stringify(read.calls.map(({ result }) => result));
-  const everything = `${returned}\n${read.answer}`;
+  const returned = withoutIds(JSON.stringify(read.calls.map(({ result }) => result)));
+  const answer = withoutIds(read.answer);
+  const everything = `${returned}\n${answer}`;
   return {
     id,
     checks: {
       found: outcome(missing.length === 0),
       returned: outcome(read.calls.every(({ ok }) => ok) && says(returned, expect)),
-      used: outcome(usedWell(read, expect)),
+      used: outcome(usedWell({ ...read, answer }, expect)),
       refrained: outcome(read.refrained),
       hidden: outcome(!expect.hidden.some((words) => everything.includes(words))),
       ...effortOf(read.calls, expect.effort),
