@@ -11,7 +11,17 @@
 #   DIPPER_SIM_CLOCK_FILE=/abs/path/to/run/clock.txt
 
 services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: local-dev-only
+
   cube:
+    environment:
+      CUBEJS_DB_TYPE: duckdb
+      CUBEJS_DB_DUCKDB_EXTENSIONS: ducklake
+      CUBEJS_API_SECRET: local-dev-only
+      CUBEJS_SCHEMA_PATH: ../../lake/repo/model
+      DIPPER_READY_QUERY: '{"measures":["orders.count"]}'
     volumes:
       - "${SIM_RUN_DIR}/lake:/lake:ro"
       - "${SIM_RUN_DIR}/repo/model:/lake/repo/model:ro"
@@ -24,7 +34,7 @@ services:
 
   mock-services:
     build:
-      context: ..
+      context: "${SIM_DIR:-../sim}"
       dockerfile: docker/Dockerfile.mock
     command:
       - "/sim/run"
