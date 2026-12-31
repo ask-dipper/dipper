@@ -198,6 +198,33 @@ test("until a push has passed, a push is compared with the commit that added the
   }
 });
 
+test("a release waits for the choice of tests, the checks, the unit tests and the stack tests", () => {
+  const always = ["last-pass", "checks", "test"];
+  expect(workflow).toMatchObject({
+    jobs: {
+      stack: { uses: "./.github/workflows/stack.yml" },
+      "scheduled-stack": { needs: "last-pass", uses: "./.github/workflows/stack.yml" },
+      nightly: { needs: [...always, "stack"] },
+      release: { needs: ["last-pass", "checks", "python", "test", "stack", "scheduled-stack"] },
+    },
+  });
+  const Conditions = Type.Object({
+    jobs: Type.Object({
+      nightly: Type.Object({ if: Type.String() }),
+      release: Type.Object({ if: Type.String() }),
+    }),
+  });
+  const { nightly, release } = Value.Parse(Conditions, workflow).jobs;
+  for (const job of always) {
+    expect(nightly.if).toContain(`needs.${job}.result == 'success' &&`);
+    expect(release.if).toContain(`needs.${job}.result == 'success' &&`);
+  }
+  expect(nightly.if).toContain("needs.stack.result == 'success'");
+  expect(release.if).toContain(
+    "(needs.stack.result == 'success' || needs.scheduled-stack.result == 'success') &&",
+  );
+});
+
 /** Runs dipper.yml's step that chooses the unit tests, on a schedule with nothing to release. */
 function scheduledScope(merge: readonly { path: string; daysAgo: number }[]): string {
   const repo = mkdtempSync(join(tmpdir(), "dipper-idle-"));

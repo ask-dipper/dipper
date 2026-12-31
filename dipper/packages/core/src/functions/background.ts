@@ -19,7 +19,7 @@ export const FUNCTION_TASK = "command:function";
 export const FUNCTIONS: ReadonlySet<string> = new Set(["function.run", "function.apply"]);
 
 /** How long a function may keep one of the places quick ones start in. */
-const QUICK_MS = 60_000;
+export const QUICK_MS = 60_000;
 /** How soon one that waits for a long place looks for it again. */
 const LONG_AGAIN_MS = 5_000;
 const LOOK_MS = 1000;
@@ -57,10 +57,12 @@ interface Parts {
   readonly commands: Commands;
   readonly contextOf: (person: string, id: string) => Promise<Context>;
   readonly report: (call: OneCall, result: unknown) => string;
+  /** In place of QUICK_MS. Only tests set it, so they needn't wait out a minute. */
+  readonly quickMs?: number;
 }
 
 /** Watches one run: ends it once it was stopped, and has a slow one leave the quick places. */
-function watched({ id, memo, moveTo, stopping }: Call, { work }: Context) {
+function watched({ id, memo, moveTo, stopping }: Call, { work }: Context, quickMs: number) {
   const end = new AbortController();
   const run: FunctionRun = {
     signal: AbortSignal.any([stopping, end.signal]),
@@ -70,7 +72,7 @@ function watched({ id, memo, moveTo, stopping }: Call, { work }: Context) {
   let long = memo !== null;
   let line = false;
   const look = async (): Promise<void> => {
-    if (!long && Date.now() - began >= QUICK_MS) {
+    if (!long && Date.now() - began >= quickMs) {
       long = moveTo(longRoom);
       // One that may have changed something can't start over, so it keeps its place and asks again.
       line = !long && !run.changing;
@@ -95,7 +97,7 @@ function watched({ id, memo, moveTo, stopping }: Call, { work }: Context) {
 }
 
 async function runOnce(
-  { commands, contextOf, report }: Parts,
+  { commands, contextOf, report, quickMs = QUICK_MS }: Parts,
   asked: Asked,
   call: Call,
 ): Promise<Answer> {
@@ -105,7 +107,7 @@ async function runOnce(
   }
   const { command, input } = asked;
   const context = await contextOf(person, id);
-  const watch = watched(call, context);
+  const watch = watched(call, context, quickMs);
   const { surface = context.surface, origin } = asked;
   const as = { ...context, surface, ...(origin && { origin }), functionRun: watch.run };
   const reply = await commands.run(command, input, as).finally(watch.done);
