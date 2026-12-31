@@ -5,8 +5,13 @@
 # Each mode gets a fresh Postgres catalog, object prefix and Dagster instance.
 # All source data and client models are fixtures. Provider mode reads only the
 # supplied settings file and writes under a freshly generated benchmark prefix.
+# --mode runs one of the two alone, as each of CI's lake jobs does.
+lake_modes='disk bucket'
+case "$#:${1:-}:${2:-}" in
+    2:--mode:disk|2:--mode:bucket) lake_modes=$2; shift 2 ;;
+esac
 if [ "$#" -ne 0 ] && { [ "$#" -ne 4 ] || [ "$1" != --provider ]; }; then
-    echo 'Usage: scripts/platform local lake-storage [--provider s3://bucket/prefix/ /absolute/writer.json /absolute/reader.json]' >&2
+    echo 'Usage: scripts/platform local lake-storage [--mode disk|bucket | --provider s3://bucket/prefix/ /absolute/writer.json /absolute/reader.json]' >&2
     exit 2
 fi
 lake_provider=${2:-}
@@ -109,7 +114,7 @@ docker build --quiet --build-arg "TOOLKIT_VERSION=$lake_version" -t "$TRANSFORMA
 lake_run() {
     lake_compose exec -T ingestion python - "$@" < scripts/upgrade_rehearsal.py
 }
-for lake_mode in disk bucket; do
+for lake_mode in $lake_modes; do
     export DUCKLAKE_DATA_PATH=/var/lib/analytics/lake
     export DUCKLAKE_S3_SETTINGS_HOST_PATH="$lake_work/writer.json"
     if [ "$lake_mode" = bucket ]; then
@@ -151,4 +156,4 @@ for lake_mode in disk bucket; do
     lake_down
     lake_active=
 done
-echo "DuckLake storage rehearsal passed on disk and in the bucket."
+echo "DuckLake storage rehearsal passed: $lake_modes."

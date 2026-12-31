@@ -1,0 +1,21 @@
+{
+  "tests/test_build_from_parse.py": 36,
+  "tests/test_check_client.py": 40,
+  "tests/test_client_dbt.py": 6,
+  "tests/test_dbt_build.py": 186,
+  "tests/test_dbt_build_events.py": 20,
+  "tests/test_dbt_build_history.py": 12,
+  "tests/test_dbt_build_overlap.py": 12,
+  "tests/test_dbt_check.py": 136,
+  "tests/test_dbt_check_drop.py": 18,
+  "tests/test_dbt_model_drop.py": 86,
+  "tests/test_dbt_staging_owners.py": 16,
+  "tests/test_dbt_state.py": 220,
+  "tests/test_dbt_state_rebuilds.py": 182,
+  "tests/test_dbt_state_tables.py": 186,
+  "tests/test_history_refresh.py": 6,
+  "tests/test_layer_dependencies.py": 18,
+  "tests/test_meta_ads_staging.py": 36,
+  "tests/test_shopify_commercial_staging.py": 12,
+  "tests/test_veracore_staging.py": 58
+}

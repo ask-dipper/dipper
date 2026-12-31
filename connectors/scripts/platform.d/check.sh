@@ -1,5 +1,5 @@
 # shellcheck shell=sh
-# summary: Run the offline checks a change needs: check [<package>|sample-client] [--base REV] [--no-build]
+# summary: Run the offline checks a change needs: check [<package>|sample-client] [--part K/N|static/N] [--base REV] [--no-build]
 # targets: local ci
 
 sh scripts/check-versions.sh || exit $?
@@ -45,6 +45,18 @@ if [ "$check_package" = / ]; then
             printf ' %s' "${check_known#packages/}"
         done))" >&2
     exit 2
+fi
+
+# One of the jobs CI splits a long package between (scripts/ci_lanes.py).
+check_part=
+if [ "${1:-}" = --part ]; then
+    if [ -z "$check_package" ] || [ "$check_package" = sample-client ] ||
+        ! printf '%s\n' "${2:-}" | grep -Eqx '(static|[1-9][0-9]*)/[1-9][0-9]*'; then
+        echo '--part needs a package before it and K/N or static/N after it' >&2
+        exit 2
+    fi
+    check_part=$2
+    shift 2
 fi
 
 check_base=
@@ -275,6 +287,7 @@ for check_service in $check_lanes; do
         }; then
             set -- "$@" -e "PYTEST_WORKERS=$check_pytest_workers"
         fi
+        [ -z "$check_part" ] || set -- "$@" -e "CHECK_PART=$check_part"
         if [ "$check_service" = transformations-check ]; then
             set -- "$@" -e "DBT_CHECKS=$check_dbt"
             if [ "$check_dbt" = changed ]; then

@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from ci_docs import (
+    LANES,
     UPGRADE_PATHS,
     check_changelog,
     is_doc,
@@ -11,6 +12,7 @@ from ci_docs import (
     select_dbt_checks,
     select_lanes,
 )
+from ci_lanes import SHARDS, lanes
 
 
 class RoutingTests(unittest.TestCase):
@@ -73,6 +75,44 @@ class RoutingTests(unittest.TestCase):
         ]
         for paths, expected in cases:
             self.assertEqual(select_lanes(paths), expected, paths)
+
+    def test_gate_jobs(self) -> None:
+        def names(*selected: str, integration: bool, upgrade: bool) -> list[str]:
+            found = lanes(list(selected), integration=integration, upgrade=upgrade)
+            return [job.lane for job in found]
+
+        self.assertEqual(names(integration=False, upgrade=False), ["docs"])
+        self.assertEqual(names(integration=False, upgrade=True), ["upgrade"])
+        self.assertEqual(
+            names("client-config", integration=True, upgrade=False),
+            ["client-config", "stack", "lake-disk", "lake-bucket"],
+        )
+        whole = lanes(list(LANES), integration=True, upgrade=True)
+        self.assertEqual(len({job.lane for job in whole}), len(whole))
+        # Every shard of a split package runs, beside its other checks.
+        for package in LANES:
+            count = SHARDS.get(package)
+            expected = {f"check {package}"}
+            if count is not None:
+                parts = ["static", *map(str, range(1, count + 1))]
+                expected = {f"check {package} --part {part}/{count}" for part in parts}
+            commands = {
+                job.command
+                for job in whole
+                if job.command.split()[:2] == ["check", package]
+            }
+            self.assertEqual(commands, expected)
+        self.assertLessEqual(set(SHARDS), set(LANES))
+        # The stack and both lake drills together run what `ci verify` does.
+        self.assertLessEqual(
+            {
+                "verify --stack-only",
+                "lake-storage --mode disk",
+                "lake-storage --mode bucket",
+                "upgrade",
+            },
+            {job.command for job in whole},
+        )
 
     def test_upgrade_rehearsal_selection(self) -> None:
         cases: list[tuple[list[str] | None, bool]] = [
@@ -180,6 +220,8 @@ class RoutingTests(unittest.TestCase):
             (["scripts/platform"], "all"),
             (["scripts/platform.d/check.sh"], "all"),
             (["scripts/ci_docs.py"], "all"),
+            (["scripts/ci_lanes.py"], "all"),
+            (["scripts/shard_tests.py"], "all"),
             ([f"{dbt}/models/orders.sql", "packages/transformations/uv.lock"], "all"),
             # An unknown diff runs everything; an empty one nothing.
             (None, "all"),

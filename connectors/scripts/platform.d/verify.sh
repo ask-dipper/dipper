@@ -2,9 +2,9 @@
 # summary: Run CI checks and integration with cleanup: verify [--base REV | --stack-only]
 # targets: ci
 
-# --stack-only runs the configuration checks and the stack alone: the stable
-# release's gate runs each package and the upgrade rehearsal in jobs of
-# their own, beside it (ADR 0083).
+# --stack-only runs the configuration checks and the stack alone: CI runs each
+# package, the upgrade rehearsal and the two lake storage drills in jobs of
+# their own, beside it (ADR 0083, scripts/ci_lanes.py).
 verify_stack_only=
 if [ "$#" -eq 1 ] && [ "$1" = --stack-only ]; then
     verify_stack_only=true
@@ -191,7 +191,7 @@ else
     ./scripts/platform ci upgrade || exit $?
 fi
 ./scripts/platform ci admission || exit $?
-# The stack lane also checks actual bucket-backed runs against a local S3 service.
-./scripts/platform ci lake-storage || exit $?
+# Also checks actual bucket-backed runs against a local S3 service.
+[ -n "$verify_stack_only" ] || ./scripts/platform ci lake-storage || exit $?
 ./scripts/platform ci up || exit $?
 ./scripts/platform ci smoke || exit $?
