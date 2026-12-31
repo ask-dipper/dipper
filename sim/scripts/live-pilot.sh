@@ -84,9 +84,12 @@ docker compose -p dipper_sim \
   up -d --build
 
 echo "3/4 Starting Dipper web server with chat on simulated clock..."
+DIPPER_SIM_MODEL="${DIPPER_SIM_MODEL:-openai/gpt-6.2-sol}"
+DIPPER_SIM_THINKING="${DIPPER_SIM_THINKING:-medium}"
 (
   cd "${DIPPER_DIR}"
-  pnpm web:chat >"${RUN_DIR}/dipper-web.log" 2>&1
+  pnpm web:chat -- --model "${DIPPER_SIM_MODEL}" --thinking "${DIPPER_SIM_THINKING}" \
+    >"${RUN_DIR}/dipper-web.log" 2>&1
 ) &
 WEB_PID=$!
 

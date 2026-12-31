@@ -36,10 +36,11 @@ cd sim
 # 30-day Arc 1 pilot with scripted coworkers
 ./scripts/live-pilot.sh ./runs/live-pilot
 
-# 30-day pilot (or --season for 180 days) with LLM fake coworkers + LLM DM
+# 30-day pilot (or --season for 180 days) with LLM fake coworkers + LLM DM (gpt-6.2-sol, medium thinking)
 OPENAI_API_KEY=... ./scripts/live-pilot.sh ./runs/live-llm \
   --llm-base-url https://api.openai.com/v1 \
-  --llm-model gpt-4.1-mini \
+  --llm-model gpt-6.2-sol \
+  --llm-thinking medium \
   --llm-dm
 ```
 
