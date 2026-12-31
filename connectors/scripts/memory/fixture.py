@@ -54,10 +54,10 @@ def product_line(number: int) -> dict[str, object]:
 class Shop(shopify_fakes.FakeShop):
     """The tests' shop, which finds a page of a large day without a scan."""
 
-    listed: dict[str, tuple[list[Found], dict[str, int]]]
+    searches: dict[str, tuple[list[Found], dict[str, int]]]
 
     def fill(self, days: dict[str, int]) -> None:
-        self.listed = {}
+        self.searches = {}
         number = 0
         for day, count in days.items():
             for index in range(count):
@@ -84,19 +84,19 @@ class Shop(shopify_fakes.FakeShop):
         ]
         self.add(data, lines)
 
-    def _listed(self, search: str) -> tuple[list[Found], dict[str, int]]:
+    def _search(self, search: str) -> tuple[list[Found], dict[str, int]]:
         """What a search finds, in order, and the place after each cursor."""
-        if search not in self.listed:
+        if search not in self.searches:
             found = [item for item in self.orders.items() if matches(item[1], search)]
             found.sort(key=lambda item: shopify_fakes._key(*item))
             places = {shopify_fakes._key(*item): i + 1 for i, item in enumerate(found)}
-            self.listed[search] = found, places
-        return self.listed[search]
+            self.searches[search] = found, places
+        return self.searches[search]
 
     @override
     def _matching(self, variables: dict[str, object]) -> list[Found]:
         # The page's rows, plus one to show more.
-        found, places = self._listed(str(variables["search"]))
+        found, places = self._search(str(variables["search"]))
         start = places.get(str(variables.get("after") or ""), 0)
         return found[start : start + 251]
 

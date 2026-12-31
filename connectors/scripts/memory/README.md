@@ -42,4 +42,5 @@ up to 20% either way. Read a smaller change than that as noise. Run times
 differ by up to half between runners, so compare them only within one runner.
 
 Swap is off, as on many servers, so a run over its limit is killed and shows
-under `kills`. A failed scenario fails no job: it is a result.
+under `kills`. Any other failed run fails the job, except in `build_1000k`, which is
+sized to show whether a build past its memory limit spills to disk or dies.

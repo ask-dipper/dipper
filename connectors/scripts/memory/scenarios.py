@@ -35,6 +35,8 @@ class Scenario:
     name: str
     jobs: tuple[Job, ...]
     copies: int = 1
+    # Whether a failed run is a result rather than a fault of the measurement.
+    may_fail: bool = False
 
 
 def _orders(day: str) -> Job:
@@ -74,7 +76,7 @@ SCENARIOS = (
     # 100,000 orders with 300,000 lines, then ten times that: past the point
     # where a build's sorts no longer fit in the 2 GiB of a run.
     Scenario("build_100k", (BUILD,), copies=10),
-    Scenario("build_1000k", (BUILD,), copies=100),
+    Scenario("build_1000k", (BUILD,), copies=100, may_fail=True),
 )
 
 # What growth repeats: a small load and two checks that do nothing.

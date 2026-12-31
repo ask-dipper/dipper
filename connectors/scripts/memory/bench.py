@@ -36,6 +36,7 @@ class Bench:
         self.dagster = Dagster(PORT)
         self.phases: list[Json] = []
         self.runs: dict[str, Json] = {}
+        self.faults: list[str] = []
 
     def save(self) -> None:
         for run in self.dagster.runs() if self.dagster.places else []:
@@ -76,6 +77,8 @@ class Bench:
                 name = str(run["runId"])
                 self.runs[name]["failure"] = self.dagster.failure(name)
                 print(f"   {run['jobName']}: {self.runs[name]['failure']}", flush=True)
+                if not scenario.may_fail:
+                    self.faults.append(f"{scenario.name}: {run['jobName']}")
         time.sleep(5)
 
     def rest(self, name: str) -> None:
@@ -124,6 +127,8 @@ def main() -> None:
         stop = ["sudo", "pkill", "-TERM", "-f", str(SAMPLER)]
         _ = subprocess.run(stop, check=False)
         _ = sampler.wait(timeout=60)
+    if bench.faults:
+        sys.exit(f"Failed, so not measured: {', '.join(bench.faults)}")
 
 
 if __name__ == "__main__":

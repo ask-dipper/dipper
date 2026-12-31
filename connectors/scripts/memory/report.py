@@ -171,7 +171,11 @@ def services(measured: list[Measurement]) -> dict[str, dict[str, list[float]]]:
                     into[phase.name].append(statistics.mean(s.held for s in samples))
                     file = statistics.mean(s.file for s in samples)
                     into[f"{phase.name}_file"].append(file)
-                if phase.name == "growth" and len(samples) > 1:
+                if (
+                    phase.name == "growth"
+                    and len(samples) > 1
+                    and container.name != TOTAL
+                ):
                     into["growth"].append(growth(within(container, phase, last=0.5)))
     # The total goes last.
     return dict(sorted(found.items(), key=lambda item: item[0] == TOTAL))
