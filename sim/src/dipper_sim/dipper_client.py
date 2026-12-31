@@ -175,7 +175,63 @@ class SimulatedDipperClient:
         tool_calls: list[dict[str, Any]] = []
         errors: list[str] = []
 
-        if "launch email campaign #2" in lower:
+        if "launch email campaign #4" in lower:
+            s1, b1 = self.services.execute(
+                service="klaviyo",
+                transport="mcp",
+                operation="upsert_segment",
+                payload={
+                    "segment_id": "lapsed_winback",
+                    "name": "Lapsed Winback",
+                    "member_count": 1100,
+                    "featured_sku": "ACME-105",
+                },
+                actor=as_email,
+            )
+            tool_calls.append({"tool": "klaviyo.upsert_segment", "status": s1, "response": b1})
+            s2, b2 = self.services.execute(
+                service="klaviyo",
+                transport="mcp",
+                operation="send_campaign",
+                payload={
+                    "campaign_id": "CMP-004",
+                    "name": "Campaign #4 Lapsed Winback",
+                    "segment": "lapsed_winback",
+                    "conversion_multiplier": 1.25,
+                },
+                actor=as_email,
+            )
+            tool_calls.append({"tool": "klaviyo.send_campaign", "status": s2, "response": b2})
+            reply = "Created lapsed_winback segment and launched Campaign #4 (CMP-004)."
+        elif "launch email campaign #3" in lower:
+            s1, b1 = self.services.execute(
+                service="klaviyo",
+                transport="mcp",
+                operation="upsert_segment",
+                payload={
+                    "segment_id": "spring_high_intent",
+                    "name": "Spring High Intent",
+                    "member_count": 1400,
+                    "featured_sku": "ACME-103",
+                },
+                actor=as_email,
+            )
+            tool_calls.append({"tool": "klaviyo.upsert_segment", "status": s1, "response": b1})
+            s2, b2 = self.services.execute(
+                service="klaviyo",
+                transport="mcp",
+                operation="send_campaign",
+                payload={
+                    "campaign_id": "CMP-003",
+                    "name": "Campaign #3 Spring Refresh",
+                    "segment": "spring_high_intent",
+                    "conversion_multiplier": 1.6,
+                },
+                actor=as_email,
+            )
+            tool_calls.append({"tool": "klaviyo.send_campaign", "status": s2, "response": b2})
+            reply = "Created spring_high_intent segment and launched Campaign #3 (CMP-003)."
+        elif "launch email campaign #2" in lower:
             s1, b1 = self.services.execute(
                 service="klaviyo",
                 transport="mcp",

@@ -15,6 +15,14 @@ uv run dipper-sim init ./runs/demo --start-date 2026-01-01 --history-days 150
 # Advance 10 quiet days (data + clock file; add --run-dbt / --run-schedules when wired to a Dipper stack)
 uv run dipper-sim tick ./runs/demo --days 10
 
+# Run the 30-day Arc 1 pilot or full 180-day 3-arc season (add --live --dipper-dir ../dipper for live Dipper)
+uv run dipper-sim pilot ./runs/demo --days 30
+uv run dipper-sim season ./runs/demo --days 180
+
+# Generate a ranked product-gap audit report & export a clean passing run to seed demo.askdipper.com
+uv run dipper-sim audit ./runs/demo --out ./runs/demo/audit_report.md
+uv run dipper-sim export-demo ./runs/demo ./runs/demo-export
+
 # Snapshot and replay from a checkpoint
 uv run dipper-sim checkpoint ./runs/demo
 uv run dipper-sim restore ./runs/demo ./runs/demo/checkpoints/day-010

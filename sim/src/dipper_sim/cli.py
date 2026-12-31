@@ -8,9 +8,11 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from dipper_sim.audit import audit_run, format_audit_markdown
 from dipper_sim.checkpoint import create_checkpoint, restore_checkpoint
 from dipper_sim.dipper_client import CliDipperClient, SimulatedDipperClient
-from dipper_sim.episodes import ARC1_PILOT_EPISODES
+from dipper_sim.episodes import ARC1_PILOT_EPISODES, FULL_180_DAY_EPISODES
+from dipper_sim.export_demo import export_demo_workspace
 from dipper_sim.mock_server import build_server
 from dipper_sim.runner import DEFAULT_PASSES, init_run, tick_day, world_path
 from dipper_sim.season import run_season
@@ -70,6 +72,25 @@ def _build_parser() -> argparse.ArgumentParser:
     p_pilot.add_argument("--dbt-dir", type=Path, default=None)
     p_pilot.add_argument("--run-schedules", action="store_true")
     p_pilot.add_argument("--database-url", default=None)
+
+    p_season = sub.add_parser("season", help="Run the full 180-day 3-arc simulation season")
+    p_season.add_argument("run_dir", type=Path)
+    p_season.add_argument("--days", type=int, default=180)
+    p_season.add_argument("--live", action="store_true", help="Call a real Dipper stack via CLI")
+    p_season.add_argument("--dipper-dir", type=Path, default=None)
+    p_season.add_argument("--run-dbt", action="store_true")
+    p_season.add_argument("--dbt-dir", type=Path, default=None)
+    p_season.add_argument("--run-schedules", action="store_true")
+    p_season.add_argument("--database-url", default=None)
+
+    p_audit = sub.add_parser("audit", help="Generate a ranked product-gap audit report from logs")
+    p_audit.add_argument("run_dir", type=Path)
+    p_audit.add_argument("--out", type=Path, default=None)
+
+    p_export = sub.add_parser("export-demo", help="Export a clean run to seed demo.askdipper.com")
+    p_export.add_argument("run_dir", type=Path)
+    p_export.add_argument("out_dir", type=Path)
+    p_export.add_argument("--allow-errors", action="store_true")
 
     return parser
 
@@ -202,17 +223,18 @@ def main(argv: list[str] | None = None) -> int:
             server.server_close()
         return 0
 
-    if args.command == "pilot":
+    if args.command in ("pilot", "season"):
         if args.live:
             if args.dipper_dir is None:
                 raise SystemExit("--dipper-dir is required when --live is set")
             client = CliDipperClient(dipper_dir=args.dipper_dir, run_dir=args.run_dir)
         else:
             client = SimulatedDipperClient(args.run_dir)
+        episodes = FULL_180_DAY_EPISODES if args.command == "season" else ARC1_PILOT_EPISODES
         summary = run_season(
             args.run_dir,
             days=args.days,
-            episodes=ARC1_PILOT_EPISODES,
+            episodes=episodes,
             dipper=client,
             run_dbt=args.run_dbt,
             dbt_dir=args.dbt_dir,
@@ -220,19 +242,41 @@ def main(argv: list[str] | None = None) -> int:
             dipper_dir=args.dipper_dir,
             database_url=args.database_url,
         )
+        report = audit_run(args.run_dir)
+        report_file = args.run_dir / "audit_report.md"
+        report_file.write_text(format_audit_markdown(report), encoding="utf8")
         print(
             json.dumps(
                 {
+                    "mode": args.command,
                     "days_run": summary.days_run,
                     "episode_days": summary.episode_days,
                     "quiet_days": summary.quiet_days,
                     "checkpoints_created": list(summary.checkpoints_created),
                     "total_mock_api_calls": summary.total_mock_api_calls,
                     "total_errors": summary.total_errors,
+                    "findings": len(report.findings),
+                    "audit_report": str(report_file),
                 },
                 indent=2,
             )
         )
+        return 0
+
+    if args.command == "audit":
+        report = audit_run(args.run_dir)
+        md = format_audit_markdown(report)
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(md, encoding="utf8")
+            print(json.dumps({"audit_report": str(args.out), "findings": len(report.findings)}))
+        else:
+            print(md)
+        return 0
+
+    if args.command == "export-demo":
+        exported = export_demo_workspace(args.run_dir, args.out_dir, allow_errors=args.allow_errors)
+        print(json.dumps({"exported": str(exported)}))
         return 0
 
     return 1
