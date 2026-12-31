@@ -1,0 +1,107 @@
+# Measures the memory of the hosted Dipper on made-up data (dipper/scripts/memory/README.md).
+# Started by hand only, on any branch:
+#
+#   gh workflow run dipper-memory.yml --ref <branch>
+#
+# It checks nothing, blocks nothing and may only read this repository.
+name: Dipper memory
+
+on:
+  workflow_dispatch:
+    inputs:
+      growth:
+        description: Minutes of repeated everyday work to look for leaks in (0 for none)
+        type: number
+        default: 0
+
+concurrency:
+  group: dipper-memory-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: dipper
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        repeat: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /dipper/
+            /templates/
+            /.githooks/
+            /.github/
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          working-directory: dipper
+          enable-cache: true
+      - uses: ./dipper/scripts/actions/setup-node-pnpm
+      - run: pnpm setup:duckdb && pnpm setup:native
+      - name: Install gVisor, as a host has
+        run: |
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list
+          sudo apt-get update -qq && sudo apt-get install -qq -y runsc
+          sudo runsc install
+          sudo systemctl restart docker
+      - run: pnpm --filter @dipper/core exec playwright install --with-deps chromium-headless-shell
+      - run: pnpm --filter @dipper/ui build
+      - run: env -u CI pnpm stack
+      - name: Give Acme the scripted AI model
+        working-directory: /home/runner/.dipper/acme/repo
+        run: |
+          cat >> dipper.config.yaml <<'YAML'
+
+          models: { primary: scripted/large, fast: scripted/large }
+          ai_providers:
+            scripted:
+              api: openai-completions
+              base_url: http://127.0.0.1:9797/v1
+              keyless: true
+              models: [{ id: large, context_window: 200000, max_output: 8000, price: { input: 0, output: 0 } }]
+          YAML
+          git -c user.name=Memory -c user.email=memory@acme.com commit -qam "Use a scripted AI model"
+      # A server may have no swap, and swap would hide memory from the numbers.
+      - run: sudo swapoff -a
+      - name: Measure
+        env:
+          GROWTH: ${{ inputs.growth }}
+        run: |
+          mkdir -p /tmp/memory
+          sudo "$(which node)" scripts/memory/sampler.ts /tmp/memory/samples.jsonl &
+          node scripts/memory/measure.ts /tmp/memory --growth "$GROWTH"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: memory-${{ matrix.repeat }}
+          path: /tmp/memory
+          retention-days: 14
+
+  report:
+    needs: measure
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /dipper/
+            /.github/
+      - uses: ./dipper/scripts/actions/setup-node-pnpm
+      - uses: actions/download-artifact@v6
+        with:
+          path: /tmp/memory
+      - run: node scripts/memory/report.ts /tmp/memory/memory-* | tee "$GITHUB_STEP_SUMMARY"
