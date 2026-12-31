@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from dipper_sim.catalog import CATALOG, CATALOG_BY_SKU
+from dipper_sim.catalog import CATALOG, CATALOG_BY_SKU, SEGMENTS
 
 
 class SkuState(BaseModel):
@@ -43,6 +43,18 @@ class PurchaseOrder(BaseModel):
     def effective_arrival_date(self) -> date:
         """Arrival date including any supplier delay override."""
         return self.expected_arrival_date + timedelta(days=self.delay_days)
+
+
+class SegmentState(BaseModel):
+    """A customer segment available for Klaviyo campaigns."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    segment_id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=500)
+    member_count: int = Field(ge=10, le=500_000)
+    featured_sku: str | None = None
 
 
 class EmailCampaign(BaseModel):
@@ -119,6 +131,7 @@ class WorldState(BaseModel):
     next_order_number: int = Field(default=100_000, ge=1)
     next_return_number: int = Field(default=50_000, ge=1)
     inventory: dict[str, SkuState]
+    segments: dict[str, SegmentState] = Field(default_factory=dict)
     open_pos: list[PurchaseOrder] = Field(default_factory=list)
     email_campaigns: list[EmailCampaign] = Field(default_factory=list)
     knobs: WorldKnobs = Field(default_factory=WorldKnobs)
@@ -142,6 +155,15 @@ def default_world(
         )
         for spec in CATALOG
     }
+    segments = {
+        seg_id: SegmentState(
+            segment_id=seg_id,
+            name=seg_id.replace("_", " ").title(),
+            description=f"Default {seg_id} customer segment",
+            member_count=count,
+        )
+        for seg_id, count in SEGMENTS.items()
+    }
     return WorldState(
         seed=seed,
         start_date=start_date,
@@ -149,6 +171,7 @@ def default_world(
         day_index=0,
         sim_date=start_date - timedelta(days=1),
         inventory=inventory,
+        segments=segments,
     )
 
 

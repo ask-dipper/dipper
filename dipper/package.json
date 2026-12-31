@@ -67,6 +67,7 @@
     "check:layers": "node scripts/checks/layers.ts",
     "check:boundary": "node scripts/checks/boundary.ts",
     "check:cli": "node scripts/checks/cli.ts",
+    "check:command-words": "CI=1 bun test --parallel=2 ./packages/ui/src/chat-step-coverage.test.ts ./packages/ui/src/consent-coverage.test.ts",
     "check:tokens": "node scripts/checks/tokens.ts",
     "check:suppressions": "node scripts/checks/suppressions.ts",
     "check:vendor": "node scripts/checks/vendor.ts",
