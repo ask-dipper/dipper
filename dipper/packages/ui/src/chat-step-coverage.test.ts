@@ -10,9 +10,15 @@ test("every chat command and registered tool has a plain-words label", () => {
     ...commandsOn({ name: "chat" }).map(({ name }) => name),
     ...registeredChatSteps(),
   ]);
-  expect([...names].filter((name) => !hasStepWords(name)).toSorted()).toEqual([]);
+  expect(
+    [...names].filter((name) => !hasStepWords(name)).toSorted(),
+    "Chat would show these by their internal names. Give each one plain words in packages/ui/src/client/wording/steps.ts.",
+  ).toEqual([]);
 });
 
 test("a label that names how Dipper works has plain words too", () => {
-  expect(wordingProblems(STEPS)).toEqual([]);
+  expect(
+    wordingProblems(STEPS),
+    "These labels name how Dipper works. Give them plain words in packages/ui/src/client/wording/steps.ts.",
+  ).toEqual([]);
 });
