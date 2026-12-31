@@ -12,9 +12,10 @@ const MODEL = join(REPO, "model");
 const DRAFTS = join(DATA, "cube-drafts");
 const KEPT = join(tmpdir(), "model-kept");
 const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+let every = 1;
 function token(claims) {
-  const now = Math.floor(Date.now() / 1000);
-  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ groups: ["everyone"], ...claims, iat: now, exp: now + 3600 })}`;
+  const now = Math.floor(Date.now() / 1000 / every) * every;
+  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ groups: ["everyone"], ...claims, iat: now, exp: now + 7200 })}`;
   return `${body}.${createHmac("sha256", "local-dev-only").update(body).digest("base64url")}`;
 }
 async function ask(path, claims = {}) {
@@ -100,6 +101,14 @@ if (process.argv.includes("--leaks")) {
     await record({ step: `leaks: ${step}`, asked: 0 });
     for (let i = 0; i < 100; i += 1) await Promise.all(Array.from({ length: 5 }, () => work().catch(() => {})));
     await record({ step: `leaks: ${step}`, asked: 500 });
+  }
+  // The same again, with a token whose times change once an hour in place of once a second.
+  every = 3600;
+  for (const step of ["one small query", "location inside the query"]) {
+    for (let i = 0; i < 20; i += 1) await kinds[step]();
+    await record({ step: `leaks, steady token: ${step}`, asked: 0 });
+    for (let i = 0; i < 100; i += 1) await Promise.all(Array.from({ length: 5 }, () => kinds[step]()));
+    await record({ step: `leaks, steady token: ${step}`, asked: 500 });
   }
   process.exit(0);
 }

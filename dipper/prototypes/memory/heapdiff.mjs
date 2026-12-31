@@ -47,8 +47,8 @@ const edgeName = (s, p) => (/element|hidden/.test(s.edgeTypes[s.edges[p]]) ? `[$
 const total = (by) => Math.round([...by.values()].reduce((sum, { bytes }) => sum + bytes, 0) / 104857.6) / 10;
 const first = read(process.argv[2]);
 const a = sizes(first);
-let newest = 0;
-for (let i = first.id; i < first.nodes.length; i += first.wide) newest = Math.max(newest, first.nodes[i]);
+const before = new Set();
+for (let i = first.id; i < first.nodes.length; i += first.wide) before.add(first.nodes[i]);
 const s = read(process.argv[3]);
 const b = sizes(s);
 console.log(`heap snapshots: ${total(a)} MB -> ${total(b)} MB`);
@@ -57,7 +57,7 @@ for (const { key, n, kb } of grown) console.log(`grew ${kb} KB, ${n} more: ${key
 const { parent, via } = parents(s);
 for (const { key } of grown.slice(0, 5)) {
   const all = [];
-  for (let i = 0; i < s.nodes.length; i += s.wide) if (s.nodes[i + s.id] > newest && parent[i / s.wide] !== -1 && label(s, i) === key) all.push(i / s.wide);
+  for (let i = 0; i < s.nodes.length; i += s.wide) if (!before.has(s.nodes[i + s.id]) && parent[i / s.wide] !== -1 && label(s, i) === key) all.push(i / s.wide);
   // Paths that differ only in an index are one.
   const paths = new Map();
   for (let k = 0; k < all.length; k += Math.max(1, Math.floor(all.length / 400))) {

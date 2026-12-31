@@ -1,3 +1,19 @@
+diff --git a/dipper/packages/core/src/cube/client.ts b/dipper/packages/core/src/cube/client.ts
+index f168bf416..29f8bbddf 100644
+--- a/dipper/packages/core/src/cube/client.ts
++++ b/dipper/packages/core/src/cube/client.ts
+@@ -734,8 +734,9 @@ export function cubeCouldNotRun(error: unknown, status?: number): boolean {
+ 
+ /** A short-lived HS256 JWT. Cube verifies it with its API secret and reads the groups. */
+ function token({ secret, draft }: CubeConnection, { groups, inlineLocation }: CallRequest): string {
+-  const now = Math.floor(Date.now() / 1000);
++  const at = Math.floor(Date.now() / 1000);
++  const now = process.env["DIPPER_EXP_TOKEN"] === "1" ? at - (at % 3600) + 3600 : at;
+   const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString("base64url");
+-  const unsigned = `${part({ alg: "HS256", typ: "JWT" })}.${part({ groups, ...(draft === undefined ? {} : { draft }), ...(inlineLocation === true ? { inlineLocation: true } : {}), iat: now, exp: now + TOKEN_LIFETIME_S })}`;
++  const unsigned = `${part({ alg: "HS256", typ: "JWT" })}.${part({ groups, ...(draft === undefined ? {} : { draft }), ...(inlineLocation === true ? { inlineLocation: true } : {}), iat: process.env["DIPPER_EXP_TOKEN"] === "1" ? now - 3600 : now, exp: now + TOKEN_LIFETIME_S })}`;
+   return `${unsigned}.${createHmac("sha256", secret).update(unsigned).digest("base64url")}`;
+ }
 diff --git a/dipper/packages/server/src/code-tools.ts b/dipper/packages/server/src/code-tools.ts
 index 794ae8b4f..e9d3bbabe 100644
 --- a/dipper/packages/server/src/code-tools.ts
