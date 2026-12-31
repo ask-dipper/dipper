@@ -10,7 +10,7 @@ gh workflow run connectors-memory.yml --ref "$(git branch --show-current)"
 
 Three free GitHub runners each take about 25 minutes, and the run's summary page
 shows the tables. Add `-f growth=60` to look for leaks: it repeats small runs
-for an hour. Run it on `main` too, and compare the two summaries.
+for an hour, and a shorter time says nothing about a leak. Run it on `main` too, and compare the two summaries.
 
 | Measure | Meaning, in MB of anonymous memory |
 | --- | --- |
