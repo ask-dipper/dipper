@@ -48,7 +48,8 @@ async function restart() {
 }
 
 // The geography lookups are most of the model's text, and a larger model still has one set of them.
-const own = (file) => !file.startsWith("geo");
+// orders.yml holds a 1 MB lookup of its own.
+const own = (file) => !file.startsWith("geo") && file !== "orders.yml";
 const names = readdirSync(join(MODEL, "cubes")).filter(own).map((file) => basename(file, ".yml"));
 function grow(times) {
   const files = readdirSync(join(KEPT, "cubes")).filter(own);
@@ -82,7 +83,7 @@ mkdirSync(DRAFTS, { recursive: true });
 cpSync(MODEL, KEPT, { recursive: true });
 const QUERIES = [["orders.count"], ["sales.net_revenue"], ["visits.sessions"]];
 try {
-  for (const times of [1, 3, 8]) {
+  for (const times of [1, 4, 12]) {
     reset();
     const kb = Math.round(grow(times));
     most = 0;
