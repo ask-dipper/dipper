@@ -110,6 +110,31 @@ export async function stopWeb() {
   writeFileSync(PID, "0");
 }
 
+/** The largest pieces of the server's own memory, by what mapped them. */
+function mappings() {
+  try {
+    const all = [];
+    for (const block of readFileSync(`/proc/${child.pid}/smaps`, "utf8").split(/\n(?=[0-9a-f]+-[0-9a-f]+ )/)) {
+      const [, from, to, perms, name = ""] = /^([0-9a-f]+)-([0-9a-f]+) (\S+) \S+ \S+ \S+ *(.*)/.exec(block) ?? [];
+      const anon = Number(/^Anonymous:\s+(\d+)/m.exec(block)?.[1] ?? 0) / 1024;
+      if (from !== undefined) all.push({ from, size: (parseInt(to, 16) - parseInt(from, 16)) / 1048576, perms, name, anon });
+    }
+    const by = {};
+    for (const { from, size, perms, name, anon } of all) {
+      const start = parseInt(from, 16);
+      const kind = name === "[heap]" ? "glibc main" : name.startsWith("[anon") ? name : name !== "" ? "libraries' data"
+        // A glibc arena starts on a 64 MB line, and the part in use comes first.
+        : perms.startsWith("rw") && start % 67108864 === 0 && size <= 64 ? "glibc arenas"
+        : size >= 256 ? "very large" : size <= 1 ? "up to 1 MB" : size <= 8 ? "1 to 8 MB" : "8 to 256 MB";
+      by[kind] = Math.round((by[kind] ?? 0) + anon);
+    }
+    const top = all.toSorted((a, b) => b.anon - a.anon).slice(0, 12).map(({ from, size, perms, name, anon }) => `${from} ${perms} ${name} ${Math.round(size)}MB holds ${Math.round(anon)}`);
+    return { by, top };
+  } catch (error) {
+    return { error: String(error) };
+  }
+}
+
 const status = (name) => {
   try {
     return Number(new RegExp(`^${name}:\\s+(\\d+)`, "m").exec(readFileSync(`/proc/${child.pid}/status`, "utf8"))?.[1]) / 1024;
@@ -138,7 +163,8 @@ export async function phase(name, work, meta = {}) {
   const end = Date.now();
   const heap = await probe?.memory().catch(() => undefined);
   const times = latencies.slice(first);
-  const line = { name, start, end, rssBefore: before, rssAfter: status("VmRSS"), hwm: status("VmHWM"), heap, error, ...meta, latency: tally(times) };
+  const maps = child === undefined ? undefined : mappings();
+  const line = { name, start, end, rssBefore: before, rssAfter: status("VmRSS"), hwm: status("VmHWM"), heap, maps, error, ...meta, latency: tally(times) };
   write("phases.jsonl", line);
   log(name, `${((end - start) / 1000).toFixed(0)}s`, `rss ${before.toFixed(0)} -> ${line.rssAfter.toFixed(0)}, peak ${line.hwm.toFixed(0)} MB`, heap ? `heap ${heap.used}/${heap.total}` : "");
   return line;
@@ -229,6 +255,13 @@ export async function chat(email, run, label = "chat", conversation) {
     if (/"type":"idle"/.test(text2.slice(-20_000))) break;
   }
   latencies.push({ label, ms: performance.now() - start, ok: true });
+  if (!seen.has(label)) {
+    // Once for each kind, so a tool that was refused shows in the log.
+    seen.add(label);
+    const results = text2.split("\n").filter((line) => /tool|result|error/i.test(line));
+    log("first", label, (results.at(-1) ?? text2.slice(-700)).slice(0, 700));
+    write("chats.jsonl", { label, text: text2.slice(0, 40_000) });
+  }
   return { id, text: text2 };
 }
 

@@ -45,5 +45,7 @@ console.log("\nFile pages (median), MB");
 for (const p of phases.slice(0, 2)) console.log(p.name, Object.entries(p.by).map(([k, v]) => `${k}=${v.file}`).join(" "));
 console.log("\nHost daemons, MB");
 for (const p of phases.slice(0, 4)) console.log(p.name, Object.entries(p.by).filter(([k]) => k.startsWith("host:")).map(([k, v]) => `${k}=${v.typical}/${v.max}`).join(" "));
+console.log("\nThe web server's own memory at the end of each phase, by mapping, MB");
+for (const p of phases) if (p.maps?.by) console.log(`maps ${p.name} | ${Object.entries(p.maps.by).sort((a, b) => b[1] - a[1]).filter(([, v]) => v >= 5).map(([k, v]) => `${k}=${v}`).join(", ")}`);
 console.log("\nLatency, ms");
 for (const p of phases) for (const [label, l] of Object.entries(p.latency ?? {})) if (l.n > 0 || l.failed) console.log(`${p.name} | ${label} | n ${l.n} p50 ${l.p50} p95 ${l.p95} max ${l.max} ${l.failed ? JSON.stringify(l.failed) : ""}`);

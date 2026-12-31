@@ -23,10 +23,10 @@ export const SESSIONS = {
 };
 const SALES = {
   measures: ["sales.net_revenue", "sales.units"],
-  dimensions: ["sales.sale_id", "sales.product", "sales.variant", "sales.sales_channel"],
-  timeDimensions: [{ dimension: "sales.happened_at", granularity: "day" }],
+  dimensions: ["sales.product", "sales.variant", "sales.sales_channel"],
+  timeDimensions: [{ dimension: "sales.happened_at", granularity: "second" }],
 };
-const TOP = "SELECT visits_marketing_channel, visits_device_type, sum(visits_sessions) AS n, count(DISTINCT visits_visited_at) AS seconds FROM result GROUP BY 1, 2 ORDER BY 3 DESC";
+const TOP = "SELECT visits_marketing_channel, visits_device_type, sum(visits_sessions) AS n, count(DISTINCT visits_visited_at_second) AS seconds FROM result GROUP BY 1, 2 ORDER BY 3 DESC";
 
 const lab = (n) => ({
   "src/App.tsx": `import { useEffect, useState } from "react";
@@ -79,7 +79,7 @@ export async function workbook(email, rows = 1000) {
 
 export async function draftEdit(email, app = "weekly-sales") {
   count += 1;
-  const id = { "weekly-sales": undefined }[app] ?? firstCard(app);
+  const id = firstCard(app);
   await must(command(email, "app.edit", { app, ops: [{ op: "component.update", id, set: { title: `Edited ${count}` } }] }));
   await command(email, "app.draft.get", { app });
 }
@@ -108,7 +108,7 @@ kept = [np.ones(25_000_000) for _ in range(9)]
 time.sleep(12)
 print(sum(float(a[0]) for a in kept))`,
 };
-export const script = (email, code, label = "code.run") => chat(email, { command: "code.run", input: { code } }, label);
+export const script = (email, code, label = "code.run") => chat(email, { tool: "code_run", code }, label);
 export const cliHeaders = { "x-dipper-client": "cli" };
 
 const times = (n, work) => async () => {
@@ -134,14 +134,14 @@ export const steps = (pages) => ({
   "metric draft": times(3, (i) => metricDraft(DEVELOPER, i)),
   "sql, 74k rows": times(3, () => must(command(EDITOR, "query.run", { ...SALES, sql: "SELECT sales_product, sum(sales_net_revenue) AS n FROM result GROUP BY 1 ORDER BY 2 DESC" }, "sql 74k"))),
   "sql, 353k rows": times(2, () => must(command(EDITOR, "query.run", { ...SESSIONS, sql: TOP }, "sql 353k"))),
-  chat: times(3, () => chat(EDITOR, { command: "query.run", input: { measures: ["orders.count"] } })),
+  chat: times(3, () => chat(EDITOR, { tool: "query_run", measures: ["orders.count"] })),
   "script, small": times(3, () => script(EDITOR, python.small)),
   "script, pandas": times(2, () => script(EDITOR, python.typical)),
 });
 
 function firstDataset(app) {
   const text = readFileSync(join(ROOT, `fixtures/client/apps/${app}/app.yaml`), "utf8");
-  return /^datasets:\n\s+([a-z0-9_]+):/m.exec(text)?.[1];
+  return /^datasets:\n(?:\s*#.*\n)*\s+([a-z0-9_]+):/m.exec(text)?.[1];
 }
 
 export async function metricDraft(email, i) {
@@ -161,10 +161,10 @@ export async function act(user, pages, random) {
   if (roll < 83) return command(email, "query.run", { ...SALES, sql: `SELECT sales_product, sum(sales_net_revenue) AS n FROM result GROUP BY 1 ORDER BY 2 DESC LIMIT ${pick([5, 10, 20])}` }, "sql 74k");
   if (roll < 86) return send(email, "csv app", "POST", "/api/downloads/dataset", { app: "products", dataset: firstDataset("products") });
   if (roll < 88) return command(email, "export.app", { app: pick(["executive-overview", "weekly-sales", "products"]), format: pick(["pdf", "png"]) }, "export");
-  if (roll < 94) return chat(email, { command: "query.run", input: { measures: ["orders.count"], dimensions: ["orders.sales_channel"] } });
+  if (roll < 94) return chat(email, { tool: "query_run", measures: ["orders.count"], dimensions: ["orders.sales_channel"] });
   if (roll < 96) return script(email, python.small);
   if (!edits) return openPage(email, own["/"]);
-  if (roll < 98) return draftEdit(email, pick(["executive-overview", "products", "margins", "paid-acquisition"]));
+  if (roll < 98) return draftEdit(email, pick(["executive-overview", "products", "paid-acquisition"]));
   if (roll < 99) return workbook(email, 300);
   return customBuild(email);
 }
