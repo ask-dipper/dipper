@@ -25,6 +25,7 @@ import {
   type Slides,
   type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
+import { Problem } from "../states/problem.tsx";
 import { TextArea } from "../components/text-area.tsx";
 import type { SlideDatasetTable } from "./slide-chart.tsx";
 import type { SlideRenderContext } from "./slide-elements.tsx";
@@ -33,6 +34,9 @@ import { PresentMode } from "./present-mode.tsx";
 import { ElementFormatBar, FloatingInsertDock, SlidesToolbar } from "./slides-toolbar.tsx";
 import { CommentsPanel } from "./comments-panel.tsx";
 import { BrandStudioPanel } from "./brand-studio.tsx";
+import type { DeckComments } from "./deck-comments.ts";
+import { useDeckEdits, type SaveDeckEdits } from "./use-deck-edits.ts";
+import { errorMessage } from "../data/load.ts";
 import {
   duplicateElementOnSlide,
   duplicateSlideAt,
@@ -42,6 +46,8 @@ import {
   moveSlideToIndex,
   patchElement,
 } from "./deck-ops.ts";
+
+type ExportFormat = "pdf" | "png" | "pptx";
 
 export interface SlidesPageProps {
   readonly appId: string;
@@ -56,18 +62,18 @@ export interface SlidesPageProps {
   readonly editable?: boolean | undefined;
   readonly initialSlideId?: string | undefined;
   readonly initialShowQa?: boolean | undefined;
-  readonly initialComments?: readonly SlideCommentThread[] | undefined;
+  readonly comments: DeckComments;
   readonly initialCommentsOpen?: boolean | undefined;
   readonly initialBrandLibrary?: WorkspaceSlideLibrary | undefined;
   readonly initialBrandOpen?: boolean | undefined;
-  readonly onChangeDeck?: ((next: Slides) => void) | undefined;
-  readonly onChangeComments?: ((next: readonly SlideCommentThread[]) => void) | undefined;
+  /** Saves hand edits. Without it they stay on the page. */
+  readonly onSaveEdits?: SaveDeckEdits | undefined;
   readonly onChangeBrandLibrary?: ((next: WorkspaceSlideLibrary) => void) | undefined;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
-  readonly onExport?: ((format: "pdf" | "png" | "pptx", slideId: string) => void) | undefined;
-  readonly onRunDipperComment?:
-    ((thread: SlideCommentThread, deck: Slides) => { deck: Slides; summary: string }) | undefined;
+  /** Downloads the file, or rejects with why it couldn't. */
+  readonly onExport?:
+    ((format: ExportFormat, slideId: string, deck: Slides) => Promise<void>) | undefined;
 }
 
 function nudgeOffset(key: string, step: number): { dx: number; dy: number } | undefined {
@@ -552,30 +558,11 @@ const DEFAULT_BRAND_LIBRARY: WorkspaceSlideLibrary = {
   layouts: [],
 };
 
-function useControlledPanels(props: SlidesPageProps) {
-  const { onChangeComments, onChangeBrandLibrary, initialComments, initialBrandLibrary } = props;
-  const [localComments, setLocalComments] = useState<readonly SlideCommentThread[] | undefined>(
-    undefined,
-  );
+function useBrandLibrary({
+  initialBrandLibrary,
+  onChangeBrandLibrary,
+}: Pick<SlidesPageProps, "initialBrandLibrary" | "onChangeBrandLibrary">) {
   const [localBrand, setLocalBrand] = useState<WorkspaceSlideLibrary | undefined>(undefined);
-  const comments = useMemo(
-    () => localComments ?? initialComments ?? [],
-    [initialComments, localComments],
-  );
-  const brandLibrary = localBrand ?? initialBrandLibrary ?? DEFAULT_BRAND_LIBRARY;
-
-  const setComments = useCallback(
-    (
-      updater:
-        | readonly SlideCommentThread[]
-        | ((prev: readonly SlideCommentThread[]) => readonly SlideCommentThread[]),
-    ) => {
-      const next = typeof updater === "function" ? updater(comments) : updater;
-      setLocalComments(next);
-      onChangeComments?.(next);
-    },
-    [comments, onChangeComments],
-  );
   const setBrandLibrary = useCallback(
     (next: WorkspaceSlideLibrary) => {
       setLocalBrand(next);
@@ -583,7 +570,10 @@ function useControlledPanels(props: SlidesPageProps) {
     },
     [onChangeBrandLibrary],
   );
-  return { comments, setComments, brandLibrary, setBrandLibrary };
+  return {
+    brandLibrary: localBrand ?? initialBrandLibrary ?? DEFAULT_BRAND_LIBRARY,
+    setBrandLibrary,
+  };
 }
 
 function useSlidePanelState(props: SlidesPageProps) {
@@ -657,24 +647,13 @@ function useElementMutations(
 }
 
 function useSlideEditor(props: SlidesPageProps) {
-  const { onChangeDeck } = props;
-  const [deck, setDeck] = useState<Slides>(props.deck);
+  const { deck, commit } = useDeckEdits(props.deck, props.onSaveEdits);
   const [activeId, setActiveId] = useState<string>(
     () => props.initialSlideId ?? props.deck.slides[0]?.id ?? "s1",
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const controlled = useControlledPanels(props);
+  const brand = useBrandLibrary(props);
   const panels = useSlidePanelState(props);
-  const commit = useCallback(
-    (updater: (current: Slides) => Slides) => {
-      setDeck((current) => {
-        const next = updater(current);
-        onChangeDeck?.(next);
-        return next;
-      });
-    },
-    [onChangeDeck],
-  );
   const activeIndex = Math.max(
     0,
     deck.slides.findIndex((slide) => slide.id === activeId),
@@ -707,7 +686,8 @@ function useSlideEditor(props: SlidesPageProps) {
     activeSlide,
     selectedId,
     selectedElement,
-    ...controlled,
+    comments: props.comments.threads,
+    ...brand,
     ...panels,
     setActiveId,
     setSelectedId,
@@ -838,185 +818,49 @@ function SlideMainPane({
   );
 }
 
-function defaultDipperReply(
-  thread: SlideCommentThread,
-  deck: Slides,
-): { deck: Slides; summary: string } {
-  const prompt = thread.messages[0]?.text.toLowerCase() ?? "";
-  const slideId = thread.anchor.slideId;
-  const targetIds =
-    thread.anchor.kind === "element" ? [thread.anchor.elementId] : thread.anchor.elementIds;
-  let summary = "Applied requested update in the shared draft.";
-  const next = mapSlide(deck, slideId, (slide) => ({
-    ...slide,
-    elements: slide.elements.map((el) => {
-      if (!targetIds.includes(el.id)) {
-        return el;
-      }
-      if (el.kind === "chart" && prompt.includes("bar")) {
-        summary = `Switched chart "${el.id}" to grouped bar view.`;
-        return { ...el, chartType: el.chartType === "stacked_bar" ? "bar" : "stacked_bar" };
-      }
-      if (el.kind === "text" && (prompt.includes("tight") || prompt.includes("short"))) {
-        summary = `Tightened copy on "${el.id}" for faster scanning.`;
-        const trimmed = el.content
-          .split("\n\n")
-          .map((line) => line.slice(0, 76))
-          .join("\n\n");
-        return { ...el, content: trimmed };
-      }
-      return el;
-    }),
-  }));
-  return { deck: next, summary };
-}
-
-function applyDipperBatch(
-  targets: readonly SlideCommentThread[],
-  state: ReturnType<typeof useSlideEditor>,
-  runner: (thread: SlideCommentThread, deck: Slides) => { deck: Slides; summary: string },
-): void {
-  let workingDeck = state.deck;
-  const replies = new Map<string, string>();
-  for (const thread of targets) {
-    const out = runner(thread, workingDeck);
-    workingDeck = out.deck;
-    replies.set(thread.id, out.summary);
-  }
-  state.commit(() => workingDeck);
-  const now = new Date().toISOString();
-  state.setComments((all) =>
-    all.map((t) => {
-      const text = replies.get(t.id);
-      return text === undefined
-        ? t
-        : {
-            ...t,
-            status: "resolved",
-            resolvedBy: "Dipper",
-            resolvedAt: now,
-            messages: [
-              ...t.messages,
-              {
-                id: `m_${String(Date.now())}_${t.id}`,
-                author: "Dipper",
-                role: "dipper",
-                text,
-                at: now,
-              },
-            ],
-          };
-    }),
-  );
-}
-
-function newThreadFor(
-  appId: string,
-  anchor: CommentAnchor,
-  text: string,
-  aimedAtDipper: boolean,
-): SlideCommentThread {
-  const now = new Date().toISOString();
-  return {
-    id: `c_${String(Date.now())}`,
-    appId,
-    anchor,
-    status: "open",
-    ...(aimedAtDipper ? { aimedAtDipper: true } : {}),
-    createdAt: now,
-    messages: [
-      { id: `m_${String(Date.now())}`, author: "Maya Chen", role: "person", text, at: now },
-    ],
-  };
-}
-
-function appendReplyToThread(
-  all: readonly SlideCommentThread[],
-  threadId: string,
-  text: string,
-): SlideCommentThread[] {
-  const now = new Date().toISOString();
-  return all.map((t) =>
-    t.id === threadId
-      ? {
-          ...t,
-          messages: [
-            ...t.messages,
-            { id: `m_${String(Date.now())}`, author: "Maya Chen", role: "person", text, at: now },
-          ],
-        }
-      : t,
-  );
-}
-
 interface SlidesCommentsHostProps {
-  readonly appId: string;
+  readonly comments: DeckComments;
   readonly editable: boolean;
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
-  readonly onRunDipperComment?:
-    ((thread: SlideCommentThread, deck: Slides) => { deck: Slides; summary: string }) | undefined;
-}
-
-function toggleThreadResolve(
-  all: readonly SlideCommentThread[],
-  threadId: string,
-): SlideCommentThread[] {
-  return all.map((t) =>
-    t.id === threadId ? { ...t, status: t.status === "open" ? "resolved" : "open" } : t,
-  );
 }
 
 function SlidesCommentsHost(props: SlidesCommentsHostProps): ReactNode {
-  const { appId, editable, state, onSendToDipper, onRunDipperComment } = props;
+  const { comments, editable, state, onSendToDipper } = props;
   if (!state.commentsOpen) {
     return null;
   }
-  const runner = onRunDipperComment ?? defaultDipperReply;
-  const runBatch = (targets: readonly SlideCommentThread[]): void => {
-    if (onSendToDipper !== undefined) {
-      onSendToDipper(targets, state.deck);
-      return;
-    }
-    applyDipperBatch(targets, state, runner);
-  };
   return (
     <CommentsPanel
       slides={state.deck.slides}
       activeSlideId={state.activeSlide?.id}
-      comments={state.comments}
+      comments={comments.threads}
+      problem={comments.problem}
       activeCommentId={state.activeCommentId}
       pendingAnchor={state.pendingAnchor}
-      editable={editable}
+      asksDipper={editable && onSendToDipper !== undefined}
       onSelectThread={(thread) => {
         state.setActiveCommentId(thread.id);
         state.setActiveId(thread.anchor.slideId);
         state.setOverview(false);
       }}
-      onCreateComment={(anchor, text, aimed) => {
-        const thread = newThreadFor(appId, anchor, text, aimed);
-        state.setComments((all) => [thread, ...all]);
-        state.setActiveCommentId(thread.id);
-        state.setPendingAnchor(null);
+      onCreateComment={async (anchor, text, aimed) => {
+        const saved = await comments.add(anchor, text, aimed);
+        if (saved !== undefined) {
+          state.setActiveCommentId(saved[0]?.id ?? null);
+          state.setPendingAnchor(null);
+        }
       }}
       onCancelPending={() => {
         state.setPendingAnchor(null);
       }}
-      onReply={(threadId, text) => {
-        state.setComments((all) => appendReplyToThread(all, threadId, text));
+      onReply={async (threadId, text) => (await comments.reply(threadId, text)) !== undefined}
+      onToggleResolve={(thread) => {
+        void comments.resolve(thread.id, thread.status === "open");
       }}
-      onToggleResolve={(threadId) => {
-        state.setComments((all) => toggleThreadResolve(all, threadId));
-      }}
-      onRunDipperThread={(threadId) => {
-        const found = state.comments.find((t) => t.id === threadId);
-        if (found !== undefined) {
-          runBatch([found]);
-        }
-      }}
-      onRunAllDipper={() => {
-        runBatch(state.comments.filter((t) => t.status === "open" && t.aimedAtDipper === true));
+      onSendToDipper={(threads) => {
+        onSendToDipper?.(threads, state.deck);
       }}
       onClose={() => {
         state.setCommentsOpen(false);
@@ -1040,7 +884,7 @@ function addSlideWithLayout(state: ReturnType<typeof useSlideEditor>, layoutId: 
 }
 
 interface SlidesWorkspaceProps {
-  readonly appId: string;
+  readonly comments: DeckComments;
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly editable: boolean;
   readonly context: SlideRenderContext;
@@ -1048,8 +892,6 @@ interface SlidesWorkspaceProps {
   readonly onImportDeck: (imported: ImportedPptxDeck) => void;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
-  readonly onRunDipperComment?:
-    ((thread: SlideCommentThread, deck: Slides) => { deck: Slides; summary: string }) | undefined;
 }
 
 function SlideFilmstripHost({
@@ -1096,7 +938,7 @@ function SlideFilmstripHost({
 }
 
 function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
-  const { appId, state, editable, context, qaIssues, onImportDeck } = props;
+  const { state, editable, context, qaIssues, onImportDeck } = props;
   return (
     <div className="flex min-h-0 flex-1">
       <SlideFilmstripHost state={state} editable={editable} context={context} />
@@ -1120,11 +962,10 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
         />
       ) : (
         <SlidesCommentsHost
-          appId={appId}
+          comments={props.comments}
           editable={editable}
           state={state}
           onSendToDipper={props.onSendToDipper}
-          onRunDipperComment={props.onRunDipperComment}
         />
       )}
     </div>
@@ -1304,28 +1145,35 @@ function downloadPptxFile(
   }, 1000);
 }
 
-function runExportAction(
-  props: SlidesPageProps,
-  state: ReturnType<typeof useSlideEditor>,
-  effectiveDatasets: Readonly<Record<string, SlideDatasetTable>>,
-  assets: Readonly<Record<string, BrandAsset>>,
-  format: "pdf" | "png" | "pptx",
-  setExportStatus: (s: string | undefined) => void,
-): void {
-  const slideId = state.activeSlide?.id ?? "s1";
-  if (props.onExport !== undefined) {
-    props.onExport(format, slideId);
-  } else if (format === "pptx") {
-    downloadPptxFile(props.appId, state.deck, effectiveDatasets, assets);
-  } else if (format === "pdf" && typeof window.print === "function") {
-    window.print();
-  }
-  setExportStatus(
-    format === "pptx" ? "PPTX downloaded" : format === "pdf" ? "PDF ready" : "PNG ready",
-  );
-  setTimeout(() => {
-    setExportStatus(undefined);
-  }, 2000);
+const EXPORTED: Readonly<Record<ExportFormat, string>> = {
+  pdf: "PDF downloaded",
+  png: "PNG downloaded",
+  pptx: "PPTX downloaded",
+};
+
+/** Downloads the deck in a format, and what the page says about the last one. */
+function useDeckExport(props: SlidesPageProps, deck: Slides, downloadHere: () => void) {
+  const [status, setStatus] = useState<string>();
+  const [problem, setProblem] = useState<string>();
+  const run = async (format: ExportFormat, slideId: string): Promise<void> => {
+    setStatus("Exporting…");
+    setProblem(undefined);
+    try {
+      if (props.onExport !== undefined) {
+        await props.onExport(format, slideId, deck);
+      } else if (format === "pptx") {
+        downloadHere();
+      }
+      setStatus(EXPORTED[format]);
+      setTimeout(() => {
+        setStatus(undefined);
+      }, 2000);
+    } catch (error) {
+      setStatus(undefined);
+      setProblem(errorMessage(error));
+    }
+  };
+  return { status, problem, run };
 }
 
 function useSlidesData(props: SlidesPageProps, state: ReturnType<typeof useSlideEditor>) {
@@ -1405,10 +1253,12 @@ function PresentModeHost({
 }
 
 export function SlidesPage(props: SlidesPageProps): ReactNode {
-  const [exportStatus, setExportStatus] = useState<string | undefined>(undefined);
   const editable = props.editable === true;
   const state = useSlideEditor(props);
   const data = useSlidesData(props, state);
+  const exported = useDeckExport(props, state.deck, () => {
+    downloadPptxFile(props.appId, state.deck, data.effectiveDatasets, data.assets);
+  });
   const handleImportDeck = (imported: ImportedPptxDeck): void => {
     data.setImportedDatasets(imported.datasets);
     data.setImportedAssets(imported.assets);
@@ -1419,6 +1269,7 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
   return (
     <div className="flex h-full min-h-[680px] flex-col bg-background text-foreground">
       <SlidesHeader title={props.title} count={state.deck.slides.length} heading={props.heading} />
+      <Problem text={exported.problem} className="px-4 py-2 text-destructive" />
       <SlidesToolbarHost
         appId={props.appId}
         editable={editable}
@@ -1426,30 +1277,22 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
         liveDatasets={data.liveDatasets}
         periods={data.periods}
         activePeriod={data.activePeriod}
-        exportStatus={exportStatus}
+        exportStatus={exported.status}
         onSelectPeriod={data.setActivePeriod}
         onExport={(format) => {
-          runExportAction(
-            props,
-            state,
-            data.effectiveDatasets,
-            data.assets,
-            format,
-            setExportStatus,
-          );
+          void exported.run(format, state.activeSlide?.id ?? "s1");
         }}
         state={state}
         qaResult={data.qaResult}
       />
       <SlidesWorkspace
-        appId={props.appId}
+        comments={props.comments}
         state={state}
         editable={editable}
         context={data.context}
         qaIssues={data.qaResult.issues}
         onImportDeck={handleImportDeck}
         onSendToDipper={props.onSendToDipper}
-        onRunDipperComment={props.onRunDipperComment}
       />
       <PresentModeHost state={state} context={data.context} />
     </div>

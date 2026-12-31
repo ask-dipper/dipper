@@ -4,7 +4,7 @@ import { isMap, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml";
 import { buildLayoutElements, type AppOp } from "@dipper/contracts";
 import { CommandError } from "../../errors.ts";
 import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
-import { setFields } from "./fields.ts";
+import { replaceFields } from "./fields.ts";
 
 export type SlideOp = Extract<AppOp, { op: `slide.${string}` }>;
 
@@ -127,7 +127,7 @@ function editElement(doc: Document, op: Extract<SlideOp, { op: `slide.element.${
     elements.items.splice(index, 1);
     return;
   }
-  setFields(doc, map, op.set);
+  replaceFields(doc, map, op.set);
 }
 
 /** Applies a slide.* edit op to an app YAML document in place. */
@@ -135,7 +135,7 @@ export function editSlides(doc: Document, op: SlideOp): void {
   if (op.op === "slide.add") {
     addSlide(doc, op);
   } else if (op.op === "slide.update") {
-    setFields(doc, findSlide(slideList(doc), op.id).map, op.set);
+    replaceFields(doc, findSlide(slideList(doc), op.id).map, op.set);
   } else if (op.op === "slide.remove") {
     removeSlide(doc, op);
   } else if (op.op === "slide.reorder") {

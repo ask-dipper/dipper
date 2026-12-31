@@ -106,8 +106,10 @@ import {
   appSlidesBrandGet,
   appSlidesBrandSave,
   appSlidesCheck,
+  appSlidesCommentsAdd,
   appSlidesCommentsList,
-  appSlidesCommentsSave,
+  appSlidesCommentsReply,
+  appSlidesCommentsResolve,
   appSlidesImport,
 } from "./commands/app-slides.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
@@ -440,8 +442,10 @@ export const commands: readonly Command[] = [
   appSlidesBrandGet,
   appSlidesBrandSave,
   appSlidesCheck,
+  appSlidesCommentsAdd,
   appSlidesCommentsList,
-  appSlidesCommentsSave,
+  appSlidesCommentsReply,
+  appSlidesCommentsResolve,
   appSlidesImport,
   appDraftUndo,
   appDiscard,

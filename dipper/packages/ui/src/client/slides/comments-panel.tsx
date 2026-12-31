@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { CheckIcon, RotateCcwIcon, SparklesIcon, XIcon } from "lucide-react";
 import type { CommentAnchor, Slide, SlideCommentThread } from "@dipper/core/browser";
+import { nameOf } from "../data/person.ts";
+import { Problem } from "../states/problem.tsx";
 import { TextArea } from "../components/text-area.tsx";
 
 interface CommentsPanelProps {
@@ -11,14 +13,21 @@ interface CommentsPanelProps {
   readonly comments: readonly SlideCommentThread[];
   readonly activeCommentId: string | null;
   readonly pendingAnchor: CommentAnchor | null;
-  readonly editable: boolean;
+  /** Why the comments couldn't be read or changed. */
+  readonly problem?: string | undefined;
+  /** Whether the person can have Dipper act on a comment: an editor, where there is a chat. */
+  readonly asksDipper: boolean;
   readonly onSelectThread: (thread: SlideCommentThread) => void;
-  readonly onCreateComment: (anchor: CommentAnchor, text: string, aimedAtDipper: boolean) => void;
+  readonly onCreateComment: (
+    anchor: CommentAnchor,
+    text: string,
+    aimedAtDipper: boolean,
+  ) => Promise<void>;
   readonly onCancelPending: () => void;
-  readonly onReply: (threadId: string, text: string) => void;
-  readonly onToggleResolve: (threadId: string) => void;
-  readonly onRunDipperThread: (threadId: string) => void;
-  readonly onRunAllDipper: () => void;
+  /** Settles with whether the reply was saved. */
+  readonly onReply: (threadId: string, text: string) => Promise<boolean>;
+  readonly onToggleResolve: (thread: SlideCommentThread) => void;
+  readonly onSendToDipper: (threads: readonly SlideCommentThread[]) => void;
   readonly onClose: () => void;
 }
 
@@ -70,13 +79,13 @@ function initialsOf(name: string): string {
 }
 
 function NewCommentFooter({
-  editable,
+  asksDipper,
   askDipper,
   canSubmit,
   onToggleDipper,
   onSubmit,
 }: {
-  readonly editable: boolean;
+  readonly asksDipper: boolean;
   readonly askDipper: boolean;
   readonly canSubmit: boolean;
   readonly onToggleDipper: (next: boolean) => void;
@@ -84,7 +93,7 @@ function NewCommentFooter({
 }): ReactNode {
   return (
     <div className="mt-2 flex items-center justify-between gap-2">
-      {editable ? (
+      {asksDipper ? (
         <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption text-fg-2">
           <input
             type="checkbox"
@@ -113,24 +122,25 @@ function NewCommentFooter({
 function NewCommentForm({
   anchor,
   slides,
-  editable,
+  asksDipper,
   onSubmit,
   onCancel,
 }: {
   readonly anchor: CommentAnchor;
   readonly slides: readonly Slide[] | undefined;
-  readonly editable: boolean;
-  readonly onSubmit: (text: string, aimedAtDipper: boolean) => void;
+  readonly asksDipper: boolean;
+  readonly onSubmit: (text: string, aimedAtDipper: boolean) => Promise<void>;
   readonly onCancel: () => void;
 }): ReactNode {
   const [text, setText] = useState("");
-  const [askDipper, setAskDipper] = useState(editable);
+  const [askDipper, setAskDipper] = useState(asksDipper);
+  const [posting, setPosting] = useState(false);
   const meta = slideMetaOf(slides, anchor.slideId);
-  const submit = (): void => {
-    if (text.trim() !== "") {
-      onSubmit(text.trim(), editable && askDipper);
-      setText("");
-    }
+  // A comment that wasn't saved keeps its text here, so the person can post it again.
+  const submit = async (): Promise<void> => {
+    setPosting(true);
+    await onSubmit(text.trim(), asksDipper && askDipper);
+    setPosting(false);
   };
   return (
     <div className="border-b border-border bg-muted/30 p-3">
@@ -159,11 +169,13 @@ function NewCommentForm({
         className="resize-none bg-background"
       />
       <NewCommentFooter
-        editable={editable}
+        asksDipper={asksDipper}
         askDipper={askDipper}
-        canSubmit={text.trim() !== ""}
+        canSubmit={text.trim() !== "" && !posting}
         onToggleDipper={setAskDipper}
-        onSubmit={submit}
+        onSubmit={() => {
+          void submit();
+        }}
       />
     </div>
   );
@@ -175,15 +187,17 @@ function ActiveThreadActions({
   onRunDipper,
 }: {
   readonly showDipper: boolean;
-  readonly onReply: (text: string) => void;
+  readonly onReply: (text: string) => Promise<boolean>;
   readonly onRunDipper: () => void;
 }): ReactNode {
   const [reply, setReply] = useState("");
-  const send = (): void => {
-    if (reply.trim() !== "") {
-      onReply(reply.trim());
+  const [sending, setSending] = useState(false);
+  const send = async (): Promise<void> => {
+    setSending(true);
+    if (await onReply(reply.trim())) {
       setReply("");
     }
+    setSending(false);
   };
   return (
     <div
@@ -215,8 +229,10 @@ function ActiveThreadActions({
         />
         <button
           type="button"
-          disabled={reply.trim() === ""}
-          onClick={send}
+          disabled={reply.trim() === "" || sending}
+          onClick={() => {
+            void send();
+          }}
           className="rounded-md border border-border bg-background px-2 text-caption font-medium text-foreground hover:bg-muted disabled:opacity-40"
         >
           Send
@@ -235,20 +251,23 @@ function ThreadMessages({
 }): ReactNode {
   return (
     <div className="flex flex-col gap-2">
-      {messages.map((msg, idx) => (
-        <div key={msg.id} className="flex flex-col gap-1">
-          <div className="flex items-center gap-2 text-caption">
-            <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-badge font-semibold text-foreground">
-              {msg.role === "dipper" ? "D" : initialsOf(msg.author)}
-            </span>
-            <span className="font-medium text-foreground">
-              {msg.role === "dipper" ? "Dipper" : msg.author}
-            </span>
-            {idx === 0 ? <span className="text-muted-foreground">· {scope}</span> : null}
+      {messages.map((msg, idx) => {
+        const author = msg.role === "dipper" ? "Dipper" : (nameOf(undefined, msg.author) ?? "");
+        return (
+          <div key={msg.id} className="flex flex-col gap-1">
+            <div className="flex items-center gap-2 text-caption">
+              <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-badge font-semibold text-foreground">
+                {msg.role === "dipper" ? "D" : initialsOf(author)}
+              </span>
+              <span className="font-medium text-foreground" title={msg.author}>
+                {author}
+              </span>
+              {idx === 0 ? <span className="text-muted-foreground">· {scope}</span> : null}
+            </div>
+            <p className="text-body text-foreground">{msg.text}</p>
           </div>
-          <p className="text-body text-foreground">{msg.text}</p>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -258,13 +277,13 @@ function ThreadRow(props: {
   readonly slides: readonly Slide[] | undefined;
   readonly viewing: boolean;
   readonly active: boolean;
-  readonly editable: boolean;
+  readonly asksDipper: boolean;
   readonly onSelect: () => void;
-  readonly onReply: (text: string) => void;
+  readonly onReply: (text: string) => Promise<boolean>;
   readonly onToggleResolve: () => void;
   readonly onRunDipper: () => void;
 }): ReactNode {
-  const { thread, slides, viewing, active, editable } = props;
+  const { thread, slides, viewing, active, asksDipper } = props;
   const isOpen = thread.status === "open";
   const meta = slideMetaOf(slides, thread.anchor.slideId);
   return (
@@ -297,7 +316,7 @@ function ThreadRow(props: {
       <ThreadMessages messages={thread.messages} scope={targetLabel(thread.anchor, slides)} />
       {isOpen && active ? (
         <ActiveThreadActions
-          showDipper={editable && thread.aimedAtDipper === true}
+          showDipper={asksDipper && thread.aimedAtDipper === true}
           onReply={props.onReply}
           onRunDipper={props.onRunDipper}
         />
@@ -385,18 +404,16 @@ function CommentsThreadList({
       slides={props.slides}
       viewing={thread.anchor.slideId === props.activeSlideId}
       active={thread.id === props.activeCommentId}
-      editable={props.editable}
+      asksDipper={props.asksDipper}
       onSelect={() => {
         props.onSelectThread(thread);
       }}
-      onReply={(text) => {
-        props.onReply(thread.id, text);
-      }}
+      onReply={async (text) => props.onReply(thread.id, text)}
       onToggleResolve={() => {
-        props.onToggleResolve(thread.id);
+        props.onToggleResolve(thread);
       }}
       onRunDipper={() => {
-        props.onRunDipperThread(thread.id);
+        props.onSendToDipper([thread]);
       }}
     />
   ));
@@ -404,9 +421,7 @@ function CommentsThreadList({
 
 export function CommentsPanel(props: CommentsPanelProps): ReactNode {
   const [filter, setFilter] = useState<"open" | "resolved">("open");
-  const openDipperCount = props.comments.filter(
-    (t) => t.status === "open" && t.aimedAtDipper === true,
-  ).length;
+  const forDipper = props.comments.filter((t) => t.status === "open" && t.aimedAtDipper === true);
   const shown = props.comments.filter((t) => t.status === filter);
   const pending = props.pendingAnchor;
 
@@ -419,22 +434,26 @@ export function CommentsPanel(props: CommentsPanelProps): ReactNode {
         }}
         onClose={props.onClose}
       />
+      <Problem text={props.problem} className="px-3.5 py-2 text-caption text-destructive" />
       <div className="flex flex-1 flex-col overflow-y-auto">
         {pending !== null ? (
           <NewCommentForm
             anchor={pending}
             slides={props.slides}
-            editable={props.editable}
-            onSubmit={(text, aimed) => {
-              props.onCreateComment(pending, text, aimed);
-            }}
+            asksDipper={props.asksDipper}
+            onSubmit={async (text, aimed) => props.onCreateComment(pending, text, aimed)}
             onCancel={props.onCancelPending}
           />
         ) : null}
         <CommentsThreadList props={props} shown={shown} filter={filter} />
       </div>
-      {props.editable && filter === "open" && openDipperCount > 0 ? (
-        <CommentsBatchFooter count={openDipperCount} onRunAll={props.onRunAllDipper} />
+      {props.asksDipper && filter === "open" && forDipper.length > 0 ? (
+        <CommentsBatchFooter
+          count={forDipper.length}
+          onRunAll={() => {
+            props.onSendToDipper(forDipper);
+          }}
+        />
       ) : null}
     </aside>
   );

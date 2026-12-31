@@ -1,0 +1,3 @@
+- Changes made by hand on a slide deck are saved: before, moving, resizing or retyping anything on a slide was lost with no message. An edit keeps what someone else changed meanwhile, a refused one says why, and a deck's page now has the draft's Undo, Review and Publish. Upgrade step: none.
+- Comments on a deck carry the name of whoever wrote them, and posting one never removes someone else's. `app.slides.comments.add`, `app.slides.comments.reply` and `app.slides.comments.resolve` replace `app.slides.comments.save`. Upgrade step: none.
+- A deck exported to PDF, PNG or PowerPoint holds its live numbers, charts and tables. Upgrade step: none.

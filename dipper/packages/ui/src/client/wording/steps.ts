@@ -84,7 +84,12 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "app.slides.brand.get": ["Read the slide themes", "Reading the slide themes"],
   "app.slides.brand.save": ["Saved the slide themes", "Saving the slide themes"],
   "app.slides.comments.list": ["Read a deck's comments", "Reading a deck's comments"],
-  "app.slides.comments.save": ["Saved a deck's comments", "Saving a deck's comments"],
+  "app.slides.comments.add": ["Commented on a deck", "Commenting on a deck"],
+  "app.slides.comments.reply": [
+    "Replied to a comment on a deck",
+    "Replying to a comment on a deck",
+  ],
+  "app.slides.comments.resolve": ["Changed a comment on a deck", "Changing a comment on a deck"],
   "app.slides.import": ["Read a PowerPoint file", "Reading a PowerPoint file"],
   "app.component.get": ["Read a component's code", "Reading a component's code"],
   "app.component.list": ["Read the shared components", "Reading the shared components"],
