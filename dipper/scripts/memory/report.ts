@@ -27,7 +27,7 @@ export interface Moment {
   readonly held: ReadonlyMap<string, number>;
   readonly file: number;
 }
-export type Phase = Static<typeof PhaseLine>;
+type Phase = Static<typeof PhaseLine>;
 export interface Measurement {
   readonly moments: readonly Moment[];
   readonly phases: readonly Phase[];
@@ -57,7 +57,7 @@ const readMeasurement = (folder: string): Measurement => ({
 const mean = (numbers: readonly number[]): number =>
   numbers.reduce((sum, each) => sum + each, 0) / Math.max(1, numbers.length);
 
-export function spread(numbers: readonly number[]): string {
+function spread(numbers: readonly number[]): string {
   const sorted = numbers.map(Math.round).toSorted((a, b) => a - b);
   const [least, most] = [sorted[0], sorted.at(-1)];
   if (least === undefined || most === undefined) {

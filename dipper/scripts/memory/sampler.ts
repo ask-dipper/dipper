@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 
 /** One process or container at one moment, in bytes. */
-export interface Row {
+interface Row {
   readonly name: string;
   /** Anonymous and shared memory, which only an exit gives back. */
   readonly held: number;
@@ -14,7 +14,7 @@ export interface Row {
   readonly file: number;
 }
 
-export interface Sample {
+interface Sample {
   readonly t: number;
   readonly rows: readonly Row[];
 }

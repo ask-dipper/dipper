@@ -3,10 +3,12 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { openSync } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, request, type APIRequestContext, type Browser } from "playwright";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { ROOT } from "../checks/files.ts";
 
 const ORIGIN = "http://127.0.0.1:5173";
 const LIMIT_MS = 240_000;
@@ -21,7 +23,8 @@ const Conversation = Type.Object({ id: Type.String() });
 /** A tool for the scripted model to call (model.ts), with the tool's input. */
 export type ToolCall = Readonly<Record<string, unknown>> & { readonly tool: string };
 
-const LAUNCH = ["stack/client.sh", "stack/web-server.sh", "node", "packages/server/src/main.ts"];
+const CLIENT = join(ROOT, "stack/client.sh");
+const LAUNCH = [CLIENT, "stack/web-server.sh", "node", "packages/server/src/main.ts"];
 
 /** What scenarios use. Every call throws when Dipper refuses it, so nothing goes unmeasured. */
 export class Dipper {
@@ -37,7 +40,7 @@ export class Dipper {
 
   /** A server that has just started, and a Cube that has too. */
   static async start(log: string): Promise<Dipper> {
-    execFileSync("stack/client.sh", ["docker", "compose", "restart", "cube"], { stdio: "ignore" });
+    execFileSync(CLIENT, ["docker", "compose", "restart", "cube"], { stdio: "ignore" });
     const out = openSync(log, "a");
     const settings = [
       `DIPPER_WEB_URL=${ORIGIN}`,

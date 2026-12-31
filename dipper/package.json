@@ -54,6 +54,7 @@
     "e2e": "stack/e2e.sh",
     "e2e:snowflake": "env -i PATH=\"$PATH\" HOME=\"$HOME\" bash stack/snowflake.sh",
     "test": "CI=1 bun test --parallel=3",
+    "measure:memory": "node scripts/memory/measure.ts",
     "test:stack": "scripts/queue.sh bash stack/test.sh",
     "check": "scripts/queue.sh node scripts/checks/last-pass.ts pnpm run --no-bail --workspace-concurrency=1 \"/^check:/\"",
     "check-fast": "node scripts/checks/fast.ts",

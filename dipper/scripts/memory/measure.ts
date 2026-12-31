@@ -1,5 +1,5 @@
 // Runs every scenario on a server and a Cube that have just started, then the growth load:
-//   node scripts/memory/measure.ts <folder> [--growth <minutes>]
+//   pnpm measure:memory <folder> [--growth <minutes>]
 // The folder must hold the sampler's samples.jsonl already growing (README.md).
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
