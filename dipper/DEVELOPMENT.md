@@ -213,12 +213,23 @@ workers, and CI mode so a focused test (`.only`) or missing snapshot fails the r
 browser test `*.test.tsx` to give it a fresh happy-dom window. Other unit tests use `*.test.ts`.
 Tests run offline in New York time.
 
-CI runs the stack tests on three separate copies of Acme. To reproduce one group locally,
-run `pnpm test:stack --group browser`, `--group mixed`, or `--group writers`. The mixed group
-runs the non-browser readers, then `cube-writes.stack.test.ts`. The writers group runs the
-remaining `-writes.stack.test.ts` files. Writes are serial within each copy of Acme. For a new
-Chromium test outside `scripts/browser/`, check `usesBrowser` in `scripts/checks/run-tests.ts`.
-The manual `stack` workflow runs the same groups as the `Dipper` workflow without publishing a release.
+CI runs the stack tests on seven separate copies of Acme: three for tests that open a browser, two
+for other readers and two for the `-writes.stack.test.ts` files. To reproduce one group locally, run
+`pnpm test:stack --group browser-1`, for example. The groups are in
+[stack.yml](../.github/workflows/stack.yml). Writes are serial within each copy of Acme.
+`scripts/checks/stack-timings.json` holds how long each file took in CI, and the files are split so
+that each group takes about as long. A new file needs no entry. When one group is clearly the slowest,
+update the times from a CI run's logs. A single file can't be split, so keep each under a minute. For a
+new Chromium test outside `scripts/browser/`, check `usesBrowser` in `scripts/checks/run-tests.ts`.
+
+To test a branch on GitHub's runners in place of your own machine, push it and run
+`gh workflow run dipper.yml --ref <branch>`. It runs every check, unit test, Python test and stack test,
+and never publishes anything. `-f run=<part>` runs less: `affected` (what a push to `main` would run),
+`checks`, `unit`, `python` or `stack`. A newer run of the same part cancels the branch's older one.
+Don't run it on `main` to test something: there it can publish a release.
+
+CI also splits the unit tests, between three runners. `pnpm exec node scripts/checks/unit-test.ts --all --shard=1/3`
+runs the first share of them.
 
 ## Read and build the docs
 

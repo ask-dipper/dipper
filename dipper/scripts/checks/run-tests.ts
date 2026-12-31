@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { repoFiles, ROOT } from "./files.ts";
+import timings from "./stack-timings.json" with { type: "json" };
 import { testGroups } from "./test-files.ts";
 
 export function runTests(
@@ -36,35 +37,73 @@ function usesBrowser(file: string): boolean {
     file === "packages/server/src/custom-frame.stack.test.ts" ||
     file === "packages/core/src/apps/render.stack.test.ts" ||
     file === "packages/server/src/driver-tree.stack.test.ts" ||
-    file === "packages/server/src/export.stack.test.ts"
+    /^packages\/server\/src\/export(?:-[a-z]+)?\.stack\.test\.ts$/.test(file)
   );
 }
 
+/** Milliseconds each stack test file took in CI. They decide when and where a file runs, never whether. */
+const TIMINGS = "scripts/checks/stack-timings.json";
+const TIMES: Readonly<Record<string, number>> = timings.files;
+/** For a file with no time yet: about the middle of those that have one. */
+const UNTIMED_MS = 4000;
+
+/**
+ * Splits files between this many runners, so that each has about the same work: every file goes to
+ * one of them, the slowest first. Without times, each gets about as many files.
+ */
+export function shares(
+  files: readonly string[],
+  count: number,
+  ms: (file: string) => number = () => 1,
+): string[][] {
+  const runners = Array.from({ length: count }, () => ({ files: new Array<string>(), ms: 0 }));
+  const slowestFirst = files.toSorted((a, b) => ms(b) - ms(a) || (a < b ? -1 : 1));
+  for (const file of slowestFirst) {
+    const [free] = runners.toSorted((a, b) => a.ms - b.ms);
+    free?.files.push(file);
+    if (free !== undefined) {
+      free.ms += ms(file);
+    }
+  }
+  return runners.map((runner) => runner.files);
+}
+
+/** How many CI runners share each kind of stack test. stack.yml names them browser-1 and so on. */
+const RUNNERS = { browser: 3, readers: 2, writers: 2 } as const;
+type Kind = keyof typeof RUNNERS;
+const KINDS = ["browser", "readers", "writers"] as const satisfies readonly Kind[];
+
+/** Every CI group, as in stack.yml's matrix. */
+export const STACK_GROUPS: readonly string[] = KINDS.flatMap((kind) =>
+  Array.from({ length: RUNNERS[kind] }, (_, index) => `${kind}-${String(index + 1)}`),
+);
+
 // Each CI group owns an Acme. Locally readers still finish before writers change
-// the shared repo and force Cube to recompile. Writers are serial in either case.
+// the shared repo and force Cube to recompile. Writers are serial in either case,
+// so no two ever change the same Acme.
 export function stackTests(
   files: readonly string[],
   group?: string,
 ): { stack: string[]; writes: string[] } {
   const { stack, writes } = testGroups(files);
-  // The readers finish early enough to take the longest writer file after
-  // them. Neither runner ever runs two writers against the same Acme.
-  const afterReaders = "packages/core/src/commands/cube-writes.stack.test.ts";
-  switch (group) {
-    case undefined:
-      return { stack, writes };
-    case "browser":
-      return { stack: stack.filter(usesBrowser), writes: [] };
-    case "mixed":
-      return {
-        stack: stack.filter((file) => !usesBrowser(file)),
-        writes: writes.filter((file) => file === afterReaders),
-      };
-    case "writers":
-      return { stack: [], writes: writes.filter((file) => file !== afterReaders) };
-    default:
-      throw new Error(`Unknown stack test group: ${group}`);
+  if (group === undefined) {
+    return { stack, writes };
   }
+  const kind = KINDS.find((name) => group.startsWith(`${name}-`));
+  if (kind === undefined || !STACK_GROUPS.includes(group)) {
+    throw new Error(`Unknown stack test group: ${group}`);
+  }
+  const mine = (all: readonly string[]): string[] =>
+    shares(all, RUNNERS[kind], (file) => TIMES[file] ?? UNTIMED_MS)[
+      Number(group.slice(kind.length + 1)) - 1
+    ] ?? [];
+  if (kind === "writers") {
+    return { stack: [], writes: mine(writes) };
+  }
+  return {
+    stack: mine(stack.filter((file) => usesBrowser(file) === (kind === "browser"))),
+    writes: [],
+  };
 }
 
 interface StackRun {
@@ -94,12 +133,12 @@ export function stackRun(files: readonly string[], args: string[]): StackRun {
     ),
     values.group,
   );
-  const options = ["--timeout=30000", "--path-ignore-patterns=prototypes/**"];
-  if (values.group === "browser") {
-    // Observed CI milliseconds let Bun start the slow workbook test
-    // first. These hints affect scheduling, never which files run.
-    options.push("--timings=scripts/checks/browser-timings.json");
-  }
+  // With the times, Bun starts the slowest files first.
+  const options = [
+    "--timeout=30000",
+    "--path-ignore-patterns=prototypes/**",
+    `--timings=${TIMINGS}`,
+  ];
   if (values["test-name-pattern"] !== undefined) {
     options.push("-t", values["test-name-pattern"]);
   }

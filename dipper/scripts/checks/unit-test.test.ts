@@ -1,5 +1,18 @@
 import { expect, test } from "bun:test";
-import { filesToTest, needsEveryTest, packageRuleTests, selectedTests } from "./unit-test.ts";
+import { parse } from "yaml";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { REPO, repoFiles, ROOT } from "./files.ts";
+import { testGroups } from "./test-files.ts";
+import {
+  filesToTest,
+  needsEveryTest,
+  packageRuleTests,
+  selectedTests,
+  shardOf,
+} from "./unit-test.ts";
 
 const exists = (): boolean => true;
 
@@ -72,4 +85,48 @@ test("selects affected tests, including the dynamic story imports, without addin
   ).toEqual([tests[0], tests[2]]);
   expect(selectedTests(tests, ["b.test.tsx"])).toEqual(["b.test.tsx"]);
   expect(selectedTests(tests, [])).toEqual([]);
+});
+
+test.each([
+  ["a full run", testGroups(repoFiles()).unit],
+  ["an affected run", ["d.test.ts", "b.test.ts", "a.test.ts", "c.test.ts"]],
+  ["fewer files than shards", ["a.test.ts"]],
+  ["no files", []],
+])("the shards of %s hold every selected test once", (_, tests) => {
+  const shards = ["1/3", "2/3", "3/3"].map((shard) => shardOf(tests, shard));
+  expect(shards.flat().toSorted()).toEqual(tests.toSorted());
+  const sizes = shards.map(({ length }) => length);
+  expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+});
+
+test.each(["0/3", "4/3", "3", "1/0", ""])("%p is no shard", (shard) => {
+  expect(() => shardOf(["a.test.ts"], shard)).toThrow("Expected a shard such as 1/3");
+});
+
+test("dipper.yml runs every shard, in full and affected runs alike", () => {
+  const text = readFileSync(resolve(REPO, ".github/workflows/dipper.yml"), "utf8");
+  expect(parse(text)).toMatchObject({
+    jobs: { test: { strategy: { "fail-fast": false, matrix: { shard: [1, 2, 3] } } } },
+  });
+  const runs = [...text.matchAll(/unit-test\.ts (--\S+) --shard=(\S+ \S+ \S+)$/gmu)];
+  expect(runs.map(([, mode, shard]) => [mode, shard])).toEqual([
+    ["--ci", "${{ matrix.shard }}/3"],
+    ["--all", "${{ matrix.shard }}/3"],
+  ]);
+});
+
+test("the job that chooses the tests can load this without any packages installed", () => {
+  const folder = mkdtempSync(join(tmpdir(), "dipper-no-packages-"));
+  try {
+    cpSync(resolve(ROOT, "scripts/checks"), join(folder, "scripts/checks"), { recursive: true });
+    cpSync(resolve(ROOT, "package.json"), join(folder, "package.json"));
+    const { status, stderr } = spawnSync("node", ["scripts/checks/unit-test.ts", "--shard=x"], {
+      cwd: folder,
+      encoding: "utf8",
+    });
+    expect({ status, stderr }).toMatchObject({ status: 1 });
+    expect(stderr).not.toContain("ERR_MODULE_NOT_FOUND");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });

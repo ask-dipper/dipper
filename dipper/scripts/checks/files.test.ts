@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { runInNewContext } from "node:vm";
 import { expect, test } from "bun:test";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
@@ -198,6 +199,123 @@ test("until a push has passed, a push is compared with the commit that added the
   }
 });
 
+const Jobs = Type.Object({
+  permissions: Type.Record(Type.String(), Type.String()),
+  jobs: Type.Record(
+    Type.String(),
+    Type.Object({
+      if: Type.Optional(Type.String()),
+      needs: Type.Optional(Type.Union([Type.String(), Type.Array(Type.String())])),
+      permissions: Type.Optional(Type.Record(Type.String(), Type.String())),
+    }),
+  ),
+});
+
+interface Start {
+  readonly event: "push" | "schedule" | "workflow_dispatch";
+  readonly branch: string;
+  readonly run?: string;
+  /** What last-pass gave. */
+  readonly outputs: Readonly<Record<string, string>>;
+  /** Jobs that ended otherwise than with success. */
+  readonly ended?: Readonly<Record<string, string>>;
+}
+
+/** The jobs of dipper.yml that run, by its own conditions. Each succeeds unless `ended` says otherwise. */
+function jobsOf({ event, branch, run = "", outputs, ended = {} }: Start): string[] {
+  const { jobs } = Value.Parse(Jobs, workflow);
+  const results: Record<string, { result: string; outputs: typeof outputs }> = {};
+  // Each job comes after those it needs.
+  for (const [name, job] of Object.entries(jobs)) {
+    const before = [job.needs ?? []].flat();
+    const condition = job.if ?? "true";
+    const runs: unknown = runInNewContext(
+      condition.replaceAll(/\bneeds\.([\w-]+)/gu, 'needs["$1"]'),
+      {
+        github: { ref: `refs/heads/${branch}`, event_name: event },
+        inputs: { run },
+        needs: Object.fromEntries(before.map((need) => [need, results[need]])),
+        contains: (list: string[], item: string) => list.includes(item),
+        fromJSON: JSON.parse,
+        always: () => true,
+        cancelled: () => false,
+      },
+    );
+    // Without a status function, a job needs all of those before it to succeed.
+    const ready =
+      /\b(?:always|cancelled)\(\)/u.test(condition) ||
+      before.every((need) => results[need]?.result === "success");
+    results[name] = {
+      result: runs === true && ready ? (ended[name] ?? "success") : "skipped",
+      outputs,
+    };
+  }
+  return Object.keys(results).filter((name) => results[name]?.result !== "skipped");
+}
+
+const BRANCH = { event: "workflow_dispatch", branch: "faster" } as const;
+const NIGHTLY = { channel: "nightly", publish: "false", scope: "related" };
+const STABLE = { channel: "stable", publish: "false", scope: "full" };
+const RECOVERS = { channel: "none", publish: "true", scope: "full" };
+const TESTS = ["last-pass", "checks", "test", "stack"];
+
+test.each([
+  ["all", ["last-pass", "checks", "python", "test", "stack"]],
+  ["affected", TESTS],
+  ["checks", ["last-pass", "checks"]],
+  ["unit", ["last-pass", "test"]],
+  ["python", ["last-pass", "python"]],
+  ["stack", ["last-pass", "stack"]],
+])("a branch's run of %s tests that and publishes nothing", (run, jobs) => {
+  expect(jobsOf({ ...BRANCH, run, outputs: { scope: "full" } })).toEqual(jobs);
+  // Not even if last-pass said there was something to publish.
+  for (const outputs of [NIGHTLY, STABLE, RECOVERS]) {
+    const ran = jobsOf({ ...BRANCH, run, outputs });
+    expect(ran).not.toContain("nightly");
+    expect(ran).not.toContain("release");
+  }
+});
+
+test("only the jobs that publish can write", () => {
+  const { permissions, jobs } = Value.Parse(Jobs, workflow);
+  expect(permissions).toEqual({ contents: "read", actions: "read" });
+  const own = Object.keys(jobs).filter((name) => jobs[name]?.permissions !== undefined);
+  expect(own).toEqual(["nightly", "release"]);
+});
+
+const MAIN = { branch: "main" } as const;
+
+test("on main a push, a schedule and a manual run each run what they need, whatever `run` says", () => {
+  expect(jobsOf({ ...MAIN, event: "push", outputs: NIGHTLY })).toEqual([...TESTS, "nightly"]);
+  for (const run of ["all", "unit", "python"]) {
+    const manual = { ...MAIN, event: "workflow_dispatch", run } as const;
+    const tested = ["last-pass", "checks", "python", "test", "stack"];
+    expect(jobsOf({ ...manual, outputs: STABLE })).toEqual([...tested, "release"]);
+    expect(jobsOf({ ...manual, outputs: RECOVERS })).toEqual([...TESTS, "release"]);
+  }
+  const schedule = { ...MAIN, event: "schedule" } as const;
+  const all = ["last-pass", "checks", "python", "test", "scheduled-stack", "release"];
+  expect(jobsOf({ ...schedule, outputs: STABLE })).toEqual(all);
+  const nothing = { ...RECOVERS, publish: "false" };
+  const busy = ["last-pass", "test", "scheduled-stack"];
+  expect(jobsOf({ ...schedule, outputs: nothing })).toEqual(busy);
+  expect(jobsOf({ ...schedule, outputs: { ...nothing, scope: "skip" } })).toEqual(["last-pass"]);
+});
+
+test.each([
+  ["push", NIGHTLY, ["last-pass", "checks", "test", "stack"]],
+  ["workflow_dispatch", STABLE, ["last-pass", "checks", "python", "test", "stack"]],
+  ["schedule", STABLE, ["last-pass", "checks", "python", "test", "scheduled-stack"]],
+] as const)("a %s publishes only once every job has passed", (event, outputs, jobs) => {
+  for (const job of jobs) {
+    for (const result of ["failure", "cancelled"]) {
+      const ran = jobsOf({ ...MAIN, event, outputs, ended: { [job]: result } });
+      expect(ran).not.toContain("nightly");
+      expect(ran).not.toContain("release");
+    }
+  }
+});
+
 /** Runs dipper.yml's step that chooses the unit tests, on a schedule with nothing to release. */
 function scheduledScope(merge: readonly { path: string; daysAgo: number }[]): string {
   const repo = mkdtempSync(join(tmpdir(), "dipper-idle-"));
@@ -236,6 +354,7 @@ function scheduledScope(merge: readonly { path: string; daysAgo: number }[]): st
     const output = join(repo, "output");
     run("bash", ["-euo", "pipefail", "-c", script], {
       EVENT: "schedule",
+      AFFECTED: "false",
       CHANNEL: "none",
       PUBLISH: "false",
       PASSED: "",
