@@ -59,10 +59,13 @@ export const Published = Type.Object({
         stored_kinds: Type.Array(Type.String()),
       }),
     ),
-    // When a model is due, with example rules. Toolkits up to 11.11.0 have no such rules.
+    // When a model is due, with example rules, and what a build says it did about each. Toolkits up
+    // to 11.11.0 have no such rules.
     model_refresh: Type.Optional(
       Type.Object({
         setting: Type.String(),
+        states: Type.Array(Type.String()),
+        job_metadata: Type.String(),
         entry: Type.Record(Type.String(), Type.Unknown()),
         examples: Type.Array(Type.Object({ name: Type.String(), rule: Type.Unknown() })),
       }),

@@ -258,6 +258,7 @@ export { brandContextForModel, MAX_BRAND_WORDS, memoryBrandContext } from "./bra
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { commitAll, fixtureRepo, logOf } from "./test/client-repo.ts";
 export { authorIn, repoWithModel, resetCube, reviewed } from "./test/metric-repo.ts";
+export { liveStack, writeRefreshRepo } from "./test/refresh-stack.ts";
 export { editedApp } from "./apps/edited-app.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";

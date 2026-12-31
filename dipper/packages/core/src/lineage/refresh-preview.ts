@@ -2,15 +2,18 @@
 // and client.yaml (concept/data-stack.md#refresh-rules). It only reads: it writes no file, starts
 // nothing, and runs no query.
 import type { Context } from "../command.ts";
+import { HISTORY_DAYS } from "../dagster/run-window.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError, ifRefused } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
+import { clockOf } from "../loads/preset.ts";
 import { loadsShown } from "../loads/shown.ts";
 import { readStored } from "../marts/dbt.ts";
 import { DAY_MS } from "../schedule/local-time.ts";
 import { buildLineage } from "./build.ts";
 import { nodeOfDbt } from "./dbt-node.ts";
 import { findLineageNodeId } from "./graph.ts";
+import { activationOf, readStack, type Stack } from "./refresh-activation.ts";
 import { dueOf, ruleFindings, targetProblem } from "./refresh-checks.ts";
 import {
   ageConflicts,
@@ -22,26 +25,19 @@ import {
 import { refreshLoadOf, regularOf, scheduleWords, type Regular } from "./refresh-loads.ts";
 import type { DueTimes, Times } from "./refresh-age.ts";
 import { loadsBehind, pathsFrom, type Paces } from "./refresh-pace.ts";
+import type { PastLoads } from "./refresh-data-age.ts";
 import type {
-  Activation,
   RefreshChoices,
   RefreshFinding,
   RefreshPreview,
   RefreshRule,
+  RefreshStandings,
 } from "./refresh-schema.ts";
+import { standingsOf } from "./refresh-standing.ts";
 import { timingOf } from "./refresh-timing.ts";
 import { isAutomatic, named, ruleWords } from "./refresh-words.ts";
 import { rulePath, ruleProblem, rulesIn, withRule } from "./refresh-yaml.ts";
 import type { LineageGraph, LineageNode } from "./schema.ts";
-
-/** How far back to look for the build that says how dbt stores a model. */
-const BUILDS_MS = 7 * DAY_MS;
-
-const PREVIEW_ONLY: Activation = {
-  available: false,
-  reason:
-    "Dipper Connectors can't hold a model to a rule yet, so this is only a preview and nothing can be saved.",
-};
 
 /** Everything a rule is weighed against, read once. */
 interface Known {
@@ -55,12 +51,27 @@ interface Known {
   /** Undefined where Dagster can't list them. */
   readonly loads: ReadonlyMap<string, Regular> | undefined;
   readonly upstream: readonly string[];
+  readonly stack: Stack;
 }
 
-function modelIn(graph: LineageGraph, name: string): LineageNode {
+const nameOf = (model: string): string => model.replace(/^model:/u, "");
+
+/** A model that is gone keeps its rule in client.yaml until someone takes it out. */
+const goneModel = (name: string): LineageNode => ({
+  id: `model:${name}`,
+  name,
+  title: name,
+  layer: "model",
+  group: "",
+});
+
+function modelIn(graph: LineageGraph, name: string, rules: Known["rules"]): LineageNode {
   const id = findLineageNodeId(graph, name.startsWith("model:") ? name : `model:${name}`);
   const found = graph.nodes.find((node) => node.id === (id ?? findLineageNodeId(graph, name)));
   if (found === undefined) {
+    if (rules.has(nameOf(name))) {
+      return goneModel(nameOf(name));
+    }
     throw new CommandError("not_found", `No model named ${name} was found in lineage.get.`);
   }
   if (!found.id.startsWith("model:")) {
@@ -87,12 +98,7 @@ async function readRegular(context: Context): Promise<ReadonlyMap<string, Regula
 }
 
 /** What the last builds said of each model, by node. */
-async function builtKinds(context: Context): Promise<Map<string, string>> {
-  const now = context.now().getTime();
-  const since = new Date(now - BUILDS_MS).toISOString();
-  const found = await context.dagster
-    ?.builds({ since, until: new Date(now).toISOString() }, context.signal)
-    .catch(ifRefused(undefined, "upstream"));
+function builtKinds({ builds: found }: Stack): Map<string, string> {
   const kinds = new Map<string, string>();
   for (const { id, kind } of found?.runs.flatMap(({ report }) => report?.models ?? []) ?? []) {
     const node = nodeOfDbt(id);
@@ -115,12 +121,13 @@ const storedBy = (files: string | undefined, built: string | undefined): string 
 async function kindsOf(
   context: Context,
   models: readonly LineageNode[],
+  stack: Stack,
 ): Promise<Map<string, string>> {
   const names = models.map(({ name }) => name);
-  const [files, built] = await Promise.all([
-    readStored(context.repoDir, names).catch(ifRefused(new Map<string, string>(), "not_found")),
-    builtKinds(context),
-  ]);
+  const files = await readStored(context.repoDir, names).catch(
+    ifRefused(new Map<string, string>(), "not_found"),
+  );
+  const built = builtKinds(stack);
   return new Map(
     models.flatMap(({ id, name, resource }) => {
       const isFile = resource === "seed" || resource === "snapshot";
@@ -131,24 +138,27 @@ async function kindsOf(
 }
 
 async function read(context: Context, name: string): Promise<Known> {
-  const [graph, text, loads] = await Promise.all([
+  const [graph, text, loads, stack] = await Promise.all([
     buildLineage(context),
     readClientYaml(context),
     readRegular(context),
+    readStack(context),
   ]);
-  const model = modelIn(graph, name);
+  const rules = rulesIn(text);
+  const model = modelIn(graph, name, rules);
   const after = pathsFrom(graph.edges, model.id);
   const models = graph.nodes.filter(({ id }) => after.has(id) && id.startsWith("model:"));
-  const kinds = await kindsOf(context, models);
+  const kinds = await kindsOf(context, models, stack);
   return {
     graph,
     model,
     kind: kinds.get(model.id),
     kinds,
     text,
-    rules: rulesIn(text),
+    rules,
     loads,
     upstream: loadsBehind(graph, model.id),
+    stack,
   };
 }
 
@@ -160,11 +170,47 @@ const wordsOf = (known: Known, rule: RefreshRule): string => {
   return ruleWords(rule, (load) => titles.get(load) ?? load);
 };
 
+/** The loads' runs that ended lately, or none where Dagster can't list them. */
+async function readPast({ runs, now, signal }: Context): Promise<PastLoads> {
+  const since = new Date(now().getTime() - HISTORY_DAYS * DAY_MS).toISOString();
+  const found = await runs
+    ?.history({ since }, signal)
+    .catch(ifRefused(undefined, "upstream", "not_set_up"));
+  return found?.runs ?? [];
+}
+
+/** Where every model with a rule stands. */
+export async function refreshStandings(context: Context): Promise<RefreshStandings> {
+  const rules = rulesIn(await readClientYaml(context));
+  if (rules.size === 0) {
+    return { rules: [] };
+  }
+  const [graph, loads, stack, past] = await Promise.all([
+    buildLineage(context),
+    readRegular(context),
+    readStack(context),
+    readPast(context),
+  ]);
+  const gap =
+    loads === undefined || stack.held === "unread" || stack.builds === undefined
+      ? "Dagster didn't answer everything, so some of this is unknown. Reconnect it and look again."
+      : undefined;
+  return {
+    rules: standingsOf({ graph, rules, loads, stack, past, now: context.now() }),
+    ...(gap === undefined ? {} : { gap }),
+  };
+}
+
 /** The model's rule now, and what a new one may follow. */
 export async function refreshChoices(context: Context, name: string): Promise<RefreshChoices> {
   const known = await read(context, name);
-  const { model, kind, loads, rules, upstream } = known;
+  const { graph, model, kind, loads, rules, upstream, stack } = known;
   const rule = rules.get(model.name) ?? {};
+  const past = rules.has(model.name) ? await readPast(context) : [];
+  const [standing] = standingsOf({
+    ...{ graph, rules, loads, stack, past, now: context.now() },
+    only: model.name,
+  });
   const problem = targetProblem(model.name, kind);
   return {
     node: model.id,
@@ -178,7 +224,9 @@ export async function refreshChoices(context: Context, name: string): Promise<Re
       const regular = loads?.get(load);
       return regular === undefined ? [] : [refreshLoadOf(regular, context.now())];
     }),
-    activation: PREVIEW_ONLY,
+    ...(standing === undefined ? {} : { standing }),
+    // Whether a rule with a trigger could be saved. Automatic always can.
+    activation: activationOf(stack, { at: "00:00" }),
   };
 }
 
@@ -337,14 +385,19 @@ export async function refreshPreview(
     findings,
     effects,
     unchanged,
-    activation: PREVIEW_ONLY,
+    activation: activationOf(known.stack, rule),
   };
+  // The next times move with the clock, so the schedules they come from stand in for them.
+  const clocks = upstream.map((load) => [load, loads?.get(load)?.on, clockIn(loads?.get(load))]);
   return {
-    version: hashOf(JSON.stringify([text, after, kind, preview])),
+    version: hashOf(JSON.stringify([text, after, kind, clocks, preview])),
     ...preview,
     next: [...due.next],
   };
 }
+
+const clockIn = (load: Regular | undefined) =>
+  load?.schedule === undefined ? undefined : clockOf(load.schedule);
 
 function settingOf(model: string, rule: RefreshRule): RefreshPreview["setting"] {
   const yaml = withRule("dbt:\n", model, rule);

@@ -146,10 +146,26 @@ function declareWording(input: unknown): Wording {
   };
 }
 
+/** Saving when a model is due for a build. The preview says the rest. */
+function refreshWording(input: unknown, shown?: WritePreview): Wording {
+  const fields = fieldsOf(input);
+  const model = shown?.title ?? String(fields.get("model")).replace(/^model:/u, "");
+  const isAutomatic = fieldsOf(fields.get("rule")).size === 0;
+  return {
+    question: isAutomatic
+      ? `Return ${model} to Automatic?`
+      : `Change what makes ${model} due for a build?`,
+    effect: [shown?.summary, "No build starts now."].filter(Boolean).join("\n\n"),
+    details:
+      "Dipper saves this to client.yaml as you, then Dagster reads that file again. If the running stack doesn’t take the rule, Dipper puts the file back.",
+  };
+}
+
 /** The wording of each command that changes a load or a source, by its name. */
 export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
   "load.schedule": switchWording,
   "load.schedule.apply": calendarWording,
+  "lineage.refresh.apply": refreshWording,
   "load.history.extend": always(
     (fields) =>
       `Move the history start for ${String(fields.get("load"))} back to ${String(fields.get("from"))}?`,

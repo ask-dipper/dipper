@@ -27,16 +27,29 @@ const WHY: Readonly<Record<string, string>> = {
   not_built_before: "It hadn’t been built here before.",
   always_builds: "It’s built every time.",
   whole_project: "This run built the whole project.",
+  refresh_rule: "Its refresh rule made it due.",
   upstream_failed: "Something it reads failed, so it was left as it was.",
 };
 
-export const whyWords = (why: readonly string[]): string => {
-  const known = why.flatMap((code) => WHY[code] ?? []);
+/** Why a model with a refresh rule was built other than because its rule was met. */
+const OVERRIDE: Readonly<Record<string, string>> = {
+  not_automatic: "A run someone started builds every model, whatever its rule.",
+  project_changed: "A change to its definition doesn’t wait for its rule.",
+  rule_removed: "Its rule was taken out, so it got what it had waited for.",
+  tests_not_passed: "A test of its last build didn’t pass, so it was still due.",
+  gap_too_long:
+    "Rows had waited longer to reach it than its SQL reads back, so all its rows were built again.",
+};
+
+export const whyWords = ({ why, rule }: Pick<ModelAttempt, "why" | "rule">): string => {
+  const said = rule === undefined ? undefined : OVERRIDE[rule];
+  const known = [...why.flatMap((code) => WHY[code] ?? []), ...(said === undefined ? [] : [said])];
   return known.length === 0 ? "The run didn’t say why." : known.join(" ");
 };
 
 const CAUSE: Readonly<Record<ProjectRun["cause"], string>> = {
   loads: "Loads finished",
+  refresh_rule: "A time of day a refresh rule names",
   history: "A history load ended",
   history_trim: "Old history was trimmed",
   schedule: "A schedule",
@@ -111,6 +124,9 @@ const TROUBLE = {
   skipped: { word: "Skipped after a failure", pill: HEALTH.stale.pill },
 } as const;
 
+const WAITS = { word: "Waiting", pill: "bg-info-bg text-foreground" };
+const LEFT = { word: "Stopped", pill: HEALTH.failed.pill };
+
 const OLD_INPUT = { word: "Old input", pill: HEALTH.stale.pill };
 
 function builtWords(
@@ -127,9 +143,16 @@ function builtWords(
   ];
 }
 
-function troubleOf({ latest }: ModelBuilds, behind: boolean) {
+function troubleOf({ latest, rule }: ModelBuilds, behind: boolean) {
+  if (rule?.state === "stopped") {
+    return LEFT;
+  }
   if (latest === "failed" || latest === "skipped") {
     return TROUBLE[latest];
+  }
+  // It waits on purpose, and its inputs may have newer data: neither wrong nor up to date.
+  if (rule?.state === "waiting") {
+    return WAITS;
   }
   return behind ? OLD_INPUT : undefined;
 }

@@ -37,11 +37,12 @@ function Facts({ facts }: { readonly facts: readonly Fact[] }): ReactNode {
 const at = (instant: string | undefined, { timezone, now }: Clock): string =>
   instant === undefined ? "Unknown" : formatAsOf(instant, timezone, now);
 
-function countWords({ builds, failures, skips, unchanged }: ModelBuilds): string {
+function countWords({ builds, failures, skips, unchanged, waits }: ModelBuilds): string {
   return [
     counted(builds, "build"),
     ...(failures === 0 ? [] : [`${String(failures)} failed`]),
     ...(skips === 0 ? [] : [`${String(skips)} skipped after a failure`]),
+    ...(waits === 0 ? [] : [`${String(waits)} left waiting for its rule`]),
     ...(unchanged === 0 ? [] : [`${String(unchanged)} left as it was`]),
   ].join(" · ");
 }
@@ -71,8 +72,31 @@ function successFact({ lastSuccess }: ModelBuilds, behind: boolean, clock: Clock
   return ["Last successful build", `${at(lastSuccess?.at, clock)}${old}`];
 }
 
+/** What the newest run did about its refresh rule, where that isn't to build it. */
+function ruleFacts({ rule }: ModelBuilds): Fact[] {
+  if (rule === undefined || rule.state === "builds" || rule.state === "follows_loads") {
+    return [];
+  }
+  if (rule.problem !== undefined) {
+    return [["Its rule", rule.problem]];
+  }
+  const waits = rule.waitingFor.length === 0 ? "its next time" : rule.waitingFor.join(", ");
+  return [["Waiting for", `${waits}. Its inputs may have newer data.`]];
+}
+
+/** The states in which the running stack goes by the model's own rule. */
+const BY_ITS_RULE: ReadonlySet<string> = new Set(["builds", "waiting", "stopped"]);
+
 const VIEW_IN_FULL =
   "A view. It holds no rows of its own, so its builds say nothing of how old its data is.";
+
+function startFact(node: LineageNode, model: ModelBuilds | undefined): Fact {
+  if (node.layer === "raw") {
+    return ["Schedule", ruleWords(node)];
+  }
+  const own = model?.rule !== undefined && BY_ITS_RULE.has(model.rule.state);
+  return ["Refreshes", own ? "By a rule of its own" : ruleWords(node)];
+}
 
 function factsOf(
   node: LineageNode,
@@ -80,24 +104,25 @@ function factsOf(
   index: BuildIndex,
   clock: Clock,
 ): Fact[] {
-  const rule: Fact = [node.layer === "raw" ? "Schedule" : "Refreshes", ruleWords(node)];
+  const model = index.models.get(node.id);
+  const rule = startFact(node, model);
   if (!node.id.startsWith("model:")) {
     return [rule];
   }
   const { truncated, available } = index.answer;
-  const model = index.models.get(node.id);
   const period = truncated ? "Newest runs" : `Last ${explorer.builds?.range.word ?? "24 hours"}`;
   if (model === undefined) {
     return [rule, [period, available ? "No build recorded" : "Unknown"]];
   }
+  const counts: Fact = [period, countWords(model)];
   if (!model.stored) {
-    return [rule, ["Kind", VIEW_IN_FULL], [period, countWords(model)]];
+    return [rule, ["Kind", VIEW_IN_FULL], counts];
   }
-  const said =
-    explorer.show === "time"
-      ? timeFacts(model)
-      : [rule, successFact(model, explorer.staleness.nodeIds.has(node.id), clock)];
-  return [...said, [period, countWords(model)]];
+  if (explorer.show === "time") {
+    return [...timeFacts(model), counts];
+  }
+  const isBehind = explorer.staleness.nodeIds.has(node.id);
+  return [rule, ...ruleFacts(model), successFact(model, isBehind, clock), counts];
 }
 
 const TONE: Readonly<Record<ModelAttempt["status"], string>> = {
@@ -159,7 +184,7 @@ function AttemptDetails({
                 ["Started", at(attempt.startedAt, clock)],
                 ["Took", known(attempt.seconds)],
               ] as const)),
-          ["Why", whyWords(attempt.why)],
+          ["Why", whyWords(attempt)],
           ["New loads in it", loadsWords(attempt, clock)],
           ...(run === undefined ? [] : runFacts(run)),
         ]}

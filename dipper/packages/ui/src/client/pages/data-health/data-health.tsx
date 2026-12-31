@@ -19,6 +19,7 @@ import { storedChoice } from "../../browser/stored.ts";
 import { LoadsCard, type LoadCommands } from "./loads.tsx";
 import { NOT_SET_UP } from "./parts.tsx";
 import { withLoggedError } from "./logged-error.ts";
+import { RefreshRulesCard } from "./refresh-rules.tsx";
 import { RunsCard } from "./timeline.tsx";
 import type { RunActions } from "./run-details.tsx";
 import { RANGES, rangeOf, type Range } from "../../data/time-axis.ts";
@@ -27,7 +28,9 @@ import { Updated } from "./updated.tsx";
 type HealthReads = Pick<Api, "listLoads" | "calendar" | "runHistory" | "getRun" | "loadHistory">;
 
 /** The commands the page uses. Tests and stories pass their own. */
-type HealthApi = HealthReads & LoadCommands & Pick<Api, "cancelRun" | "emptyTable" | "runLog">;
+type HealthApi = HealthReads &
+  LoadCommands &
+  Pick<Api, "cancelRun" | "emptyTable" | "runLog" | "listRefreshRules">;
 
 interface SampleHealth {
   readonly reads: HealthReads;
@@ -222,6 +225,7 @@ export function DataHealthPage({
           sampleRetry: retryOf(sample, runs.history, started),
         }}
       />
+      {writes === undefined ? null : <RefreshRulesCard api={writes} loads={loads} clock={clock} />}
       <LoadsCard
         load={loads}
         clock={clock}

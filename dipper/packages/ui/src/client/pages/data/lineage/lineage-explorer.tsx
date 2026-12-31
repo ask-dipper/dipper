@@ -166,10 +166,7 @@ function useRevealFocus(
   );
 }
 
-export function LineageExplorer({
-  onRefresh,
-  ...options
-}: ExplorerOptions & { readonly onRefresh?: (() => void) | undefined }): ReactNode {
+export function LineageExplorer(options: ExplorerOptions): ReactNode {
   const explorer = useExplorer(options);
   const { columns, selectedId } = explorer;
   const { innerRef, overlay, registerCard, registerColBody, onColumnScroll } = useConnectors(
@@ -189,7 +186,7 @@ export function LineageExplorer({
       }}
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-control bg-sunken"
     >
-      <LineageControls explorer={explorer} onRefresh={onRefresh} />
+      <LineageControls explorer={explorer} onRefresh={options.onRefresh} />
       <div
         className={cn(
           "relative overflow-x-auto overflow-y-hidden",

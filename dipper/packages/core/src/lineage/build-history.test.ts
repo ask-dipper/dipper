@@ -1,5 +1,6 @@
 // What lineage.builds works out from each run's own report, on a synthetic day of builds.
 import { describe, expect, it } from "bun:test";
+import type { RuleResult } from "../dagster/model-results.ts";
 import type { BuildRun } from "../dagster/reads.ts";
 import { BUILD_DAY, LOAD_DAY } from "../test/build-day.ts";
 import {
@@ -325,6 +326,33 @@ describe("buildHistory", () => {
       "model:fct_attribution",
     ]);
     expect(historyOf([run], { ...later, run: "a" }).attempts).toHaveLength(2);
+  });
+
+  it("counts a run that left a model waiting apart from one that found nothing to do", () => {
+    const rule = (more: Partial<RuleResult>): RuleResult => ({
+      ...{ model: "fct_attribution", id: ATTRIBUTION, state: "waiting", why: "trigger_not_met" },
+      ...{ waiting_for: ["touchpoints_load"], still_due: false, period: null },
+      ...{ read_at: at("09:00"), loaded: {}, problem: null, ...more },
+    });
+    const built = rule({ state: "builds", why: "trigger_met", waiting_for: [] });
+    const history = historyOf([
+      buildRun("c", { report: reportWith({ models: [model(SALES)], refresh: [rule({})] }) }),
+      buildRun("b", { report: reportWith({ models: [model(SALES)], refresh: [rule({})] }) }),
+      buildRun("a", {
+        report: reportWith({ models: [model(ATTRIBUTION)], refresh: [built] }),
+        tags: { "analytics/refresh-due": "fct_attribution" },
+      }),
+    ]);
+    const attribution = history.models.find(({ name }) => name === "fct_attribution");
+
+    expect(attribution).toMatchObject({
+      ...{ builds: 1, waits: 2, unchanged: 0, latest: "built" },
+      rule: { state: "waiting", waitingFor: ["touchpoints_load"], readAt: at("09:00") },
+    });
+    const attempt = history.attempts.find(({ node }) => node === "model:fct_attribution");
+    expect(attempt).toMatchObject({ rule: "trigger_met" });
+    expect(history.runs.at(-1)).toMatchObject({ cause: "refresh_rule" });
+    expect(history.models.find(({ name }) => name === "fct_sales")).toMatchObject({ waits: 0 });
   });
 
   it("leaves out an old run Dagster lists since someone edited its tags", () => {

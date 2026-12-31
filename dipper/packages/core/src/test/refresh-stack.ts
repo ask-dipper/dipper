@@ -1,13 +1,17 @@
 // A synthetic stack for refresh rules (concept/data-stack.md#refresh-rules). Orders load every 15
 // minutes and touchpoints once a day. Both feed attribution. Sales reads only orders. A combined
 // table and cube read both paths. A purchasing plan reads live stock and a daily supplier file.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Context } from "../command.ts";
 import type { BuildRuns, DagsterAsset, DagsterReads } from "../dagster/reads.ts";
 import type { Load, LoadRunner, LoadSchedule } from "../loads/runner.ts";
-import { ACCESS } from "./client-repo.ts";
-import type { StartedCube } from "./fake-cube.ts";
+import { isRecord } from "../json.ts";
+import type { RunHistory, Runs } from "../loads/run-reader.ts";
+import { clientBlocks } from "../toolkit/client-yaml.ts";
+import { buildRun, reportWith } from "./build-runs.ts";
+import { ACCESS, contextIn } from "./client-repo.ts";
+import type { FakeCube } from "../cube/fake.ts";
 
 const ZONE = "America/New_York";
 
@@ -147,6 +151,12 @@ export async function writeRefreshRepo(
   return repoDir;
 }
 
+/** A stack whose last build said its models can wait. */
+const READY: BuildRuns = {
+  runs: [buildRun("ready", { report: reportWith({ refresh: [], cannot_wait: null }) })],
+  truncated: false,
+};
+
 const unexpected = (): never => {
   throw new Error("A preview must not start or change anything.");
 };
@@ -157,13 +167,23 @@ export interface RefreshStack {
   readonly email?: string;
   /** The cubes the person may query. */
   readonly cubes?: readonly string[];
+  /** The rules the running stack holds, or null for one that can't hold any. */
+  readonly held?: Readonly<Record<string, unknown>> | null;
+  readonly past?: RunHistory["runs"];
 }
 
 /** A developer's context on the stack. Any attempt to change Dagster fails the test. */
 export function refreshContext(
-  fake: StartedCube,
+  fake: Pick<FakeCube, "cube" | "members">,
   repoDir: string,
-  { loads = LOADS, builds, email = "omar@acme.com", cubes }: RefreshStack = {},
+  {
+    loads = LOADS,
+    builds = READY,
+    email = "omar@acme.com",
+    cubes,
+    held = {},
+    past,
+  }: RefreshStack = {},
 ): Context {
   const seen = cubes ?? ["sales", "attribution", "combined"];
   fake.members.set(
@@ -180,7 +200,74 @@ export function refreshContext(
   const dagster: DagsterReads = {
     jobs: unexpected,
     assets: async () => Promise.resolve([...ASSETS]),
-    builds: async () => Promise.resolve(builds ?? { runs: [], truncated: false }),
+    builds: async () => Promise.resolve(builds),
+    heldRules: async () => Promise.resolve(held ?? undefined),
   };
-  return { ...fake.as(email, repoDir), loads: runner, dagster, timezone: ZONE };
+  const runs: Runs = {
+    ...{ active: unexpected, get: unexpected, peek: unexpected },
+    ...{ logs: unexpected, cancel: unexpected },
+    history: async () => Promise.resolve({ runs: past ?? [], truncated: false }),
+  };
+  return {
+    ...contextIn(repoDir, email, fake.cube),
+    ...{ loads: runner, dagster, timezone: ZONE },
+    ...(past === undefined ? {} : { runs }),
+  };
+}
+
+export interface LiveStack {
+  readonly context: Context;
+  /** The client.yaml it reads. */
+  readonly file: string;
+  /** How many times it was asked to read client.yaml again. */
+  reloads: number;
+  /** What it does with client.yaml on the next reload, when not to take it. */
+  next?: "refuses" | "ignores";
+}
+
+const rulesOf = (text: string): Record<string, unknown> => {
+  const rules = clientBlocks(text).value(["dbt", "model_refresh"]);
+  return isRecord(rules) ? rules : {};
+};
+
+/** A running stack that reads client.yaml when it is reloaded, as Dipper Connectors does. */
+export async function liveStack(
+  fake: Pick<FakeCube, "cube" | "members">,
+  repoDir: string,
+  stack: RefreshStack = {},
+): Promise<LiveStack> {
+  const file = join(repoDir, "client.yaml");
+  const read = async () => rulesOf(await readFile(file, "utf8"));
+  const context = refreshContext(fake, repoDir, stack);
+  const { loads, dagster } = context;
+  if (loads === undefined || dagster === undefined) {
+    throw new Error("The synthetic stack has a Dagster.");
+  }
+  let held = await read();
+  const live: LiveStack = {
+    file,
+    reloads: 0,
+    context: {
+      ...context,
+      loads: {
+        ...loads,
+        locations: async () => Promise.resolve(["acme"]),
+        reload: async () => {
+          live.reloads += 1;
+          const does = live.next;
+          delete live.next;
+          if (does === "refuses") {
+            return { ok: false, reason: "client.yaml: dbt.model_refresh is wrong" };
+          }
+          held = does === "ignores" ? held : await read();
+          return { ok: true };
+        },
+      },
+      dagster: {
+        ...dagster,
+        heldRules: async () => Promise.resolve(stack.held === null ? undefined : held),
+      },
+    },
+  };
+  return live;
 }

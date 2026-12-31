@@ -433,6 +433,8 @@ describe("when a model is due", () => {
     );
     const rules = {
       setting: "dbt.model_refresh",
+      states: ["builds", "waiting", "stopped", "not_applied", "follows_loads"],
+      job_metadata: "model_refresh",
       entry: ENTRY,
       examples: [{ name: "one load arrived", rule: { after: ["spend_load"] } }],
       ...more,
@@ -446,6 +448,15 @@ describe("when a model is due", () => {
 
   test("Dipper writes rules the toolkit takes, and reads those in its examples", async () => {
     expect(await problemsWith({})).toEqual([]);
+  });
+
+  test("a state it doesn't know, or rules kept elsewhere, is a problem", async () => {
+    expect(await problemsWith({ states: ["builds", "waiting", "paused"] })).toEqual([
+      "Dipper doesn't know every state dbt_build gives a refresh rule.",
+    ]);
+    expect(await problemsWith({ job_metadata: "held_rules" })).toEqual([
+      "Dipper can't read which refresh rules dbt_build keeps.",
+    ]);
   });
 
   test("a rule either side doesn't know is named", async () => {

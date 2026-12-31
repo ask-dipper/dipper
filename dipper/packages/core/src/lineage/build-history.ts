@@ -3,7 +3,7 @@
 // and a run that says nothing is a gap, never a zero.
 import { nodeOfDbt } from "./dbt-node.ts";
 import type { BuildRun, BuildRuns } from "../dagster/reads.ts";
-import { STORED_KINDS, type ModelResults } from "../dagster/model-results.ts";
+import { STORED_KINDS, type ModelResults, type RuleResult } from "../dagster/model-results.ts";
 import { BACKFILL_TAG, SCHEDULE_TAG, STARTED_BY_TAG } from "../dagster/queue.ts";
 import { AFTER_TRIM } from "../loads/drop-runner.ts";
 import type { RunHistory } from "../loads/run-reader.ts";
@@ -20,6 +20,7 @@ import type {
 } from "./build-schema.ts";
 
 const AFTER_LOADS_TAG = "analytics/after-loads";
+const REFRESH_DUE_TAG = "analytics/refresh-due";
 const HISTORY_TAG = "analytics/full-refresh-after-history";
 const PARENT_TAG = "dagster/parent_run_id";
 const RETRY_TAG = "dagster/retry_number";
@@ -82,6 +83,7 @@ const CAUSES: readonly (readonly [string, BuildCause])[] = [
   [BACKFILL_TAG, "history"],
   [AFTER_TRIM, "history_trim"],
   [AFTER_LOADS_TAG, "loads"],
+  [REFRESH_DUE_TAG, "refresh_rule"],
   [SCHEDULE_TAG, "schedule"],
   [STARTED_BY_TAG, "person"],
 ];
@@ -173,7 +175,8 @@ function newLoadsOf({ report, model }: Attempt): Pick<ModelAttempt, "newLoads" |
 }
 
 function modelAttemptOf(attempt: Attempt): ModelAttempt {
-  const { run, model } = attempt;
+  const { run, report, model } = attempt;
+  const rule = report.refresh?.find(({ id }) => id === model.id);
   return {
     node: nodeOfDbt(model.id),
     run: run.id,
@@ -184,6 +187,7 @@ function modelAttemptOf(attempt: Attempt): ModelAttempt {
       seconds: model.status === "skipped" ? undefined : (model.seconds ?? undefined),
     }),
     why: model.why,
+    ...(rule?.state === "builds" ? { rule: rule.why } : {}),
     ...(model.status === "skipped" ? { newLoads: [], loadsKnown: true } : newLoadsOf(attempt)),
   };
 }
@@ -233,6 +237,26 @@ function lastSuccessOf(
 interface Seen {
   readonly attempts: Attempt[];
   unchanged: number;
+  waits: number;
+  /** What the newest run did about its refresh rule. */
+  rule?: RuleResult;
+}
+
+/** The states in which a run leaves a model as it was, though its inputs may have newer data. */
+const LEFT: ReadonlySet<RuleResult["state"]> = new Set(["waiting", "stopped"]);
+
+function ruleOf({ rule }: Seen): Pick<ModelBuilds, "rule"> {
+  if (rule === undefined) {
+    return {};
+  }
+  const { state, waiting_for: waiting, read_at: readAt, problem } = rule;
+  return {
+    rule: {
+      state,
+      waitingFor: waiting,
+      ...known({ readAt: said(readAt), problem: said(problem) }),
+    },
+  };
 }
 
 function modelBuildsOf(id: string, seen: Seen, earlier: string | undefined): ModelBuilds {
@@ -252,6 +276,8 @@ function modelBuildsOf(id: string, seen: Seen, earlier: string | undefined): Mod
     failures: countOf(models, "failed"),
     skips: countOf(models, "skipped"),
     unchanged: seen.unchanged,
+    waits: seen.waits,
+    ...ruleOf(seen),
     ...known({ latest: models[0]?.status }),
     ...lastSuccessOf(attempts, earlier),
     ...(usualSeconds === undefined ? {} : { usualSeconds }),
@@ -260,11 +286,22 @@ function modelBuildsOf(id: string, seen: Seen, earlier: string | undefined): Mod
   };
 }
 
+/** Runs come newest first, so the first to speak of a model's rule says where it stands. */
+function noteRules({ refresh = [] }: ModelResults, seenOf: (id: string) => Seen): void {
+  for (const rule of refresh) {
+    if (typeof rule.id === "string") {
+      const seen = seenOf(rule.id);
+      seen.waits += LEFT.has(rule.state) ? 1 : 0;
+      seen.rule ??= rule;
+    }
+  }
+}
+
 /** Each model by its dbt ID. */
 function byModel(runs: readonly BuildRun[], within: (at: string) => boolean) {
   const found = new Map<string, Seen>();
   const seenOf = (id: string): Seen => {
-    const seen = found.get(id) ?? { attempts: [], unchanged: 0 };
+    const seen = found.get(id) ?? { attempts: [], unchanged: 0, waits: 0 };
     found.set(id, seen);
     return seen;
   };
@@ -281,6 +318,7 @@ function byModel(runs: readonly BuildRun[], within: (at: string) => boolean) {
     }
     if (within(endOf(run))) {
       report.unchanged.forEach((id) => (seenOf(id).unchanged += 1));
+      noteRules(report, seenOf);
     }
   }
   return found;

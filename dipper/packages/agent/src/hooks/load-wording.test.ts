@@ -45,6 +45,19 @@ test("New times name the schedule once, in the question.", () => {
   expect(wording?.effect).toStartWith("Before: Daily at 6:11 AM");
 });
 
+test("A refresh rule names its model and what stays as it is, and Automatic is a return.", () => {
+  const ask = (rule: object) =>
+    LOAD_WORDINGS["lineage.refresh.apply"]?.(
+      { model: "model:fct_orders", rule, version: "v1" },
+      { title: "fct_orders", summary: "Before: Automatic, after any load it reads" },
+    );
+  expect(ask({ at: "06:00" })?.question).toBe("Change what makes fct_orders due for a build?");
+  expect(ask({ at: "06:00" })?.effect).toBe(
+    "Before: Automatic, after any load it reads\n\nNo build starts now.",
+  );
+  expect(ask({})?.question).toBe("Return fct_orders to Automatic?");
+});
+
 describe("Recording copied history", () => {
   const input = {
     load: "shopify_orders_load",

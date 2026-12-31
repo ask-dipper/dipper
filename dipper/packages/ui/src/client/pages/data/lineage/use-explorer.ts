@@ -19,7 +19,7 @@ import {
   type BuildsRead,
   type LineageShow,
 } from "./builds.ts";
-import type { RulesApi } from "./refresh-rule.tsx";
+import type { RulesApi } from "./refresh-trial.tsx";
 
 type ExploreScope = "connected" | "all";
 type LineageTrace = ReturnType<typeof traceConnected>;
@@ -36,6 +36,8 @@ export interface ExplorerOptions {
   readonly builds?: BuildsRead | undefined;
   /** How the Refresh view reads and tries out what makes a model due. */
   readonly rules?: RulesApi | undefined;
+  /** Reads the lineage and the builds again, keeping what is on screen until they come. */
+  readonly onRefresh?: (() => void) | undefined;
   readonly onFocusNode: (node: LineageNode) => void;
   readonly onOpenNode: (node: LineageNode) => void;
 }
@@ -49,7 +51,7 @@ export interface ExplorerColumn {
 /** Everything the explorer's parts read and change, handed whole to each of them. */
 export interface Explorer extends Pick<
   ExplorerOptions,
-  "graph" | "focusId" | "clock" | "builds" | "rules" | "onFocusNode" | "onOpenNode"
+  "graph" | "focusId" | "clock" | "builds" | "rules" | "onRefresh" | "onFocusNode" | "onOpenNode"
 > {
   readonly scope: ExploreScope;
   readonly setScope: (next: ExploreScope) => void;
@@ -118,21 +120,45 @@ function useVisible({
   return { columns, drawnEdges, layoutKey };
 }
 
+/** What each card says, and the builds behind it once a view that needs them has read them. */
+function useShow({
+  initialShow = "links",
+  onShow,
+  builds,
+}: Pick<ExplorerOptions, "initialShow" | "onShow" | "builds">): Pick<
+  Explorer,
+  "show" | "setShow" | "showFreshness" | "index"
+> {
+  const [show, setShow] = useState(initialShow);
+  const read = readsBuilds(show) && builds?.load.state === "loaded" ? builds.load.value : undefined;
+  const index = useMemo(() => (read === undefined ? undefined : indexBuilds(read)), [read]);
+  return {
+    show,
+    setShow: (next) => {
+      setShow(next);
+      onShow?.(next);
+    },
+    showFreshness: show === "freshness",
+    index,
+  };
+}
+
 export function useExplorer({
   graph,
   focusId,
   clock,
   initialScope = "connected",
-  initialShow = "links",
+  initialShow,
   onShow,
   builds,
   rules,
+  onRefresh,
   onFocusNode,
   onOpenNode,
 }: ExplorerOptions): Explorer {
   const [scope, setScope] = useState(initialScope);
   const [search, setSearch] = useState("");
-  const [show, setShow] = useState(initialShow);
+  const shown = useShow({ initialShow, onShow, builds });
   // Kept with the focus it was made under, so a new focus opens with nothing selected.
   const [selection, setSelection] = useState<{ readonly focusId: string; readonly id: string }>();
   const selectedId = selection?.focusId === focusId ? selection.id : undefined;
@@ -146,29 +172,22 @@ export function useExplorer({
     [graph.edges, selectedId, focusId, focused],
   );
   const staleness = useMemo(() => propagateStaleness(graph), [graph]);
-  const read = readsBuilds(show) && builds?.load.state === "loaded" ? builds.load.value : undefined;
-  const index = useMemo(() => (read === undefined ? undefined : indexBuilds(read)), [read]);
   const visible = useVisible({ graph, scope, search, focused, trace });
 
   return {
     graph,
     focusId,
     clock,
+    onRefresh,
     onFocusNode,
     onOpenNode,
     scope,
     setScope,
     search,
     setSearch,
-    show,
-    setShow: (next) => {
-      setShow(next);
-      onShow?.(next);
-    },
-    showFreshness: show === "freshness",
+    ...shown,
     builds,
     rules,
-    index,
     selectedId,
     toggleSelect: (id) => {
       setSelection(id === selectedId ? undefined : { focusId, id });

@@ -67,6 +67,23 @@ export function rulesIn(yaml: string | undefined): ReadonlyMap<string, RefreshRu
   );
 }
 
+/** Rules as the running stack gives them, each as client.yaml writes one. */
+export const rulesHeld = (
+  entries: Readonly<Record<string, unknown>>,
+): ReadonlyMap<string, RefreshRule> =>
+  new Map(Object.entries(entries).map(([model, entry]) => [model, ruleOf(model, entry)]));
+
+const EVERY_DAY = 7;
+const inOrder = (days: readonly number[] = []): readonly number[] =>
+  days.length === EVERY_DAY ? [] : days.toSorted((one, other) => one - other);
+
+/** One text for every way of writing the same rule. */
+const plain = ({ after = [], at, weekdays, maxAgeHours, rereadDays }: RefreshRule): string =>
+  JSON.stringify([after.toSorted(), at, inOrder(weekdays), maxAgeHours, rereadDays]);
+
+export const isSameRule = (one: RefreshRule, other: RefreshRule): boolean =>
+  plain(one) === plain(other);
+
 /** The rule as client.yaml writes it, or undefined for Automatic with no limit on age. */
 function entryOf(rule: RefreshRule): Record<string, unknown> | undefined {
   const entry = Object.entries(NAMES).flatMap(([field, name]) => {

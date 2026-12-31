@@ -9,10 +9,10 @@ const Seconds = (description: string) => Type.Number({ minimum: 0, description }
 
 /** What started a project run, which is not why it built any one model. */
 export const BuildCause = Type.Enum(
-  ["loads", "history", "history_trim", "schedule", "rerun", "person", "unknown"],
+  ["loads", "refresh_rule", "history", "history_trim", "schedule", "rerun", "person", "unknown"],
   {
     description:
-      "What started the project run: loads that finished, a history load that ended, a history trim, a schedule, a rerun of another run, a person in Dipper, or unknown, as when someone started it in Dagster.",
+      "What started the project run: loads that finished, the time of day a model's refresh rule names, a history load that ended, a history trim, a schedule, a rerun of another run, a person in Dipper, or unknown, as when someone started it in Dagster.",
   },
 );
 export type BuildCause = Static<typeof BuildCause>;
@@ -102,8 +102,14 @@ export const ModelAttempt = Type.Object({
   seconds: Type.Optional(Seconds("How long it took. Unset when unknown, which is never zero.")),
   why: Type.Array(Type.String(), {
     description:
-      "Why the run chose it: new_load, unknown_input (an input whose loads can't be compared), project_changed, not_built_before, always_builds, whole_project, upstream_failed, or unknown.",
+      "Why the run chose it: new_load, unknown_input (an input whose loads can't be compared), project_changed, not_built_before, always_builds, whole_project, upstream_failed, refresh_rule (its own rule made it due), or unknown.",
   }),
+  rule: Type.Optional(
+    Type.String({
+      description:
+        "For a model with a refresh rule, why the rule let this run build it: trigger_met, or an exception to the rule: not_automatic (a person or a commit asked), not_built_before, project_changed, tests_not_passed (a test of its last build didn't pass), rule_removed, or gap_too_long (rebuilt whole, since an ordinary build would leave rows out).",
+    }),
+  ),
   newLoads: Type.Array(LoadRead, {
     description: "The loads whose data this build was the first of the model to include.",
   }),
@@ -113,6 +119,21 @@ export const ModelAttempt = Type.Object({
   }),
 });
 export type ModelAttempt = Static<typeof ModelAttempt>;
+
+const RuleOutcome = Type.Object(
+  {
+    state: Type.Enum(["builds", "waiting", "stopped", "not_applied", "follows_loads"], {
+      description:
+        "waiting: left as it was until its rule is met. stopped: left, since building it could leave rows out. not_applied: built after any load, since the rule can't be kept. follows_loads: its rule only limits its age.",
+    }),
+    waitingFor: Type.Array(LoadRead.properties.load, { description: "The loads it waits for." }),
+    readAt: Type.Optional(At("When the build whose data it holds began to read")),
+    problem: Type.Optional(Type.String({ description: "What a person should look at." })),
+  },
+  {
+    description: "For a model with a refresh rule: what the newest run in the window did about it.",
+  },
+);
 
 export const ModelBuilds = Type.Object({
   node: Type.String({ description: "The model's node in lineage.get." }),
@@ -131,6 +152,12 @@ export const ModelBuilds = Type.Object({
     minimum: 0,
     description: "Project runs that left it as it was, since none of its inputs changed.",
   }),
+  waits: Type.Integer({
+    minimum: 0,
+    description:
+      "Project runs that left it as it was for its refresh rule. Its inputs may have newer data, so it isn't up to date.",
+  }),
+  rule: Type.Optional(RuleOutcome),
   latest: Type.Optional(
     Type.Enum(["built", "failed", "skipped"], {
       description: "How its newest attempt in the window went. Unset when it had none.",

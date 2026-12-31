@@ -17,6 +17,34 @@ const Counts = Type.Object({
   skipped: Type.Integer(),
 });
 
+/** The job metadata that says which refresh rules the running stack holds models to. */
+export const HELD_RULES = "model_refresh";
+
+export const RULE_STATES = [
+  "builds",
+  "waiting",
+  "stopped",
+  "not_applied",
+  "follows_loads",
+] as const;
+
+/** What one run did about one model's refresh rule, with its data as the run left it. */
+const RuleResult = Type.Object({
+  model: Type.String(),
+  id: Nullable(Type.String()),
+  state: Type.Enum([...RULE_STATES]),
+  why: Type.String(),
+  waiting_for: Type.Array(Type.String()),
+  // The run should have built it, and it didn't, or a test that reads it didn't pass.
+  still_due: Type.Boolean(),
+  period: Nullable(Type.String()),
+  read_at: Nullable(Type.String()),
+  // For each raw table it reads, when what it holds of it was loaded. Null when nothing says.
+  loaded: Type.Record(Type.String(), Nullable(Type.String())),
+  problem: Nullable(Type.String()),
+});
+export type RuleResult = Static<typeof RuleResult>;
+
 /** What one run said of each model. Reasons and scopes are read as text, so a newer one still shows. */
 export const ModelResults = Type.Object({
   format: Type.Literal(MODEL_RESULTS.format),
@@ -50,5 +78,9 @@ export const ModelResults = Type.Object({
       ended_at: Type.String(),
     }),
   ),
+  // Each model with a refresh rule. Toolkits up to 11.11.0 hold no model back.
+  refresh: Type.Optional(Type.Array(RuleResult)),
+  // Why no model of the project can wait, in words. Null when one can.
+  cannot_wait: Type.Optional(Nullable(Type.String())),
 });
 export type ModelResults = Static<typeof ModelResults>;

@@ -54,8 +54,8 @@ async function saveConfiguration(
   edit: (before: string | undefined) => ConfigurationEdit | Promise<ConfigurationEdit>,
 ) {
   return change(CLIENT_YAML, async (before) => {
-    const { text, message, result: planned, also } = await edit(before);
-    const others = also === undefined ? {} : { also };
+    const { text, message, result: planned, also, requireClean = false } = await edit(before);
+    const others = { requireClean, ...(also === undefined ? {} : { also }) };
     if (planned === undefined || text === before) {
       return { text, message, result: undefined, ...others };
     }

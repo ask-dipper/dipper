@@ -38,9 +38,11 @@ import {
   KeySet,
   LineageBuilds,
   LineageGraph,
+  RefreshApplied,
   RefreshChoices,
   RefreshPreview,
   type RefreshRule,
+  RefreshStandings,
   ListedDraft,
   LoadHistory,
   LoadList,
@@ -268,6 +270,16 @@ function modelAndRawCommands(run: Run) {
     /** What another rule would change. It changes nothing. */
     previewRefreshRule: async (model: string, rule: RefreshRule): Promise<RefreshPreview> =>
       run("lineage.refresh.preview", { model, rule }, RefreshPreview),
+    /** Saves the rule a preview showed, at that preview's version. */
+    applyRefreshRule: async (
+      model: string,
+      rule: RefreshRule,
+      version: string,
+    ): Promise<RefreshApplied> =>
+      run("lineage.refresh.apply", { model, rule, version }, RefreshApplied),
+    /** Where each model with a rule stands. For developers. */
+    listRefreshRules: async (): Promise<RefreshStandings> =>
+      run("lineage.refresh.list", {}, RefreshStandings),
     /** One of the client's models, with its columns. */
     getModel: async (model: string): Promise<ModelDetail> =>
       run("mart.get", { name: model }, ModelDetail),

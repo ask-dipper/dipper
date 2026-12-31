@@ -142,7 +142,12 @@ export function LineageInspector({ node, explorer }: InspectorProps): ReactNode 
       <InspectorActions node={node} explorer={explorer} />
       {details ? <BuildDetails node={node} explorer={explorer} /> : null}
       {explorer.show === "refresh" && explorer.rules !== undefined ? (
-        <RefreshRulePart node={node} api={explorer.rules} clock={explorer.clock} />
+        <RefreshRulePart
+          node={node}
+          api={explorer.rules}
+          clock={explorer.clock}
+          onSaved={explorer.onRefresh}
+        />
       ) : null}
     </div>
   );

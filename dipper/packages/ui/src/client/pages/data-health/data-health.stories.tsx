@@ -13,6 +13,7 @@ import {
   KLAVIYO_KEPT,
   KLAVIYO_LOADED,
 } from "../../../../stories/sample-pipe-drafts.ts";
+import { SAMPLE_STANDINGS } from "../../../../stories/sample-rule.ts";
 import {
   RUNS_WITH_HISTORY,
   sampleHistory,
@@ -51,6 +52,14 @@ export const RunsAndLoads: Story = {};
 /** A developer, who picks how often each schedule runs, or Off to stop it, and starts a run. */
 export const ChangingSchedules: Story = {
   args: { runsLoads: true },
+};
+
+/** Two models with a refresh rule: one waits for a load that failed. */
+export const RefreshRules: Story = {
+  args: {
+    runsLoads: true,
+    api: sampleApi({ listRefreshRules: async () => Promise.resolve(SAMPLE_STANDINGS) }),
+  },
 };
 
 /** Many sources with long names, several schedules each, and a group in each state of its summary. */

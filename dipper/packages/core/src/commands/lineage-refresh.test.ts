@@ -74,7 +74,7 @@ describe("lineage.refresh.preview", () => {
       before: "Automatic, after any load it reads",
       after: "After Touchpoints succeeds",
       timezone: "America/New_York",
-      activation: { available: false },
+      activation: { available: true },
       setting: {
         path: "dbt.model_refresh.fct_attribution",
         yaml: "dbt:\n  model_refresh:\n    fct_attribution:\n      after:\n        - touchpoints_load\n",
@@ -411,7 +411,7 @@ describe("how old data gets", () => {
     );
   });
 
-  it("warns of an incremental model further down, unless it reads far enough back", async () => {
+  it("refuses to hold rows back from an incremental model that may leave them out", async () => {
     const files = {
       "transform/models/marts/fct_down.sql":
         "{{ config(pre_hook=my_hook(), materialized='incremental') }}\nselect * from {{ ref('fct_attribution') }}",
@@ -423,14 +423,25 @@ describe("how old data gets", () => {
       refreshContext(fake, await writeRefreshRepo(await tempFolder(), files)),
     );
     expect(found.findings.find(({ code }) => code === "incremental_after")).toMatchObject({
-      level: "warning",
+      level: "blocker",
       node: "model:fct_down",
     });
-    const rule = "    fct_down: { after: [orders_load], reread_days: 30 }\n";
-    const client = CLIENT.replace("sources:", `  model_refresh:\n${rule}sources:`);
-    const dir = await writeRefreshRepo(await tempFolder(), { ...files, "client.yaml": client });
-    const safe = await preview("fct_attribution", weekly, refreshContext(fake, dir));
-    expect(codes(safe, "warning")).not.toContain("incremental_after");
+    const withDays = async (days: number, more = "") => {
+      const rules = `    fct_down: { after: [orders_load], reread_days: ${String(days)} }\n${more}`;
+      const client = CLIENT.replace("sources:", `  model_refresh:\n${rules}sources:`);
+      const dir = await writeRefreshRepo(await tempFolder(), { ...files, "client.yaml": client });
+      return refreshContext(fake, dir);
+    };
+    expect(codes(await preview("fct_attribution", weekly, await withDays(3)))).toEqual([
+      "incremental_after",
+    ]);
+    const safe = await preview("fct_attribution", weekly, await withDays(30));
+    expect(safe.ok).toBe(true);
+    // Its days going away would undo the rule upstream, though it can always be Automatic.
+    const both = await withDays(30, "    fct_attribution: { after: [touchpoints_load] }\n");
+    const gone = await preview("fct_down", {}, both);
+    expect(gone.ok).toBe(true);
+    expect(codes(gone, "warning")).toContain("rule_upstream");
   });
 
   it("never takes an incremental model for a table", async () => {

@@ -415,12 +415,15 @@ export {
   type ProjectRun,
 } from "./lineage/build-schema.ts";
 export {
+  RefreshApplied,
   RefreshChoices,
   type RefreshEffect,
   type RefreshFinding,
   type RefreshLoad,
   RefreshPreview,
   RefreshRule,
+  type RefreshStanding,
+  RefreshStandings,
 } from "./lineage/refresh-schema.ts";
 export {
   LINEAGE_LAYER_LABEL,

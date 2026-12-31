@@ -6,7 +6,12 @@ import {
   SAMPLE_LINEAGE_NO_DAGSTER,
 } from "../../../../../stories/sample-lineage.ts";
 import { BUSY_DAY, NO_BUILDS, SAMPLE_BUILDS } from "../../../../../stories/sample-builds.ts";
-import { sampleRules } from "../../../../../stories/sample-rule.ts";
+import {
+  SAMPLE_CHOICES,
+  sampleRules,
+  WAITING,
+  WAITING_BUILDS,
+} from "../../../../../stories/sample-rule.ts";
 import { SAMPLE_REFRESH } from "../../../../../stories/sample-refresh.ts";
 import { CARD } from "../../../components/card-style.ts";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
@@ -83,11 +88,32 @@ export const RulePreview: Story = {
   args: { ...refresh, initialShow: "refresh", rules: sampleRules() },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^fct_attribution, model/ }));
-    await userEvent.click(await canvas.findByRole("button", { name: "Try another rule" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Change what makes it due" }));
     await userEvent.click(canvas.getByLabelText(/^After the loads you pick/));
     await userEvent.click(canvas.getByLabelText("Ad touchpoints"));
     await userEvent.click(canvas.getByRole("button", { name: "See what would change" }));
     await canvas.findByRole("region", { name: "What would change" });
+  },
+};
+
+/** The rule saved, and the day's touchpoints late: attribution waits while sales goes on. */
+export const RuleWaiting: Story = {
+  args: {
+    ...refresh,
+    initialShow: "refresh",
+    builds: { ...refresh.builds, load: { state: "loaded", value: WAITING_BUILDS } },
+    rules: {
+      ...sampleRules(),
+      getRefreshRule: async () =>
+        Promise.resolve({
+          ...SAMPLE_CHOICES,
+          ...{ rule: WAITING.rule, words: WAITING.words, standing: WAITING },
+        }),
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^fct_attribution, model/ }));
+    await canvas.findByText(/^It waits for Ad touchpoints/);
   },
 };
 
@@ -96,7 +122,7 @@ export const RuleRefused: Story = {
   args: { ...refresh, initialShow: "refresh", rules: sampleRules() },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^fct_attribution, model/ }));
-    await userEvent.click(await canvas.findByRole("button", { name: "Try another rule" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Change what makes it due" }));
     await userEvent.click(canvas.getByLabelText(/^After the loads you pick/));
     await userEvent.click(canvas.getByLabelText("Ad touchpoints"));
     await userEvent.type(canvas.getByLabelText("Its data may be at most"), "12");

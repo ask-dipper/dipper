@@ -9,7 +9,8 @@ require-dbt-version: [">=1.12.0", "<2.0.0"]
 model-paths: ["models"]
 
 on-run-start: "{{ capture_inputs() }}"
-on-run-end: "{{ publish_inputs(results) }}"
+# The comment lets a model wait for a refresh rule: publish_inputs writes nothing after a partial build.
+on-run-end: "{# reads partial builds #}{{ publish_inputs(results) }}"
 
 flags:
   send_anonymous_usage_stats: false

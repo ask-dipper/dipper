@@ -2,7 +2,13 @@
 // tab are built from what the contract publishes, then read as Dipper reads a real run's. A trim's labels
 // are compared by name.
 import { latestCheck } from "../dagster/checks.ts";
-import { MODEL_RESULTS, MODEL_STATUSES, STORED_KINDS } from "../dagster/model-results.ts";
+import {
+  HELD_RULES,
+  MODEL_RESULTS,
+  MODEL_STATUSES,
+  RULE_STATES,
+  STORED_KINDS,
+} from "../dagster/model-results.ts";
 import { latestPipeCheck } from "../dagster/pipe-checks.ts";
 import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { TRIM_JOB, TRIM_REVISION_LABELS } from "../loads/drop-runner.ts";
@@ -58,13 +64,14 @@ function modelCheckProblems({ dbt_jobs: { metadata } }: Published): string[] {
   });
 }
 
+const same = (published: readonly string[], known: readonly string[]): boolean =>
+  published.toSorted().join() === known.toSorted().join();
+
 /** A toolkit that reports no model results leaves lineage.builds a gap it explains, so that is no problem. */
 function buildProblems({ dbt_jobs: { metadata, model_results: results } }: Published): string[] {
   if (results === undefined) {
     return [];
   }
-  const same = (published: readonly string[], known: readonly string[]) =>
-    published.toSorted().join() === known.toSorted().join();
   const { label, format } = MODEL_RESULTS;
   const readable = results.label === label && results.format === format;
   return [
@@ -93,7 +100,7 @@ function ruleProblems({ dbt_jobs: { model_refresh: published } }: Published): st
   if (published === undefined) {
     return [];
   }
-  const { setting, entry, examples } = published;
+  const { setting, states, job_metadata: heldIn, entry, examples } = published;
   const path = rulePath("m");
   const refused = RULES.filter((rule) => {
     const written: unknown = clientBlocks(withRule("dbt:\n", "m", rule)).value(path.split("."));
@@ -105,6 +112,12 @@ function ruleProblems({ dbt_jobs: { model_refresh: published } }: Published): st
   });
   return [
     ...(path === `${setting}.m` ? [] : [`Dipper writes refresh rules at ${path}.`]),
+    ...(heldIn === HELD_RULES
+      ? []
+      : [`Dipper can't read which refresh rules ${DBT_BUILD_JOB} keeps.`]),
+    ...(same(states, RULE_STATES)
+      ? []
+      : [`Dipper doesn't know every state ${DBT_BUILD_JOB} gives a refresh rule.`]),
     ...refused.map((rule) => `It refuses the refresh rule ${JSON.stringify(rule)}.`),
     ...unread.map(({ name }) => `Dipper can't read the refresh rule of ${name}.`),
   ];

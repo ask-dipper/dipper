@@ -341,6 +341,7 @@ export function sampleApi(commands: Partial<Api> = {}): Api {
     getLineage: async () => Promise.resolve(SAMPLE_LINEAGE),
     getLineageBuilds: async () => Promise.resolve(SAMPLE_BUILDS),
     ...sampleRules(),
+    listRefreshRules: async () => Promise.resolve({ rules: [] }),
     ...commands,
   });
 }

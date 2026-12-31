@@ -138,6 +138,10 @@ const UNSHOWN = new Map([
     "load.schedule.apply",
     "Run load.schedule.preview again. The version is out of date or the schedules could not be verified. Review the current proposal before asking again.",
   ],
+  [
+    "lineage.refresh.apply",
+    "Run lineage.refresh.preview again. The version is out of date, or this rule can’t be saved here. Show the person the current preview before asking again.",
+  ],
   ["note.publish", "No note you can read has that ID and revision, so there is nothing to ask."],
   ["note.supersede", "You can’t read both of those notes, so there is nothing to ask."],
   [

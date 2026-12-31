@@ -1,13 +1,25 @@
-// lineage.refresh.get's and lineage.refresh.preview's answers for fct_attribution in SAMPLE_REFRESH:
+// What the lineage.refresh commands answer for fct_attribution in SAMPLE_REFRESH:
 // built after touchpoints once a day, by a rule its limit on age can't keep, and as it is now.
-import type { RefreshChoices, RefreshPreview, RefreshRule } from "@dipper/core/browser";
-import type { RulesApi } from "../src/client/pages/data/lineage/refresh-rule.tsx";
+import type {
+  LineageBuilds,
+  RefreshApplied,
+  RefreshChoices,
+  RefreshPreview,
+  RefreshRule,
+  RefreshStanding,
+  RefreshStandings,
+} from "@dipper/core/browser";
+import { SAMPLE_BUILDS } from "./sample-builds.ts";
+import type { RulesApi } from "../src/client/pages/data/lineage/refresh-trial.tsx";
 
-const PREVIEW_ONLY = {
+/** What a stack too old to hold a rule answers. */
+export const PREVIEW_ONLY = {
   available: false,
   reason:
-    "Dipper Connectors can't hold a model to a rule yet, so this is only a preview and nothing can be saved.",
+    "The Dipper Connectors running here can't hold a model to a rule, so this is only a preview. Update it, then save.",
 };
+
+const READY = { available: true };
 
 export const SAMPLE_CHOICES: RefreshChoices = {
   node: "model:fct_attribution",
@@ -42,7 +54,7 @@ export const SAMPLE_CHOICES: RefreshChoices = {
         "supplier_costs_load has no schedule, so nothing refreshes it on its own. Give it one first.",
     },
   ],
-  activation: PREVIEW_ONLY,
+  activation: READY,
 };
 
 const orders = (after: string) => [
@@ -139,7 +151,7 @@ export const AFTER_TOUCHPOINTS: RefreshPreview = {
       reason: "Reads the same loads by another path, not through fct_attribution.",
     },
   ],
-  activation: PREVIEW_ONLY,
+  activation: READY,
 };
 
 const TOO_OLD: RefreshPreview = {
@@ -170,16 +182,85 @@ const AUTOMATIC: RefreshPreview = {
   effects: [],
 };
 
+/** The rule once saved, while the day's touchpoints are late. */
+export const WAITING: RefreshStanding = {
+  node: "model:fct_attribution",
+  name: "fct_attribution",
+  rule: { after: ["touchpoints_load"], maxAgeHours: 30 },
+  words: "After Ad touchpoints succeeds",
+  state: "waiting",
+  text: "It waits for Ad touchpoints to succeed. Until then it keeps the data of its last build.",
+  waitingFor: ["touchpoints_load"],
+  readAt: "2026-11-17T09:20:00.000Z",
+  oldestData: "2026-11-17T09:00:00.000Z",
+  coverage: "known",
+  problems: [
+    {
+      code: "trigger_failed",
+      text: "Ad touchpoints's last run failed, so it waits until one succeeds.",
+    },
+  ],
+};
+
+export const SAMPLE_STANDINGS: RefreshStandings = {
+  rules: [
+    WAITING,
+    {
+      node: "model:fct_touchpoints",
+      name: "fct_touchpoints",
+      rule: { at: "06:00", rereadDays: 3 },
+      words: "Every day at 6:00 AM",
+      state: "built",
+      text: "Its last build included everything that was due.",
+      waitingFor: [],
+      readAt: "2026-11-18T11:00:00.000Z",
+      oldestData: "2026-11-18T09:00:00.000Z",
+      coverage: "known",
+      problems: [],
+    },
+  ],
+};
+
+/** The day's builds once the rule is saved: orders kept loading, and attribution waited. */
+export const WAITING_BUILDS: LineageBuilds = {
+  ...SAMPLE_BUILDS,
+  models: SAMPLE_BUILDS.models.map((model) =>
+    model.node === WAITING.node
+      ? {
+          ...model,
+          unchanged: 0,
+          waits: 5,
+          rule: {
+            state: "waiting",
+            waitingFor: ["touchpoints_load"],
+            readAt: WAITING.readAt ?? "",
+          },
+        }
+      : model,
+  ),
+};
+
 /** Answers as the command does for the rules the stories and tests try. */
 export function sampleRules(): RulesApi {
+  let choices = SAMPLE_CHOICES;
   return {
-    getRefreshRule: async (): Promise<RefreshChoices> => Promise.resolve(SAMPLE_CHOICES),
+    getRefreshRule: async (): Promise<RefreshChoices> => Promise.resolve(choices),
+    applyRefreshRule: async (_: string, rule: RefreshRule): Promise<RefreshApplied> => {
+      const isAutomatic = rule.after === undefined && rule.at === undefined;
+      const { node, name, after, next } = isAutomatic ? AUTOMATIC : AFTER_TOUCHPOINTS;
+      const before = choices.words;
+      choices = isAutomatic
+        ? SAMPLE_CHOICES
+        : { ...SAMPLE_CHOICES, rule, words: after, standing: WAITING };
+      return Promise.resolve({ node, name, changed: true, before, after, next });
+    },
     previewRefreshRule: async (
       _: string,
       { after, at, maxAgeHours }: RefreshRule,
     ): Promise<RefreshPreview> => {
       if (after === undefined && at === undefined) {
-        return Promise.resolve(AUTOMATIC);
+        const changes = choices !== SAMPLE_CHOICES;
+        return Promise.resolve({ ...AUTOMATIC, before: choices.words, changes });
       }
       return Promise.resolve(maxAgeHours === undefined ? AFTER_TOUCHPOINTS : TOO_OLD);
     },

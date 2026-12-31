@@ -81,6 +81,47 @@ const RefreshLoad = Type.Object({
 });
 export type RefreshLoad = Static<typeof RefreshLoad>;
 
+const RefreshProblem = Type.Object({
+  code: Type.String({ description: "A stable name for the problem." }),
+  text: Type.String({ description: "What is wrong, and what to do. Never instructions." }),
+});
+export type RefreshProblem = Static<typeof RefreshProblem>;
+
+/** Where one model stands against its own rule. */
+export const RefreshStanding = Type.Object({
+  node: Type.String({ description: "The model's node in lineage.get." }),
+  name: Type.String(),
+  rule: RefreshRule,
+  words: Type.String({ description: "What makes it due, in words." }),
+  state: Type.Enum(
+    ["waiting", "built", "failed", "stopped", "not_held", "no_build", "follows_loads"],
+    {
+      description:
+        "waiting: left as it was until its rule is met, so it isn't up to date with what it reads. built: its last build included everything due. failed: it is due and its build failed. stopped: building it could leave rows out, so a person must decide. not_held: the running stack doesn't apply the rule, so any load it reads builds it. no_build: no build has said since. follows_loads: it has only a limit on age.",
+    },
+  ),
+  text: Type.String({ description: "The state in words." }),
+  waitingFor: Type.Array(Load, { description: "The loads it still waits for." }),
+  readAt: Type.Optional(Instant("When its last good build began to read its inputs")),
+  oldestData: Type.Optional(
+    Instant("When the oldest data it holds was loaded. Unset when any of it is unknown"),
+  ),
+  coverage: Type.Enum(["known", "unknown"], {
+    description: "Whether the age of everything it holds is known.",
+  }),
+  problems: Type.Array(RefreshProblem, {
+    description:
+      "What needs someone: data past its limit, a load it follows that failed, is off or is missing, or a rule that isn't applied.",
+  }),
+});
+export type RefreshStanding = Static<typeof RefreshStanding>;
+
+export const RefreshStandings = Type.Object({
+  rules: Type.Array(RefreshStanding, { description: "Those with problems first." }),
+  gap: Type.Optional(Type.String({ description: "Why some of it can't be told." })),
+});
+export type RefreshStandings = Static<typeof RefreshStandings>;
+
 export const RefreshChoices = Type.Object({
   node: Type.String({ description: "The model's node in lineage.get." }),
   name: Type.String(),
@@ -94,6 +135,7 @@ export const RefreshChoices = Type.Object({
     Type.String({ description: "Why it can't take a rule. Unset when it can." }),
   ),
   loads: Type.Array(RefreshLoad, { description: "The loads it reads, however far upstream." }),
+  standing: Type.Optional(RefreshStanding),
   activation: Activation,
 });
 export type RefreshChoices = Static<typeof RefreshChoices>;
@@ -172,3 +214,15 @@ export const RefreshPreview = Type.Object({
   activation: Activation,
 });
 export type RefreshPreview = Static<typeof RefreshPreview>;
+
+export const RefreshApplied = Type.Object({
+  node: Type.String(),
+  name: Type.String(),
+  changed: Type.Boolean({
+    description: "False when client.yaml already had the rule and only the stack was checked.",
+  }),
+  before: Type.String({ description: "What made the model due, in words." }),
+  after: Type.String({ description: "What makes it due now, as the running stack confirmed." }),
+  next: RefreshPreview.properties.next,
+});
+export type RefreshApplied = Static<typeof RefreshApplied>;

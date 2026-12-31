@@ -152,6 +152,7 @@ describe("mayAutoAllow", () => {
     ["load.schedule.apply", { changes: [{ ...TIMING, cadence: "daily" }], version: "v1" }],
     ["load.schedule.apply", { changes: [{ ...TIMING, skipNext: true }], version: "v1" }],
     ["load.schedule.apply", { undo: "latest", version: "v1" }],
+    ["lineage.refresh.apply", { model: "fct_orders", rule: { at: "06:00" }, version: "v1" }],
     ["source.set", source({ schedule: { refresh: "daily" } })],
     ["source.set", source({ maximum_bytes_billed: 1, location: "US" })],
     ["settings.set", settings({ week_start: "sunday", "chat.sharing": false })],

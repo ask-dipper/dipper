@@ -5,6 +5,7 @@ import { CommandError } from "../errors.ts";
 import type { DagsterAsset, DagsterJob, DagsterReads, DagsterSensor, Tick } from "./reads.ts";
 import type { Ask } from "./ask.ts";
 import { buildRuns } from "./build-runs.ts";
+import { heldRules } from "./held-rules.ts";
 import { ENTRY, Entry, integerText } from "./run-events.ts";
 import { instant, Run, runOf } from "./job-runs.ts";
 import { MODEL_RESULTS } from "./model-results.ts";
@@ -285,5 +286,6 @@ export function readsThrough(ask: Ask): DagsterReads {
       return assetNodes.map(assetOf).sort((one, other) => one.key.localeCompare(other.key));
     },
     builds: async (window, signal) => buildRuns(ask, window, signal),
+    heldRules: async (signal) => heldRules(ask, signal),
   };
 }

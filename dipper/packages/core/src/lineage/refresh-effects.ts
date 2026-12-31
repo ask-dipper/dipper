@@ -9,7 +9,7 @@ import type {
   RefreshPreview,
   RefreshRule,
 } from "./refresh-schema.ts";
-import { ageWords, named, paceWords } from "./refresh-words.ts";
+import { ageWords, isAutomatic, named, paceWords } from "./refresh-words.ts";
 import type { LineageGraph, LineageNode } from "./schema.ts";
 
 export interface Compared {
@@ -249,7 +249,62 @@ export function routineFindings(
 
 const DAY = 24 * 60;
 
-/** An incremental model reads only recent rows, so data that reaches it late can be left out. */
+/** Why rows that wait at the model could be left out of an incremental one that reads it. */
+function lateFinding(
+  { id, title }: LineageNode,
+  { model, rereadDays, oldest }: LateRows,
+): RefreshFinding | undefined {
+  const late = { code: "incremental_after", node: id };
+  if (rereadDays === undefined) {
+    return {
+      ...{ ...late, level: "blocker" },
+      text: `${title} is incremental and reads ${model.title}, so it would get rows late, and nothing says how many days its SQL reads again. Give ${title} a rule with that number first.`,
+    };
+  }
+  if (rereadDays * DAY > oldest) {
+    return undefined;
+  }
+  return oldest === Infinity
+    ? {
+        ...{ ...late, level: "warning" },
+        text: `${title} reads ${String(rereadDays)} days again, and Dipper can't tell how late rows from ${model.title} would reach it. If they wait longer than that, it stops until its rows are built again.`,
+      }
+    : {
+        ...{ ...late, level: "blocker" },
+        text: `${title} reads ${String(rereadDays)} days again, and rows would wait at least that long at ${model.title}, so it would leave rows out.`,
+      };
+}
+
+/** Rules upstream that hold only while this incremental model says how many days it reads again. */
+function upstreamFindings(
+  { graph, model }: Pick<Compared, "graph" | "model">,
+  rules: ReadonlyMap<string, RefreshRule>,
+): RefreshFinding[] {
+  return graph.nodes.flatMap(({ id, name, title }) => {
+    const rule = id.startsWith("model:") && id !== model.id ? rules.get(name) : undefined;
+    return rule === undefined || isAutomatic(rule) || !pathsFrom(graph.edges, id).has(model.id)
+      ? []
+      : [
+          {
+            level: "warning" as const,
+            code: "rule_upstream",
+            node: id,
+            text: `${title} waits by a rule of its own, which works only while ${model.title} says how many days it reads again. Without that, ${title} is built after any load it reads.`,
+          },
+        ];
+  });
+}
+
+interface LateRows {
+  readonly model: LineageNode;
+  readonly rereadDays: number | undefined;
+  readonly oldest: number;
+}
+
+/**
+ * An incremental model reads only recent rows, so one that gets them late can leave them out.
+ * Dipper Connectors doesn't apply a rule while one downstream doesn't say how far back it reads.
+ */
 export function incrementalFindings(
   { graph, model }: Compared,
   {
@@ -259,32 +314,20 @@ export function incrementalFindings(
     readonly kinds: ReadonlyMap<string, string>;
     readonly rules: ReadonlyMap<string, RefreshRule>;
   },
-  { effects, reaches }: Effects,
+  { reaches }: Pick<Effects, "reaches">,
 ): RefreshFinding[] {
-  const later = new Set(
-    effects.flatMap(({ node, change }) =>
-      node === model.id || change === "more_often" || change === "newer" ? [] : [node],
-    ),
-  );
-  return graph.nodes.flatMap(({ id, name, title }) => {
-    const kind = later.has(id) ? kinds.get(id) : undefined;
+  const rule = rules.get(model.name);
+  if (rule === undefined || isAutomatic(rule)) {
+    return kinds.get(model.id) === "incremental" ? upstreamFindings({ graph, model }, rules) : [];
+  }
+  const after = pathsFrom(graph.edges, model.id);
+  return graph.nodes.flatMap((node) => {
+    const kind = node.id !== model.id && after.has(node.id) ? kinds.get(node.id) : undefined;
     if (kind !== "incremental" && kind !== "microbatch") {
       return [];
     }
-    const ages = [...reaches(id).values()].map(({ age }) => age);
-    const oldest = ages.some((age) => age === undefined)
-      ? Infinity
-      : Math.max(0, ...ages.map((age) => age ?? 0));
-    const reread = kind === "incremental" ? rules.get(name)?.rereadDays : undefined;
-    return (reread ?? 0) * DAY > oldest
-      ? []
-      : [
-          {
-            level: "warning" as const,
-            code: "incremental_after",
-            node: id,
-            text: `${title} is incremental and would get rows from ${model.title} later than now. If its SQL reads only recent days, rows that arrive after that are left out. Check how far back it reads first.`,
-          },
-        ];
+    const ages = [...reaches(node.id).values()].map(({ age }) => age ?? Infinity);
+    const rereadDays = kind === "incremental" ? rules.get(node.name)?.rereadDays : undefined;
+    return lateFinding(node, { model, rereadDays, oldest: Math.max(0, ...ages) }) ?? [];
   });
 }

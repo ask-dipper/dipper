@@ -6,10 +6,12 @@ import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import type { ComponentProps } from "react";
 import { BUSY_DAY, NO_BUILDS, SAMPLE_BUILDS } from "../../../../../stories/sample-builds.ts";
 import { HEALTH_NOW } from "../../../../../stories/sample-health.ts";
+import { WAITING_BUILDS } from "../../../../../stories/sample-rule.ts";
 import { SAMPLE_REFRESH } from "../../../../../stories/sample-refresh.ts";
 import { sampleApi } from "../../../../../stories/sample.ts";
 import { navigate } from "../../../navigation/router.tsx";
 import { DataPage } from "../data.tsx";
+import { whyWords } from "./build-words.ts";
 import { DAY_RANGE } from "./builds.ts";
 import { LineageExplorer } from "./lineage-explorer.tsx";
 
@@ -105,6 +107,27 @@ test("a failed or skipped build says so first, and still says when it last worke
   expect(labels()).toContain(
     "fct_attribution, model, Skipped after a failure · built 4 hours ago · 2 builds, focus",
   );
+});
+
+test("a model that waits for its rule looks neither wrong nor up to date", () => {
+  explore(WAITING_BUILDS);
+  press(/^fct_attribution, model, Waiting · built 4 hours ago/);
+  expect(fact("fct_attribution", "Refreshes")).toBe("By a rule of its own");
+  expect(fact("fct_attribution", "Waiting for")).toBe(
+    "touchpoints_load. Its inputs may have newer data.",
+  );
+  expect(fact("fct_attribution", "Last 24 hours")).toBe(
+    "2 builds · 1 skipped after a failure · 5 left waiting for its rule",
+  );
+});
+
+test("a build says when it went past the model's rule, and why", () => {
+  const why = ["new_load", "refresh_rule"];
+  expect(whyWords({ why, rule: "trigger_met" })).toEndWith("Its refresh rule made it due.");
+  expect(whyWords({ why: ["whole_project"], rule: "not_automatic" })).toBe(
+    "This run built the whole project. A run someone started builds every model, whatever its rule.",
+  );
+  expect(whyWords({ why: [], rule: "tests_not_passed" })).toContain("still due");
 });
 
 test("a view says it holds no rows, and that its last build failed when it did", () => {

@@ -12,7 +12,7 @@ import {
   type Context,
   fieldsOf,
 } from "@dipper/core";
-import { CalendarPreview, LoadList, WorkbookOps } from "@dipper/core/browser";
+import { CalendarPreview, LoadList, RefreshPreview, WorkbookOps } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { workbookSummary } from "./hooks/workbook-wording.ts";
@@ -110,12 +110,40 @@ async function schedulesShown(
   return { title: listed(changes.map(({ title }) => title)), summary };
 }
 
+/** What a refresh rule would change, worked out again for the person. */
+async function refreshShown(
+  as: Context,
+  input: unknown,
+): Promise<Pick<WritePreview, "summary"> & Partial<Pick<WritePreview, "title">>> {
+  const { version, ...request } = Object.fromEntries(fieldsOf(input));
+  const reply = await runCommand("lineage.refresh.preview", request, as);
+  if (!reply.ok || !Value.Check(RefreshPreview, reply.result)) {
+    return { summary: undefined };
+  }
+  const { name, before, after, findings, effects, ok, activation, ...found } = reply.result;
+  if (found.version !== version || !ok || !activation.available) {
+    return { summary: undefined };
+  }
+  const mixed = effects.filter(({ change }) => change === "mixed").map(({ title }) => title);
+  const summary = [
+    `Before: ${before}`,
+    `After: ${after}`,
+    ...(effects.length === 0
+      ? []
+      : [`Changes how fresh ${listed(effects.map(({ title }) => title))} can be.`]),
+    ...(mixed.length === 0 ? [] : [`Can show two ages of the same data: ${listed(mixed)}.`]),
+    ...findings.map(({ text }) => text),
+  ].join("\n");
+  return { title: name, summary };
+}
+
 /** The questions whose whole summary is read again for the person. */
 const REBUILT = new Map<
   string,
   (as: Context, input: unknown) => Promise<Partial<WritePreview> & Pick<WritePreview, "summary">>
 >([
   ["load.schedule.apply", schedulesShown],
+  ["lineage.refresh.apply", refreshShown],
   ["note.publish", noteShown],
   ["note.supersede", replacementShown],
   ["note.withdraw", withdrawalShown],

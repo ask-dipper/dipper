@@ -9,7 +9,7 @@ import { LoadingLine } from "../../../states/skeleton.tsx";
 import { TileError } from "../../../states/tile-states.tsx";
 import { useLineage } from "../layers.tsx";
 import { LineageExplorer } from "./lineage-explorer.tsx";
-import type { RulesApi } from "./refresh-rule.tsx";
+import type { RulesApi } from "./refresh-trial.tsx";
 import { withLineageParam } from "./lineage-view-url.ts";
 
 export type LineagePanelApi = Pick<Api, "calendar"> & RulesApi;

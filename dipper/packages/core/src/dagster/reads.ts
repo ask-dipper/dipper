@@ -108,4 +108,11 @@ export interface DagsterReads {
   ) => Promise<{ jobs: DagsterJob[]; sensors: DagsterSensor[] }>;
   readonly assets: (signal?: AbortSignal) => Promise<DagsterAsset[]>;
   readonly builds: (window: BuildWindow, signal?: AbortSignal) => Promise<BuildRuns>;
+  /**
+   * The refresh rules the running stack holds models to, by model, as client.yaml writes one.
+   * Undefined when it says none, as a toolkit that can't hold a model back does.
+   */
+  readonly heldRules: (
+    signal?: AbortSignal,
+  ) => Promise<Readonly<Record<string, unknown>> | undefined>;
 }
