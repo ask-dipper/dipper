@@ -1,14 +1,25 @@
 """What a build says of each model's refresh rule, for a reader of its report
 (ADR 0123). The rows a waiting model holds are as old as its last successful
 read, so each entry gives that instant and, for every source upstream, when the
-data it read then had last been loaded."""
+oldest data it holds had last been loaded. Both are as the build left them.
 
-from collections.abc import Mapping, Sequence
+The job itself says which rules the code location holds, so a caller that wrote
+one can check that it took effect without starting a build."""
+
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import get_args
 
-from analytics_transformations.model_ledger import Ledger
+from analytics_client_config.model_refresh import EVERY_DAY, AfterLoads, ModelRefresh
+
+from analytics_transformations.first_loads import Read
+from analytics_transformations.model_ledger import Ledger, Success
 from analytics_transformations.refresh_gate import RuleState, State, Why
+
+# The metadata of ``dbt_build`` that says which rules it holds. A code location
+# too old to hold one has no such entry; one with no rule has an empty one.
+HELD_RULES = "model_refresh"
 
 
 def _loaded_at(mark: str) -> str | None:
@@ -25,14 +36,37 @@ def _loaded_at(mark: str) -> str | None:
     return min(found).isoformat()
 
 
+def _loaded(last: Success | None) -> dict[str, str | None]:
+    if last is None:
+        return {}
+    sources = sorted({*last.marks, *last.behind})
+    data = {source: last.data(source) for source in sources}
+    return {
+        source: _loaded_at(each.oldest.mark) for source, each in data.items() if each
+    }
+
+
+@dataclass(frozen=True)
+class Built:
+    """The models a build built, and those of them no test failed."""
+
+    ids: Collection[str]
+    unproven: Collection[str] = ()
+
+    @property
+    def proven(self) -> set[str]:
+        return set(self.ids).difference(self.unproven)
+
+
 def refresh_report(
-    states: Sequence[RuleState], ledger: Ledger
+    states: Sequence[RuleState], ledger: Ledger, built: Built, read: Read
 ) -> list[Mapping[str, object]]:
-    """The entries, with ``ledger`` as it was before the build."""
+    """The entries, with ``ledger`` as this build left it. A model is still due
+    when this build should have built it and didn't, or a test of it did not
+    pass."""
     entries: list[Mapping[str, object]] = []
     for state in states:
-        last = ledger.get(state.id) if state.id else None
-        marks: Mapping[str, str] = last.marks if last else {}
+        read_at = read.after if state.id in built.ids else state.read_at
         entries.append(
             {
                 "model": state.model,
@@ -41,15 +75,38 @@ def refresh_report(
                 "why": state.why,
                 "waiting_for": list(state.waiting_for),
                 "period": state.period,
-                "read_at": state.read_at.isoformat() if state.read_at else None,
-                "loaded": {
-                    source: _loaded_at(mark) for source, mark in sorted(marks.items())
-                },
+                "still_due": state.state == "stopped"
+                or (state.state == "builds" and state.id not in built.proven),
+                "read_at": read_at.isoformat() if read_at else None,
+                "loaded": _loaded(ledger.get(state.id) if state.id else None),
                 "problem": state.problem,
             }
         )
     return entries
 
 
+def _rule(rule: ModelRefresh) -> dict[str, object]:
+    trigger = rule.trigger
+    if trigger is None:
+        found: dict[str, object] = {}
+    elif isinstance(trigger, AfterLoads):
+        found = {"after": list(trigger.jobs)}
+    else:
+        found = {"at": trigger.at.strftime("%H:%M")}
+        if trigger.weekdays != EVERY_DAY:
+            found["weekdays"] = list(trigger.weekdays)
+    limits = {"max_age_hours": rule.max_age_hours, "reread_days": rule.reread_days}
+    return found | {key: value for key, value in limits.items() if value is not None}
+
+
+def held_rules(rules: Mapping[str, ModelRefresh]) -> dict[str, object]:
+    """The rules a code location was loaded with, as client.yaml writes them."""
+    return {name: _rule(rule) for name, rule in sorted(rules.items())}
+
+
 def refresh_contract() -> dict[str, object]:
-    return {"states": sorted(get_args(State)), "whys": sorted(get_args(Why))}
+    return {
+        "states": sorted(get_args(State)),
+        "whys": sorted(get_args(Why)),
+        "job_metadata": HELD_RULES,
+    }

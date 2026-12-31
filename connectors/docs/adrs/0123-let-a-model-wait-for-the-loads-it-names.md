@@ -72,6 +72,8 @@ to read.** So the only progress to remember is that instant for each model. It
 follows that:
 
 - a build that fails leaves the model due, and so does one that is killed;
+- a test of the model that fails, or that never ran, leaves it due too, so a
+  later build can't end green on rows a test refused;
 - several periods met during a long build or an outage need one build, since a
   build reads everything there is;
 - an event seen twice changes nothing;
@@ -88,7 +90,16 @@ due at the first minute after. One they repeat is due once, at its second pass.
 again.** Its SQL looks back a fixed number of days, and rows older than that
 would be left out without an error. Nothing in dbt's files says that number for
 certain, so `reread_days` is required, and the person who knows the SQL gives
-it.
+it. The rule isn't refused for an interval longer than that number: each build
+measures the gap there really is, and a tool that previews a rule can compare
+the two beforehand.
+
+**A model downstream of a waiting one has a gap too.** Attribution that waited
+two days hands two days of rows over at once, also to an incremental model that
+was built every day. So each model's progress names the waiting models it read
+through and when each had last read, and its own gap starts there once they
+move on. That needs `reread_days` for every incremental model downstream.
+Without it the rule upstream isn't applied, and the report names the reason.
 
 **Only an automatic build leaves a model waiting.** One that the sensor or a
 time of day starts holds back each model whose rule isn't met, with the tests
@@ -100,7 +111,7 @@ through one that waits. What other builds do is fixed:
 | After loads, or at a rule's time | waits, unless a line below applies |
 | First build, or its table is gone | is built |
 | Its SQL, anything upstream of it, a macro or a project setting changed | is built, since its rows no longer match its definition |
-| Started by a person, or of a commit when changes are published | is built, and has then read everything loaded |
+| Started by a person, or of a commit when changes are published. Running an automatic build again is still automatic | is built, and has then read everything loaded |
 | Full refresh after a history load, where a client opted in | is built |
 | Its rule was removed while it waited | is built by the next build |
 
@@ -109,7 +120,8 @@ in a waiting model at once starts a build.
 
 **One file remembers what each model read.** `refresh.json`, beside the kept
 build, holds for each stored model the instant its last successful build began
-to read and a digest of its definition then. A build changes only the entries of
+to read, a digest of its definition then, what it read through, and whether a
+test has yet to pass. A build changes only the entries of
 the models it built, so a restart, a failed build or a build of the rest of the
 project takes nothing from a waiting model. When the file is missing, the
 [0122](0122-report-what-each-build-did-to-each-model.md) ledger says when the
@@ -124,10 +136,18 @@ do. A build a person started then fails, after building the rest, because they
 asked for that model too. Removing the rule doesn't lift the stop: the gap is
 in the data.
 
+**Rebuilds come after the main build, in the order of the graph.** A model that
+is rebuilt whole must read inputs that are up to date, and nothing may read it
+before. So the main build leaves it out with everything downstream. Then dbt
+runs once for each group of such models that no other one stands before, and
+once for what reads only finished ones. When one of these commands fails, those
+after it don't run and their models stay due.
+
 **A rule that can't be kept isn't applied, and says so.** Holding a model back
 needs a remembered read and a build that may leave nodes out. So a rule isn't
-applied without `ANALYTICS_DBT_STATE_PATH`, with a default selector, with a
-setting that can't be compared, for a view or a microbatch model, or when the
+applied without `ANALYTICS_DBT_STATE_PATH`, with a default selector (dbt
+replaces it by the selection that leaves a model out), with a setting that
+can't be compared, for a view or a microbatch model, or when the
 project's own `on-run-end` hook reads the run's results. Such a hook may take a
 partial build for a whole one. One that allows for it says so with the comment
 `{# reads partial builds #}`. The model then builds after any load, as without
@@ -159,6 +179,8 @@ which test the code here. Its `enforced` flag says that builds keep the rules.
 - A waiting model and everything built from it serve older data on purpose.
   Their freshness must say so, and a model that joins the waiting path with a
   direct one holds one load's data at two ages.
+- The report's `loaded` is null on Snowflake. What is kept there to compare
+  inputs is a change token, which isn't a time ([0117](0117-compare-snowflake-build-inputs-by-table.md)).
 - A test that compares a waiting model with another runs only when the waiting
   model is built.
 - A load that ends while a build reads its inputs may be read by that build and

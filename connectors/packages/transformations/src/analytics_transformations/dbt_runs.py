@@ -173,10 +173,12 @@ def _run(args: list[str], env: Mapping[str, str], verb: str, where: Where) -> st
 @dataclass(frozen=True)
 class Holds:
     """What refresh rules decided for a build (ADR 0123): ``held``, the models
-    it leaves as they are, each with its dbt selector, and ``due``, those it
-    builds though no load of theirs is new."""
+    it leaves as they are, and ``later``, those it builds in steps of their own
+    after the rest (``refresh_steps``), each with its dbt selector. ``due`` are
+    those it builds though no load of theirs is new."""
 
     held: Mapping[str, str] = field(default_factory=dict[str, str])
+    later: Mapping[str, str] = field(default_factory=dict[str, str])
     due: frozenset[str] = frozenset()
 
 
@@ -205,10 +207,10 @@ class Unloaded:
 
     def exclude(self) -> list[str]:
         """dbt selectors that leave out each table's toolkit descendants,
-        nothing of the client's own, and the models a refresh rule holds with
-        the tests that read them."""
+        nothing of the client's own, and the models a refresh rule holds or
+        puts off, with the tests that read them."""
         unloaded = [f"{table}+,{TOOLKIT}" for table in self.tables]
-        return [*unloaded, *self.holds.held.values()]
+        return [*unloaded, *self.holds.held.values(), *self.holds.later.values()]
 
 
 # The toolkit's dbt package, as a dbt selector.
@@ -351,8 +353,8 @@ def dbt_build(
     them, even when the build fails."""
     excluded = skip.exclude()
     options = ["--exclude", *excluded] if excluded else []
-    if skip.holds.held and not narrowing.select:
-        # Leave out each held model's tests, whatever the project's flags say.
+    if (skip.holds.held or skip.holds.later) and not narrowing.select:
+        # Leave out the tests of each model left out, whatever the project's flags say.
         options += ["--indirect-selection", "eager"]
     if skip.tracked and narrowing.select:
         options.append("--cache-selected-only")

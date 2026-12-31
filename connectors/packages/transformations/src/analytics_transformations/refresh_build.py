@@ -2,7 +2,7 @@
 starts, rebuild whole what an ordinary build would leave rows out of, and note
 what each model read once it is built."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -14,10 +14,15 @@ from analytics_transformations.client_project import FULL_REFRESH
 from analytics_transformations.dbt_after_loads import TABLES, seed_marks
 from analytics_transformations.dbt_runs import Unloaded, Where, run_output
 from analytics_transformations.dbt_settings import comparable, settings
-from analytics_transformations.dbt_state import manifest_nodes, selector, state_folder
+from analytics_transformations.dbt_state import (
+    manifest_nodes,
+    model_selector,
+    state_folder,
+)
 from analytics_transformations.load_runs import Refreshes
 from analytics_transformations.manifest_values import mapping
 from analytics_transformations.model_ledger import read_ledger
+from analytics_transformations.refresh_gap import Through
 from analytics_transformations.refresh_gate import Build, Gate, Past, gate
 from analytics_transformations.refresh_progress import (
     Progress,
@@ -29,14 +34,40 @@ from analytics_transformations.refresh_progress import (
     write_progress,
 )
 from analytics_transformations.refresh_rules import Now
+from analytics_transformations.refresh_steps import (
+    after_main,
+    selectable,
+    steps,
+    unproven,
+    unreached,
+)
+
+
+@dataclass(frozen=True)
+class Parsed:
+    """The project as this build found it."""
+
+    manifest: object
+    inventory: Unloaded
+
+
+@dataclass(frozen=True)
+class Asked:
+    """When this build began to read, whether the sensor asked for it, and how
+    it reads the refreshes that have succeeded."""
+
+    at: datetime
+    automatic: bool
+    refreshes: Refreshes
 
 
 @dataclass(frozen=True)
 class Refresh:
-    """What the rules decided for one build, and what models had read before
-    it. ``at`` is when this build began to read."""
+    """What the rules decided for one build of ``manifest``, and what models
+    had read before it. ``at`` is when this build began to read."""
 
     gate: Gate
+    manifest: object
     at: datetime
     progress: Progresses
     definitions: Mapping[str, str]
@@ -49,41 +80,91 @@ class Refresh:
         write_progress(env, where.namespace, found)
 
     def finish(
-        self, env: Mapping[str, str], where: Where, finished: Finished, manifest: object
-    ) -> None:
-        """Note each stored model that dbt built, whatever became of the rest."""
-        nodes = manifest_nodes(manifest)
+        self, env: Mapping[str, str], where: Where, finished: Finished
+    ) -> Finished:
+        """Note each stored model that dbt has built so far, whatever became of
+        the rest, and return ``finished`` with what it hasn't come to."""
+        later = after_main(self.manifest, self.gate.rebuild, self.gate.held)
+        rest = unreached(self.manifest, later, finished.nodes)
+        known = finished.then(Finished(rest))
+        failing = unproven(self.manifest, known.nodes)
+        through = Through(self.manifest, self.gate.held, self.progress)
         built = {
-            result.node: Progress(self.at, self.definitions[result.node])
-            for result in finished.nodes
-            if result.status == "success"
-            and result.node in nodes
-            and result.node.startswith("model.")
-            and mapping(mapping(nodes[result.node])["config"])["materialized"] in TABLES
+            id_: Progress(
+                self.at,
+                self.definitions[id_],
+                reread_days=self.gate.reread.get(id_),
+                through=through.of(id_),
+                unproven=id_ in failing,
+            )
+            for id_ in self._stored(known)
         }
         if built:
             now = read_progress(env, where.namespace)
             write_progress(env, where.namespace, {**now, **built})
+        return known
+
+    def _stored(self, finished: Finished) -> list[str]:
+        nodes = manifest_nodes(self.manifest)
+        return [
+            result.node
+            for result in finished.nodes
+            if result.status == "success"
+            and result.node.startswith("model.")
+            and result.node in nodes
+            and mapping(mapping(nodes[result.node])["config"])["materialized"] in TABLES
+        ]
+
+    def rebuild(
+        self,
+        env: Mapping[str, str],
+        where: Where,
+        inventory: Unloaded,
+        did: Callable[[Finished], None],
+    ) -> None:
+        """Rebuild whole each model that needs it and build everything
+        downstream, after the build that brought the rest up to date
+        (``refresh_steps``). ``did`` gets what dbt reported of each step, a
+        failed one included; raise as ``dbt_build`` does."""
+        nodes = manifest_nodes(self.manifest)
+        todo = steps(self.manifest, self.gate.rebuild, self.gate.held)
+        for number, step in enumerate(todo):
+            still = selectable(self.manifest, step.still)
+            left_out = replace(inventory, holds=replace(inventory.holds, later=still))
+            here = Where(
+                where.project, where.namespace, where.target / f"step-{number}"
+            )
+            here.target.mkdir()
+            passed = False
+            try:
+                _ = run_output(
+                    env,
+                    "build",
+                    here,
+                    *(["--full-refresh"] if step.whole else []),
+                    *("--select", *(model_selector(nodes[id_]) for id_ in step.build)),
+                    *("--indirect-selection", "eager", "--no-defer"),
+                    *(["--exclude", *out] if (out := left_out.exclude()) else []),
+                )
+                passed = True
+            finally:
+                did(Finished.read(here.target, passed=passed))
 
 
 def has_rules(env: Mapping[str, str], namespace: str) -> bool:
     """Whether a rule, or a wait that outlived one, bears on this build."""
     rules = load(env).dbt.model_refresh.values()
     waits = read_progress(env, namespace).values()
-    return any(rule.trigger for rule in rules) or any(last.held for last in waits)
+    return any(rule.trigger for rule in rules) or any(
+        last.held or last.through for last in waits
+    )
 
 
 def decide(
-    env: Mapping[str, str],
-    where: Where,
-    manifest: object,
-    inventory: Unloaded,
-    *,
-    at: datetime,
-    automatic: bool,
-    refreshes: Refreshes,
+    env: Mapping[str, str], where: Where, parsed: Parsed, asked: Asked
 ) -> Refresh:
-    """What to do about each rule. ``at`` is when the build began to read."""
+    """What to do about each rule."""
+    manifest = parsed.manifest
     client = load(env)
     rendered = settings(env, where)
     progress = known(
@@ -92,51 +173,13 @@ def decide(
     defined = definitions(manifest, rendered, seed_marks(manifest, where.project))
     build = Build(
         manifest,
-        inventory,
-        Now(at, ZoneInfo(client.reporting_time_zone)),
-        automatic,
+        parsed.inventory,
+        Now(asked.at, ZoneInfo(client.reporting_time_zone)),
+        asked.automatic,
         keeps_state=state_folder(env, where.namespace) is not None,
         comparable=comparable(rendered),
         refresh=env.get(FULL_REFRESH) == "true",
     )
-    past = Past(progress, defined, refreshes)
+    past = Past(progress, defined, asked.refreshes)
     found = gate(client.dbt.model_refresh, build, past)
-    return Refresh(found, at, progress, defined)
-
-
-def rebuild(
-    env: Mapping[str, str],
-    where: Where,
-    manifest: object,
-    inventory: Unloaded,
-    models: Sequence[str],
-    did: Callable[[Finished], None],
-) -> None:
-    """Rebuild ``models`` whole, after the build that brought what they read
-    up to date, and then build what reads them. ``did`` gets what dbt reported
-    of each step, a failed one included; raise as ``dbt_build`` does."""
-    nodes = manifest_nodes(manifest)
-    chosen = [selector(nodes[id_]) for id_ in models]
-    held = {
-        id_: each for id_, each in inventory.holds.held.items() if id_ not in models
-    }
-    left_out = replace(inventory, holds=replace(inventory.holds, held=held)).exclude()
-    steps = (
-        ("rebuild", ["--full-refresh", "--select", *chosen], left_out),
-        (
-            "after-rebuild",
-            ["--select", *(f"{each}+" for each in chosen)],
-            [*left_out, *chosen],
-        ),
-    )
-    for name, options, excluded in steps:
-        step = Where(where.project, where.namespace, where.target / name)
-        step.target.mkdir()
-        exclude = ["--exclude", *excluded] if excluded else []
-        eager = ["--indirect-selection", "eager", "--no-defer"]
-        passed = False
-        try:
-            _ = run_output(env, "build", step, *options, *eager, *exclude)
-            passed = True
-        finally:
-            did(Finished.read(step.target, passed=passed))
+    return Refresh(found, manifest, asked.at, progress, defined)

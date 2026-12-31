@@ -14,6 +14,7 @@ from analytics_transformations.dbt_runs import Unloaded
 from analytics_transformations.dbt_state import STATE_VARIABLE
 from analytics_transformations.model_ledger import Success
 from analytics_transformations.refresh_gate import (
+    ADVICE,
     PARTIAL_BUILDS,
     Build,
     Gate,
@@ -47,6 +48,7 @@ def _manifest(
         "package_name": "p",
         "name": "fct",
         "fqn": ["p", "fct"],
+        "original_file_path": "models/fct.sql",
         "config": {"materialized": kind, **config},
         "depends_on": {"nodes": nothing, "macros": nothing},
     }
@@ -94,7 +96,7 @@ def _why(build: Build, past: Past, rule: ModelRefresh = RULE) -> tuple[str, str]
 def test_a_model_waits_only_when_that_is_certain() -> None:
     waits = gate({"fct": RULE}, _build(), _past())
     assert (waits.held, waits.due) == ((MODEL,), frozenset())
-    assert waits.holds(_manifest()).held == {MODEL: "fqn:p.fct"}
+    assert waits.holds(_manifest()).held == {MODEL: "fqn:p.fct,file:fct.sql"}
 
     arrived = _past(1, NOW - timedelta(hours=1))
     assert _why(_build(), arrived) == ("builds", "trigger_met")
@@ -179,7 +181,7 @@ def test_no_build_of_any_kind_skips_rows_over_a_long_gap(automatic: bool) -> Non
     rebuilt = gate({"fct": RULE}, replace(build, manifest=safe), late)
     assert (rebuilt.rebuild, rebuilt.held) == ((MODEL,), ())
     # An ordinary build of it would leave the rows out.
-    assert MODEL in rebuilt.holds(safe).held
+    assert MODEL in rebuilt.holds(safe).later
 
     never = replace(late, progress={})
     assert _why(build, never) == ("stopped", "last_read_unknown")
@@ -199,7 +201,8 @@ def test_the_gap_is_known_after_the_rule_is_removed() -> None:
     assert gate({}, build, replace(past, progress=short)).due == {MODEL}
     # A model that never waited is Automatic: nothing here concerns it.
     assert not gate({}, build, past).states
-    assert not gate({"fct": ModelRefresh(None, 30)}, build, past).states
+    [limited] = gate({"fct": ModelRefresh(None, 30)}, build, past).states
+    assert limited.state == "follows_loads"
 
 
 def test_a_definition_covers_everything_upstream() -> None:
@@ -237,8 +240,28 @@ def test_progress_survives_restarts_and_builds_by_an_older_toolkit(
         "model.p.new": Success(later, later, later, "run"),
     }
     found = known(kept, ledger)
-    assert found[MODEL] == Progress(NOW, "")
+    assert found[MODEL] == Progress(NOW, "", reread_days=3)
     write_progress(env, "local", found)
     assert read_progress(env, "local") == found
     _ = (tmp_path / "local" / "refresh.json").write_text("{")
     assert read_progress(env, "local") == {}
+
+
+def test_a_limit_on_age_holds_nothing_back_and_is_still_reported() -> None:
+    found = gate({"fct": ModelRefresh(None, max_age_hours=30)}, _build(), _past(days=9))
+
+    [state] = found.states
+    assert (state.state, state.why, state.problem) == (
+        "follows_loads",
+        "no_trigger",
+        None,
+    )
+    assert state.read_at == NOW - timedelta(days=9)
+    assert (found.held, found.due, found.rebuild) == ((), frozenset(), ())
+
+
+def test_a_project_says_whether_it_could_hold_a_rule_before_it_has_one() -> None:
+    hooked = _manifest("table", _hook("{{ report(results) }}"))
+
+    assert gate({}, _build(), _past()).cannot_wait is None
+    assert gate({}, _build(hooked), _past()).cannot_wait == ADVICE["results_hook"]

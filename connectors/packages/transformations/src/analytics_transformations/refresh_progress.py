@@ -17,8 +17,8 @@ import json
 import os
 import tempfile
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass, replace
-from datetime import datetime
+from dataclasses import asdict, dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from analytics_transformations.dbt_state import depends_on, state_folder
@@ -27,8 +27,11 @@ from analytics_transformations.model_ledger import Ledger
 
 FILE = "refresh.json"
 FORMAT = 1
-# What of a node decides the rows it writes. The parse also notes when and
-# where it ran and what people wrote about the node, which change nothing.
+# When a waiting model read, where nothing says so: before everything.
+UNKNOWN = datetime.min.replace(tzinfo=UTC)
+# What of a node can decide the rows it writes. Its SQL can read its columns
+# and settings, so an edited description counts too. When and where the
+# project was parsed doesn't.
 DEFINES = (
     "alias",
     "checksum",
@@ -52,30 +55,46 @@ DEFINES = (
 class Progress:
     """A model's last successful build: the instant from which it read, and
     its definition then. ``held`` is whether a build has left it waiting since,
-    and ``reread_days`` how far back its own SQL read when it was held."""
+    and ``reread_days`` how far back its own SQL then read. ``through`` are the
+    waiting models it read through, and when each of those had last read
+    (``refresh_gap``). ``unproven`` is whether a test that reads it did not
+    pass: its rows are new, but it is due until one does."""
 
     read_at: datetime
     definition: str
     held: bool = False
     reread_days: int | None = None
+    through: Mapping[str, datetime] = field(default_factory=dict[str, datetime])
+    unproven: bool = False
 
 
 Progresses = Mapping[str, Progress]
 
 
+def _instant(value: object) -> datetime:
+    found = datetime.fromisoformat(text(value))
+    if found.tzinfo is None:
+        raise ValueError(f"{found} has no offset")
+    return found
+
+
 def _progress(value: object) -> Progress:
     entry = mapping(value)
-    read_at = datetime.fromisoformat(text(entry["read_at"]))
-    if read_at.tzinfo is None:
-        raise ValueError(f"{entry['read_at']} has no offset")
     days = entry.get("reread_days")
     return Progress(
-        read_at,
+        _instant(entry["read_at"]),
         # Empty when only the model ledger knew of the build (``known``).
         str(entry["definition"]),
         entry.get("held") is True,
         days if isinstance(days, int) else None,
+        {id_: _instant(at) for id_, at in mapping(entry["through"]).items()},
+        entry["unproven"] is True,
     )
+
+
+def _entry(last: Progress) -> dict[str, object]:
+    through = {id_: at.isoformat() for id_, at in last.through.items()}
+    return {**asdict(last), "read_at": last.read_at.isoformat(), "through": through}
 
 
 def read_progress(env: Mapping[str, str], namespace: str) -> Progresses:
@@ -99,10 +118,7 @@ def write_progress(env: Mapping[str, str], namespace: str, found: Progresses) ->
     if folder is None:
         return
     folder.mkdir(parents=True, exist_ok=True)
-    models = {
-        key: {**asdict(each), "read_at": each.read_at.isoformat()}
-        for key, each in found.items()
-    }
+    models = {key: _entry(each) for key, each in found.items()}
     with tempfile.NamedTemporaryFile("w", dir=folder, delete=False) as file:
         _ = file.write(json.dumps({"format": FORMAT, "models": models}))
     os.replace(Path(file.name), folder / FILE)
@@ -111,12 +127,19 @@ def write_progress(env: Mapping[str, str], namespace: str, found: Progresses) ->
 def known(progress: Progresses, ledger: Ledger) -> Progresses:
     """``progress`` with what the model ledger alone knows: builds from before
     this file, or by a toolkit without it. How a model was defined then is
-    unknown, which no definition equals."""
+    unknown, which no definition equals. Older data it held counts as read
+    through a model that has moved on since."""
     found = dict(progress)
     for id_, success in ledger.items():
         read_at = datetime.fromisoformat(success.read_at)
-        if id_ not in found or found[id_].read_at < read_at:
-            found[id_] = Progress(read_at, "")
+        last = found.get(id_)
+        if last is None or last.read_at < read_at:
+            older = {
+                source: datetime.fromisoformat(spread.oldest.after)
+                for source, spread in success.behind.items()
+            }
+            days = last.reread_days if last else None
+            found[id_] = Progress(read_at, "", reread_days=days, through=older)
     return found
 
 
@@ -145,7 +168,10 @@ def definitions(
     project. It may differ when no row would, never the other way round.
     ``loads`` has the marks of seeds dbt compares by path alone."""
     root = mapping(manifest)
-    nodes = {**mapping(root["nodes"]), **mapping(root.get("sources") or {})}
+    others = (mapping(root.get(kind) or {}) for kind in ("sources", "functions"))
+    nodes = mapping(root["nodes"]).copy()
+    for each in others:
+        nodes.update(each)
     macros = {
         id_: mapping(macro).get("macro_sql")
         for id_, macro in mapping(root.get("macros") or {}).items()

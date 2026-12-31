@@ -99,6 +99,11 @@ class World:
         now = datetime.now(UTC)
         self.arrivals.append(Arrival("touchpoints_load", scheduled or now, now))
 
+    def arrived(self, job: str) -> None:
+        """A scheduled refresh of ``job`` succeeds now."""
+        now = datetime.now(UTC)
+        self.arrivals.append(Arrival(job, now, now))
+
     def build(
         self, *, automatic: bool = True, ref: str | None = None
     ) -> dict[str, object]:
@@ -126,6 +131,12 @@ class World:
         for entry in models.values():
             old = datetime.fromisoformat(str(entry["read_at"])) - timedelta(days=days)
             entry["read_at"] = old.isoformat()
+            entry["through"] = {
+                id_: (
+                    datetime.fromisoformat(str(at)) - timedelta(days=days)
+                ).isoformat()
+                for id_, at in mapping(entry["through"]).items()
+            }
         _ = path.write_text(json.dumps({**kept, "models": models}))
         # The ledger beside it knows when each was built, too.
         (path.parent / "models.json").unlink(missing_ok=True)

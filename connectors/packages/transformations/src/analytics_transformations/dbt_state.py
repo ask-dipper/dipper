@@ -281,8 +281,19 @@ def manifest_nodes(manifest: object) -> dict[str, object]:
 
 
 def selector(node: object) -> str:
-    """A selector for exactly this node: its fully qualified name."""
+    """A selector for this node: its fully qualified name. It takes in a folder
+    of the same name too, which only ever builds more (``model_selector``)."""
     return "fqn:" + ".".join(map(text, sequence(mapping(node)["fqn"])))
+
+
+def model_selector(node: object) -> str:
+    """A selector for this model and no other. dbt also matches the start of a
+    qualified name, so ``fqn:shop.orders`` alone takes in every model of a
+    folder ``orders`` beside the model."""
+    entry = mapping(node)
+    if entry["resource_type"] != "model":
+        return selector(node)
+    return f"{selector(node)},file:{Path(text(entry['original_file_path'])).name}"
 
 
 def _uncompared(manifest: object) -> dict[str, list[str]]:

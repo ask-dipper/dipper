@@ -93,7 +93,8 @@ from analytics_transformations.load_runs import (
     refreshes,
 )
 from analytics_transformations.model_ledger import Ledger, read_ledger, write_ledger
-from analytics_transformations.refresh_build import Refresh
+from analytics_transformations.refresh_build import Asked, Parsed, Refresh
+from analytics_transformations.refresh_report import HELD_RULES, held_rules
 from analytics_transformations.refresh_schedules import refresh_schedules
 
 JOB_NAME = dbt_trigger.JOB_NAME
@@ -160,18 +161,9 @@ class _Plan:
         return self.reused is not None and self.reused.idle
 
 
-def _refresh(
-    request: _Request, read: Read, manifest: object, inventory: Unloaded
-) -> Refresh:
-    return refresh_build.decide(
-        request.env,
-        request.where,
-        manifest,
-        inventory,
-        at=read.after,
-        automatic=request.by_sensor,
-        refreshes=request.dagster.refreshes,
-    )
+def _refresh(request: _Request, read: Read, parsed: Parsed) -> Refresh:
+    asked = Asked(read.after, request.by_sensor, request.dagster.refreshes)
+    return refresh_build.decide(request.env, request.where, parsed, asked)
 
 
 def _plan(request: _Request) -> _Plan:
@@ -188,15 +180,16 @@ def _plan(request: _Request) -> _Plan:
         reused = snowflake_unchanged.reuse(env, files, kept, today(env))
         if reused is not None:
             read = Read(start, datetime.now(UTC))
-            planned = Planned(read, reused.manifest, reused.inventory, reused.plan)
-            refresh = _refresh(request, read, reused.manifest, reused.inventory)
+            manifest, inventory = reused.manifest, reused.inventory
+            refresh = _refresh(request, read, Parsed(manifest, inventory))
+            planned = Planned(read, manifest, inventory, reused.plan, refresh.gate)
             return _Plan(planned, reused, refresh)
     views = ref is None or ruled
     skipped, manifest = read_inputs(env, where, views=views, files=files)
     read = Read(start, datetime.now(UTC))
     if request.full_refresh:
         history_refresh.check_models(manifest)
-    refresh = _refresh(request, read, manifest, skipped)
+    refresh = _refresh(request, read, Parsed(manifest, skipped))
     skipped = replace(skipped, holds=refresh.gate.holds(manifest))
     if reusable:
         plan = after_loads(manifest, kept, skipped, by_sensor=request.by_sensor)
@@ -204,7 +197,7 @@ def _plan(request: _Request) -> _Plan:
         scope: Scope = "history_refresh" if ref is None else "commit"
         plan = AfterLoads(EVERYTHING, scope=scope)
     plan = replace(plan, held=refresh.gate.held)
-    planned = Planned(read, manifest, skipped, plan, refresh.gate.states)
+    planned = Planned(read, manifest, skipped, plan, refresh.gate)
     return _Plan(planned, None, refresh)
 
 
@@ -256,7 +249,7 @@ def _failed(
         reuse_parse(where, planned.manifest)
     if checked := for_checks(nodes, planned.plan.retained):
         keep(env, where, planned.inventory, checked)
-    plan.refresh.finish(env, where, finished, planned.manifest)
+    finished = plan.refresh.finish(env, where, finished)
     reason = failure_reason(str(error), nodes)
     metadata = _report(request, planned, finished, ledger)
     if request.full_refresh and history_refresh.refreshed(planned.manifest, nodes):
@@ -267,23 +260,24 @@ def _failed(
 def _rebuilt(
     request: _Request, plan: _Plan, first: Finished, ledger: Ledger
 ) -> Finished:
-    """Rebuild whole each model that waited longer than its SQL reads again."""
+    """Rebuild whole each model that rows waited too long to reach, build what
+    reads it, and note what each model read."""
     env, where, planned = request.env, request.where, plan.planned
-    models, done = plan.refresh.gate.rebuild, [first]
-    if not models:
+    done = [first]
+    known = plan.refresh.finish(env, where, first)
+    if not plan.refresh.gate.rebuild:
         return first
 
     def did(step: Finished) -> None:
-        plan.refresh.finish(env, where, step, planned.manifest)
+        nonlocal known
         done.append(done[-1].then(step))
+        known = plan.refresh.finish(env, where, done[-1])
 
     try:
-        refresh_build.rebuild(
-            env, where, planned.manifest, planned.inventory, models, did
-        )
+        plan.refresh.rebuild(env, where, planned.inventory, did)
     except RuntimeError as error:
         reason = failure_reason(str(error), done[-1].nodes)
-        report = _report(request, planned, done[-1], ledger)
+        report = _report(request, planned, known, ledger)
         raise dg.Failure(reason, metadata=report) from None
     return done[-1]
 
@@ -317,7 +311,6 @@ def _run(request: _Request, plan: _Plan) -> tuple[Reported, set[str]]:
     if plan.reused is not None:
         reuse_parse(where, planned.manifest)
     finished = Finished.read(where.target, passed=True)
-    plan.refresh.finish(env, where, finished, planned.manifest)
     finished = _rebuilt(request, plan, finished, ledger)
     succeeded = {node.node for node in finished.nodes if node.status == "success"}
     done = dbt_state.Finished(succeeded.union(planned.plan.retained))
@@ -420,6 +413,7 @@ def build_definitions(
             **DBT_PROJECT,
             "dagster/max_runtime": str(int(MAX_RUNTIME.total_seconds())),
         },
+        metadata={HELD_RULES: dg.MetadataValue.json(held_rules(rules))},
     )
 
     def evaluate(context: dg.SensorEvaluationContext) -> dg.RunRequest | dg.SkipReason:

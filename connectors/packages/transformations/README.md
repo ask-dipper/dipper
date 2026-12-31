@@ -808,7 +808,7 @@ doesn't. `contract.json` publishes its format and codes under
 | `last_built` | when each stored model this run didn't build last was |
 | `tests` | counts only: a test is not a build |
 | `loads` | the loads its models name, with run, job and end |
-| `refresh` | each model with a [refresh rule](#refresh-rules): its `state`, `why`, what it is `waiting_for`, when it last read (`read_at`), when each source it read had last loaded by then (`loaded`), and any `problem` to fix |
+| `refresh` | each model with a [refresh rule](#refresh-rules): its `state`, `why`, what it is `waiting_for`, when it last read (`read_at`), when each source it read had last loaded by then (`loaded`), whether it is `still_due` after this build, and any `problem` to fix |
 
 A model's `loads` are places in the entry's `loads`: the ones whose data it was
 the first to read. A load is named only when it succeeded, started after the
@@ -856,10 +856,16 @@ everything loaded by then. Only a load's scheduled refresh counts, not an audit,
 a repair, a history load or a new run started by hand. Running a failed refresh
 again does. `after` and `at` need `build_after_loads: true`.
 
+An incremental model that reads a waiting one gets its rows late too. Give it a
+rule of its own with `reread_days`, or the rule upstream isn't applied
+(`incremental_downstream`).
+
 Only builds after loads, and those the `dbt_build_at_…` schedules start, leave a
 model waiting. A build you start, one of a commit and an opted-in full refresh
 after history build it too. So does a change to its SQL or to anything it reads
-from. The tests that read a waiting model wait with it.
+from. The tests that read a waiting model wait with it. A model stays due until
+its build and all its tests pass. Running an automatic build again in Dagster is
+an automatic build: to build a waiting model, start a new one.
 
 To turn a rule on, restart or reload the code locations after changing
 `client.yaml`. Saving it builds nothing. The next `dbt_build` report lists the
@@ -872,8 +878,8 @@ rule under `refresh`:
 | `stopped` | building it could leave rows out; `problem` says what to do |
 | `not_applied` | the rule can't be kept, so the model builds after any load |
 
-**Recover a stopped model.** It waited longer than its SQL reads again, as after
-a long outage. If every row can be recreated from raw data, set
+**Recover a stopped model.** Rows waited longer to reach it than its SQL reads
+again, as after a long outage. If every row can be recreated from raw data, set
 `meta: {history_rebuildable: true}` on it: the next build rebuilds it whole. If
 its SQL reads further back than `reread_days` says, correct the number.
 

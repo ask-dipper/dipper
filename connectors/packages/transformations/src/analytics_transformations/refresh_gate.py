@@ -7,35 +7,49 @@ due since. Otherwise it is built. A rule that can't be kept safely is not
 applied: its model builds after any load, as without one, and the report says
 so. A build a person starts, or one of a commit, holds nothing back.
 
-An incremental model reads only so many days again. Once it has waited longer
-than that, an ordinary build would leave rows out without an error, whoever
-starts it and whether or not the rule is still there. Such a model is rebuilt
-whole where its project says that is safe, and otherwise left as it is until a
-person decides.
+An incremental model reads only so many days again. Once rows have waited
+longer than that to reach it (``refresh_gap``), an ordinary build would leave
+them out without an error, whoever starts it and whether or not the rule is
+still there. Such a model is rebuilt whole where its project says that is safe,
+and otherwise left as it is until a person decides. Models are decided after
+those they read, since one that waits keeps new rows from the next.
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Literal
 
 from analytics_client_config.model_refresh import AfterLoads, ModelRefresh
 
 from analytics_transformations.dbt_runs import Holds, Unloaded
-from analytics_transformations.dbt_state import TOOLKIT_PACKAGE, selector
+from analytics_transformations.dbt_state import (
+    TOOLKIT_PACKAGE,
+    descendants,
+    manifest_nodes,
+)
 from analytics_transformations.manifest_values import mapping, text
+from analytics_transformations.refresh_gap import (
+    Through,
+    ancestors_first,
+    unread_since,
+)
 from analytics_transformations.refresh_progress import Progress, Progresses
 from analytics_transformations.refresh_rules import Arrival, Now, Verdict, verdict
+from analytics_transformations.refresh_steps import after_main, selectable
 
 # A project's on-run-end hook that reads each node's result sees fewer of them
 # when a model waits. One whose SQL holds this comment has said it copes.
 PARTIAL_BUILDS = "{# reads partial builds #}"
-State = Literal["builds", "waiting", "stopped", "not_applied"]
+# The states of a model that a build leaves as it is.
+LEFT = ("waiting", "stopped")
+State = Literal["builds", "waiting", "stopped", "not_applied", "follows_loads"]
 Why = Literal[
     # builds
     "not_built_before",
     "project_changed",
     "trigger_met",
+    "tests_not_passed",
     "rule_removed",
     "not_automatic",
     # builds, by reading all history again, or stopped
@@ -44,8 +58,11 @@ Why = Literal[
     "trigger_not_met",
     # stopped
     "last_read_unknown",
+    # follows_loads: a limit on age holds nothing back
+    "no_trigger",
     # not_applied
     "default_selector",
+    "incremental_downstream",
     "no_state",
     "not_stored",
     "reread_unknown",
@@ -56,10 +73,10 @@ Why = Literal[
 # What a person must do, for each reason that leaves something undone.
 ADVICE: Mapping[str, str] = {
     "gap_too_long": (
-        "It has waited longer than the days its SQL reads again, so an ordinary "
-        "build would leave rows out. If all its rows can be recreated, set meta: "
-        "{history_rebuildable: true} on it and it is rebuilt whole. If its SQL "
-        "reads further back, correct reread_days."
+        "Rows waited longer to reach it than the days its SQL reads again, so an "
+        "ordinary build would leave them out. If all its rows can be recreated, "
+        "set meta: {history_rebuildable: true} on it and it is rebuilt whole. If "
+        "its SQL reads further back, correct reread_days."
     ),
     "last_read_unknown": (
         "Nothing records when it last read, so an ordinary build might leave rows "
@@ -68,6 +85,11 @@ ADVICE: Mapping[str, str] = {
         "build, and put the rule back."
     ),
     "default_selector": "The project has a default selector, which a hold replaces.",
+    "incremental_downstream": (
+        "An incremental model downstream would get rows late, and nothing says "
+        "how many days its SQL reads again. Give that model a rule with "
+        "reread_days too."
+    ),
     "no_state": "ANALYTICS_DBT_STATE_PATH is not set, so no last read is kept.",
     "not_stored": "Only a table or an ordinary incremental model can wait.",
     "reread_unknown": "It is incremental and its rule gives no reread_days.",
@@ -108,20 +130,21 @@ class RuleState:
 @dataclass(frozen=True)
 class Gate:
     """The state of every rule. ``due`` are the models an automatic build
-    must build whatever has loaded, and ``rebuild`` those to rebuild whole
-    before it, because an ordinary build would leave rows out."""
+    must build whatever has loaded, and ``rebuild`` those to rebuild whole,
+    because an ordinary build would leave rows out."""
 
     states: Sequence[RuleState] = ()
     due: frozenset[str] = frozenset()
     rebuild: tuple[str, ...] = ()
-    # How far back each ruled model reads, to remember while it waits.
+    # How far back each ruled model reads, to remember if its rule goes.
     reread: Mapping[str, int | None] = field(default_factory=dict[str, int | None])
+    # Why no model of this project could wait, with a rule or without one.
+    cannot_wait: str | None = None
 
     @property
     def held(self) -> tuple[str, ...]:
         """The models this build leaves as they are, start to finish."""
-        left = ("waiting", "stopped")
-        return tuple(each.id for each in self.states if each.id and each.state in left)
+        return tuple(each.id for each in self.states if each.id and each.state in LEFT)
 
     @property
     def stopped(self) -> list[str]:
@@ -133,11 +156,12 @@ class Gate:
         return [each.problem for each in self.states if each.problem is not None]
 
     def holds(self, manifest: object) -> Holds:
-        """A model to rebuild whole is kept out of the ordinary build too, which
-        would leave rows out of it."""
-        nodes = mapping(mapping(manifest)["nodes"])
-        out = (*self.held, *self.rebuild)
-        return Holds({id_: selector(nodes[id_]) for id_ in out}, self.due)
+        later = after_main(manifest, self.rebuild, self.held)
+        return Holds(
+            selectable(manifest, self.held),
+            selectable(manifest, later),
+            self.due.union(self.rebuild),
+        )
 
 
 @dataclass(frozen=True)
@@ -167,6 +191,9 @@ class Past:
 
 
 _Models = Mapping[str, tuple[str, Mapping[str, object]]]
+_Rules = Mapping[str, ModelRefresh]
+# How dbt stores a model of which every build reads all input rows again.
+WHOLE = ("table", "view", "ephemeral")
 
 
 def _models(manifest: object) -> _Models:
@@ -222,6 +249,24 @@ def _unsuited(node: Mapping[str, object], rule: ModelRefresh) -> Why | None:
     return None if kind == "table" else "not_stored"
 
 
+def _late_downstream(id_: str, models: _Models, rules: _Rules, build: Build) -> bool:
+    """Whether a model downstream could leave out, without a word, rows that
+    this one hands over late: any whose stored rows a build only adds to,
+    unless its own rule says how many days it reads again."""
+    says = {
+        models[name][0]
+        for name, rule in rules.items()
+        if name in models and _unsuited(models[name][1], rule) is None
+    }
+    nodes = manifest_nodes(build.manifest)
+    after = descendants(build.manifest, [id_]) - {id_, *says}
+    return any(
+        _config(mapping(nodes[each])).get("materialized") not in WHOLE
+        for each in after
+        if each.startswith("model.") and each in nodes
+    )
+
+
 def _rebuildable(node: Mapping[str, object]) -> bool:
     """Whether the project says all of the model's rows can be recreated, and
     lets a full refresh do it (``history_refresh``)."""
@@ -238,6 +283,8 @@ class _Model:
     node: Mapping[str, object]
     rule: ModelRefresh | None
     last: Progress | None
+    # From when on this build may bring it rows that it hasn't read.
+    unread: datetime | None
 
     @property
     def read(self) -> datetime | None:
@@ -252,34 +299,41 @@ class _Model:
 
 @dataclass(frozen=True)
 class _Decided:
-    """A model's state, and whether it is rebuilt whole first."""
+    """A model's state, whether this build must build it whatever has loaded,
+    and whether it is rebuilt whole."""
 
     state: RuleState
+    due: bool = False
     rebuild: bool = False
 
 
 def _gap(model: _Model, build: Build) -> Why | None:
-    """Why an ordinary build of the model could leave rows out: it waited
-    longer than its SQL reads again, or nobody knows how long it waited."""
+    """Why an ordinary build of the model could leave rows out: they waited
+    longer than its SQL reads again, or nobody knows how long."""
     if _config(model.node).get("materialized") != "incremental":
         return None
     full = _config(model.node).get("full_refresh") is not False
     if build.refresh and full:
         return None
-    if model.last is None:
-        return "last_read_unknown" if model.rule and model.rule.trigger else None
+    last = model.last
+    if last is None or model.unread is None:
+        return "last_read_unknown" if model.rule else None
+    if not (model.rule or last.held or model.unread < last.read_at):
+        # No rule ever bore on it, and nothing it reads has waited.
+        return None
     days = model.rule.reread_days if model.rule else None
+    days = days or last.reread_days
     if days is None:
-        days = model.last.reread_days if model.last.held else None
-    waited = build.now.at - model.last.read_at
-    return "gap_too_long" if days and waited >= timedelta(days=days) else None
+        return "gap_too_long" if model.unread < last.read_at else None
+    late = build.now.at - model.unread >= timedelta(days=days)
+    return "gap_too_long" if late else None
 
 
 def _built(model: _Model, build: Build, why: Why) -> _Decided:
     """A model that is to be built, unless that could leave rows out."""
     gap = _gap(model, build)
     if gap is None or model.id not in build.inventory.present_tables:
-        return _Decided(model.says("builds", why))
+        return _Decided(model.says("builds", why), due=True)
     if _rebuildable(model.node):
         return _Decided(model.says("builds", "gap_too_long"), rebuild=True)
     return _Decided(model.says("stopped", gap))
@@ -287,8 +341,7 @@ def _built(model: _Model, build: Build, why: Why) -> _Decided:
 
 def _waits(model: _Model, build: Build, past: Past) -> RuleState | None:
     """The state of a model with nothing to build for, or None."""
-    assert model.rule is not None
-    trigger = model.rule.trigger
+    trigger = model.rule.trigger if model.rule else None
     if trigger is None or model.last is None:
         return None
     since = model.last.read_at
@@ -306,9 +359,10 @@ def _ruled(model: _Model, build: Build, past: Past) -> _Decided:
         return _built(model, build, "not_automatic")
     if model.id not in build.inventory.present_tables:
         return _built(model, build, "not_built_before")
-    last = model.last.definition if model.last else None
-    if last is None or last != past.definitions.get(model.id):
+    if model.last is None or model.last.definition != past.definitions.get(model.id):
         return _built(model, build, "project_changed")
+    if model.last.unproven:
+        return _built(model, build, "tests_not_passed")
     waiting = _waits(model, build, past)
     return _Decided(waiting) if waiting else _built(model, build, "trigger_met")
 
@@ -316,62 +370,104 @@ def _ruled(model: _Model, build: Build, past: Past) -> _Decided:
 def _unapplied(model: _Model, build: Build, why: Why) -> _Decided:
     """A rule that can't be kept leaves its model to build after any load, and
     now if an earlier build left it waiting."""
-    if model.last is None or not model.last.held:
-        return _Decided(model.says("not_applied", why))
-    gap = _gap(model, build)
-    if gap is not None and model.id in build.inventory.present_tables:
-        return _Decided(model.says("stopped", gap))
-    return _Decided(model.says("not_applied", why))
+    not_applied = _Decided(model.says("not_applied", why))
+    last, unread = model.last, model.unread
+    if last is None or not (last.held or (unread and unread < last.read_at)):
+        return not_applied
+    found = _built(model, build, why)
+    return found if not found.due else replace(not_applied, due=last.held)
 
 
-def _after_removal(
-    models: _Models, rules: Mapping[str, ModelRefresh], build: Build, past: Past
+@dataclass(frozen=True)
+class _Project:
+    """The models by name, the rules that hold one back, and why none could."""
+
+    models: _Models
+    rules: _Rules
+    problem: Why | None
+    build: Build
+    past: Past
+
+    def _problem(
+        self, id_: str, node: Mapping[str, object], rule: ModelRefresh
+    ) -> Why | None:
+        found = self.problem or _unsuited(node, rule)
+        if found is None and _late_downstream(id_, self.models, self.rules, self.build):
+            return "incremental_downstream"
+        return found
+
+    def decide(self, name: str, through: Through) -> _Decided | None:
+        """What to do about one model, or None where no rule or wait of its
+        own or of a model it reads bears on it."""
+        id_, node = self.models[name]
+        last, rule = self.past.progress.get(id_), self.rules.get(name)
+        unread = unread_since(last, through.of(id_)) if last else None
+        model = _Model(name, id_, node, rule, last, unread)
+        if rule is not None:
+            problem = self._problem(id_, node, rule)
+            if problem is not None:
+                return _unapplied(model, self.build, problem)
+            return _ruled(model, self.build, self.past)
+        if last is not None and last.held:
+            return _built(model, self.build, "rule_removed")
+        if _gap(model, self.build) is None:
+            return None
+        found = _built(model, self.build, "gap_too_long")
+        return None if found.due else found
+
+    def all(self) -> list[_Decided]:
+        """Every model, each after those it reads: one that is left as it is
+        keeps the rows it lacks from the next."""
+        names = {id_: name for name, (id_, _) in self.models.items()}
+        held: set[str] = set()
+        through = Through(self.build.manifest, held, self.past.progress)
+        found: list[_Decided] = []
+        for id_ in ancestors_first(self.build.manifest, names):
+            each = self.decide(names[id_], through)
+            if each is None:
+                continue
+            found.append(each)
+            if each.state.state in LEFT:
+                held.add(id_)
+        return found
+
+
+def _limited(
+    models: _Models, rules: _Rules, past: Past, but: set[str]
 ) -> list[_Decided]:
-    """Models that an earlier build held back and whose rule is gone."""
-    return [
-        _built(_Model(name, id_, node, None, last), build, "rule_removed")
-        for name, (id_, node) in models.items()
-        if name not in rules
-        and (last := past.progress.get(id_)) is not None
-        and last.held
-    ]
+    """Models whose rule only limits their age. It holds nothing back, but
+    someone has to be able to see how old their data is."""
+    found: list[_Decided] = []
+    for name in sorted(rules.keys() - but):
+        if rules[name].trigger is None and name in models:
+            id_, node = models[name]
+            last = past.progress.get(id_)
+            model = _Model(name, id_, node, rules[name], last, None)
+            found.append(_Decided(model.says("follows_loads", "no_trigger")))
+    return found
 
 
-def gate(rules: Mapping[str, ModelRefresh], build: Build, past: Past) -> Gate:
-    """Decide for every model with a rule, and every one still waiting after
-    its rule was removed. A rule with a limit on age alone holds nothing."""
+def gate(rules: _Rules, build: Build, past: Past) -> Gate:
+    """Decide for every model with a rule, and every one that still lacks rows
+    after a rule was removed."""
+    whole = _project_problem(build)
+    cannot_wait = ADVICE[whole] if whole else None
+    waited = any(last.held or last.through for last in past.progress.values())
+    if not rules and not waited:
+        return Gate(cannot_wait=cannot_wait)
     models = _models(build.manifest)
     ruled = {name: rule for name, rule in sorted(rules.items()) if rule.trigger}
-    whole = _project_problem(build)
-    found: list[_Decided] = []
-    for name, rule in ruled.items():
-        if name not in models:
-            missing = RuleState(name, None, "not_applied", "unknown_model")
-            found.append(_Decided(missing))
-            continue
-        id_, node = models[name]
-        model = _Model(name, id_, node, rule, past.progress.get(id_))
-        problem = whole or _unsuited(node, rule)
-        found.append(
-            _ruled(model, build, past)
-            if problem is None
-            else _unapplied(model, build, problem)
-        )
-    found += _after_removal(models, ruled, build, past)
-    held = {id_ for id_, last in past.progress.items() if last.held}
-    rebuild = tuple(each.state.id for each in found if each.rebuild and each.state.id)
+    found = _Project(models, ruled, whole, build, past).all()
+    found += [
+        _Decided(RuleState(name, None, "not_applied", "unknown_model"))
+        for name in ruled
+        if name not in models
+    ]
+    found += _limited(models, rules, past, {each.state.model for each in found})
     return Gate(
-        [each.state for each in found],
-        frozenset(
-            each.state.id
-            for each in found
-            if each.state.id
-            and each.state.id not in rebuild
-            and (
-                each.state.state == "builds"
-                or (each.state.state == "not_applied" and each.state.id in held)
-            )
-        ),
-        rebuild,
+        sorted((each.state for each in found), key=lambda state: state.model),
+        frozenset(each.state.id for each in found if each.due and each.state.id),
+        tuple(each.state.id for each in found if each.rebuild and each.state.id),
         {models[name][0]: ruled[name].reread_days for name in ruled if name in models},
+        cannot_wait,
     )

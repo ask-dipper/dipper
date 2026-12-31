@@ -79,7 +79,7 @@ def test_a_longer_gap_never_builds_incrementally(world: World) -> None:
     assert _missing(world) == 1
 
     # Someone who builds by hand asked for this model too, so they hear of it.
-    with pytest.raises(dg.Failure, match="fct_events: It has waited longer") as raised:
+    with pytest.raises(dg.Failure, match="fct_events: Rows waited longer") as raised:
         _ = world.build(automatic=False)
     assert "fct_sales" in built(failure(raised.value))
     # Taking the rule out doesn't make the gap safe.

@@ -25,7 +25,8 @@ first whether an upgrade needs any step.
   build after every load it reads. `dbt.model_refresh` in `client.yaml` holds
   the rules, and `dbt_build` keeps them: other models build as before, a model
   that waited catches up on everything loaded since, and an incremental model
-  never builds over a gap longer than its `reread_days`. Each run's
+  never builds over a gap longer than its `reread_days`. An incremental model
+  downstream of a waiting one needs a rule with that number too. Each run's
   `model_results` says which models waited, for what, and which rules couldn't
   be kept ([refresh rules](packages/transformations/README.md#refresh-rules),
   [ADR 0123](docs/adrs/0123-let-a-model-wait-for-the-loads-it-names.md)).

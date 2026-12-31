@@ -26,20 +26,57 @@ FORMAT = 1
 
 
 @dataclass(frozen=True)
+class Data:
+    """A source's data at its load mark, as read between two instants."""
+
+    mark: str
+    after: str
+    by: str
+
+
+@dataclass(frozen=True)
+class Spread:
+    """The newest and the oldest data of one source that a model holds. They
+    differ when it reads the source by two paths, one through a waiting model."""
+
+    newest: Data
+    oldest: Data
+
+
+@dataclass(frozen=True)
 class Success:
     """A model's last successful build: when it ended, the instants between
     which that build read its inputs, the Dagster run, and the load mark it
-    then saw of each source upstream of the model. Without a mark a source's
-    loads are unknown."""
+    then saw of each source upstream of the model. ``behind`` has the sources
+    it read through a model that was waiting (``input_data``). A source in
+    neither has unknown loads."""
 
     built_at: str
     read_at: str
     read_by: str
     run: str
     marks: Mapping[str, str] = field(default_factory=dict[str, str])
+    behind: Mapping[str, Spread] = field(default_factory=dict[str, Spread])
+
+    def data(self, source: str) -> Spread | None:
+        """What it holds of a source, or None when that is unknown."""
+        if source not in self.marks:
+            return self.behind.get(source)
+        own = Data(self.marks[source], self.read_at, self.read_by)
+        return Spread(own, own)
 
 
 Ledger = Mapping[str, Success]
+
+
+def _data(value: object) -> Data:
+    entry = mapping(value)
+    return Data(text(entry["mark"]), _instant(entry["after"]), _instant(entry["by"]))
+
+
+def _spread(value: object) -> Spread:
+    entry = mapping(value)
+    return Spread(_data(entry["newest"]), _data(entry["oldest"]))
 
 
 def _success(value: object) -> Success:
@@ -51,6 +88,7 @@ def _success(value: object) -> Success:
         read_by=_instant(entry["read_by"]),
         run=str(entry["run"]),
         marks=marks,
+        behind={key: _spread(each) for key, each in mapping(entry["behind"]).items()},
     )
 
 

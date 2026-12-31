@@ -4360,6 +4360,7 @@
       "partial_builds_comment": "{# reads partial builds #}",
       "states": [
         "builds",
+        "follows_loads",
         "not_applied",
         "stopped",
         "waiting"
@@ -4367,8 +4368,10 @@
       "whys": [
         "default_selector",
         "gap_too_long",
+        "incremental_downstream",
         "last_read_unknown",
         "no_state",
+        "no_trigger",
         "not_automatic",
         "not_built_before",
         "not_stored",
@@ -4376,11 +4379,13 @@
         "reread_unknown",
         "results_hook",
         "rule_removed",
+        "tests_not_passed",
         "trigger_met",
         "trigger_not_met",
         "unknown_model",
         "unreadable_settings"
       ],
+      "job_metadata": "model_refresh",
       "entry": {
         "type": "object",
         "additionalProperties": false,

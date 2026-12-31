@@ -52,10 +52,12 @@ class Read:
 
 @dataclass(frozen=True)
 class NewInput:
-    """A model's input since its own last build: when that build read, and the
-    tables the model reads of each raw dataset that changed since."""
+    """A model's input since its own last build: when that build read, when
+    this one did, and the tables the model reads of each raw dataset that
+    changed between. Either reading may be that of a waiting model it reads."""
 
     last: Read
+    now: Read
     tables: Mapping[str, frozenset[str]]
 
 
@@ -95,13 +97,8 @@ def _writes(load: Load, tables: frozenset[str]) -> bool:
     )
 
 
-def first(new: NewInput | None, now: Read, loads: Loads) -> First:
-    """What one model includes for the first time; None is input it can't
-    compare."""
-    if new is None:
-        return First()
-    if not new.tables:
-        return First(known=True)
+def _first(new: NewInput, loads: Loads) -> First:
+    now = new.now
     since = [load for load in loads.found if not _apart(load, new.last, now)]
     named: list[Load] = []
     known = loads.whole and new.last.after >= now.after - LOOKBACK
@@ -117,6 +114,16 @@ def first(new: NewInput | None, now: Read, loads: Loads) -> First:
     # Each change needs a load that explains it, even one of another table.
     explained = {load.dataset for load in since if _certain(load, new.last, now)}
     return First(tuple(named), known and explained >= new.tables.keys())
+
+
+def first(new: Sequence[NewInput] | None, loads: Loads) -> First:
+    """What one model includes for the first time; None is input it can't
+    compare."""
+    if new is None:
+        return First()
+    each = [_first(one, loads) for one in new]
+    named = {load.run: load for found in each for load in found.loads}
+    return First(tuple(named.values()), all(found.known for found in each))
 
 
 def listed(firsts: Sequence[First]) -> tuple[Load, ...]:
