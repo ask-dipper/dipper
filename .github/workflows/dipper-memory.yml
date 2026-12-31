@@ -80,7 +80,7 @@ jobs:
         run: |
           mkdir -p /tmp/memory
           sudo "$(which node)" scripts/memory/sampler.ts /tmp/memory/samples.jsonl &
-          node scripts/memory/measure.ts /tmp/memory --growth "$GROWTH"
+          pnpm measure:memory /tmp/memory --growth "$GROWTH"
       - if: always()
         uses: actions/upload-artifact@v6
         with:
