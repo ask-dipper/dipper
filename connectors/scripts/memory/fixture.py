@@ -17,6 +17,7 @@ from tests.history_trim_fixture import ShopifyFixture
 from tests.shopify_search import matches
 
 PAGE = 1000
+Found = tuple[str, dict[str, object]]
 CITIES = ["Portland", "Austin", "Denver", "Chicago", "Atlanta", "Boston", "Tampa"]
 NAMES = ["Avery", "Jordan", "Morgan", "Riley", "Casey", "Quinn", "Rowan", "Sage"]
 
@@ -53,7 +54,10 @@ def product_line(number: int) -> dict[str, object]:
 class Shop(shopify_fakes.FakeShop):
     """The tests' shop, which finds a page of a large day without a scan."""
 
+    listed: dict[str, tuple[list[Found], dict[str, int]]]
+
     def fill(self, days: dict[str, int]) -> None:
+        self.listed = {}
         number = 0
         for day, count in days.items():
             for index in range(count):
@@ -80,23 +84,21 @@ class Shop(shopify_fakes.FakeShop):
         ]
         self.add(data, lines)
 
-    @cache
-    def _found(self, search: str) -> list[tuple[str, dict[str, object]]]:
-        found = [item for item in self.orders.items() if matches(item[1], search)]
-        return sorted(found, key=lambda item: shopify_fakes._key(*item))
-
-    @cache
-    def _positions(self, search: str) -> dict[str, int]:
-        found = self._found(search)
-        return {shopify_fakes._key(*item): i + 1 for i, item in enumerate(found)}
+    def _listed(self, search: str) -> tuple[list[Found], dict[str, int]]:
+        """What a search finds, in order, and the place after each cursor."""
+        if search not in self.listed:
+            found = [item for item in self.orders.items() if matches(item[1], search)]
+            found.sort(key=lambda item: shopify_fakes._key(*item))
+            places = {shopify_fakes._key(*item): i + 1 for i, item in enumerate(found)}
+            self.listed[search] = found, places
+        return self.listed[search]
 
     @override
-    def _matching(self, variables):  # The page's rows, plus one to show more.
-        search, after = str(variables["search"]), str(variables.get("after") or "")
-        start = self._positions(search).get(after, 0) if after else 0
-        return self._found(search)[start : start + 251]
-
-    __hash__ = object.__hash__
+    def _matching(self, variables: dict[str, object]) -> list[Found]:
+        # The page's rows, plus one to show more.
+        found, places = self._listed(str(variables["search"]))
+        start = places.get(str(variables.get("after") or ""), 0)
+        return found[start : start + 251]
 
 
 def rows(start: int, stop: int) -> list[dict[str, object]]:

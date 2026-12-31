@@ -1,8 +1,9 @@
-"""Copy the loaded orders until the lake holds FACTOR times as many.
+"""Copy the loaded orders until the lake holds COPIES times as many.
 
-    python - FROM TO    add copies FROM to TO - 1 of every raw orders table
+    python - COPIES    replaces the copies an earlier call made
 
-Runs in a container of its own beside the stack, on made-up rows only."""
+Runs in an ingestion container beside the stack, on made-up rows only. A build
+then reads a large client's history without the hours of loading one."""
 
 import os
 import sys
@@ -16,7 +17,7 @@ STEP = 10
 
 
 def main() -> None:
-    first, last = int(sys.argv[1]), int(sys.argv[2])
+    copies = int(sys.argv[1])
     destination = target(os.environ, "shopify_orders").destination()
     with sql_client(destination, SCHEMA) as db:
         db.execute_sql("SET memory_limit='500MB'")
@@ -34,13 +35,13 @@ def main() -> None:
             if not table.startswith("order") or not copied:
                 continue
             name = f'"{SCHEMA}"."{table}"'
-            key = "order_id"
-            for start in range(first, last, STEP):
-                stop = min(start + STEP, last)
+            db.execute_sql(f"delete from {name} where order_id like '%%~%%'")
+            for start in range(1, copies, STEP):
+                stop = min(start + STEP, copies)
                 db.execute_sql(
                     f"insert into {name} select t.* replace ({', '.join(copied)}) "
                     f"from {name} as t, range({start}, {stop}) as copy(n) "
-                    f"where t.{key} not like '%%~%%'"
+                    f"where t.order_id not like '%%~%%'"
                 )
             found = db.execute_sql(f"select count(*) from {name}")
             print(table, found[0][0] if found else 0, flush=True)

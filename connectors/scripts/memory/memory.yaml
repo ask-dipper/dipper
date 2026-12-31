@@ -1,15 +1,10 @@
-# The measurement stack's fixture: the rehearsal's fake Shopify shop with a
-# chosen number of orders per day, and a made-up API for the pipes.
+# The memory measurement's fixture: the upgrade rehearsal's fake Shopify shop with
+# a chosen number of orders per day, and a made-up API for the client's pipes.
 services:
   shopify-fixture:
     entrypoint: [python, /bench/fixture.py]
     environment:
       PYTHONPATH: /fixture
-      BENCH_DAYS: ${BENCH_DAYS:-{}}
+      BENCH_DAYS: ${BENCH_DAYS:?Set the orders of each day}
     volumes:
       - ../../scripts/memory/fixture.py:/bench/fixture.py:ro
-  # The rehearsal's rclone cannot start the multipart uploads of a large table.
-  object-store:
-    image: versity/versitygw:v1.0.18@sha256:90f8280610a889d705ae93ae4b4064d74ffa9f3b565aacf2e3372b0614d7a796
-    entrypoint: [sh, -c, "mkdir -p /data/fixture && exec /app/versitygw --access fixtureuser --secret fixturepassword --port :9000 posix /data"]
-    command: []
