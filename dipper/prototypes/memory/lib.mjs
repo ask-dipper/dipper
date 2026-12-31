@@ -261,6 +261,10 @@ export async function chat(email, run, label = "chat", conversation) {
     const results = text2.split("\n").filter((line) => /tool|result|error/i.test(line));
     log("first", label, (results.at(-1) ?? text2.slice(-700)).slice(0, 700));
     write("chats.jsonl", { label, text: text2.slice(0, 40_000) });
+    const kept = await fetch(`${ORIGIN}/api/chat/conversations/${id}`, { headers: { cookie: `dipper_as=${encodeURIComponent(email)}` } });
+    const all = await kept.text();
+    write("chats.jsonl", { label, conversation: all.slice(0, 40_000) });
+    if (/"ok":false/.test(results.at(-1) ?? "")) log("tool failed", label, all.slice(-1800));
   }
   return { id, text: text2 };
 }
