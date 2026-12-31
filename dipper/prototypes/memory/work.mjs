@@ -129,6 +129,7 @@ export const steps = (pages) => ({
   "png, 6 custom cards": times(1, () => must(command(EDITOR, "export.app", { app: "component-lab", format: "png" }, "export png custom"))),
   spreadsheet: times(6, () => workbook(EDITOR)),
   "custom app build": times(4, () => customBuild(EDITOR)),
+  "60 custom app builds": times(60, () => customBuild(EDITOR)),
   "check 6 custom cards": times(2, () => must(command(EDITOR, "app.check", { app: "component-lab" }))),
   "20 draft edits": times(20, () => draftEdit(EDITOR, "executive-overview")),
     "sql, 74k rows": times(3, () => must(command(EDITOR, "query.run", { ...SALES, sql: "SELECT sales_product, sum(sales_net_revenue) AS n FROM result GROUP BY 1 ORDER BY 2 DESC" }, "sql 74k"))),

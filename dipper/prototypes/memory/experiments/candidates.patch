@@ -1,0 +1,111 @@
+diff --git a/dipper/packages/server/src/code-tools.ts b/dipper/packages/server/src/code-tools.ts
+index 794ae8b4f..e9d3bbabe 100644
+--- a/dipper/packages/server/src/code-tools.ts
++++ b/dipper/packages/server/src/code-tools.ts
+@@ -1,12 +1,12 @@
+ // What compiles and checks custom code (concept/custom-code.md). Every surface this server runs
+ // commands for shares one, so the web app, chat, and MCP reuse the same compiled bundles.
+ import type { Context } from "@dipper/core";
+-import { createCustomBundler } from "./custom-bundler.ts";
++import { createCustomBundler, oneAtATime } from "./custom-bundler.ts";
+ import { tokenNotes } from "./custom-tokens.ts";
+ import { checkCustomTypes } from "./custom-types.ts";
+ 
+ export const codeTools = {
+   bundleCustomApp: createCustomBundler(),
+   checkCode: async (files) =>
+-    (await Promise.all([checkCustomTypes(files), tokenNotes(files)])).flat(),
++    (await Promise.all([process.env["DIPPER_EXP_TYPES"] === "1" ? oneAtATime(async () => checkCustomTypes(files)) : checkCustomTypes(files), tokenNotes(files)])).flat(),
+ } satisfies Pick<Context, "bundleCustomApp" | "checkCode">;
+diff --git a/dipper/packages/server/src/custom-bundler.ts b/dipper/packages/server/src/custom-bundler.ts
+index 696d35011..ee11dd9d2 100644
+--- a/dipper/packages/server/src/custom-bundler.ts
++++ b/dipper/packages/server/src/custom-bundler.ts
+@@ -1,5 +1,6 @@
+ // Compiles the code of custom apps and custom components (concept/custom-code.md) with Vite, against
+ // the packages Dipper supplies, and injects @dipper/app-sdk or @dipper/component-sdk.
++import { fork } from "node:child_process";
+ import { createHash } from "node:crypto";
+ import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+ import { tmpdir } from "node:os";
+@@ -475,7 +476,7 @@ export function buildOptions(
+   };
+ }
+ 
+-async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOutput> {
++export async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOutput> {
+   // Vite is slow to load, and a server that starts may never compile an app.
+   const [vite, { loopGuards }] = await Promise.all([import("vite"), import("./custom-loops.ts")]);
+   const workDir = await mkdtemp(join(tmpdir(), WORK_FOLDER));
+@@ -542,8 +543,31 @@ function finishedBundles() {
+   };
+ }
+ 
++let line: Promise<unknown> = Promise.resolve();
++export async function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
++  const mine = line.then(work, work);
++  line = mine.catch(() => undefined);
++  return mine;
++}
++async function inChild(input: CustomBundleInput): Promise<CustomBundleOutput> {
++  return new Promise((resolve, reject) => {
++    const child = fork(fileURLToPath(new URL("exp-child.ts", import.meta.url)), { execArgv: [] });
++    child.once("message", (said: { output?: CustomBundleOutput; error?: string }) => {
++      if (said.output === undefined) reject(new Error(said.error)); else resolve(said.output);
++    });
++    child.once("error", reject);
++    child.once("exit", () => { reject(new Error("The compiler ended.")); });
++    child.send(input);
++  });
++}
++const EXP = process.env["DIPPER_EXP_BUILD"] ?? "";
++const compileAs: CustomBundler = async (input) => {
++  const run = EXP.startsWith("child") ? async () => inChild(input) : async () => compilePackage(input);
++  return EXP.endsWith("gate") ? oneAtATime(run) : run();
++};
++
+ /** Cards that ask for the same code share one compile, even as finished bundles expire. */
+-export function createCustomBundler(compile: CustomBundler = compilePackage): CustomBundler {
++export function createCustomBundler(compile: CustomBundler = compileAs): CustomBundler {
+   const cache = finishedBundles();
+   const running = new Map<string, Promise<CustomBundleOutput>>();
+   return async (input) => {
+diff --git a/dipper/packages/server/src/exp-child.ts b/dipper/packages/server/src/exp-child.ts
+new file mode 100644
+index 000000000..4d1e8762c
+--- /dev/null
++++ b/dipper/packages/server/src/exp-child.ts
+@@ -0,0 +1,7 @@
++import { compilePackage } from "./custom-bundler.ts";
++process.once("message", (input) => {
++  compilePackage(input as never).then(
++    (output) => process.send?.({ output }, () => process.exit(0)),
++    (error: unknown) => process.send?.({ error: String(error) }, () => process.exit(0)),
++  );
++});
+diff --git a/dipper/packages/server/src/main.ts b/dipper/packages/server/src/main.ts
+index 50655f614..874d82571 100644
+--- a/dipper/packages/server/src/main.ts
++++ b/dipper/packages/server/src/main.ts
+@@ -133,6 +133,21 @@ const config =
+     ? { ...settings, webUrl: await onFreePort(settings.webUrl) }
+     : settings;
+ warnNoHostLimit(config);
++if (process.env["DIPPER_EXP_GC"] === "1") {
++  // A full collection once the server has been quiet for 20 seconds after doing something.
++  let last = process.cpuUsage();
++  let dirty = true;
++  setInterval(() => {
++    const used = process.cpuUsage(last);
++    last = process.cpuUsage();
++    if ((used.user + used.system) / 1e6 > 0.6) dirty = true;
++    else if (dirty) {
++      dirty = false;
++      (globalThis as { gc?: () => void }).gc?.();
++      last = process.cpuUsage();
++    }
++  }, 20_000).unref();
++}
+ await runUntilShutdown(async (resources, shutdown) => {
+   const homeMirror = await openHomeMirror(config);
+   if (homeMirror !== undefined) {
