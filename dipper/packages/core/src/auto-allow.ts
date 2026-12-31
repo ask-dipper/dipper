@@ -187,7 +187,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "load.history.start": JUDGE,
   "load.history.cancel": JUDGE,
   "load.schedule.apply": JUDGE,
-  "lineage.refresh.apply": JUDGE,
   "run.cancel": JUDGE,
   "source.declare": JUDGE,
   "source.add": JUDGE,

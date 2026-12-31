@@ -1,15 +1,16 @@
 // Where each model with a refresh rule stands: waiting, built, or in need of someone, and how old
 // the data it holds is (concept/data-stack.md#refresh-rules). A project run that succeeded says
 // nothing by itself: only what that run says it did about the rule counts.
-import type { RuleResult } from "../dagster/model-results.ts";
 import type { BuildRun } from "../dagster/reads.ts";
+import type { RuleResult } from "../dagster/model-results.ts";
+import { isRecord } from "../json.ts";
 import type { PastLoads } from "./refresh-data-age.ts";
 import { dataOf, type HeldData } from "./refresh-data-age.ts";
 import type { Stack } from "./refresh-activation.ts";
 import { loadProblem, type Regular } from "./refresh-loads.ts";
 import type { RefreshProblem, RefreshRule, RefreshStanding } from "./refresh-schema.ts";
 import { isAutomatic, named, ruleWords } from "./refresh-words.ts";
-import { isSameRule } from "./refresh-yaml.ts";
+import { isSameRule, rulesHeld } from "./refresh-yaml.ts";
 import type { LineageGraph } from "./schema.ts";
 import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 
@@ -34,12 +35,34 @@ interface Ruled {
   readonly titleOf: (load: string) => string;
   /** What the newest build that says anything of the rule did about it. */
   readonly entry: RuleResult | undefined;
+  readonly cutShort: boolean;
   readonly held: boolean | undefined;
 }
 
+interface Newest {
+  readonly entry: RuleResult | undefined;
+  /** Whether a run since then failed or was stopped without a word on any rule. */
+  readonly cutShort: boolean;
+}
+
+const FAILED: ReadonlySet<string> = new Set(["failed", "canceled"]);
+
+/** A run that ended badly before it said what it did with any rule. */
+const endedSilent = ({ status, report }: BuildRun): boolean =>
+  FAILED.has(status) && (report?.refresh?.length ?? 0) === 0;
+
 /** What the newest run that says anything of the model's rule did about it. */
-const newestOf = (runs: readonly BuildRun[], model: string): RuleResult | undefined =>
-  runs.flatMap(({ report }) => report?.refresh ?? []).find((each) => each.model === model);
+function newestOf({ builds }: Stack, model: string): Newest {
+  const runs = [builds?.runs ?? [], builds?.before ?? []].flat();
+  const said = runs.map(({ report }) => report?.refresh?.find((each) => each.model === model));
+  const place = said.findIndex((entry) => entry !== undefined);
+  const newer = runs.slice(0, place === -1 ? runs.length : place);
+  return { entry: said[place], cutShort: newer.some((run) => endedSilent(run)) };
+}
+
+/** Whether what a build said was about the rule as it is now. */
+const isOfRule = ({ entry, rule, name }: Ruled): boolean =>
+  isRecord(entry?.rule) && isSameRule(rulesHeld({ [name]: entry.rule }).get(name) ?? {}, rule);
 
 const BY_ENTRY: Readonly<Record<RuleResult["state"], State>> = {
   builds: "built",
@@ -49,14 +72,15 @@ const BY_ENTRY: Readonly<Record<RuleResult["state"], State>> = {
   follows_loads: "follows_loads",
 };
 
-function stateOf({ rule, entry, held }: Ruled): State {
+function stateOf(ruled: Ruled): State {
+  const { rule, entry, held } = ruled;
   if (held === false) {
     return "not_held";
   }
   if (isAutomatic(rule)) {
     return "follows_loads";
   }
-  if (entry === undefined) {
+  if (entry === undefined || !isOfRule(ruled)) {
     return "no_build";
   }
   return entry.state === "builds" && entry.still_due ? "failed" : BY_ENTRY[entry.state];
@@ -76,7 +100,7 @@ function waitingWords({ entry, titleOf }: Ruled, waits: readonly string[]): stri
   }
   const period = entry?.period ?? "";
   const date = DATE.test(period) ? ` for ${period}` : "";
-  return `It waits for ${named(waits.map(titleOf))} to succeed${date}. Until then it keeps the data of its last build.`;
+  return `It waits for the scheduled refresh of ${named(waits.map(titleOf))} to succeed${date}. Until then it keeps the data of its last build.`;
 }
 
 const TEXT: Readonly<Record<Exclude<State, "waiting">, string>> = {
@@ -85,7 +109,7 @@ const TEXT: Readonly<Record<Exclude<State, "waiting">, string>> = {
     "It is still due: its last build failed, or a test that reads it did. The next project run tries again.",
   stopped: "Dipper Connectors left it as it was, since building it could leave rows out.",
   not_held: "The running stack doesn't apply this rule, so any load it reads builds it.",
-  no_build: "No build has said what it did about this rule yet.",
+  no_build: "No build has said what it did under this rule yet. The next project run goes by it.",
   follows_loads: "It is built after any load it reads. Only its limit on age is checked.",
 };
 
@@ -183,8 +207,10 @@ function ageProblems({ rule, titleOf }: Ruled, data: HeldData, now: Date): Refre
   ];
 }
 
+const LEFT_OUT: ReadonlySet<State> = new Set(["stopped", "not_held"]);
+
 function ownProblems(ruled: Ruled, state: State): RefreshProblem[] {
-  const { entry, held } = ruled;
+  const { entry, held, cutShort } = ruled;
   if (held === false) {
     return [
       problem(
@@ -193,11 +219,21 @@ function ownProblems(ruled: Ruled, state: State): RefreshProblem[] {
       ),
     ];
   }
-  const said = entry?.problem ?? undefined;
-  if (said !== undefined && (state === "stopped" || state === "not_held")) {
+  const said = entry?.problem ?? "";
+  if (said !== "" && LEFT_OUT.has(state)) {
     return [problem(state === "stopped" ? "stopped" : "not_applied", said)];
   }
-  return state === "failed" ? [problem("build_failed", TEXT.failed)] : [];
+  return [
+    ...(state === "failed" ? [problem("build_failed", TEXT.failed)] : []),
+    ...(cutShort
+      ? [
+          problem(
+            "builds_failing",
+            "A newer project run failed or was stopped before it said what it did here, so this may be out of date.",
+          ),
+        ]
+      : []),
+  ];
 }
 
 /** Whether the running stack holds the model to this rule. Undefined when it couldn't be asked. */
@@ -220,7 +256,7 @@ function problemsOf(
     return [
       problem(
         "unknown_model",
-        `The project has no model named ${name}. Return it to Automatic to take the rule out.`,
+        `The project has no model named ${name}. Ask in the chat to return it to Automatic, which takes the rule out.`,
       ),
     ];
   }
@@ -240,7 +276,7 @@ function standingOf(name: string, rule: RefreshRule, source: StandingSource): Re
     name,
     rule,
     titleOf,
-    entry: newestOf(stack.builds?.runs ?? [], name),
+    ...newestOf(stack, name),
     held: isInForce(stack, name, rule),
   };
   const state = stateOf(ruled);

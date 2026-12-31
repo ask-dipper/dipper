@@ -35,7 +35,7 @@ import type {
 } from "./refresh-schema.ts";
 import { standingsOf } from "./refresh-standing.ts";
 import { timingOf } from "./refresh-timing.ts";
-import { isAutomatic, named, ruleWords } from "./refresh-words.ts";
+import { isAutomatic, named, ruleInFull, ruleWords } from "./refresh-words.ts";
 import { rulePath, ruleProblem, rulesIn, withRule } from "./refresh-yaml.ts";
 import type { LineageGraph, LineageNode } from "./schema.ts";
 
@@ -165,9 +165,9 @@ async function read(context: Context, name: string): Promise<Known> {
 const titlesOf = ({ loads }: Known): Map<string, string> =>
   new Map([...(loads ?? [])].map(([name, { load }]) => [name, load.title]));
 
-const wordsOf = (known: Known, rule: RefreshRule): string => {
+const titleIn = (known: Known) => {
   const titles = titlesOf(known);
-  return ruleWords(rule, (load) => titles.get(load) ?? load);
+  return (load: string): string => titles.get(load) ?? load;
 };
 
 /** The loads' runs that ended lately, or none where Dagster can't list them. */
@@ -216,7 +216,7 @@ export async function refreshChoices(context: Context, name: string): Promise<Re
     node: model.id,
     name: model.name,
     rule,
-    words: wordsOf(known, rule),
+    words: ruleWords(rule, titleIn(known)),
     timezone: context.timezone,
     ...(kind === undefined ? {} : { kind }),
     ...(problem === undefined ? {} : { problem }),
@@ -370,8 +370,8 @@ export async function refreshPreview(
     node: model.id,
     name: model.name,
     timezone,
-    before: wordsOf(known, known.rules.get(model.name) ?? {}),
-    after: wordsOf(known, rule),
+    before: ruleInFull(known.rules.get(model.name) ?? {}, titleIn(known)),
+    after: ruleInFull(rule, titleIn(known)),
     changes: after !== withRule(text, model.name, known.rules.get(model.name) ?? {}),
     ok: !findings.some(isBlocker),
     setting: settingOf(model.name, rule),

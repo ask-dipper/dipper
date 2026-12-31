@@ -301,6 +301,23 @@ interface LateRows {
   readonly oldest: number;
 }
 
+/** How dbt stores a model of which every build reads all input rows again. */
+const READS_ALL: ReadonlySet<string> = new Set(["table", "view", "ephemeral"]);
+
+const kindUnknown = ({ id, title }: LineageNode, model: LineageNode): RefreshFinding => ({
+  ...{ level: "warning", code: "kind_unknown", node: id },
+  text: `Dipper can't tell how dbt stores ${title}, which reads ${model.title}. If its builds only add rows, Dipper Connectors won't apply this rule, and says so in its next build.`,
+});
+
+const keepsRows = (
+  { id, title }: LineageNode,
+  model: LineageNode,
+  kind: string,
+): RefreshFinding => ({
+  ...{ level: "blocker", code: "incremental_after", node: id },
+  text: `${title} is stored as ${kind} and reads ${model.title}. Its builds may keep earlier rows and leave out late ones, so Dipper Connectors wouldn't apply this rule.`,
+});
+
 /**
  * An incremental model reads only recent rows, so one that gets them late can leave them out.
  * Dipper Connectors doesn't apply a rule while one downstream doesn't say how far back it reads.
@@ -322,12 +339,21 @@ export function incrementalFindings(
   }
   const after = pathsFrom(graph.edges, model.id);
   return graph.nodes.flatMap((node) => {
-    const kind = node.id !== model.id && after.has(node.id) ? kinds.get(node.id) : undefined;
-    if (kind !== "incremental" && kind !== "microbatch") {
+    if (node.id === model.id || !after.has(node.id) || !node.id.startsWith("model:")) {
+      return [];
+    }
+    const kind = kinds.get(node.id);
+    if (kind === undefined) {
+      return [kindUnknown(node, model)];
+    }
+    if (READS_ALL.has(kind)) {
       return [];
     }
     const ages = [...reaches(node.id).values()].map(({ age }) => age ?? Infinity);
-    const rereadDays = kind === "incremental" ? rules.get(node.name)?.rereadDays : undefined;
+    if (kind !== "incremental") {
+      return [keepsRows(node, model, kind)];
+    }
+    const { rereadDays } = rules.get(node.name) ?? {};
     return lateFinding(node, { model, rereadDays, oldest: Math.max(0, ...ages) }) ?? [];
   });
 }

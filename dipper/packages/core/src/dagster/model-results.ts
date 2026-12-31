@@ -33,6 +33,8 @@ const RuleResult = Type.Object({
   model: Type.String(),
   id: Nullable(Type.String()),
   state: Type.Enum([...RULE_STATES]),
+  // The rule the run went by, as client.yaml writes one. Null for one taken out since the wait.
+  rule: Nullable(Type.Record(Type.String(), Type.Unknown())),
   why: Type.String(),
   waiting_for: Type.Array(Type.String()),
   // The run should have built it, and it didn't, or a test that reads it didn't pass.

@@ -27,7 +27,7 @@ const WHY: Readonly<Record<string, string>> = {
   not_built_before: "It hadn’t been built here before.",
   always_builds: "It’s built every time.",
   whole_project: "This run built the whole project.",
-  refresh_rule: "Its refresh rule made it due.",
+  refresh_rule: "A refresh rule made it, or something it reads, due.",
   upstream_failed: "Something it reads failed, so it was left as it was.",
 };
 
@@ -43,7 +43,12 @@ const OVERRIDE: Readonly<Record<string, string>> = {
 
 export const whyWords = ({ why, rule }: Pick<ModelAttempt, "why" | "rule">): string => {
   const said = rule === undefined ? undefined : OVERRIDE[rule];
-  const known = [...why.flatMap((code) => WHY[code] ?? []), ...(said === undefined ? [] : [said])];
+  // An exception to the rule is said in full, so the rule isn't named as the reason too.
+  const codes = said === undefined ? why : why.filter((code) => code !== "refresh_rule");
+  const known = [
+    ...codes.flatMap((code) => WHY[code] ?? []),
+    ...(said === undefined ? [] : [said]),
+  ];
   return known.length === 0 ? "The run didn’t say why." : known.join(" ");
 };
 

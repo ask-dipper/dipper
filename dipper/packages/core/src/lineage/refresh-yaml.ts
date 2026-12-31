@@ -1,12 +1,13 @@
 // Each model's refresh rule as client.yaml holds it, under dbt.model_refresh, in the shape Dipper
 // Connectors publishes as client_yaml.model_refresh (concept/data-stack.md#refresh-rules).
 import { Value } from "typebox/value";
-import { parseDocument } from "yaml";
+import { isMap, isNode, isScalar, parseDocument } from "yaml";
 import { CommandError } from "../errors.ts";
 import { isRecord } from "../json.ts";
 import { CLIENT_YAML } from "../loads/client-yaml.ts";
 import { clientBlocks } from "../toolkit/client-yaml.ts";
 import { withValues } from "../repo/yaml-edit.ts";
+import { lineEnd } from "../repo/yaml-print.ts";
 import { RefreshRule } from "./refresh-schema.ts";
 
 const RULES = ["dbt", "model_refresh"];
@@ -59,12 +60,20 @@ function ruleOf(model: string, entry: unknown): RefreshRule {
 /** Every rule client.yaml gives, by model. A model without one is Automatic. */
 export function rulesIn(yaml: string | undefined): ReadonlyMap<string, RefreshRule> {
   // Dipper Connectors reads YAML 1.1, where an unquoted 10:30 is a number and not a time.
-  const blocks = clientBlocks(yaml === undefined ? yaml : parseDocument(yaml, { version: "1.1" }));
-  return new Map(
-    blocks
-      .namesUnder(RULES)
-      .map((model) => [model, ruleOf(model, blocks.value([...RULES, model]))]),
-  );
+  const doc = yaml === undefined ? undefined : parseDocument(yaml, { version: "1.1" });
+  if (doc === undefined || doc.errors.length > 0) {
+    // Says what is wrong with the file, or that there is none.
+    return new Map(
+      clientBlocks(doc)
+        .namesUnder(RULES)
+        .map((model) => [model, {}]),
+    );
+  }
+  // Read whole, so an alias stands for what it names.
+  const file: unknown = doc.toJS();
+  const dbt = isRecord(file) ? file["dbt"] : undefined;
+  const rules = isRecord(dbt) ? dbt["model_refresh"] : undefined;
+  return rulesHeld(isRecord(rules) ? rules : {});
 }
 
 /** Rules as the running stack gives them, each as client.yaml writes one. */
@@ -93,7 +102,36 @@ function entryOf(rule: RefreshRule): Record<string, unknown> | undefined {
   return entry.length === 0 ? undefined : Object.fromEntries(entry);
 }
 
-/** client.yaml with only this model's rule changed. The dbt block stays when it is left empty. */
+/** Where the lines of the file's dbt block start and end, or undefined when it has none. */
+function dbtBlock(text: string): readonly [start: number, end: number] | undefined {
+  const { contents } = parseDocument(text);
+  const pair = isMap(contents)
+    ? contents.items.find(({ key }) => isScalar(key) && key.value === "dbt")
+    : undefined;
+  if (!isScalar(pair?.key)) {
+    return undefined;
+  }
+  return [pair.key.range[0], lineEnd(text, isNode(pair.value) ? pair.value : pair.key)];
+}
+
+/**
+ * client.yaml with only this model's rule changed. The dbt block stays when it is left empty. The
+ * rest of the file keeps every character, since printing it all again could change what Dipper
+ * Connectors, which reads YAML 1.1, makes of a value such as 010.
+ */
 export function withRule(text: string, model: string, rule: RefreshRule): string {
-  return withValues(text, CLIENT_YAML, new Map([[rulePath(model), entryOf(rule)]]), 1);
+  const entry = new Map([[rulePath(model), entryOf(rule)]]);
+  const printed = withValues(text, CLIENT_YAML, entry, 1);
+  const { contents } = parseDocument(text);
+  const to = dbtBlock(printed);
+  if (to === undefined || (isMap(contents) && contents.flow === true)) {
+    return printed;
+  }
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const block = printed.slice(...to).replaceAll(/\r?\n/gu, newline);
+  const from = dbtBlock(text);
+  if (from !== undefined) {
+    return `${text.slice(0, from[0])}${block}${text.slice(from[1])}`;
+  }
+  return `${text}${text === "" || text.endsWith("\n") ? "" : newline}${block}`;
 }

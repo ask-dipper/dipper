@@ -189,7 +189,7 @@ export const WAITING: RefreshStanding = {
   rule: { after: ["touchpoints_load"], maxAgeHours: 30 },
   words: "After Ad touchpoints succeeds",
   state: "waiting",
-  text: "It waits for Ad touchpoints to succeed. Until then it keeps the data of its last build.",
+  text: "It waits for the scheduled refresh of Ad touchpoints to succeed. Until then it keeps the data of its last build.",
   waitingFor: ["touchpoints_load"],
   readAt: "2026-11-17T09:20:00.000Z",
   oldestData: "2026-11-17T09:00:00.000Z",

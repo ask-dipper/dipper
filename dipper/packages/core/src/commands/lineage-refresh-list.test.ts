@@ -43,6 +43,7 @@ const entry = (more: Partial<RuleResult> = {}): RuleResult => ({
   id: ATTRIBUTION,
   state: "waiting",
   why: "trigger_not_met",
+  rule: { after: ["touchpoints_load"], max_age_hours: 30 },
   waiting_for: ["touchpoints_load"],
   still_due: false,
   period: null,
@@ -85,7 +86,7 @@ describe("lineage.refresh.list", () => {
       name: "fct_attribution",
       words: "After Touchpoints succeeds",
       state: "waiting",
-      text: "It waits for Touchpoints to succeed. Until then it keeps the data of its last build.",
+      text: "It waits for the scheduled refresh of Touchpoints to succeed. Until then it keeps the data of its last build.",
       waitingFor: ["touchpoints_load"],
       oldestData: "2026-11-18T09:00:00.000Z",
       coverage: "known",
@@ -108,6 +109,34 @@ describe("lineage.refresh.list", () => {
     const found = await standing({ builds: builds({ refresh }) });
     expect(found.state).toBe("failed");
     expect(codes(found)).toEqual(["build_failed"]);
+  });
+
+  it("doesn't take what a build did under an earlier rule for this one", async () => {
+    const found = await standing({
+      builds: builds({ refresh: [entry({ rule: { at: "06:00" } })] }),
+    });
+    expect(found).toMatchObject({ state: "no_build", waitingFor: [] });
+    expect(found.oldestData).toBe("2026-11-18T09:00:00.000Z");
+  });
+
+  it("says when a newer run failed before it got to the rule", async () => {
+    const { runs } = builds({ refresh: [entry()] });
+    const crashed = buildRun("crashed", { status: "failed" });
+    const found = await standing({ builds: { runs: [crashed, ...runs], truncated: false } });
+    expect(found.state).toBe("waiting");
+    expect(codes(found)).toEqual(["builds_failing"]);
+  });
+
+  it("still finds old data when no build ran lately", async () => {
+    const loaded = {
+      "source.acme.raw.orders": "2026-11-01T09:18:00+00:00",
+      "source.acme.raw.touchpoints": "2026-11-01T09:00:00+00:00",
+    };
+    const [before] = builds({ refresh: [entry({ loaded })] }).runs;
+    const found = await standing({
+      builds: { runs: [], truncated: false, ...(before === undefined ? {} : { before }) },
+    });
+    expect(codes(found)).toContain("overdue");
   });
 
   it("counts age from when data was loaded, not from when the model was built", async () => {

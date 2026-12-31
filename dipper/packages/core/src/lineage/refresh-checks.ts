@@ -214,7 +214,9 @@ function rereadFindings({ model, kind, rule }: Proposal, pace: Pace): RefreshFin
 /** What is wrong with the rule itself, or to weigh about it. */
 export function ruleFindings(proposal: Proposal): RefreshFinding[] {
   if (isAutomatic(proposal.rule)) {
-    return [];
+    const { kind, rule } = proposal;
+    const holdsNone = kind === "view" || kind === "ephemeral";
+    return rule.maxAgeHours !== undefined && holdsNone ? targetFindings(proposal) : [];
   }
   const target = [...targetFindings(proposal), ...buildsOff(proposal)];
   const loads = followedFindings(proposal);
