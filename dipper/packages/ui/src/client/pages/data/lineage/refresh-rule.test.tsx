@@ -115,7 +115,9 @@ test("saves the very version previewed, says so, and shows where the model stand
   press("See what would change");
   fireEvent.click(await rule.findByRole("button", { name: "Return to Automatic" }));
   expect(await rule.findByText(/^Saved\. fct_attribution is now: Automatic/)).not.toBeNull();
-  expect(rule.queryByText("Waiting")).toBeNull();
+  await waitFor(() => {
+    expect(rule.queryByText("Waiting")).toBeNull();
+  });
 });
 
 test("a rule the stack didn't take keeps the preview, and says why", async () => {

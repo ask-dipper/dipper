@@ -113,7 +113,7 @@ export const RuleWaiting: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^fct_attribution, model/ }));
-    await canvas.findByText(/^It waits for Ad touchpoints/);
+    await canvas.findByText(/^It waits for the scheduled refresh of Ad touchpoints/);
   },
 };
 

@@ -93,8 +93,8 @@ function DeveloperDisclosure(): ReactNode {
             joins, dbt models, snapshots, seeds and custom pipes.
           </li>
           <li>
-            Turn sources on or off, manage their tables, history loads and schedules, and cancel
-            runs.
+            Turn sources on or off, manage their tables, history loads and schedules, choose when
+            each model refreshes, and cancel runs.
           </li>
           <li>
             Change your name, and manage people, groups, scopes, routines, skills, functions, shared

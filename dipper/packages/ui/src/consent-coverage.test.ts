@@ -29,6 +29,7 @@ const DEVELOPER_DESCRIBED = new Set([
   "draft",
   "function",
   "home",
+  "lineage",
   "metric",
   "model",
   "analysis",
