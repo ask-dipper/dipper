@@ -10,9 +10,15 @@ on:
         description: JSON list of arguments for scripts/memory/bench.py, such as [{"name":"a","args":"baseline"}]
         type: string
         required: true
+      images_run:
+        description: An earlier run of this workflow whose images to use, rather than build them
+        type: string
+        default: ""
 
 permissions:
   contents: read
+  # Reads an earlier run's images.
+  actions: read
 
 defaults:
   run:
@@ -20,7 +26,7 @@ defaults:
 
 jobs:
   images:
-    if: github.ref != 'refs/heads/main'
+    if: github.ref != 'refs/heads/main' && inputs.images_run == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -28,15 +34,8 @@ jobs:
         with:
           sparse-checkout: /connectors/
           sparse-checkout-cone-mode: false
-      - id: cache
-        uses: actions/cache@v4
-        with:
-          path: /tmp/images.tar.zst
-          key: memory-images-${{ hashFiles('connectors/packages/**', 'connectors/deploy/**', 'connectors/scripts/container-entrypoint.sh') }}
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: ./connectors/deploy/actions/setup-stack
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: |
+      - uses: ./connectors/deploy/actions/setup-stack
+      - run: |
           build() {
             docker build -q -f deploy/compose/Dockerfile.python --target runtime \
               --build-arg "PROJECT_DIR=$1" -t "$2:bench" .
@@ -47,9 +46,16 @@ jobs:
           docker save analytics-ingestion:bench analytics-transformations:bench \
             analytics-control-plane:bench | zstd -T0 -3 -o /tmp/images.tar.zst
           ls -lh /tmp/images.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: /tmp/images.tar.zst
+          compression-level: 0
+          retention-days: 7
 
   measure:
     needs: images
+    if: github.ref != 'refs/heads/main' && !cancelled() && needs.images.result != 'failure'
     strategy:
       fail-fast: false
       max-parallel: 8
@@ -66,11 +72,10 @@ jobs:
           sparse-checkout: /connectors/
           sparse-checkout-cone-mode: false
       - uses: ./connectors/deploy/actions/setup-stack
-      - uses: actions/cache/restore@v4
-        with:
-          path: /tmp/images.tar.zst
-          key: memory-images-${{ hashFiles('connectors/packages/**', 'connectors/deploy/**', 'connectors/scripts/container-entrypoint.sh') }}
-          fail-on-cache-miss: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGES_RUN: ${{ inputs.images_run || github.run_id }}
+        run: gh run download "$IMAGES_RUN" --repo "$GITHUB_REPOSITORY" --name images --dir /tmp
       - run: zstd -dc /tmp/images.tar.zst | docker load && rm /tmp/images.tar.zst
       - run: python3 scripts/memory/bench.py ${{ matrix.args }}
         env:
