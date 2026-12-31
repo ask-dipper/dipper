@@ -12,7 +12,10 @@ the manifest that an earlier command parsed when the project files, the
 parse-relevant arguments, and the environment all match. Each test uses its own
 DuckDB file, so only that file's name, which names the database, takes part in
 the match. The reused manifest is written to the target like a fresh one, and
-the first command for each combination still parses.
+the first command for each combination still parses. The parse a Dagster build or
+check starts with (``build_manifest``, a Python process of its own) runs and is
+reused the same way. As in production, the commands after it in one run read its
+parse, whatever their own selection and state options are.
 
 Writing artifacts takes much of the rest: ``json.dump`` encodes in pure Python,
 so the suite writes dbt's JSON artifacts with the identical, C-encoded
@@ -23,7 +26,7 @@ so the suite writes dbt's JSON artifacts with the identical, C-encoded
 would pass to dbt. Tests that choose no client use the package check's client.
 
 Tests marked ``dbt_subprocess`` start real dbt processes, so the production
-subprocess path stays covered.
+subprocess path, and dbt's own partial parsing between them, stay covered.
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ import os
 import pickle
 import subprocess
 import sys
+import time
 from collections import OrderedDict
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
@@ -61,8 +65,9 @@ from dbt_common.events.functions import get_metadata_vars
 from dbt_common.invocation import get_invocation_id, get_invocation_started_at
 from dbt_common.utils.encoding import JSONEncoder
 
-from analytics_transformations import dbt_runs
+from analytics_transformations import build_manifest, dbt_runs
 from analytics_transformations.client_dbt import dbt_env
+from analytics_transformations.dbt_state import STATE_VARIABLE
 from tests import dbt_selection
 from tests.client_files import CHECK_CLIENT
 from tests.project_build import ProjectBuild, build_project
@@ -83,6 +88,7 @@ _PARSING_COMMANDS = {
     "build",
     "source",
     "compile",
+    "ls",
     "parse",
     "run",
     "run-operation",
@@ -91,6 +97,8 @@ _PARSING_COMMANDS = {
     "snapshot",
     "test",
 }
+# How ``dbt_runs.parse_build`` starts the parse of a build or check.
+_PARSE_BUILD = [sys.executable, "-m", build_manifest.__name__]
 # Options applied after parsing, mapped to whether they take several values.
 _UNPARSED_OPTIONS = {
     "--select": True,
@@ -102,6 +110,20 @@ _UNPARSED_OPTIONS = {
     "--target-path": False,
     "--log-path": False,
     "--args": False,
+    "--state": False,
+    "--defer-state": False,
+    "--log-format": False,
+    "--resource-type": True,
+    "--output": False,
+    "--output-keys": True,
+}
+# The same, for options that take no value.
+_UNPARSED_FLAGS = {
+    "--cache-selected-only",
+    "--defer",
+    "--favor-state",
+    "--no-defer",
+    "--quiet",
 }
 _UNPARSED_ENV = {
     "PYTEST_CURRENT_TEST",
@@ -114,6 +136,9 @@ _UNPARSED_ENV = {
     # Dagster ops read the client repository outside dbt; dbt only sees the
     # extracted project directory, whose contents are hashed in the key.
     "ANALYTICS_CLIENT_REPO",
+    # Only the Dagster ops read the folder that keeps each namespace's last
+    # build; dbt gets a copy of it with --state, after parsing.
+    STATE_VARIABLE,
 }
 _MANIFEST_LIMIT = 32
 _manifests: OrderedDict[Key, bytes] = OrderedDict()
@@ -143,6 +168,12 @@ def _full_manifest(
         invocation_started_at=get_invocation_started_at(),
         env=get_metadata_vars(),
     )
+    # A parse stamps each node with its own time. Code that compares two parses
+    # must ignore it, so never let a reused one look the same.
+    now = time.time()
+    for nodes in (manifest.nodes, manifest.unit_tests, manifest.sources):
+        for node in nodes.values():
+            node.created_at = now
     # The rest of what the parser does after loading the project.
     adapter = get_adapter(config)  # pyright: ignore[reportArgumentType, reportUnknownVariableType] # dbt's adapter factory is untyped.
     adapter.set_macro_resolver(manifest)
@@ -177,7 +208,7 @@ def _manifest_key(arguments: list[str], env: Mapping[str, str]) -> Key | None:
     while index < len(arguments):
         part = arguments[index]
         index += 1
-        if part == command:
+        if part == command or part in _UNPARSED_FLAGS:
             continue
         if skip_macro and not part.startswith("-"):
             # The macro name of `dbt run-operation <macro>` is used after parsing.
@@ -213,11 +244,15 @@ def _manifest_key(arguments: list[str], env: Mapping[str, str]) -> Key | None:
             and name not in {"DBT_PROJECT_DIR", "DBT_PROFILES_DIR"}
         )
     )
+    files = _files(project_dir)
+    # A seed's node holds the absolute path of its project, where dbt reads it.
+    seeded = any(name.endswith(".csv") for name, _ in files)
     return (
         tuple(kept),
         variables,
-        _files(project_dir),
+        files,
         _files(profiles_dir),
+        str(project_dir) if seeded else "",
     )
 
 
@@ -253,6 +288,9 @@ def _dbt_command(command: object) -> list[str] | None:
     if not isinstance(command, (list, tuple)):
         return None
     parts = [str(part) for part in cast(Sequence[object], command)]
+    # Verifying a graph compares it with the parse in hand, so that parse is real.
+    if parts[:3] == _PARSE_BUILD and "--verify-graph" not in parts:
+        return parts
     if not parts or Path(parts[0]).name not in _DBT_NAMES:
         return None
     return parts
@@ -303,6 +341,24 @@ def _record_executed(outcome: object) -> None:
             _executed.update(executed.node.depends_on.nodes)
 
 
+def _parse_build(arguments: list[str]) -> int:
+    """Run ``build_manifest`` as its process would; return the exit code."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "argv", [build_manifest.__name__, *arguments])
+        try:
+            build_manifest.main()
+        except SystemExit as stopped:
+            return stopped.code if isinstance(stopped.code, int) else 1
+    return 0
+
+
+def _run_dbt(arguments: list[str]) -> int:
+    # dbt leaves the keyword arguments of invoke untyped.
+    result = dbtRunner().invoke(arguments)  # pyright: ignore[reportUnknownMemberType]  # dbtRunner.invoke has an untyped kwargs parameter.
+    _record_executed(result.result)
+    return 0 if result.success else 2 if result.exception is not None else 1
+
+
 def _invoke(command: list[str], options: Mapping[str, object]) -> Completed:
     global _reused
     env = cast(Mapping[str, str] | None, options.get("env"))
@@ -317,13 +373,14 @@ def _invoke(command: list[str], options: Mapping[str, object]) -> Completed:
         os.environ.update(env)
     os.environ.update(_NO_TRACKING)
     output = io.StringIO()
-    key = _manifest_key(command[1:], os.environ)
+    parses = command[:3] == _PARSE_BUILD
+    arguments = command[3:] if parses else command[1:]
+    key = _manifest_key(["build", *arguments] if parses else arguments, os.environ)
     _reused = _manifests.get(key) if key is not None else None
     _parsed.clear()
     try:
         with contextlib.redirect_stdout(output):
-            # dbt leaves the keyword arguments of invoke untyped.
-            result = dbtRunner().invoke(command[1:])  # pyright: ignore[reportUnknownMemberType]  # dbtRunner.invoke has an untyped kwargs parameter.
+            code = _parse_build(arguments) if parses else _run_dbt(arguments)
     finally:
         if key is not None:
             _remember_manifest(key)
@@ -335,8 +392,6 @@ def _invoke(command: list[str], options: Mapping[str, object]) -> Completed:
         dbt_selection.close_dbt_log()
         os.environ.clear()
         os.environ.update(saved)
-    _record_executed(result.result)
-    code = 0 if result.success else 2 if result.exception is not None else 1
     stdout, stderr = _outputs(output.getvalue(), options)
     if options.get("check") and code:
         raise subprocess.CalledProcessError(code, command, stdout)
