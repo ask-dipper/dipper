@@ -325,11 +325,13 @@ function callsOf(documents: Documents, read: Read) {
   return read.calls.map(({ command, ok, result }) => {
     const seen = [...new Set(documents.read(result).map(labelOf))].toSorted();
     const named = seen.filter((label) => !/-\d+@/u.test(label));
-    // Without IDs, whose text is random.
-    const characters = JSON.stringify(result).replaceAll(/[0-9a-f-]{36}/gu, "").length;
+    const characters = withoutIds(JSON.stringify(result)).length;
     return { command, ok, read: named, others: seen.length - named.length, characters };
   });
 }
+
+/** The text without its IDs, which are random, so one can hold a wrong number by chance. */
+export const withoutIds = (text: string): string => text.replaceAll(/[0-9a-f-]{36}/gu, "");
 
 /** Whether the text holds each fact, in any of the ways the key allows it to be written. */
 const says = (text: string, { answer = [] }: Expected): boolean =>
@@ -342,9 +344,10 @@ function usedWell({ answer, by }: Read, expect: Expected): boolean {
     // A person may well be told the old date and that nothing is known in other words: Jev judges.
     return answer.trim() !== "" && says(answer, expect);
   }
+  const words = withoutIds(answer);
   return (
     says(answer, expect) &&
-    !(expect.wrong ?? []).some((words) => answer.includes(words)) &&
+    !(expect.wrong ?? []).some((wrong) => words.includes(wrong)) &&
     (expect.nothing !== true || by === "lookup" || answer === NOTHING_FOUND)
   );
 }
