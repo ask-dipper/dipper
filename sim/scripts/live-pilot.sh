@@ -11,7 +11,9 @@ set -euo pipefail
 SIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIPPER_DIR="$(cd "${SIM_DIR}/../dipper" && pwd)"
 
-RUN_DIR="${1:-${SIM_DIR}/runs/live-$(date +%Y%m%d-%H%M%S)}"
+# Use ~/.cache/dipper-scratch by default so Docker containers have read-write access on macOS.
+DEFAULT_RUN_BASE="${HOME}/.cache/dipper-scratch/sim-runs"
+RUN_DIR="${1:-${DEFAULT_RUN_BASE}/live-$(date +%Y%m%d-%H%M%S)}"
 if [[ $# -gt 0 && "$1" != --* ]]; then
   shift
 fi
@@ -34,12 +36,18 @@ TLS_DIR="${RUN_DIR}/tls"
 DATA_DIR="${RUN_DIR}/data"
 mkdir -p "${DATA_DIR}/cube-drafts"
 
+export SIM_DIR
 export DIPPER_PORT_OFFSET="${DIPPER_PORT_OFFSET:-27}"
 export DIPPER_CUBE_PORT=$((4000 + DIPPER_PORT_OFFSET))
 export DIPPER_POSTGRES_PORT=$((5432 + DIPPER_PORT_OFFSET))
 export DIPPER_PROXY_PORT=$((4750 + DIPPER_PORT_OFFSET))
 export DIPPER_CLIENT_DIR="${RUN_DIR}/repo"
+export DIPPER_REPO="${RUN_DIR}/repo"
 export DIPPER_DATA_DIR="${DATA_DIR}"
+export DIPPER_CUBE_URL="http://127.0.0.1:${DIPPER_CUBE_PORT}/cubejs-api/v1"
+export DIPPER_CUBE_SECRET="local-dev-only"
+export DIPPER_AUTH_DATABASE_URL="postgres://dipper:local-dev-only@127.0.0.1:${DIPPER_POSTGRES_PORT}/dipper"
+export DIPPER_OUTBOUND_PROXY_URL="http://127.0.0.1:${DIPPER_PROXY_PORT}"
 export SIM_RUN_DIR="${RUN_DIR}"
 export SIM_TLS_DIR="${TLS_DIR}"
 export DIPPER_SIM_CLOCK_FILE="${RUN_DIR}/clock.txt"
