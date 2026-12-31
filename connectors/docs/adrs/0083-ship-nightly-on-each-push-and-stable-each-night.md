@@ -8,7 +8,8 @@ Accepted by the owner on 2026-12-06. Amends
 [0082](0082-release-every-passing-push-to-main.md): a push no longer makes a
 numbered release, and its version rule and release job stay. Amended by
 [0097](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md), which
-renames the tags and the workflow.
+renames the tags and the workflow. Amended in place on 2026-12-30: the lanes are
+split further, and the secret scan runs beside them.
 
 ## Context
 
@@ -43,6 +44,17 @@ Lightdash and Metabase ship a nightly build beside their stable releases.
 - **A push uses the same side-by-side jobs**, with only the lanes it needs.
 - **A failed `release` or `nightly` job is retried alone**, by re-running the
   run's failed jobs; the checks do not run again.
+- **Long lanes are split** (amended 2026-12-30). The stack lane took 13
+  minutes and the transformations lane up to 25, and a run takes as long as
+  its slowest lane. The lake storage drill has two jobs of its own beside the
+  stack, on disk and in a bucket. The ingestion and transformations tests are
+  split between jobs by test file, and one more job for each runs the
+  package's other checks and fails unless the shards together collect every
+  test exactly once. `scripts/ci_lanes.py` lists the jobs. Nothing is checked
+  less.
+- **The secret scan runs beside the checks** (amended 2026-12-30), not before
+  them. Both `nightly` and `release` need it, so a failed scan still stops
+  every way to publish.
 
 ## Consequences
 

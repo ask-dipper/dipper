@@ -6,11 +6,12 @@
 // there, and runs the same selection when it changed only source and docs. Any other change, and
 // the nightly run, runs every test: the import graph misses any file a test reads
 // without importing it. `--all` does the same whatever changed, as CI does before a release.
+// `--shard=1/3` runs the first of three shares of whichever tests those are, each on a runner of its own.
 import { availableParallelism } from "node:os";
 import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { repoFiles, ROOT } from "./files.ts";
-import { runTests } from "./run-tests.ts";
+import { runTests, shares } from "./run-tests.ts";
 import { testGroups } from "./test-files.ts";
 import { changedSinceBase, pushedFrom } from "./py-test.ts";
 
@@ -109,25 +110,36 @@ async function related(tests: readonly string[], changed: readonly string[]): Pr
   return selectedTests(tests, [...files, ...rules, ...output.modules.map(({ source }) => source)]);
 }
 
+/** The tests of one share, such as "1/3". Every test is in exactly one of the three. */
+export function shardOf(tests: readonly string[], shard: string): string[] {
+  const [, index, count] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(shard) ?? [];
+  const share = shares(tests, Number(count ?? 0))[Number(index) - 1];
+  if (share === undefined) {
+    throw new Error(`Expected a shard such as 1/3, not ${shard}.`);
+  }
+  return share;
+}
+
 if (import.meta.main) {
   const ci = process.argv.includes("--ci");
   const all = process.argv.includes("--all");
+  const shard = process.argv.find((arg) => arg.startsWith("--shard="))?.slice("--shard=".length);
   const changed = ci && pushedFrom() === undefined ? undefined : changedSinceBase();
   const { unit } = testGroups(repoFiles());
-  if (all || (ci && needsEveryTest(changed))) {
+  const every = all || (ci && needsEveryTest(changed));
+  const selected = every ? unit : await related(unit, changed ?? []);
+  const tests = shard === undefined ? selected : shardOf(selected, shard);
+  if (every) {
     console.log("Every unit test runs.");
-    const shard = process.argv.find((arg) => arg.startsWith("--shard="));
-    process.exitCode = runTests(
-      unit,
-      ci ? availableParallelism() : 3,
-      shard === undefined ? [] : [shard],
+  }
+  if (shard !== undefined) {
+    console.log(
+      `Shard ${shard} has ${String(tests.length)} of the ${String(selected.length)} test files.`,
     );
-  } else {
-    const tests = await related(unit, changed ?? []);
-    if (tests.length === 0) {
-      console.log("Nothing a unit test reads has changed, so none run.");
-    } else {
-      process.exitCode = runTests(tests, ci ? availableParallelism() : 3);
-    }
+  }
+  if (tests.length > 0) {
+    process.exitCode = runTests(tests, ci ? availableParallelism() : 3);
+  } else if (selected.length === 0) {
+    console.log("Nothing a unit test reads has changed, so none run.");
   }
 }

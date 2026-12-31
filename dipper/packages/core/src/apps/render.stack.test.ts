@@ -194,14 +194,21 @@ describe("a custom component's frame", () => {
   it("can't hold a capture forever", async () => {
     await serving(withComponent({ stuck }), async (origin) => {
       expect(
-        await rejectionOf(capturePage({ url: `${origin}/apps/stuck`, format: "pdf", owner: SAM })),
+        await rejectionOf(
+          capturePage({
+            url: `${origin}/apps/stuck`,
+            format: "pdf",
+            owner: SAM,
+            timeoutMs: 5000,
+          }),
+        ),
       ).toMatchObject({
         code: "upstream",
         message:
-          "The app couldn't be captured within 60 seconds. Its custom code may be stuck. Try again, or check that code.",
+          "The app couldn't be captured within 5 seconds. Its custom code may be stuck. Try again, or check that code.",
       });
     });
-  }, 85_000);
+  }, 30_000);
 
   it("can't keep the browser open once the caller stops waiting", async () => {
     await serving(withComponent({ stuck }), async (origin) => {

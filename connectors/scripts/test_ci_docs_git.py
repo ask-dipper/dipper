@@ -63,6 +63,7 @@ class GitRoutingTests(unittest.TestCase):
                 "integration=false",
                 "dbt_checks=none",
                 "upgrade=false",
+                'lanes=[{"lane":"docs","command":"check"}]',
             ],
         )
         (self.root / "runtime.py").write_text("pass\n")

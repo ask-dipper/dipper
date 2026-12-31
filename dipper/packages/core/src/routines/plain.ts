@@ -4,7 +4,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Commands, Context } from "../command.ts";
-import { FUNCTION_TASK, FUNCTIONS, functionTask } from "../functions/background.ts";
+import { FUNCTION_TASK, FUNCTIONS, functionTask, QUICK_MS } from "../functions/background.ts";
 import { effectId, forWork } from "../tasks/activity.ts";
 import { oneTask, ONE_TASK, OneResult } from "../tasks/one.ts";
 import { isOver } from "../kernel/schema.ts";
@@ -102,11 +102,15 @@ function plainTask(store: RoutineStore): Task {
   });
 }
 
-/** What it takes to run a routine's task: the routine's own run, and the one that does the task. */
+/**
+ * What it takes to run a routine's task: the routine's own run, and the one that does the task. Only
+ * tests set how long a function may keep a quick place.
+ */
 export function plainTasks(
   store: RoutineStore,
   commands: Commands,
   contextOf: (person: string) => Promise<Context>,
+  quickMs = QUICK_MS,
 ): Task[] {
   const asWork = async (person: string, id: string): Promise<Context> => {
     const context = await contextOf(person);
@@ -121,6 +125,6 @@ export function plainTasks(
   return [
     plainTask(store),
     oneTask({ ...parts, contextOf: asWork }),
-    functionTask({ ...parts, contextOf: asWork }),
+    functionTask({ ...parts, contextOf: asWork, quickMs }),
   ];
 }

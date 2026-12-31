@@ -9,6 +9,7 @@ import dagster as dg
 import pytest
 from analytics_client_config.run_tags import (
     AFTER_LOADS,
+    DBT_SCOPE,
     HISTORY_REFRESH,
 )
 from dbt.cli.main import build, cli
@@ -45,7 +46,7 @@ def _record(
         by_sensor: bool = False,
         dagster: DagsterRun,
     ) -> jobs.Built:
-        assert dagster.run_id
+        assert dagster.run_id and not dagster.publishing
         calls.append((env.get("DBT_FULL_REFRESH"), by_sensor))
         return jobs.Built(ref, Unloaded())
 
@@ -253,6 +254,30 @@ def test_the_adapters_own_materializations_are_standard() -> None:
     assert history_refresh.refreshed(graph, failed)
 
 
+@pytest.mark.parametrize("scope", ["changes", "project", None])
+def test_only_the_changes_scope_publishes(
+    monkeypatch: pytest.MonkeyPatch, scope: str | None
+) -> None:
+    seen: list[bool] = []
+
+    def record(
+        _env: Mapping[str, str],
+        ref: str | None = None,
+        *,
+        by_sensor: bool = False,
+        dagster: DagsterRun,
+    ) -> jobs.Built:
+        assert not by_sensor
+        seen.append(dagster.publishing)
+        return jobs.Built(ref, Unloaded())
+
+    monkeypatch.setattr(jobs, "build", record)
+    job = jobs.build_definitions(True).resolve_job_def(jobs.JOB_NAME)
+    tags = {} if scope is None else {DBT_SCOPE: scope}
+    assert job.execute_in_process(tags=tags).success
+    assert seen == [scope == "changes"]
+
+
 def test_host_flag_cannot_refresh_ordinary_or_pinned_builds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -294,7 +319,7 @@ def test_dbt_reads_only_the_authorized_flag(
         by_sensor: bool = False,
         dagster: DagsterRun,
     ) -> jobs.Built:
-        assert dagster.run_id
+        assert dagster.run_id and not dagster.publishing
         with monkeypatch.context() as patch:
             for name in ("DBT_ENGINE_FULL_REFRESH", FLAG):
                 patch.delenv(name, raising=False)
@@ -365,7 +390,7 @@ def test_a_request_canceled_during_a_refresh_is_not_replayed(
             dagster: DagsterRun,
         ) -> jobs.Built:
             assert env.get("DBT_FULL_REFRESH") == "true" and not by_sensor
-            assert dagster.run_id
+            assert dagster.run_id and not dagster.publishing
             queued = instance.add_run(
                 dg.DagsterRun(job_name=jobs.JOB_NAME, tags=REQUEST)
             )

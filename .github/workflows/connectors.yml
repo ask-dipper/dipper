@@ -14,9 +14,10 @@
 #   ever forward. A newer push cancels an older push's run.
 # - Stable. The nightly schedule, and a run started by hand on main, release
 #   when CHANGELOG.md has entries under "## Unreleased" (ADR 0082). The `gate`
-#   jobs run every package, every dbt test, the stack and the upgrade
-#   rehearsal side by side, and once all pass, the `release` job commits the
-#   new VERSION, changelog and sample pin to main, tags it
+#   jobs run every package, every dbt test, the stack, the lake storage
+#   drills and the upgrade rehearsal side by side, and once all pass, with
+#   the secret scan, the `release` job commits the new VERSION, changelog and
+#   sample pin to main, tags it
 #   `connectors-v<version>` and publishes a GitHub release. Its commit says
 #   [skip ci], so it starts no run of its own. These runs are never
 #   cancelled, so a release is never cut off halfway. When connectors/ or this
@@ -87,8 +88,23 @@ defaults:
     working-directory: connectors
 
 jobs:
-  # Decides what this run checks, scans for secrets once, and on a stable run
-  # refuses a hand-made change to VERSION or the sample pin.
+  # Scans the whole history for secrets, beside the checks. Nothing reaches
+  # either channel without it: `nightly` and `release` both need it.
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Scan history for secrets
+        working-directory: .
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --no-banner .
+
+  # Decides what this run checks, and on a stable run refuses a hand-made
+  # change to VERSION or the sample pin.
   route:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -103,11 +119,6 @@ jobs:
         with:
           # The change router compares with the base commit.
           fetch-depth: 0
-      - name: Scan history for secrets
-        working-directory: .
-        run: |
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
-            ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --no-banner .
       - id: route
         env:
           GH_TOKEN: ${{ github.token }}
@@ -115,7 +126,12 @@ jobs:
           REF: ${{ github.ref }}
           SCOPE: ${{ inputs.scope || 'all' }}
         run: |
-          all='["ingestion","transformations","client-config","sample-client","upgrade","stack"]'
+          # The matrix of the gate: each lane's name and command
+          # (scripts/ci_lanes.py). Without a base, every lane.
+          lanes_since() {
+            route=$(python3 scripts/ci_docs.py "$@") || return
+            printf '%s\n' "$route" | sed -n 's/^lanes=//p'
+          }
           on_main=false
           [ "$REF" = refs/heads/main ] && on_main=true
           pending=false
@@ -130,7 +146,7 @@ jobs:
             echo "$tag has no GitHub release yet, so this run publishes it."
             publish=true
           fi
-          mode=gate lanes=$all base=
+          mode=gate lanes='' base=''
           if [ "$EVENT" = push ] || { [ "$EVENT" = workflow_dispatch ] && [ "$SCOPE" = changed ]; }; then
             # main compares with the last pushed commit that passed here.
             # Without one in this history, the whole gate runs. Another
@@ -151,28 +167,22 @@ jobs:
             fi
             if [ -n "$base" ]; then
               # The lanes the change router selects since the base: its
-              # packages, the stack when it needs integration, and the
-              # rehearsal when it needs one. A change to documentation
-              # alone runs the checks every lane starts with.
-              route=$(python3 scripts/ci_docs.py "$base")
-              lanes=$(printf '%s\n' "$route" | python3 -c '
-          import json, sys
-          route = dict(line.split("=", 1) for line in sys.stdin.read().splitlines())
-          lanes = json.loads(route["packages"])
-          lanes += ["stack"] if route["integration"] == "true" else []
-          lanes += ["upgrade"] if route["upgrade"] == "true" else []
-          print(json.dumps(lanes or ["docs"], separators=(",", ":")))')
+              # packages, the stack and the lake drills when it needs
+              # integration, and the rehearsal when it needs one. A change
+              # to documentation alone runs the checks every lane starts with.
+              lanes=$(lanes_since "$base")
             fi
           elif [ "$EVENT" = schedule ] && [ "$pending" != true ]; then
             # --first-parent: a merge counts on the day it reached main,
             # however old its commits are.
             if [ -n "$(git log -1 --first-parent --since='25 hours ago' --format=%H -- . "$WORKFLOW_FILE")" ]; then
-              lanes='["upgrade"]'
+              lanes='[{"lane":"upgrade","command":"upgrade"}]'
             else
               echo 'Dipper Connectors has not changed since the last rehearsal.'
               mode=skip
             fi
           fi
+          [ "$mode" = skip ] || [ -n "$lanes" ] || lanes=$(lanes_since)
           release=false
           if [ "$mode" = gate ] && [ "$pending" = true ] && [ "$SCOPE" = all ]; then
             release=true
@@ -203,17 +213,20 @@ jobs:
       - uses: ./connectors/deploy/actions/setup-stack
       - run: sh scripts/check-alone.sh
 
-  # The checks, side by side: each package, the stack, and the upgrade
-  # rehearsal on a machine of its own. The whole gate runs every lane and
-  # every dbt test; a push runs the lanes its change selects, compared with
-  # the base. A nightly run without changelog entries rehearses alone.
+  # The checks, side by side, each lane on a machine of its own: the packages,
+  # the stack, the lake storage drill on disk and in a bucket, and the upgrade
+  # rehearsal. A long package's tests are split between lanes, and its
+  # `static` lane checks that together they run every test once. The whole
+  # gate runs every lane and every dbt test; a push runs the lanes its change
+  # selects, compared with the base. A nightly run without changelog entries
+  # rehearses alone.
   gate:
     needs: route
     if: needs.route.outputs.mode != 'skip'
     strategy:
       fail-fast: false
       matrix:
-        lane: ${{ fromJSON(needs.route.outputs.lanes) }}
+        include: ${{ fromJSON(needs.route.outputs.lanes) }}
     name: gate (${{ matrix.lane }})
     runs-on: ${{ inputs.runner == 'blacksmith' && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 60
@@ -236,7 +249,7 @@ jobs:
         env:
           ANALYTICS_GHA_CACHE: ${{ runner.environment == 'github-hosted' && '1' || '0' }}
           DBT_TESTS: ${{ inputs.dbt_tests || 'auto' }}
-          LANE: ${{ matrix.lane }}
+          COMMAND: ${{ matrix.command }}
           BASE: ${{ needs.route.outputs.base }}
         run: |
           if [ "$DBT_TESTS" = none ] || [ "$DBT_TESTS" = all ]; then
@@ -244,12 +257,11 @@ jobs:
           fi
           # With a base, check.sh runs the changed dbt tests where the
           # router selects them all.
-          case "$LANE" in
-            upgrade) ./scripts/platform ci upgrade ;;
-            stack) ./scripts/platform ci verify --stack-only ;;
-            docs) ./scripts/platform ci check --base "$BASE" ;;
-            *) ./scripts/platform ci check "$LANE" ${BASE:+--base "$BASE"} ;;
+          case "$COMMAND" in
+            check*) [ -z "$BASE" ] || COMMAND="$COMMAND --base $BASE" ;;
           esac
+          # shellcheck disable=SC2086 # One argument per word.
+          ./scripts/platform ci $COMMAND
       - name: Report disk space
         if: always()
         run: df -h / && docker system df
@@ -257,7 +269,7 @@ jobs:
   # Moves the nightly channel to the commit a push's checks passed, and
   # never back: a slower run of an older push leaves it alone.
   nightly:
-    needs: [route, alone, gate]
+    needs: [route, secrets, alone, gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -293,9 +305,11 @@ jobs:
           fi
 
   release:
-    needs: [route, alone, gate]
+    needs: [route, secrets, alone, gate]
+    # Both paths need the secret scan: a new release, and publishing the one
+    # VERSION names when its tag has no GitHub release.
     if: >-
-      !cancelled() && needs.route.result == 'success' &&
+      !cancelled() && needs.route.result == 'success' && needs.secrets.result == 'success' &&
       ((needs.route.outputs.release == 'true' && needs.alone.result == 'success' && needs.gate.result == 'success') ||
       needs.route.outputs.publish == 'true')
     runs-on: ubuntu-24.04

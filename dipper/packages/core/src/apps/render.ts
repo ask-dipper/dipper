@@ -73,6 +73,8 @@ export interface Capture {
   readonly renderToken?: (() => string) | undefined;
   /** A supplementary screenshot can stop early and leave time to use the data. */
   readonly signal?: AbortSignal | undefined;
+  /** In place of CAPTURE_TIMEOUT_MS. Only tests set it, so they needn't wait out a minute. */
+  readonly timeoutMs?: number | undefined;
 }
 
 /** Opens the page in Chromium and returns the PDF, PNG, or JPEG bytes. */
@@ -80,7 +82,7 @@ export async function capturePage(capture: Capture): Promise<Buffer> {
   return withRenderedPage(capture, async (page) => {
     // The one limit on the whole capture, in place of Playwright's own on each step.
     page.setDefaultTimeout(0);
-    return inTime(captured(page, capture));
+    return inTime(captured(page, capture), capture.timeoutMs ?? CAPTURE_TIMEOUT_MS);
   });
 }
 
@@ -88,12 +90,12 @@ export async function capturePage(capture: Capture): Promise<Buffer> {
 export type RenderTarget = Pick<Capture, "url" | "renderToken" | "owner" | "signal">;
 
 /** The caller then closes the browser, which ends whatever still runs in it. */
-async function inTime<T>(work: Promise<T>): Promise<T> {
+async function inTime<T>(work: Promise<T>, ms: number): Promise<T> {
   const tooLate = async (): Promise<never> => {
-    await delay(CAPTURE_TIMEOUT_MS, undefined, { ref: false });
+    await delay(ms, undefined, { ref: false });
     throw new CommandError(
       "upstream",
-      `The app couldn't be captured within ${String(CAPTURE_TIMEOUT_MS / 1000)} seconds. Its custom code may be stuck. Try again, or check that code.`,
+      `The app couldn't be captured within ${String(ms / 1000)} seconds. Its custom code may be stuck. Try again, or check that code.`,
     );
   };
   return Promise.race([work, tooLate()]);

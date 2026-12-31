@@ -3,12 +3,17 @@
 name: Dipper
 
 # Review happens in pull requests to main (AGENTS.md). This workflow runs after merge;
-# a failed check blocks release, not PR review. Manual runs also use main.
+# a failed check blocks release, not PR review.
+#
+# A manual run on any other branch only tests it: `gh workflow run dipper.yml --ref <branch>`. It
+# never publishes: `nightly` and `release`, the only jobs that can write, need main. `-f run=unit`
+# runs one part. Main ignores `run`, so nothing there is released with fewer checks.
 #
 # A push is compared with the last commit whose push passed here, which `last-pass` looks up, so
 # a failed or cancelled run's changes are checked again by the next one. When the push changed only
 # source and docs, `test` runs the unit tests those files can affect. Other pushes, manual runs
-# and scheduled runs run every unit test.
+# and scheduled runs run every unit test. Three runners share the unit tests, and seven the stack tests.
+# The stack tests take longest and don't depend on what changed, so they start without `last-pass`.
 #
 # Nightly: each passing push advances the nightly tag and GitHub prerelease, without changing main.
 # Stable: scheduled and manual runs on main with entries in dipper/changes/ run every check,
@@ -34,12 +39,26 @@ on:
     # 09:47 UTC, in the night in the Americas.
     - cron: "47 9 * * *"
   workflow_dispatch:
+    inputs:
+      run:
+        description: What to run on a branch. Main always runs everything it needs to.
+        type: choice
+        default: all
+        options:
+          - all
+          # As a push to main does: the unit and Python tests the branch's changes can affect.
+          - affected
+          - checks
+          - unit
+          - python
+          - stack
 
 concurrency:
   # The whole repo shares group names, so this one says whose it is.
   # New pushes cover older ones. Retrying an old push must not cancel a newer one.
-  group: dipper-check-${{ github.ref }}-${{ github.event_name != 'push' && 'stable' || github.run_attempt == '1' && 'push' || 'retry' }}
-  cancel-in-progress: ${{ github.event_name == 'push' && github.run_attempt == '1' }}
+  # A branch's newer run covers its older one of the same kind, and never meets main's.
+  group: dipper-check-${{ github.ref }}-${{ github.ref != 'refs/heads/main' && inputs.run || github.event_name != 'push' && 'stable' || github.run_attempt == '1' && 'push' || 'retry' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' || github.event_name == 'push' && github.run_attempt == '1' }}
 
 env:
   # The same paths, as git pathspecs from dipper/.
@@ -56,12 +75,13 @@ defaults:
 
 jobs:
   last-pass:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
-      sha: ${{ steps.passed.outputs.sha }}
+      # The commit to compare with.
+      sha: ${{ steps.passed.outputs.sha || steps.branch.outputs.sha }}
+      # Both are empty on a branch.
       channel: ${{ steps.pending.outputs.channel }}
       publish: ${{ steps.pending.outputs.publish }}
     steps:
@@ -76,6 +96,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - id: pending
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
@@ -91,6 +112,7 @@ jobs:
           fi
       # Stable releases use the same comparison for changes since the last passing push.
       - id: passed
+        if: github.ref == 'refs/heads/main'
         uses: actions/github-script@v8
         with:
           script: |
@@ -106,20 +128,25 @@ jobs:
             core.info(sha === "" ? "No push to main has passed yet." : `The last push that passed is ${sha}.`);
             core.setOutput("sha", sha);
 
+      - id: branch
+        name: Compare a branch with where it left main
+        if: github.ref != 'refs/heads/main'
+        run: echo "sha=$(git merge-base origin/main HEAD)" >> "$GITHUB_OUTPUT"
       - id: scope
         name: Choose the unit test runners
         env:
+          AFFECTED: ${{ github.ref != 'refs/heads/main' && inputs.run == 'affected' }}
           EVENT: ${{ github.event_name }}
           CHANNEL: ${{ steps.pending.outputs.channel }}
           PUBLISH: ${{ steps.pending.outputs.publish }}
-          PASSED: ${{ steps.passed.outputs.sha }}
+          PASSED: ${{ steps.passed.outputs.sha || steps.branch.outputs.sha }}
         run: |
           scope=full
           # --first-parent: a merge counts on the day it reached main, however old its commits are.
           if [ "$EVENT" = schedule ] && [ "$CHANNEL" = none ] && [ "$PUBLISH" = false ] &&
             [ -z "$(git log -1 --first-parent --since='25 hours ago' --format=%H -- $OWN_PATHS)" ]; then
             scope=skip
-          elif [ "$CHANNEL" = nightly ] && [ -n "$PASSED" ] && git fetch --quiet origin "$PASSED"; then
+          elif { [ "$CHANNEL" = nightly ] || [ "$AFFECTED" = true ]; } && [ -n "$PASSED" ] && git fetch --quiet origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
             scope=$(node --input-type=module -e '
               import { changedSinceBase } from "./scripts/checks/py-test.ts";
@@ -130,7 +157,10 @@ jobs:
 
   checks:
     # A schedule with nothing to release or recover checks only unit tests.
-    if: github.event_name != 'schedule' || needs.last-pass.outputs.channel == 'stable' || needs.last-pass.outputs.publish == 'true'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'schedule' || needs.last-pass.outputs.channel == 'stable' || needs.last-pass.outputs.publish == 'true') ||
+      github.ref != 'refs/heads/main' && contains(fromJSON('["all", "affected", "checks"]'), inputs.run)
     needs: last-pass
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -175,17 +205,20 @@ jobs:
             git update-ref refs/dipper/pushed-from "$PASSED"
           fi
       # check:links reads links out of dipper/ too, so contract.yml runs it, and check:docs reads the others.
-      # Ordinary pushes select the affected Python tests here. Releases run them all in parallel below.
+      # Ordinary pushes select the affected Python tests here. Releases, and a branch's run of
+      # everything, run them all in parallel below.
       - name: Run non-test checks
         env:
-          RELEASE: ${{ needs.last-pass.outputs.channel == 'stable' }}
+          PYTHON_APART: ${{ needs.last-pass.outputs.channel == 'stable' || github.ref != 'refs/heads/main' && inputs.run == 'all' }}
         run: |
-          pattern=$(node -e 'const skip = new Set(["check:test", "check:links", ...(process.env.RELEASE === "true" ? ["check:py-test"] : [])]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k)).map((k) => k.slice(6)); console.log("/^check:(" + s.join("|") + ")$/")')
+          pattern=$(node -e 'const skip = new Set(["check:test", "check:links", ...(process.env.PYTHON_APART === "true" ? ["check:py-test"] : [])]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k)).map((k) => k.slice(6)); console.log("/^check:(" + s.join("|") + ")$/")')
           pnpm run --no-bail "$pattern"
 
   python:
     needs: last-pass
-    if: needs.last-pass.outputs.channel == 'stable'
+    if: >-
+      needs.last-pass.outputs.channel == 'stable' ||
+      github.ref != 'refs/heads/main' && contains(fromJSON('["all", "python"]'), inputs.run)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -205,14 +238,21 @@ jobs:
       - *duckdb-extensions
       # The package script uses uv. This job needs no JavaScript dependencies.
       - run: node --run setup:duckdb
-      - name: Run every Python test before a release
+      - name: Run every Python test
         run: node scripts/checks/py-test.ts --all
 
   test:
     needs: last-pass
-    if: needs.last-pass.outputs.scope != 'skip'
+    if: >-
+      needs.last-pass.outputs.scope != 'skip' &&
+      (github.ref == 'refs/heads/main' || contains(fromJSON('["all", "affected", "unit"]'), inputs.run))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The runs below name the same number of shards.
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -235,17 +275,24 @@ jobs:
           if git fetch --quiet --depth=1 origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
           fi
-          pnpm exec node scripts/checks/unit-test.ts --ci
+          pnpm exec node scripts/checks/unit-test.ts --ci --shard=${{ matrix.shard }}/3
       - name: Run all unit tests
         if: needs.last-pass.outputs.scope == 'full'
         env:
           CI: "1"
-        run: pnpm exec node scripts/checks/unit-test.ts --all
+        run: pnpm exec node scripts/checks/unit-test.ts --all --shard=${{ matrix.shard }}/3
 
+  # Both release jobs require one of these two, with its whole matrix, to pass.
   stack:
+    if: >-
+      github.event_name != 'schedule' &&
+      (github.ref == 'refs/heads/main' || contains(fromJSON('["all", "affected", "stack"]'), inputs.run))
+    uses: ./.github/workflows/stack.yml
+
+  # Only a schedule can find main idle, so only it waits to hear whether there is anything to test.
+  scheduled-stack:
     needs: last-pass
-    if: needs.last-pass.outputs.scope != 'skip'
-    # Both release jobs require the whole matrix to pass.
+    if: github.event_name == 'schedule' && needs.last-pass.outputs.scope != 'skip'
     uses: ./.github/workflows/stack.yml
 
   nightly:
@@ -255,7 +302,8 @@ jobs:
     # GitHub re-evaluates job and step conditions on cancellation. Only a tested push can
     # publish, and once the tag update starts, let it finish updating the notes too.
     if: >-
-      always() && needs.last-pass.result == 'success' && needs.last-pass.outputs.channel == 'nightly' &&
+      always() && github.ref == 'refs/heads/main' &&
+      needs.last-pass.result == 'success' && needs.last-pass.outputs.channel == 'nightly' &&
       needs.checks.result == 'success' && needs.test.result == 'success' && needs.stack.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -292,10 +340,12 @@ jobs:
           fi
 
   release:
-    needs: [last-pass, checks, python, test, stack]
+    needs: [last-pass, checks, python, test, stack, scheduled-stack]
     if: >-
-      !cancelled() && needs.checks.result == 'success' && needs.test.result == 'success' &&
-      needs.stack.result == 'success' &&
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.last-pass.result == 'success' &&
+      needs.checks.result == 'success' && needs.test.result == 'success' &&
+      (needs.stack.result == 'success' || needs.scheduled-stack.result == 'success') &&
       ((needs.last-pass.outputs.channel == 'stable' && needs.python.result == 'success') ||
        (needs.last-pass.outputs.channel != 'stable' && needs.last-pass.outputs.publish == 'true' && needs.python.result == 'skipped'))
     runs-on: ubuntu-24.04
