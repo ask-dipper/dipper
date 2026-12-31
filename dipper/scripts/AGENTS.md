@@ -34,6 +34,8 @@ helpers. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
 - `host-setup/`, `host-update/` and `host-restore/` (`pnpm dipper host setup`, `host update` and
   `host restore`) set a client up on a Linux machine, move one to the latest stable releases, and
   get one back from its copy.
+- `memory/` measures what the server, Cube and every process and container hold, on GitHub's
+  runners ([README](memory/README.md)). A new scenario is one entry in `scenarios.ts`.
 - `jev/` (`pnpm jev:calibrate`) sends the made-up exchanges in `fixtures/jev/` to Jev, TypeSafe's
   decision model, and prints its probability for each question the chat asks it before a write
   runs unasked in Auto. It builds each request as the chat does, and fails on a missing decision,

@@ -70,6 +70,8 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   run it only on an approved machine when needed and attach its report ([docs/end-to-end-check.md](docs/end-to-end-check.md)). *(advice)*
 - Name a test that needs the local stack `*.stack.test.ts`. `pnpm check` skips it, and `pnpm test:stack` starts the stack and runs it: run it after
   changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers. CI runs it on `main` after a merge. *(check: `scripts/checks/run-tests.ts`, `bunfig.toml`)*
+- A feature that starts a process, worker or container, keeps something between requests, or holds data that grows with a client's adds
+  a scenario to [`scripts/memory/`](scripts/memory/README.md), which measures Dipper's memory on GitHub when you ask. *(check, for processes and workers only: `scripts/memory/scenarios.test.ts`)*
 
 ## Secrets, data, and git
 
