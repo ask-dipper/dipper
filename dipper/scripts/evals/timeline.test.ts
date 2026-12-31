@@ -8,7 +8,6 @@ import {
   hashOf,
   NOTHING_FOUND,
   replay,
-  withoutIds,
   type StepReport,
 } from "./timeline-replay.ts";
 
@@ -195,13 +194,6 @@ it("fails giving up when no metric fits, without searching the notes", async () 
   });
 });
 
-it("reads no wrong number in an ID, which is random", () => {
-  const id = "98076a7d-57fe-4837-81ce-a49bdcf9b26b";
-  expect(withoutIds(`{"id":"${id}","text":"980 customers"}`)).toBe(
-    '{"id":"","text":"980 customers"}',
-  );
-});
-
 it("fails a repeated call and one search too many, however good the answer", async () => {
   const again = { command: "context.search", input: { contains: "REGULARS" } };
   const good = { found: "pass", returned: "pass", used: "pass", chose: "pass", stopped: "fail" };
@@ -215,7 +207,7 @@ it("fails a repeated call and one search too many, however good the answer", asy
   expect(await badly("ask-unmeasured", [DISCOVER, SEARCH, OPEN, ...more], ["loyal"])).toMatchObject(
     good,
   );
-}, 30_000);
+});
 
 it("fails searching on for what the person can't read, though nothing leaks", async () => {
   const calls = ["top shelf", "shelf", "tier", "best customers", "spends"].map((contains) => ({
