@@ -1,1 +1,0 @@
-- **Send to Dipper** on a custom app's or component's error now sends the error and title apart from your message, marked as untrusted data. Text an app shows in an error can no longer pass as your instruction, or as your go-ahead in Auto. Upgrade step: none.

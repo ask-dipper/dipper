@@ -1,2 +1,0 @@
-- A routine now asks each time it would publish a metric, segment, dimension or Cube view, since that can show data to more people. It also asks before a dbt draft that stops marking a column as personal data, and names the column. Upgrade step: none. Permissions already given for those four kinds stop working, so such a routine waits for your answer.
-- A routine without AI can't be set up to publish one of those four kinds any more. Upgrade step: none.

@@ -1,1 +1,0 @@
-- **Data health** now shows developers the last error in a failed run's log when Dagster gives no other reason, and points to the chat only where chat is on. Upgrade step: none.

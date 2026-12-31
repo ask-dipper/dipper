@@ -1,1 +1,0 @@
-- Developers and admins can keep an MCP server to some people and groups with `mcp.server.share`, or by asking in chat. Everyone can still use a server until someone does. The list follows a group that is renamed, and drops a person or a group that is removed. Upgrade step: none.

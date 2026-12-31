@@ -1,1 +1,0 @@
-- An app can now be published in one step with the unpublished cube, metric and view changes it needs. Review names them and offers **Publish together**, chat asks once, and `draft.publish` takes them all under `drafts`. All of it goes live, or none does. Upgrade step: none.

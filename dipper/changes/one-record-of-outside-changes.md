@@ -1,1 +1,0 @@
-- `connection.changes` also lists the changes made through MCP servers, from functions and straight from chat. One made with a person's own sign-in names only the tool. Upgrade step: none.

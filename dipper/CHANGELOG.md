@@ -7,6 +7,190 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.18.0
+
+- Breaking: Dipper searches company knowledge by the words you use and opens the exact version behind an answer. Every entry needs a title, and you can give it topics and other names. Upgrade step: [check and convert your workspace](docs/context-upgrade.md) before restarting. Replace `recall` in scripts, skills and routines with `context.search` and `context.get`, supply a title to `note.create`, `note.revise`, `brand.publish`, `memory.learn` and `memory.edit`, and check callers of `discover` that used its note and event hints.
+- Breaking: Shared chats and external AI apps can read published notes but can no longer open your private drafts. Upgrade step: move calls to `note.create`, `note.revise` and `note.publish` to a private Dipper chat, the app or the CLI.
+- Breaking: CSV files name their columns as the table does, such as "Sales channel" where they said
+  "Sales Sales channel". When two columns would share a name, each gets a longer one. Upgrade step:
+  if something reads these files by column name, update the names it looks for.
+- Breaking: in a custom app, `dipper.tables.find` without a limit returns every matching record,
+  instead of the newest 100, and fails past 10,000. `dipper.tables.page` reads a page and says how
+  many records match. `app.table.find` takes an `offset` and a `limit` of up to 10,000, and
+  returns the `total`. Upgrade step: pass a `limit` to `dipper.tables.find` in an app that relied
+  on getting the newest 100.
+- Breaking: The company description and business definitions are now notes. Admins can choose who can read a note or event and who starts with it. **What Dipper knows** shows the included documents and estimated tokens. Publishing a metric leaves notes alone. Upgrade step: Snapshot the database and client repo, follow the [context upgrade guide](docs/context-upgrade.md) to check workspace IDs and migrate, then replace `brand.*`, `term.*` and `discover.terms` with `context.always`, `context.search` and the normal note commands.
+- Breaking: `function.apply` makes each change as the function runs. A run that fails or reaches its
+  limit partway keeps the changes it already made and says which, where it used to make none, and a
+  routine then pauses. `function.apply` no longer takes `seen`. Upgrade step: leave `seen` out of
+  calls to `function.apply`, and check that functions which make changes can stop halfway.
+- **Alert me** starts on the number its card shows, such as Conversion rate, rather than the first
+  one the card's data holds. Upgrade step: none.
+- An alert on a percentage takes its threshold as a percentage: 2 means 2%. Its name, preview,
+  message and page say 2% too. Before, 2 meant 200%, so such an alert could send at every check or
+  never. Upgrade step: open each alert on a percentage from **Routines**. If its **Check** says
+  something like 200% where you meant 2%, make it again from its card and remove the old one.
+- **Alert me** reads thresholds such as 1,000, $1000 and 8%, and says what is wrong with one it
+  can't read. Upgrade step: none.
+- **Alert me** works on a card whose numbers SQL or a saved function works out, such as a forecast, a
+  score or an anomaly. The alert copies the calculation and all it reads, and its message says the
+  numbers are a custom calculation when a function made them. In a check, `data` takes the place of
+  `query`, and `routine.from_dataset` returns whichever fits. Upgrade step: none.
+- **Alert me** and an alert's page no longer offer email where Dipper has none set up, and say why. `routine.create` and `routine.update` refuse it too, and a new alert that names no channel goes to Inbox there instead of both. Alerts that already go by email keep working, and their page says email isn't set up. Upgrade step: none.
+- When an alert comes true but its message can't be sent, or reaches only one of Inbox and email, its page and `routine.runs` now say why. Upgrade step: none.
+- A chat answer says when it shows only the first 500 rows, and **Add to app** no longer carries
+  that limit into the app. `answer.export` saves up to 10,000 rows as a CSV, and fails past that
+  instead of leaving some out. A card's notice points to the CSV only where the CSV has every row.
+  Upgrade step: none.
+- **Send to Dipper** on a custom app's or component's error now sends the error and title apart from your message, marked as untrusted data. Text an app shows in an error can no longer pass as your instruction, or as your go-ahead in Auto. Upgrade step: none.
+- A custom component on a dashboard can now save shared records, remember each person's settings, run Python and ask for Dipper actions, as a custom app does. Ask for it in chat, such as "let the team leave a note on each channel". Review lists what a card can newly do before you publish, and the dashboard's records are kept when the card goes. Upgrade step: none.
+- `app.check` on an app that was never published says to pass `draft: true` when you can read its
+  draft, where it said there was no such app. Upgrade step: none.
+- Auto is stricter about what a draft contains. It asks before publishing a draft that holds a
+  removal or another draft nobody mentioned, or that shows a cube or Cube view to groups nobody
+  mentioned. Edits the agent described before you said to go ahead count as asked for.
+  Upgrade step: none.
+- Publishing a function, component, dimension or pipe draft without its version names only
+  `draft.get` as the place to find it, since those drafts have no preview. Upgrade step: none.
+- An input that takes only one value, such as `true`, is refused with that value named.
+  Upgrade step: none.
+- The help for `function.draft` says an argument without a type takes any value, as it does.
+  Upgrade step: none.
+- What Dipper knows groups entries by topic or subject. You can follow a correction, compare versions and see the notes about a changed event. Upgrade step: none.
+- Dipper can now send you a private Inbox suggestion when it spots work you repeat. You decide whether to set up a routine or save the steps as a skill. Upgrade step: none.
+- Edit dbt models with nested macros, local variables, list and range loops and target conditions without rewriting them in plain SQL first. Upgrade step: none.
+- Changes made by hand on a slide deck are saved: before, moving, resizing or retyping anything on a slide was lost with no message. An edit keeps what someone else changed meanwhile, a refused one says why, and a deck's page now has the draft's Undo, Review and Publish. Upgrade step: none.
+- Comments on a deck carry the name of whoever wrote them, and posting one never removes someone else's. `app.slides.comments.add`, `app.slides.comments.reply` and `app.slides.comments.resolve` replace `app.slides.comments.save`. Upgrade step: none.
+- A deck exported to PDF, PNG or PowerPoint holds its live numbers, charts and tables. Upgrade step: none.
+- A line or area chart with one point shows it as a dot, on the page and in PNG and PDF exports.
+  So does a point with a gap on each side. Before, it looked empty until you pointed at it.
+  Upgrade step: none.
+- Review now shows what would stop a dashboard's or a custom app's draft from publishing, such as a
+  metric that a group the app is shared with can't see. So do `app.edit`, `app.custom.edit` and
+  `app.draft.get`. Before, only **Publish** said so. The draft still takes edits. Upgrade step: none.
+- `dipper help app.edit --op component.add` names the kinds of component and how to read one, instead
+  of printing every kind's settings: 5 KB in place of 209 KB. Add `--all` for all of it.
+  `dipper --help` and `dipper help app.edit` list `--op`, `--component` and `--field`. Upgrade step: none.
+- Help for a command your role can't run says which role it needs, as running it does, where it said
+  there was no such command. Upgrade step: none.
+- **Data health** now shows developers the last error in a failed run's log when Dagster gives no other reason, and points to the chat only where chat is on. Upgrade step: none.
+- A dynamic summary that keeps failing is tried less and less often in the background, from every 5 minutes to once a day, so it no longer reads the data and asks the AI model all day. Opening the app still tries again. Upgrade step: none.
+- A PDF or PNG shows a table's rows and a note's whole text, not only the part that fits its card on
+  the page. The tables in a file show up to 200 rows between them, and a longer one says how many it
+  leaves out. A PNG over 20,000 pixels tall is refused rather than left blank at the end.
+  Upgrade step: none.
+- A filter over more than 1,000 values says so, and its search looks through all of them.
+  `input.options` takes `search`, and returns `truncated` when there are more values. Upgrade step:
+  none.
+- One saved function can use connections and MCP servers together, and make changes with an MCP
+  server's tools, such as replying to a ticket with the number of the order it just placed. Dipper
+  asks about those changes as it does about a connection's, and counts them against the same limit.
+  Only tools set to Always allow work, by the stricter of the workspace's setting and the person's
+  own. The questions before a publish and before the changes name each service, and say that the
+  function can pass what it reads in one to another. Upgrade step: none.
+- A saved function can take up to 10 minutes, make 1,000 calls and read 100 MB, up from 1 minute, 100
+  calls and 10 MB, wherever you start it: in chat, from the CLI, from Claude or ChatGPT, or in a
+  routine. One that takes longer than 20 seconds goes on by itself: you can keep chatting, and the
+  result comes when it is ready. Anyone can stop a function they ran, and quick functions don't wait
+  for slow ones. `function.run` and `function.apply` then give a run in place of the result, which
+  `run.get` reads for 7 days. Upgrade step: in a script that calls the CLI, add `--wait` to
+  `function run` and `function apply`.
+- A saved function that changes another tool can use one change's reply in the next, such as adding
+  lines to the order it just made. The first time, Dipper shows what it would change and asks. You
+  can allow it once, or until its code changes: it then runs for you without asking, in chat or on a
+  schedule, up to its limit of changes. `function.approval.list` shows what you allowed, and
+  `function.approval.revoke` takes it back. Upgrade step: none.
+- A connection that only reads now refuses a GraphQL mutation written in a request's address, and a saved GraphQL query named only by its ID. A connection that makes changes asks you first. Upgrade step: in a function that sends only a saved query's ID, send the query's text too.
+- Renaming a group keeps its members' use of connections and their view of shared skills and events,
+  and removing one takes it out of all three. A new group with an old group's name no longer
+  inherits what the old one could use or see. Removing a group is refused while it is the only one
+  that sees an event. Upgrade step: check the groups named under connections, shared skills, and
+  events if you renamed or removed a group, or reused a name, before this update.
+- If a published custom app's files are deleted by hand in Git while its draft is open, only its
+  owner and admins can still open the draft and its records. Editors in a group the app was once
+  shared with could before. Upgrade step: none.
+- `dipper help` and the agents' command lookup say what isn't set up, such as Dagster or the code
+  sandbox, for a command this Dipper can't offer yet, instead of saying there is no such command.
+  Upgrade step: none.
+- Moving a source's history start back and loading those days takes one answer in chat. If the date
+  can't be saved, nothing loads. Upgrade step: none.
+- Auto keeps going after you allow a change or pick an answer to Dipper's question, and covers the
+  changes a script lists. A refusal still makes it ask. Upgrade step: none.
+- Dipper can work for 100 turns in one go, up from 25, and carry on after 20 runs in a row that end
+  without a message from you, up from 5. Upgrade step: none.
+- When two people change different fields of one record in a custom app at the same moment, both changes are kept. Upgrade step: none.
+- Discarding a custom app's draft no longer deletes the records entered in it. Dipper keeps them for 30 days, and says how many before you confirm and in `app.discard`'s result. Restore them with `app.table.restore`, which now takes `draft: true` to add them to a draft, as for an app that was never published. Upgrade step: none. The database gains one column, added when the server starts.
+- Developers and admins can keep an MCP server to some people and groups with `mcp.server.share`, or by asking in chat. Everyone can still use a server until someone does. The list follows a group that is renamed, and drops a person or a group that is removed. Upgrade step: none.
+- A metric now has a History. On the Metrics page, or with `metric.history`, see each time that
+  metric was changed, by whom, when and in which parts. **Restore**, or `metric.restore_version`,
+  puts an earlier version in the metric's draft to check and publish, for the people who may draft
+  a metric. It never publishes by itself, changes no other metric, and shows the metric to nobody
+  new. Upgrade step: none.
+- New app has nine more templates, such as **Reorder planner**, **Budget vs actual** and **Decision log**, and you can narrow the gallery to a team. Upgrade step: none.
+- When a template needs data you don't have yet, Dipper asks where it lives and helps bring it in, or starts with what you have. It estimates what's missing or uses the closest thing, and says so beside the number. Upgrade step: none.
+- A custom app can save a CSV or plain text file in any layout, such as an order your purchasing tool imports. Ask Dipper to match a file you already use. Upgrade step: none.
+- When you build from a template, Dipper asks how your team does the job today and works out the app's buttons with you. Upgrade step: none.
+- In Auto, when you clearly ask, Dipper pauses a routine, revokes its permission, forgets something
+  it remembers about you, checks a prepared dbt project, or adds a warehouse tab without a question.
+  Upgrade step: none.
+- A published app's draft with no changes left is no longer published as if it had some: Publish is
+  off, and `app.publish` says there is nothing to publish. A new app can still be published empty.
+  Upgrade step: none.
+- Discarding a draft with no changes says it has none, instead of asking to drop all 0 changes.
+  Upgrade step: none.
+- A notebook step that reads the warehouse keeps each text value whole, instead of its first 200
+  characters, so the steps below it match and count on all of it. Run a notebook again to replace
+  values an earlier run cut short. Upgrade step: none.
+- A date input's default of the wrong shape is refused with one message that lists the operators and
+  gives two examples, where it repeated "must be object" five times. Upgrade step: none.
+- `connection.changes` also lists the changes made through MCP servers, from functions and straight from chat. One made with a person's own sign-in names only the tool. Upgrade step: none.
+- An app can now be published in one step with the unpublished cube, metric and view changes it needs. Review names them and offers **Publish together**, chat asks once, and `draft.publish` takes them all under `drafts`. All of it goes live, or none does. Upgrade step: none.
+- In Auto, Dipper publishes a dbt model, seed or snapshot, dbt project files, a pipe, a function or a component without a second question when you clearly asked for it. It doesn't show a summary of the code first. It still asks when your request is unclear or when someone else last changed the draft. Choose Manual to be asked each time. Upgrade step: none.
+- Publishing the draft of a pipe or a dbt model on its page no longer shows an error after it worked. Upgrade step: none.
+- **Raw tables** opens on a table of the source's own data instead of the loader's internal ones, which are listed last. Where Dipper isn't set up to bring data in, the page says so in plain words. Upgrade step: none.
+- An Inbox request that turns on a load's schedule and then starts that load no longer stops after the first step. Upgrade step: none.
+- Someone who gets the email address of a person who left starts fresh. They no longer inherit that
+  person's long-running work, private or shared skills, unpublished apps, drafts, records kept from
+  a discarded draft, app preferences, wording level, spending, spending limit, or a sign-in lent to a
+  routine. Work, skills, drafts, and those records are kept under a former name. Skills shared with
+  coworkers keep working, and admins can still open the unpublished apps and restore the records. Upgrade step: if an address was given to someone new before this update,
+  remove it and add it again with `access.edit`. That also puts what its new owner made since out of
+  their reach, so first have them publish or copy what they need.
+- A routine now asks each time it would publish a metric, segment, dimension or Cube view, since that can show data to more people. It also asks before a dbt draft that stops marking a column as personal data, and names the column. Upgrade step: none. Permissions already given for those four kinds stop working, so such a routine waits for your answer.
+- A routine without AI can't be set up to publish one of those four kinds any more. Upgrade step: none.
+- A routine or alert can start each time new data comes in, in place of a set time or a limit on a number: ask in chat, or give its check `newData: true`. Dipper refuses where it can't tell when the data last changed. Upgrade step: none.
+- A routine whose task reads a number that doesn't exist, or that you can't see, is refused when you
+  make or change it, rather than failing at its first run. Upgrade step: none.
+- While AI chat is off or not set up, a routine that needs it says it is waiting for chat, and why.
+  The Routines page no longer tells you to ask in the chat then. Upgrade step: none.
+- An alert's page says what it watches for in words. Its SQL is under **Show technical details**.
+  Upgrade step: none.
+- While AI chat is off, **New app** and a spreadsheet's **Add sheet** menu say what needs it, why it
+  is off, and which admin can turn it on. Upgrade step: none.
+- Ask Dipper to check several open table drafts together and publish them in one commit. Upgrade step: none.
+- Checks of dbt models, snapshots and seeds wait for a running project build and reuse unchanged inputs. Publishing asks for a build of affected models, including pending loads. Upgrade step: update Dipper Connectors too. Older versions may still rebuild the project.
+- A script gets every row its `dipper.query()` matches, up to 200,000, instead of the first 10,000
+  with no sign that the rest are missing. Past that it fails and says so. Upgrade step: none.
+- The guide to slide decks and the skills for reviewing and importing one give steps that work: before, Dipper followed examples it then refused, and offered to read a PowerPoint file that chat can't take. Upgrade step: none.
+- Dipper now supports **Slides** (`app.create` with `slides: true`), a 16:9 canvas app type for live data presentations with typed text, chart, KPI number, table, shape, and image elements, direct canvas editing, snap guides, full-screen presenting, frozen snapshots, spatial comments for anyone who can open the deck (`app.slides.comments.list` / `.add` / `.reply` / `.resolve`), workspace brand themes and custom/overridden layout presets (`app.slides.brand.get` / `app.slides.brand.save`), visual QA (`app.slides.check`), PowerPoint (`.pptx`) import (`app.slides.import`), native `.pptx` and 16:9 slide PDF/PNG export (`export.app`), and built-in presentation skills (`build-a-deck`, `pyramid-principle`, `review-a-deck`, `import-a-deck`). Upgrade step: none.
+- Dipper no longer asks in chat before its own approval card for trimming history, publishing a
+  prepared dbt project or changing settings, and carries on when a change ran unasked. Upgrade step:
+  none.
+- Developers who aren’t admins can now manage the keys to your other tools without chat, in **Settings → Keys to your tools**: add, replace and remove keys for loading, reading and making changes, then turn a source on and load it. AI models, their keys and spending stay with admins. Upgrade step: none.
+- A spreadsheet's warehouse tab says how many of its rows didn't fit, and so do the other tabs, an
+  editable copy, and spreadsheets linked to it, whose formulas miss those rows. Upgrade step:
+  none.
+- When `pnpm stack` or `dipper host` can't prepare the sign-in database, it shows Docker's or
+  Postgres's own error, where it told you to check the password file. Upgrade step: none.
+- A routine that stops before it finishes, such as at its step limit, counts as failed and tells its
+  owner, instead of being recorded as done. A long routine's report also no longer goes missing when
+  Dipper summarizes its chat. Upgrade step: none.
+- Chat can read an app's dynamic summary, and a routine can send one to Inbox or email with the task `command:app.summary`. Claude and ChatGPT can read a saved one. Upgrade step: none.
+- The page for a link you can't open names the admins, who can help. It reads the same whether or
+  not the page exists. Upgrade step: none.
+- `draft.undo` takes the last change out of a draft of a metric, cube, view, dbt model, pipe, function or component, as undo already did for an app's draft. Ask for it in chat, and run it again to go back up to 20 changes. Upgrade step: none.
+- Before a function changes something in another tool, the question shows all of each change instead of its first 300 characters. Dipper refuses a change over 10,000 characters, except in a routine or a function you already allowed. Upgrade step: none.
+
 ## 0.17.0
 
 - Breaking: Renamed `context.get`, `context.publish`, and `context.history` to `brand.get`, `brand.publish`, and `brand.history` so brand brief commands are clearly separated from `recall`. Upgrade step: update any CLI scripts or MCP calls using `context.get`, `context.publish`, or `context.history` to use `brand.*`.

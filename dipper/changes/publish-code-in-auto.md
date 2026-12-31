@@ -1,1 +1,0 @@
-- In Auto, Dipper publishes a dbt model, seed or snapshot, dbt project files, a pipe, a function or a component without a second question when you clearly asked for it. It doesn't show a summary of the code first. It still asks when your request is unclear or when someone else last changed the draft. Choose Manual to be asked each time. Upgrade step: none.

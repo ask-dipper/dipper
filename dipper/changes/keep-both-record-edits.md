@@ -1,1 +1,0 @@
-- When two people change different fields of one record in a custom app at the same moment, both changes are kept. Upgrade step: none.

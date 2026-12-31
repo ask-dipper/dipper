@@ -1,1 +1,0 @@
-- Chat can read an app's dynamic summary, and a routine can send one to Inbox or email with the task `command:app.summary`. Claude and ChatGPT can read a saved one. Upgrade step: none.

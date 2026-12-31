@@ -1,1 +1,0 @@
-- A dynamic summary that keeps failing is tried less and less often in the background, from every 5 minutes to once a day, so it no longer reads the data and asks the AI model all day. Opening the app still tries again. Upgrade step: none.

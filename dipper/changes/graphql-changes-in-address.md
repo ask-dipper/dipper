@@ -1,1 +1,0 @@
-- A connection that only reads now refuses a GraphQL mutation written in a request's address, and a saved GraphQL query named only by its ID. A connection that makes changes asks you first. Upgrade step: in a function that sends only a saved query's ID, send the query's text too.
