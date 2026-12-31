@@ -3,13 +3,14 @@
 import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { DATA, OUT, REPO, cubeHeap, log, sleep } from "./lib.mjs";
 
 const API = "http://127.0.0.1:4000/cubejs-api/v1";
 const MODEL = join(REPO, "model");
 const DRAFTS = join(DATA, "cube-drafts");
-const KEPT = join(OUT, "model-kept");
+const KEPT = join(tmpdir(), "model-kept");
 const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 function token(claims) {
   const now = Math.floor(Date.now() / 1000);
@@ -46,9 +47,11 @@ async function restart() {
   throw new Error("Cube didn't come back.");
 }
 
-const names = readdirSync(join(MODEL, "cubes")).map((file) => basename(file, ".yml"));
+// The geography lookups are most of the model's text, and a larger model still has one set of them.
+const own = (file) => !file.startsWith("geo");
+const names = readdirSync(join(MODEL, "cubes")).filter(own).map((file) => basename(file, ".yml"));
 function grow(times) {
-  const files = readdirSync(join(KEPT, "cubes"));
+  const files = readdirSync(join(KEPT, "cubes")).filter(own);
   for (let k = 1; k < times; k += 1) {
     for (const file of files) {
       let text = readFileSync(join(KEPT, "cubes", file), "utf8");
@@ -79,19 +82,19 @@ mkdirSync(DRAFTS, { recursive: true });
 cpSync(MODEL, KEPT, { recursive: true });
 const QUERIES = [["orders.count"], ["sales.net_revenue"], ["visits.sessions"]];
 try {
-  for (const times of [1, 3, 6, 12]) {
+  for (const times of [1, 3, 8]) {
     reset();
     const kb = Math.round(grow(times));
     most = 0;
     await restart();
-    const cubes = times * names.length;
+    const cubes = readdirSync(join(MODEL, "cubes")).length;
     await record({ step: "model", times, cubes, kb, peak: most });
     most = 0;
     const ms = [];
     for (const measures of QUERIES) ms.push(await load({ measures }));
     await record({ step: "model, 3 queries", times, cubes, kb, peak: most, ms });
     // Each draft changes one file, as a metric draft does, and Cube compiles the whole model for it.
-    const drafts = times > 6 ? 6 : 14;
+    const drafts = 14;
     const source = readFileSync(join(KEPT, "cubes/orders.yml"), "utf8");
     for (let n = 1; n <= drafts; n += 1) {
       const draft = `mem-draft-${String(n).padStart(4, "0")}`;

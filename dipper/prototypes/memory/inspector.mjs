@@ -36,6 +36,10 @@ export async function inspect(port = 9229) {
       id += 1;
       waiting.set(id, { resolve, reject });
       send(id);
+      const of = id;
+      setTimeout(() => {
+        if (waiting.delete(of)) reject(new Error("The inspector didn't answer."));
+      }, 120_000).unref();
     });
   const call = (method, params = {}) =>
     wait((of) => socket.send(JSON.stringify({ id: of, method, params })));

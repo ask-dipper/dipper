@@ -45,10 +45,12 @@ ai_providers:
 
 // ---- The server.
 let child;
+let stopping = false;
 export let probe;
 const secret = randomBytes(24).toString("hex");
 
 export async function startWeb({ readWorkers = 0, env = {}, nodeArgs = [], inspector = true } = {}) {
+  stopping = false;
   const logFile = openSync(join(OUT, "web.log"), "a");
   child = spawn(
     join(ROOT, "stack/client.sh"),
@@ -71,6 +73,11 @@ export async function startWeb({ readWorkers = 0, env = {}, nodeArgs = [], inspe
     },
   );
   writeFileSync(PID, String(child.pid));
+  const mine = child;
+  mine.once("exit", (code, signal) => {
+    if (Number(readFileSync(PID, "utf8")) !== mine.pid) return;
+    if (!stopping) log("THE WEB SERVER DIED", code, signal);
+  });
   const began = Date.now();
   while (Date.now() - began < 120_000) {
     if (child.exitCode !== null) throw new Error("The web server stopped. See web.log.");
@@ -88,11 +95,18 @@ export async function startWeb({ readWorkers = 0, env = {}, nodeArgs = [], inspe
 }
 
 export async function stopWeb() {
+  stopping = true;
   probe?.close();
   probe = undefined;
-  const ended = new Promise((done) => child.once("exit", done));
-  child.kill("SIGTERM");
-  await Promise.race([ended, sleep(15_000).then(() => child.kill("SIGKILL"))]);
+  const old = child;
+  if (old.exitCode === null && old.signalCode === null) {
+    const ended = new Promise((done) => old.once("exit", done));
+    old.kill("SIGTERM");
+    // The timer holds this server, not whichever one runs when it fires.
+    const timer = setTimeout(() => old.kill("SIGKILL"), 15_000);
+    await ended;
+    clearTimeout(timer);
+  }
   writeFileSync(PID, "0");
 }
 
@@ -218,20 +232,13 @@ export async function chat(email, run, label = "chat", conversation) {
   return { id, text: text2 };
 }
 
-/** Cube's heap, read by a script run inside its container, after a full collection if asked. */
+/** Cube's heap, read inside its container through the inspector the workflow turns on, after a full collection if asked. */
 export async function cubeHeap(collect = false) {
   const id = execFileSync("docker", ["ps", "-q", "--filter", "label=com.docker.compose.service=cube"], { encoding: "utf8" }).trim();
   const source = `${readFileSync(join(import.meta.dirname, "inspector.mjs"), "utf8")}
-import { readdirSync, readFileSync } from "node:fs";
-for (const pid of readdirSync("/proc")) {
-  if (!/^\\d+$/.test(pid) || Number(pid) === process.pid) continue;
-  let cmd = ""; try { cmd = readFileSync("/proc/" + pid + "/cmdline", "utf8"); } catch {}
-  if (/cubejs/.test(cmd) && /node/.test(cmd)) { process.kill(Number(pid), "SIGUSR1"); break; }
-}
-await new Promise((done) => setTimeout(done, 700));
 const cube = await inspect();
 console.log("HEAP" + JSON.stringify(await cube.${collect ? "collect" : "memory"}()));
 process.exit(0);`;
-  const said = execFileSync("docker", ["exec", "-i", id, "node", "--input-type=module", "-"], { input: source, encoding: "utf8", timeout: 60_000 });
+  const said = execFileSync("docker", ["exec", "-i", "-e", "NODE_OPTIONS=", id, "node", "--input-type=module", "-"], { input: source, encoding: "utf8", timeout: 60_000 });
   return JSON.parse(/HEAP(.*)/.exec(said)[1]);
 }
