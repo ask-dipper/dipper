@@ -12,7 +12,10 @@ the manifest that an earlier command parsed when the project files, the
 parse-relevant arguments, and the environment all match. Each test uses its own
 DuckDB file, so only that file's name, which names the database, takes part in
 the match. The reused manifest is written to the target like a fresh one, and
-the first command for each combination still parses.
+the first command for each combination still parses. The parse a Dagster build or
+check starts with (``build_manifest``, a Python process of its own) runs and is
+reused the same way. As in production, the commands after it in one run read its
+parse, whatever their own selection and state options are.
 
 Writing artifacts takes much of the rest: ``json.dump`` encodes in pure Python,
 so the suite writes dbt's JSON artifacts with the identical, C-encoded
@@ -23,7 +26,7 @@ so the suite writes dbt's JSON artifacts with the identical, C-encoded
 would pass to dbt. Tests that choose no client use the package check's client.
 
 Tests marked ``dbt_subprocess`` start real dbt processes, so the production
-subprocess path stays covered.
+subprocess path, and dbt's own partial parsing between them, stay covered.
 """
 
 from __future__ import annotations
@@ -31,13 +34,14 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import gc
-import hashlib
 import io
 import json
+import logging
 import os
 import pickle
 import subprocess
 import sys
+import time
 from collections import OrderedDict
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
@@ -61,60 +65,24 @@ from dbt_common.events.functions import get_metadata_vars
 from dbt_common.invocation import get_invocation_id, get_invocation_started_at
 from dbt_common.utils.encoding import JSONEncoder
 
-from analytics_transformations import dbt_runs
+from analytics_transformations import build_manifest, dbt_runs
 from analytics_transformations.client_dbt import dbt_env
 from tests import dbt_selection
 from tests.client_files import CHECK_CLIENT
+from tests.manifest_key import Key, manifest_key
 from tests.project_build import ProjectBuild, build_project
 
 Output = str | bytes | None
 Completed = subprocess.CompletedProcess[Output]
 Run = Callable[..., Completed]
-Key = tuple[object, ...]
 Tee = Callable[[list[str], Mapping[str, str], str], tuple[str, int]]
 _REAL_RUN = cast(Run, subprocess.run)
 _REAL_TEE = cast(Tee, dbt_runs.__dict__["_tee"])
 _subprocess_test = False
 _executed = dbt_selection.executed
 
-# Commands whose parse step depends only on the project, arguments, and
-# environment. Docs, deps, and debug always run in full.
-_PARSING_COMMANDS = {
-    "build",
-    "source",
-    "compile",
-    "parse",
-    "run",
-    "run-operation",
-    "seed",
-    "show",
-    "snapshot",
-    "test",
-}
-# Options applied after parsing, mapped to whether they take several values.
-_UNPARSED_OPTIONS = {
-    "--select": True,
-    "-s": True,
-    "--exclude": True,
-    "--selector": False,
-    "--indirect-selection": False,
-    "--inline": False,
-    "--target-path": False,
-    "--log-path": False,
-    "--args": False,
-}
-_UNPARSED_ENV = {
-    "PYTEST_CURRENT_TEST",
-    "DBT_LOG_PATH",
-    "DBT_TARGET_PATH",
-    # analytics-dbt already expands client.yaml into ANALYTICS_ENABLED_SOURCES,
-    # ANALYTICS_REPORTING_TIME_ZONE, DBT_TARGET, and PGPASSWORD; dbt itself
-    # never reads ANALYTICS_CLIENT_CONFIG, and tests write a fresh tmp_path copy.
-    "ANALYTICS_CLIENT_CONFIG",
-    # Dagster ops read the client repository outside dbt; dbt only sees the
-    # extracted project directory, whose contents are hashed in the key.
-    "ANALYTICS_CLIENT_REPO",
-}
+# How ``dbt_runs.parse_build`` starts the parse of a build or check.
+_PARSE_BUILD = [sys.executable, "-m", build_manifest.__name__]
 _MANIFEST_LIMIT = 32
 _manifests: OrderedDict[Key, bytes] = OrderedDict()
 _reused: bytes | None = None
@@ -143,6 +111,12 @@ def _full_manifest(
         invocation_started_at=get_invocation_started_at(),
         env=get_metadata_vars(),
     )
+    # A parse stamps each node with its own time. Code that compares two parses
+    # must ignore it, so never let a reused one look the same.
+    now = time.time()
+    for nodes in (manifest.nodes, manifest.unit_tests, manifest.sources):
+        for node in nodes.values():
+            node.created_at = now
     # The rest of what the parser does after loading the project.
     adapter = get_adapter(config)  # pyright: ignore[reportArgumentType, reportUnknownVariableType] # dbt's adapter factory is untyped.
     adapter.set_macro_resolver(manifest)
@@ -150,75 +124,6 @@ def _full_manifest(
         generate_query_header_context(adapter.config, manifest)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType, reportAttributeAccessIssue]  # dbt's adapter API is untyped.
     )
     return manifest
-
-
-def _files(directory: Path) -> tuple[tuple[str, bytes], ...]:
-    found: list[tuple[str, bytes]] = []
-    for root, dirs, names in os.walk(directory):
-        dirs[:] = sorted(d for d in dirs if d not in {"target", "logs", "dbt_packages"})
-        rel_root = os.path.relpath(root, directory)
-        for name in sorted(names):
-            path = Path(root) / name
-            rel = name if rel_root == "." else f"{rel_root}/{name}"
-            digest = hashlib.blake2b(path.read_bytes(), digest_size=16).digest()
-            found.append((rel, digest))
-    return tuple(found)
-
-
-def _manifest_key(arguments: list[str], env: Mapping[str, str]) -> Key | None:
-    """Everything that can change what dbt parses, or None to always parse."""
-    command = next((part for part in arguments if not part.startswith("-")), None)
-    if command not in _PARSING_COMMANDS:
-        return None
-    kept: list[str] = []
-    dirs: dict[str, Path] = {}
-    index = 0
-    skip_macro = command == "run-operation"
-    while index < len(arguments):
-        part = arguments[index]
-        index += 1
-        if part == command:
-            continue
-        if skip_macro and not part.startswith("-"):
-            # The macro name of `dbt run-operation <macro>` is used after parsing.
-            skip_macro = False
-            continue
-        if part in {"--project-dir", "--profiles-dir"} and index < len(arguments):
-            dirs[part] = Path(arguments[index]).resolve()
-            index += 1
-            continue
-        if part not in _UNPARSED_OPTIONS:
-            kept.append(part)
-            continue
-        index += 1
-        while (
-            _UNPARSED_OPTIONS[part]
-            and index < len(arguments)
-            and not arguments[index].startswith("-")
-        ):
-            index += 1
-
-    def directory(option: str, variable: str) -> Path:
-        if option in dirs:
-            return dirs[option]
-        return Path(env.get(variable, ".")).resolve()
-
-    project_dir = directory("--project-dir", "DBT_PROJECT_DIR")
-    profiles_dir = directory("--profiles-dir", "DBT_PROFILES_DIR")
-    variables = tuple(
-        sorted(
-            (name, Path(value).name if name == "DUCKDB_PATH" else value)
-            for name, value in env.items()
-            if name not in _UNPARSED_ENV
-            and name not in {"DBT_PROJECT_DIR", "DBT_PROFILES_DIR"}
-        )
-    )
-    return (
-        tuple(kept),
-        variables,
-        _files(project_dir),
-        _files(profiles_dir),
-    )
 
 
 # Real dbt processes that tests start inherit this; in-process commands set it.
@@ -253,6 +158,9 @@ def _dbt_command(command: object) -> list[str] | None:
     if not isinstance(command, (list, tuple)):
         return None
     parts = [str(part) for part in cast(Sequence[object], command)]
+    # Verifying a graph compares it with the parse in hand, so that parse is real.
+    if parts[:3] == _PARSE_BUILD and "--verify-graph" not in parts:
+        return parts
     if not parts or Path(parts[0]).name not in _DBT_NAMES:
         return None
     return parts
@@ -303,6 +211,28 @@ def _record_executed(outcome: object) -> None:
             _executed.update(executed.node.depends_on.nodes)
 
 
+def _parse_build(arguments: list[str]) -> int:
+    """Run ``build_manifest`` as its process would; return the exit code."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "argv", [build_manifest.__name__, *arguments])
+        try:
+            build_manifest.main()
+        except SystemExit as stopped:
+            return stopped.code if isinstance(stopped.code, int) else 1
+        except Exception:
+            # Its process would end with a traceback.
+            logging.getLogger(__name__).exception("The parse of a build failed")
+            return 1
+    return 0
+
+
+def _run_dbt(arguments: list[str]) -> int:
+    # dbt leaves the keyword arguments of invoke untyped.
+    result = dbtRunner().invoke(arguments)  # pyright: ignore[reportUnknownMemberType]  # dbtRunner.invoke has an untyped kwargs parameter.
+    _record_executed(result.result)
+    return 0 if result.success else 2 if result.exception is not None else 1
+
+
 def _invoke(command: list[str], options: Mapping[str, object]) -> Completed:
     global _reused
     env = cast(Mapping[str, str] | None, options.get("env"))
@@ -317,13 +247,14 @@ def _invoke(command: list[str], options: Mapping[str, object]) -> Completed:
         os.environ.update(env)
     os.environ.update(_NO_TRACKING)
     output = io.StringIO()
-    key = _manifest_key(command[1:], os.environ)
+    parses = command[:3] == _PARSE_BUILD
+    arguments = command[3:] if parses else command[1:]
+    key = manifest_key(["build", *arguments] if parses else arguments, os.environ)
     _reused = _manifests.get(key) if key is not None else None
     _parsed.clear()
     try:
         with contextlib.redirect_stdout(output):
-            # dbt leaves the keyword arguments of invoke untyped.
-            result = dbtRunner().invoke(command[1:])  # pyright: ignore[reportUnknownMemberType]  # dbtRunner.invoke has an untyped kwargs parameter.
+            code = _parse_build(arguments) if parses else _run_dbt(arguments)
     finally:
         if key is not None:
             _remember_manifest(key)
@@ -335,8 +266,6 @@ def _invoke(command: list[str], options: Mapping[str, object]) -> Completed:
         dbt_selection.close_dbt_log()
         os.environ.clear()
         os.environ.update(saved)
-    _record_executed(result.result)
-    code = 0 if result.success else 2 if result.exception is not None else 1
     stdout, stderr = _outputs(output.getvalue(), options)
     if options.get("check") and code:
         raise subprocess.CalledProcessError(code, command, stdout)
