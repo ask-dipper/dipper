@@ -11,6 +11,11 @@
 #   DIPPER_SIM_CLOCK_FILE=/abs/path/to/run/clock.txt
 
 services:
+  cube:
+    volumes:
+      - "${SIM_RUN_DIR}/lake:/lake:ro"
+      - "${SIM_RUN_DIR}/repo/model:/lake/repo/model:ro"
+
   smokescreen:
     command: ["--allow-address", "172.30.0.50:443"]
     networks:
