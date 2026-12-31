@@ -26,7 +26,7 @@ This creates a private draft with one starter title slide and returns a link to 
 
 Add Cube datasets with `dataset.add` (and optional `input.add` for a shared date range or segment filter) in `app.edit`, just like a dashboard.
 
-## 3. Edit slides through `app.edit` ops
+## 3. Edit slides
 
 All slide ops work in the same `app.edit` batch as dataset ops:
 
