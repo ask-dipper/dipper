@@ -64,6 +64,8 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   `packages/<name>/tests/test_*.py`. A test file no runner collects fails the check.
   *(check: `scripts/checks/test-files.ts`)*
 - Tests run offline, in the America/New_York time zone. A missing snapshot fails instead of being written. *(check: `scripts/test/setup.ts`, `conftest.py`, `pyproject.toml`, `package.json`)*
+- Run heavy tests on GitHub, not this machine: push your branch, then `gh workflow run dipper.yml --ref <branch>` runs every check and test and
+  publishes nothing. Add `-f run=stack` (or `affected`, `checks`, `unit`, `python`) for a part. Never start it on `main` ([how](DEVELOPMENT.md)). *(advice)*
 - For data stack changes, run relevant offline and synthetic stack tests. Report coverage and gaps in the pull request. Live `pnpm e2e` is not a Dipper merge requirement;
   run it only on an approved machine when needed and attach its report ([docs/end-to-end-check.md](docs/end-to-end-check.md)). *(advice)*
 - Name a test that needs the local stack `*.stack.test.ts`. `pnpm check` skips it, and `pnpm test:stack` starts the stack and runs it: run it after

@@ -87,6 +87,8 @@ your call, and decides the next version.
 ## How a release happens
 
 The [Dipper workflow](../../.github/workflows/dipper.yml) runs after merge, not on pull requests.
+A manual run on a branch other than `main` only tests that branch and never publishes
+([how](../DEVELOPMENT.md)).
 
 **Nightly, on each push to main that changes `dipper/`, `templates/`, its workflows or the commit hooks.** The workflow runs checks and selects tests for everything
 since the last passing push. A newer push cancels an older one and includes its changes. After
