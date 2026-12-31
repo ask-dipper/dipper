@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 12.0.0
+
 - Breaking: `dbt_check` waits for project writers and requires a compatible
   build for draft checks. If a check cannot select the changes safely, it
   stops before replacing scratch. Upgrade step: keep dbt state and run
