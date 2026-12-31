@@ -84,6 +84,7 @@ jobs:
         if: always()
         run: |
           node prototypes/memory/summary.mjs "$RUNNER_TEMP/memory" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/memory/heap-b.heapsnapshot" ]; then node --max-old-space-size=6000 prototypes/memory/heapdiff.mjs "$RUNNER_TEMP"/memory/heap-{a,b}.heapsnapshot; rm "$RUNNER_TEMP"/memory/*.heapsnapshot; fi
           tail -40 "$RUNNER_TEMP/memory/web.log" || true
       - uses: actions/upload-artifact@v6
         if: always()
