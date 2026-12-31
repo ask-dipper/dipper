@@ -1,6 +1,7 @@
 // What a refresh rule does to everything after its model: whose data would come less often, who
 // would read one load at two ages, and what stays as it is. It covers only the items the caller
 // sees, and says nothing of any others.
+import { LONGEST_BUILD } from "./refresh-checks.ts";
 import type { Paces, Reach, Reaches } from "./refresh-pace.ts";
 import { loadsBehind, pathsFrom, reachesOf } from "./refresh-pace.ts";
 import type {
@@ -261,7 +262,7 @@ function lateFinding(
       text: `${title} is incremental and reads ${model.title}, so it would get rows late, and nothing says how many days its SQL reads again. Give ${title} a rule with that number first.`,
     };
   }
-  if (rereadDays * DAY > oldest) {
+  if (rereadDays * DAY - LONGEST_BUILD > oldest) {
     return undefined;
   }
   return oldest === Infinity

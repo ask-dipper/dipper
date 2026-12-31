@@ -98,6 +98,8 @@ class Refresh:
         known = finished.then(Finished(rest))
         failing = unproven(self.manifest, known.nodes)
         through = Through(self.manifest, self.gate.held, self.progress)
+        states = self.gate.states
+        stopped = {each.id for each in states if each.id and each.state == "stopped"}
         built = {
             id_: Progress(
                 self.at,
@@ -105,6 +107,7 @@ class Refresh:
                 reread_days=self.gate.reread.get(id_),
                 through=through.of(id_),
                 unproven=id_ in failing,
+                stopped=tuple(sorted(stopped.intersection(through.of(id_)))),
             )
             for id_ in self._stored(known)
         }

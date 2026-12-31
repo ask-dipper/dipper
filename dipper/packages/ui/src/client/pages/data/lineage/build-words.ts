@@ -37,6 +37,7 @@ const OVERRIDE: Readonly<Record<string, string>> = {
   project_changed: "A change to its definition doesn’t wait for its rule.",
   rule_removed: "Its rule was taken out, so it got what it had waited for.",
   tests_not_passed: "A test of its last build didn’t pass, so it was still due.",
+  read_stopped: "A model it reads had been stopped, and has been built since.",
   gap_too_long:
     "Rows had waited longer to reach it than its SQL reads back, so all its rows were built again.",
 };

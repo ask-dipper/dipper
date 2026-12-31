@@ -12,6 +12,7 @@ from analytics_client_config.model_refresh import AfterLoads, AtTime, ModelRefre
 
 from analytics_transformations.dbt_runs import Unloaded
 from analytics_transformations.dbt_state import STATE_VARIABLE
+from analytics_transformations.manifest_values import mapping
 from analytics_transformations.model_ledger import Success
 from analytics_transformations.refresh_gate import (
     ADVICE,
@@ -190,6 +191,39 @@ def test_no_build_of_any_kind_skips_rows_over_a_long_gap(automatic: bool) -> Non
     assert _why(whole, late) == ("builds", "not_automatic")
     protected = _manifest("incremental", full_refresh=False)
     assert _why(replace(whole, manifest=protected), late)[0] == "stopped"
+
+
+def test_a_gap_leaves_room_for_the_build_itself() -> None:
+    """SQL that counts back from now does so when its model runs, which can be
+    hours after the build began."""
+    build = _build(_manifest("incremental"))
+    arrived = NOW - timedelta(hours=1)
+    assert _why(build, _past(3 - 3 / 24, arrived)) == ("stopped", "gap_too_long")
+    assert _why(build, _past(3 - 5 / 24, arrived)) == ("builds", "trigger_met")
+
+
+def test_a_lost_record_stops_an_incremental_model_whose_rule_is_not_applied() -> None:
+    lost = replace(_past(), progress={})
+    build = _build(_manifest("incremental"))
+    no_days = replace(RULE, reread_days=None)
+    assert _why(build, lost, no_days) == ("stopped", "last_read_unknown")
+    # It would otherwise be rebuilt whole by every build.
+    safe = _manifest("incremental", meta={"history_rebuildable": True})
+    stateless = replace(build, manifest=safe, keeps_state=False)
+    assert _why(stateless, lost) == ("stopped", "no_state")
+    assert _why(replace(_build(), keeps_state=False), lost)[0] == "not_applied"
+
+
+def test_a_table_snowflake_does_not_list_may_still_be_there() -> None:
+    manifest = _manifest("incremental")
+    metadata = {**mapping(manifest["metadata"]), "adapter_type": "snowflake"}
+    build = replace(
+        _build({**manifest, "metadata": metadata}), inventory=Unloaded(tracked=True)
+    )
+    assert _why(build, _past()) == ("not_applied", "not_listed")
+    late = _past(4, held=True)
+    assert _why(build, late) == ("stopped", "gap_too_long")
+    assert _why(build, replace(_past(), progress={})) == ("builds", "project_changed")
 
 
 def test_the_gap_is_known_after_the_rule_is_removed() -> None:

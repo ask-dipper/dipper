@@ -30,7 +30,7 @@ import os
 import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
 
@@ -96,6 +96,7 @@ from analytics_transformations.load_runs import (
 )
 from analytics_transformations.model_ledger import Ledger, read_ledger, write_ledger
 from analytics_transformations.refresh_build import Asked, Parsed, Refresh
+from analytics_transformations.refresh_gap import LONGEST_BUILD
 from analytics_transformations.refresh_report import HELD_RULES, held_rules
 from analytics_transformations.refresh_schedules import refresh_schedules
 
@@ -103,7 +104,7 @@ JOB_NAME = dbt_trigger.JOB_NAME
 SENSOR_NAME = "dbt_build_after_loads"
 # Run monitoring stops a build that runs longer, so a hung build does not hold
 # the dbt project's tag, and lake maintenance, forever (ADR 0078).
-MAX_RUNTIME = timedelta(hours=4)
+MAX_RUNTIME = LONGEST_BUILD
 OUTSIDE_DAGSTER = DagsterRun()
 
 

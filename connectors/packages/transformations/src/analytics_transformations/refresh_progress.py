@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from analytics_transformations.dbt_state import depends_on, state_folder
-from analytics_transformations.manifest_values import mapping, read_json, text
+from analytics_transformations.manifest_values import mapping, read_json, sequence, text
 from analytics_transformations.model_ledger import Ledger
 
 FILE = "refresh.json"
@@ -58,7 +58,8 @@ class Progress:
     and ``reread_days`` how far back its own SQL then read. ``through`` are the
     waiting models it read through, and when each of those had last read
     (``refresh_gap``). ``unproven`` is whether a test that reads it did not
-    pass: its rows are new, but it is due until one does."""
+    pass: its rows are new, but it is due until one does. ``stopped`` are those of
+    ``through`` that could not be built: it is due once one of them is."""
 
     read_at: datetime
     definition: str
@@ -66,6 +67,7 @@ class Progress:
     reread_days: int | None = None
     through: Mapping[str, datetime] = field(default_factory=dict[str, datetime])
     unproven: bool = False
+    stopped: tuple[str, ...] = ()
 
 
 Progresses = Mapping[str, Progress]
@@ -89,6 +91,7 @@ def _progress(value: object) -> Progress:
         days if isinstance(days, int) else None,
         {id_: _instant(at) for id_, at in mapping(entry["through"]).items()},
         entry["unproven"] is True,
+        tuple(map(text, sequence(entry["stopped"]))),
     )
 
 

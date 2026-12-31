@@ -31,8 +31,10 @@ from analytics_transformations.dbt_state import (
 )
 from analytics_transformations.manifest_values import mapping, text
 from analytics_transformations.refresh_gap import (
+    LONGEST_BUILD,
     Through,
     ancestors_first,
+    caught_up,
     unread_since,
 )
 from analytics_transformations.refresh_progress import Progress, Progresses
@@ -51,6 +53,7 @@ Why = Literal[
     "project_changed",
     "trigger_met",
     "tests_not_passed",
+    "read_stopped",
     "rule_removed",
     "not_automatic",
     # builds, by reading all history again, or stopped
@@ -65,6 +68,7 @@ Why = Literal[
     "default_selector",
     "incremental_downstream",
     "no_state",
+    "not_listed",
     "not_stored",
     "reread_unknown",
     "results_hook",
@@ -92,6 +96,10 @@ ADVICE: Mapping[str, str] = {
         "reread_days too."
     ),
     "no_state": "ANALYTICS_DBT_STATE_PATH is not set, so no last read is kept.",
+    "not_listed": (
+        "Dipper Connectors can't see its table on Snowflake, which hides one with "
+        "a quoted name, in another database, or of a special kind."
+    ),
     "not_stored": "Only a table or an ordinary incremental model can wait.",
     "reread_unknown": "It is incremental and its rule gives no reread_days.",
     "results_hook": (
@@ -292,6 +300,8 @@ class _Model:
     last: Progress | None
     # From when on this build may bring it rows that it hasn't read.
     unread: datetime | None
+    # Whether a stopped model that it was built from has moved on since.
+    behind: bool = False
 
     @property
     def read(self) -> datetime | None:
@@ -314,6 +324,19 @@ class _Decided:
     rebuild: bool = False
 
 
+def _unlisted(id_: str, last: Progress | None, build: Build) -> bool:
+    """Whether a build made its table and Snowflake doesn't list it, as it
+    doesn't every kind. It may be there, with rows a build would leave out."""
+    kind = mapping(mapping(build.manifest)["metadata"]).get("adapter_type")
+    listed = id_ in build.inventory.present_tables
+    return last is not None and not listed and kind == "snowflake"
+
+
+def _gone(model: _Model, build: Build) -> bool:
+    listed = model.id in build.inventory.present_tables
+    return not listed and not _unlisted(model.id, model.last, build)
+
+
 def _gap(model: _Model, build: Build) -> Why | None:
     """Why an ordinary build of the model could leave rows out: they waited
     longer than its SQL reads again, or nobody knows how long."""
@@ -332,14 +355,14 @@ def _gap(model: _Model, build: Build) -> Why | None:
     days = days or last.reread_days
     if days is None:
         return "gap_too_long" if model.unread < last.read_at else None
-    late = build.now.at - model.unread >= timedelta(days=days)
+    late = build.now.at + LONGEST_BUILD - model.unread >= timedelta(days=days)
     return "gap_too_long" if late else None
 
 
 def _built(model: _Model, build: Build, why: Why) -> _Decided:
     """A model that is to be built, unless that could leave rows out."""
     gap = _gap(model, build)
-    if gap is None or model.id not in build.inventory.present_tables:
+    if gap is None or _gone(model, build):
         return _Decided(model.says("builds", why), due=True)
     if _rebuildable(model.node):
         return _Decided(model.says("builds", "gap_too_long"), rebuild=True)
@@ -364,25 +387,33 @@ def _waits(model: _Model, build: Build, past: Past) -> RuleState | None:
 def _ruled(model: _Model, build: Build, past: Past) -> _Decided:
     if not build.automatic:
         return _built(model, build, "not_automatic")
-    if model.id not in build.inventory.present_tables:
+    if _gone(model, build):
         return _built(model, build, "not_built_before")
     if model.last is None or model.last.definition != past.definitions.get(model.id):
         return _built(model, build, "project_changed")
     if model.last.unproven:
         return _built(model, build, "tests_not_passed")
+    if model.behind:
+        return _built(model, build, "read_stopped")
     waiting = _waits(model, build, past)
     return _Decided(waiting) if waiting else _built(model, build, "trigger_met")
 
 
 def _unapplied(model: _Model, build: Build, why: Why) -> _Decided:
     """A rule that can't be kept leaves its model to build after any load, and
-    now if an earlier build left it waiting."""
-    not_applied = _Decided(model.says("not_applied", why))
+    now if an earlier build left it waiting. One that may lack rows, since
+    nothing says when it last read, stops all the same."""
     last, unread = model.last, model.unread
-    if last is None or not (last.held or (unread and unread < last.read_at)):
+    not_applied = _Decided(model.says("not_applied", why))
+    if last and not (last.held or (unread and unread < last.read_at)):
         return not_applied
     found = _built(model, build, why)
-    return found if not found.due else replace(not_applied, due=last.held)
+    if found.due:
+        return replace(not_applied, due=last is not None and last.held)
+    if why == "no_state":
+        # Without a record, it would be rebuilt whole by every build.
+        return _Decided(model.says("stopped", why))
+    return found
 
 
 @dataclass(frozen=True)
@@ -399,6 +430,8 @@ class _Project:
         self, id_: str, node: Mapping[str, object], rule: ModelRefresh
     ) -> Why | None:
         found = self.problem or _unsuited(node, rule)
+        if found is None and _unlisted(id_, self.past.progress.get(id_), self.build):
+            return "not_listed"
         if found is None and _late_downstream(id_, self.models, self.rules, self.build):
             return "incremental_downstream"
         return found
@@ -408,8 +441,10 @@ class _Project:
         own or of a model it reads bears on it."""
         id_, node = self.models[name]
         last, rule = self.past.progress.get(id_), self.rules.get(name)
-        unread = unread_since(last, through.of(id_)) if last else None
-        model = _Model(name, id_, node, rule, last, unread)
+        now = through.of(id_)
+        unread = unread_since(last, now) if last else None
+        behind = last is not None and caught_up(last, now)
+        model = _Model(name, id_, node, rule, last, unread, behind)
         if rule is not None:
             problem = self._problem(id_, node, rule)
             if problem is not None:

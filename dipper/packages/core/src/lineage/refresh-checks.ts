@@ -10,6 +10,11 @@ import { ageWords, isAutomatic, named, paceWords } from "./refresh-words.ts";
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
+/**
+ * The longest one build may take. SQL that counts days back from now does so when its model runs,
+ * so Dipper Connectors counts a wait as this much longer.
+ */
+export const LONGEST_BUILD = 4 * HOUR;
 
 export interface Proposal {
   readonly model: LineageNode;
@@ -194,13 +199,14 @@ function rereadFindings({ model, kind, rule }: Proposal, pace: Pace): RefreshFin
   if (pace === undefined) {
     return [];
   }
-  if (rereadDays * DAY <= pace) {
+  const reads = rereadDays * DAY - LONGEST_BUILD;
+  if (reads <= pace) {
     return block(
       "reread_too_short",
-      `${model.name} reads ${String(rereadDays)} days again, no longer than the wait between its builds, so rows would be left out.`,
+      `${model.name} reads ${String(rereadDays)} days again, no longer than the wait between its builds and the 4 hours a build may take, so rows would be left out.`,
     );
   }
-  return rereadDays * DAY <= pace * 2
+  return reads <= pace * 2
     ? [
         say(
           "warning",

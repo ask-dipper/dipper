@@ -107,7 +107,7 @@ export const ModelAttempt = Type.Object({
   rule: Type.Optional(
     Type.String({
       description:
-        "For a model with a refresh rule, why the rule let this run build it: trigger_met, or an exception to the rule: not_automatic (a person or a commit asked), not_built_before, project_changed, tests_not_passed (a test of its last build didn't pass), rule_removed, or gap_too_long (rebuilt whole, since an ordinary build would leave rows out).",
+        "For a model with a refresh rule, why the rule let this run build it: trigger_met, or an exception to the rule: not_automatic (a person or a commit asked), not_built_before, project_changed, tests_not_passed (a test of its last build didn't pass), read_stopped (a model it reads had been stopped and is built again), rule_removed, or gap_too_long (rebuilt whole, since an ordinary build would leave rows out).",
     }),
   ),
   newLoads: Type.Array(LoadRead, {

@@ -135,7 +135,10 @@ and doesn't protect it with `full_refresh: false`, the promise
 already uses. Otherwise it stays as it is and due, and the report says what to
 do. A build a person started then fails, after building the rest, because they
 asked for that model too, and so does one that publishes a change to it. Removing the rule doesn't lift the stop: the gap is
-in the data.
+in the data. The gap is counted to four hours after the build begins, the
+longest one may take, because SQL that counts days back from now does so when
+its model runs. A model with a rule of its own that was built from a stopped one
+is due again once that one has been built.
 
 **Rebuilds come after the main build, in the order of the graph.** A model that
 is rebuilt whole must read inputs that are up to date, and nothing may read it
@@ -148,7 +151,8 @@ after it don't run and their models stay due.
 needs a remembered read and a build that may leave nodes out. So a rule isn't
 applied without `ANALYTICS_DBT_STATE_PATH`, with a default selector (dbt
 replaces it by the selection that leaves a model out), with a setting that
-can't be compared, for a view or a microbatch model, or when the
+can't be compared, for a view or a microbatch model, for a table Snowflake's inventory
+doesn't list, or when the
 project's own `on-run-end` hook reads the run's results. Such a hook may take a
 partial build for a whole one. One that allows for it says so with the comment
 `{# reads partial builds #}`. The model then builds after any load, as without

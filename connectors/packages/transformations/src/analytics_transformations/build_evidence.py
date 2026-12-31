@@ -452,7 +452,11 @@ def evidence(
     unchanged = others - set(planned.plan.held)
     others |= models.ids("failed", "skipped")
     nodes = mapping(mapping(planned.manifest)["nodes"])
-    built = Built(models.ids("built"), unproven(planned.manifest, finished.nodes))
+    built = Built(
+        models.ids("built"),
+        unproven(planned.manifest, finished.nodes),
+        models.ids("failed", "skipped"),
+    )
     report = {
         "format": FORMAT,
         "read_at": planned.read.after.isoformat(),

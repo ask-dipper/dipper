@@ -48,10 +48,12 @@ def _loaded(last: Success | None) -> dict[str, str | None]:
 
 @dataclass(frozen=True)
 class Built:
-    """The models a build built, and those of them no test failed."""
+    """The models a build built, those of them a test failed, and those it
+    came to and did not build."""
 
     ids: Collection[str]
     unproven: Collection[str] = ()
+    failed: Collection[str] = ()
 
     @property
     def proven(self) -> set[str]:
@@ -78,6 +80,7 @@ def refresh_report(
                 "waiting_for": list(state.waiting_for),
                 "period": state.period,
                 "still_due": state.state == "stopped"
+                or state.id in built.failed
                 or (state.state == "builds" and state.id not in built.proven),
                 "read_at": read_at.isoformat() if read_at else None,
                 "loaded": _loaded(ledger.get(state.id) if state.id else None),

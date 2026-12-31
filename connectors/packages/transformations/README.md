@@ -877,19 +877,23 @@ rule under `refresh`:
 | `waiting` | nothing has made it due since `read_at` |
 | `stopped` | building it could leave rows out; `problem` says what to do |
 | `not_applied` | the rule can't be kept, so the model builds after any load |
+| `follows_loads` | the entry only limits its age, so the model builds after any load |
 
 **Recover a stopped model.** Rows waited longer to reach it than its SQL reads
-again, as after a long outage. If every row can be recreated from raw data, set
+again, as after a long outage. A build may take four hours, so a wait counts as
+too long from four hours before `reread_days` is up. If every row can be recreated from raw data, set
 `meta: {history_rebuildable: true}` on it: the next build rebuilds it whole. If
 its SQL reads further back than `reread_days` says, correct the number.
+A model that reads a stopped one is built again once that one is.
 
 **Go back to Automatic** by removing the entry. The next build builds what
-waited. Do this, and let one build pass, before going back to an earlier toolkit
+waited, except an incremental model that waited too long: that one stays stopped
+until it is recovered as above. Do this, and let one build pass, before going back to an earlier toolkit
 version: it refuses the setting and doesn't know what waited.
 
 **Keep these rules safe** by keeping `ANALYTICS_DBT_STATE_PATH`. What each model
 last read is in `refresh.json` there. After losing it, each table with a rule is
-built once, and an incremental model stops unless it can be rebuilt whole.
+built once, and an incremental model with a rule stops unless it can be rebuilt whole.
 
 ### Where a run reads the project
 

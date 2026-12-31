@@ -13,10 +13,14 @@ model's own gap begins.
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from analytics_transformations.dbt_state import depends_on, manifest_nodes
 from analytics_transformations.refresh_progress import UNKNOWN, Progress, Progresses
+
+# The longest a build may take. SQL that counts days back from now does so when
+# its model runs, which can be this long after the build began.
+LONGEST_BUILD = timedelta(hours=4)
 
 
 @dataclass
@@ -58,6 +62,11 @@ def unread_since(last: Progress, now: Mapping[str, datetime]) -> datetime:
     was brings nothing new."""
     moved = [at for id_, at in last.through.items() if now.get(id_) != at]
     return min([last.read_at, *moved])
+
+
+def caught_up(last: Progress, now: Mapping[str, datetime]) -> bool:
+    """Whether a stopped model that it was built from has moved on since."""
+    return any(now.get(id_) != last.through.get(id_) for id_ in last.stopped)
 
 
 def ancestors_first(manifest: object, ids: Collection[str]) -> list[str]:
