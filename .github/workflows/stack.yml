@@ -53,16 +53,19 @@ jobs:
         run: cd packages/ui && pnpm exec vite build && node src/compress-assets.ts && pnpm build:mcp
       - run: stack/check-web-build.sh
       - run: env -u CI pnpm stack
-      - name: Cube settings for an experiment
-        if: matrix.job.cube
+      - name: Open Cube's inspector, and set what an experiment changes
         env:
           CUBE: ${{ toJSON(matrix.job.cube) }}
         run: |
-          node -e 'require("fs").writeFileSync("/tmp/cube.json", JSON.stringify({ services: { cube: JSON.parse(process.env.CUBE) } }))'
-          stack/client.sh bash -c 'COMPOSE_FILE=$COMPOSE_FILE:/tmp/cube.json docker compose up -d --wait --no-deps cube'
+          node -e '
+            const cube = JSON.parse(process.env.CUBE || "null") ?? {};
+            cube.environment = { ...cube.environment, NODE_OPTIONS: `--inspect=127.0.0.1:9229 ${cube.environment?.NODE_OPTIONS ?? ""}`.trim() };
+            require("fs").writeFileSync("/tmp/cube.json", JSON.stringify({ services: { cube } }));'
+          stack/client.sh bash -c 'COMPOSE_FILE=$COMPOSE_FILE:/tmp/cube.json docker compose up -d --wait --no-deps --no-build cube'
       - name: Machine
         run: nproc; free -m; node --version; docker version --format '{{.Server.Version}}'; runsc --version
       - name: Measure
+        timeout-minutes: ${{ matrix.job.minutes || 60 }}
         env:
           MEMORY_OUT: ${{ runner.temp }}/memory
           RUN: ${{ matrix.job.run }}
