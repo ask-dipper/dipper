@@ -37,7 +37,7 @@ local, CI, and deployment operations; `scripts/platform help` lists commands.
   (`test-release-push.sh`).
 - `ci_docs.py` classifies a diff into required check lanes, checks documentation
   links and instruction symlinks, and fails a `contract.json` change that leaves
-  `CHANGELOG.md` untouched. `test_ci_docs.py` covers it.
+  `CHANGELOG.md` untouched. `ci_lanes.py` lists CI's jobs; `shard_tests.py` splits tests between them.
 - `contract_changes.py` compares `contract.json` with the last release's, from
   its tag, and fails a change that breaks its users without a "Breaking:" entry;
   `platform ci check` runs it. A tree of its own without that tag passes.

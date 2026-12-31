@@ -302,14 +302,32 @@ its own minutes. Both use the same Ubuntu image with Docker; each job installs
 Compose 5 for the machine's architecture
 ([`deploy/actions/setup-stack`](../actions/setup-stack/action.yml)).
 
-The `route` job scans the repository's full history for secrets with gitleaks,
-using the `.gitleaks.toml` at its root, and chooses the lanes. Each lane is a
-`gate` job on a machine of its own, side by side: a package (`ci check
-<package>`), the stack (`ci verify --stack-only`: the configuration checks, `ci
-up` and `ci smoke`), or the upgrade rehearsal (`ci upgrade`). Each checks out
-`connectors/` alone, and the `alone` job runs the host checks on a copy of it in
-an empty repository ([`check-alone.sh`](../../scripts/check-alone.sh)). Only a
-push to `main` that changes `connectors/` or the workflow starts it; a pushed
+The `secrets` job scans the repository's full history with gitleaks, using the
+`.gitleaks.toml` at its root. It runs beside the checks, and the `nightly` and
+`release` jobs need it to pass. The `route` job chooses the lanes
+([`ci_lanes.py`](../../scripts/ci_lanes.py)). Each lane is a `gate` job on a
+machine of its own, side by side:
+
+- a package (`ci check <package>`), or one part of a package whose tests take
+  long: `--part 1/3` runs the tests of the first of three shards, and
+  `--part static/3` runs every other check of the package and fails unless the
+  three shards together collect every test the change needs exactly once
+  ([`shard_tests.py`](../../scripts/shard_tests.py));
+- the stack (`ci verify --stack-only`: the configuration checks, the admission
+  tests, `ci up` and `ci smoke`);
+- the lake storage drill, once on disk and once in a bucket
+  (`ci lake-storage --mode disk` and `--mode bucket`);
+- the upgrade rehearsal (`ci upgrade`).
+
+Without `--part`, `ci check` and `local check` run a package whole, and a full
+`ci verify` runs both drills. A test file stays in one shard. When one shard
+is clearly slowest, refresh the package's `tests/shard-seconds.json` with
+`python3 scripts/shard_tests.py weigh LOG`, on a file that holds the logs of
+all its shards; a file that is still too long to balance needs splitting.
+
+Each lane checks out `connectors/` alone, and the `alone` job runs the host
+checks on a copy of it in an empty repository
+([`check-alone.sh`](../../scripts/check-alone.sh)). Only a push to `main` that changes `connectors/` or the workflow starts it; a pushed
 branch or a pull request does not, to save runner minutes, so a change is
 checked on `main` after it merges, and a local check before that is optional. A
 push to `main` compares with the last push that passed on `main`, so the next

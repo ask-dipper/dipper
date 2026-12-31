@@ -36,7 +36,7 @@ rules for implementing those choices.
 | 0023 | [Maintain Dagster storage in an operator window](0023-maintain-dagster-storage-in-an-operator-window.md) | Deprecated |
 | 0024 | [Load Shopify orders with dlt incremental merge](0024-load-shopify-orders-with-dlt-incremental-merge.md) | Superseded by 0058 |
 | 0025 | [Use DuckDB for deterministic tests](0025-use-duckdb-for-deterministic-tests.md) | Serving restriction superseded by 0028 |
-| 0026 | [Scale dbt checks with the change](0026-scale-dbt-checks-with-the-change.md) | Accepted; amended in place, most recently for staging tests (2026-12-06) |
+| 0026 | [Scale dbt checks with the change](0026-scale-dbt-checks-with-the-change.md) | Accepted; amended in place, most recently for split test jobs (2026-12-30) |
 | 0027 | [Isolate mart publication by consistency group](0027-isolate-mart-publication-by-consistency-group.md) | Superseded by 0037 |
 | 0028 | [Develop locally before shared Snowflake release](0028-develop-locally-before-shared-snowflake-release.md) | Accepted; serving target replaced by 0031, now 0038; Cube removed by 0039 |
 | 0029 | [Load every source into local DuckDB](0029-load-every-source-into-local-duckdb.md) | Accepted; credentials rule superseded by 0032; remote choices now in 0038; missing-file rule amended in place (2026-12-23) |
@@ -93,7 +93,7 @@ rules for implementing those choices.
 | 0080 | [Count a run as a load by its tag](0080-count-a-run-as-a-load-by-its-tag.md) | Accepted; amended by 0101 |
 | 0081 | [Give each Google Sheets tab its own job](0081-give-each-google-sheets-tab-its-own-job.md) | Accepted |
 | 0082 | [Release every passing push to main](0082-release-every-passing-push-to-main.md) | Accepted by the owner on 2026-12-06; push releases amended by 0083; names amended by 0097 |
-| 0083 | [Ship nightly on each push, and stable each night](0083-ship-nightly-on-each-push-and-stable-each-night.md) | Accepted by the owner on 2026-12-06; names amended by 0097 |
+| 0083 | [Ship nightly on each push, and stable each night](0083-ship-nightly-on-each-push-and-stable-each-night.md) | Accepted by the owner on 2026-12-06; names amended by 0097; lanes split in place (2026-12-30) |
 | 0084 | [Store DuckLake data in a bucket](0084-store-ducklake-data-in-a-bucket.md) | Accepted for ask-dipper/pipelines#293; amended by 0110 |
 | 0085 | [Fence DuckLake writes while backing up the warehouse](0085-fence-ducklake-writes-during-backup.md) | Accepted for ask-dipper/pipelines#294 |
 | 0086 | [Build only the tables a load affects](0086-build-only-the-tables-a-load-affects.md) | Accepted by the owner on 2026-12-06; amended by 0093 |

@@ -1,6 +1,30 @@
 #!/bin/sh
 set -eu
 
+# Dagster definitions read the client configuration at load; each Dagster
+# project keeps a check copy beside its tests.
+if [ -z "${ANALYTICS_CLIENT_CONFIG:-}" ] && [ -f tests/client.yaml ]; then
+    export ANALYTICS_CLIENT_CONFIG="$PWD/tests/client.yaml"
+fi
+# CI splits a long package between jobs (scripts/ci_lanes.py): CHECK_PART=K/N
+# runs the tests of shard K of N alone, and static/N everything else, with a
+# check that the shards together run every test once.
+case "${CHECK_PART:-}" in
+    ''|static/*) ;;
+    *)
+        shard_files=$(python ../../scripts/shard_tests.py files "$CHECK_PART")
+        shard_rc=0
+        # The longest files start first; xdist would start those with the most
+        # tests. The durations are what `shard_tests.py weigh` reads.
+        # shellcheck disable=SC2086 # One file per word.
+        pytest --no-loadscope-reorder --durations=0 --durations-min=0.5 $shard_files ||
+            shard_rc=$?
+        # 5: the change needs none of this shard's tests (ADR 0026).
+        [ "$shard_rc" -eq 5 ] || exit "$shard_rc"
+        exit 0
+        ;;
+esac
+
 uv pip check
 # Every imported dependency is declared (engineering-standards.md), so none
 # arrives only because another package happens to require it.
@@ -43,15 +67,12 @@ for top, path in sorted(missing.items()):
     print(f"{path} imports {top}, which pyproject.toml does not declare", file=sys.stderr)
 sys.exit(1 if missing else 0)
 PY
-# Dagster definitions read the client configuration at load; each Dagster
-# project keeps a check copy beside its tests.
-if [ -z "${ANALYTICS_CLIENT_CONFIG:-}" ] && [ -f tests/client.yaml ]; then
-    export ANALYTICS_CLIENT_CONFIG="$PWD/tests/client.yaml"
-fi
 ruff format --check src tests conftest.py
 ruff check src tests conftest.py
 basedpyright
-if [ -n "${PYTEST_WORKERS:-}" ]; then
+if [ -n "${CHECK_PART:-}" ]; then
+    python ../../scripts/shard_tests.py verify "${CHECK_PART#static/}"
+elif [ -n "${PYTEST_WORKERS:-}" ]; then
     pytest -n "$PYTEST_WORKERS"
 else
     pytest

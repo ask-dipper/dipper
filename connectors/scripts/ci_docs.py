@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from ci_lanes import lanes
 from release import PIN_FILE, TAG_PREFIX, WORKFLOW, release_problems
 from release_ref import previous_tree
 
@@ -151,6 +152,8 @@ DBT_ENVIRONMENT = {
     "scripts/platform",
     "scripts/platform.d/check.sh",
     "scripts/ci_docs.py",
+    "scripts/ci_lanes.py",
+    "scripts/shard_tests.py",
 }
 DBT_CHECK_ORDER = ("none", "changed", "all")
 
@@ -358,7 +361,11 @@ def main() -> None:
     print(f"packages={json.dumps(packages)}")
     print(f"integration={str(integration).lower()}")
     print(f"dbt_checks={select_dbt_checks(names)}")
-    print(f"upgrade={str(needs_upgrade(names)).lower()}")
+    upgrade = needs_upgrade(names)
+    print(f"upgrade={str(upgrade).lower()}")
+    # CI's jobs, as the matrix of the workflow's gate.
+    jobs = lanes(packages, integration=integration, upgrade=upgrade)
+    print(f"lanes={json.dumps([job._asdict() for job in jobs], separators=(',', ':'))}")
 
 
 if __name__ == "__main__":

@@ -58,6 +58,12 @@ The cost of dbt checks follows the change, not the project.
   declares its sources once (`Staging` in
   `packages/transformations/tests/model_build.py`) and builds only them. dbt
   unit tests are for model logic over staged inputs, such as a client's marts.
+- Amended 2026-12-30: CI splits the tests a change needs between jobs
+  ([0083](0083-ship-nightly-on-each-push-and-stable-each-night.md)). This buys
+  time, as the context says, and does not replace the rules above: the
+  selection stays the same, each shard applies it to its own files, and a job
+  beside them fails unless the shards together select every test the whole
+  suite would, once.
 
 ## Consequences
 
