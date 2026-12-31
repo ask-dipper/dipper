@@ -13,9 +13,11 @@ DIPPER_DIR="$(cd "${SIM_DIR}/../dipper" && pwd)"
 
 # Use ~/.cache/dipper-scratch by default so Docker containers have read-write access on macOS.
 DEFAULT_RUN_BASE="${HOME}/.cache/dipper-scratch/sim-runs"
-RUN_DIR="${1:-${DEFAULT_RUN_BASE}/live-$(date +%Y%m%d-%H%M%S)}"
 if [[ $# -gt 0 && "$1" != --* ]]; then
+  RUN_DIR="$1"
   shift
+else
+  RUN_DIR="${DEFAULT_RUN_BASE}/live-$(date +%Y%m%d-%H%M%S)"
 fi
 
 MODE="pilot"
