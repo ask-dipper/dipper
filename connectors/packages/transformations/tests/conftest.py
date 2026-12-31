@@ -34,15 +34,14 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import gc
-import hashlib
 import io
 import json
+import logging
 import os
 import pickle
 import subprocess
 import sys
 import time
-import traceback
 from collections import OrderedDict
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
@@ -56,7 +55,7 @@ from analytics_client_config import ConfigError
 from dbt.adapters.duckdb.connections import DuckDBConnectionManager
 from dbt.adapters.factory import get_adapter
 from dbt.artifacts.schemas.run import RunExecutionResult
-from dbt.cli.main import UsageError, dbtRunner
+from dbt.cli.main import dbtRunner
 from dbt.context.query_header import generate_query_header_context
 from dbt.contracts.graph.manifest import Manifest
 from dbt.contracts.graph.nodes import SqlNode
@@ -68,80 +67,23 @@ from dbt_common.utils.encoding import JSONEncoder
 
 from analytics_transformations import build_manifest, dbt_runs
 from analytics_transformations.client_dbt import dbt_env
-from analytics_transformations.dbt_state import STATE_VARIABLE
 from tests import dbt_selection
 from tests.client_files import CHECK_CLIENT
+from tests.manifest_key import Key, manifest_key
 from tests.project_build import ProjectBuild, build_project
 from tests.starting_points import StartingPoints
 
 Output = str | bytes | None
 Completed = subprocess.CompletedProcess[Output]
 Run = Callable[..., Completed]
-Key = tuple[object, ...]
 Tee = Callable[[list[str], Mapping[str, str], str], tuple[str, int]]
 _REAL_RUN = cast(Run, subprocess.run)
 _REAL_TEE = cast(Tee, dbt_runs.__dict__["_tee"])
 _subprocess_test = False
 _executed = dbt_selection.executed
 
-# Commands whose parse step depends only on the project, arguments, and
-# environment. Docs, deps, and debug always run in full.
-_PARSING_COMMANDS = {
-    "build",
-    "source",
-    "compile",
-    "ls",
-    "parse",
-    "run",
-    "run-operation",
-    "seed",
-    "show",
-    "snapshot",
-    "test",
-}
 # How ``dbt_runs.parse_build`` starts the parse of a build or check.
 _PARSE_BUILD = [sys.executable, "-m", build_manifest.__name__]
-# Options applied after parsing, mapped to whether they take several values.
-_UNPARSED_OPTIONS = {
-    "--select": True,
-    "-s": True,
-    "--exclude": True,
-    "--selector": False,
-    "--indirect-selection": False,
-    "--inline": False,
-    "--target-path": False,
-    "--log-path": False,
-    "--args": False,
-    "--state": False,
-    "--defer-state": False,
-    "--log-format": False,
-    "--resource-type": True,
-    "--output": False,
-    "--output-keys": True,
-}
-# The same, for options that take no value.
-_UNPARSED_FLAGS = {
-    "--cache-selected-only",
-    "--defer",
-    "--favor-state",
-    "--no-defer",
-    "--quiet",
-}
-_UNPARSED_ENV = {
-    "PYTEST_CURRENT_TEST",
-    "DBT_LOG_PATH",
-    "DBT_TARGET_PATH",
-    # analytics-dbt already expands client.yaml into ANALYTICS_ENABLED_SOURCES,
-    # ANALYTICS_REPORTING_TIME_ZONE, DBT_TARGET, and PGPASSWORD; dbt itself
-    # never reads ANALYTICS_CLIENT_CONFIG, and tests write a fresh tmp_path copy.
-    "ANALYTICS_CLIENT_CONFIG",
-    # Dagster ops read the client repository outside dbt; dbt only sees the
-    # extracted project directory, whose contents are hashed in the key.
-    "ANALYTICS_CLIENT_REPO",
-    # Only the Dagster ops read the folder that keeps each namespace's last
-    # build; dbt gets a copy of it with --state, after parsing.
-    STATE_VARIABLE,
-}
 _MANIFEST_LIMIT = 32
 _manifests: OrderedDict[Key, bytes] = OrderedDict()
 _reused: bytes | None = None
@@ -183,79 +125,6 @@ def _full_manifest(
         generate_query_header_context(adapter.config, manifest)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType, reportAttributeAccessIssue]  # dbt's adapter API is untyped.
     )
     return manifest
-
-
-def _files(directory: Path) -> tuple[tuple[str, bytes], ...]:
-    found: list[tuple[str, bytes]] = []
-    for root, dirs, names in os.walk(directory):
-        dirs[:] = sorted(d for d in dirs if d not in {"target", "logs", "dbt_packages"})
-        rel_root = os.path.relpath(root, directory)
-        for name in sorted(names):
-            path = Path(root) / name
-            rel = name if rel_root == "." else f"{rel_root}/{name}"
-            digest = hashlib.blake2b(path.read_bytes(), digest_size=16).digest()
-            found.append((rel, digest))
-    return tuple(found)
-
-
-def _manifest_key(arguments: list[str], env: Mapping[str, str]) -> Key | None:
-    """Everything that can change what dbt parses, or None to always parse."""
-    command = next((part for part in arguments if not part.startswith("-")), None)
-    if command not in _PARSING_COMMANDS:
-        return None
-    kept: list[str] = []
-    dirs: dict[str, Path] = {}
-    index = 0
-    skip_macro = command == "run-operation"
-    while index < len(arguments):
-        part = arguments[index]
-        index += 1
-        if part == command or part in _UNPARSED_FLAGS:
-            continue
-        if skip_macro and not part.startswith("-"):
-            # The macro name of `dbt run-operation <macro>` is used after parsing.
-            skip_macro = False
-            continue
-        if part in {"--project-dir", "--profiles-dir"} and index < len(arguments):
-            dirs[part] = Path(arguments[index]).resolve()
-            index += 1
-            continue
-        if part not in _UNPARSED_OPTIONS:
-            kept.append(part)
-            continue
-        index += 1
-        while (
-            _UNPARSED_OPTIONS[part]
-            and index < len(arguments)
-            and not arguments[index].startswith("-")
-        ):
-            index += 1
-
-    def directory(option: str, variable: str) -> Path:
-        if option in dirs:
-            return dirs[option]
-        return Path(env.get(variable, ".")).resolve()
-
-    project_dir = directory("--project-dir", "DBT_PROJECT_DIR")
-    profiles_dir = directory("--profiles-dir", "DBT_PROFILES_DIR")
-    variables = tuple(
-        sorted(
-            (name, Path(value).name if name == "DUCKDB_PATH" else value)
-            for name, value in env.items()
-            if name not in _UNPARSED_ENV
-            and name not in {"DBT_PROJECT_DIR", "DBT_PROFILES_DIR"}
-        )
-    )
-    files = _files(project_dir)
-    # A seed's node holds the absolute path of its project, where dbt reads it.
-    seeded = any(name.endswith(".csv") for name, _ in files)
-    return (
-        tuple(kept),
-        variables,
-        files,
-        _files(profiles_dir),
-        str(project_dir) if seeded else "",
-    )
 
 
 # Real dbt processes that tests start inherit this; in-process commands set it.
@@ -351,9 +220,9 @@ def _parse_build(arguments: list[str]) -> int:
             build_manifest.main()
         except SystemExit as stopped:
             return stopped.code if isinstance(stopped.code, int) else 1
-        except UsageError:
-            # Its process ends with this traceback.
-            traceback.print_exc(file=sys.stdout)
+        except Exception:
+            # Its process would end with a traceback.
+            logging.getLogger(__name__).exception("The parse of a build failed")
             return 1
     return 0
 
@@ -381,7 +250,7 @@ def _invoke(command: list[str], options: Mapping[str, object]) -> Completed:
     output = io.StringIO()
     parses = command[:3] == _PARSE_BUILD
     arguments = command[3:] if parses else command[1:]
-    key = _manifest_key(["build", *arguments] if parses else arguments, os.environ)
+    key = manifest_key(["build", *arguments] if parses else arguments, os.environ)
     _reused = _manifests.get(key) if key is not None else None
     _parsed.clear()
     try:

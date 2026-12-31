@@ -70,7 +70,7 @@ def process(kind, function):
 
 
 # Before conftest.py keeps the real method.
-from dbt.parser.manifest import ManifestLoader  # noqa: E402
+from dbt.parser.manifest import ManifestLoader
 
 _real = ManifestLoader.__dict__["get_full_manifest"].__func__
 
@@ -113,13 +113,13 @@ def pytest_collection_modifyitems(config, items):
 
 def pytest_sessionstart(session):
     for found in session.config.pluginmanager.get_plugins():
-        if hasattr(found, "_manifest_key") and hasattr(found, "_full_manifest"):
+        if hasattr(found, "_full_manifest"):
             conftest = found
             break
     else:
         return
     wrap(conftest, "_invoke", "dbt", lambda c, o: {"cmd": _name(c)})
-    wrap(conftest, "_manifest_key", "key")
+    wrap(conftest, "_manifest_key" if hasattr(conftest, "_manifest_key") else "manifest_key", "key")
     wrap(conftest, "_full_manifest", "manifest", lambda *a, **k: {"hit": conftest._reused is not None})
     conftest._REAL_RUN = process("process", conftest._REAL_RUN)
     conftest._REAL_TEE = process("process", conftest._REAL_TEE)
