@@ -9,8 +9,11 @@ from datetime import date
 from pathlib import Path
 
 from dipper_sim.checkpoint import create_checkpoint, restore_checkpoint
+from dipper_sim.dipper_client import CliDipperClient, SimulatedDipperClient
+from dipper_sim.episodes import ARC1_PILOT_EPISODES
 from dipper_sim.mock_server import build_server
 from dipper_sim.runner import DEFAULT_PASSES, init_run, tick_day, world_path
+from dipper_sim.season import run_season
 from dipper_sim.tls import generate_tls_bundle
 from dipper_sim.world import load_world
 
@@ -57,6 +60,16 @@ def _build_parser() -> argparse.ArgumentParser:
     p_serve.add_argument("--port", type=int, default=8443)
     p_serve.add_argument("--tls-dir", type=Path, default=None)
     p_serve.add_argument("--api-key", default=None)
+
+    p_pilot = sub.add_parser("pilot", help="Run the 30-day Arc 1 v0 pilot season")
+    p_pilot.add_argument("run_dir", type=Path)
+    p_pilot.add_argument("--days", type=int, default=30)
+    p_pilot.add_argument("--live", action="store_true", help="Call a real Dipper stack via CLI")
+    p_pilot.add_argument("--dipper-dir", type=Path, default=None)
+    p_pilot.add_argument("--run-dbt", action="store_true")
+    p_pilot.add_argument("--dbt-dir", type=Path, default=None)
+    p_pilot.add_argument("--run-schedules", action="store_true")
+    p_pilot.add_argument("--database-url", default=None)
 
     return parser
 
@@ -187,6 +200,39 @@ def main(argv: list[str] | None = None) -> int:
             pass
         finally:
             server.server_close()
+        return 0
+
+    if args.command == "pilot":
+        if args.live:
+            if args.dipper_dir is None:
+                raise SystemExit("--dipper-dir is required when --live is set")
+            client = CliDipperClient(dipper_dir=args.dipper_dir, run_dir=args.run_dir)
+        else:
+            client = SimulatedDipperClient(args.run_dir)
+        summary = run_season(
+            args.run_dir,
+            days=args.days,
+            episodes=ARC1_PILOT_EPISODES,
+            dipper=client,
+            run_dbt=args.run_dbt,
+            dbt_dir=args.dbt_dir,
+            run_schedules=args.run_schedules,
+            dipper_dir=args.dipper_dir,
+            database_url=args.database_url,
+        )
+        print(
+            json.dumps(
+                {
+                    "days_run": summary.days_run,
+                    "episode_days": summary.episode_days,
+                    "quiet_days": summary.quiet_days,
+                    "checkpoints_created": list(summary.checkpoints_created),
+                    "total_mock_api_calls": summary.total_mock_api_calls,
+                    "total_errors": summary.total_errors,
+                },
+                indent=2,
+            )
+        )
         return 0
 
     return 1
