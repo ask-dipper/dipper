@@ -86,6 +86,7 @@ class Stack:
         refresh = str(options.get("refresh", "hourly"))
         self.commit = client.write(work / "client", kind, refresh)
         self.repositories: dict[str, tuple[str, str]] = {}
+        self.patch = ""  # Dockerfile lines an experiment adds to the dbt image.
         gid = os.stat("/var/run/docker.sock").st_gid
         location = "/var/lib/analytics/lake"
         if mode == "bucket":
@@ -193,9 +194,13 @@ class Stack:
         # settings can never reach a real service.
         rule = "DOCKER-USER ! -o br+ -i br+ -j REJECT".split()
         sh("sudo", "iptables", "-I", *rule)
+        if self.patch:
+            dockerfile = f"FROM {self.env['TRANSFORMATIONS_IMAGE']}\n{self.patch}\n"
+            tag = ("-t", self.env["TRANSFORMATIONS_IMAGE"])
+            command = ["docker", "build", *tag, "-"]
+            subprocess.run(command, input=dockerfile.encode(), check=True)
         if self.mode == "bucket":
             self.compose("up", "-d", "--wait", "object-store")
-            self.compose(*"exec -T object-store mkdir -p /data/fixture".split())
         self.compose(
             *"up --no-build -d --wait --wait-timeout 300".split(),
             *"webserver daemon shopify-fixture".split(),

@@ -1,7 +1,7 @@
 """Turn measurements into tables: python3 report.py DIRECTORY...
 
 Repeats of one scenario are read together, and each number is their median with
-the smallest and largest after it. Memory is in MiB.
+the smallest and largest after it. Memory is in MB of a million bytes.
 
 - held: anonymous memory plus shared memory, which only an exit gives back.
 - working: the cgroup's memory less file pages not used lately.
@@ -15,7 +15,8 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
-MIB = 1024 * 1024
+MB = 1_000_000
+QUIET = {"idle", "after_each", "after_load"}
 FIXTURES = {"shopify-fixture", "object-store", "permissions"}
 KINDS = (
     ("api execute_run", "Dagster run"),
@@ -85,11 +86,11 @@ class Measurement:
 
 
 def held(sample: Json) -> float:
-    return (sample["anon"] + sample["shmem"]) / MIB
+    return (sample["anon"] + sample["shmem"]) / MB
 
 
 def working(sample: Json) -> float:
-    return (sample["current"] - sample["inactive_file"]) / MIB
+    return (sample["current"] - sample["inactive_file"]) / MB
 
 
 def spread(values: Iterable[float], digits: int = 0) -> str:
@@ -114,9 +115,7 @@ def table(header: str, rows: list[list[str]]) -> None:
 def idle(measured: list[Measurement]) -> None:
     phases: dict[str, None] = {}
     for one in measured:
-        phases |= dict.fromkeys(
-            p["name"] for p in one.phases if "idle" in p["name"] or "quiet" in p["name"]
-        )
+        phases |= dict.fromkeys(p["name"] for p in one.phases if p["name"] in QUIET)
     for phase in phases:
         print(f"### Idle: {phase}\n")
         numbers: dict[str, list[list[float]]] = defaultdict(lambda: [[], [], [], []])
@@ -129,8 +128,8 @@ def idle(measured: list[Measurement]) -> None:
                 values = [
                     statistics.mean(held(s) for s in found),
                     statistics.mean(working(s) for s in found),
-                    statistics.mean(s["file"] / MIB for s in found),
-                    statistics.mean(s["kernel"] / MIB for s in found),
+                    statistics.mean(s["file"] / MB for s in found),
+                    statistics.mean(s["kernel"] / MB for s in found),
                 ]
                 for i, value in enumerate(values):
                     numbers[service][i].append(value)
@@ -155,7 +154,7 @@ def processes(measured: list[Measurement], phase: str) -> None:
                 continue
             sums: dict[str, float] = defaultdict(float)
             for process in found[-1]["procs"]:
-                sums[kind(process["cmd"])] += process.get("Pss", 0) / 1024
+                sums[kind(process["cmd"])] += process.get("Pss", 0) * 1024 / MB
             for name, value in sums.items():
                 shares[service, name].append(value)
                 counts[service, name] = sum(
@@ -179,7 +178,7 @@ def run_rows(one: Measurement) -> Iterable[tuple[str, str, Json]]:
         for sample in samples:
             sums: dict[str, float] = defaultdict(float)
             for process in sample.get("procs", []):
-                sums[kind(process["cmd"])] += process.get("Pss", 0) / 1024
+                sums[kind(process["cmd"])] += process.get("Pss", 0) * 1024 / MB
             for program, value in sums.items():
                 ends[program] = max(ends[program], value)
         yield (
@@ -188,11 +187,12 @@ def run_rows(one: Measurement) -> Iterable[tuple[str, str, Json]]:
             {
                 "held": max(held(s) for s in samples),
                 "working": max(working(s) for s in samples),
-                "peak": max(s["peak"] for s in samples) / MIB,
+                "peak": max(s["peak"] for s in samples) / MB,
                 "seconds": (facts.get("endTime") or 0) - (facts.get("startTime") or 0),
                 "container": samples[-1]["t"] - samples[0]["t"],
                 "status": facts.get("status"),
                 "oom": max(s["oom"] for s in samples),
+                "swap": max(s["swap"] for s in samples) / MB,
                 "programs": dict(ends),
             },
         )
@@ -315,8 +315,8 @@ def engine(measured: list[Measurement]) -> None:
         rows.append(
             [
                 "Docker",
-                *(f"{last['engine'].get(n, 0) / 1024:.0f}" for n in ENGINE),
-                f"{min(h['host']['MemAvailable'] for h in one.host) / 1024:.0f}",
+                *(f"{last['engine'].get(n, 0) * 1024 / MB:.0f}" for n in ENGINE),
+                f"{min(h['host']['MemAvailable'] for h in one.host) * 1024 / MB:.0f}",
             ]
         )
     print("### Docker's own processes (PSS), and the least memory the host had free\n")
@@ -330,14 +330,14 @@ def main() -> None:
     measured = [Measurement(Path(name)) for name in sys.argv[1:]]
     print(f"{len(measured)} measurements\n")
     idle(measured)
-    first = [p["name"] for p in measured[0].phases if "idle" in p["name"]]
+    first = [p["name"] for p in measured[0].phases if p["name"] in QUIET]
     for phase in {*first[:1], *first[-1:]}:
         processes(measured, phase)
     services_peak(measured)
     runs(measured)
     together(measured)
     engine(measured)
-    if any("quiet" in p["name"] for p in measured[0].phases):
+    if any(p["name"] == "growth" for p in measured[0].phases):
         trend(measured)
 
 

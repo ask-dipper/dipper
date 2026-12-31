@@ -95,6 +95,10 @@ class Bench:
     def source_check(self) -> tuple[str, dict[str, str], Json]:
         return self.draft("source_check", "check_source_draft", "bench_10k")
 
+    def compaction(self) -> tuple[str, dict[str, str], Json]:
+        config = {"source": "shopify_orders"}
+        return "lake_compaction", {}, {"ops": {"compact_source": {"config": config}}}
+
     def grow(self, first: int, last: int) -> None:
         with (HERE / "grow.py").open() as script:
             self.stack.compose(
@@ -106,7 +110,7 @@ class Bench:
 
 def baseline(bench: Bench) -> None:
     bench.phase("settle", bench.stack.settle)
-    bench.idle("idle_start")
+    bench.idle("idle")
     for label, day in (("load_200", SMALL), ("load_2k", DAILY), ("load_10k", WEEKLY)):
         bench.run(label, bench.orders(day))
     bench.run("pipe_100k", bench.pipe("bench_100k"))
@@ -116,7 +120,7 @@ def baseline(bench: Bench) -> None:
     bench.run("check_120k", bench.check())
     bench.run("rules", bench.rules())
     bench.run("source_check", bench.source_check())
-    bench.idle("idle_after_each")
+    bench.idle("after_each")
     for turn in (1, 2):
         bench.run(
             f"five_build_{turn}",
@@ -128,17 +132,17 @@ def baseline(bench: Bench) -> None:
             *(bench.orders(WEEKLY), bench.pipe("bench_100k")),
             *(bench.pipe("bench_100k_b"), bench.check(), bench.rules()),
         )
-    bench.run("lake_compaction", ("lake_compaction", {}, {}))
+    bench.run("lake_compaction", bench.compaction())
     bench.run("lake_maintenance", ("lake_maintenance", {}, {}))
     bench.run("dbt_docs", ("dbt_docs", {}, {}))
     bench.phase("settle_end", bench.stack.settle)
-    bench.idle("idle_end")
+    bench.idle("after_load")
 
 
 def single(bench: Bench) -> None:
     """The main runs alone, three times over: for comparing variants."""
     bench.phase("settle", bench.stack.settle)
-    bench.idle("idle_start", 120)
+    bench.idle("idle", 120)
     bench.run("warm_load", bench.orders(DAILY))
     bench.run("warm_build", bench.build())
     bench.run("load_10k", bench.orders(WEEKLY))
@@ -148,7 +152,7 @@ def single(bench: Bench) -> None:
         bench.run("pipe_300k", bench.pipe("bench_300k"))
         bench.run("build_120k", bench.build())
         bench.run("check_120k", bench.check())
-    bench.idle("idle_end", 120)
+    bench.idle("after_load", 120)
 
 
 def scale_load(bench: Bench) -> None:
@@ -175,7 +179,7 @@ def scale_build(bench: Bench) -> None:
         if not bench.run(f"build_{factor * 10}k", bench.build()):
             break
     bench.run("load_10k_on_large", bench.orders(WEEKLY))
-    bench.run("lake_compaction", ("lake_compaction", {}, {}))
+    bench.run("lake_compaction", bench.compaction())
 
 
 IMPORTS = {
@@ -213,10 +217,29 @@ def attribute(bench: Bench) -> None:
         subprocess.run([*limits, bench.stack.env[image], "-c", LIMITS], check=False)
 
 
+def idle(bench: Bench) -> None:
+    bench.phase("settle", bench.stack.settle)
+    bench.idle("idle")
+
+
+def five_large(bench: Bench) -> None:
+    """As many runs as the defaults allow, on a million orders."""
+    bench.phase("settle", bench.stack.settle)
+    bench.run("load_10k", bench.orders(WEEKLY))
+    bench.phase("grow", lambda: bench.grow(1, 100))
+    for turn in (1, 2):
+        bench.run(f"check_1000k_{turn}", bench.check())
+        bench.run(
+            f"five_large_{turn}",
+            *(bench.orders(WEEKLY), bench.pipe("bench_1000k")),
+            *(bench.build(), bench.check(), bench.rules()),
+        )
+
+
 def growth(bench: Bench, minutes: float, busy: bool) -> None:
     """Hold the stack for an hour: with small runs all the time, or with none."""
     bench.phase("settle", bench.stack.settle)
-    bench.idle("quiet_start", 300)
+    bench.idle("idle", 300)
     until = time.time() + minutes * 60
 
     def work() -> None:
@@ -230,15 +253,17 @@ def growth(bench: Bench, minutes: float, busy: bool) -> None:
                 bench.stack.runs(25)
                 time.sleep(5)
 
-    bench.phase("busy" if busy else "polled", work)
+    bench.phase("growth", work)
     bench.phase("settle_end", bench.stack.settle)
-    bench.idle("quiet_end", 600)
+    bench.idle("after_load", 600)
 
 
 SCENARIOS: dict[str, Callable[[Bench], None]] = {
     "attribute": attribute,
     "baseline": baseline,
     "single": single,
+    "idle": idle,
+    "five_large": five_large,
     "scale_load": scale_load,
     "scale_build": scale_build,
     "growth_busy": lambda bench: growth(bench, 75, True),
@@ -280,7 +305,7 @@ def main() -> None:
         subprocess.run(
             ["sudo", "pkill", "-TERM", "-f", "memory/sampler.py"], check=False
         )
-        sampler.wait(timeout=30)
+        sampler.wait(timeout=60)
         sh = ["sudo", "chown", str(os.getuid()), samples]
         subprocess.run(sh, check=False)
         subprocess.run(

@@ -69,9 +69,8 @@ def main() -> None:
         module = importlib.import_module(name)
         stages[f"import {name}"] = memory()
         found = getattr(module, "defs", None)
-        load = getattr(found, "load_defs", None)
-        if load is not None:
-            loaded = load()
+        if found is not None:
+            loaded = found()  # Dagster's @definitions loads when called.
             stages["definitions"] = memory()
             loaded.get_repository_def().load_all_definitions()
             stages["repository"] = memory()

@@ -94,7 +94,11 @@ class Sampler:
         self.file = gzip.open(output, "wt")  # noqa: SIM115 - open until stopped
         self.lock = threading.Lock()
         self.known: set[str] = set()
-        self.stopped = threading.Event()
+        self.stopped = False
+
+    def stop(self, *_: object) -> None:
+        # Only a flag: a handler that takes a lock can wait on itself.
+        self.stopped = True
 
     def write(self, record: dict[str, object]) -> None:
         with self.lock:
@@ -137,7 +141,7 @@ class Sampler:
 
     def run(self, every: float, each: float) -> None:
         last = 0.0
-        while not self.stopped.is_set():
+        while not self.stopped:
             now = time.time()
             detailed = now - last >= each
             for group in CGROUPS.glob("docker-*.scope"):
@@ -147,7 +151,7 @@ class Sampler:
                 last = now
                 host["engine"] = engine()
             self.write(host)
-            self.stopped.wait(max(0.0, every - (time.time() - now)))
+            time.sleep(max(0.0, every - (time.time() - now)))
         with self.lock:
             self.file.close()
 
@@ -160,7 +164,7 @@ def main() -> None:
     chosen = parser.parse_args()
     sampler = Sampler(chosen.output)
     for name in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(name, lambda *_: sampler.stopped.set())
+        signal.signal(name, sampler.stop)
     sampler.run(chosen.every, chosen.processes)
 
 
