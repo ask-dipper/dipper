@@ -27,7 +27,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 
 ## Checks and commits
 
-- CI (the `Dipper` workflow) runs only after a merge to `main`. A passing run promotes `main` to `nightly`; the daily scheduled run then promotes it to stable once every check passes. A failing run promotes nothing, and its changes wait for the next passing run. Honor required reviews and branch protections. If checks on `main` fail, fix them in a follow-up PR. *(advice)*
+- CI (the `Dipper` workflow) starts by itself only after a merge to `main`. You can start it on a branch to test that ([Tests](#tests)). A passing run promotes `main` to `nightly`; the daily scheduled run then promotes it to stable once every check passes. A failing run promotes nothing, and its changes wait for the next passing run. Honor required reviews and branch protections. If checks on `main` fail, fix them in a follow-up PR. *(advice)*
 - The commit hook runs the secret scan and the data-file check, then formats and lint-fixes the staged files. On each push to `main`, CI runs checks and affected tests, then advances the `nightly` prerelease. Each night or on a manual run on `main`, entries in `changes/` trigger all checks, unit and Python tests. Once they pass, CI adds the stable release commit to `main`, so update your branch from `main` before the next PR ([release policy](docs/release-policy.md)). *(advice)*
 - When a check fails, fix the code. Never loosen a rule, raise a limit, or skip a test to make it
   pass. If a rule seems wrong, ask the user. *(advice)*
