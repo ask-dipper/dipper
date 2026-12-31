@@ -42,6 +42,7 @@ import pickle
 import subprocess
 import sys
 import time
+import traceback
 from collections import OrderedDict
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
@@ -55,7 +56,7 @@ from analytics_client_config import ConfigError
 from dbt.adapters.duckdb.connections import DuckDBConnectionManager
 from dbt.adapters.factory import get_adapter
 from dbt.artifacts.schemas.run import RunExecutionResult
-from dbt.cli.main import dbtRunner
+from dbt.cli.main import UsageError, dbtRunner
 from dbt.context.query_header import generate_query_header_context
 from dbt.contracts.graph.manifest import Manifest
 from dbt.contracts.graph.nodes import SqlNode
@@ -350,6 +351,10 @@ def _parse_build(arguments: list[str]) -> int:
             build_manifest.main()
         except SystemExit as stopped:
             return stopped.code if isinstance(stopped.code, int) else 1
+        except UsageError:
+            # Its process ends with this traceback.
+            traceback.print_exc(file=sys.stdout)
+            return 1
     return 0
 
 
