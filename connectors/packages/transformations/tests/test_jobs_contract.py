@@ -34,8 +34,8 @@ from analytics_transformations.defs import (
     dbt_model_drop,
     dbt_rules,
 )
-from analytics_transformations.refresh_gate import PARTIAL_BUILDS
 from analytics_transformations.refresh_report import refresh_contract
+from analytics_transformations.refresh_states import PARTIAL_BUILDS
 from tests.contract import hold, section
 
 # When a model with a refresh rule is due, by worked example (ADR 0123).

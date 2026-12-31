@@ -23,8 +23,9 @@ from analytics_transformations.defs import dbt_build
 from analytics_transformations.first_loads import Read
 from analytics_transformations.manifest_values import mapping, sequence
 from analytics_transformations.model_ledger import Ledger, read_ledger, write_ledger
-from analytics_transformations.refresh_gate import Gate, RuleState
+from analytics_transformations.refresh_gate import Gate
 from analytics_transformations.refresh_report import HELD_RULES
+from analytics_transformations.refresh_states import RuleState
 from tests.evidence_fixture import (
     ATTRIBUTION,
     OLD,

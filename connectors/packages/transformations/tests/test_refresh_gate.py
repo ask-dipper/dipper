@@ -223,7 +223,8 @@ def test_a_table_snowflake_does_not_list_may_still_be_there() -> None:
     assert _why(build, _past()) == ("not_applied", "not_listed")
     late = _past(4, held=True)
     assert _why(build, late) == ("stopped", "gap_too_long")
-    assert _why(build, replace(_past(), progress={})) == ("builds", "project_changed")
+    never = replace(_past(), progress={})
+    assert _why(build, never) == ("builds", "not_built_before")
 
 
 def test_the_gap_is_known_after_the_rule_is_removed() -> None:

@@ -15,7 +15,8 @@ from analytics_client_config.model_refresh import EVERY_DAY, AfterLoads, ModelRe
 
 from analytics_transformations.first_loads import Read
 from analytics_transformations.model_ledger import Ledger, Success
-from analytics_transformations.refresh_gate import Gate, State, Why
+from analytics_transformations.refresh_gate import Gate
+from analytics_transformations.refresh_states import State, Why
 
 # The metadata of ``dbt_build`` that says which rules it holds. A code location
 # too old to hold one has no such entry; one with no rule has an empty one.
