@@ -77,6 +77,8 @@ jobs:
           IMAGES_RUN: ${{ inputs.images_run || github.run_id }}
         run: gh run download "$IMAGES_RUN" --repo "$GITHUB_REPOSITORY" --name images --dir /tmp
       - run: zstd -dc /tmp/images.tar.zst | docker load && rm /tmp/images.tar.zst
+      # A host may have no swap, and swap would hide a kill.
+      - run: sudo swapoff -a
       - run: python3 scripts/memory/bench.py ${{ matrix.args }}
         env:
           PYTHONUNBUFFERED: "1"
