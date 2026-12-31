@@ -1,0 +1,32 @@
+cubes:
+  - name: returns
+    description: Simulated Loop Returns line items and refund totals.
+    sql_table: lake.acme_staging.stg_loop_returns__return_lines
+    meta: { sources: [loop_returns] }
+    dimensions:
+      - name: return_line_id
+        sql: return_line_id
+        type: string
+        primary_key: true
+      - name: order_id
+        sql: order_id
+        type: string
+      - name: sku
+        sql: sku
+        type: string
+      - name: return_date
+        sql: "cast(return_date as timestamp)"
+        type: time
+    measures:
+      - name: count
+        type: count
+      - name: quantity
+        sql: quantity
+        type: sum
+      - name: refund_amount
+        sql: refund_amount
+        type: sum
+        format: currency
+    access_policy:
+      - group: "*"
+        member_level: { includes: "*" }

@@ -1,0 +1,17 @@
+cubes:
+  - name: coverage
+    description: Source completeness timestamps for Dipper freshness checks.
+    sql_table: lake.pipelines.coverage
+    meta: { report_coverage: true }
+    dimensions:
+      - name: source
+        sql: source
+        type: string
+        primary_key: true
+        public: true
+      - name: complete_until
+        sql: "strftime(timezone('UTC', complete_until), '%Y-%m-%dT%H:%M:%SZ')"
+        type: string
+    access_policy:
+      - group: dipper
+        member_level: { includes: "*" }

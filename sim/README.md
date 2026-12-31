@@ -28,7 +28,27 @@ uv run dipper-sim checkpoint ./runs/demo
 uv run dipper-sim restore ./runs/demo ./runs/demo/checkpoints/day-010
 ```
 
-## Connecting to a Dipper stack
+## One-command live run (real Dipper + Cube + Smokescreen + Mock MCPs)
+
+```bash
+cd sim
+
+# 30-day Arc 1 pilot with scripted coworkers
+./scripts/live-pilot.sh ./runs/live-pilot
+
+# 30-day pilot (or --season for 180 days) with LLM fake coworkers + LLM DM
+OPENAI_API_KEY=... ./scripts/live-pilot.sh ./runs/live-llm \
+  --llm-base-url https://api.openai.com/v1 \
+  --llm-model gpt-4.1-mini \
+  --llm-dm
+```
+
+`live-pilot.sh` uses an isolated Compose project (`dipper_sim`, port offset `27` → Cube `4027`,
+Postgres `5459`, Smokescreen `4777`), mounts `sim/client/` (pre-wired with `access.yaml`,
+`mcp.yaml`, and Cube models over the simulation's DuckLake), runs `dipper-sim pilot --live`, and
+writes the ranked audit report to `<run_dir>/audit_report.md`.
+
+## Manual stack setup
 
 1. Generate local TLS certificates for the mock services:
 

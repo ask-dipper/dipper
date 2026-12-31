@@ -1,0 +1,8 @@
+klaviyo:
+  title: Mock Klaviyo
+  url: https://klaviyo.sim.test/klaviyo/mcp
+  sign_in: none
+erp:
+  title: Mock Supplier ERP
+  url: https://erp.sim.test/erp/mcp
+  sign_in: none
