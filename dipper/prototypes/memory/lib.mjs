@@ -274,7 +274,17 @@ export async function cubeHeap(collect = false) {
   const id = execFileSync("docker", ["ps", "-q", "--filter", "label=com.docker.compose.service=cube"], { encoding: "utf8" }).trim();
   const source = `${readFileSync(join(import.meta.dirname, "inspector.mjs"), "utf8")}
 const cube = await inspect();
-console.log("HEAP" + JSON.stringify(await cube.${collect ? "collect" : "memory"}()));
+const heap = await cube.${collect ? "collect" : "memory"}();
+// What Cube's in-memory query cache holds: entries, those past their time, and their text's size.
+const store = await cube.evaluate(\`(() => {
+  const { createRequire } = process.getBuiltinModule("module");
+  const { LocalCacheDriver } = createRequire("/cube/node_modules/@cubejs-backend/query-orchestrator/package.json")("./dist/src/orchestrator/LocalCacheDriver.js");
+  const all = Object.values(new LocalCacheDriver().store);
+  let mb = 0; let rows = 0; let hours = 0;
+  for (const { value, exp } of all) { try { mb += JSON.stringify(value)?.length ?? 0; } catch {} rows += value?.result?.length ?? 0; hours = Math.max(hours, (exp - Date.now()) / 3600000); }
+  return JSON.stringify({ entries: all.length, expired: all.filter(({ exp }) => exp < Date.now()).length, mb: Math.round(mb / 1048576), rows, longestHours: Math.round(hours * 10) / 10 });
+})()\`);
+console.log("HEAP" + JSON.stringify({ ...heap, store: JSON.parse(store ?? "null") }));
 process.exit(0);`;
   const said = execFileSync("docker", ["exec", "-i", "-e", "NODE_OPTIONS=", id, "node", "--input-type=module", "-"], { input: source, encoding: "utf8", timeout: 60_000 });
   return JSON.parse(/HEAP(.*)/.exec(said)[1]);

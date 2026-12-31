@@ -83,6 +83,19 @@ mkdirSync(DRAFTS, { recursive: true });
 cpSync(MODEL, KEPT, { recursive: true });
 const QUERIES = [["orders.count"], ["sales.net_revenue"], ["visits.sessions"]];
 try {
+  // Different questions, each asked once, as people changing dates and filters do.
+  most = 0;
+  await restart();
+  await record({ step: "distinct queries", queries: 0, peak: most });
+  for (let n = 1; n <= 400; n += 1) {
+    if (n === 1) most = 0;
+    const day = new Date(Date.UTC(2026, 5, 1 + (n % 180))).toISOString().slice(0, 10);
+    await load({ measures: ["orders.count", "orders.order_value"], dimensions: ["orders.shipping_city", "orders.sales_channel"], timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day", dateRange: ["2026-01-01", day] }], limit: 3000 + n });
+    if ([50, 100, 200, 300, 400].includes(n)) await record({ step: "distinct queries", queries: n, peak: most });
+  }
+  await sleep(11 * 60_000);
+  await record({ step: "distinct queries, 11 min later", queries: 400, peak: most });
+  if (process.argv.includes("--queries-only")) process.exit(0);
   for (const times of [1, 4, 12]) {
     reset();
     const kb = Math.round(grow(times));
