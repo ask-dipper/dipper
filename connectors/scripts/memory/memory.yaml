@@ -1,0 +1,10 @@
+# The measurement stack's fixture: the rehearsal's fake Shopify shop with a
+# chosen number of orders per day, and a made-up API for the pipes.
+services:
+  shopify-fixture:
+    entrypoint: [python, /bench/fixture.py]
+    environment:
+      PYTHONPATH: /fixture
+      BENCH_DAYS: ${BENCH_DAYS:-{}}
+    volumes:
+      - ../../scripts/memory/fixture.py:/bench/fixture.py:ro
