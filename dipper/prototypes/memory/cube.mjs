@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { DATA, OUT, REPO, cubeHeap, log, sleep } from "./lib.mjs";
+import { DATA, OUT, REPO, cubeHeap, cubeSnapshot, log, sleep } from "./lib.mjs";
 
 const API = "http://127.0.0.1:4000/cubejs-api/v1";
 const MODEL = join(REPO, "model");
@@ -81,6 +81,28 @@ const record = async (line) => {
 
 mkdirSync(DRAFTS, { recursive: true });
 cpSync(MODEL, KEPT, { recursive: true });
+if (process.argv.includes("--leaks")) {
+  // One kind of request at a time, over and over. After a full collection, what each leaves is a leak.
+  await restart();
+  const small = { measures: ["orders.count"], dimensions: ["orders.sales_channel"] };
+  const large = { measures: ["orders.count"], dimensions: ["orders.shipping_city"], timeDimensions: [{ dimension: "orders.ordered_at", granularity: "week" }], limit: 5000 };
+  const kinds = {
+    "one small query": () => load(small),
+    "one query of 5,000 rows": () => load(large),
+    "one query, compared periods": () => load({ measures: ["orders.count"], timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day", compareDateRange: [["2026-01-01", "2026-03-31"], ["2025-01-01", "2025-03-31"]] }] }),
+    meta: () => ask("/meta"),
+    "meta, extended": () => ask("/meta?extended=true"),
+    sql: () => ask(`/sql?query=${encodeURIComponent(JSON.stringify(small))}`),
+    "location inside the query": () => load(small, { inlineLocation: true }),
+  };
+  for (const [step, work] of Object.entries(kinds)) {
+    for (let i = 0; i < 20; i += 1) await work().catch((error) => { if (i === 0) log(step, error.message); });
+    await record({ step: `leaks: ${step}`, asked: 0 });
+    for (let i = 0; i < 100; i += 1) await Promise.all(Array.from({ length: 5 }, () => work().catch(() => {})));
+    await record({ step: `leaks: ${step}`, asked: 500 });
+  }
+  process.exit(0);
+}
 const QUERIES = [["orders.count"], ["sales.net_revenue"], ["visits.sessions"]];
 try {
   // Different questions, each asked once, as people changing dates and filters do.

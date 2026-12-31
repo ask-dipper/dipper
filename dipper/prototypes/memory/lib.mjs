@@ -289,3 +289,15 @@ process.exit(0);`;
   const said = execFileSync("docker", ["exec", "-i", "-e", "NODE_OPTIONS=", id, "node", "--input-type=module", "-"], { input: source, encoding: "utf8", timeout: 60_000 });
   return JSON.parse(/HEAP(.*)/.exec(said)[1]);
 }
+
+/** Writes a snapshot of Cube's heap, taken inside its container, to a file here. */
+export async function cubeSnapshot(path) {
+  const id = execFileSync("docker", ["ps", "-q", "--filter", "label=com.docker.compose.service=cube"], { encoding: "utf8" }).trim();
+  const source = `${readFileSync(join(import.meta.dirname, "inspector.mjs"), "utf8")}
+const cube = await inspect();
+await cube.collect();
+await cube.snapshot("/tmp/cube.heapsnapshot");
+process.exit(0);`;
+  execFileSync("docker", ["exec", "-i", "-e", "NODE_OPTIONS=", id, "node", "--input-type=module", "-"], { input: source, encoding: "utf8", timeout: 300_000 });
+  execFileSync("docker", ["cp", `${id}:/tmp/cube.heapsnapshot`, path]);
+}

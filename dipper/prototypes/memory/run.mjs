@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 import { execFileSync, spawn } from "node:child_process";
 import { join } from "node:path";
-import { OUT, PEOPLE, cubeHeap, log, heapEvery, phase, prepareRepo, probe, sleep, startWeb, stopWeb } from "./lib.mjs";
+import { OUT, PEOPLE, cubeHeap, cubeSnapshot, log, heapEvery, phase, prepareRepo, probe, sleep, startWeb, stopWeb } from "./lib.mjs";
 import { startModelServer } from "./model-server.mjs";
 import { recordPages } from "./pages.mjs";
 import { act, everything, openPage, steps } from "./work.mjs";
@@ -13,6 +13,7 @@ const { values, positionals: [scenario] } = parseArgs({
     people: { type: "string", default: "10" }, "read-workers": { type: "string", default: "0" },
     minutes: { type: "string", default: "8" }, env: { type: "string", default: "{}" },
     "node-args": { type: "string", default: "[]" }, only: { type: "string" }, quick: { type: "boolean", default: false },
+    "cube-snapshots": { type: "boolean", default: false },
   },
 });
 const web = { readWorkers: Number(values["read-workers"]), env: JSON.parse(values.env), nodeArgs: JSON.parse(values["node-args"]) };
@@ -97,6 +98,8 @@ async function main() {
       const heap = await probe.collect();
       const cube = await cubeHeap(true).catch((error) => { log("cube heap", error.message); });
       await phase(`soak ${at} min, after gc`, () => sleep(5000), { collected: heap, cube, at });
+      if (values["cube-snapshots"] && (at === 5 || at === 10)) await cubeSnapshot(join(OUT, `cube-${at === 5 ? "a" : "b"}.heapsnapshot`));
+      if (values["cube-snapshots"]) continue;
       if (at === 15 || at === Number(values.minutes)) await probe.snapshot(join(OUT, `heap-${at === 15 ? "a" : "b"}.heapsnapshot`));
     }
     await after();
