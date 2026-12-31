@@ -28,11 +28,51 @@ FAILURE = """query Failure($id: ID!) { logsForRun(runId: $id) {
       ... on ExecutionStepFailureEvent { error { message cause { message } } }
       ... on RunFailureEvent { message } } } } }"""
 PORT = "3999"
+SETTINGS = (
+    "ga4 google_ads google_search_console gorgias klaviyo loop_returns meta_ads "
+    "okendo postscript shopify tiktok_ads"
+).split()
 Json = dict[str, object]
 
 
 def sh(*args: str, **options: object) -> None:
     subprocess.run(args, check=True, **options)  # pyright: ignore
+
+
+def made_up_settings(work: Path) -> Json:
+    """A settings file for each source the client turns on, with made-up values
+    that fit the forms in contract.json. No file here can reach an account."""
+    forms = json.loads(Path("contract.json").read_text())["secrets_folder"]["forms"]
+    key = work / "key.pem"
+    sh("openssl", "genrsa", "-out", str(key), "2048", stderr=subprocess.DEVNULL)
+    account = {
+        "type": "service_account",
+        "project_id": "example",
+        "private_key_id": "example",
+        "private_key": key.read_text(),
+        "client_email": "bench@example.iam.gserviceaccount.com",
+        "client_id": "1",
+        "token_uri": "https://oauth2.googleapis.com/token",
+    }
+    known = {
+        "service_account": account,
+        "site_url": "sc-domain:example.com",
+        "domain": "example.gorgias.com",
+        "ad_account_id": "act_1",
+        "user_id": "00000000-0000-0000-0000-000000000000",
+        "shop_domain": "fixture.myshopify.com",
+        "customer_id": "1234567890",
+        "property_id": "1",
+        "advertiser_id": "1",
+    }
+    found: Json = {}
+    for name in SETTINGS:
+        fields = [f for f in forms[f"{name}.json"]["fields"] if f["required"]]
+        values = {f["name"]: known.get(f["name"], "pk_not-a-real-key") for f in fields}
+        if name == "shopify":
+            values["access_token"] = "not-a-real-shopify-key"
+        found[f"{name}.json"] = values
+    return found
 
 
 class Stack:
@@ -82,12 +122,9 @@ class Stack:
             (self.work / name).mkdir()
         for name in ("catalog", "reader"):
             (self.work / name).write_text(secrets.token_hex(24))
-        shop = {
-            "shop_domain": "fixture.myshopify.com",
-            "access_token": "not-a-real-shopify-key",
-        }
         sources = self.work / "sources"
-        (sources / "shopify.json").write_text(json.dumps(shop))
+        for name, values in made_up_settings(self.work).items():
+            (sources / name).write_text(json.dumps(values))
         for name in client.PIPES:
             token = json.dumps({"api_token": "not-a-real-token"})
             (sources / f"{name}.json").write_text(token)
@@ -152,6 +189,10 @@ class Stack:
             *("--build-arg", f"TOOLKIT_VERSION={self.env['TOOLKIT_VERSION']}"),
             *("-f", str(folder / "Dockerfile.transformations"), str(folder)),
         )
+        # Containers may reach each other but never the internet, so made-up
+        # settings can never reach a real service.
+        rule = "DOCKER-USER ! -o br+ -i br+ -j REJECT".split()
+        sh("sudo", "iptables", "-I", *rule)
         if self.mode == "bucket":
             self.compose("up", "-d", "--wait", "object-store")
             self.compose(*"exec -T object-store mkdir -p /data/fixture".split())

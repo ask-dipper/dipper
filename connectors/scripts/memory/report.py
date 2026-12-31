@@ -294,7 +294,10 @@ def trend(measured: list[Measurement]) -> None:
             for sample in samples:
                 steps[int((sample["t"] - first) // 600)].append(held(sample))
             rows.append(
-                [service, *(f"{statistics.mean(v):.0f}" for _, v in sorted(steps.items()))]
+                [
+                    service,
+                    *(f"{statistics.mean(v):.0f}" for _, v in sorted(steps.items())),
+                ]
             )
         width = max(len(row) for row in rows)
         print(f"### Held by ten minutes ({len(one.runs)} runs)\n")
