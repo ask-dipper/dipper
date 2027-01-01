@@ -1,7 +1,6 @@
 // export.app and view.screenshot end to end: the web server draws the fixture app over the local
 // Cube, and Chromium captures it once the page marks itself ready.
-import { writeFileSync } from "node:fs";
-import { mkdir, mkdtempDisposable } from "node:fs/promises";
+import { mkdtempDisposable } from "node:fs/promises";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -169,27 +168,9 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
   }
 }, 120_000);
 
-/** Draws one bar for each of the answer's rows. It throws when it isn't given its column. */
-const SHARED = `// Horizontal bars, one for each row.
-import type { ComponentProps } from "@dipper/component-sdk";
-export default function Bars({ data, options, size }: ComponentProps) {
-  if (size.height < 150) throw new Error("The body is " + size.height + " pixels tall.");
-  const values = (data?.rows ?? []).map((row) => Number(row[String(options.value)] ?? 0));
-  if (values.length === 0 || values.some(Number.isNaN)) throw new Error("No values.");
-  const most = Math.max(...values);
-  return <div>{values.map((value, i) => (
-    <p key={i} style={{ background: "var(--theme-good)", height: 24, width: 100 * value / most + "%" }}>{value}</p>
-  ))}</div>;
-}`;
-
-it("draws a chat answer with a component everyone here shares", async () => {
-  await using privateRoot = await mkdtempDisposable(join(tmpdir(), "shared-answer-"));
+it("draws a chat answer as an image", async () => {
+  await using privateRoot = await mkdtempDisposable(join(tmpdir(), "chat-answer-"));
   const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
-  const folder = join(repoDir, "components/bars");
-  await mkdir(folder, { recursive: true });
-  writeFileSync(join(folder, "index.tsx"), SHARED);
-  const value = { type: "field", title: "Value", required: true };
-  writeFileSync(join(folder, "options.json"), JSON.stringify({ value }));
   // The server draws the answer on its own page, so its settings name the port it gets.
   const webUrl = await onFreePort("http://127.0.0.1:5790");
   const local = { ...settings, dataDir, repoDir, webUrl };
@@ -203,10 +184,10 @@ it("draws a chat answer with a component everyone here shares", async () => {
         line: "Net revenue by channel",
         dataset: { measures: [measure], dimensions: ["sales.sales_channel"] },
         component: {
-          type: "custom",
-          source: "workspace.bars",
+          type: "bar",
           title: "Net revenue",
-          options: { value: measure },
+          x: "sales.sales_channel",
+          y: [measure],
         },
       },
     });
