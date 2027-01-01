@@ -1,7 +1,7 @@
 ---
 title: Keep history copied from another pipeline
 for: developers
-commands: [load.history, load.history.adopt.preview, load.history.adopt.apply, load.history.adopt.status, load.history.start, load.start]
+commands: [load.history, load.history.adopt.preview, load.history.adopt.apply, run.get, load.history.start, load.start]
 ---
 
 # Keep history copied from another pipeline
@@ -44,7 +44,7 @@ which days the copy holds, so you check the copy and record its days as loaded.
    items changed. After the run ends, open **Data health → Loads → History** to see the days.
 
 You can also use the CLI. Start a check with `load.history.adopt.preview`, read the report with
-`load.history.adopt.status`, then use `load.history.adopt.apply` with the same dates, tables
+`run.get`, then use `load.history.adopt.apply` with the same dates, tables
 and reviewed results. Run the check and record the days as the same developer.
 
 If you recorded only some tables, a day still counts as missing until the others have it

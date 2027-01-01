@@ -7,9 +7,10 @@ import { CommandError, required } from "../errors.ts";
 import { EMPTY_JOB, EMPTY_REPORT_STEP } from "../loads/drop-runner.ts";
 import { actor } from "../loads/guard.ts";
 import { checkedRun, removedRows, reportOf, reviewedByCaller } from "../loads/reviewed-run.ts";
+import type { OneRun } from "../loads/run-reader.ts";
 import type { LoadRun } from "../loads/run.ts";
 import { type EmptiedTable, labelled } from "../loads/emptied.ts";
-import { EmptyPreview, EmptyStatus } from "../loads/table-empty.ts";
+import { EmptyPreview, type EmptyOutcome } from "../loads/table-empty.ts";
 import { Connection } from "../sources/schemas.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
@@ -42,22 +43,22 @@ async function start(
   return drops.startEmpty(settings, actor(context), context.signal);
 }
 
-async function statusOf(context: Context, id: string): Promise<EmptyStatus> {
-  const run = await checkedRun(context, id, EMPTY_JOB);
+/** What a run of the job that succeeded counted or deleted. */
+export function emptyOutcome(run: OneRun): EmptyOutcome | undefined {
   const details = reportOf(run, EMPTY_REPORT_STEP);
   if (run.status !== "succeeded" || !Value.Check(Report, details)) {
-    return { run, rows: {} };
+    return undefined;
   }
   const rows = removedRows(details);
   const { source, table, mode } = details;
   const total = Object.values(rows).reduce((sum, count) => sum + count, 0);
-  return { run, ...labelled(source), table, mode, rows, total };
+  return { kind: "emptied", ...labelled(source), table, mode, rows, total };
 }
 
 export const sourceTableEmptyPreview = defineCommand({
   name: "source.table.empty.preview",
   description:
-    "Counts the rows that would go if a person confirms that a source has really emptied one table, for developers. It deletes nothing. A load that lists a table's keys refuses to delete every row when the listing is empty, since a wrong account looks the same. This starts Dipper Connectors' source_table_empty job, which refuses a table with no such listing and a listing that isn't empty. run.wait waits for it, and source.table.empty.status then reads the counts.",
+    "Counts the rows that would go if a person confirms that a source has really emptied one table, for developers. It deletes nothing. A load that lists a table's keys refuses to delete every row when the listing is empty, since a wrong account looks the same. This starts Dipper Connectors' source_table_empty job, which refuses a table with no such listing and a listing that isn't empty. run.wait waits for it, and run.get then gives the counts.",
   guidance:
     "Use when a load failed because a key listing could remove all eligible rows, once a developer says the table may really be empty. Take the source, connection and table from run.get's failure.emptied. First ask them to check in the source that it is the right account and the table is empty there. Where Dipper Connectors lacks the job, say so and that it must be upgraded: never work around it.",
   input: Type.Object(place, { additionalProperties: false }),
@@ -78,7 +79,7 @@ const ApplyInput = Type.Object(
     preview: Type.String({ description: "The preview run's ID, from the last 15 minutes." }),
     rows: Type.Integer({
       minimum: 0,
-      description: "The total source.table.empty.status gave for that preview.",
+      description: "The total run.get gave for that preview.",
     }),
   },
   { additionalProperties: false },
@@ -86,16 +87,17 @@ const ApplyInput = Type.Object(
 
 /** Refuses unless this person reviewed this table's rows, just now. */
 async function reviewed(context: Context, ask: Static<typeof ApplyInput>): Promise<void> {
-  const seen = await statusOf(context, ask.preview);
-  if (seen.total === undefined) {
+  const run = await checkedRun(context, ask.preview, EMPTY_JOB);
+  const seen = emptyOutcome(run);
+  if (seen === undefined) {
     throw new CommandError(
       "conflict",
-      seen.run.reason ?? "Wait for the preview to finish and report its rows.",
+      run.reason ?? "Wait for the preview to finish and report its rows.",
     );
   }
   const same =
     seen.source === ask.source && seen.connection === ask.connection && seen.table === ask.table;
-  if (!same || !reviewedByCaller(context, seen.run, seen.mode)) {
+  if (!same || !reviewedByCaller(context, run, seen.mode)) {
     throw new CommandError(
       "conflict",
       "Use a preview you ran in the last 15 minutes for this source and table.",
@@ -114,7 +116,7 @@ export const sourceTableEmptyApply = defineCommand({
   description:
     "Confirms that a source has really emptied one table and deletes its rows, for developers. It can't be undone. It takes a preview you ran in the last 15 minutes and the rows it counted. Dipper Connectors' source_table_empty job reads the source again first, and deletes nothing if the source lists a row again or the counts changed. The table itself and the source's other tables stay.",
   guidance:
-    "Ask explicitly first, naming the source, the table and how many rows would go, and say it can't be undone. Wait for the run. If it fails, is canceled or reports no rows, say nothing was deleted only when its reason does. Otherwise say rows may have been deleted, and run a new preview to see what's left. Once it succeeds, start the source's load: reports keep the old rows until that load and its build succeed.",
+    "Read the preview's total with run.get first. Then ask explicitly, naming the source, the table and how many rows would go, and say it can't be undone. Wait for the run. If it fails, is canceled or reports no rows, say nothing was deleted only when its reason does. Otherwise say rows may have been deleted, and run a new preview to see what's left. Once it succeeds, start the source's load: reports keep the old rows until that load and its build succeed.",
   input: ApplyInput,
   output: Type.Object({
     ...EmptyPreview.properties,
@@ -136,19 +138,4 @@ export const sourceTableEmptyApply = defineCommand({
       "Once the run succeeds, start the source's load again. Reports keep the old rows until that load and the build after it succeed. If the run fails, is canceled or reports no rows, some may have been deleted unless its reason says nothing was: run a new preview to see what's left.";
     return { result: { ...at, run, next } };
   },
-});
-
-export const sourceTableEmptyStatus = defineCommand({
-  name: "source.table.empty.status",
-  description:
-    "Reads a preview or a deletion of an emptied table, for developers: its status, and once it has succeeded the source, the table and the rows it counted or deleted, by table and in all.",
-  guidance: "Read the preview's total before you ask the person to confirm.",
-  input: Type.Object(
-    { run: Type.String({ description: "The run's ID, from the preview or the apply." }) },
-    { additionalProperties: false },
-  ),
-  output: EmptyStatus,
-  effects: "read",
-  ...FOR_DEVELOPERS,
-  run: async ({ run }, context) => ({ result: await statusOf(context, run) }),
 });

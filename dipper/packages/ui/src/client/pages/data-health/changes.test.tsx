@@ -247,10 +247,16 @@ it("confirms an emptied table from its failed load, with the rows named before t
           status: async (id) => {
             read += 1;
             return Promise.resolve({
-              ...at,
-              run: { ...seen, id, status: "succeeded" },
-              rows: { discounts: 1200, discounts__items: 34 },
-              total: 1234,
+              ...seen,
+              id,
+              status: "succeeded",
+              outcome: {
+                kind: "emptied",
+                mode: "preview",
+                ...at,
+                rows: { discounts: 1200, discounts__items: 34 },
+                total: 1234,
+              },
             });
           },
         },
@@ -295,8 +301,19 @@ it("says nothing about the rows that the deletion's run doesn't show", async () 
           apply: async () => started("apply-1"),
           status: async (id) =>
             id === "count-1"
-              ? { run: { ...seen, id, status: "succeeded" }, rows: { discounts: 2 }, total: 2 }
-              : { run: { ...seen, id, ...(await status()) }, rows: {} },
+              ? {
+                  ...seen,
+                  id,
+                  status: "succeeded",
+                  outcome: {
+                    kind: "emptied",
+                    mode: "preview",
+                    ...at,
+                    rows: { discounts: 2 },
+                    total: 2,
+                  },
+                }
+              : { ...seen, id, ...(await status()) },
         }}
       />,
     );

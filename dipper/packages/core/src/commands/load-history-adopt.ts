@@ -8,18 +8,13 @@ import { actor } from "../loads/guard.ts";
 import { adoptionFor, type Adoption } from "../loads/history-adopt-ask.ts";
 import { adoptionsOf, readAdoption } from "../loads/history-adopt-report.ts";
 import { ADOPT_ASKED } from "../loads/history-adopt-runner.ts";
-import {
-  AdoptAsk,
-  AdoptReviewed,
-  AdoptStarted,
-  AdoptStatus,
-  type AdoptReport,
-} from "../loads/history-adopt.ts";
-import { reviewedByCaller } from "../loads/reviewed-run.ts";
+import { AdoptAsk, AdoptReviewed, AdoptStarted, type AdoptReport } from "../loads/history-adopt.ts";
+import { checkedRun, reviewedByCaller } from "../loads/reviewed-run.ts";
+import { ADOPT_JOB } from "../toolkit/connector-jobs.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
 const REVIEW =
-  "Wait for the run, then read load.history.adopt.status. Look at the empty days: leave out those the other pipeline missed and preview again. Then confirm within 15 minutes.";
+  "Wait for the run, then read its outcome with run.get. Look at the empty days: leave out those the other pipeline missed and preview again. Then confirm within 15 minutes.";
 
 const SOME_TABLES =
   "You named only some tables. A day counts as loaded when every table kept by day has it. Record the other tables if the copy holds them too. Otherwise run load.history.start for just the recorded dates, without reload. It skips tables that already have every requested day. Load any days you left out separately.";
@@ -27,7 +22,7 @@ const SOME_TABLES =
 export const loadHistoryAdoptPreview = defineCommand({
   name: "load.history.adopt.preview",
   description:
-    "Checks history that a developer copied from another pipeline into a source's raw tables, for developers. It changes nothing. It starts Dipper Connectors' source_history_adopt job, which checks each table's columns, types, keys and nested rows, and refuses a copy a load can't go on from. run.wait waits for it, and load.history.adopt.status then reads the rows, the empty days and what it couldn't check.",
+    "Checks history that a developer copied from another pipeline into a source's raw tables, for developers. It changes nothing. It starts Dipper Connectors' source_history_adopt job, which checks each table's columns, types, keys and nested rows, and refuses a copy a load can't go on from. run.wait waits for it, and run.get then gives the rows, the empty days and what it couldn't check.",
   guidance:
     "Use when a developer has copied raw tables from another pipeline and wants the load to go on from them, in place of loading that history again. The source must be on, with its history start at the copy's first day and its schedule off, and its raw tables already copied: Dipper doesn't copy them. Ask which days the copy holds in full, and never guess: the last one must have ended before the other pipeline's last load began. Where Dipper Connectors lacks the job, say it must be upgraded and never work around it.",
   input: AdoptAsk,
@@ -95,14 +90,11 @@ function mustHaveRead(ask: ApplyInput, report: AdoptReport): void {
 
 /** Refuses unless this person just reviewed a whole report for this source, days and tables. */
 async function reviewed(context: Context, ask: ApplyInput, adoption: Adoption): Promise<void> {
-  const { run, status, asked } = await readAdoption(context, ask.preview);
-  const { report } = status;
+  const run = await checkedRun(context, ask.preview, ADOPT_JOB);
+  const { outcome: { report, problem, note } = {}, asked } = await readAdoption(context, run);
   if (report === undefined) {
     throw conflict(
-      status.problem ??
-        status.note ??
-        run.reason ??
-        "Wait for the preview to finish and report what it found.",
+      problem ?? note ?? run.reason ?? "Wait for the preview to finish and report what it found.",
     );
   }
   if (
@@ -128,7 +120,7 @@ export const loadHistoryAdoptApply = defineCommand({
   description:
     "Records the days a developer copied from another pipeline as loaded, for developers. It takes a preview you ran in the last 15 minutes for the same load, days and tables, with the rows, empty days, unchecked tables and absent tables it reported. Dipper Connectors' source_history_adopt job repeats the check and records nothing if the row counts, empty days, unchecked parts or absent tables changed. It never changes a row. Loads then skip those days, so a day the copy lacks stays missing until a history load loads it again.",
   guidance:
-    "Ask explicitly first. Name the source, the days, the days left out, the rows, each table's empty days, any tables the copy doesn't have, and anything the preview couldn't check, and say that loads will skip these days from then on. Wait for the run, and read load.history.adopt.status before you say the days are recorded. If note is set, the days are recorded and only the counts are missing: never apply again. If it fails, give its reason. Say nothing was recorded only when the reason does.",
+    "Read the preview's outcome with run.get first. Show the empty days by table and ask whether each was quiet or missed. Also ask which other days the copy holds only in part, since those have rows. Show the absent tables and ask whether the other pipeline never had rows for them. If problem is set, the report couldn't be read whole: never confirm from it. Then ask explicitly. Name the source, the days, the days left out, the rows, each table's empty days, any tables the copy doesn't have, and anything the preview couldn't check, and say that loads will skip these days from then on. Wait for the run, and read its outcome with run.get before you say the days are recorded. If note is set, the days are recorded and only the counts are missing: never apply again. If it fails, give its reason. Say nothing was recorded only when the reason does.",
   input: ApplyInput,
   output: AdoptStarted,
   effects: "write",
@@ -147,20 +139,4 @@ export const loadHistoryAdoptApply = defineCommand({
       result: { run, source, days, next: `${someTables ? SOME_TABLES : LOAD_ON} ${AFTER}` },
     };
   },
-});
-
-export const loadHistoryAdoptStatus = defineCommand({
-  name: "load.history.adopt.status",
-  description:
-    "Reads a check of copied history, or the run that recorded it, for developers: its status, and once it has succeeded its rows by table, empty days, what it couldn't check, and the days it recorded.",
-  guidance:
-    "Read this before you ask the person to confirm. Show the empty days by table and ask whether each was quiet or missed. Also ask which other days the copy holds only in part, since those have rows. Show the absent tables and ask whether the other pipeline never had rows for them. If problem is set, the report couldn't be read whole: never confirm from it. If note is set, the days are recorded: never preview or apply them again.",
-  input: Type.Object(
-    { run: Type.String({ description: "The run's ID, from the preview or the apply." }) },
-    { additionalProperties: false },
-  ),
-  output: AdoptStatus,
-  effects: "read",
-  ...FOR_DEVELOPERS,
-  run: async ({ run }, context) => ({ result: (await readAdoption(context, run)).status }),
 });
