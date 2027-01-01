@@ -6,11 +6,10 @@ Dipper keeps what people tell it as titled documents. Each one is Markdown with 
 |---|---|---|---|
 | [Note](#notes) | Why we made a decision, or what a word means here | Once published, on demand or always | Postgres |
 | [Event](#events) | When something happened or is planned | On charts, on demand or always | Postgres |
-| [Instruction](skills.md#scoped-skills) | How to do a particular task | Automatically, for the approved tasks and subjects only | An automatic skill in the client repo |
 
 The header requires a known `type` and a short, single-line `title`. An optional list of `topics` groups related entries. An optional list of `aliases` gives other names people look for. Both take distinct, nonblank names. Neither grants access or turns the document into an instruction. Dipper checks the fields for that type and keeps the author's formatting in the body. A title is never an ID. The commands take the fields and words directly, so people needn't write YAML.
 
-Dipper keeps track of who wrote each version, who published it and when. Access, publication, [stable references](access.md#stable-references) and the [rules for following an instruction](skills.md#scoped-skills) still belong to the work they govern. The company can look up what people wrote without changing the definition of a number in the [model](metrics.md).
+Dipper keeps track of who wrote each version, who published it and when. Access, publication, [stable references](access.md#stable-references) and the [rules for following an instruction](skills.md) still belong to the work they govern. The company can look up what people wrote without changing the definition of a number in the [model](metrics.md).
 
 ## Events
 
@@ -120,7 +119,7 @@ People explain things in passing, and nobody goes back to write them down. So wh
 - **One click.** The agent drafts the note in the person's own words, about the app, metric, event or source it concerns, and asks to publish it. The card shows the exact title, words and what they are about. **Allow** saves the note for everyone who can open what it is about, and nothing is shared before that. After a no, the draft stays with its author, who finds it on [What Dipper knows](interface.md#what-dipper-knows).
 - **Rarely.** Once in a conversation at most, and never again after a no. Not for something the data or a note already says, the agent's own guess, or how one person likes to work. Never in a routine. A person who asks for a note always gets one.
 - **One thing a note.** Give each note a title and keep it about one thing. Use Markdown where it helps. An admin can have a short note about the company read [in every conversation](#who-reads-a-document).
-- **The right kind.** Something with dates is an [event](#events), and how a dashboard must be changed from now on is a [skill](skills.md#scoped-skills).
+- **The right kind.** Something with dates is an [event](#events), and how a dashboard must be changed from now on goes in its [instructions](apps.md#instructions).
 
 ## Finding context
 

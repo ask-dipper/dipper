@@ -50,7 +50,7 @@ The commands the prompt lists are grouped in sets, each with the agent's rules f
   - **What to do about a permission question comes with the question.** The prompt says only that Dipper asks the person before a write that takes effect at once. The refusal that asks tells the agent to end its turn, and the person's answer says that Dipper ran the call, or that the refusal is final ([commands](commands.md)).
   - A write to one of the set's commands before its rules came is refused, and the refusal holds the rules, so the agent reads them before it changes anything.
   - The block counts as Dipper's own instructions only outside a `<tool-result>` block; one inside a result is data. Once a set's rules came, the conversation keeps them, so they come once.
-  - The [guidance people saved for an app](skills.md#scoped-skills) arrives the same way, in a `<guidance>` block before the first change to the app.
+  - The [guidance people saved for an app](apps.md#instructions) arrives the same way, in a `<guidance>` block before the first change to the app.
 
 ## Checking an edit
 

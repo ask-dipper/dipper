@@ -3,9 +3,9 @@ import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkSkill } from "./file.ts";
+import { asLeftover } from "./leftover.ts";
 import { personalSkills } from "./personal.ts";
 import { MAX_SKILLS, readSkills, unknownGroups } from "./repo.ts";
-import { combinedLengthWarnings } from "./scoped.ts";
 
 /**
  * The skill's warnings. Throws with every problem: the file's own, groups access.yaml doesn't
@@ -21,7 +21,7 @@ export async function checkPublication(
   if (added && personalSkills.find(context, `skill:${skill}`)) {
     throw new CommandError("conflict", "Use another name for this workspace skill.");
   }
-  const { skill: read, problems, warnings } = checkSkill(skill, text);
+  const { skill: read, problems, warnings } = asLeftover(checkSkill(skill, text));
   const access = await readAccessFile(context.repoDir);
   const all = [...problems, ...unknownGroups(read, listGroups(access))];
   const { skills } = await readSkills(context.repoDir);
@@ -34,6 +34,5 @@ export async function checkPublication(
   if (all.length > 0) {
     throw new CommandError("invalid_input", all.join(" "));
   }
-  const existing = skills.flatMap(({ checked: { skill: item } }) => (item ? [item] : []));
-  return [...warnings, ...combinedLengthWarnings(existing, read)];
+  return [...warnings];
 }

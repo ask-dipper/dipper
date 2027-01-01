@@ -185,7 +185,6 @@ import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
 import { functionCommands } from "./commands/function.ts";
 import { queryRun } from "./commands/query.ts";
 import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
-import { skillResolve } from "./commands/skill-scoped.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
@@ -380,7 +379,6 @@ export const commands: readonly Command[] = [
   skillPreview,
   skillPublish,
   skillRemove,
-  skillResolve,
   appList,
   appGet,
   appFilters,

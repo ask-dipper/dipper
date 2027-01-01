@@ -4,6 +4,6 @@
   one you ask for, only admins and developers publish shared ones, and the command `skill.resolve`
   is removed. Upgrade step: old automatic skills stop applying when you upgrade. Straight after, run
   `dipper validate`, which names each one. Copy its text to the app it was for or to the workspace's
-  `instructions` setting, or make it a skill people ask for by removing `activation` and `applies`.
+  `instructions` setting, or make it a skill people ask for by removing `type`, `activation` and `applies`.
   Everyone who can open an app can read its instructions, so check a skill that was limited to some
   groups before you move its words.

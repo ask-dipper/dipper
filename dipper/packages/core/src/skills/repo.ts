@@ -11,6 +11,7 @@ import type { FileReport } from "../repo/files.ts";
 import { ifMissing } from "../errors.ts";
 import { builtInSkills, inAudience, skillHandoff, skillWorkHere } from "./built-in.ts";
 import { checkSkill, skillFile, type CheckedSkill, type Skill } from "./file.ts";
+import { asLeftover } from "./leftover.ts";
 import { RETIRED_SKILLS, switchedOff, switchedOffReports } from "./switch.ts";
 
 /**
@@ -118,7 +119,7 @@ async function readFiles(root: string, folder: string): Promise<FolderRead> {
   const checked: CheckedSkill =
     text === undefined
       ? { problems: [`The ${folder} folder has no SKILL.md.`], warnings: [] }
-      : checkSkill(folder, text);
+      : asLeftover(checkSkill(folder, text));
   return { skill: { folder, checked }, extra };
 }
 

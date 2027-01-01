@@ -94,7 +94,6 @@ const ANALYST: readonly string[] = [
   "run.wait",
   "skill.get",
   "skill.list",
-  "skill.resolve",
   "subject.resolve",
   "theme.get",
   "usage.status",
