@@ -195,7 +195,7 @@ upgrade_step settle
 upgrade_stack exec -T ingestion python - compare "$upgrade_before" \
     < packages/ingestion/tests/upgrade_rows.py
 # Dagster alone holds what the previous release loaded (ADR 0124). Its days are
-# missing from the load record until the import, which can run again.
+# missing from the load record until the import, and nothing loads before it.
 upgrade_history() {
     upgrade_stack exec -T ingestion \
         python -m analytics_ingestion.defs.load_history "$1"
@@ -205,7 +205,7 @@ if upgrade_history compare; then
     exit 1
 fi
 upgrade_history import
-upgrade_history import
+upgrade_history compare
 upgrade_step run shopify_orders_load 2026-01-02
 upgrade_history compare
 upgrade_step run dbt_build

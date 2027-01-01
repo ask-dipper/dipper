@@ -129,6 +129,7 @@ def test_an_emptying_stopped_while_it_deletes_leaves_no_day_loaded(
     began = datetime(2026, 9, 1, tzinfo=UTC)
     day = day_read((began, began + timedelta(days=1)), {}, "earlier")
     _ = record.save_days(discounts, [day])
+    record.finish_import()
 
     def failing(error: Exception) -> Callable[..., dict[str, int]]:
         def delete(*_: object) -> dict[str, int]:

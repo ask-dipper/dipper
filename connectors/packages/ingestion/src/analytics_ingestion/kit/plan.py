@@ -3,7 +3,6 @@ its ``Plan``, and the asset key of each of the source's tables."""
 
 from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
-from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
@@ -12,7 +11,8 @@ from analytics_client_config import Refresh
 from analytics_client_config.run_tags import READ_FROM
 
 from analytics_ingestion.kit.dagster import DEFAULT_MAX_RUNTIME
-from analytics_ingestion.kit.incremental import complete_days
+from analytics_ingestion.kit.incremental import Reads, complete_days, day_reads
+from analytics_ingestion.kit.load_record import LoadRecord
 from analytics_ingestion.kit.raw_assets import table_path
 from analytics_ingestion.kit.reads import WEEKLY_RERUN_DAYS, Slots
 from analytics_ingestion.kit.windowed import Table, WindowedSource
@@ -112,19 +112,15 @@ def windowed_keys(source: WindowedSource) -> dict[str, dg.AssetKey]:
     return table_keys(source, (t for t in source.tables if t.windowed))
 
 
-type Materialized = Mapping[dg.AssetKey, AbstractSet[str]]
+type Loaded = Mapping[dg.AssetKey, Reads]
 
 
-def materialized_days(
-    instance: dg.DagsterInstance, keys: Iterable[dg.AssetKey]
-) -> Materialized:
-    """Read each table's partition keys once for this run or tick."""
-    return {
-        key: instance.get_materialized_partitions(key) for key in dict.fromkeys(keys)
-    }
+def loaded_days(record: LoadRecord, keys: Iterable[dg.AssetKey]) -> Loaded:
+    """Read each table's recorded days once for this run or tick."""
+    return {key: day_reads(record, key) for key in dict.fromkeys(keys)}
 
 
-def _first_hole(loaded: AbstractSet[str], days: Sequence[str]) -> str | None:
+def _first_hole(loaded: Reads, days: Sequence[str]) -> str | None:
     started = False
     for day in days[:-1]:
         if day in loaded:
@@ -135,21 +131,37 @@ def _first_hole(loaded: AbstractSet[str], days: Sequence[str]) -> str | None:
 
 
 def gap_start(
-    instance: dg.DagsterInstance,
-    daily: dg.DailyPartitionsDefinition,
-    loaded: Materialized,
-    days: Sequence[str],
+    daily: dg.DailyPartitionsDefinition, loaded: Loaded, days: Sequence[str]
 ) -> str | None:
     """The earliest gap across tables before today. If the read of the
     preceding day stopped short, resume there to finish it first."""
     starts: list[str] = []
-    for key, partitions in loaded.items():
-        hole = _first_hole(partitions, days)
+    for reads in loaded.values():
+        hole = _first_hole(reads, days)
         if hole is None:
             continue
         before = days[days.index(hole) - 1]
-        starts.append(hole if complete_days(instance, daily, key, [before]) else before)
+        starts.append(hole if complete_days(daily, reads, [before]) else before)
     return min(starts, default=None)
+
+
+def gap_free(
+    record: LoadRecord,
+    daily: dg.DailyPartitionsDefinition,
+    span: tuple[str, str],
+    loading: Mapping[dg.AssetKey, bool],
+) -> bool:
+    """Whether every windowed table has all prior days completely read."""
+    first, last = span
+    days = daily.get_partition_keys()
+    for key, loads in loading.items():
+        need = {d for d in days if d < (first if loads else last)}
+        reads = day_reads(record, key)
+        if not need <= complete_days(daily, reads, need):
+            return False
+        if not loads and last not in reads:
+            return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -170,7 +182,7 @@ class NeedsHistory(Exception):
 
 
 def catch_up(
-    instance: dg.DagsterInstance,
+    record: LoadRecord,
     days: Days,
     keys: Iterable[dg.AssetKey],
     now: datetime,
@@ -184,7 +196,7 @@ def catch_up(
     when no other table is in ``keys``; it is read over the others' span."""
     keys = tuple(keys)
     keys = tuple(key for key in keys if key not in days.weekly) or keys
-    loaded = materialized_days(instance, keys)
+    loaded = loaded_days(record, keys)
     if not loaded or not all(loaded.values()):
         raise NeedsHistory("has never loaded its days")
     last = min(max(partitions) for partitions in loaded.values())
@@ -193,7 +205,7 @@ def catch_up(
     if missing > days.days_per_run:
         raise NeedsHistory(f"is {missing} days behind")
     first = every[max(0, bisect_right(every, last) - 1 - days.rerun_days)]
-    hole = gap_start(instance, days.daily, loaded, every)
+    hole = gap_start(days.daily, loaded, every)
     if hole is not None and hole < first:
         span = sum(1 for day in every if day >= hole)
         if span > days.days_per_run + days.rerun_days + 1:
