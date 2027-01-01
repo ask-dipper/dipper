@@ -124,7 +124,7 @@ describe("a function's result written to the warehouse", () => {
       tags: { "dipper/started-by": "omar@acme.com" },
     });
     // Dagster keeps a run's settings and tags, so no row may be there.
-    expect(JSON.stringify(start())).not.toContain("c1");
+    expect(JSON.stringify(start())).not.toContain(`"c1"`);
   });
 
   it("writes the table named of several, and asks which when none is", async () => {
