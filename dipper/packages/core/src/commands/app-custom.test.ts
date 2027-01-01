@@ -335,7 +335,7 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
       }
       const commit = (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
       await writeTable(which === "earlier" ? NOTES_V2 : "name: notes\ncolumns: [\n");
-      const restored = await repo.run(owner, "app.restore_version", { app, commit });
+      const restored = await repo.run(owner, "version.restore", { kind: "app", name: app, commit });
       expect(restored).toMatchObject({ ok: false, error: { code: "invalid_input" } });
       expect(restored).toHaveProperty(
         "error.message",

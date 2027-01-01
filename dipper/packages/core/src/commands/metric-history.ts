@@ -1,11 +1,11 @@
-// metric.history and metric.restore_version (concept/metrics.md#adding-a-metric): each published
-// version of one metric, and putting one back in the metric's draft, which is then previewed and
-// published like any other. History says nothing of a metric the person can't see, or of what
+// A metric's earlier versions, for version.list and version.restore (concept/metrics.md#adding-a-metric):
+// each published version of one metric, and putting one back in the metric's draft, which is then
+// previewed and published like any other. History says nothing of a metric the person can't see, or of what
 // another member of its cube did in the same commit.
 import Type from "typebox";
-import { PublishedVersion } from "../apps/drafts/schema.ts";
+import type { VersionKind } from "../drafts/version-kind.ts";
 import { mayRun } from "../calls/command.ts";
-import { defineCommand, type Context } from "../command.ts";
+import type { Context } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
 import type { Meta } from "../cube/client.ts";
 import { seesDraft } from "../drafts/authored.ts";
@@ -22,15 +22,9 @@ import { compileDraftAhead } from "../model/cube-draft.ts";
 import { readModel, type Located, type ModelMember } from "../model/model.ts";
 import { MEMBER_NAME } from "../model/names.ts";
 import { MEMBERS } from "./model-batch.ts";
+import { offersDeveloperTools } from "../surface.ts";
 import { Planned } from "./model-drafts.ts";
-import { draftsMetrics, FOR_AUTHORS, FOR_WAREHOUSE_READERS } from "./roles.ts";
-
-const strict = { additionalProperties: false } as const;
-
-const Metric = Type.String({
-  pattern: MEMBER_NAME,
-  description: "The metric's name in queries, such as orders.count.",
-});
+import { draftsMetrics, FOR_AUTHORS } from "./roles.ts";
 
 /** A metric the person can see, where the model defines it, and all they can see beside it. */
 interface Opened {
@@ -62,22 +56,6 @@ const versionsOf = async (
   { home, member }: Opened,
 ): Promise<MetricVersion[]> =>
   metricVersions(repoDir, { file: home.file, cube: home.cube.name, member });
-
-export const metricHistory = defineCommand({
-  name: "metric.history",
-  description:
-    "Lists each published version of a metric, newest first: its commit, who published it, when, and which parts of the metric it changed, such as the calculation. Commits that changed only other metrics of its cube are left out. It stops where the metric was added, renamed or moved to another file. Who can see a metric is part of its cube, so a change to that isn't a version. Empty where the client repo keeps no history.",
-  input: Type.Object({ metric: Metric }, strict),
-  output: Type.Array(PublishedVersion),
-  effects: "read",
-  mcp: "analyst",
-  role: "viewer",
-  example: { metric: "orders.count" },
-  run: async ({ metric }, context) => {
-    const versions = await versionsOf(context, await openMetric(context, metric));
-    return { result: versions.map(({ commit, at, by, message }) => ({ commit, at, by, message })) };
-  },
-});
 
 /** The version the commit names, from the same list History shows. */
 function versionAt(versions: readonly MetricVersion[], metric: string, commit: string) {
@@ -165,30 +143,9 @@ const openDraft = (metric: string): CommandError =>
     `${metric} already has a draft. Restore with replace: true to discard it.`,
   );
 
-export const metricRestoreVersion = defineCommand({
-  name: "metric.restore_version",
-  description:
-    "Puts an earlier published version of a metric, from metric.history, into the metric's draft, to preview and publish like any other. It changes only that metric, and who can see it stays as it is now, or fewer where the old calculation reads more. A version that no longer fits the model is refused with why, such as one that reads a metric that is gone or a column now marked as personal data. If the metric already has a draft, it is refused unless replace is true, which discards that draft. With version, a draft that changed since that version is refused too. For the people who may draft a metric with metric.draft: only developers and Dipper's support account publish it.",
-  input: Type.Object(
-    {
-      metric: Metric,
-      commit: Type.String({
-        pattern: "^[0-9a-f]{7,40}$",
-        description: "A commit from metric.history.",
-      }),
-      replace: Type.Optional(
-        Type.Boolean({ description: "True discards the draft the metric has first." }),
-      ),
-      version: Type.Optional(
-        Type.Integer({
-          minimum: 0,
-          description:
-            "The draft's version you read, from draft.get. If the draft changed since, the call is refused as a conflict, so no change you didn't read is thrown away. The in-app agent must send it with replace. Leave it out to take the draft as it is now.",
-        }),
-      ),
-    },
-    strict,
-  ),
+export const metricVersionKind: VersionKind = {
+  noun: "metric",
+  name: Type.String({ pattern: MEMBER_NAME }),
   output: Type.Object({
     ...Planned,
     definition: Type.String({ description: "The measure as the cube file will hold it, in YAML." }),
@@ -198,13 +155,16 @@ export const metricRestoreVersion = defineCommand({
     }),
     version: Version,
   }),
-  effects: "write",
-  draft: true,
-  ...FOR_WAREHOUSE_READERS,
-  example: { metric: "orders.count", commit: "3f2a91c" },
-  run: async ({ metric, commit: requested, replace = false, version }, context) => {
-    if (!draftsMetrics(context.person)) {
-      throw new CommandError("forbidden", "Drafting a metric needs the editor role or higher.");
+  list: async (context, metric) => {
+    const versions = await versionsOf(context, await openMetric(context, metric));
+    return versions.map(({ commit, at, by, message }) => ({ commit, at, by, message }));
+  },
+  restore: async (context, { name: metric, commit: requested, replace, version }) => {
+    if (!draftsMetrics(context.person) || !offersDeveloperTools(context.surface)) {
+      throw new CommandError(
+        "forbidden",
+        "Restoring a metric needs the developer role, or the warehouse scope, and over MCP the developer profile.",
+      );
     }
     const opened = await openMetric(context, metric);
     const { home, member, meta } = opened;
@@ -232,8 +192,6 @@ export const metricRestoreVersion = defineCommand({
       },
     });
     compileDraftAhead(context, [plan]);
-    return {
-      result: { ...plannedOf(plan), definition: plan.definition, notes, version: saved },
-    };
+    return { ...plannedOf(plan), definition: plan.definition, notes, version: saved };
   },
-});
+};

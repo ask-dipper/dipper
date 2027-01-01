@@ -1,7 +1,7 @@
 ---
 title: Group apps into a hub
 for: everyone
-commands: [hub.list, hub.get, hub.save, hub.remove, hub.history, hub.restore, pin.add, pin.remove]
+commands: [hub.list, hub.get, hub.save, hub.remove, version.list, version.restore, pin.add, pin.remove]
 ---
 
 # Group apps into a hub

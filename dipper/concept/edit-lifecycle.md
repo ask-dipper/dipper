@@ -52,8 +52,8 @@ The app's settings (title, icon, owner, visibility, lock, archive) are the excep
 
 ### History and restore
 
-- **History** in the app's "⋯" menu lists each publish with who, when, and the generated message, from `git log` (`app.history`). It covers the uninterrupted life of the current app at this path. Moving the folder starts the version list again. Restore uses the same boundary, so an old commit can't restore a different app that once had the same name.
-- **Restore** puts an earlier version into the draft (`app.restore_version`), where it goes through Review and publish like any other change. If the draft already has changes, Restore asks first, saying how many, and the restore names the version of the draft the person was asked about. If the draft changed since, it is refused and Restore asks again about the draft as it is now.
+- **History** in the app's "⋯" menu lists each publish with who, when, and the generated message, from `git log` (`version.list`). It covers the uninterrupted life of the current app at this path. Moving the folder starts the version list again. Restore uses the same boundary, so an old commit can't restore a different app that once had the same name.
+- **Restore** puts an earlier version into the draft (`version.restore`), where it goes through Review and publish like any other change. If the draft already has changes, Restore asks first, saying how many, and the restore names the version of the draft the person was asked about. If the draft changed since, it is refused and Restore asks again about the draft as it is now.
 
 ## Roles
 

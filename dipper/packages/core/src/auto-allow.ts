@@ -98,7 +98,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // The model: publishes, changes, and removals, each refused while something still uses it.
   "draft.publish": JUDGE,
   "draft.discard": JUDGE,
-  "metric.restore_version": JUDGE,
   "cube.remove": JUDGE,
   "cube.join.add": JUDGE,
   "cube.join.remove": JUDGE,
@@ -125,10 +124,9 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.discard": JUDGE,
   // Only the person accepts checks that failed.
   "app.publish": (fields) => !fields.has("acknowledge"),
-  "app.restore_version": JUDGE,
+  "version.restore": JUDGE,
   "hub.save": JUDGE,
   "hub.remove": JUDGE,
-  "hub.restore": JUDGE,
   "pin.add": JUDGE,
   "pin.remove": JUDGE,
   "home.set": JUDGE,

@@ -73,7 +73,9 @@ const discardsChanges = (name: string, input: unknown): boolean =>
  */
 async function discardSummary(as: Context, input: unknown): Promise<string | undefined> {
   const fields = fieldsOf(input);
-  const [app, metric, version] = ["app", "metric", "version"].map((key) => fields.get(key));
+  const version = fields.get("version");
+  const metric = fields.get("kind") === "metric" ? fields.get("name") : undefined;
+  const app = fields.get("app") ?? fields.get("name");
   if (typeof metric === "string" && typeof version === "number") {
     const { summary } = (await metricDraftSummary(as, metric, version)) ?? {};
     return summary === undefined
@@ -217,7 +219,7 @@ function unreadDiscard(name: string, input: unknown): string | undefined {
   if (!discardsChanges(name, input) || typeof fieldsOf(input).get("version") === "number") {
     return undefined;
   }
-  const read = name === "metric.restore_version" ? "draft.get" : "app.draft.get";
+  const read = fieldsOf(input).get("kind") === "metric" ? "draft.get" : "app.draft.get";
   return `Discarding a draft's changes needs the draft's version. Read the draft with ${read}, tell the person what would be thrown away, then run ${name} with that version.`;
 }
 

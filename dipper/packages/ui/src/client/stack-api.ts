@@ -200,7 +200,7 @@ function metricAndDraftCommands(run: Run) {
     ): Promise<MetricWording> => run("metric.set_wording", wording, MetricWording),
     /** Each published version of a metric, newest first. */
     metricHistory: async (metric: string): Promise<PublishedVersion[]> =>
-      run("metric.history", { metric }, Type.Array(PublishedVersion)),
+      run("version.list", { kind: "metric", name: metric }, Type.Array(PublishedVersion)),
     /**
      * Puts an earlier version into the metric's draft. `replacing` is the version of the draft the
      * person agreed to discard first. A draft that changed since is refused.
@@ -211,7 +211,11 @@ function metricAndDraftCommands(run: Run) {
       replacing?: number,
     ): Promise<RestoredMetric> => {
       const over = replacing === undefined ? {} : { replace: true, version: replacing };
-      return run("metric.restore_version", { metric, commit, ...over }, RestoredMetric);
+      return run(
+        "version.restore",
+        { kind: "metric", name: metric, commit, ...over },
+        RestoredMetric,
+      );
     },
     /** A metric's draft run in Cube beside the nearest metrics, for the people who may publish it. */
     previewMetricDraft: async (name: string): Promise<MetricPreviewResult> =>

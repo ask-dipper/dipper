@@ -57,7 +57,7 @@ async function reached(email: string, app: string, table?: string): Promise<stri
   const calls: [string, object][] = [
     ["app.get", { app }],
     ["app.draft.get", { app }],
-    ["app.history", { app }],
+    ["version.list", { kind: "app", name: app }],
     ["app.discard", { app, version: 99 }],
     ...(table === undefined
       ? []

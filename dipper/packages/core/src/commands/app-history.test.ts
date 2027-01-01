@@ -11,7 +11,9 @@ const app = "sales";
 const head = async (repo: DraftsRepo) => (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
 
 async function denied(repo: DraftsRepo, commit: string, email = owner) {
-  expect(await repo.run(email, "app.restore_version", { app, commit })).toMatchObject({
+  expect(
+    await repo.run(email, "version.restore", { kind: "app", name: app, commit }),
+  ).toMatchObject({
     ok: false,
     error: { code: "not_found" },
   });
@@ -24,10 +26,15 @@ it("does not show or restore a prior app, even into an unpublished replacement",
   expect((await repo.run(owner, "app.remove", { app, confirm: true })).ok).toBe(true);
   expect((await repo.run(owner, "app.create", { app, title: "Replacement" })).ok).toBe(true);
   expect(
-    await repo.run(owner, "app.restore_version", { app, commit: old, replace: true }),
+    await repo.run(owner, "version.restore", {
+      kind: "app",
+      name: app,
+      commit: old,
+      replace: true,
+    }),
   ).toMatchObject({ ok: false, error: { code: "not_found" } });
   expect((await repo.run(owner, "app.publish", { app })).ok).toBe(true);
-  expect(await repo.run(owner, "app.history", { app })).toMatchObject({
+  expect(await repo.run(owner, "version.list", { kind: "app", name: app })).toMatchObject({
     ok: true,
     result: [{ commit: await head(repo) }],
   });
@@ -50,14 +57,15 @@ it("keeps every version across an archive cycle", async () => {
   for (const archived of [true, false]) {
     expect((await repo.run(owner, "app.set", { app, archived })).ok).toBe(true);
     versions.unshift({ commit: await head(repo) });
-    expect(await repo.run(owner, "app.history", { app })).toMatchObject({
+    expect(await repo.run(owner, "version.list", { kind: "app", name: app })).toMatchObject({
       ok: true,
       result: versions,
     });
   }
-  expect((await repo.run(owner, "app.restore_version", { app, commit: old.slice(0, 10) })).ok).toBe(
-    true,
-  );
+  expect(
+    (await repo.run(owner, "version.restore", { kind: "app", name: app, commit: old.slice(0, 10) }))
+      .ok,
+  ).toBe(true);
 });
 
 it("cuts history where the app was removed in Git", async () => {
@@ -68,7 +76,7 @@ it("cuts history where the app was removed in Git", async () => {
   await writeFile(join(repo.repoDir, "apps/sales/app.yaml"), SALES);
   await commitAll(repo.repoDir, "Another sales app");
   const replacement = await head(repo);
-  expect(await repo.run(owner, "app.history", { app })).toMatchObject({
+  expect(await repo.run(owner, "version.list", { kind: "app", name: app })).toMatchObject({
     ok: true,
     result: [{ commit: replacement }],
   });

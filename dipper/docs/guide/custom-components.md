@@ -1,7 +1,7 @@
 ---
 title: Add a custom component to a dashboard
 for: everyone
-commands: [app.edit, app.component.get, app.draft.get, app.check, app.draft.undo, app.publish, app.history, app.restore_version]
+commands: [app.edit, app.component.get, app.draft.get, app.check, app.draft.undo, app.publish, version.list, version.restore]
 ---
 
 # Add a custom component to a dashboard

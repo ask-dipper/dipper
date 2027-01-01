@@ -54,7 +54,7 @@ const KeptCode = Type.Object(
   strict,
 );
 
-/** One change in a draft: an op, or an earlier version put back (app.restore_version). */
+/** One change in a draft: an op, or an earlier version put back (version.restore). */
 export const DraftEntry = Type.Union([
   Type.Object(
     {
@@ -388,7 +388,7 @@ export const Published = Type.Object(
 );
 export type Published = Static<typeof Published>;
 
-/** One published version, as app.history and hub.history list it. */
+/** One published version, as version.list gives it. */
 export const PublishedVersion = Type.Object(
   {
     commit: Type.String(),
@@ -405,6 +405,6 @@ export const SeenVersion = Type.Optional(
   Type.Integer({
     minimum: 0,
     description:
-      "The draft's version you read, from app.get or app.draft.get. If the draft changed since, the call is refused as a conflict, so no change you didn't read is thrown away. The in-app agent must send it. Leave it out to take the draft as it is now.",
+      "The draft's version you read, from app.draft.get, or draft.get for a metric. If the draft changed since, the call is refused as a conflict, so no change you didn't read is thrown away. The in-app agent must send it. Leave it out to take the draft as it is now.",
   }),
 );
