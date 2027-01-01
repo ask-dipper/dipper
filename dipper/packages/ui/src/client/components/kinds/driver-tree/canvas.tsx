@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
-import { edgePillContent } from "./format.ts";
+import { cardImpact } from "./format.ts";
 import {
   layoutDriverTree,
   type JunctionOperator,
@@ -110,10 +110,10 @@ function edgeStroke(
   impactUnits: DriverImpactUnits | undefined,
 ): { readonly className: string; readonly width: number } {
   const { child } = edge;
-  const pill = edgePillContent(edge.parent, child, { root, impactUnits });
-  if (pill?.emphasized === true) {
+  const impact = cardImpact(edge.parent, child, { root, impactUnits });
+  if (impact?.emphasized === true) {
     return {
-      className: pill.sentiment === "good" ? "stroke-good/55" : "stroke-bad/55",
+      className: impact.sentiment === "good" ? "stroke-good/55" : "stroke-bad/55",
       width: 2.2,
     };
   }
@@ -191,7 +191,7 @@ function ZoomControls({ viewport }: { readonly viewport: ViewportState }): React
         title="Reset to 100%"
         className="h-7 min-w-11 rounded-md px-1.5 text-caption font-medium text-fg-2 tabular-nums hover:bg-hover hover:text-foreground"
       >
-        {`${String(Math.round(viewport.transform.zoom * 100))}%`}
+        {`${String(Math.round(viewport.view.zoom * 100))}%`}
       </button>
 
       <button
@@ -435,7 +435,7 @@ function TreeWorld(world: TreeWorldProps): ReactNode {
 }
 
 function findUnreconciled(node: ResolvedDriverNode): ResolvedDriverNode | undefined {
-  if (node.reconciliation?.status === "unreconciled") {
+  if (node.reconciliation === "unreconciled") {
     return node;
   }
   for (const child of node.children) {
@@ -445,6 +445,11 @@ function findUnreconciled(node: ResolvedDriverNode): ResolvedDriverNode | undefi
     }
   }
   return undefined;
+}
+
+function unreconciledText({ node: { relation = "sum" } }: ResolvedDriverNode): string {
+  const verb = relation === "sum" || relation === "signed_sum" ? "sum" : "combine";
+  return `Child measures do not ${verb} to the parent; showing unadjusted values.`;
 }
 
 function anchoredSplits(
@@ -497,14 +502,12 @@ function PannedWorld({
   readonly bounds: TreeLayout["bounds"];
   readonly children: ReactNode;
 }): ReactNode {
-  const { x, y, zoom } = viewport.transform;
+  const { x, y, zoom, animate } = viewport.view;
   return (
     <div
       className={cn(
         "absolute top-0 left-0 origin-top-left will-change-transform",
-        viewport.animateTransform
-          ? "transition-transform duration-move motion-reduce:transition-none"
-          : "",
+        animate ? "transition-transform duration-move motion-reduce:transition-none" : "",
       )}
       style={{
         width: bounds.width,
@@ -580,7 +583,10 @@ export function DriverTreeCanvas(props: DriverTreeCanvasProps): ReactNode {
           onSelectNode={props.onSelectNode}
         />
       )}
-      <UnreconciledBadge message={unreconciled?.reconciliation?.message} top={topReserve} />
+      <UnreconciledBadge
+        message={unreconciled === undefined ? undefined : unreconciledText(unreconciled)}
+        top={topReserve}
+      />
 
       <PannedWorld viewport={viewport} bounds={layout.bounds}>
         <TreeWorld

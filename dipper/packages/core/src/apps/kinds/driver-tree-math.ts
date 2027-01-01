@@ -1,5 +1,6 @@
-// Variance math, reconciliation, and primary-driver scoring for driver trees
-// (concept/apps.md#driver-trees). Pure and browser-safe so the UI and app.check share exact math.
+// What a driver tree shows (concept/apps.md#driver-trees): each node's values, whether the children
+// combine to their parent, what each contributed to the change, and the path of the largest
+// drivers. Pure and browser-safe, so the page and app.check share exact math.
 import { finiteNumber } from "../numbers.ts";
 import type { Column } from "../../cube/schema.ts";
 import {
@@ -9,20 +10,16 @@ import {
   driverNodeId,
   type DriverDirection,
   type DriverNode,
-  type DriverRelation,
   type DatasetResult,
 } from "@dipper/contracts";
-import { relationMath, type DriverImpact } from "./driver-tree-impact.ts";
-import {
-  childSign,
-  reconcileChildren,
-  type DriverDatasetState,
-  type EdgeAttribution,
-  type ParentSummary,
-  type ResolvedDriverNode,
-} from "./driver-tree-reconcile.ts";
+import { combined, impactsOf, signsOf, type Impact } from "./driver-tree-relations.ts";
 
-export type { DriverDatasetState, ResolvedDriverNode } from "./driver-tree-reconcile.ts";
+export type DriverDatasetState =
+  | { readonly status: "loading" }
+  | { readonly status: "error"; readonly message: string; readonly code?: string | undefined }
+  | { readonly status: "ready"; readonly result: DatasetResult };
+
+type Sentiment = "good" | "bad" | "neutral";
 
 interface MetricValues {
   readonly status: "ready" | "loading" | "error";
@@ -35,12 +32,50 @@ interface MetricValues {
   readonly column?: Column | undefined;
 }
 
-const EMPTY_VALUES = {
-  current: null,
-  prior: null,
-  delta: null,
-  pctChange: null,
-};
+/** A node with its values, before what it contributed is known. */
+interface MeasuredNode extends MetricValues {
+  readonly id: string;
+  readonly node: DriverNode;
+  readonly depth: number;
+  /** An Other that holds what its siblings leave of their parent. */
+  readonly isSynthetic?: boolean | undefined;
+  readonly format?: NumberFormat | undefined;
+  readonly direction: DriverDirection;
+  readonly sentiment: Sentiment;
+  /**
+   * Whether the children combine to the node in both periods: exactly, with an Other for a small
+   * gap, or not at all. Incomplete when a value is missing. Unset without arithmetic to check.
+   */
+  readonly reconciliation?: "reconciled" | "adjusted" | "unreconciled" | "incomplete" | undefined;
+  readonly children: readonly MeasuredNode[];
+}
+
+/** What a node added to or took from the change above it. */
+interface EdgeAttribution {
+  /**
+   * Whether it shows its part of the change, its share of the parent without one, or nothing but
+   * its own change, as a related driver with no arithmetic to the parent.
+   */
+  readonly mode: "variance" | "share" | "directional";
+  /** Its part of its parent's change, in the parent's units. */
+  readonly delta: number | null;
+  /** That part's size over all its siblings' together. */
+  readonly impactShare: number | null;
+  readonly sentiment: Sentiment;
+  readonly shareOfParent: number | null;
+  /** Its part of the root's change, in the root's units, where the arithmetic carries that far. */
+  readonly rootDelta: number | null;
+  readonly rootImpactShare: number | null;
+  readonly rootSentiment: Sentiment;
+}
+
+export interface ResolvedDriverNode extends MeasuredNode {
+  readonly attribution?: EdgeAttribution | undefined;
+  readonly isPrimaryDriver: boolean;
+  readonly children: readonly ResolvedDriverNode[];
+}
+
+const EMPTY_VALUES = { current: null, prior: null, delta: null, pctChange: null };
 
 function readRowValue(
   rows: readonly Readonly<Record<string, unknown>>[],
@@ -51,6 +86,14 @@ function readRowValue(
     return emptyAsZero ? 0 : null;
   }
   return finiteNumber(rows[0]?.[field]);
+}
+
+/** Both periods' values with the change between them. */
+function changeOf(current: number | null, prior: number | null) {
+  const delta = current !== null && prior !== null ? current - prior : null;
+  const pctChange =
+    delta !== null && prior !== null && Math.abs(prior) > 1e-9 ? delta / Math.abs(prior) : null;
+  return { current, prior, delta, pctChange };
 }
 
 function extractMetricValues(node: DriverNode, result: DatasetResult): MetricValues {
@@ -64,14 +107,10 @@ function extractMetricValues(node: DriverNode, result: DatasetResult): MetricVal
   }
   const curRows = result.current.rows;
   const cmp = result.comparison;
-  const cmpRows = cmp === null ? [] : cmp.rows;
-  const hasAnyRow = curRows.length > 0 || cmpRows.length > 0;
+  const hasAnyRow = curRows.length > 0 || (cmp?.rows ?? []).length > 0;
   const current = readRowValue(curRows, node.field, hasAnyRow);
-  const prior = cmp === null ? null : readRowValue(cmpRows, node.field, hasAnyRow);
-  const delta = current !== null && prior !== null ? current - prior : null;
-  const pctChange =
-    delta !== null && prior !== null && Math.abs(prior) > 1e-9 ? delta / Math.abs(prior) : null;
-  return { status: "ready", current, prior, delta, pctChange, column };
+  const prior = cmp === null ? null : readRowValue(cmp.rows, node.field, hasAnyRow);
+  return { status: "ready", ...changeOf(current, prior), column };
 }
 
 // A limit can hide all but one group. Derived datasets can also return multiple
@@ -85,6 +124,13 @@ function scalarPeriods(name: string, datasets: App["datasets"], result: DatasetR
   return [result.current, result.comparison].every(
     (period) => period === null || (!period.truncated && period.rows.length <= 1),
   );
+}
+
+interface ResolveContext {
+  readonly datasets: App["datasets"];
+  readonly states: ReadonlyMap<string, DriverDatasetState>;
+  readonly expandedIds: ReadonlySet<string>;
+  readonly treeFormat: NumberFormat | undefined;
 }
 
 function readMetrics(node: DriverNode, { states, datasets }: ResolveContext): MetricValues {
@@ -105,324 +151,214 @@ function readMetrics(node: DriverNode, { states, datasets }: ResolveContext): Me
   return extractMetricValues(node, state.result);
 }
 
-function sentimentOf(delta: number | null, direction: DriverDirection): "good" | "bad" | "neutral" {
+function sentimentOf(delta: number | null, direction: DriverDirection): Sentiment {
   if (delta === null || direction === "neutral" || Math.abs(delta) <= 1e-12) {
     return "neutral";
   }
-  if (direction === "up_is_good") {
-    return delta > 0 ? "good" : "bad";
-  }
-  return delta < 0 ? "good" : "bad";
+  return delta > 0 === (direction === "up_is_good") ? "good" : "bad";
 }
 
-function mergedFormat(
-  nodeFormat: NumberFormat | undefined,
-  treeFormat: NumberFormat | undefined,
-): NumberFormat | undefined {
-  if (treeFormat === undefined) {
-    return nodeFormat;
-  }
-  return nodeFormat === undefined ? treeFormat : { ...treeFormat, ...nodeFormat };
+const ZERO_EPS = 1e-6;
+const MAX_AUTO_OTHER_SHARE = 0.05;
+
+/** What the relation leaves of the parent in one period, or null when it has no answer. */
+function gapIn(
+  parent: MeasuredNode,
+  children: readonly MeasuredNode[],
+  period: "current" | "prior",
+): number | null {
+  const actual = parent[period];
+  const modeled = combined(parent.node, children, period);
+  return actual === null || modeled === null ? null : actual - modeled;
 }
 
-function operatorFor(
-  relation: DriverRelation,
-  child: DriverNode,
-  index: number,
-): EdgeAttribution["operator"] {
-  if (relation === "product") {
-    return "×";
-  }
-  if (relation === "quotient") {
-    return index === 0 ? "+" : "÷";
-  }
-  if (relation === "formula") {
-    return "ƒ";
-  }
-  if (relation === "directional") {
-    return "~";
-  }
-  return childSign(child, relation) === -1 ? "-" : "+";
-}
-
-function edgeMode(relation: DriverRelation, hasCompare: boolean): EdgeAttribution["mode"] {
-  if (relation === "directional") {
-    return "directional";
-  }
-  if (!hasCompare) {
-    return "share";
-  }
-  return relation === "quotient" ? "pp" : "variance";
-}
-
-function edgeSentiment(
-  child: ResolvedDriverNode,
-  mode: EdgeAttribution["mode"],
-  delta: number | null,
-  direction: DriverDirection,
-): EdgeAttribution["sentiment"] {
-  if (child.isSynthetic === true || mode === "share") {
-    return "neutral";
-  }
-  return sentimentOf(delta, direction);
-}
-
-const NO_IMPACT: DriverImpact = { delta: null, multiplier: null };
-
-interface BuildAttributionInput {
-  readonly parent: ParentSummary;
-  readonly child: ResolvedDriverNode;
-  readonly impact: DriverImpact;
-  readonly totalAbsImpact: number;
-  readonly index: number;
-}
-
-function computeShareOfParent(parent: ParentSummary, child: ResolvedDriverNode): number | null {
-  const isAdditive = parent.relation === "sum" || parent.relation === "signed_sum";
-  if (!isAdditive || parent.current === null || child.current === null) {
-    return null;
-  }
-  if (Math.abs(parent.current) <= 1e-9) {
-    return null;
-  }
-  return (childSign(child.node, parent.relation) * child.current) / parent.current;
-}
-
-function buildEdgeAttribution(input: BuildAttributionInput): EdgeAttribution {
-  const { parent, child, totalAbsImpact, index } = input;
-  const { delta, multiplier } = input.impact;
-  const shareOfParent =
-    parent.prior !== null && delta === null ? null : computeShareOfParent(parent, child);
-  const hasCompare = parent.prior !== null && delta !== null;
-  const mode = edgeMode(parent.relation, hasCompare);
-  const impactShare = hasCompare && totalAbsImpact > 1e-9 ? Math.abs(delta) / totalAbsImpact : null;
+function otherNode(parent: MeasuredNode, current: number, prior: number | null): MeasuredNode {
+  const id = `${parent.id}__other`;
   return {
-    delta,
-    multiplier,
-    shareOfParent,
-    impactShare,
-    sentiment: edgeSentiment(child, mode, delta, parent.direction),
-    operator: operatorFor(parent.relation, child.node, index),
-    mode,
+    id,
+    node: {
+      id,
+      label: "Other (unattributed)",
+      subtitle: "Unmodeled residual",
+      dataset: "",
+      field: "",
+      direction: "neutral",
+    },
+    depth: parent.depth + 1,
+    isSynthetic: true,
+    status: "ready",
+    ...changeOf(current, prior),
+    column: parent.column,
+    format: parent.format,
+    direction: "neutral",
+    sentiment: "neutral",
+    children: [],
   };
 }
 
-function applyEdgeAttributions(
-  parent: ParentSummary,
-  children: readonly ResolvedDriverNode[],
-  realImpacts: readonly DriverImpact[] = [],
-): ResolvedDriverNode[] {
-  const impacts = children.map((child, index) =>
-    child.isSynthetic === true ? { delta: child.delta, multiplier: 1 } : realImpacts[index],
-  );
-  const totalAbsImpact = impacts.reduce((total, impact) => total + Math.abs(impact?.delta ?? 0), 0);
-  return children.map((child, index) => ({
-    ...child,
-    attribution: buildEdgeAttribution({
-      parent,
-      child,
-      impact: impacts[index] ?? NO_IMPACT,
-      totalAbsImpact,
-      index,
-    }),
-  }));
-}
+/** The largest of the values, whichever way they go. */
+const sizeOf = (values: readonly (number | null)[]): number =>
+  Math.max(...values.map((value) => Math.abs(value ?? 0)));
 
-function unattributedScore(child: ResolvedDriverNode): number {
-  // Related drivers come in different units, so the largest relative move leads.
-  return child.attribution?.mode === "directional"
-    ? Math.abs(child.pctChange ?? 0)
-    : Math.abs(child.current ?? 0);
-}
-
-function childPrimaryScore(child: ResolvedDriverNode): number {
-  if (child.isSynthetic === true || child.status !== "ready") {
-    return -1;
+/** Checks the children against what the relation says the parent is, adding Other for a small gap. */
+function reconcile(
+  parent: MeasuredNode,
+  children: readonly MeasuredNode[],
+): Pick<MeasuredNode, "children" | "reconciliation"> {
+  if (parent.node.relation === "directional") {
+    return { children };
   }
-  const delta = child.attribution?.delta ?? null;
-  return delta === null ? unattributedScore(child) : Math.abs(delta);
-}
-
-function markPrimaryPath(node: ResolvedDriverNode, onPath: boolean): ResolvedDriverNode {
-  if (node.children.length === 0) {
-    return { ...node, isPrimaryDriver: onPath };
+  const current = gapIn(parent, children, "current");
+  const prior = gapIn(parent, children, "prior");
+  if (current === null || (prior === null && parent.prior !== null)) {
+    return { children, reconciliation: "incomplete" };
   }
-  let bestId: string | undefined;
-  let bestScore = -1;
-  for (const child of node.children) {
-    const score = childPrimaryScore(child);
-    if (score > bestScore) {
-      bestScore = score;
-      bestId = child.id;
-    }
+  const gaps = prior === null ? [current] : [current, prior];
+  // A floor of one would hide gaps larger than the rates being explained.
+  const scale = sizeOf([parent.current, parent.prior]);
+  if (
+    sizeOf([...gaps, current - (prior ?? current)]) <= Math.max(Number.EPSILON, ZERO_EPS * scale)
+  ) {
+    return { children, reconciliation: "reconciled" };
   }
-  return {
-    ...node,
-    isPrimaryDriver: onPath,
-    children: node.children.map((child) => markPrimaryPath(child, onPath && child.id === bestId)),
-  };
+  return sizeOf(gaps) <= MAX_AUTO_OTHER_SHARE * scale
+    ? { children: [...children, otherNode(parent, current, prior)], reconciliation: "adjusted" }
+    : { children, reconciliation: "unreconciled" };
 }
 
-function parentSummary(resolved: ResolvedDriverNode): ParentSummary {
-  const { formula, relation = "sum" } = resolved.node;
-  return { ...resolved, formula, relation };
-}
-
-interface ResolveContext {
-  readonly datasets: App["datasets"];
-  readonly states: ReadonlyMap<string, DriverDatasetState>;
-  readonly expandedIds: ReadonlySet<string>;
-  readonly treeFormat: NumberFormat | undefined;
-}
-
-function expandNode(
-  base: ResolvedDriverNode,
-  path: readonly number[],
-  ctx: ResolveContext,
-): ResolvedDriverNode {
-  const parent = parentSummary(base);
-  const mapped = (base.node.children ?? []).map((child, index) =>
-    resolveNode(child, [...path, index], base.depth + 1, ctx),
-  );
-  if (parent.relation === "directional") {
-    return {
-      ...base,
-      children: applyEdgeAttributions(parent, mapped),
-      reconciliation: { status: "directional" },
-    };
-  }
-  const relation = relationMath(parent, mapped);
-  const reconciled = reconcileChildren({
-    nodeId: base.id,
-    depth: base.depth,
-    parent,
-    children: mapped,
-    model: relation.model,
-  });
-  const { status } = reconciled.info;
-  const impacts =
-    parent.delta !== null && (status === "reconciled" || status === "adjusted")
-      ? relation.impacts()
-      : [];
-  return {
-    ...base,
-    children: applyEdgeAttributions(parent, reconciled.children, impacts),
-    reconciliation: reconciled.info,
-  };
-}
-
-function resolveNode(
+function measure(
   node: DriverNode,
   path: readonly number[],
   depth: number,
   ctx: ResolveContext,
-): ResolvedDriverNode {
+): MeasuredNode {
   const id = driverNodeId(node, path);
   const direction = node.direction ?? "up_is_good";
   const metrics = readMetrics(node, ctx);
-  const hasChildren = (node.children?.length ?? 0) > 0;
-  const base: ResolvedDriverNode = {
+  const base: MeasuredNode = {
     id,
     node,
     depth,
-    status: metrics.status,
-    errorMessage: metrics.errorMessage,
-    errorCode: metrics.errorCode,
-    current: metrics.current,
-    prior: metrics.prior,
-    delta: metrics.delta,
-    pctChange: metrics.pctChange,
-    column: metrics.column,
-    format: mergedFormat(node.format, ctx.treeFormat),
+    ...metrics,
+    format:
+      node.format && ctx.treeFormat
+        ? { ...ctx.treeFormat, ...node.format }
+        : (node.format ?? ctx.treeFormat),
     direction,
     sentiment: sentimentOf(metrics.delta, direction),
-    isPrimaryDriver: false,
     children: [],
   };
-  if (!hasChildren || !ctx.expandedIds.has(id)) {
+  const { children = [] } = node;
+  if (children.length === 0 || !ctx.expandedIds.has(id)) {
     return base;
   }
-  return expandNode(base, path, ctx);
+  const measured = children.map((child, index) => measure(child, [...path, index], depth + 1, ctx));
+  return { ...base, ...reconcile(base, measured) };
 }
 
-interface RootImpactContext {
-  readonly rootDirection: DriverDirection;
-  readonly rootScale: number;
-}
-
-function rootAttributionFor(
-  child: ResolvedDriverNode,
-  multiplier: number | null,
-  ctx: RootImpactContext,
-): EdgeAttribution | undefined {
-  const attr = child.attribution;
-  if (attr === undefined) {
-    return undefined;
+/** What each child did to the parent's change. Empty where the children don't explain it. */
+function explainedImpacts(parent: MeasuredNode): readonly Impact[] {
+  const { node, delta, reconciliation, children } = parent;
+  if (delta === null || (reconciliation !== "reconciled" && reconciliation !== "adjusted")) {
+    return [];
   }
-  const rootDelta = multiplier !== null && attr.delta !== null ? multiplier * attr.delta : null;
-  const rootImpactShare =
-    rootDelta !== null && ctx.rootScale > 1e-9 ? Math.abs(rootDelta) / ctx.rootScale : null;
-  return {
-    ...attr,
-    rootDelta,
-    rootImpactShare,
-    rootSentiment: edgeSentiment(child, attr.mode, rootDelta, ctx.rootDirection),
-  };
+  const real = children.filter(({ isSynthetic }) => isSynthetic !== true);
+  const others = children
+    .slice(real.length)
+    .map((other) => ({ delta: other.delta, multiplier: 1 }));
+  return [...impactsOf(node, real), ...others];
 }
 
-function propagateRootImpacts(
-  node: ResolvedDriverNode,
-  multiplier: number | null,
-  ctx: RootImpactContext,
+const totalSize = (impacts: readonly Impact[]): number =>
+  impacts.reduce((total, impact) => total + Math.abs(impact.delta ?? 0), 0);
+
+/** The root's change, which every part of it is measured against. */
+interface Whole {
+  readonly direction: DriverDirection;
+  readonly size: number;
+}
+
+function shareOfParent(
+  parent: MeasuredNode,
+  child: MeasuredNode,
+  sign: number | undefined,
+): number | null {
+  const { relation = "sum" } = parent.node;
+  const additive = relation === "sum" || relation === "signed_sum";
+  if (!additive || parent.current === null || child.current === null) {
+    return null;
+  }
+  return Math.abs(parent.current) <= 1e-9 ? null : ((sign ?? 1) * child.current) / parent.current;
+}
+
+const shareOf = (delta: number | null, size: number): number | null =>
+  delta === null || size <= 1e-9 ? null : Math.abs(delta) / size;
+
+/** How much a child stands out among its siblings. */
+function prominence(
+  parent: MeasuredNode,
+  child: MeasuredNode,
+  delta: number | null | undefined,
+): number {
+  if (child.isSynthetic === true || child.status !== "ready") {
+    return -1;
+  }
+  // Related drivers come in different units, so the largest relative move leads.
+  const own = parent.node.relation === "directional" ? child.pctChange : child.current;
+  return Math.abs(delta ?? own ?? 0);
+}
+
+function modeOf(parent: MeasuredNode, delta: number | null): EdgeAttribution["mode"] {
+  if (parent.node.relation === "directional") {
+    return "directional";
+  }
+  return delta === null ? "share" : "variance";
+}
+
+const times = (a: number | null, b: number | null): number | null =>
+  a === null || b === null ? null : a * b;
+
+const NO_IMPACT: Impact = { delta: null, multiplier: null };
+
+/** Works out each child's part in its parent's change, and carries it up to the root's. */
+function attribute(
+  node: MeasuredNode,
+  whole: Whole,
+  /** What a unit of this node's change is worth to the root, or null where that is unknown. */
+  worth: number | null,
+  isPrimaryDriver: boolean,
+  attribution?: EdgeAttribution,
 ): ResolvedDriverNode {
-  if (node.children.length === 0) {
-    return node;
-  }
-  return {
-    ...node,
-    children: node.children.map((child) => {
-      const localMult = child.attribution?.multiplier ?? null;
-      const nextMult = multiplier !== null && localMult !== null ? multiplier * localMult : null;
-      const updated = { ...child, attribution: rootAttributionFor(child, multiplier, ctx) };
-      return propagateRootImpacts(updated, nextMult, ctx);
-    }),
-  };
-}
-
-function rootImpactScale(root: ResolvedDriverNode): number {
-  const childAbsSum = root.children.reduce<number>((total, child) => {
-    const delta = child.attribution?.delta;
-    return delta === null || delta === undefined ? total : total + Math.abs(delta);
-  }, 0);
-  return Math.max(Math.abs(root.delta ?? 0), childAbsSum);
-}
-
-export interface DriverLeafImpact {
-  readonly id: string;
-  readonly field: string;
-  readonly rootDelta: number;
-  readonly isSynthetic: boolean;
-}
-
-function toLeafImpact(node: ResolvedDriverNode): DriverLeafImpact | undefined {
-  const rootDelta = node.attribution?.rootDelta;
-  if (node.depth === 0 || rootDelta === null || rootDelta === undefined) {
-    return undefined;
-  }
-  return {
-    id: node.id,
-    field: node.node.field,
-    rootDelta,
-    isSynthetic: node.isSynthetic === true,
-  };
-}
-
-export function reconcilingLeafImpacts(node: ResolvedDriverNode): DriverLeafImpact[] {
-  if (node.children.length === 0 || node.node.relation === "directional") {
-    const leaf = toLeafImpact(node);
-    return leaf === undefined ? [] : [leaf];
-  }
-  return node.children.flatMap((child) => reconcilingLeafImpacts(child));
+  const impacts = explainedImpacts(node);
+  const size = totalSize(impacts);
+  const signs = signsOf(node.node);
+  const scores = node.children.map((child, at) => prominence(node, child, impacts[at]?.delta));
+  const leading = scores.indexOf(Math.max(0, ...scores));
+  const children = node.children.map((child, at) => {
+    const { delta, multiplier } = impacts[at] ?? NO_IMPACT;
+    const rootDelta = times(worth, delta);
+    const feeling = (amount: number | null, direction: DriverDirection) =>
+      child.isSynthetic === true ? "neutral" : sentimentOf(amount, direction);
+    const part: EdgeAttribution = {
+      mode: modeOf(node, delta),
+      delta,
+      impactShare: shareOf(delta, size),
+      sentiment: feeling(delta, node.direction),
+      shareOfParent:
+        node.prior !== null && delta === null ? null : shareOfParent(node, child, signs[at]),
+      rootDelta,
+      rootImpactShare: shareOf(rootDelta, whole.size),
+      rootSentiment: feeling(rootDelta, whole.direction),
+    };
+    return attribute(
+      child,
+      whole,
+      times(worth, multiplier),
+      isPrimaryDriver && at === leading,
+      part,
+    );
+  });
+  return { ...node, attribution, isPrimaryDriver, children };
 }
 
 export function resolveDriverTree(
@@ -432,10 +368,24 @@ export function resolveDriverTree(
   treeFormat?: NumberFormat,
   datasets?: App["datasets"],
 ): ResolvedDriverNode {
-  const resolved = resolveNode(root, [], 0, { states, expandedIds, treeFormat, datasets });
-  const withRootImpacts = propagateRootImpacts(resolved, 1, {
-    rootDirection: resolved.direction,
-    rootScale: rootImpactScale(resolved),
-  });
-  return markPrimaryPath(withRootImpacts, withRootImpacts.children.length > 0);
+  const measured = measure(root, [], 0, { states, expandedIds, treeFormat, datasets });
+  const size = Math.max(Math.abs(measured.delta ?? 0), totalSize(explainedImpacts(measured)));
+  const whole = { direction: measured.direction, size };
+  return attribute(measured, whole, 1, measured.children.length > 0);
+}
+
+export interface DriverLeafImpact {
+  readonly id: string;
+  readonly rootDelta: number;
+  readonly isSynthetic: boolean;
+}
+
+/** The open leaves' parts in the root's change. A related driver's own drivers don't add up to it. */
+export function reconcilingLeafImpacts(node: ResolvedDriverNode): DriverLeafImpact[] {
+  if (node.children.length > 0 && node.node.relation !== "directional") {
+    return node.children.flatMap(reconcilingLeafImpacts);
+  }
+  const { id, attribution, isSynthetic = false } = node;
+  const rootDelta = attribution?.rootDelta ?? null;
+  return rootDelta === null ? [] : [{ id, rootDelta, isSynthetic }];
 }

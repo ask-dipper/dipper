@@ -98,7 +98,7 @@ it.each([
   { name: "signed", a: [-20, 30], rate: [-2, 2.6], explained: 4.5 },
 ] as const)("counts the residual of a $name quotient exactly once", ({ a, rate, explained }) => {
   const tree = resolve(quotient, { rate, a, b: [10, 12] });
-  expect(tree.reconciliation?.status).toBe("adjusted");
+  expect(tree.reconciliation).toBe("adjusted");
   const leaves = reconcilingLeafImpacts(tree);
   const actual = leaves.filter((item) => !item.isSynthetic);
   expect(actual).toHaveLength(2);
@@ -118,7 +118,7 @@ it.each([
   "withholds quotient contributions when the denominator changes from %i to %i",
   (prior, current) => {
     const tree = resolve(quotient, { rate: [10, 15], a: [100, 180], b: [prior, current] });
-    expect(tree.reconciliation?.status).toBe("incomplete");
+    expect(tree.reconciliation).toBe("incomplete");
     expect(tree.children.map((child) => child.attribution?.delta)).toEqual([null, null]);
     expect(waterfallSteps(tree)).toBeUndefined();
   },
@@ -136,7 +136,7 @@ it("keeps a branch's own changes when it cannot explain its parent", () => {
       y: [4, 2],
     },
   );
-  expect(tree.reconciliation?.status).toBe("unreconciled");
+  expect(tree.reconciliation).toBe("unreconciled");
   expect(tree.children.map((node) => node.delta)).toEqual([5, 10]);
   expect(tree.children.map((node) => node.attribution?.delta)).toEqual([null, null]);
   expect(tree.children[0]?.children.map((node) => node.attribution?.delta)).toEqual([7, -2]);
@@ -188,7 +188,7 @@ it("keeps offsetting contributions when a product factor stays flat", () => {
 
 it("leaves a small residual in the waterfall even if the real contributions dwarf it", () => {
   const tree = resolve(quotient, { rate: [10, 15.01], a: [100, 180], b: [10, 12] });
-  expect(tree.reconciliation?.status).toBe("adjusted");
+  expect(tree.reconciliation).toBe("adjusted");
   const steps = waterfallSteps(tree);
   expect(steps?.find((step) => step.kind === "unattributed")?.value).toBeCloseTo(0.01, 9);
   expect(steps?.at(-2)?.end).toBeCloseTo(5.01, 9);
@@ -196,6 +196,6 @@ it("leaves a small residual in the waterfall even if the real contributions dwar
 
 it("does not call a tenfold mismatch in a small rate a rounding error", () => {
   const tree = resolve(quotient, { rate: [1e-8, 2e-8], a: [10, 20], b: [1e8, 1e8] });
-  expect(tree.reconciliation?.status).toBe("unreconciled");
+  expect(tree.reconciliation).toBe("unreconciled");
   expect(reconcilingLeafImpacts(tree)).toEqual([]);
 });

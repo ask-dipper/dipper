@@ -9,7 +9,7 @@ import {
   type DatasetSlice,
 } from "@dipper/contracts";
 import { finiteNumber, sumNumbers } from "../numbers.ts";
-import type { DriverDatasetState } from "./driver-tree-reconcile.ts";
+import type { DriverDatasetState } from "./driver-tree-math.ts";
 
 export interface DriverNodeSplitSpec {
   readonly dimension: string;
