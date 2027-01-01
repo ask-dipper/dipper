@@ -17,6 +17,7 @@ Connecticut switched from counties to planning regions after 2020: use towns the
 """
 
 import csv
+import gzip
 import hashlib
 import io
 import re
@@ -47,6 +48,11 @@ def verify(folder: Path, checks: dict[str, str]) -> None:
     for name, digest in checks.items():
         if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
             raise ValueError(name)
+
+
+def write_rows(path: Path, rows: list[str]) -> None:
+    """Compress the SQL rows. Without a timestamp, the same rows make the same file."""
+    path.write_bytes(gzip.compress((",\n".join(rows) + "\n").encode(), mtime=0))
 
 
 def metro_by_county(folder: Path) -> dict[str, str]:
@@ -136,7 +142,7 @@ def _write(kind: str, candidates: Candidates, metros: dict[str, str]) -> None:
         f"('{s}','{c}','{fips}','{';'.join(keys)}')"
         for (s, c, fips), keys in sorted(groups.items())
     ]
-    (OUTPUT / f"us-{kind}.sql").write_text(",\n".join(rows) + "\n", encoding="ascii")
+    write_rows(OUTPUT / f"us-{kind}.sql.gz", rows)
 
 
 def main(folder: Path) -> None:
@@ -152,7 +158,7 @@ def main(folder: Path) -> None:
     areas = [
         f"('{fips}','{states[fips[:2]]}','{metros.get(fips, '0')}')" for fips in sorted(counties)
     ]
-    (OUTPUT / "us-fips.sql").write_text(",\n".join(areas) + "\n", encoding="ascii")
+    write_rows(OUTPUT / "us-fips.sql.gz", areas)
     _write("cities", places, metros)
     _write("zips", zips, metros)
 

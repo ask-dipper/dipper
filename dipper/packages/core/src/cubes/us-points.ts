@@ -1,6 +1,6 @@
 // Conservative interiors certified against full TIGER/Line polygons by scripts/us_points.py.
 // No geospatial extension, warehouse writes, outbound calls or raw point members.
-import { readFileSync } from "node:fs";
+import { referenceRows } from "../geo/reference-rows.ts";
 import type { Warehouse } from "../warehouse-settings.ts";
 import { quotedName } from "../warehouse/sql-text.ts";
 
@@ -11,7 +11,7 @@ interface Pair {
 
 function interiors(warehouse: Warehouse) {
   const rows = Array.from({ length: 8 }, (_, i) =>
-    readFileSync(new URL(`./us-interiors-${String(i)}.sql`, import.meta.url), "utf8").trim(),
+    referenceRows(new URL(`./us-interiors-${String(i)}.sql.gz`, import.meta.url)),
   );
   const split =
     warehouse === "snowflake"

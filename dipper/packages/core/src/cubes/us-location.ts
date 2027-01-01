@@ -1,7 +1,7 @@
 // Resolve independent levels in one warehouse query. No address members.
-import { readFileSync } from "node:fs";
 import type { Warehouse } from "../warehouse-settings.ts";
 import { geoCubeText } from "../geo/geo-file.ts";
+import { referenceRows } from "../geo/reference-rows.ts";
 import type { USLocation } from "./join-schema.ts";
 import { pointSql, sourceField } from "./us-points.ts";
 
@@ -12,7 +12,7 @@ interface Source {
 }
 
 function reference(kind: "cities" | "zips", warehouse: Warehouse) {
-  const groups = readFileSync(new URL(`./us-${kind}.sql`, import.meta.url), "utf8").trim();
+  const groups = referenceRows(new URL(`./us-${kind}.sql.gz`, import.meta.url));
   const split =
     warehouse === "snowflake"
       ? "LATERAL SPLIT_TO_TABLE(g.tokens, ';') t"
@@ -142,7 +142,7 @@ function administrative(source: Source) {
     county === undefined
       ? ""
       : `LEFT JOIN (VALUES
-${readFileSync(new URL("./us-fips.sql", import.meta.url), "utf8").trim()}
+${referenceRows(new URL("./us-fips.sql.gz", import.meta.url))}
   ) a(fips,abbr,metro) ON a.fips=${normalized(county)}`;
   const keys =
     county === undefined

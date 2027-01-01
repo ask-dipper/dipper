@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 import shapefile
 from shapely.geometry import box, shape
 from shapely.prepared import prep
-from us_markets import CHECKS, COUNTIES, OUTPUT, PEOPLE, metro_by_county, verify
+from us_markets import CHECKS, COUNTIES, OUTPUT, PEOPLE, metro_by_county, verify, write_rows
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -113,7 +113,7 @@ def _write(rows: dict[str, str]) -> None:
     for i, key in enumerate(sorted(rows)):
         parts[i % PARTS].append(rows[key])
     for i, part in enumerate(parts):
-        (OUTPUT / f"us-interiors-{i}.sql").write_text(",\n".join(part) + "\n", encoding="ascii")
+        write_rows(OUTPUT / f"us-interiors-{i}.sql.gz", part)
 
 
 def main(folder: Path) -> None:

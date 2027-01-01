@@ -10,6 +10,7 @@ import { isKnown, peersAround } from "../model/reads.ts";
 import { peersFlag, peersShow, readersOf } from "../model/visibility.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
 import { repoText } from "../repo/files.ts";
+import { referenceRows } from "./reference-rows.ts";
 
 type Geography = keyof typeof GEOGRAPHIES;
 type Level = (typeof GEOGRAPHIES)[Geography]["level"];
@@ -24,7 +25,7 @@ export function matchLevel(target: string): Level {
 
 function cityBlocks(): string[] {
   return Array.from({ length: 5 }, (_, i) =>
-    readFileSync(new URL(`./us-places-${String(i)}.sql`, import.meta.url), "utf8").trim(),
+    referenceRows(new URL(`./us-places-${String(i)}.sql.gz`, import.meta.url)),
   );
 }
 
