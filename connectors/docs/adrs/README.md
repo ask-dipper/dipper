@@ -132,6 +132,7 @@ rules for implementing those choices.
 | 0119 | [Include selected snapshots in a refresh](0119-include-selected-snapshots-in-a-refresh.md) | Proposed |
 | 0120 | [Refresh incremental models once after loading history](0120-refresh-incremental-models-once-after-loading-history.md) | Proposed |
 | 0121 | [Persist rotating OAuth tokens in ingestion state](0121-persist-rotating-oauth-tokens-in-ingestion-state.md) | Accepted by the owner on 2026-12-27 |
+| 0122 | [Load results another tool leaves in a folder](0122-load-results-another-tool-leaves-in-a-folder.md) | Proposed |
 
 ## Convention
 

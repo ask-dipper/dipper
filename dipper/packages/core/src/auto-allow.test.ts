@@ -56,6 +56,7 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "access.person.invite": "emails the person",
   "feedback.file": "files an issue",
   "function.apply": "changes another tool",
+  "function.write": "replaces what the table holds",
   "mcp.call": "has its own setting",
   "schedule.run": "runs what is due, sending what that sends",
   // The question carries a choice, a cost, or a warning.

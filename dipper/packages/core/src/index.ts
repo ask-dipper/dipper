@@ -312,7 +312,12 @@ export type {
 } from "./chat/conversations.ts";
 export { chatFileIn } from "./chat/conversations.ts";
 
-export { AI_NOTE, FunctionResult, type StartedFunction } from "./functions/schema.ts";
+export {
+  AI_NOTE,
+  FunctionResult,
+  FunctionWriteInput,
+  type StartedFunction,
+} from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export type { ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";

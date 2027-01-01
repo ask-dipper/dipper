@@ -14,6 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- New job `function_results_load` loads a table another tool worked out, such as
+  a score for each customer, into `raw_functions`. `contract.json` publishes it
+  under `function_results`. Upgrade step: to use it, set
+  `FUNCTION_RESULTS_HOST_DIR` to the folder the tool leaves results in. A pipe
+  can no longer be named `functions`: rename one that is.
+
 ## 12.0.0
 
 - Breaking: `dbt_check` waits for project writers and requires a compatible

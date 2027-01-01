@@ -16,7 +16,11 @@ import type { FunctionRun } from "./schema.ts";
 export const FUNCTION_TASK = "command:function";
 
 /** The commands that run a saved function. */
-export const FUNCTIONS: ReadonlySet<string> = new Set(["function.run", "function.apply"]);
+export const FUNCTIONS: ReadonlySet<string> = new Set([
+  "function.run",
+  "function.apply",
+  "function.write",
+]);
 
 /** How long a function may keep one of the places quick ones start in. */
 export const QUICK_MS = 60_000;

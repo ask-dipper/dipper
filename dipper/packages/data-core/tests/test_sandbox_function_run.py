@@ -148,6 +148,26 @@ def test_a_long_table_comes_back_in_part_and_says_so(tmp_path: Path) -> None:
     assert "10,500 rows" in result.warnings[0]
 
 
+def test_a_result_for_the_warehouse_comes_back_whole(tmp_path: Path) -> None:
+    source = "import pandas as pd\ndef run():\n    return pd.DataFrame({'a': range(10_500)})\n"
+    given = Given(name="workspace.f", whole=True)
+    result = _run(tmp_path, "workspace.f", {"workspace.f": source}, whole=given.whole)
+    assert len(result.tables["result"].rows) == 10_500
+    assert (result.warnings, result.cut) == ([], [])
+
+
+def test_a_column_with_no_values_keeps_its_type(tmp_path: Path) -> None:
+    source = """
+import pandas as pd
+
+def run():
+    frame = pd.DataFrame({"id": ["a"], "score": [None], "at": [None], "note": [None]})
+    return frame.astype({"score": "float64", "at": "datetime64[ns]"})
+"""
+    columns = _run(tmp_path, "workspace.f", {"workspace.f": source}).tables["result"].columns
+    assert [column.type for column in columns] == ["string", "number", "time", "string"]
+
+
 def test_a_built_in_runs_from_its_name_alone(tmp_path: Path) -> None:
     result = _run(
         tmp_path,

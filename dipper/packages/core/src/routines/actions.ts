@@ -5,6 +5,7 @@
 // who sees something, as changesWhoSees in auto-allow.ts says, is never one.
 import { changesWhoSees, givesOnlySchedule } from "../auto-allow.ts";
 import { presetChanges } from "../loads/calendar.ts";
+import { RESULTS_DATASET } from "../toolkit/connector-jobs.ts";
 
 type Fields = Readonly<Record<string, unknown>>;
 /** What the call does, such as "Publish app sales", or undefined when the task may not make it. */
@@ -132,6 +133,10 @@ const ACTIONS: Readonly<Record<string, Words>> = {
   "home.set": () => "Update your Home",
   "home.mirror.refresh": () => "Refresh Home numbers",
   "load.start": onField("load", "Start load"),
+  "function.write": onFields(
+    ["name", "table"],
+    (name, table) => `Write the result of ${name} to ${RESULTS_DATASET}.${table}`,
+  ),
   "load.schedule": onFields(
     ["load", "schedule"],
     (load, schedule) => `Switch schedule ${schedule} for load ${load}`,

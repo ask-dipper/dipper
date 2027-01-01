@@ -81,3 +81,8 @@ def test_a_pipe_cannot_use_a_connection_source_prefix_even_when_unlisted(
     that connection is currently off, preventing a later collision on enable."""
     with pytest.raises(ConfigError, match="must not reuse the name"):
         _ = parse(MINIMAL + f"pipes:\n  {name}:\n")
+
+
+def test_a_pipe_cannot_take_the_name_of_the_results_dataset() -> None:
+    with pytest.raises(ConfigError, match=r"pipes\.functions must not reuse"):
+        _ = parse(MINIMAL + "pipes:\n  functions:\n")

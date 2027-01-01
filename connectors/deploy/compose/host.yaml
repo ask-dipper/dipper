@@ -21,6 +21,9 @@ services:
       # repository's commits.
       ANALYTICS_CLIENT_REPO: ${CLIENT_REPO_HOST_DIR:+/opt/client/repo}
       ANALYTICS_CLIENT_PIPES_FOLDER: ${CLIENT_REPO_PIPES_FOLDER:-pipes}
+      # Set only with FUNCTION_RESULTS_HOST_DIR: function_results_load then
+      # loads the tables another tool leaves in that folder (ADR 0122).
+      ANALYTICS_FUNCTION_RESULTS: ${FUNCTION_RESULTS_HOST_DIR:+/var/lib/analytics/function-results}
     volumes:
       # Unset mounts an empty file; Slack alerts then stop definitions loading.
       - ${SLACK_WEBHOOK_HOST_PATH:-/dev/null}:/run/secrets/slack_webhook:ro
@@ -38,6 +41,9 @@ services:
       # (ADR 0049). Unset mounts an empty folder: source_check stays off, and
       # a client.yaml that lists pipes stops definitions loading (ADR 0050).
       - ${CLIENT_REPO_HOST_DIR:-./no-client-repo}:/opt/client/repo:ro
+      # Tables worked out outside the warehouse. Read-only: whoever leaves a
+      # file deletes it. Unset mounts an empty folder.
+      - ${FUNCTION_RESULTS_HOST_DIR:-./no-function-results}:/var/lib/analytics/function-results:ro
 
   transformations:
     environment:
