@@ -18,7 +18,7 @@ running (``kit.dagster.hold``). Run again, it finds nothing and says so.
 
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import cast
 
 import dagster as dg
@@ -31,6 +31,7 @@ from analytics_client_config import (
 from analytics_client_config.run_tags import WORK_LANE, startable_tags
 from pydantic import Field
 
+from analytics_ingestion.kit import load_record
 from analytics_ingestion.kit.dagster import hold
 from analytics_ingestion.kit.drop import DropFailed, drop_table, table_hints
 from analytics_ingestion.kit.raw_assets import table_path
@@ -112,30 +113,37 @@ def refusal(env: Mapping[str, str], name: str) -> tuple[WindowedSource, str] | s
 
 
 def drop(
-    env: Mapping[str, str], source: WindowedSource, table: str
-) -> tuple[tuple[str, ...], list[str]]:
-    """Delete ``table`` and the listing of its keys: what it left, and the
-    tables of those there were."""
+    env: Mapping[str, str],
+    source: WindowedSource,
+    table: str,
+    forget: Callable[[tuple[str, ...]], list[str]],
+) -> tuple[list[str], list[str]]:
+    """Delete ``table`` and the listing of its keys: the tables there were,
+    and what ``forget`` returns for both names. It runs before any deletion:
+    stopped in between, a drop leaves rows that load again, never days that
+    only look loaded."""
     # A connection never loaded has nothing to drop, and its pipeline would
     # create the local DuckDB file.
     if target(env, raw_target_name(source.name)).existing() is None:
-        return left(source, table, {}), []
+        return [], forget(left(source, table, {}))
     pipeline = windowed_pipeline(source.name, env)
     names = left(source, table, table_hints(pipeline, f"{table}{KEYS_SUFFIX}"))
-    return names, [name for name in names if drop_table(pipeline, name)]
+    assets = forget(names)
+    return [name for name in names if drop_table(pipeline, name)], assets
 
 
 def _wipe(
     instance: dg.DagsterInstance, source: WindowedSource, names: tuple[str, ...]
 ) -> list[str]:
-    """Forget the materializations of the assets of tables ``names``."""
+    """Forget the days loaded of tables ``names``; the assets that had any."""
     keys = [
         key
         for key in (dg.AssetKey(table_path(source.name, name)) for name in names)
         if instance.has_asset_key(key)
     ]
-    if keys:
-        instance.wipe_assets(keys)
+    with load_record.open_record(os.environ).clearing(source.name, tables=names):
+        if keys:
+            instance.wipe_assets(keys)
     return [key.to_user_string() for key in keys]
 
 
@@ -152,10 +160,14 @@ def drop_source_table(
             raise dg.Failure(found)
         source, table = found
         hold(context, resource_tag(source.name), source.name)
-        names, dropped = drop(os.environ, source, table)
+        dropped, assets = drop(
+            os.environ,
+            source,
+            table,
+            lambda names: _wipe(context.instance, source, names),
+        )
     except (DropFailed, OSError, ValueError) as error:
         raise dg.Failure(str(error)) from None
-    assets = _wipe(context.instance, source, names)
     dataset = raw_dataset_name(source.name)
     context.log.info(
         "Dropped %s of %s.%s, %d assets", dropped, dataset, table, len(assets)

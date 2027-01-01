@@ -5,10 +5,11 @@ from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import dagster as dg
 from analytics_client_config import Refresh
+from analytics_client_config.run_tags import READ_FROM
 
 from analytics_ingestion.kit.dagster import DEFAULT_MAX_RUNTIME
 from analytics_ingestion.kit.incremental import complete_days
@@ -199,3 +200,24 @@ def catch_up(
             raise NeedsHistory(f"has not read all of {hole}, {span} days ago")
         first = hole
     return first, every[-1]
+
+
+def run_window(
+    context: dg.AssetExecutionContext, started: datetime
+) -> tuple[datetime, datetime]:
+    """What a run of days reads: its days up to its start, from ``READ_FROM``
+    on when an incremental refresh names it."""
+    partitions = context.partition_time_window
+    start = partitions.start.astimezone(UTC)
+    if (resumed := context.run.tags.get(READ_FROM)) is not None:
+        start = max(start, datetime.fromisoformat(resumed))
+    return start, min(partitions.end.astimezone(UTC), started)
+
+
+def catch_up_window(
+    daily: dg.DailyPartitionsDefinition, span: tuple[str, str], started: datetime
+) -> tuple[datetime, datetime]:
+    """What a plain run reads: whole days from ``span``'s first to its start."""
+    first = daily.time_window_for_partition_key(span[0]).start
+    end = min(daily.time_window_for_partition_key(span[1]).end, started)
+    return first.astimezone(UTC), end.astimezone(UTC)

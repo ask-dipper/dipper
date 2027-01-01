@@ -120,6 +120,14 @@ start of the oldest required snapshot read. Weekly tables and snapshots
 used only to prune deleted rows do not hold back this claim. Consult their
 own materializations to see when they last loaded.
 
+Each load also writes the load record, `kit.load_record`: which days each table
+has loaded and how far into the day it read, in the `load_record` schema of the
+stack's Postgres
+([ADR 0124](../../docs/adrs/0124-keep-our-own-record-of-loaded-days.md)).
+Planning still reads Dagster's materializations. In a stack's ingestion
+container, `python -m analytics_ingestion.defs.load_history import` copies
+them into the record, and `compare` in its place lists what differs.
+
 On the local target each source loads its own DuckDB file, and each file holds
 its own `pipelines.coverage` with that source's rows.
 
@@ -194,7 +202,8 @@ repository's latest commit, or any commit before it, has
 what the source owns in `analytics_ingestion.source_data`, never from loaded
 jobs, and deletes its raw dataset, the toolkit's staging views of it
 (`stg_<source>__<entity>` in `<environment>_staging`), dlt's state folder, its
-rows in `pipelines.coverage_records` and its assets' materializations; for a
+rows in `pipelines.coverage_records`, its days in the load record and its
+assets' materializations; for a
 pipe also its check scratch `check_<name>`. The coverage view then has no row
 for the source, and a new load publishes a first claim, as a new source does.
 On the local target it deletes the source's DuckDB file and removes its staging

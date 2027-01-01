@@ -75,6 +75,9 @@ a source knows this module exists.
   schedule is off. A windowed table whose late data outlasts ``rerun_days``,
   such as Northbeam's, keeps the refresh and has ``weekly_days``: the weekly
   audit reads it again over those days before the current one.
+* **Record.** Once a load's rows are in the warehouse, each day it read and
+  each snapshot goes into the load record (``kit.load_record``, ADR 0124),
+  then into Dagster as materializations. Planning still reads Dagster's.
 * **Evidence.** Rows on each table's materialization, and source coverage
   (``kit.coverage``) only when every table is complete through the claim, so
   a gap, in time or in tables, is never claimed as complete. A windowed run
@@ -95,7 +98,7 @@ from zoneinfo import ZoneInfo
 
 import dagster as dg
 from analytics_client_config import raw_dataset_name, raw_target_name
-from analytics_client_config.run_tags import API_BUDGET, READ_FROM
+from analytics_client_config.run_tags import API_BUDGET
 
 from analytics_ingestion.client import ClientConfig
 from analytics_ingestion.kit import coverage, incremental, windowed
@@ -119,6 +122,8 @@ from analytics_ingestion.kit.plan import (
     NeedsHistory,
     Plan,
     catch_up,
+    catch_up_window,
+    run_window,
     snapshot_keys,
     spec,
     windowed_keys,
@@ -126,6 +131,7 @@ from analytics_ingestion.kit.plan import (
 from analytics_ingestion.kit.prune import PruneRefused
 from analytics_ingestion.kit.quota import RateLimited
 from analytics_ingestion.kit.reads import check_slots
+from analytics_ingestion.kit.record_loads import Loaded, record_days, record_snapshots
 from analytics_ingestion.kit.runtime import resource_tag
 from analytics_ingestion.kit.windowed import (
     Explained,
@@ -250,6 +256,11 @@ def windowed_assets(
         except windowed.Incomplete as partial:
             # Report the tables that actually loaded. No source-wide coverage
             # and no in-place retry that could repeat those writes.
+            if partial.saved:
+                saved = Loaded(
+                    source.name, partial.saved, partial.metadata, context.run_id
+                )
+                record_days(saved, days.daily, span)
             yield from results(keys, partial.saved, partial.metadata)
             raise dg.Failure(str(partial), allow_retries=False) from None
         loading = {
@@ -261,33 +272,14 @@ def windowed_assets(
         claim = incremental.held_back_windowed(context.instance, loading, span[1], at)
         if claim is not None and gap_free(context.instance, days.daily, span, loading):
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
+        loaded = Loaded(source.name, chosen, metadata, context.run_id)
+        record_days(loaded, days.daily, span)
         if plain:
             log_days(context, chosen, days.daily, (span, metadata))
         else:
             yield from results(keys, chosen, metadata)
 
     return materialize
-
-
-def run_window(
-    context: dg.AssetExecutionContext, started: datetime
-) -> tuple[datetime, datetime]:
-    """What a run of days reads: its days up to its start, from ``READ_FROM``
-    on when an incremental refresh names it."""
-    partitions = context.partition_time_window
-    start = partitions.start.astimezone(UTC)
-    if (resumed := context.run.tags.get(READ_FROM)) is not None:
-        start = max(start, datetime.fromisoformat(resumed))
-    return start, min(partitions.end.astimezone(UTC), started)
-
-
-def catch_up_window(
-    daily: dg.DailyPartitionsDefinition, span: tuple[str, str], started: datetime
-) -> tuple[datetime, datetime]:
-    """What a plain run reads: whole days from ``span``'s first to its start."""
-    first = daily.time_window_for_partition_key(span[0]).start
-    end = min(daily.time_window_for_partition_key(span[1]).end, started)
-    return first.astimezone(UTC), end.astimezone(UTC)
 
 
 def snapshot_assets(
@@ -330,6 +322,7 @@ def snapshot_assets(
         claim = incremental.held_back_snapshots(context.instance, others, end)
         if only_snapshots and claim is not None:
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
+        record_snapshots(Loaded(source.name, chosen, metadata, context.run_id))
         yield from results(keys, chosen, metadata)
 
     return materialize
