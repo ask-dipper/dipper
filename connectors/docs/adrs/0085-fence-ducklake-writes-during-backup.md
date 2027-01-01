@@ -4,6 +4,7 @@ Date: 2026-12-06
 
 ## Status
 
+Superseded by [0122](0122-serve-clients-through-warehouse-adapters.md).
 Accepted for ask-dipper/pipelines#294.
 
 ## Context
@@ -35,4 +36,4 @@ bandwidth. Size the maintenance window using the client's measurements.
 The backup bucket is a trusted recovery source. The host and its privileged
 operators belong to the trusted computing base. Back up Dagster state,
 settings, client code and credentials separately for full host recovery.
-See the [operator runbook](../lake-backup.md).
+See the [operator runbook](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/docs/lake-backup.md).

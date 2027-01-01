@@ -4,6 +4,7 @@ Date: 2026-12-12
 
 ## Status
 
+Superseded by [0122](0122-serve-clients-through-warehouse-adapters.md).
 Accepted. Amends [0078](0078-keep-a-week-of-ducklake-history.md) for DuckLake
 maintenance: snapshot expiry is now batched, the Postgres catalog is vacuumed
 after expiry, and each source's raw schemas are compacted nightly under that

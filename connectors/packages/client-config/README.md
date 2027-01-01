@@ -2,7 +2,7 @@
 
 The `analytics_client_config` package reads a client's `client.yaml`: which sources load, their
 schedules, the warehouse, the reporting time zone, alerts, when the client's dbt project builds,
-how long a DuckLake keeps its history, and the client's own pipes. Every toolkit service reads the file through it and stops at startup
+and the client's own pipes. Every toolkit service reads the file through it and stops at startup
 if it does not parse ([ADR 0030](../../docs/adrs/0030-ship-a-toolkit-with-one-deployment-per-client.md)).
 The [sample client](../../examples/sample-client/README.md) has a complete `client.yaml`.
 
@@ -27,14 +27,13 @@ schedules and audit times. Dipper uses the index to discover sources.
 | `lanes.py` | The cadences each lane allows, fastest first ([ADR 0040](../../docs/adrs/0040-schedule-sources-by-lane.md)) |
 | `pipes.py` | The client's own pipes that load on a schedule ([ADR 0050](../../docs/adrs/0050-load-a-clients-published-pipes-on-a-schedule.md)) |
 | `pipe_repository.py` | Checks the client repository’s commit history for pipe names, including pipes since removed. `load` retains the repository path and pipes folder for this lookup; `parse` has no repository. |
-| `ducklake_cache.py` | The [DuckLake read cache](../../docs/adrs/0095-share-ducklake-blocks-between-loads-and-builds.md) for loads |
-| `platform.py` | Settings around the sources: failed-run alerts, dbt builds and how many days of history a DuckLake keeps ([ADR 0078](../../docs/adrs/0078-keep-a-week-of-ducklake-history.md)) |
+| `warehouses.py` | The serving warehouses `warehouse` may name ([ADR 0122](../../docs/adrs/0122-serve-clients-through-warehouse-adapters.md)) |
+| `platform.py` | Settings around the sources: failed-run alerts and dbt builds |
 | `sources/` | One module per connector declaring each source's lane and block: the settings type, its parser and its JSON Schema side by side ([ADR 0070](../../docs/adrs/0070-declare-each-source-once-in-each-package.md)). `sources/__init__.py` holds `SourceDeclaration`, which works out a source's lane and audit times once (`rules`) and hands them to both |
 | `options.py` | The blocks several connectors' sources share: `Windowed` and `Refreshed` |
 | `connections.py` | Reading named connections and the tables one lists, whatever the connector |
 | `tables.py` | A SQL connection reads each `SqlTable` as a `SqlSnapshot` (replace or keep history) or a `SqlWindowedTable` (merge on a key and optionally prune deletions) |
 | `raw_names.py` | The one rule that names a source's raw schema and its state folder (`raw_dataset_name`, `raw_target_name`) |
-| `ducklake_storage.py` | Where a DuckLake keeps its Parquet data, a folder or a bucket, and the bucket's writer file, for writers and dbt alike |
 | `environments.py` | The `ANALYTICS_ENVIRONMENT` values, listed once for every package |
 | `run_tags.py` | The run and job tags every code location spells the same way |
 

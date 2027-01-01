@@ -16,10 +16,9 @@ limits. `instance.yaml` holds the settings once and
 the shared check fails when they differ ([ADR 0060](../../docs/adrs/0060-check-a-drafts-rules-beside-any-run.md)).
 `instances/duckdb/` admits one run that opens the warehouse at a time, because
 a DuckDB target's runs share a working file. `instances/concurrent-writers/`,
-for DuckLake, MotherDuck and Snowflake, admits four, so loads of different sources, a
+for Snowflake, admits four, so loads of different sources, a
 build and a check of a draft run together
-([ADR 0057](../../docs/adrs/0057-run-loads-of-different-sources-together-where-the-warehouse-allows.md),
-[ADR 0059](../../docs/adrs/0059-run-ducklake-loads-together.md)). Both admit
+([ADR 0057](../../docs/adrs/0057-run-loads-of-different-sources-together-where-the-warehouse-allows.md)). Both admit
 one rules check beside those runs. Compose sets `DAGSTER_HOME` to the target's
 instance. Every process that opens the instance reads it, so the code
 locations have it and the run launcher passes it to each run. Raising a limit
@@ -59,10 +58,7 @@ can still run alongside either one.
 
 Run monitoring stops a run past its `dagster/max_runtime` tag, and a run
 without one after 6 hours (`max_runtime_seconds`), such as a backfill started
-from an asset. Lake maintenance deletes a DuckLake file only once it is older
-than the longest of these limits plus an hour
-([ADR 0078](../../docs/adrs/0078-keep-a-week-of-ducklake-history.md)), so a
-job's limit is part of that guarantee.
+from an asset.
 
 A failed run is not launched again unless its job opts in with a
 `dagster/max_retries` tag: loads (once, after a crash but not a failed step) and

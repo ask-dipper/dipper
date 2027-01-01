@@ -104,7 +104,7 @@ ENDED_HISTORY = [
 # that runs longer asks for no build when it ends (ADR 0064).
 ENDED_LOOKBACK = timedelta(days=30)
 # Run monitoring stops a build that runs longer, so a hung build does not hold
-# the dbt project's tag, and lake maintenance, forever (ADR 0078).
+# the dbt project's tag forever.
 MAX_RUNTIME = timedelta(hours=4)
 
 

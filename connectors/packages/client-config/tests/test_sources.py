@@ -31,9 +31,9 @@ from analytics_client_config.schema import object_schema, schedule_schema
 from analytics_client_config.sources import windowed_source
 from tests.test_config import MINIMAL
 
-# ``snowflake`` is also a warehouse target in ``__init__.py`` (WAREHOUSES).
+# ``snowflake`` is also a warehouse target in ``warehouses.py``.
 _ALLOWED_SHARED_LITERALS: dict[str, set[str]] = {
-    "__init__.py": {"snowflake"},
+    "warehouses.py": {"snowflake"},
 }
 
 

@@ -4,6 +4,7 @@ Date: 2026-11-25
 
 ## Status
 
+Superseded by [0122](0122-serve-clients-through-warehouse-adapters.md).
 Amended by [0060](0060-check-a-drafts-rules-beside-any-run.md), which sets
 the runs at once in a per-warehouse instance file instead of
 `ANALYTICS_MAX_CONCURRENT_RUNS`, and by

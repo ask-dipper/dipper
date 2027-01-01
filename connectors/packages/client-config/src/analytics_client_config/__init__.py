@@ -14,7 +14,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, cast
+from typing import cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from analytics_client_config.connections import connections
@@ -25,11 +25,9 @@ from analytics_client_config.pipes import Pipe, parse_pipes
 from analytics_client_config.platform import (
     Alerts,
     Dbt,
-    DuckLakeSettings,
     SlackAlerts,
     alerts,
     dbt,
-    ducklake,
 )
 from analytics_client_config.raw_names import raw_dataset_name, raw_target_name
 from analytics_client_config.reader import ConfigError, Reader
@@ -53,6 +51,7 @@ from analytics_client_config.tables import (
     SqlTable,
     SqlWindowedTable,
 )
+from analytics_client_config.warehouses import WAREHOUSES, Warehouse
 from analytics_client_config.yaml_loader import read_yaml
 
 CONFIG_VARIABLE = "ANALYTICS_CLIENT_CONFIG"
@@ -66,12 +65,8 @@ ROOT_SETTINGS = (
     "sources",
     "alerts",
     "dbt",
-    "ducklake",
     "pipes",
 )
-
-Warehouse = Literal["ducklake", "motherduck", "snowflake"]
-WAREHOUSES: tuple[Warehouse, ...] = ("ducklake", "motherduck", "snowflake")
 
 _SLUG = re.compile(r"[a-z][a-z0-9-]{0,39}")
 
@@ -140,9 +135,6 @@ class ClientConfig:
     sources: Sources
     alerts: Alerts
     dbt: Dbt
-    # How long a DuckLake keeps its history; None on MotherDuck and Snowflake
-    # (ADR 0078, ADR 0096).
-    ducklake: DuckLakeSettings | None
     # The client's own pipes that load on their own, by name (ADR 0050).
     pipes: Mapping[str, Pipe]
 
@@ -203,7 +195,6 @@ def parse(
         sources=sources,
         alerts=alerts(root.child("alerts")),
         dbt=dbt(root.child("dbt")),
-        ducklake=ducklake(root, warehouse),
         pipes=parse_pipes(root.child("pipes"), registry.claims),
     )
 
@@ -258,7 +249,6 @@ __all__ = [
     "ClientConfig",
     "ConfigError",
     "Dbt",
-    "DuckLakeSettings",
     "Lane",
     "Pipe",
     "Refresh",

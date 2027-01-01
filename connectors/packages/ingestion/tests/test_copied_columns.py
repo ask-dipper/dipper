@@ -2,7 +2,6 @@
 follows nested rows to any depth (ADR 0115)."""
 
 import re
-from collections.abc import Callable
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -12,7 +11,6 @@ from dlt.common.schema.exceptions import SchemaCorruptedException
 from dlt.common.schema.typing import TColumnSchema, TTableSchemaColumns
 from dlt.destinations.impl.snowflake.factory import SnowflakeTypeMapper
 from dlt.destinations.impl.snowflake.sql_client import SnowflakeSqlClient
-from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.declared_columns import DECLARED
 from analytics_ingestion.kit.add_columns import job_client
@@ -20,11 +18,10 @@ from analytics_ingestion.kit.adopt import ROOT_COLUMNS, check
 from analytics_ingestion.kit.copied_columns import Shape, differences
 from analytics_ingestion.kit.schema import column
 from analytics_ingestion.kit.tables import Table
-from tests.test_kit_coverage import duckdb, ducklake
+from tests.test_kit_coverage import duckdb
 
 CROSSED = "has 2 rows whose _dlt_root_id is not the root of their row in "
 NO_DAYS = ((), ZoneInfo("UTC"))
-Warehouse = Callable[[Path], Pipeline]
 
 
 def key_of(columns: TTableSchemaColumns) -> tuple[str, ...]:
@@ -33,18 +30,13 @@ def key_of(columns: TTableSchemaColumns) -> tuple[str, ...]:
     )
 
 
-@pytest.mark.parametrize(
-    ("warehouse", "sources"), [(duckdb, tuple(DECLARED)), (ducklake, ("extensiv",))]
-)
-def test_every_declared_table_fits_as_dlt_creates_it(
-    tmp_path: Path, warehouse: Warehouse, sources: tuple[str, ...]
-) -> None:
+def test_every_declared_table_fits_as_dlt_creates_it(tmp_path: Path) -> None:
     declared = {
         f"{source}_{table}".replace(".", "_"): columns
-        for source in sources
-        for table, columns in DECLARED[source].items()
+        for source, tables in DECLARED.items()
+        for table, columns in tables.items()
     }
-    pipeline = warehouse(tmp_path)
+    pipeline = duckdb(tmp_path)
     _ = pipeline.run(
         [
             dlt.resource(
@@ -73,9 +65,9 @@ ORDERS = Table(
 )
 
 
-def problems(root: Path, warehouse: Warehouse, change: str) -> list[str]:
+def problems(root: Path, change: str) -> list[str]:
     """What the check finds in two orders, each with a line that has a tax."""
-    pipeline = warehouse(root)
+    pipeline = duckdb(root)
     lines = [{"sku": "s", "taxes": [{"rate": 1}]}]
     orders = dlt.resource(
         [{"id": 1, "lines": lines}, {"id": 2, "lines": lines}],
@@ -89,7 +81,6 @@ def problems(root: Path, warehouse: Warehouse, change: str) -> list[str]:
     return check((pipeline.destination, "raw"), [ORDERS], {}, NO_DAYS).problems
 
 
-@pytest.mark.parametrize("warehouse", [duckdb, ducklake])
 @pytest.mark.parametrize(
     ("change", "says"),
     [
@@ -108,9 +99,9 @@ def problems(root: Path, warehouse: Warehouse, change: str) -> list[str]:
     ],
 )
 def test_a_deeper_row_names_the_root_of_its_parent(
-    tmp_path: Path, warehouse: Warehouse, change: str, says: list[str]
+    tmp_path: Path, change: str, says: list[str]
 ) -> None:
-    assert problems(tmp_path, warehouse, change) == says
+    assert problems(tmp_path, change) == says
 
 
 def on_snowflake(kind: str, *size: int, name: str = "AT") -> TTableSchemaColumns:

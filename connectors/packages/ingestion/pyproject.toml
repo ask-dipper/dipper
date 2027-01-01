@@ -14,13 +14,10 @@ dependencies = [
     "grpcio-health-checking==1.81.1",
     # Dagster 1.13.25 storage is incompatible with SQLAlchemy 2.1/psycopg3.
     "sqlalchemy==2.0.54",
-    "dlt[duckdb,ducklake,motherduck,snowflake]==1.31.0",
+    "dlt[duckdb,snowflake]==1.31.0",
     # The same DuckDB as transformations, which opens the same local files.
     "duckdb==1.5.6",
     "pyarrow==26.0.1",
-    # Verify provider read-only access in the lake-storage rehearsal.
-    "boto3==1.43.109",
-    "botocore==1.43.109",
     "pydantic==2.13.5",
     "google-cloud-bigquery==3.40.0",
     "sqlalchemy-bigquery==1.17.3",
@@ -46,8 +43,6 @@ analytics_client_config = { path = "../client-config", editable = false }
 dev = [
     "types-openpyxl==3.1.5.20250919",
     "basedpyright==1.40.2",
-    "boto3-stubs-lite==1.43.0",
-    "mypy-boto3-s3==1.43.106",
     "dagster-dg-cli==1.13.25",
     "pytest==9.1.1",
     "pytest-socket==0.8.1",
@@ -77,8 +72,7 @@ enabled = false
 extend = "../../ruff.toml"
 
 [tool.basedpyright]
-# The lake probes run in this package's container, where their imports resolve.
-include = ["src", "tests", "conftest.py", "../../scripts/lake_*_probe.py"]
+include = ["src", "tests", "conftest.py"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
 reportAny = "error"

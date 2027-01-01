@@ -4,6 +4,7 @@ Date: 2026-12-19
 
 ## Status
 
+Superseded by [0122](0122-serve-clients-through-warehouse-adapters.md).
 Accepted by the owner on 2026-12-19 for ask-dipper/pipelines#487. Amends
 [0038](0038-serve-each-client-from-ducklake-or-snowflake.md), which removed
 MotherDuck from the toolkit: DuckLake stays the default and Snowflake stays.
