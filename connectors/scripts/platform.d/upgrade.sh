@@ -172,41 +172,66 @@ printf '{"shop_domain": "fixture.myshopify.com", "access_token": "not-a-real-sho
 chmod 755 "$upgrade_work" "$upgrade_work/sources" "$upgrade_work/tls"
 chmod 644 "$upgrade_work/sources/shopify.json" "$upgrade_work/tls/server.crt"
 
-# The previous release's images, built from its commit unless they exist. CI
-# keeps them in ANALYTICS_RELEASE_IMAGES, since a release never changes.
-# Beside them, the candidate's, built from this checkout as it is.
-upgrade_kept=${ANALYTICS_RELEASE_IMAGES:-}
-{
-    [ ! -s "$upgrade_kept" ] || docker load --quiet --input "$upgrade_kept"
-    ./scripts/platform local release "$upgrade_from"
-} > "$upgrade_work/release.log" 2>&1 &
-upgrade_release=$!
+# What the previous release leaves behind never changes, so CI keeps it in the
+# folder ANALYTICS_REHEARSAL_STATE: the stack's volumes, their names, the
+# password of the database in one, and the commit they came from.
+upgrade_kept=${ANALYTICS_REHEARSAL_STATE:-}
+# upgrade_volumes COMMAND: runs it where every volume named in the folder is
+# mounted under /volumes, and the folder at /kept.
+upgrade_volumes() {
+    set -- "analytics-ingestion:$upgrade_new" -ec "$1"
+    while read -r upgrade_volume; do
+        set -- --volume "${upgrade_project}_$upgrade_volume:/volumes/$upgrade_volume" "$@"
+    done < "$upgrade_kept/volumes"
+    docker run --rm --user 0:0 --entrypoint sh --volume "$upgrade_kept:/kept" "$@"
+}
+
+# The candidate's images, built from this checkout as it is. The previous
+# release's stack needs only its fixture, so the others go on building beside it.
 upgrade_tree=$upgrade_root upgrade_version=$upgrade_new
-# The previous release's stack needs only the candidate's fixture, so the
-# candidate's other images go on building beside it.
 {
     upgrade_stack --profile toolkit build --quiet webserver ingestion transformations-toolkit &&
         upgrade_client "$upgrade_root" "$upgrade_new"
 } > "$upgrade_work/candidate.log" 2>&1 &
 upgrade_candidate=$!
-upgrade_stack build --quiet ingestion
-upgrade_released=0
-wait "$upgrade_release" || upgrade_released=$?
-cat "$upgrade_work/release.log"
-[ "$upgrade_released" -eq 0 ] || exit "$upgrade_released"
-if [ -n "$upgrade_kept" ] && [ ! -s "$upgrade_kept" ]; then
-    docker save --output "$upgrade_kept" "analytics-control-plane:$upgrade_old" \
-        "analytics-ingestion:$upgrade_old" "analytics-transformations:$upgrade_old"
-fi
-upgrade_client "$upgrade_work/base" "$upgrade_old"
 
-# The fixture has two orders updated on the first day and one on the second.
-upgrade_tree=$upgrade_work/base upgrade_version=$upgrade_old
-upgrade_stack up --no-build --detach --wait --wait-timeout 240
-upgrade_since=$(date +%s)
-upgrade_step run shopify_orders_load 2026-01-01
-upgrade_step settle "$upgrade_since" dbt_build
-upgrade_stack down --remove-orphans
+if [ -n "$upgrade_kept" ] && [ "$(cat "$upgrade_kept/commit" 2>/dev/null)" = "$upgrade_from" ]; then
+    echo "Starting from the kept volumes of toolkit $upgrade_old."
+    upgrade_password=$(cat "$upgrade_kept/password")
+    upgrade_stack build --quiet ingestion
+    while read -r upgrade_volume; do
+        docker volume create --label "com.docker.compose.project=$upgrade_project" \
+            --label "com.docker.compose.volume=$upgrade_volume" \
+            "${upgrade_project}_$upgrade_volume" >/dev/null
+    done < "$upgrade_kept/volumes"
+    upgrade_volumes 'tar -xf /kept/volumes.tar -C /volumes'
+else
+    # The previous release's images, built from its commit unless they exist.
+    ./scripts/platform local release "$upgrade_from" > "$upgrade_work/release.log" 2>&1 &
+    upgrade_release=$!
+    upgrade_stack build --quiet ingestion
+    upgrade_released=0
+    wait "$upgrade_release" || upgrade_released=$?
+    cat "$upgrade_work/release.log"
+    [ "$upgrade_released" -eq 0 ] || exit "$upgrade_released"
+    upgrade_client "$upgrade_work/base" "$upgrade_old"
+
+    # The fixture has two orders updated on the first day and one on the second.
+    upgrade_tree=$upgrade_work/base upgrade_version=$upgrade_old
+    upgrade_stack up --no-build --detach --wait --wait-timeout 240
+    upgrade_since=$(date +%s)
+    upgrade_step run shopify_orders_load 2026-01-01
+    upgrade_step settle "$upgrade_since" dbt_build
+    upgrade_stack down --remove-orphans
+    if [ -n "$upgrade_kept" ]; then
+        mkdir -p "$upgrade_kept"
+        docker volume ls --quiet --filter "label=com.docker.compose.project=$upgrade_project" |
+            sed "s/^${upgrade_project}_//" > "$upgrade_kept/volumes"
+        printf '%s' "$upgrade_password" > "$upgrade_kept/password"
+        upgrade_volumes 'tar -cf /kept/volumes.tar -C /volumes .'
+        echo "$upgrade_from" > "$upgrade_kept/commit"
+    fi
+fi
 
 upgrade_built=0
 wait "$upgrade_candidate" || upgrade_built=$?

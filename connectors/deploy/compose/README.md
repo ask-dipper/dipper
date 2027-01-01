@@ -387,7 +387,9 @@ the JSON used to compare the rows. The upgrade rehearsal passes when
 upgrade is under the source's current raw schema with the same columns and
 values, a load and a dbt build succeed, and no run failed. Each run uses its own Compose project, `<project>-upgrade-<pid>`, and removes
 the project's containers, volumes and candidate images on exit. It takes about
-five minutes once the images exist.
+five minutes once the images exist. CI keeps the volumes that the previous
+release left (`ANALYTICS_REHEARSAL_STATE`), and starts its next rehearsals from
+that release there.
 Shared script lint and regression checks live in `scripts/validate-scripts.sh`,
 called by this command. This includes CI routing tests. Every `ci check` and
 `local check` first runs `scripts/raw_columns.py`, which fails when the raw columns

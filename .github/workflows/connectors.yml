@@ -244,15 +244,15 @@ jobs:
           # versions of files and then fetches them one at a time.
           filter: blob:limit=1g
       - uses: ./connectors/deploy/actions/setup-stack
-      # The last release's images, which the upgrade starts from.
+      # What the last release left in its volumes, which the upgrade starts from.
       - if: matrix.lane == 'upgrade'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ${{ runner.temp }}/release-images.tar
-          key: release-images-${{ runner.arch }}-${{ hashFiles('connectors/VERSION', 'connectors/scripts/platform.d/release.sh') }}
+          path: ${{ runner.temp }}/last-release
+          key: last-release-${{ runner.arch }}-${{ hashFiles('connectors/VERSION', 'connectors/scripts/platform.d/upgrade.sh', 'connectors/scripts/upgrade_rehearsal.py', 'connectors/deploy/compose/rehearsal.yaml', 'connectors/packages/ingestion/tests/shopify_f*.py') }}
       - name: Run ${{ matrix.lane }}
         env:
-          ANALYTICS_RELEASE_IMAGES: ${{ runner.temp }}/release-images.tar
+          ANALYTICS_REHEARSAL_STATE: ${{ runner.temp }}/last-release
           DBT_TESTS: ${{ inputs.dbt_tests || 'auto' }}
           COMMAND: ${{ matrix.command }}
           BASE: ${{ needs.route.outputs.base }}
