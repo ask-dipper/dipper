@@ -41,7 +41,7 @@ takes an editor or developer who can edit that app.
    Check that the selection shown with your message is the one you meant
    before you send it.
 6. If **Review draft** appears, your edit touched a **protected result** — a
-   named output range that dashboards or colleagues depend on. Check the before
+   named range that your colleagues rely on. Check the before
    and after values, then choose **Publish**.
 
 To bring in a local file instead, open the same **+** menu beside the sheet

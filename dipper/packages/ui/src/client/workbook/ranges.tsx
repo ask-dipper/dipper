@@ -155,7 +155,7 @@ function RangeEdit({
       description={
         removing
           ? `This removes ${initial.name} and keeps its cells. A name in use can’t be removed.`
-          : "Use this name in formulas or link it from another spreadsheet."
+          : "Use this name in formulas on any tab."
       }
       submit={{ label: removing ? "Remove name" : "Save range", busy: "Saving…" }}
     >

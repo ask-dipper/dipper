@@ -65,7 +65,7 @@ export function Consumers({ output }: { readonly output: OutputInfo }): ReactNod
   const more = output.consumers.length - names.length;
   return (
     <p className="text-caption text-fg-2">
-      {names.length > 0 ? `Used by ${names.join(", ")}` : "No formulas or apps use this range yet."}
+      {names.length > 0 ? `Used by ${names.join(", ")}` : "No formulas use this range yet."}
       {more > 0 ? ` and ${String(more)} more` : ""}
     </p>
   );
@@ -134,7 +134,7 @@ function Message({ discard }: { readonly discard: boolean }) {
       <DialogDescription>
         {discard
           ? "This removes the pending changes for all editors. Saved formatting and independent edits stay in the workbook."
-          : "Only editors can see the draft. Publishing updates the workbook and its linked apps."}
+          : "Only editors can see the draft. Publishing updates the workbook for everyone who can open it."}
       </DialogDescription>
     </DialogHeader>
   );

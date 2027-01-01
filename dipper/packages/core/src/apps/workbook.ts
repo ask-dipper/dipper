@@ -41,15 +41,10 @@ function sheetProblem(sheets: WorkbookSheet[], id: string, name: string): string
 }
 
 function containsResults(sheet: WorkbookSheet) {
-  if (sheet.kind === "sheet") {
-    return false;
-  }
-  if (Object.keys(sheet.cells).length > 0) {
-    return true;
-  }
-  return sheet.kind === "output"
-    ? sheet.label !== undefined || sheet.stale !== undefined
-    : sheet.status !== undefined;
+  return (
+    sheet.kind === "warehouse" &&
+    (Object.keys(sheet.cells).length > 0 || sheet.status !== undefined)
+  );
 }
 
 function definitionProblem(book: Workbook): string | undefined {
@@ -61,7 +56,7 @@ function definitionProblem(book: Workbook): string | undefined {
       return duplicate;
     }
     if (containsResults(sheet)) {
-      return "A linked sheet stores a source, never its results.";
+      return "A warehouse tab stores a source, never its results.";
     }
     seen.push(sheet);
     for (const cell of Object.values(sheet.cells)) {
@@ -135,7 +130,7 @@ function replaceCells(
 
 function addSheet(
   sheets: WorkbookSheet[],
-  op: Extract<PreparedOp, { op: "addSheet" | "addOutput" | "addWarehouse" }>,
+  op: Extract<PreparedOp, { op: "addSheet" | "addWarehouse" }>,
 ): WorkbookOp {
   const id = op.sheetId;
   const problem = sheetProblem(sheets, id, op.name);
@@ -146,20 +141,14 @@ function addSheet(
     throw new CommandError("invalid_input", "A spreadsheet can have up to 20 sheets.");
   }
   const common = { id, name: op.name, cells: {} };
-  sheets.push(
-    op.op === "addWarehouse"
-      ? op.tab
-      : op.op === "addOutput"
-        ? { ...common, kind: "output", source: op.source }
-        : { ...common, kind: "sheet" },
-  );
+  sheets.push(op.op === "addWarehouse" ? op.tab : { ...common, kind: "sheet" });
   return { op: "removeSheet", sheetId: id };
 }
 
 async function apply(book: Workbook, op: PreparedOp): Promise<WorkbookOp | WorkbookOp[]> {
   const { sheets } = book;
   const id = op.sheetId;
-  if (op.op === "addSheet" || op.op === "addOutput" || op.op === "addWarehouse") {
+  if (op.op === "addSheet" || op.op === "addWarehouse") {
     return addSheet(sheets, op);
   }
   if (op.op === "defineRange" || op.op === "removeRange") {
@@ -186,10 +175,7 @@ function checkTabIdentity(book: Workbook, op: PreparedOp) {
 async function changeSheet(
   book: Workbook,
   sheet: WorkbookSheet,
-  op: Exclude<
-    PreparedOp,
-    { op: "addSheet" | "addWarehouse" | "addOutput" | "defineRange" | "removeRange" }
-  >,
+  op: Exclude<PreparedOp, { op: "addSheet" | "addWarehouse" | "defineRange" | "removeRange" }>,
 ): Promise<WorkbookOp | WorkbookOp[]> {
   if (!("axis" in op) && op.op !== "setCells" && op.op !== "setSizes") {
     checkTabIdentity(book, op);

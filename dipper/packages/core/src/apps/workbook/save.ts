@@ -10,9 +10,9 @@ import { appFile } from "../files.ts";
 import { csvSheet } from "./csv-sheet.ts";
 import { attach, snapshot } from "./warehouse/results.ts";
 import { editWorkbook, type PreparedOp } from "../workbook.ts";
-import { assess, checkTabRemoval, evaluate, type Evaluated, type Links } from "./dependencies.ts";
+import { assess, checkTabRemoval, evaluate, type Evaluated } from "./dependencies.ts";
 import { projection, draftPositions } from "./projection.ts";
-import { consumers, materialize } from "./links.ts";
+import { materialize } from "./materialize.ts";
 import { editState, stamp, update, type State } from "./state.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
 
@@ -111,7 +111,6 @@ async function examine(
   );
   await checkTabRemoval(context, working, next, removed);
   const named = [published, working, next].some(hasNames);
-  const links: Links = named ? await consumers(context, app.id) : new Map();
   const calc = calculations(context, app.id);
   if (!named && !report && !state.pending) {
     await materialize(context, app.id, next);
@@ -119,12 +118,12 @@ async function examine(
   }
   const current = await calc(working);
   const changed = await calc(next);
-  const { names, impact } = assess(current, changed, links);
+  const { names, impact } = assess(current, changed);
   let file = names.length ? undefined : await proposedFile(state, ops, next);
   // An edit that looks independent in the draft can still feed the published formula.
   if (state.pending && file) {
     await checkTabRemoval(context, published, file, removed);
-    const live = assess(await calc(published), await calc(file), links);
+    const live = assess(await calc(published), await calc(file));
     if (live.names.length > 0) {
       names.push(...live.names);
       file = undefined;

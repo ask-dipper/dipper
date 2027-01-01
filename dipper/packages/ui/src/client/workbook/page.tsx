@@ -640,31 +640,21 @@ function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid 
       </div>
     ) : null;
   }
-  if (sheet.kind === "warehouse") {
-    const copy = async (name: string) => {
-      const id = `sheet-${crypto.randomUUID()}`;
-      await commit(page, grid, [{ op: "snapshot", sheetId: sheet.id, name, id }], () => ({
-        focus: { sheetId: id, name, range: "A1" },
-      }));
-    };
-    const refresh = async (confirm?: string) => refreshTab(page, grid, sheet.id, confirm);
-    return (
-      <WarehouseBar
-        timezone={page.timezone}
-        key={sheet.id}
-        sheet={sheet}
-        copy={page.editable ? copy : undefined}
-        refresh={page.editable ? refresh : undefined}
-      />
-    );
-  }
+  const copy = async (name: string) => {
+    const id = `sheet-${crypto.randomUUID()}`;
+    await commit(page, grid, [{ op: "snapshot", sheetId: sheet.id, name, id }], () => ({
+      focus: { sheetId: id, name, range: "A1" },
+    }));
+  };
+  const refresh = async (confirm?: string) => refreshTab(page, grid, sheet.id, confirm);
   return (
-    <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2 text-caption text-fg-2">
-      <LockKeyholeIcon className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="font-medium">Read-only</span>
-      <span className="truncate">Linked to {sheet.label ?? sheet.name}</span>
-      <span className="ml-auto">Edit the source workbook to change these values.</span>
-    </div>
+    <WarehouseBar
+      timezone={page.timezone}
+      key={sheet.id}
+      sheet={sheet}
+      copy={page.editable ? copy : undefined}
+      refresh={page.editable ? refresh : undefined}
+    />
   );
 }
 
@@ -677,7 +667,7 @@ function SourceTrouble({
   readonly active: string;
 }) {
   // An open warehouse tab says its own, over its rows.
-  const others = sheets.filter(({ kind, id }) => kind !== "warehouse" || id !== active);
+  const others = sheets.filter(({ id }) => id !== active);
   return others.flatMap((sheet) =>
     troubleWith(sheet).map((trouble) => (
       <p

@@ -1,6 +1,6 @@
 # Spreadsheet apps
 
-A team can use a workbook to forecast revenue from actual sales, adjust an assumption with Ask Dipper and review the effect on a shared result.
+A team can use a workbook to forecast revenue from actual sales, adjust an assumption with Ask Dipper and review the effect on a protected result.
 
 ## Start a workbook
 
@@ -35,16 +35,16 @@ Check permissions when opening, refreshing, copying, sharing and reading a depen
 
 ## What needs review
 
-A named range lets a formula or another app use a block of cells while the author moves scratch calculations or changes formatting elsewhere. Show its name, protection and consumers on selection. Keep a stable identity across moves. Show a light boundary on protected ranges. App locking controls who can edit the app. Range protection controls which edits need review.
+A named range lets formulas on any tab of the same workbook use a block of cells while the author moves scratch calculations or changes formatting elsewhere. Show its name, protection and the formulas that use it on selection. A workbook never reads another workbook: each brings in its own warehouse data. Keep a stable identity across moves. Show a light boundary on protected ranges. App locking controls who can edit the app. Range protection controls which edits need review.
 
 | Change | Result |
 | --- | --- |
 | Formatting alone, including on a protected output | Save immediately without publishing pending value or formula changes. |
 | An independent input, formula or scratch edit | Save immediately. Local recalculation alone does not require review. |
-| A protected cell, a protected range definition or an edit that changes a published dependency, even indirectly | Apply to the shared draft immediately. Show the affected ranges and consumers. Keep published results unchanged until review and publish. |
+| A protected cell, a protected range definition or an edit that changes a protected range, even indirectly | Apply to the shared draft immediately. Show the affected ranges and the formulas that use them. Keep published results unchanged until review and publish. |
 | An attempt to overwrite a warehouse cell | Refuse the edit and offer the source or snapshot actions. |
 
-Check the whole operation, including pasted blocks, structural edits and assistant requests. If any part requires review, keep the operation together in the draft. Review shows the before and after values, formulas and affected consumers. Publish validates access and dependencies again. Prevent removal while a consumer would break. Discard restores the published result without losing unrelated saved edits.
+Check the whole operation, including pasted blocks, structural edits and assistant requests. If any part requires review, keep the operation together in the draft. Review shows the before and after values, formulas and affected ranges. Publish validates access and dependencies again. Prevent removal while a formula would break. Discard restores the published result without losing unrelated saved edits.
 
 ## First release check
 
