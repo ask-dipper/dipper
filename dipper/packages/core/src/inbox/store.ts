@@ -40,8 +40,6 @@ export interface InboxStore {
     changeWork?: ChangeWork,
   ) => Promise<boolean>;
   readonly mark: (person: string, change: InboxMark) => Promise<boolean>;
-  /** Removes this person's suggestions with these IDs. Any other kind of item stays. */
-  readonly withdraw: (person: string, ids: readonly string[]) => Promise<void>;
   /** Removes every Inbox row belonging to this email so a reused address inherits none. */
   readonly forgetPerson: (person: string) => Promise<void>;
 }
@@ -98,24 +96,32 @@ export function delivered(thread: InboxThread, person: string, readBy?: Delivery
   };
 }
 
+/** Suggestion items from before stay kept, and nobody is shown one. */
 function memoryReads(
   threads: Map<string, Map<string, InboxItem>>,
 ): Pick<InboxStore, "get" | "list" | "count"> {
+  const shown = (members: Map<string, InboxItem>, person: string): InboxItem | undefined => {
+    const item = members.get(person);
+    return item?.source === "suggestion" ? undefined : item;
+  };
   return {
     list: async (person) => {
       const rows = Array.from(threads.values()).flatMap((members) => {
-        const item = members.get(person);
+        const item = shown(members, person);
         return item ? [rowOf(item)] : [];
       });
       return Promise.resolve(
         structuredClone(rows.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))),
       );
     },
-    get: async (person, id) => Promise.resolve(structuredClone(threads.get(id)?.get(person))),
+    get: async (person, id) => {
+      const members = threads.get(id);
+      return Promise.resolve(members && structuredClone(shown(members, person)));
+    },
     count: async (person) =>
       Promise.resolve(
         [...threads.values()].filter((members) => {
-          const item = members.get(person);
+          const item = shown(members, person);
           return item?.unread === true && !item.done;
         }).length,
       ),
@@ -187,14 +193,6 @@ export function memoryInbox(): InboxStore {
       const unread = change.unread ?? (done ? false : old.unread);
       members?.set(person, { ...old, unread, done });
       return Promise.resolve(true);
-    },
-    withdraw: async (person, ids) => {
-      for (const id of ids) {
-        if (threads.get(id)?.get(person)?.source === "suggestion") {
-          threads.delete(id);
-        }
-      }
-      return Promise.resolve();
     },
     forgetPerson: async (person) => {
       for (const members of threads.values()) {

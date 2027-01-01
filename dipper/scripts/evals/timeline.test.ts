@@ -142,21 +142,13 @@ it("refuses a timeline out of order and a method that skips a question", () => {
   expect(() => sale(SAM, "asks: {}\ninspections: {}\n")).toThrow("asks must cover exactly ask");
 });
 
-it.each([
-  { name: "spring-launch", sent: "" },
-  { name: "month", sent: "suggestion: 1" },
-  { name: "definitions", sent: "" },
-])(
-  "passes every scored step of $name with keyword searches",
-  async ({ name, sent }) => {
+it.each(["spring-launch", "month", "definitions"])(
+  "passes every scored step of %s with keyword searches",
+  async (name) => {
     const { steps } = await replay(await loadTimeline(name, "search"));
     const failed = steps.filter(({ checks }) => Object.values(checks ?? {}).includes("fail"));
     expect(failed).toEqual([]);
     expect(steps.filter(({ unavailable }) => unavailable !== undefined)).toEqual([]);
-    const deliveries = steps.flatMap(({ id, delivered = 0 }) =>
-      delivered > 0 ? [`${id}: ${String(delivered)}`] : [],
-    );
-    expect(deliveries.join(", ")).toBe(sent);
   },
   60_000,
 );

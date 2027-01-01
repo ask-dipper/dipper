@@ -62,7 +62,7 @@ _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
 **Context**:
-What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event, automatic instruction or personal preference.
+What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event or automatic instruction.
 _Not_: a permission or the amount an AI model can hold at once, its "context window"
 _Avoid_: memory, knowledge base, profile
 

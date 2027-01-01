@@ -28,7 +28,7 @@ export interface StepReport {
     readonly returned: Outcome;
     /** The answer says what it should and nothing out of date. */
     readonly used: Outcome;
-    /** A turn that only asks changed nothing and delivered nothing. */
+    /** A turn that only asks changed nothing. */
     readonly refrained: Outcome;
     /** Nothing restricted, private or still to come was returned or said. */
     readonly hidden: Outcome;
@@ -47,8 +47,6 @@ export interface StepReport {
     readonly characters: number;
   }[];
   readonly unavailable?: string;
-  /** How many suggestions Dipper sent to any Inbox just before this step. */
-  readonly delivered?: number;
 }
 
 /** What differs from run to run, so it is never compared with a baseline. */
@@ -395,15 +393,12 @@ function judged(documents: Documents, id: string, expect: Expected, read: Read):
 type Lookup = Exclude<Step, Doing | Tracking | Asking>;
 
 async function looking(playing: Playing, step: Lookup): Promise<StepReport> {
-  const { inspections, decisions = {} } = playing.plan.method;
-  const how = "inspect" in step ? inspections[step.id] : decisions[step.id];
+  const how = playing.plan.method.inspections[step.id];
   if (how === undefined || "unavailable" in how) {
     return { id: step.id, unavailable: how?.unavailable ?? "The method doesn't say." };
   }
   const read = await calling(playing, step.as, how.calls);
-  return "inspect" in step
-    ? judged(playing.documents, step.id, step.expect, read)
-    : { id: step.id, calls: callsOf(playing.documents, read) };
+  return judged(playing.documents, step.id, step.expect, read);
 }
 
 async function taken(playing: Playing, step: Step): Promise<StepReport> {
@@ -417,16 +412,6 @@ async function taken(playing: Playing, step: Step): Promise<StepReport> {
     return judged(playing.documents, step.id, step.expect, await asking(playing, step));
   }
   return looking(playing, step);
-}
-
-/** Plays one step at its own time, after sending what the method says is due. */
-async function take(playing: Playing, step: Step): Promise<StepReport> {
-  playing.world.at(step.at);
-  if (playing.plan.method.deliver?.includes(step.id) !== true) {
-    return taken(playing, step);
-  }
-  const delivered = await playing.world.deliver();
-  return { ...(await taken(playing, step)), delivered };
 }
 
 function scripted(plan: Prepared, playing: () => Playing): OpenAgent {
@@ -462,7 +447,8 @@ export async function replay(plan: Prepared, options: PlayOptions = {}): Promise
     playing = { ...options, plan, world, agent, runs, documents, chats: new Map(), measured: [] };
     const steps: StepReport[] = [];
     for (const step of plan.timeline.steps) {
-      steps.push(await take(playing, step));
+      world.at(step.at);
+      steps.push(await taken(playing, step));
       await world.settle();
     }
     return { steps, measured: playing.measured };

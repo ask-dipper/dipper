@@ -18,14 +18,16 @@ import type { Queries } from "../db/sql.ts";
 import type { LegacyTerm } from "../terms/history.ts";
 import { TERM_NOTES } from "./term-notes.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
+import type { Event } from "../events/event.ts";
+import { copyOldEvents, EVENT_DOCUMENTS, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
 import {
   DELIVERED_SUGGESTIONS,
   DISCOVERY_TABLES,
+  ERASE_PERSONAL,
+  MEMORY_DOCUMENTS,
+  MEMORY_TABLES,
   PATTERN_SUGGESTION_TABLES,
-} from "../discovery/sql.ts";
-import type { Event } from "../events/event.ts";
-import { copyOldEvents, EVENT_DOCUMENTS, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
-import { MEMORY_DOCUMENTS, MEMORY_TABLES } from "../memory/sql.ts";
+} from "./personal.ts";
 import {
   NOTE_BRIEF,
   NOTE_ERASURE_AUDIENCES,
@@ -804,4 +806,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   NOTE_ERASURE_AUDIENCES,
   // Each term in the client repo becomes a note. Its file stays, and nothing reads it again.
   TERM_NOTES,
+  // Personal preferences and suggestions about repeated work are gone, and what they kept with them.
+  ERASE_PERSONAL,
 ];

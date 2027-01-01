@@ -49,28 +49,6 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
     () => "Publish this note?",
     "It keeps your name on it. The preview says who can read it and when Dipper includes it.",
   ),
-  "discovery.consent.set": (input) => {
-    const fields = fieldsOf(input);
-    const [remembers, watches] = [fields.get("memory"), fields.get("routineSuggestions")];
-    const yours = "Only you see it, and you can turn it off at any time.";
-    const memory =
-      "Dipper saves small things you say about how you like to work, and uses them next time.";
-    const repeated =
-      "Dipper looks at what you do here and offers to take over what you keep doing by hand.";
-    if (remembers === true && watches === true) {
-      return {
-        question: "Remember what you prefer, and point out work you repeat?",
-        effect: `${memory} ${repeated} ${yours}`,
-      };
-    }
-    return watches === true
-      ? { question: "Point out work you repeat?", effect: `${repeated} ${yours}` }
-      : { question: "Remember what you prefer?", effect: `${memory} ${yours}` };
-  },
-  "memory.forget": always(
-    (fields) => `Forget what Dipper saved about your ${of(fields, "category")}?`,
-    "It’s erased for good, and Dipper won’t save it again unless you ask.",
-  ),
   "note.supersede": always(
     () => "Mark this note as replaced?",
     `Everyone who can read the old note sees which note replaced it. Neither note’s words change. Nobody can publish a new version of the old one, and this can’t be undone. ${NOW}`,

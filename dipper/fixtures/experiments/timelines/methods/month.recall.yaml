@@ -1,7 +1,6 @@
 # How the scripted agent searched before context.search: ranked recall. See spring-launch.recall.yaml.
 omit:
   note.create: [title]
-  memory.learn: [title]
 asks:
   ask-why-returns-rose:
     calls: [{ command: recall, input: { task: Why have returns risen lately? } }]
@@ -26,19 +25,4 @@ asks:
   ask-after-access-ends:
     calls: [{ command: recall, input: { task: When is the wholesale price review? } }]
     tell: [price-review]
-inspections:
-  no-suggestion-yet: &suggestions
-    calls: [{ command: discovery.suggestions, input: {} }]
-  suggestion: *suggestions
-  nothing-for-sam: *suggestions
-  nothing-after-dismissal: *suggestions
-  nothing-after-opt-out: *suggestions
-  priya-reads-her-preferences: &preferences
-    calls: [{ command: memory.list, input: {} }]
-  sam-reads-his-preferences: *preferences
-decisions:
-  dismiss-suggestion:
-    calls:
-      - { command: discovery.suggestions, input: {}, save: offered }
-      - command: discovery.dismiss
-        input: { patternKey: $offered.suggestions.0.patternKey }
+inspections: {}

@@ -98,8 +98,6 @@ There are three timelines: `spring-launch`, `month` and `definitions`. The last 
 - two notes that disagree, with an exception, before and after one is marked as replaced
 - a definition and a metric that only finance can open
 
-A method can also list steps under `deliver`. Just before each, Dipper runs the pass that sends suggestions to the Inbox, and the report counts what it sent as `delivered`.
-
 `calls` lists what each command returned, including unrelated documents and characters read. Offline, judge retrieval by **found**, **returned** and **hidden**. The scripted reply only repeats what its lookups returned, so **used** says nothing about how well a model answers. The two methods also start from different words: `recall` was given the whole question, while `context.search` matches literal text and its scripts use keywords chosen by hand. A pass with `search` shows that the document can be found with good keywords. Only a live run shows whether a model picks them.
 
 The same goes for **chose** and **stopped**. Offline they test the answer key, using scripts that are wrong on purpose: a similar metric's number, no search of the notes, a repeated call, and searching on after there is enough. Only a live run shows whether a model picks the right metric, says a word is defined but not measured, points out a conflict, or stops in time. The conflict and "not measured" wording is judged only with `--grade`.
@@ -110,7 +108,7 @@ To play a timeline on a real model, add `--model`:
 pnpm eval:timeline spring-launch search "$(git rev-parse HEAD)" --model provider/model --grade
 ```
 
-It costs money and needs that provider's sign-in. The model then chooses its own lookups: `search` still says which commands inspect, decide and deliver, but its scripted searches go unused. The report adds time, tokens and cost. Tokens and cost are the conversation's total so far, so a step in a continued chat includes the earlier ones. `--grade` also asks Jev to judge each reply that has a rubric against what was known at that step. A grade never changes a check.
+It costs money and needs that provider's sign-in. The model then chooses its own lookups: `search` still says which commands inspect, but its scripted searches go unused. The report adds time, tokens and cost. Tokens and cost are the conversation's total so far, so a step in a continued chat includes the earlier ones. `--grade` also asks Jev to judge each reply that has a rubric against what was known at that step. A grade never changes a check.
 
 ### Reproduce the recall baselines
 

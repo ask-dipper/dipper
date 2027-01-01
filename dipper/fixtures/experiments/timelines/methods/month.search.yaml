@@ -34,32 +34,4 @@ asks:
   ask-after-access-ends:
     calls: [{ command: context.search, input: { contains: wholesale price review } }]
     tell: [price-review]
-# Suggestions arrive in the Inbox, sent by the same pass that sends them in the product.
-deliver:
-  - no-suggestion-yet
-  - suggestion
-  - nothing-after-dismissal
-  - nothing-after-opt-out
-inspections:
-  no-suggestion-yet: &inbox
-    calls: [{ command: inbox.list, input: { view: inbox } }]
-  suggestion:
-    calls:
-      - { command: inbox.list, input: { view: inbox }, save: inbox }
-      - { command: inbox.get, input: { id: $inbox.items.0.id } }
-  nothing-for-sam: *inbox
-  nothing-after-dismissal: *inbox
-  nothing-after-opt-out:
-    calls: [{ command: inbox.list, input: { view: all } }]
-  priya-reads-her-preferences: &preferences
-    calls: [{ command: memory.list, input: {} }]
-  sam-reads-his-preferences: *preferences
-decisions:
-  dismiss-suggestion:
-    calls:
-      - { command: inbox.list, input: { view: inbox }, save: offered }
-      - command: inbox.answer
-        input:
-          id: $offered.items.0.id
-          version: $offered.items.0.version
-          decision: decline
+inspections: {}

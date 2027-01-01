@@ -8,7 +8,6 @@ import type {
   Guidance,
   Proposed,
   StartedFunction,
-  Remembered,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
@@ -58,8 +57,6 @@ export interface PromptContent {
   readonly mcpServers: () => Promise<string | undefined>;
   /** How technical the words are with the person (agents.ts in @dipper/wording). */
   readonly fluency: () => Promise<Fluency>;
-  /** What Dipper remembers about the person, or undefined where it can't. */
-  readonly remembered: () => Promise<Remembered | undefined>;
 }
 
 /** Only these fields can change between looking up the owner and running a command. */

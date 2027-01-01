@@ -99,14 +99,9 @@ export const PAGE_STARTS: readonly PageStart[] = [
     reads: [["routine.get", { id: ":id" }], ["routine.runs", { id: ":id" }], CALENDAR],
   },
   {
-    paths: ["/knowledge"],
+    paths: ["/knowledge", "/knowledge/you"],
     code: ["knowledge/knowledge.tsx"],
     reads: [KEEPS_NOTES, ["context.search", {}], ["context.always", {}], CALENDAR],
-  },
-  {
-    paths: ["/knowledge/you"],
-    code: ["knowledge/knowledge.tsx"],
-    reads: [KEEPS_NOTES, CALENDAR],
   },
   { paths: ["/help"], code: ["help/help.tsx"], reads: [["home.steps.get", {}]] },
   { paths: ["/settings", "/settings/:section"], code: ["settings/settings.tsx"], reads: [] },

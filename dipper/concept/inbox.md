@@ -11,12 +11,6 @@ Dipper delivers private reports, alerts and work that needs a decision. People s
 - `inbox.list` lists your inbox, Done or both. With `countOnly` it returns just the unread count and an empty list. `inbox.get` reads an item without changing it. `inbox.mark` changes your own read or Done state. Include the item version to leave newer arrivals alone.
 - Each piece of [news](interface.md#first-steps-and-news) a release adds goes once to everyone who can use it, with the button that tries it. News a workspace already had when Dipper first looked isn't sent, and someone who joins later finds earlier news in Help.
 
-## Suggestions
-
-- An opt-in [repeated work](business-context.md#repeated-work) suggestion is private to the person who did that work. It says what Dipper noticed and on which days. It offers to set up a routine or save the steps as a skill.
-- **No thanks** turns down that pattern. Taking it up opens chat to plan the work. Neither starts a routine, saves a skill or changes what Dipper remembers. Done only puts the item away.
-- Dipper checks the person's consent, access and recent activity again when it shows an item or takes an answer. Only one answer counts, for the version shown. A retry doesn't send another item. A proposal that's no longer available can't be accepted.
-
 ## Requests
 
 - Ask Dipper in private chat to request an exact action from one other person. The agent resolves their handle to a workspace address and asks the requester to confirm the person, commands and inputs. The CLI accepts the same structured proposal through `inbox.request`. Support accounts cannot request or receive approvals.

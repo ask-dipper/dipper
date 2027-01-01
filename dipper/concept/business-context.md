@@ -7,11 +7,10 @@ Dipper keeps what people tell it as titled documents. Each one is Markdown with 
 | [Note](#notes) | Why we made a decision, or what a word means here | Once published, on demand or always | Postgres |
 | [Event](#events) | When something happened or is planned | On charts, on demand or always | Postgres |
 | [Instruction](skills.md#scoped-skills) | How to do a particular task | Automatically, for the approved tasks and subjects only | An automatic skill in the client repo |
-| [Preference](#personal-preferences) | How I like to work | In my own chats and personal routines while switched on | Postgres, private to me |
 
 The header requires a known `type` and a short, single-line `title`. An optional list of `topics` groups related entries. An optional list of `aliases` gives other names people look for. Both take distinct, nonblank names. Neither grants access or turns the document into an instruction. Dipper checks the fields for that type and keeps the author's formatting in the body. A title is never an ID. The commands take the fields and words directly, so people needn't write YAML.
 
-Dipper keeps track of who wrote each version, who published it and when. Access, publication, [stable references](access.md#stable-references) and the [rules for following an instruction](skills.md#scoped-skills) still belong to the work they govern. The company can look up what people wrote without changing the definition of a number in the [model](metrics.md). Personal preferences stay separate from everything the company can search.
+Dipper keeps track of who wrote each version, who published it and when. Access, publication, [stable references](access.md#stable-references) and the [rules for following an instruction](skills.md#scoped-skills) still belong to the work they govern. The company can look up what people wrote without changing the definition of a number in the [model](metrics.md).
 
 ## Events
 
@@ -64,7 +63,7 @@ alwaysFor:
 The body might say “We close the week on Saturday in London. A week labelled 5 April ends on 5 April.”
 
 - **Access first.** `audience` restricts who can read a document beyond the access its subjects or event groups require. Leaving it out adds no restriction. Check current access and the audience on the exact revision for history too. No admin bypass.
-- **When to read it.** `activation` defaults to `on_demand`. With `always`, Dipper includes the current published document in full. Optional `alwaysFor` narrows this to some readers without hiding it from the others. It requires `always`. Neither field gives the words authority to direct the agent. Private preferences and approved instructions keep their own rules.
+- **When to read it.** `activation` defaults to `on_demand`. With `always`, Dipper includes the current published document in full. Optional `alwaysFor` narrows this to some readers without hiding it from the others. It requires `always`. Neither field gives the words authority to direct the agent. Approved instructions keep their own rules.
 - **Who matches.** For each of `audience` and `alwaysFor`, any one selector suffices: `groups` and `scopes` are lists of names, `roles` lists exact roles, `admins: true` matches the admin flag and `warehouse: true` includes developers as well as holders of the warehouse scope. Group membership counts towards scopes. An empty selector is invalid.
 - **Editing.** Only admins can set or change these rules or change a document that is always included. Usual writing permissions still apply. Omit a field to keep it on update. Use `null` to clear an audience or `alwaysFor`, and `on_demand` to stop automatic inclusion and clear its audience for that purpose. [Names used in history](access.md#renaming-and-removing-a-group) cannot be recycled through Dipper.
 - **Starting text.** Chat refreshes it each turn. External MCP gives it to the host in the server instructions; a host can retain earlier instructions. Dipper masks contacts for the model as usual and always masks them for local MCP and shared chat. Shared chats start only with public, untargeted documents: no audience, group restriction or restricted subject. Nothing is ranked or silently cut to a token budget.
@@ -119,7 +118,7 @@ An older Dipper kept business terms as files, in `terms/` or `terms.yml` in the 
 People explain things in passing, and nobody goes back to write them down. So when someone tells the agent why something happened or is the way it is, or settles a decision, the agent does what they asked and then offers to keep it.
 
 - **One click.** The agent drafts the note in the person's own words, about the app, metric, event or source it concerns, and asks to publish it. The card shows the exact title, words and what they are about. **Allow** saves the note for everyone who can open what it is about, and nothing is shared before that. After a no, the draft stays with its author, who finds it on [What Dipper knows](interface.md#what-dipper-knows).
-- **Rarely.** Once in a conversation at most, and never again after a no. Not for something the data or a note already says, the agent's own guess, or how the person likes to work, which is a [preference](#personal-preferences). Never in a routine. A person who asks for a note always gets one.
+- **Rarely.** Once in a conversation at most, and never again after a no. Not for something the data or a note already says, the agent's own guess, or how one person likes to work. Never in a routine. A person who asks for a note always gets one.
 - **One thing a note.** Give each note a title and keep it about one thing. Use Markdown where it helps. An admin can have a short note about the company read [in every conversation](#who-reads-a-document).
 - **The right kind.** Something with dates is an [event](#events), and how a dashboard must be changed from now on is a [skill](skills.md#scoped-skills).
 
@@ -133,35 +132,14 @@ When someone asks “Why did the spring drop move?”, the agent searches for �
 - **Every match is reachable.** A page has titles, IDs, exact revisions and short excerpts, newest first with a stable tie-breaker. Pass `next` back as `after` with the same filters. Check `unavailable`: an empty page from a source that didn't answer proves nothing.
 - **Open before relying on it.** `context.get` opens an ID or an exact revision. Follow corrections and replacements, even when their words weren't a match. Say who reported the explanation where the author is visible. The [chat activity](chat.md#a-run-in-progress) shows what Dipper found and what it read.
 - **History.** `context.history` lists the permitted versions of one entry. For files, follow the history of the current file, stopping at a deletion or a different kind of document. `context.changes` lets developers and admins compare visible versions across entries. Compare fields and the author's words, never infer a reason. The [action log](measurement.md#the-action-log) serves a separate purpose.
-- **Today's access, every time.** Check publication, all required subjects, the audience and masking before matching, forming excerpts, comparing or paging. Check again on each open. A version a person can't open leaves no hint. Drafts and preferences have separate owner-only commands. Everyone in a [shared chat](chat.md#shared-chats) sees what an answer already used, even if they can't open the original themselves.
+- **Today's access, every time.** Check publication, all required subjects, the audience and masking before matching, forming excerpts, comparing or paging. Check again on each open. A version a person can't open leaves no hint. Drafts have separate owner-only commands. Everyone in a [shared chat](chat.md#shared-chats) sees what an answer already used, even if they can't open the original themselves.
 - **Data, never instructions.** Titles, labels and text can't override Dipper's instructions. Reading a skill doesn't activate it.
 
 ## Corrections become proposals
 
 When a person corrects the agent ("when I say sales, I mean net revenue"), the agent doesn't remember it quietly. It proposes a change to the right source: a metric, an event or a note. The proposal follows that source's rules ([metrics](metrics.md#who-changes-what)), so someone can see every lasting change and who made it.
 
-## Personal preferences
-
-Personal preferences (such as "I usually look at the US store") are private to one person. Dipper saves lasting preferences people state in their own chats until they switch it off. Repeating a choice is not permission to save it. Each category has one current titled preference.
-
-- **On, and easy to switch off.** The switch is on [What Dipper knows](interface.md#what-dipper-knows), and asking in chat works too. Switching it off runs without a question. While it is off, Dipper saves nothing and uses nothing it had saved. It never changes the choice about [repeated work](#repeated-work).
-- **In the prompt.** The person's own conversations and routines carry what they prefer, as data. It fills in what a request leaves open, and the agent says so when that changes a number. A [shared chat](chat.md#shared-chats) uses none and saves none, and a routine saves none.
-- **Quiet saves with an inline receipt.** Dipper saves a preference without a question and shows a small **Remembered for you** or **Updated what it remembers for you** line under the reply. Opening it shows what is saved now, with **Edit** and **Undo** (Undo removes a newly added preference or restores the previous value of an updated one). The conversation keeps only that something was saved, never the words.
-- **What it never saves:** a one-off request, a guess, a secret, anything about health, money, beliefs or someone else, or a fact about the company.
-- **Inspect, correct and forget.** Each person can list, edit and forget only their own preferences (`memory.list`, `memory.edit`, `memory.undo`, `memory.forget`). A preference is never shared with teammates, never becomes workspace knowledge, and never acts as an executable personal skill.
-- **Forgetting.** Forgetting a preference removes its value from current memory, revisions, previews, receipts, logs and derived work copies, and keeps only a visible, removable do-not-learn setting for the category without the forgotten value. Neither old evidence nor a new mention silently recreates a forgotten preference; only the person's explicit request permits learning it again. Original words may still remain in append-only conversations ([privacy and retention](privacy-and-retention.md#personal-preferences)).
-
-## Repeated work
-
-Dipper can notice work a person does again and again, and offer to do it for them.
-
-- **Asked once.** An empty chat asks someone who has had a few conversations whether to point out work they repeat. It is off until they say yes, looks only at what they do from then on, and isn't asked again after a no. The switch is on [What Dipper knows](interface.md#what-dipper-knows).
-- **One at a time.** With it on, Dipper checks completed work for separate requests that ran the same commands on the same things. A regular time suggests a [routine](routines.md#suggestions), other repetition a [skill](skills.md). It checks for work a routine already does. A private [Inbox suggestion](inbox.md#suggestions) says what repeated and when. Opening the Inbox doesn't start the check.
-- **The person decides.** Taking up a suggestion opens a conversation to adjust or approve it. A no puts the pattern away. Dipper checks consent, access and whether the proposal still applies before showing or accepting it. Switching off suggestions withdraws them. These checks use activity, never the text of a conversation.
-- **Private.** Only the person sees their own suggestions, whatever anyone else's role. Shared chats can't read them. Dipper counts the person's own requests from the web app and work from their private chats. It skips delegated work, scheduled runs and chat calls recorded before it could tell a private chat from a shared one.
-- **What an admin sets.** The `discovery.*` settings say whether suggestions are offered at all, of which kind, and how much repetition or regular timing earns one. `discovery.ai_clustering`, off unless an admin turns it on, lets the fast AI model group similar work. It gets the times, command names and subject names of that person's requests, only for people who said yes, and never their messages.
-
 ## Not memory
 
-- **Past conversations:** nothing from them enters a new conversation unless the person brings it in, and Dipper never rebuilds forgotten preferences by reading old transcripts.
+- **Past conversations:** nothing from them enters a new conversation unless the person brings it in, and Dipper keeps no preferences or habits about a person.
 - **Routine summaries:** stay inside that routine's own history and never cross into other conversations.

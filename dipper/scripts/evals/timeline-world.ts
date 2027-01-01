@@ -52,9 +52,7 @@ export interface World {
   /** Runs one command as the person, from the web app. Throws when it is refused. */
   readonly run: (email: string, command: string, input: unknown) => Promise<unknown>;
   readonly chat: (email: string) => Promise<Context>;
-  /** Sends the suggestions Dipper would send now, and says how many. */
-  readonly deliver: () => Promise<number>;
-  /** How many changes have been asked of the stores: documents, preferences, choices and Inbox. */
+  /** How many changes have been asked of the stores: documents and Inbox. */
   readonly changes: () => number;
   /** Waits until what the last step recorded is kept. */
   readonly settle: () => Promise<void>;
@@ -68,16 +66,11 @@ const lost = (error: unknown): never => {
 /** Every store in memory, on the timeline's clock where it keeps a time of its own. */
 function storesOf(now: () => Date, onWrite: () => void): OpenStores {
   const memory = memoryStores(lost, { testAudit: true });
-  const { memory: preferences, discovery } = memory;
   return {
     ...memory,
     events: counted(memoryEvents(now), ["list"], onWrite),
     notes: counted(memoryNotes(now), ["find"], onWrite),
     inbox: counted(memory.inbox, ["list", "get", "count", "discussion"], onWrite),
-    ...(preferences && { memory: counted(preferences, ["list", "get", "receipt"], onWrite) }),
-    ...(discovery && {
-      discovery: counted(discovery, ["consent", "messageConsent", "suggestions"], onWrite),
-    }),
   };
 }
 
@@ -159,7 +152,6 @@ export async function openWorld(start: string): Promise<World> {
     return reply.result;
   };
   await run(ADMIN, "subject.initialize", {});
-  const turn = { now, signal: undefined, report: lost };
   return {
     repoDir,
     chatFile: join(dir, "chats.sqlite"),
@@ -173,11 +165,6 @@ export async function openWorld(start: string): Promise<World> {
     run,
     // No page exists, so nothing a model reads comes from outside.
     chat: async (email) => ({ ...(await as(email, CHAT)), web: plantedWeb({}) }),
-    deliver: async () => {
-      // Loaded only when a method delivers: the revision recall is replayed on has no such pass.
-      const { sendSuggestions } = await import("../../packages/core/src/passes/suggestions.ts");
-      return sendSuggestions({ config, stores, services: { report: lost } }, turn);
-    },
     changes: () => changes,
     settle: stores.settled,
     close: async () => {

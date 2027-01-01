@@ -41,14 +41,14 @@ const OLD_WAYS = [
     now: "brand.publish is gone. The company description is a note that is always included. An admin changes it with note.revise, then note.publish.",
   },
   {
-    uses: "memory.learn",
-    named: /(?<![\w.-])memory\.learn(?![\w-])/u,
-    now: "memory.learn needs a title.",
+    uses: "memory.*",
+    named: /(?<![\w.-])memory\.(?:list|learn|edit|undo|forget|receipt|block\.remove)(?![\w-])/u,
+    now: "memory commands are gone. Dipper no longer keeps personal preferences.",
   },
   {
-    uses: "memory.edit",
-    named: /(?<![\w.-])memory\.edit(?![\w-])/u,
-    now: "memory.edit needs a title.",
+    uses: "discovery.*",
+    named: /(?<![\w.-])discovery\.(?:consent\.get|consent\.set|suggestions|dismiss)(?![\w-])/u,
+    now: "discovery commands are gone. Dipper no longer suggests anything about repeated work.",
   },
   {
     uses: "note.create",

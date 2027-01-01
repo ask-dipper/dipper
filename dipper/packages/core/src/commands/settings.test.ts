@@ -347,3 +347,12 @@ test("A setting only Dipper Connectors knows is listed at once, and set once Dag
     },
   ]);
 });
+
+test("a file that still sets what suggestions used loads, lists and takes changes", async () => {
+  const repoDir = await repoWith(`${CONFIG}discovery:\n  enabled: true\n  min_count: 5\n`);
+  const context = as(repoDir, "maya@acme.com");
+  expect((await runCommand("settings.list", {}, context)).ok).toBe(true);
+  expect(CONFIG_SETTINGS.filter(({ key }) => key.startsWith("discovery"))).toEqual([]);
+  expect((await set(context, { week_start: "sunday" })).ok).toBe(true);
+  expect(await configOf(repoDir)).toContain("min_count: 5");
+});

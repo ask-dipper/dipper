@@ -78,12 +78,6 @@ export interface ChatApi extends Pick<
   | "lendRoutine"
   | "whoami"
   | "listMcpServers"
-  | "getMemory"
-  | "memoryReceipt"
-  | "editMemory"
-  | "undoMemory"
-  | "getConsent"
-  | "setConsent"
 > {
   /** Whether there is a chat, why not, and what a new conversation can have. */
   readonly status: () => Promise<ChatStatus>;
@@ -218,15 +212,7 @@ function watch(id: string, watcher: Watcher): () => void {
   });
 }
 
-const { getMemory, memoryReceipt, editMemory, undoMemory, getConsent, setConsent } = api;
-
 export const chatApi: ChatApi = {
-  getMemory,
-  memoryReceipt,
-  editMemory,
-  undoMemory,
-  getConsent,
-  setConsent,
   bundleShared: api.bundleShared,
   getRun: api.getRun,
   loadHistory: api.loadHistory,
