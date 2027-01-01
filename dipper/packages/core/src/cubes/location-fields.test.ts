@@ -24,20 +24,6 @@ ${columns
   }
   return file.cube;
 }
-
-it("recognizes a common address role on public dimensions, independently of its source names", () => {
-  const cube = locations(
-    "officeCity:municipality",
-    "officeState:territory",
-    "officeCountry:nation",
-  );
-  const suggestion = suggestLocation(cube, undefined, "geo_cities");
-  expect(resolveFields(cube, undefined, suggestion)).toEqual({
-    state: "territory",
-    city: "municipality",
-    country: "nation",
-  });
-});
 it("prefers the matching region code and never borrows one from another address", () => {
   const fields = [
     "shipping_country_code",

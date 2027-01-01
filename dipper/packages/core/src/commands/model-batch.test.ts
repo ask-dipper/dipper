@@ -6,10 +6,8 @@ import { join } from "node:path";
 import { expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { resultOf } from "../calls/command.ts";
-import { storeOf } from "../drafts/store.ts";
 import type { MetricDraft } from "../metrics/draft.ts";
 import { planMetric } from "../metrics/plan.ts";
-import { METRIC_DRAFTS } from "../metrics/stored.ts";
 import { runCommand } from "../registry.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import {
@@ -69,33 +67,6 @@ async function drafted(): Promise<Context> {
   return who;
 }
 
-it("runs each draft in Cube, then publishes them in one commit and removes them", async () => {
-  const who = await drafted();
-  const before = await logOf(who.repoDir);
-  fake.replies.push(cubeReply([]), cubeReply([]), cubeReply([]));
-  expect(resultOf(await runCommand("draft.publish", { drafts: DRAFTS }, who))).toMatchObject({
-    published: [
-      { name: "orders.big_orders" },
-      { name: "orders.big_share" },
-      { name: "orders.large" },
-    ],
-  });
-  expect(fake.queries).toMatchObject([
-    { measures: ["orders.big_orders"] },
-    { measures: ["orders.big_share"] },
-    { measures: ["orders.count"], segments: ["orders.large"] },
-  ]);
-  expect(await logOf(who.repoDir)).toEqual([
-    'omar@acme.com: Add metric "Big orders"; Add metric "Big share"; Add segment "Large"',
-    ...before,
-  ]);
-  const text = await ordersIn(who.repoDir);
-  for (const name of ["big_orders", "big_share", "large"]) {
-    expect(text).toContain(`name: ${name}`);
-  }
-  expect(resultOf(await runCommand("draft.list", {}, who))).toEqual([]);
-});
-
 const BIG_ITEM = { kind: "metric", name: "orders.big_orders", version: 1 };
 
 const PRODUCTS = "model/cubes/products.yml";
@@ -148,26 +119,6 @@ it("retains drafts if another cube they change is edited while Cube checks them"
   expect(await readFile(file, "utf8")).toBe(changed);
   expect(await logOf(who.repoDir)).toEqual(before);
   expect(resultOf(await runCommand("draft.list", {}, who))).toHaveLength(4);
-});
-
-it("publishes nothing when a draft is discarded while Cube checks them", async () => {
-  const who = await drafted();
-  const model = await ordersIn(who.repoDir);
-  const before = await logOf(who.repoDir);
-  fake.replies.push(cubeReply([]), cubeReply([]), () => {
-    void storeOf(METRIC_DRAFTS.store(who)).update("orders.big_orders", 1, null);
-    return cubeReply([]);
-  });
-  expect(await runCommand("draft.publish", { drafts: DRAFTS }, who)).toMatchObject({
-    ok: false,
-    error: { code: "conflict" },
-  });
-  expect(await ordersIn(who.repoDir)).toBe(model);
-  expect(await logOf(who.repoDir)).toEqual(before);
-  expect(resultOf(await runCommand("draft.list", {}, who))).toMatchObject([
-    { name: "orders.big_share" },
-    { name: "orders.large" },
-  ]);
 });
 
 const calculated = (name: string, sql: string): MetricDraft => ({

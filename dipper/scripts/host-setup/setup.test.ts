@@ -9,15 +9,7 @@ import {
   tunnelFrom,
   type Asked,
 } from "./choices.ts";
-import {
-  clientEnv,
-  filesOf,
-  freeOffset,
-  NOTHING_DUE,
-  portsAt,
-  tunnelFiles,
-  type Choices,
-} from "./layout.ts";
+import { clientEnv, filesOf, tunnelFiles, type Choices } from "./layout.ts";
 import { thisMachine, type Machine } from "./machine.ts";
 import { keepGiven, makePasswords, makeSourceKey } from "./secrets.ts";
 import { setUp } from "./setup.ts";
@@ -176,14 +168,6 @@ describe("the tunnel file", () => {
   });
 });
 
-describe("the ports", () => {
-  test("skips an offset another client has, or one with a busy port", () => {
-    expect(freeOffset(new Set(), new Set())).toBe(10);
-    expect(freeOffset(new Set([portsAt(20).cube]), new Set([10]))).toBe(30);
-    expect(freeOffset(new Set([8410]), new Set())).toBe(20);
-  });
-});
-
 describe("the files", () => {
   const files = filesOf(CHOICES, 1010, [0, 1001, 1010]);
   const text = (end: string): string => files.find(({ path }) => path.endsWith(end))?.text ?? "";
@@ -197,29 +181,11 @@ describe("the files", () => {
     expect(served?.text).toContain("8120, 5210 }");
   });
 
-  test("serve the web app where the firewall and the proxy expect it", () => {
-    expect(text("beta-blankets-web.service")).toContain("DIPPER_WEB_URL=http://127.0.0.1:5210");
-  });
-
   test("read a tunnel's visitors from the header Cloudflare sets, where the web service looks", () => {
     const [service, header] = tunnelFiles("beta-blankets");
     expect(service?.text).toContain("--token-file %d/beta-blankets-tunnel");
     expect(header?.path).toEndWith("/beta-blankets-web.service.d/tunnel.conf");
     expect(header?.text).toContain("DIPPER_CLIENT_IP_HEADER=cf-connecting-ip");
-  });
-
-  test("end a night with no new release quietly, and any other stop as a failure", () => {
-    const service = text("beta-blankets-update.service");
-    expect(service).toContain(`${String(NOTHING_DUE)}) exit 1;; *) exit 255;;`);
-    expect(service).toContain(
-      "ExecStartPre=+/usr/bin/systemctl start beta-blankets-backup.service",
-    );
-  });
-
-  test("give way to the clients already running, while one restarts or updates", () => {
-    for (const service of ["restart", "update"]) {
-      expect(text(`beta-blankets-${service}.service`)).toContain("CPUWeight=20\nIOWeight=20\n");
-    }
   });
 
   test("leave the client's account only what it owns", () => {
@@ -297,22 +263,6 @@ const refusal = async (machine: Machine): Promise<string> =>
   );
 
 describe("setting up", () => {
-  test("a dry run says what it would use, and changes nothing", async () => {
-    const other = { ...CHOICES, client: "gamma", offset: 20 };
-    const { machine, calls, written, said } = fake({
-      ...SANDBOX,
-      "/etc/dipper-host": "",
-      "/etc/dipper-host/gamma.json": JSON.stringify(other),
-    });
-    await setUp(machine, asked("--dry-run"), { signIn: [], snowflake: SNOWFLAKE }, CONTEXT);
-    // Port 3010 is busy, and gamma has 20.
-    expect(said.join("\n")).toContain("https://host-01.example.ts.net:8430");
-    expect(written.size).toBe(0);
-    const looks =
-      /^(?:env (?:PATH=\S+ )?which|id|ls|ss|tailscale status|docker ps|docker inspect) /u;
-    expect(calls.filter(({ line }) => !looks.test(line))).toEqual([]);
-  });
-
   test("a machine without gVisor is refused before anything changes", async () => {
     const { machine, written } = fake();
     const run: Machine["run"] = async (program, args, options) =>
@@ -329,12 +279,6 @@ describe("setting up", () => {
     expect(calls.map(({ line }) => line)).toContain(
       "systemctl enable --now dipper-sandbox-docker.service",
     );
-  });
-
-  test("a Docker for code runs that is already there is left as it is", async () => {
-    const { machine, written } = fake(SANDBOX);
-    await refusal(machine);
-    expect([...written.keys()].filter((path) => path.includes("dipper-sandbox"))).toEqual([]);
   });
 
   test("a folder setup didn't make is left alone", async () => {

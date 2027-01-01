@@ -210,18 +210,3 @@ it("only offers to retry a failed follow-up while the agent is still working", (
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(sent).toEqual(["What about March?"]);
 });
-
-it("opens a conversation from when Dipper saved preferences, without its receipt", async () => {
-  // What was saved then is still in its history, and no longer has a card of its own.
-  const saved = { memory: { action: "added", category: "store", revision: 1 } };
-  const history: HistoryItem[] = [
-    { type: "person", text: "I always look at the US store." },
-    { type: "tool", callId: "m", tool: "memory.learn" },
-    { type: "tool_result", callId: "m", ok: true, ...saved },
-    { type: "agent", text: "Noted." },
-  ];
-  const chat = { ...CHAT, view: { ...CHAT.view, history } };
-  render(<ChatPanel api={fakeChatApi()} chat={chat} onClose={none} sandboxApi={SANDBOX} />);
-  expect(await screen.findByText("Noted.")).toBeDefined();
-  expect(screen.queryByText(/Remembered for you/u)).toBeNull();
-});

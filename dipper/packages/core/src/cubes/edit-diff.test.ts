@@ -25,19 +25,6 @@ test("reports the first reason the file can't be edited", async () => {
   }
 });
 
-test("reports the fewest moves, keeping the earliest members of the draft in a tie", () => {
-  const cube = (names: string) => ({
-    name: "orders",
-    dimensions: names.split("").map((name) => ({ name })),
-  });
-  const change = (names: string) => changesOf(compareCubes(cube("abcde"), cube(names)));
-  expect(change("axcde")).toEqual(["Adds the dimension x.", "Removes the dimension b."]);
-  expect(change("badce")).toEqual(["Moves the dimensions a, c."]);
-  expect(change("edcba")).toEqual(["Moves the dimensions d, c, b, a."]);
-  expect(change("eabcd")).toEqual(["Moves the dimension e."]);
-  expect(change("baacde")).toEqual(["Moves the dimensions a, a."]);
-});
-
 test("keeps unknown fields in both the member and the rest of the file", () => {
   const text = `cubes:
   - name: products

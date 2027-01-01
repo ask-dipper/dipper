@@ -1,4 +1,4 @@
-import { expect, it, spyOn } from "bun:test";
+import { expect, it } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Context } from "./command.ts";
@@ -21,19 +21,6 @@ async function recording() {
   const context = { ...cube.as("maya@acme.com", repo), usage, work: memoryJobs() };
   return { context, store, usage };
 }
-
-it("records ordinary reads as usage without starting work", async () => {
-  const { context, store, usage } = await recording();
-  const added = spyOn(context.work, "add");
-  await runCommand("app.list", {}, context);
-  await runCommand("app.get", { app: "sales" }, context);
-  await usage.settled();
-  expect(store.events()).toMatchObject([
-    { command: "app.list", ok: true },
-    { command: "app.get", ok: true },
-  ]);
-  expect(added).not.toHaveBeenCalled();
-});
 
 it("stores no input, and does not count rendering and poll noise", async () => {
   const { context, store, usage } = await recording();

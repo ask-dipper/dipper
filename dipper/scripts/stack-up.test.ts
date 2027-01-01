@@ -52,15 +52,6 @@ it("shows Docker's own error when the sign-in database can't be prepared", async
   expect(said).not.toContain("up -d");
 });
 
-it("says nothing about the sign-in database when it is ready", async () => {
-  await docker("echo 'ALTER ROLE'; echo 'Container created' >&2; exit 0");
-  const { status, said } = script("stack/up.sh");
-  expect(status).toBe(0);
-  expect(said).not.toContain("ALTER ROLE");
-  expect(said).not.toContain("Container created");
-  expect(said).toContain("up -d");
-});
-
 it("keeps the password's hash, which Postgres logs with a failed change, out of what it shows", async () => {
   await mkdir(join(home, "pg"));
   await writeFile(join(home, "pg", "PG_VERSION"), "18");

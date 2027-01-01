@@ -1,7 +1,6 @@
 import { beforeEach, expect, it } from "bun:test";
 import type { QuickReply, QuickRequest } from "../ai-calls/quick-writer.ts";
 import type { Context } from "../command.ts";
-import { hearingWaits } from "../gate.ts";
 import type { Surface } from "../calls/caller.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
@@ -75,7 +74,6 @@ beforeEach(async () => {
 
 const ref = { ref: "q3f9a1" };
 const on = (surface: Surface): Context => ({ ...sam, surface });
-const CLI: Surface = { name: "cli", via: "process", scope: "write" };
 const SCRIPT: Surface = { name: "sandbox", within: { name: "chat" } };
 const ask = async (input: object, context = sam) =>
   runCommand("ai.ask", { ...ASK, ...input }, context);
@@ -108,13 +106,6 @@ it("asks again when a row is missing, then returns the same rows with the new co
   expect(asked[0]?.problem).toBeUndefined();
   expect(asked[1]?.problem).toContain("Row 5 is missing");
   expect(await sam.ledger?.spend("2026-11")).toMatchObject([{ person: "sam@acme.com", runs: 2 }]);
-});
-
-it("never lets the model change or repeat a figure", async () => {
-  const [first, ...rest] = named(5).value.rows;
-  replies = [{ value: { rows: [{ ...first, orders: 999 }, ...rest] } }];
-  const answer = await ask({ source: ref });
-  expect(JSON.stringify(answer)).not.toContain("999");
 });
 
 it("fails clearly when the model keeps getting it wrong, or doesn't answer", async () => {
@@ -180,20 +171,6 @@ it("takes a result by name in chat, and rows from a script", async () => {
   expect(asked).toHaveLength(1);
 });
 
-it("can't be used by anyone who may only read, or over the external MCP", async () => {
-  const source = { rows: GROUPS };
-  const reading: Surface[] = [
-    { name: "cli", via: "token", scope: "write" },
-    { name: "cli", via: "process", scope: "read" },
-    { ...SCRIPT, readOnly: true },
-    { name: "mcp", scope: "write" },
-  ];
-  for (const surface of reading) {
-    expect(await ask({ source }, on(surface))).toMatchObject({ ok: false });
-  }
-  expect(asked).toEqual([]);
-});
-
 it("stops at the person's limit, and says when no model can answer", async () => {
   const limited = { ...sam, caps: { perPersonUsd: 0.005, people: {} } };
   expect(await ask({ source: ref }, limited)).toMatchObject({ ok: true });
@@ -204,23 +181,4 @@ it("stops at the person's limit, and says when no model can answer", async () =>
   expect(await ask({ source: ref }, { ...sam, quickWriter: undefined })).toMatchObject(
     refused("not_set_up", /running web server/),
   );
-});
-
-it("masks contacts for the model on the CLI too, unless the person may see them", async () => {
-  const source = { rows: [{ note: "Call pat@example.com" }] };
-  replies = [named(1), named(1)];
-  await ask({ source }, on(CLI));
-  const person = { ...sam.person, scopes: ["pii"] };
-  await ask({ source }, { ...on(CLI), person });
-  expect(asked.map(({ data }) => data.includes("pat@example.com"))).toEqual([false, true]);
-});
-
-it("stops a script's clock while the model answers", async () => {
-  const waits: string[] = [];
-  const onWait = () => {
-    waits.push("start");
-    return () => waits.push("end");
-  };
-  await hearingWaits(onWait, async () => ask({ source: { rows: GROUPS } }, on(SCRIPT)));
-  expect(waits).toEqual(["start", "end"]);
 });

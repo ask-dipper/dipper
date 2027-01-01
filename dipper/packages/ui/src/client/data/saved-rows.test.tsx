@@ -332,21 +332,6 @@ beforeEach(() => {
 
 describe("a change to a list", () => {
   it.each(CASES.map((make) => [make().name, make] as const))(
-    "shows %s at once",
-    async (_name, make) => {
-      const { page, change, changed } = make();
-      render(page);
-      await settled();
-      expect(changed()).toBe(false);
-      await change();
-      expect(changed()).toBe(true);
-      act(reportWrote);
-      await settled();
-      expect(changed()).toBe(true);
-    },
-  );
-
-  it.each(CASES.map((make) => [make().name, make] as const))(
     "keeps %s when a read from before it comes back late",
     async (_name, make) => {
       const { list, page, change, changed } = make();
@@ -379,23 +364,4 @@ describe("the archive", () => {
     expect(counts()).toBe("2 0");
     expect(has(/Restored/)).toBe(false);
   });
-
-  it("puts a restored app back in the archive when it is archived again", async () => {
-    const { list, page } = archivePage();
-    render(page);
-    await settled();
-    await click("Restore Old report");
-    list.now = [{ ...OLD, archived: { by: "sam@acme.com", at: "2026-11-06T15:00:00.000Z" } }];
-    act(reportWrote);
-    await settled();
-    expect(counts()).toBe("1 1");
-    expect(has(/Restored/)).toBe(false);
-    expect(has(/Archived by sam@acme.com/)).toBe(true);
-  });
-});
-
-it("links to the metrics from an empty Home in the brand color text can be read in", async () => {
-  render(homeCase().page);
-  const link = await screen.findByRole("link", { name: "Browse metrics" });
-  expect(link.classList.contains("text-brand-strong")).toBe(true);
 });

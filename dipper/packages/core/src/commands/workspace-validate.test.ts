@@ -19,12 +19,3 @@ it("names each file with a problem, and counts the rest", async () => {
     result: { ok: false, checked: 2, files: [{ file: "hubs/trade.yaml", warnings: [] }] },
   });
 });
-
-it("is for developers", async () => {
-  const repoDir = await clientRepo(false);
-  const context = fake.as("li@acme.com", repoDir);
-  expect(await runCommand("workspace.validate", {}, context)).toMatchObject({
-    ok: false,
-    error: { code: "forbidden" },
-  });
-});

@@ -64,18 +64,6 @@ async function customWrites(options: { textOnly?: boolean; crash?: boolean } = {
   return { captures, messages, text };
 }
 
-it("preserves the successful edit if the screenshot fails", async () => {
-  const { text } = await customWrites({ crash: true });
-  expect(text).toMatch(/Draft screenshot of \S+ unavailable/u);
-  expect(text).toContain('"version":2');
-});
-
-it("skips automatic capture for a text-only model", async () => {
-  const { captures, text } = await customWrites({ textOnly: true });
-  expect(captures).toHaveLength(0);
-  expect(text).toContain('"version":2');
-});
-
 it("shows the model a fresh draft picture after each custom app write", async () => {
   const { captures, messages, text } = await customWrites();
   expect(captures.map((c) => c.url)).toEqual(

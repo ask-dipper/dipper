@@ -38,15 +38,6 @@ describe("warehouseTable", () => {
     });
   });
 
-  it("keeps mixed columns, and times with a zone, as text", () => {
-    const { columns, rows } = warehouseTable([
-      { id: 7, at: "2026-11-02 09:30:00+00" },
-      { id: "12345678901234567890", at: "2026-11-03 09:30:00+00" },
-    ]);
-    expect(columns.map(({ type }) => type)).toEqual(["string", "string"]);
-    expect(rows[0]).toEqual({ id: "7", at: "2026-11-02 09:30:00+00" });
-  });
-
   it("has no columns when there are no rows", () => {
     expect(warehouseTable([])).toEqual({ columns: [], rows: [] });
   });

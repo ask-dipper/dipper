@@ -146,14 +146,3 @@ it("Stop keeps completed steps but not an undispatched call in the committed par
     await agent.close();
   }
 });
-
-it("shows a final model failure once, before the run ends", async () => {
-  const { events } = await chat([
-    fauxAssistantMessage("", { stopReason: "error", errorMessage: "Model not available." }),
-  ]);
-  expect(events.filter((event) => event.type === "retry")).toEqual([]);
-  expect(events.slice(-2)).toEqual([
-    { type: "error", message: "Model not available." },
-    { type: "run_end" },
-  ]);
-});

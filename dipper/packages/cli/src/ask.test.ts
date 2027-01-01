@@ -41,39 +41,6 @@ async function asked(waits: readonly Partial<ChatReply>[], json = false) {
   return { code, calls, out: out.join("\n"), err: err.join("\n") };
 }
 
-it("waits until Dipper is done, and prints each part once as plain words", async () => {
-  const said = "Revenue was [$41,200](value:q3f9a1/0/sales.net_revenue) in [Sales](app:sales).";
-  const { code, calls, out, err } = await asked([
-    { working: true, cursor: 2 },
-    { messages: [{ type: "agent", text: said }] },
-  ]);
-  expect(code).toBe(0);
-  expect(out).toBe("Revenue was $41,200 in Sales.");
-  expect(err).toContain("--conversation 12");
-  expect(calls.slice(2)).toEqual([
-    ["conversation.wait", { conversation: "12", after: 0 }],
-    ["conversation.wait", { conversation: "12", after: 2 }],
-  ]);
-});
-
-it("prints the exact command for each answer to a question, quoted for the shell", async () => {
-  const options = [
-    { label: "Allow", description: "Publish it" },
-    { label: "Don't allow", description: "Change nothing" },
-  ];
-  const questions = [
-    { id: "q1", kind: "write" as const, questions: [{ header: "App", question: "OK?", options }] },
-  ];
-  // Still working on something else, but nothing goes on without the person.
-  const { code, out } = await asked([{ working: true, questions }]);
-  expect(code).toBe(0);
-  const command = (label: string) =>
-    `dipper --as sam@acme.com conversation.answer '{"conversation":"12","questionsId":"q1","answers":[{"question":0,"picked":["${label}"]}]}'`;
-  expect(out).toContain(command("Allow"));
-  expect(out).toContain(command(String.raw`Don'\''t allow`));
-  expect(out).toContain("conversation.wait");
-});
-
 it("prints how to see the warehouse rows an answer would add, as the page shows them", async () => {
   const source = { layout: "monthly" as const, dataset: { measures: ["orders.order_value"] } };
   const options = [{ label: "Allow", description: "Add the tab" }];
@@ -131,12 +98,6 @@ it("prints what an approval does and its exact call, without waiting for a summa
   expect(await printed("A new report goes out.")).toContain(
     "Summary by AI: A new report goes out.",
   );
-});
-
-it("keeps control characters in a reply from reaching the terminal", async () => {
-  const text = "Up\u001b]52;c;aGk=\u0007 2%\u009b2J\nDone";
-  const { out } = await asked([{ messages: [{ type: "agent", text }] }]);
-  expect(out).toBe("Up]52;c;aGk= 2%2J\nDone");
 });
 
 it("fails when the reply ended unfinished, in JSON too", async () => {

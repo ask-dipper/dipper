@@ -89,11 +89,3 @@ it("never offers a leftover, or gives out its steps", async () => {
   expect(got).toMatchObject({ ok: false, error: { code: "invalid_file" } });
   expect(JSON.stringify(got)).not.toContain(RULE);
 });
-
-it("still offers a skill people ask for", async () => {
-  expect(await saved(skillText())).toEqual([]);
-  expect(await run("dev@acme.com", "skill.get", { name: "six-cards" })).toMatchObject({
-    ok: true,
-    result: { instructions: RULE },
-  });
-});

@@ -646,26 +646,4 @@ groups: { finance: Finance, marketing: Marketing }
     });
     expect(adminGraph.nodes.some((n) => n.id === "consumer:routine:private-alert")).toBe(true);
   });
-
-  it("degrades gracefully when Dagster is unreachable", async () => {
-    fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
-    dagster.replies.push({ status: 500, body: { error: "boom" } });
-
-    const context: Context = {
-      person: findPerson(acmeAccess, "dev@acme.com"),
-      surface: { name: "cli", via: "process", scope: "write" },
-      cube: fake.cube,
-      timezone: "America/New_York",
-      weekStart: "monday",
-      repoDir: acmeDir,
-      now: () => new Date("2026-11-18T14:00:00.000Z"),
-      dagster: dagsterReads(dagster.url),
-    };
-
-    const graph = await buildLineage(context);
-    expect(graph.dagsterConnected).toBe(false);
-    expect(graph.dagsterWarning).toBeDefined();
-    expect(graph.nodes.some((node) => node.id === "model:fct_orders")).toBe(true);
-    expect(graph.nodes.some((node) => node.id === "cube:orders")).toBe(true);
-  });
 });

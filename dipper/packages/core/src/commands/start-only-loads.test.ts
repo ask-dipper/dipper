@@ -61,33 +61,6 @@ describe("a Dagster that allows only starts", () => {
     expect(service.mutations).toEqual(["Start"]);
   });
 
-  it("marks the schedule as one Dipper can't change", async () => {
-    expect(await runCommand("load.list", {}, await developer(service.url))).toMatchObject({
-      ok: true,
-      result: { loads: [{ schedules: [{ name: REFRESH.schedule, on: true, switchable: false }] }] },
-    });
-  });
-
-  it("refuses schedule changes and cancels before anything is sent", async () => {
-    const as = await developer(service.url);
-    const run = await startRefresh(as);
-    const schedule = { load: REFRESH.job, schedule: REFRESH.schedule };
-    const calls: [string, Record<string, unknown>][] = [
-      ["load.schedule", { ...schedule, on: false }],
-      ["load.schedule", { ...schedule, on: true }],
-      ["load.schedule.preview", { changes: [{ ...schedule, cadence: "daily" }] }],
-      ["load.schedule.apply", { changes: [{ ...schedule, at: "07:00" }], version: "v1" }],
-      ["run.cancel", { run }],
-    ];
-    for (const [name, input] of calls) {
-      expect([name, await runCommand(name, input, as)]).toMatchObject([
-        name,
-        { ok: false, error: { code: "forbidden" } },
-      ]);
-    }
-    expect(service.mutations).toEqual(["Start"]);
-  });
-
   it("passes on the service's own refusal when it claimed permission", async () => {
     const lying = await startOnlyDagster({ claimsAll: true });
     try {

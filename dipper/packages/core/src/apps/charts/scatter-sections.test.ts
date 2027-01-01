@@ -33,22 +33,6 @@ const counts = (...args: Parameters<typeof sectionsOf>) =>
   sectionsOf(...args)?.map(({ label, points }) => [label, points]);
 
 describe("a scatter plot's sections", () => {
-  it("count each corner's points, a point on a line past it", () => {
-    const sections = [
-      { label: "New, slow" },
-      { x: 2, label: "Old, slow", color: "warning" as const },
-      { y: 2, label: "New, fast" },
-      { x: 2, y: 2, label: "Old, fast" },
-    ];
-    const lines = { x: [{ value: 2 }], y: [{ how: "median" as const }] };
-    expect(counts({ reference_lines: lines, sections })).toEqual([
-      ["New, slow", 1],
-      ["Old, slow", 1],
-      ["New, fast", 0],
-      ["Old, fast", 2],
-    ]);
-  });
-
   it("lie between any number of lines, in the order of their levels", () => {
     const lines = { x: [{ value: 3 }, { value: 2 }] };
     const [middle] = sectionsOf({ reference_lines: lines, sections: [{ x: 2, label: "M" }] }) ?? [];

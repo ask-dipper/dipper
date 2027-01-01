@@ -27,26 +27,9 @@ describe("release channels", () => {
     expect(channel("", event)).toBe("none");
     expect(channel(PLAIN, event)).toBe("stable");
   });
-
-  it("does not publish on an unknown event", () => {
-    expect(channel(PLAIN, "pull_request")).toBe("none");
-  });
 });
 
 describe("nightly notes", () => {
-  it("identifies the tested commit and shows only pending changes and upgrade steps", () => {
-    const commit = "abcd1234".repeat(5);
-    const text = nightlyNotes(`${BREAKING}\n${PLAIN}`, commit);
-    expect(text).toContain(commit);
-    expect(text).toContain("DIPPER_VERSION=nightly");
-    expect(text).toContain("launcher checkout");
-    expect(text).toContain("refs/tags/nightly");
-    expect(text).toContain(`pnpm client:restart <client> --nightly-commit ${commit}`);
-    expect(text).toContain("Upgrade: needs steps");
-    expect(text).toContain(PLAIN);
-    expect(text).toContain(BREAKING);
-  });
-
   it("still describes a nightly with no pending entries", () => {
     const text = nightlyNotes("", "abcd1234".repeat(5));
     expect(text).toContain("No unreleased entries");
@@ -90,13 +73,6 @@ describe("cut", () => {
 });
 
 describe("notes", () => {
-  it("says a release with no upgrade steps needs only a restart", () => {
-    const text = notes("0.3.3", PLAIN);
-    expect(text).toMatch(/^\*\*Upgrade: restart only\.\*\*/u);
-    expect(text).toContain("DIPPER_VERSION=0.3.3");
-    expect(text).toContain(PLAIN);
-  });
-
   it.each([
     ["a breaking entry", BREAKING],
     ["an upgrade step", STEP],

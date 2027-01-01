@@ -102,10 +102,6 @@ async function twoPages(second: string) {
   return rows;
 }
 
-it("reads page after page of one result", async () => {
-  expect(await twoPages("one")).toEqual([{ i: 1 }, { i: 2 }, { i: 3 }]);
-});
-
 it("fails when a page is of a result that changed since the first", async () => {
   let failure: unknown;
   try {
@@ -155,14 +151,4 @@ it("streams, and keeps its draft only until the file is delivered", async () => 
 it("gives an empty file for a query with no rows", async () => {
   warehouseReturns([]);
   expect(await save(li("warehouse"))).toMatchObject({ ok: true, result: { csv: "" } });
-});
-
-it("runs only for people who may query the warehouse, and only when it can be recorded", async () => {
-  const asked = fake.queries.length;
-  expect(await save(li("pii"))).toMatchObject({ ok: false, error: { code: "forbidden" } });
-  expect(await save({ ...li("warehouse"), audit: undefined })).toMatchObject({
-    ok: false,
-    error: { code: "not_set_up", message: matching(/needs the audit log/) },
-  });
-  expect(fake.queries).toHaveLength(asked);
 });

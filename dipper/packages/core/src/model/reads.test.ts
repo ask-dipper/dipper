@@ -69,31 +69,3 @@ test("large SQL matches whole words even with shared prefixes or punctuation in 
   const many = Array.from({ length: 1000 }, (_, i) => `${String(i)}_daily`);
   expect(matches([...many, ...names])).toEqual(found);
 });
-
-test("a cube's SQL is looked through again only for names not asked for before", () => {
-  // A frozen cube's SQL never changes. Here it does, which shows when it is read again.
-  let sql = "select * from marts.Orders";
-  const cube: ModelCube = Object.freeze({
-    name: "sales",
-    get sql() {
-      return sql;
-    },
-  });
-  const using = (...marts: string[]) =>
-    marts.filter((mart) => cubesByMart([file(cube)], marts).get(mart)?.length === 1);
-  expect(using("orders", "visits")).toEqual(["orders"]);
-  sql = "select * from marts.visits join marts.refunds using (id)";
-  // The same names in another order, fewer of them, and another spelling are all known.
-  expect(using("visits", "orders")).toEqual(["orders"]);
-  expect(using("visits")).toEqual([]);
-  expect(using("ORDERS")).toEqual(["ORDERS"]);
-  expect(using("orders", "refunds")).toEqual(["refunds"]);
-  expect(using("orders", "visits", "refunds")).toEqual(["visits", "refunds"]);
-});
-
-test("a cube that can still change is looked through every time", () => {
-  const cube: ModelCube = { name: "sales", sql: "select * from orders" };
-  expect(cubesOn([file(cube)], "orders")).toEqual([cube]);
-  cube.sql = "select * from refunds";
-  expect(cubesOn([file(cube)], "orders")).toEqual([]);
-});

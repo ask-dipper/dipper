@@ -132,7 +132,7 @@ function scheduleIsOff(load: Load | undefined): boolean {
 }
 
 /** Derives source freshness and schedule health from a Dagster load and latest asset build. */
-export function healthOfAsset(
+function healthOfAsset(
   asset: DagsterAsset,
   load: Load | undefined,
   now: Date,

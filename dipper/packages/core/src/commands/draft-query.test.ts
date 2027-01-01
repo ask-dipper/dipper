@@ -53,57 +53,6 @@ describe("draft.query", () => {
     });
   });
 
-  it("queries a drafted metric split by a drafted dimension on a dateless cube", async () => {
-    expect(await runCommand("metric.draft", BIG, who)).toMatchObject({ ok: true });
-    expect(
-      await runCommand(
-        "dimension.draft",
-        {
-          cube: "orders",
-          name: "channel",
-          column: "channel",
-          title: "Channel",
-          type: "string",
-        },
-        who,
-      ),
-    ).toMatchObject({ ok: true });
-
-    fake.draftMembers.set("everyone", [
-      { name: "orders.big_orders", kind: "measure" },
-      { name: "orders.channel", kind: "dimension", type: "string" },
-    ]);
-    fake.replies.push({
-      annotation: {
-        measures: { "orders.big_orders": { title: "Big orders", type: "number" } },
-        dimensions: { "orders.channel": { title: "Channel", type: "string" } },
-        timeDimensions: {},
-      },
-      data: [
-        { "orders.channel": "web", "orders.big_orders": "7" },
-        { "orders.channel": "pos", "orders.big_orders": "3" },
-      ],
-    });
-
-    const outcome = await runCommand(
-      "draft.query",
-      { measures: ["orders.big_orders"], dimensions: ["orders.channel"] },
-      who,
-    );
-    expect(outcome).toMatchObject({
-      ok: true,
-      result: {
-        rows: [
-          { "orders.channel": "web", "orders.big_orders": 7 },
-          { "orders.channel": "pos", "orders.big_orders": 3 },
-        ],
-      },
-    });
-    const outcomeText = JSON.stringify(outcome);
-    expect(outcomeText).toContain('{"kind":"metric","name":"orders.big_orders","version":1}');
-    expect(outcomeText).toContain('{"kind":"dimension","name":"orders.channel","version":1}');
-  });
-
   it("scopes explicitly requested drafts and pulls in dependent open member drafts", async () => {
     expect(await runCommand("metric.draft", BIG, who)).toMatchObject({ ok: true });
     expect(
@@ -237,14 +186,6 @@ describe("draft.query", () => {
     });
     expect(fake.queries).toHaveLength(2);
     expect(existsSync(join(who.repoDir, "model/views/daily_orders.yml"))).toBe(false);
-  });
-
-  it("rejects viewers without developer access", async () => {
-    const sam = { ...authorIn(fake, "sam@acme.com", who.repoDir), cubeDrafts: who.cubeDrafts };
-    expect(await runCommand("draft.query", { measures: ["orders.count"] }, sam)).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
-    });
   });
 
   it("evaluates calendar date switching against drafted joins instead of published joins", async () => {

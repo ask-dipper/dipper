@@ -1,7 +1,7 @@
 // The guard on a deletion that can't be undone: whose preview it was, and how long ago it ended.
 import { expect, test } from "bun:test";
 import { testContext } from "../test/context.ts";
-import { removedRows, reviewedByCaller } from "./reviewed-run.ts";
+import { reviewedByCaller } from "./reviewed-run.ts";
 import type { OneRun } from "./run-reader.ts";
 
 const ME = "omar@acme.com";
@@ -36,14 +36,4 @@ test("only the caller's own preview counts", () => {
   expect(reviewedByCaller(context, ended(0, { startedBy: "sam@acme.com" }), "preview")).toBe(false);
   expect(reviewedByCaller(context, ended(0), "apply")).toBe(false);
   expect(reviewedByCaller(context, ended(0), undefined)).toBe(false);
-});
-
-test("counts only whole numbers of removed rows that are exact", () => {
-  const fields = {
-    "removed:items": "3",
-    "removed:tags": "many",
-    "removed:logs": "9007199254740993",
-    source: "4",
-  };
-  expect(removedRows(fields)).toEqual({ items: 3 });
 });

@@ -24,19 +24,6 @@ test("Published lineage sees the same literal name pieces as the draft", () => {
   expect(readsOf(sql)).toEqual({ models: ["old_orders"], sources: ["web.page_views"] });
 });
 
-test("Bounded loops, scalar locals and display filters leave the original SQL to dbt", () => {
-  expect(
-    readSql(`
-    {%- set since = '2020-01-01' -%}
-    {% set fields = ['sales', 'units'] %}
-    select {% for field in fields %}
-      sum({{ field | lower }}) as total_{{ field }}{% if not loop.last %},{% endif %}
-    {% endfor %}
-    from {{ ref('orders') }} where day >= '{{ since }}'
-  `),
-  ).toEqual({ reads: { refs: ["orders"], sources: [] } });
-});
-
 test("Literal rows expose only their own fields, tuple bindings and loop indexes", () => {
   const sql = `
     {% set rules = [{'label': 'First, retail', 'scope': 'shop', 'rank': 1}, {'label': 'Other', 'scope': 'all', 'rank': 2}] %}

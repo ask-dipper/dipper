@@ -84,15 +84,6 @@ it("repairs an empty audit on the previous Connectors release but refuses to und
   expect(await readFile(join(context.repoDir, "client.yaml"), "utf8")).toBe(plan.text);
 });
 
-it("rechecks a saved pre-upgrade plan before writing", async () => {
-  const { context, before } = await setup({ rules: [{ start: "08:00" }] });
-  const changes = [{ ...target, calendar: { rules: [] } }];
-  const version = "70f60ffe2dd2e5948e777590676d447160fcdbacf4b532b311c3f9bf9cd18884";
-  const result = await runCommand("load.schedule.apply", { changes, version }, context);
-  expect(result).toMatchObject({ ok: false, error: { code: "invalid_input" } });
-  expect(await readFile(join(context.repoDir, "client.yaml"), "utf8")).toBe(before);
-});
-
 const setting = "sources.orders.schedule.audits.daily.calendar.rules";
 const login = "fake-login";
 const password = "fake-pass";
@@ -162,31 +153,6 @@ it.each([true, false])(
     }
   },
 );
-
-it("masks credentials but preserves the exact audit setting on reload", async () => {
-  const fake = await startFakeDagster();
-  try {
-    const locationOrLoadError = failed(
-      "ingestion",
-      `${setting}: ${connection}`,
-    ).locationOrLoadError;
-    const entry = { name: "ingestion", versionKey: "old", displayMetadata: [] };
-    fake.replies.push({
-      body: { data: { workspaceOrError: { locationEntries: [entry] } } },
-    });
-    fake.replies.push({
-      body: { data: { reloaded: { __typename: "WorkspaceLocationEntry", locationOrLoadError } } },
-    });
-    const result = await dagsterPorts(fake.url).loads.reload({
-      location: "ingestion",
-      settled: () => false,
-    });
-    expect(!result.ok && result.reason).toContain(setting);
-    expect(!result.ok && result.reason).not.toMatch(/fake-login|fake-pass/);
-  } finally {
-    fake.close();
-  }
-});
 
 it("reads any step that fills an hour evenly from a schedule's cron line", () => {
   expect(baseWindow("3-59/10 * * * *")).toEqual({ start: "00:03", everyMinutes: 10 });

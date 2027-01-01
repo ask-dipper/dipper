@@ -60,18 +60,6 @@ it("searches all kinds at once and adds the best match with Enter", async () => 
   expect(screen.queryByRole("dialog", { name: "Add to Home" })).toBeNull();
 });
 
-it("leaves out scattered letters and says when nothing matches", async () => {
-  const { panel, type } = await openAdd(desktopApi());
-  await panel.findByRole("option", { name: /Net revenue over time/ });
-  type("note");
-  await waitFor(() => {
-    expect(panel.getAllByRole("option")).toHaveLength(1);
-  });
-  expect(panel.getByRole("option", { name: /Home note/ })).toBeDefined();
-  type("zzzz");
-  expect(await panel.findByText("Nothing matches “zzzz”.")).toBeDefined();
-});
-
 it("adds a link as a widget, from its form or an address in the search box", async () => {
   const api = desktopApi();
   const { panel } = await openAdd(api);

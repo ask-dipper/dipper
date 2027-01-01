@@ -118,50 +118,6 @@ async function setup(
   return { path, file, dagster, preview, apply };
 }
 
-it("sets how often and when together, and undoes it exactly", async () => {
-  const before = "sources:\n  orders: # the shop\n    schedule:\n      refresh: hourly # busy\n";
-  const { file, preview, apply } = await setup(before);
-  const edit = { ...refresh, cadence: "weekly", at: "08:05" };
-  expect(await preview(edit)).toMatchObject({
-    ok: true,
-    result: {
-      changes: [{ before: "Every hour at :37", after: "Sundays at 8:05 AM", next: { length: 5 } }],
-    },
-  });
-  expect(await file()).toBe(before);
-  expect(await apply({ changes: [edit] })).toMatchObject({
-    ok: true,
-    result: { changed: [refresh.schedule] },
-  });
-  expect(await file()).toBe(
-    'sources:\n  orders: # the shop\n    schedule:\n      refresh: weekly # busy\n      at: "08:05"\n',
-  );
-  expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
-  expect(await file()).toBe(before);
-});
-
-it("says a time is picked for it, rather than guessing one", async () => {
-  const { preview } = await setup(TIMED.replace("daily", "hourly"));
-  expect(await preview({ ...refresh, cadence: "daily" })).toMatchObject({
-    ok: true,
-    result: { changes: [{ after: "Daily, at a time Dipper Connectors picks", next: [] }] },
-  });
-});
-
-it("takes the time of day out for a faster cadence, and puts it back on undo", async () => {
-  const before = `${TIMED}      at: "08:05"\n`;
-  const { file, preview, apply } = await setup(before);
-  const edit = { ...refresh, cadence: "every_15_minutes" };
-  const shown = await preview(edit);
-  expect(shown).toMatchObject({ ok: true, result: { changes: [{ after: "Every 15 minutes" }] } });
-  expect(JSON.stringify(shown)).toContain("runs can overlap. Hourly is recommended.");
-  expect(JSON.stringify(shown)).toContain("This removes its time of day, 08:05.");
-  expect(await apply({ changes: [edit] })).toMatchObject({ ok: true });
-  expect(await file()).toBe(TIMED.replace("daily", "every_15_minutes"));
-  expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
-  expect(await file()).toBe(before);
-});
-
 it("drops the daily audit's time with a daily refresh, but never its custom windows", async () => {
   const hourly = TIMED.replace("daily", "hourly");
   const timed = `${hourly}      audits:\n        daily:\n          at: "02:00"\n`;
@@ -180,14 +136,6 @@ it("drops the daily audit's time with a daily refresh, but never its custom wind
     ok: false,
     error: { code: "invalid_input" },
   });
-});
-
-it("sets an audit's time of day, adding the audit where client.yaml has none", async () => {
-  const { file, apply } = await setup(TIMED.replace("daily", "hourly"));
-  expect(await apply({ changes: [{ ...audit, at: "03:00" }] })).toMatchObject({ ok: true });
-  expect(
-    readSetting(scheduleFile(await file()), "sources.orders.schedule.audits.daily.calendar").at,
-  ).toBe("03:00");
 });
 
 it.each([

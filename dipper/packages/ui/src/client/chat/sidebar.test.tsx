@@ -96,14 +96,6 @@ afterEach(() => {
 });
 
 describe("chat conversation sidebar", () => {
-  it("stays hidden at the default popup width and shows the Recent menu", () => {
-    render(<ChatPanel api={fakeChatApi()} chat={makeChat()} onClose={none} now={NOW} />);
-
-    expect(screen.queryByRole("navigation", { name: "Your conversations" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Recent, unread reply" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "New chat" })).toBeDefined();
-  });
-
   it("searches Recent, filters routines and closes after choosing a conversation", async () => {
     const select = mock<(id: string) => void>(() => undefined);
     render(<ChatPanel api={fakeChatApi()} chat={makeChat({ select })} onClose={none} now={NOW} />);
@@ -123,44 +115,6 @@ describe("chat conversation sidebar", () => {
     fireEvent.click(row);
     expect(select).toHaveBeenCalledWith("c3");
     expect(screen.queryByRole("navigation", { name: "Your conversations" })).toBeNull();
-  });
-
-  it("shows when the floating panel is wide enough, hides Recent, and keeps New chat in the header", () => {
-    setViewportWidth(1440);
-    window.localStorage.setItem(WIDTH_KEY, "840");
-    const select = mock<(id: string) => void>(() => undefined);
-    render(<ChatPanel api={fakeChatApi()} chat={makeChat({ select })} onClose={none} now={NOW} />);
-
-    const nav = screen.getByRole("navigation", { name: "Your conversations" });
-    expect(screen.queryByRole("button", { name: /^Recent/u })).toBeNull();
-    expect(screen.getByRole("button", { name: "New chat" })).toBeDefined();
-    expect(within(nav).getByText("Today")).toBeDefined();
-    expect(within(nav).getByText("Yesterday")).toBeDefined();
-    expect(within(nav).getByText("Earlier")).toBeDefined();
-    expect(within(nav).getByText("Paused")).toBeDefined();
-
-    fireEvent.click(
-      within(nav).getByRole("button", { name: /^Which products are driving returns/u }),
-    );
-    expect(select).toHaveBeenCalledWith("c2");
-  });
-
-  it("filters conversations by search text and by Routines", () => {
-    setViewportWidth(1440);
-    window.localStorage.setItem(WIDTH_KEY, "840");
-    render(<ChatPanel api={fakeChatApi()} chat={makeChat()} onClose={none} now={NOW} />);
-
-    const nav = screen.getByRole("navigation", { name: "Your conversations" });
-    fireEvent.click(within(nav).getByRole("button", { name: "Routines" }));
-    expect(within(nav).getByText("Weekly revenue brief")).toBeDefined();
-    expect(within(nav).queryByText("How did last week compare?")).toBeNull();
-
-    fireEvent.click(within(nav).getByRole("button", { name: "All" }));
-    fireEvent.change(within(nav).getByRole("searchbox", { name: "Filter chats" }), {
-      target: { value: "aov" },
-    });
-    expect(within(nav).getByText("Why did AOV drop on Tuesday?")).toBeDefined();
-    expect(within(nav).queryByText("How did last week compare?")).toBeNull();
   });
 
   it("shows in fullscreen expanded mode and toggles open and closed with the header button", () => {

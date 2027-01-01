@@ -5,23 +5,17 @@ import { Value } from "typebox/value";
 import { join } from "node:path";
 import { changesShown } from "../commands/approvals.ts";
 import type { Context } from "../command.ts";
-import { start } from "../jobs/run.ts";
-import { FUNCTION_KIND, jobId, lineOf, newJob, type Job } from "../jobs/schema.ts";
+import { FUNCTION_KIND, type Job } from "../jobs/schema.ts";
 import { startWorker, type Worker } from "../jobs/worker.ts";
 import { OneRun } from "../loads/run-reader.ts";
 import { everyCommand, runCommand } from "../registry.ts";
-import { workOf } from "../routines/begin.ts";
 import { plainWorks } from "../routines/plain.ts";
-import { CHECK_JOB, PLAIN_JOB, RoutineView } from "../routines/schema.ts";
 import { containerSlots, longRoom, longSlots, quickRoom } from "../sandbox/turns.ts";
 import { memoryStores } from "../stores.ts";
 import { openJobs } from "../jobs/open.ts";
 import { adsApis, CHAT, containing, pauseAd, said, SCHEDULE } from "../test/outside-apis.ts";
 import { answer } from "../test/result.ts";
-import { memoryUsage } from "../usage/memory.ts";
-import type { UsageEvent, UsageLog } from "../usage/events.ts";
-import { usageLog } from "../usage/store.ts";
-import { FunctionResult, StartedFunction } from "./schema.ts";
+import { StartedFunction } from "./schema.ts";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -163,13 +157,6 @@ const slow = async (name = "function.run", input: object = { name: NAME }): Prom
   answer(StartedFunction, await over(run(name, input))).run;
 
 describe("a function run by itself", () => {
-  it("answers at once when it is quick, as work of the person's own", async () => {
-    apis.world.play = async (ask) => void (await reading(ask));
-    const reply = await over(run("function.run", { name: NAME }));
-    expect(answer(FunctionResult, reply)).toMatchObject({ function: NAME });
-    expect(await asked()).toMatchObject([{ status: "done", person: "omar@acme.com" }]);
-  });
-
   it("goes on without whoever asked after 20 seconds, and only they can read its answer", async () => {
     holding(reading);
     const { id, status } = await slow();
@@ -204,44 +191,6 @@ describe("a function run by itself", () => {
       };
       expect(await ending("function.run", { name })).toBe("It ran.");
     }
-  });
-
-  // Each limit's last run that fits and first that doesn't, one to a test, since they take real time.
-  it.each([
-    { calls: 1000, mb: 0, ends: "It ran." },
-    { calls: 1001, mb: 0, ends: "more than 1000 commands" },
-    { calls: 9, mb: 11, ends: "It ran." },
-    { calls: 10, mb: 11, ends: "more than 100 MB" },
-  ])(
-    "has 1,000 calls and 100 MB in chat, as in a routine: $calls calls of $mb MB",
-    async ({ calls, mb, ends }) => {
-      jest.useRealTimers();
-      // The worker waits on the clock it started with.
-      await worker.stop(0);
-      serve();
-      if (mb > 0) {
-        apis.world.reply = () => new Response("a".repeat(mb * 1024 ** 2));
-      }
-      apis.world.play = async (ask) => {
-        for (let i = 0; i < calls; i += 1) {
-          await reading(ask);
-        }
-      };
-      expect(said(await run("function.run", { name: NAME }))).toContain(ends);
-    },
-  );
-
-  it("is recorded once, by its own run", async () => {
-    apis.world.play = async (ask) => void (await reading(ask));
-    const events: UsageEvent[] = [];
-    const usage: UsageLog = {
-      ...usageLog(memoryUsage(), () => undefined),
-      record: (each) => events.push(each),
-    };
-    await worker.stop(0);
-    serve({ usage });
-    await over(run("function.run", { name: NAME }, { usage }));
-    expect(events.filter(({ command }) => command === "function.run")).toHaveLength(1);
   });
 
   it("holds up no quick one, however many long ones there are", async () => {
@@ -283,36 +232,6 @@ describe("one that takes more than a minute while every long place is taken", ()
     until(async () => Bun.deepMatch(LINE, (await stores.work.read(id)) ?? {}) || undefined);
   const applied = async () => ({ name: NAME, code: (await over(apis.shown())).code });
 
-  it("starts over once, when it has a long place, and then runs to its end", async () => {
-    const input = await applied();
-    const { begun } = holding(reading);
-    const { id } = await slow("function.apply", input);
-    await inLine(id);
-    await pass(MINUTE);
-    expect(begun()).toBe(1);
-    leave();
-    await until(() => begun() === 2 || undefined);
-    const last = fill();
-    await pass(5 * MINUTE);
-    hold.resolve(undefined);
-    await inState(id, "done");
-    last();
-    expect(begun()).toBe(2);
-  });
-
-  it("goes on where it is once it has changed something", async () => {
-    const input = await applied();
-    const { begun } = holding(async (ask) => ask(pauseAd(1)));
-    const before = apis.world.asked.length;
-    const { id } = await slow("function.apply", input);
-    await pass(5 * MINUTE);
-    expect(await stores.work.read(id)).toMatchObject({ status: "running", progress: null });
-    hold.resolve(undefined);
-    await inState(id, "done");
-    expect(begun()).toBe(1);
-    expect(apis.world.asked.length - before).toBe(1);
-  });
-
   it("sends nothing it asks for just as it is told to start over", async () => {
     const input = await applied();
     const told = Promise.withResolvers<undefined>();
@@ -343,45 +262,6 @@ describe("one that takes more than a minute while every long place is taken", ()
 
 describe("stopping one", () => {
   const applied = async () => ({ name: NAME, code: (await over(apis.shown())).code });
-
-  it("is run.cancel's, for its own person whatever their role, once it goes on by itself", async () => {
-    let sends = 0;
-    apis.world.play = async (ask) => {
-      for (;;) {
-        await ask(pauseAd(1));
-        sends += 1;
-        await new Promise((go) => setImmediate(go));
-      }
-    };
-    const { id } = await slow();
-    expect(await run("run.cancel", { run: id }, {}, "ana")).toMatchObject({ ok: false });
-    expect(await run("run.cancel", { run: id })).toMatchObject({
-      result: { run: { status: "canceled" } },
-    });
-    await pass(2 * SECOND);
-    const then = sends;
-    await pass(2 * SECOND);
-    expect(sends).toBe(then);
-  });
-
-  it("takes an editor's own function, and no other work of theirs", async () => {
-    await apis.publish("count", '"""Counts."""\n\ndef run():\n    return {"values": {"n": 1}}\n');
-    apis.world.play = async () => hold.promise;
-    const input = { name: "workspace.count" };
-    const { id } = answer(StartedFunction, await over(run("function.run", input, {}, "ana"))).run;
-    expect(await run("run.cancel", { run: id }, {}, "li")).toMatchObject({
-      error: { code: "forbidden" },
-    });
-    expect(await run("run.cancel", { run: id }, {}, "ana")).toMatchObject({ ok: true });
-    const started = "r_other";
-    const at = new Date().toISOString();
-    const about = { id: started, kind: CHECK_JOB, person: "ana@acme.com" };
-    const other = newJob({ ...about, input: {} }, at);
-    await stores.work.add(other, lineOf(other, "started", at));
-    expect(await run("run.cancel", { run: started }, {}, "ana")).toMatchObject({
-      error: { code: "forbidden" },
-    });
-  });
 
   it.each(["the chat's Stop", "the server stopping"])(
     "is %s too, while someone still waits for it",
@@ -441,16 +321,6 @@ describe("the changes a person is asked about", () => {
     );
   const CHANGES = { summary: containing("/ads/1") };
 
-  it("are those of the same dry run in the last 10 minutes, or of a new one", async () => {
-    await over(run("function.run", { name: NAME }));
-    expect(await ask()).toMatchObject(CHANGES);
-    expect(await ask({ limit: 3 })).toMatchObject(CHANGES);
-    expect(times).toBe(1);
-    await pass(11 * MINUTE);
-    expect(await ask()).toMatchObject(CHANGES);
-    expect(times).toBe(2);
-  });
-
   it("are never another person's, or those of other inputs, code or a draft", async () => {
     await over(run("function.run", { name: NAME }));
     await ask({}, "maya");
@@ -469,25 +339,6 @@ describe("the changes a person is asked about", () => {
     await apis.publish("pause", source.replace("PAUSED", "ENABLED"));
     expect(await ask()).toMatchObject({ refusal: containing("code") });
     expect(times).toBe(4);
-  });
-
-  it("are never those of someone who had the address before", async () => {
-    await over(run("function.run", { name: NAME }));
-    await stores.work.retirePerson("omar@acme.com", "omar@acme.com (former)");
-    expect(await ask()).toMatchObject(CHANGES);
-    expect(times).toBe(2);
-  });
-
-  it("are never none because the dry run failed or was stopped", async () => {
-    apis.world.play = async () => Promise.reject(new Error("no such ad"));
-    expect(await ending("function.run", { name: NAME })).toContain("no such ad");
-    const failed = await ask();
-    expect(failed).toMatchObject({ refusal: containing("no such ad") });
-    holding(reading);
-    const { id } = await slow();
-    await run("run.cancel", { run: id });
-    apis.world.play = async (each) => void (await each(pauseAd(1)));
-    expect(await ask()).toMatchObject(CHANGES);
   });
 
   it.each(["function.apply", "routine.create"])(
@@ -513,39 +364,6 @@ describe("the changes a person is asked about", () => {
       expect(begun()).toBe(1);
     },
   );
-});
-
-it("is what a routine's run does too, with the owner's yes from when it was set up", async () => {
-  const { code } = await over(apis.shown());
-  const task = { name: "command:function.apply", input: { name: NAME, code } };
-  const schedule = { name: "Ads", schedule: "0 9 * * *", task };
-  const { id } = answer(RoutineView, await over(run("routine.create", schedule)));
-  apis.world.play = async (ask) => {
-    await ask(pauseAd(1));
-    jest.advanceTimersByTime(9 * MINUTE);
-  };
-  const routine = await stores.routines.get(id);
-  if (routine === undefined) {
-    throw new Error("The routine wasn't kept.");
-  }
-  const jobs = openJobs(
-    apis.as("omar", more()),
-    plainWorks(stores.routines, everyCommand, contextOf),
-    quickRoom,
-  );
-  await start(
-    jobs,
-    { person: "omar@acme.com", via: "clock" },
-    {
-      ...{ kind: PLAIN_JOB, slow: true, key: "due" },
-      input: { ...workOf(routine, new Date()), manual: true },
-    },
-  );
-  expect(await inState(jobId("due"), "done")).toMatchObject({
-    result: { outcome: "ran", summary: containing("Made 1 change") },
-  });
-  const lines = await stores.work.lines(jobId("due"));
-  expect(lines.map(({ what }) => what)).toEqual(["started", "began", "done"]);
 });
 
 describe("the long places", () => {

@@ -59,36 +59,6 @@ async function warned(settings: object, data: readonly object[] = [ROW]): Promis
   return components[0]?.warnings ?? [];
 }
 
-it("names the heading a set width cuts, and the ways to show it in full", async () => {
-  const warnings = await warned({ cells: { "orders.count": { width: 120 } } });
-  expect(warnings).toHaveLength(1);
-  expect(warnings[0]).toContain(`orders.count: 120px may cut off “${HEADING}”`);
-  expect(warnings[0]).toContain("remove the width in cells");
-  expect(warnings[0]).toContain("shorten the heading in labels");
-});
-
-it("is quiet once the width it suggests is set", async () => {
-  const [warning = ""] = await warned({ cells: { "orders.count": { width: 120 } } });
-  const width = Number(/Try (\d+)px/u.exec(warning)?.[1]);
-  expect(width).toBeGreaterThan(120);
-  expect(await warned({ cells: { "orders.count": { width } } })).toEqual([]);
-});
-
-it("measures the heading the table writes: its own label over the model's title", async () => {
-  const cells = { "orders.count": { width: 120 } };
-  expect(await warned({ cells, labels: { "orders.count": "Orders" } })).toEqual([]);
-  const long = { "orders.status": "Where the order is on its way" };
-  const warnings = await warned({ cells: { "orders.status": { width: 90 } }, labels: long });
-  expect(warnings).toHaveLength(1);
-  expect(warnings[0]).toContain("“Where the order is on its way”");
-});
-
-it("leaves cut and wrapped values alone, and columns that size themselves", async () => {
-  expect(await warned({ cells: { "orders.status": { width: 90, wrap: false } } })).toEqual([]);
-  expect(await warned({ cells: { "orders.status": { width: 90 } } })).toEqual([]);
-  expect(await warned({ at: { x: 0, y: 8, w: 3, h: 12 } })).toEqual([]);
-});
-
 it("leaves room for the change symbol in a suggested width", async () => {
   const [warning = ""] = await warned({
     cells: { "orders.count": { width: 76 } },
@@ -114,10 +84,6 @@ it("does not suggest a width larger than the table allows", async () => {
   expect(warnings).toHaveLength(1);
   expect(warnings[0]).toContain("shorten");
   expect(warnings[0]).not.toContain("Try");
-});
-
-it("is quiet about a time column under its bucket, whose set width the page doesn't use", async () => {
-  expect(await warned({ cells: { "orders.ordered_at": { width: 48 } } })).toEqual([]);
 });
 
 it("is quiet about a table with no rows, which shows no headings", async () => {

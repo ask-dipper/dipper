@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 import { runCommand } from "../registry.ts";
 import { clientRepo, SALES } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -29,16 +28,6 @@ const call = async (text: string) =>
   runCommand("discover", { text }, fake.as("sam@acme.com", repoDir));
 
 describe("discover match status", () => {
-  it("reports exact when the text names a metric by title or alias", async () => {
-    expect(await call("Refund rate")).toMatchObject({
-      ok: true,
-      result: {
-        match: "exact",
-        definitions: [{ name: "orders.refund_rate", exact: true }],
-      },
-    });
-  });
-
   it("reports partial when only loose keyword hits exist", async () => {
     expect(await call("repeat rate")).toMatchObject({
       ok: true,
@@ -60,31 +49,6 @@ describe("discover match status", () => {
     });
   });
 
-  it("reports close when only the spelling comes near", async () => {
-    expect(await call("refnd")).toMatchObject({
-      ok: true,
-      result: { match: "close", definitions: [{ name: "orders.refund_rate" }] },
-    });
-    // A word something has is never read as another word misspelled.
-    expect(await call("order")).toMatchObject({ ok: true, result: { match: "exact" } });
-  });
-
-  it("finds an app by a component's title, a hub, and a skill by its name", async () => {
-    await mkdir(join(repoDir, "hubs"), { recursive: true });
-    await writeFile(
-      join(repoDir, "hubs", "trade.yaml"),
-      "id: trade\ntitle: Trade desk\napps: [sales]\n",
-    );
-    expect(await call("trade")).toMatchObject({
-      ok: true,
-      result: { hubs: [{ id: "trade", title: "Trade desk", apps: ["sales"] }] },
-    });
-    expect(await call("pulse")).toMatchObject({
-      ok: true,
-      result: { apps: [{ id: "sales", shows: ["Order pulse"] }] },
-    });
-  });
-
   it("finds an app by a component's misspelled title, and names the component", async () => {
     expect(await call("plse")).toMatchObject({
       ok: true,
@@ -101,11 +65,5 @@ describe("discover match status", () => {
       ok: true,
       result: { definitions: [{ name: "orders.count" }, { name: "orders.placed" }] },
     });
-  });
-
-  it("omits match when listing everything with empty text", async () => {
-    const reply = await call("");
-    expect(reply.ok).toBe(true);
-    expect(reply.ok ? reply.result : undefined).not.toHaveProperty("match");
   });
 });

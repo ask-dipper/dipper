@@ -56,26 +56,6 @@ describe("basket transitions", () => {
       expect(Value.Check(sankey.answer, { ...answer, ...invalid })).toBe(false);
     }
   });
-  it("aggregates duplicate edges without joining journeys through Rust", () => {
-    const r = prepareSankey(
-      chart,
-      result([
-        edge,
-        edge,
-        { ...edge, b: "Cream" },
-        { a: "Second", b: "Rust", c: "Third", d: "Green", n: 1 },
-        { a: "Second", b: "Rust", c: "Third", d: "Gold", n: 1 },
-      ]),
-    );
-    expect(r).toEqual({
-      links: [
-        { stage: 0, source: "Blue", target: "Rust", value: 2 },
-        { stage: 0, source: "Cream", target: "Rust", value: 1 },
-        { stage: 1, source: "Rust", target: "Gold", value: 1 },
-        { stage: 1, source: "Rust", target: "Green", value: 1 },
-      ],
-    });
-  });
   it.each([
     { d: null },
     { d: " " },

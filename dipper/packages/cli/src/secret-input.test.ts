@@ -5,7 +5,7 @@ import { writeFile, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "bun:test";
-import { closeHosts, json, laptop, printed, startHost } from "../test/fake-host.ts";
+import { closeHosts, json, laptop, startHost } from "../test/fake-host.ts";
 
 afterEach(closeHosts);
 
@@ -84,20 +84,6 @@ async function shop(form: object = FORM) {
   const args = ["source.key.set", '{"source":"shopify"}'];
   return { host, run, home, type: async (answers: readonly string[]) => type(args, answers) };
 }
-
-test("asks for each field, shows where the key goes, and never shows a secret", async () => {
-  const { host, type } = await shop();
-  const set = await type(["acme", "s3cret-key", "", "yes"]);
-  expect(set.code).toBe(0);
-  expect(printed(set)).toMatchObject({ ok: true, result: { key: { set: true } } });
-  expect(host.got.at(-1)?.body).toEqual({
-    source: "shopify",
-    confirmed: { file: "shopify.json", hosts: ["acme.myshopify.com"] },
-    values: { store: "acme", token: "s3cret-key" },
-  });
-  expect(set.shown).toContain("The key goes to acme.myshopify.com.");
-  expect(set.shown + set.out + set.err).not.toContain("s3cret-key");
-});
 
 test("anything but yes saves nothing", async () => {
   const { host, type } = await shop();

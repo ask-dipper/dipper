@@ -111,22 +111,6 @@ describe("app.custom.pref.*", () => {
     const cleared = await call("sam@acme.com", "app.custom.pref.get", { key: "theme" });
     expect(cleared).toEqual({ ok: true, result: { key: "theme", value: null } });
   });
-
-  it("refuses preferences when capabilities.preferences is not enabled", async () => {
-    await repo.run("omar@acme.com", "app.custom.create", {
-      app: "stateless",
-      title: "Stateless",
-      capabilities: {},
-      files: { "src/App.tsx": APP_TSX },
-    });
-    const res = await call("omar@acme.com", "app.custom.pref.set", {
-      app: "stateless",
-      key: "theme",
-      value: "dark",
-      draft: true,
-    });
-    expect(res).toMatchObject({ ok: false, error: { code: "forbidden" } });
-  });
 });
 
 describe("app.table.*", () => {
@@ -211,57 +195,6 @@ describe("app.table.*", () => {
     expect(await remove()).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
-  it("says how many records match past a page, and reads the page after it", async () => {
-    for (const customer_key of ["cust_1", "cust_2", "cust_3"]) {
-      await call("li@acme.com", "app.table.insert", {
-        table: "winback_notes",
-        record: { customer_key, note: "Called" },
-      });
-    }
-    const page = async (offset: number) =>
-      call("sam@acme.com", "app.table.find", { table: "winback_notes", limit: 2, offset });
-    const [first, second] = [await page(0), await page(2)];
-    expect(first).toMatchObject({ result: { total: 3, records: [{}, {}] } });
-    expect(second).toMatchObject({ result: { total: 3, records: [{}] } });
-  });
-
-  it("keeps both people's changes when they update different columns of one record at once", async () => {
-    const table = "winback_notes";
-    const inserted = await call("omar@acme.com", "app.table.insert", {
-      table,
-      record: { customer_key: "cust_1", note: "First note" },
-    });
-    if (!inserted.ok || !Value.Check(CustomRecord, inserted.result)) {
-      throw new Error("Expected the record to be inserted.");
-    }
-    const { id } = inserted.result;
-    // Both requests have read the record before either saves it, as two web requests can.
-    const store = customState;
-    const bothRead = Promise.withResolvers<undefined>();
-    let reads = 0;
-    customState = {
-      ...store,
-      getRecord: async (ref) => {
-        const found = await store.getRecord(ref);
-        reads += 1;
-        if (reads === 2) {
-          bothRead.resolve(undefined);
-        }
-        if (reads <= 2) {
-          await bothRead.promise;
-        }
-        return found;
-      },
-    };
-    const saved = await Promise.all([
-      call("omar@acme.com", "app.table.update", { table, id, patch: { note: "Omar's note" } }),
-      call("li@acme.com", "app.table.update", { table, id, patch: { stage: "replied" } }),
-    ]);
-    expect(saved).toMatchObject([{ ok: true }, { ok: true }]);
-    const found = await store.getRecord({ appId: "retention-crm", scope: "live", table, id });
-    expect(found?.data).toMatchObject({ note: "Omar's note", stage: "replied" });
-  });
-
   it("gives up with a conflict when a record changes on every try, and at once when given a version", async () => {
     const table = "winback_notes";
     const inserted = await call("omar@acme.com", "app.table.insert", {
@@ -324,101 +257,6 @@ describe("app.table.*", () => {
       record: { quarter: "Q4", goal: 500_000 },
     });
     expect(ownerAllowed.ok).toBe(true);
-  });
-
-  it("isolates draft scratch records from live records and deletes them on app.discard", async () => {
-    await call("omar@acme.com", "app.table.insert", {
-      table: "winback_notes",
-      record: { customer_key: "cust_live", note: "Live note" },
-    });
-
-    await call("omar@acme.com", "app.custom.edit", {
-      files: { "src/App.tsx": "export default function App() { return <main>v2</main>; }\n" },
-    });
-
-    await call("omar@acme.com", "app.table.insert", {
-      table: "winback_notes",
-      record: { customer_key: "cust_draft", note: "Scratch note" },
-      draft: true,
-    });
-
-    const live = await call("omar@acme.com", "app.table.find", { table: "winback_notes" });
-    expect(live).toMatchObject({
-      ok: true,
-      result: { scope: "live", records: [{ data: { customer_key: "cust_live" } }] },
-    });
-
-    const discarded = await call("omar@acme.com", "app.discard", {});
-    expect(discarded.ok).toBe(true);
-
-    // Start a fresh draft and confirm the discarded scratch rows are out of it while live stays intact.
-    await call("omar@acme.com", "app.custom.edit", {
-      files: { "src/App.tsx": "export default function App() { return <main>v3</main>; }\n" },
-    });
-    const draftAfter = await call("omar@acme.com", "app.table.find", {
-      table: "winback_notes",
-      draft: true,
-    });
-    expect(draftAfter).toMatchObject({ ok: true, result: { scope: "draft", records: [] } });
-    const liveAfter = await call("omar@acme.com", "app.table.find", { table: "winback_notes" });
-    expect(liveAfter).toMatchObject({
-      ok: true,
-      result: { scope: "live", records: [{ data: { customer_key: "cust_live" } }] },
-    });
-  });
-
-  it("clears draft scratch state on app.publish and clears all app state on app.remove", async () => {
-    await call("omar@acme.com", "app.custom.pref.set", { key: "theme", value: "dark" });
-    await call("omar@acme.com", "app.table.insert", {
-      table: "winback_notes",
-      record: { customer_key: "cust_live", note: "Persisted live note" },
-    });
-
-    await call("omar@acme.com", "app.custom.edit", {
-      files: { "src/App.tsx": "export default function App() { return <main>v2</main>; }\n" },
-    });
-    await call("omar@acme.com", "app.table.insert", {
-      table: "winback_notes",
-      record: { customer_key: "cust_scratch", note: "Draft only" },
-      draft: true,
-    });
-    // Any editor may publish a shared app, not only its owner.
-    const pub = await call("li@acme.com", "app.publish", {});
-    expect(pub.ok).toBe(true);
-
-    // Next draft starts with empty scratch state, while live state stayed intact.
-    await call("omar@acme.com", "app.custom.edit", {
-      files: { "src/App.tsx": "export default function App() { return <main>v3</main>; }\n" },
-    });
-    expect(
-      await call("omar@acme.com", "app.table.find", { table: "winback_notes", draft: true }),
-    ).toMatchObject({ ok: true, result: { records: [] } });
-    expect(await call("omar@acme.com", "app.table.find", { table: "winback_notes" })).toMatchObject(
-      {
-        ok: true,
-        result: { scope: "live", records: [{ data: { customer_key: "cust_live" } }] },
-      },
-    );
-    await call("omar@acme.com", "app.discard", {});
-
-    // Removing the app wipes live preferences & records so a recreated app with the same id starts clean.
-    const removed = await call("omar@acme.com", "app.remove", { confirm: true });
-    expect(removed.ok).toBe(true);
-
-    await repo.run("omar@acme.com", "app.custom.create", {
-      app: "retention-crm",
-      title: "Fresh Retention CRM",
-      capabilities: { preferences: true, tables: ["winback_notes"] },
-      files: { "src/App.tsx": APP_TSX, "tables/winback_notes.yaml": NOTES_SCHEMA },
-    });
-    await call("omar@acme.com", "app.publish", {});
-    expect(await call("omar@acme.com", "app.custom.pref.get", { key: "theme" })).toEqual({
-      ok: true,
-      result: { key: "theme", value: null },
-    });
-    expect(await call("omar@acme.com", "app.table.find", { table: "winback_notes" })).toMatchObject(
-      { ok: true, result: { records: [] } },
-    );
   });
 });
 

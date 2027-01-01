@@ -25,7 +25,7 @@ let epoch = 0;
  * Has every later request start its own reads, not join one that may have begun before a change
  * to the client repo. Someone who just published then sees what they published.
  */
-export function newSharedReads(): void {
+function newSharedReads(): void {
   epoch += 1;
 }
 

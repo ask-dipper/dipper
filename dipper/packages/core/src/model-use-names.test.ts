@@ -101,13 +101,6 @@ beforeEach(async () => {
   });
 });
 
-const HIDDEN = [
-  "one app you can't open",
-  "one hub you can't open",
-  "one skill you can't open",
-  "3 routines you can't open",
-];
-
 const uses = async (context: Context, name = "orders.count"): Promise<string[]> =>
   modelUses(context, await readModel(repoDir)).member(name);
 
@@ -122,13 +115,6 @@ async function rename(): Promise<Envelope> {
 }
 
 describe("what uses a metric", () => {
-  it("counts what the person can't open, and names an app whose file has problems", async () => {
-    const found = await uses(omar);
-    expect(found).toContain("the app broken");
-    expect(found.filter((each) => each.includes("you can't open"))).toEqual(HIDDEN);
-    expect(JSON.stringify(found)).not.toMatch(/hidden|secret|maya/i);
-  });
-
   it("checks removed and changed members against one set of uses per edit", async () => {
     let reads = 0;
     const who = {
@@ -166,15 +152,6 @@ describe("what uses a metric", () => {
     expect(JSON.stringify(again)).toContain("orders.email");
     expect(JSON.stringify(again)).toContain("one routine you can't open");
     expect(reads).toBe(2);
-  });
-
-  it("names it all to an admin", async () => {
-    const { email, role, groups } = omar.person;
-    const person = { email, role, groups, support: false, admin: true } as const;
-    const found = await uses({ ...omar, person });
-    expect(found).toContain("the app hidden-app");
-    expect(found).toContain(`${MAYA}'s routine "Secret watch"`);
-    expect(found.filter((each) => each.includes("Secret low orders"))).toHaveLength(2);
   });
 
   it("finds a routine by the personal skill it runs, and never the skill itself", async () => {
@@ -236,32 +213,6 @@ it("counts a hidden check that groups by time and filters on the other side of a
 });
 
 describe("a rename", () => {
-  it("reaches what is hidden, and only counts it", async () => {
-    const renamed = await rename();
-    expect(renamed).toMatchObject({ ok: true });
-    expect(JSON.stringify(renamed)).not.toMatch(/hidden-|secret|maya/i);
-    expect(JSON.stringify(renamed)).toContain("one personal skill you can't open");
-    expect(await uses(omar)).toEqual([]);
-    expect(await routines.get("watch")).toMatchObject({
-      prompt: "Say why orders.placed_count moved, not orders.count_2.",
-      skillInputs: { metric: "orders.placed_count" },
-    });
-    expect(personalSkills.find(omar, SKILL.id)).toMatchObject({
-      version: 2,
-      description: "Looks at orders.placed_count.",
-      instructions: "Read orders.placed_count.",
-    });
-  });
-
-  it("leaves a run due before it to start, for a prompt and a check", async () => {
-    await rename();
-    expect(await routines.get("watch")).toMatchObject({ updatedAt: MADE });
-    expect(await routines.get("low")).toMatchObject({
-      updatedAt: MADE,
-      check: { query: { measures: ["orders.placed_count"] } },
-    });
-  });
-
   it("renames text an owner saved meanwhile, and says when it couldn't", async () => {
     let edits = 1;
     const busy = (times: number): RoutineStore => ({

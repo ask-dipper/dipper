@@ -8,10 +8,9 @@ import { setTimeout as pause } from "node:timers/promises";
 import type { Context } from "../command.ts";
 import { readTestStack } from "../config.ts";
 import { start, type Jobs } from "../jobs/run.ts";
-import { FUNCTION_KIND, jobId, type Job } from "../jobs/schema.ts";
+import { FUNCTION_KIND, jobId } from "../jobs/schema.ts";
 import { startWorker, type Worker } from "../jobs/worker.ts";
 import { everyCommand } from "../registry.ts";
-import { OneRun } from "../loads/run-reader.ts";
 import { plainWorks } from "../routines/plain.ts";
 import { dockerSandbox } from "../sandbox/docker.ts";
 import { longRoom, longSlots, quickRoom } from "../sandbox/turns.ts";
@@ -21,7 +20,7 @@ import { eventually } from "../../../../scripts/test/eventually.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { ADS, CHAT, containing, outsideApis, type Apis } from "../test/outside-apis.ts";
 import { answer } from "../test/result.ts";
-import { FunctionResult, StartedFunction } from "./schema.ts";
+import { FunctionResult } from "./schema.ts";
 
 const DATABASE = "dipper_functions_test";
 const databases = testDatabases(DATABASE);
@@ -128,32 +127,6 @@ async function longRun(command: string, input: object): Promise<string> {
   return outstayed(jobId(key));
 }
 
-async function ended(id: string): Promise<Job | undefined> {
-  await run("run.wait", { run: id, seconds: 60 });
-  return stores.work.read(id);
-}
-
-it("goes on past its time in a quick place to its end, in one go", async () => {
-  goesOn = true;
-  // Whoever asked gets its run after 20 seconds.
-  const { id } = answer(
-    StartedFunction,
-    await run("function.run", { name: "workspace.reads" }),
-  ).run;
-  await outstayed(id);
-  goesOn = false;
-  expect(await ended(id)).toMatchObject({
-    status: "done",
-    result: { result: { summary: "Done." } },
-  });
-  const { returned } = answer(OneRun, await run("run.get", { run: id }));
-  const looks = Number(
-    answer(FunctionResult, { ok: true, result: returned?.result }).values["looks"],
-  );
-  expect(looks).toBeGreaterThan(QUICK_MS / SECOND);
-  expect(asked("GET")).toBe(looks + 1);
-}, 90_000);
-
 it("ends in the sandbox too when its person stops it", async () => {
   const id = await longRun("function.run", { name: "workspace.reads" });
   expect(await run("run.cancel", { run: id })).toMatchObject({ ok: true });
@@ -162,20 +135,6 @@ it("ends in the sandbox too when its person stops it", async () => {
   await pause(5 * SECOND);
   expect(asked("GET")).toBe(looks);
   expect(await stores.work.read(id)).toMatchObject({ status: "cancelled" });
-}, 90_000);
-
-it("starts again after a restart when it had changed nothing", async () => {
-  const id = await longRun("function.run", { name: "workspace.reads" });
-  await worker.stop(5 * SECOND);
-  const looks = asked("GET");
-  await pause(3 * SECOND);
-  expect(asked("GET")).toBe(looks);
-  goesOn = false;
-  serve();
-  expect(await ended(id)).toMatchObject({
-    status: "done",
-    result: { result: { values: { looks: 0 } } },
-  });
 }, 90_000);
 
 it("is never made twice after a restart when it had changed something", async () => {

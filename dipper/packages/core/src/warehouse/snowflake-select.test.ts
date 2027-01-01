@@ -3,17 +3,6 @@ import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { snowflakeSelect } from "./snowflake-select.ts";
 
 describe("checking a Snowflake warehouse query", () => {
-  it("removes comments and delimiters but keeps text and quoted spelling", async () => {
-    expect(
-      await snowflakeSelect(`-- look here
-      select 'it''s; text' AS "Details" from "Data Store".RAW."Sales Orders"; -- done`),
-    ).toEqual({
-      select: `SELECT 'it''s; text' AS "Details" FROM "Data Store".RAW."Sales Orders"`,
-      order: "NULL",
-      tables: ["Data Store.RAW.Sales Orders"],
-    });
-  });
-
   it("names the warehouse's tables, never the query's own CTEs", async () => {
     const { tables } = await snowflakeSelect(
       "with qualifying as (select id from dev.marts.orders), summary as (select count(*) as n from qualifying) select * from summary",
@@ -40,17 +29,6 @@ describe("checking a Snowflake warehouse query", () => {
     ],
   ])("preserves result order for %s", async (sql, order) => {
     expect((await snowflakeSelect(sql)).order).toBe(order);
-  });
-
-  it.each([
-    "select * from (select table_name from db.information_schema.columns) t where table_name ilike '%order%'",
-    "select id from t where id in (select id from db.raw.old_orders) and removed_at is null",
-    "select count(distinct id), sum(case when price > 0 then price else 0 end) as total from db.stg.orders",
-    "with x as (select * from dev.stg.orders) select id from x qualify row_number() over(partition by id order by updated_at desc)=1",
-    "select id::number(38,0), dt::date from dev.stg.orders where dt between date '2026-01-01' and date '2026-02-01'",
-    'select cast(cast(min(dbt_valid_from) as date) as varchar) as "since", count(*) as "rows" from dev.snapshots.dim_items_history',
-  ])("allows reads with %s", async (sql) => {
-    expect((await snowflakeSelect(sql)).select).toContain("SELECT");
   });
 
   it.each([

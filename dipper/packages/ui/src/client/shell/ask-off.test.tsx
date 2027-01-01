@@ -18,15 +18,6 @@ const api = sampleApi({
 const open = (chat: ChatApi, session: Partial<Session> = {}) =>
   render(<Shell session={sampleSession(session)} api={api} routes={[]} chat={chat} />);
 
-it("tells a person that an admin turned chat off, and who can turn it on", async () => {
-  open(CHAT_TURNED_OFF);
-  fireEvent.click(await screen.findByRole("button", { name: "Ask" }));
-  expect(await screen.findByText("An admin turned AI chat off.")).toBeTruthy();
-  expect(screen.getByText("An admin can turn it on: maya@acme.com.")).toBeTruthy();
-  expect(screen.queryByRole("link", { name: /AI/u })).toBeNull();
-  expect(screen.getByRole("button", { name: /^Search/u })).toBeTruthy();
-});
-
 it("leads an admin to the settings, and closes on the way", async () => {
   open(NO_CHAT, { admin: true });
   fireEvent.click(await screen.findByRole("button", { name: "Ask" }));

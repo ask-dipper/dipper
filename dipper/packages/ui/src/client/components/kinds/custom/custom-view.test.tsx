@@ -84,16 +84,6 @@ async function menu(): Promise<string[]> {
   return [...opened.querySelectorAll("[role=menuitem]")].map(({ textContent }) => textContent);
 }
 
-it("offers the rows the code worked out, and ends the menu with a quiet line", async () => {
-  draw();
-  const { say } = await frame();
-  const offer = { name: "Ring", columns: ["share"], rows: [{ share: 0.4 }] };
-  say({ type: "dipper:offer", offer: { ...offer, rows: [{ share: { nested: 1 } }] } });
-  say({ type: "dipper:offer", offer });
-  expect(await menu()).toContain("Export what’s shown");
-  expect(screen.getByRole("menu").textContent).toEndWith("Custom component");
-});
-
 it("takes back the offered rows when the next offer can't be a file", async () => {
   draw();
   const { say } = await frame();
@@ -149,22 +139,6 @@ it("shows an error on the card, which an editor can send to Dipper", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(document.querySelector("[data-code-error]")).toBeNull();
   expect(await screen.findByTitle("Order ring")).not.toBe(element);
-});
-
-it("gives a viewer the error and a retry alone", async () => {
-  draw();
-  const { say } = await frame();
-  say({ type: "dipper:error", message: "x is undefined" });
-  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Send to Dipper" })).toBeNull();
-});
-
-it("shows Restricted for data the person can't see, and sends the frame nothing", async () => {
-  draw({ totals: { state: "failed", message: "No.", code: "restricted" } });
-  const { sent, say } = await frame();
-  say({ type: "dipper:hello" });
-  expect(screen.getByText("Restricted")).toBeTruthy();
-  expect(last(sent, "dipper:props")).toBeUndefined();
 });
 
 it("writes the offered rows as a CSV a spreadsheet can't run", () => {

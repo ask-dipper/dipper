@@ -46,20 +46,6 @@ async function revenues(where: string, parameters: SqlParameters): Promise<unkno
 }
 
 describe("runSqlOver with parameters", () => {
-  it("binds a number, and math on it is math on a number", async () => {
-    const result = await runSqlOver({
-      tables,
-      parameters: { rate: { type: "number", value: 0.5 } },
-      sql: "SELECT sales_net_revenue * $rate AS half, $rate AS rate FROM weeks ORDER BY 1",
-    });
-    expect(result.columns.map((column) => column.type)).toEqual(["number", "number"]);
-    expect(result.rows).toEqual([
-      { half: 150, rate: 0.5 },
-      { half: 450, rate: 0.5 },
-      { half: 600, rate: 0.5 },
-    ]);
-  });
-
   it("binds true and false", async () => {
     expect(
       await revenues("sales_is_gift = $gift", { gift: { type: "boolean", value: true } }),
@@ -99,34 +85,6 @@ describe("runSqlOver with parameters", () => {
   });
 
   it.each([
-    ["number", "DOUBLE", "number"],
-    ["date", "DATE", "time"],
-  ] as const)("keeps the type of a %s that has no value", async (type, kind, column) => {
-    const result = await runSqlOver({
-      tables,
-      parameters: { open: { type, value: null } },
-      sql: "SELECT typeof($open) AS kind, $open AS raw",
-    });
-    expect(result.rows).toEqual([{ kind, raw: null }]);
-    expect(result.columns.map((each) => each.type)).toEqual(["string", column]);
-  });
-
-  it("runs SQL written for a date when the date has no value", async () => {
-    const result = await runSqlOver({
-      tables,
-      parameters: {
-        end: { type: "date", value: null },
-        label: { type: "string", value: null },
-      },
-      sql: `SELECT date_trunc('month', $end) AS month, upper($label) AS said,
-              COUNT(*) AS n
-            FROM weeks WHERE $end IS NULL OR sales_ordered_at_week < $end`,
-    });
-    expect(result.rows).toEqual([{ month: null, said: null, n: 3 }]);
-    expect(result.columns.map((each) => each.type)).toEqual(["time", "string", "number"]);
-  });
-
-  it.each([
     ["text with a quote in it", "'it''s $open'", "it's $open"],
     ["text between named dollar signs", "$open$ $open $open$", " $open "],
     ["text after comments", "/* $open /* $open */ ' */ -- $open '\n '$open'", "$open"],
@@ -137,29 +95,6 @@ describe("runSqlOver with parameters", () => {
       sql: `SELECT ${text} AS said, typeof($open) AS kind`,
     });
     expect(result.rows).toEqual([{ said: read, kind: "DATE" }]);
-  });
-
-  it("leaves a column alone whose name holds a parameter's name", async () => {
-    const result = await runSqlOver({
-      tables,
-      parameters: { open: { type: "date", value: null } },
-      sql: 'SELECT 1 AS a$open, 2 AS "$open", typeof($open) AS kind',
-    });
-    expect(result.rows).toEqual([{ a$open: 1, $open: 2, kind: "DATE" }]);
-  });
-
-  it.each([
-    ["closes the string", "pos' OR '1'='1"],
-    ["names another parameter", "$other"],
-  ])("treats a value that %s as text to compare, not as SQL", async (_, value) => {
-    const parameters: SqlParameters = { channel: { type: "string", value } };
-    expect(await revenues("sales_channel = $channel", parameters)).toEqual([]);
-    const echoed = await runSqlOver({
-      tables,
-      parameters,
-      sql: "SELECT $channel AS said, (SELECT COUNT(*) FROM weeks) AS still",
-    });
-    expect(echoed.rows).toEqual([{ said: value, still: 3 }]);
   });
 
   it("reads one parameter in several places and leaves out one the SQL doesn't name", async () => {

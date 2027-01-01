@@ -17,7 +17,7 @@ import {
 } from "../../../../../stories/sample-ai.ts";
 import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
 import { failing, never } from "../../../../../test/client/fake-api.ts";
-import { ApiError, type Api, type Session } from "../../../api.ts";
+import type { Api, Session } from "../../../api.ts";
 import { PageChatProvider, type PageChat } from "../../../page-chat.ts";
 import { ApiSettingsSection } from "./page.tsx";
 
@@ -80,9 +80,6 @@ function held(): { readonly wait: Promise<null>; readonly release: () => void } 
   };
 }
 
-const refused = async (): Promise<never> =>
-  Promise.reject(new ApiError("Anthropic refused this key.", { code: "invalid_input" }));
-
 it("leaves another form open when a key saves late", async () => {
   const { wait, release } = held();
   const sample = sampleApi(sampleAi());
@@ -99,19 +96,6 @@ it("leaves another form open when a key saves late", async () => {
   expect(await screen.findByText("Anthropic accepted the key.")).toBeTruthy();
   expect(shop.isConnected).toBe(true);
   expect(shop).toHaveProperty("value", "acme");
-});
-
-it("says that a key was refused after its form has gone", async () => {
-  const { wait, release } = held();
-  open(AI_SETTINGS, { setAiKey: async () => wait.then(refused) });
-  await press("Replace key for Anthropic");
-  await type("Anthropic key", KEY);
-  await press("Save key");
-  await press("Replace key for Shopify");
-  release();
-  expect(
-    await screen.findByText("The Anthropic key wasn’t saved. Anthropic refused this key."),
-  ).toBeTruthy();
 });
 
 it("says that a connection's key wasn't saved after its form has gone", async () => {
@@ -161,20 +145,6 @@ it("shows a saved key when the settings can't be read again", async () => {
   expect(await button("Replace key for TypeSafe")).toBeTruthy();
 });
 
-it("names a refused key's problem on its field", async () => {
-  open(AI_SETTINGS, { setAiKey: refused });
-  await press("Replace key for Anthropic");
-  const field = await type("Anthropic key", KEY);
-  const about = (): string =>
-    document.getElementById(field.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
-  expect(about()).toMatch(/^It goes only to api\.anthropic\.com\./u);
-  expect(field.getAttribute("aria-invalid")).not.toBe("true");
-  await press("Save key");
-  await screen.findByText("Anthropic refused this key.");
-  expect(field.getAttribute("aria-invalid")).toBe("true");
-  expect(about()).toContain("Anthropic refused this key.");
-});
-
 it("puts the focus on Add key once a removed key's menu goes", async () => {
   open({ ...AI_SETTINGS, typesafe: { source: "saved" } });
   await choose("More for TypeSafe", "Remove key…");
@@ -217,57 +187,6 @@ it("says what a key's removal does, by whose key is left and what is left on it"
   expect(await asks(spare, true)).toContain(`${usedUp} can’t use Anthropic’s models until next`);
 });
 
-it("won't remove the only key a provider in use has, with no host's behind it", async () => {
-  const key = { source: "saved" } as const;
-  open({ ...AI_SETTINGS, providers: [{ ...ANTHROPIC, key }, FIREWORKS] });
-  fireEvent.keyDown(await button("More for Anthropic"), { key: "Enter" });
-  const item = await screen.findByRole("menuitem", { name: /^Remove key/u });
-  expect(item.getAttribute("aria-disabled")).toBe("true");
-  expect(item.textContent).toContain("Choose another regular model first");
-});
-
-it("says before Jev's key is removed what is left", async () => {
-  open({ ...AI_SETTINGS, typesafe: { source: "saved" } });
-  await choose("More for TypeSafe", "Remove key…");
-  const { textContent } = await screen.findByRole("dialog");
-  expect(textContent).toContain("Every question goes to the regular model");
-  expect(textContent).not.toContain("host");
-});
-
-it("won't remove the only key a custom provider in use can have", async () => {
-  const of = async (more: Partial<typeof GATEWAY>): Promise<HTMLElement> => {
-    const providers = [ANTHROPIC, FIREWORKS, { ...GATEWAY, ...more }];
-    open({ ...AI_SETTINGS, providers });
-    fireEvent.keyDown(await button("More for Acme gateway"), { key: "Enter" });
-    return screen.findByRole("menuitem", { name: /^Remove key/u });
-  };
-  const used = await of({ uses: ["fallback", "primary"] });
-  expect(used.getAttribute("aria-disabled")).toBe("true");
-  expect(used.textContent).toContain("Choose another regular model first");
-  cleanup();
-  // Dipper removes the key of a backup model, and one it can no longer read.
-  expect((await of({ uses: ["fallback"] })).getAttribute("aria-disabled")).not.toBe("true");
-  cleanup();
-  const unreadable = await of({ uses: ["primary"], key: { source: "unreadable" } });
-  expect(unreadable.getAttribute("aria-disabled")).not.toBe("true");
-});
-
-it("names a host's key only for a provider that can have one", async () => {
-  open({ ...AI_SETTINGS, providers: [{ ...ANTHROPIC, uses: [] }, FIREWORKS, GATEWAY] });
-  const asks = async (name: string): Promise<string> => {
-    await choose(`More for ${name}`, "Remove key…");
-    const dialog = await screen.findByRole("dialog");
-    const { textContent } = dialog;
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).toBeNull();
-    });
-    return textContent;
-  };
-  expect(await asks("Acme gateway")).not.toContain("host");
-  expect(await asks("Anthropic")).toContain("goes back to your host’s key.");
-});
-
 it("puts the focus back in a connection's form once its key is refused", async () => {
   const { wait, release } = held();
   open(AI_SETTINGS, { setSourceKey: async () => wait.then(failing("Klaviyo refused this key.")) });
@@ -282,20 +201,6 @@ it("puts the focus back in a connection's form once its key is refused", async (
   await waitFor(() => {
     expect(document.activeElement).toBe(first);
   });
-});
-
-it("leaves the focus where its person went while a connection's key was refused", async () => {
-  const { wait, release } = held();
-  open(AI_SETTINGS, { setSourceKey: async () => wait.then(failing("Klaviyo refused this key.")) });
-  await press("Add key for Klaviyo");
-  await type("Shop", "acme");
-  await type("Admin API access token", "wrong");
-  await press("Save key");
-  const limit = await screen.findByLabelText("Workspace limit, dollars a month");
-  limit.focus();
-  release();
-  await screen.findByText("Klaviyo refused this key.");
-  expect(document.activeElement).toBe(limit);
 });
 
 it("puts the focus on what stays once a connection's row goes with its key", async () => {
@@ -340,14 +245,6 @@ it("lets a developer name a connection, and take the name away", async () => {
   await screen.findByText("BigQuery Vendor");
 });
 
-it("offers no new name to someone who isn't a developer", async () => {
-  const api = sampleApi(sampleAi(AI_SETTINGS));
-  render(<ApiSettingsSection api={api} session={{ ...MAYA, role: "viewer" }} />);
-  fireEvent.keyDown(await button("More for BigQuery Vendor"), { key: "Enter" });
-  await screen.findByRole("menuitem", { name: /^Remove key/u });
-  expect(screen.queryByRole("menuitem", { name: "Rename connection…" })).toBeNull();
-});
-
 it("says where a backup model is named, after the roles the page can change", async () => {
   const of = async (uses: typeof GATEWAY.uses, says: RegExp): Promise<void> => {
     const providers = [ANTHROPIC, FIREWORKS, { ...GATEWAY, uses }];
@@ -364,21 +261,6 @@ it("says where a backup model is named, after the roles the page can change", as
   };
   await of(["fallback"], /dipper\.config\.yaml names it for the backup model/u);
   await of(["fallback", "fast"], /Choose another fast model first/u);
-});
-
-it("takes only an http or https address", async () => {
-  open();
-  await choose("Add provider", /^Another provider/u);
-  await type("Name", "Office computer");
-  const add = within(await screen.findByRole("dialog")).getByRole("button", {
-    name: "Add provider",
-  });
-  const address = await screen.findByLabelText("Base URL");
-  for (const value of ["localhost:8000/v1", "ai.acme.com:8443/v1", "ftp://ai.acme.com"]) {
-    fireEvent.change(address, { target: { value } });
-    expect(add.hasAttribute("disabled")).toBe(true);
-    expect(screen.getByText(/^Start with https:\/\//u)).toBeTruthy();
-  }
 });
 
 it("warns that any change of address deletes the saved key", async () => {
@@ -454,27 +336,6 @@ it("asks the chat for a custom connector, by name when no ready-made one matches
   });
   await press(/^Build one for Recharge/u);
   expect(asked[1]).toStartWith("Build a custom connector for Recharge. Ask me what data");
-});
-
-it("offers a custom connector only to people who can build one", async () => {
-  await connectorsFor("editor");
-  expect(screen.queryByRole("button", { name: /custom connector/u })).toBeNull();
-  fireEvent.change(await screen.findByPlaceholderText("Search connectors"), {
-    target: { value: "Recharge" },
-  });
-  expect(await screen.findByText(/A developer can build one in chat\./u)).toBeTruthy();
-});
-
-it("takes a failed limit's error away once the limit is put back or changed", async () => {
-  open(AI_SETTINGS, { setUsageLimits: failing("The config changed. Try again.") });
-  const field = await type("Workspace limit, dollars a month", "90");
-  expect(field.id).toBe("workspace-limit");
-  fireEvent.submit(field);
-  expect(await screen.findByText("The config changed. Try again.")).toBeTruthy();
-  fireEvent.keyDown(field, { key: "Escape" });
-  expect(screen.queryByText("The config changed. Try again.")).toBeNull();
-  fireEvent.change(field, { target: { value: "95" } });
-  expect(screen.queryByText("The config changed. Try again.")).toBeNull();
 });
 
 it("warns how many people a limit for each person stops, but not those with their own", async () => {

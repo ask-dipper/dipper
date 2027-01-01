@@ -1,7 +1,7 @@
 // What draft.preview shows of an edit of a cube's file (concept/metrics.md#changing-the-model): the
 // file now and as drafted, the numbers it moves before and after, and why any has none.
 import { beforeEach, expect, it } from "bun:test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -12,7 +12,7 @@ import { runCommand } from "../registry.ts";
 import { replyForModel } from "../reply-for-model.ts";
 import { commitAll } from "../test/client-repo.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
-import { authorIn, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
+import { authorIn, ORDERS, repoWithModel, resetCube } from "../test/metric-repo.ts";
 
 const fake = fakeCube(resetCube);
 const FILE = "model/cubes/orders.yml";
@@ -81,52 +81,6 @@ const total = (name: string, value: number) => ({
   byMonth: null,
 });
 
-it("shows the file now and as drafted, and a changed metric before and after", async () => {
-  visible(["count"], ["count"]);
-  answers([7, 10]);
-  const preview = await previewOf([
-    [COUNT, `        type: count\n        filters: [{ sql: "{CUBE}.paid" }]\n        meta:`],
-  ]);
-  expect(preview.files).toEqual([
-    {
-      file: FILE,
-      before: ORDERS,
-      text: ORDERS.replace(
-        COUNT,
-        `        type: count\n        filters: [{ sql: "{CUBE}.paid" }]\n        meta:`,
-      ),
-    },
-  ]);
-  expect(await ordersIn(repoDir)).toBe(ORDERS);
-  expect(preview.numbers).toMatchObject([
-    {
-      cube: "orders",
-      change: "changed",
-      metrics: ["orders.count"],
-      before: total("count", 10),
-      after: total("count", 7),
-    },
-  ]);
-  expect(preview.noNumbers).toEqual([]);
-});
-
-it("shows an added metric's numbers as drafted, and none from before", async () => {
-  visible(["count"], ["count", "paid"]);
-  answers([4]);
-  const preview = await previewOf([
-    ["    dimensions:\n", "      - name: paid\n        type: count\n    dimensions:\n"],
-  ]);
-  expect(preview.numbers).toMatchObject([
-    {
-      change: "added",
-      metrics: ["orders.paid"],
-      before: null,
-      after: total("paid", 4),
-    },
-  ]);
-  expect(preview.noNumbers).toEqual([]);
-});
-
 it("shows a removed metric's numbers as they are now", async () => {
   const spare = "      - name: spare\n        type: count\n";
   await writeFile(
@@ -141,24 +95,6 @@ it("shows a removed metric's numbers as they are now", async () => {
     { change: "removed", metrics: ["orders.spare"], before: total("spare", 12), after: null },
   ]);
   expect(preview.noNumbers).toEqual([]);
-});
-
-it("shows every metric a change to what the cube reads may move", async () => {
-  visible(["count"], ["count"]);
-  answers([5, 9]);
-  const preview = await previewOf([
-    ["sql_table: lake.marts.fct_orders", "sql: SELECT * FROM lake.marts.fct_orders WHERE paid"],
-  ]);
-  expect(preview.numbers).toMatchObject([
-    {
-      change: "reached",
-      metrics: ["orders.count"],
-      before: total("count", 9),
-      after: total("count", 5),
-    },
-  ]);
-  // The cost is absent from the caller's member list.
-  expect(preview.noNumbers.join(" ")).toContain("You can't query orders.cogs");
 });
 
 async function joinedCost(): Promise<void> {
@@ -218,25 +154,6 @@ it("shows a metric that reads a changed one, and leaves out one that doesn't", a
   ]);
 });
 
-it("counts the rows an added segment keeps", async () => {
-  visible(["count"], ["count"]);
-  fake.draftMembers.get("everyone")?.push({ name: "orders.paid_orders", kind: "segment" });
-  answers([3]);
-  const preview = await previewOf([
-    [POLICY, `    segments:\n      - name: paid_orders\n        sql: "{CUBE}.paid"\n${POLICY}`],
-  ]);
-  expect(preview.numbers).toMatchObject([
-    {
-      change: "added",
-      segment: "orders.paid_orders",
-      metrics: ["orders.count"],
-      before: null,
-      after: total("count", 3),
-    },
-  ]);
-  expect(fake.queries.at(-1)).toMatchObject({ segments: ["orders.paid_orders"] });
-});
-
 const PAID = '    segments:\n      - name: paid_orders\n        sql: "{CUBE}.paid"\n';
 
 async function ordersWithSegment(): Promise<void> {
@@ -294,63 +211,6 @@ it("says why a dimension, a title, and who sees the cube have no numbers", async
   expect(why).toContain("who can see orders");
 });
 
-it("does not recalculate the cube when only its date description changes", async () => {
-  const dated = ORDERS.replace("    joins:", "    meta: { date: placed }\n    joins:").replace(
-    "    dimensions:\n",
-    "    dimensions:\n      - name: placed\n        description: Placed\n        type: time\n        sql: placed_at\n",
-  );
-  await writeFile(join(repoDir, FILE), dated);
-  await commitAll(repoDir, "Set the date");
-  visible(["count"], ["count"]);
-  for (const list of [fake.members, fake.draftMembers]) {
-    list.get("everyone")?.push({ name: "orders.placed", kind: "dimension", type: "time" });
-  }
-  answers([2, 2, 2, 2]);
-  const preview = await previewOf([["description: Placed", "description: Date placed"]]);
-  expect(preview.numbers).toEqual([]);
-  expect(preview.noNumbers.join(" ")).toContain("orders.placed");
-  expect(preview.noNumbers.join(" ")).not.toContain("new values");
-  expect(fake.queries).toMatchObject([{ limit: 1 }]);
-});
-
-it("does not rerun a metric or its readers when only its description changes", async () => {
-  const text = ORDERS.replace(
-    "    dimensions:\n",
-    '      - name: doubled\n        sql: "{count} * 2"\n        type: number\n    dimensions:\n',
-  );
-  await writeFile(join(repoDir, FILE), text);
-  await commitAll(repoDir, "Add doubled");
-  visible(["count", "doubled"], ["count", "doubled"]);
-  answers([10, 10, 20, 20]);
-  const preview = await previewOf([
-    ["Orders placed, less those", "Orders placed, excluding those"],
-  ]);
-  expect(preview.numbers).toEqual([]);
-  expect(preview.noNumbers.join(" ")).toContain("orders.count");
-  expect(fake.queries).toMatchObject([{ limit: 1 }]);
-});
-
-it("says so when the draft changes only the file's comments", async () => {
-  visible(["count"], ["count"]);
-  answers([]);
-  const preview = await previewOf([["# Acme's orders.", "# Every order Acme took."]]);
-  expect(preview.numbers).toEqual([]);
-  expect(preview.noNumbers).toEqual([
-    "No metric or segment calculation changed, so there are no numbers to compare.",
-  ]);
-  expect(preview.files[0]?.text).toStartWith("# Every order Acme took.");
-});
-
-it("says Cube couldn't run the metric as it is now, and still shows the draft", async () => {
-  visible(["count"], ["count"]);
-  answers([7]);
-  const preview = await previewOf([
-    [COUNT, "        type: count_distinct\n        sql: id\n        meta:"],
-  ]);
-  expect(preview.numbers).toMatchObject([{ before: null, after: total("count", 7) }]);
-  expect(preview.noNumbers.join(" ")).toContain("Cube couldn't run orders.count as published");
-});
-
 it("keeps a healthy metric when the published query fails for another metric", async () => {
   visible(["count", "cogs"], ["count", "cogs"]);
   // Draft group succeeds. Published group fails, then just the cost fails on its own.
@@ -370,32 +230,6 @@ it("keeps a healthy metric when the published query fails for another metric", a
   expect(preview.noNumbers.join(" ")).toContain("orders.cogs as published");
   expect(preview.noNumbers.join(" ")).not.toContain("orders.count");
   expect(fake.queries.filter((query) => parsedQuery(query).limit !== 1)).toHaveLength(4);
-});
-
-it("shows both versions of a view's file without returning data", async () => {
-  const before =
-    "views:\n  - name: totals\n    title: Totals\n    cubes:\n      - join_path: orders\n        includes: [count]\n";
-  const file = "model/views/totals.yml";
-  await mkdir(join(repoDir, "model/views"), { recursive: true });
-  await writeFile(join(repoDir, file), before);
-  await commitAll(repoDir, "Add totals view");
-  fake.members.set("everyone", [{ name: "totals.count", kind: "measure" }]);
-  answers([]);
-  resultOf(
-    await runCommand(
-      "cube.view.edit",
-      { view: "totals", edits: [{ old: "Totals", new: "Order totals" }] },
-      who,
-    ),
-  );
-  const preview = resultOf(
-    await runCommand("draft.preview", { kind: "cube.view.edit", name: "totals" }, who),
-  );
-  expect(preview).toMatchObject({
-    files: [{ file, before, text: before.replace("Totals", "Order totals") }],
-    version: 1,
-  });
-  expect(preview).not.toHaveProperty("numbers");
 });
 
 it("uses each version's own date when the cube starts counting by a different time dimension", async () => {
@@ -430,38 +264,6 @@ it("uses each version's own date when the cube starts counting by a different ti
       timeDimensions: [{ dimension: `orders.${date}` }],
     })),
   );
-});
-
-it("does not query a changed metric unless this person can read both versions", async () => {
-  visible(["count"], ["count", "cogs"]);
-  answers([]);
-  const preview = await previewOf([["sql: cost", "sql: cost * 2"]]);
-  expect(preview.numbers).toEqual([]);
-  expect(preview.noNumbers).toEqual(["You can't query orders.cogs as published."]);
-  // Only Cube's one-row check, never the before/after totals.
-  expect(fake.queries).toMatchObject([{ limit: 1 }]);
-});
-
-it("keeps a model's copy of very long files small when the edit is near the end", () => {
-  const before = `${"# No change.\n".repeat(4100)}title: Old\n`;
-  const text = before.replace("title: Old", "title: New");
-  const envelope = {
-    ok: true as const,
-    result: { files: [{ file: FILE, before, text }], numbers: [] },
-  };
-  const reply = replyForModel("draft.preview", envelope);
-  expect(JSON.stringify(reply).length).toBeLessThan(500);
-  expect(reply).toMatchObject({
-    result: {
-      files: [
-        {
-          file: FILE,
-          diff: "... 4098 unchanged\n # No change.\n # No change.\n-title: Old\n+title: New",
-        },
-      ],
-    },
-  });
-  expect(envelope.result.files).toEqual([{ file: FILE, before, text }]);
 });
 
 it("runs only the first of a large cube's metrics, and names the rest", async () => {

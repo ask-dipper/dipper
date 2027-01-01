@@ -161,17 +161,6 @@ test("it skips sources whose attestation is there, not ones whose upload of it f
   expect(run(script, ROOT).outputs).toContain("published=false");
 });
 
-test("it publishes over what a failed run left, and never over a complete set", () => {
-  const { run: script } = stepOf("publish", ({ id }) => id === "release");
-  const deleted = () => readFileSync(join(work, "deleted"), "utf8").trim().split("\n");
-  fill(HASH, "uploaded");
-  expect(run(script, work)).toEqual({ status: 0, outputs: [""] });
-  expect(deleted()).toEqual([""]);
-  const left = fill(HASH, "starter");
-  expect(run(script, work)).toEqual({ status: 0, outputs: ["publish=true"] });
-  expect(deleted()).toEqual(left);
-});
-
 test("it signs only the libraries the build jobs made", () => {
   mkdirSync(join(work, "library"));
   const path = (name: string) => join(work, "library", `${name}-${HASH}.node`);

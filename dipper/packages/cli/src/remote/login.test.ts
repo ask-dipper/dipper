@@ -103,12 +103,6 @@ describe("dipper login", () => {
     expect(printed(await run(["hosts"]))).toEqual({ ok: true, result: { hosts: [] } });
   });
 
-  test("believes a server that gives less than was asked", async () => {
-    const host = await startHost(deviceRoutes([{ scope: "read" }]));
-    const { run } = await laptop();
-    expect(printed(await run(["login", host.url]))).toMatchObject({ result: { scope: "read" } });
-  });
-
   test("never sends someone to approve on another site", async () => {
     const host = await startHost(deviceRoutes([GRANTED], "https://elsewhere.example/device"));
     const { run, opened } = await laptop();

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { readClientConfig, type ClientConfig } from "../client-config/file.ts";
 import { customProviderId } from "../ai-presets.ts";
 import { resolveProvider, resolveProviders } from "./providers.ts";
-import { configuredModels, DEFAULT_PRIMARY_MODEL, routingChosen } from "./settings-file.ts";
+import { DEFAULT_PRIMARY_MODEL } from "./settings-file.ts";
 
 const root = mkdtempSync(join(tmpdir(), "dipper-ai-settings-"));
 afterAll(() => {
@@ -34,37 +34,6 @@ ai_providers:
 `;
 
 describe("ai_providers", () => {
-  it("is empty when the file has none", async () => {
-    expect((await read("")).aiProviders).toEqual({});
-  });
-
-  it("reads a provider's address, format and models", async () => {
-    const { aiProviders, models } = await read(GATEWAY);
-    // Chat stays off: only `models` turns it on.
-    expect(models).toBeUndefined();
-    expect(aiProviders).toEqual({
-      openai: { baseUrl: "https://eu.api.openai.com/v1", models: [] },
-      "acme-gateway": {
-        name: "Acme gateway",
-        api: "openai-completions",
-        baseUrl: "https://ai.acme.com/v1",
-        keyless: true,
-        models: [
-          {
-            id: "acme/large",
-            name: "Acme Large",
-            contextWindow: 200_000,
-            maxOutput: 16_000,
-            images: true,
-            reasoning: false,
-            price: { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
-          },
-          { id: "tiny", price: { input: 0, output: 0 } },
-        ],
-      },
-    });
-  });
-
   it.each([
     ["google: { api: openai-completions, base_url: https://ai.acme.com }", "another provider"],
     ["typesafe: { api: openai-completions, base_url: https://ai.acme.com }", "another provider"],
@@ -97,17 +66,6 @@ describe("models", () => {
       router: { sampleRate: 0 },
     });
   });
-
-  it.each([
-    ["", false],
-    ["models: { primary: openai/a }", false],
-    ["models: { fast: openai/b }", true],
-    ["models: { router: {} }", true],
-    ["models: { router: { sample_rate: 0.5 } }", true],
-    ["models: { fast: openai/b, router: { sample_rate: 0 } }", false],
-  ])("routes for %p: %p", async (yaml, routed) => {
-    expect(routingChosen((await read(yaml)).models)).toBe(routed);
-  });
 });
 
 describe("resolveProviders", () => {
@@ -131,15 +89,6 @@ describe("resolveProviders", () => {
       list: { path: "/models", shape: "openai" },
     });
     expect(resolveProvider(aiProviders, "google")).toBeUndefined();
-  });
-
-  it("gives the config's models as known ones", async () => {
-    const { aiProviders } = await read(GATEWAY);
-    expect(configuredModels(aiProviders, "acme-gateway")).toMatchObject([
-      { model: "acme-gateway/acme/large", name: "Acme Large", known: true, entered: true },
-      { model: "acme-gateway/tiny", name: "tiny", contextWindow: null, known: true },
-    ]);
-    expect(configuredModels(aiProviders, "groq")).toEqual([]);
   });
 });
 

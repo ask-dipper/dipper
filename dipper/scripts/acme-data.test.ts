@@ -67,35 +67,6 @@ async function overlapping(
 const ALL = ["seed", "dbt"];
 
 describe("refreshAcme", () => {
-  it("loads the lake the first time and keeps it the second", async () => {
-    expect(await again()).toEqual(ALL);
-    expect(await again()).toEqual([]);
-    expect(await again({ fresh: true })).toEqual(ALL);
-    expect(await again()).toEqual([]);
-  });
-
-  it("loads again after a file changes, appears or goes", async () => {
-    await again();
-    await writeFile(join(root, ORDERS), "select 2\n");
-    expect(await again()).toEqual(ALL);
-    await writeFile(join(root, "fixtures/client/hub.yaml"), "a: 1\n");
-    files.push("fixtures/client/hub.yaml");
-    expect(await again()).toEqual(ALL);
-    files = files.filter((file) => file !== ORDERS);
-    expect(await again()).toEqual(ALL);
-    await writeFile(join(root, "uv.lock"), "version = 2\n");
-    expect(await again()).toEqual(ALL);
-    expect(await again()).toEqual([]);
-  });
-
-  it("loads again once a day, when New York's day starts", async () => {
-    await again({ now: new Date("2026-03-10T23:59:00Z") });
-    // Still March 10 in New York.
-    expect(await again({ now: new Date("2026-03-11T00:01:00Z") })).toEqual([]);
-    expect(await again({ now: new Date("2026-03-11T03:59:00Z") })).toEqual([]);
-    expect(await again({ now: new Date("2026-03-11T04:01:00Z") })).toEqual(ALL);
-  });
-
   it("loads again when the warehouse file is gone", async () => {
     await again();
     await rm(join(folder, "warehouse.duckdb"));

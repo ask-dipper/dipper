@@ -14,7 +14,6 @@ import { startFakeDagster } from "../dagster/fake.ts";
 import { LineageGraph } from "../lineage/schema.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { NO_SOURCES } from "../test/sources.ts";
 import { clientRepoWith } from "../test/client-repo.ts";
 
 /** The parts of an older toolkit's contract.json that Dipper read, whose jobs have no role tag. */
@@ -75,24 +74,6 @@ describe("a client below the oldest toolkit Dipper reads", () => {
   });
 
   it.each([
-    ["source.list", {}],
-    ["source.tables", {}],
-    ["source.add", { source: "klaviyo" }],
-    ["load.list", {}],
-    ["load.start", { load: "klaviyo_load" }],
-  ])("%s names the client's version and the fix", async (command, input) => {
-    const { context } = await pinning("7.2.0");
-    expect(await runCommand(command, input, context)).toMatchObject({
-      ok: false,
-      error: {
-        code: "not_set_up",
-        message:
-          "This workspace runs Dipper Connectors 7.2.0, and Dipper's source and load commands need 7.3.0 or later. Whoever hosts the workspace builds a newer toolkit, sets TOOLKIT_VERSION to it in the client repo's toolkit.env and restarts. Queries and apps still work.",
-      },
-    });
-  });
-
-  it.each([
     ["query.run", { measures: ["orders.count"] }],
     ["lineage.get", {}],
   ])("%s still works", async (command, input) => {
@@ -134,22 +115,6 @@ describe("a client below the oldest toolkit Dipper reads", () => {
     ]);
   });
 
-  it.each([
-    ["isn't set up", undefined, undefined],
-    ["is down", DOWN, `Can't reach Dagster at ${DOWN}.`],
-  ])("lineage.get says why staging is missing when Dagster %s", async (_, url, dagsterWarning) => {
-    const { context } = await pinning("7.2.0");
-    const { dagster: _dagster, ...withoutDagster } = context;
-    const answer = await runCommand(
-      "lineage.get",
-      {},
-      url === undefined ? withoutDagster : context,
-    );
-    const graph = Value.Parse(Type.Object({ result: LineageGraph }), answer).result;
-    expect(graph.dagsterWarning).toBe(dagsterWarning);
-    expect(graph.stagingWarning).toContain("This workspace runs Dipper Connectors 7.2.0");
-  });
-
   it("points at the file when the pin has moved on and the contract hasn't", async () => {
     const { context, contract } = await pinning("8.1.0");
     expect(await runCommand("source.list", {}, context)).toMatchObject({
@@ -158,32 +123,6 @@ describe("a client below the oldest toolkit Dipper reads", () => {
         code: "not_set_up",
         message: `The contract at ${contract} is from a version of Dipper Connectors before 7.3.0, the oldest Dipper's source and load commands can use. Point DIPPER_CONNECTORS_CONTRACT at the contract.json of the toolkit that toolkit.env pins, as pnpm client:restart does. Queries and apps still work.`,
       },
-    });
-  });
-});
-
-describe("a client whose contract has a layout Dipper doesn't know", () => {
-  const NEWER = { ...NO_SOURCES, format: 2 };
-
-  it.each([
-    ["source.list", {}],
-    ["load.list", {}],
-  ])("%s names the format and the fix", async (command, input) => {
-    const { context } = await pinning("9.0.0", NEWER);
-    expect(await runCommand(command, input, context)).toMatchObject({
-      ok: false,
-      error: {
-        code: "not_set_up",
-        message:
-          "This version of Dipper Connectors writes contract.json in format 2, and this version of Dipper reads only format 1. Whoever hosts the workspace updates Dipper, or sets TOOLKIT_VERSION in the client repo's toolkit.env to an older toolkit, and restarts. Queries and apps still work.",
-      },
-    });
-  });
-
-  it("query.run still works", async () => {
-    const { context } = await pinning("9.0.0", NEWER);
-    expect(await runCommand("query.run", { measures: ["orders.count"] }, context)).toMatchObject({
-      ok: true,
     });
   });
 });

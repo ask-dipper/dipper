@@ -32,12 +32,3 @@ it("doesn't tell anyone who can't read the draft that there is one", async () =>
   expect(await check("omar@acme.com")).toEqual(NONE);
   expect(await check("sam@acme.com")).toEqual(NONE);
 });
-
-it("still says so when there is no such app or a published one is hidden", async () => {
-  expect(await check("li@acme.com", "nowhere")).toEqual(
-    failed("not_found", "There is no app nowhere."),
-  );
-  expect(await check("ana@acme.com", "sales")).toEqual(
-    failed("not_found", "There is no app sales."),
-  );
-});

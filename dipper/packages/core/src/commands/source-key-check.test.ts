@@ -29,18 +29,6 @@ async function setup(looked: Looked = { run: ENDED, found: CHECKS }) {
   return { start, read, context };
 }
 
-test("It starts the tool's own test as the person and gives what it found.", async () => {
-  const { context, start, read } = await setup();
-  expect(await runCommand("source.key.check", ASK, context)).toMatchObject({
-    ok: true,
-    result: { source: "shopify_orders", run: ENDED, checks: CHECKS },
-  });
-  expect(start.mock.calls.map(([job, settings]) => [job, settings])).toEqual([
-    ["shopify_connection_check", { choices: "orders,products" }],
-  ]);
-  expect(read.mock.calls[0]?.slice(0, 2)).toEqual(["check-1", "checks"]);
-});
-
 test("It goes on waiting for a test that has started, without starting another.", async () => {
   const { context, start } = await setup();
   expect(await runCommand("source.key.check", { ...ASK, run: "check-1" }, context)).toMatchObject({

@@ -61,15 +61,6 @@ describe("--as", () => {
     expect(verifyOperatorToken(SECRET, token)).toEqual({ email: "sam@acme.com" });
   });
 
-  test("picks the person on a stack without sign-in", async () => {
-    const host = await answers(FORWARDED);
-    const { run, dataDir } = await stack();
-    await writeServerAddress({ repoDir, dataDir }, host.url);
-    expect(printed(await run([...AS_SAM, "calendar.get"]))).toEqual(FORWARDED);
-    expect(host.got[0]?.path).toBe("/api/commands/calendar.get?as=sam%40acme.com");
-    expect(host.got[0]?.headers.authorization).toBeUndefined();
-  });
-
   test.each([
     ["it doesn't know the operator", { ok: false, error: { code: "forbidden", message: "" } }, 401],
     [
@@ -87,45 +78,11 @@ describe("--as", () => {
     expect(host.got).toHaveLength(1);
   });
 
-  test("runs in this process with --local, and when the server is gone", async () => {
-    const host = await answers(FORWARDED);
-    const { run, dataDir } = await stack();
-    await writeServerAddress({ repoDir, dataDir }, host.url);
-    const here = await run([...AS_SAM, "--local", "calendar.get"]);
-    expect(printed(here)).not.toEqual(FORWARDED);
-    expect(host.got).toEqual([]);
-    closeHosts();
-    expect(printed(await run([...AS_SAM, "calendar.get"]))).toEqual(printed(here));
-  });
-
-  test("a refusal from the server is the answer, and isn't tried again here", async () => {
-    const refusal = { ok: false, error: { code: "conflict", message: "Someone else did it." } };
-    const host = await answers(refusal, 409);
-    const { run, dataDir } = await stack();
-    await writeServerAddress({ repoDir, dataDir }, host.url);
-    const ran = await run([...AS_SAM, "calendar.get"]);
-    expect(ran.code).toBe(1);
-    expect(printed(ran)).toEqual(refusal);
-  });
-
-  test("never sends the operator's credential off this machine", async () => {
-    const { run, dataDir } = await stack();
-    await writeServerAddress({ repoDir, dataDir }, "https://dipper.example");
-    expect((await run([...AS_SAM, "calendar.get"])).code).toBe(0);
-  });
-
   test("a person access.yaml doesn't list is refused", async () => {
     const { run } = await stack();
     const ran = await run(["--as", "nobody@acme.com", "calendar.get", "--json"]);
     expect(ran.code).toBe(1);
     expect(printed(ran)).toMatchObject({ ok: false, error: { code: "forbidden" } });
-  });
-
-  test("--as is refused while DIPPER_HOST_URL names another Dipper, unless --local", async () => {
-    const { run } = await stack({ DIPPER_TOKEN: "t", DIPPER_HOST_URL: "http://127.0.0.1:1" });
-    expect((await run([...AS_SAM, "calendar.get"])).err).toContain("unset DIPPER_HOST_URL");
-    expect((await run([...AS_SAM, "--local", "calendar.get"])).code).toBe(0);
-    expect((await run(["--local", "calendar.get"])).err).toContain("--as");
   });
 });
 

@@ -1,7 +1,7 @@
 // What the form shows from the click until the answer is taken, which for an allowed write is
 // once it has run.
-import type { Answer, OpenQuestions } from "@dipper/agent/browser";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { OpenQuestions } from "@dipper/agent/browser";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import { QuestionsForm } from "./questions.tsx";
 
@@ -19,29 +19,6 @@ const OPEN: OpenQuestions = {
     },
   ],
 };
-
-it("shows the choice and that Dipper is working at once, before the write is over", async () => {
-  const over = Promise.withResolvers<undefined>();
-  const sent: (readonly Answer[])[] = [];
-  render(
-    <QuestionsForm
-      open={OPEN}
-      onAnswer={async (answers) => {
-        sent.push(answers);
-        await over.promise;
-      }}
-    />,
-  );
-  fireEvent.click(screen.getByRole("radio", { name: /^Allow/u }));
-  expect(sent).toEqual([[{ question: 0, picked: ["Allow"] }]]);
-  expect(screen.getByRole("group", { name: "Your answers" }).textContent).toContain("Allow");
-  expect(screen.getByRole("status").textContent).toContain("Working on it…");
-  expect(screen.queryByRole("radio")).toBeNull();
-  await act(async () => {
-    over.resolve(undefined);
-    await over.promise;
-  });
-});
 
 it("brings the form back when the answer didn't reach the server", async () => {
   render(

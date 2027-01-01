@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { commands, runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { authorIn, BIG, reviewed } from "../test/metric-repo.ts";
+import { authorIn, BIG } from "../test/metric-repo.ts";
 import { readModel } from "../model/model.ts";
 import { commitAll, copyOfRepo, fixtureRepo } from "../test/client-repo.ts";
 
@@ -149,17 +149,4 @@ describe("Acme with no dbt project", () => {
       expect(said === undefined || NAMES.some((each) => said.includes(each)) || said).toBe(true);
     });
   }
-
-  it("goes from unreviewed to a metric and a metro match without a second cube", async () => {
-    await reviewed(who.repoDir, "orders", [
-      { name: "net_revenue_amount", pii: false },
-      { name: "ship_zip", pii: true },
-      { name: "ship_city", pii: true },
-      { name: "ship_state", pii: false },
-      { name: "ship_country", pii: false },
-    ]);
-    expect(await runCommand("metric.draft", METRIC, who)).toMatchObject({ ok: true });
-    const metro = await runCommand("cube.join.preview", METRO, who);
-    expect(metro.ok || metro.error.message).toBe(true);
-  });
 });

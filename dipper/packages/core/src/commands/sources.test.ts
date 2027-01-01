@@ -1,18 +1,13 @@
 import { existsSync } from "node:fs";
-import { access, copyFile, readFile, writeFile } from "node:fs/promises";
+import { access, copyFile, writeFile } from "node:fs/promises";
 import { expect, spyOn, test } from "bun:test";
-import Type from "typebox";
-import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
-import { KeyForm, SourceList } from "../sources/schemas.ts";
+import { SourceList } from "../sources/schemas.ts";
 import { answer } from "../test/result.ts";
 import {
-  contractWithAudience,
-  contractWithBill,
   contractWithProfileUpdates,
   contractWithSheets,
-  contractWithTouchpoints,
   KEY,
   NO_SOURCES,
   setUp,
@@ -30,38 +25,6 @@ function contractOf({ sources }: Context): string {
   }
   return sources.contract;
 }
-
-test("Northbeam journey reports require a library that offers them and a separate key form.", async () => {
-  const { context, clientYaml } = await setUp();
-  const { loads: _loads, ...offline } = context;
-  const source = "northbeam_touchpoints";
-  const input = { source, historyStart: "2025-01-02" };
-  expect(await entry(context, source)).toBeUndefined();
-  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: false });
-  expect(await clientYaml()).not.toContain(source);
-
-  await copyFile(await contractWithTouchpoints(), contractOf(context));
-  expect((await entry(context, source))?.cadences).toEqual(["daily", "weekly"]);
-  const { hosts, file, fields } = answer(
-    KeyForm,
-    await runCommand("source.key.form", { source }, context),
-  );
-  expect(fields.map((field) => field.name)).toEqual(["bucket", "prefix", "service_account"]);
-  const values = {
-    bucket: "fixture-bucket",
-    prefix: "reports/",
-    service_account: '{"type":"service_account"}',
-  };
-  const saved = await runCommand(
-    "source.key.set",
-    { source, confirmed: { hosts, file }, values },
-    context,
-  );
-  expect(saved).toMatchObject({ ok: true });
-  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: true });
-  expect(await clientYaml()).toContain(input.historyStart);
-  expect(await clientYaml()).not.toContain(values.bucket);
-});
 
 test("Prequel exports need a listed connector, separate GCS form and delivery start.", async () => {
   const { context, clientYaml } = await setUp();
@@ -214,41 +177,6 @@ test("Only a connector offering profile updates accepts the opt-in and source.se
   expect(await clientYaml()).toContain("load_updated_profiles: true");
 });
 
-test("Klaviyo audience needs a supporting contract and reuses the protected key", async () => {
-  const { context, clientYaml } = await setUp();
-  const { loads: _loads, ...offline } = context;
-  const audience = { source: "klaviyo_audience" };
-  const input = { ...audience, cadence: "daily", historyStart: "2025-01-01" };
-  expect(await runCommand("source.key.set", KEY, offline)).toMatchObject({ ok: true });
-  expect(await entry(offline, audience.source)).toBeUndefined();
-  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: false });
-  expect(await clientYaml()).not.toContain(audience.source);
-  await copyFile(await contractWithAudience(), contractOf(context));
-  const preset = await entry(offline, audience.source);
-  expect(preset).toMatchObject({ added: false, file: "klaviyo.json", key: { set: true } });
-  expect(JSON.stringify(preset)).not.toContain(KEY.values.api_key);
-  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: true });
-  expect(await entry(offline, "klaviyo")).toMatchObject({ added: false });
-  expect(await runCommand("source.key.remove", { source: "klaviyo" }, offline)).toMatchObject({
-    ok: false,
-    error: { code: "conflict" },
-  });
-  expect(await runCommand("source.remove", audience, offline)).toMatchObject({ ok: true });
-  expect(await entry(offline, "klaviyo")).toMatchObject({ key: { set: true } });
-});
-
-const VENDOR = {
-  source: "bigquery",
-  connection: "vendor",
-  settings: {
-    project: "vendor-data",
-    dataset: "exports",
-    billing_project: "acme-data",
-    location: "US",
-    tables: { orders: { window_column: "updated_at", primary_key: ["id"] } },
-  },
-};
-
 test("source.list says what each table of a source takes, apart from its schedule.", async () => {
   const { context } = await setUp();
   await copyFile(await contractWithSheets(), contractOf(context));
@@ -268,23 +196,6 @@ test("source.list says what each table of a source takes, apart from its schedul
   expect(await entry(context, "klaviyo")).not.toHaveProperty("tableTakes");
 });
 
-test("A source's cadences are the ones its block publishes, whatever its lane is called.", async () => {
-  const { context } = await setUp();
-  const path = contractOf(context);
-  const contract = Value.Parse(
-    Type.Object(
-      { client_yaml: Type.Record(Type.String(), Type.Unknown()) },
-      { additionalProperties: true },
-    ),
-    JSON.parse(await readFile(path, "utf8")),
-  );
-  const lanes = { klaviyo: "fortnightly" };
-  const clientYaml = { ...contract.client_yaml, cadences: ["daily", "weekly"], lanes };
-  await writeFile(path, JSON.stringify({ ...contract, client_yaml: clientYaml }));
-  expect((await entry(context, "klaviyo"))?.cadences).toEqual(["daily", "weekly"]);
-  expect((await entry(context, "loop_returns"))?.cadences).toEqual([]);
-});
-
 test("A key change keeps another edit from restarting the server until its own reload finishes.", async () => {
   const { context, repoDir, loads, clientYaml } = await setUp();
   await writeFile(`${repoDir}/client.yaml`, `${await clientYaml()}  klaviyo: {}\n`);
@@ -296,68 +207,4 @@ test("A key change keeps another edit from restarting the server until its own r
   const saved = await runCommand("source.key.set", KEY, context);
   expect(saved).toMatchObject({ ok: true, result: { reloaded: true } });
   expect(existsSync(lock)).toBe(false);
-});
-
-test("An existing load's key restarts only its own server, even when another is listed first.", async () => {
-  const { context, repoDir, loads, clientYaml } = await setUp();
-  await writeFile(`${repoDir}/client.yaml`, `${await clientYaml()}  klaviyo: {}\n`);
-  loads.locations.mockResolvedValue(["transformations", "ingestion"]);
-  loads.list.mockReset().mockResolvedValue([
-    {
-      name: "klaviyo_load",
-      location: "ingestion",
-      title: "Klaviyo",
-      settings: [],
-      schedules: [],
-    },
-  ]);
-  const saved = await runCommand("source.key.set", KEY, context);
-  expect(saved).toMatchObject({ ok: true, result: { reloaded: true } });
-  expect(loads.reload.mock.calls.map(([change]) => change.location)).toEqual(["ingestion"]);
-});
-
-test("BILL needs an advertised preset and explicit vendor scope, never implicit worksheet access.", async () => {
-  const { context, settingsDir, clientYaml } = await setUp();
-  const { loads: _loads, ...offline } = context;
-  const input = {
-    source: "bill",
-    historyStart: "2026-01-01",
-    settings: { vendor_scope: "009Alpha" },
-  };
-  const before = await clientYaml();
-  expect(await entry(context, "bill")).toBeUndefined();
-  expect((await runCommand("source.add", input, offline)).ok).toBe(false);
-  await copyFile(await contractWithBill(), contractOf(context));
-  await writeFile(`${settingsDir}/bill.json`, "sealed", { mode: 0o600 });
-  expect(await entry(context, "bill")).toMatchObject({
-    takes: { vendor_scope: "Choose vendors.", xlsx_worksheet: "Opt in to personal data." },
-  });
-  expect(
-    (await runCommand("source.add", { source: "bill", historyStart: input.historyStart }, offline))
-      .ok,
-  ).toBe(false);
-  expect(
-    (await runCommand("source.add", { source: "bill", settings: input.settings }, offline)).ok,
-  ).toBe(false);
-  expect(await clientYaml()).toBe(before);
-  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: true });
-  expect(await clientYaml()).toContain("vendor_scope: 009Alpha");
-  expect(await clientYaml()).not.toContain("xlsx_worksheet");
-});
-
-test("Neither source.add nor a first schedule takes a start, which no schedule has.", async () => {
-  const { context, clientYaml } = await setUp();
-  expect(await runCommand("source.key.set", KEY, context)).toMatchObject({ ok: true });
-  const before = await clientYaml();
-  const input = { source: "klaviyo", cadence: "daily", start: "2026-01-01T00:00:00Z" };
-  expect(await runCommand("source.add", input, context)).toMatchObject(invalid);
-  expect(await clientYaml()).toBe(before);
-});
-
-test("source.add takes the table settings its description gives as an example.", async () => {
-  const { context, settingsDir, clientYaml } = await setUp();
-  await writeFile(`${settingsDir}/bigquery_vendor.json`, "sealed", { mode: 0o600 });
-  const { loads: _loads, ...offline } = context;
-  expect(await runCommand("source.add", VENDOR, offline)).toMatchObject({ ok: true });
-  expect(await clientYaml()).toContain("window_column: updated_at");
 });

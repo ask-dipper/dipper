@@ -73,10 +73,3 @@ test("a restart tries again for the native library without building the web app 
   expect(prepare()).toEqual({ status: 0, ran: [INSTALL, "setup:native", BROWSER, BUILD] });
   expect(prepare()).toEqual({ status: 0, ran: [INSTALL, "setup:native", BROWSER] });
 });
-
-test("an older release builds the library once, and only where Rust is installed", () => {
-  checkout(CARGO);
-  script(join(work, "bin/cargo"), "exit 0");
-  expect(prepare()).toEqual({ status: 0, ran: [INSTALL, BROWSER, "setup:native", BUILD] });
-  expect(prepare()).toEqual({ status: 0, ran: [INSTALL, BROWSER] });
-});

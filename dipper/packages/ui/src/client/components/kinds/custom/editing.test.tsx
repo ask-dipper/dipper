@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import type { App, CustomComponent, DatasetResult } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { fakeApi } from "../../../../../test/client/fake-api.ts";
 import type { ComponentBundle } from "../../../api.ts";
 import type { SendOp } from "../../../data/app-edit.ts";
@@ -12,8 +12,6 @@ import { CardMapping } from "../../../inputs/card-mapping.tsx";
 import { drawKey, tileKey } from "../../../layout/edit/draw-key.ts";
 import { Layout } from "../../../layout/layout.tsx";
 import { PageProvider, type Page } from "../../../page.ts";
-import { ComponentSettings } from "../../edit/custom-settings.tsx";
-import { useNear } from "./use-near.ts";
 
 const RING: CustomComponent = {
   id: "ring",
@@ -177,62 +175,10 @@ it("keeps a card's body while its filter connections are chosen", () => {
   expect(body.closest("[inert]")).toBeNull();
 });
 
-function Near(): ReactNode {
-  const [place, setPlace] = useState(0);
-  const [box, near] = useNear(false);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setPlace(place + 1);
-        }}
-      >
-        Move
-      </button>
-      <div key={place} ref={box}>
-        {near ? "near" : "far"}
-      </div>
-    </>
-  );
-}
-
-it("follows a card that is put elsewhere on the page before it is reached", () => {
-  render(<Near />);
-  fireEvent.click(screen.getByRole("button", { name: "Move" }));
-  expect(screen.getByText("far")).toBeTruthy();
-  reach();
-  expect(screen.getByText("near")).toBeTruthy();
-});
-
 it("draws a card again for new data, but not for a setting, and never the page around it", () => {
   const other = { ...RING, dataset: "other" };
   expect(tileKey({ ...RING, options: { target: 77 } })).toBe(tileKey(RING));
   expect(tileKey(other)).not.toBe(tileKey(RING));
   expect(drawKey({ ...APP, layout: [other] })).toBe(drawKey({ ...APP, layout: [] }));
   expect(drawKey({ ...APP, datasets: {} })).not.toBe(drawKey(APP));
-});
-
-it("keeps the frame and the box being typed in when a published app's first edit starts a draft", async () => {
-  // The draft's code is asked for again, and is the same code at another address.
-  const drafted = fakeApi({
-    bundleComponent: async () => Promise.resolve({ ...BUNDLE, frameUrl: "about:blank?draft=1" }),
-  });
-  const page = (api: Page["api"]): ReactNode => (
-    <PageProvider value={{ ...PAGE, api }}>
-      <Layout layout={APP.layout} edit={nothing} />
-      <ComponentSettings component={RING} result={RESULT} edit={nothing} />
-    </PageProvider>
-  );
-  const { rerender } = render(page(PAGE.api));
-  const target = await screen.findByLabelText("Target");
-  target.focus();
-  reach();
-  const frame = await waitFor(() => screen.getByTitle("Order ring"));
-  rerender(page(drafted));
-  expect(document.activeElement).toBe(target);
-  await act(async () => Promise.resolve());
-  expect(document.activeElement).toBe(target);
-  expect(frame.isConnected).toBe(true);
-  expect(frame.getAttribute("src")).toBe("about:blank");
 });

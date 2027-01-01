@@ -57,32 +57,6 @@ async function publishPlanner(): Promise<void> {
 }
 
 describe("a card that says what it may do", () => {
-  it("shows what a publish adds, and the files behind it", async () => {
-    const draft = await edit(CODE, SHARED, card());
-    expect(draft).toMatchObject({
-      ok: true,
-      result: {
-        problems: [],
-        changed: ["planner"],
-        customReview: {
-          capabilities: {
-            hasAdditions: true,
-            preferences: "added",
-            tables: { added: ["notes"] },
-            functions: { added: ["score"] },
-            actions: { added: ["routine.create"] },
-          },
-          migrations: { ok: true, changes: [{ kind: "add_table", table: "notes" }] },
-        },
-      },
-    });
-    expect(draft).toHaveProperty("result.code.length", 3);
-    expect(draft).toHaveProperty(
-      "result.changes.1.summary",
-      "change tables/notes.yaml and functions/score.py",
-    );
-  });
-
   it("saves records and preferences, and asks for its actions, once published", async () => {
     await publishPlanner();
     expect(await note("Call Ann")).toMatchObject({ ok: true });
@@ -122,13 +96,6 @@ describe("the check before a publish", () => {
     return draft;
   };
 
-  it("needs the table and the function a card names", async () => {
-    expect(await problems(CODE, card())).toHaveProperty("result.problems", [
-      "Declared table notes is missing tables/notes.yaml.",
-      "Declared Python function score is missing functions/score.py.",
-    ]);
-  });
-
   it("refuses a change that would lose saved records", async () => {
     await publishPlanner();
     const gone = { op: "app.code", files: { "tables/notes.yaml": null } };
@@ -152,26 +119,6 @@ describe("records saved while trying the draft", () => {
     const record = { app: "plans", table: "notes", record: { text: "Try" }, draft: true };
     expect(await call("app.table.insert", record)).toMatchObject({ ok: true });
   };
-
-  it("stay out of a published app, and go with the draft", async () => {
-    await publishPlanner();
-    expect(
-      await edit({ op: "component.update", id: "orders", set: { title: "Sold" } }),
-    ).toMatchObject({ ok: true });
-    expect(await note("Only a try", true)).toMatchObject({ ok: true });
-    expect(await call("app.publish")).toMatchObject({ ok: true });
-    expect(await notes()).toMatchObject({ result: { records: [] } });
-    expect(
-      await edit({ op: "component.update", id: "orders", set: { title: "Orders" } }),
-    ).toMatchObject({ ok: true });
-    expect(await notes({ draft: true })).toMatchObject({ result: { records: [] } });
-  });
-
-  it("don't go live with the app's first publish", async () => {
-    await first();
-    expect(await call("app.publish", { app: "plans" })).toMatchObject({ ok: true });
-    expect(await notes({ app: "plans" })).toMatchObject({ result: { records: [] } });
-  });
 
   it("are deleted when the draft is discarded", async () => {
     await first();

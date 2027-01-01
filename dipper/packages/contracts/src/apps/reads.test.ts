@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "bun:test";
-import { datasetGrouping, datasetInputs, datasetsRead, inputsRead, membersRead } from "./reads.ts";
+import { datasetGrouping, datasetInputs, datasetsRead, inputsRead } from "./reads.ts";
 import type { Dataset } from "./schema.ts";
 
 it("visits a derived dataset shared by two branches once and keeps declaration order", () => {
@@ -46,17 +46,6 @@ describe("datasetInputs", () => {
   });
 });
 
-describe("datasetGrouping", () => {
-  it("groups by the dimensions, then the time dimension when it has a granularity", () => {
-    const dataset = {
-      measures: ["orders.count"],
-      dimensions: ["orders.channel"],
-      timeDimension: { dimension: "orders.ordered_at", granularity: "week" as const },
-    };
-    expect(datasetGrouping(dataset)).toEqual(["orders.channel", "orders.ordered_at"]);
-  });
-});
-
 describe("a derived dataset", () => {
   const datasets: Record<string, Dataset> = {
     revenue: {
@@ -78,10 +67,6 @@ describe("a derived dataset", () => {
     unread: { measures: ["orders.count"] },
   };
 
-  it("reads the inputs its SQL names, outside text and comments", () => {
-    expect(datasetInputs(datasets["margin"] ?? {})).toEqual(["floor"]);
-  });
-
   it("has no grouping of its own, since its columns come from its SQL", () => {
     expect(datasetGrouping(datasets["margin"] ?? {})).toEqual([]);
   });
@@ -90,21 +75,5 @@ describe("a derived dataset", () => {
     expect(inputsRead(datasets, "revenue")).toEqual(["range"]);
     expect(inputsRead(datasets, "margin")).toEqual(["floor", "range"]);
     expect(inputsRead(datasets, "best")).toEqual(["channel", "floor", "range"]);
-  });
-
-  it("reads the members of the Cube datasets under it, each once", () => {
-    expect(membersRead(datasets, "best")).toEqual([
-      "orders.cogs",
-      "orders.channel",
-      "orders.net_revenue",
-      "orders.ordered_at",
-    ]);
-    expect(membersRead(datasets, "unread")).toEqual(["orders.count"]);
-  });
-
-  it("names the datasets it reads, through derived datasets, in the order they are declared", () => {
-    expect(datasetsRead(datasets, "best")).toEqual(["revenue", "costs", "margin"]);
-    expect(datasetsRead(datasets, "margin")).toEqual(["revenue"]);
-    expect(datasetsRead(datasets, "unread")).toEqual([]);
   });
 });

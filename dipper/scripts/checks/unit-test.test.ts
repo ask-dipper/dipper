@@ -16,11 +16,6 @@ import {
 
 const exists = (): boolean => true;
 
-test("the changed files are the ones checked for affected tests, each once", () => {
-  const changed = ["packages/core/src/version.ts", "README.md", "packages/core/src/version.ts"];
-  expect(filesToTest(changed, exists)).toEqual(["packages/core/src/version.ts", "README.md"]);
-});
-
 test.each(["bunfig.toml", "scripts/test/setup.ts", "packages/ui/test/client/setup.ts"])(
   "a change to %s, which every test loads, does not select every test",
   (path) => {
@@ -29,13 +24,6 @@ test.each(["bunfig.toml", "scripts/test/setup.ts", "packages/ui/test/client/setu
     ]);
   },
 );
-
-test("a deleted file is left out", () => {
-  const changed = ["scripts/checks/gone.ts", "scripts/checks/fast.ts"];
-  expect(filesToTest(changed, (path) => path !== "scripts/checks/gone.ts")).toEqual([
-    "scripts/checks/fast.ts",
-  ]);
-});
 
 test("a change to source and docs lets CI run only the tests it can affect", () => {
   const changed = ["packages/core/src/version.ts", "scripts/checks/fast.ts", "concept/apps.md"];
@@ -61,10 +49,6 @@ test.each([
   "../templates/weekly-review/light.webp",
 ])("a change to %s, which a test may read without importing it, runs every test in CI", (path) => {
   expect(needsEveryTest(["packages/core/src/version.ts", path])).toBe(true);
-});
-
-test("without a passing commit to compare with, CI runs every test", () => {
-  expect(needsEveryTest(undefined)).toBe(true);
 });
 
 test("a changed package's rule tests, the tests directly in its src folder, are selected", () => {

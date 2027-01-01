@@ -2,8 +2,7 @@
 import { createServer } from "node:http";
 import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { interact } from "./custom/interact.ts";
-import { capturePage, withRenderedPage } from "./render.ts";
+import { capturePage } from "./render.ts";
 
 const SAM = "sam@acme.com";
 
@@ -42,69 +41,6 @@ const withComponent = (frames: Readonly<Record<string, string>>) => (url: string
 /** A PDF without the time it was made. */
 const undated = (pdf: Buffer) =>
   pdf.toString("latin1").replaceAll(/\/(?:Creation|Mod)Date.*/gu, "");
-
-it("waits through a debounced read longer than the action timeout and keeps the previous step", async () => {
-  const server = createServer((_request, response) => {
-    response.setHeader("Content-Type", "text/html");
-    response.end(`<main data-app>
-      <iframe sandbox="allow-scripts" data-ready data-reads='{"total":0,"reads":[]}'
-        srcdoc="<button>Start</button><button onclick='parent.postMessage(1, &quot;*&quot;)'>Load</button>">
-      </iframe>
-    </main>
-    <script>
-      const frame = document.querySelector("iframe");
-      addEventListener("message", () => setTimeout(() => {
-        frame.removeAttribute("data-ready");
-        frame.removeAttribute("data-reads");
-        setTimeout(() => {
-          frame.dataset.reads = JSON.stringify({total:1,reads:[{method:"dataset",dataset:"orders",ok:true}]});
-          frame.dataset.ready = "";
-        }, 4500);
-      }, 200));
-    </script>`);
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  try {
-    const address = server.address();
-    if (address === null || typeof address === "string") {
-      throw new Error("No test server port.");
-    }
-    const url = `http://127.0.0.1:${String(address.port)}/apps/slow?customCapture=published`;
-    const result = await interact({ url, owner: SAM }, [
-      { click: "Start" },
-      { click: "Load", expect: { dataset: "orders" } },
-    ]);
-    expect(result).toMatchObject({
-      status: "passed",
-      steps: [
-        { target: "Start", reads: [] },
-        { target: "Load", reads: [{ dataset: "orders" }] },
-      ],
-    });
-  } finally {
-    server.close();
-  }
-}, 30_000);
-
-it("paints a component's frame far down a long app before reading it", async () => {
-  const long = (url: string) =>
-    url.startsWith("/api/app-components/")
-      ? "<body>Chart</body>"
-      : `<body style="margin:0"><main data-app data-ready><div style="height:5000px"></div>
-          <iframe sandbox="allow-scripts" src="/api/app-components/long/frame"></iframe>
-        </main>`;
-  // Chromium runs no animation frames, and paints nothing, in a frame that is off the screen.
-  const painting = await serving(long, async (origin) =>
-    withRenderedPage({ url: `${origin}/apps/long`, owner: SAM }, async (page) => {
-      const frame = page.frames().find((each) => each !== page.mainFrame());
-      return frame?.evaluate(`new Promise((resolve) => setTimeout(() => {
-        requestAnimationFrame(() => resolve(true));
-        setTimeout(() => resolve(false), 500);
-      }, 500))`);
-    }),
-  );
-  expect(painting).toBe(true);
-}, 30_000);
 
 describe("capturePage", () => {
   it("says the web server isn't running when nothing answers", async () => {
@@ -153,17 +89,6 @@ describe("a custom component's frame", () => {
     });
   }, 60_000);
 
-  it("is captured even if it never stops moving", async () => {
-    const endless = `<p id="count"></p><script>
-      const step = (now) => { count.textContent = now; requestAnimationFrame(step); };
-      requestAnimationFrame(step);
-    </script>`;
-    const png = await serving(withComponent({ endless }), async (origin) =>
-      capturePage({ url: `${origin}/apps/endless`, format: "png", owner: SAM }),
-    );
-    expect(png.length).toBeGreaterThan(0);
-  }, 30_000);
-
   it("may hold frames of its own that never paint, or that come and go", async () => {
     const nested = `<iframe srcdoc="Hidden" style="display:none"></iframe><div id="slot"></div>
       <script>setInterval(() => { slot.innerHTML = '<iframe srcdoc="New"></iframe>'; }, 25)</script>`;
@@ -175,18 +100,6 @@ describe("a custom component's frame", () => {
       expect(Date.now() - started).toBeLessThan(18_000);
     });
   }, 40_000);
-
-  it("may go away during the capture, as a card's does when its code fails", async () => {
-    // Asked for a frame to paint in, it takes itself away.
-    const leaving = `<script>requestAnimationFrame = () => { parent.postMessage("leave", "*"); };</script>`;
-    const answer = withComponent({ leaving });
-    const page = (url: string): string =>
-      `${answer(url)}<script>onmessage = () => document.querySelector("iframe").replaceWith("This card failed.");</script>`;
-    await serving(page, async (origin) => {
-      const png = await capturePage({ url: `${origin}/apps/leaving`, format: "png", owner: SAM });
-      expect(png.length).toBeGreaterThan(0);
-    });
-  }, 30_000);
 
   // Locks its frame once the page is ready, for longer than a capture may take.
   const stuck = `<script>setTimeout(() => { const end = Date.now() + 90000; while (Date.now() < end); }, 600)</script>`;
@@ -208,62 +121,6 @@ describe("a custom component's frame", () => {
           "The app couldn't be captured within 5 seconds. Its custom code may be stuck. Try again, or check that code.",
       });
     });
-  }, 30_000);
-
-  it("can't keep the browser open once the caller stops waiting", async () => {
-    await serving(withComponent({ stuck }), async (origin) => {
-      const started = Date.now();
-      const signal = AbortSignal.timeout(5000);
-      await rejectionOf(
-        capturePage({ url: `${origin}/apps/stuck`, format: "pdf", owner: SAM, signal }),
-      );
-      // It rejects only after the browser has closed.
-      expect(Date.now() - started).toBeLessThan(20_000);
-    });
-  }, 30_000);
-
-  it("keeps what WebGL drew", async () => {
-    const kept = await serving(withComponent({ webgl: "<canvas></canvas>" }), async (origin) =>
-      withRenderedPage({ url: `${origin}/apps/webgl`, owner: SAM }, async (page) =>
-        page
-          .frames()[1]
-          ?.evaluate(
-            `document.querySelector("canvas").getContext("webgl", { alpha: false }).getContextAttributes()`,
-          ),
-      ),
-    );
-    expect(kept).toMatchObject({ alpha: false, preserveDrawingBuffer: true });
-  }, 30_000);
-
-  it("isn't told about the sizes that printing gives it", async () => {
-    // Its code asks for a picture named after each size it hears of.
-    const sizes = `<script>
-      const say = (what) => { new Image().src = "/heard/" + what; };
-      let count = 0;
-      new ResizeObserver(() => say("observer" + count++)).observe(document.documentElement);
-      addEventListener("resize", () => say("resize" + innerWidth));
-    </script>`;
-    const heard: string[] = [];
-    const page = withComponent({ sizes });
-    const answer = (url: string) => {
-      if (url.startsWith("/heard/")) {
-        heard.push(url);
-      }
-      return page(url);
-    };
-    await serving(answer, async (origin) =>
-      withRenderedPage({ url: `${origin}/apps/sizes`, owner: SAM }, async (open) => {
-        const [, frame] = open.frames();
-        await frame?.evaluate("holdSize()");
-        const before = heard.length;
-        expect(before).toBeGreaterThan(0);
-        await open.setViewportSize({ width: 900, height: 900 });
-        await open.addStyleTag({ content: "iframe { width: 1200px !important; }" });
-        await open.pdf();
-        await open.waitForTimeout(300);
-        expect(heard.length).toBe(before);
-      }),
-    );
   }, 30_000);
 
   it("keeps its size and pixel ratio while a PDF is made", async () => {

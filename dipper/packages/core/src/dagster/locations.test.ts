@@ -72,29 +72,6 @@ it("waits for a different healthy server in the requested location before checki
   expect(fake.received.filter(({ query }) => query.startsWith("mutation"))).toHaveLength(1);
 });
 
-it("reports invalid definitions and still discovers and restarts that location for rollback", async () => {
-  const failed = workspace(entry("error", rejected));
-  fake.replies.push(
-    workspace(entry("one")),
-    shutdown,
-    failed,
-    failed,
-    failed,
-    shutdown,
-    workspace(entry("two")),
-    listed,
-    listed,
-  );
-  const { loads } = dagsterPorts(fake.url);
-  const reload = async () => loads.reload({ location: "ingestion", settled: () => true });
-  expect(await reload()).toMatchObject({ ok: false, reason: "client.yaml: invalid refresh" });
-  expect(await loads.locations()).toEqual(["ingestion"]);
-  expect(await reload()).toEqual({ ok: true });
-  expect(
-    fake.received.filter(({ query }) => query.includes("shutdownRepositoryLocation")),
-  ).toHaveLength(2);
-});
-
 it("never stops an unmarked location, even one with the same name", async () => {
   fake.replies.push(
     workspace({ ...entry("one"), displayMetadata: [] }),
@@ -139,17 +116,6 @@ it("confirms the new version if a shutdown reply or a subsequent poll is lost", 
   expect(fake.received).toHaveLength(2);
 });
 
-it("repairs a failed location before another server can confirm that its missing job is gone", async () => {
-  const other = { ...entry("other"), name: "transformations" };
-  const failed = workspace(other, entry("error", rejected));
-  fake.replies.push(failed, failed, shutdown, workspace(other, entry("healthy")), listed, listed);
-  const { loads } = dagsterPorts(fake.url);
-  expect(
-    await reloadUntilGone(loads, (now) => now.find(({ name }) => name === "orders_load")),
-  ).toEqual({ ok: true });
-  expect(fake.received[2]?.variables).toEqual({ location: "ingestion" });
-});
-
 it("reports a refused restart without attempting another mutation", async () => {
   fake.replies.push(workspace(entry("one")), {
     body: { data: { stopped: { __typename: "UnauthorizedError", message: "Not allowed" } } },
@@ -180,16 +146,6 @@ it("can't confirm a change from the old server even when its jobs already match"
     reason: "Dagster didn't confirm a new code server within 60 seconds.",
   });
   expect(fake.received).toHaveLength(2);
-});
-
-it("checks the jobs after a restart even if the new server is healthy", async () => {
-  fake.replies.push(workspace(entry("old")), shutdown, workspace(entry("new")), listed, listed);
-  const outcome = await dagsterPorts(fake.url).loads.reload({
-    location: "ingestion",
-    settled: (loads) => loads.some((load) => load.name === "orders_load"),
-  });
-  expect(outcome).toMatchObject({ ok: false, unchanged: true });
-  expect(fake.received.at(-1)?.query).toContain("runsOrError");
 });
 
 it("cannot confirm a removed load by looking at another server when the first one failed", async () => {

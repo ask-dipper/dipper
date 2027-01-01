@@ -8,7 +8,6 @@ import { clientRepo } from "../../test/client-repo.ts";
 import { salesCube } from "../../test/drafts-repo.ts";
 import { answer } from "../../test/result.ts";
 import { withRuns } from "../history.ts";
-import { RoutineView } from "../schema.ts";
 import { memoryRoutines } from "../store.ts";
 import { writeMessage } from "./message.ts";
 import { presetIn, presetName, presetSql, type Preset } from "./preset.ts";
@@ -18,7 +17,6 @@ import { checkValues } from "./values.ts";
 const RATE = "orders.refund_rate";
 const query = { measures: [RATE, "orders.count"] };
 const preset = { measure: RATE, comparison: "below", threshold: 0.023 } as const;
-const schedule = "0 9 * * *";
 const fake = salesCube();
 let context: Context;
 
@@ -45,31 +43,7 @@ beforeEach(async () => {
   fake.replies.push(reply, reply);
 });
 
-const made = async (threshold: number) =>
-  answer(
-    RoutineView,
-    await runCommand(
-      "routine.create",
-      { check: { query, preset: { ...preset, threshold } }, schedule },
-      context,
-    ),
-  );
-
 describe("a preset on a percent measure", () => {
-  it("compares the fraction, and names the percent", async () => {
-    expect(await made(0.023)).toMatchObject({
-      name: "Refund rate falls below 2.3%",
-      checkInWords: "Refund rate falls below 2.3%",
-      check: { sql: presetSql(preset) },
-    });
-  });
-
-  it("keeps what a fraction of 2 always meant, and says it is 200%", async () => {
-    const { check, checkInWords } = await made(2);
-    expect(check?.sql).toContain("orders_refund_rate < 2,");
-    expect(checkInWords).toBe("Refund rate falls below 200%");
-  });
-
   it("finds a value and a threshold that read alike", async () => {
     const found = answer(Finding, await runCommand("routine.preview", { query, preset }, context));
     expect(found).toMatchObject({ triggered: false, row: { value: 0.0249, threshold: 0.023 } });

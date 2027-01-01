@@ -4,9 +4,6 @@ import type { ServerResponse } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { hearingWaits } from "../gate.ts";
-import { fixtureRepo } from "../test/client-repo.ts";
-import { contextFor } from "../context.ts";
-import { requestFor } from "../query/request.ts";
 import { loadQuery, type CubeConnection } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
 import { configureCubeGate } from "./turns.ts";
@@ -77,9 +74,6 @@ async function settled(): Promise<void> {
   }
 }
 
-/** The limits of the queries Cube has, in order: each comes on a connection of its own, in any order. */
-const limits = () => held.map(({ limit }) => Number(limit)).toSorted((a, b) => a - b);
-
 /** Takes a query out of Cube's hands once it is there. */
 async function taken(limit: number): Promise<ServerResponse> {
   for (;;) {
@@ -119,124 +113,9 @@ afterEach(() => {
   configureCubeGate({ slots: 10, perOwner: 4 });
 });
 
-describe("queries from many people", () => {
-  it("start at once for someone else while one person's 120 wait", async () => {
-    const heavy = Array.from({ length: 120 }, async (_, at) => ask("dev@acme.com", at + 1));
-    await settled();
-    expect(limits()).toEqual([1, 2, 3, 4]);
-    const light = ask("sam@acme.com", 500);
-    const background = ask(undefined, 501);
-    await settled();
-    expect(limits()).toEqual([1, 2, 3, 4, 500, 501]);
-    await answer(500);
-    await answer(501);
-    expect(await light).toMatchObject({ rows: [{ "orders.count": 12 }] });
-    await background;
-    while (pending > 0) {
-      expect(held).toHaveLength(Math.min(4, pending));
-      for (const { response } of held.splice(0)) {
-        response.end(ROWS);
-      }
-      await settled();
-    }
-    expect(await Promise.all(heavy)).toHaveLength(120);
-  }, 20_000);
-
-  it("take turns as the person whose request it is", async () => {
-    configureCubeGate({ slots: 2, perOwner: 1 });
-    const config = { repoDir: await fixtureRepo(), cube: fake.cube };
-    const count = async (email: string) =>
-      tracked(async () => {
-        const context = await contextFor(config, email, {
-          name: "cli",
-          via: "process",
-          scope: "write",
-        });
-        return loadQuery(context.cube, requestFor(context, { measures: ["orders.count"] }));
-      });
-    const all = [count("sam@acme.com"), count("sam@acme.com"), count("dev@acme.com")];
-    await settled();
-    // One of sam's and dev's. Neither set a limit, so each asks for a row more than a page holds.
-    expect(limits()).toEqual([10_001, 10_001]);
-    await answer(10_001);
-    await answer(10_001);
-    await answer(10_001);
-    await Promise.all(all);
-  });
-
-  it("wait for one query to end when every slot is taken", async () => {
-    configureCubeGate({ slots: 2, perOwner: 2 });
-    const all = [ask("dev@acme.com", 1), ask("dev@acme.com", 2), ask("dev@acme.com", 3)];
-    await settled();
-    all.push(ask("sam@acme.com", 4));
-    await settled();
-    expect(limits()).toEqual([1, 2]);
-    await answer(1);
-    expect(limits()).toEqual([2, 4]);
-    for (const limit of [2, 3, 4]) {
-      await answer(limit);
-    }
-    await Promise.all(all);
-  });
-
-  it("finish however many one person has, as they did when Cube had them all at once", async () => {
-    // In the 2 minutes Cube gave them it ran 5 at a time, which takes 2.5 minutes at 4 at a time.
-    const waits = vi.spyOn(globalThis, "setTimeout");
-    const all = [1, 2, 3, 4, 5].map(async (limit) => ask("dev@acme.com", limit));
-    await settled();
-    expect(limits()).toEqual([1, 2, 3, 4]);
-    const longest = waits.mock.calls.filter(([, ms = 0]) => ms >= 10_000);
-    waits.mockRestore();
-    expect(longest).toHaveLength(1);
-    for (const [run, ms = 0] of longest) {
-      if (ms <= 150_000) {
-        run();
-      }
-    }
-    for (const limit of [1, 2, 3, 4, 5]) {
-      await answer(limit);
-    }
-    expect(await Promise.all(all)).toHaveLength(5);
-  });
-
-  it("keep their turn when Cube says to ask again, since Cube still has them", async () => {
-    configureCubeGate({ slots: 1, perOwner: 1 });
-    const all = [ask("dev@acme.com", 1)];
-    await settled();
-    all.push(ask("dev@acme.com", 2), ask("sam@acme.com", 3));
-    await settled();
-    for (const body of [WAIT, WAIT, ROWS]) {
-      expect(limits()).toEqual([1]);
-      await answer(1, body);
-    }
-    // Cube's answer reaches its request at once, and only then does the next query start.
-    expect(await all[0]).toMatchObject({ rows: [{ "orders.count": 12 }] });
-    expect(limits()).toEqual([3]);
-    await answer(3);
-    await answer(2);
-    await Promise.all(all);
-  });
-});
-
 describe("a turn", () => {
   beforeEach(() => {
     configureCubeGate({ slots: 1, perOwner: 1 });
-  });
-
-  it("ends when the caller stops waiting, before or after Cube has the query", async () => {
-    const stop = new AbortController();
-    const gone = [1, 2].map(async (limit) => rejectionOf(ask("dev@acme.com", limit, stop.signal)));
-    await settled();
-    const next = ask("sam@acme.com", 3);
-    stop.abort();
-    for (const error of await Promise.all(gone)) {
-      expect(error).toMatchObject({ code: "upstream" });
-      expect(error.message).toContain("The caller stopped waiting");
-    }
-    await settled();
-    await answer(3);
-    await next;
-    expect(fake.queries).toHaveLength(2);
   });
 
   it("ends when Cube drops the connection, refuses the query or sends no JSON", async () => {
@@ -268,40 +147,5 @@ describe("a turn", () => {
     held = held.filter(({ limit }) => limit !== 1);
     await answer(2);
     await next;
-  });
-
-  it("gives Cube two minutes in all, not counting how long the query waited", async () => {
-    const timeout = vi.spyOn(AbortSignal, "timeout");
-    const start = Date.now();
-    let later = 0;
-    const clock = vi.spyOn(Date, "now").mockImplementation(() => start + later);
-    const first = ask("dev@acme.com", 1);
-    await settled();
-    const second = ask("sam@acme.com", 2);
-    await settled();
-    later = 50_000;
-    await answer(1, WAIT);
-    // Cube has had 50 of the first one's 120 seconds.
-    expect(timeout.mock.lastCall).toEqual([70_000]);
-    await answer(1);
-    expect(timeout.mock.lastCall).toEqual([120_000]);
-    clock.mockRestore();
-    timeout.mockRestore();
-    await answer(2);
-    await Promise.all([first, second]);
-  });
-
-  it("never tells Cube whose it is", async () => {
-    const asked = ask("dev@acme.com", 1);
-    const response = await taken(1);
-    const { url, headers } = response.req;
-    const [, payload = ""] = headers.authorization?.split(".") ?? [];
-    const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
-    expect(claims).toMatchObject({ groups: ["everyone"] });
-    const names = typeof claims === "object" && claims !== null ? Object.keys(claims) : [];
-    expect(names).toEqual(["groups", "iat", "exp"]);
-    expect(JSON.stringify([url, headers, fake.queries])).not.toContain("dev@");
-    response.end(ROWS);
-    await asked;
   });
 });

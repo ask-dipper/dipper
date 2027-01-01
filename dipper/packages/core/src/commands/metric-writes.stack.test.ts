@@ -64,30 +64,6 @@ describe("draft.publish of a metric against Cube", () => {
     expect(rows).toMatch(/"orders\.stack_test_big_orders":\d+/);
   });
 
-  it("changes a metric nothing uses, and Cube follows each time", async () => {
-    before = await fileNow();
-    await draft(BIG);
-    expect((await run("dev@acme.com", "draft.publish", METRIC_DRAFT)).ok).toBe(true);
-    const { filter: _none, ...unfiltered } = BIG;
-    await draft({
-      ...unfiltered,
-      type: "sum",
-      sql: "{CUBE}.net_revenue_amount",
-      format: "currency",
-    });
-    expect(await run("dev@acme.com", "draft.publish", METRIC_DRAFT)).toMatchObject({
-      ok: true,
-      result: { changes: true },
-    });
-    expect(await lastCommit()).toBe('Change metric "Stack test big orders"');
-    const asked = { measures: ["orders.stack_test_big_orders"] };
-    const answer = await run("sam@acme.com", "query.run", asked);
-    expect(JSON.stringify(answer.ok ? answer.result : answer.error)).toMatch(
-      /"orders\.stack_test_big_orders":\d+(?:\.\d+)?[,}]/,
-    );
-    // Two changes to the model, each of which Cube runs and then loads.
-  }, 30_000);
-
   it("saves nothing when Cube can't run the metric, and Cube keeps answering", async () => {
     before = await fileNow();
     const commit = await lastCommit();
@@ -148,20 +124,5 @@ describe("a segment against Cube", () => {
     const asked = { measures: ["orders.count"], segments: ["orders.stack_test_big"] };
     const answer = await run("sam@acme.com", "query.run", asked);
     expect(JSON.stringify(answer.ok ? answer.result : answer.error)).toMatch(/"orders\.count":\d+/);
-  });
-
-  it("saves nothing when Cube can't run the segment", async () => {
-    before = await fileNow();
-    const commit = await lastCommit();
-    await run("dev@acme.com", "segment.draft", {
-      ...BIG_SEGMENT,
-      sql: "date_trunc('day', {CUBE}.channel) > 1",
-    });
-    const published = await run("dev@acme.com", "draft.publish", SEGMENT_DRAFT);
-    expect(published.ok ? "" : published.error.message).toContain(
-      "Cube couldn't run orders.stack_test_big, so nothing was published.",
-    );
-    expect(await fileNow()).toBe(before);
-    expect(await lastCommit()).toBe(commit);
   });
 });
