@@ -1,21 +1,16 @@
 // Has routine runs that are still open look at how their turn went, when nobody could tell them that
 // it ended. A server hears of that only from the turns it runs itself (task.ts).
-import { wake } from "../kernel/runs.ts";
-import { advance } from "../kernel/steps.ts";
-import type { WorkStore } from "../kernel/store.ts";
-import type { Kernel } from "../kernel/types.ts";
+import { advance, wake, type Jobs } from "../jobs/run.ts";
+import type { JobStore } from "../jobs/store.ts";
 import { openRuns } from "./history.ts";
 import type { Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 /** Has every open run look now, as a server starts. From then on it hears when their turns end. */
-export async function lookAgain(store: RoutineStore, work: WorkStore, now: Date): Promise<void> {
-  const open = await openRuns(work, await store.list());
-  await wake(
-    work,
-    open.map(({ id }) => id),
-    now.toISOString(),
-  );
+export async function lookAgain(store: RoutineStore, work: JobStore, now: Date): Promise<void> {
+  for (const { id } of await openRuns(work, await store.list())) {
+    await wake(work, id, now.toISOString());
+  }
 }
 
 /**
@@ -23,15 +18,15 @@ export async function lookAgain(store: RoutineStore, work: WorkStore, now: Date)
  * has ended then keeps its own reply and cost, not those of the run that comes after it.
  */
 export async function settleEarlier(
-  kernel: Kernel,
+  jobs: Jobs,
   store: RoutineStore,
   { conversation }: Pick<Routine, "conversation">,
 ): Promise<void> {
   if (conversation === null) {
     return;
   }
-  for (const { id } of await openRuns(kernel.store, await store.list({ conversation }))) {
-    await wake(kernel.store, [id], kernel.now().toISOString());
-    await advance(kernel, id);
+  for (const { id } of await openRuns(jobs.store, await store.list({ conversation }))) {
+    await wake(jobs.store, id, jobs.now().toISOString());
+    await advance(jobs, id);
   }
 }

@@ -1,9 +1,8 @@
 // Personal preferences and suggestions about repeated work were removed
 // (concept/privacy-and-retention.md). This erases everything a database still holds of them.
-import { NOTED } from "../kernel/schema.ts";
 
 const THEIRS = String.raw`'^(memory|discovery)\.'`;
-/** Of a chat's set of writes, as the kernel keeps it: its calls, one row each. */
+/** Of a chat's set of writes, as it was kept: its calls, one row each. */
 const CALLS = "jsonb_array_elements(run.input->'calls') WITH ORDINALITY AS made(call, n)";
 /** Work that certainly holds nothing but calls of the removed commands. */
 const REMOVED = `(
@@ -27,7 +26,7 @@ const ERASE_WORK = `WITH cleared AS (
   RETURNING id
 )
 UPDATE action_log SET shown = NULL, target = NULL, error = NULL, body = NULL,
-  because = CASE WHEN what IN (${NOTED.map((what) => `'${what}'`).join(", ")}) THEN NULL ELSE because END
+  because = CASE WHEN what IN ('agreed', 'declined', 'settled') THEN NULL ELSE because END
   WHERE run IN (SELECT id FROM cleared)`;
 
 const ERASE_MIXED = `UPDATE run SET input = jsonb_set(input, '{calls}', (

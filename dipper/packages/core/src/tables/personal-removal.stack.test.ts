@@ -4,8 +4,7 @@ import { expect, it } from "bun:test";
 import { sqlInbox } from "../inbox/sql.ts";
 import { newSubjectId } from "../repo/subject.ts";
 import { testDatabases } from "../test/databases.ts";
-import { releaseTables } from "../test/release-database.ts";
-import { updateSchema } from "./update.ts";
+import { changesThrough, releaseTables } from "../test/release-database.ts";
 
 const NAME = "erased_personal";
 const { connect } = testDatabases(NAME);
@@ -82,7 +81,7 @@ it("erases preferences, choices and findings for everyone, and nothing of anothe
     messages: [{ id: "news-1", ...words }],
   });
 
-  await updateSchema(sql);
+  await changesThrough(sql, 72);
 
   for (const table of TABLES) {
     const { rows } = await sql.query("SELECT to_regclass($1) AS kept", [table]);

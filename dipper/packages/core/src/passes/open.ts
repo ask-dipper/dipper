@@ -22,10 +22,10 @@ import {
   type ScheduleStatus,
 } from "../schedule/passes.ts";
 import { lookAgain } from "../routines/look-again.ts";
-import { startWorker, type Worker } from "../kernel/worker.ts";
-import type { Caller } from "../kernel/types.ts";
+import type { Caller } from "../jobs/schema.ts";
+import { startWorker, type Worker } from "../jobs/worker.ts";
 import { checkParts, mailFor } from "./checks.ts";
-import { kernelOf } from "./kernel.ts";
+import { jobsOf } from "./jobs.ts";
 import type { ScheduleServices, ScheduleStores, Setting } from "./setting.ts";
 import { passesOf, type Pass } from "./work.ts";
 
@@ -245,7 +245,7 @@ async function checkNow(
   const report = (error: unknown): void => {
     opened.services.report("checks", error);
   };
-  return runCheckNow(kernelOf(opened, clock, report), checkParts(opened, report), routine, by);
+  return runCheckNow(jobsOf(opened, clock, report), checkParts(opened, report), routine, by);
 }
 
 /** Opens the passes over a client's stores. Nothing runs until a timer or a person asks. */
@@ -272,7 +272,7 @@ export function openSchedule(
       if (services.agent !== undefined) {
         lookAgain(stores.routines, stores.work, clock()).catch(report);
       }
-      return startWorker(kernelOf(opened, clock), { report });
+      return startWorker(jobsOf(opened, clock), { report });
     },
   };
 }

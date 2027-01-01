@@ -1,62 +1,64 @@
-// The kernel's task that runs a routine (concept/routines.md). It starts the turn in the routine's
-// conversation and lets go. When a turn there ends, it looks at how that went: the run is over, or
-// it waits for its owner's answer or for a run the agent follows.
-import { Value } from "typebox/value";
-import { keyOf, wake } from "../kernel/runs.ts";
-import { isOver } from "../kernel/schema.ts";
-import type { WorkStore } from "../kernel/store.ts";
-import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
-import { OneResult } from "../tasks/one.ts";
-import { over, routineParts, tooLate, type Turn as Began } from "./begin.ts";
+// The job of a routine with a chat (concept/routines.md). It runs the routine's task if it has one,
+// starts the turn in its conversation, and lets go. When a turn there ends, it looks at how that
+// went: the run is over, or it waits for its owner's answer or for a run the agent follows.
+import { setTimeout as pauseFor } from "node:timers/promises";
+import type { CommandParts } from "../functions/background.ts";
+import { wake, type Again, type JobAnswer, type JobCall, type JobWork } from "../jobs/run.ts";
+import { keyOf } from "../jobs/schema.ts";
+import type { JobStore } from "../jobs/store.ts";
+import { over, runTask, tooLate, turnOf, type Turn as Began } from "./begin.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
-import { memoOf } from "./history.ts";
+import { turnIn } from "./history.ts";
 import { routineNotice } from "./notice.ts";
-import { taskStep } from "./plain.ts";
 import type { RoutineEnd, RoutineRunner, RoutineTaskOutput } from "./runner.ts";
-import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine, type TaskCall } from "./schema.ts";
+import { ROUTINE_JOB, type RoutineMemo, type RoutineResult, type StoredRoutine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
-/** How often a run looks again without being woken, as after a restart. */
+/** How often a job looks again without being woken, as after a restart. */
 const LOOK_MS = 60_000;
 /** How soon it looks at a turn that has just started. */
 const FIRST_LOOK_MS = 1000;
 
-export interface RoutineTaskParts {
+export interface RoutineWorkParts {
   readonly store: RoutineStore;
-  readonly work: WorkStore;
+  readonly work: JobStore;
   /** What runs a turn, or undefined while chat has no AI model. */
   readonly runner: () => Promise<RoutineRunner | undefined>;
+  /** What runs its task before the turn. */
+  readonly tasks: CommandParts;
 }
 
-/** One look at a run, and what it needs. */
+/** One look at a job, and what it needs. */
 interface Turn extends Began {
   readonly runner: RoutineRunner;
-  readonly call: Call;
+  readonly call: JobCall;
   readonly requestId: string;
   readonly at: Date;
 }
 
-const later = ({ now }: Call, memo?: RoutineMemo, ms = LOOK_MS): Answer => ({
-  wait: { until: new Date(now.getTime() + ms), runs: true },
-  ...(memo === undefined ? {} : { memo }),
+/** Lets go until a turn may have moved on. Looking at one takes no slow place. */
+const later = ({ now }: JobCall, progress?: RoutineMemo, ms = LOOK_MS): Again => ({
+  again: new Date(now.getTime() + ms),
+  ...(progress === undefined ? {} : { progress, slow: false }),
 });
 
-const finish = async (turn: Turn, routine: StoredRoutine, end: RoutineEnd): Promise<Answer> =>
-  over(await finishRun(turn.store, routine, { ...turn, end }));
+type Ending = Began & Pick<Turn, "requestId" | "at"> & { readonly runner?: RoutineRunner };
 
-async function begin(turn: Turn, taskResult?: RoutineTaskOutput): Promise<Answer> {
+const finish = async (turn: Ending, end: RoutineEnd): Promise<RoutineResult> =>
+  finishRun(turn.store, turn.routine, { ...turn, end });
+
+const failedBefore = (
+  { conversation }: StoredRoutine,
+  error: string,
+  fatal: boolean,
+): RoutineEnd => ({ outcome: "failed", conversation, error, fatal });
+
+async function begin(turn: Turn, taskResult?: RoutineTaskOutput): Promise<JobAnswer> {
   const { store, runner, routine, call, requestId, at } = turn;
-  const late = tooLate(turn);
-  if (late !== undefined) {
-    return late;
-  }
   const previousRun = await lastSummaryOf(store, routine);
   const start = await runner.start(routine, {
-    requestId,
-    at,
-    previousRun,
+    ...{ requestId, at, previousRun, manual: turn.work.manual },
     ...(taskResult === undefined ? {} : { taskResult }),
-    manual: turn.work.manual,
   });
   if (routine.conversation === null && start.conversation !== null) {
     await store.setConversation(routine.id, start.conversation);
@@ -65,43 +67,40 @@ async function begin(turn: Turn, taskResult?: RoutineTaskOutput): Promise<Answer
     const memo = { ...start, waiting: false, questionId: null, costUsd: null };
     return later(call, memo, FIRST_LOOK_MS);
   }
-  return start.outcome === "held" ? later(call) : finish(turn, routine, start);
+  if (start.outcome !== "held") {
+    return over(await finish(turn, start));
+  }
+  // Its task has run, and may have changed something, so it isn't run again for a later turn.
+  return taskResult === undefined
+    ? later(call)
+    : over(await finish(turn, failedBefore(routine, start.error, false)));
 }
 
-/** Runs a chained task step first, then hands its output to the AI turn as data. */
-async function runTaskThenBegin(turn: Turn, task: TaskCall): Promise<Answer> {
-  const child = turn.call.runs[0];
-  if (child === undefined) {
-    const late = tooLate(turn);
-    if (late !== undefined) {
-      return late;
-    }
-    return { wait: { runs: true }, start: [taskStep(task)] };
+/** Runs the routine's task if it has one, then hands its output to the AI turn as data. */
+async function startWork(turn: Turn, tasks: CommandParts): Promise<JobAnswer> {
+  const { routine, runner, call } = turn;
+  const late = tooLate(turn);
+  if (late !== undefined) {
+    return late;
   }
-  if (!isOver(child)) {
-    return { wait: { runs: true } };
+  const { task } = routine;
+  if (!task) {
+    return begin(turn);
   }
-  const { result, state, error } = child;
-  if (!Value.Check(OneResult, result)) {
-    return finish(turn, turn.routine, {
-      outcome: "failed",
-      conversation: turn.routine.conversation,
-      error: error ?? "It was stopped.",
-      fatal: state === "unknown",
-    });
+  // Checked first, so nothing is changed for a turn that can't follow.
+  if ((await runner.off()) !== undefined) {
+    return later(call);
   }
-  if ("error" in result) {
-    return finish(turn, turn.routine, {
-      outcome: "failed",
-      conversation: turn.routine.conversation,
-      error: result.error,
-      fatal: result.fatal,
-    });
+  const ran = await runTask(tasks, task, call);
+  if ("again" in ran) {
+    return ran;
   }
-  return begin(turn, { name: task.name, text: result.text });
+  return "error" in ran
+    ? over(await finish(turn, failedBefore(routine, ran.error, ran.fatal)))
+    : begin(turn, { name: task.name, text: ran.text });
 }
 
-async function look(turn: Turn, memo: RoutineMemo): Promise<Answer> {
+async function look(turn: Turn, memo: RoutineMemo): Promise<JobAnswer> {
   const { store, runner, call, requestId, at } = turn;
   const { delivery, updatedAt } = memo.turn;
   const { conversation } = memo;
@@ -112,7 +111,7 @@ async function look(turn: Turn, memo: RoutineMemo): Promise<Answer> {
     return later(call, memo);
   }
   if (stands.outcome !== "waiting") {
-    return finish(turn, routine, stands);
+    return over(await finish({ ...turn, routine }, stands));
   }
   const { questionId = null, costUsd } = stands;
   if (!memo.waiting || questionId !== memo.questionId) {
@@ -122,9 +121,10 @@ async function look(turn: Turn, memo: RoutineMemo): Promise<Answer> {
   return later(call, { ...memo, waiting: true, questionId, costUsd });
 }
 
-/** Has a run look again as soon as a turn ends in its conversation. Each run is watched once. */
-function watcher(work: WorkStore): (turn: Turn, conversation: string) => void {
+/** Has a job look again as soon as a turn ends in its conversation. Each job is watched once. */
+function watcher(work: JobStore): (turn: Turn, conversation: string) => void {
   const watched = new Set<string>();
+  const again = async (id: string): Promise<boolean> => wake(work, id, new Date().toISOString());
   return ({ runner, call: { id } }, conversation) => {
     if (watched.has(id)) {
       return;
@@ -132,7 +132,13 @@ function watcher(work: WorkStore): (turn: Turn, conversation: string) => void {
     watched.add(id);
     runner
       .turnEnds(conversation)
-      .then(async () => wake(work, [id], new Date().toISOString()))
+      .then(async () => {
+        // The turn can end while the job is still being let go of.
+        if (!(await again(id))) {
+          await pauseFor(FIRST_LOOK_MS);
+          await again(id);
+        }
+      })
       .catch(() => undefined) // It looks again by itself within a minute.
       .finally(() => {
         watched.delete(id);
@@ -140,32 +146,35 @@ function watcher(work: WorkStore): (turn: Turn, conversation: string) => void {
   };
 }
 
-export function routineTask({ store, work: kept, runner }: RoutineTaskParts): Task {
+export function routineWork({ store, work: kept, runner, tasks }: RoutineWorkParts): JobWork {
   const watch = watcher(kept);
-  return defineTask({
-    name: ROUTINE_TASK,
-    ...routineParts(store),
-    run: async (work, call) => {
-      const [routine, running] = await Promise.all([store.get(work.routine), runner()]);
-      if (routine === undefined) {
-        throw new Refused("The routine was removed.");
-      }
+  const endingOf = async (input: unknown, call: JobCall) => {
+    const turn = await turnOf(store, input, call);
+    return { ...turn, requestId: keyOf(call.id), at: new Date(turn.work.at) };
+  };
+  return {
+    kind: ROUTINE_JOB,
+    run: async (input, call) => {
+      const [ending, running] = await Promise.all([endingOf(input, call), runner()]);
       if (running === undefined) {
         return later(call);
       }
-      const turn = {
-        ...{ store, runner: running, routine, work, call },
-        ...{ requestId: keyOf(call.id), at: new Date(work.at) },
-      };
-      const memo = memoOf(call);
+      const turn = { ...ending, runner: running, call };
+      const memo = turnIn(call);
       if (memo === undefined) {
-        return routine.task ? runTaskThenBegin(turn, routine.task) : begin(turn);
+        return startWork(turn, tasks);
       }
       const answer = await look(turn, memo);
-      if ("wait" in answer) {
+      if ("again" in answer) {
         watch(turn, memo.conversation);
       }
       return answer;
     },
-  });
+    // Its task may have made its change, so no turn follows, and the routine pauses.
+    cutOff: async (input, call, why) => {
+      const [turn, running] = await Promise.all([endingOf(input, call), runner()]);
+      const end = failedBefore(turn.routine, why, true);
+      return finish({ ...turn, ...(running && { runner: running }) }, end);
+    },
+  };
 }

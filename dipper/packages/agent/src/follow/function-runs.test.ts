@@ -97,11 +97,8 @@ async function waiting(
     end: async () => {
       const [run] = await stores.work.list();
       const ended = new Date().toISOString();
-      await stores.work.change([run?.id ?? ""], (runs) => ({
-        put: [...runs.values()].map((each) => ({
-          ...{ ...each, state: "done", ended, result: { text: "", result } },
-        })),
-        lines: [],
+      await stores.work.change(run?.id ?? "", (job) => ({
+        put: { ...job, status: "done", due: null, ended, result: { text: "", result } },
       }));
     },
     close: async () => {
@@ -177,7 +174,7 @@ it("ends the run that works out what to ask, when the person presses Stop", asyn
   await over(agent.abort(MAYA, id));
   await over(agent.idle(MAYA, id));
   await pass(2 * SECOND);
-  expect(await runs()).toMatchObject([{ state: "stopped" }]);
+  expect(await runs()).toMatchObject([{ status: "cancelled" }]);
   await close();
   await stop();
 });

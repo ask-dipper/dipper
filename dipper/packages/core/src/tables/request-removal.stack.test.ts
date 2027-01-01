@@ -3,8 +3,7 @@
 import { expect, it, onTestFinished } from "bun:test";
 import { postgresStores } from "../stores.ts";
 import { fail, testDatabases } from "../test/databases.ts";
-import { releaseTables } from "../test/release-database.ts";
-import { updateSchema } from "./update.ts";
+import { changesThrough, releaseTables } from "../test/release-database.ts";
 
 const NAME = "dipper_request_removal_test";
 const ITEMS = "dipper_request_items_test";
@@ -42,7 +41,7 @@ it("closes only request runs that haven't ended, and says which may have changed
     await add(id, "command:in_order", state, began, memo);
   }
   await add("r_routine", "command:routine.check", "running", true, null);
-  await updateSchema(sql);
+  await changesThrough(sql, 72);
   const { rows } = await sql.query("SELECT id, state FROM run ORDER BY id");
   expect(rows).toEqual([
     { id: "r_again", state: "unknown" },

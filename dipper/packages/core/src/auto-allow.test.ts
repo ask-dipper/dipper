@@ -65,7 +65,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "routine.resume": "as routine.create",
   "routine.remove": "as routine.create",
   // Whether it can be undone can't be told from the call.
-  "run.retry": "the work it repeats can be anything",
   "source.table.set": "a setting can change which rows and columns the next load keeps",
 };
 

@@ -211,8 +211,7 @@ describe("a routine that takes an action", () => {
     expect((await runs(id))[0]).toMatchObject({ outcome: "ran", summary: "Done: Pin app sales." });
     expect(await told(id)).toBe("Done: Pin app sales.");
     const [run] = await stores.work.newest([`routine:${id}`], 5);
-    const [child] = await stores.work.children(run?.id ?? "");
-    const lines = await stores.work.lines(child?.id ?? "");
+    const lines = await stores.work.lines(run?.id ?? "");
     expect(lines.map(({ because }) => because)).toContain(
       "Its owner set it up to do this: Pin app sales.",
     );

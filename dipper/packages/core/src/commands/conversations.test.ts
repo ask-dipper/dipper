@@ -9,7 +9,7 @@ import type { Surface } from "../calls/caller.ts";
 import { commands, runCommand } from "../registry.ts";
 import { offers } from "../surface.ts";
 import { withRuns } from "../routines/history.ts";
-import { memoryWork } from "../kernel/store.ts";
+import { memoryJobs } from "../jobs/store.ts";
 import { memoryRoutines } from "../routines/store.ts";
 import { testContext } from "../test/context.ts";
 import { holding } from "../test/conversations.ts";
@@ -20,7 +20,7 @@ function contextOf(parts: Partial<Context> = {}, email = "sam@acme.com"): Contex
     person: findPerson(ACCESS, email),
     cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
     repoDir: "fixtures/client",
-    routines: withRuns(memoryRoutines(), memoryWork()),
+    routines: withRuns(memoryRoutines(), memoryJobs()),
     ...parts,
   });
 }

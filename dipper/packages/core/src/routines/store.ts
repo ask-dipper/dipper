@@ -1,5 +1,5 @@
 // Where routines live (concept/routines.md): in the stack's Postgres (sql.ts), or in memory where
-// there is no database. Their runs are the kernel's (history.ts).
+// there is no database. Their runs are jobs (history.ts).
 import type { SendMail } from "../email.ts";
 import type { InboxStore } from "../inbox/store.ts";
 import { isoInstant, memoryItemStore } from "../schedule/store.ts";
@@ -90,7 +90,7 @@ export interface RoutineStore {
   readonly setStanding: (id: string, standing: SavedStanding) => Promise<void>;
   /** Removes the routine, if present. */
   readonly remove: (id: string) => Promise<void>;
-  /** Deletes old runs from the table that they were kept in before the kernel had them. */
+  /** Deletes old runs from the table that they were kept in before jobs had them. */
   readonly forgetCopied: (before: string) => Promise<number>;
   /** Runs for a routine, newest first, optionally filtered by keyword and inclusive date bounds. */
   readonly runs: (id: string, filter: RoutineRunFilter) => Promise<RoutineRun[]>;

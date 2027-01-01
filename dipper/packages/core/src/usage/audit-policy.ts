@@ -78,16 +78,12 @@ function analysisDraft(input: unknown): boolean {
   return typeof input === "object" && input !== null && "draft" in input && input.draft === true;
 }
 
-function needsAudit({ name, effects }: Effect, input: unknown, context: Place): boolean {
+function needsAudit({ name, effects }: Effect, input: unknown): boolean {
   if (effects === "external") {
     return true;
   }
   if (effects === "read") {
     return EXPORTS.has(name);
-  }
-  // The kernel adds these decisions to the same log, together with what they change.
-  if (context.audit !== undefined && (name === "run.answer" || name === "run.settle")) {
-    return false;
   }
   if (name === "analysis.run") {
     return !analysisDraft(input);
@@ -197,7 +193,7 @@ async function reserve(
 
 /** Reserve once, even if a commit is retried. Report the outcome of the whole command. */
 export function auditGuard(command: Effect, input: unknown, context: Place): Guard | undefined {
-  if (!needsAudit(command, input, context)) {
+  if (!needsAudit(command, input)) {
     return undefined;
   }
   const deferred = deferredFor(command.name, input);

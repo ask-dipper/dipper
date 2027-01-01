@@ -112,48 +112,6 @@ it("keeps the list beside a thread that moves to Done while it is open", async (
   expect(screen.getByRole("heading", { name: "Orders since Saturday" })).toBeDefined();
 });
 
-it("asks whoever a cut-off change is about whether it ran, and shows that nothing is left", async () => {
-  const notice = { ...one(), source: "work" as const, unread: false };
-  let item: InboxItem = { ...notice, work: { run: "r_cut", needs: "unknown" } };
-  const settled: unknown[] = [];
-  setup({
-    inboxGet: async () => Promise.resolve(item),
-    runSettle: async (run, happened) => {
-      settled.push([run, happened]);
-      item = notice;
-      return Promise.resolve({
-        ...{ id: run, task: "command:in_order", person: me, state: "done" as const },
-        ...{ stuck: false, createdAt: now, updatedAt: now, endedAt: now },
-      });
-    },
-  });
-  fireEvent.click(await screen.findByRole("button", { name: "It ran" }));
-  expect(await screen.findByText("This no longer needs anyone.")).toBeDefined();
-  expect(settled).toEqual([["r_cut", true]]);
-});
-
-it("lets an admin stop stuck work from the notice, and says when nothing is left to do", async () => {
-  const work = { run: "r_stuck", needs: "stuck" as const };
-  const notice = { ...one(), source: "work" as const, unread: false };
-  let item: InboxItem = { ...notice, work };
-  const stopped: string[] = [];
-  setup({
-    inboxGet: async () => Promise.resolve(item),
-    workStop: async (id) => {
-      stopped.push(id);
-      item = notice;
-      const run = { id, task: "command:in_order", person: sam, state: "stopped" as const };
-      return Promise.resolve({
-        run: { ...run, stuck: false, createdAt: now, updatedAt: now, endedAt: now },
-      });
-    },
-  });
-  fireEvent.click(await screen.findByRole("button", { name: "Stop it" }));
-  expect(await screen.findByText("This no longer needs anyone.")).toBeDefined();
-  expect(stopped).toEqual(["r_stuck"]);
-  expect(screen.queryByRole("button", { name: "Stop it" })).toBeNull();
-});
-
 it("still shows an item about missing data that Dipper sent before it stopped", async () => {
   const [message] = one().messages;
   const offer = { label: "Work out how to add it", ask: "Read it in my Inbox." };

@@ -212,7 +212,7 @@ export type RoutineCheck = Static<typeof RoutineCheck>;
 
 const Row = Type.Record(Type.String(), Cell);
 
-/** One run of a check, as the kernel keeps it. */
+/** One run of a check, as its job keeps it. */
 export const CheckRun = Type.Object({
   at: Type.String(),
   /** What it found, or why there was nothing to find. */
@@ -258,7 +258,7 @@ export type CheckStanding = Static<typeof CheckStanding>;
  * by what stood before it, so it finds the same.
  */
 export const SavedStanding = Type.Object({
-  /** The kernel's ID of the run it was saved by. */
+  /** The ID of the job it was saved by. */
   run: Type.String(),
   before: CheckStanding,
   after: CheckStanding,

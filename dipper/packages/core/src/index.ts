@@ -81,7 +81,7 @@ export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
 export type { ScheduleServices } from "./passes/setting.ts";
 export { buildsOn } from "./chat/builds-on.ts";
-export { memoryWork } from "./kernel/store.ts";
+export { memoryJobs } from "./jobs/store.ts";
 export type { PassName } from "./schedule/passes.ts";
 export { writeMessage } from "./routines/checks/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";
@@ -238,7 +238,7 @@ export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
 export { Activity, type PendingOrigin, activityOrigin } from "./usage/activity.ts";
-export { workUuid, workKey } from "./tasks/activity.ts";
+export { workUuid, workKey } from "./jobs/activity.ts";
 export {
   authorize as authorizeAction,
   authorizeRemoval,

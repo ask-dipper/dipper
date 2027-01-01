@@ -594,7 +594,7 @@ it("starts the work a check called for once chat is back within a week", async (
 }, 120_000);
 
 it("leaves one Inbox message when the database is away for a moment as its run is saved", async () => {
-  // No crash and no restart: one save fails, and the kernel tries the run again a second later.
+  // No crash and no restart: one save fails, and the job is tried again a second later.
   const { work } = stores;
   let mailed = false;
   let failures = 0;

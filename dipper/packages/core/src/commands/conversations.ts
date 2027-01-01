@@ -21,10 +21,10 @@ import type { Conversations, SubmissionLink } from "../chat/conversations.ts";
 import { withQuotedRows } from "../chat/quoted-rows.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { forgetFrom } from "../kernel/runs.ts";
+import { forgetFrom } from "../jobs/run.ts";
 import { needsWebServer } from "../kept.ts";
 import { strict } from "../strict.ts";
-import { callerOf, openWork } from "../tasks/open.ts";
+import { callerOf, openJobs } from "../jobs/open.ts";
 
 const NOT_SET_UP =
   "Chat isn't set up. An admin can choose its AI model in Settings, under AI and API keys.";
@@ -425,7 +425,7 @@ export const conversationRemove = defineCommand({
     }
     if (context.work !== undefined) {
       // The work log held the changes people allowed in chat until chats made them themselves.
-      const k = openWork(context, []);
+      const k = openJobs(context);
       await forgetFrom(k, callerOf(context), `chat:${conversation}`);
     }
     return { result: { conversation } };

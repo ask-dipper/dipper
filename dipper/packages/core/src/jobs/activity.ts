@@ -3,8 +3,9 @@
 import { createHash } from "node:crypto";
 import Type from "typebox";
 import { rowsOf, type Sql } from "../db/sql.ts";
-import { runId } from "../kernel/runs.ts";
-import type { WorkStore } from "../kernel/store.ts";
+import { fieldsOf } from "../json.ts";
+import { FUNCTION_KIND, jobId, type Job } from "./schema.ts";
+import type { JobStore } from "./store.ts";
 import {
   Origin,
   activityOrigin,
@@ -29,12 +30,12 @@ export function workUuid(...parts: string[]): string {
 }
 
 /** The opaque work ID for a scheduler's existing idempotency key. */
-export const workKey = (key: string): string => workUuid("work", runId(key));
+export const workKey = (key: string): string => workUuid("work", jobId(key));
 
 interface Place {
   readonly activity?: ActivityOrigin | undefined;
   readonly origins?: OriginStore | undefined;
-  readonly work?: WorkStore | undefined;
+  readonly work?: JobStore | undefined;
   readonly now: () => Date;
 }
 
@@ -53,52 +54,46 @@ export async function resolveOrigin(context: Place, hint: PendingOrigin): Promis
   });
 }
 
-/** Attach only at the original request, never on approval or a later retry. */
+/** Attach only at the original request, never on a later try. */
 export async function linkWork(context: Place, id: string): Promise<void> {
   if (context.activity !== undefined) {
     await context.origins?.save(workUuid("work", id), context.activity, context.now());
   }
 }
 
-function askedBy(link: ActivityOrigin | undefined, starter: string | null): string | null {
-  return link?.trigger === "schedule" || link?.trigger === "system"
-    ? null
-    : (link?.initiator ?? starter);
+/** Whether the clock started it. A function runs because someone asked, and a manual run says so. */
+const isScheduled = ({ kind, input }: Job): boolean =>
+  kind !== FUNCTION_KIND && fieldsOf(input).get("manual") !== true;
+
+/** Who is behind a job, going by the request it came from. Nobody is when Dipper made that itself. */
+function initiatorOf(linked: ActivityOrigin | undefined, job: Job | undefined): string | null {
+  if (linked?.trigger === "schedule" || linked?.trigger === "system") {
+    return null;
+  }
+  return linked?.initiator ?? job?.person ?? null;
 }
 
-/** A routine's one-command child belongs to its parent's occurrence. Delegated work
- * keeps the requester, not the person who approved it or the worker doing it. */
+/** Whose request a job is part of. One the clock started has no one behind it. */
 export async function forWork(context: Place, id: string): Promise<ActivityOrigin> {
-  const run = await context.work?.read(id);
-  const root = run?.parent ?? id;
-  const workId = workUuid("work", id);
-  const scheduled = run?.via === "clock";
-  const linked = scheduled
-    ? undefined
-    : await context.origins?.get(workUuid("work", root), context.now());
-  return {
-    rootId: workUuid("root", root),
-    trigger: scheduled ? "schedule" : "unknown",
-    ...linked,
-    initiator: askedBy(linked, run?.parent === null ? run.askedBy : null),
+  const job = await context.work?.read(id);
+  const own = {
+    rootId: workUuid("root", id),
     executor: "worker",
-    workId,
+    workId: workUuid("work", id),
+  } as const;
+  if (job !== undefined && isScheduled(job)) {
+    return { ...own, trigger: "schedule", initiator: null };
+  }
+  const linked = await context.origins?.get(workUuid("work", id), context.now());
+  return {
+    ...{ ...own, trigger: "unknown", ...linked },
+    ...{ executor: own.executor, workId: own.workId },
+    initiator: initiatorOf(linked, job),
   };
 }
 
-/** Automatic retries reuse the authorization. Only another explicit yes to this run
- * can authorize another effect. A retry or a new lease alone is not such a yes. */
-export async function effectId(
-  work: WorkStore | undefined,
-  id: string,
-  step = "",
-): Promise<string> {
-  const lines = (await work?.lines(id)) ?? [];
-  const approvals = lines.filter(
-    (line) => line.what === "agreed" && line.via === "person" && line.by === line.person,
-  );
-  return workUuid("effect", id, step, String(approvals.length));
-}
+/** Names what a job does once, however often it is tried. The last part keeps IDs from before. */
+export const effectId = (id: string, step = ""): string => workUuid("effect", id, step, "0");
 
 export interface OriginStore {
   readonly save: (key: string, origin: ActivityOrigin, now: Date) => Promise<void>;

@@ -112,7 +112,7 @@ export const AuditBase = Type.Object(
     person: Type.String(),
     surface: Type.Enum(["cli", "web", "chat", "schedule", "mcp", "sandbox", "work"]),
     at: Type.String(),
-    /** Null until it ends. Then the same words as the rest of the log (kernel/schema.ts). */
+    /** Null until it ends. Then the same words as the rest of the log (jobs/schema.ts). */
     outcome: Type.Union([Type.Enum(["done", "failed", "stopped", "unknown"]), Type.Null()]),
     finished: Type.Union([Type.String(), Type.Null()]),
     /** The operation of the yes that let it go ahead, where a person was asked. */
@@ -374,7 +374,7 @@ const entryOf = (action: AuditAction | undefined): Entry[] => {
   return [{ id, task: `command:${command}`, person, by: person, at, approvedBy: null }];
 };
 
-/** For isolated tests only. It holds no decisions about work, which are the kernel's lines. */
+/** For isolated tests only. It holds no decisions about work, which are in the database's log. */
 export function memoryAudit(): AuditStore {
   const rows = new Map<string, AuditAction>();
   let sent: OutsideChange[] = [];
