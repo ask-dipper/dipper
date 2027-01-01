@@ -109,7 +109,7 @@ function missingContribution(parent: ResolvedDriverNode): string {
     return "Turn period comparison on to see variance attribution.";
   }
   const title = driverNodeTitle(parent);
-  return parent.reconciliation?.status === "unreconciled"
+  return parent.reconciliation === "unreconciled"
     ? `The drivers don't match ${title} in one or both periods.`
     : `Dipper needs values for every driver in both periods to explain the change in ${title}.`;
 }

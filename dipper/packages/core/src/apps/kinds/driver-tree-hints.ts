@@ -1,95 +1,55 @@
 // What app.check says about a drawn driver tree whose numbers don't add up, and what would fix
 // it (concept/apps.md#driver-trees), so the agent reaches for an exact relation.
-import type { ResolvedDriverNode } from "./driver-tree-reconcile.ts";
+import type { ResolvedDriverNode } from "./driver-tree-math.ts";
+import { combined } from "./driver-tree-relations.ts";
 
 /** How close children must come to the parent, in both periods, to say a relation fits. */
 const FITS_WITHIN = 0.01;
 const MOST_NOTES = 3;
 
-type Period = "current" | "prior";
-
-const CANDIDATES: readonly {
-  readonly relation: string;
-  readonly combine: (values: readonly number[]) => number | undefined;
-}[] = [
-  { relation: "sum", combine: (values) => values.reduce((sum, value) => sum + value, 0) },
-  { relation: "product", combine: (values) => values.reduce((acc, value) => acc * value, 1) },
-  {
-    relation: "quotient",
-    combine: ([num, den, ...rest]) =>
-      num === undefined || den === undefined || rest.length > 0 || den === 0
-        ? undefined
-        : num / den,
-  },
-];
-
-function periodValues(node: ResolvedDriverNode, period: Period): number[] | undefined {
-  const values: number[] = [];
-  for (const child of node.children) {
-    const value = child[period];
-    if (value === null) {
-      return undefined;
-    }
-    values.push(value);
-  }
-  return values;
-}
-
-function fitsPeriod(
-  node: ResolvedDriverNode,
-  period: Period,
-  combine: (values: readonly number[]) => number | undefined,
-): boolean {
-  const parent = node[period];
-  const values = periodValues(node, period);
-  const combined = values === undefined ? undefined : combine(values);
-  if (parent === null || combined === undefined || Math.abs(parent) <= 1e-12) {
-    return false;
-  }
-  return Math.abs(combined - parent) <= FITS_WITHIN * Math.abs(parent);
+function fits(node: ResolvedDriverNode, relation: "sum" | "product" | "quotient"): boolean {
+  return (["current", "prior"] as const).every((period) => {
+    const parent = node[period];
+    const modeled = combined({ ...node.node, relation }, node.children, period);
+    return (
+      parent !== null &&
+      modeled !== null &&
+      Math.abs(parent) > 1e-12 &&
+      Math.abs(modeled - parent) <= FITS_WITHIN * Math.abs(parent)
+    );
+  });
 }
 
 function fittingRelation(node: ResolvedDriverNode): string | undefined {
-  if (node.children.length < 2) {
+  const count = node.children.length;
+  if (count < 2) {
     return undefined;
   }
-  return CANDIDATES.find(
-    ({ combine }) => fitsPeriod(node, "current", combine) && fitsPeriod(node, "prior", combine),
-  )?.relation;
-}
-
-function directionalNote(node: ResolvedDriverNode): string {
-  const fits = fittingRelation(node);
-  if (fits !== undefined) {
-    return `Node ${node.id} is directional, but its children fit relation ${fits}: set relation ${fits} so each child shows its contribution.`;
-  }
-  return `Node ${node.id} is directional, so its children show their own change and no contribution amount. If they combine to it by arithmetic, set relation formula with that arithmetic.`;
+  const pairs = count === 2 ? (["product", "quotient"] as const) : [];
+  return (["sum", ...pairs] as const).find((relation) => fits(node, relation));
 }
 
 function noteFor(node: ResolvedDriverNode): string | undefined {
-  if (node.children.length === 0) {
-    return undefined;
-  }
-  if (node.reconciliation?.status === "unreconciled") {
+  if (node.reconciliation === "unreconciled") {
     return `Node ${node.id}'s children don't combine to it under relation ${node.node.relation ?? "sum"}, so its contributions don't add up. Fix the relation or the children's measures.`;
   }
-  return node.node.relation === "directional" ? directionalNote(node) : undefined;
+  if (node.children.length === 0 || node.node.relation !== "directional") {
+    return undefined;
+  }
+  const relation = fittingRelation(node);
+  return relation === undefined
+    ? `Node ${node.id} is directional, so its children show their own change and no contribution amount. If they combine to it by arithmetic, set relation formula with that arithmetic.`
+    : `Node ${node.id} is directional, but its children fit relation ${relation}: set relation ${relation} so each child shows its contribution.`;
 }
 
-function collectNotes(node: ResolvedDriverNode, out: string[]): void {
-  const note = noteFor(node);
-  if (note !== undefined) {
-    out.push(note);
-  }
-  for (const child of node.children) {
-    collectNotes(child, out);
-  }
-}
+const notesOf = (node: ResolvedDriverNode): string[] => [
+  ...[noteFor(node)].filter((note) => note !== undefined),
+  ...node.children.flatMap(notesOf),
+];
 
 /** What to tell the author about a drawn tree's relations, or nothing when every level adds up. */
 export function driverTreeNote(root: ResolvedDriverNode): string | undefined {
-  const notes: string[] = [];
-  collectNotes(root, notes);
+  const notes = notesOf(root);
   if (notes.length === 0) {
     return undefined;
   }

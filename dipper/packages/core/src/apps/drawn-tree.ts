@@ -237,7 +237,7 @@ function partOf({ attribution }: ResolvedDriverNode): Partial<DrawnTree["nodes"]
       rootContribution: attribution.rootDelta,
       shareOfParent: attribution.shareOfParent,
     }),
-    effect: attribution.rootSentiment ?? attribution.sentiment,
+    effect: attribution.rootSentiment,
   };
 }
 

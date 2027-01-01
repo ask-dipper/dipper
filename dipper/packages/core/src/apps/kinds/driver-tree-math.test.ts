@@ -42,7 +42,7 @@ it.each([
   { name: "signed", a: [-20, 30], rate: [-2, 2.6], explained: 4.5 },
 ] as const)("counts the residual of a $name quotient exactly once", ({ a, rate, explained }) => {
   const tree = resolve(quotient, { rate, a, b: [10, 12] });
-  expect(tree.reconciliation?.status).toBe("adjusted");
+  expect(tree.reconciliation).toBe("adjusted");
   const leaves = reconcilingLeafImpacts(tree);
   const actual = leaves.filter((item) => !item.isSynthetic);
   expect(actual).toHaveLength(2);
@@ -62,7 +62,7 @@ it.each([
   "withholds quotient contributions when the denominator changes from %i to %i",
   (prior, current) => {
     const tree = resolve(quotient, { rate: [10, 15], a: [100, 180], b: [prior, current] });
-    expect(tree.reconciliation?.status).toBe("incomplete");
+    expect(tree.reconciliation).toBe("incomplete");
     expect(tree.children.map((child) => child.attribution?.delta)).toEqual([null, null]);
     expect(waterfallSteps(tree)).toBeUndefined();
   },
@@ -70,6 +70,6 @@ it.each([
 
 it("does not call a tenfold mismatch in a small rate a rounding error", () => {
   const tree = resolve(quotient, { rate: [1e-8, 2e-8], a: [10, 20], b: [1e8, 1e8] });
-  expect(tree.reconciliation?.status).toBe("unreconciled");
+  expect(tree.reconciliation).toBe("unreconciled");
   expect(reconcilingLeafImpacts(tree)).toEqual([]);
 });

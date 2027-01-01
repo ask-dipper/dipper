@@ -114,19 +114,12 @@ function edgeDeltaFormat(
   return { ...effective, decimals: 0 };
 }
 
-function formatEdgeDelta(value: number, column?: Column, set?: NumberFormat): string {
-  return formatSignedDelta(value, column, edgeDeltaFormat(value, column, set));
+/** A contribution to a node's change, written as the node's own amounts are. */
+export function formatImpact(value: number, { column, format }: ResolvedDriverNode): string {
+  return formatSignedDelta(value, column, edgeDeltaFormat(value, column, format));
 }
 
-/** A contribution to the root's change, written as the root's own amounts are. */
-export function formatImpact(value: number, root: ResolvedDriverNode): string {
-  return formatEdgeDelta(value, root.column, root.format);
-}
-
-export function formatPctBadge(pct: number | null): string {
-  if (pct === null) {
-    return "–";
-  }
+export function formatPctBadge(pct: number): string {
   const absPct = Math.abs(pct) * 100;
   const formatted = absPct >= 100 ? Math.round(absPct).toString() : absPct.toFixed(1);
   return `${formatted}%`;
@@ -137,85 +130,10 @@ function formatSharePct(share: number): string {
   return `${String(pct === 0 ? 0 : pct)}%`;
 }
 
-export interface EdgePillContent {
-  readonly label: string;
-  readonly sentiment: "good" | "bad" | "neutral";
-  readonly emphasized: boolean;
-}
-
-function sharePill(share: number | null): EdgePillContent | undefined {
-  if (share === null) {
-    return undefined;
-  }
-  return { label: formatSharePct(share), sentiment: "neutral", emphasized: false };
-}
-
-export interface EdgePillOptions {
-  readonly root: ResolvedDriverNode;
-  readonly impactUnits?: DriverImpactUnits | undefined;
-}
-
-function isRootUnits({ root, impactUnits }: EdgePillOptions): boolean {
-  return resolvedImpactUnits(root, impactUnits) === "root";
-}
-
-function rootVarianceEdgePill(
-  root: ResolvedDriverNode,
-  attr: NonNullable<ResolvedDriverNode["attribution"]>,
-): EdgePillContent | undefined {
-  const rootDelta = attr.rootDelta ?? null;
-  if (rootDelta === null) {
-    return undefined;
-  }
-  const sentiment = attr.rootSentiment ?? attr.sentiment;
-  return {
-    label: formatImpact(rootDelta, root),
-    sentiment,
-    emphasized: (attr.rootImpactShare ?? 0) >= 0.2 && sentiment !== "neutral",
-  };
-}
-
-function varianceEdgePill(
-  parent: ResolvedDriverNode,
-  child: ResolvedDriverNode,
-  attr: NonNullable<ResolvedDriverNode["attribution"]>,
-): EdgePillContent | undefined {
-  if (attr.delta === null) {
-    return attr.mode === "directional"
-      ? { label: "~", sentiment: "neutral", emphasized: false }
-      : undefined;
-  }
-  const significant =
-    child.isPrimaryDriver || (attr.impactShare !== null && attr.impactShare >= 0.2);
-  return {
-    label: formatEdgeDelta(attr.delta, parent.column, parent.format),
-    sentiment: attr.sentiment,
-    emphasized: significant && attr.sentiment !== "neutral",
-  };
-}
-
-export function edgePillContent(
-  parent: ResolvedDriverNode,
-  child: ResolvedDriverNode,
-  options: EdgePillOptions,
-): EdgePillContent | undefined {
-  const attr = child.attribution;
-  if (attr === undefined || child.status !== "ready") {
-    return undefined;
-  }
-  if (attr.mode === "share") {
-    return sharePill(attr.shareOfParent);
-  }
-  if (isRootUnits(options)) {
-    // Below a directional node nothing carries to the root, so a pill falls back to its parent's units.
-    return rootVarianceEdgePill(options.root, attr) ?? varianceEdgePill(parent, child, attr);
-  }
-  return varianceEdgePill(parent, child, attr);
-}
-
+/** What a node's card says it contributed, and how its connector stands out. */
 export interface CardImpact {
   readonly label: string;
-  /** How much of the bar to fill, from 0 to 1, or null when there is nothing to compare against. */
+  /** How much of the bar to fill, where 1 or more is all of it, or null when there is nothing to compare against. */
   readonly share: number | null;
   readonly sentiment: "good" | "bad" | "neutral";
   readonly emphasized: boolean;
@@ -223,40 +141,79 @@ export interface CardImpact {
   readonly negligible: boolean;
 }
 
+const SIGNIFICANT_SHARE = 0.2;
 const NEGLIGIBLE_SHARE = 0.02;
 
-function impactShare(
-  attr: NonNullable<ResolvedDriverNode["attribution"]>,
-  inRootUnits: boolean,
-): number | null {
-  if (attr.mode === "share") {
-    return attr.shareOfParent === null ? null : Math.abs(attr.shareOfParent);
-  }
-  const rootShare = inRootUnits ? (attr.rootImpactShare ?? null) : null;
-  return rootShare ?? attr.impactShare;
+type Attribution = NonNullable<ResolvedDriverNode["attribution"]>;
+
+/** The node's share of its parent, when there is no comparison to show a change from. */
+function shareImpact(share: number): CardImpact {
+  return {
+    label: formatSharePct(share),
+    share: Math.abs(share),
+    sentiment: "neutral",
+    emphasized: false,
+    negligible: false,
+  };
 }
 
-/** What a node's card says it contributed: the amount, and how full to draw its bar. */
+/** The part in the root's change, in the root's units. */
+function rootImpact(root: ResolvedDriverNode, attr: Attribution, delta: number) {
+  const share = attr.rootImpactShare ?? 0;
+  return {
+    label: formatImpact(delta, root),
+    share: attr.rootImpactShare ?? attr.impactShare,
+    sentiment: attr.rootSentiment,
+    significant: share >= SIGNIFICANT_SHARE,
+  };
+}
+
+/** The part in the parent's change, in the parent's units. */
+function parentImpact(parent: ResolvedDriverNode, child: ResolvedDriverNode, attr: Attribution) {
+  const { delta, impactShare, sentiment } = attr;
+  const significant = child.isPrimaryDriver || (impactShare ?? 0) >= SIGNIFICANT_SHARE;
+  return delta === null
+    ? undefined
+    : { label: formatImpact(delta, parent), share: impactShare, sentiment, significant };
+}
+
+interface ImpactOptions {
+  readonly root: ResolvedDriverNode;
+  readonly impactUnits?: DriverImpactUnits | undefined;
+}
+
+/**
+ * A node's part in the change, in the root's units or its parent's, as the tree asks. Below a
+ * directional node nothing carries to the root, so the parent's units stand in. Without a
+ * comparison it is the node's share of its parent.
+ */
 export function cardImpact(
   parent: ResolvedDriverNode,
   child: ResolvedDriverNode,
-  options: EdgePillOptions,
+  { root, impactUnits }: ImpactOptions,
 ): CardImpact | undefined {
   const attr = child.attribution;
-  const pill = edgePillContent(parent, child, options);
-  if (attr === undefined || pill === undefined) {
+  if (attr === undefined || child.status !== "ready") {
     return undefined;
   }
   if (attr.mode === "share") {
-    return { ...pill, share: impactShare(attr, false), negligible: false };
+    return attr.shareOfParent === null ? undefined : shareImpact(attr.shareOfParent);
   }
-  if (attr.delta === null) {
-    return undefined;
-  }
-  const share = impactShare(attr, isRootUnits(options));
+  const rootDelta = resolvedImpactUnits(root, impactUnits) === "root" ? attr.rootDelta : null;
+  const impact =
+    rootDelta === null ? parentImpact(parent, child, attr) : rootImpact(root, attr, rootDelta);
+  return impact && changeImpact(child, impact);
+}
+
+function changeImpact(
+  { isSynthetic }: ResolvedDriverNode,
+  { label, share, sentiment, significant }: ReturnType<typeof rootImpact>,
+): CardImpact {
   return {
-    ...pill,
+    label,
     share: share === null ? null : Math.min(1, share),
-    negligible: child.isSynthetic !== true && share !== null && share < NEGLIGIBLE_SHARE,
+    sentiment,
+    emphasized: significant && sentiment !== "neutral",
+    negligible: isSynthetic !== true && share !== null && share < NEGLIGIBLE_SHARE,
   };
 }
