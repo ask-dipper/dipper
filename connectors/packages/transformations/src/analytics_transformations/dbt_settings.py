@@ -27,6 +27,7 @@ from analytics_transformations.client_dbt import (
 )
 from analytics_transformations.dbt_runs import Where
 from analytics_transformations.jinja_macros import constant, parse_jinja
+from analytics_transformations.warehouses import ADAPTERS
 
 # The files that hold a project's vars, which dbt does not compare.
 PROJECT_FILES = ("dbt_project.yml", "vars.yml")
@@ -80,14 +81,11 @@ RENDERING = (
     "ANALYTICS_TOOLKIT_DBT",
     "DBT_RAW_ROOT",
     "DUCKDB_PATH",
-    "DUCKLAKE_CATALOG_HOST",
-    "DUCKLAKE_CATALOG_PORT",
-    "DUCKLAKE_CATALOG_DATABASE",
-    "DUCKLAKE_DATA_PATH",
-    "MOTHERDUCK_DATABASE",
-    "SNOWFLAKE_ACCOUNT",
-    "SNOWFLAKE_DATABASE",
-    "SNOWFLAKE_SCHEMA",
+    *(
+        name
+        for adapter in ADAPTERS.values()
+        for name in (adapter.database, *adapter.location)
+    ),
 )
 
 

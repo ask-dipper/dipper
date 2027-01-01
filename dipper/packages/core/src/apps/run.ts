@@ -41,7 +41,8 @@ import { runDerived, sqlOver, type DerivedRun, type Ran } from "./derived-run.ts
 import { functionOver } from "./function-over.ts";
 import { findDataset } from "./run-find.ts";
 import { keptResult } from "./analysis/kept.ts";
-import { shownTo } from "./analysis/reader.ts";
+import { shownTo, type CheckMetrics } from "./analysis/reader.ts";
+import { frozenResult, isFrozen } from "./slides-frozen.ts";
 import { sliceFilters, splitDataset, unsplittable } from "./split.ts";
 import { totalsDataset } from "./totals.ts";
 import { bucketed, sparklineBucket, unbucketable } from "./sparkline.ts";
@@ -185,19 +186,53 @@ export function derivedRunner(
   };
 }
 
+/** Refuses the person a metrics dataset they couldn't run, for rows that were read before. */
+function metricsCheck(
+  context: Context,
+  request: Pick<DatasetRequest, "app" | "inputs">,
+): CheckMetrics {
+  return async (dataset) => {
+    const { current } = planDataset(context, { ...request, dataset: "" }, dataset);
+    return (await checkMembers(context.cube, loadRequest(context, dataset, current))).personal;
+  };
+}
+
+/** A frozen deck's rows or the line under a KPI, as the person may see them. */
+const frozenRead = async (
+  context: Context,
+  { app, dataset }: Pick<DatasetRequest, "app" | "dataset">,
+  part: "rows" | "line",
+): Promise<DatasetResult> =>
+  frozenResult(context, app, {
+    dataset,
+    part,
+    check: metricsCheck(context, { app, inputs: {} }),
+  });
+
 /** Reads a notebook's steps: what each last returned, as the person may see it. */
 function stepReader(
   context: Context,
   request: Omit<DatasetRequest, "dataset">,
 ): (step: string) => Promise<DatasetResult> {
-  const check = async (dataset: CubeDataset): Promise<ReadonlySet<string>> => {
-    const { current } = planDataset(context, { ...request, dataset: "" }, dataset);
-    return (await checkMembers(context.cube, loadRequest(context, dataset, current))).personal;
-  };
+  const check = metricsCheck(context, request);
   return async (name) =>
     keptResult(context, request, name, async (result) =>
       shownTo(context, request, name, { result, check }),
     );
+}
+
+/** Reads the rows Dipper already keeps for the app: a notebook's last run, or a deck's frozen ones. */
+function keptReader(
+  context: Context,
+  request: Omit<DatasetRequest, "dataset">,
+): ((dataset: string) => Promise<DatasetResult>) | undefined {
+  const { app } = request;
+  if (app.analysis === true) {
+    return stepReader(context, request);
+  }
+  return isFrozen(app)
+    ? async (dataset) => frozenRead(context, { app, dataset }, "rows")
+    : undefined;
 }
 
 /**
@@ -210,8 +245,9 @@ function datasetRunner(
   request: Omit<DatasetRequest, "dataset">,
 ): (dataset: string) => Promise<DatasetResult> {
   const { app } = request;
-  if (app.analysis === true) {
-    return stepReader(context, request);
+  const kept = keptReader(context, request);
+  if (kept !== undefined) {
+    return kept;
   }
   const once = sharedRuns<Ran>();
   const derived = derivedRunner(context, request);
@@ -306,6 +342,9 @@ export async function runSparkline(
   context: Context,
   request: DatasetRequest,
 ): Promise<DatasetResult> {
+  if (isFrozen(request.app)) {
+    return frozenRead(context, request, "line");
+  }
   const dataset = findDataset(request.app, request.dataset);
   const problem = unbucketable(request.dataset, dataset);
   if (problem !== undefined || isDerived(dataset)) {
@@ -328,6 +367,9 @@ export async function runSplit(
   request: DatasetRequest,
   dimension: string,
 ): Promise<DatasetResult> {
+  if (isFrozen(request.app)) {
+    throw new CommandError("invalid_input", "This deck's numbers are frozen, so they can't split.");
+  }
   const dataset = findDataset(request.app, request.dataset);
   const problem = unsplittable(request.dataset, dataset);
   if (problem !== undefined || isDerived(dataset)) {

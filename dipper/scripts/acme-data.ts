@@ -1,5 +1,5 @@
-// `pnpm acme`: fills Acme's lake with made-up orders up to now and builds its marts, about 95
-// seconds of work. It keeps a lake that this day's data already filled from the same fixture, so
+// `pnpm acme`: fills Acme's warehouse file with made-up orders up to now and builds its marts, about 95
+// seconds of work. It keeps one that this day's data already filled from the same fixture, so
 // a repeat `pnpm stack` starts in seconds. `--fresh` loads it anyway.
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -10,7 +10,7 @@ import { parseArgs } from "node:util";
 import { repoFiles, ROOT } from "./checks/files.ts";
 
 export interface Step {
-  readonly name: "extensions" | "seed" | "dbt";
+  readonly name: "seed" | "dbt";
   /** Where it runs, from the repo's root. */
   readonly cwd: string;
   readonly command: readonly [string, ...string[]];
@@ -18,9 +18,9 @@ export interface Step {
 
 interface Refresh {
   readonly root: string;
-  /** The files that decide what the lake holds, relative to the root. */
+  /** The files that decide what the warehouse holds, relative to the root. */
   readonly files: readonly string[];
-  /** The lake's folder, such as ~/.dipper/acme. */
+  /** The warehouse's folder, such as ~/.dipper/acme. */
   readonly folder: string;
   readonly now: Date;
   readonly fresh: boolean;
@@ -31,16 +31,13 @@ interface Refresh {
 /** Writes a date as 2026-03-10. */
 const NEW_YORK = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
 
+/** Acme's data, one DuckDB file in its folder. */
+const WAREHOUSE = "warehouse.duckdb";
+
 const UV = ["uv", "run", "--locked", "--group", "acme"] as const;
 
 function stepsFor(folder: string): Step[] {
-  const lake = [
-    `DIPPER_DUCKLAKE_CATALOG=${join(folder, "catalog.duckdb")}`,
-    `DIPPER_LAKE_DATA_PATH=${join(folder, "data")}`,
-  ];
   return [
-    // Quick when they are there. An install without a network goes on without them.
-    { name: "extensions", cwd: ".", command: ["bash", "scripts/setup-duckdb.sh"] },
     {
       name: "seed",
       cwd: "fixtures/client/generator",
@@ -51,7 +48,7 @@ function stepsFor(folder: string): Step[] {
       cwd: "fixtures/client/transform",
       command: [
         "env",
-        ...lake,
+        `DIPPER_ACME_WAREHOUSE=${join(folder, WAREHOUSE)}`,
         ...UV,
         "dbt",
         "build",
@@ -64,7 +61,7 @@ function stepsFor(folder: string): Step[] {
 }
 
 /**
- * What the lake's contents depend on. The generator's data ends on New York's date, so a new day
+ * What the warehouse's contents depend on. The generator's data ends on New York's date, so a new day
  * there needs a new load.
  */
 async function stampOf({ root, files, now }: Refresh): Promise<string> {
@@ -81,19 +78,18 @@ async function says(file: string, stamp: string): Promise<boolean> {
   return existsSync(file) && (await readFile(file, "utf8")) === stamp;
 }
 
-/** Loads the lake unless it is current, and returns the exit status. */
+/** Loads the warehouse unless it is current, and returns the exit status. */
 export async function refreshAcme(refresh: Refresh): Promise<number> {
   const { folder, fresh, run } = refresh;
   const file = join(folder, "data.stamp");
-  const parts = [join(folder, "catalog.duckdb"), join(folder, "data")];
   const stamp = await stampOf(refresh);
-  if (!fresh && parts.every((path) => existsSync(path)) && (await says(file, stamp))) {
+  if (!fresh && existsSync(join(folder, WAREHOUSE)) && (await says(file, stamp))) {
     console.log("Acme's data is already up to date. pnpm acme --fresh loads it again.");
     return 0;
   }
   // Until this run ends well, the file holds a mark of its own, so the next run starts over if this
-  // one fails or is stopped. Another worktree may load the same lake meanwhile. Then the mark is no
-  // longer this run's, and neither run may call the other's half-loaded lake current.
+  // one fails or is stopped. Another worktree may load the same file meanwhile. Then the mark is no
+  // longer this run's, and neither run may call the other's half-loaded data current.
   const mark = `loading ${randomUUID()}\n`;
   await mkdir(folder, { recursive: true });
   await writeFile(file, mark);
@@ -119,7 +115,7 @@ if (import.meta.main) {
   });
   const [folder] = positionals;
   if (folder === undefined) {
-    throw new Error("Name the folder for Acme's lake.");
+    throw new Error("Name the folder for Acme's warehouse.");
   }
   process.exitCode = await refreshAcme({
     root: ROOT,

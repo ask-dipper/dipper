@@ -3,7 +3,7 @@ sources:
   description: Raw gift card liability totals Shopify reports through ShopifyQL, by shop-local day and currency.
   # Local only (ADR 0029): read the loader's raw file attached read-only.
   database: '{{ ''raw_shopify_gift_cards'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
-  # The loader lowercases its schema on DuckDB and DuckLake; dbt relation
+  # The loader lowercases its schema on DuckDB; dbt relation
   # lookups match case.
   schema: raw_shopify_gift_cards
   tables:

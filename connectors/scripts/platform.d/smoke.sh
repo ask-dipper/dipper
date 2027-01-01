@@ -13,16 +13,3 @@ done
 # The fixture password matches DOCS_PASSWORD_HASH in .env.local.example.
 compose exec -T -e DOCS_SMOKE_PASSWORD=local-fixture-docs-password \
     webserver python /opt/dagster/smoke-dagster.py
-# DuckLake and MotherDuck runs load DuckDB's extensions from the image, never
-# downloading them.
-for smoke_service in ingestion transformations; do
-    compose exec -T "$smoke_service" python -c "
-import duckdb
-connection = duckdb.connect(config={'autoinstall_known_extensions': False})
-for extension in ('ducklake', 'postgres', 'httpfs', 'motherduck'):
-    connection.load_extension(extension)"
-done
-# Only loads read a bucket through the local cache.
-compose exec -T ingestion python -c "
-import duckdb
-duckdb.connect(config={'autoinstall_known_extensions': False}).load_extension('cache_httpfs')"

@@ -13,7 +13,7 @@ from dulwich.repo import Repo
 from pydantic import AliasPath, BaseModel, Field
 
 from analytics_ingestion.kit.drop import DropFailed, staging_names
-from analytics_ingestion.kit.runtime import DuckLake, MotherDuck, Snowflake, target
+from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.source_data import Owned, local_warehouse
 
 LOCATION = """{workspaceLocationEntryOrError(name:"transformations") {
@@ -127,13 +127,8 @@ def _revision(env: Mapping[str, str]) -> str | None:
 
 
 def _database(env: Mapping[str, str], what: Owned) -> str:
-    match target(env, what.target).warehouse:
-        case Snowflake(database=name) | MotherDuck(database=name):
-            return name
-        case DuckLake():
-            return "lake"
-        case None:
-            return local_warehouse(env).stem
+    warehouse = target(env, what.target).warehouse
+    return local_warehouse(env).stem if warehouse is None else warehouse.database
 
 
 def project_state(env: Mapping[str, str]) -> tuple[str | None, str]:

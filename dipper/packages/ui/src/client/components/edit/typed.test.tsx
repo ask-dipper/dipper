@@ -1,7 +1,7 @@
 // Every hand-edit box keeps its text when left, and puts the old text back on Escape.
 import { describe, expect, it } from "bun:test";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { AppOp } from "@dipper/core/browser";
+import type { PlainOp } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import { AxisBounds } from "./axis-bounds.tsx";
@@ -82,7 +82,7 @@ const CASES: readonly Case[] = [
 
 describe.each(CASES)("$box", ({ box, draw, old, next, sent, keys }) => {
   const open = () => {
-    const ops: AppOp[] = [];
+    const ops: PlainOp[] = [];
     const { promise, resolve } = Promise.withResolvers<undefined>();
     render(
       draw(async (op) => {

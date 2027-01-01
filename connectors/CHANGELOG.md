@@ -14,6 +14,19 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: Snowflake is the only serving warehouse
+  ([ADR 0123](docs/adrs/0123-serve-clients-through-warehouse-adapters.md)).
+  `client.yaml` refuses `warehouse: ducklake`, `warehouse: motherduck` and the
+  `ducklake` block. The jobs `lake_backup`, `lake_backup_freshness`,
+  `lake_maintenance` and `lake_compaction`, the `lake-*` platform commands, the
+  `ducklake.yaml` and `motherduck.yaml` overlays, and `ducklake_backup` and
+  `ducklake_storage` in `contract.json` are gone. Upgrade step: on Snowflake,
+  none. On DuckLake or MotherDuck, stay on 12.0.0, or set up Snowflake,
+  change `warehouse` and load the history again; no migration is provided.
+- Breaking: `source_history_trim` runs only on local DuckDB files. Snowflake
+  never supported it. Upgrade step: none.
+- A warehouse is one adapter in each package, so another can be added without
+  editing the loads or jobs. Upgrade step: none.
 - New job `function_results_load` loads a table another tool worked out, such as
   a score for each customer, into `raw_functions`. `contract.json` publishes it
   under `function_results`. Upgrade step: to use it, set
@@ -418,7 +431,7 @@ first whether an upgrade needs any step.
   `lake-cutover`. The `lake_move` and `lake_rollback` jobs and the
   `ducklake_relocation` section of `contract.json` are gone. `lake-cutover`
   already copied and checked the files itself while the lake stayed live
-  ([lake move](docs/lake-move.md)). Upgrade step: update Dipper before this
+  ([lake move](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/docs/lake-move.md)). Upgrade step: update Dipper before this
   release, since Dipper releases before it refuse a contract without that
   section. To move a lake, run `lake-cutover` without starting a job first.
 
@@ -858,7 +871,7 @@ first whether an upgrade needs any step.
   `DIPPER_DIR` or `DIPPER_CLIENT_DIR`, writes Dipper's `.env` or recreates
   Cube, and the `lake-backup` and `lake-move` drills read the lake with
   DuckDB as `ducklake_reader` instead of building Dipper's Cube image. See
-  [Move a DuckLake](docs/lake-move.md). Upgrade step: a client that moves
+  [Move a DuckLake](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/docs/lake-move.md). Upgrade step: a client that moves
   its lake must move its readers itself between the two commands; with
   Dipper, set `DIPPER_LAKE_READER_SETTINGS_HOST_PATH` or
   `DIPPER_LAKE_VOLUME` in its client's `.env` and recreate `cube`. Other
@@ -1033,7 +1046,7 @@ first whether an upgrade needs any step.
   reaching the merge with a null key, and the `actions` table's columns are
   frozen like every other source's. Upgrade step: none.
 - DuckLake clients can prepare a verified disk-to-bucket move from Dipper and
-  return to disk after new bucket writes. [Cutover and rollback](docs/lake-move.md)
+  return to disk after new bucket writes. [Cutover and rollback](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/docs/lake-move.md)
 - A DuckLake file copied back to disk by a rollback is as readable as one the
   writer created, not private to the ingestion user, so a reader outside the
   stack can still read the lake volume. Upgrade step: none.
@@ -1048,7 +1061,7 @@ first whether an upgrade needs any step.
   step: none. See [ADR 0086](docs/adrs/0086-build-only-the-tables-a-load-affects.md).
 - DuckLake operators can schedule verified catalog and data backups from disk
   or object storage, monitor their age, and restore a generation into an
-  isolated database and data root. [Configuration and restore drill](docs/lake-backup.md)
+  isolated database and data root. [Configuration and restore drill](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/docs/lake-backup.md)
 
 - DuckLake can store its Parquet files under a dedicated S3-compatible bucket
   prefix. Set `DUCKLAKE_DATA_PATH` and mount the writer settings file. The

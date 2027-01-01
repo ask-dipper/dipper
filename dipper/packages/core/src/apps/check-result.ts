@@ -312,7 +312,7 @@ export const AppCheck = Type.Object(
     slides: Type.Optional(
       Type.Array(SlideCheckIssue, {
         description:
-          "On a slide deck, what looks wrong on its slides: out of bounds, overflow, overlap, small text, low contrast, or a missing dataset or image. Empty when nothing does.",
+          "On a slide deck, what is wrong with its slides: text that overflows or is hard to read, elements that overlap or leave the slide, and numbers or pictures that aren't there. Empty when nothing is.",
       }),
     ),
     cubeDrafts: Type.Optional(CubeDraftsRead),

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced by test.sh and e2e.sh, which give containers files from a temporary folder. On a Mac,
+# Sourced by test.sh, which gives containers files from a temporary folder. On a Mac,
 # Docker runs in a virtual machine that sees only the folders shared with it, and macOS's own
 # temporary folder may not be one. Docker then gives the container an empty folder and no error. So
 # on a Mac they use a folder under home, unless TMPDIR already names one someone chose.

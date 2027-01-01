@@ -1,5 +1,5 @@
 # Local development stack: Cube over one client's model, and Postgres for sign-ins and sessions
-# (concept/hosting.md). The lake's catalog will share this Postgres. Start it with `pnpm stack`,
+# (concept/hosting.md). Start it with `pnpm stack`,
 # which picks the client through stack/client.sh: the folder in DIPPER_CLIENT_DIR, or else Acme,
 # the made-up client in fixtures/client, whose settings and lake stack/acme.compose.yaml adds.
 # stack/client.sh names each client's stack and picks its ports, so stacks run side by side. It
@@ -45,7 +45,7 @@ services:
       start_interval: 2s
 
   cube:
-    # The newest release at least 7 days old (AGENTS.md). The DuckLake spike tested 1.8.19.
+    # The newest release at least 7 days old (AGENTS.md).
     image: cubejs/cube:v1.8.15
     ports: ["127.0.0.1:${DIPPER_CUBE_PORT:-4000}:4000"]
     restart: ${DIPPER_RESTART:-no}
@@ -68,7 +68,6 @@ services:
       - ${DIPPER_CLIENT_DIR:-./fixtures/client}/cube.js:/cube/conf/cube.js:ro
       # Dipper's part of Cube's configuration, which the client's cube.js requires.
       - ./stack/cube/dipper.js:/stack/cube/dipper.js:ro
-      - ./stack/cube/lake-results.js:/stack/cube/lake-results.js:ro
       - ${DIPPER_CLIENT_DIR:-./fixtures/client}/model:/cube/conf/model:ro
       # The drafts Dipper writes for Cube to run apart from the live model (docs/cube-conventions.md#connection).
       - ${DIPPER_DATA_DIR:?stack/client.sh sets it}/cube-drafts:/cube/conf/drafts:ro

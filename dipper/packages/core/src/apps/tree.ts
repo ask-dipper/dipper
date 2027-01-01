@@ -1,12 +1,34 @@
-// Finding components in the layout: a list on the grid, or one that fills the page.
-import type { App, Component, Block } from "@dipper/contracts";
+// Finding an app's components: a list on the grid, one that fills the page, or those on a deck's
+// slides.
+import type { App, Component, Block, ComponentElement, Slide } from "@dipper/contracts";
 
-/** Where a component is in the file: in the layout's list, or filling the page. */
-export type Location = { readonly fill: true } | { readonly fill?: never; readonly index: number };
+/** Where a component is in the file: in the layout's list, filling the page, or on a slide. */
+export type Location =
+  | { readonly fill: true }
+  | { readonly fill?: never; readonly index: number }
+  | { readonly fill?: never; readonly slide: number; readonly element: number };
+
+/**
+ * An element's component as the rest of Dipper takes one. Two slides may use the same element id,
+ * so its id names both.
+ */
+export const slideComponent = (slide: Slide, { id, component }: ComponentElement): Component => ({
+  ...component,
+  id: `${slide.id}.${id}`,
+});
 
 /** Every component with its location, in reading order. */
 export function placedComponents(app: App): { component: Component; at: Location }[] {
-  const { layout } = app;
+  const { layout, slides } = app;
+  if (slides !== undefined) {
+    return slides.slides.flatMap((slide, index) =>
+      slide.elements.flatMap((each, element) =>
+        each.kind === "component"
+          ? [{ component: slideComponent(slide, each), at: { slide: index, element } }]
+          : [],
+      ),
+    );
+  }
   if (!Array.isArray(layout)) {
     return [{ component: layout.fill, at: { fill: true } }];
   }
@@ -17,6 +39,9 @@ export function placedComponents(app: App): { component: Component; at: Location
 export function docPath(at: Location): (string | number)[] {
   if (at.fill === true) {
     return ["layout", "fill"];
+  }
+  if ("slide" in at) {
+    return ["slides", "slides", at.slide, "elements", at.element, "component"];
   }
   return ["layout", at.index];
 }

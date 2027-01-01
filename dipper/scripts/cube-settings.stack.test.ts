@@ -76,33 +76,20 @@ async function cubeSettings(lines: readonly string[]) {
   return Value.Parse(Preview, raw).services.cube.environment;
 }
 
-it("gives Cube only the client's DuckLake reader, signing and readiness settings", async () => {
+it("gives Cube only the client's DuckDB, signing and readiness settings", async () => {
   const query = '{"measures":["orders.count"]}';
   const settings = await cubeSettings([
     "SNOWFLAKE_PRIVATE_KEY_BASE64=unused",
     "CUBEJS_DB_SNOWFLAKE_PRIVATE_KEY=unused",
     "CUBEJS_DB_TYPE=duckdb",
-    "CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres",
     "CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=unused",
-    "DIPPER_LAKE_VOLUME=sample_lake",
-    "DIPPER_LAKE_NETWORK=sample_network",
-    "PGHOST=sample-catalog",
-    "PGPORT=5432",
-    "PGDATABASE=lake",
-    "PGUSER=reader",
-    "PGPASSWORD='this-client=only'",
+    "PGPASSWORD=unused",
     `DIPPER_READY_QUERY='${query}'`,
   ]);
   expect(settings).toEqual({
     ...cubeDefaults,
     CUBEJS_API_SECRET: "signing",
     CUBEJS_DB_TYPE: "duckdb",
-    CUBEJS_DB_DUCKDB_EXTENSIONS: "ducklake,postgres",
-    PGHOST: "sample-catalog",
-    PGPORT: "5432",
-    PGDATABASE: "lake",
-    PGUSER: "reader",
-    PGPASSWORD: "this-client=only",
     DIPPER_READY_QUERY: query,
   });
 });
@@ -122,25 +109,5 @@ it("keeps Snowflake's signing key with Cube and the web app's credentials out", 
     CUBEJS_DB_SNOWFLAKE_WAREHOUSE: "reporting",
     CUBEJS_DB_SNOWFLAKE_ROLE: "reader",
     SNOWFLAKE_PRIVATE_KEY_BASE64: "Zml4dHVyZQ==",
-  });
-});
-
-it("gives Cube only MotherDuck's reader, and no login of a lake left behind", async () => {
-  const settings = await cubeSettings([
-    "PGHOST=unused",
-    "PGPASSWORD=unused",
-    "SNOWFLAKE_PRIVATE_KEY_BASE64=unused",
-    "CUBEJS_DB_TYPE=duckdb",
-    "CUBEJS_DB_DUCKDB_EXTENSIONS=motherduck",
-    "CUBEJS_DB_NAME=sample",
-    "CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=made-up-reader",
-  ]);
-  expect(settings).toEqual({
-    ...cubeDefaults,
-    CUBEJS_API_SECRET: "signing",
-    CUBEJS_DB_TYPE: "duckdb",
-    CUBEJS_DB_DUCKDB_EXTENSIONS: "motherduck",
-    CUBEJS_DB_NAME: "sample",
-    CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN: "made-up-reader",
   });
 });

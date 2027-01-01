@@ -186,7 +186,7 @@ describe("mayAutoAllow", () => {
     ["source.set", source({ history_start: "2026-01-01" })],
     ["source.set", source({ prune_deletes: true })],
     ["source.set", source({})],
-    ["settings.set", settings({ week_start: "sunday", "ducklake.time_travel_days": 1 })],
+    ["settings.set", settings({ week_start: "sunday", reporting_time_zone: "UTC" })],
     ["settings.set", settings({ "dbt.full_refresh_after_history": true })],
     ["settings.set", settings({ reporting_time_zone: "UTC" })],
     ["settings.set", settings({ "something.new": 1 })],

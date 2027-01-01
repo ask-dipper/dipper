@@ -182,6 +182,7 @@ function boxPositionOf(element: SlideElement) {
 }
 
 function CanvasElement(props: {
+  readonly slide: Slide;
   readonly element: SlideElement;
   readonly context: SlideRenderContext;
   readonly editable: boolean;
@@ -214,8 +215,10 @@ function CanvasElement(props: {
       className={`${editable ? "cursor-move select-none" : ""} ${frameClass}`}
     >
       <SlideElementView
+        slide={props.slide}
         element={element}
         context={props.context}
+        still={editable}
         editingText={props.editingText}
         onChangeText={props.onChangeText}
         onStopEditingText={props.onStopEditText}
@@ -233,7 +236,8 @@ function CanvasElement(props: {
   );
 }
 
-function SlideFooter({
+/** The deck's footer and the slide's number, which every slide shows. */
+export function SlideFooter({
   context,
   slideIndex,
   slideCount,
@@ -246,19 +250,13 @@ function SlideFooter({
   if (theme === undefined) {
     return null;
   }
-  const logo = theme.logoAsset === undefined ? undefined : context.assets[theme.logoAsset];
   const showNumbers = theme.showSlideNumbers === true;
-  if (logo === undefined && theme.footer === undefined && !showNumbers) {
+  if (theme.footer === undefined && !showNumbers) {
     return null;
   }
   return (
     <div className="pointer-events-none absolute right-20 bottom-6 left-20 flex items-center justify-between text-caption text-muted-foreground">
-      <div className="flex items-center gap-3">
-        {logo !== undefined ? (
-          <img src={logo.dataUrl} alt={logo.name} className="h-6 w-auto object-contain" />
-        ) : null}
-        {theme.footer !== undefined ? <span>{theme.footer}</span> : null}
-      </div>
+      <span>{theme.footer}</span>
       {showNumbers ? (
         <span className="tabular-nums">
           {String(slideIndex + 1)} / {String(slideCount)}
@@ -316,7 +314,7 @@ function issuesMapFor(
 }
 
 function SlideElementsLayer(props: {
-  readonly elements: readonly SlideElement[];
+  readonly slide: Slide;
   readonly context: SlideRenderContext;
   readonly editable: boolean;
   readonly selectedId: string | null;
@@ -327,10 +325,11 @@ function SlideElementsLayer(props: {
   readonly onChangeText: (id: string, content: string) => void;
   readonly onStopEditText: () => void;
 }): ReactNode {
-  const sorted = [...props.elements].sort((a, b) => (a.at.z ?? 1) - (b.at.z ?? 1));
+  const sorted = [...props.slide.elements].sort((a, b) => (a.at.z ?? 1) - (b.at.z ?? 1));
   return sorted.map((element) => (
     <CanvasElement
       key={element.id}
+      slide={props.slide}
       element={element}
       context={props.context}
       editable={props.editable}
@@ -434,7 +433,7 @@ export function SlideCanvas(props: SlideCanvasProps): ReactNode {
         style={stageStyleOf(scale, slideBgOf(slide, context))}
       >
         <SlideElementsLayer
-          elements={slide.elements}
+          slide={slide}
           context={context}
           editable={ix.editable}
           selectedId={ix.selectedId}

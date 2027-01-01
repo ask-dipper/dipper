@@ -1,65 +1,42 @@
-// Slide deck commands: workspace brand library persistence, spatial comments, and PPTX import.
+// Slide deck commands: the workspace's themes and layouts, a deck's comments and pictures, and
+// bringing in a PowerPoint file. app.check checks a deck, and app.edit changes one.
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import Type from "typebox";
-import { Value } from "typebox/value";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import Type, { type Static } from "typebox";
 import {
   AppId,
-  BrandAsset,
+  AssetId,
   captureSlideAsLayout,
   CommentAnchor,
   createSlideFromWorkspaceLayout,
   importSlidesPptx,
   intersectingElementIds,
   resolveWorkspaceLayouts,
-  SLIDE_LAYOUTS,
+  Slide,
   SlideCommentThread,
   SlideId,
+  SlideImage,
   SlideLayoutName,
-  Slides,
-  STARTER_BRAND_THEMES,
-  starterSlideElement,
-  validateWorkspaceTheme,
   WorkspaceSlideLibrary,
+  type Slides,
+  type WorkspaceSlideLayout,
 } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
 import { openAppDraft, publishedText } from "../apps/drafts/draft.ts";
+import { DraftView } from "../apps/drafts/schema.ts";
 import { findApp } from "../apps/files.ts";
+import { changeBrandLibrary, readBrandLibrary } from "../apps/slides-brand.ts";
 import {
   changeSlideComments,
   changeSlideThread,
   readSlideComments,
 } from "../apps/slides-comments.ts";
+import { addSlideImage, readSlideImage } from "../apps/slides-images.ts";
 import { feedsModel } from "../surface.ts";
+import { importDeck } from "./app-slides-import.ts";
 
-const BRAND_FILE = "slides-brand.yaml";
 const COMMENTS_RESULT = Type.Object({ threads: Type.Array(SlideCommentThread) }, strict);
-
-function defaultBrandLibrary(): WorkspaceSlideLibrary {
-  return { version: 1, themes: [...STARTER_BRAND_THEMES], layouts: [] };
-}
-
-function isMissingFile(err: unknown): boolean {
-  return err instanceof Error && "code" in err && err.code === "ENOENT";
-}
-
-async function readBrandLibrary(repoDir: string): Promise<WorkspaceSlideLibrary> {
-  let raw: string;
-  try {
-    raw = await readFile(join(repoDir, BRAND_FILE), "utf8");
-  } catch (err) {
-    if (isMissingFile(err)) {
-      return defaultBrandLibrary();
-    }
-    throw err;
-  }
-  const parsed: unknown = parseYaml(raw);
-  return Value.Check(WorkspaceSlideLibrary, parsed) ? parsed : defaultBrandLibrary();
-}
 
 function notADeck(id: string): CommandError {
   return new CommandError("invalid_input", `App "${id}" is not a slide deck.`);
@@ -92,6 +69,38 @@ export const appSlidesBrandGet = defineCommand({
   run: async (_input, context) => ({ result: await readBrandLibrary(context.repoDir) }),
 });
 
+const LayoutShown = Type.Object(
+  {
+    id: SlideId,
+    label: Type.String(),
+    description: Type.String(),
+    elements: Slide.properties.elements,
+  },
+  strict,
+);
+
+export const appSlidesLayouts = defineCommand({
+  name: "app.slides.layouts",
+  description:
+    "Lists every slide layout here, Dipper's own and the company's, with the elements each places. To use a company layout, add a slide with its elements through app.edit's slide.add.",
+  input: Type.Object({}, strict),
+  output: Type.Object({ layouts: Type.Array(LayoutShown) }, strict),
+  effects: "read",
+  mcp: "analyst",
+  role: "viewer",
+  run: async (_input, context) => {
+    const library = await readBrandLibrary(context.repoDir);
+    return {
+      result: {
+        layouts: resolveWorkspaceLayouts(library).map(({ id, label, description }) => ({
+          ...{ id, label, description },
+          elements: createSlideFromWorkspaceLayout("new", id, library).elements,
+        })),
+      },
+    };
+  },
+});
+
 const CAPTURE_LAYOUT = Type.Object(
   {
     app: AppId,
@@ -104,43 +113,10 @@ const CAPTURE_LAYOUT = Type.Object(
   strict,
 );
 
-const IMPORT_RESULT = Type.Object(
-  {
-    deck: Slides,
-    assets: Type.Record(Type.String(), BrandAsset),
-    summary: Type.Object(
-      {
-        slideCount: Type.Integer(),
-        layoutCount: Type.Integer(),
-        chartCount: Type.Integer(),
-        tableCount: Type.Integer(),
-        imageCount: Type.Integer(),
-        fonts: Type.Array(Type.String()),
-      },
-      strict,
-    ),
-  },
-  strict,
-);
-
-function validateBrandLayouts(library: WorkspaceSlideLibrary): void {
-  const resolved = resolveWorkspaceLayouts(library);
-  const builtInCount = SLIDE_LAYOUTS.length;
-  if (resolved.length < builtInCount) {
-    throw new CommandError("invalid_input", "Workspace brand library is missing built-in layouts.");
-  }
-  for (const layout of library.layouts) {
-    const built = createSlideFromWorkspaceLayout("preview", layout.id, library);
-    if (built.elements.length === 0) {
-      starterSlideElement("text", "preview_el_1");
-    }
-  }
-}
-
 export const appSlidesBrandSave = defineCommand({
   name: "app.slides.brand.save",
   description:
-    "Saves the workspace's slide brand themes and custom/overridden company layout presets to slides-brand.yaml.",
+    "Replaces the workspace's slide themes and layouts in slides-brand.yaml, and commits it. With capture, a slide of a published deck becomes one more layout. Refuses a file that has problems. Only admins can.",
   input: Type.Object(
     { library: WorkspaceSlideLibrary, capture: Type.Optional(CAPTURE_LAYOUT) },
     strict,
@@ -149,33 +125,69 @@ export const appSlidesBrandSave = defineCommand({
   effects: "write",
   mcp: "analyst",
   role: "editor",
+  admin: true,
   run: async ({ library, capture }, context) => {
-    let nextLibrary = library;
-    if (capture !== undefined) {
-      const app = await findApp(context, capture.app);
-      const slide = app.slides?.slides.find((s) => s.id === capture.slide);
-      if (slide === undefined) {
-        throw new CommandError(
-          "not_found",
-          `Slide "${capture.slide}" not found in "${capture.app}".`,
-        );
-      }
-      const captured = captureSlideAsLayout(slide, capture);
-      nextLibrary = {
-        ...library,
-        layouts: [...library.layouts.filter((l) => l.id !== captured.id), captured],
-      };
+    const captured = capture === undefined ? undefined : await capturedLayout(context, capture);
+    const next =
+      captured === undefined
+        ? library
+        : {
+            ...library,
+            layouts: [...library.layouts.filter(({ id }) => id !== captured.id), captured],
+          };
+    return { result: await changeBrandLibrary(context, () => next) };
+  },
+});
+
+async function capturedLayout(
+  context: Context,
+  capture: Static<typeof CAPTURE_LAYOUT>,
+): Promise<WorkspaceSlideLayout> {
+  const app = await findApp(context, capture.app);
+  const slide = app.slides?.slides.find(({ id }) => id === capture.slide);
+  if (slide === undefined) {
+    throw new CommandError("not_found", `Slide "${capture.slide}" not found in "${capture.app}".`);
+  }
+  return captureSlideAsLayout(slide, capture);
+}
+
+export const appSlidesImagesAdd = defineCommand({
+  name: "app.slides.images.add",
+  description:
+    "Adds a PNG, JPEG or SVG picture of up to 3 MB to a slide deck and returns its id, which an image element names as asset. Dipper keeps the picture in its database.",
+  input: Type.Object(
+    { app: AppId, name: SlideImage.properties.name, dataUrl: SlideImage.properties.dataUrl },
+    strict,
+  ),
+  output: SlideImage,
+  effects: "write",
+  mcp: false,
+  draft: true,
+  role: "editor",
+  run: async ({ app, name, dataUrl }, context) => {
+    const { app: deck } = await openAppDraft(context, app, { change: true });
+    if (deck.slides === undefined) {
+      throw notADeck(app);
     }
-    for (const item of nextLibrary.themes) {
-      const problems = validateWorkspaceTheme(item.theme);
-      if (problems.length > 0) {
-        throw new CommandError("invalid_input", `Theme "${item.name}": ${problems.join(" ")}`);
-      }
+    return { result: await addSlideImage(context, app, { name, dataUrl }) };
+  },
+});
+
+export const appSlidesImagesGet = defineCommand({
+  name: "app.slides.images.get",
+  description: "Reads one picture of a slide deck, for anyone who can open the deck.",
+  input: Type.Object({ app: AppId, id: AssetId }, strict),
+  output: SlideImage,
+  effects: "read",
+  mcp: false,
+  role: "viewer",
+  run: async ({ app, id }, context) => {
+    await openSlides(context, app);
+    const image = await readSlideImage(context, app, id);
+    if (image === undefined) {
+      throw new CommandError("not_found", `The deck has no picture ${id}.`);
     }
-    validateBrandLayouts(nextLibrary);
-    const target = join(context.repoDir, BRAND_FILE);
-    await writeFile(target, stringifyYaml(nextLibrary), "utf8");
-    return { result: nextLibrary };
+    return { result: image };
   },
 });
 
@@ -190,7 +202,7 @@ export const appSlidesCommentsList = defineCommand({
   example: { app: "monthly-review" },
   run: async ({ app }, context) => {
     await openSlides(context, app);
-    return { result: { threads: await readSlideComments(context.repoDir, app) } };
+    return { result: { threads: await readSlideComments(context, app) } };
   },
 });
 
@@ -288,22 +300,37 @@ export const appSlidesCommentsResolve = defineCommand({
   },
 });
 
+const IMPORT_SUMMARY = Type.Object(
+  {
+    slideCount: Type.Integer(),
+    layoutCount: Type.Integer(),
+    chartCount: Type.Integer(),
+    tableCount: Type.Integer(),
+    imageCount: Type.Integer(),
+    skippedCount: Type.Integer({
+      description: "Charts, tables and pictures left out, as unreadable or too large.",
+    }),
+    fonts: Type.Array(Type.String()),
+  },
+  strict,
+);
+
 export const appSlidesImport = defineCommand({
   name: "app.slides.import",
   description:
-    "Parses a PowerPoint (.pptx) archive (base64-encoded) into a Dipper Slides deck, brand theme, embedded assets, and import summary.",
-  input: Type.Object({ base64: Type.String({ minLength: 1 }) }, strict),
-  output: IMPORT_RESULT,
-  effects: "read",
+    "Replaces the slides of a deck's draft with those of a PowerPoint (.pptx) file, given in base64. Its charts and tables become Dipper's own, over the numbers the file holds, which aren't governed. Its pictures are kept with the deck. Returns the draft and what came over.",
+  input: Type.Object({ app: AppId, base64: Type.String({ minLength: 1 }) }, strict),
+  output: Type.Object({ draft: DraftView, summary: IMPORT_SUMMARY }, strict),
+  effects: "write",
   mcp: "analyst",
+  draft: true,
   role: "editor",
-  run: async ({ base64 }) => {
-    const bytes = new Uint8Array(Buffer.from(base64, "base64"));
-    const imported = await importSlidesPptx(bytes);
+  run: async ({ app, base64 }, context) => {
+    const imported = await importSlidesPptx(new Uint8Array(Buffer.from(base64, "base64")));
+    const draft = await importDeck(context, app, imported);
     return {
       result: {
-        deck: imported.deck,
-        assets: { ...imported.assets },
+        draft,
         summary: { ...imported.summary, fonts: [...imported.summary.fonts] },
       },
     };

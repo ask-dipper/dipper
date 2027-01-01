@@ -12,6 +12,7 @@ import {
   placedComponents,
   readsDataset,
   sparklineSource,
+  tokenDatasets,
   mapChart,
   type App,
   type Component,
@@ -95,7 +96,11 @@ export function cardDatasets(component: Component): string[] {
  */
 function datasetKeys(app: App, inputs: Inputs): Map<string, string> {
   const datasets = app.datasets ?? {};
-  const names = new Set([...placedComponents(app).flatMap(({ component }) => readsOf(component))]);
+  const names = new Set([
+    ...placedComponents(app).flatMap(({ component }) => readsOf(component)),
+    // A slide's text writes numbers of its own.
+    ...(app.slides === undefined ? [] : tokenDatasets(app.slides)),
+  ]);
   const keys = new Map<string, string>();
   for (const name of names) {
     const { dataset } = readOf(name);

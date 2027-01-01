@@ -1,7 +1,7 @@
 """Pruning deletes nothing unless its listing is proven, and all or nothing."""
 
 import json
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from io import BytesIO
@@ -37,7 +37,6 @@ from analytics_ingestion.shopify.client import (
     UrllibTransport,
 )
 from tests.source_environment import write_environment
-from tests.test_kit_coverage import ducklake
 
 WINDOW = (datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 11, 2, tzinfo=UTC))
 
@@ -179,15 +178,13 @@ def held(pipeline: Pipeline) -> list[object]:
     return found
 
 
-@pytest.mark.parametrize("on", [on_duckdb, ducklake])
 @pytest.mark.parametrize("confirmed", [False, True])
 def test_a_deletion_that_fails_partway_deletes_nothing(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    on: Callable[[Path], Pipeline],
     confirmed: bool,
 ) -> None:
-    pipeline = on(tmp_path)
+    pipeline = on_duckdb(tmp_path)
     rows = [
         {"id": n, "updated_at": datetime(2026, 1, 1, tzinfo=UTC), "tags": ["a", "b"]}
         for n in range(3)

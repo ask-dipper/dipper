@@ -48,7 +48,6 @@ import {
 } from "@dipper/contracts";
 import { appCan, mustEdit, ownsPrivateDraft } from "../permissions.ts";
 import { placedComponents } from "../tree.ts";
-import { forgetSlideComments } from "../slides-comments.ts";
 import { appCubeProblems } from "../validate.ts";
 import {
   appIn,
@@ -496,10 +495,11 @@ export async function discardAppDraft(
   await withEditableDraft(context, app, version, async (opened) => {
     const draft = draftIn(opened);
     const dropped = await save(context, app, opened, null);
-    if (opened.text === undefined && opened.app.analysis !== true) {
-      await forgetSlideComments(context.repoDir, app);
-    }
     await clearDiscarded(context, { app, draft, version: dropped });
+    if (opened.text === undefined && opened.app.slides !== undefined) {
+      // Its comments, pictures and frozen numbers go too, so a later deck of its id never shows them.
+      await context.customState?.clearApp(app);
+    }
   });
 }
 

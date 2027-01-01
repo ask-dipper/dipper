@@ -2,6 +2,19 @@
 // the text of each file `dipper host setup` writes. Nothing here reads or changes the machine.
 import { join } from "node:path";
 
+/** The client's Snowflake, by name. The keys are credentials, never here. */
+export interface SnowflakeNames {
+  readonly account: string;
+  readonly database: string;
+  readonly warehouse: string;
+  /** Who loads and builds. Its role can write to the database. */
+  readonly user: string;
+  readonly role: string;
+  /** Who Cube reads as. Its role can only read. */
+  readonly readerUser: string;
+  readonly readerRole: string;
+}
+
 /** What the person setting a client up decides. The rest follows from it. */
 export interface Choices {
   /** The client's name, and its account's. */
@@ -15,6 +28,7 @@ export interface Choices {
   readonly url: string;
   /** Whether this machine's Tailscale serves that address. */
   readonly tailscale: boolean;
+  readonly snowflake: SnowflakeNames;
 }
 
 /** One file, and who may read it. */
@@ -57,9 +71,8 @@ export function freeOffset(
   );
 }
 
-/** The account Dipper Connectors' containers run as, and the group its Postgres image does. */
+/** The account Dipper Connectors' containers run as. */
 export const CONTAINER_USER = 10_001;
-const POSTGRES_USER = 70;
 /** The Docker daemon that runs Dipper's code and nothing else. */
 export const SANDBOX_SOCKET = "/run/dipper-sandbox/docker.sock";
 /** Holds the choices each client on this machine was set up with, and no secret. */
@@ -68,7 +81,7 @@ export const CREDENTIALS = "/etc/credstore.encrypted";
 const UNITS = "/etc/systemd/system";
 const PATH = "/usr/local/bin:/usr/bin:/bin";
 
-export type Secret = "catalog" | "reader" | "dagster" | "source-key" | "web" | "offsite" | "tunnel";
+export type Secret = "warehouse-key" | "dagster" | "source-key" | "web" | "offsite" | "tunnel";
 
 /** The client's paths and names, which every step and file below shares. */
 export interface Places {
@@ -142,13 +155,12 @@ RuntimeDirectoryMode=0711
 RuntimeDirectoryPreserve=restart
 WorkingDirectory=/run/${client}
 UMask=0077
-${["web", "dagster", "catalog", "reader", "source-key"]
+${["web", "dagster", "warehouse-key", "source-key"]
   .map((secret) => `LoadCredentialEncrypted=${client}-${secret}`)
   .join("\n")}
 ExecStart=install -m 0400 -o ${client} -g ${client} %d/${client}-web web.conf
 ExecStart=install -m 0400 %d/${client}-dagster dagster.conf
-ExecStart=install -m 0440 -o ${String(CONTAINER_USER)} -g ${String(POSTGRES_USER)} %d/${client}-catalog catalog
-ExecStart=install -m 0400 -o ${String(POSTGRES_USER)} -g ${String(POSTGRES_USER)} %d/${client}-reader reader
+ExecStart=install -m 0400 -o ${String(CONTAINER_USER)} -g ${String(CONTAINER_USER)} %d/${client}-warehouse-key warehouse.p8
 ExecStart=install -m 0400 -o ${String(CONTAINER_USER)} -g ${String(CONTAINER_USER)} %d/${client}-source-key key.pem
 [Install]
 WantedBy=multi-user.target
@@ -201,7 +213,7 @@ RemainAfterExit=yes
 RuntimeDirectory=${client}-cube-config
 RuntimeDirectoryMode=0700
 UMask=0077
-ExecStart=/bin/bash -ec "{ cat ${repo}/.env; grep -E '^(CUBEJS_API_SECRET|PGPASSWORD)=' ${secrets}/web.conf; } > /run/${client}-cube-config/client.conf"
+ExecStart=/bin/bash -ec "{ cat ${repo}/.env; grep -E '^(CUBEJS_API_SECRET|SNOWFLAKE_PRIVATE_KEY_BASE64)=' ${secrets}/web.conf; } > /run/${client}-cube-config/client.conf"
 `;
 };
 
@@ -417,15 +429,19 @@ const sandboxAccess = (client: string): string => `[Service]
 ExecStartPost=-/usr/bin/setfacl -m u:${client}:rw ${SANDBOX_SOCKET}
 `;
 
-const connectorsEnv = ({ client, offset }: Choices): string => {
+const connectorsEnv = ({ client, offset, snowflake }: Choices): string => {
   const { settings, results, repo, secrets } = placesOf(client);
   const { dagster, docs } = portsAt(offset);
   return `SOURCE_SETTINGS_HOST_DIR=${settings}
 SOURCE_SETTINGS_KEY_HOST_PATH=${secrets}/key.pem
 FUNCTION_RESULTS_HOST_DIR=${results}
 CLIENT_REPO_HOST_DIR=${repo}
-DUCKLAKE_CATALOG_PASSWORD_HOST_PATH=${secrets}/catalog
-DUCKLAKE_READER_PASSWORD_HOST_PATH=${secrets}/reader
+SNOWFLAKE_ACCOUNT=${snowflake.account}
+SNOWFLAKE_USER=${snowflake.user}
+SNOWFLAKE_ROLE=${snowflake.role}
+SNOWFLAKE_DATABASE=${snowflake.database}
+SNOWFLAKE_WAREHOUSE=${snowflake.warehouse}
+SNOWFLAKE_PRIVATE_KEY_HOST_PATH=${secrets}/warehouse.p8
 DAGSTER_PORT=${String(dagster)}
 DOCS_PORT=${String(docs)}
 `;
@@ -470,17 +486,22 @@ export function filesOf(
 }
 
 /** The client's .env, from the example its generator wrote. Its secrets stay out of the file. */
-export function clientEnv(example: string, { client, offset }: Choices): string {
+export function clientEnv(example: string, { client, offset, snowflake }: Choices): string {
   const { data, settings, results } = placesOf(client);
   const values: Readonly<Record<string, string | undefined>> = {
     DIPPER_DAGSTER_URL: `http://127.0.0.1:${String(portsAt(offset).dagster)}`,
     DIPPER_CONNECTORS_CONTRACT: `${data}/toolkit/current/contract.json`,
     DIPPER_SOURCE_SETTINGS_DIR: settings,
     DIPPER_FUNCTION_RESULTS_DIR: results,
+    CUBEJS_DB_SNOWFLAKE_ACCOUNT: snowflake.account,
+    CUBEJS_DB_SNOWFLAKE_WAREHOUSE: snowflake.warehouse,
+    CUBEJS_DB_SNOWFLAKE_ROLE: snowflake.readerRole,
+    CUBEJS_DB_NAME: snowflake.database,
+    CUBEJS_DB_USER: snowflake.readerUser,
   };
   const lines = example.split("\n").flatMap((line) => {
     const name = /^([A-Z][A-Z0-9_]*)=/u.exec(line)?.[1];
-    if (name === "CUBEJS_API_SECRET" || name === "PGPASSWORD") {
+    if (name === "CUBEJS_API_SECRET" || name === "SNOWFLAKE_PRIVATE_KEY_BASE64") {
       return [];
     }
     const value = name === undefined ? undefined : values[name];

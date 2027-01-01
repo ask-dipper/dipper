@@ -10,7 +10,7 @@ client's checklist private. Add general lessons here without including client de
 
 ## Set up a client on a Linux machine
 
-`pnpm dipper host setup` does the work for a DuckLake client. `pnpm dipper host doctor` says what is still missing.
+`pnpm dipper host setup` does the work for a client on Snowflake. `pnpm dipper host doctor` says what is still missing.
 
 ### Prepare the machine
 
@@ -30,25 +30,42 @@ Once for each machine, on Ubuntu 24.04:
 1. In Google Cloud, make an OAuth client of type **Web application**. Put its ID and secret in a file, made
    with `umask 077`, as `DIPPER_GOOGLE_CLIENT_ID=…` and `DIPPER_GOOGLE_CLIENT_SECRET=…` lines. For email links
    instead, or as well, give `DIPPER_POSTMARK_TOKEN` and `DIPPER_EMAIL_FROM`.
-2. For a public address, make a tunnel for this client alone in Cloudflare, managed there, and put
-   its token in a second private file. Install `cloudflared` 2025.4.0 or later in `/usr/local/bin` or `/usr/bin`.
-3. Pull the latest `main`, and run this from `dipper/`. `--dry-run` first shows the account, ports and address.
+2. In Snowflake, make a database for this client alone, a warehouse, and two users that sign in with key pairs:
+   one whose role can create schemas in that database, for loads, and one whose role can only read it, for
+   Cube. Put them in a second private file, each key as its PEM file in base64 on one line:
+
+   ```dotenv
+   SNOWFLAKE_ACCOUNT=
+   SNOWFLAKE_DATABASE=
+   SNOWFLAKE_WAREHOUSE=
+   SNOWFLAKE_USER=
+   SNOWFLAKE_ROLE=
+   SNOWFLAKE_PRIVATE_KEY_BASE64=
+   SNOWFLAKE_READER_USER=
+   SNOWFLAKE_READER_ROLE=
+   SNOWFLAKE_READER_PRIVATE_KEY_BASE64=
+   ```
+
+   Running setup again with the same names and new keys replaces the keys.
+3. For a public address, make a tunnel for this client alone in Cloudflare, managed there, and put
+   its token in a private file of its own. Install `cloudflared` 2025.4.0 or later in `/usr/local/bin` or `/usr/bin`.
+4. Pull the latest `main`, and run this from `dipper/`. `--dry-run` first shows the account, ports and address.
 
    ```sh
    sudo pnpm dipper host setup <client> --timezone America/Los_Angeles --admin <email> \
-     --sign-in <file> --url https://<client>.example.com --tunnel <file> --copy-to <file>
+     --sign-in <file> --snowflake <file> --url https://<client>.example.com --tunnel <file> --copy-to <file>
    ```
 
    `--copy-to` sends [each night's backup somewhere else](#keep-copies-off-the-machine). Leave out `--url` and `--tunnel` to
    serve the client only to your tailnet. If setup stops, fix what it names and run it
    again: it keeps what it already made. Delete the private files afterwards.
-4. Add `<address>/api/auth/callback/google` to the OAuth client's redirect URIs.
-5. For a public address, add it in Cloudflare as the tunnel's public hostname, with the service
+5. Add `<address>/api/auth/callback/google` to the OAuth client's redirect URIs.
+6. For a public address, add it in Cloudflare as the tunnel's public hostname, with the service
    `http://127.0.0.1:<port>`, the web port setup printed. That makes its DNS record too. Then do the
    [checks from outside](public-hosting.md#accept-or-withdraw-the-deployment).
-6. Sign in as the admin. Add an AI key in **Settings → AI and API keys**, and connect the first source in chat.
-7. If you left out `--copy-to`, [send the backups somewhere else](#keep-copies-off-the-machine).
-8. Run the doctor until it has nothing left to name, then go through [Parts 2 to 7](#2-empty-state):
+7. Sign in as the admin. Add an AI key in **Settings → AI and API keys**, and connect the first source in chat.
+8. If you left out `--copy-to`, [send the backups somewhere else](#keep-copies-off-the-machine).
+9. Run the doctor until it has nothing left to name, then go through [Parts 2 to 7](#2-empty-state):
 
    ```sh
    sudo pnpm dipper host doctor /srv/<client>/projects/clients/<client>
@@ -64,7 +81,7 @@ account can reach the web app's, which has sign-in.
 `<client>-backup.timer` runs [`host backup`](#back-up-a-stack) at 1:30 AM and keeps the last seven in
 `/srv/<client>/.dipper/backups/daily`, on the same disk. Give setup `--copy-to <file>`, at first or later, and each
 backup ends with one encrypted [restic](https://restic.net/) copy somewhere else. It holds all a new machine needs:
-that backup, the client's repo, the lake with its catalog, Dagster's database and the passwords. It keeps
+that backup, the client's repo, Dagster's database and the passwords. Snowflake keeps the data itself. It keeps
 7 daily, 5 weekly and 12 monthly copies.
 
 1. `sudo apt install restic`, and make a bucket for this client alone, with a key that reaches only that bucket.
@@ -83,7 +100,7 @@ This works on a new machine, and on the one it runs on after its data was damage
 2. Set the four names from the copy file in a private root shell, and run
    `restic restore latest --target <empty folder>`. `restic snapshots` lists earlier ones.
 3. Run `sudo pnpm dipper host restore <client> <folder>`. It stops the client and any load, puts back its repo,
-   lake, databases, chats and the keys that open saved passwords, starts it, and runs the doctor.
+   databases, chats and the keys that open saved passwords, starts it, and runs the doctor.
    What was there moves aside, and the end of its output says where.
 4. Check a number you know. Then delete the folder, which holds passwords, and what moved aside.
    On a new machine, run setup with `--copy-to`.
@@ -147,7 +164,7 @@ or `lockf`. macOS comes with `lockf`, and most Linux systems with `flock`, in `u
 ### Make the client's repo
 
 ```sh
-pnpm client:new ../../clients/<client> --warehouse ducklake --timezone America/Los_Angeles \
+pnpm client:new ../../clients/<client> --warehouse snowflake --timezone America/Los_Angeles \
   --admin <email> --offset <n>
 ```
 
@@ -155,24 +172,11 @@ Pick an `--offset` that no other client's stack on this machine uses. The repo s
 source, mart, or cube of its own, only the coverage, calendar, and US metro reference cubes
 ([client-zero.md](../concept/client-zero.md#a-new-client)).
 
-For Snowflake, use `--warehouse snowflake`. Set up a dedicated read-only Cube user and role.
+Snowflake is the only warehouse. Set up a dedicated read-only Cube user and role.
 Fill in the Snowflake account, warehouse, role, database, user and key in the generated
-`.env.example` copy. Skip the DuckLake catalog, volume, network and bucket settings.
+`.env.example` copy.
 The [Snowflake drill](snowflake-check.md) shows the modeled query, group restrictions and
 developer SQL on a separate synthetic development database, with expected results and cleanup.
-
-For MotherDuck, use `--warehouse motherduck --database <database>`, naming the MotherDuck
-database Dipper Connectors loads. The pinned toolkit's contract must list the `motherduck` warehouse, as
-every version from 7.4.0 on does: `pnpm client:restart` refuses one that doesn't. In
-`connectors.env`, set `MOTHERDUCK_DATABASE` and `MOTHERDUCK_TOKEN_HOST_PATH`, the file holding the
-token Dipper Connectors writes with, as its example file describes. In the `.env.example` copy, set `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` to a
-[read scaling token](https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/),
-which can't write, never to Dipper Connectors' own. The generated `cube.js` uses
-`driverFactory: () => dipper.motherDuckDriver(process.env),`, which connects Cube to that database
-alone and gives it the certificates its image lacks. Each cube names its table in full, such as
-`<database>.marts.fct_orders`. A read scaling replica can lag the writer by a few minutes. No
-client has run on MotherDuck yet, so check a known row after the first load.
-[Test MotherDuck](motherduck-check.md) runs every step on a disposable database first.
 
 ### Pin a toolkit version
 
@@ -316,7 +320,7 @@ After filling in the client's `.env`, start it from Dipper with `pnpm client:res
 This uses the release images named by `toolkit.env`, exports `CLIENT_DIR` and
 `CLIENT_REPO_HOST_DIR` to the client's repository path, builds the client's transformations from
 that version, and reads Compose settings and `contract.json` from the release images' Git commit.
-It keeps the client's existing lake and Dagster history. Don't start a pinned client with
+It keeps the client's existing data and Dagster history. Don't start a pinned client with
 `platform development up` from a moving checkout.
 
 ### Keep settings files private
@@ -344,9 +348,6 @@ Protect archived logs and the systemd journal separately.
 
 Copy `.env.example` to `.env` in the client's repo and fill in every value:
 
-- For DuckLake, `DIPPER_LAKE_VOLUME`, `DIPPER_LAKE_NETWORK`, and `PGHOST` name the client's Dipper Connectors stack:
-  `analytics-<client>_lake`, `analytics-<client>_network`, and `analytics-<client>-postgres-1`.
-  `pnpm client:new` fills them in.
 - `DIPPER_DAGSTER_URL` uses the `DAGSTER_PORT` from `connectors.env`, such as
   `http://127.0.0.1:3001`.
 - `DIPPER_CONNECTORS_CONTRACT` is the full path of `toolkit/current/contract.json` in the client's
@@ -359,15 +360,12 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
   `function-results`, and set `FUNCTION_RESULTS_HOST_DIR` in `connectors.env` to the same path. On
   Linux, give it to Dipper's account, the Dagster group and mode `2750`, as for
   [source settings](#share-source-credentials-with-dagster). Unset, `function.write` isn't offered.
-- For DuckLake, `PGPASSWORD` is the reader password, from the reader password file.
 
 ### Check the settings Cube reads
 
 Use `pnpm stack` or `pnpm client:restart` to recreate Cube. The stack only forwards
-`CUBEJS_*` settings and `DIPPER_READY_QUERY` from the client's file, plus the
-`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` catalog settings for
-DuckLake or `SNOWFLAKE_PRIVATE_KEY_BASE64` for Snowflake. A MotherDuck client needs only
-`CUBEJS_*` settings, and Cube gets its token on no other warehouse. The stack sets the cache
+`CUBEJS_*` settings and `DIPPER_READY_QUERY` from the client's file, plus
+`SNOWFLAKE_PRIVATE_KEY_BASE64`. The stack sets the cache
 and queue driver to memory. Keep each assignment on one line and use literal values.
 The stack does not expand dollar signs.
 
@@ -390,79 +388,6 @@ on the main daemon and copies it there, so the account that runs the restart nee
 Without a runtime, or with the ordinary `runc` runtime, code runs, functions and offline
 Python pipe tests are unavailable. Sign-in and queries still work. The exception
 `DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1` is for local development on loopback.
-
-### Bucket-backed DuckLake
-
-To move a client that already runs, set `DIPPER_READY_QUERY` as described here, provision the reader
-file below, then follow [Switch Cube during a lake move](#switch-cube-during-a-lake-move). It changes
-the other settings for you.
-
-For a client that starts on a bucket, keep the Dipper Connectors catalog network and its read-only
-Postgres login. Remove the `DIPPER_LAKE_VOLUME` line from the client's ignored `.env` and set these values there.
-
-```dotenv
-DUCKLAKE_DATA_PATH=s3://example-bucket/example-client/
-DIPPER_LAKE_READER_SETTINGS_HOST_PATH=/srv/dipper/private/lake-reader.json
-DIPPER_READY_QUERY={"dimensions":["orders.order_id"],"filters":[{"member":"orders.order_id","operator":"equals","values":["known-id"]}],"limit":1}
-```
-
-Use the exact prefix in the Dipper Connectors catalog. Choose an existing model and a stable row
-in Parquet that the readiness token's `everyone` group may read through a public dimension. The example values are
-placeholders. A metadata-only count can succeed even when data files are inaccessible.
-
-Provision a bucket identity with list access to the prefix and read access to its objects.
-Keep its private JSON file on encrypted storage outside the client repo. Check the owner
-and parent directories before starting or switching readers. Use a regular file without
-symbolic or hard links. Give only the Cube service account read access (mode `0400` or
-`0600`) or use a dedicated Cube group (`0440` or `0640`). Dipper checks the file metadata
-without opening it. Rotate the bucket key if others could have read it.
-
-Use the Dipper Connectors settings fields `endpoint_url`, `region`,
-`access_key_id` and `secret_access_key`, each a string. Use an HTTPS endpoint without a
-path. Cube mounts the file read-only and uses path-style S3 requests. Recreate Cube after
-rotating the file so the new binding and credentials take effect.
-
-For an existing client, change the DuckDB `driverFactory` in its own `cube.js` to
-`driverFactory: dipper.lakeDriver,` using the same imported `dipper` helper as its
-`...dipper({ model: ... })` call. Keep the client's groups, policies, models and other
-configuration. New DuckLake clients already use this factory. The first bucket stack
-build downloads the signed DuckDB extensions. Cube starts and reads the lake offline
-from the extension registry after that build.
-
-### Switch Cube during a lake move
-
-Dipper Connectors' [lake move](../../connectors/docs/lake-move.md) switches the lake's writers and
-stops with launches paused. Before you run `lake-cutover finish`, point Cube at the new root. Run
-this from the checkout the client's Dipper runs from, `~/.dipper/releases/<version>/dipper`, so Cube
-keeps that release's configuration. If the checkout you restart clients from has a `dipper/.env`, set
-`DIPPER_ENV_FILE` to its absolute path for this command, as `pnpm client:restart` does. Give the
-client's absolute folder.
-
-```sh
-# After lake-cutover bucket: the exact prefix, and Cube's read-only settings file
-pnpm dipper host lake-reader --client /path/to/client bucket s3://example-bucket/example-client/ /srv/dipper/private/lake-reader.json
-# After lake-cutover disk: the Dipper Connectors lake volume
-pnpm dipper host lake-reader --client /path/to/client disk analytics-example_lake
-```
-
-For disk, it first compares the volume with the lake's catalog, using the client's catalog login. The
-catalog must point at the lake's disk root, so run `lake-cutover disk` first. Every data and delete
-file that a kept snapshot uses must be in the volume, readable, at the size the catalog records, and
-start and end as a Parquet file. The check doesn't read what lies between: `lake-cutover` compares
-whole files as it copies them. If anything fails, the client's `.env` and the running Cube stay as
-they were. A bucket gets no such check: Cube proves it can read it once it restarts.
-
-The command then sets `DUCKLAKE_DATA_PATH`, `DIPPER_LAKE_VOLUME` and
-`DIPPER_LAKE_READER_SETTINGS_HOST_PATH` in the client's `.env`, leaves every other line alone,
-recreates Cube, and waits for it to answer `DIPPER_READY_QUERY`. Choose a query that reads a data
-file, as above.
-
-If it fails, keep launches paused, correct what it names, and run the same command again. Repeating it
-is safe, whether it failed or succeeded. Run `lake-cutover finish` only once it succeeds. To go back
-instead, even after the new settings are saved, switch the lake first and then Cube:
-
-- From a bucket to disk: `lake-cutover disk`, then `lake-reader` with `disk <volume>`.
-- From disk to the bucket: `lake-cutover bucket`, then `lake-reader` with `bucket` and its two values.
 
 ### Share source credentials with Dagster
 
@@ -613,8 +538,8 @@ they fail, it leaves the app running and exits with 1.
 `~/.dipper/backups/<stack>/<time>/`, or a new folder under `--to <folder>`. The stack must be running, and
 nothing stops. Only you can read the copy, and the command refuses a folder inside a git repo. The copy holds
 conversations and accounts, so keep it on encrypted storage. Its `RESTORE.md` has the steps to restore it:
-try them on an isolated stack. It leaves out the client's repo, `.env` files, passwords, source keys, a lake
-outside the data folder, and Dipper Connectors.
+try them on an isolated stack. It leaves out the client's repo, `.env` files, passwords, source keys, the
+warehouse, and Dipper Connectors.
 
 ### Upgrade the sign-in database
 
@@ -746,7 +671,7 @@ the client's Postgres before it starts, then exits, and `Restart=on-failure` tri
 ## 2. Empty state
 
 Home, Data health, and chat load with no errors. Asked what data there is, Dipper says there is
-none yet. Asked which warehouse, it says DuckLake (`warehouse.get`).
+none yet. Asked which warehouse, it says Snowflake (`warehouse.get`).
 
 ## 3. Choose a source and enter its key
 

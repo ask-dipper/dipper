@@ -10,6 +10,7 @@ export {
   formatDay,
   formatNumber,
   formatSingle,
+  singleFormat,
   formatTick,
   numberFormatOf,
   numberFormatter,
@@ -23,6 +24,7 @@ export {
   comparesItself,
   derivedProblems,
   functionParams,
+  holdsValues,
   isUngoverned,
   unexplained,
   prepareSql,
@@ -164,7 +166,14 @@ export { Instructions, MAX_INSTRUCTIONS } from "./apps/instructions.ts";
 export { COLORS, Color, ICONS, Icon, folderOf, lookOf } from "./apps/look.ts";
 export type { Look } from "./apps/look.ts";
 export { FilterPicker } from "./apps/filter-picker.ts";
-export { AppEditOp, AppOp, ComponentCode, MAX_APP_EDIT_OPS } from "./apps/ops/schema.ts";
+export {
+  AppEditOp,
+  type FreezeSlides,
+  AppOp,
+  type PlainOp,
+  ComponentCode,
+  MAX_APP_EDIT_OPS,
+} from "./apps/ops/schema.ts";
 export type { CopyComponent, Request } from "./apps/ops/schema.ts";
 export {
   COLUMNS,
@@ -368,27 +377,27 @@ export {
   SlideLayoutName,
   SlideTheme,
   TextElement,
-  ChartElement,
-  NumberElement,
-  TableElement,
+  ComponentElement,
+  SlideComponent,
   ShapeElement,
   ImageElement,
   SlideElement,
   Slide,
   Slides,
   SlideCheckIssue,
-  SlideCheckResult,
-  BrandAsset,
+  SlideFrozen,
+  AssetId,
+  SlideImage,
+  MAX_IMAGE_CHARS,
 } from "./apps/slides.ts";
 export {
   SLIDE_LAYOUTS,
   buildLayoutElements,
   createSlideFromLayout,
-  starterSlideElement,
   starterSlides,
 } from "./apps/slides-layouts.ts";
-export { checkSlideDeck } from "./apps/slides-check.ts";
-export { resolveMetricSegments } from "./apps/slides-tokens.ts";
+export { checkSlideDeck, type SlideColumns } from "./apps/slides-check.ts";
+export { tokenDatasets, resolveMetricSegments, type SlideResults } from "./apps/slides-tokens.ts";
 export {
   CommentRegion,
   CommentAnchor,
@@ -398,7 +407,8 @@ export {
 export {
   WorkspaceSlideTheme,
   WorkspaceSlideLibrary,
-  STARTER_BRAND_THEMES,
+  type WorkspaceSlideLayout,
+  EMPTY_SLIDE_LIBRARY,
   validateWorkspaceTheme,
   resolveWorkspaceLayouts,
   createSlideFromWorkspaceLayout,
@@ -406,6 +416,4 @@ export {
   themeColorOrDefault,
   type ResolvedSlideLayout,
 } from "./apps/slides-brand.ts";
-export { slideTable, type SlideTable } from "./apps/slides-tables.ts";
-export { buildSlidesPptx } from "./apps/slides-pptx.ts";
 export { importSlidesPptx, type ImportedPptxDeck } from "./apps/slides-pptx-import.ts";

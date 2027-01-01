@@ -90,7 +90,7 @@ case "$target" in
             echo "Create $env_file from deploy/compose/.env.development.example" >&2
             exit 2
         fi
-        # The warehouse's own overlay wires its catalog, storage and credentials.
+        # The warehouse's own overlay wires its credentials.
         if [ ! -f "$CLIENT_DIR/client.yaml" ]; then
             echo "CLIENT_DIR: $CLIENT_DIR has no client.yaml" >&2
             exit 2

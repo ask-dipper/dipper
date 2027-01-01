@@ -4,6 +4,7 @@ Date: 2026-12-06
 
 ## Status
 
+Superseded by [0123](0123-serve-clients-through-warehouse-adapters.md).
 Accepted by the owner on 2026-12-06, who chose to keep 7 days of time
 travel. Extends [0038](0038-serve-each-client-from-ducklake-or-snowflake.md),
 whose DuckLake clients now expire old snapshots, and relies on
