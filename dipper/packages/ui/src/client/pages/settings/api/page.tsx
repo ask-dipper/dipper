@@ -11,6 +11,7 @@ import { useHash } from "../../../navigation/router.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
 import { TileError } from "../../../states/tile-states.tsx";
 import { SettingsPanel, Section } from "../parts.tsx";
+import { AppInstructionsSection } from "./app-instructions.tsx";
 import { useFresh } from "./fresh.ts";
 import { JevSection } from "./jev.tsx";
 import { KeysSection } from "./keys.tsx";
@@ -118,6 +119,7 @@ function EverySetting({ api: calls, session }: ApiSettingsProps): ReactNode {
           </div>
         </>
       )}
+      <AppInstructionsSection api={api} toast={toast} />
       {shown}
     </SettingsPanel>
   );

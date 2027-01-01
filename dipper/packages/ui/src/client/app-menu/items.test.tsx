@@ -59,7 +59,7 @@ const names = () => screen.getAllByRole("menuitem").map((item) => item.textConte
 it("offers only what works on an app never published, and deletes its draft", async () => {
   const discardDraft = vi.fn(async () => Promise.resolve());
   openMenu(false, discardDraft);
-  expect(names()).toEqual(["Copy link", "Delete draft…"]);
+  expect(names()).toEqual(["Copy link", "Instructions…", "Delete draft…"]);
   fireEvent.click(screen.getByText("Delete draft…"));
   await confirmDelete();
   await waitFor(() => {

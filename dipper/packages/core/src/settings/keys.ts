@@ -127,6 +127,12 @@ export const SAID: Readonly<Record<string, Said>> = {
     by: "admin",
     with: "ai.provider.save",
   },
+  instructions: {
+    about:
+      "How every app, notebook, spreadsheet, slide deck and custom app must be changed, in Markdown. Dipper's agent gets it before it first changes one. An app's own instructions win where they disagree.",
+    by: "admin or developer",
+    after: "Everyone who may read the workspace's settings can read it.",
+  },
   "skills.off": {
     about: "The built-in skills this workspace doesn't offer. skill.switch changes one at a time.",
     by: "admin or developer",

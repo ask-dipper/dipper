@@ -3,6 +3,7 @@
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
 import { AppId } from "../id.ts";
+import { Instructions } from "../instructions.ts";
 import { At, Component, Dataset, Input, Name } from "../schema.ts";
 import { AppCodePath } from "../custom.ts";
 import { CodeName, CodePath } from "../kinds/custom.ts";
@@ -112,6 +113,17 @@ const AppCode = Type.Object(
   { op: Type.Literal("app.code"), ...codeEdits(AppCodePath, "the app's folder") },
   about(
     "Writes the Python functions and the tables that the app's custom components name in their capabilities. Put it before the component.add or component.update that names them.",
+  ),
+);
+const AppInstructions = Type.Object(
+  {
+    op: Type.Literal("app.instructions"),
+    text: Type.Union([Instructions, Type.Null()], {
+      description: "The whole text, replacing what the app had. Null removes it.",
+    }),
+  },
+  about(
+    "Saves instructions on the app for how it must be changed, such as how many cards it may hold. Dipper follows them once they are published, and everyone who can open the app can read them.",
   ),
 );
 const MoveComponent = Type.Object(
@@ -306,6 +318,7 @@ export const AppOp = Type.Union([
   RemoveComponent,
   ComponentCode,
   AppCode,
+  AppInstructions,
   MoveComponent,
   ResizeComponent,
   AddDataset,

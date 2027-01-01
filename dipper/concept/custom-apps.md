@@ -32,7 +32,7 @@ Published definitions and source code live in the client repo under `apps/<id>/`
 
 ```text
 apps/retention-crm/
-  app.yaml                 # title, icon, color, owner, access, locked, capabilities, runtime pin
+  app.yaml                 # title, icon, color, owner, access, locked, instructions, capabilities, runtime pin
   src/App.tsx              # React / TypeScript / JavaScript entry point
   src/...                  # custom components, charts, and CSS (Dipper tokens optional)
   functions/*.py           # optional on-demand Python functions

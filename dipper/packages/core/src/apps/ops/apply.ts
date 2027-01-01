@@ -107,7 +107,11 @@ type EntryOp = Extract<AppOp, { op: `dataset.${string}` | `input.${string}` }>;
 type CodeOp = Extract<AppOp, { op: "component.code" | "app.code" }>;
 type LayoutOp = Exclude<
   AppOp,
-  EntryOp | CodeOp | { op: `driver_tree.node.${string}` } | { op: `slide.${string}` }
+  | EntryOp
+  | CodeOp
+  | { op: "app.instructions" }
+  | { op: `driver_tree.node.${string}` }
+  | { op: `slide.${string}` }
 >;
 
 function isEntryOp(op: AppOp): op is EntryOp {
@@ -123,8 +127,18 @@ function edit(doc: Document, op: AppOp): void {
     editSlides(doc, op);
   } else if (isEntryOp(op)) {
     editEntry(doc, op);
+  } else if (op.op === "app.instructions") {
+    setText(doc, op.text);
   } else if (!isCodeOp(op)) {
     editLayout(doc, op);
+  }
+}
+
+function setText(doc: Document, text: string | null): void {
+  if (text === null) {
+    doc.delete("instructions");
+  } else {
+    doc.set("instructions", text);
   }
 }
 

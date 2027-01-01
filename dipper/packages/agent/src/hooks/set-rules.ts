@@ -198,7 +198,7 @@ function whyWait(owing: readonly Owed[], call: ToolHookCall, together: boolean):
     ? "ask again if the changes still fit"
     : "run the call again if it still fits";
   return sets === ""
-    ? `People here saved guidance for this change. Read it, then ${again} it.`
+    ? `People here saved instructions for this change. Read it, then ${again} it.`
     : `${together ? "These changes are" : `${sourceOf(call)} is`} in the ${sets} commands, whose rules you haven't read yet. Read them, then ${again} them.`;
 }
 
@@ -217,10 +217,6 @@ export async function checkSetRules(
       : undefined);
   const asks = asked ?? [{ command: sourceOf(call), input: inputOf(call) }];
   const { rules, guidance } = await written(runtime, asks, api, context);
-  const stopped = guidance.find(({ stop }) => stop);
-  if (stopped !== undefined) {
-    return { block: `The change wasn't made.\n${stopped.block}` };
-  }
   const owing = await deliverRules(
     runtime,
     { candidates: [...rules, ...guidance], callId: call.id, on: "refusal" },

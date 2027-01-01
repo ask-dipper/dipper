@@ -71,6 +71,17 @@ In edit mode, open a filter to choose the cards it affects. Choose a field on ea
 
 Done returns to the filter; Cancel discards the pending mappings. Apply saves settings and mappings together as one undoable draft change. When two cards need different answers, Dipper saves distinct datasets for the changed paths. Derived datasets can redirect their SQL table names through `sources` to those earlier datasets. The SQL, fixed restrictions and original card stay unchanged. Refreshes and downloads use the saved dataset names.
 
+## Instructions
+
+People can write down how an app must be changed, such as "Keep this dashboard to six cards". Dipper gives the words to its agent before the agent first changes the app, so following them never rests on the agent remembering to look.
+
+- **On the app.** `instructions` in the app file is optional Markdown, up to 4,000 characters. It is part of the app: an editor changes it in the draft, and it is reviewed, published, restored, and copied with everything else ([edit lifecycle](edit-lifecycle.md#app-drafts)). A [spreadsheet](spreadsheets.md) saves it at once, as it does its cells. Whoever may edit the app may change it, and everyone who can open the app can read it.
+- **For the workspace.** `instructions` in the [settings](settings.md#every-setting-is-a-command) holds one more text, of the same length, for every app, notebook, spreadsheet, slide deck, and custom app. Admins and developers change it.
+- **When.** The agent gets the workspace's text, then the app's, each labeled, before its first change to the app in a conversation. They come once, and again after someone edits them or a compaction removes them. A new app has only the workspace's. What counts is the published text, or the draft's for an app that was never published.
+- **The app's win** where the two disagree.
+- **They are only words.** They never change what a person may do, skip a question Dipper asks, or override Dipper's own rules.
+- **Checked when saved.** Text that is too long or blank is refused then. Nothing is measured or paused later.
+
 ## Layout
 
 A flat list of components on a grid of 12 columns and 20-pixel rows. Each component's `at` gives its column `x` (0 to 11) and row `y` from the top left, its width `w` in columns, and its height `h` in rows.

@@ -92,6 +92,29 @@ it("takes a developer from a new key to its first load, without an admin's data"
   }
 });
 
+it("lets a developer write the instructions for every app, read only once asked for", async () => {
+  const saved: (string | null)[] = [];
+  const { calls } = open(DEVELOPER, {
+    getWorkspaceInstructions: async () => Promise.resolve({ text: undefined }),
+    setWorkspaceInstructions: async (text) => {
+      saved.push(text);
+      return Promise.resolve();
+    },
+  });
+  await screen.findByRole("button", { name: "Edit instructions…" });
+  expect(calls).not.toContain("getWorkspaceInstructions");
+  await press("Edit instructions…");
+  const box = await screen.findByLabelText("Instructions");
+  await waitFor(() => {
+    expect(box.hasAttribute("disabled")).toBe(false);
+  });
+  await type("Instructions", "Use the brand’s colors.");
+  await press("Save");
+  await waitFor(() => {
+    expect(saved).toEqual(["Use the brand’s colors."]);
+  });
+});
+
 it("offers a developer a key for each use", async () => {
   open(DEVELOPER);
   await screen.findByRole("button", { name: "Replace key for Shopify" });

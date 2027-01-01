@@ -16,6 +16,7 @@ import {
   PencilIcon,
   PinIcon,
   PinOffIcon,
+  ScrollTextIcon,
   UserRoundIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -61,12 +62,18 @@ export function AppMenuItems(props: AppMenuItemsProps): ReactNode {
   const link = (
     <CopyLinkItem current={current} path={pathOf({ page: "app", app: app.id })} notify={notify} />
   );
-  // Pins and settings need a published file, so an app that is only a draft has neither yet.
+  // Pins and settings need a published file, so an app that is only a draft has neither yet. Its
+  // instructions are in the draft.
   if (app.draft?.published === false) {
     return (
       <>
         {link}
         <DropdownMenuSeparator />
+        {app.can.edit ? (
+          <Item icon={ScrollTextIcon} onSelect={show("instructions")}>
+            Instructions…
+          </Item>
+        ) : null}
         <Item icon={Trash2Icon} onSelect={show("discard")} destructive>
           Delete draft…
         </Item>
@@ -107,6 +114,12 @@ function SettingsItems(props: { app: MenuApp; show: (kind: DialogKind) => () => 
     : { kind: "lock", icon: LockIcon, label: "Lock…" };
   const settings: readonly Setting[] = [
     { shown: can.edit, kind: "details", icon: PencilIcon, label: "Edit details…" },
+    {
+      shown: can.edit,
+      kind: "instructions",
+      icon: ScrollTextIcon,
+      label: "Instructions…",
+    },
     { shown: can.edit, kind: "folder", icon: FolderIcon, label: "Move to folder…" },
     { shown: can.setVisibility, kind: "visibility", icon: GlobeIcon, label: "Visibility…" },
     { shown: can.setOwner, kind: "owner", icon: UserRoundIcon, label: "Owner…" },

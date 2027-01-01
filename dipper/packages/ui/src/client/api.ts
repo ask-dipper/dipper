@@ -662,6 +662,20 @@ export const api = {
       ...("description" in details ? { description: details.description ?? null } : {}),
       ...("color" in details ? { color: details.color ?? null } : {}),
     }),
+  /** A spreadsheet saves its instructions at once. Null removes them. */
+  setSpreadsheetInstructions: async (
+    app: string,
+    instructions: string | null,
+  ): Promise<AppSummary> => setApp(app, { instructions }),
+  /** Changes the instructions in the app's draft at the version read, or starts one at 0. */
+  draftInstructions: async (
+    app: string,
+    text: string | null,
+    { custom, version }: { readonly custom: boolean; readonly version: number },
+  ): Promise<DraftView> =>
+    custom
+      ? run("app.custom.edit", { app, version, instructions: text }, EditedApp)
+      : run("app.edit", { app, version, ops: [{ op: "app.instructions", text }] }, EditedApp),
   setAppFolder: async (app: string, folder: string | null): Promise<AppSummary> =>
     setApp(app, { folder }),
   /** Renames a folder for everyone, with every app in it. */
