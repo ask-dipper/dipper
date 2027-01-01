@@ -195,3 +195,4 @@ fi
 [ -n "$verify_stack_only" ] || ./scripts/platform ci lake-storage || exit $?
 ./scripts/platform ci up || exit $?
 ./scripts/platform ci smoke || exit $?
+./scripts/platform ci load-record || exit $?

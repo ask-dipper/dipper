@@ -68,7 +68,7 @@ rules for implementing those choices.
 | 0055 | [Look at a raw dataset through a job](0055-look-at-a-raw-dataset-through-a-job.md) | Accepted; amended in place for the local target (2026-12-06); amended by 0101 |
 | 0056 | [Say why a pipe's run failed](0056-say-why-a-pipes-run-failed.md) | Accepted |
 | 0057 | [Run loads of different sources together where the warehouse allows](0057-run-loads-of-different-sources-together-where-the-warehouse-allows.md) | Accepted; amended by 0059 and 0060 |
-| 0058 | [Sources are orchestrator-agnostic: a manifest and a window load](0058-sources-are-orchestrator-agnostic.md) | Accepted; amended by 0081 and 0099 |
+| 0058 | [Sources are orchestrator-agnostic: a manifest and a window load](0058-sources-are-orchestrator-agnostic.md) | Accepted; amended by 0081, 0099 and 0123 |
 | 0059 | [Run DuckLake loads together](0059-run-ducklake-loads-together.md) | Accepted; amended by 0060 and 0064 |
 | 0060 | [Check a draft's rules beside any run](0060-check-a-drafts-rules-beside-any-run.md) | Accepted |
 | 0061 | [Delete data through named jobs](0061-delete-data-through-named-jobs.md) | Accepted; amended by 0062 and extended by 0065, 0068, 0071 and 0072; one rule for jobs that write a source's data (2026-12-06) |
@@ -133,6 +133,7 @@ rules for implementing those choices.
 | 0120 | [Refresh incremental models once after loading history](0120-refresh-incremental-models-once-after-loading-history.md) | Proposed |
 | 0121 | [Persist rotating OAuth tokens in ingestion state](0121-persist-rotating-oauth-tokens-in-ingestion-state.md) | Accepted by the owner on 2026-12-27 |
 | 0122 | [Load results another tool leaves in a folder](0122-load-results-another-tool-leaves-in-a-folder.md) | Proposed |
+| 0123 | [Keep our own record of loaded days](0123-keep-our-own-record-of-loaded-days.md) | Proposed |
 
 ## Convention
 

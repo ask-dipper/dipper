@@ -75,6 +75,9 @@ a source knows this module exists.
   schedule is off. A windowed table whose late data outlasts ``rerun_days``,
   such as Northbeam's, keeps the refresh and has ``weekly_days``: the weekly
   audit reads it again over those days before the current one.
+* **Record.** Once a load's rows are in the warehouse, each day it read and
+  each snapshot goes into the load record (``kit.load_record``, ADR 0123),
+  then into Dagster as materializations. Planning still reads Dagster's.
 * **Evidence.** Rows on each table's materialization, and source coverage
   (``kit.coverage``) only when every table is complete through the claim, so
   a gap, in time or in tables, is never claimed as complete. A windowed run
@@ -126,6 +129,7 @@ from analytics_ingestion.kit.plan import (
 from analytics_ingestion.kit.prune import PruneRefused
 from analytics_ingestion.kit.quota import RateLimited
 from analytics_ingestion.kit.reads import check_slots
+from analytics_ingestion.kit.record_loads import Loaded, record_days, record_snapshots
 from analytics_ingestion.kit.runtime import resource_tag
 from analytics_ingestion.kit.windowed import (
     Explained,
@@ -250,6 +254,11 @@ def windowed_assets(
         except windowed.Incomplete as partial:
             # Report the tables that actually loaded. No source-wide coverage
             # and no in-place retry that could repeat those writes.
+            if partial.saved:
+                saved = Loaded(
+                    source.name, partial.saved, partial.metadata, context.run_id
+                )
+                record_days(saved, days.daily, span)
             yield from results(keys, partial.saved, partial.metadata)
             raise dg.Failure(str(partial), allow_retries=False) from None
         loading = {
@@ -261,6 +270,8 @@ def windowed_assets(
         claim = incremental.held_back_windowed(context.instance, loading, span[1], at)
         if claim is not None and gap_free(context.instance, days.daily, span, loading):
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
+        loaded = Loaded(source.name, chosen, metadata, context.run_id)
+        record_days(loaded, days.daily, span)
         if plain:
             log_days(context, chosen, days.daily, (span, metadata))
         else:
@@ -330,6 +341,7 @@ def snapshot_assets(
         claim = incremental.held_back_snapshots(context.instance, others, end)
         if only_snapshots and claim is not None:
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
+        record_snapshots(Loaded(source.name, chosen, metadata, context.run_id))
         yield from results(keys, chosen, metadata)
 
     return materialize

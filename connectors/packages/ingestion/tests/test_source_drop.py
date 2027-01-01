@@ -19,11 +19,14 @@ from analytics_client_config.run_tags import (
 from dlt.pipeline.pipeline import Pipeline
 from dulwich import porcelain
 
+from analytics_ingestion import source_data
 from analytics_ingestion.defs import source_check, staging_ownership
 from analytics_ingestion.defs.source_drop import JOB_NAME, METADATA, job, wipe
 from analytics_ingestion.defs.staging_ownership import Claim
+from analytics_ingestion.kit import load_record
 from analytics_ingestion.kit.coverage import publish
 from analytics_ingestion.kit.drop import DropFailed, drop_coverage, drop_staging
+from analytics_ingestion.kit.load_record import RawTable, day_read
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.writes import open_writes
 from analytics_ingestion.source_data import owned
@@ -97,6 +100,38 @@ def test_a_drop_deletes_the_source_and_forgets_its_assets(
         ]
     assert not root.exists()
     assert (kept / "fairing.duckdb").is_file()
+
+
+def test_a_drop_stopped_while_it_deletes_leaves_no_day_loaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = _environment(tmp_path, monkeypatch)
+    root = _loaded(env, "klaviyo", "raw_klaviyo")
+    record = load_record.open_record(env)
+    day = [day_read((NOON, NOON + timedelta(days=1)), {}, "earlier")]
+    for source in ("klaviyo", "fairing"):
+        _ = record.save_days(RawTable(source, "events"), day)
+
+    def stopped(*_: object) -> None:
+        raise DropFailed("stopped")
+
+    with dg.instance_for_test() as instance:
+        _materialized(instance, "raw/klaviyo/events")
+        with monkeypatch.context() as patch:
+            patch.setattr(source_data, "drop_dataset", stopped)
+            with pytest.raises(dg.Failure, match="stopped"):
+                _ = job.execute_in_process(
+                    run_config=_settings("klaviyo"), instance=instance
+                )
+        assert instance.get_asset_keys() == []
+        assert record.tables() == {RawTable("fairing", "events")}
+        assert root.is_dir()
+
+        again = job.execute_in_process(
+            run_config=_settings("klaviyo"), instance=instance
+        )
+    assert report(again)["datasets"] == ["raw_klaviyo"]
+    assert not root.exists()
 
 
 def test_a_wipe_leaves_a_source_whose_name_differs_at_an_underscore(

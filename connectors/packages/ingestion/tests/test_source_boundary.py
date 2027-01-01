@@ -20,11 +20,14 @@ import analytics_ingestion
 CONSUMER = {"definitions", "defs", "kit"}
 # The interface the consumer is built on, held to the rule inside ``kit``.
 INTERFACE = ("analytics_ingestion.kit.windowed",)
+# What has loaded, which any orchestrator can read and write (ADR 0123).
+RECORD = ("analytics_ingestion.kit.load_record",)
 # Shared subpackages a connector folder is allowed to import from.
 ALLOWED_SHARED = frozenset({"kit", "registry"})
 
 SOURCES = (
     *INTERFACE,
+    *RECORD,
     *sorted(
         found.name
         for found in pkgutil.iter_modules(

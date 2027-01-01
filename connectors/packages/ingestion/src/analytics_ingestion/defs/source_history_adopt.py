@@ -37,10 +37,11 @@ from analytics_ingestion.defs.sources import (
     first_day,
     source_options,
 )
-from analytics_ingestion.kit import windowed
+from analytics_ingestion.kit import load_record, windowed
 from analytics_ingestion.kit.adopt import Checked, check
 from analytics_ingestion.kit.dagster import hold, run_setting
 from analytics_ingestion.kit.history_trim import HistoryTrim, preview_trim
+from analytics_ingestion.kit.load_record import DayRead, RawTable
 from analytics_ingestion.kit.raw_assets import table_path
 from analytics_ingestion.kit.review import reviewed_output, successful_run
 from analytics_ingestion.kit.runtime import resource_tag, target
@@ -259,8 +260,15 @@ def _record(
         days = [day for day in copied.days if day not in known]
         # Dagster indexes only the last asset in a batch. Never mix tables.
         batch = generate_event_batch_id()
-        for index, day in enumerate(days, 1):
-            window = copied.daily.time_window_for_partition_key(day)
+        windows = [copied.daily.time_window_for_partition_key(day) for day in days]
+        _ = load_record.open_record(os.environ).save_days(
+            RawTable(copied.source, table.name),
+            [
+                DayRead(window.start.date(), window.end, window.end, context.run_id)
+                for window in windows
+            ],
+        )
+        for index, (day, window) in enumerate(zip(days, windows, strict=True), 1):
             yield dg.DagsterEvent.asset_materialization(
                 context.get_step_execution_context(),
                 dg.AssetMaterialization(

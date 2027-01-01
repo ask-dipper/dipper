@@ -27,6 +27,7 @@ from pydantic import Field
 from analytics_ingestion import source_data
 from analytics_ingestion.defs import source_check
 from analytics_ingestion.defs.staging_ownership import check_project, project_state
+from analytics_ingestion.kit import load_record
 from analytics_ingestion.kit.dagster import holder
 from analytics_ingestion.kit.drop import DropFailed
 from analytics_ingestion.source_data import Owned, owned, pipe_owned
@@ -139,6 +140,10 @@ def drop_source(
             raise dg.Failure(
                 "The client project or settings changed during the check; retry."
             )
+        # Forget what loaded before deleting it: stopped in between, a drop
+        # leaves rows that load again, never days that only look loaded.
+        with load_record.open_record(os.environ).clearing(what.source):
+            assets = wipe(context.instance, what)
         dropped = source_data.drop_source(os.environ, what)
     except (
         DropFailed,
@@ -147,7 +152,6 @@ def drop_source(
         ValueError,
     ) as error:
         raise dg.Failure(str(error)) from None
-    assets = wipe(context.instance, what)
     context.log.info(
         "Dropped %s: datasets %s, staging %s, %d coverage records, state %s, %d assets",
         what.source,

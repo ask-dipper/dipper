@@ -1,13 +1,17 @@
 """A person confirms that a source table is really empty (ADR 0103)."""
 
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import dagster as dg
 import pytest
 
+from analytics_ingestion.defs import source_table_empty as module
 from analytics_ingestion.defs.source_table_empty import JOB_NAME, OP_NAME, job
 from analytics_ingestion.defs.sources import build_definitions
-from analytics_ingestion.kit import review
+from analytics_ingestion.kit import load_record, review
+from analytics_ingestion.kit.load_record import RawTable, day_read
 from analytics_ingestion.shopify.client import UrllibTransport
 from tests.client_files import client
 from tests.discount_fakes import FakeDiscountShop, basic_code, code
@@ -114,6 +118,39 @@ def test_a_confirmed_emptying_deletes_the_rows_and_the_next_load_succeeds(
         assert held(tmp_path) == dict.fromkeys(HELD, 0)
         assert count(tmp_path, "discount_codes") == 1
         assert reload(monkeypatch, tmp_path, instance).success
+
+
+def test_an_emptying_stopped_while_it_deletes_leaves_no_day_loaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shop: FakeDiscountShop
+) -> None:
+    assert not shop.discounts
+    record = load_record.open_record({})
+    discounts = RawTable(SOURCE, "discounts")
+    began = datetime(2026, 9, 1, tzinfo=UTC)
+    day = day_read((began, began + timedelta(days=1)), {}, "earlier")
+    _ = record.save_days(discounts, [day])
+
+    def failing(error: Exception) -> Callable[..., dict[str, int]]:
+        def delete(*_: object) -> dict[str, int]:
+            raise error
+
+        return delete
+
+    with dg.instance_for_test() as instance:
+        _ = reload(monkeypatch, tmp_path, instance)
+        preview = start(instance, "preview").run_id
+        with monkeypatch.context() as patch:
+            # Refused before it deletes: the days stay.
+            patch.setattr(module, "delete_emptied", failing(ValueError("refused")))
+            assert not start(instance, "apply", preview_run_id=preview).success
+            assert list(record.read(discounts).days) == [day.day]
+            # Stopped at an unknown point: no day counts as loaded.
+            patch.setattr(module, "delete_emptied", failing(RuntimeError("stopped")))
+            assert not start(instance, "apply", preview_run_id=preview).success
+            assert record.read(discounts).days == {}
+        _ = record.save_days(discounts, [day])
+        assert start(instance, "apply", preview_run_id=preview).success
+    assert list(record.read(discounts).days) == [day.day]
 
 
 def test_rows_that_came_back_stop_a_confirmed_deletion(
