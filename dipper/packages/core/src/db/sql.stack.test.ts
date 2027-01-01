@@ -121,7 +121,7 @@ it("keeps each person's dates for Home as the store in memory does", async () =>
   expect(await playRanges(sqlHomeDesks(sql))).toEqual(await playRanges(memoryHomeDesks()));
 });
 
-it("keeps, copies, and restores a custom app's draft records as the store in memory does", async () => {
+it("keeps and clears a custom app's live and draft records as the store in memory does", async () => {
   const kept = await playCustomRecords(sqlCustomState(connect()));
   expect(kept).toMatchObject(CUSTOM_RECORD_ANSWERS);
   expect(kept).toEqual(await playCustomRecords(memoryCustomState()));

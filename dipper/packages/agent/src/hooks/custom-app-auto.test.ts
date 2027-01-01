@@ -1,6 +1,5 @@
 // Approvals over a custom app (concept/custom-apps.md): what an app wrote is never the person's
-// go-ahead for a change, and a discard says what becomes of the records entered in the draft. Auto
-// may run that one unasked, since they can be restored.
+// go-ahead for a change, and Auto may discard a draft unasked, with its throwaway records.
 import {
   authorIn,
   commitAll,
@@ -159,27 +158,11 @@ async function draftWithRecord(): Promise<JsonObject> {
   return { app: "crm", version: await draftVersion() };
 }
 
-it("keeps a draft's records when Auto discards it unasked, so they can be restored", async () => {
+it("discards a draft with preview records unasked in Auto, and deletes them", async () => {
   const input = await draftWithRecord();
-  const { told, detail } = await chat("app.discard", input, { text: "Discard the CRM draft." });
+  const { detail } = await chat("app.discard", input, { text: "Discard the CRM draft." });
   expect(detail?.questions).toEqual([]);
-  // The agent reads what became of them, to tell the person.
-  expect(told).toContain("Dipper keeps 1 record in notes from the discarded draft for 30 days.");
-  expect(await author.customState?.countRecords("crm", "draft")).toEqual([]);
-
   await run("app.custom.create", WITH_NOTES);
-  await run("app.table.restore", { ...inNotes, draft: true });
-  expect(await run("app.table.find", { ...inNotes, draft: true })).toMatchObject({
-    records: [{ data: { note: "Called the customer back" } }],
-  });
-});
-
-it("says in Manual's question how many records a discard keeps, and for how long", async () => {
-  const input = await draftWithRecord();
-  const { detail } = await chat("app.discard", input, { text: "Discard it.", approval: "manual" });
-  expect(detail?.questions).toHaveLength(1);
-  expect(JSON.stringify(detail?.questions)).toMatch(/1 record in notes\. .*30 days/u);
-  expect(await author.customState?.countRecords("crm", "draft")).toEqual([
-    { table: "notes", count: 1 },
-  ]);
+  const found = await run("app.table.find", { ...inNotes, draft: true });
+  expect(found).toMatchObject({ records: [], total: 0 });
 });

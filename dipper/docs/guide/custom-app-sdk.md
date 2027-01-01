@@ -1,7 +1,7 @@
 ---
 title: Custom app SDK
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.publish, app.table.insert, app.table.insert_many, app.table.restore, app.table.update, app.table.delete, view.screenshot]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.publish, app.discard, app.table.insert, app.table.insert_many, app.table.update, app.table.delete, view.screenshot]
 ---
 
 # Custom app SDK
@@ -95,14 +95,8 @@ Operational tables store typed team records (such as notes, outreach stages, or
 saved scenarios) defined in `tables/<table>.yaml`. Draft previews use isolated
 scratch storage so experiments never change live records.
 
-An app's first `app.publish` copies the draft's records to the live tables,
-unless you pass `records: "keep"`. Every later publish leaves them out. Dipper
-keeps the records a publish leaves out for 30 days: read them with
-`app.table.find` and `kept: true`, and add them to the live table with
-`app.table.restore`. Discarding a draft keeps its records for 30 days too. Pass
-`draft: true` to `app.table.restore` to add them to a draft, for an app that was
-never published or a table the live app doesn't have. `app.custom.check` with `draft: true` counts the draft's
-records under `review.records`. Draft preferences are cleared by every publish and discard.
+`app.publish` and `app.discard` delete the records and preferences saved in the
+draft's previews. Nothing is copied to the live tables, on a first publish too.
 
 To load several records at once from the CLI or an MCP client, use
 `app.table.insert_many`, which takes up to 500 and inserts all of them or none.

@@ -9,8 +9,7 @@ import { sameCode, type CodeFiles } from "../components/code.ts";
 import { codeHash, readCode } from "../components/files.ts";
 import { readCustomFiles } from "../custom/files.ts";
 import { appFile } from "../files.ts";
-import { keptUntil } from "../custom/draft-records.ts";
-import type { DraftBody, PublishedRecords } from "./schema.ts";
+import type { DraftBody } from "./schema.ts";
 
 export interface DraftOpenOptions {
   /** A change needs an unarchived app. */
@@ -38,47 +37,52 @@ export function publishMarker(
   };
 }
 
-/** Moves the records an app's own code saved in its draft to where its publish said, or undefined when it had none. */
-async function settleRecords(
+/** Whether the publish deletes what the draft's previews saved. A notebook's results stay. */
+const clearsPreview = ({ custom, sent }: DraftBody): boolean =>
+  custom !== undefined || sent?.clearsPreview === true || sent?.copyRecords !== undefined;
+
+/**
+ * Clears the draft and what its previews saved, and returns the store's new version, or undefined
+ * when the draft changed since. The marker stays until the preview data is gone, so the next editor
+ * can retry it.
+ */
+async function clearDraft(
   context: Context,
-  { app, custom, sent }: DraftBody,
-): Promise<PublishedRecords | undefined> {
-  if ((!custom && sent?.copyRecords === undefined) || context.customState === undefined) {
-    return undefined;
+  draft: DraftBody,
+  version: number,
+): Promise<number | undefined> {
+  if (clearsPreview(draft)) {
+    await context.customState?.clearDraftScope(draft.app);
   }
-  const now = context.now();
-  const settled = await context.customState.settleDraft({
-    appId: app,
-    copy: sent?.copyRecords ?? [],
-    at: now.toISOString(),
-  });
-  const copied = [...settled.copied];
-  const kept = [...settled.kept];
-  if (copied.length + kept.length === 0) {
-    return undefined;
-  }
-  return { copied, kept, ...(kept.length === 0 ? {} : { keptUntil: keptUntil(now) }) };
+  return storeOf(context.drafts).update(draft.app, version, null);
 }
 
-interface Cleared {
-  /** The store's new version, or undefined when the draft changed since. */
-  readonly version: number | undefined;
-  readonly records?: PublishedRecords;
+interface DroppedDraft {
+  readonly app: string;
+  readonly draft: DraftBody | undefined;
+  /** The store's version once the draft was dropped. */
+  readonly version: number;
 }
 
-/** Keep the marker until the draft's records are settled, so the next editor can retry it. */
-async function clearDraft(context: Context, draft: DraftBody, version: number): Promise<Cleared> {
-  const records = await settleRecords(context, draft);
-  return {
-    version: await storeOf(context.drafts).update(draft.app, version, null),
-    ...(records === undefined ? {} : { records }),
-  };
+/**
+ * Deletes what a discarded draft's previews saved. When that fails the draft comes back, so none of
+ * it waits for whoever next uses the ID.
+ */
+export async function clearDiscarded(
+  context: Context,
+  { app, draft, version }: DroppedDraft,
+): Promise<void> {
+  try {
+    await context.customState?.clearDraftScope(app);
+  } catch (error) {
+    await storeOf(context.drafts).update(app, version, draft ?? null);
+    throw error;
+  }
 }
 
 /** What a publish says once its commit is made. */
 export interface Released {
   readonly warning?: string;
-  readonly records?: PublishedRecords;
 }
 
 /**
@@ -91,10 +95,8 @@ export async function releaseDraft(
   version: number,
 ): Promise<Released> {
   try {
-    const { version: cleared, ...settled } = await clearDraft(context, draft, version);
-    return cleared === undefined
-      ? { ...settled, warning: "Published, but the draft remains." }
-      : settled;
+    const cleared = await clearDraft(context, draft, version);
+    return cleared === undefined ? { warning: "Published, but the draft remains." } : {};
   } catch (error) {
     if (!(error instanceof Error)) {
       throw error;
@@ -160,7 +162,7 @@ async function recover<T extends Opened>(
   if (held.gitRoot && (await pendingCommit(context.repoDir, id))) {
     return opened;
   }
-  const { version: updated } = await clearDraft(context, draft, version);
+  const updated = await clearDraft(context, draft, version);
   if (updated === undefined) {
     throw stale(id);
   }

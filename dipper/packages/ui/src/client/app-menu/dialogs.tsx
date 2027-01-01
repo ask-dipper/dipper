@@ -130,27 +130,15 @@ function RemoveDialog({ app, onClose, returnFocusTo }: DialogProps): ReactNode {
 }
 
 const ONLY_COPY =
-  "This app was never published, so its draft is the only copy. Deleting it drops every editor's changes and can't be undone.";
+  "This app was never published, so its draft is the only copy. Deleting it drops every editor's changes and any preview data, and can't be undone.";
 
-/**
- * Deletes a draft that was never published. It first reads how many records the draft holds, which
- * the list of apps doesn't say, and can be confirmed once it knows.
- */
+/** Deletes a draft that was never published. */
 function DiscardDialog({ app, api, onClose, returnFocusTo }: DialogProps): ReactNode {
-  const { getDraft } = api;
-  const read = useLoad(useCallback(async () => getDraft(app.id), [getDraft, app.id]));
-  const records = {
-    loading: () => "Checking for records entered in it…",
-    // A draft that can't be read can still be deleted, and what it held is kept all the same.
-    failed: () => "If it's a custom app, Dipper keeps any records entered in it for 30 days.",
-    loaded: () => (read.state === "loaded" ? read.value.discard?.says : undefined),
-  }[read.state]();
   return (
     <ActionDialog
       title={`Delete ${app.title}?`}
-      description={[ONLY_COPY, ...(records === undefined ? [] : [records])].join(" ")}
+      description={ONLY_COPY}
       submit={{ label: "Delete draft", busy: "Deleting…" }}
-      disabled={read.state === "loading"}
       destructive
       onSubmit={async () => {
         if (app.draft === undefined) {

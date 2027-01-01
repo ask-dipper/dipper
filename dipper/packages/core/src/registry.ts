@@ -79,7 +79,6 @@ import {
   appTableFind,
   appTableInsert,
   appTableInsertMany,
-  appTableRestore,
   appTableUpdate,
 } from "./commands/app-custom-state.ts";
 import {
@@ -409,7 +408,6 @@ export const commands: readonly Command[] = [
   appTableFind,
   appTableInsert,
   appTableInsertMany,
-  appTableRestore,
   appTableUpdate,
   appTableDelete,
   appRemove,
