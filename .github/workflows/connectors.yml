@@ -258,6 +258,8 @@ jobs:
           # router selects them all.
           case "$COMMAND" in
             check*) [ -z "$BASE" ] || COMMAND="$COMMAND --base $BASE" ;;
+            # These build faster without the cache (gha-cache.yaml).
+            *) export ANALYTICS_GHA_CACHE=0 ;;
           esac
           # shellcheck disable=SC2086 # One argument per word.
           ./scripts/platform ci $COMMAND

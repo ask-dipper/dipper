@@ -32,6 +32,9 @@ jobs:
             /templates/
             /.githooks/
             /.github/
+      # Without a tracking ID the runner leaves it running when this step ends.
+      - name: Start pulling and building images behind the next steps
+        run: RUNNER_TRACKING_ID='' nohup stack/warm.sh > "$RUNNER_TEMP/warm.log" 2>&1 &
       # Find Python cache inputs before pnpm creates node_modules.
       - uses: astral-sh/setup-uv@v10.4.0
         with:

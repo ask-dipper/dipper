@@ -138,7 +138,7 @@ if (import.meta.main) {
     );
   }
   if (tests.length > 0) {
-    process.exitCode = runTests(tests, ci ? availableParallelism() : 3);
+    process.exitCode = runTests(tests, ci || shard !== undefined ? availableParallelism() : 3);
   } else if (selected.length === 0) {
     console.log("Nothing a unit test reads has changed, so none run.");
   }

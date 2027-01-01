@@ -115,7 +115,14 @@ prepare_group() {
   build_sandbox &
   jobs+=("$!")
   if [[ $1 == browser && ${GITHUB_ACTIONS:-} == true ]]; then
-    pnpm --filter @dipper/core exec playwright install --with-deps chromium &
+    # GitHub's image has the libraries Chromium needs.
+    pnpm --filter @dipper/core exec playwright install chromium &
+    jobs+=("$!")
+  fi
+  # Browser tests share a finished UI bundle instead of racing Vite's dependency
+  # optimizer when parallel test servers start with a cold cache.
+  if [[ $1 == browser ]]; then
+    pnpm --filter @dipper/ui exec vite build &
     jobs+=("$!")
   fi
   for pid in "${jobs[@]}"; do
@@ -147,9 +154,7 @@ run_stack() {
   proxy=$(address smokescreen 4750)
   export DIPPER_TEST_CUBE_URL="http://$cube/cubejs-api/v1" DIPPER_TEST_PROXY_URL="http://$proxy"
   export DIPPER_TEST_DATABASE_URL="postgres://dipper:local-dev-only@$postgres/dipper"
-  # Browser tests share a finished UI bundle instead of racing Vite's dependency
-  # optimizer when parallel test servers start with a cold cache.
-  if [[ $setup != services ]]; then
+  if [[ $setup == local ]]; then
     pnpm --filter @dipper/ui exec vite build
   fi
   CI=1 pnpm exec node scripts/checks/run-tests.ts run "$@"

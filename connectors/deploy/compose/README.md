@@ -308,8 +308,9 @@ machine of its own, side by side:
   `--part static/3` runs every other check of the package and fails unless the
   three shards together collect every test the change needs exactly once
   ([`shard_tests.py`](../../scripts/shard_tests.py));
-- the stack (`ci verify --stack-only`: the configuration checks, the admission
-  tests, `ci up` and `ci smoke`);
+- the scripts and the Compose configuration (`ci verify --config-only`);
+- the stack (`ci verify --stack-only`: the admission tests, `ci up`, `ci smoke`
+  and `ci load-record`);
 - the upgrade rehearsal (`ci upgrade`).
 
 Without `--part`, `ci check` and `local check` run a package whole. A test file stays in one shard. When one shard

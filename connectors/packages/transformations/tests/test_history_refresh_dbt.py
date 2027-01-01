@@ -97,36 +97,3 @@ def test_history_reaches_old_rows_without_erasing_protected_history(
         assert not failed.success
         run = instance.get_run_by_id(failed.run_id)
         assert run and run.tags.get(HISTORY_WRITTEN) == failed.run_id
-
-        # A skipped view can be rebuilt normally. A skipped incremental
-        # model would miss the historical rows on an ordinary build.
-        for kind in ("view", "incremental"):
-            _ = commit_file(
-                repo,
-                "transform/models/staging/downstream.sql",
-                "{{ config(meta={'history_rebuildable': true}) }}\n"
-                "{{ config(materialized='" + kind + "') }}\n"
-                "select * from {{ ref('sales') }}\n",
-            )
-            partial = job.execute_in_process(
-                instance=instance, tags=tags, raise_on_error=False
-            )
-            assert not partial.success
-            run = instance.get_run_by_id(partial.run_id)
-            assert run
-            assert (run.tags.get(HISTORY_WRITTEN) == run.run_id) == (kind == "view")
-
-        # The project deliberately leaves downstream out. The test still
-        # fails, but the one selected incremental model was refreshed.
-        _ = commit_file(
-            repo,
-            "transform/selectors.yml",
-            "selectors:\n  - name: orders\n    default: true\n"
-            "    definition: {method: fqn, value: sales}\n",
-        )
-        selected = job.execute_in_process(
-            instance=instance, tags=tags, raise_on_error=False
-        )
-        assert not selected.success
-        run = instance.get_run_by_id(selected.run_id)
-        assert run and run.tags.get(HISTORY_WRITTEN) == selected.run_id

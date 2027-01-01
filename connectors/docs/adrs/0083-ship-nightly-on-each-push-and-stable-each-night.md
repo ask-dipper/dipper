@@ -46,8 +46,8 @@ Lightdash and Metabase ship a nightly build beside their stable releases.
   run's failed jobs; the checks do not run again.
 - **Long lanes are split** (amended 2026-12-30). The stack lane took 13
   minutes and the transformations lane up to 25, and a run takes as long as
-  its slowest lane. The lake storage drill has two jobs of its own beside the
-  stack, on disk and in a bucket. The ingestion and transformations tests are
+  its slowest lane. The checks of the scripts and the
+  Compose configuration have a job of their own beside the stack. The ingestion and transformations tests are
   split between jobs by test file, and one more job for each runs the
   package's other checks and fails unless the shards together collect every
   test exactly once. `scripts/ci_lanes.py` lists the jobs. Nothing is checked

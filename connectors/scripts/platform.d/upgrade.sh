@@ -124,6 +124,8 @@ PYTHON
 upgrade_cleanup() {
     upgrade_rc=$?
     trap - EXIT
+    # GitHub throws the machine away after the job.
+    [ "$upgrade_rc" -ne 0 ] || [ "${GITHUB_ACTIONS:-}" != true ] || exit 0
     [ "$upgrade_rc" -eq 0 ] || [ -z "$upgrade_tree" ] ||
         upgrade_stack logs --no-color --tail 200 || :
     # Dagster launches run containers outside compose. Stop what starts them,
@@ -169,11 +171,16 @@ chmod 755 "$upgrade_work" "$upgrade_work/sources" "$upgrade_work/tls"
 chmod 644 "$upgrade_work/sources/shopify.json" "$upgrade_work/tls/server.crt"
 
 # The previous release's images, built from its commit unless they exist.
-./scripts/platform local release "$upgrade_from"
-upgrade_client "$upgrade_work/base" "$upgrade_old"
-# The candidate's images, built from this checkout as it is.
+# Beside them, the candidate's, built from this checkout as it is.
+./scripts/platform local release "$upgrade_from" > "$upgrade_work/release.log" 2>&1 &
+upgrade_release=$!
 upgrade_tree=$upgrade_root upgrade_version=$upgrade_new
 upgrade_stack --profile toolkit build --quiet webserver ingestion transformations-toolkit
+upgrade_released=0
+wait "$upgrade_release" || upgrade_released=$?
+cat "$upgrade_work/release.log"
+[ "$upgrade_released" -eq 0 ] || exit "$upgrade_released"
+upgrade_client "$upgrade_work/base" "$upgrade_old"
 upgrade_client "$upgrade_root" "$upgrade_new"
 
 # The fixture has two orders updated on the first day and one on the second.
@@ -204,11 +211,11 @@ if upgrade_history compare; then
     echo 'The load record already matches Dagster before any import' >&2
     exit 1
 fi
+# The import ends with a comparison of its own.
 upgrade_history import
-upgrade_history compare
 upgrade_step run shopify_orders_load 2026-01-02
+# The load starts a build by itself.
+upgrade_step settle dbt_build
 upgrade_history compare
-upgrade_step run dbt_build
-upgrade_step settle
 upgrade_orders 3 3
 echo "The upgrade from toolkit $upgrade_old kept every row; loads and builds work."

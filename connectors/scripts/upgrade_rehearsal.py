@@ -4,7 +4,8 @@ previous release's image runs them too.
 
     python - run JOB [DAY]    start a job, for a day if it loads by day, and wait
     python - check REF        check the whole client project at a commit
-    python - settle           wait until no run is in progress; none failed
+    python - settle [JOB]     wait until no run is in progress and no sensor
+                              starts one; none failed, and JOB ran meanwhile
     python - names FILE       on the host: the previous release's
                               raw_schema_names.json on standard input, the
                               candidate's in FILE
@@ -18,8 +19,6 @@ from typing import cast
 
 RUN_TIMEOUT = 300
 SETTLE_TIMEOUT = 600
-# Longer than a sensor's interval, so a run a sensor is about to start counts.
-QUIET_SECONDS = 45
 IN_PROGRESS = ("QUEUED", "NOT_STARTED", "STARTING", "STARTED", "CANCELING", "MANAGED")
 JOBS = """{ repositoriesOrError { ... on RepositoryConnection {
     nodes { name location { name } pipelines { name } } } } }"""
@@ -31,7 +30,11 @@ RUN = "query Run($id: ID!) { runOrError(runId: $id) { ... on Run { status } } }"
 FAILURES = """query Failures($id: ID!) { logsForRun(runId: $id) {
     ... on EventConnection { events { ... on ExecutionStepFailureEvent {
       error { message cause { message } } } } } } }"""
-RUNS = "{ runsOrError { ... on Runs { results { runId jobName status } } } }"
+RUNS = """{ runsOrError { ... on Runs { results {
+    runId jobName status startTime endTime } } } }"""
+SENSORS = """query Sensors($repository: RepositorySelector!) {
+    sensorsOrError(repositorySelector: $repository) { ... on Sensors { results {
+      name sensorState { status ticks(limit: 1) { timestamp status } } } } } }"""
 
 Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
 
@@ -116,22 +119,53 @@ def run(job: str, tags: dict[str, str], config: Json = None) -> None:
         raise RehearsalError(f"{job} run {run_id}: {status} {reasons}")
 
 
-def settle() -> None:
+def last_ticks() -> list[float]:
+    """When each sensor that is on last looked for work, or 0 for one that has
+    not finished looking."""
+    found: list[float] = []
+    for repository in items(at(graphql(JOBS), "repositoriesOrError", "nodes")):
+        selector: Json = {
+            "repositoryLocationName": at(repository, "location", "name"),
+            "repositoryName": at(repository, "name"),
+        }
+        sensors = at(graphql(SENSORS, {"repository": selector}), "sensorsOrError")
+        for sensor in items(at(sensors, "results")):
+            if at(sensor, "sensorState", "status") == "RUNNING":
+                ticks = items(at(sensor, "sensorState", "ticks"))
+                done = [tick for tick in ticks if at(tick, "status") != "STARTED"]
+                found.append(number(at(done[0], "timestamp")) if done else 0)
+    return found
+
+
+def number(value: Json) -> float:
+    return float(value) if isinstance(value, int | float) else 0
+
+
+def settle(expected: str | None = None) -> None:
     """Wait for the runs that sensors start, such as the build after a load
-    and raw_upgrade after a release. Every run must have succeeded."""
-    deadline = time.monotonic() + SETTLE_TIMEOUT
-    quiet_since = time.monotonic()
-    runs: list[Json] = []
-    while time.monotonic() - quiet_since < QUIET_SECONDS:
-        if time.monotonic() >= deadline:
-            raise RehearsalError(f"Runs still in progress: {json.dumps(runs)}")
-        time.sleep(5)
+    and raw_upgrade after a release: until every sensor has looked for work
+    since the last run ended, and started none. Every run must have succeeded."""
+    began = time.time()
+    while True:
+        # The sensors first: a run that one of these looks started is then
+        # among the runs.
+        ticks = last_ticks()
         runs = items(at(graphql(RUNS), "runsOrError", "results"))
-        if any(at(run, "status") in IN_PROGRESS for run in runs):
-            quiet_since = time.monotonic()
+        ended = max([began, *(number(at(run, "endTime")) for run in runs)])
+        running = any(at(run, "status") in IN_PROGRESS for run in runs)
+        if not running and ticks and min(ticks) > ended:
+            break
+        if time.time() >= began + SETTLE_TIMEOUT:
+            raise RehearsalError(f"Runs or sensors not done: {json.dumps(runs)}")
+        time.sleep(2)
     failed = [run for run in runs if at(run, "status") != "SUCCESS"]
     if failed:
         raise RehearsalError(f"Runs did not succeed: {json.dumps(failed)}")
+    if expected and not any(
+        at(run, "jobName") == expected and number(at(run, "startTime")) > began
+        for run in runs
+    ):
+        raise RehearsalError(f"No {expected} run started by itself")
     jobs = sorted({str(at(run, "jobName")) for run in runs})
     print(f"{len(runs)} runs succeeded: {', '.join(jobs)}")
 
@@ -173,6 +207,8 @@ def main(arguments: list[str]) -> int:
                 run(job, {"dagster/partition": day})
             case ["settle"]:
                 settle()
+            case ["settle", job]:
+                settle(job)
             case ["names", candidate]:
                 names(candidate)
             case _:
