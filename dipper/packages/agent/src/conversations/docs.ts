@@ -364,18 +364,6 @@ export const SetRulesDoc = latestDoc<Static<typeof SetRules>>("dipper.set-rules"
   Value.Create(SetRules),
 );
 
-const ActiveWork = Type.Object({
-  /** The kernel run (r_*) backing this conversation's current plan, if any. */
-  run: Type.Optional(Type.String()),
-});
-
-/** Tracks which long-running kernel run backs this conversation's active plan. */
-export const ActiveWorkDoc = latestDoc<Static<typeof ActiveWork>>(
-  "dipper.active-work",
-  "initial",
-  () => Value.Create(ActiveWork),
-);
-
 const Followed = Type.Object({
   /**
    * By conversation ID: who started a run there first, the runs the agent started there that haven't ended, and how

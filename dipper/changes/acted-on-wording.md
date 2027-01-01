@@ -1,0 +1,1 @@
+- Dipper now describes itself as your business's data, acted on, in the guide and when it explains a change you're asked to allow. Upgrade step: none.

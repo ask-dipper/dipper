@@ -41,7 +41,7 @@ export const Filters = Type.Object(
           "Literal text anywhere in the title, aliases, topics or body. Case doesn't matter. Leave out to list.",
       }),
     ),
-    type: Type.Optional(Type.Exclude(ContextKind, Type.Literal("preference"))),
+    type: Type.Optional(ContextKind),
     topic: word,
     author: word,
     source: word,

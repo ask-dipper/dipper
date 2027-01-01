@@ -2,13 +2,7 @@
 // (concept/interface.md#what-dipper-knows). The commands find the entries and have already left out
 // what the person can't open.
 import type { AppSummary, ContextItem, ContextKind, NoteView } from "@dipper/core/browser";
-import {
-  CalendarIcon,
-  CornerDownRightIcon,
-  LightbulbIcon,
-  UserRoundIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { CalendarIcon, CornerDownRightIcon, LightbulbIcon, type LucideIcon } from "lucide-react";
 import type { ContextQuery } from "../../knowledge-api.ts";
 import type { Clock } from "../../data/clock.ts";
 import { memberLabel } from "../../data/member-label.ts";
@@ -21,8 +15,6 @@ export const KINDS: Readonly<
   note: { plural: "Notes", one: "Note", icon: LightbulbIcon },
   instruction: { plural: "Instructions", one: "Instruction", icon: CornerDownRightIcon },
   event: { plural: "Events", one: "Event", icon: CalendarIcon },
-  // A preference is the person's own, so it is under About you and never in this list.
-  preference: { plural: "Preferences", one: "Preference", icon: UserRoundIcon },
 };
 
 /** The kinds the company's list can hold. */

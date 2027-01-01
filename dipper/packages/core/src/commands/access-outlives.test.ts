@@ -10,6 +10,7 @@ import { parseAccess } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { mayUse } from "../connections/rules.ts";
 import { connectionsOver } from "../connections/service.ts";
+import { newRun } from "../kernel/moves.ts";
 import { sealedRecords } from "../keychain/records.ts";
 import { sealWith } from "../keychain/seal.ts";
 import { memoryKeychain } from "../keychain/store.ts";
@@ -56,7 +57,7 @@ async function workspace() {
   const edit = async (...ops: object[]) => {
     expect(await run(MAYA, "access.edit", { ops })).toMatchObject({ ok: true });
   };
-  return { run, edit, connections, personNow };
+  return { run, edit, connections, personNow, work };
 }
 
 type Workspace = Awaited<ReturnType<typeof workspace>>;
@@ -80,14 +81,13 @@ const skill = (title: string) => ({
   intendedAudience: "Only me",
 });
 
-it("doesn't give a reused address the last person's long-running work and its notes", async () => {
+it("doesn't give a reused address the last person's work", async () => {
   const t = await workspace();
-  const id = await made(
-    t.run(SAM, "run.start", {
-      title: "Plan the March layoffs",
-      summary: "Two teams are affected.",
-      note: "Legal signs off on Friday.",
-    }),
+  const id = "r_layoffs";
+  const by = { person: SAM, askedBy: SAM, via: "person" } as const;
+  await t.work.add(
+    newRun({ id, task: "command:chat.call", input: {}, ...by }, "2026-11-18T10:00:00.000Z"),
+    [],
   );
   await reuseSamsAddress(t);
 

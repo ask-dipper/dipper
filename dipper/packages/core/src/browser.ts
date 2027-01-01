@@ -317,7 +317,7 @@ export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory, RunLog } from "./loads/run-reader.ts";
-export { isWork, WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
+export { isWork, WorkRun } from "./tasks/schema.ts";
 export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
@@ -387,7 +387,6 @@ export {
   QuestionAnswer,
   SavedQuery,
   Script,
-  MemorySaved,
   ToolDisplay,
   strictQuestions,
   QueuedMessage,
@@ -408,8 +407,6 @@ export type { SubjectRef } from "./repo/subject.ts";
 export { NoteView } from "./notes/schema.ts";
 export { Audience as DocumentAudience } from "./schema/document.ts";
 export { matchesAudience } from "./access/audience-match.ts";
-export { MemorySnapshot, PreferenceReceipt } from "./memory/store.ts";
-export { ConsentState } from "./discovery/store.ts";
 export { ShownAnswer } from "./apps/answer.ts";
 export {
   LineageConsumerKind,

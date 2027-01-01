@@ -139,9 +139,6 @@ function writes(surface: Surface, command: Command, input: unknown): boolean {
   if (surface.name !== "sandbox") {
     return credentialAllowsWrite(surface);
   }
-  if (command.name === "run.note") {
-    return surface.within === undefined || credentialAllowsWrite(surface.within);
-  }
   return credentialAllowsWrite(surface) && !asksFirst(command, input);
 }
 
@@ -174,9 +171,6 @@ function needsWritingCli(surface: Surface, command: Command): boolean {
 /** Apply the same rule to execution, previews and approvals left open when a chat was shared.
  * A workspace routine can still publish its own drafts in its chat with its keepers. */
 export function sharedChatProblem(name: string, routine: boolean): string | undefined {
-  if (/^(memory|discovery)\./u.test(name)) {
-    return "Use a private chat for personal preferences and suggestions.";
-  }
   if (!routine && ["note.create", "note.revise", "note.publish"].includes(name)) {
     return "Work on your note in a private chat or What Dipper knows.";
   }

@@ -3,7 +3,6 @@
 import type {
   AccessList,
   AppSummary,
-  ConsentState,
   ContextChange,
   ContextAlways,
   ContextChanges,
@@ -11,12 +10,11 @@ import type {
   ContextItem,
   ContextPage,
   NoteView,
-  PreferenceReceipt,
 } from "@dipper/core/browser";
 import { ApiError } from "../src/client/response.ts";
 import { appSummary } from "../test/client/fake-api.ts";
 import { ACCESS } from "../test/client/settings/people-sample.ts";
-import type { ContextQuery, Memory } from "../src/client/knowledge-api.ts";
+import type { ContextQuery } from "../src/client/knowledge-api.ts";
 
 const id = (digit: number): string => `6f1c2a40-5b7d-4e21-9c3a-${String(digit).padStart(12, "0")}`;
 
@@ -325,35 +323,6 @@ const CHANGES: readonly ContextChange[] = [
   },
 ];
 
-const SAMPLE_MEMORY: Memory = {
-  enabled: true,
-  preferences: [
-    ["store", "My store", "Look at the US store unless I say otherwise"],
-    ["comparison", "Weekly comparisons", "Compare with last year, not the period before"],
-    ["answers", "How I like answers", "Keep answers short, with the number first"],
-  ].map(([category = "", title = "", value = ""]) => ({
-    category,
-    title,
-    value,
-    revision: 1,
-    updatedAt: "2026-11-09T15:00:00.000Z",
-    ...(category === "store" ? { topics: ["Stores"] } : {}),
-  })),
-  blockedCategories: [{ category: "warehouse", blockedAt: "2026-11-08T15:00:00.000Z" }],
-};
-
-const RECEIPT: PreferenceReceipt = {
-  action: "added",
-  category: "store",
-  title: "My store",
-  value: "Look at the US store unless I say otherwise",
-  previousValue: null,
-  revision: 1,
-  at: "2026-11-09T15:00:00.000Z",
-};
-
-const done = async (): Promise<null> => Promise.resolve(null);
-
 /** The entries as an admin finds them, with the one only some people can read. */
 export const adminSearch = async (query: ContextQuery): Promise<ContextPage> =>
   Promise.resolve({
@@ -405,15 +374,4 @@ export const sampleKnowledge = {
     Promise.resolve([appSummary("weekly-sales", "Weekly sales")]),
   canKeepKnowledge: async (): Promise<boolean> => Promise.resolve(true),
   turnOnKnowledge: async (): Promise<unknown> => Promise.resolve({ changed: true }),
-  getMemory: async (): Promise<Memory> => Promise.resolve(SAMPLE_MEMORY),
-  memoryReceipt: async (): Promise<PreferenceReceipt> => Promise.resolve(RECEIPT),
-  getConsent: async (): Promise<ConsentState> =>
-    Promise.resolve({
-      memoryEnabled: true,
-      memoryDecidedAt: null,
-      routineSuggestionsEnabled: true,
-      routineSuggestionsDecidedAt: "2026-10-01T15:00:00.000Z",
-    }),
-  setConsent: async (): Promise<ConsentState> => sampleKnowledge.getConsent(),
-  forgetMemory: done,
 };

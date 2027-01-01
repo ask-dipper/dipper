@@ -1,16 +1,17 @@
 import Type from "typebox";
 import { rowsOf, type Sql } from "../db/sql.ts";
 import { InboxItem, InboxRow, type InboxThread } from "./schema.ts";
-import { type Delivery, delivered, preserve, rowOf, type InboxStore } from "./store.ts";
+import { type Delivery, delivered, rowOf, type InboxStore } from "./store.ts";
 
 const STATE = `jsonb_build_object('unread', unread, 'done', done, 'needsAnswer', needs_answer)`;
-/** Request items from before Inbox requests were removed stay kept, and nobody is shown one. */
-const NOT_REQUEST = (body: string): string => `${body}->>'source' IS DISTINCT FROM 'approval'`;
+/** Suggestion and request items from before stay in the tables, and nobody is shown one. */
+const STILL_SHOWN = (body: string): string =>
+  `${body}->>'source' IS DISTINCT FROM 'suggestion' AND ${body}->>'source' IS DISTINCT FROM 'approval'`;
 const GET = `SELECT t.body || ${STATE} AS item FROM inbox_member m
   JOIN inbox_thread t ON m.thread = t.id WHERE m.person = $1 AND t.id = $2
-    AND ${NOT_REQUEST("t.body")}`;
+    AND ${STILL_SHOWN("t.body")}`;
 const LIST = `SELECT m.summary || ${STATE} AS item FROM inbox_member m
-  WHERE m.person = $1 AND ${NOT_REQUEST("m.summary")} ORDER BY updated_at DESC, thread`;
+  WHERE m.person = $1 AND ${STILL_SHOWN("m.summary")} ORDER BY updated_at DESC, thread`;
 
 const INSERT = `INSERT INTO inbox_thread (id, version, body) VALUES ($1,$2,$3::jsonb)
   ON CONFLICT DO NOTHING RETURNING id`;
@@ -21,13 +22,12 @@ const MEMBER = `INSERT INTO inbox_member
   VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8)
   ON CONFLICT (thread, person) DO UPDATE SET version = EXCLUDED.version,
     updated_at = EXCLUDED.updated_at, summary = EXCLUDED.summary,
-    unread = CASE WHEN $9 THEN inbox_member.unread ELSE EXCLUDED.unread END,
-    done = CASE WHEN $9 THEN inbox_member.done ELSE EXCLUDED.done END,
+    unread = EXCLUDED.unread, done = EXCLUDED.done,
     needs_answer = EXCLUDED.needs_answer`;
 const MARK = `UPDATE inbox_member SET done = coalesce($3,done),
   unread = coalesce($4, CASE WHEN coalesce($3,done) THEN false ELSE unread END)
   WHERE person = $1 AND thread = $2 AND ($5::integer IS NULL OR version = $5)
-    AND ${NOT_REQUEST("summary")} RETURNING thread`;
+    AND ${STILL_SHOWN("summary")} RETURNING thread`;
 
 async function save(sql: Sql, thread: InboxThread, delivery?: Delivery): Promise<boolean> {
   return sql.transaction(async (tx) => {
@@ -46,7 +46,6 @@ async function save(sql: Sql, thread: InboxThread, delivery?: Delivery): Promise
       unread,
       done,
       needsAnswer,
-      preserve(delivery),
     ]);
     return true;
   });
@@ -57,7 +56,7 @@ export function sqlInbox(sql: Sql): InboxStore {
     count: async (person) => {
       const { rows } = await sql.query(
         `SELECT count(*)::integer AS n FROM inbox_member
-         WHERE person=$1 AND unread AND NOT done AND ${NOT_REQUEST("summary")}`,
+         WHERE person=$1 AND unread AND NOT done AND ${STILL_SHOWN("summary")}`,
         [person],
       );
       return rowsOf(Type.Object({ n: Type.Integer() }), rows)[0]?.n ?? 0;
@@ -74,14 +73,6 @@ export function sqlInbox(sql: Sql): InboxStore {
     mark: async (person, { id, done, unread, version }) => {
       const result = await sql.query(MARK, [person, id, done, unread, version]);
       return result.rows.length > 0;
-    },
-    withdraw: async (person, ids) => {
-      await sql.query(
-        `DELETE FROM inbox_thread t USING inbox_member m
-         WHERE m.thread = t.id AND m.person = $1 AND t.id = ANY($2)
-           AND t.body->>'source' = 'suggestion'`,
-        [person, ids],
-      );
     },
     forgetPerson: async (person) => {
       await sql.query("DELETE FROM inbox_member WHERE person=$1", [person]);

@@ -6,9 +6,11 @@ commands: [docs.search, docs.get, discover, query.run, app.list, metric.list, vi
 
 # Welcome to Dipper
 
-Dipper brings your company’s data together, turns it into something useful and
-sends it where it’s needed, without needing a data team. That might be a dashboard,
-a spreadsheet, an alert in your inbox or an answer in chat.
+Dipper is your business’s data, acted on. It’s a business intelligence (BI) tool
+you can also build on, and you don’t need a data team to use it. It brings your
+data together, shapes it into numbers you can trust and shows them in a dashboard,
+a spreadsheet, an alert or an answer in chat. You can act on what you see,
+including by sending changes back to other tools you’ve connected.
 
 Asking a question is the quickest way to start. Type “Did we get more orders last
 week?”, check how Dipper worked it out, then turn the answer into a chart your
@@ -23,7 +25,7 @@ to keep it that way.
 ## Where to start
 
 If your workspace admin has added you, [sign in](sign-in.md) on a laptop or
-desktop. You can also [use Dipper on your phone](phone.md) to check numbers, answer
+desktop. You can also [use Dipper on your phone](phone.md) to check numbers, read your
 Inbox and chat.
 
 What you can do depends on your [role and access](access.md):

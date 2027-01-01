@@ -17,7 +17,7 @@ export interface Asked {
   readonly details: string;
 }
 
-const ASK = `The row holds a change in Dipper, a company's data platform, that a person is about to allow or refuse. Tell them what it will do, in a short sentence for each column.
+const ASK = `The row holds a change in Dipper, a company's business intelligence tool for seeing and acting on its data, that a person is about to allow or refuse. Tell them what it will do, in a short sentence for each column.
 Write for someone who has never seen the system: everyday words, no command names, file names, field names, code, IDs, or quoted settings. Name the real things it touches, such as the report, the source, the dates, or the people.
 When it holds several changes, say what is true once all of them are made, not what each does on its own.
 Leave out what stays the same, and what applies only in a case the change isn't in.

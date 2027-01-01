@@ -7,7 +7,7 @@ import { SubjectKind } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
 import { DeliveryFields } from "../schema/document.ts";
 
-export const ContextKind = Type.Enum(["note", "event", "instruction", "preference"]);
+export const ContextKind = Type.Enum(["note", "event", "instruction"]);
 export type ContextKind = Static<typeof ContextKind>;
 export const Activation = Type.Enum(["always", "automatic", "on_demand"]);
 const text = Type.String();

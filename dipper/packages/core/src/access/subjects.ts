@@ -1,5 +1,5 @@
 import type { Context } from "../command.ts";
-import { CommandError, required } from "../errors.ts";
+import { CommandError } from "../errors.ts";
 import { checkedAccess, EVERYONE, identityIn, type Person } from "./access.ts";
 import { withAccessIds } from "./edit.ts";
 import { readAccessFile } from "./file.ts";
@@ -36,24 +36,6 @@ export async function currentAccount(context: Context): Promise<CurrentAccount> 
   return {
     viewer: { ...context, person, principalId, workspaceId },
     access: subjects,
-  };
-}
-
-/** A database operation that needs both the workspace and the caller to have durable IDs. */
-export async function workspaceActor(
-  context: Context,
-  action: string,
-): Promise<{
-  readonly workspace: string;
-  readonly person: string;
-  readonly email: string;
-}> {
-  const { person, principalId, workspaceId } = await currentViewer(context);
-  const message = `Run subject.initialize before ${action}.`;
-  return {
-    workspace: required(workspaceId, message),
-    person: required(principalId, message),
-    email: person.email.toLowerCase(),
   };
 }
 

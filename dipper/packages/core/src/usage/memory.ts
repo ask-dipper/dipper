@@ -67,26 +67,6 @@ export function memoryUsage(): UsageStore & { readonly events: () => readonly Us
     },
     // A process with no database keeps no totals (rollup.ts).
     totals: async () => Promise.resolve([]),
-    recentRefreshes: async (person, since, principalId) => {
-      const from = isoInstant(since);
-      return Promise.resolve(
-        events.filter(
-          (event) =>
-            event.command === "analysis.run" &&
-            event.ok &&
-            event.at >= from &&
-            belongsTo(event, person, principalId),
-        ),
-      );
-    },
-    recentActivity: async (person, since, principalId) => {
-      const from = isoInstant(since);
-      return Promise.resolve(
-        events
-          .filter((event) => event.ok && event.at >= from && belongsTo(event, person, principalId))
-          .toSorted((a, b) => order(a.at, b.at)),
-      );
-    },
     rollUp: async (today) => {
       const first = firstNamedDay(today);
       events = events.filter(({ at }) => dayOf(at) >= first);

@@ -19,14 +19,16 @@ import type { LegacyTerm } from "../terms/history.ts";
 import { TERM_NOTES } from "./term-notes.ts";
 import { CLOSE_REQUEST_RUNS } from "./request-removal.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
+import type { Event } from "../events/event.ts";
+import { copyOldEvents, EVENT_DOCUMENTS, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
 import {
   DELIVERED_SUGGESTIONS,
   DISCOVERY_TABLES,
+  ERASE_PERSONAL,
+  MEMORY_DOCUMENTS,
+  MEMORY_TABLES,
   PATTERN_SUGGESTION_TABLES,
-} from "../discovery/sql.ts";
-import type { Event } from "../events/event.ts";
-import { copyOldEvents, EVENT_DOCUMENTS, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
-import { MEMORY_DOCUMENTS, MEMORY_TABLES } from "../memory/sql.ts";
+} from "./personal.ts";
 import {
   NOTE_BRIEF,
   NOTE_ERASURE_AUDIENCES,
@@ -805,6 +807,30 @@ export const CHANGES: readonly (readonly Step[])[] = [
   NOTE_ERASURE_AUDIENCES,
   // Each term in the client repo becomes a note. Its file stays, and nothing reads it again.
   TERM_NOTES,
+  // Long-running work is removed. Only run.start ever titled a run, and it alone used command:work,
+  // so nothing else matches. What is still open would wait for good, so it stops, and retention
+  // then clears it. command:work is also what run.retry refuses.
+  [
+    `WITH stopped AS (
+      UPDATE run SET state = 'stopped', task = 'command:work', due = NULL, holder = NULL,
+        lease = NULL, stuck = false, updated = now(), ended = now()
+      WHERE parent IS NULL AND ended IS NULL AND (title IS NOT NULL OR task = 'command:work')
+      RETURNING id, task, person, origin
+    )
+    INSERT INTO action_log (run, task, person, origin, at, what, via)
+    SELECT id, task, person, origin, now(), 'stopped', 'clock' FROM stopped`,
+    // One cancelled before could be tried again, and would then wait for good.
+    "UPDATE run SET task = 'command:work' WHERE title IS NOT NULL AND state = 'stopped'",
+    // Home no longer has the In progress widget. Other items keep their places.
+    `UPDATE home_desk SET version = version + 1, data = jsonb_set(data, '{layout,items}', (
+      SELECT coalesce(jsonb_agg(item ORDER BY place), '[]'::jsonb)
+      FROM jsonb_array_elements(data->'layout'->'items') WITH ORDINALITY AS tile(item, place)
+      WHERE item->>'kind' IS DISTINCT FROM 'work'
+    ))
+    WHERE jsonb_path_exists(data, '$.layout.items[*] ? (@.kind == "work")')`,
+  ],
+  // Personal preferences and suggestions about repeated work are gone, and what they kept with them.
+  ERASE_PERSONAL,
   // Inbox requests are gone. Their unfinished runs are closed, and no other run is touched.
   CLOSE_REQUEST_RUNS,
 ];

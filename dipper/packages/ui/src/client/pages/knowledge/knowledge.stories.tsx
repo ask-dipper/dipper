@@ -40,8 +40,6 @@ export const AsAnAdmin: Story = {
   },
 };
 
-export const AboutYou: Story = { args: { part: "you" } };
-
 /** More than one page, with a source that didn't answer. */
 export const MoreToShow: Story = {
   args: {

@@ -1,7 +1,8 @@
 # Agent instructions
 
-Dipper brings your company's data together, turns it into something useful and sends it where it's needed.
-Reporting is one use of it, not the whole product: read [what Dipper is for](dipper/CONCEPT.md#what-dipper-is-for)
+Dipper is your business's data, acted on. It is business intelligence (BI) and custom BI tooling: it brings a
+business's data together, shapes it into numbers people can trust, shows them and lets people act on them,
+including by sending results back to other tools. Read [what Dipper is for](dipper/CONCEPT.md#what-dipper-is-for)
 before you design or plan anything. *(advice)*
 
 Dipper includes a standard connector library. Before reading or changing files in a

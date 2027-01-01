@@ -8,6 +8,7 @@ import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { identityIn } from "../access/access.ts";
 import type { Context } from "../command.ts";
+import { lineOf, newRun } from "../kernel/moves.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { commitAll } from "../test/client-repo.ts";
@@ -58,16 +59,18 @@ beforeEach(async () => {
   };
 });
 
-it("keeps their long-running work and unpublished app, and only admins open the app", async () => {
-  const work = Value.Parse(
-    Made,
-    await works(LI, "run.start", { title: "Plan March", summary: "Two teams.", note: "Friday." }),
+it("keeps their work and unpublished app, and only admins open the app", async () => {
+  const by = { person: LI, askedBy: LI, via: "person" } as const;
+  const work = newRun(
+    { id: "r_plan", task: "command:chat.call", input: {}, ...by },
+    "2026-11-18T10:00:00.000Z",
   );
+  await stores.work.add(work, [lineOf(work, "started", work.created)]);
   await works(LI, "app.create", { app: "pay-review", title: "Pay review" });
   await remove(LI);
   await add(LI);
 
-  expect(await stores.work.read(work.id)).toMatchObject({ person: FORMER, title: "Plan March" });
+  expect(await stores.work.read(work.id)).toMatchObject({ person: FORMER });
   expect(await stores.work.lines(work.id)).not.toHaveLength(0);
   expect(await works(MAYA, "app.draft.get", { app: "pay-review" })).toMatchObject({
     createdBy: FORMER,

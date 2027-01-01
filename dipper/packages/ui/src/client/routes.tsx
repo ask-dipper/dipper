@@ -213,7 +213,6 @@ export function appRoutes(
     ),
     page("/routines", () => <RoutinesPage />),
     page("/knowledge", () => <KnowledgePage session={session} />),
-    page("/knowledge/you", () => <KnowledgePage session={session} part="you" />),
     page("/help", () => <HelpPage session={session} />),
     page("/routines/:id", ({ id = "" }) => <RoutinePage id={id} me={session.current} />),
     // One answer from a conversation, which the server opens to draw the answer's PNG.
@@ -231,6 +230,8 @@ export function appRoutes(
     page("/settings/:section", ({ section }) => (
       <SettingsPage section={section} session={session} />
     )),
+    // Personal preferences were removed. Their old address opens the page they were on.
+    page("/knowledge/you", () => <Redirect to="/knowledge" />),
     // Alerts are routines now. Links in messages sent before still work.
     page("/alerts", () => <Redirect to="/routines" />),
     page("/alerts/:id", ({ id = "" }) => (

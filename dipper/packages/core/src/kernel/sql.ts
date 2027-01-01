@@ -19,8 +19,6 @@ const RUN: readonly (readonly [keyof Run, string, Kind])[] = [
   ["id", "id", "text"],
   ["task", "task", "text"],
   ["input", "input", "json"],
-  ["title", "title", "text"],
-  ["work", "work", "json"],
   ["person", "person", "text"],
   ["askedBy", "asked_by", "text"],
   ["via", "via", "text"],
@@ -163,9 +161,7 @@ const LIST = `SELECT ${RUN_ROW} FROM run
     AND ($2::text IS NULL OR ($2 = 'active' AND state IN ('ready', 'running', 'waiting')) OR state = $2)
     AND ($3::text IS NULL OR task = $3)
     AND ($4::text IS NULL
-      OR strpos(lower(task), $4) > 0
-      OR strpos(lower(coalesce(title, '')), $4) > 0
-      OR ($1::text IS NOT NULL AND person = $1 AND strpos(lower(coalesce(work->>'summary', '')), $4) > 0))
+      OR strpos(lower(task), $4) > 0)
   ORDER BY updated DESC, seq DESC LIMIT $5`;
 
 type ReadRuns = (text: string, values: readonly unknown[]) => Promise<Run[]>;
@@ -216,6 +212,7 @@ const retireIn =
 const CLEAR_LOG = `UPDATE action_log SET shown = NULL, target = NULL, error = NULL, body = NULL,
   because = CASE WHEN what = ANY($2) THEN NULL ELSE because END`;
 
+// title and work hold the words of long-running work from before it was removed.
 const CLEAR_CONTAINING = `WITH cleared AS (
   UPDATE run SET input = 'null', title = NULL, work = NULL, memo = NULL, result = NULL, question = NULL, error = NULL
   WHERE task = ANY($1)

@@ -161,7 +161,6 @@ describe("mayAutoAllow", () => {
     ["app.workbook.edit", ops("setCells", "deleteSheet", "deleteLines")],
     ["app.workbook.edit", ops("setCells", "addWarehouse")],
     // The one change here that can't be undone: the person's own, and forgetting is what they asked.
-    ["memory.forget", { category: "store" }],
     ["routine.pause", { id: "weekly" }],
     ["routine.grant.revoke", { id: "weekly", grantId: "grant-1" }],
     ["dbt.project.check", { commit: "abc" }],
@@ -223,7 +222,6 @@ describe("mayAutoAllow", () => {
 
 describe("batchRefusal", () => {
   it.each([
-    ["memory.forget", { category: "store" }],
     ["routine.pause", { id: "weekly" }],
     ["routine.grant.revoke", { id: "weekly", grantId: "grant-1" }],
     ["dbt.project.check", { commit: "abc" }],

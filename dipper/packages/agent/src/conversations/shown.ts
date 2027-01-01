@@ -9,7 +9,6 @@
 import {
   AI_NOTE,
   FunctionResult,
-  MemoryLearned,
   Answer,
   CodeResult,
   CubePreviewResult,
@@ -30,7 +29,6 @@ import {
   type CustomAppPreview,
   type ImageRef,
   type McpToolUsed,
-  type MemorySaved,
   type SavedQuery,
   type Script,
   type ShownAnswer,
@@ -72,16 +70,6 @@ function keyFormOf(blocks: readonly string[]): { keyForm?: KeyForm } {
 function connectionFormOf(blocks: readonly string[]): { connectionForm?: ConnectionKeyForm } {
   const found = resultIn(blocks, fits(ConnectionKeyForm));
   return found === undefined ? {} : { connectionForm: found.result };
-}
-
-/** A preference Dipper saved, which the chat shows as a receipt with Undo. */
-function memoryOf(blocks: readonly string[]): { memory?: MemorySaved } {
-  const receipt = resultIn(blocks, fits(MemoryLearned))?.result.receipt;
-  if (receipt === undefined) {
-    return {};
-  }
-  const { action, category, revision } = receipt;
-  return { memory: { action, category, revision } };
 }
 
 function analysisOf(tool: string, blocks: readonly string[]): { analysis?: FunctionResult } {
@@ -229,7 +217,6 @@ const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
   "context.search": searchedOf,
   "context.get": openedOf,
   "context.history": searchedOf,
-  "memory.learn": memoryOf,
   "draft.preview": (blocks) => ({ ...previewOf(blocks), ...cubePreviewOf(blocks) }),
   "app.custom.create": customPreviewOf,
   "app.custom.edit": customPreviewOf,

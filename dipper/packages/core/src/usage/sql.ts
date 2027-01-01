@@ -4,7 +4,6 @@
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { DailyTotal, OPEN_COMMAND, RecentApp } from "./events.ts";
-import { Activity } from "./activity.ts";
 import { SubjectRef } from "../repo/subject.ts";
 import {
   bookedAround,
@@ -35,33 +34,6 @@ const OPENED = `SELECT app AS id, ${instant("max(at)")} AS "openedAt", activity-
     AND activity->>'principalId' IS NOT DISTINCT FROM $4::text
   GROUP BY app, activity->'subject'
   ORDER BY max(at) DESC, app COLLATE "C"`;
-
-const ActivityRow = Type.Object({
-  at: Type.String(),
-  command: Type.String(),
-  person: Type.String(),
-  surface: Type.Enum(["cli", "mcp", "web", "chat", "schedule", "sandbox"]),
-  app: Type.Union([Type.String(), Type.Null()]),
-  activity: Type.Union([Activity, Type.Null()]),
-});
-const RECENT_ACTIVITY = `SELECT ${instant("at")} AS at, command, person, surface, app, activity
-  FROM usage_event
-  WHERE person = $1 AND at >= $2::timestamptz AND ok
-    AND activity->>'principalId' IS NOT DISTINCT FROM $3::text
-  ORDER BY at ASC`;
-
-const RefreshRow = Type.Object({
-  at: Type.String(),
-  person: Type.String(),
-  surface: Type.Enum(["cli", "mcp", "web", "chat", "schedule", "sandbox"]),
-  app: Type.Union([Type.String(), Type.Null()]),
-  activity: Type.Union([Activity, Type.Null()]),
-});
-const REFRESHES = `SELECT ${instant("at")} AS at, person, surface, app, activity
-  FROM usage_event
-  WHERE person = $1 AND at >= $2::timestamptz AND command = 'analysis.run' AND ok
-    AND activity->>'principalId' IS NOT DISTINCT FROM $3::text
-  ORDER BY at ASC`;
 
 /** The newest day the totals hold, where the next run starts (sqlUsage). */
 const NEWEST = `SELECT to_char(max(day), 'YYYY-MM-DD') AS day FROM usage_daily`;
@@ -134,27 +106,6 @@ export function sqlUsage(sql: Sql): UsageStore {
         (await sql.query(OPENED, [person, since, command, principalId ?? null])).rows,
       ).map(({ subject, ...opened }) => (subject ? { ...opened, subject } : opened)),
     totals: async (from, before) => readTotals(sql, from, before),
-    recentRefreshes: async (person, since, principalId) =>
-      rowsOf(
-        RefreshRow,
-        (await sql.query(REFRESHES, [person, since, principalId ?? null])).rows,
-      ).map(({ activity, ...row }) => ({
-        ...row,
-        command: "analysis.run",
-        ms: 0,
-        ok: true,
-        ...(activity === null ? {} : { activity }),
-      })),
-    recentActivity: async (person, since, principalId) =>
-      rowsOf(
-        ActivityRow,
-        (await sql.query(RECENT_ACTIVITY, [person, since, principalId ?? null])).rows,
-      ).map(({ activity, ...row }) => ({
-        ...row,
-        ms: 0,
-        ok: true,
-        ...(activity === null ? {} : { activity }),
-      })),
     rollUp: async (today) => {
       const [newest] = rowsOf(Newest, (await sql.query(NEWEST)).rows);
       const from = newest?.day ?? null;

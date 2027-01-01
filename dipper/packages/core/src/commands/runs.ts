@@ -45,9 +45,7 @@ const RunListInput = Type.Object(
     task: Type.Optional(
       Type.String({ description: "Filter Dipper work runs by exact task name." }),
     ),
-    query: Type.Optional(
-      Type.String({ description: "Search Dipper work runs by title, task, or summary." }),
-    ),
+    query: Type.Optional(Type.String({ description: "Search Dipper work runs by task name." })),
     limit: Type.Optional(
       Type.Integer({
         minimum: 1,
@@ -64,9 +62,9 @@ const runList = defineCommand({
   summary: "Lists active Dagster runs, or Dipper's own active and recent work runs.",
   example: {},
   description:
-    "With no arguments (or kind: 'dagster'), lists every run Dagster has in flight: loads, history backfills, dbt builds, and draft checks, with why queued runs wait. With kind: 'work' (or state/task/query/limit), lists Dipper's own r_ runs most recently updated first so any chat can find and resume in-progress work.",
+    "With no arguments (or kind: 'dagster'), lists every run Dagster has in flight: loads, history backfills, dbt builds, and draft checks, with why queued runs wait. With kind: 'work' (or state/task/query/limit), lists Dipper's own r_ runs, most recently updated first: functions, routines, checks, Inbox requests, and changes approved in chat.",
   guidance:
-    "Use with {} for 'what is running', 'is anything ahead of it', or 'why is it queued' in Dagster. Use with kind: 'work' (and optional query/state) to find long-running Dipper work to pick up across conversations.",
+    "Use with {} for 'what is running', 'is anything ahead of it', or 'why is it queued' in Dagster. Use with kind: 'work' (and optional query/state) to see what Dipper itself is running or has run, such as a function or a routine.",
   input: RunListInput,
   output: Type.Union([RunList, WorkList]),
   effects: "read",

@@ -1,36 +1,21 @@
-// Commands for the page What Dipper knows (concept/interface.md#what-dipper-knows) and the chat's
-// memory receipt. api.ts passes its own `run` here so fetch stays in api.ts alone.
+// Commands for the page What Dipper knows (concept/interface.md#what-dipper-knows). api.ts passes its own `run` here so fetch stays in api.ts alone.
 import {
   type DocumentAudience as Audience,
   ContextAlways,
   type ContextItem,
   type ContextKind,
-  ConsentState,
   ContextChanges,
   ContextDocument,
   ContextPage,
-  MemorySnapshot,
   NoteView,
-  PreferenceReceipt,
   type SubjectRef,
 } from "@dipper/core/browser";
-import Type, { type Static } from "typebox";
+import Type from "typebox";
 import { ApiError } from "./response.ts";
 import type { Run } from "./stack-api.ts";
 
 const NotePage = Type.Object({ notes: Type.Array(NoteView), more: Type.Boolean() });
-const Memory = Type.Object({ enabled: Type.Boolean(), ...MemorySnapshot.properties });
-const Receipt = Type.Object({ receipt: Type.Union([PreferenceReceipt, Type.Null()]) });
 const Subject = Type.Object({ name: Type.String() });
-const Edited = Type.Object({ receipt: PreferenceReceipt });
-
-export type Memory = Static<typeof Memory>;
-interface PreferenceLabels {
-  readonly title: string;
-  readonly topics?: readonly string[];
-  readonly aliases?: readonly string[];
-}
-
 /** What a person writes in a note. A revision that sends an empty list clears the topics. */
 export interface NoteWords {
   readonly title: string;
@@ -157,7 +142,7 @@ function buildKnowledgeCommands(run: Run) {
 
 function buildSetUpCommands(run: Run) {
   return {
-    /** Whether the workspace has the lasting IDs that notes and preferences are kept by. */
+    /** Whether the workspace has the lasting IDs that notes are kept by. */
     canKeepKnowledge: async (): Promise<boolean> => {
       try {
         await run("subject.resolve", { kind: "workspace", name: "workspace" }, Subject);
@@ -173,52 +158,11 @@ function buildSetUpCommands(run: Run) {
   };
 }
 
-/** What Dipper remembers about the person and saw them repeat. Theirs alone. */
-function buildPersonalCommands(run: Run) {
-  return {
-    getMemory: async (): Promise<Memory> => run("memory.list", {}, Memory),
-    memoryReceipt: async (category: string): Promise<PreferenceReceipt | null> =>
-      (await run("memory.receipt", { category }, Receipt)).receipt,
-    /** A new value for a preference. Its labels go with it, since the command drops any left out. */
-    editMemory: async (
-      category: string,
-      value: string,
-      { title, topics, aliases }: PreferenceLabels,
-    ): Promise<PreferenceReceipt> =>
-      (
-        await run(
-          "memory.edit",
-          {
-            category,
-            value,
-            title,
-            ...(topics === undefined ? {} : { topics }),
-            ...(aliases === undefined ? {} : { aliases }),
-          },
-          Edited,
-        )
-      ).receipt,
-    undoMemory: async (category: string): Promise<unknown> =>
-      run("memory.undo", { category }, Type.Unknown()),
-    forgetMemory: async (category: string): Promise<unknown> =>
-      run("memory.forget", { category }, Type.Unknown()),
-    allowMemory: async (category: string): Promise<unknown> =>
-      run("memory.block.remove", { category }, Type.Unknown()),
-    getConsent: async (): Promise<ConsentState> => run("discovery.consent.get", {}, ConsentState),
-    setConsent: async (change: {
-      readonly memory?: boolean;
-      readonly routineSuggestions?: boolean;
-    }): Promise<ConsentState> => run("discovery.consent.set", change, ConsentState),
-  };
-}
-
 export type KnowledgeCommands = ReturnType<typeof buildSetUpCommands> &
-  ReturnType<typeof buildKnowledgeCommands> &
-  ReturnType<typeof buildPersonalCommands>;
+  ReturnType<typeof buildKnowledgeCommands>;
 
 /** Builds the commands over api.ts's `run`. */
 export const knowledgeCommands = (run: Run): KnowledgeCommands => ({
   ...buildSetUpCommands(run),
   ...buildKnowledgeCommands(run),
-  ...buildPersonalCommands(run),
 });

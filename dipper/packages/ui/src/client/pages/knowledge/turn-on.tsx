@@ -1,4 +1,4 @@
-// A workspace from before notes and preferences existed has no lasting IDs to hang them on. An admin
+// A workspace from before notes existed has no lasting IDs to hang them on. An admin
 // adds them once from here (concept/access.md#stable-references).
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -23,7 +23,7 @@ export function TurnOn({ api, admin, onDone }: TurnOnProps): ReactNode {
     >
       <div className="flex max-w-prose flex-col gap-0.5">
         <h2 className="text-body font-semibold text-foreground">
-          Dipper can’t keep notes or preferences here yet
+          Dipper can’t keep notes here yet
         </h2>
         <p className="text-label text-fg-2">
           {admin

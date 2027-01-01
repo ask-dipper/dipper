@@ -6,15 +6,10 @@ import { ContextRead } from "../browser.ts";
 
 type Source = ContextRead["sources"][number];
 
-/** A preference is its owner's alone, and neither command returns one to a chat. */
-function kindOf({ type }: ContextItem): Source["kind"] | undefined {
-  return type === "preference" ? undefined : type;
-}
-
-function sourceOf(item: ContextItem, kind: Source["kind"]): Source {
-  const { id, revision, title, author, at, state, corrected } = item;
+function sourceOf(item: ContextItem): Source {
+  const { type, id, revision, title, author, at, state, corrected } = item;
   return {
-    kind,
+    kind: type,
     id,
     revision,
     label: title,
@@ -27,10 +22,7 @@ function sourceOf(item: ContextItem, kind: Source["kind"]): Source {
 }
 
 function foundIn({ items, next }: ContextPage): ContextRead | undefined {
-  const shown = items.flatMap((item) => {
-    const kind = kindOf(item);
-    return kind === undefined ? [] : [{ item, source: sourceOf(item, kind) }];
-  });
+  const shown = items.map((item) => ({ item, source: sourceOf(item) }));
   return shown.length === 0
     ? undefined
     : {
@@ -41,17 +33,13 @@ function foundIn({ items, next }: ContextPage): ContextRead | undefined {
       };
 }
 
-function openedIn(document: ContextDocument): ContextRead | undefined {
-  const kind = kindOf(document);
-  if (kind === undefined) {
-    return undefined;
-  }
+function openedIn(document: ContextDocument): ContextRead {
   const corrects = document.note?.corrects;
   return {
     text: document.text,
     sources: [
       {
-        ...sourceOf(document, kind),
+        ...sourceOf(document),
         ...(corrects !== undefined && {
           corrects: { id: corrects.id, revision: corrects.revision },
         }),

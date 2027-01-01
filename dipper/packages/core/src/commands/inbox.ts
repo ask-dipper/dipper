@@ -1,16 +1,11 @@
 import Type from "typebox";
 import { personOf } from "../access/person.ts";
-import { defineCommand, type Command, type Context } from "../command.ts";
+import { defineCommand, type Command } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { publicItem } from "../inbox/shared-data.ts";
 import { InboxItem, InboxList, InboxMark } from "../inbox/schema.ts";
 import { inboxOf, mine, listedFor } from "../inbox/access.ts";
 import { strict } from "../strict.ts";
-import { withSuggestion, withSuggestions } from "./suggestion-items.ts";
-
-/** An item as its reader may see it now. */
-const shown = async (context: Context, item: InboxItem): Promise<InboxItem> =>
-  withSuggestion(context, await publicItem(context, item));
 
 const INBOX = { role: "viewer", mcp: false } as const;
 
@@ -32,7 +27,7 @@ const list = defineCommand({
     if (countOnly === true && !context.origin?.shared) {
       return { result: { items: [], unread: await inboxOf(context).count(personOf(context)) } };
     }
-    const rows = await withSuggestions(context, await inboxOf(context).list(personOf(context)));
+    const rows = await inboxOf(context).list(personOf(context));
     const unread = rows.filter((row) => !row.done && row.unread).length;
     const items =
       countOnly === true
@@ -50,7 +45,7 @@ const get = defineCommand({
   effects: "read",
   input: Type.Object({ id: Type.String() }, strict),
   output: InboxItem,
-  run: async ({ id }, context) => ({ result: await shown(context, await mine(context, id)) }),
+  run: async ({ id }, context) => ({ result: await publicItem(context, await mine(context, id)) }),
 });
 
 const mark = defineCommand({
@@ -73,7 +68,7 @@ const mark = defineCommand({
     if (!marked) {
       throw new CommandError("conflict", "A newer update arrived. Read it with inbox.get first.");
     }
-    return { result: await shown(context, item) };
+    return { result: await publicItem(context, item) };
   },
 });
 
