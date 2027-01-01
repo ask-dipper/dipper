@@ -18,7 +18,7 @@
 // DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 only applies in local development.
 // The DIPPER_CONNECTORS_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR pair is optional as well: without it
 // source.* says sources aren't set up. DIPPER_CONNECTORS_CHANGELOG is optional too: without it
-// toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
+// stack.get gives no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME,
 // also Cube's own, it is what warehouse.get says of the warehouse.
 // DIPPER_READ_WORKERS is optional: without it the web server answers every read on its main thread.
@@ -165,7 +165,7 @@ export interface Config {
   readonly resultsDir?: string;
   /**
    * Dipper Connectors' CHANGELOG.md, with a section for each released toolkit version, newer than the
-   * pinned one included. Unset, toolkit.get gives no release notes.
+   * pinned one included. Unset, stack.get has only the notes on GitHub.
    */
   readonly connectorsChangelog?: string;
   /**

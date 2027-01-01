@@ -217,7 +217,7 @@ there. `./check` passes when it ends with "Client checks passed against toolkit 
 
 Read [`connectors/CHANGELOG.md`](../../connectors/CHANGELOG.md) between the old and new versions for upgrade steps. For example,
 1.0.0 needs the `read_locations` scope on a client's Shopify app. A developer can ask Dipper
-instead: "what toolkit version are we on, and what's new?" (`toolkit.get`). `pnpm client:restart`
+instead: "what toolkit version are we on, and what's new?" (`stack.get`). `pnpm client:restart`
 points Dipper at that file in this checkout (`DIPPER_CONNECTORS_CHANGELOG`), so update the checkout
 to hear of newer versions. Dipper only reports the versions: moving the pin and restarting stay the
 steps above.

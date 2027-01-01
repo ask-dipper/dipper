@@ -4,7 +4,6 @@ import { forgetResults } from "../functions/results-folder.ts";
 import { FUNCTION_KIND } from "../jobs/schema.ts";
 import { CHECK_JOB } from "../routines/schema.ts";
 import type { AuditStore } from "../usage/audit.ts";
-import type { RoutineTable } from "../routines/store.ts";
 import type { JobStore } from "../jobs/store.ts";
 
 /** How long a check's runs are kept, with the rows they returned. */
@@ -18,7 +17,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Deletes the runs and clears the words past their time, and says how many. */
 export async function forgetOldRuns(
   stores: {
-    readonly routines: Pick<RoutineTable, "forgetCopied">;
     readonly work: Pick<JobStore, "forget">;
     readonly audit?: Pick<AuditStore, "clearChanges"> | undefined;
     /** Where function.write leaves results for a load. */
@@ -29,9 +27,8 @@ export async function forgetOldRuns(
   const before = (days: number): string => new Date(now.getTime() - days * DAY_MS).toISOString();
   const checks = await stores.work.forget(before(CHECK_RUN_DAYS), CHECK_JOB);
   const functions = await stores.work.forget(before(FUNCTION_RUN_DAYS), FUNCTION_KIND);
-  const routines = await stores.routines.forgetCopied(before(WORK_DAYS));
   const work = await stores.work.forget(before(WORK_DAYS));
   const changes = (await stores.audit?.clearChanges(before(WORK_DAYS))) ?? 0;
   const results = stores.resultsDir === undefined ? 0 : await forgetResults(stores.resultsDir, now);
-  return results + checks + functions + routines + work + changes;
+  return results + checks + functions + work + changes;
 }

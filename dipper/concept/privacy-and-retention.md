@@ -41,7 +41,6 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 |---|---|---|
 | Inbox notices, approval items, receipts and each person's read and Done state | The contract term | Marking Done changes only the reader's view |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
-| [Notes and events from an older Dipper](#notes-and-events-from-an-older-dipper) | The contract term | Nothing in Dipper reads, shows or deletes them. I delete them by hand when a client asks |
 | Each person's [Home](interface.md#home) layout, with its pins, metrics, Home notes, links, and filter values | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
 | Records and preferences saved in the preview of a [custom app's](custom-apps.md) draft | Until the draft is published or discarded | Deleted with the draft. They can't be restored |
 | A routine's checks, with the row each one read | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
@@ -84,9 +83,7 @@ Suggestion items already sent to an Inbox stay in the database and are never sho
 
 ### Notes and events from an older Dipper
 
-An older Dipper kept notes, events, and a description of the company, which it read to answer questions. Dipper no longer has any of them, and no command, page or AI model can read what was kept.
-
-The words stay in the client's own database, since people wrote them: every version of each note and event, private drafts included, with who wrote it and when. Updating the database neither changes nor deletes them, and a database trigger still blocks direct edits to a note's history. Earlier conversations also keep what an answer quoted.
+An older Dipper kept notes, events, and a description of the company, which it read to answer questions. Updating the database permanently deletes every version of each note and event, private drafts included. Earlier conversations keep what an answer quoted, and database backups keep what they held.
 
 ### Trimmed source history
 
