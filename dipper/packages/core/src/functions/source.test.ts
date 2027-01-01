@@ -77,8 +77,9 @@ mine = function("not.one")
     expect(readsCommands(source)).toBe(false);
     expect(readsCommands("rows = dipper.query({})")).toBe(true);
     expect(readsCommands("from dipper import function, call\n")).toBe(true);
-    expect(readsCommands('dipper.note("Synced 10 rows")')).toBe(true);
-    expect(readsCommands("from dipper import note\n")).toBe(true);
+    // dipper.note does nothing, so it reaches no command.
+    expect(readsCommands('dipper.note("Synced 10 rows")')).toBe(false);
+    expect(readsCommands("from dipper import note\n")).toBe(false);
   });
 });
 

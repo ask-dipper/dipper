@@ -93,7 +93,7 @@ it("still shows a note whose author access.yaml now lists only as a routine", as
   await view(maya, "note.publish", { id: draft.id, revision: draft.revision });
 
   const path = join(workspace.repoDir, "access.yaml");
-  const text = (await readFile(path, "utf8")).replace(/^.*maya@acme\.com.*\n/mu, "");
+  const text = (await readFile(path, "utf8")).replace(/ {2}- \{\s+email: maya@[^}]*\}\n/u, "");
   const routine = "routines:\n  - { id: weekly, name: Weekly check, role: viewer }\n";
   await writeFile(path, `${text}${routine}`);
 

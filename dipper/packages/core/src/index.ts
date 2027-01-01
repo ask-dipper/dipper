@@ -1,6 +1,5 @@
 export { preparePrivateSqlite } from "./private-files.ts";
 export type { QuickRequest, QuickWriter } from "./ai-calls/quick-writer.ts";
-export { addressed } from "./inbox/access.ts";
 export { exactCall, seen } from "./calls/exact-call.ts";
 export { explainChange, worthExplaining, type Asked } from "./ai-calls/explain.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
@@ -290,9 +289,7 @@ export {
 } from "./usage/caps.ts";
 export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
 export { fluencyOf } from "./access/fluency.ts";
-export { rememberedOf, type Remembered } from "./memory/remembered.ts";
 export { guidanceFor, type Guidance } from "./commands/skill-guidance.ts";
-export { MemoryLearned } from "./commands/memory.ts";
 export { inTurn } from "./in-turn.ts";
 export { isRoutineKey, personKey } from "./access/person.ts";
 export { sharedChatProblem } from "./surface.ts";

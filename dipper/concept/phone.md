@@ -48,12 +48,11 @@ A small per-person Pulse store holds each person's phone configuration:
 
 ## Inbox on phones
 
-The **Inbox** tab uses the same commands and rules as desktop [Inbox](inbox.md) (`inbox.list`, `inbox.get`, `inbox.mark`, `inbox.answer`):
+The **Inbox** tab uses the same commands and rules as desktop [Inbox](inbox.md) (`inbox.list`, `inbox.get`, `inbox.mark`):
 
 - **List:** grouped under **Needs you**, **Today**, and **Earlier**, with unread indicators.
 - **Detail view:** choosing an item takes the screen with a back arrow and **Done**.
-- **Approvals:** a [request](inbox.md#requests) renders Dipper's standard approval card — plain-language summary, expandable **Details** with the exact calls, **Allow** (the view's one primary button) and **Decline**, and **Discuss privately** (which switches to **Chat** with the item's context). Answering updates the receipt and the Inbox tab badge immediately.
-- **Routine questions and alerts:** tapping **Reply in chat** or **Discuss privately** switches to **Chat** on that conversation.
+- **Routine questions and alerts:** tapping **Reply in chat** switches to **Chat** on that conversation.
 
 ## Chat on phones
 

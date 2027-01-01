@@ -43,18 +43,6 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
     runRoutine: unexpected,
     removeRoutine: unexpected,
     ...KEEPING,
-    getMemory: unexpected,
-    memoryReceipt: unexpected,
-    editMemory: unexpected,
-    undoMemory: unexpected,
-    getConsent: async () =>
-      Promise.resolve({
-        memoryEnabled: true,
-        memoryDecidedAt: null,
-        routineSuggestionsEnabled: false,
-        routineSuggestionsDecidedAt: "2026-11-01T15:00:00.000Z",
-      }),
-    setConsent: unexpected,
     status: async () => Promise.resolve({ available: true, images: false }),
     change: done,
     list: none,

@@ -56,7 +56,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "access.person.invite": "emails the person",
   "feedback.file": "files an issue",
   "function.apply": "changes another tool",
-  "inbox.request": "sends someone a request",
   "mcp.call": "has its own setting",
   "schedule.run": "runs what is due, sending what that sends",
   // The question carries a choice, a cost, or a warning.
@@ -161,7 +160,6 @@ describe("mayAutoAllow", () => {
     ["app.workbook.edit", ops("setCells", "deleteSheet", "deleteLines")],
     ["app.workbook.edit", ops("setCells", "addWarehouse")],
     // The one change here that can't be undone: the person's own, and forgetting is what they asked.
-    ["memory.forget", { category: "store" }],
     ["routine.pause", { id: "weekly" }],
     ["dbt.project.check", { commit: "abc" }],
     ["app.workbook.refresh", { app: "plan", sheetId: "a", revision: 1 }],
@@ -222,7 +220,6 @@ describe("mayAutoAllow", () => {
 
 describe("batchRefusal", () => {
   it.each([
-    ["memory.forget", { category: "store" }],
     ["routine.pause", { id: "weekly" }],
     ["dbt.project.check", { commit: "abc" }],
     ["app.workbook.edit", ops("addWarehouse")],

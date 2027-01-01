@@ -12,7 +12,6 @@ import type {
   HomeAttention,
   CalendarResult,
   ThemeResult,
-  WorkList,
 } from "@dipper/core/browser";
 import type { Api, HomeMetricAnswer } from "../../api.ts";
 import { skillTitle } from "../../chat/skills.ts";
@@ -39,7 +38,6 @@ export interface Desk extends Surfaces, Edits, Resources {
   readonly calendar: Load<CalendarResult>;
   readonly theme: Load<ThemeResult>;
   readonly attention: Load<HomeAttention>;
-  readonly work: Load<WorkList>;
   readonly toast: ShowToast;
   readonly home: Load<HomeMetrics>;
   readonly onNumbers: (next: HomeMetrics) => void;
@@ -117,11 +115,6 @@ export function useDeskData(props: PageProps): Omit<Desk, "dragging" | "narrow" 
   const metrics = useLoad(wantsMetrics ? read : undefined);
   const ticks = useRefreshes(5 * 60_000);
   const attention = useLoad(api.homeAttention, { again: ticks + numbers.revision });
-  const readWork = useCallback(
-    async (signal: AbortSignal) => api.listWork({ state: "active", limit: 12 }, signal),
-    [api],
-  );
-  const work = useLoad(readWork, { again: ticks + numbers.revision });
   const calendar = useLoad(api.calendar);
   const theme = useLoad(
     surfaces.open?.kind === "app" || desktop.layout.items.some((each) => each.kind === "component")
@@ -143,7 +136,6 @@ export function useDeskData(props: PageProps): Omit<Desk, "dragging" | "narrow" 
     chat,
     skills,
     attention,
-    work,
     calendar,
     theme,
     recentTick,
@@ -191,7 +183,6 @@ export const WIDGET_NAMES = {
   ask: "Ask Dipper",
   fresh: "Data freshness",
   recents: "Recent apps",
-  work: "In progress",
 } as const;
 
 export function tileName(desk: Desk, item: HomeTile): string {

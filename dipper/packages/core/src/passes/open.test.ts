@@ -118,86 +118,53 @@ describe("work that waits", () => {
     return listed;
   }
 
-  /** Maya asks Sam to pin the sales app, and Sam says yes to a process that then dies. */
-  async function allowed(): Promise<{ readonly id: string; readonly dev: Context }> {
-    const access = await readAccessFile(config.repoDir);
-    const as = (email: string) => contextOf(access, email);
-    const request = { to: SAM, commands: [{ command: "pin.add", input: { app: "sales" } }] };
-    const item = answer(InboxItem, await runCommand("inbox.request", request, as("maya@acme.com")));
-    const dying = { ...stores.work, claim: async () => Promise.reject(new Error("Killed")) };
-    const { id, version } = item;
-    const yes = { id, version, decision: "allow" };
-    await runCommand("inbox.answer", yes, { ...as(SAM), work: dying }).catch(() => undefined);
-    return { id, dev: as(SAM) };
+  /** A check of Sam's routine that is due. */
+  async function dueCheck(): Promise<void> {
+    await stores.routines.create(LOW);
+    const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
+    const about = { id: "r_due", task: "command:routine.check", origin: "routine:low" };
+    const input = { routine: "low", at: NOW.toISOString() };
+    await stores.work.add(newRun({ ...about, ...by, input }, NOW.toISOString()), []);
   }
-  const requestIn = async (id: string, as: Context) =>
-    answer(InboxItem, await runCommand("inbox.get", { id }, as)).messages[0]?.request;
-
-  it("is done by the next pass, as whoever said yes, when the process they answered died", async () => {
-    const { id, dev } = await allowed();
-    expect(await requestIn(id, dev)).toMatchObject({ state: "allowed" });
-    expect(await open().run("work")).toEqual({ pass: "work", acted: 1, errors: [] });
-    expect(await requestIn(id, dev)).toMatchObject({
-      state: "succeeded",
-      result: "Pinned to Home.",
-    });
-    const sent = events.find((event) => event.command === "inbox.request")?.activity;
-    expect(events.find((event) => event.command === "pin.add")).toMatchObject({
-      person: SAM,
-      activity: {
-        initiator: "maya@acme.com",
-        executor: "worker",
-        rootId: sent?.rootId,
-        parentId: sent?.attemptId,
-        workId: opaque,
-      },
-    });
-    expect((await runCommand("pin.list", {}, dev)).ok).toBe(true);
-    expect(await open().run("work")).toEqual({ pass: "work", acted: 0, errors: [] });
-  });
 
   it("is done by the server's own loop, which stops with it", async () => {
-    const { id, dev } = await allowed();
+    await dueCheck();
+    ordersAre(3);
     const loop = open().startWork();
-    while ((await requestIn(id, dev))?.state === "allowed") {
+    while ((await stores.work.read("r_due"))?.state !== "done") {
       await Bun.sleep(5);
     }
     await loop.stop(1000);
-    expect(await requestIn(id, dev)).toMatchObject({ state: "succeeded" });
     expect(reported).toEqual([]);
   });
 
-  it("waits when whoever said yes has lost access, and any admin stops it from their notice", async () => {
-    const { id, dev } = await allowed();
-    const run = (await requestIn(id, dev))?.run ?? "";
+  it("waits when its person has lost access, and any admin stops it from their notice", async () => {
+    await dueCheck();
     const listed = await samLeaves();
     await open().run("work");
     // Nia is an admin without the developer role.
     const nia = contextOf(listed, "nia@acme.com");
     const notice = async () =>
-      answer(InboxItem, await runCommand("inbox.get", { id: `work-${run}-nia@acme.com` }, nia));
+      answer(InboxItem, await runCommand("inbox.get", { id: "work-r_due-nia@acme.com" }, nia));
     const { work, messages } = await notice();
-    expect(work).toEqual({ run, needs: "stuck" });
+    expect(work).toEqual({ run: "r_due", needs: "stuck" });
     expect(messages[0]?.text).not.toMatch(/run\.|r_/u);
     expect(await runCommand("run.cancel", { run: "a-dagster-run" }, nia)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
-    expect(await runCommand("run.cancel", { run }, contextOf(listed, "li@acme.com"))).toMatchObject(
-      { ok: false },
-    );
-    expect(await runCommand("run.cancel", { run }, nia)).toMatchObject({
+    expect(
+      await runCommand("run.cancel", { run: "r_due" }, contextOf(listed, "li@acme.com")),
+    ).toMatchObject({ ok: false });
+    expect(await runCommand("run.cancel", { run: "r_due" }, nia)).toMatchObject({
       ok: true,
       result: { run: { state: "stopped", stuck: false } },
     });
     expect((await notice()).work).toBeUndefined();
-    const maya = contextOf(listed, "maya@acme.com");
-    expect(await requestIn(id, maya)).toMatchObject({ state: "stopped" });
   });
 
   it("is listed for admins, who are told once, and for its own person", async () => {
-    const { id, dev } = await allowed();
-    const run = (await requestIn(id, dev))?.run ?? "";
+    await dueCheck();
     const listed = await samLeaves();
     const needing = async (email: string) =>
       runCommand("run.needing", {}, contextOf(listed, email));
@@ -211,7 +178,7 @@ describe("work that waits", () => {
       result: {
         work: [
           {
-            ...{ id: run, task: "command:in_order", about: "An Inbox request", person: SAM },
+            ...{ id: "r_due", task: "command:routine.check", about: "A routine", person: SAM },
             ...{ needs: "stuck", why: "sam@acme.com can no longer do it." },
             since: NOW.toISOString(),
           },
@@ -222,17 +189,13 @@ describe("work that waits", () => {
     const notice = { subject: "Work is stuck", unread: true, done: false };
     expect(await threads()).toMatchObject([[notice], [notice], []]);
     // Another pass doesn't tell them again.
-    await stores.inbox.mark("maya@acme.com", { id: `work-${run}-maya@acme.com`, done: true });
+    await stores.inbox.mark("maya@acme.com", { id: "work-r_due-maya@acme.com", done: true });
     await open().run("work");
     expect(await threads()).toMatchObject([[{ done: true, version: 1 }], [notice], []]);
   });
 
   it("of a routine's check can be tried again by its owner", async () => {
-    await stores.routines.create(LOW);
-    const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
-    const about = { id: "r_due", task: "command:routine.check", origin: "routine:low" };
-    const input = { routine: "low", at: NOW.toISOString() };
-    await stores.work.add(newRun({ ...about, ...by, input }, NOW.toISOString()), []);
+    await dueCheck();
     const listed = await samLeaves();
     await open().run("work");
     const as = (email: string) => contextOf(listed, email);
@@ -244,6 +207,24 @@ describe("work that waits", () => {
     expect(await stores.routines.runs("low", { limit: 5 })).toMatchObject([
       { outcome: "ran", check: { triggered: true, sent: true } },
     ]);
+  });
+
+  it("won't try an old Inbox request again, and its cut-off one is still settled", async () => {
+    const by = { person: SAM, askedBy: "maya@acme.com", via: "person" } as const;
+    const about = { id: "r_old", task: "command:in_order", origin: "inbox:old" };
+    const old = newRun({ ...about, ...by, input: {} }, NOW.toISOString());
+    await stores.work.add({ ...ended(old, "unknown", ""), ended: NOW.toISOString() }, []);
+    const as = contextOf(await readAccessFile(config.repoDir), SAM);
+    expect(await runCommand("run.retry", { run: "r_old" }, as)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    expect(await runCommand("run.settle", { run: "r_old", happened: false }, as)).toMatchObject({
+      ok: true,
+      result: { state: "failed" },
+    });
+    expect(await runCommand("run.retry", { run: "r_old" }, as)).toMatchObject({ ok: false });
+    expect(await stores.work.read("r_old")).toMatchObject({ state: "failed" });
   });
 
   it("that may have happened is settled by an admin, whatever started it", async () => {

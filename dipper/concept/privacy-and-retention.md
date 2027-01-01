@@ -42,7 +42,6 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | Inbox notices, approval items, receipts and each person's read and Done state | The contract term | Marking Done changes only the reader's view |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
 | [Notes](business-context.md#notes), including private drafts, every published version, corrections and evidence links | The contract term | An author or admin with access can withdraw a published note from current answers while keeping its permitted history. An admin can irreversibly erase a note's title, topics, aliases, text, effective days, evidence links and stored work copies across every version, leaving a content-free record ([below](#note-erasure)). Removing a subject the note describes hides the note, its corrections and their histories; removing evidence hides just that link. Neither deletes the record |
-| [Personal preferences](business-context.md#personal-preferences) (private per person) and do-not-learn category settings | Until edited, undone or forgotten, or the contract term | On until the person switches it off, which they can do at any time without affecting suggestions about repeated work. Forgetting removes the value from current memory, revisions, previews, receipts, logs and derived work copies, keeping only a visible, removable do-not-learn setting for the category without the forgotten value ([below](#personal-preferences)) |
 | Each person's [Home](interface.md#home) layout, with its pins, metrics, Home notes, links, and filter values | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
 | Records entered in a [custom app's](custom-apps.md) draft, when a publish leaves them out or the draft is discarded | 30 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself). Until then they can be restored. For an app that was never published, only its owner and admins can read them |
 | A routine's checks, with the row each one read | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
@@ -57,39 +56,30 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | A [saved function's run](functions.md#where-it-runs), with its input and result | 7 days | Deleted by the retention pass |
 | Finished [work](work.md), with its input and result | 365 days | Deleted by the retention pass |
 | Work in the [action log](measurement.md#the-action-log): what was asked, who said yes, and how it ended | The contract term | A line is never changed. Its words are cleared when a person deletes what the work came from |
-| [Usage events](measurement.md#usage-events) with names, request, attempt and work links, and any personal patterns derived from them | 90 days | The nightly job deletes the named rows and links. Daily counts without names or correlation IDs stay for the contract term |
+| [Usage events](measurement.md#usage-events) with names, request, attempt and work links | 90 days | The nightly job deletes the named rows and links. Daily counts without names or correlation IDs stay for the contract term |
 | The rest of the [action log](measurement.md#the-action-log): who attempted a guarded command, its operation ID, times, outcome, browser CSV references, revisions and counts, and whose [access](measurement.md#access-grants) was given or ended | The contract term | Kept separately from usage, without its correlation IDs, command payloads or exported data |
 | AI model requests | Fireworks: not stored. Anthropic API: up to 30 days. Any other provider an admin chooses: as long as that provider's terms say | Deleted by the provider |
 | Keys admins enter for AI providers and TypeSafe | Until an admin replaces or removes them ([below](#keys)) | Deleted |
 | Decision requests to TypeSafe, only with its key set. For a write in a conversation in Auto: up to 8 of the person's recent typed messages, the agent's message before each, the proposed call, and, for a publish, Dipper's description of what it changes, which can hold model definitions such as a metric's SQL and the names of groups ([commands](commands.md)); Manual sends nothing about a write. Separately, in any approval mode, when the client has turned on first-message model routing: the conversation's opening message and the person's role | No fixed period: TypeSafe keeps them as long as it needs to provide the service, and deletes them as soon as it answers once zero data retention is on for the account. It doesn't train on them | Deleted by TypeSafe, or on request |
 | Emails and attachments at Postmark | 7 days, set below Postmark's 45-day default | Deleted by Postmark |
 
-### Suggestions about repeated work
+### Removed preferences and suggestions
 
-Only a person's own, later activity can earn them a [suggestion](inbox.md#suggestions). The check uses the commands, times and subjects of separate requests. It doesn't read their messages. The workspace can allow the fast model to group similar work on the same terms. A suggestion never changes what Dipper remembers about a person.
+Dipper no longer learns personal preferences or suggests routines and skills for work a person repeats. The upgrade that removes them permanently erases, for everyone:
 
-Inbox keeps a reference and checks the proposal again when the person opens it. The evidence days expire with the underlying usage. Turning off suggestions withdraws outstanding offers and erases their evidence. Dipper remembers a no while the pattern continues, then for up to 90 days. Only the person sees these choices.
+- saved preferences, their revisions and their do-not-learn settings
+- each person's choices to turn memory and suggestions on or off
+- what Dipper had found to suggest
+- the inputs, results and log words of work the chat kept for `memory.*` and `discovery.*` calls. Who did what and when stays.
 
-### Personal preferences
+It leaves these, which can still hold a preference's words:
 
-Personal memory is on for everyone and has its own switch on the page
-[What Dipper knows](interface.md#what-dipper-knows), apart from suggestions about repeated work,
-which are off until a person says yes. While memory is off, Dipper stores no new preferences and
-uses none it had. A person can edit a preference, undo the latest change, or forget a category at
-any time. While memory is on, what a person prefers is part of what their own conversations and
-personal routines send to the AI model. A shared chat sends none, even if the last guest has left.
-Routines can't teach Dipper a preference. Undo clears the saved value from the person's finished
-chat work when it appears there as a stored value, before the revision is lost.
+- earlier conversations, including what the person typed, what the agent answered and what its commands returned
+- a set of writes that also held other commands keeps its record, with the input of those calls emptied
+- work from other commands that quoted a preference, and usage records, which hold no words
+- database backups, and outside AI providers' retention windows
 
-Forgetting removes the preference document from current state, all memory revisions, previews
-and receipts. It clears the person's finished chat work that holds the full stored value or names
-the category in a call, including the words of those log entries. Who did what and when stays.
-Memory keeps only a visible, removable do-not-learn setting for the category name without the
-forgotten value. Expanding an older receipt after a
-preference is forgotten cannot recover erased content, and Dipper never rebuilds forgotten
-preferences by reading old transcripts. As with [deleted conversations](#deleted-conversations),
-a person's original words may still remain in append-only chat transcripts, backups and outside
-AI providers' retention windows. It doesn't find a title or topic quoted on its own in unrelated work.
+Suggestion items already sent to an Inbox stay in the database and are never shown. They hold the words "A suggestion for you" and "Open this to see it.", the recipient's address and whether they read it or marked it done, and nothing about the work.
 
 ### Note erasure
 

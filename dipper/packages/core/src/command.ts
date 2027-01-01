@@ -239,8 +239,6 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   /** Evidence and correction preview the author approved, from the card's stored call. */
   readonly approvedEvidence?: string;
   readonly inboxMail?: SendMail | undefined;
-  /** Only the agent's executor of a stored, answered call sets this. */
-  readonly inboxApproved?: boolean;
   /** Files issues for feedback.file. Unset where it isn't set up, and feedback.file says so. */
   readonly issues?: IssueFiler;
   /** The connector library and settings folder for source.*. Unset where they aren't set up. */

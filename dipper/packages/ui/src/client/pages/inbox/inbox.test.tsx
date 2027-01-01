@@ -16,12 +16,12 @@ function one(): InboxItem {
     updatedAt: now,
     starter: sam,
     subject: "Orders since Saturday",
-    source: "approval",
+    source: "routine",
     version: 2,
     unread: true,
     done: false,
     needsAnswer: false,
-    messages: [{ id: "t1", author: sam, at: now, text: "Approval requested" }],
+    messages: [{ id: "t1", author: sam, at: now, text: "Orders are in." }],
   };
 }
 
@@ -112,59 +112,15 @@ it("keeps the list beside a thread that moves to Done while it is open", async (
   expect(screen.getByRole("heading", { name: "Orders since Saturday" })).toBeDefined();
 });
 
-it("presents only the named person's pending request for approval and shows its failure to both people", async () => {
-  const request = {
-    to: me,
-    state: "pending" as const,
-    description: "Pin to Home",
-    target: "checked",
-    commands: [{ command: "pin.add" as const, input: { app: "sales" } }],
-  };
-  const message = { id: "approve", author: sam, at: now, text: "Review this", request };
-  const item = { ...one(), unread: false, needsAnswer: true, messages: [message] };
-  const calls: unknown[] = [];
-  setup({
-    inboxGet: async () => Promise.resolve(item),
-    inboxAnswer: async (input) => {
-      calls.push(input);
-      return Promise.resolve({
-        ...item,
-        needsAnswer: false,
-        version: 3,
-        messages: [
-          {
-            ...message,
-            request: { ...request, state: "failed", result: "Approved, but pin.add failed." },
-          },
-        ],
-      });
-    },
-  });
-  fireEvent.click(await screen.findByRole("button", { name: "Allow" }));
-  await waitFor(() => {
-    expect(calls).toEqual([{ id: "one", version: 2, decision: "allow" }]);
-  });
-  expect(await screen.findByText("Approved, but pin.add failed.")).toBeDefined();
-  expect(screen.getByText("Approved by you · Failed")).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
-});
-
-it("asks whoever allowed a change that was cut off whether it ran, and shows what they say", async () => {
-  const request = {
-    ...{ to: me, state: "uncertain" as const, run: "r_approve", target: "checked" },
-    description: "Start a load · Orders",
-    result: "Approved. It may have run.",
-    commands: [{ command: "load.start" as const, input: { load: "orders" } }],
-  };
-  const messages = [{ id: "approve", author: sam, at: now, text: "Review this", request }];
-  let item: InboxItem = { ...one(), unread: false, messages };
+it("asks whoever a cut-off change is about whether it ran, and shows that nothing is left", async () => {
+  const notice = { ...one(), source: "work" as const, unread: false };
+  let item: InboxItem = { ...notice, work: { run: "r_cut", needs: "unknown" } };
   const settled: unknown[] = [];
   setup({
     inboxGet: async () => Promise.resolve(item),
     runSettle: async (run, happened) => {
       settled.push([run, happened]);
-      const done = { ...request, state: "succeeded" as const, result: "Checked: it ran." };
-      item = { ...item, messages: messages.map((each) => ({ ...each, request: done })) };
+      item = notice;
       return Promise.resolve({
         ...{ id: run, task: "command:in_order", person: me, state: "done" as const },
         ...{ stuck: false, createdAt: now, updatedAt: now, endedAt: now },
@@ -172,11 +128,8 @@ it("asks whoever allowed a change that was cut off whether it ran, and shows wha
     },
   });
   fireEvent.click(await screen.findByRole("button", { name: "It ran" }));
-  await waitFor(() => {
-    expect(settled).toEqual([["r_approve", true]]);
-  });
-  expect(await screen.findByText("Checked: it ran.")).toBeDefined();
-  expect(screen.queryByRole("button", { name: "It ran" })).toBeNull();
+  expect(await screen.findByText("This no longer needs anyone.")).toBeDefined();
+  expect(settled).toEqual([["r_cut", true]]);
 });
 
 it("lets an admin stop stuck work from the notice, and says when nothing is left to do", async () => {

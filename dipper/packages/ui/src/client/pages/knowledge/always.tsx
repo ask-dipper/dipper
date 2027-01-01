@@ -68,20 +68,15 @@ function AlwaysItem({
   const { id, type, title, alwaysFor } = item;
   return (
     <li className="flex flex-col gap-0.5">
-      {type === "preference" ? (
-        // A preference has no page of its own. It is under About you.
-        <span className="text-label font-medium wrap-anywhere text-foreground">{title}</span>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            onOpen({ id });
-          }}
-          className="self-start text-left text-label font-medium wrap-anywhere text-foreground underline underline-offset-2 hover:text-fg-2"
-        >
-          {title}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => {
+          onOpen({ id });
+        }}
+        className="self-start text-left text-label font-medium wrap-anywhere text-foreground underline underline-offset-2 hover:text-fg-2"
+      >
+        {title}
+      </button>
       <span className="text-caption text-fg-3">
         {KINDS[type].one}
         {alwaysFor === undefined ? "" : ` · Only for ${audienceWords(alwaysFor)}`}

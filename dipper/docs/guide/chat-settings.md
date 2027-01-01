@@ -40,8 +40,7 @@ Its checks still have to pass. Ask to see the draft first if you want to review 
 
 Auto covers changes that can be undone. That includes who can see an app or a
 cube, people’s roles and groups, and spending limits. It also covers pausing a
-routine, and forgetting something Dipper
-remembers about you, which can’t be undone. Choose **Manual**
+routine. Choose **Manual**
 when you want to confirm each of these.
 
 In every mode, Dipper still asks before:

@@ -1,6 +1,5 @@
 // The kernel as a process that nobody is signed in to has it: every task it can do, each as
 // whoever the work is for, with the access they have now.
-import { serverRequestTask } from "../inbox/task.ts";
 import { everyCommand } from "../registry.ts";
 import { plainTasks } from "../routines/plain.ts";
 import { routineTask } from "../routines/task.ts";
@@ -32,7 +31,6 @@ export function kernelOf(
     ...(chat === undefined
       ? []
       : chatTasks(chat, { origins: stores.origins, work: stores.work, now })),
-    serverRequestTask(repoDir, everyCommand, contextOf),
     ...plainTasks(routines, everyCommand, async (person) => {
       const context = await contextOf(person);
       if (context === undefined) {

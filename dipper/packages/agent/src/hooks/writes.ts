@@ -12,7 +12,6 @@ import type {
 } from "@earendil-works/pi-durable";
 import {
   APPLY,
-  CommandError,
   asksFirst,
   canonical,
   mayRun,
@@ -111,9 +110,7 @@ async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
 
 /** The call as it is kept until the person answers, with where a call to an MCP server goes. */
 async function keptCall(as: AgentContext, { command, input }: RunAsk): Promise<CommandCall> {
-  const addressed =
-    command === "inbox.request" && as.addressRequest ? await as.addressRequest(input) : input;
-  const key = { command, input: canonical(addressed) };
+  const key = { command, input: canonical(input) };
   const server = command === "mcp.call" ? (await as.preview(command, input)).server : undefined;
   return server === undefined ? key : { ...key, server };
 }
@@ -163,11 +160,7 @@ function writeOpenSpec(
   if (isRecurringRoutineCreate(key.command, input)) {
     return { call: key, question: routineCreateQuestion(key.command, input), testRun: true };
   }
-  const base = writeQuestion(
-    key.command,
-    key.command === "inbox.request" ? JSON.parse(key.input) : input,
-    shown,
-  );
+  const base = writeQuestion(key.command, input, shown);
   if (shown.noteEvidence !== undefined) {
     return { call: { ...key, noteEvidence: shown.noteEvidence }, question: base };
   }
@@ -192,18 +185,11 @@ export async function checkWrite(
   context: PiContext,
 ): Promise<{ readonly block: string } | undefined> {
   const write = await writeOf(runtime, call, api, context);
-  try {
-    const first = write === undefined ? "run" : await firstFor(write);
-    if (write === undefined || first === "run") {
-      return undefined;
-    }
-    return first === "ask" ? await askFirst(runtime, { call, write }, api, context) : first;
-  } catch (error) {
-    if (write?.command.name === "inbox.request" && error instanceof CommandError) {
-      return { block: error.message };
-    }
-    throw error;
+  const first = write === undefined ? "run" : await firstFor(write);
+  if (write === undefined || first === "run") {
+    return undefined;
   }
+  return first === "ask" ? await askFirst(runtime, { call, write }, api, context) : first;
 }
 
 /** What the question would show. When that is still being worked out, the chat follows its run. */

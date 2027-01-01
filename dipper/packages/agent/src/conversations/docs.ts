@@ -102,7 +102,7 @@ const Info = Type.Object({
   ownerLeft: Type.Optional(Type.Literal(true)),
   /** Who is in it beside its owner, by personKey. */
   members: Type.Optional(Type.Record(Type.String(), Member)),
-  /** Persist the provenance across questions, restarts and even deletion of the routine. */
+  /** A private discussion of an Inbox request, from before those were removed. It asks first. */
   investigation: Type.Optional(Type.Literal(true)),
   routine: Type.Optional(Type.Object({ id: Type.String(), fromMessage: Type.Boolean() })),
 });
@@ -360,18 +360,6 @@ const SetRules = Type.Object({
  */
 export const SetRulesDoc = latestDoc<Static<typeof SetRules>>("dipper.set-rules", "current", () =>
   Value.Create(SetRules),
-);
-
-const ActiveWork = Type.Object({
-  /** The kernel run (r_*) backing this conversation's current plan, if any. */
-  run: Type.Optional(Type.String()),
-});
-
-/** Tracks which long-running kernel run backs this conversation's active plan. */
-export const ActiveWorkDoc = latestDoc<Static<typeof ActiveWork>>(
-  "dipper.active-work",
-  "initial",
-  () => Value.Create(ActiveWork),
 );
 
 const Followed = Type.Object({

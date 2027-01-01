@@ -1,20 +1,16 @@
-// Events and preferences kept as documents on this run's Postgres, beside
+// Events kept as documents on this run's Postgres, beside
 // ones saved before documents (concept/business-context.md).
 import { expect, it } from "bun:test";
 import { eventToSave } from "./events/document.ts";
 import { sqlEvents } from "./events/sql.ts";
 import type { EventSave } from "./events/store.ts";
-import { preferenceDocument } from "./memory/document.ts";
-import { sqlPreferences } from "./memory/sql.ts";
 import { newSubjectId } from "./repo/subject.ts";
 import { CHANGES } from "./tables/changes.ts";
 import { updateSchema } from "./tables/update.ts";
 import { testDatabases } from "./test/databases.ts";
 
 const EVENTS = "documents_events";
-const MEMORY = "documents_memory";
-const { connect } = testDatabases(EVENTS, MEMORY);
-const AT = "2027-01-01T00:00:00.000Z";
+const { connect } = testDatabases(EVENTS);
 
 const added = CHANGES.findIndex((change) =>
   change.some((one) =>
@@ -125,55 +121,4 @@ it("reads an older event unchanged, then keeps each new version as a document", 
     body: { access: body.access, dates: body.dates },
     document: eventToSave(body),
   });
-});
-
-it("undoes back to an older preference, and forgets its documents", async () => {
-  const [workspace, person] = [newSubjectId(), newSubjectId()];
-  const key = [workspace, person, AT];
-  const sql = await upgraded(MEMORY, [
-    [
-      `INSERT INTO personal_preference (workspace, person, category, value, revision, updated_at)
-       VALUES ($1, $2, 'store', 'US store', 1, $3)`,
-      key,
-    ],
-    [
-      `INSERT INTO personal_preference_revision
-         (workspace, person, category, revision, action, previous_value, value, at)
-       VALUES ($1, $2, 'store', 1, 'added', NULL, 'US store', $3)`,
-      key,
-    ],
-  ]);
-  const store = sqlPreferences(sql);
-  const old = await store.get(workspace, person, "store");
-  expect(old).toMatchObject({ title: "Preference: store", value: "US store" });
-  const labels = { title: "Which store", topics: ["Stores"] };
-  await store.save(workspace, person, "store", "EU store", AT, labels);
-  await store.save(workspace, person, "store", "UK store", AT);
-  expect(await store.get(workspace, person, "store")).toMatchObject({ title: "Preference: store" });
-  await store.undo(workspace, person, "store", AT);
-  expect((await store.list(workspace, person)).preferences).toMatchObject([
-    { ...labels, value: "EU store", revision: 2 },
-  ]);
-  expect(await store.receipt(workspace, person, "store")).toMatchObject({
-    ...{ title: "Which store", value: "EU store", previousValue: "US store" },
-  });
-  await store.undo(workspace, person, "store", AT);
-  expect(await store.get(workspace, person, "store")).toEqual(old);
-  await store.save(workspace, person, "store", "EU store", AT, labels);
-  const kept = await sql.query(
-    "SELECT value, previous_value, document FROM personal_preference_revision ORDER BY revision",
-  );
-  expect(kept.rows).toEqual([
-    { value: "US store", previous_value: null, document: null },
-    { value: "", previous_value: null, document: preferenceDocument("store", "EU store", labels) },
-  ]);
-  expect((await store.forget(workspace, person, "store", AT)).erasedValues.toSorted()).toEqual([
-    "EU store",
-    "US store",
-  ]);
-  const { rows } = await sql.query(
-    `SELECT document FROM personal_preference
-     UNION ALL SELECT document FROM personal_preference_revision`,
-  );
-  expect(rows).toEqual([]);
 });

@@ -1,11 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { openSchedule, runCommand } from "@dipper/core";
-import { InboxItem } from "@dipper/core/browser";
 import { expect, it, onTestFinished } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { Value } from "typebox/value";
 import type { Context as PiContext } from "@earendil-works/pi-ai";
-import { CONFIG, MAYA, open, SAM, Started } from "../test/conversation.ts";
+import { CONFIG, MAYA, open, Started } from "../test/conversation.ts";
 
 type Session = Awaited<ReturnType<typeof open>>;
 type Runs = Pick<Session["agent"], "routineRunner">;
@@ -97,28 +95,4 @@ it("reports a long routine that finished, though Dipper summarized its chat mean
   expect(told).toContain("Every app is fine.");
   expect(runs).toMatchObject({ result: [{ outcome: "ran", error: null }] });
   expect(state).toBe("active");
-});
-
-it("each reader can return to a private chat about the same approval without sharing its contents", async () => {
-  const { run, agent, as, stores } = await open({ responses: [] });
-  const item = await run(
-    "inbox.request",
-    { to: "@sam", commands: [{ command: "pin.add", input: { app: "weekly-sales" } }] },
-    InboxItem,
-  );
-  const input = { id: item.id };
-  const { id } = await run("inbox.discuss", input, Started);
-  expect(await run("inbox.discuss", input, Started)).toEqual({ id });
-  expect(await agent.get(SAM, id)).toBeUndefined();
-  const other = await runCommand("inbox.discuss", input, await as(SAM));
-  if (!other.ok) {
-    throw new Error(other.error.message);
-  }
-  const chat = Value.Parse(Started, other.result);
-  expect(chat.id).not.toBe(id);
-  expect(await agent.get(MAYA, chat.id)).toBeUndefined();
-  expect((await agent.get(MAYA, id))?.history).toMatchObject([{ type: "dipper" }]);
-  expect(await run("inbox.get", input, InboxItem)).toEqual(item);
-  expect(await stores.inbox.list(SAM)).toMatchObject([{ unread: true, version: item.version }]);
-  expect((await runCommand("inbox.discuss", input, await as("dev@acme.com"))).ok).toBe(false);
 });

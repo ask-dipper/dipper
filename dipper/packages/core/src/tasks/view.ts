@@ -6,36 +6,15 @@ import type { CallContext } from "../calls/caller.ts";
 import { isAsking, type Line, type Run } from "../kernel/schema.ts";
 import type { ListRuns } from "../kernel/store.ts";
 import type { WorkPlace } from "./open.ts";
-import type { WorkList, WorkNote, WorkRun, WorkRunSummary } from "./schema.ts";
+import type { WorkList, WorkRun, WorkRunSummary } from "./schema.ts";
 
 const outcomeOf = (lines: readonly Line[]): string | undefined =>
   lines.findLast(({ outcome }) => outcome !== null)?.outcome ?? undefined;
 
-const notesOf = (lines: readonly Line[]): WorkNote[] =>
-  lines.flatMap(({ what, body, at, by, via }) =>
-    what === "noted" && body !== null ? [{ at, by, via, body }] : [],
-  );
-
-function workDetail(run: Run): Partial<WorkRun> {
-  const { work } = run;
-  if (work === null) {
-    return {};
-  }
+function ownDetail(run: Run): Partial<WorkRun> {
   return {
-    ...(work.summary === undefined ? {} : { summary: work.summary }),
-    ...(work.steps === undefined ? {} : { steps: work.steps }),
-    ...(work.artifacts === undefined ? {} : { artifacts: work.artifacts }),
-  };
-}
-
-function ownDetail(run: Run, lines: readonly Line[]): Partial<WorkRun> {
-  const notes = notesOf(lines);
-  return {
-    ...(run.title === null ? {} : { title: run.title }),
     ...(run.error === null ? {} : { error: run.error }),
     ...(run.result === null ? {} : { result: run.result }),
-    ...workDetail(run),
-    ...(notes.length === 0 ? {} : { notes }),
   };
 }
 
@@ -46,7 +25,7 @@ function detail(run: Run, lines: readonly Line[], mine: boolean): Partial<WorkRu
   return {
     ...(asked === null ? {} : { asks: asked.words, ...(mine ? { seen: asked.seen } : {}) }),
     ...(outcome === undefined ? {} : { outcome }),
-    ...(mine ? ownDetail(run, lines) : {}),
+    ...(mine ? ownDetail(run) : {}),
   };
 }
 
@@ -77,9 +56,7 @@ export async function readWork(
   };
 }
 
-function summarize(run: Run, me: string): WorkRunSummary {
-  const mine = run.person === me;
-  const steps = run.work?.steps;
+function summarize(run: Run): WorkRunSummary {
   return {
     id: run.id,
     task: run.task,
@@ -89,14 +66,6 @@ function summarize(run: Run, me: string): WorkRunSummary {
     createdAt: run.created,
     updatedAt: run.updated,
     endedAt: run.ended,
-    ...(mine && run.title !== null ? { title: run.title } : {}),
-    ...(mine && run.work?.summary !== undefined ? { summary: run.work.summary } : {}),
-    ...(mine && steps !== undefined
-      ? {
-          stepsDone: steps.filter(({ status }) => status === "done").length,
-          stepsTotal: steps.length,
-        }
-      : {}),
   };
 }
 
@@ -111,5 +80,5 @@ export async function listWork(
     ...filter,
     of: context.person.admin ? undefined : me,
   });
-  return { work: runs.map((run) => summarize(run, me)) };
+  return { work: runs.map(summarize) };
 }

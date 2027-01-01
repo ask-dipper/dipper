@@ -27,36 +27,18 @@ export async function noteLine(conversation: Conversation, text: string): Promis
 }
 
 export function notices(store: Store): NonNullable<Conversations["notice"]> {
-  return async (
-    email,
-    { conversation, title, text, requestId, investigation, thread: inbox, message },
-  ) => {
+  return async (email, { conversation, title, text, requestId }) => {
     const old =
-      conversation === undefined || investigation
-        ? undefined
-        : await findConversation(store, email, conversation);
+      conversation === undefined ? undefined : await findConversation(store, email, conversation);
     const thread =
       old ??
-      (await ownConversation(
-        store,
-        email,
-        (
-          await createConversation(
-            store,
-            email,
-            investigation ? { title, approval: "manual", investigation } : { title },
-          )
-        ).id,
-      ));
-    const facts = inbox === undefined ? text : JSON.stringify({ thread: inbox, message, text });
-    const content = labeledText("inbox.get", maskContacts(facts));
+      (await ownConversation(store, email, (await createConversation(store, email, { title })).id));
+    const content = labeledText("inbox.get", maskContacts(text));
     const model = [{ role: "user" as const, content, timestamp: store.now().getTime() }];
-    const data =
-      inbox === undefined ? text : { text, inbox, ...(message !== undefined ? { message } : {}) };
     await thread.submit(
       {
         type: "write",
-        entry: { kind: NOTICE, data, model },
+        entry: { kind: NOTICE, data: text, model },
         requestId,
       },
       BACKGROUND_CONTEXT,

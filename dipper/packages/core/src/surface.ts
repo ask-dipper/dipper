@@ -140,9 +140,6 @@ function writes(surface: Surface, command: Command, input: unknown): boolean {
   if (surface.name !== "sandbox") {
     return credentialAllowsWrite(surface);
   }
-  if (command.name === "run.note") {
-    return surface.within === undefined || credentialAllowsWrite(surface.within);
-  }
   return credentialAllowsWrite(surface) && !asksFirst(command, input);
 }
 
@@ -174,9 +171,6 @@ function needsWritingCli(surface: Surface, command: Command): boolean {
 
 /** Apply the same rule to execution, previews and approvals left open when a chat was shared. */
 export function sharedChatProblem(name: string): string | undefined {
-  if (/^(memory|discovery)\./u.test(name)) {
-    return "Use a private chat for personal preferences and suggestions.";
-  }
   if (["note.create", "note.revise", "note.publish"].includes(name)) {
     return "Work on your note in a private chat or What Dipper knows.";
   }

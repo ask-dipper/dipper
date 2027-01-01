@@ -21,9 +21,8 @@ Confirm which kind fits before drafting:
    and MCP prompts.
    - Admins and developers preview with `skill.preview` and publish directly with
      `skill.publish` in the same turn (Dipper asks them to Allow).
-   - Anyone else can propose a workspace skill file through `inbox.request` with
-     `skill.publish` and `{ skill, text }` addressed to a named admin or developer.
-   - When promoting a personal skill to the workspace, publish or request it under
+   - Anyone else asks an admin or developer to publish it.
+   - When promoting a personal skill to the workspace, publish it under
      its own skill file name; once published, offer to delete the private copy with
      `skill.delete`.
 3. **Scoped automatic edit guidance**: workspace guidance that Dipper automatically
@@ -31,7 +30,7 @@ Confirm which kind fits before drafting:
    dashboard to six cards").
    - An editor who can edit that app or analysis can publish or remove guidance
      scoped solely to that subject's permanent ID (`subject.resolve`) and
-     `tasks: [edit]`. Broader scopes require an admin/developer or an `inbox.request`.
+     `tasks: [edit]`. Broader scopes require an admin or developer.
    - Set front matter: `type: instruction`, a one-line `title` in plain words (e.g.
      "Small dashboards"), `activation: automatic`, `applies: { subjects: [{ kind, id }], tasks: [edit] }`,
      and a concise `summary` (≤400 characters) carrying the full rule.
@@ -61,6 +60,6 @@ When drafting a workspace or scoped skill file:
 
 - For workspace and scoped skills, always run `skill.preview` first and fix any
   problems or stale-value warnings.
-- Show the person the complete drafted skill text, then call `skill.publish` (or
-  `inbox.request`) in the same turn so Dipper's confirmation card acts as their yes.
+- Show the person the complete drafted skill text, then call `skill.publish`
+  in the same turn so Dipper's confirmation card acts as their yes.
 - Never claim a skill was saved or published until the command succeeds.

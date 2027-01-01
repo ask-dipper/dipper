@@ -41,7 +41,6 @@ const COMMAND_SETS: readonly CommandSet[] = [
   { name: "mcp", groups: ["mcp"] },
   { name: "code", groups: ["code"] },
   { name: "access", groups: ["access", "person", "whoami", "settings"] },
-  { name: "memory", groups: ["memory", "discovery"] },
   { name: "ai", groups: ["ai"] },
   { name: "web", groups: ["web"] },
 ];

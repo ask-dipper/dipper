@@ -130,8 +130,6 @@ export function asStored(words: Match): string[] {
 
 const BLANK = {
   input: null,
-  title: null,
-  work: null,
   memo: null,
   result: null,
   question: null,
@@ -207,17 +205,8 @@ function matchesList(run: Run, which: ListRuns): boolean {
   if (which.task !== undefined && run.task !== which.task) {
     return false;
   }
-  return matchesQuery(run, which.of, which.query);
-}
-
-function matchesQuery(run: Run, of: string | undefined, query: string | undefined): boolean {
-  if (query === undefined || query.trim() === "") {
-    return true;
-  }
-  const needle = query.trim().toLowerCase();
-  const mine = of !== undefined && run.person === of;
-  const fields = [run.task, run.title ?? "", ...(mine ? [run.work?.summary ?? ""] : [])];
-  return fields.some((field) => field.toLowerCase().includes(needle));
+  const needle = which.query?.trim().toLowerCase() ?? "";
+  return run.task.toLowerCase().includes(needle);
 }
 
 /** A number that a run's result or memo has under this name. */
@@ -326,7 +315,7 @@ function clearMatchingRuns(
     (run) =>
       tasks.includes(run.task) &&
       mayClear(run) &&
-      (has(run.input) || has(run.title) || has(run.work) || has(run.result) || has(run.memo)),
+      (has(run.input) || has(run.result) || has(run.memo)),
   );
   if (found.length === 0) {
     return;

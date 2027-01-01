@@ -14,10 +14,6 @@ import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { noteHome, oldBrandContextFile } from "./brand-context.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
-import { sqlDiscovery } from "./discovery/sql.ts";
-import { memoryDiscovery, type DiscoveryTable } from "./discovery/store.ts";
-import { sqlPreferences } from "./memory/sql.ts";
-import { memoryPreferences } from "./memory/store.ts";
 import { oldEventsFile } from "./events/file.ts";
 import { sqlEvents } from "./events/sql.ts";
 import { memoryEvents } from "./events/store.ts";
@@ -50,12 +46,11 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "routines" | "discovery"> & {
+type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "routines"> & {
   readonly news: NewsSent;
   readonly origins: OriginTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
-  readonly discovery?: DiscoveryTable;
 };
 
 function opened(
@@ -68,11 +63,7 @@ function opened(
     ...rest,
     routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
     rollUp: async (today) => {
-      await Promise.all([
-        usage.rollUp(today),
-        rest.origins.rollUp(today),
-        rest.discovery?.rollUp(today),
-      ]);
+      await Promise.all([usage.rollUp(today), rest.origins.rollUp(today)]);
     },
     settled: log.settled,
     close: async () => {
@@ -96,8 +87,6 @@ export function memoryStores(
       homeDesks: memoryHomeDesks(),
       pulse: memoryPulseStore(),
       events: memoryEvents(),
-      discovery: memoryDiscovery(),
-      memory: memoryPreferences(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       inbox,
@@ -173,8 +162,6 @@ async function sqlStores(
       audit: sqlAudit(sql),
       notes: sqlNotes(sql),
       events: sqlEvents(sql),
-      discovery: sqlDiscovery(sql),
-      memory: sqlPreferences(sql),
       homeDesks: sqlHomeDesks(sql),
       pulse: sqlPulseStore(sql),
       ledger: sqlLedger(sql),

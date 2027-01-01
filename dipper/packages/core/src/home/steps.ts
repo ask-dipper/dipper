@@ -291,17 +291,6 @@ export const NEWS: readonly News[] = [
     picture: "Home with a ringed chart of net revenue over time among its number tiles.",
   },
   {
-    id: "answer-approval-requests-in-your-inbox",
-    added: "2026-12-24",
-    role: "viewer",
-    title: "Answer approval requests in your Inbox",
-    about: "Reports, alerts and anything waiting on you, in one place.",
-    label: "Open Inbox",
-    page: "/inbox",
-    picture:
-      "A request in Inbox from Sam to load past Shopify orders, with its Allow button ringed.",
-  },
-  {
     id: "choose-your-ai-models",
     added: "2026-12-23",
     role: "admin",

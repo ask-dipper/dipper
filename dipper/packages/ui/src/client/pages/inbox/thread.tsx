@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { pathOf, type InboxItem } from "@dipper/core/browser";
-import { ArrowLeftIcon, CheckIcon, MailIcon, MessagesSquareIcon, Undo2Icon } from "lucide-react";
+import { ArrowLeftIcon, CheckIcon, MailIcon, Undo2Icon } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { DropdownMenuItem } from "../../../vendor/shadcn/dropdown-menu.tsx";
 import { MoreMenu, MENU_ITEM } from "../../components/more-menu.tsx";
 import { Link } from "../../navigation/router.tsx";
-import { usePageChat } from "../../page-chat.ts";
 import { useAction } from "../../data/action.ts";
 import { reportInboxChanged } from "../../data/change-signal.ts";
 import { useLoad } from "../../data/load.ts";
@@ -132,40 +131,11 @@ function Controls(props: DetailProps & { readonly markUnread: () => void }) {
   );
 }
 
-function Discuss({ item, reader }: Pick<DetailProps, "item" | "reader">) {
-  const chat = usePageChat();
-  const action = useAction({ again: true });
-  if (!chat || item.source !== "approval") {
-    return null;
-  }
-  const open = async () => {
-    const { id } = await reader.api.inboxDiscuss(item.id);
-    chat.open(id);
-  };
-  return (
-    <div className="min-w-0">
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="Discuss privately"
-        title="Discuss this request privately without answering"
-        disabled={action.busy}
-        onClick={() => {
-          action.run(open);
-        }}
-      >
-        <MessagesSquareIcon /> <span className="hidden sm:inline">Discuss privately</span>
-      </Button>
-      <Problem text={action.problem} />
-    </div>
-  );
-}
-
 function Detail(props: DetailProps) {
   const { item, reader, onClose, update } = props;
   const { problem, markUnread } = useRead(props);
   usePageTitle(`${item.subject} · Inbox`);
-  const privateChat = item.source === "approval" ? undefined : item.conversation;
+  const privateChat = item.conversation;
   return (
     <>
       <header className="flex min-h-14 shrink-0 items-center justify-between gap-1 px-3 py-2 sm:gap-3 sm:px-4">
@@ -189,7 +159,6 @@ function Detail(props: DetailProps) {
             Open alert
           </Link>
         ) : null}
-        <Discuss {...{ item, reader }} />
         <Controls {...props} markUnread={markUnread} />
       </header>
       <Problem className="px-5" text={problem} />
