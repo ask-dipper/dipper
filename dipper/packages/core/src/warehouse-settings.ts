@@ -9,15 +9,11 @@ export type Warehouse = "duckdb" | "snowflake";
 
 /** The warehouse by kind and name, with no way in. */
 export interface WarehouseFacts {
-  /** The warehouse as Cube names it, such as snowflake, or ducklake or motherduck for DuckDB reading one. */
+  /** The warehouse as Cube names it, such as snowflake. */
   readonly kind: string;
   /** The database Cube reads, where the warehouse has named databases. */
   readonly database?: string;
 }
-
-/** The SQL a dbt model is written in: DuckDB for DuckLake and MotherDuck, otherwise the warehouse’s own. */
-export const dbtSqlOf = (kind: string): string =>
-  kind === "ducklake" || kind === "motherduck" ? "duckdb" : kind;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -34,26 +30,13 @@ function databaseOf(env: Env): { database?: string } {
 }
 
 /**
- * DuckDB with the motherduck extension is MotherDuck, with the database the client names. DuckDB
- * reading a DuckLake is a lake; DuckDB alone is DuckDB. The extension's name says which, so
- * nothing reads MotherDuck's token.
- */
-function duck(env: Env): WarehouseFacts {
-  const extensions = (env["CUBEJS_DB_DUCKDB_EXTENSIONS"] ?? "").toLowerCase().split(/[\s,]+/u);
-  if (extensions.includes("motherduck")) {
-    return { kind: "motherduck", ...databaseOf(env) };
-  }
-  return { kind: extensions.includes("ducklake") ? "ducklake" : "duckdb" };
-}
-
-/**
  * The warehouse Cube reads, from CUBEJS_DB_TYPE, and its database, from CUBEJS_DB_NAME. Unset, or
  * set to something that isn't a kind, it is DuckDB, as Cube's SQL is (config.ts).
  */
 export function warehouseSettings(env: Env): WarehouseFacts {
   const type = (env["CUBEJS_DB_TYPE"] ?? "").trim().toLowerCase();
   if (type === "" || type === "duckdb" || !KIND.test(type)) {
-    return duck(env);
+    return { kind: "duckdb" };
   }
   return { kind: type, ...databaseOf(env) };
 }

@@ -56,7 +56,7 @@ flowchart TB
     pg[("Postgres<br/>sign-ins, usage, Home,<br/>routines, inbox, work")]
   end
 
-  wh[("Warehouse<br/>DuckLake, MotherDuck<br/>or Snowflake")]
+  wh[("Warehouse<br/>Snowflake")]
   ai(["AI model"])
   sources(["Shopify, Klaviyo,<br/>ad platforms, sheets"])
   tools(["Other tools<br/>APIs with a saved key,<br/>MCP servers, web pages"])

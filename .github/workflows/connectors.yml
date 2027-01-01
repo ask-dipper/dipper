@@ -14,8 +14,8 @@
 #   ever forward. A newer push cancels an older push's run.
 # - Stable. The nightly schedule, and a run started by hand on main, release
 #   when CHANGELOG.md has entries under "## Unreleased" (ADR 0082). The `gate`
-#   jobs run every package, every dbt test, the stack, the lake storage
-#   drills and the upgrade rehearsal side by side, and once all pass, with
+#   jobs run every package, every dbt test, the stack
+#   and the upgrade rehearsal side by side, and once all pass, with
 #   the secret scan, the `release` job commits the new VERSION, changelog and
 #   sample pin to main, tags it
 #   `connectors-v<version>` and publishes a GitHub release. Its commit says
@@ -167,7 +167,7 @@ jobs:
             fi
             if [ -n "$base" ]; then
               # The lanes the change router selects since the base: its
-              # packages, the stack and the lake drills when it needs
+              # packages, the stack when it needs
               # integration, and the rehearsal when it needs one. A change
               # to documentation alone runs the checks every lane starts with.
               lanes=$(lanes_since "$base")
@@ -214,8 +214,7 @@ jobs:
       - run: sh scripts/check-alone.sh
 
   # The checks, side by side, each lane on a machine of its own: the packages,
-  # the stack, the lake storage drill on disk and in a bucket, and the upgrade
-  # rehearsal. A long package's tests are split between lanes, and its
+  # the stack and the upgrade rehearsal. A long package's tests are split between lanes, and its
   # `static` lane checks that together they run every test once. The whole
   # gate runs every lane and every dbt test; a push runs the lanes its change
   # selects, compared with the base. A nightly run without changelog entries

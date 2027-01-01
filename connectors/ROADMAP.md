@@ -4,7 +4,7 @@
 
 A reliable, reusable set of data pipelines for common direct-to-consumer (D2C)
 sources. It runs in Docker on one server per brand and uses open-source tools,
-so a brand pays only for compute and, if it chooses Snowflake, warehouse usage.
+so a brand pays only for compute and warehouse usage.
 
 The toolkit is how data gets into Dipper. Dipper itself sends data out to other
 tools ([0109](docs/adrs/0109-leave-sending-data-out-to-dipper.md)). The toolkit loads each source, cleans it
@@ -17,7 +17,7 @@ toolkit version and holds its own configuration and custom models
 
 | Concern | Tool | Decision |
 | --- | --- | --- |
-| Serving warehouse | DuckLake (default), MotherDuck or Snowflake, per client | [0038](docs/adrs/0038-serve-each-client-from-ducklake-or-snowflake.md), [0096](docs/adrs/0096-add-motherduck-as-a-serving-warehouse.md) |
+| Serving warehouse | Snowflake, through an adapter | [0123](docs/adrs/0123-serve-clients-through-warehouse-adapters.md) |
 | Local development | DuckDB | [0028](docs/adrs/0028-develop-locally-before-shared-snowflake-release.md), [0029](docs/adrs/0029-load-every-source-into-local-duckdb.md) |
 | Ingestion | dlt | [0017](docs/adrs/0017-ingest-data-with-dlt.md) |
 | Orchestration | Dagster | [0012](docs/adrs/0012-orchestrate-assets-with-dagster.md) |
@@ -49,8 +49,8 @@ or dashboards (ADR 0039).
 - **Paused, not dropped:** the rest of Phase 3 (Snowflake credentials in the
   containers and remaining warehouse acceptance), Phase 4 (server deployment)
   and Phase 5 (Elementary).
-- **Kept open:** `client.yaml`, the client repository split and the choice of
-  DuckLake, MotherDuck or Snowflake stay as built, so later phases need no rework.
+- **Kept open:** `client.yaml`, the client repository split and the
+  warehouse adapter stay as built, so later phases need no rework.
 
 The reporting layer stays out of the toolkit under ADR 0039.
 
@@ -81,35 +81,34 @@ the toolkit starts from raw loads and staging models.
 Added `client.yaml`, versioned images and the
 [sample client repository](examples/sample-client/README.md).
 
-### Phase 3: Serve from DuckLake, MotherDuck or Snowflake (remaining wiring paused)
+### Phase 3: Serve from a warehouse adapter (remaining work paused)
 
-One `warehouse` setting in `client.yaml` already drives dlt and dbt, and the
-`development` target runs DuckLake with a Postgres catalog. What remains:
+One `warehouse` setting in `client.yaml` drives dlt and dbt through an adapter
+([ADR 0123](docs/adrs/0123-serve-clients-through-warehouse-adapters.md)).
+Snowflake is the only one. What remains:
 
-- Wire Snowflake credentials into the `development` target.
-- Run a real source on MotherDuck, which has only run synthetic loads and builds.
-- Keep dbt tests running on each serving warehouse's adapter.
+- Run the Snowflake acceptance tests of
+  [ADR 0028](docs/adrs/0028-develop-locally-before-shared-snowflake-release.md).
+- Add another warehouse when a client needs one.
 
 **Done when** the sample client loads and builds on a development target for
-each of the three warehouses.
+each supported warehouse.
 
 ### Phase 4: Run the first client on a server (paused)
 
-- Compose deployment for one server: Caddy with HTTPS, Postgres (separate
-  databases for Dagster and the DuckLake catalog), Dagster, and the lake's
-  data folder.
-- Turn on the nightly [lake backups](docs/lake-backup.md) and test a restore on
-  that server.
+- Compose deployment for one server: Caddy with HTTPS, Postgres for
+  Dagster's metadata, and Dagster.
+- Back up Dagster's metadata and test a restore on that server.
 - Turn on the client's Shopify and Loop Returns sources with their schedules.
 - Update the "Current stage" section of `AGENTS.md`, because this becomes the
   first real deployment.
 
 **Done when** a fresh server goes from nothing to a scheduled Shopify run with
-one documented command, and a restore from backup brings back the lake.
+one documented command, and a restore from backup brings back the run history.
 
 ### Phase 5: Data quality with Elementary (paused)
 
-- Add the Elementary dbt package and prove it on DuckDB, DuckLake and Snowflake.
+- Add the Elementary dbt package and prove it on DuckDB and Snowflake.
 - Volume checks on every enabled source; schema-change checks on staging.
   Freshness thresholds stay out of the toolkit; a client adds them when a
   business relies on the data.

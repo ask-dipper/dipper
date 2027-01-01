@@ -13,7 +13,7 @@ docker run --rm --network none --cpus 2 --memory 3g \
 
 Use `--units 5` for a quick comparison, or add `--workload events`,
 `--workload orders` or `--workload keys` to isolate one. The
-[runner](../rehearsals/volume.py) doubles the units, not the concurrency.
+[runner](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/packages/ingestion/rehearsals/volume.py) doubles the units, not the concurrency.
 It runs three pairs per size, reversing the second pair, in fresh processes
 with an eight-minute timeout per process. It aborts if a sample exceeds
 2 GiB of working files. Check the exit status, not just the number of lines.

@@ -37,6 +37,6 @@ The working volume now holds client data even when the lake is remote.
 Protect it and clear the cache on restore or immediate erasure. Disk usage
 can vary with concurrent writes and other users of the filesystem. Cold
 reads, new files and misses still cost bucket requests. The
-[storage rehearsal](../../scripts/platform.d/lake-storage.sh) checks a warm
+[storage rehearsal](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/scripts/platform.d/lake-storage.sh) checks a warm
 read from a new container and visibility of inserts and deletes. Neither
 a backup nor a successful read requires a copy of the cache.

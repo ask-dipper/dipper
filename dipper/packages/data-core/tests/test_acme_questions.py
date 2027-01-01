@@ -11,7 +11,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
-from acme_seed.load import open_lake
+from acme_seed.load import open_warehouse
 from dbt_build import acme_lake
 
 if TYPE_CHECKING:
@@ -27,7 +27,7 @@ def lake(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def answer(lake: Path, sql: str) -> dict[object, Decimal]:
     """Each row's first column, mapped to its second, a number. A group with no sales has 0."""
-    with open_lake(lake, read_only=True) as conn:
+    with open_warehouse(lake, read_only=True) as conn:
         return {key: Decimal(value or 0) for key, value in conn.execute(sql).fetchall()}
 
 

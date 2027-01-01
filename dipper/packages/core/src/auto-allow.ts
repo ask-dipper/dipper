@@ -44,8 +44,7 @@ const ACCESS_OPS = new Set([
 ]);
 
 /**
- * The settings that setting them back undoes. ducklake.time_travel_days deletes snapshots for good,
- * dbt.full_refresh_after_history rebuilds models from scratch, and reporting_time_zone changes the
+ * The settings that setting them back undoes. dbt.full_refresh_after_history rebuilds models from scratch, and reporting_time_zone changes the
  * days data loads under, so those ask, as does any setting that isn't here.
  */
 export const REVERSIBLE_SETTINGS: ReadonlySet<string> = new Set([

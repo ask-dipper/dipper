@@ -15,6 +15,7 @@ from analytics_transformations.dbt_runs import Where, parse_build
 from analytics_transformations.defs.dbt_docs import docs_namespace
 from analytics_transformations.layer_dependencies import TOOLKIT_PROJECT
 from analytics_transformations.manifest_values import mapping, read_json, sequence, text
+from analytics_transformations.warehouses import ADAPTERS
 
 JOB_NAME = "dbt_staging_owners"
 
@@ -43,13 +44,7 @@ def _catalog(env: Mapping[str, str]) -> str:
         return Path(
             env.get("DUCKDB_PATH", "/var/lib/analytics/working/warehouse.duckdb")
         ).stem
-    match load(env).warehouse:
-        case "ducklake":
-            return "lake"
-        case "motherduck":
-            return env["MOTHERDUCK_DATABASE"]
-        case "snowflake":
-            return env["SNOWFLAKE_DATABASE"]
+    return env[ADAPTERS[load(env).warehouse].database]
 
 
 def inspect_project(env: Mapping[str, str]) -> dict[str, object]:

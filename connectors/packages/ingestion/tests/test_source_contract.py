@@ -12,9 +12,8 @@ from dagster._core.definitions.assets.job.asset_job import IMPLICIT_ASSET_JOB_NA
 
 from analytics_ingestion.definitions import defs
 from analytics_ingestion.registry import default_registry
-from tests.source_environment import SNOWFLAKE_KEY, SOURCES, write_environment
-from tests.test_kit import SNOWFLAKE, ducklake
-from tests.test_motherduck_target import motherduck
+from tests.source_environment import SOURCES, write_environment
+from tests.test_kit import snowflake
 
 ZONE = "America/Denver"
 # The infrastructure diagnostic is no source's load.
@@ -125,47 +124,26 @@ def test_refreshes_start_stopped_in_the_reporting_zone_and_loads_are_exclusive(
     }
 
 
-@pytest.mark.parametrize(
-    ("warehouse", "environment"),
-    [
-        ("snowflake", "local"),
-        ("snowflake", "production"),
-        ("motherduck", "production"),
-        ("ducklake", "production"),
-    ],
-)
+@pytest.mark.parametrize("environment", ["local", "production"])
 def test_exactly_the_jobs_that_write_raw_assets_carry_both_load_tags(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, warehouse: str, environment: str
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, environment: str
 ) -> None:
     """Dipper and ``raw_look`` tell a load by its role; the dbt build sensor and
     schedule dependencies tell it by the raw-data tag (ADR 0101). A load missing
     either would be hidden from one side, and nothing else would fail.
 
-    The client has every source, a pipe, and lake backup and moves on. The one
+    The client has every source and a pipe. The one
     exception is Dagster's own asset job, which takes no tags: the sensor counts
     it by name."""
     body = f"sources: {json.dumps(SOURCES)}\npipes:\n  helpdesk:\n"
-    key = tmp_path / "key.pem"
-    _ = key.write_text(SNOWFLAKE_KEY)
     env = {
-        **ducklake(tmp_path),
-        **motherduck(tmp_path),
-        **SNOWFLAKE,
-        "SNOWFLAKE_PRIVATE_KEY_PATH": str(key),
+        **snowflake(tmp_path),
         **write_environment(monkeypatch, tmp_path, body),
         "ANALYTICS_ENVIRONMENT": environment,
         "ANALYTICS_CLIENT_REPO": "/srv/client",
-        "DUCKLAKE_BACKUP_URI": "s3://archive/client/",
-        "DUCKLAKE_BACKUP_CRON": "0 2 * * *",
-        "DUCKLAKE_BACKUP_RETENTION_DAYS": "7",
-        "DUCKLAKE_BACKUP_MAX_AGE_HOURS": "26",
     }
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    config = tmp_path / "client.yaml"
-    _ = config.write_text(
-        config.read_text().replace("warehouse: snowflake", f"warehouse: {warehouse}")
-    )
 
     jobs = {job.name: job for job in defs().get_repository_def().get_all_jobs()}
     asset_job = jobs.pop(IMPLICIT_ASSET_JOB_NAME)
@@ -178,7 +156,6 @@ def test_exactly_the_jobs_that_write_raw_assets_carry_both_load_tags(
 
     assert {"pipe_helpdesk_load", "shopify_orders_load"} <= writes
     assert any(jobs[name].partitions_def is not None for name in writes)
-    assert ("lake_backup" in jobs) == (warehouse == "ducklake")
     assert roles == writes
     assert raw == writes
     assert runs == writes

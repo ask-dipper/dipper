@@ -4,10 +4,8 @@ A source named ``<source>`` is enabled by listing it in client.yaml.
 Its credentials and settings live in one plain or encrypted JSON object at
 ``<secrets root>/<source>.json``. The local target loads
 ``<state root>/<source>/local/<source>.duckdb``, which local dbt attaches
-(ADR 0029); development and production load the client's serving warehouse,
-DuckLake, MotherDuck or Snowflake, as client.yaml's ``warehouse`` names. A
-DuckLake connection retries a commit that lost the race for the lake's next snapshot
-to another writer (``DUCKLAKE_RETRIES``).
+(ADR 0029); development and production load the serving warehouse client.yaml
+names, through its adapter (``kit.warehouses``).
 CI uses fixtures only.
 """
 
@@ -22,65 +20,21 @@ from analytics_client_config import (
     RUNTIME_ENVIRONMENTS,
     load,
 )
-from analytics_client_config.ducklake_storage import (
-    SETTINGS_PATH,
-    Bucket,
-    storage_location,
-)
-from dlt.common.configuration.specs.connection_string_credentials import (
-    ConnectionStringCredentials,
-)
 from dlt.destinations.impl.duckdb.configuration import DuckDbCredentials
-from dlt.destinations.impl.ducklake.configuration import DuckLakeCredentials
-from dlt.destinations.impl.motherduck.configuration import MotherDuckCredentials
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.progress import ProgressLog
 from analytics_ingestion.kit.source_encryption import KEY_PATH, read_file
+from analytics_ingestion.kit.warehouses import (
+    ADAPTERS,
+    WarehouseAdapter,
+    WarehouseDestination,
+)
 
 STATE_ROOT = "/var/lib/analytics/ingestion"
 SECRETS_ROOT = "/run/secrets/sources"
 SECRETS_ROOT_VARIABLE = "ANALYTICS_SOURCE_SECRETS_ROOT"
-CATALOG_PASSWORD_VARIABLE = "DUCKLAKE_CATALOG_PASSWORD_PATH"
-MOTHERDUCK_TOKEN_VARIABLE = "MOTHERDUCK_TOKEN_PATH"
-# DuckDB's MotherDuck extension reads the token from this variable.
-MOTHERDUCK_TOKEN = "MOTHERDUCK_TOKEN"
 NAME = re.compile(r"[a-z][a-z0-9_]*")
-IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-# The DuckLake attach name and Postgres metadata schema, shared with dbt.
-LAKE = "lake"
-
-
-@dataclass(frozen=True)
-class Catalog:
-    """The DuckLake a job maintains, as DuckDB's SQL names it. ``hosted`` is
-    one whose commits MotherDuck makes: it has no retry setting to change and
-    no Postgres catalog to vacuum (ADR 0105)."""
-
-    name: str
-    hosted: bool
-
-
-OWN_LAKE = Catalog(LAKE, hosted=False)
-# Loads, builds and checks that run together race for the catalog's next
-# snapshot, and the loser retries. DuckLake's default of 10 tries at 1.5x gives
-# up after about 11 s; these retry for at most about 4.4 minutes, waiting at
-# most about 12.5 s at a time. A conflict on one table still fails at once
-# (ADR 0064). The dbt profile's DuckLake target sets the same values, in
-# packages/transformations/dbt/profiles.yml.
-DUCKLAKE_RETRIES: dict[str, object] = {
-    "ducklake_max_retry_count": 100,
-    "ducklake_retry_wait_ms": 100,
-    "ducklake_retry_backoff": 1.05,
-}
-# A load keeps up to this many inserted or deleted rows of a table in the
-# catalog, not in files of its own, until the nightly compaction writes them
-# out. Each small file costs a load one slow request to a bucket (ADR 0112).
-# dbt keeps DuckLake's default of 10: it replaces its tables, so more would
-# only leave the catalog more tables to drop.
-DUCKLAKE_INLINING: dict[str, object] = {
-    "ducklake_default_data_inlining_row_limit": 1000
-}
 # The CPU quota of this process's cgroup (v2), as Docker sets it.
 CPU_MAX = Path("/sys/fs/cgroup/cpu.max")
 
@@ -106,11 +60,10 @@ def cpus(cpu_max: Path = CPU_MAX) -> int:
 
 def _duckdb_settings(root: Path) -> dict[str, object]:
     """DuckDB settings that keep a large load inside the run's memory: one
-    thread per CPU, no insertion order to hold, and somewhere to spill. A
-    DuckLake connection is in memory, so it has no spill directory of its own."""
+    thread per CPU, no insertion order to hold, and somewhere to spill."""
     return {
         "threads": cpus(),
-        # The 2 GiB run also holds Dagster, dlt, the catalog and allocations
+        # The 2 GiB run also holds Dagster, dlt and allocations
         # outside DuckDB's buffer manager. Spill large merges to leave room.
         "memory_limit": "768MiB",
         "preserve_insertion_order": False,
@@ -151,108 +104,6 @@ def read_settings(
     return payload.settings
 
 
-def _secret(variable: str, path: Path) -> str:
-    """The secret in the file ``variable`` names, read when a load starts;
-    errors never include it."""
-    try:
-        secret = path.read_text().strip()
-    except OSError:
-        raise ValueError(f"{variable}: {path} must be readable") from None
-    if not secret:
-        raise ValueError(f"{variable}: {path} is empty")
-    return secret
-
-
-@dataclass(frozen=True)
-class Snowflake:
-    """A Snowflake database, reached with key-pair authentication."""
-
-    account: str
-    user: str
-    role: str
-    database: str
-    warehouse: str
-    private_key_path: Path
-
-    def credentials(self) -> dict[str, str]:
-        return {
-            "host": self.account,
-            "username": self.user,
-            "role": self.role,
-            "database": self.database,
-            "warehouse": self.warehouse,
-            "private_key_path": str(self.private_key_path),
-        }
-
-
-@dataclass(frozen=True)
-class DuckLake:
-    """A DuckLake: a Postgres catalog and Parquet files under ``data_path``.
-
-    The catalog password is in the file at ``password_path``. dlt attaches the
-    lake as ``lake`` with metadata schema ``lake``; dbt attaches it the same way.
-    Both retry a commit that lost the race for the next snapshot, with
-    ``DUCKLAKE_RETRIES``.
-    """
-
-    host: str
-    port: int
-    database: str
-    user: str
-    password_path: Path
-    data_path: Path | Bucket
-
-    def password(self) -> str:
-        return _secret(CATALOG_PASSWORD_VARIABLE, self.password_path)
-
-    def credentials(self) -> DuckLakeCredentials:
-        """Credentials for dlt. The password goes to libpq through
-        ``PGPASSWORD``, never into the attach string: DuckDB repeats that
-        string in connection errors, which runs log. libpq reads it from the
-        process environment, so it is set for the whole process; a run
-        process writes to one target, so it holds one catalog password."""
-        # The storage adapter loads native DuckDB. Only a run needs it.
-        from analytics_ingestion.kit.ducklake_storage import dlt_storage
-
-        os.environ["PGPASSWORD"] = self.password()
-        catalog = ConnectionStringCredentials(
-            {
-                "drivername": "postgres",
-                "host": self.host,
-                "port": self.port,
-                "database": self.database,
-                "username": self.user,
-            }
-        )
-        return DuckLakeCredentials(
-            ducklake_name=LAKE, catalog=catalog, storage=dlt_storage(self.data_path)
-        )
-
-
-@dataclass(frozen=True)
-class MotherDuck:
-    """A DuckLake database that MotherDuck stores and computes (ADR 0096).
-
-    The access token is in the file at ``token_path``. One account's
-    connections share MotherDuck's compute, which orders their commits, so
-    there is no catalog to attach and no retry setting to pass.
-    """
-
-    database: str
-    token_path: Path
-
-    def credentials(self) -> MotherDuckCredentials:
-        """Credentials for dlt. The token goes to DuckDB through
-        ``MOTHERDUCK_TOKEN``, never into the connection string: DuckDB
-        repeats that string in connection errors, which runs log. It is set
-        for the whole process; a run process writes to one target, so it
-        holds one token."""
-        os.environ[MOTHERDUCK_TOKEN] = _secret(
-            MOTHERDUCK_TOKEN_VARIABLE, self.token_path
-        )
-        return MotherDuckCredentials(f"md:{self.database}")
-
-
 @dataclass(frozen=True)
 class Target:
     """Where one source loads in this environment, and its dlt state directory."""
@@ -261,35 +112,14 @@ class Target:
     environment: str
     root: Path
     # None selects the local DuckDB file; otherwise client.yaml's warehouse.
-    warehouse: Snowflake | DuckLake | MotherDuck | None = field(repr=False)
+    warehouse: WarehouseAdapter | None = field(repr=False)
 
     @property
     def duckdb_path(self) -> Path:
         return self.root / f"{self.source}.duckdb"
 
-    @property
-    def catalog(self) -> Catalog:
-        """The DuckLake that maintenance and compaction work on."""
-        match self.warehouse:
-            case DuckLake():
-                return OWN_LAKE
-            case MotherDuck(database=database):
-                return Catalog(database, hosted=True)
-            case _:
-                raise ValueError(f"{self.source}: the warehouse is not a DuckLake")
-
     def credential_files(self) -> list[tuple[str, Path]]:
-        match self.warehouse:
-            case None:
-                return []
-            case Snowflake(private_key_path=path):
-                return [("SNOWFLAKE_PRIVATE_KEY_PATH", path)]
-            case DuckLake(password_path=path, data_path=Bucket(settings_path=settings)):
-                return [(CATALOG_PASSWORD_VARIABLE, path), (SETTINGS_PATH, settings)]
-            case DuckLake(password_path=path):
-                return [(CATALOG_PASSWORD_VARIABLE, path)]
-            case MotherDuck(token_path=path):
-                return [(MOTHERDUCK_TOKEN_VARIABLE, path)]
+        return [] if self.warehouse is None else self.warehouse.credential_files()
 
     def pipeline(self, name: str, dataset: str) -> Pipeline:
         """Callers serialize runs of this pipeline (one exclusive-resource tag)
@@ -303,15 +133,7 @@ class Target:
             progress=ProgressLog(),
         )
 
-    def existing(
-        self,
-    ) -> (
-        dlt.destinations.duckdb
-        | dlt.destinations.snowflake
-        | dlt.destinations.ducklake
-        | dlt.destinations.motherduck
-        | None
-    ):
+    def existing(self) -> dlt.destinations.duckdb | WarehouseDestination | None:
         """``destination()`` for work that must find data, never make it: None
         on the local target until a load has made the DuckDB file, which
         opening would create. A warehouse always exists."""
@@ -319,106 +141,18 @@ class Target:
             return None
         return self.destination()
 
-    def destination(
-        self,
-    ) -> (
-        dlt.destinations.duckdb
-        | dlt.destinations.snowflake
-        | dlt.destinations.ducklake
-        | dlt.destinations.motherduck
-    ):
+    def destination(self) -> dlt.destinations.duckdb | WarehouseDestination:
         """The dlt destination of this target. On the local target, opening
         it creates the DuckDB file when there is none; ``existing`` doesn't."""
-        match self.warehouse:
-            case None:
-                self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
-                credentials = DuckDbCredentials(
-                    str(self.duckdb_path), global_config=_duckdb_settings(self.root)
-                )
-                return dlt.destinations.duckdb(
-                    credentials, preferred_loader_file_format="parquet"
-                )
-            case Snowflake():
-                return dlt.destinations.snowflake(
-                    credentials=self.warehouse.credentials()
-                )
-            case DuckLake():
-                self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
-                lake = self.warehouse.credentials()
-                lake.global_config = {
-                    **_duckdb_settings(self.root),
-                    **DUCKLAKE_RETRIES,
-                    **DUCKLAKE_INLINING,
-                }
-                if isinstance(self.warehouse.data_path, Bucket):
-                    from analytics_ingestion.kit.ducklake_storage import (
-                        BucketDestination,
-                    )
-
-                    return BucketDestination(credentials=lake)
-                return dlt.destinations.ducklake(credentials=lake)
-            case MotherDuck():
-                return dlt.destinations.motherduck(
-                    credentials=self.warehouse.credentials()
-                )
-
-
-def _required(env: Mapping[str, str], name: str) -> str:
-    value = env.get(name, "").strip()
-    if not value:
-        raise ValueError(f"Set {name}")
-    return value
-
-
-def _identifier(env: Mapping[str, str], name: str) -> str:
-    value = _required(env, name)
-    if not IDENTIFIER.fullmatch(value):
-        raise ValueError(f"{name} must be an identifier")
-    return value
-
-
-def _file(env: Mapping[str, str], name: str) -> Path:
-    path = Path(_required(env, name))
-    if not path.is_absolute():
-        raise ValueError(f"{name} must be an absolute path")
-    return path
-
-
-def _port(env: Mapping[str, str], name: str) -> int:
-    value = _required(env, name)
-    if not value.isdigit() or not 0 < int(value) < 65536:
-        raise ValueError(f"{name} must be a port number")
-    return int(value)
-
-
-def _ducklake(env: Mapping[str, str]) -> DuckLake:
-    return DuckLake(
-        host=_required(env, "DUCKLAKE_CATALOG_HOST"),
-        port=_port(env, "DUCKLAKE_CATALOG_PORT"),
-        database=_identifier(env, "DUCKLAKE_CATALOG_DATABASE"),
-        user=_required(env, "DUCKLAKE_CATALOG_USER"),
-        password_path=_file(env, CATALOG_PASSWORD_VARIABLE),
-        data_path=storage_location(env),
-    )
-
-
-def _motherduck(env: Mapping[str, str]) -> MotherDuck:
-    return MotherDuck(
-        database=_identifier(env, "MOTHERDUCK_DATABASE"),
-        token_path=_file(env, MOTHERDUCK_TOKEN_VARIABLE),
-    )
-
-
-def _snowflake(env: Mapping[str, str]) -> Snowflake:
-    key = _file(env, "SNOWFLAKE_PRIVATE_KEY_PATH")
-    return Snowflake(
-        account=_required(env, "SNOWFLAKE_ACCOUNT"),
-        user=_required(env, "SNOWFLAKE_USER"),
-        role=_required(env, "SNOWFLAKE_ROLE"),
-        database=_identifier(env, "SNOWFLAKE_DATABASE"),
-        warehouse=_required(env, "SNOWFLAKE_WAREHOUSE"),
-        private_key_path=key,
-    )
+        if self.warehouse is not None:
+            return self.warehouse.destination()
+        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        credentials = DuckDbCredentials(
+            str(self.duckdb_path), global_config=_duckdb_settings(self.root)
+        )
+        return dlt.destinations.duckdb(
+            credentials, preferred_loader_file_format="parquet"
+        )
 
 
 def source_state(env: Mapping[str, str], source: str) -> Path:
@@ -441,12 +175,8 @@ def target(env: Mapping[str, str], source: str) -> Target:
     environment = env["ANALYTICS_ENVIRONMENT"]
     if environment == "local":
         return Target(source, environment, root, None)
-    warehouse = load(env).warehouse
-    if warehouse == "ducklake":
-        return Target(source, environment, root, _ducklake(env))
-    if warehouse == "motherduck":
-        return Target(source, environment, root, _motherduck(env))
-    return Target(source, environment, root, _snowflake(env))
+    warehouse = ADAPTERS[load(env).warehouse](env)
+    return Target(source, environment, root, warehouse)
 
 
 def readable(path: Path) -> bool:

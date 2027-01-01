@@ -4,29 +4,29 @@ import sys
 from pathlib import Path
 
 import pytest
-from analytics_client_config.run_tags import CHECK_LANE, RULES_LANE, WORK_LANE
+from analytics_client_config.run_tags import CHECK_LANE, WORK_LANE
 from dagster import Definitions
 
 import analytics_ingestion
 from analytics_ingestion.definitions import defs
 from tests.source_environment import SOURCES, write_environment
-from tests.test_kit import ducklake
+from tests.test_kit import snowflake
 from tests.test_source_contract import SOURCE_JOBS
 
 CHECKS = Path(__file__).parent / "client.yaml"
 
 
-def test_code_location_leaves_warehouse_and_backup_clients_to_runs(
+def test_code_location_leaves_the_warehouse_client_to_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Other tests have imported both, so load the location in a fresh interpreter.
+    # Other tests have imported it, so load the location in a fresh interpreter.
     monkeypatch.setenv("ANALYTICS_CLIENT_CONFIG", str(CHECKS))
     probe = """
 import sys
 from analytics_ingestion.definitions import defs
 
 defs().get_repository_def().get_all_jobs()
-assert not {"duckdb", "boto3"}.intersection(sys.modules)
+assert "duckdb" not in sys.modules
 """
     _ = subprocess.run([sys.executable, "-c", probe], check=True)
 
@@ -52,24 +52,16 @@ def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:
 def load_all_definitions(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> Definitions:
-    """A client with every source, a pipe, and lake backup enabled."""
+    """A client with every source and a pipe."""
     body = f"sources: {json.dumps(SOURCES)}\npipes:\n  helpdesk:\n"
     env = {
-        **ducklake(tmp_path),
+        **snowflake(tmp_path),
         **write_environment(monkeypatch, tmp_path, body),
         "ANALYTICS_ENVIRONMENT": "production",
         "ANALYTICS_CLIENT_REPO": "/srv/client",
-        "DUCKLAKE_BACKUP_URI": "s3://archive/client/",
-        "DUCKLAKE_BACKUP_CRON": "0 2 * * *",
-        "DUCKLAKE_BACKUP_RETENTION_DAYS": "7",
-        "DUCKLAKE_BACKUP_MAX_AGE_HOURS": "26",
     }
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    config = tmp_path / "client.yaml"
-    _ = config.write_text(
-        config.read_text().replace("warehouse: snowflake", "warehouse: ducklake")
-    )
     return defs()
 
 
@@ -85,7 +77,6 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
     }
 
     assert lanes.pop("scaffold_check") == {}
-    assert lanes.pop("lake_backup_freshness") == RULES_LANE
     for name in (
         "source_check",
         "source_check_drop",
@@ -97,9 +88,6 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
     ):
         assert lanes.pop(name) == CHECK_LANE
     assert lanes.keys() >= {
-        "lake_backup",
-        "lake_compaction",
-        "lake_maintenance",
         "pipe_helpdesk_load",
         "raw_upgrade",
     }
@@ -114,15 +102,13 @@ def test_only_loads_are_ever_run_again(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     # The instance relaunches no run, unless its job says so (ADR 0102): a load
-    # once, when it crashes. The backup and the jobs that delete say no
+    # once, when it crashes. The jobs that delete say no
     # themselves, whatever the instance.
     after_a_crash = {
         "dagster/max_retries": "1",
         "dagster/retry_on_asset_or_op_failure": "false",
     }
     never = {
-        "lake_backup",
-        "lake_maintenance",
         "raw_upgrade",
         "source_check_drop",
         "source_drop",
@@ -159,12 +145,3 @@ def test_large_prequel_deliveries_can_finish_in_one_run(
     loaded = load_all_definitions(monkeypatch, tmp_path)
     job = loaded.resolve_job_def("postscript_prequel_load")
     assert job.tags["dagster/max_runtime"] == str(12 * 60 * 60)
-
-
-def test_the_backup_age_check_soon_frees_the_rules_lane(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    # A hung storage call would hold up rules checks of drafts.
-    loaded = load_all_definitions(monkeypatch, tmp_path)
-    job = loaded.resolve_job_def("lake_backup_freshness")
-    assert job.tags["dagster/max_runtime"] == "300"

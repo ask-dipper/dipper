@@ -6,11 +6,11 @@ per namespace (ADR 0079). Two runs read them:
 
 - A build after loads leaves in place each view that is already in the
   warehouse and that neither changed nor reads a node that changed since then.
-  DuckDB, and so DuckLake, reads a view's parents when the view is read, so the
-  view shows the new data. A view that reads every connection of a source is
-  re-created all the same: it lists the connections that had loaded when it
-  was built. Snowflake fixes a ``select *`` view's columns when it
-  is created, so its views also require unchanged upstream tables.
+  DuckDB reads a view's parents when the view is read, so the view shows the
+  new data. A view that reads every connection of a source is re-created all
+  the same: it lists the connections that had loaded when it was built.
+  Snowflake fixes a ``select *`` view's columns when it is created, so its
+  views also require unchanged upstream tables.
 - A build the sensor starts after loads also leaves in place each table none
   of whose raw datasets has a new load since then, on any warehouse, when
   the kept build is of the same day, and runs the affected data tests

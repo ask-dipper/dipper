@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import dlt
 import pytest
-from dlt.destinations.impl.ducklake.configuration import DuckLakeCredentials
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.coverage import publish
@@ -24,21 +23,6 @@ def duckdb(root: Path) -> Pipeline:
         "coverage",
         pipelines_dir=str(root / "state"),
         destination=dlt.destinations.duckdb(str(root / "warehouse.duckdb")),
-        dataset_name="raw",
-    )
-
-
-def ducklake(root: Path) -> Pipeline:
-    """A DuckLake with a file catalog, so the test needs no Postgres."""
-    credentials = DuckLakeCredentials(
-        ducklake_name="lake",
-        catalog=f"duckdb:///{root / 'catalog.duckdb'}",
-        storage=(root / "lake").as_uri(),
-    )
-    return dlt.pipeline(
-        "coverage",
-        pipelines_dir=str(root / "state"),
-        destination=dlt.destinations.ducklake(credentials=credentials),
         dataset_name="raw",
     )
 
@@ -62,11 +46,10 @@ def loaded(pipeline: Pipeline) -> Pipeline:
     return pipeline
 
 
-@pytest.mark.parametrize("warehouse", [duckdb, ducklake])
 def test_a_source_has_one_row_that_only_moves_forward(
-    tmp_path: Path, warehouse: Callable[[Path], Pipeline]
+    tmp_path: Path,
 ) -> None:
-    pipeline = loaded(warehouse(tmp_path))
+    pipeline = loaded(duckdb(tmp_path))
 
     publish(pipeline, "shopify.orders", NOON)
     publish(pipeline, "klaviyo", NOON - timedelta(days=1))
@@ -109,13 +92,12 @@ def test_a_pending_load_package_blocks_the_record(tmp_path: Path) -> None:
         publish(pipeline, "ga4", NOON)
 
 
-@pytest.mark.parametrize("warehouse", [duckdb, ducklake])
 def test_each_publish_appends_a_record_and_updates_none(
-    tmp_path: Path, warehouse: Callable[[Path], Pipeline]
+    tmp_path: Path,
 ) -> None:
-    """Sources publish at the same time, and DuckLake refuses concurrent
-    updates of one table, so the row per source is a view over appends."""
-    pipeline = loaded(warehouse(tmp_path))
+    """Sources publish at the same time, and a warehouse may refuse
+    concurrent updates of one table, so the row per source is a view over appends."""
+    pipeline = loaded(duckdb(tmp_path))
 
     publish(pipeline, "klaviyo", NOON)
     publish(pipeline, "klaviyo", NOON - timedelta(hours=1))
@@ -131,8 +113,8 @@ def test_each_publish_appends_a_record_and_updates_none(
 def test_the_concurrency_check_publishes_from_each_process_and_cleans_up(
     tmp_path: Path,
 ) -> None:
-    """Offline it runs one process on local DuckDB; against a DuckLake with a
-    Postgres catalog it is the proof that sources can publish together."""
+    """Offline it runs one process on local DuckDB; against a
+    client's warehouse it is the proof that sources can publish together."""
     env = {
         "ANALYTICS_ENVIRONMENT": "local",
         "ANALYTICS_INGESTION_STATE_ROOT": str(tmp_path),

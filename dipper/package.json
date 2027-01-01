@@ -16,9 +16,8 @@
   },
   "scripts": {
     "pnpm:devPreinstall": "bash scripts/preflight.sh install",
-    "prepare": "git config core.hooksPath .githooks && bash scripts/setup-duckdb.sh --optional",
+    "prepare": "git config core.hooksPath .githooks",
     "setup:native": "NODE_USE_ENV_PROXY=1 node scripts/setup-native.ts",
-    "setup:duckdb": "bash scripts/setup-duckdb.sh",
     "dipper": "node packages/cli/src/launch.ts",
     "agent:ask": "DIPPER_PI_AUTH_FILE=\"$HOME/.pi/agent/auth.json\" stack/client.sh node scripts/agent-ask.ts",
     "thread": "node scripts/thread/main.ts",
@@ -50,7 +49,6 @@
     "demo": "bash scripts/demo.sh",
     "stack": "stack/client.sh stack/up.sh",
     "stack:down": "stack/client.sh stack/down.sh",
-    "e2e": "stack/e2e.sh",
     "e2e:snowflake": "env -i PATH=\"$PATH\" HOME=\"$HOME\" bash stack/snowflake.sh",
     "test": "CI=1 bun test --parallel=3",
     "test:stack": "scripts/queue.sh bash stack/test.sh",

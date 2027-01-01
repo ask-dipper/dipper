@@ -5,7 +5,7 @@
 version: 1
 client: check-all-sources
 reporting_time_zone: America/New_York
-warehouse: ducklake
+warehouse: snowflake
 sources:
   bigquery:
     goodday:

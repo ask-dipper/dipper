@@ -37,8 +37,6 @@ export interface Asked {
   readonly admin?: string;
   readonly offset?: string;
   readonly warehouse?: string;
-  /** The MotherDuck database the client's data is in. */
-  readonly database?: string;
   readonly adminRole?: string;
 }
 
@@ -61,26 +59,11 @@ function clientBasics(
     : "Give --offset a number from 1 to 99 that no other client's stack uses.";
 }
 
-/** A MotherDuck database's name and nothing more, as Dipper reads it from Cube's settings. */
-const DATABASE = /^[A-Za-z_][A-Za-z0-9_$]*$/u;
-
-/** The warehouse asked for, with MotherDuck's database, or why it can't be used. */
-function warehouseFrom({
+/** The warehouse asked for, or why it can't be used. */
+const warehouseFrom = ({
   warehouse = "snowflake",
-  database,
-}: Asked): Pick<NewClient, "warehouse" | "database"> | string {
-  if (warehouse === "motherduck") {
-    return database !== undefined && DATABASE.test(database)
-      ? { warehouse, database }
-      : "Give --database the MotherDuck database's name, such as beta_blankets.";
-  }
-  if (warehouse !== "ducklake" && warehouse !== "snowflake") {
-    return "Give --warehouse ducklake, motherduck, or snowflake.";
-  }
-  return database === undefined
-    ? { warehouse }
-    : "Give --database only with --warehouse motherduck.";
-}
+}: Asked): Pick<NewClient, "warehouse"> | string =>
+  warehouse === "snowflake" ? { warehouse } : "Give --warehouse snowflake.";
 
 /** The new client the choices describe, pinned to a toolkit version, or why they can't be used. */
 export function clientFrom(asked: Asked, toolkit: string): NewClient | string {
@@ -179,8 +162,7 @@ export async function makeClientRepo(folder: string, client: NewClient): Promise
 
 const USAGE =
   "Usage: pnpm client:new <folder> --timezone <IANA zone> --admin <email> --offset <1-99>\n" +
-  "       [--warehouse ducklake|motherduck|snowflake] [--database <MotherDuck database>]\n" +
-  "       [--admin-role viewer|editor|developer]";
+  "       [--warehouse snowflake] [--admin-role viewer|editor|developer]";
 
 const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
   1. Copy ${folder}/.env.example to .env and fill it in.
@@ -203,7 +185,6 @@ async function main(args: readonly string[]): Promise<number> {
       admin: { type: "string" },
       offset: { type: "string" },
       warehouse: { type: "string" },
-      database: { type: "string" },
       "admin-role": { type: "string" },
     },
   });

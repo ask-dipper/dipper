@@ -169,10 +169,6 @@ _Avoid_: vendor, bare "provider" where a data source could be meant
 
 ## Data
 
-**Lake**:
-A client's DuckLake store.
-_Avoid_: database, warehouse (for a single lake)
-
 **Dipper Connectors**:
 Dipper’s standard library of **pipes** and staging models for bringing data from outside tools into a warehouse.
 

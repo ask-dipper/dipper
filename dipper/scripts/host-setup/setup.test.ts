@@ -1,7 +1,14 @@
 import { privateDecrypt, publicEncrypt } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 import { accountOf } from "./account.ts";
-import { askedFrom, copyToFrom, signInFrom, tunnelFrom, type Asked } from "./choices.ts";
+import {
+  askedFrom,
+  copyToFrom,
+  signInFrom,
+  snowflakeFrom,
+  tunnelFrom,
+  type Asked,
+} from "./choices.ts";
 import {
   clientEnv,
   filesOf,
@@ -23,7 +30,35 @@ const ASKED = [
   "ada@example.com",
   "--sign-in",
   "/root/sign-in",
+  "--snowflake",
+  "/root/snowflake",
 ];
+
+const base64 = (text: string): string => Buffer.from(text).toString("base64");
+const pem = (body: string): string =>
+  `${["-----BEGIN", "PRIVATE KEY-----\n"].join(
+    " ",
+  )}${body}\n${["-----END", "PRIVATE KEY-----\n"].join(" ")}`;
+const SNOWFLAKE_FILE = [
+  "SNOWFLAKE_ACCOUNT=EXAMPLE-BETA",
+  "SNOWFLAKE_DATABASE=BETA",
+  "SNOWFLAKE_WAREHOUSE=LOADING",
+  "SNOWFLAKE_USER=BETA_LOADER",
+  "SNOWFLAKE_ROLE=BETA_WRITE",
+  `SNOWFLAKE_PRIVATE_KEY_BASE64=${base64(pem("load-hush"))}`,
+  "SNOWFLAKE_READER_USER=BETA_CUBE",
+  "SNOWFLAKE_READER_ROLE=BETA_READ",
+  `SNOWFLAKE_READER_PRIVATE_KEY_BASE64=${base64(pem("read-hush"))}`,
+];
+
+function snowflake() {
+  const found = snowflakeFrom(SNOWFLAKE_FILE.join("\n"));
+  if (typeof found === "string") {
+    throw new Error(found);
+  }
+  return found;
+}
+const SNOWFLAKE = snowflake();
 
 function asked(...more: readonly string[]): Asked {
   const found = askedFrom([...ASKED, ...more]);
@@ -41,6 +76,7 @@ const CHOICES: Choices = {
   offset: 40,
   url: "https://beta.example.com",
   tailscale: false,
+  snowflake: SNOWFLAKE.names,
 };
 
 describe("what the command asks for", () => {
@@ -53,6 +89,7 @@ describe("what the command asks for", () => {
       offset: undefined,
       url: undefined,
       signIn: "/root/sign-in",
+      snowflake: "/root/snowflake",
       copyTo: undefined,
       tunnel: undefined,
       dryRun: false,
@@ -88,6 +125,25 @@ describe("the sign-in file", () => {
       expect(refused).not.toContain("hush-hush");
     },
   );
+});
+
+describe("the Snowflake file", () => {
+  test("gives the loading key as a file, and the reader's as Cube's settings hold it", () => {
+    expect(SNOWFLAKE.loadKey).toBe(pem("load-hush"));
+    expect(SNOWFLAKE.readerKey).toBe(base64(pem("read-hush")));
+  });
+
+  test.each([
+    [SNOWFLAKE_FILE.slice(1), "needs SNOWFLAKE_ACCOUNT"],
+    [[...SNOWFLAKE_FILE.slice(1), 'SNOWFLAKE_ACCOUNT="BETA"'], "must be a plain name"],
+    [[...SNOWFLAKE_FILE.slice(0, 8), "SNOWFLAKE_READER_PRIVATE_KEY_BASE64=hush"], "PEM file"],
+    [SNOWFLAKE_FILE.map((line) => line.replace("BETA_CUBE", "BETA_LOADER")), "must name two users"],
+    [[...SNOWFLAKE_FILE, "PATH=hush"], "may hold only"],
+  ])("refuses %j, and repeats no value", (lines, reason) => {
+    const refused = snowflakeFrom(lines.join("\n"));
+    expect(refused).toContain(reason);
+    expect(refused).not.toContain("hush");
+  });
 });
 
 describe("the copy file", () => {
@@ -173,10 +229,21 @@ describe("the files", () => {
   });
 
   test("point the client's .env at its stack, without its secrets", () => {
-    const example = "CUBEJS_API_SECRET=\nPGPASSWORD=\nPGPORT=5432\nDIPPER_DAGSTER_URL=\n# A note";
+    const example =
+      "CUBEJS_API_SECRET=\nSNOWFLAKE_PRIVATE_KEY_BASE64=\nCUBEJS_DB_USER=\nCUBEJS_DB_SNOWFLAKE_ROLE=\nDIPPER_DAGSTER_URL=\n# A note";
     expect(clientEnv(example, CHOICES)).toBe(
-      "PGPORT=5432\nDIPPER_DAGSTER_URL=http://127.0.0.1:3040\n# A note",
+      "CUBEJS_DB_USER=BETA_CUBE\nCUBEJS_DB_SNOWFLAKE_ROLE=BETA_READ\nDIPPER_DAGSTER_URL=http://127.0.0.1:3040\n# A note",
     );
+  });
+
+  test("load as the user who can write, with a key only the loads can open", () => {
+    const env = text("connectors.env");
+    expect(env).toContain("SNOWFLAKE_USER=BETA_LOADER\n");
+    expect(env).toContain("SNOWFLAKE_PRIVATE_KEY_HOST_PATH=/run/beta-blankets/warehouse.p8\n");
+    expect(text("beta-blankets-credentials.service")).toContain(
+      "install -m 0400 -o 10001 -g 10001 %d/beta-blankets-warehouse-key warehouse.p8",
+    );
+    expect(files.map((file) => file.text).join("\n")).not.toContain("hush");
   });
 });
 
@@ -224,7 +291,7 @@ const CONTEXT = { commit: "abc", admins: [] };
 
 /** Why setting beta up on this machine is refused. */
 const refusal = async (machine: Machine): Promise<string> =>
-  setUp(machine, asked(), { signIn: [] }, CONTEXT).then(
+  setUp(machine, asked(), { signIn: [], snowflake: SNOWFLAKE }, CONTEXT).then(
     () => "",
     (error: unknown) => String(error),
   );
@@ -237,7 +304,7 @@ describe("setting up", () => {
       "/etc/dipper-host": "",
       "/etc/dipper-host/gamma.json": JSON.stringify(other),
     });
-    await setUp(machine, asked("--dry-run"), { signIn: [] }, CONTEXT);
+    await setUp(machine, asked("--dry-run"), { signIn: [], snowflake: SNOWFLAKE }, CONTEXT);
     // Port 3010 is busy, and gamma has 20.
     expect(said.join("\n")).toContain("https://host-01.example.ts.net:8430");
     expect(written.size).toBe(0);
@@ -286,6 +353,23 @@ describe("setting up", () => {
     expect(written.size).toBe(0);
   });
 
+  test("a client whose data is in DuckLake is refused, and another's keeps its ports", async () => {
+    const { snowflake: _, ...before } = CHOICES;
+    const own = fake({
+      ...SANDBOX,
+      "/etc/dipper-host/beta.json": JSON.stringify({ ...before, client: "beta" }),
+    });
+    expect(await refusal(own.machine)).toContain("in DuckLake, which this release doesn't support");
+    expect(own.written.size).toBe(0);
+    const other = fake({
+      ...SANDBOX,
+      "/etc/dipper-host": "",
+      "/etc/dipper-host/gamma.json": JSON.stringify({ ...before, client: "gamma", offset: 20 }),
+    });
+    await setUp(other.machine, asked("--dry-run"), { signIn: [], snowflake: SNOWFLAKE }, CONTEXT);
+    expect(other.said.join("\n")).toContain("https://host-01.example.ts.net:8430");
+  });
+
   test("a first run needs its choices, and a later one only the client's name", async () => {
     const bare = askedFrom(["beta", "--dry-run"]);
     if (typeof bare === "string") {
@@ -293,7 +377,7 @@ describe("setting up", () => {
     }
     const first = fake(SANDBOX).machine;
     const refused = await setUp(first, bare, {}, CONTEXT).then(() => "", String);
-    expect(refused).toContain("needs --timezone, --admin and --sign-in");
+    expect(refused).toContain("needs --timezone, --admin, --sign-in and --snowflake");
     const saved = JSON.stringify({ ...CHOICES, client: "beta" });
     const { machine, said } = fake({ ...SANDBOX, "/etc/dipper-host/beta.json": saved });
     await setUp(machine, bare, {}, CONTEXT);
@@ -303,10 +387,12 @@ describe("setting up", () => {
   test("a tunnel needs a public address", async () => {
     const { machine, written } = fake(SANDBOX);
     const tunneled = asked("--tunnel", "/root/tunnel");
-    const refused = await setUp(machine, tunneled, { tunnel: ["token"] }, CONTEXT).then(
-      () => "",
-      String,
-    );
+    const refused = await setUp(
+      machine,
+      tunneled,
+      { tunnel: ["token"], snowflake: SNOWFLAKE },
+      CONTEXT,
+    ).then(() => "", String);
     expect(refused).toContain("--url");
     expect(written.size).toBe(0);
   });
@@ -345,39 +431,56 @@ describe("setting up", () => {
 describe("the credentials", () => {
   test("reach the program that encrypts them only as input, and Cube gets the reader's", async () => {
     const { machine, calls } = fake();
-    await makePasswords(machine, CHOICES, ["DIPPER_GOOGLE_CLIENT_SECRET=hush-hush"]);
+    await makePasswords(machine, CHOICES, {
+      signIn: ["DIPPER_GOOGLE_CLIENT_SECRET=hush-hush"],
+      snowflake: SNOWFLAKE,
+    });
     const inputs = new Map(
       calls.map(({ line, input }) => [/--name=beta-blankets-(\S+)/u.exec(line)?.[1], input]),
     );
     const web = inputs.get("web") ?? "";
-    const reader = (inputs.get("reader") ?? "").trim();
     expect(web).toContain("DIPPER_GOOGLE_CLIENT_SECRET=hush-hush");
-    expect(web).toContain(`PGPASSWORD=${reader}\n`);
-    expect(inputs.get("catalog")?.trim()).not.toBe(reader);
+    expect(web).toContain(`SNOWFLAKE_PRIVATE_KEY_BASE64=${SNOWFLAKE.readerKey}\n`);
+    expect(web).not.toContain(base64(SNOWFLAKE.loadKey));
+    expect(inputs.get("warehouse-key")).toBe(SNOWFLAKE.loadKey);
     const lines = calls.map(({ line }) => line).join("\n");
-    expect(lines).not.toContain("hush-hush");
-    expect(lines).not.toContain(reader);
+    expect(lines).not.toContain("hush");
+    expect(lines).not.toContain(SNOWFLAKE.readerKey);
   });
 
   test("keep their passwords on a later run, and take its sign-in settings", async () => {
-    const before = "PGPASSWORD=kept\nDIPPER_GOOGLE_CLIENT_ID=old\nDIPPER_GOOGLE_CLIENT_SECRET=old";
+    const before =
+      "CUBEJS_API_SECRET=kept\nDIPPER_GOOGLE_CLIENT_ID=old\nDIPPER_GOOGLE_CLIENT_SECRET=old";
     const { machine, calls } = fake(
       { "/etc/credstore.encrypted/beta-blankets-web": "" },
       { "systemd-creds": before },
     );
-    await makePasswords(machine, CHOICES, before.split("\n").slice(1));
+    await makePasswords(machine, CHOICES, { signIn: before.split("\n").slice(1) });
     expect(calls.map(({ input }) => input)).toEqual([undefined]);
     const google = ["DIPPER_GOOGLE_CLIENT_ID=new", "DIPPER_GOOGLE_CLIENT_SECRET=new"];
-    await makePasswords(machine, CHOICES, google);
-    expect(calls.at(-2)?.input).toBe(`PGPASSWORD=kept\n${google.join("\n")}\n`);
+    await makePasswords(machine, CHOICES, { signIn: google });
+    expect(calls.at(-2)?.input).toBe(`CUBEJS_API_SECRET=kept\n${google.join("\n")}\n`);
+  });
+
+  test("take a new Snowflake key on a later run, and keep the sign-in settings", async () => {
+    const { machine, calls } = fake(
+      { "/etc/credstore.encrypted/beta-blankets-web": "" },
+      { "systemd-creds": "SNOWFLAKE_PRIVATE_KEY_BASE64=old\nDIPPER_GOOGLE_CLIENT_ID=kept" },
+    );
+    await makePasswords(machine, CHOICES, { snowflake: SNOWFLAKE });
+    const kept = calls.map(({ input }) => input).filter((input) => input !== undefined);
+    expect(kept).toEqual([
+      SNOWFLAKE.loadKey,
+      `DIPPER_GOOGLE_CLIENT_ID=kept\nSNOWFLAKE_PRIVATE_KEY_BASE64=${SNOWFLAKE.readerKey}\n`,
+    ]);
   });
 
   test("keep their sign-in settings when a later run gives none, and need them at first", async () => {
     const later = fake({ "/etc/credstore.encrypted/beta-blankets-web": "" });
-    await makePasswords(later.machine, CHOICES, undefined);
+    await makePasswords(later.machine, CHOICES, {});
     expect(later.calls).toEqual([]);
     const first = fake();
-    const refused = await makePasswords(first.machine, CHOICES, undefined).then(() => "", String);
+    const refused = await makePasswords(first.machine, CHOICES, {}).then(() => "", String);
     expect(refused).toContain("--sign-in");
     expect(first.calls).toEqual([]);
   });

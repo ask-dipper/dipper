@@ -96,15 +96,13 @@ services receive their original settings.
 ## Run concurrency
 
 Dagster runs one run that opens the warehouse at a time on a DuckDB target,
-which protects its shared DuckDB file, and four on DuckLake, MotherDuck and
+which protects its shared DuckDB file, and four on
 Snowflake targets, where loads of different sources, a build and a check of a draft run
 together. On every target a rules check of a draft (`dbt_rules`), which opens
 no warehouse, runs beside them. `DAGSTER_HOME` picks the instance file that
 sets these numbers: `compose.yaml` gives `instances/duckdb`, and
-`ducklake.yaml`, `motherduck.yaml` and `snowflake.yaml` give
-`instances/concurrent-writers`
-([ADR 0059](../../docs/adrs/0059-run-ducklake-loads-together.md),
-[ADR 0060](../../docs/adrs/0060-check-a-drafts-rules-beside-any-run.md)). Increasing it requires a measured, reviewed change.
+`snowflake.yaml` gives `instances/concurrent-writers`
+([ADR 0060](../../docs/adrs/0060-check-a-drafts-rules-beside-any-run.md)). Increasing it requires a measured, reviewed change.
 Each run also queues in a lane: `work` takes at most three places and `check`
 one, so a check never waits behind loads alone
 ([ADR 0057](../../docs/adrs/0057-run-loads-of-different-sources-together-where-the-warehouse-allows.md)).
@@ -232,8 +230,7 @@ The daemon still uses Dagster's liveness check for required heartbeats.
 Postgres and the webserver are checked every 30 seconds.
 
 Postgres keeps up to 64 MiB of database pages in shared buffers per stack.
-Large catalogs may read more pages from the filesystem. DuckLake keeps its
-larger lock table for expiring snapshots.
+Large catalogs may read more pages from the filesystem.
 
 On a fresh Postgres volume the first code server initializes Dagster's run
 storage. Compose waits for the transformations server to become healthy before
@@ -281,10 +278,8 @@ previous release images available for rollback where the upgrade notes allow it.
 
 ### Upgrading PostgreSQL 16
 
-The metadata server, DuckLake catalog and bundled dump and restore tools
-use PostgreSQL 16.16. Before upgrading, pause schedules, drain active runs
-and take a verified backup of the metadata and any catalog together with
-its lake files. Review [16.15](https://www.postgresql.org/docs/release/16.15/)
+The metadata server uses PostgreSQL 16.16. Before upgrading, pause schedules, drain active runs
+and take a verified backup of the metadata. Review [16.15](https://www.postgresql.org/docs/release/16.15/)
 and [16.16](https://www.postgresql.org/docs/release/16.16/) for applicable
 replication, extension, restore and reindexing steps.
 
@@ -315,12 +310,9 @@ machine of its own, side by side:
   ([`shard_tests.py`](../../scripts/shard_tests.py));
 - the stack (`ci verify --stack-only`: the configuration checks, the admission
   tests, `ci up` and `ci smoke`);
-- the lake storage drill, once on disk and once in a bucket
-  (`ci lake-storage --mode disk` and `--mode bucket`);
 - the upgrade rehearsal (`ci upgrade`).
 
-Without `--part`, `ci check` and `local check` run a package whole, and a full
-`ci verify` runs both drills. A test file stays in one shard. When one shard
+Without `--part`, `ci check` and `local check` run a package whole. A test file stays in one shard. When one shard
 is clearly slowest, refresh the package's `tests/shard-seconds.json` with
 `python3 scripts/shard_tests.py weigh LOG`, on a file that holds the logs of
 all its shards; a file that is still too long to balance needs splitting.
@@ -385,9 +377,9 @@ nightly run on `main`. It also runs by itself:
 On a release's own commit, the first command starts from the release before
 it. The rehearsal starts a stack on the previous release's images, building
 them from that release's commit if they don't exist, and loads made-up
-Shopify orders from a fixture on the stack's network into a local DuckLake.
+Shopify orders from a fixture on the stack's network into local DuckDB files.
 Then it restarts the same volumes on images built from the checkout as it is.
-Both the upgrade and storage rehearsals build the client image from the
+It builds the client image from the
 pinned toolkit first. Compose reuses that image during the snapshot so build logs cannot enter
 the JSON used to compare the rows. The upgrade rehearsal passes when
 `raw_upgrade` finishes without help, every raw table loaded before the
@@ -459,10 +451,9 @@ continue to run in their isolated containers.
 | postgres | Dagster metadata | Back up and restore PostgreSQL before relying on remote operation |
 | artifacts | Dagster artifacts and compute logs | Retain or back up required run evidence |
 | ingestion-state | dlt pipeline working state; local raw DuckDB files, one per source | Define destination restoration and interrupted-load recovery per source. Local transformations mount it read-only (ADR 0029) |
-| working | Local DuckDB database or the loads' [DuckLake read cache](#ducklake-read-cache) | Rebuild the database from source checkpoints and transformations. Never back up or restore the cache. |
+| working | Local DuckDB database | Rebuild it from source checkpoints and transformations |
 | docs | dbt documentation page for the docs site | Rerun the `dbt_docs` job |
 | docs-state | Caddy's state | Caddy recreates it on start |
-| lake | DuckLake Parquet data files in directory mode | Back up with the `postgres` volume, which holds the catalog. For bucket mode, back up the catalog and all referenced bucket objects together |
 
 Startup initializes volume ownership. dbt creates its working file when needed.
 `down` retains named volumes.
@@ -521,13 +512,9 @@ dbt's target follows from `ANALYTICS_ENVIRONMENT` and the `client.yaml`
 | `CLIENT_REPO_HOST_DIR` | Always on `development`; optional on `local` | `transformations`, `ingestion` (local, development) | Absolute host path of the client's git repository; see [the client repository](#the-client-repository-for-dbt-runs) |
 | `FUNCTION_RESULTS_HOST_DIR` | No | `ingestion` (local, development) | Absolute host path of the folder another tool leaves tables in; see [function results](#function-results) |
 | `CLIENT_REPO_DBT_FOLDER`, `CLIENT_REPO_PIPES_FOLDER` | No | `transformations`, `ingestion` (local, development) | The dbt project's folder (default `transform`) and the pipes' folder (default `pipes`) inside the client's git repository; see [the client repository](#the-client-repository-for-dbt-runs) |
-| `DUCKLAKE_CATALOG_PASSWORD_HOST_PATH` | DuckLake on `development` | `postgres`, `ingestion`, `transformations` | Host file holding the DuckLake catalog role's password, one line |
-| `DUCKLAKE_READER_PASSWORD_HOST_PATH` | DuckLake on `development` | `postgres` | Host file holding the password of `ducklake_reader`, the catalog's read-only login, one line |
 | `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_ROLE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_WAREHOUSE` | Snowflake on `development` | `ingestion`, `transformations` | The Snowflake identity loads and dbt builds sign in with, and the database they write |
 | `SNOWFLAKE_DBT_WAREHOUSE`, `SNOWFLAKE_DBT_THREADS`, `SNOWFLAKE_DBT_TIME_ZONE`, `SNOWFLAKE_DBT_STATIC_PARSE` | No | `transformations` | Optional build settings. Read the [build guide](../../packages/transformations/README.md#building-after-loads) before turning on static parsing |
 | `SNOWFLAKE_PRIVATE_KEY_HOST_PATH` | Snowflake on `development` | `ingestion`, `transformations` | Host file holding that user's private key, mounted at `/run/secrets/snowflake_private_key` |
-| `MOTHERDUCK_DATABASE` | MotherDuck on `development` | `ingestion`, `transformations` | The DuckLake database on MotherDuck that loads and dbt builds write |
-| `MOTHERDUCK_TOKEN_HOST_PATH` | MotherDuck on `development` | `ingestion`, `transformations` | Host file holding the MotherDuck access token, one line, mounted at `/run/secrets/motherduck_token` |
 | `DAGSTER_PORT`, `DOCS_PORT` | No | Local and development targets | Host ports (defaults 3000 and 8080) |
 
 ### Inside each container
@@ -538,9 +525,9 @@ service's environment and mounts ([one configuration path](#one-configuration-pa
 | Service | Environment | Mounts |
 | --- | --- | --- |
 | `permissions` | None | Every named volume, to give UID 10001 ownership once |
-| `postgres` | `POSTGRES_PASSWORD` from `DAGSTER_POSTGRES_PASSWORD` | `postgres` volume. DuckLake adds the catalog and reader password files and `ducklake-catalog.sql` |
-| `ingestion` | `ANALYTICS_ENVIRONMENT`, `DAGSTER_POSTGRES_PASSWORD`, `DAGSTER_CURRENT_IMAGE`, `DATA_WRITER__BUFFER_MAX_ITEMS=500`. Local adds `SLACK_WEBHOOK_PATH` and `LOAD__WORKERS=1`; local and development add `ANALYTICS_CLIENT_REPO` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `ingestion-state` and `artifacts` volumes. Local also mounts `working` so `source_drop` can remove staging. Local and development add the optional source decryption key at `/run/secrets/source-settings-key`, the settings folder at `/run/secrets/sources`, the webhook file at `/run/secrets/slack_webhook` and the client repository at `/opt/client/repo`, read-only. DuckLake adds `LOAD__WORKERS=1`, the `DUCKLAKE_*` settings, the catalog password file and the `lake` and `working` volumes |
-| `transformations` | As `ingestion`, without the writer buffer setting or local additions. Local adds `DBT_RAW_ROOT`; local and development add `ANALYTICS_CLIENT_REPO`, `ANALYTICS_CLIENT_DBT_FOLDER` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `artifacts`, `working` and `docs` volumes. Local adds `ingestion-state`, read-only. Local and development add the client repository at `/opt/client/repo`, read-only. DuckLake adds the same lake settings and mounts as `ingestion` |
+| `postgres` | `POSTGRES_PASSWORD` from `DAGSTER_POSTGRES_PASSWORD` | `postgres` volume. |
+| `ingestion` | `ANALYTICS_ENVIRONMENT`, `DAGSTER_POSTGRES_PASSWORD`, `DAGSTER_CURRENT_IMAGE`, `DATA_WRITER__BUFFER_MAX_ITEMS=500`. Local adds `SLACK_WEBHOOK_PATH` and `LOAD__WORKERS=1`; local and development add `ANALYTICS_CLIENT_REPO` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `ingestion-state` and `artifacts` volumes. Local also mounts `working` so `source_drop` can remove staging. Local and development add the optional source decryption key at `/run/secrets/source-settings-key`, the settings folder at `/run/secrets/sources`, the webhook file at `/run/secrets/slack_webhook` and the client repository at `/opt/client/repo`, read-only. |
+| `transformations` | As `ingestion`, without the writer buffer setting or local additions. Local adds `DBT_RAW_ROOT`; local and development add `ANALYTICS_CLIENT_REPO`, `ANALYTICS_CLIENT_DBT_FOLDER` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `artifacts`, `working` and `docs` volumes. Local adds `ingestion-state`, read-only. Local and development add the client repository at `/opt/client/repo`, read-only. |
 | `webserver`, `daemon` | The shared Dagster values and `ANALYTICS_NETWORK`. The daemon also gets `DAGSTER_EVENT_LOG_CONSUMER_DAEMON_INTERVAL_SECONDS=15` | Docker socket; `artifacts` volume |
 | `docs` | `DOCS_SITE_ADDRESS`, `DOCS_PASSWORD_HASH` | `Caddyfile`; `docs` volume, read-only; `docs-state` volume |
 
@@ -557,12 +544,9 @@ defaults; a shared Snowflake deployment sets them in its own Compose override.
 | `ANALYTICS_SOURCE_KEY_PATH` | `ingestion` | Empty, or `/run/secrets/source-settings-key` for encrypted settings | Private key file for the source directory |
 | `ANALYTICS_INGESTION_STATE_ROOT` | `ingestion` | `/var/lib/analytics/ingestion` | Durable state of every source |
 | `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_ROLE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_PRIVATE_KEY_PATH` | `ingestion`, `transformations` | Set by `snowflake.yaml` | Snowflake identity; the key is a mounted file |
-| `MOTHERDUCK_DATABASE`, `MOTHERDUCK_TOKEN_PATH` | `ingestion`, `transformations` | Set by `motherduck.yaml` | MotherDuck database; the token is a mounted file |
 | `SNOWFLAKE_SCHEMA`, `DBT_STATEMENT_TIMEOUT_SECONDS`, `SNOWFLAKE_DBT_WAREHOUSE`, `SNOWFLAKE_DBT_THREADS`, `SNOWFLAKE_DBT_TIME_ZONE`, `SNOWFLAKE_DBT_STATIC_PARSE` | `transformations` | See the [transformations guide](../../packages/transformations/README.md) | dbt's Snowflake target |
 | `ANALYTICS_DBT_STATE_PATH` | `transformations` | Snowflake: `/var/lib/analytics/snowflake-dbt-state`; otherwise `/var/lib/analytics/artifacts/dbt-state` | Each namespace's last successful dbt build, which later builds and checks compare with ([ADR 0079](../../docs/adrs/0079-build-only-what-changed-since-the-last-build.md)) |
 | `DUCKDB_PATH` | `transformations` and local `ingestion` | `/var/lib/analytics/working/warehouse.duckdb` | dbt's local warehouse file; set the same path for both services |
-| `DUCKLAKE_S3_SETTINGS_HOST_PATH` | `ingestion`, `transformations`, launched runs | Required for an S3 root | Absolute host path of the prefix-scoped writer JSON. See [ADR 0084](../../docs/adrs/0084-store-ducklake-data-in-a-bucket.md) |
-| `DUCKLAKE_CATALOG_HOST`, `DUCKLAKE_CATALOG_PORT`, `DUCKLAKE_CATALOG_DATABASE`, `DUCKLAKE_CATALOG_USER`, `DUCKLAKE_CATALOG_PASSWORD_PATH`, `DUCKLAKE_DATA_PATH` | `ingestion`, `transformations` | Set by `ducklake.yaml` | DuckLake catalog connection and absolute data folder or S3 prefix; the password is a mounted file |
 
 The toolkit sets the remaining values itself, such as
 `ANALYTICS_REPORTING_TIME_ZONE` and `ANALYTICS_ENABLED_SOURCES`, which it
@@ -655,15 +639,13 @@ leaves running containers, services and volumes alone.
 Each run container has 2 GiB of memory. During extraction and normalization,
 dlt flushes each table's buffer at 500 items instead of 5,000. A page that
 arrives as a single list can exceed that threshold. This changes neither
-the requested date window nor the number of runs. Local and DuckLake ingestion set
+the requested date window nor the number of runs. Local ingestion sets
 `LOAD__WORKERS=1`, so dlt loads one job at a time; its default of 20 parallel
-jobs runs out of memory. On DuckDB that happens on a 12-hour window. On
-DuckLake, each job's connection attaches the lake and holds its catalog, some
-200 MB per connection on a lake with a few months of hourly loads. DuckDB and DuckLake loads run one DuckDB thread per
+jobs runs out of memory. That happens on a 12-hour window. DuckDB loads run one DuckDB thread per
 CPU of the run container (DuckDB otherwise counts the host's), keep no
 insertion order, and spill to `duckdb.tmp` in the source's ingestion state.
-DuckDB's buffer manager gets 768 MiB, leaving room for Dagster, dlt, the
-catalog and allocations outside the buffer manager. Large sorts can take
+DuckDB's buffer manager gets 768 MiB, leaving room for Dagster, dlt
+and allocations outside the buffer manager. Large sorts can take
 longer and need more temporary disk space.
 dlt's merge removes duplicate keys with a window query that cannot spill, so a
 table with millions of wide rows in one window also declares its rows
@@ -753,24 +735,8 @@ Generate one with the `docs` service's own Caddy image:
 `development` runs the whole stack on this machine against the client's real
 warehouse and real source credentials. Its stack is separate from the
 checkout's local one. The dispatcher reads `warehouse` from the client's
-`client.yaml` and adds that warehouse's overlay, `ducklake.yaml`,
-`motherduck.yaml` or `snowflake.yaml`.
-
-`motherduck.yaml` gives `ingestion`, `transformations` and their runs
-`MOTHERDUCK_DATABASE` from the env file and mounts the token file that
-`MOTHERDUCK_TOKEN_HOST_PATH` names, read-only
-([ADR 0096](../../docs/adrs/0096-add-motherduck-as-a-serving-warehouse.md)).
-Loads and dbt builds share that one token. Create the database outside the
-toolkit first, as a DuckLake on MotherDuck's storage:
-`CREATE DATABASE <name> (TYPE DUCKLAKE)`. MotherDuck keeps every snapshot and
-compacts nothing by itself, so `lake_maintenance` and `lake_compaction` run
-there as on DuckLake
-([ADR 0105](../../docs/adrs/0105-keep-a-motherduck-lake-as-the-brands-own.md)).
-Backup and relocation are not defined on a MotherDuck client. A live check on 2026-12-19 ran
-synthetic dlt loads and dbt builds together against a real MotherDuck
-database through the toolkit's target and profile; no real source and no
-Compose stack has run this way yet
-([ADR 0096](../../docs/adrs/0096-add-motherduck-as-a-serving-warehouse.md)).
+`client.yaml` and adds that warehouse's overlay, `snowflake.yaml`
+([ADR 0123](../../docs/adrs/0123-serve-clients-through-warehouse-adapters.md)).
 
 `snowflake.yaml` gives `ingestion`, `transformations` and their runs the
 client's Snowflake identity from the env file: `SNOWFLAKE_ACCOUNT`,
@@ -796,51 +762,6 @@ have run this way against a real Snowflake database; the acceptance tests of
 [ADR 0028](../../docs/adrs/0028-develop-locally-before-shared-snowflake-release.md)
 have not.
 
-`ducklake.yaml` configures a local Postgres catalog and the selected data location.
-
-- The catalog is a `ducklake` database, owned by a `ducklake` login role, in the
-  stack's Postgres. `ducklake-catalog.sql` creates both the first time Postgres
-  starts on an empty volume, with the password from
-  `DUCKLAKE_CATALOG_PASSWORD_HOST_PATH`.
-- `ducklake_reader` is a login that can only read the catalog, with the
-  password from `DUCKLAKE_READER_PASSWORD_HOST_PATH`. It gets `SELECT` on every
-  table the `ducklake` role creates in the `lake` schema, including the ones
-  DuckLake adds as the lake grows. A reader outside the stack, such as Cube in
-  Dipper's stack, signs in with it: it joins the `<project>_network` network,
-  reaches Postgres at `postgres:5432`, attaches the lake read-only with metadata schema `lake`, and reads
-  data from the read-only `<project>_lake` volume or from the same bucket
-  prefix using its own read-only object-store identity.
-  `<project>` is the stack's name, such as `analytics-dipper-development`.
-- By default, Parquet data lives in the `lake` volume, at the same path in
-  `ingestion`, `transformations` and their runs, because the catalog records it. For a new bucket-backed lake, set
-  `DUCKLAKE_DATA_PATH=s3://bucket/client/prefix/` and mount its writer file.
-- The images install DuckDB's `ducklake`, `postgres` and `httpfs` extensions at build
-  time, so runs never download them. The ingestion image also
-  installs the signed community extension `cache_httpfs` 0.14.3. The build checks
-  the SHA-256 of its Linux amd64 or arm64 binary. DuckDB's community
-  repository has no historical version selector, so review both hashes when
-  upgrading DuckDB or the extension. `smoke` checks that they load.
-
-### DuckLake read cache
-
-With a bucket, loads keep immutable DuckLake Parquet blocks they have read under
-`/var/lib/analytics/working/ducklake-cache` on the stack's `working` volume.
-That folder contains **client data**. Do not share it between stacks or
-back it up. The catalog and bucket, not the cache, determine which files
-and deletes a query sees. Writes go to the bucket. A missing or unwritable
-cache leaves loads reading the bucket directly, as dbt always does. Directory lakes
-do not use this cache.
-
-The cache targets 8 GiB total across all identities.
-It reserves at least 5% of the filesystem for other uses. These are free-space
-thresholds, not a filesystem quota. Connections remove blocks not touched
-for a day. At capacity they also remove the oldest blocks until 10% of the
-budget is available again. With no runs, blocks stay on disk.
-For immediate removal, or before
-reusing a volume for another client or restoring a lake, stop loads
-and clear **only** `ducklake-cache` on that volume. The next load
-repopulates it. See [ADR 0095](../../docs/adrs/0095-share-ducklake-blocks-between-loads-and-builds.md).
-
 ### Start the development stack
 
 ```sh
@@ -848,17 +769,12 @@ repopulates it. See [ADR 0095](../../docs/adrs/0095-share-ducklake-blocks-betwee
 # Fill it in, then:
 ./scripts/platform development up
 DBT_NAMESPACE=dev ./scripts/platform development dbt build
-./scripts/platform development down       # keeps the lake
+./scripts/platform development down       # keeps the volumes
 ```
 
-The lake holds real source data, including personal data such as order contact
-details. In directory mode, data and catalog live in Docker volumes. In bucket
-mode, the bucket retains the data after containers stop. In both modes,
-`down -v` deletes the catalog and run history. Losing that catalog makes
-the lake unusable even when the bucket still holds every Parquet object.
-Restore the catalog and the matching data together. Rotate the catalog
-password with Postgres and the mounted file. If initialization fails on a
-new, empty stack, fix the cause before recreating its empty volumes.
+The warehouse holds real source data, including personal data such as order
+contact details. `down -v` deletes the run history and leaves the warehouse
+as it was.
 
 ## Shared environments
 
@@ -869,5 +785,3 @@ secrets, and mount credential files read-only for UID 10001. Follow
 [ADR 0028](../../docs/adrs/0028-develop-locally-before-shared-snowflake-release.md):
 validate changes locally first, then run the opt-in Snowflake acceptance tests
 in each package before a shared release.
-
-DuckLake backup credentials, scheduling, hold recovery and warehouse cutover are documented in the [backup runbook](../../docs/lake-backup.md).

@@ -180,9 +180,8 @@ def _config() -> Json:
         "version": 1,
         "client": "sample-client",
         "reporting_time_zone": "UTC",
-        "warehouse": "ducklake",
+        "warehouse": "snowflake",
         "dbt": {"build_after_loads": False},
-        "ducklake": {"time_travel_days": 7},
         "sources": sources,
         "pipes": {name: {"schedule": {"refresh": "daily"}} for name in PIPES},
     }

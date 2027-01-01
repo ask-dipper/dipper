@@ -4,6 +4,7 @@ Date: 2026-12-06
 
 ## Status
 
+Superseded by [0123](0123-serve-clients-through-warehouse-adapters.md).
 Accepted for ask-dipper/pipelines#295. The developer's preparation jobs are
 removed by the [addendum of 2026-12-25](#addendum-2026-12-25).
 
@@ -27,7 +28,7 @@ launches after checking the readers and writer. Use the current catalog and the 
 Verification and query time contribute to the final maintenance window.
 Relocation supports relative catalog entries and dedicated storage roots.
 Retaining the old volume makes rollback cheaper. Rollback after bucket writes
-also needs space for any new retained files. See the [runbook](../lake-move.md).
+also needs space for any new retained files. See the [runbook](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/docs/lake-move.md).
 
 ## Addendum: 2026-12-25
 
