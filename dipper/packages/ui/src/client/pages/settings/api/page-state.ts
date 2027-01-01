@@ -32,14 +32,12 @@ export type ApiSettingsApi = ToolKeysApi &
   Pick<
     Api,
     | "getAiSettings"
-    | "getChatSharing"
     | "listAiModels"
     | "removeAiKey"
     | "removeAiProvider"
     | "saveAiProvider"
     | "setAiKey"
     | "setAiModels"
-    | "setChatSharing"
     | "setUsageLimits"
     | "testAiModel"
     | "usageStatus"
@@ -78,7 +76,6 @@ export function followedByChat(api: ApiSettingsApi): ApiSettingsApi {
   return {
     ...api,
     setAiModels: async (change) => then(api.setAiModels(change)),
-    setChatSharing: async (on) => then(api.setChatSharing(on)),
     setAiKey: async (input) => then(api.setAiKey(input)),
     removeAiKey: async (provider) => then(api.removeAiKey(provider)),
     saveAiProvider: async (input) => then(api.saveAiProvider(input)),

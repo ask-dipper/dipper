@@ -4,10 +4,8 @@
 // imports this entry, so it reaches nothing but @dipper/core/browser and TypeBox: no Pi and no Node.
 import {
   FunctionResult,
-  HistoryItem,
   McpToolUsed,
   OpenQuestions,
-  Sharing,
   ToolDisplay,
   ViewOpened,
 } from "@dipper/core/browser";
@@ -113,11 +111,7 @@ export const AgentEvent = Type.Union([
     text: Type.String(),
     analysis: Type.Optional(FunctionResult),
   }),
-  /** In a shared chat, a message or answers someone sent, or Dipper's line of who came and went. */
-  Type.Object({ type: Type.Literal("item"), item: HistoryItem }),
-  /** Who is in a shared chat, whom Dipper answers, and who waits, whenever it changes. */
-  Type.Object({ type: Type.Literal("sharing"), sharing: Sharing }),
-  /** The person can no longer read the chat. Nothing follows. */
+  /** The conversation was deleted, as from another window. Nothing follows. */
   Type.Object({ type: Type.Literal("closed") }),
   /** The AI model failed after Pi Durable's retries. */
   Type.Object({ type: Type.Literal("error"), message: Type.String() }),

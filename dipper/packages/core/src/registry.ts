@@ -17,13 +17,6 @@ import {
   routineTaskCommands,
 } from "./commands/routines.ts";
 import {
-  conversationInvite,
-  conversationLeave,
-  conversationPeople,
-  conversationPersonRemove,
-  personList,
-} from "./commands/chat-people.ts";
-import {
   conversationAnswerExport,
   conversationAnswerGet,
   conversationRate,
@@ -475,11 +468,6 @@ export const commands: readonly Command[] = [
   conversationStop,
   conversationRead,
   conversationRemove,
-  conversationInvite,
-  conversationPeople,
-  conversationPersonRemove,
-  conversationLeave,
-  personList,
   conversationSet,
   conversationImageGet,
   conversationAnswerGet,
@@ -630,13 +618,12 @@ export const commands: readonly Command[] = [
 /** The starting documents are a normal read on the caller's own surface. */
 export async function alwaysContextForModel(
   context: Context,
-  options: { shared?: boolean | undefined; maskContacts?: boolean | undefined } = {},
+  options: { maskContacts?: boolean | undefined } = {},
 ): Promise<string | undefined> {
   const result = await runCommand(
     "context.always",
     {
       full: true,
-      ...(options.shared === true && { shared: true }),
       ...(options.maskContacts === true && { maskContacts: true }),
     },
     context,

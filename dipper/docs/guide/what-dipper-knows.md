@@ -50,7 +50,7 @@ the admin can’t read. When adding or revising a note, make two choices:
 
 You can also ask in chat: “Keep a note that our weeks end on Saturdays.
 Everyone can look it up, but always read it for Finance.” Check the title,
-words and both choices before publishing. Ask in chat to do the same for an event. Shared conversations start only with documents for everyone.
+words and both choices before publishing. Ask in chat to do the same for an event.
 
 ## Fix or add something
 

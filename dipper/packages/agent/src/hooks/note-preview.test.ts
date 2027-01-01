@@ -432,67 +432,6 @@ const publishing = (input: { id: string; revision: string }) => [
   fauxAssistantMessage("Done."),
 ];
 
-it("takes back a pending note preview and refuses Allow when the chat is shared", async () => {
-  const { repoDir, as, author, run } = await setup();
-  const email = "sam@acme.com";
-  const visitor = "maya@acme.com";
-  const input = await run("note.create", {
-    title: "Private plan",
-    text: "Only the author can read.",
-  });
-  const previews: string[] = [];
-  const { agent } = await testAgent({
-    repoDir,
-    apiUrl: "http://localhost:1",
-    captureContext: async (viewer) => {
-      previews.push(viewer);
-      return as(viewer);
-    },
-    responses: publishing(input),
-  });
-  try {
-    const { id } = await agent.create(email);
-    await agent.send(email, id, { text: "Publish my note." });
-    await agent.idle(email, id);
-    const open = (await agent.get(email, id))?.questions[0];
-    if (!open) {
-      throw new Error("Expected a pending publication.");
-    }
-    expect(open.questions[0]?.notePreview).toContain("Only the author");
-    await agent.invite(email, id, [visitor], async () => Promise.resolve());
-    previews.length = 0;
-    for (const viewer of [visitor, email]) {
-      for (const mode of [false, open.id, undefined] as const) {
-        const card = (await agent.get(viewer, id, mode))?.questions[0]?.questions[0];
-        checkClosed(card);
-      }
-    }
-    expect(previews).toEqual([]);
-    const allow = [{ question: 0, picked: ["Allow"] }];
-    const denied = await agent.answer(email, id, open.id, allow);
-    expect(denied).toEqual({
-      ok: false,
-      message: "Work on your note in a private chat or What Dipper knows.",
-    });
-    expect(
-      (await agent.answer(email, id, open.id, [{ question: 0, picked: ["Don't allow"] }])).ok,
-    ).toBe(true);
-    await agent.idle(email, id);
-    expect(await runCommand("note.get", input, author)).toMatchObject({
-      result: { state: "draft" },
-    });
-  } finally {
-    await agent.close();
-  }
-});
-
-function checkClosed(card: OpenQuestions["questions"][number] | undefined) {
-  expect(card?.checkingNote).toBeUndefined();
-  expect(card?.retryNote).toBeUndefined();
-  expect(card?.notePreview).toBeUndefined();
-  expect(card?.options.map((o) => o.label)).toEqual(["Don't allow"]);
-}
-
 function checkWaiting(placeholder: OpenQuestions) {
   expect(placeholder.questions[0]?.checkingNote).toBe(true);
   expect(placeholder.questions[0]?.options.map((o) => o.label)).toEqual(["Don't allow"]);

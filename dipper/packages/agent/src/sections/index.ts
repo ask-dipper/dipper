@@ -1,15 +1,13 @@
 // The prompt sections, in an order that keeps the AI model provider's prompt cache warm: what
 // changes least comes first. Pi Durable sends a section again only when its text changes, as a
 // new system entry where it changed, so the page context and the clock, which change most, go last.
-import { commandsFor, personKey } from "@dipper/core";
+import { commandsFor } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
 
 import { clockText } from "../conversations/clock.ts";
-import { ClockDoc, InfoDoc } from "../conversations/docs.ts";
-import { senderContext, type Runtime } from "../runtime.ts";
-import { pageOf } from "../conversations/page.ts";
-import { peopleSection } from "./people.ts";
+import { ClockDoc, PageDoc } from "../conversations/docs.ts";
+import { turnContext, type Runtime } from "../runtime.ts";
 import { personSection } from "./person.ts";
 import { HOSTED } from "./rules.ts";
 import { COMPANY_CONTEXT, TYPED_COMMANDS } from "../content/command-names.ts";
@@ -21,7 +19,7 @@ type Render = (input: PromptInput, context: PiContext) => Promise<string | undef
 /** Read the person and group their commands once for this render of the prompt. */
 function promptFor(runtime: Runtime) {
   const read = async (input: PromptInput, context: PiContext) => {
-    const owner = await senderContext(runtime, input.read, input.conversationId, context);
+    const owner = await turnContext(runtime, input.read, input.conversationId, context);
     const names = commandsFor(owner)
       .map(({ name }) => name)
       .filter((name) => !TYPED_COMMANDS.includes(name));
@@ -42,13 +40,8 @@ function promptFor(runtime: Runtime) {
 export function sections(runtime: Runtime): PromptSection[] {
   const prompt = promptFor(runtime);
   // Read each turn, so a note pinned, changed or taken back holds from the next message.
-  const company: Render = async (input, context) => {
-    const info = await input.read.snapshot(InfoDoc, input.conversationId, context);
-    // Without knowing who reads the chat, include only what anyone may read.
-    return (await prompt(input, context)).content.company(
-      info === undefined || info.shared === true,
-    );
-  };
+  const company: Render = async (input, context) =>
+    (await prompt(input, context)).content.company();
   // One line per skill the person can run. skill.get loads the steps when a skill fits.
   const skills: Render = async (input, context) => (await prompt(input, context)).content.skills();
   const servers: Render = async (input, context) =>
@@ -60,15 +53,8 @@ export function sections(runtime: Runtime): PromptSection[] {
     return personSection(owner.person, await content.fluency());
   };
   const page: Render = async (input, context) => {
-    const { owner } = await prompt(input, context);
-    const sender = personKey(owner.person.email);
-    const state = await pageOf(input.read, input.conversationId, sender, context);
+    const state = await input.read.snapshot(PageDoc, input.conversationId, context);
     return state === undefined || state.text === "" ? undefined : state.text;
-  };
-  const people: Render = async (input, context) => {
-    const info = await input.read.snapshot(InfoDoc, input.conversationId, context);
-    const { owner } = await prompt(input, context);
-    return info === undefined ? undefined : peopleSection(info, personKey(owner.person.email));
   };
   // The time the person last wrote, so it changes once a message, after everything else.
   const now: Render = async (input, context) => {
@@ -90,7 +76,6 @@ export function sections(runtime: Runtime): PromptSection[] {
     ...(runtime.experimentInstructions === undefined
       ? []
       : [section("experiment", async () => Promise.resolve(runtime.experimentInstructions))]),
-    section("people", people),
     section("page", page),
     section("now", now),
   ];

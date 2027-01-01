@@ -1,6 +1,5 @@
 // What Dipper keeps of a write it let run unasked, and that records and conversations saved before
 // approval modes still read (concept/commands.md).
-import { openWorkspace } from "../test/fixtures.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
@@ -47,7 +46,6 @@ async function saved(approval?: ApprovalMode) {
     model: { provider: "faux", modelId: "faux-1" },
     thinking: "high",
     now: () => new Date("2026-11-18T14:00:00.000Z"),
-    workspace: openWorkspace,
   };
   const { id } = await createConversation(store, MAYA, approval === undefined ? {} : { approval });
   const conversation = await ownConversation(store, MAYA, id);

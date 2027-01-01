@@ -11,7 +11,7 @@ import { canSeeEvent } from "../events/file.ts";
 import type { EventRecord } from "../events/store.ts";
 import { listed } from "../listed.ts";
 import { regroupPersonal } from "../skills/personal.ts";
-import { sharedConnections } from "./access-chats.ts";
+import { sharedConnections } from "./access-leavers.ts";
 import type { Move } from "./access-change.ts";
 
 /** The caller, as an event's history keeps who changed it. */

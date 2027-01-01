@@ -31,9 +31,6 @@ before each change until you write or answer again.
 Without Jev, every chat uses **Manual** and the shield menu is hidden.
 A chat saved in Auto returns to Auto when Jev becomes available again.
 
-Once you [invite someone into a chat](ask-a-question.md#ask-together), it stays in
-**Manual**, even after everyone else leaves.
-
 When you clearly ask Dipper to publish a dbt model, a pipe, a function or a
 component, Auto publishes it without showing you a summary of the code first.
 Its checks still have to pass. Ask to see the draft first if you want to review it.

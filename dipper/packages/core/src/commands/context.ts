@@ -28,9 +28,6 @@ const Preview = Type.Object(
     full: Type.Optional(
       Type.Boolean({ description: "Include the full Markdown Dipper starts with." }),
     ),
-    shared: Type.Optional(
-      Type.Boolean({ description: "Limit to public documents as for a shared conversation." }),
-    ),
     maskContacts: Type.Optional(
       Type.Boolean({ description: "Hide contacts even when allowed to see them." }),
     ),
@@ -39,22 +36,10 @@ const Preview = Type.Object(
 );
 type Preview = Static<typeof Preview>;
 
-function publicDocument(doc: ContextDocument) {
-  return (
-    !doc.audience &&
-    !doc.alwaysFor &&
-    !doc.event?.access &&
-    doc.subjects.every((ref) => ref.kind === "workspace" || doc.type === "event")
-  );
-}
-
 async function included(viewer: Context, options: Preview) {
   const { documents, unavailable } = await documentsFor(viewer, { always: true });
-  const shared = options.shared === true || viewer.origin?.shared === true;
-  const mask = options.maskContacts === true || shared ? maskContacts : await maskForModel(viewer);
-  const visible = documents.filter(
-    (doc) => doc.activation === "always" && (!shared || publicDocument(doc)),
-  );
+  const mask = options.maskContacts === true ? maskContacts : await maskForModel(viewer);
+  const visible = documents.filter((doc) => doc.activation === "always");
   const selected = visible.map((doc) => Value.Parse(ContextDocument, mask(doc)));
   return { selected, unavailable };
 }

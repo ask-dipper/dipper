@@ -1,14 +1,12 @@
 // One conversation list for Recent and the sidebar
 // (concept/chat.md): searchable, filterable by routines, grouped by day, with row actions.
 import type { ConversationSummary } from "@dipper/agent/browser";
-import { daysBetween, isRoutineKey, todayIn, type RoutineView } from "@dipper/core/browser";
+import { daysBetween, todayIn, type RoutineView } from "@dipper/core/browser";
 import {
   ChevronDownIcon,
   HashIcon,
   HistoryIcon,
-  LogOutIcon,
   Trash2Icon,
-  UsersIcon,
   MoreHorizontalIcon,
   RepeatIcon,
 } from "lucide-react";
@@ -28,7 +26,6 @@ import { StatusChip } from "../components/status-chip.tsx";
 import { sinceText } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import type { ChatController } from "./chat-controller.ts";
-import { isGuest } from "./sharing.ts";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
 
@@ -118,32 +115,15 @@ function groupOf(updatedAt: string, today: string, timezone: string): DateGroup 
   return days === 1 ? "Yesterday" : "Earlier";
 }
 
-/** The mark beside a conversation others are in, with words for a screen reader. */
-function SharedMark({
-  conversation: { owner, shared },
-}: {
-  readonly conversation: ConversationSummary;
-}): ReactNode {
-  const by = owner !== undefined && isRoutineKey(owner) ? "the workspace" : (owner ?? "you");
-  return owner === undefined && shared !== true ? null : (
-    <span className="flex shrink-0 items-center" title={`Shared by ${by}`}>
-      <UsersIcon aria-hidden className="size-3.5 text-fg-3" />
-      <span className="sr-only">Shared chat</span>
-    </span>
-  );
-}
-
 function RowMenu({
   id,
   title,
   onCopyId,
-  guest,
   onRemove,
 }: {
   readonly id: string;
   readonly title: string;
   readonly onCopyId: ((id: string) => void) | undefined;
-  readonly guest: boolean;
   readonly onRemove: (id: string) => void;
 }): ReactNode {
   return (
@@ -174,15 +154,7 @@ function RowMenu({
             onRemove(id);
           }}
         >
-          {guest ? (
-            <>
-              <LogOutIcon /> Leave chat…
-            </>
-          ) : (
-            <>
-              <Trash2Icon /> Remove from history…
-            </>
-          )}
+          <Trash2Icon /> Remove from history…
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -275,17 +247,11 @@ const SidebarRow = memo(function SidebarRow({
           </div>
         </div>
         <div className="mt-1 flex shrink-0 items-center gap-1.5">
-          <SharedMark conversation={conversation} />
           {waiting === true ? <WaitingMark /> : null}
           {showUnread ? <UnreadDot /> : null}
         </div>
       </button>
-      <RowMenu
-        {...{ id, title }}
-        guest={isGuest(conversation)}
-        onCopyId={onCopyId}
-        onRemove={onRemove}
-      />
+      <RowMenu {...{ id, title, onCopyId, onRemove }} />
     </div>
   );
 });

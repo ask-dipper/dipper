@@ -51,11 +51,9 @@ export interface Ran {
 /** How an allowed call ended. An unconfirmed one broke partway, so it may have happened. */
 export type Ended = Ran | "unconfirmed";
 
-/** Who an allowed call runs as, and for which answer. */
+/** What an allowed call runs for: its conversation and answer. It runs as the owner. */
 export interface AllowedAs {
   readonly conversationId: ConversationId;
-  /** Who allowed it, as personKey has them, whose access it runs with. */
-  readonly person: string;
   /** Names this one call, so the audit log refuses a second. */
   readonly operationId: string;
   /** The message that led to the question, which the call's use counts towards. */

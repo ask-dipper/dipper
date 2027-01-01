@@ -109,13 +109,11 @@ function follow(
 function browserChatHost(store: OpenAppStore): ChatHost {
   return {
     pageContext: (text) => pageOf(store, text),
-    watch: (isOwnTurn) => {
+    watch: () => {
       const point = pointer(store);
       return {
         onEvent: (event) => {
-          if (isOwnTurn()) {
-            point(event);
-          }
+          point(event);
           if (event.type === "open") {
             reportPageOpened();
             follow(event, store.get());
@@ -167,20 +165,8 @@ export function useChat(api: ChatApi, session: ChatSession, list: Listing): Chat
     ),
   );
   return useMemo(() => {
-    const {
-      send,
-      answer,
-      stop,
-      withdraw,
-      select,
-      readAhead,
-      startNew,
-      remove,
-      readAgain,
-      invite,
-      removePerson,
-      leave,
-    } = session;
+    const { send, answer, stop, withdraw, select, readAhead, startNew, remove, readAgain } =
+      session;
     const actions = {
       send,
       answer,
@@ -191,13 +177,9 @@ export function useChat(api: ChatApi, session: ChatSession, list: Listing): Chat
       startNew,
       remove,
       readAgain,
-      invite,
-      removePerson,
-      leave,
-      people: api.people,
     };
     return { conversations, refresh, ...snapshot, routines, ...actions };
-  }, [api, conversations, refresh, session, snapshot, routines]);
+  }, [conversations, refresh, session, snapshot, routines]);
 }
 
 function selectedComponent(open: OpenApp, text: string) {

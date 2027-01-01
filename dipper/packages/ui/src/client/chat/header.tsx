@@ -26,8 +26,6 @@ import type { ShowToast } from "../components/toast.tsx";
 import { ActionDialog } from "../components/action-dialog.tsx";
 import { MENU } from "../components/more-menu.tsx";
 import { copy } from "../components/copy.ts";
-import { Members } from "./members.tsx";
-import { isGuest } from "./sharing.ts";
 import { UnreadDot } from "./unread.tsx";
 import type { ApprovalControl, ChatController } from "./chat-controller.ts";
 
@@ -124,25 +122,11 @@ export function RemoveDialog({
   readonly chat: ChatController;
   readonly onClose: () => void;
 }): ReactNode {
-  const conversation = chat.conversations.find((each) => each.id === id);
-  if (conversation !== undefined && isGuest(conversation)) {
-    return (
-      <ActionDialog
-        title="Leave this chat?"
-        description="You can’t open it again unless its owner invites you. What you asked for that is still under way stops."
-        submit={{ label: "Leave chat", busy: "Leaving…" }}
-        destructive
-        onSubmit={async () => chat.leave(id)}
-        onClose={onClose}
-      />
-    );
-  }
   const routine = chat.routines?.byConversation.get(id);
   const pausesRoutine = routine?.state === "active";
-  const others = conversation?.shared === true ? "Everyone you invited loses it too. " : "";
   const description = pausesRoutine
-    ? `${others}You won’t be able to reopen it, and its recurring routine will pause. Dipper keeps its messages and images until your brand leaves Dipper.`
-    : `${others}You won’t be able to reopen it. Dipper keeps its messages and images until your brand leaves Dipper.`;
+    ? "You won’t be able to reopen it, and its recurring routine will pause. Dipper keeps its messages and images until your brand leaves Dipper."
+    : "You won’t be able to reopen it. Dipper keeps its messages and images until your brand leaves Dipper.";
   return (
     <ActionDialog
       title="Remove this conversation from history?"
@@ -197,17 +181,9 @@ interface ChatHeaderProps {
   readonly onToggleSidebar?: () => void;
 }
 
-function HeaderActions({
-  chat,
-  expanded,
-  onExpand,
-  onClose,
-  onRemove,
-  recent,
-}: ChatHeaderProps): ReactNode {
+function HeaderActions({ chat, expanded, onExpand, onClose, recent }: ChatHeaderProps): ReactNode {
   return (
     <div className="relative z-10 ml-auto flex items-center gap-0.5">
-      <Members chat={chat} onLeave={onRemove} />
       {chat.approval === undefined ? null : <ApprovalMenu {...chat.approval} />}
       {recent}
       <Button variant="ghost" size="icon-sm" aria-label="New chat" onClick={chat.startNew}>

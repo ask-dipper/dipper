@@ -170,7 +170,7 @@ describe("mayAutoAllow", () => {
     ["load.schedule.apply", { undo: "latest", version: "v1" }],
     ["source.set", source({ schedule: { refresh: "daily" } })],
     ["source.set", source({ maximum_bytes_billed: 1, location: "US" })],
-    ["settings.set", settings({ week_start: "sunday", "chat.sharing": false })],
+    ["settings.set", settings({ week_start: "sunday" })],
     ["ai.models.set", { regular: "a/b", enabled: true }],
     ["usage.limits.set", { personUsd: 5 }],
     ["mcp.server.edit", { ...MCP, title: "Help" }],

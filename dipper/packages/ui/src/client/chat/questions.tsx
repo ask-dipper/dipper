@@ -452,37 +452,6 @@ function Sent({
   );
 }
 
-/** Questions in a shared chat that only someone else can answer, since their message led to them. */
-export function OthersQuestions({
-  open: { kind, questions },
-  name,
-}: Pick<QuestionsFormProps, "open"> & { readonly name: string }): ReactNode {
-  return (
-    <section
-      aria-label={`Questions for ${name}`}
-      className="flex min-w-0 flex-col gap-3 rounded-card bg-card p-4 shadow-card"
-    >
-      {questions.map((question) => (
-        <div key={question.header} className="flex min-w-0 flex-col gap-2">
-          <h3
-            className={cn(
-              "wrap-anywhere",
-              question.effect === undefined ? "text-body font-medium" : "text-lead font-semibold",
-            )}
-          >
-            {question.question}
-          </h3>
-          <Allowing question={question} />
-          {question.sends === undefined ? null : <Sends text={question.sends} />}
-        </div>
-      ))}
-      <p className="text-label text-fg-2">
-        Only {name} can {kind === "write" ? "allow" : "answer"} this, because {name} asked for it.
-      </p>
-    </section>
-  );
-}
-
 // Keep retry and failure messages above the note. In a bottom-following chat
 // a disappearing control below the row would put Allow under a second press.
 function QuestionBody({

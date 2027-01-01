@@ -2,12 +2,11 @@
 // can't quietly send data to a site inside a URL (concept/agent-runtime.md#untrusted-content). The
 // hook only refuses: a host joins the conversation's list only when the person allows it, through
 // their answer, never through anything the AI model calls.
-import { personKey } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { HookApi, ToolHookCall } from "@earendil-works/pi-durable";
 import { hostAllowed, openQuestions } from "../conversations/questions-state.ts";
 import type { Question } from "../browser.ts";
-import { senderContext, type Runtime } from "../runtime.ts";
+import { turnContext, type Runtime } from "../runtime.ts";
 import { ALLOW } from "../conversations/permission-choices.ts";
 import { webReadUrl } from "../content/result-label.ts";
 
@@ -40,20 +39,18 @@ export async function checkHost(
   if (host === undefined || url === undefined) {
     return undefined;
   }
-  const as = await senderContext(runtime, api, api.conversationId, context);
+  const as = await turnContext(runtime, api, api.conversationId, context);
   // Without a web reader, web.read says so itself, so there is nothing to ask the person.
   if (as.web === undefined) {
     return undefined;
   }
-  const by = personKey(as.person.email);
-  if (await hostAllowed(api, api.conversationId, { by, host }, context)) {
+  if (await hostAllowed(api, api.conversationId, host, context)) {
     return undefined;
   }
   const question = hostQuestion(host);
   await runtime.harness().commit(async (tx) => {
     await openQuestions(tx, api.conversationId, {
       id: `host-${call.id}`,
-      by,
       kind: "host",
       host,
       questions: [question],

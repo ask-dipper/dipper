@@ -4,13 +4,7 @@ import { workUuid, type AnswerOutcome, type BeforeDecision } from "@dipper/core"
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { noteCard } from "../note-cards.ts";
-import {
-  infoFor,
-  ownConversation,
-  writableConversation,
-  touch,
-  type Store,
-} from "./conversations.ts";
+import { ownConversation, touch, type Store } from "./conversations.ts";
 import { runEach, type AllowedWrite, type Ended, type RunAllowed } from "./allowed-work.ts";
 import {
   closeWrite,
@@ -20,7 +14,7 @@ import {
   type ReadyAnswers,
 } from "./questions-state.ts";
 import { whileRunning } from "./running.ts";
-import { privateApproval, type ReadNoteQuestion } from "../chat/note-questions.ts";
+import type { ReadNoteQuestion } from "../chat/note-questions.ts";
 import { originOfEntry } from "./activity.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -80,7 +74,7 @@ interface Decision {
 
 /** Makes what the person allowed, for the request that led to the question. */
 async function made(
-  { store, by, conversation }: Asked,
+  { store, conversation }: Asked,
   run: RunAllowed,
   { write, said }: Decision,
 ): Promise<Ended[]> {
@@ -93,7 +87,6 @@ async function made(
     run(
       {
         conversationId: id,
-        person: by,
         operationId: workUuid("allowed", String(id), write.set, String(index)),
         activity,
         testRun: write.testRun === true,
@@ -131,23 +124,16 @@ async function answerWrite(
     return { ok: true };
   }
   const ended = await made(asked, answering.run, decision);
-  // They may have lost the chat while the change ran.
+  // It may have been deleted while the change ran.
   await ownConversation(store, by, String(conversation.id));
-  await answering.submit(conversation, await finishWrite(conversation, by, write, ended));
+  await answering.submit(conversation, await finishWrite(conversation, write, ended));
   return { ok: true };
 }
 
-/** The question can predate the first invitation. Never reopen a personal draft on Allow. */
 async function approvalProblem(
-  store: Store,
-  id: string,
   answering: Answering,
   { calls }: AllowedWrite,
 ): Promise<string | undefined> {
-  const problem = privateApproval(calls);
-  if (problem !== undefined && (await infoFor(store, id))?.shared === true) {
-    return problem;
-  }
   const call = calls.find((item) => noteCard(item.command) !== undefined);
   if (call !== undefined) {
     const question = await answering.readNote(call);
@@ -169,13 +155,12 @@ export async function answerQuestions(
   id: string,
   answering: Answering,
 ): Promise<AnswerOutcome> {
-  const conversation = await writableConversation(store, email, id);
+  const conversation = await ownConversation(store, email, id);
   const asked = { store, conversation, by: answering.by };
   const { questionsId, answers } = answering;
   const write = await writeAnswered(store.harness, conversation.id, {
     set: questionsId,
     answers,
-    by: answering.by,
   });
   if (write === undefined) {
     return answerOther(asked, answering);
@@ -184,7 +169,7 @@ export async function answerQuestions(
     return { ok: false, message: write.problem };
   }
   if (write.allowed) {
-    const message = await approvalProblem(store, id, answering, write.write);
+    const message = await approvalProblem(answering, write.write);
     if (message !== undefined) {
       return { ok: false, message };
     }

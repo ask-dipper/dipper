@@ -1,7 +1,6 @@
-// Ends people's part in others' shared chats when they leave, and takes what else they left from
-// their address, and again before the address is listed for someone new, which also covers a
-// removal made by hand in Git (concept/chat.md#shared-chats). The access.edit that does it is what
-// the audit keeps.
+// Deletes people's chats when they leave, and takes what else they left from their address, and
+// again before the address is listed for someone new, which also covers a removal made by hand in
+// Git (concept/chat.md#conversations). The access.edit that does it is what the audit keeps.
 import { stat } from "node:fs/promises";
 import { accessLacks } from "../access/file.ts";
 import { groupFiles } from "../access/group-files.ts";
@@ -23,13 +22,13 @@ import { callerOf, openWork } from "../tasks/open.ts";
 import { KINDS } from "./draft.ts";
 
 /**
- * How long to wait in all. Ending someone's part waits for a turn of theirs to stop, and that turn
+ * How long to wait in all. Deleting a chat waits for its turn to stop, and that turn
  * can itself be waiting for this change. The work goes on after that, and a later call for the same
  * person waits behind it, so nobody is added while an old one could still take chats from them.
  */
 const WAIT_MS = 10_000;
 
-async function leaveChats(context: Context, emails: ReadonlySet<string>): Promise<void> {
+async function removeChats(context: Context, emails: ReadonlySet<string>): Promise<void> {
   const { chatFile, conversations } = context;
   if (emails.size === 0) {
     return;
@@ -38,14 +37,14 @@ async function leaveChats(context: Context, emails: ReadonlySet<string>): Promis
     if (chatFile !== undefined && (await stat(chatFile).catch(ifMissing(undefined)))) {
       throw needsWebServer(
         context,
-        "Ending old shared chats before adding someone",
-        "Dipper's chats aren't open yet, so it can't end old shared chats before adding someone. Try again in a moment.",
+        "Deleting old chats before adding someone",
+        "Dipper's chats aren't open yet, so it can't delete old chats before adding someone. Try again in a moment.",
       );
     }
     return;
   }
-  const leaving = Promise.all([...emails].map(async (email) => conversations.leaveAll(email)));
-  await untilAborted(leaving, AbortSignal.timeout(WAIT_MS));
+  const removing = Promise.all([...emails].map(async (email) => conversations.removeAll(email)));
+  await untilAborted(removing, AbortSignal.timeout(WAIT_MS));
 }
 
 async function forgetRoutines(context: Context, person: string): Promise<void> {
@@ -155,10 +154,10 @@ async function forgetPersonState(context: Context, emails: ReadonlySet<string>):
   ]);
 }
 
-/** Before the emails are listed. Throws, so nobody is added, when old shared chats might remain. */
+/** Before the emails are listed. Throws, so nobody is added, when old chats might remain. */
 export async function freeAddresses(context: Context, emails: ReadonlySet<string>): Promise<void> {
   try {
-    await leaveChats(context, emails);
+    await removeChats(context, emails);
     await forgetPersonState(context, emails);
   } catch (error) {
     if (error instanceof CommandError && error.code === "not_set_up") {
@@ -166,7 +165,7 @@ export async function freeAddresses(context: Context, emails: ReadonlySet<string
     }
     throw new CommandError(
       "upstream",
-      `Dipper couldn't make sure ${listed([...emails])} starts without what whoever had the address before left, such as shared chats, so access.yaml didn't change. Try again shortly.`,
+      `Dipper couldn't make sure ${listed([...emails])} starts without what whoever had the address before left, such as chats, so access.yaml didn't change. Try again shortly.`,
       { cause: error },
     );
   }
@@ -176,7 +175,7 @@ export async function freeAddresses(context: Context, emails: ReadonlySet<string
  * After the emails were taken off. Never throws: a removal stands, and this says what is left.
  * Someone listed again meanwhile is left alone, since listing them cleared what was left.
  */
-export async function endChatsOf(
+export async function clearLeavers(
   context: Context,
   emails: ReadonlySet<string>,
 ): Promise<string | undefined> {
@@ -184,12 +183,12 @@ export async function endChatsOf(
     return undefined;
   }
   try {
-    await leaveChats(context, emails);
+    await removeChats(context, emails);
     await withWriteLock(context.repoDir, async () =>
       forgetPersonState(context, new Set(await accessLacks(context.repoDir, [...emails]))),
     );
     return undefined;
   } catch {
-    return `Dipper couldn't clear everything ${listed([...emails])} left, such as their part in shared chats. They can't open any of it while they are off access.yaml. Adding the address again through Dipper clears it first, but adding it by hand in Git gives it back.`;
+    return `Dipper couldn't clear everything ${listed([...emails])} left, such as their chats. They can't open any of it while they are off access.yaml. Adding the address again through Dipper clears it first, but adding it by hand in Git gives it back.`;
   }
 }

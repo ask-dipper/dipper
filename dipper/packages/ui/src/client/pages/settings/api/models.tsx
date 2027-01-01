@@ -23,7 +23,6 @@ import { isReady, providerId, providerOf, type Role } from "./names.ts";
 import { keyForm, picker } from "./opened.ts";
 import { focusModel, modelButtonId, type AiProps } from "./page-state.ts";
 import { ChatSwitch } from "./chat-switch.tsx";
-import { SharingSwitch } from "./sharing-switch.tsx";
 import { useModelLists } from "./use-model-lists.ts";
 
 const ROLES: readonly { readonly role: Role; readonly label: string; readonly about: string }[] = [
@@ -56,7 +55,6 @@ export function ModelsSection(props: AiProps): ReactNode {
       ) : null}
       <div className="divide-y">
         {settings.chat === "not_set_up" ? null : <ChatSwitch {...props} />}
-        {settings.chat === "not_set_up" ? null : <SharingSwitch api={props.api} />}
         {ROLES.map((each) => (
           <ModelRow key={each.role} {...props} {...each} {...kept} />
         ))}

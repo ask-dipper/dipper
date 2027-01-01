@@ -151,7 +151,7 @@ async function draftDesk(context: Context): Promise<Desk> {
   if (!desk.drafts) {
     throw new CommandError(
       "forbidden",
-      "Work on your note in a private chat or What Dipper knows.",
+      "Work on your note in Dipper's chat or on the page What Dipper knows.",
     );
   }
   return desk;

@@ -121,7 +121,7 @@ it("previews the intersection, never giving an admin extra access through anothe
   });
 });
 
-it("keeps restricted context out of shared prompts and masks contact details before estimating", async () => {
+it("masks contact details before estimating", async () => {
   const space = await ready();
   const maya = await space.as(MAYA);
   await publish(maya, {
@@ -129,24 +129,6 @@ it("keeps restricted context out of shared prompts and masks contact details bef
     text: "Contact help@outside.example.",
     activation: "always",
   });
-  await publish(maya, {
-    title: "Staff",
-    text: "Nobody else",
-    activation: "always",
-    alwaysFor: finance,
-  });
-  await publish(maya, {
-    title: "Budget",
-    text: "Restricted topic",
-    activation: "always",
-    subjects: [{ kind: "member", name: "orders.cogs" }],
-  });
-  const shared = await alwaysContextForModel(maya, { shared: true });
-  expect(shared).toContain("Company");
-  expect(shared).toContain("[email]");
-  expect(shared).not.toContain("Staff");
-  expect(shared).not.toContain("Budget");
-  expect(await alwaysContextForModel(maya)).toContain("Budget");
   expect(JSON.stringify(await preview(maya))).not.toContain("help@outside.example");
 });
 
@@ -208,5 +190,4 @@ it("includes marked notes and dated events without turning them into instruction
   expect(text).toContain("Our online store");
   expect(text).toContain("2027-02-05");
   expect(await alwaysContextForModel(await space.as(ANA))).toBeUndefined();
-  expect(await alwaysContextForModel(maya, { shared: true })).toBeUndefined();
 });

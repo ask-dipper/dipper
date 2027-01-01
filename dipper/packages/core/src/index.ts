@@ -21,7 +21,7 @@ export {
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { guidePages, type GuidePage } from "./guide/pages.ts";
-export { accessLacks, accessLists, readAccessFile } from "./access/file.ts";
+export { accessLists, readAccessFile } from "./access/file.ts";
 export {
   DEVICE_CLIENT,
   deviceScope,
@@ -282,7 +282,6 @@ export { fluencyOf } from "./access/fluency.ts";
 export { guidanceFor, type Guidance } from "./commands/skill-guidance.ts";
 export { inTurn } from "./in-turn.ts";
 export { isRoutineKey, personKey } from "./access/person.ts";
-export { sharedChatProblem } from "./surface.ts";
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";
@@ -291,7 +290,6 @@ export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export type {
   AnswerOutcome,
-  BeforeAccess,
   BeforeDecision,
   Conversations,
   NewConversation,

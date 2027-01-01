@@ -262,8 +262,6 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   /** The chat conversation a call came from. Unset for a call from anywhere else. */
   readonly origin?: {
     readonly conversation: string;
-    /** The chat was shared, even if the last guest has since left. Only the agent sets this. */
-    readonly shared?: true;
     readonly routine?: string;
     readonly fromMessage?: boolean;
     /** Dipper started this turn itself, so it only reads (unattended.ts). Only the agent sets this. */

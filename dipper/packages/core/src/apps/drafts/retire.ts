@@ -1,5 +1,5 @@
 // A private app that was never published is its owner's by the email in its draft alone, so it needs
-// taking from them when they leave, as clearing `owner` does for a published one (access-chats.ts).
+// taking from them when they leave, as clearing `owner` does for a published one (access-leavers.ts).
 import { parse } from "yaml";
 import { personKey } from "../../access/person.ts";
 import { stale } from "../../drafts/store.ts";

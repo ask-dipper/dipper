@@ -13,10 +13,8 @@ import type { BarSelection as SentBar, DriverNodeSelection as SentNode } from ".
 export const MESSAGE_ENTRY = "dipper.message";
 
 const MessageData = Type.Object({
-  /** Who sent it, as personKey has them. One from before chats were shared has none: its owner. */
+  /** Who sent it, as personKey has them, from when chats could be shared. Left out, its owner. */
   by: Type.Optional(Type.String()),
-  /** Only in chats of routines the workspace once owned: who gave these answers. */
-  approver: Type.Optional(Type.String()),
   /** The ID the page sent the message with. */
   requestId: Type.Optional(Type.String()),
   /** What the person typed, without what Dipper adds for the AI model. */
@@ -35,8 +33,6 @@ export type MessageData = Static<typeof MessageData>;
 
 /** What is kept for a message, as the sender has it. */
 export interface SentMessage {
-  /** Whose access the turn it starts runs with (sender.ts). */
-  readonly by: string;
   readonly requestId?: string | undefined;
   readonly text?: string | undefined;
   readonly typed?: string | undefined;

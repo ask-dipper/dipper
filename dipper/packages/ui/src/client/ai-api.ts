@@ -53,18 +53,10 @@ export interface NewConnection {
   readonly replace: boolean;
 }
 
-const SHARING = "chat.sharing";
-const SharingSetting = Type.Object({ value: Type.Optional(Type.Boolean()) });
-
 function buildAiCommands(run: Run) {
   return {
     /** The models, providers, and where each key comes from. Never a key. */
     getAiSettings: async (): Promise<AiSettings> => run("ai.settings.get", {}, AiSettings),
-    /** Whether people can invite coworkers into their chats. */
-    getChatSharing: async (): Promise<boolean> =>
-      (await run("settings.get", { key: SHARING }, SharingSetting)).value ?? true,
-    setChatSharing: async (on: boolean): Promise<unknown> =>
-      run("settings.set", { settings: { [SHARING]: on } }, Type.Unknown()),
     /** What a provider offers, asked with its key. */
     listAiModels: async (provider: string): Promise<AiModelList> =>
       run("ai.model.list", { provider }, AiModelList),

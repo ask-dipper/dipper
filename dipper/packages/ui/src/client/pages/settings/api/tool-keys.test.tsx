@@ -87,7 +87,7 @@ it("takes a developer from a new key to its first load, without an admin's data"
     expect(calls).toContain("turnOnSource");
   });
   expect(page.innerHTML).not.toContain(KEY);
-  for (const call of ["getAiSettings", "getChatSharing", "listAiModels", "usageStatus"]) {
+  for (const call of ["getAiSettings", "listAiModels", "usageStatus"]) {
     expect(calls).not.toContain(call);
   }
 });

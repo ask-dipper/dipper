@@ -13,7 +13,6 @@ import {
   type ConversationEffects,
   type ConversationWatch,
 } from "./conversation-watch.ts";
-import { isOwnTurn } from "./shared-state.ts";
 import { KeptConversations } from "./kept-conversations.ts";
 
 const OPEN_WAIT_MS = 5_000;
@@ -23,7 +22,7 @@ export interface ChatHost {
   /** The page context attached to an outgoing message. */
   readonly pageContext?: (text: string) => PageContext | undefined;
   /** Starts per-conversation browser side effects (pointing, navigation, theme, change signals). */
-  readonly watch?: (isOwnTurn: () => boolean) => ConversationEffects;
+  readonly watch?: () => ConversationEffects;
   /** Tells the app that the person's routines may have changed. */
   readonly onRoutinesChanged?: () => void;
 }
@@ -38,8 +37,6 @@ interface ChatSessionSnapshot {
   readonly current: string | undefined;
   readonly view: ChatView;
   readonly approval: ApprovalControl | undefined;
-  /** Whether the workspace lets people share chats. */
-  readonly sharingOn: boolean;
   readonly retry: (() => void) | undefined;
 }
 
@@ -79,23 +76,11 @@ async function whenOpen(opened: Promise<undefined>): Promise<void> {
   }
 }
 
-/** Whether the person wrote it. Only a shared chat says who did. */
-const isBy = ({ by }: { readonly by?: string | undefined }, you: string | undefined): boolean =>
-  by === undefined || by === you;
-
-function historyPersonMessage(
-  history: ChatView["history"],
-  you: string | undefined,
-): Message | undefined {
+function historyPersonMessage(history: ChatView["history"]): Message | undefined {
   const last = history.findLast(
     (item) => item.type === "person" || item.type === "answers" || item.type === "dipper",
   );
-  if (
-    last?.type !== "person" ||
-    !isBy(last, you) ||
-    last.images !== undefined ||
-    last.files !== undefined
-  ) {
+  if (last?.type !== "person" || last.images !== undefined || last.files !== undefined) {
     return undefined;
   }
   return {
@@ -107,12 +92,12 @@ function historyPersonMessage(
 }
 
 function lastMessage(
-  view: Pick<ChatView, "unsent" | "sent" | "settled" | "history" | "sharing">,
+  view: Pick<ChatView, "unsent" | "sent" | "settled" | "history">,
 ): Message | undefined {
   if (view.settled.length > 0) {
     return undefined;
   }
-  return view.unsent ?? view.sent?.message ?? historyPersonMessage(view.history, view.sharing?.you);
+  return view.unsent ?? view.sent?.message ?? historyPersonMessage(view.history);
 }
 
 /** The open conversation. It reads nothing until it connects. */
@@ -134,7 +119,6 @@ export class ChatSession {
 
   private approvalDefaults: ChatStatus["approvals"];
   private saving = false;
-  private sharingOn = false;
 
   private snapshot: ChatSessionSnapshot;
 
@@ -269,8 +253,7 @@ export class ChatSession {
   };
 
   readonly select = (id: string): void => {
-    // One that closed is opened anew, since the person may have it again.
-    if (id === this.view.conversation && this.view.closed !== true) {
+    if (id === this.view.conversation) {
       this.readCurrent();
     } else {
       this.resetConversation(id);
@@ -296,26 +279,6 @@ export class ChatSession {
     }
     this.kept.forget(id);
     this.refreshConversations();
-  };
-
-  /** Leaves a chat someone else shared, which the person then can't open. */
-  readonly leave = async (id: string): Promise<void> => {
-    await this.api.leave(id);
-    if (id === this.view.conversation) {
-      this.resetConversation(undefined);
-    }
-    this.kept.forget(id);
-    this.refreshConversations();
-  };
-
-  readonly invite = async (id: string, people: readonly string[]): Promise<void> => {
-    await this.api.invite(id, people);
-    this.readAgain();
-  };
-
-  readonly removePerson = async (id: string, person: string): Promise<void> => {
-    await this.api.removePerson(id, person);
-    this.readAgain();
   };
 
   readonly readAgain = (): void => {
@@ -371,7 +334,6 @@ export class ChatSession {
       current,
       view: this.view,
       approval,
-      sharingOn: this.sharingOn,
       retry,
     };
   }
@@ -397,7 +359,6 @@ export class ChatSession {
         return;
       }
       this.approvalDefaults = read.value.approvals;
-      this.sharingOn = read.value.sharing === true;
       this.emit();
     });
   }
@@ -437,7 +398,7 @@ export class ChatSession {
       },
       // A conversation its first message is only now making has nothing to read.
       first: this.view.starting === true ? undefined : this.kept.read(target),
-      effects: this.host.watch?.(() => isOwnTurn(this.view)),
+      effects: this.host.watch?.(),
       kept,
     });
   }

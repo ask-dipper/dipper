@@ -107,8 +107,7 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
   }
   const { store, account, id, me, answersFor } = await noteAccount(context);
   const { person: who } = account.viewer;
-  // A shared chat can't bring in anyone's private notes.
-  const drafts = connectionOf(context.surface).name !== "mcp" && !context.origin?.shared;
+  const drafts = connectionOf(context.surface).name !== "mcp";
   if (resolver) {
     const workspace = await resolver({ kind: "workspace", name: "workspace" });
     if (required(workspace, IDENTITY).id !== id) {

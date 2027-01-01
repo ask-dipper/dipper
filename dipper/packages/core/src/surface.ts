@@ -169,20 +169,6 @@ function needsWritingCli(surface: Surface, command: Command): boolean {
   return surface.name === "cli" && kept && !credentialAllowsWrite(surface);
 }
 
-/** Apply the same rule to execution, previews and approvals left open when a chat was shared. */
-export function sharedChatProblem(name: string): string | undefined {
-  if (["note.create", "note.revise", "note.publish"].includes(name)) {
-    return "Work on your note in a private chat or What Dipper knows.";
-  }
-  return undefined;
-}
-
-/** Why the chat's turn can't run the command: one Dipper started, or one in a shared chat. */
-function turnProblem(command: Command, origin: Context["origin"]): string | undefined {
-  const unattended = origin?.unattended === true ? unattendedProblem(command) : undefined;
-  return unattended ?? (origin?.shared ? sharedChatProblem(command.name) : undefined);
-}
-
 /** Why the surface won't run the command for this person, if it won't. */
 export function refusal(
   command: Command,
@@ -192,7 +178,7 @@ export function refusal(
   if (!offers(surface, command)) {
     return unknownCommand(command.name, surface);
   }
-  const problem = turnProblem(command, origin);
+  const problem = origin?.unattended === true ? unattendedProblem(command) : undefined;
   if (problem !== undefined) {
     return failure("forbidden", problem);
   }

@@ -3,7 +3,7 @@
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { expect, it } from "bun:test";
 import Type from "typebox";
-import { MAYA, open, SAM, Started } from "../test/conversation.ts";
+import { MAYA, open, Started } from "../test/conversation.ts";
 
 const PINNED = { activation: "always" };
 const ADMINS = { ...PINNED, audience: { admins: true } };
@@ -28,16 +28,14 @@ async function chat(...events: ReturnType<typeof event>[]) {
     run("event.publish", each, Type.Object({ id: Type.String() }));
   await Promise.all(events.map(write));
   const { id } = await run("conversation.create", {}, Started);
-  const ask = async (person = MAYA) => {
+  const ask = async () => {
     const before = sent.length;
-    await agent.send(person, id, { text: "Hi" });
+    await agent.send(MAYA, id, { text: "Hi" });
     await agent.idle(MAYA, id);
     expect(sent.length).toBeGreaterThan(before);
     return sent.at(-1) ?? "";
   };
-  const share = async () =>
-    run("conversation.invite", { conversation: id, people: [SAM] }, Type.Object({}));
-  return { ask, share, write };
+  return { ask, write };
 }
 
 it("includes what is pinned, whole and inside its own block, and leaves the rest to search", async () => {
@@ -60,18 +58,7 @@ it("reads it again each turn, so a document pinned mid-chat holds from the next 
   expect(await ask()).toContain("We sell stoves.");
 });
 
-it("keeps what only some may read out of a shared chat", async () => {
-  const { ask, share } = await chat(
-    event("Tents", "We sell tents."),
-    event("Board", "Told to admins.", ADMINS),
-  );
-  await share();
-  const text = await ask();
-  expect(text).toContain("We sell tents.");
-  expect(text).not.toContain("Told to admins.");
-});
-
-it("includes a limited document in a private chat of someone it is for", async () => {
+it("includes a limited document for someone it is for", async () => {
   const { ask } = await chat(event("Board", "Told to admins.", ADMINS));
   expect(await ask()).toContain("Told to admins.");
 });

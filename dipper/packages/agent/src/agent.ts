@@ -6,7 +6,6 @@ import {
   personKey,
   readClientConfig,
   type AiCatalog,
-  type BeforeAccess,
   type ChatOffReason,
   type Context,
   type Conversations,
@@ -34,15 +33,16 @@ import { droppedOnClose, onceIdle } from "./conversations/after-run.ts";
 import {
   anyConversation,
   createConversation,
+  deleteAllOf,
   deleteConversation,
   findConversation,
   unrecordedConversations,
-  infoFor,
   knownIds,
   listConversations,
-  markReadBy,
+  markRead,
   markUnread,
   ownConversation,
+  startTurnIn,
   summaryWithRuns,
   type Store,
 } from "./conversations/conversations.ts";
@@ -73,22 +73,10 @@ import { hostedBackend } from "./hosted.ts";
 import { imageOf } from "./attachments/images.ts";
 import { sayCutOff } from "./conversations/cut-off.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
-import { deliveryOf, submitAnswers, type ReadyAnswers } from "./conversations/questions-state.ts";
-import type { Workspace } from "./conversations/access.ts";
-import { againId, submitLeft } from "./conversations/left-message.ts";
-import { floorOf, type Floor } from "./conversations/floor.ts";
-import {
-  invite,
-  leaveAll,
-  noteAdded,
-  noteGone,
-  removeMember,
-  stopRun,
-} from "./conversations/members.ts";
-import { sharedChats, type SharedChats } from "./conversations/shared-chats.ts";
-import { sharingOf } from "./conversations/sharing.ts";
-import { alreadySent, withdrawMessage } from "./conversations/messages.ts";
-import { chatSender, waitedSender, type ChatModels, type Send, type Sender } from "./chat/send.ts";
+import { submitAnswers } from "./conversations/questions-state.ts";
+import { endSharing } from "./conversations/end-sharing.ts";
+import { withdrawMessage } from "./conversations/messages.ts";
+import { chatSender, type ChatModels, type Send } from "./chat/send.ts";
 import { createRoutineRunner, type RoutineRunnerParts } from "./routines/runner.ts";
 import { turnEnds, type TurnEnds } from "./routines/turn-ends.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
@@ -102,6 +90,7 @@ import {
 } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
 import type { ConversationDetail } from "./browser.ts";
+import { ConversationNotFound } from "./errors.ts";
 import type { AgentEvent, CommandRun, StepTracer } from "./types.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -187,8 +176,6 @@ export interface AgentSetup extends ModelSettings {
    * builds it from the config, as the CLI does, when it is left out there.
    */
   readonly contextOf: (email: string) => Promise<Context>;
-  /** Who is in the workspace, and whether it allows shared chats. */
-  readonly workspace: Workspace;
   /** The client's time zone and caps, which a run is recorded in even once its person is gone. */
   readonly clientOf: () => Promise<Pick<Context, "timezone" | "caps">>;
   /** Where each run's AI model use is written. Left out, nothing is recorded or capped. */
@@ -232,7 +219,6 @@ function runtimeOf(
     }
   };
   return {
-    workspace: setup.workspace,
     get seesImages() {
       return current().seesImages;
     },
@@ -274,7 +260,7 @@ function aiOf(
 async function storeOver(
   harness: Harness,
   current: () => CurrentModels,
-  { now, workspace }: Pick<Store, "now" | "workspace">,
+  { now }: Pick<Store, "now">,
 ): Promise<Store> {
   return {
     harness,
@@ -289,7 +275,6 @@ async function storeOver(
       return defaultApproval(current().judge !== undefined);
     },
     now,
-    workspace,
   };
 }
 
@@ -339,7 +324,8 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
   const runtime = runtimeOf(setup, harnessOf, { current, live, keeper, now, late });
   const harness = await openHarness(setup, runtime, (id) => routingByConversation.get(id));
   opened.harness = harness;
-  const store = await storeOver(harness, current, { now, workspace: setup.workspace });
+  const store = await storeOver(harness, current, { now });
+  await endSharing(store);
   // Before the Harness resumes a run, so a resumed run's use counts as from before.
   const before = baselinesFor(setup.ledger, harness, store.ids);
   const spending = spendingOf(setup, store.now, live, {
@@ -428,7 +414,7 @@ function followFor(
   store: Store,
   contextOf: (email: string) => Promise<Context>,
   accounts: Accounts,
-  open: Pick<Following, "afterRun" | "take"> & { readonly closed: () => boolean },
+  open: Pick<Following, "afterRun"> & { readonly closed: () => boolean },
 ): () => void {
   const { spending, keeper, onError } = accounts;
   return startFollowing({
@@ -439,7 +425,6 @@ function followFor(
     canAnswer: async (conversation) => (await keeper.next(conversation)) !== undefined,
     beforeRun: accounts.beforeRun,
     afterRun: open.afterRun,
-    take: open.take,
     onError: (error) => {
       if (!droppedOnClose(error, open.closed())) {
         onError(error);
@@ -485,7 +470,6 @@ function afterRunner(
   closed: () => boolean,
 ): (email: string, id: string, carries?: boolean) => Promise<void> {
   return async (email, id, carries = true) => {
-    // Whoever is in it now, since the sender may lose the chat before their run is booked.
     const conversation = await anyConversation(store, id);
     if (conversation === undefined) {
       return;
@@ -503,10 +487,10 @@ function afterRunner(
   };
 }
 
-async function markRead(store: Store, email: string, id: string): Promise<boolean> {
+async function readBy(store: Store, email: string, id: string): Promise<boolean> {
   const conversation = await findConversation(store, email, id);
   if (conversation !== undefined) {
-    await markReadBy(store, conversation.id, email);
+    await markRead(store, conversation.id);
   }
   return conversation !== undefined;
 }
@@ -540,7 +524,7 @@ function openRoutineRunner(
   store: Store,
   runtime: Runtime,
   accounts: Accounts,
-  { closed, take }: Pick<RoutineRunnerParts, "closed" | "take">,
+  { closed }: Pick<RoutineRunnerParts, "closed">,
 ): RoutineRunner {
   const runner = createRoutineRunner({
     store,
@@ -550,7 +534,6 @@ function openRoutineRunner(
     nextModel: accounts.keeper.next,
     offReason: () => accounts.live.now().off,
     beforeRun: accounts.beforeRun,
-    take,
     recordUsage: (conversation, owner) => {
       accounts.recorder.record(conversation, personKey(owner));
     },
@@ -566,29 +549,26 @@ type Submit = Parameters<typeof answerQuestions>[3]["submit"];
 
 type AfterRun = ReturnType<typeof afterRunner>;
 
-/** Starts the turn of a person's answers, or has them wait while the agent works for someone else. */
-function submitter(store: Store, accounts: Accounts, afterRun: AfterRun, floor: Floor): Submit {
-  return async (conversation, draft) => {
+/** Starts the turn of the person's answers. */
+function submitter(
+  store: Store,
+  accounts: Accounts,
+  afterRun: AfterRun,
+): (email: string) => Submit {
+  return (email) => async (conversation, draft) => {
     if (draft === undefined) {
       return;
     }
-    const waiting = { id: draft.set, by: draft.by, at: store.now().toISOString() };
-    await floor.takeOrWait(conversation, waiting, async () => {
-      await startAnswers(accounts, afterRun, conversation, draft);
+    const id = String(conversation.id);
+    const started = await startTurnIn(store, email, conversation, async () => {
+      await accounts.beforeRun(id);
+      await submitAnswers(conversation, draft);
+      await afterRun(email, id);
     });
+    if (!started) {
+      throw new ConversationNotFound(id);
+    }
   };
-}
-
-async function startAnswers(
-  accounts: Accounts,
-  afterRun: AfterRun,
-  conversation: Conversation,
-  draft: ReadyAnswers,
-): Promise<void> {
-  const id = String(conversation.id);
-  await accounts.beforeRun(id);
-  await submitAnswers(conversation, draft);
-  await afterRun(draft.by, id);
 }
 
 /** Takes a person's answers, and carries out what they allow. */
@@ -596,7 +576,10 @@ function answerer(
   store: Store,
   runtime: Runtime,
   accounts: Accounts,
-  { afterRun, submit }: { readonly afterRun: AfterRun; readonly submit: Submit },
+  {
+    afterRun,
+    submit,
+  }: { readonly afterRun: AfterRun; readonly submit: ReturnType<typeof submitter> },
 ): Pick<Agent, "answer"> {
   const run = allowedRunner(runtime, accounts.onError);
   const answer: Agent["answer"] = async (email, id, questionsId, answers, beforeDecision) => {
@@ -608,12 +591,12 @@ function answerer(
       questionsId,
       answers,
       run,
-      submit,
+      submit: submit(by),
       readNote: noteQuestionFor(runtime.backend, by),
       beforeDecision,
     });
     if (outcome.ok) {
-      // Its use is recorded where the turn starts, which another person's may come before.
+      // Its use is recorded where the turn starts.
       await afterRun(email, id, false);
     }
     return outcome;
@@ -621,91 +604,20 @@ function answerer(
   return { answer };
 }
 
-/** What starts each turn: a message, answers, or either once it waited (floor.ts). */
-function turnsOver(
-  store: Store,
-  runtime: Runtime,
-  accounts: Accounts,
-  { afterRun, closed }: { readonly afterRun: AfterRun; readonly closed: () => boolean },
-) {
-  const links: Sender["links"] = new Map();
-  const floor: Floor = floorOf({
-    store,
-    onError: accounts.onError,
-    closed,
-    booked: accounts.recorder.booked,
-    begin: async (conversation, waiting) => {
-      if (waiting.message !== undefined) {
-        await sendWaited(conversation, waiting);
-        return;
+/**
+ * Deletes all someone's conversations, one call at a time for each person. The caller can stop
+ * waiting, and an old one still going must not reach what someone new at the address makes.
+ */
+function removeAllFor(store: Store, report: (error: unknown) => void): Agent["removeAll"] {
+  return async (email) =>
+    inTurn(`remove-chats:${personKey(email)}`, undefined, async () => {
+      try {
+        await deleteAllOf(store, email);
+      } catch (error) {
+        report(error);
+        throw error;
       }
-      if (waiting.left !== undefined) {
-        // Before the limit, which its own turn may have reached.
-        if (await alreadySent(conversation, againId(waiting.left))) {
-          return;
-        }
-        const id = String(conversation.id);
-        await checkLimits(accounts.spending, waiting.by, await accounts.keeper.next(conversation));
-        await accounts.beforeRun(id);
-        await submitLeft(conversation, waiting.left);
-        await afterRun(waiting.by, id);
-        return;
-      }
-      const draft = await deliveryOf(store.harness, conversation.id, waiting.id);
-      if (draft !== undefined) {
-        await startAnswers(accounts, afterRun, conversation, draft);
-      }
-    },
-  });
-  const sender: Sender = {
-    store,
-    runtime,
-    accounts,
-    floor,
-    links,
-    beforeRun: accounts.beforeRun,
-    afterRun,
-  };
-  const sendWaited = waitedSender(sender);
-  const submit = submitter(store, accounts, afterRun, floor);
-  const sharing = sharedChats(store, { floor, closed, onError: accounts.onError });
-  return { floor, sender, submit, sharing };
-}
-
-function memberCalls(
-  store: Store,
-  sharing: SharedChats,
-  report: (error: unknown) => void,
-): Pick<Agent, "invite" | "removeMember" | "leaveAll" | "sharing" | "sharingChanged"> {
-  return {
-    invite: async (email, id, people, before) => {
-      const added = await invite(store, { email, id, before }, people);
-      await sharing.shared(id);
-      await noteAdded(store, { email, id, report }, added);
-      return added;
-    },
-    removeMember: async (email, id, person, before) => {
-      await removeMember(store, { email, id, before }, person);
-      // First, so nothing keeps the person's open window on the chat.
-      await sharing.check();
-      await noteGone(store, { email, id, report }, person);
-    },
-    // One at a time for each person. The caller can stop waiting, and an old one still going must
-    // not reach the chats someone new at the address is invited to.
-    leaveAll: async (email) =>
-      inTurn(`leave-chats:${personKey(email)}`, undefined, async () => {
-        try {
-          await leaveAll(store, email, async (id) => noteGone(store, { email, id, report }, email));
-        } catch (error) {
-          report(error);
-          throw error;
-        } finally {
-          await sharing.check();
-        }
-      }),
-    sharing: store.workspace.sharing,
-    sharingChanged: sharing.changed,
-  };
+    });
 }
 
 type ModelCalls = Pick<
@@ -726,16 +638,12 @@ function modelCalls(store: Store, { models, live }: Accounts): ModelCalls {
 }
 
 /** Following a conversation: until its reply is over, or live. */
-function watchCalls(store: Store, sharing: SharedChats): Pick<Agent, "idle" | "settled" | "watch"> {
+function watchCalls(store: Store): Pick<Agent, "idle" | "settled" | "watch"> {
   const own = async (email: string, id: string) => ownConversation(store, email, id);
   return {
     idle: async (email, id) => (await own(email, id)).waitForIdle(context),
-    settled: async (email, id, limit) =>
-      settledWithin(store.harness, await own(email, id), personKey(email), limit),
-    watch: async (email, id, listener) =>
-      sharing.watching(
-        await watchConversation(store, { email, conversation: await own(email, id) }, listener),
-      ),
+    settled: async (email, id, limit) => settledWithin(store.harness, await own(email, id), limit),
+    watch: async (email, id, listener) => watchConversation(store, await own(email, id), listener),
   };
 }
 
@@ -744,14 +652,10 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
   const own = async (email: string, id: string) => ownConversation(store, email, id);
   const isClosed = (): boolean => late.closed === true;
   const afterRun = afterRunner(store, accounts, isClosed);
-  const { floor, sender, submit, sharing } = turnsOver(store, runtime, accounts, {
-    afterRun,
-    closed: isClosed,
-  });
+  const submit = submitter(store, accounts, afterRun);
   const approval = approvalConversations(store, () => runtime.judge !== undefined);
   const stopFollowing = followFor(store, runtime.backend.personContext, accounts, {
     afterRun,
-    take: floor.take,
     closed: isClosed,
   });
   return {
@@ -772,27 +676,20 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     get: detailReader(store, runtime, approval.setting),
     remove: removeFor(store, accounts),
     notice: notices(store),
-    send: chatSender(sender),
+    send: chatSender({ store, runtime, accounts, beforeRun: accounts.beforeRun, afterRun }),
     seesImages: () => current().seesImages,
     image: async (email, id, ref) => ownImage(store, { email, id, ref }),
     ...answerer(store, runtime, accounts, { afterRun, submit }),
-    read: async (email, id) => markRead(store, email, id),
-    abort: async (email, id) => stopRun(store, email, await own(email, id)),
-    withdraw: async (email, id, requestId) =>
-      floor.takeBack(await own(email, id), { by: personKey(email), id: requestId }, async () =>
-        withdrawMessage(store, email, id, requestId),
-      ),
-    ...memberCalls(store, sharing, accounts.onError),
-    ...watchCalls(store, sharing),
+    read: async (email, id) => readBy(store, email, id),
+    abort: async (email, id) => (await own(email, id)).abort(context),
+    withdraw: async (email, id, requestId) => withdrawMessage(store, email, id, requestId),
+    removeAll: removeAllFor(store, accounts.onError),
+    ...watchCalls(store),
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
-    routineRunner: openRoutineRunner(store, runtime, accounts, {
-      closed: isClosed,
-      take: floor.take,
-    }),
+    routineRunner: openRoutineRunner(store, runtime, accounts, { closed: isClosed }),
     close: async () => {
       late.closed = true;
       stopFollowing();
-      sharing.stop();
       recorder.close();
       await store.harness.close(context);
     },
@@ -853,33 +750,27 @@ async function detailOf(
 ): Promise<ConversationDetail | undefined> {
   const conversation = await findConversation(store, email, id);
   const summary =
-    conversation === undefined ? undefined : await summaryWithRuns(store, conversation, email);
+    conversation === undefined ? undefined : await summaryWithRuns(store, conversation);
   if (conversation === undefined || summary === undefined) {
     return undefined;
   }
   const questions = await questionSnapshot(store.harness, conversation.id, context);
   const { open = [] } = questions ?? {};
-  const info = await infoFor(store, id);
-  const shared = info?.shared === true ? { owner: info.owner } : undefined;
-  const history = await historyFor(conversation, questions ?? {}, shared);
-  const sharing = await sharingOf(store, { email, conversation }, info, history);
+  const history = await historyFor(conversation, questions ?? {}, personKey(email));
   return {
     ...summary,
     ...(await approvalSetting(conversation)),
-    ...(sharing === undefined ? {} : { sharing }),
     history: await refreshKeyForms(history, async (name, input) =>
       runAs(name, input, await runtime.backend.contextOf(email)),
     ),
     questions: await Promise.all(
       open.map(async (set) =>
-        displayedQuestions(set, {
-          you: personKey(email),
-          owner: shared?.owner,
-          read:
-            notePreview === undefined || notePreview === set.id
-              ? checkNote(email, id, set.id)
-              : undefined,
-        }),
+        displayedQuestions(
+          set,
+          notePreview === undefined || notePreview === set.id
+            ? checkNote(email, id, set.id)
+            : undefined,
+        ),
       ),
     ),
   };
@@ -897,12 +788,11 @@ function openingHarness() {
 }
 
 function removeFor(store: Store, accounts: Accounts) {
-  return async (email: string, id: string, before: BeforeAccess) => {
-    const owner = (await infoFor(store, id))?.owner ?? personKey(email);
-    const removed = await deleteConversation(store, email, id, before);
+  return async (email: string, id: string) => {
+    const removed = await deleteConversation(store, email, id);
     if (removed) {
       accounts.routingByConversation.delete(id);
-      await pauseConversationRoutines(accounts.routines, owner, id, store.now());
+      await pauseConversationRoutines(accounts.routines, personKey(email), id, store.now());
     }
     return removed;
   };

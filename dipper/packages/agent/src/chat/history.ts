@@ -81,7 +81,7 @@ function historyOf(
  * What the chat draws for a person's message Dipper kept the details of: their words, files, and
  * bar, or for a message of answers, the questions with the choices made.
  */
-export function keptItem(
+function keptItem(
   data: MessageData,
   images: readonly ImageRef[],
   answered: Answered,
@@ -134,8 +134,8 @@ type Kept = Partial<Pick<QuestionsState, "answered" | "unasked">>;
 export async function historyFor(
   conversation: Transcript,
   { answered = [], unasked = [] }: Kept = {},
-  /** Set for a shared chat, whose messages say who wrote them. One with no sender is the owner's. */
-  shared?: { readonly owner: string },
+  /** The conversation's owner, by personKey. */
+  owner?: string,
 ): Promise<HistoryItem[]> {
   const reading: Reading = {
     items: [],
@@ -144,7 +144,7 @@ export async function historyFor(
     answered,
     unasked: new Map(unasked.map(({ callId, line }) => [callId, line])),
     placed: 0,
-    ...(shared === undefined ? {} : { owner: shared.owner }),
+    owner,
   };
   await readTranscript(conversation, (entry) => {
     if (entry.kind === "dipper.unasked") {
@@ -168,14 +168,7 @@ interface Reading {
   /** By call ID: what the chat says of a write Dipper let run without asking. */
   readonly unasked: Map<string, string>;
   placed: number;
-  readonly owner?: string;
-}
-
-/** The item with who wrote it, in a shared chat. */
-export function authored(item: HistoryItem, by: string | undefined): HistoryItem {
-  return by !== undefined && (item.type === "person" || item.type === "answers")
-    ? { ...item, by }
-    : item;
+  readonly owner: string | undefined;
 }
 
 function applyRoutineOutcome(entry: EntryRecord, reading: Reading): boolean {
@@ -215,14 +208,33 @@ function readRoutineEntry(entry: EntryRecord, reading: Reading): boolean {
   return true;
 }
 
-/** Who wrote the message, in a shared chat. */
-const authorIn = (data: MessageData | undefined, { owner }: Reading): string | undefined =>
-  owner === undefined ? undefined : (data?.approver ?? data?.by ?? owner);
+/**
+ * What a coworker wrote or answered, as Dipper's own line that names them: it is never the owner's
+ * words. Only in a chat that was shared, from before shared chats were removed.
+ */
+function coworkerItem(
+  { by, sets, answered, text = "" }: MessageData,
+  { owner }: Reading,
+): HistoryItem | undefined {
+  if (owner === undefined || by === undefined || by === owner) {
+    return undefined;
+  }
+  if (sets !== undefined || answered !== undefined) {
+    return { type: "dipper", text: `${by} answered Dipper’s questions.` };
+  }
+  const words = text === "" ? `${by} sent a file or an image.` : `${by} wrote: ${text}`;
+  return { type: "dipper", text: words };
+}
 
 function readModelEntry(entry: EntryRecord, reading: Reading): void {
   // How many of the entry's images earlier messages hold, which an image's reference counts.
   let before = 0;
   const data = messageDataOf(entry);
+  const coworker = data && coworkerItem(data, reading);
+  if (coworker !== undefined) {
+    reading.items.push(coworker);
+    return;
+  }
   for (const message of entry.model ?? []) {
     const images = imageRefs(String(entry.id), message, before);
     before += images.length;
@@ -235,7 +247,7 @@ function readModelEntry(entry: EntryRecord, reading: Reading): void {
     } else {
       // Older messages of answers are looked for after this one.
       reading.placed = data?.answered === undefined ? reading.placed : data.answered + 1;
-      reading.items.push(authored(kept, authorIn(data, reading)));
+      reading.items.push(kept);
     }
   }
 }
@@ -289,5 +301,5 @@ function readLegacy(
           requestId: requestIdOf(entry),
         })
       : [answers];
-  reading.items.push(...items.map((item) => authored(item, reading.owner)));
+  reading.items.push(...items);
 }

@@ -42,10 +42,6 @@ You can also write one in a private chat:
 3. Ask Dipper to publish it. Dipper shows the exact title and text and asks first. The
    workspace then keeps the note, even if you leave.
 
-If you share the chat before approving, the preview closes and the draft stays private.
-Open **What Dipper knows** or start a private chat to finish it. People you invite
-can still read what you already said in the chat.
-
 To change a published note, ask Dipper to revise it. The published text stays until
 you publish the new one, and the earlier versions stay in its history. Only the
 author can change a note’s words, except that an admin can revise a note that Dipper always reads. The new version names the admin as its author.
@@ -171,10 +167,8 @@ Everyone who has access to **everything** the note is about can read it once it�
 published. If you lose access to one of those things, you can’t open the note
 either, even if you wrote it. Being an admin doesn’t change that.
 
-Everyone in a shared chat sees the published notes Dipper used to answer, even
-ones they couldn’t open themselves. Work on drafts in a private chat or **What
-Dipper knows**. A shared chat or an external AI app can’t open your drafts.
-If you share an old chat, people still see what was already in it.
+Work on drafts in Dipper’s chat or **What Dipper knows**. An external AI app can’t
+open them.
 
 ## Notes and events
 

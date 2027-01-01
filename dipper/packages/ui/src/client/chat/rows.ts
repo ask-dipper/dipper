@@ -12,7 +12,6 @@ import { bytesOf } from "./csv-files.ts";
 import { dataUrl, imagePath } from "./images.ts";
 import type { Message } from "../page-chat.ts";
 import type { Segment, ChatView } from "./view.ts";
-import { nameIn, shownInLine } from "./sharing.ts";
 import { workingText } from "./steps.ts";
 import type {
   AnsweredSet,
@@ -78,12 +77,6 @@ export type Row =
       readonly appError?: CustomAppError;
       readonly waiting?: string;
       readonly requestId?: string;
-      /** Who wrote it, in a shared chat. None for one the page still has, which is the person's. */
-      readonly by?: string;
-      /** Its place in a shared chat's line, from 0, while others' messages go first. */
-      readonly place?: number;
-      /** How many images it has, while it waits and they can't be drawn. */
-      readonly unseenImages?: number;
     }
   | {
       readonly kind: "answer";
@@ -104,12 +97,7 @@ export type Row =
       /** What people wrote that the agent read, once for each time it gathered it. */
       readonly contexts?: readonly ContextRead[];
     }
-  | {
-      readonly kind: "answers";
-      readonly sets: readonly AnsweredSet[];
-      /** Who answered, in a shared chat. */
-      readonly by?: string;
-    }
+  | { readonly kind: "answers"; readonly sets: readonly AnsweredSet[] }
   /** The agent's plan for a job of several steps (concept/chat.md#plans), as its last call left it. */
   | { readonly kind: "plan"; readonly callId: string; readonly plan: Plan }
   | { readonly kind: "progress"; readonly text: string }
@@ -258,12 +246,11 @@ interface PersonParts {
   readonly node: DriverNodeSelection | undefined;
   readonly appError?: CustomAppError | undefined;
   readonly requestId: string | undefined;
-  readonly by?: string | undefined;
 }
 
 /** A person's row, with its images and files when it has any. */
 function personRow(parts: PersonParts): PersonRow {
-  const { text, images, files, bar, node, appError, requestId, by } = parts;
+  const { text, images, files, bar, node, appError, requestId } = parts;
   return {
     kind: "person",
     text,
@@ -273,7 +260,6 @@ function personRow(parts: PersonParts): PersonRow {
     ...(node === undefined ? {} : { node }),
     ...(appError === undefined ? {} : { appError }),
     ...(requestId === undefined ? {} : { requestId }),
-    ...(by === undefined ? {} : { by }),
   };
 }
 
@@ -321,12 +307,6 @@ function dipperRow(item: Extract<HistoryItem, { readonly type: "dipper" }>): Row
       };
 }
 
-const answersRow = ({ sets, by }: Extract<HistoryItem, { type: "answers" }>): Row => ({
-  kind: "answers",
-  sets,
-  ...(by === undefined ? {} : { by }),
-});
-
 export function historyRows(history: readonly HistoryItem[], conversation: string): Row[] {
   const transcript = new TranscriptRows();
   const { rows } = transcript;
@@ -343,7 +323,6 @@ export function historyRows(history: readonly HistoryItem[], conversation: strin
             node: item.node,
             appError: item.appError,
             requestId: item.requestId,
-            by: item.by,
           }),
         );
         break;
@@ -364,7 +343,7 @@ export function historyRows(history: readonly HistoryItem[], conversation: strin
         transcript.result(item, conversation, item.ok);
         break;
       case "answers":
-        rows.push(answersRow(item));
+        rows.push({ kind: "answers", sets: item.sets });
         break;
       case "dipper":
         rows.push(dipperRow(item));
@@ -382,8 +361,6 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
       rows.push({ kind: "answer", text: segment.text, streaming: running });
     } else if (segment.kind === "person") {
       rows.push(sentRow(segment.message, segment.requestId));
-    } else if (segment.kind === "item") {
-      rows.push(...historyRows([segment.item], conversation));
     } else if (segment.kind === "dipper") {
       rows.push(segment);
     } else {
@@ -618,45 +595,12 @@ export function rowsOf(
   return [...settled, ...(last === undefined ? [] : [last]), ...waitingRows(view)];
 }
 
-/** The messages Dipper hasn't read: those that join its reply, then a shared chat's line. */
-function waitingRows({ waiting, sharing }: ChatView): Row[] {
-  const own = new Map(waiting.map((each) => [each.requestId, each]));
-  const line = sharing === undefined ? [] : shownInLine(sharing);
-  const queued = line.map((each): PersonRow => {
-    const { message: id, by, text, images, files } = each;
-    const kept = own.get(id);
-    own.delete(id);
-    const row =
-      kept === undefined
-        ? {
-            ...personRow({
-              text,
-              files,
-              by,
-              images: [],
-              bar: undefined,
-              node: undefined,
-              requestId: id,
-            }),
-            ...(images === 0 ? {} : { unseenImages: images }),
-          }
-        : sentRow(kept.message, id);
-    return { ...row, waiting: id, place: sharing?.queue.indexOf(each) ?? 0 };
-  });
-  const joining = [...own.values()].map(({ message, requestId }): PersonRow => ({
+/** The messages the agent hasn't read, which join its reply. */
+const waitingRows = ({ waiting }: ChatView): Row[] =>
+  waiting.map(({ message, requestId }) => ({
     ...sentRow(message, requestId),
     waiting: requestId,
   }));
-  return [...joining, ...queued];
-}
-
-/** What the agent does between steps: in a shared chat, whose message it is on. */
-function thinking(sharing: ChatView["sharing"]): string {
-  const { answering, you } = sharing ?? {};
-  return sharing === undefined || answering === undefined || answering === you
-    ? "Thinking…"
-    : `Answering ${nameIn(sharing, answering)}…`;
-}
 
 /**
  * The line after the reply: what the agent is doing while it works, or else the runs Dipper waits
@@ -667,7 +611,7 @@ function lastLine(view: ChatView, live: readonly Row[], level: Level): Row | und
     return { kind: "progress", text: view.retrying };
   }
   if (view.running) {
-    return progressOf(live, thinking(view.sharing), level);
+    return progressOf(live, "Thinking…", level);
   }
   const following = view.following ?? [];
   return following.length === 0 ? undefined : { kind: "waiting", runs: following };

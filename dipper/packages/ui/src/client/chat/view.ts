@@ -1,4 +1,4 @@
-// What the chat shows of one conversation. state.ts and shared-state.ts change it.
+// What the chat shows of one conversation. state.ts changes it.
 import type {
   AnsweredSet,
   ApprovalMode,
@@ -8,7 +8,7 @@ import type {
   OpenQuestions,
   ToolDisplay,
 } from "@dipper/agent/browser";
-import type { FunctionResult, Sharing } from "@dipper/core/browser";
+import type { FunctionResult } from "@dipper/core/browser";
 import type { Message } from "../page-chat.ts";
 
 /**
@@ -24,8 +24,6 @@ export type Segment =
       readonly text: string;
       readonly analysis?: FunctionResult | undefined;
     }
-  /** What someone else in a shared chat wrote or answered. */
-  | { readonly kind: "item"; readonly item: HistoryItem }
   | (Readonly<ToolDisplay> & {
       readonly kind: "tool";
       readonly callId: string;
@@ -51,11 +49,7 @@ export interface ChatView {
   /** How the conversation's writes are approved, and the modes it can have. */
   readonly approval?: ApprovalMode | undefined;
   readonly approvals?: readonly ApprovalMode[] | undefined;
-  /** Who is in the chat and who waits, once it was shared (concept/chat.md#shared-chats). */
-  readonly sharing?: Sharing | undefined;
-  /** Whose turn Dipper is on in a shared chat, or was last. */
-  readonly turn?: string | undefined;
-  /** Set once the person lost the chat, such as when its owner removed them. */
+  /** Set once the chat was removed while open, as from another window. */
   readonly closed?: boolean | undefined;
   readonly history: readonly HistoryItem[];
   /** The runs Dipper waits on for this conversation (concept/chat.md#a-followed-run). */

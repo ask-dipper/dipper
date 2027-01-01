@@ -7,17 +7,15 @@ import {
   type StreamEvent,
   type Answer,
   type ConversationDetail,
-  type HistoryItem,
   type OpenQuestions,
 } from "@dipper/agent/browser";
 import { Value } from "typebox/value";
 import type { ChatView, Segment, Submitted } from "./view.ts";
-import { isSaved, isSharedEvent, withSharedEvent } from "./shared-state.ts";
 
 /** What the view keeps of a conversation the server sent. */
 export type Detail = Pick<
   ConversationDetail,
-  "history" | "questions" | "approval" | "approvals" | "following" | "sharing"
+  "history" | "questions" | "approval" | "approvals" | "following"
 >;
 
 export type ChatAction =
@@ -186,15 +184,7 @@ function questionsAfter(view: ChatView, event: StreamEvent): readonly OpenQuesti
     const known = view.questions.some(({ id }) => id === event.id);
     return known
       ? view.questions
-      : [
-          ...view.questions,
-          {
-            id: event.id,
-            kind: event.kind,
-            questions: event.questions,
-            ...(event.by === undefined ? {} : { by: event.by }),
-          },
-        ];
+      : [...view.questions, { id: event.id, kind: event.kind, questions: event.questions }];
   }
   if (event.type === "question_summary") {
     return view.questions.map((open) => (open.id === event.id ? summarized(open, event) : open));
@@ -237,8 +227,8 @@ function runAfter(event: StreamEvent): Partial<ChatView> {
 }
 
 function withEvent(view: ChatView, event: StreamEvent): ChatView {
-  if (isSharedEvent(event)) {
-    return withSharedEvent(view, event);
+  if (event.type === "closed") {
+    return { ...EMPTY_VIEW, conversation: view.conversation, closed: true };
   }
   return {
     ...view,
@@ -260,16 +250,13 @@ function withEvent(view: ChatView, event: StreamEvent): ChatView {
 /** The last of the run's pieces that the history covers, by its place. */
 function coveredBy(
   live: readonly Segment[],
-  history: readonly HistoryItem[],
   saved: ReadonlySet<string>,
   results: ReadonlySet<string>,
 ): number {
   // The history covers the live prefix through its last saved follow-up or Dipper line.
   let through = live.findLastIndex(
     (segment) =>
-      (segment.kind === "person" && saved.has(segment.requestId)) ||
-      (segment.kind === "item" && isSaved(history, saved, segment.item)) ||
-      segment.kind === "dipper",
+      (segment.kind === "person" && saved.has(segment.requestId)) || segment.kind === "dipper",
   );
   // A saved result also covers the text before its call. Stop at the first call without a saved
   // result so an overlapping call's later result does not hide unfinished work.
@@ -286,8 +273,7 @@ function coveredBy(
 }
 
 function withDetail(view: ChatView, detail: Detail) {
-  const { history, questions, following, sharing } = detail;
-  const { approval, approvals } = detail;
+  const { history, questions, following, approval, approvals } = detail;
   const saved = new Set(
     history.flatMap((item) =>
       item.type === "person" && item.requestId !== undefined ? [item.requestId] : [],
@@ -301,7 +287,7 @@ function withDetail(view: ChatView, detail: Detail) {
       item.type === "agent" && item.entryId !== undefined ? [item.entryId] : [],
     ),
   );
-  const through = coveredBy(view.live, history, saved, results);
+  const through = coveredBy(view.live, saved, results);
   return {
     ...view,
     opening: undefined,
@@ -311,8 +297,6 @@ function withDetail(view: ChatView, detail: Detail) {
     approval,
     approvals,
     following,
-    sharing,
-    turn: sharing?.answering ?? view.turn,
     asked: view.asked === true || questions.length > 0,
     settled: [],
     live: view.running
@@ -334,8 +318,7 @@ function withDetail(view: ChatView, detail: Detail) {
 
 /** What to keep of the view's conversation to show it again at once. None before it loads. */
 export function detailOf(view: ChatView): Detail | undefined {
-  const { history, questions } = view;
-  const { approval, approvals, following, sharing } = view;
+  const { history, questions, approval, approvals, following } = view;
   // A run in progress, and what the person just sent, come back with the stream and a fresh read.
   return history.length === 0
     ? undefined
@@ -345,7 +328,6 @@ export function detailOf(view: ChatView): Detail | undefined {
         ...(approval === undefined ? {} : { approval }),
         ...(approvals === undefined ? {} : { approvals: [...approvals] }),
         ...(following === undefined ? {} : { following: [...following] }),
-        ...(sharing === undefined ? {} : { sharing }),
       };
 }
 

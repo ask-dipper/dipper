@@ -1,6 +1,5 @@
 // A publication card keeps the command, not the draft. Read it as the current viewer
 // when the card opens, on explicit retry and before accepting an Allow.
-import { sharedChatProblem } from "@dipper/core";
 import type { CommandCall } from "../conversations/allowed-work.ts";
 import type { OpenQuestions, Question } from "../browser.ts";
 import type { OpenSet } from "../conversations/docs.ts";
@@ -79,77 +78,27 @@ export function noteChecks(
   };
 }
 
-function waiting(call: CommandCall, mine: boolean): Question {
+function checking(call: CommandCall): Question {
   return {
     header: "Permission",
-    question: mine
-      ? writeQuestion(call.command, JSON.parse(call.input), {
-          title: undefined,
-          summary: undefined,
-        }).question
-      : (noteCard(call.command)?.refused ?? ""),
-    effect: mine ? "Checking the note…" : "This version is no longer available to you.",
-    ...(mine && { checkingNote: true as const }),
+    question: writeQuestion(call.command, JSON.parse(call.input), {
+      title: undefined,
+      summary: undefined,
+    }).question,
+    effect: "Checking the note…",
+    checkingNote: true,
     options: [{ label: "Don't allow", description: "" }],
   };
 }
 
-/** Also check a batch that was waiting for an answer at the first invitation. */
-export function privateApproval(calls: readonly CommandCall[]): string | undefined {
-  for (const call of calls) {
-    const problem = sharedChatProblem(call.command);
-    if (problem !== undefined) {
-      return problem;
-    }
-  }
-  return undefined;
-}
-
-function closedQuestion(effect: string): Question {
-  return {
-    header: "Permission",
-    question: "This request can’t be approved in a shared chat.",
-    effect,
-    options: [{ label: "Don't allow", description: "" }],
-  };
-}
-
-async function questionsFor(
-  { call, calls, questions }: OpenSet,
-  sharedBy: string | undefined,
-  mine: boolean,
-  read: ReadNoteQuestion | undefined,
-): Promise<Question[]> {
-  if (sharedBy !== undefined) {
-    const reason = privateApproval(calls ?? (call ? [call] : []));
-    if (reason !== undefined) {
-      return [closedQuestion(reason)];
-    }
-  }
-  if (call === undefined || noteCard(call.command) === undefined) {
-    return questions;
-  }
-  return [mine && read ? await read(call) : waiting(call, mine)];
-}
-
-/** Streams and deferred snapshots never block on a preview. Only the person
- * who may answer gets a checking state or can ask for the full card. */
+/** Streams and deferred snapshots never block on a preview: a note's card says it is checking, and
+ * the page asks for the full one. */
 export async function displayedQuestions(
-  set: OpenSet,
-  {
-    you,
-    owner,
-    read,
-  }: {
-    you: string;
-    owner: string | undefined;
-    read?: ReadNoteQuestion | undefined;
-  },
+  { id, kind, call, questions }: OpenSet,
+  read?: ReadNoteQuestion,
 ): Promise<OpenQuestions> {
-  const { id, kind, by } = set;
-  const asker = by ?? owner ?? you;
-  const mine = you === asker;
-  const author = owner === undefined ? {} : { by: mine ? you : asker };
-  const questions = await questionsFor(set, owner === undefined ? undefined : asker, mine, read);
-  return { id, kind, questions, ...author };
+  if (call === undefined || noteCard(call.command) === undefined) {
+    return { id, kind, questions };
+  }
+  return { id, kind, questions: [read === undefined ? checking(call) : await read(call)] };
 }

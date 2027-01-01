@@ -47,7 +47,7 @@ const mine = async (context: Context) => runCommand("note.list", { show: "mine" 
 
 export const TITLE_CASES: readonly Case[] = [
   [
-    "shows published notes but no private drafts to shared chats or MCP, even in a script",
+    "shows published notes but no private drafts over MCP, even in a script",
     async (started) => {
       const { workspace } = await started();
       const sam = await workspace.as(SAM);
@@ -56,16 +56,9 @@ export const TITLE_CASES: readonly Case[] = [
       const draft = await view(sam, "note.revise", { ...refOf(original), ...words });
       const separate = await view(sam, "note.create", words);
       const mcp = { name: "mcp", scope: "write" } as const;
-      const shared = {
-        ...sam,
-        surface: CHAT,
-        origin: { conversation: "team", shared: true as const },
-      };
       for (const reader of [
-        shared,
         { ...sam, surface: mcp },
         { ...sam, surface: { name: "sandbox", within: mcp } as const },
-        { ...shared, surface: { name: "sandbox", within: { name: "chat" } } as const },
       ]) {
         expect(await mine(reader)).toMatchObject({ result: { notes: [], more: false } });
         expect(await view(reader, "note.get", { id: original.id })).toMatchObject(LAUNCH);
@@ -87,7 +80,6 @@ export const TITLE_CASES: readonly Case[] = [
       }
       expect(await mine(sam)).toMatchObject({ result: { notes: [words, words] } });
       expect(await view(sam, "note.publish", refOf(draft))).toMatchObject(words);
-      expect(await view(shared, "note.get", refOf(draft))).toMatchObject(words);
     },
   ],
   [

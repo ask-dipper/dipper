@@ -1,6 +1,6 @@
 // Commands as tools (concept/agent-runtime.md): a few typed tools loaded up front, and one generic
 // runner for everything else, which works like the CLI. The tool list never changes, so the AI
-// model provider's prompt cache stays warm. Every call runs as the person whose turn it is, through the
+// model provider's prompt cache stays warm. Every call runs as the chat's owner, through the
 // registry, so role checks, groups, masking, and usage events apply as on any surface.
 import {
   brokeReply,
