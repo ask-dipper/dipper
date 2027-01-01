@@ -15,7 +15,6 @@ import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { postgresStores } from "../stores.ts";
 import { SubjectRef } from "../repo/subject.ts";
 import { rowsOf } from "../db/sql.ts";
-import { CHANGES } from "../tables/changes.ts";
 import { updateSchema } from "../tables/update.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { activityOrigin } from "./activity.ts";
@@ -227,15 +226,14 @@ it("keeps two app identities distinct under the same slug and isolates a reused 
   );
 });
 
-it("upgrades existing usage without inventing triggers or request counts", async () => {
+it("invents no trigger for a call that recorded none", async () => {
   const sql = databases.connect(db);
-  await updateSchema(sql, CHANGES.slice(0, -1));
+  await updateSchema(sql);
   await sql.query(
     `INSERT INTO usage_event (at,command,person,surface,app,ms,ok)
     VALUES ($1,'whoami',$2,'web',null,5,true)`,
     [at, person],
   );
-  await updateSchema(sql);
   expect((await sql.query("SELECT activity FROM usage_event")).rows).toEqual([{ activity: null }]);
 });
 

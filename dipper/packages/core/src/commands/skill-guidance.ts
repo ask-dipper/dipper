@@ -32,7 +32,7 @@ function textOf(found: ResolvedSkills, unattended: boolean): string | undefined 
     return "The guidance saved for changing it needs a person to settle it, and nobody is here to. Leave it as it is and say so in the report.";
   }
   if (found.reason === "needs_upgrade") {
-    return "Guidance is saved for changing it, but it is in an older format that Dipper can't follow yet. Tell the person that a developer can convert it with skill.upgrade, and ask whether to go ahead without it.";
+    return "Guidance is saved for changing it, but Dipper can't follow it until a developer adds type: instruction and a title to its front matter. Tell the person, and ask whether to go ahead without it.";
   }
   return found.status === "conflict"
     ? `One of these covers the whole workspace and another only this. If they disagree about the change asked for, ask the person which to follow this time. Otherwise follow them all:\n${listed(found.conflicts)}`

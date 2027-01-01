@@ -91,7 +91,6 @@ const ANALYST: readonly string[] = [
 
 /** What only the developer profile adds. */
 const DEVELOPER_ONLY: readonly string[] = [
-  "skill.upgrade.preview",
   "access.edit",
   "access.list",
   "access.person.invite",
@@ -268,7 +267,6 @@ const NEVER: readonly string[] = [
   "feedback.file",
   "home.layout.edit",
   "home.set",
-  "skill.upgrade",
   "source.key.set",
   "source.raw.look",
   "subject.initialize",

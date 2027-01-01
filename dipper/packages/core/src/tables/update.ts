@@ -1,8 +1,9 @@
-// Brings the stack's Postgres up to the newest numbered change (changes.ts). The web server does
-// as it starts, and stack.migrate does when asked; any other command only checks that the database
-// isn't behind the code.
+// Brings the stack's Postgres up to the newest numbered change (changes.ts), starting a new database
+// from the tables in baseline.ts. The web server does as it starts, and stack.migrate does when
+// asked; any other command only checks that the database isn't behind the code.
 import Type, { type Static } from "typebox";
-import { CHANGES, type Moved } from "./changes.ts";
+import { BASELINE, BASELINE_VERSION } from "./baseline.ts";
+import { CHANGES, NEWEST_VERSION, OLDEST_VERSION } from "./changes.ts";
 import { rowsOf, type Queries, type Sql } from "../db/sql.ts";
 
 /** Any fixed number: it names the lock that has two processes updating at once take turns. */
@@ -39,48 +40,42 @@ export const SchemaUpdate = Type.Object({
 });
 export type SchemaUpdate = Static<typeof SchemaUpdate>;
 
-function missingDefaults(): never {
-  throw new Error(
-    "Home needs the workspace to read its starting metrics. Run stack.migrate there.",
-  );
+/** A table every Dipper has had, so a database with it and no version predates the numbers. */
+const USED = "SELECT to_regclass('usage_event') IS NOT NULL AS made";
+
+async function isNew(sql: Queries): Promise<boolean> {
+  return rowsOf(Made, (await sql.query(USED)).rows)[0]?.made !== true;
 }
 
-const NOTHING: Moved = {
-  homeMetrics: missingDefaults,
-  aiKeys: async () => Promise.resolve([]),
-};
-
-/** The same transaction covers both data transfers and the surrounding schema changes. */
-export async function applyChanges(
-  tx: Queries,
-  changes: typeof CHANGES,
-  moved: Partial<Moved> = {},
-): Promise<void> {
-  for (const step of changes.flat()) {
-    if (typeof step === "string") {
-      await tx.query(step);
-    } else {
-      await step(tx, { ...NOTHING, ...moved });
-    }
-  }
+/** What a database at this version lacks. */
+function missing(version: number): readonly string[] {
+  return CHANGES.slice(version - OLDEST_VERSION).flat();
 }
 
-/** Applies the changes the database lacks, in one transaction, and records the last one. */
-export async function updateSchema(
-  sql: Sql,
-  changes: typeof CHANGES = CHANGES,
-  moved: Partial<Moved> = {},
-): Promise<SchemaUpdate> {
+/**
+ * Makes the tables of a new database, or applies the changes an older one lacks, in one transaction,
+ * and records the last change. Rejects for a database from before Dipper 0.18.0, changing nothing.
+ */
+export async function updateSchema(sql: Sql): Promise<SchemaUpdate> {
   return sql.transaction(async (tx) => {
     await tx.query(`SELECT pg_advisory_xact_lock(${String(LOCK)})`);
     await tx.query(VERSION_TABLE);
     const version = await versionOf(tx);
-    if (version >= changes.length) {
+    if (version >= NEWEST_VERSION) {
       return { from: version, to: version };
     }
-    await applyChanges(tx, changes.slice(version), moved);
-    await tx.query(SAVE, [changes.length]);
-    return { from: version, to: changes.length };
+    const fresh = version === 0 && (await isNew(tx));
+    if (!fresh && version < OLDEST_VERSION) {
+      throw new Error(
+        `It is at version ${String(version)}, from before Dipper 0.18.0. Run stack.migrate with Dipper 0.18.0 first, then update it again here. Nothing was changed.`,
+      );
+    }
+    const steps = fresh ? [...BASELINE, ...missing(BASELINE_VERSION)] : missing(version);
+    for (const step of steps) {
+      await tx.query(step);
+    }
+    await tx.query(SAVE, [NEWEST_VERSION]);
+    return { from: version, to: NEWEST_VERSION };
   });
 }
 
@@ -93,9 +88,9 @@ export async function checkSchema(sql: Queries): Promise<void> {
     throw new Error(`The database has no tables yet. ${UPDATE}`);
   }
   const version = await versionOf(sql);
-  if (version < CHANGES.length) {
+  if (version < NEWEST_VERSION) {
     throw new Error(
-      `The database is at version ${String(version)} and this code needs version ${String(CHANGES.length)}. ${UPDATE}`,
+      `The database is at version ${String(version)} and this code needs version ${String(NEWEST_VERSION)}. ${UPDATE}`,
     );
   }
 }

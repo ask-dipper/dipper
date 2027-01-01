@@ -117,7 +117,6 @@ import {
   mustBeTheirs,
 } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
-import { skillUpgrade, skillUpgradePreview } from "./commands/skill-upgrade.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
   datasetDimensions,
@@ -340,8 +339,6 @@ export const commands: readonly Command[] = [
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
-  skillUpgradePreview,
-  skillUpgrade,
   workspaceValidate,
   skillList,
   skillGet,

@@ -189,7 +189,7 @@ const NEEDS_UPGRADE: ResolvedSkills = {
   applied: [],
   conflicts: [],
   totalWords: 0,
-  note: "Matched instructions are still in an older format. Pausing until a developer converts them with skill.upgrade.",
+  note: "Matched instructions lack type: instruction or a title in their front matter. Pausing until a developer adds them.",
 };
 
 export async function resolveScopedSkills(
