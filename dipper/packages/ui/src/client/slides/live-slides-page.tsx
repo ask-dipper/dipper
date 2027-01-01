@@ -89,7 +89,7 @@ function formatCommentPrompt(
     const body = thread.messages.map((m) => `${m.author}: ${m.text}`).join(" | ");
     return `${String(idx + 1)}. ${slideLabel}, ${target}: ${body}`;
   });
-  return `Update slide deck "${appId}" in a draft to address these pinned comments, then run app.slides.check:\n\n${lines.join("\n")}`;
+  return `Update slide deck "${appId}" in a draft to address these pinned comments, then fix what app.check finds:\n\n${lines.join("\n")}`;
 }
 
 function useLiveSlideDatasets(

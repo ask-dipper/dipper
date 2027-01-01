@@ -82,7 +82,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "app.custom.check": ["Checked a custom app", "Checking a custom app"],
   "app.custom.interact": ["Tried a custom app", "Trying a custom app"],
   "app.custom.test": ["Ran a custom app's checks", "Running a custom app's checks"],
-  "app.slides.check": ["Checked a slide deck", "Checking a slide deck"],
   "app.slides.brand.get": ["Read the slide themes", "Reading the slide themes"],
   "app.slides.brand.save": ["Saved the slide themes", "Saving the slide themes"],
   "app.slides.comments.list": ["Read a deck's comments", "Reading a deck's comments"],
