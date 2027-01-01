@@ -28,6 +28,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "input.options": ["Read a filter's choices", "Reading a filter's choices"],
   // Removed, but conversations saved before then still show them.
   "inbox.request": ["Requested approval", "Requesting approval"],
+  "app.table.restore": ["Restored draft records", "Restoring draft records"],
   "pulse.get": ["Read your Pulse metrics", "Reading your Pulse metrics"],
   "pulse.set": ["Changed your Pulse settings", "Changing your Pulse settings"],
   "ai.ask": ["Filled in columns with AI", "Filling in columns with AI"],
@@ -101,7 +102,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "app.summary": ["Read an app's summary", "Reading an app's summary"],
   "app.summary.get": ["Read an app's summary", "Reading an app's summary"],
   "app.table.find": ["Looked up app records", "Looking up app records"],
-  "app.table.restore": ["Restored draft records", "Restoring draft records"],
   "app.workbook.create": ["Created a spreadsheet", "Creating a spreadsheet"],
   "app.workbook.preview": ["Previewed warehouse data", "Previewing warehouse data"],
   "app.workbook.read": ["Read spreadsheet cells", "Reading spreadsheet cells"],

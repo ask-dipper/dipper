@@ -41,7 +41,7 @@ describe("memoryCustomState", () => {
   });
 });
 
-it("copies, keeps, restores, and forgets draft records in memory", async () => {
+it("keeps live records apart from a draft's, and clears each in memory", async () => {
   expect(await playCustomRecords(memoryCustomState())).toMatchObject(CUSTOM_RECORD_ANSWERS);
 });
 
@@ -110,10 +110,10 @@ describe("sqlCustomState", () => {
     expect(calls.some((c) => c.text.includes("DELETE FROM custom_apps.record"))).toBe(true);
 
     calls.length = 0;
-    await store.clearApp("crm", "maya@acme.com");
+    await store.clearApp("crm");
     expect(calls[0]?.text).toBe("DELETE FROM custom_apps.preference WHERE app_id = $1");
-    expect(calls[1]?.text).toStartWith("DELETE FROM custom_apps.record");
-    expect(calls.map((c) => c.values)).toEqual([["crm"], ["crm", "maya@acme.com"]]);
+    expect(calls[1]?.text).toBe("DELETE FROM custom_apps.record WHERE app_id = $1");
+    expect(calls.map((c) => c.values)).toEqual([["crm"], ["crm"]]);
   });
 });
 

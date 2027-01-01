@@ -20,7 +20,6 @@ import {
   AppId,
   AppSummary,
   Name,
-  TableCount,
 } from "@dipper/contracts";
 
 const strict = { additionalProperties: false } as const;
@@ -90,9 +89,15 @@ const Sent = Type.Object(
     code: Type.Optional(
       Type.String({ description: "The hash of the components' code it wrote, when it had any." }),
     ),
+    clearsPreview: Type.Optional(
+      Type.Literal(true, {
+        description: "Set when clearing the draft also deletes what its previews saved.",
+      }),
+    ),
     copyRecords: Type.Optional(
-      Type.Array(Name, {
-        description: "The custom app tables whose draft records go to the live app.",
+      Type.Array(Type.Unknown(), {
+        description:
+          "Left by a publish from before previews' records were thrown away. Read as clearsPreview.",
       }),
     ),
   },
@@ -235,19 +240,6 @@ export const CubeDraftsRead = Type.Object(
 );
 export type CubeDraftsRead = Static<typeof CubeDraftsRead>;
 
-/** The records entered in a custom app's draft, and what a discard does with them. */
-const DiscardRecords = Type.Object(
-  {
-    tables: Type.Array(TableCount),
-    says: Type.String({
-      description:
-        "Custom apps only: the counts and what discarding the draft does with the records, to tell the person before app.discard.",
-    }),
-  },
-  strict,
-);
-export type DiscardRecords = Static<typeof DiscardRecords>;
-
 /** What app.draft.get and every draft change return. */
 export const DraftView = Type.Object(
   {
@@ -302,7 +294,6 @@ export const DraftView = Type.Object(
           "Says that Cube didn't answer in time, so problems may lack what a publish would refuse. Read the draft again to check.",
       }),
     ),
-    discard: Type.Optional(DiscardRecords),
     cubeDrafts: Type.Optional(CubeDraftsRead),
     driverTrees: Type.Optional(
       Type.Array(
@@ -329,26 +320,8 @@ export type DraftView = Static<typeof DraftView>;
 export const AddedAnswer = Type.Object({ draft: DraftView, component: Name }, strict);
 export type AddedAnswer = Static<typeof AddedAnswer>;
 
-const DiscardedRecords = Type.Object(
-  {
-    kept: Type.Array(TableCount, {
-      description:
-        "The records the draft held, which stay until keptUntil. Read them with app.table.find and kept: true, and restore them with app.table.restore.",
-    }),
-    keptUntil: Instant,
-    says: Type.String({
-      description: "The counts, how long they stay and who can restore them, to tell the person.",
-    }),
-  },
-  strict,
-);
-export type DiscardedRecords = Static<typeof DiscardedRecords>;
-
 /** What app.discard returns. */
-export const DiscardedApp = Type.Object(
-  { app: AppId, records: Type.Optional(DiscardedRecords) },
-  strict,
-);
+export const DiscardedApp = Type.Object({ app: AppId }, strict);
 
 /** Where people review an app's draft in the web app. */
 const DraftLink = {
@@ -393,20 +366,6 @@ export const EditedApp = Type.Object(
 );
 export type EditedApp = Static<typeof EditedApp>;
 
-/** Where a publish put the records entered in a custom app's draft. */
-const PublishedRecords = Type.Object(
-  {
-    copied: Type.Array(TableCount, { description: "Now in the live app." }),
-    kept: Type.Array(TableCount, {
-      description:
-        "Not in the live app. Read them with app.table.find and kept: true, or add them to the live app with app.table.restore, until keptUntil.",
-    }),
-    keptUntil: Type.Optional(Instant),
-  },
-  strict,
-);
-export type PublishedRecords = Static<typeof PublishedRecords>;
-
 /** What app.publish returns: the app as published, and the commit message made from the changes. */
 export const Published = Type.Object(
   {
@@ -424,7 +383,6 @@ export const Published = Type.Object(
           "Set when the app was published but its draft couldn't be cleared. It clears itself the next time it opens.",
       }),
     ),
-    records: Type.Optional(PublishedRecords),
   },
   strict,
 );
