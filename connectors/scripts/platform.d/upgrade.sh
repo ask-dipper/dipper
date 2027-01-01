@@ -170,9 +170,14 @@ printf '{"shop_domain": "fixture.myshopify.com", "access_token": "not-a-real-sho
 chmod 755 "$upgrade_work" "$upgrade_work/sources" "$upgrade_work/tls"
 chmod 644 "$upgrade_work/sources/shopify.json" "$upgrade_work/tls/server.crt"
 
-# The previous release's images, built from its commit unless they exist.
+# The previous release's images, built from its commit unless they exist. CI
+# keeps them in ANALYTICS_RELEASE_IMAGES, since a release never changes.
 # Beside them, the candidate's, built from this checkout as it is.
-./scripts/platform local release "$upgrade_from" > "$upgrade_work/release.log" 2>&1 &
+upgrade_kept=${ANALYTICS_RELEASE_IMAGES:-}
+{
+    [ ! -s "$upgrade_kept" ] || docker load --quiet --input "$upgrade_kept"
+    ./scripts/platform local release "$upgrade_from"
+} > "$upgrade_work/release.log" 2>&1 &
 upgrade_release=$!
 upgrade_tree=$upgrade_root upgrade_version=$upgrade_new
 upgrade_stack --profile toolkit build --quiet webserver ingestion transformations-toolkit
@@ -180,14 +185,19 @@ upgrade_released=0
 wait "$upgrade_release" || upgrade_released=$?
 cat "$upgrade_work/release.log"
 [ "$upgrade_released" -eq 0 ] || exit "$upgrade_released"
+if [ -n "$upgrade_kept" ] && [ ! -s "$upgrade_kept" ]; then
+    docker save --output "$upgrade_kept" "analytics-control-plane:$upgrade_old" \
+        "analytics-ingestion:$upgrade_old" "analytics-transformations:$upgrade_old"
+fi
 upgrade_client "$upgrade_work/base" "$upgrade_old"
 upgrade_client "$upgrade_root" "$upgrade_new"
 
 # The fixture has two orders updated on the first day and one on the second.
 upgrade_tree=$upgrade_work/base upgrade_version=$upgrade_old
 upgrade_stack up --no-build --detach --wait --wait-timeout 240
+upgrade_since=$(date +%s)
 upgrade_step run shopify_orders_load 2026-01-01
-upgrade_step settle
+upgrade_step settle "$upgrade_since" dbt_build
 upgrade_stack down --remove-orphans
 
 echo "Upgrading the same volumes to this checkout."
@@ -195,10 +205,11 @@ upgrade_tree=$upgrade_root upgrade_version=$upgrade_new
 # What the previous release loaded, read before anything upgrades it.
 upgrade_before=$(upgrade_stack run --rm -T --entrypoint python ingestion - snapshot \
     < packages/ingestion/tests/upgrade_rows.py)
+upgrade_since=$(date +%s)
 upgrade_stack up --no-build --detach --wait --wait-timeout 240
 # raw_upgrade starts by itself (ADR 0074). Only one process can write a DuckDB
 # file, so read it once every run the upgrade started has finished.
-upgrade_step settle
+upgrade_step settle "$upgrade_since"
 upgrade_stack exec -T ingestion python - compare "$upgrade_before" \
     < packages/ingestion/tests/upgrade_rows.py
 # Dagster alone holds what the previous release loaded (ADR 0124). Its days are
@@ -213,9 +224,10 @@ if upgrade_history compare; then
 fi
 # The import ends with a comparison of its own.
 upgrade_history import
+upgrade_since=$(date +%s)
 upgrade_step run shopify_orders_load 2026-01-02
 # The load starts a build by itself.
-upgrade_step settle dbt_build
+upgrade_step settle "$upgrade_since" dbt_build
 upgrade_history compare
 upgrade_orders 3 3
 echo "The upgrade from toolkit $upgrade_old kept every row; loads and builds work."

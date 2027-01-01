@@ -4,8 +4,10 @@ previous release's image runs them too.
 
     python - run JOB [DAY]    start a job, for a day if it loads by day, and wait
     python - check REF        check the whole client project at a commit
-    python - settle [JOB]     wait until no run is in progress and no sensor
-                              starts one; none failed, and JOB ran meanwhile
+    python - settle SINCE [JOB]
+                              wait until no run is in progress and, since that
+                              time in seconds, JOB ran or else every sensor
+                              looked for work and found none; no run failed
     python - names FILE       on the host: the previous release's
                               raw_schema_names.json on standard input, the
                               candidate's in FILE
@@ -132,7 +134,11 @@ def last_ticks() -> list[float]:
         for sensor in items(at(sensors, "results")):
             if at(sensor, "sensorState", "status") == "RUNNING":
                 ticks = items(at(sensor, "sensorState", "ticks"))
-                done = [tick for tick in ticks if at(tick, "status") != "STARTED"]
+                done = [
+                    tick
+                    for tick in ticks
+                    if at(tick, "status") in ("SUCCESS", "SKIPPED")
+                ]
                 found.append(number(at(done[0], "timestamp")) if done else 0)
     return found
 
@@ -141,31 +147,34 @@ def number(value: Json) -> float:
     return float(value) if isinstance(value, int | float) else 0
 
 
-def settle(expected: str | None = None) -> None:
+def settle(since: float, expected: str | None = None) -> None:
     """Wait for the runs that sensors start, such as the build after a load
-    and raw_upgrade after a release: until every sensor has looked for work
-    since the last run ended, and started none. Every run must have succeeded."""
-    began = time.time()
+    and raw_upgrade after a release. With a job, until it has run since
+    ``since``. Without one, until every sensor has looked for work since then
+    and since the last run ended, and started none. Every run must have
+    succeeded."""
+    deadline = time.monotonic() + SETTLE_TIMEOUT
     while True:
         # The sensors first: a run that one of these looks started is then
         # among the runs.
         ticks = last_ticks()
         runs = items(at(graphql(RUNS), "runsOrError", "results"))
-        ended = max([began, *(number(at(run, "endTime")) for run in runs)])
-        running = any(at(run, "status") in IN_PROGRESS for run in runs)
-        if not running and ticks and min(ticks) > ended:
+        if expected:
+            done = any(
+                at(run, "jobName") == expected and number(at(run, "startTime")) > since
+                for run in runs
+            )
+        else:
+            ended = max([since, *(number(at(run, "endTime")) for run in runs)])
+            done = bool(ticks) and min(ticks) > ended
+        if done and all(at(run, "status") not in IN_PROGRESS for run in runs):
             break
-        if time.time() >= began + SETTLE_TIMEOUT:
+        if time.monotonic() >= deadline:
             raise RehearsalError(f"Runs or sensors not done: {json.dumps(runs)}")
         time.sleep(2)
     failed = [run for run in runs if at(run, "status") != "SUCCESS"]
     if failed:
         raise RehearsalError(f"Runs did not succeed: {json.dumps(failed)}")
-    if expected and not any(
-        at(run, "jobName") == expected and number(at(run, "startTime")) > began
-        for run in runs
-    ):
-        raise RehearsalError(f"No {expected} run started by itself")
     jobs = sorted({str(at(run, "jobName")) for run in runs})
     print(f"{len(runs)} runs succeeded: {', '.join(jobs)}")
 
@@ -205,10 +214,10 @@ def main(arguments: list[str]) -> int:
                 run(job, {})
             case ["run", job, day]:
                 run(job, {"dagster/partition": day})
-            case ["settle"]:
-                settle()
-            case ["settle", job]:
-                settle(job)
+            case ["settle", since]:
+                settle(float(since))
+            case ["settle", since, job]:
+                settle(float(since), job)
             case ["names", candidate]:
                 names(candidate)
             case _:
