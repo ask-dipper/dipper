@@ -21,7 +21,8 @@ jobs:
       matrix:
         # The groups of scripts/checks/run-tests.ts, which splits the files by the time each took.
         # Every group has an Acme of its own, and the writers in one take turns.
-        group: [browser-1, browser-2, browser-3, readers-1, readers-2, writers-1, writers-2]
+        group:
+          [browser-1, browser-2, browser-3, browser-4, readers-1, readers-2, writers-1, writers-2]
     steps:
       - uses: actions/checkout@v7
         with:

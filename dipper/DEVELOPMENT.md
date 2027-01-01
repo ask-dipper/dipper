@@ -209,7 +209,7 @@ workers, and CI mode so a focused test (`.only`) or missing snapshot fails the r
 browser test `*.test.tsx` to give it a fresh happy-dom window. Other unit tests use `*.test.ts`.
 Tests run offline in New York time.
 
-CI runs the stack tests on seven separate copies of Acme: three for tests that open a browser, two
+CI runs the stack tests on eight separate copies of Acme: four for tests that open a browser, two
 for other readers and two for the `-writes.stack.test.ts` files. To reproduce one group locally, run
 `pnpm test:stack --group browser-1`, for example. The groups are in
 [stack.yml](../.github/workflows/stack.yml). Writes are serial within each copy of Acme.
