@@ -1,4 +1,4 @@
-// Acme's Cube configuration: how Cube reaches the lake and reads each caller's groups
+// Acme's Cube configuration: how Cube reaches its warehouse file and reads each caller's groups
 // (docs/cube-conventions.md#connection). Cube loads it with require(). Another client's stack
 // mounts that client's own cube.js and model instead (concept/hosting.md#local-stack).
 const { existsSync } = process.getBuiltinModule("node:fs");
@@ -17,8 +17,9 @@ module.exports = {
   // Dipper signs each request with the caller's groups, and Cube's access policies read them.
   contextToGroups: ({ securityContext }) => securityContext.groups ?? [],
   ...dipper({ model: MODEL }),
-  driverFactory: () =>
-    existsSync("/run/dipper-lake-root") || existsSync("/lake/data")
-      ? dipper.lakeDriver()
-      : { type: "duckdb" },
+  // One DuckDB file, attached under the database name that Acme's tables start with.
+  driverFactory: () => ({
+    type: "duckdb",
+    initSql: "ATTACH '/lake/warehouse.duckdb' AS lake (READ_ONLY)",
+  }),
 };

@@ -3,20 +3,23 @@ import { openApp } from "../apps/files.ts";
 import { linkOpenedApp } from "../apps/subjects.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import {
-  buildSlidesPptx,
   ExportedFile,
   AppId,
   Name,
   SlideId,
-  slideTable,
   type App,
-  type SlideTable,
+  type Slides,
+  type SlideResults,
 } from "@dipper/contracts";
 import { appCaptureTarget, checkPlaced, fileTarget } from "../apps/capture-target.ts";
+import { buildSlidesPptx, type DeckReads } from "../apps/pptx/deck.ts";
 import { runDataset } from "../apps/run.ts";
+import { slideImages } from "../apps/slides-images.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
-import { CommandError, ifRefused } from "../errors.ts";
+import { readClientConfig } from "../client-config/file.ts";
+import { CommandError } from "../errors.ts";
+import { loadTheme } from "../theme/load.ts";
 import { capturePage } from "../apps/render.ts";
 
 const TYPES = {
@@ -64,7 +67,7 @@ export const exportApp = defineCommand({
       }
       const bytes = buildSlidesPptx(
         app.slides,
-        app.slides.frozen === undefined ? await slideTables(context, app, inputs) : {},
+        await deckReads(context, { app, slides: app.slides, inputs }),
       );
       return {
         result: {
@@ -93,21 +96,50 @@ export const exportApp = defineCommand({
   },
 });
 
-/** The deck's datasets as the person may read them. One that is restricted for them is left out. */
-async function slideTables(
+/** What the file says in place of numbers the person may not see, as their page does. */
+const RESTRICTED = "Restricted";
+
+/**
+ * What the deck is drawn from, as the person may see it. Numbers that are restricted for them leave
+ * a mark in their place, and any other failure stops the export, so no file is quietly incomplete.
+ */
+async function deckReads(
   context: Context,
-  app: App,
-  inputs: Readonly<Record<string, unknown>>,
-): Promise<Record<string, SlideTable>> {
-  const read = await Promise.all(
-    Object.keys(app.datasets ?? {}).map(async (dataset) => {
-      const result = await runDataset(context, { app, dataset, inputs, draft: undefined }).catch(
-        ifRefused(undefined, "restricted"),
-      );
-      return result === undefined ? [] : [[dataset, slideTable(result.current.rows)] as const];
-    }),
+  {
+    app,
+    slides,
+    inputs,
+  }: {
+    readonly app: App;
+    readonly slides: Slides;
+    readonly inputs: Readonly<Record<string, unknown>>;
+  },
+): Promise<DeckReads> {
+  const { theme: file } = await readClientConfig(context.repoDir);
+  const [{ palette, slotMap }, images, read] = await Promise.all([
+    loadTheme(context.repoDir, file),
+    slideImages(context, app.id, slides),
+    Promise.all(
+      Object.keys(app.datasets ?? {}).map(async (dataset) => {
+        try {
+          const request = { app, dataset, inputs, draft: undefined };
+          return { dataset, result: await runDataset(context, request) };
+        } catch (error) {
+          if (error instanceof CommandError && error.code === "restricted") {
+            return { dataset };
+          }
+          throw error;
+        }
+      }),
+    ),
+  ]);
+  const results: SlideResults = Object.fromEntries(
+    read.flatMap(({ dataset, result }) => (result === undefined ? [] : [[dataset, result]])),
   );
-  return Object.fromEntries(read.flat());
+  const problems = Object.fromEntries(
+    read.flatMap(({ dataset, result }) => (result === undefined ? [[dataset, RESTRICTED]] : [])),
+  );
+  return { results, problems, datasets: app.datasets, images, palette, slotMap };
 }
 
 function checkComponent(

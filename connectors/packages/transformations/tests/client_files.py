@@ -32,7 +32,7 @@ def all_sources() -> str:
                 "version": 1,
                 "client": "check-all-sources",
                 "reporting_time_zone": "America/New_York",
-                "warehouse": "ducklake",
+                "warehouse": "snowflake",
                 "sources": _SOURCES,
             },
             sort_keys=False,
@@ -44,7 +44,7 @@ def write_client(
     folder: Path,
     *sources: str,
     zone: str = "America/New_York",
-    warehouse: str = "ducklake",
+    warehouse: str = "snowflake",
 ) -> dict[str, str]:
     """Write a client.yaml enabling ``sources``; return the variable naming it."""
     path = folder / "client.yaml"

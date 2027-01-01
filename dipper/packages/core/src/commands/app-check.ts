@@ -4,7 +4,7 @@ import Type from "typebox";
 import { AppCheck, Expected, TreeSplit } from "../apps/check-result.ts";
 import { drawComponents } from "../apps/drawn.ts";
 import { InputValues } from "../apps/inputs.ts";
-import { AppId, checkSlideDeck, Name, type App } from "@dipper/contracts";
+import { AppId, Name } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
@@ -41,13 +41,6 @@ async function readsDraft(context: Context, id: string): Promise<boolean> {
     }
     throw error;
   }
-}
-
-/** What looks wrong on a deck's slides. Nothing for an app that isn't a deck. */
-function slideIssues({ slides, datasets }: App): Pick<AppCheck, "slides"> {
-  return slides === undefined
-    ? {}
-    : { slides: checkSlideDeck(slides, new Set(Object.keys(datasets ?? {}))).issues };
 }
 
 export const appCheck = defineCommand({
@@ -115,7 +108,6 @@ export const appCheck = defineCommand({
     return {
       result: {
         ...checked,
-        ...slideIssues(app),
         ...preview,
         ...(input.hub === undefined ? {} : { inputs: { ...inputs } }),
       },

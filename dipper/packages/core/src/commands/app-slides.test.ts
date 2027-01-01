@@ -1,19 +1,19 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import {
-  buildSlidesPptx,
   captureSlideAsLayout,
   checkSlideDeck,
   createSlideFromLayout,
-  importSlidesPptx,
   createSlideFromWorkspaceLayout,
   intersectingElementIds,
-  resolveMetricSegments,
   resolveWorkspaceLayouts,
   starterSlides,
   validateWorkspaceTheme,
   type WorkspaceSlideLibrary,
 } from "@dipper/contracts";
+import { logOf } from "../test/client-repo.ts";
 import { AppCheck } from "../apps/check-result.ts";
 import { draftsRepo, salesCube } from "../test/drafts-repo.ts";
 
@@ -114,64 +114,27 @@ describe("slide decks", () => {
         fontSize: 12,
       },
     );
-    const result = checkSlideDeck(deck);
-    const codes = new Set(result.issues.map((issue) => issue.code));
+    const issues = checkSlideDeck(deck);
+    const codes = new Set(issues.map((issue) => issue.code));
     expect(codes.has("text_overflow")).toBe(true);
     expect(codes.has("element_overlap")).toBe(true);
     expect(codes.has("small_text")).toBe(true);
   });
 
-  it("freezes and unfreezes a deck and resolves inline metric tokens", async () => {
-    const repo = await draftsRepo(cube.cube);
-    await repo.run("li@acme.com", "app.create", {
-      app: "board-deck",
-      title: "Q3 Board Deck",
-      slides: true,
-    });
-    const frozen = await repo.run("li@acme.com", "app.edit", {
-      app: "board-deck",
-      ops: [
-        {
-          op: "slide.freeze",
-          frozen: {
-            at: "2026-10-31T18:00:00Z",
-            by: "li@acme.com",
-            label: "Approved Oct 31",
-            datasets: {
-              headline: { columns: ["net_revenue"], rows: [{ net_revenue: "$1.42M" }] },
-            },
-          },
-        },
-      ],
-    });
-    expect(frozen.ok).toBe(true);
-
-    const unfrozen = await repo.run("li@acme.com", "app.edit", {
-      app: "board-deck",
-      ops: [{ op: "slide.unfreeze" }],
-    });
-    expect(unfrozen.ok).toBe(true);
-
-    const segments = resolveMetricSegments("Revenue hit {{headline.net_revenue}} this month.", {
-      headline: { rows: [{ net_revenue: "$1.42M" }] },
-    });
-    expect(segments.map((s) => (s.kind === "text" ? s.text : s.value))).toEqual([
-      "Revenue hit ",
-      "$1.42M",
-      " this month.",
-    ]);
-
+  it("names a dataset or a column a text reads that isn't there", () => {
     const deck = starterSlides("Token check");
     deck.slides[0]?.elements.push({
-      id: "broken_tok",
+      id: "broken",
       kind: "text",
-      at: { x: 88, y: 700, w: 600, h: 60, z: 4 },
-      content: "Missing {{nope.total}} value",
-      fontSize: 20,
+      at: { x: 88, y: 700, w: 900, h: 60, z: 4 },
+      content: "{{nope.total}} and {{totals.orders.sum}} and {{totals.orders.count}}",
     });
-    const qa = checkSlideDeck(deck, new Set(["headline"]));
-    expect(qa.ok).toBe(false);
-    expect(qa.issues.some((i) => i.code === "missing_dataset")).toBe(true);
+    const columnsOf = (name: string) => (name === "totals" ? ["orders.count"] : undefined);
+    const messages = checkSlideDeck(deck, columnsOf).map(({ message }) => message);
+    expect(messages).toEqual([
+      'Text "broken" reads {{nope.total}}, but the deck has no dataset nope.',
+      'Text "broken" reads {{totals.orders.sum}}, but dataset totals has no column orders.sum. Its columns are: orders.count.',
+    ]);
   });
 
   it("finds every element intersecting a dragged comment region", () => {
@@ -219,85 +182,67 @@ describe("slide decks", () => {
     expect(created.elements.length).toBe(customSource.elements.length);
   });
 
-  it("exports a native 16:9 PowerPoint (.pptx) archive with charts, tables, notes, and resolved tokens", async () => {
-    const deck = starterSlides("October {{headline.net_revenue}} review");
-    const first = deck.slides[0];
-    if (first !== undefined) {
-      deck.slides[0] = {
-        ...first,
-        notes: "Lead with the $1.42M headline.",
-        elements: [
-          ...first.elements,
-          {
-            id: "rev_chart",
-            kind: "chart",
-            at: { x: 88, y: 240, w: 800, h: 400, z: 3 },
-            title: "Monthly revenue",
-            chartType: "stacked_bar",
-            dataset: "monthly",
-            x: "month",
-            y: ["Revenue"],
-          },
-          {
-            id: "sku_tbl",
-            kind: "table",
-            at: { x: 920, y: 240, w: 580, h: 400, z: 3 },
-            dataset: "skus",
-          },
-        ],
-      };
-    }
-    const bytes = buildSlidesPptx(deck, {
-      headline: { columns: ["net_revenue"], rows: [{ net_revenue: "$1.42M" }] },
-      monthly: { columns: ["month", "Revenue"], rows: [{ month: "Oct", Revenue: 1420000 }] },
-      skus: { columns: ["SKU", "Rev"], rows: [{ SKU: "Trail Runner", Rev: "$412K" }] },
-    });
-    expect(bytes[0]).toBe(0x50);
-    expect(bytes[1]).toBe(0x4b);
-    const text = new TextDecoder().decode(bytes);
-    expect(text).toContain("ppt/presentation.xml");
-    expect(text).toContain("ppt/slides/slide1.xml");
-    expect(text).toContain("ppt/charts/chart1.xml");
-    expect(text).toContain("ppt/notesSlides/notesSlide1.xml");
-    expect(text).toContain("October $1.42M review");
-    expect(text).toContain("Trail Runner");
-    expect(text).toContain("Lead with the $1.42M headline.");
+  it("commits the brand library for an admin, and refuses a file it can't read", async () => {
+    const repo = await draftsRepo(cube.cube);
+    const path = join(repo.repoDir, "slides-brand.yaml");
+    const before = await repo.run("li@acme.com", "app.slides.brand.get", {});
+    expect(before).toMatchObject({ ok: true, result: { themes: [{ id: "dipper_default" }] } });
 
-    const imported = await importSlidesPptx(bytes);
-    expect(imported.summary.slideCount).toBe(1);
-    expect(imported.summary.chartCount).toBe(1);
-    expect(imported.summary.tableCount).toBe(1);
-    expect(imported.deck.slides[0]?.notes).toContain("Lead with the $1.42M headline.");
-    expect(imported.theme.titleFont).toBe("Helvetica Neue");
+    const theme = { background: "#ffffff", ink: "#111827", accent: "#0f766e" };
+    const library = {
+      version: 1,
+      themes: [{ id: "house", name: "House", theme }],
+      layouts: [],
+    };
+    expect(await repo.run("li@acme.com", "app.slides.brand.save", { library })).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(await repo.run("maya@acme.com", "app.slides.brand.save", { library })).toMatchObject({
+      ok: true,
+      result: library,
+    });
+    expect((await logOf(repo.repoDir))[0]).toBe(
+      "maya@acme.com: Change the slide themes and layouts",
+    );
+    expect(await repo.run("li@acme.com", "app.slides.brand.get", {})).toMatchObject({
+      ok: true,
+      result: library,
+    });
+
+    await writeFile(path, "version: 1\nthemes: oops\n");
+    for (const outcome of [
+      await repo.run("maya@acme.com", "app.slides.brand.get", {}),
+      await repo.run("maya@acme.com", "app.slides.brand.save", { library }),
+    ]) {
+      expect(outcome).toMatchObject({ ok: false, error: { code: "invalid_file" } });
+    }
+    expect(await readFile(path, "utf8")).toBe("version: 1\nthemes: oops\n");
   });
 
-  it("persists workspace brand themes/layouts and spatial comment threads in the client repo", async () => {
+  it("lists the company's layouts beside Dipper's, with their elements", async () => {
     const repo = await draftsRepo(cube.cube);
-    const initialBrand = await repo.run("li@acme.com", "app.slides.brand.get", {});
-    expect(initialBrand.ok).toBe(true);
-    expect(JSON.stringify(initialBrand)).toContain("acme_editorial");
-
-    const savedBrand = await repo.run("li@acme.com", "app.slides.brand.save", {
-      library: {
+    await writeFile(
+      join(repo.repoDir, "slides-brand.yaml"),
+      JSON.stringify({
         version: 1,
-        themes: [
+        themes: [],
+        layouts: [
           {
-            id: "acme_custom",
-            name: "Acme Custom",
-            theme: {
-              background: "#ffffff",
-              ink: "#111827",
-              accent: "#0f766e",
-              titleFont: "Georgia",
-            },
+            id: "scorecard",
+            label: "Scorecard",
+            description: "One line",
+            elements: [
+              { id: "a", kind: "text", at: { x: 80, y: 80, w: 600, h: 80 }, content: "Score" },
+            ],
           },
         ],
-        layouts: [],
-      },
-    });
-    expect(savedBrand.ok).toBe(true);
-    const reloadedBrand = await repo.run("li@acme.com", "app.slides.brand.get", {});
-    expect(reloadedBrand.ok).toBe(true);
-    expect(JSON.stringify(reloadedBrand)).toContain("acme_custom");
+      }),
+    );
+    const listed = await repo.run("li@acme.com", "app.slides.layouts", {});
+    const shown = JSON.stringify(listed);
+    expect(shown).toContain('"id":"title"');
+    expect(shown).toContain('"id":"scorecard"');
+    expect(shown).toContain('"content":"Score"');
   });
 });

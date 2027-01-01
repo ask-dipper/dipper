@@ -134,7 +134,7 @@ def drop_staging(
     dropped: list[str] = []
     try:
         with client:
-            # DuckDB (including DuckLake) and Snowflake expose the comment
+            # DuckDB and Snowflake expose the comment
             # on the current object, not the last object with the same name.
             comment = (
                 "table_comment"

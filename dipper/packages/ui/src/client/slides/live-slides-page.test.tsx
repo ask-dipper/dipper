@@ -20,6 +20,7 @@ import {
 import { ApiError } from "../api.ts";
 import { useDraft } from "../drafts/use-draft.ts";
 import { AppPage } from "../pages/app/app-page.tsx";
+import type { SaveDeckEdits } from "./use-deck-edits.ts";
 import { LiveSlidesPage } from "./live-slides-page.tsx";
 
 afterEach(cleanup);
@@ -32,11 +33,11 @@ const slide = (id: string, notes: string): Slides["slides"][number] => ({
       id: `${id}_words`,
       kind: "text",
       at: { x: 0, y: 0, w: 900, h: 80 },
-      content: "Sold {{totals.orders}}",
+      content: "Sold {{totals.orders.count}}",
     },
   ],
 });
-const app = (...slides: Slides["slides"]): App => ({
+const app = (...slides: Slides["slides"]): App & { readonly slides: Slides } => ({
   id: "review",
   title: "Review",
   owner: "li@acme.com",
@@ -44,21 +45,30 @@ const app = (...slides: Slides["slides"]): App => ({
   layout: [],
   slides: { version: 1, slides },
 });
+const TOTALS: DatasetResult = {
+  columns: [{ name: "orders.count", title: "Orders", type: "number", format: "currency" }],
+  current: { dates: null, rows: [{ "orders.count": 1234 }], truncated: false },
+  comparison: null,
+  note: null,
+};
 /** What every deck's page reads besides its draft. */
 const READS = {
+  runDataset: async () => Promise.resolve(TOTALS),
   listSlideComments: async () => Promise.resolve([]),
   getSlideBrand: async () => Promise.resolve({ version: 1 as const, themes: [], layouts: [] }),
 };
+
+const SETTING = { theme: THEME, ...CALENDAR };
 
 function Deck({ start, api }: { start: DraftView; api: ReturnType<typeof fakeApi> }): ReactNode {
   const draft = useDraft({ api, app: "review", start, editor: true, onEnd: () => undefined });
   const drawn = draft.view?.app;
   return drawn?.slides === undefined ? null : (
     <LiveSlidesPage
-      appId="review"
+      {...SETTING}
       title="Review"
       heading={<p>{draft.actions.problem ?? "Saved"}</p>}
-      app={{ slides: drawn.slides }}
+      app={{ ...drawn, slides: drawn.slides }}
       draft={draft}
       editable
       api={api}
@@ -122,9 +132,9 @@ it("sends an edit still waiting when the page closes", () => {
   const view = draftView(app(slide("s1", "Old")));
   const { unmount } = render(
     <LiveSlidesPage
-      appId="review"
+      {...SETTING}
       title="Review"
-      app={{ slides: { version: 1, slides: [slide("s1", "Old")] } }}
+      app={app(slide("s1", "Old"))}
       draft={{ view, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
       editable
       api={fakeApi(READS)}
@@ -148,9 +158,9 @@ it("keeps a reply that wasn't saved, and names who wrote each comment", async ()
   const replyToSlideComment = vi.fn(async () => Promise.reject(new ApiError("Not saved.")));
   render(
     <LiveSlidesPage
-      appId="review"
+      {...SETTING}
       title="Review"
-      app={{ slides: { version: 1, slides: [slide("s1", "")] } }}
+      app={app(slide("s1", ""))}
       draft={{ view: undefined, show: () => undefined, actions: DRAFT_ACTIONS }}
       editable
       api={fakeApi({
@@ -186,14 +196,9 @@ it("draws a file's slides once their numbers are read", async () => {
     expect(runDataset).toHaveBeenCalledTimes(1);
   });
   expect(container.querySelector("[data-ready]")).toBeNull();
-  rows.resolve({
-    columns: [],
-    current: { dates: null, rows: [{ orders: "1234" }], truncated: false },
-    comparison: null,
-    note: null,
-  });
+  rows.resolve(TOTALS);
   await waitFor(() => {
-    expect(container.querySelector("[data-ready]")?.textContent).toContain("Sold 1234");
+    expect(container.querySelector("[data-ready]")?.textContent).toContain("Sold $1,234");
   });
   window.history.replaceState(null, "", "/");
 });
@@ -213,4 +218,69 @@ it("publishes and undoes a deck from its own page", async () => {
   expect(await screen.findByRole("button", { name: "Publish 1 change" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Undo" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Hide slide" })).toBeDefined();
+});
+
+it("freezes the numbers with the filters the page shows, and sends no rows", async () => {
+  const edit = vi.fn(async () => Promise.resolve());
+  render(
+    <LiveSlidesPage
+      {...SETTING}
+      title="Review"
+      app={app(slide("s1", ""))}
+      draft={{ view: undefined, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
+      editable
+      api={fakeApi(READS)}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "View" }));
+  fireEvent.click(screen.getByRole("button", { name: "Freeze numbers" }));
+  await waitFor(() => {
+    expect(edit).toHaveBeenCalledWith([{ op: "slide.freeze", inputs: {} }]);
+  });
+});
+
+it("says a number is restricted in its place, and draws the rest of the deck", async () => {
+  render(
+    <LiveSlidesPage
+      {...SETTING}
+      title="Review"
+      app={app(slide("s1", ""))}
+      draft={{ view: undefined, show: () => undefined, actions: DRAFT_ACTIONS }}
+      editable={false}
+      api={fakeApi({
+        ...READS,
+        runDataset: async () =>
+          Promise.reject(new ApiError("Ask for access.", { code: "restricted" })),
+      })}
+    />,
+  );
+  expect((await screen.findAllByText("Restricted")).length).toBeGreaterThan(0);
+});
+
+it("adds a picked picture to the slide by the id the server kept it under", async () => {
+  const edit = vi.fn<SaveDeckEdits>(async () => Promise.resolve());
+  const addSlideImage = vi.fn(async () =>
+    Promise.resolve({ id: "img-1", name: "logo.png", dataUrl: "data:image/png;base64,AAAA" }),
+  );
+  render(
+    <LiveSlidesPage
+      {...SETTING}
+      title="Review"
+      app={app(slide("s1", ""))}
+      draft={{ view: undefined, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
+      editable
+      api={fakeApi({ ...READS, addSlideImage })}
+    />,
+  );
+  const file = new File(["png"], "logo.png", { type: "image/png" });
+  fireEvent.change(screen.getByLabelText("Choose a picture"), { target: { files: [file] } });
+  await waitFor(() => {
+    expect(edit).toHaveBeenCalled();
+  });
+  const [op] = edit.mock.calls[0]?.[0] ?? [];
+  expect(op).toMatchObject({
+    op: "slide.element.add",
+    slide: "s1",
+    element: { kind: "image", asset: "img-1", alt: "logo.png" },
+  });
 });

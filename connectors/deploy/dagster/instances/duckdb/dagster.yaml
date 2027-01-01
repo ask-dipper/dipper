@@ -96,8 +96,7 @@ python_logs:
   python_log_level: INFO
 
 # A run without its own dagster/max_runtime, such as a backfill started from
-# an asset, stops after max_runtime_seconds. lake_maintenance deletes a file
-# only once it is older than the longest any run may last (ADR 0078).
+# an asset, stops after max_runtime_seconds.
 run_monitoring:
   enabled: true
   start_timeout_seconds: 120

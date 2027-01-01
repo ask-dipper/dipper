@@ -4,6 +4,7 @@ Date: 2026-12-14
 
 ## Status
 
+Superseded by [0123](0123-serve-clients-through-warehouse-adapters.md).
 Accepted. Extends
 [0094](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md). Amended by
 [0110](0110-build-on-duckdb-2-and-read-the-bucket-directly.md): builds no longer
@@ -32,17 +33,17 @@ Loads and builds can reuse each other's reads, but can also evict each
 other's blocks. Cold reads may request more bytes than uncached reads.
 New files and writes still cost requests; this does not replace compaction
 or change the merge, schedules or coverage. Stop both loaders and builds
-before clearing the cache. The [storage rehearsal](../../scripts/platform.d/lake-storage.sh)
+before clearing the cache. The [storage rehearsal](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/scripts/platform.d/lake-storage.sh)
 checks that a writer can delete from blocks warmed by dbt and that dbt
 sees both deleted and newly inserted rows correctly.
 
 ## Local merge measurement
 
 We ran the same synthetic series twice through the
-[ingestion probe's destination](../../packages/ingestion/tests/lake_cache_probe.py)
+[ingestion probe's destination](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/packages/ingestion/tests/lake_cache_probe.py)
 with dlt 1.31.0, DuckDB 1.5.6 and the image's signed extensions, including
 `cache_httpfs` 0.14.3. Each series started with a fresh PostgreSQL 17 catalog,
-dlt state and prefix on the [rehearsal's rclone S3 service](../../deploy/compose/lake-rehearsal.yaml).
+dlt state and prefix on the [rehearsal's rclone S3 service](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/deploy/compose/lake-rehearsal.yaml).
 For direct reads we pointed the cache root at a missing parent directory to
 exercise the normal fallback. The second run started with an empty cache.
 Each load ran in a fresh Python process, with no compaction between loads.
@@ -88,4 +89,4 @@ Peak end-of-load cache use was 1,312 KiB, far below the shared 8 GiB target.
 This did not test eviction under pressure. The target is a free-space
 threshold, not a hard quota. For recovery, stop loaders and builds and
 clear only `ducklake-cache` on the private `working` volume. The next run
-refills it. See [cache limits and recovery](../../deploy/compose/README.md#ducklake-read-cache).
+refills it. See [cache limits and recovery](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/deploy/compose/README.md#ducklake-read-cache).

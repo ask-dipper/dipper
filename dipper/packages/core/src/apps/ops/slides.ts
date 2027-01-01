@@ -144,7 +144,7 @@ export function editSlides(doc: Document, op: SlideOp): void {
     applyLayout(doc, op);
   } else if (op.op === "slide.theme.set") {
     slidesRoot(doc).set("theme", doc.createNode(op.theme, WRITTEN_OUT));
-  } else if (op.op === "slide.freeze") {
+  } else if (op.op === "slide.frozen.set") {
     slidesRoot(doc).set("frozen", doc.createNode(op.frozen, WRITTEN_OUT));
   } else if (op.op === "slide.unfreeze") {
     slidesRoot(doc).delete("frozen");

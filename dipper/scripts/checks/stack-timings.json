@@ -59,7 +59,6 @@
     "scripts/browser/navigation.stack.test.ts": 12300,
     "scripts/cube-settings.stack.test.ts": 2600,
     "scripts/demo.stack.test.ts": 5600,
-    "scripts/lake-reader.stack.test.ts": 37400,
     "scripts/sandbox-build.stack.test.ts": 200,
     "scripts/workbook/operating-plan.stack.test.ts": 36400
   }

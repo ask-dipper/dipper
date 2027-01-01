@@ -62,8 +62,7 @@ You need:
 `pnpm check` also needs `shellcheck` and `gitleaks`. Running a client needs
 [a few more tools](docs/new-client.md#1-hosting). `pnpm install`, `pnpm demo` and
 `pnpm client:restart` first check for what they need and list everything missing at once.
-`pnpm install` also installs the pinned Bun runtime for TypeScript tests. If it can't reach
-`extensions.duckdb.org`, it warns and goes on: run `pnpm setup:duckdb` once you're online.
+`pnpm install` also installs the pinned Bun runtime for TypeScript tests.
 
 ```sh
 cd dipper
@@ -203,7 +202,6 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | `pnpm check-fast` | After any change. Formatting, docs, new commands' words, and other quick checks. The push hook runs it too |
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
-| `pnpm e2e`        | Runs Dipper with its connector library on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
 | `pnpm eval:experiment` | Compare agent configurations on Acme ([guide](docs/eval-experiments.md)) |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
 | `pnpm storybook`  | To preview laptop and desktop layouts without the stack                                     |

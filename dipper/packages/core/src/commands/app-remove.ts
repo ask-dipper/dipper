@@ -51,11 +51,15 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
 
 /**
  * What an app's own code stores, its tables' rows and each person's preferences, and what a notebook's
- * steps returned (apps/analysis/kept.ts). What the app declares now doesn't say what an earlier
+ * steps returned (apps/analysis/kept.ts), and a slide deck's comments, pictures and frozen numbers
+ * (apps/slides-store.ts). What the app declares now doesn't say what an earlier
  * version of it stored.
  */
 const keepsRows = (app: App): boolean =>
-  app.custom !== undefined || app.analysis === true || hasCapabilities(app);
+  app.custom !== undefined ||
+  app.analysis === true ||
+  app.slides !== undefined ||
+  hasCapabilities(app);
 
 /**
  * Those rows live in the database, not the repo. So the app can't go while they can't be reached:
@@ -97,7 +101,7 @@ async function committedFiles(repoDir: string, id: string, gitRoot: boolean): Pr
 export const appRemove = defineCommand({
   name: "app.remove",
   description:
-    "Deletes an editable app from Apps and commits the removal. Review once before confirming. A draft or a dependent hub blocks deletion. The rows a custom app, a custom card or a notebook stored go with it, so it is refused where Dipper can't reach them, and rowsLeft says when they couldn't be cleared. A replacement with the same name won't inherit this app's links. Use app.set to archive instead for a temporary change.",
+    "Deletes an editable app from Apps and commits the removal. Review once before confirming. A draft or a dependent hub blocks deletion. The rows a custom app, a custom card, a notebook or a slide deck stored go with it, so it is refused where Dipper can't reach them, and rowsLeft says when they couldn't be cleared. A replacement with the same name won't inherit this app's links. Use app.set to archive instead for a temporary change.",
   input: Type.Object({ app: AppId, confirm: Type.Literal(true) }, strict),
   output: Type.Object(
     {

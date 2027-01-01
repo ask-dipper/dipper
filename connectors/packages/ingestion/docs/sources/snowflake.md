@@ -6,8 +6,7 @@ reaches a brand only through Snowflake: a vendor's data share, such as Heap's
 export, or a database in another Snowflake account. A share is mounted in the
 reading account as a database, and the source reads it as it reads any
 database. A brand whose warehouse is Snowflake in the same account can read
-the share in place from dbt instead; this source copies it, mainly into
-DuckLake.
+the share in place from dbt instead; this source copies it.
 
 It follows
 [ADR 0058](../../../../docs/adrs/0058-sources-are-orchestrator-agnostic.md):

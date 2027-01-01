@@ -4,6 +4,7 @@ Date: 2026-12-06
 
 ## Status
 
+Superseded by [0123](0123-serve-clients-through-warehouse-adapters.md).
 Accepted for ask-dipper/pipelines#293. Resolves the object storage decision left open in
 [0038](0038-serve-each-client-from-ducklake-or-snowflake.md).
 [0094](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md) adds a

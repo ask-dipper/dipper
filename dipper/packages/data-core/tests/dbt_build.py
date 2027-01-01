@@ -20,12 +20,11 @@ def build_models(lake: Path, target: Path) -> None:
     project = ["--project-dir", str(PROJECT), "--log-level-file", "none"]
     profile = ["--profiles-dir", str(PROJECT), "--target-path", str(target)]
     with pytest.MonkeyPatch.context() as env:
-        env.setenv("DIPPER_DUCKLAKE_CATALOG", str(lake / "catalog.duckdb"))
-        env.setenv("DIPPER_LAKE_DATA_PATH", str(lake / "data"))
+        env.setenv("DIPPER_ACME_WAREHOUSE", str(lake / "warehouse.duckdb"))
         try:
             _ = cli.main(["build", *project, *profile], standalone_mode=False)
         finally:
-            # Even a failed build must release the catalog for the next read.
+            # Even a failed build must release the file for the next read.
             reset_adapters()
             DuckDBConnectionManager.close_all_connections()
 

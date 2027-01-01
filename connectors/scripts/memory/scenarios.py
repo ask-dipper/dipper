@@ -63,16 +63,9 @@ SCENARIOS = (
     Scenario("rules", (RULES,)),
     Scenario("source_check", (SOURCE_CHECK,)),
     Scenario("docs", (Job("dbt_docs"),)),
-    Scenario(
-        "compaction",
-        (Job("lake_compaction", {}, "compact_source", {"source": "shopify_orders"}),),
-    ),
-    Scenario("maintenance", (Job("lake_maintenance"),)),
-    # As many runs as the DuckLake default allows (max_concurrent_runs).
-    Scenario(
-        "five_runs",
-        (_orders(LARGE_DAY), Job("pipe_bench_100k_load"), BUILD, CHECK, RULES),
-    ),
+    # As many runs as a DuckDB target allows: one that opens the warehouse and a
+    # rules check beside it (scripts/dagster_instances.py).
+    Scenario("two_runs", (_orders(LARGE_DAY), RULES)),
     # 100,000 orders with 300,000 lines, then ten times that: past the point
     # where a build's sorts no longer fit in the 2 GiB of a run.
     Scenario("build_100k", (BUILD,), copies=10),

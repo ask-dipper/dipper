@@ -6,8 +6,8 @@
 # loads data on the previous release's images, restarts the same volumes on
 # the candidate's, and requires what a client needs after an upgrade:
 # raw_upgrade finishes by itself, no row is lost, and loads and builds work.
-# It uses a local DuckLake and a made-up Shopify shop; nothing leaves the
-# machine.
+# It uses the local target's DuckDB files and a made-up Shopify shop;
+# nothing leaves the machine.
 
 if [ "$#" -ne 0 ] && { [ "$#" -ne 2 ] || [ "$1" != --from ] || [ -z "$2" ]; }; then
     echo 'Usage: scripts/platform <local|ci> upgrade [--from REV]' >&2
@@ -49,13 +49,10 @@ upgrade_version=
 # Docker compose on the rehearsal's project, with that release's compose files,
 # client and images.
 upgrade_stack() {
-    ANALYTICS_ENVIRONMENT=development ANALYTICS_PROJECT="$upgrade_project" \
+    ANALYTICS_ENVIRONMENT=local ANALYTICS_PROJECT="$upgrade_project" \
         CLIENT_DIR="$upgrade_tree/examples/sample-client" \
         SOURCE_SETTINGS_HOST_DIR="$upgrade_work/sources" \
         DAGSTER_POSTGRES_PASSWORD="$upgrade_password" DAGSTER_PORT=0 DOCS_PORT=0 \
-        DUCKLAKE_CATALOG_PASSWORD_HOST_PATH="$upgrade_work/catalog-password" \
-        DUCKLAKE_READER_PASSWORD_HOST_PATH="$upgrade_work/reader-password" \
-        DUCKLAKE_DATA_PATH=/var/lib/analytics/lake DUCKLAKE_S3_SETTINGS_HOST_PATH=/dev/null \
         TOOLKIT_VERSION="$upgrade_version" TOOLKIT_REVISION=rehearsal \
         INGESTION_IMAGE="analytics-ingestion:$upgrade_version" \
         TRANSFORMATIONS_IMAGE="$upgrade_project-transformations:$upgrade_version" \
@@ -66,7 +63,7 @@ upgrade_stack() {
         --project-name "$upgrade_project" \
         -f "$upgrade_tree/deploy/compose/compose.yaml" \
         -f "$upgrade_tree/deploy/compose/host.yaml" \
-        -f "$upgrade_tree/deploy/compose/ducklake.yaml" \
+        -f "$upgrade_tree/deploy/compose/local.yaml" \
         -f "$upgrade_tree/deploy/compose/release.yaml" \
         -f "$upgrade_root/deploy/compose/rehearsal.yaml" -- "$@"
 }
@@ -93,23 +90,28 @@ upgrade_orders() {
     upgrade_found=$(upgrade_stack exec -T ingestion python - "$#" <<'PYTHON'
 import os
 import sys
+import duckdb
 from analytics_client_config import raw_dataset_name
-from analytics_ingestion.kit.sql_client import sql_client
 from analytics_ingestion.kit.runtime import target
+from analytics_ingestion.source_data import local_warehouse
 
 staged = "stg_shopify_orders__orders"
-where = target(os.environ, "shopify_orders")
-with sql_client(where.destination(), raw_dataset_name("shopify_orders")) as client:
-    counts = [client.execute_sql("select count(*) from orders")[0][0]]
+source = "shopify_orders"
+raw = target(os.environ, source).duckdb_path
+# dbt builds in a file of its own, whose views read the raw file under this name.
+with duckdb.connect() as db:
+    db.execute(f"attach '{raw}' as raw_{source} (read_only)")
+    relation = f'raw_{source}."{raw_dataset_name(source)}".orders'
+    counts = [db.execute(f"select count(*) from {relation}").fetchone()[0]]
     if sys.argv[1] == "2":
-        [[schema]] = client.execute_sql(
+        db.execute(f"attach '{local_warehouse(os.environ)}' as warehouse (read_only)")
+        [[schema]] = db.execute(
             "select table_schema from information_schema.tables "
-            "where table_catalog = current_database() and table_name = %s",
-            staged,
-        )
-        counts.append(
-            client.execute_sql(f'select count(*) from "{schema}"."{staged}"')[0][0]
-        )
+            "where table_catalog = 'warehouse' and table_name = ?",
+            [staged],
+        ).fetchall()
+        view = f'warehouse."{schema}"."{staged}"'
+        counts.append(db.execute(f"select count(*) from {view}").fetchone()[0])
 print(*counts)
 PYTHON
     ) || return
@@ -156,8 +158,6 @@ git --git-dir="$(git rev-parse --absolute-git-dir)" archive "$upgrade_object" \
     deploy/compose scripts/run_context.py examples/sample-client |
     tar -x -C "$upgrade_work/base"
 upgrade_password=$(openssl rand -hex 24)
-openssl rand -hex 24 > "$upgrade_work/catalog-password"
-openssl rand -hex 24 > "$upgrade_work/reader-password"
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=fixture.myshopify.com \
     -addext subjectAltName=DNS:fixture.myshopify.com \
     -keyout "$upgrade_work/tls/server.key" -out "$upgrade_work/tls/server.crt" 2>/dev/null
@@ -166,8 +166,7 @@ printf '{"shop_domain": "fixture.myshopify.com", "access_token": "not-a-real-sho
     > "$upgrade_work/sources/shopify.json"
 # The containers read these as UID 10001.
 chmod 755 "$upgrade_work" "$upgrade_work/sources" "$upgrade_work/tls"
-chmod 644 "$upgrade_work/catalog-password" "$upgrade_work/reader-password" \
-    "$upgrade_work/sources/shopify.json" "$upgrade_work/tls/server.crt"
+chmod 644 "$upgrade_work/sources/shopify.json" "$upgrade_work/tls/server.crt"
 
 # The previous release's images, built from its commit unless they exist.
 ./scripts/platform local release "$upgrade_from"
@@ -190,20 +189,9 @@ upgrade_tree=$upgrade_root upgrade_version=$upgrade_new
 upgrade_before=$(upgrade_stack run --rm -T --entrypoint python ingestion - snapshot \
     < packages/ingestion/tests/upgrade_rows.py)
 upgrade_stack up --no-build --detach --wait --wait-timeout 240
-# raw_upgrade starts by itself (ADR 0074), so the code locations may still be
-# busy: ask again for a while before failing.
-upgrade_waited=0
-until upgrade_stack exec -T ingestion python - compare "$upgrade_before" \
-    < packages/ingestion/tests/upgrade_rows.py 2> "$upgrade_work/compare.log"; do
-    if [ "$upgrade_waited" -ge 300 ]; then
-        cat "$upgrade_work/compare.log" >&2
-        exit 1
-    fi
-    sleep 10
-    upgrade_waited=$((upgrade_waited + 10))
-done
+# raw_upgrade starts by itself (ADR 0074). Only one process can write a DuckDB
+# file, so read it once every run the upgrade started has finished.
 upgrade_step settle
-# Again, now that every run the upgrade started has finished.
 upgrade_stack exec -T ingestion python - compare "$upgrade_before" \
     < packages/ingestion/tests/upgrade_rows.py
 upgrade_step run shopify_orders_load 2026-01-02

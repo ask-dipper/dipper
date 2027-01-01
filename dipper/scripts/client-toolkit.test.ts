@@ -61,7 +61,7 @@ const release = (version: string) =>
     "CHANGELOG.md": "Dipper's\n",
     [theirs("VERSION")]: `${version}\n`,
     [theirs("CHANGELOG.md")]: `## ${version}\n`,
-    [theirs("contract.json")]: `{"client_yaml":{"warehouses":["ducklake","snowflake"]}}\n`,
+    [theirs("contract.json")]: `{"client_yaml":{"warehouses":["snowflake"]}}\n`,
     [theirs("deploy/compose/compose.yaml")]: "services: {}\n",
     [theirs("scripts/run_context.py")]: "print()\n",
     [theirs("scripts/private.py")]: "print()\n",
@@ -249,22 +249,19 @@ describe("toolkit_files", () => {
 describe("toolkit_warehouse", () => {
   const warehouse = (line: string) => {
     write(join(work, "client.yaml"), `version: 1\n${line}\nsources: {}\n`);
-    write(
-      join(work, "contract.json"),
-      `{"client_yaml":{"warehouses":["ducklake","motherduck","snowflake"]}}`,
-    );
+    write(join(work, "contract.json"), `{"client_yaml":{"warehouses":["bigquery","snowflake"]}}`);
     return call("toolkit_warehouse", join(work, "client.yaml"), join(work, "contract.json"));
   };
 
-  test.each(["warehouse: motherduck", 'warehouse: "motherduck"  # hosted'])("reads %s", (line) => {
-    expect(warehouse(line)).toMatchObject({ status: 0, stdout: "motherduck\n" });
+  test.each(["warehouse: snowflake", 'warehouse: "snowflake"  # hosted'])("reads %s", (line) => {
+    expect(warehouse(line)).toMatchObject({ status: 0, stdout: "snowflake\n" });
   });
 
   test("refuses one the pinned toolkit doesn't have", () => {
     for (const line of ["warehouse: duckdb", "warehouse:", "client: acme"]) {
       const { status, stdout, stderr } = warehouse(line);
       expect([status, stdout]).toEqual([2, ""]);
-      expect(stderr).toContain("ducklake, motherduck, snowflake");
+      expect(stderr).toContain("bigquery, snowflake");
     }
   });
 });

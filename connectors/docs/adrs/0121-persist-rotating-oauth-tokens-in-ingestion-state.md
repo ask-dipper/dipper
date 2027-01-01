@@ -114,7 +114,7 @@ REST auth adapter:
   writers never race with token rotation.
 - `<ANALYTICS_INGESTION_STATE_ROOT>/_oauth/` holds live credential state for
   rotating-OAuth sources. Wiping that directory, replacing a host/volume
-  ([lake-backup.md](../lake-backup.md) does not back up `ingestion-state`), or
+  ([lake-backup.md](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/docs/lake-backup.md) does not back up `ingestion-state`), or
   running an ADR 0091 RSA key rotation ([encrypted-source-settings.md](../encrypted-source-settings.md))
   invalidates the persisted token while the earlier seed in
   `<settings_stem>.json` has already been burned, requiring the operator to

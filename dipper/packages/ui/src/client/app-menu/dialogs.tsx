@@ -27,6 +27,7 @@ import { FILL, Tile } from "../components/look.tsx";
 import { Problem } from "../states/problem.tsx";
 import { useLoad, type Load } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
+import { AppInstructionsDialog } from "./app-instructions-dialog.tsx";
 import { FolderDialog } from "./folder-dialog.tsx";
 import { HistoryDialog } from "./history-dialog.tsx";
 import {
@@ -441,6 +442,7 @@ function GroupList({ load, current, chosen, onChange }: GroupListProps): ReactNo
 
 const DIALOGS = {
   details: DetailsDialog,
+  instructions: AppInstructionsDialog,
   folder: FolderDialog,
   visibility: VisibilityDialog,
   owner: OwnerDialog,

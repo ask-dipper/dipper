@@ -1,6 +1,6 @@
 {
   "include": [".", "../deploy/dagster/smoke-dagster.py"],
-  "exclude": ["lake_*_probe.py", "memory/fixture.py", "memory/copy_orders.py"],
+  "exclude": ["memory/fixture.py", "memory/copy_orders.py"],
   "extraPaths": ["memory"],
   "pythonVersion": "3.12",
   "typeCheckingMode": "strict",

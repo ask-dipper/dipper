@@ -4,7 +4,7 @@ Dipper reads data only through [Cube](https://cube.dev). It does not query the w
 
 This page says what Dipper asks of a Cube model, for the person who writes one. A plain Cube model already works: people can ask questions and build apps on it. Each convention below adds something, and the page says what is missing without it.
 
-Acme, the made-up client in [`fixtures/client`](../fixtures/client), is the worked example. Run `pnpm acme` to seed a local DuckLake from the [fixture generator](../fixtures/client/generator) and build the dbt marts. The generator writes the published staging shapes and `pipelines.coverage` directly. It needs no raw tables, Shopify credentials, or running Dipper Connectors or Dagster instance.
+Acme, the made-up client in [`fixtures/client`](../fixtures/client), is the worked example. Run `pnpm acme` to seed a local DuckDB file from the [fixture generator](../fixtures/client/generator) and build the dbt marts. The generator writes the published staging shapes and `pipelines.coverage` directly. It needs no raw tables, Shopify credentials, or running Dipper Connectors or Dagster instance.
 
 | Convention | What it gives | Without it |
 |---|---|---|
@@ -414,7 +414,7 @@ For January 2026 grouped by `shift_view.day` by month, the result is 23 current 
 
 ## Coverage
 
-A result's `asOf` is the time through which its data is known to be complete. Dipper reads the coverage cube first, then the data, without using Cube's cached results for either when reporting a time. On DuckLake a [repeated query](#repeated-queries) can still skip the lake's files. This example is the **source** coverage that Dipper generates for `freshness.list`. A reporting table needs evidence of its own build.
+A result's `asOf` is the time through which its data is known to be complete. Dipper reads the coverage cube first, then the data, without using Cube's cached results for either when reporting a time. This example is the **source** coverage that Dipper generates for `freshness.list`. A reporting table needs evidence of its own build.
 
 ```yaml
 # model/cubes/coverage.yml
@@ -464,7 +464,6 @@ A function's time series cannot use the report's publication time to decide whic
 
 Dashboards ask the same questions again and again, and most tables change a few times a day. What an unchanged question costs depends on the warehouse:
 
-- **DuckLake.** [`stack/cube/lake-results.js`](../stack/cube/lake-results.js) keeps recent results in Cube’s memory. Each driver budgets about 32 MiB for SQL, parameters and rows, skips results estimated over 4 MiB, and clears the cache after ten minutes without a cache hit or insertion. Before reusing a result, Cube asks the lake's catalog what changed since the last one, so a kept answer is never older than the question, and coverage dates it as it would a new one. It follows views to their tables. A query always runs when its answer can change by itself, as with `now()` or `random()`, or when it reads anything outside the lake. Cube reads at most 256 snapshots at once. If that leaves a gap since its last check, or if it sees a change it doesn't know, Cube discards all cached answers. When DuckDB can no longer read the lake, as after a compaction drops a catalog table it remembers, Cube opens DuckDB again and runs the query once more. `dipper.lakeDriver()` turns both on. A `cube.js` that attaches the lake by itself runs every query, and needs a restart after such a failure.
 - **Snowflake.** Snowflake keeps results itself, for a day, and [decides when to use them](https://docs.snowflake.com/en/user-guide/querying-persisted-results). Cube's queries qualify, values and all: on a client's warehouse, on 2026-12-25, repeats of a small query took 0.15 to 0.7 seconds where new date ranges took 0.9 to 2.2. So Dipper keeps no copy of its own there. It runs a query again when the SQL calls a function such as `current_timestamp()`, so keep those out of cubes.
 
 A small statement can wake a warehouse that bills by the second. Cube therefore reads its own clock to tell when a cached result is due (`CUBEJS_REFRESH_KEY_LOCAL_TIME`), and the stack stops asking `DIPPER_READY_QUERY` once it has passed. Reading its own clock also keeps Cube from answering with an old result: when it asked the warehouse, the first query after a break got the last result Cube had, of any age, while the time was on its way.
@@ -512,7 +511,7 @@ Run `pnpm test:stack cube-portability.stack.test.ts` from `dipper/` with Docker 
 The [test](../packages/core/src/commands/cube-portability.stack.test.ts) puts the same
 [model](../fixtures/portability/model/cubes/shipments.yml) in an Acme draft and a separate
 [Cube deployment](../stack/portability.compose.yaml) with its own compiler and cache. Both
-read the disposable DuckLake catalog. The test removes both deployments and the fixture.
+read the disposable DuckDB file. The test removes both deployments and the fixture.
 It needs no client folder or warehouse login.
 
 - **Tables.** [Synthetic reporting tables](../stack/cube-join-fixture.sql) supply
@@ -521,7 +520,7 @@ It needs no client folder or warehouse login.
   many-to-one join on region code. The SQL uses equality, sum, count, `lower` and
   `||` for a made-up email address.
 - **Connection.** Both use the Cube version pinned in [Compose](../compose.yaml), the DuckDB
-  driver with the DuckLake extension, a read-only catalog attached as `lake` and
+  driver, a read-only file attached as `lake` and
   `America/New_York`. The destination reads only the copied
   model. Its `contextToGroups` reads the signed caller's `groups`. Supply a signing key to
   Cube and the trusted caller on each deployment. Never put it in the model.

@@ -1,4 +1,4 @@
-// When `pnpm acme` loads Acme's lake again and when it keeps what is there, with stand-ins for
+// When `pnpm acme` loads Acme's data again and when it keeps what is there, with stand-ins for
 // the commands that fill it.
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -31,8 +31,8 @@ beforeEach(async () => {
 async function run({ name }: Step): Promise<number> {
   ran.push(name);
   if (name === "seed") {
-    await mkdir(join(folder, "data"), { recursive: true });
-    await writeFile(join(folder, "catalog.duckdb"), "lake");
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "warehouse.duckdb"), "data");
   }
   return name === failing ? 3 : 0;
 }
@@ -65,7 +65,7 @@ async function overlapping(
   });
 }
 
-const ALL = ["extensions", "seed", "dbt"];
+const ALL = ["seed", "dbt"];
 
 describe("refreshAcme", () => {
   it("loads the lake the first time and keeps it the second", async () => {
@@ -97,11 +97,9 @@ describe("refreshAcme", () => {
     expect(await again({ now: new Date("2026-03-11T04:01:00Z") })).toEqual(ALL);
   });
 
-  it("loads again when the catalog or the data files are gone", async () => {
+  it("loads again when the warehouse file is gone", async () => {
     await again();
-    await rm(join(folder, "catalog.duckdb"));
-    expect(await again()).toEqual(ALL);
-    await rm(join(folder, "data"), { recursive: true });
+    await rm(join(folder, "warehouse.duckdb"));
     expect(await again()).toEqual(ALL);
   });
 
@@ -109,9 +107,9 @@ describe("refreshAcme", () => {
     await again();
     failing = "dbt";
     expect(await refreshAcme({ root, files, folder, now: NOON, fresh: true, run })).toBe(3);
-    expect(existsSync(join(folder, "catalog.duckdb"))).toBe(true);
+    expect(existsSync(join(folder, "warehouse.duckdb"))).toBe(true);
     failing = "seed";
-    expect(await again()).toEqual(["extensions", "seed"]);
+    expect(await again()).toEqual(["seed"]);
     failing = undefined;
     expect(await again()).toEqual(ALL);
   });
@@ -119,7 +117,7 @@ describe("refreshAcme", () => {
   // Two worktrees may both run pnpm stack over the one lake. In both tests one load ends well
   // while another, which is stopped as it fills the lake, is under way.
   it("never takes a lake as current when another load finished as this one began", async () => {
-    const stopped = await overlapping("extensions", {
+    const stopped = await overlapping("seed", {
       status: 130,
       during: async () => again({ fresh: true }),
     });

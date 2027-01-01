@@ -20,7 +20,7 @@ from analytics_ingestion.kit.windowed import pipeline as windowed_pipeline
 from analytics_ingestion.shopify.history_trim import ORDERS, report
 from tests.shopify_fakes import SHOP, FakeShop, order, refund
 from tests.source_environment import write_settings
-from tests.test_kit_coverage import NOON, coverage, ducklake
+from tests.test_kit_coverage import NOON, coverage, duckdb
 from tests.test_order_source import rows, run
 
 FLOOR = Trim("shopify_orders", date(2026, 1, 1), ZoneInfo("America/Los_Angeles"))
@@ -63,7 +63,7 @@ def test_trim_keeps_retained_orders_and_records_exact_counts(tmp_path: Path) -> 
 
 
 def test_order_ids_without_orders_have_nothing_to_trim(tmp_path: Path) -> None:
-    pipeline = ducklake(tmp_path)
+    pipeline = duckdb(tmp_path)
     _ = pipeline.run(
         dlt.resource([{"shop_id": SHOP, "order_id": "1"}], name="order_ids")
     )
@@ -71,7 +71,7 @@ def test_order_ids_without_orders_have_nothing_to_trim(tmp_path: Path) -> None:
 
 
 def test_a_legacy_order_without_a_processed_date_uses_creation(tmp_path: Path) -> None:
-    pipeline = ducklake(tmp_path)
+    pipeline = duckdb(tmp_path)
     _ = pipeline.run(
         dlt.resource(
             [
@@ -153,7 +153,7 @@ def test_a_failed_receipt_write_rolls_back_the_deletion(tmp_path: Path) -> None:
 def test_a_report_loaded_from_july_has_nothing_before_a_january_cutoff(
     tmp_path: Path,
 ) -> None:
-    pipeline = ducklake(tmp_path)
+    pipeline = duckdb(tmp_path)
     trim = Trim("shopify_sessions", FLOOR.cutoff, FLOOR.zone)
     july = date(2026, 7, 1)
     _ = pipeline.run(
@@ -171,8 +171,8 @@ def test_a_report_loaded_from_july_has_nothing_before_a_january_cutoff(
     assert dates == [(july,)]
 
 
-def test_ducklake_report_trim_keeps_coverage_and_unrelated_rows(tmp_path: Path) -> None:
-    pipeline = ducklake(tmp_path)
+def test_a_report_trim_keeps_coverage_and_unrelated_rows(tmp_path: Path) -> None:
+    pipeline = duckdb(tmp_path)
     trim = Trim("shopify_sessions", FLOOR.cutoff, FLOOR.zone)
     _ = pipeline.run(
         [

@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import {
   changeOf,
   columnAsSet,
+  singleFormat,
   type Column,
   type DatasetResult,
   type NumberFormat,
@@ -29,9 +30,6 @@ import { FitValue } from "./fit-value.tsx";
 import { KpiSingle } from "./kpi-single.tsx";
 import { useWording } from "../wording/level.tsx";
 import { COMPONENTS } from "../wording/components.ts";
-
-/** Values at or above this threshold auto-compact (e.g. $2.3M) unless compact is set to false. */
-const AUTO_COMPACT_FROM = 1_000_000;
 
 interface KpiProps {
   /** The tile's name on its page, by which the page remembers its value has counted up. */
@@ -128,32 +126,11 @@ function numberWriter(
   columnFormat: string | undefined,
   set: NumberFormat | undefined,
 ): { readonly written: (n: number) => string; readonly exactTitle: string | undefined } {
-  const autoCompact = shouldAutoCompact(value, columnFormat, set);
-  const effectiveFormat = autoCompact ? compactFormat(set) : set;
+  const shown = singleFormat(value, columnFormat, set);
   return {
-    written: (n: number) => formatNumber(n, columnFormat, effectiveFormat),
-    exactTitle: autoCompact && value !== null ? formatNumber(value, columnFormat, set) : undefined,
-  };
-}
-
-/** Whether a KPI value should auto-compact to M/B/T: millions and up, unless opted out or percent. */
-function shouldAutoCompact(
-  value: number | null,
-  columnFormat: string | undefined,
-  set: NumberFormat | undefined,
-): boolean {
-  if (value === null || set?.compact !== undefined) {
-    return false;
-  }
-  const style = set?.style ?? columnFormat;
-  return style !== "percent" && Math.abs(value) >= AUTO_COMPACT_FROM;
-}
-
-/** Compact format for an auto-compacted KPI, dropping whole-number decimals if set. */
-function compactFormat(set: NumberFormat | undefined): NumberFormat {
-  return {
-    ...(set?.style === undefined ? {} : { style: set.style }),
-    compact: true,
+    written: (n: number) => formatNumber(n, columnFormat, shown),
+    exactTitle:
+      shown !== set && value !== null ? formatNumber(value, columnFormat, set) : undefined,
   };
 }
 

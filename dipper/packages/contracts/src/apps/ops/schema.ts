@@ -3,6 +3,7 @@
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
 import { AppId } from "../id.ts";
+import { Instructions } from "../instructions.ts";
 import { At, Component, Dataset, Input, Name } from "../schema.ts";
 import { AppCodePath } from "../custom.ts";
 import { CodeName, CodePath } from "../kinds/custom.ts";
@@ -112,6 +113,17 @@ const AppCode = Type.Object(
   { op: Type.Literal("app.code"), ...codeEdits(AppCodePath, "the app's folder") },
   about(
     "Writes the Python functions and the tables that the app's custom components name in their capabilities. Put it before the component.add or component.update that names them.",
+  ),
+);
+const AppInstructions = Type.Object(
+  {
+    op: Type.Literal("app.instructions"),
+    text: Type.Union([Instructions, Type.Null()], {
+      description: "The whole text, replacing what the app had. Null removes it.",
+    }),
+  },
+  about(
+    "Saves instructions on the app for how it must be changed, such as how many cards it may hold. Dipper follows them once they are published, and everyone who can open the app can read them.",
   ),
 );
 const MoveComponent = Type.Object(
@@ -267,7 +279,9 @@ const AddSlideElement = Type.Object(
     slide: SlideId,
     element: SlideElement,
   },
-  about("Adds a typed element (text, chart, number, table, shape, or image) to a slide."),
+  about(
+    "Adds an element to a slide: text, a shape, an image, or a component, which is a chart, table or KPI over one of the deck's datasets.",
+  ),
 );
 const UpdateSlideElement = Type.Object(
   {
@@ -286,12 +300,12 @@ const RemoveSlideElement = Type.Object(
   },
   about("Removes an element from a slide."),
 );
-const FreezeSlides = Type.Object(
+const KeepFrozenSlides = Type.Object(
   {
-    op: Type.Literal("slide.freeze"),
+    op: Type.Literal("slide.frozen.set"),
     frozen: SlideFrozen,
   },
-  about("Freezes a slide deck's dataset values as an approved snapshot."),
+  about("Shows a slide deck's numbers from a snapshot Dipper kept. slide.freeze makes this op."),
 );
 const UnfreezeSlides = Type.Object(
   { op: Type.Literal("slide.unfreeze") },
@@ -300,12 +314,14 @@ const UnfreezeSlides = Type.Object(
 
 export const MAX_APP_EDIT_OPS = 100;
 
-export const AppOp = Type.Union([
+/** The ops a person sends and a draft keeps alike. */
+const PlainOp = Type.Union([
   AddComponent,
   UpdateComponent,
   RemoveComponent,
   ComponentCode,
   AppCode,
+  AppInstructions,
   MoveComponent,
   ResizeComponent,
   AddDataset,
@@ -343,10 +359,14 @@ export const AppOp = Type.Union([
   AddSlideElement,
   UpdateSlideElement,
   RemoveSlideElement,
-  FreezeSlides,
   UnfreezeSlides,
 ]);
+
+/** What a draft keeps: the ops as sent, and the snapshot slide.freeze turned into. */
+export const AppOp = Type.Union([...PlainOp.anyOf, KeepFrozenSlides]);
 export type AppOp = Static<typeof AppOp>;
+/** An op both app.edit and a draft take as it is, which is every one a page sends but a freeze. */
+export type PlainOp = Static<typeof PlainOp>;
 
 const CopyComponent = Type.Object(
   {
@@ -366,9 +386,27 @@ const CopyComponent = Type.Object(
 );
 export type CopyComponent = Static<typeof CopyComponent>;
 
+const FreezeSlides = Type.Object(
+  {
+    op: Type.Literal("slide.freeze"),
+    label: Type.Optional(
+      Type.String({ maxLength: 120, description: "What to call the edition, such as Q3 board." }),
+    ),
+    inputs: Type.Optional(
+      Type.Record(Type.String(), Type.Unknown(), {
+        description: "The deck's input values to read with, such as its dates. Defaults otherwise.",
+      }),
+    ),
+  },
+  about(
+    "Freezes a slide deck's numbers. Dipper reads every dataset as the person sending this and keeps the rows in its database, so the deck shows the same numbers until slide.unfreeze. Each viewer still sees only what their access allows.",
+  ),
+);
+export type FreezeSlides = Static<typeof FreezeSlides>;
+
 /**
- * What app.edit takes: every op a draft keeps, and a copy, which it works out into several of them
- * before it saves. A draft never holds a copy.
+ * What app.edit takes: every op a person sends, and two Dipper works out into ops a draft keeps
+ * before it saves, a copy and a freeze. A draft never holds either.
  */
-export const AppEditOp = Type.Union([...AppOp.anyOf, CopyComponent]);
+export const AppEditOp = Type.Union([...PlainOp.anyOf, CopyComponent, FreezeSlides]);
 export type AppEditOp = Static<typeof AppEditOp>;
