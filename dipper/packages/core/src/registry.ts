@@ -100,7 +100,6 @@ import {
   appSlidesCommentsResolve,
   appSlidesImagesAdd,
   appSlidesImagesGet,
-  appSlidesImport,
 } from "./commands/app-slides.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
 import { appFilters } from "./commands/app-filters.ts";
@@ -385,7 +384,6 @@ export const commands: readonly Command[] = [
   appSlidesCommentsResolve,
   appSlidesImagesAdd,
   appSlidesImagesGet,
-  appSlidesImport,
   appDraftUndo,
   appDiscard,
   appPublish,

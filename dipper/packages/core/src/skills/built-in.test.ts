@@ -21,7 +21,6 @@ it("gives editors a built-in skill for each kind of app they can build", async (
     "build-a-deck",
     "build-a-driver-tree",
     "build-a-spreadsheet",
-    "import-a-deck",
     "pyramid-principle",
     "rebuild-a-tool",
     "review-a-deck",

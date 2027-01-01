@@ -161,7 +161,7 @@ export function compares(datasets: Datasets, name: string): boolean {
 
 /**
  * Whether the dataset is SQL that reads no other, so its rows are values written into it. Only a
- * slide deck has one, for a chart or a table brought in from a PowerPoint file.
+ * slide deck has one, for a chart or a table that holds numbers of its own.
  */
 export function holdsValues(datasets: Datasets, name: string): boolean {
   return (
