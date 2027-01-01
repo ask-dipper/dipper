@@ -389,7 +389,8 @@ the project's containers, volumes and candidate images on exit. It takes about
 five minutes once the images exist.
 Shared script lint and regression checks live in `scripts/validate-scripts.sh`,
 called by this command. This includes CI routing tests. Every `ci check` and
-`local check` first runs `scripts/raw_columns.py`, which fails when the raw columns
+`local check` first runs `scripts/check-host.sh`, the checks that need no container,
+as does the repository's push hook. It runs `scripts/raw_columns.py`, which fails when the raw columns
 the transformations package reads differ from the ones ingestion declares
 ([raw schema snapshots](../../packages/ingestion/README.md#raw-schema-snapshots)),
 and `scripts/contract_changes.py`, which fails when `contract.json` breaks users of the last

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Refuses a push that would publish a private name or a secret, then one of Dipper's files that
-# fails the quick checks. A pull request runs no CI, so this is the last look before main.
+# Refuses a push that would publish a private name or a secret, then one of Dipper's or Dipper
+# Connectors' files that fails their quick checks. A pull request runs no CI, so this is the last look before main.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 updates=$(cat)
@@ -8,12 +8,23 @@ printf '%s\n' "$updates" | GIT_NO_REPLACE_OBJECTS=1 node dipper/scripts/checks/p
 
 # The checks read the files on disk, so they say nothing about a commit that isn't checked out.
 head=$(git rev-parse HEAD)
-if printf '%s\n' "$updates" | grep -q " $head " &&
-  ! git diff --quiet "origin/main...$head" -- dipper .githooks .github; then
-  # Git names its own folder to a hook. Without that, the checks run as they do by hand.
-  unset GIT_DIR
-  if ! (cd dipper && pnpm check-fast) >&2; then
-    echo "pre-push: Fix what \`pnpm check-fast\` found, commit it, and push again." >&2
-    exit 1
-  fi
+printf '%s\n' "$updates" | grep -q " $head " || exit 0
+changes() { ! git diff --quiet "origin/main...$head" -- "$@"; }
+# Git names its own folder to a hook. Without that, the checks run as they do by hand.
+unset GIT_DIR
+
+if changes dipper .githooks .github && ! (cd dipper && pnpm check-fast) >&2; then
+  echo "pre-push: Fix what \`pnpm check-fast\` found, commit it, and push again." >&2
+  exit 1
+fi
+
+# What needs no container, the links, and whether Dipper can read the contract.
+connectors() {
+  base=$(git merge-base origin/main "$head") &&
+    (cd connectors && sh scripts/check-host.sh && python3 scripts/ci_docs.py "$base" >/dev/null) &&
+    (cd dipper && node packages/core/src/test/contract.ts ../connectors/contract.json)
+}
+if changes connectors && ! connectors >&2; then
+  echo "pre-push: Fix what the quick checks of connectors/ found, commit it, and push again." >&2
+  exit 1
 fi

@@ -30,6 +30,8 @@ local, CI, and deployment operations; `scripts/platform help` lists commands.
 
 ## Other scripts
 
+- `check-host.sh` runs the checks that need no container. `platform ci check` and
+  the repository's push hook run it, so add a quick check there.
 - `release-names.env` holds the release tag's prefix, the nightly tag and the
   workflow's file name. `release_ref.py` resolves original tags and trees
   across the rename. `release-push.sh` puts a stable
@@ -39,8 +41,8 @@ local, CI, and deployment operations; `scripts/platform help` lists commands.
   links and instruction symlinks, and fails a `contract.json` change that leaves
   `CHANGELOG.md` untouched. `ci_lanes.py` lists CI's jobs; `shard_tests.py` splits tests between them.
 - `contract_changes.py` compares `contract.json` with the last release's, from
-  its tag, and fails a change that breaks its users without a "Breaking:" entry;
-  `platform ci check` runs it. A tree of its own without that tag passes.
+  its tag, and fails a change that breaks its users without a "Breaking:" entry.
+  A tree of its own without that tag passes.
 - `check-python.sh` is the per-package Python gate run inside check images;
   it also fails an import its package does not declare.
   `check-scripts.sh` and `validate-scripts.sh` lint and test the shared scripts.
@@ -48,22 +50,20 @@ local, CI, and deployment operations; `scripts/platform help` lists commands.
   `check-scripts.sh` also runs the duplicate-code check over each package's source.
 - `check_suppressions.py` fails a suppression comment that names no rule or gives
   no reason, and holds each file's suppression count within `suppressions.json`
-  (`--tighten` lowers allowances); `platform ci check` runs it.
+  (`--tighten` lowers allowances).
 - `check-size.sh` runs the pinned Ruff and `check_size.py` to hold each file's
   excess over the size limits within `size-limits.json` (`--tighten` lowers
-  allowances); `platform ci check` runs it. `pinned-tools.sh` holds the
-  pinned-tool helpers it shares with `check-scripts.sh`.
+  allowances). `pinned-tools.sh` holds the helpers it shares with `check-scripts.sh`.
 - `agents_md.py` holds every `AGENTS.md` to 80 lines and checks the
-  `CLAUDE.md` link beside each folder's guide; `platform ci check` runs it.
+  `CLAUDE.md` link beside each folder's guide.
 - `uncollected_tests.py` fails a tracked test-named file that no test run
-  collects; `platform ci check` runs it. `validate-scripts.sh` discovers every
+  collects. `validate-scripts.sh` discovers every
   `scripts/test_*.py` with unittest and runs every `scripts/test-*.sh`, so name
   script tests that way and keep them directly in `scripts/`.
 - `client_identifiers.py` fails a tracked file that names a client listed, as
   a SHA-256, in `client-identifiers.sha256` (`--add` reads a new one from
-  standard input); `platform ci check` and the commit hook run it.
-- `run_tag_spellings.py` fails a run tag that package or control-plane code
-  spells outside `run_tags.py`; `platform ci check` runs it.
+  standard input). The commit hook runs it too.
+- `run_tag_spellings.py` fails a run tag spelled outside `run_tags.py`.
 - `staged_files.py` blocks staged data files and files over 500 KB; the
   `.githooks/pre-commit` hook, which the repository's hook calls, runs it.
 - `run_context.py` renders Dagster run-container context from resolved Compose
