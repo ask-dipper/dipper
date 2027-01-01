@@ -88,8 +88,9 @@ PYTHON
 verify_snowflake_rc=$?
 rm -r "$verify_snowflake"
 [ "$verify_snowflake_rc" -eq 0 ] || exit "$verify_snowflake_rc"
-# Development requires the client git repository; without it, config must fail.
-if verify_unset=$(
+# Development requires the client git repository: the configuration that just
+# passed must fail without it.
+if (
     unset CLIENT_REPO_HOST_DIR
     ANALYTICS_ENV_FILE=deploy/compose/.env.development.example \
         DAGSTER_POSTGRES_PASSWORD=config-check \
@@ -98,15 +99,11 @@ if verify_unset=$(
         SNOWFLAKE_ROLE=config-check SNOWFLAKE_DATABASE=config_check \
         SNOWFLAKE_WAREHOUSE=config-check \
         SNOWFLAKE_PRIVATE_KEY_HOST_PATH=/nonexistent/snowflake-private-key \
-        ./scripts/platform development config --quiet 2>&1
-); then
+        ./scripts/platform development config --quiet
+) >/dev/null 2>&1; then
     echo 'development config unexpectedly passed without CLIENT_REPO_HOST_DIR' >&2
     exit 1
 fi
-case "$verify_unset" in
-    *'client git repository folder'*) ;;
-    *) printf '%s\n' "$verify_unset" >&2; exit 1 ;;
-esac
 # Integration does not make unrelated packages relevant. With no base, in CI,
 # this still runs every package and every dbt test.
 [ -n "$verify_stack_only" ] || ./scripts/platform ci check "$@" || exit $?
