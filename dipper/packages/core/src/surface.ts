@@ -139,9 +139,6 @@ function writes(surface: Surface, command: Command, input: unknown): boolean {
   if (surface.name !== "sandbox") {
     return credentialAllowsWrite(surface);
   }
-  if (command.name === "run.note") {
-    return surface.within === undefined || credentialAllowsWrite(surface.within);
-  }
   return credentialAllowsWrite(surface) && !asksFirst(command, input);
 }
 

@@ -1,22 +1,12 @@
 // A run as it is after each thing that can happen to it, and the log's line for that. Nothing here
 // reads or saves.
-import {
-  isAsking,
-  isOver,
-  type Happened,
-  type Line,
-  type Run,
-  type RunState,
-  type WorkState,
-} from "./schema.ts";
+import { isAsking, isOver, type Happened, type Line, type Run, type RunState } from "./schema.ts";
 import type { Caller, Start } from "./types.ts";
 
 export interface NewRun {
   readonly id: string;
   readonly task: string;
   readonly input: unknown;
-  readonly title?: string | undefined;
-  readonly work?: WorkState | undefined;
   readonly person: string;
   readonly askedBy: string;
   readonly via: Run["via"];
@@ -27,11 +17,9 @@ export interface NewRun {
 }
 
 export function newRun(want: NewRun, now: string): Run {
-  const { id, task, input, title, work, person, askedBy, via, origin, parent, allowed } = want;
+  const { id, task, input, person, askedBy, via, origin, parent, allowed } = want;
   return {
     ...{ id, task, input, person, askedBy, via },
-    title: title ?? null,
-    work: work ?? null,
     origin: origin ?? null,
     parent: parent?.id ?? null,
     step: parent?.step ?? null,
@@ -69,9 +57,7 @@ export const childOf = (run: Run, { step, task, input, allowed }: Start, now: st
     now,
   );
 
-type Detail = Partial<
-  Pick<Line, "shown" | "seen" | "target" | "because" | "outcome" | "error" | "body">
->;
+type Detail = Partial<Pick<Line, "shown" | "seen" | "target" | "because" | "outcome" | "error">>;
 
 /** What happened to a run. Without a caller, Dipper did it by itself. */
 export function lineOf(

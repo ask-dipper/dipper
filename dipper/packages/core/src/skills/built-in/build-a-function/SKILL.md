@@ -52,9 +52,6 @@ should stay up to date in the warehouse belongs in a load instead.
      `.text`. Only tools set to Always allow work, for whoever runs it. One that can make
      changes is listed by `function.run` and called by `function.apply`, like a change
      through a connection. A tool that answers that it failed raises an error.
-   - Inside a Dipper run (such as a scheduled routine or long-running work), call
-     `dipper.note(markdown)` (or `dipper.note(markdown, run="r_...")`) to append short
-     progress notes, row counts, or warnings to the run's log.
 2. **Save and test the draft:**
    - Save with `function.draft` (editors draft their own; developers and admins see
      all drafts and publish with `draft.publish` and `kind: "function"`).

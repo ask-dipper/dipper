@@ -29,11 +29,10 @@ So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) s
 
 ## Retooling
 
-Dipper is narrowing to the direction above: it is not an operating system for a company, or a general platform for long-running work. **Nothing listed for removal is gone yet.** Each part exists, and works as its page says, until a change removes it. That change also updates the part's concept page and the [glossary](GLOSSARY.md).
+Dipper is narrowing to the direction above: it is not an operating system for a company, or a general platform for long-running work. Each part listed here still exists, and works as its page says, until a change removes it. That change also updates the part's concept page and the [glossary](GLOSSARY.md).
 
 ### Decided: to remove
 
-- Long-running interactive work: `run.start`, `run.update`, and `run.note`, and their steps, artifacts, and session handoffs ([work](concept/work.md#long-running-work)).
 - [Inbox requests](concept/inbox.md#requests) that ask a colleague to approve exact commands.
 - [Suggestions about repeated work](concept/business-context.md#repeated-work) and learned [personal preferences](concept/business-context.md#personal-preferences).
 - [Routines the workspace owns](concept/routines.md#a-routine-the-workspace-owns), with their own role and groups, managers, and lent sign-ins.

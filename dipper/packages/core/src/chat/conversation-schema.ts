@@ -79,8 +79,6 @@ export type PlanStep = Static<typeof PlanStep>;
 export const Plan = Type.Object({
   title: Type.String(),
   steps: Type.Array(PlanStep),
-  /** The long-running kernel run (r_*) backing this plan across conversations, when persisted. */
-  workRun: Type.Optional(Type.String()),
 });
 export type Plan = Static<typeof Plan>;
 

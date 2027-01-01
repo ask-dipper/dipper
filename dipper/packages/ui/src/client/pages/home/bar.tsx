@@ -5,7 +5,6 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { Segmented } from "../../components/segmented.tsx";
 import { BAR, NeedsYou } from "./attention.tsx";
-import { InProgressBar } from "./work.tsx";
 import { useDesk } from "./desk.ts";
 import { PANE } from "./frames.ts";
 import { Freshness, HomeDates } from "./home-metrics.tsx";
@@ -182,7 +181,6 @@ export function Bar({ compact }: { readonly compact: boolean }): ReactNode {
           {desktop.canSave ? <HomeFilters /> : null}
         </div>
         <Freshness />
-        <InProgressBar />
         <NeedsYou />
         <Settings />
       </div>

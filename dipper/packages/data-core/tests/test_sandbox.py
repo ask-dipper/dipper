@@ -154,17 +154,16 @@ except dipper.CommandFailedError as error:
     assert "limit" in end.printed
 
 
-def test_dipper_note_appends_to_current_or_named_run(tmp_path: Path) -> None:
+def test_dipper_note_does_nothing_and_calls_no_command(tmp_path: Path) -> None:
     code = """
 import dipper
+from dipper import note
 
 dipper.note("Synced 14,200 rows.")
-dipper.note("Milestone reached.", run="r_123")
+note("Milestone reached.", run="r_123")
+print("done")
 """
-    reply = {"ok": True, "result": {"id": "r_123"}}
-    calls, end = _run(code, [reply, reply], tmp_path)
-    assert calls == [
-        Call(call="run.note", input={"body": "Synced 14,200 rows."}),
-        Call(call="run.note", input={"body": "Milestone reached.", "run": "r_123"}),
-    ]
+    calls, end = _run(code, [], tmp_path)
+    assert calls == []
+    assert end.printed == "done\n"
     assert end.error is None
