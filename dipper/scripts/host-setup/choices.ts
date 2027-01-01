@@ -154,7 +154,7 @@ function linesOf(text: string, what: string, allowed: readonly string[]) {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
-  const names = lines.map((line) => /^([A-Z_]+)=.+$/u.exec(line)?.[1]);
+  const names = lines.map((line) => /^([A-Z0-9_]+)=.+$/u.exec(line)?.[1]);
   return names.some((name) => name === undefined || !allowed.includes(name))
     ? `The ${what} file may hold only ${allowed.join(", ")}, each with a value.`
     : { lines, names };
