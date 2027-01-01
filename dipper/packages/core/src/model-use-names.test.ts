@@ -17,7 +17,7 @@ import { runCommand } from "./registry.ts";
 import { withRuns } from "./routines/history.ts";
 import type { StoredRoutine } from "./routines/schema.ts";
 import { memoryRoutines, type RoutineStore } from "./routines/store.ts";
-import { memoryWork } from "./kernel/store.ts";
+import { memoryJobs } from "./jobs/store.ts";
 import type { PersonalSkill } from "./skills/personal-schema.ts";
 import { personalSkills } from "./skills/personal.ts";
 import { commitAll, SALES } from "./test/client-repo.ts";
@@ -89,7 +89,7 @@ beforeEach(async () => {
     await writeFile(join(repoDir, file), text);
   }
   await commitAll(repoDir, "Add hidden things");
-  routines = withRuns(memoryRoutines(), memoryWork());
+  routines = withRuns(memoryRoutines(), memoryJobs());
   omar = {
     ...authorIn(fake, "omar@acme.com", repoDir),
     drafts: memoryAppDrafts(),

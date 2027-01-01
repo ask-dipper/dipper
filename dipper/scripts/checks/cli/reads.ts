@@ -17,7 +17,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   PinStore: ["list"],
   RoutineStore: ["get", "list", "runs", "waiting"],
   TokenStore: ["list"],
-  WorkStore: ["newest", "total"],
+  JobStore: ["newest", "total"],
   UsageLedger: ["conversation", "hostSpend", "spend"],
   UsageLog: ["opened", "totals"],
   // Kept in files.

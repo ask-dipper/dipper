@@ -1,7 +1,7 @@
 // Where a check stands after its earlier runs: what it last found, whether its owner was told, and
 // how long it has failed. Its routine keeps this, as the runs themselves are deleted after 90 days
 // (concept/alerts.md#history).
-import type { WorkStore } from "../../kernel/store.ts";
+import type { JobStore } from "../../jobs/store.ts";
 import { failedAgain } from "../../schedule/failing.ts";
 import { checkRuns } from "../history.ts";
 import type { StoredRoutine } from "../schema.ts";
@@ -27,14 +27,14 @@ export function afterRun(before: CheckStanding, run: CheckRun): CheckStanding {
 
 interface Kept {
   readonly store: Pick<RoutineStore, "standing">;
-  readonly work: WorkStore;
-  /** The kernel's ID of the run that asks. */
+  readonly work: JobStore;
+  /** The ID of the job that asks. */
   readonly run: string;
 }
 
 /** Worked out from the runs that are left, for a check whose runs saved none yet. */
 async function fromRuns(
-  work: WorkStore,
+  work: JobStore,
   { id, updatedAt }: Pick<StoredRoutine, "id" | "updatedAt">,
 ): Promise<CheckStanding> {
   const edited = new Date(updatedAt);

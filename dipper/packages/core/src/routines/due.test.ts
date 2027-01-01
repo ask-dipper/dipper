@@ -7,7 +7,7 @@ import { clientRepo } from "../test/client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
 import { dueRoutines, fakeRunner } from "../test/routines.ts";
-import { memoryWork } from "../kernel/store.ts";
+import { memoryJobs } from "../jobs/store.ts";
 import type { RoutineRunner, RoutineRunOptions } from "./runner.ts";
 import { addCheckRun, alertRoutine, playRoutines, ROUTINE_ANSWERS } from "./scenario.ts";
 import { RoutineView } from "./schema.ts";
@@ -65,7 +65,7 @@ const busy: Partial<RoutineRunner> = {
 };
 
 it("keeps runs in memory as Postgres does", async () => {
-  expect(await playRoutines(memoryRoutines(), memoryWork())).toEqual(ROUTINE_ANSWERS);
+  expect(await playRoutines(memoryRoutines(), memoryJobs())).toEqual(ROUTINE_ANSWERS);
 });
 
 describe("a routine with a schedule", () => {
@@ -213,8 +213,8 @@ it("takes what its runs said with it when its owner removes it", async () => {
   const id = await create(DAILY);
   await after(0.5);
   expect(await runCommand("routine.remove", { id }, sam)).toMatchObject({ ok: true });
-  const left = await stores.work.from(`routine:${id}`);
-  expect(left).toMatchObject([{ state: "done", result: null, input: null }]);
+  const left = await stores.work.newest([`routine:${id}`], 5);
+  expect(left).toMatchObject([{ status: "done", result: null, input: null }]);
 });
 
 describe("a routine with a check and a prompt", () => {

@@ -1,7 +1,6 @@
 // What a person sees in Inbox. Postgres keeps one thread and a separate state for each reader.
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";
-import { WorkNeeding } from "../tasks/schema.ts";
 
 /** What tries a piece of news: words for the chat, or without a chat a page to open. */
 const InboxOffer = Type.Object({
@@ -51,8 +50,6 @@ const State = { unread: Type.Boolean(), done: Type.Boolean(), needsAnswer: Type.
 export const InboxItem = Type.Object({
   ...InboxThread.properties,
   ...State,
-  /** For a notice to an admin, the work it is about while that needs someone (concept/work.md). */
-  work: Type.Optional(Type.Object({ run: Type.String(), needs: WorkNeeding.properties.needs })),
 });
 export type InboxItem = Static<typeof InboxItem>;
 

@@ -15,7 +15,7 @@ The six slices below describe the target. See the [review notes](#end-of-build-r
 ### What we won't build
 
 - **No second retrieval engine.** After cutover, no `recall` alias, top-N selection, embeddings, vector store, fuzzy expansion or model reranker. The agent chooses its searches. Ordinary indexes may speed up the same exact results. This rule doesn't remove metric lookup or repeated-work detection.
-- **No new platform around the documents.** No user-defined types, schema designer, query language, arbitrary SQL or shell. No separate search, editor or history implementation per type. Don't rewrite the work kernel, skill runtime or permissions system to make the storage look uniform.
+- **No new platform around the documents.** No user-defined types, schema designer, query language, arbitrary SQL or shell. No separate search, editor or history implementation per type. Don't rewrite the job table, skill runtime or permissions system to make the storage look uniform.
 - **No autonomous curation.** Don't merge, rewrite, delete or publish company knowledge because a model thinks it should. Don't turn an inferred preference into a default or a suggestion into a schedule. Keep existing explicit actions, approvals and authorised routines intact.
 - **No collecting extra history just in case.** Don't mine old chats, copy private text into a shared index or log, or use real client data in tests. A migration rehearsal runs on disposable synthetic data; this plan does not authorise a live migration or paid model run.
 - **No business-specific logic in Dipper.** Acme's launches, channels and weekly reviews belong in fixtures, not in the schema, prompts or product defaults.
@@ -59,7 +59,7 @@ Keep an offline scripted replay for CI. For developer-run model comparisons, arc
 
 ## 2. One document, starting with notes
 
-Put one context module under `packages/core/src/`. Reuse [Markdown splitting and YAML validation](../packages/core/src/parse.ts), TypeBox and existing calendar, subject and evidence checks. Its interface parses, validates, serialises, queries and versions documents. The work kernel continues to own runs and decisions; it needs no knowledge of document types.
+Put one context module under `packages/core/src/`. Reuse [Markdown splitting and YAML validation](../packages/core/src/parse.ts), TypeBox and existing calendar, subject and evidence checks. Its interface parses, validates, serialises, queries and versions documents. The job table continues to own runs; it needs no knowledge of document types.
 
 **Every document is Markdown with YAML front matter.** An event with no body is complete:
 

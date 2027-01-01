@@ -1,6 +1,6 @@
 // A change the person allows in chat, from their answer to what the chat is told, and what the chat
 // says when Dipper stops in between.
-import { CommandError, memoryWork, runCommand, type UsageEvent } from "@dipper/core";
+import { CommandError, memoryJobs, runCommand, type UsageEvent } from "@dipper/core";
 import { expect, it, spyOn } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { join } from "node:path";
@@ -218,43 +218,21 @@ it("keeps the result when no AI model can answer after the yes, until the person
 });
 
 it("clears what an older version's work log kept of a chat when the chat is deleted", async () => {
-  const work = memoryWork();
+  const work = memoryJobs();
   const session = await open({ responses: [], ports: { work } });
   const { id: conversation } = await session.run("conversation.create", {}, Started);
   const at = "2026-11-18T10:00:00.000Z";
-  await work.add(
-    {
-      id: "r_old",
-      task: "command:chat.call",
-      input: { asked: "Pin Weekly sales?" },
-      person: MAYA,
-      askedBy: MAYA,
-      via: "person",
-      origin: `chat:${conversation}`,
-      parent: null,
-      step: null,
-      state: "done",
-      due: null,
-      question: null,
-      yes: null,
-      agreed: null,
-      change: true,
-      passed: true,
-      began: true,
-      stuck: false,
-      poked: false,
-      memo: null,
-      result: null,
-      error: null,
-      tries: 1,
-      holder: null,
-      lease: null,
-      created: at,
-      updated: at,
-      ended: at,
-    },
-    [],
-  );
+  const job = {
+    ...{ id: "r_old", kind: "command:chat.call", input: { asked: "Pin Weekly sales?" } },
+    ...{ person: MAYA, origin: `chat:${conversation}`, status: "done", due: null, attempts: 1 },
+    ...{ slow: false, changing: true, progress: null, result: null, error: null },
+    ...{ holder: null, lease: null, created: at, updated: at, ended: at },
+  } as const;
+  const line = {
+    ...{ run: job.id, task: job.kind, person: MAYA, origin: job.origin, at, what: "done" },
+    ...{ by: null, via: "clock", because: null, outcome: null, error: null },
+  } as const;
+  await work.add(job, line);
   await session.run("conversation.remove", { conversation }, Type.Unknown());
   expect((await work.read("r_old"))?.input).toBeNull();
 });

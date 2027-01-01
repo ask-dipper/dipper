@@ -1,9 +1,8 @@
-import { buttonOf, type InboxMessage } from "@dipper/core/browser";
+import { buttonOf, type InboxItem, type InboxMessage } from "@dipper/core/browser";
 import { Fragment, type ReactNode } from "react";
 import { Start } from "../../components/first-steps.tsx";
 import { NewsPicture } from "../../components/news-picture.tsx";
 import { usePageChat } from "../../page-chat.ts";
-import { Needing, type SharedProps } from "./needing.tsx";
 import { COLUMN } from "./model.ts";
 
 /** Tries a piece of news, as its button on Home does. One that opens Inbox is already here. */
@@ -19,8 +18,7 @@ function Try({ offer }: { readonly offer: NonNullable<InboxMessage["offer"]> }):
   );
 }
 
-export function Shared(props: SharedProps): ReactNode {
-  const { item } = props;
+export function Shared({ item }: { readonly item: InboxItem }): ReactNode {
   return (
     <>
       <div className="flex-1 overflow-y-auto px-5 py-6">
@@ -35,7 +33,6 @@ export function Shared(props: SharedProps): ReactNode {
               {notice.offer === undefined ? null : <Try offer={notice.offer} />}
             </Fragment>
           ))}
-          {item.source === "work" ? <Needing {...props} /> : null}
         </div>
       </div>
     </>

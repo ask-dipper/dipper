@@ -14,8 +14,8 @@ import type { McpChoiceStore } from "./mcp/choices.ts";
 import type { Keychain } from "./keychain/store.ts";
 import type { RoutineStore } from "./routines/store.ts";
 import type { PassStore } from "./schedule/pass-store.ts";
-import type { WorkStore } from "./kernel/store.ts";
-import type { OriginStore } from "./tasks/activity.ts";
+import type { OriginStore } from "./jobs/activity.ts";
+import type { JobStore } from "./jobs/store.ts";
 import type { AuditStore } from "./usage/audit.ts";
 import type { UsageLog } from "./usage/events.ts";
 import type { UsageLedger } from "./usage/ledger.ts";
@@ -38,7 +38,7 @@ export interface CommandStores {
   /** When the scheduled passes last ran, and the leases they hold (concept/hosting.md). */
   readonly passes: PassStore;
   /** Work that waits, repeats or changes something, and its log (concept/work.md). */
-  readonly work: WorkStore;
+  readonly work: JobStore;
   /** Durable notes (concept/business-context.md#notes). Unset without the sign-in database. */
   readonly notes?: NoteStore | undefined;
   /** Structured business events and authority markers. Unset without the sign-in database. */

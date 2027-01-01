@@ -4,7 +4,7 @@ import { expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
-import { sqlWork } from "../kernel/sql.ts";
+import { sqlJobs } from "../jobs/sql.ts";
 import { memoryFeedback, sqlFeedback, type FeedbackStore } from "../feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "../home/desk-store.ts";
 import { LEDGER_ANSWERS, playLedger } from "../usage/ledger-scenario.ts";
@@ -364,7 +364,7 @@ it("keeps feedback as memory does, pointing at the conversation without its word
 
 it("keeps routines and their runs as memory does", async () => {
   const sql = connect();
-  expect(await playRoutines(sqlRoutines(sql), sqlWork(sql))).toEqual(ROUTINE_ANSWERS);
+  expect(await playRoutines(sqlRoutines(sql), sqlJobs(sql))).toEqual(ROUTINE_ANSWERS);
 });
 
 it("keeps the scheduled passes and their leases as memory does", async () => {

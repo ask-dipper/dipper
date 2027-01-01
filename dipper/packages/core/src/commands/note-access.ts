@@ -22,7 +22,7 @@ import type {
   WithdrawalSave,
 } from "../notes/store.ts";
 import { connectionOf, maskFor } from "../surface.ts";
-import { isWork } from "../tasks/schema.ts";
+import { isWork } from "../jobs/shown.ts";
 import type { Entry } from "../usage/audit.ts";
 import { checkedInTime, correctionsFor, type CorrectionReader } from "./note-corrections.ts";
 import { checkNoteDelivery, deliveryOf, type DeliveryChange } from "./note-delivery.ts";
@@ -154,7 +154,7 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
 
 /**
  * Whoever acted or asked sees an entry, and so does an admin. A developer sees the rest of the log
- * too, as usage.audit shows it, but not other people's work (tasks/view.ts).
+ * too, as usage.audit shows it, but not other people's work (jobs/view.ts).
  */
 const seesEntry = (who: Person, { id, person, by }: Entry): boolean =>
   [person, by].includes(who.email.toLowerCase()) ||

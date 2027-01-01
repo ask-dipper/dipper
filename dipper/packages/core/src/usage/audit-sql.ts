@@ -1,5 +1,5 @@
-// Commands and changes in other tools, as lines of the one log. The kernel adds its own lines about
-// work (kernel/sql.ts). A command has one line as it begins and one as it ends, and no line is ever
+// Commands and changes in other tools, as lines of the one log. Jobs add their own lines
+// (jobs/sql.ts). A command has one line as it begins and one as it ends, and no line is ever
 // changed, so the database refuses a second beginning or a second end.
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -20,7 +20,7 @@ const END = `INSERT INTO action_log (run, task, person, by, via, part_of, at, wh
  SELECT run, task, person, by, via, part_of, $2, $3, $4, $5 FROM action_log
  WHERE run = $1 AND what = 'began' ON CONFLICT DO NOTHING`;
 
-/** The line a command or a change ended with. `run` never starts r_ for either (kernel/runs.ts). */
+/** The line a command or a change ended with. `run` never starts r_ for either (jobs/schema.ts). */
 const ENDED = `LEFT JOIN action_log ended ON ended.run = began.run AND ended.what <> 'began'`;
 const BEGAN = `began.what = 'began' AND left(began.run, 2) <> 'r_'`;
 
@@ -29,9 +29,9 @@ const APPROVAL = `(SELECT 'work:' || yes.seq FROM action_log yes
    WHERE yes.what = 'agreed' AND yes.run IN (began.part_of, regexp_replace(began.part_of, '[.][^.]*$', ''))
    ORDER BY yes.seq DESC LIMIT 1)`;
 
-// run.answer and run.settle already guard the transition and append a line in the same
-// transaction. A settlement also wakes failed parents, whose lines carry no outcome.
-// Show only the actual decision, never the run input, question, note or result.
+// Until jobs replaced them, run.answer and run.settle added a line of their own to the work's log.
+// A settlement also woke failed parents, whose lines carry no outcome. Show only the actual
+// decision, never the run input, question, note or result.
 const PAGE = `WHERE (at, operation) < ($1, $2) ORDER BY at DESC, operation DESC LIMIT ${String(PAGE_SIZE)}`;
 const ACTIONS = `SELECT * FROM (
  SELECT began.run AS operation, substr(began.task, 9) AS command, began.person, began.via AS surface,

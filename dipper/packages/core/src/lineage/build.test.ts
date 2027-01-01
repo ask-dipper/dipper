@@ -9,7 +9,7 @@ import { readAccessFile } from "../access/file.ts";
 import { withRuns } from "../routines/history.ts";
 import { alertRoutine } from "../routines/scenario.ts";
 import { memoryRoutines } from "../routines/store.ts";
-import { memoryWork } from "../kernel/store.ts";
+import { memoryJobs } from "../jobs/store.ts";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
 import { coverageCubeText } from "../cubes/coverage-file.ts";
@@ -512,7 +512,7 @@ groups: { finance: Finance, marketing: Marketing }
       },
     });
 
-    const routines = withRuns(memoryRoutines(), memoryWork());
+    const routines = withRuns(memoryRoutines(), memoryJobs());
     const own = alertRoutine("own-alert", "dev@acme.com", "2026-11-01T00:00:00.000Z");
     const sql = "select 1 where orders_count < 5 and overview_count > 0";
     const holding = (check: string) => ({ ...own, check: { ...own.check, sql: check } });

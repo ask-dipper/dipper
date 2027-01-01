@@ -11,12 +11,12 @@ import { mcpRecords } from "../mcp/records.ts";
 import { liveMcpServers } from "../mcp/service.ts";
 import { HELPDESK, Helpdesk } from "../test/mcp.ts";
 import { memoryStores } from "../stores.ts";
-import { drain } from "../kernel/steps.ts";
+import { drain } from "../jobs/run.ts";
 import { startDue } from "../routines/due.ts";
 import { answer } from "../test/result.ts";
 import { ADS, outsideApis } from "../test/outside-apis.ts";
 import { RoutineView } from "../routines/schema.ts";
-import { kernelOf } from "./kernel.ts";
+import { jobsOf } from "./jobs.ts";
 
 it.each(["connection.list", "mcp.list"])(
   "has what %s needs from a routine nobody started",
@@ -45,8 +45,8 @@ it.each(["connection.list", "mcp.list"])(
       throw error;
     };
     const status = spyOn(mcp, "status");
-    let at = new Date("2026-11-18T15:00:30.000Z").getTime();
-    const kernel = kernelOf(
+    const at = new Date("2026-11-18T15:00:30.000Z").getTime();
+    const jobs = jobsOf(
       {
         config: { repoDir, cube },
         stores,
@@ -54,12 +54,9 @@ it.each(["connection.list", "mcp.list"])(
       },
       () => new Date(at),
     );
-    const due = { kernel, store: stores.routines, timezone, chat: false };
+    const due = { jobs, store: stores.routines, timezone, chat: false };
     await startDue({ ...due, report: (error) => report("routines", error) });
-    await drain(kernel);
-    // It looks again half a minute later for how its command went.
-    at += 30_000;
-    await drain(kernel);
+    await drain(jobs);
     expect(await stores.routines.get(id)).toMatchObject({ lastRun: { outcome: "ran" } });
     // Without the servers, mcp.list still answers, and says none can be reached.
     expect(status).toHaveBeenCalledTimes(command === "mcp.list" ? 1 : 0);

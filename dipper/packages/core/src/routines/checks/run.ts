@@ -5,7 +5,7 @@ import { coverageOf } from "../../query/coverage.ts";
 import { visibleMeta } from "../../cube/request.ts";
 import { personalMembers } from "../../cube/personal.ts";
 import { CommandError } from "../../errors.ts";
-import type { WorkStore } from "../../kernel/store.ts";
+import type { JobStore } from "../../jobs/store.ts";
 import { checkMembers, runCheck, type Covered } from "./check.ts";
 import { isIntraday, readableCron, type Quiet } from "../../schedule/cron.ts";
 import {
@@ -39,7 +39,7 @@ export type AlertMessage = {
 
 export interface CheckParts {
   readonly store: Pick<RoutineStore, "get" | "list" | "setState" | "standing" | "setStanding">;
-  readonly work: WorkStore;
+  readonly work: JobStore;
   /** The workspace's settings, read on every pass, so a change to them needs no restart. */
   readonly settings: () => Promise<{
     readonly timezone: string;
@@ -61,7 +61,7 @@ export interface CheckParts {
 export interface SentBy {
   /** When the run started. */
   readonly at: Date;
-  /** The kernel's ID of the run, which it keeps when it is done again after a failed save. */
+  /** The ID of the job, which it keeps when it is done again after a failed save. */
   readonly run: string;
 }
 
@@ -223,7 +223,7 @@ export async function pauseLeft(
   return { run: null, stopped, message: false };
 }
 
-/** Runs a routine's check, and does what follows from it. The kernel keeps what it gives. */
+/** Runs a routine's check, and does what follows from it. Its job keeps what it gives. */
 export async function runRoutineCheck(parts: RunParts, routine: Checking): Promise<CheckResult> {
   const { at } = parts;
   const { check } = routine;

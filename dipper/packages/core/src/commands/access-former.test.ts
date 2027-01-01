@@ -8,7 +8,7 @@ import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { identityIn } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { lineOf, newRun } from "../kernel/moves.ts";
+import { lineOf, newJob } from "../jobs/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { commitAll } from "../test/client-repo.ts";
@@ -59,12 +59,9 @@ beforeEach(async () => {
 });
 
 it("keeps their work and unpublished app, and only admins open the app", async () => {
-  const by = { person: LI, askedBy: LI, via: "person" } as const;
-  const work = newRun(
-    { id: "r_plan", task: "command:chat.call", input: {}, ...by },
-    "2026-11-18T10:00:00.000Z",
-  );
-  await stores.work.add(work, [lineOf(work, "started", work.created)]);
+  const about = { id: "r_plan", kind: "command:function", input: {}, person: LI };
+  const work = newJob(about, "2026-11-18T10:00:00.000Z");
+  await stores.work.add(work, lineOf(work, "started", work.created));
   await works(LI, "app.create", { app: "pay-review", title: "Pay review" });
   await remove(LI);
   await add(LI);

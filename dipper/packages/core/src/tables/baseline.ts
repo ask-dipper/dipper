@@ -34,7 +34,7 @@ const USAGE = [
     requests integer,
     PRIMARY KEY (day, command, surface, app)
   )`,
-  // What set off each attempt. It expires with the usage row (tasks/activity.ts).
+  // What set off each attempt. It expires with the usage row (jobs/activity.ts).
   `CREATE TABLE usage_origin (
     id uuid PRIMARY KEY, at timestamptz NOT NULL, origin jsonb NOT NULL
   )`,
@@ -233,7 +233,7 @@ const ROUTINES = [
   )`,
 ];
 
-/** Work that waits, repeats or changes something (kernel/schema.ts). */
+/** Work that waits, repeats or changes something, until the job table replaced it (tables/job-table.ts). */
 const WORK = [
   `CREATE TABLE run (
     id text PRIMARY KEY, task text NOT NULL, input jsonb NOT NULL,

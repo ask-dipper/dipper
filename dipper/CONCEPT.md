@@ -42,10 +42,6 @@ Dipper is narrowing to the direction above: it is not an operating system for a 
 - Outside [MCP servers](concept/mcp-servers.md), in chat and in functions.
 - The Auto [approval mode](concept/commands.md), using Jev.
 
-### Direction, not yet designed
-
-A small record of job runs, for scheduled reports, alerts, transformations, and reverse ETL, is to replace the general [work](concept/work.md) kernel. One rule holds: a change to another tool whose outcome is unknown is never resent automatically.
-
 ## Overview
 
 Dipper is text-native, agent-first BI and custom BI tooling. Its first clients are small Shopify brands. Each client owns its data models, metric definitions, and apps. Dipper reads through Cube. Dipper includes [Dipper Connectors](../connectors/README.md), a standard library for loading and staging data. Clients with existing reporting tables don’t have to use it.
@@ -138,7 +134,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
 | | [Inbox](concept/inbox.md) | Routine reports, alerts, questions and news |
 | | [Alerts](concept/alerts.md) | A routine's check on data: its SQL, schedules and the quiet period, sending, failed runs |
-| | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Routines and changes in a chat run on it |
+| | [Work](concept/work.md) | One small record of the jobs Dipper does by itself: routines, alerts and saved functions. A change whose outcome is unknown is never resent |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. A routine can also run one command or function without AI, and an admin or developer can hand one to the workspace |
 | | [Settings](concept/settings.md) | Your account, and the workspace pages for admins, AI and API keys included |
 | | [External MCP](concept/external-mcp.md) | Tools for Claude and ChatGPT, the command tools, API tokens, MCP Apps views |

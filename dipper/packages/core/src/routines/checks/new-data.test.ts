@@ -3,7 +3,7 @@
 import { beforeEach, expect, it } from "bun:test";
 import type { Context } from "../../command.ts";
 import { coverageReply } from "../../cube/fake.ts";
-import { memoryWork } from "../../kernel/store.ts";
+import { memoryJobs } from "../../jobs/store.ts";
 import { runCommand } from "../../registry.ts";
 import { clientRepo } from "../../test/client-repo.ts";
 import { fakeCube } from "../../test/fake-cube.ts";
@@ -43,7 +43,7 @@ let context: Context;
 beforeEach(async () => {
   context = {
     ...fake.as("li@acme.com", await clientRepo(false)),
-    routines: withRuns(memoryRoutines(), memoryWork()),
+    routines: withRuns(memoryRoutines(), memoryJobs()),
   };
 });
 const run = async (name: string, input: object) => runCommand(name, input, context);
