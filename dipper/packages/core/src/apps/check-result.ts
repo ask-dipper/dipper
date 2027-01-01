@@ -3,6 +3,7 @@ import Type, { type Static } from "typebox";
 import {
   Ungoverned,
   Change,
+  ComponentId,
   DatasetResult,
   Name,
   SlideCheckIssue,
@@ -15,7 +16,7 @@ import { CubeDraftsRead } from "./drafts/schema.ts";
 
 export const Expected = Type.Object(
   {
-    component: Name,
+    component: ComponentId,
     node: Type.Optional({
       ...Name,
       description: "A visible driver node id. Omit for the root or a KPI.",
@@ -156,7 +157,7 @@ export type DrawnTree = Static<typeof DrawnTree>;
 
 const Drawn = Type.Object(
   {
-    id: Name,
+    id: ComponentId,
     type: Type.Enum(COMPONENT_TYPES),
     state: Type.Enum(["drawn", "empty", "failed"], {
       description:

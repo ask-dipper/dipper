@@ -217,6 +217,7 @@ export {
   segmentOptions,
   LiveApp,
   Name,
+  ComponentId,
   OpenedApp,
   Visibility,
   inputRefProblem,

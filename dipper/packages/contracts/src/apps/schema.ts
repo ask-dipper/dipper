@@ -16,7 +16,7 @@ import { Slides } from "./slides.ts";
 
 // Components (concept/apps.md#components) are in kinds/, a file for each kind.
 export { Component, type DataComponent } from "./kinds/index.ts";
-export { At, Name } from "./kinds/parts.ts";
+export { At, ComponentId, Name } from "./kinds/parts.ts";
 
 export { AppId } from "./id.ts";
 

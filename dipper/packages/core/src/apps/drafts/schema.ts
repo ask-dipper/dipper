@@ -19,6 +19,7 @@ import {
   CardFilePath,
   AppId,
   AppSummary,
+  ComponentId,
   Name,
 } from "@dipper/contracts";
 
@@ -257,7 +258,7 @@ export const DraftView = Type.Object(
     review: Type.Optional(WorkbookReview),
     customReview: Type.Optional(CustomReview),
     outputs: Type.Optional(Type.Array(OutputInfo)),
-    changed: Type.Array(Name, {
+    changed: Type.Array(ComponentId, {
       description:
         "The components the draft changed, for highlighting: those defined differently from the published app, and those it moved or resized. One that only made room for another isn't listed.",
     }),

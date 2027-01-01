@@ -3,7 +3,7 @@
 import type { App, FreezeSlides, SlideFrozen } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { openAppDraft } from "../apps/drafts/draft.ts";
+import { appToRead, openAppDraft } from "../apps/drafts/draft.ts";
 import { inputValues } from "../apps/inputs.ts";
 import { runDataset, runSparkline } from "../apps/run.ts";
 import { freezeDeck, thawed } from "../apps/slides-frozen.ts";
@@ -15,7 +15,11 @@ export async function freezeDraft(
   id: string,
   { label, inputs = {} }: FreezeSlides,
 ): Promise<SlideFrozen> {
-  const app: App = thawed((await openAppDraft(live, id, { change: true })).app);
+  const opened = await openAppDraft(live, id, { change: true });
+  // The draft's own datasets where there is one: the published deck may lack them, or not exist.
+  const app: App = thawed(
+    opened.stored.draft === undefined ? opened.app : await appToRead(live, id, true),
+  );
   if (app.slides === undefined) {
     throw new CommandError("invalid_input", `App ${id} is not a slide deck.`);
   }

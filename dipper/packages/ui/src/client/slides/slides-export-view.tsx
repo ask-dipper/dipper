@@ -16,7 +16,7 @@ import { useSlideImages, type ReadSlideImage } from "./slide-images.ts";
 
 interface SlidesExportViewProps extends Setting {
   readonly app: App & { readonly slides: Slides };
-  readonly api: AppApi & { readonly getSlideImage?: ReadSlideImage };
+  readonly api: AppApi & { readonly getSlideImage?: ReadSlideImage | undefined };
   readonly inputs: Inputs;
   /** The one slide to draw. Every slide that isn't hidden otherwise. */
   readonly slideId?: string | undefined;

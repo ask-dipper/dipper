@@ -33,18 +33,15 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
     },
     [showToast],
   );
+  const version = {
+    draft: search.get("summaryDraft") === "1",
+    publishedCubes: search.get("publishedCubes") === "1",
+  };
   if (search.get("slidesExport") === "1") {
-    return <SlidesExportCapture id={id} api={api} address={address} />;
+    return <SlidesExportCapture id={id} api={api} address={address} {...version} />;
   }
   if (search.get("summaryCapture") === "1" || search.get("summaryCached") === "1") {
-    return (
-      <SummaryCapture
-        id={id}
-        api={api}
-        draft={search.get("summaryDraft") === "1"}
-        publishedCubes={search.get("publishedCubes") === "1"}
-      />
-    );
+    return <SummaryCapture id={id} api={api} {...version} />;
   }
   const capture = search.get("customCapture");
   if (capture === "draft" || capture === "published") {
@@ -62,28 +59,47 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
   );
 }
 
-/** The deck for a file, drawn as the published app is, with the input values in the URL. */
+interface CaptureProps extends Required<AppPageProps> {
+  readonly draft: boolean;
+  readonly publishedCubes: boolean;
+}
+
+/** Headless reads must use the requested version, never an unrelated draft the editor sees. */
+async function readCaptured({ id, api, draft, publishedCubes }: CaptureProps) {
+  return draft
+    ? {
+        app: (await api.getDraft(id, publishedCubes)).app,
+        reads: draftReads(api, { publishedCubes }),
+      }
+    : { app: await api.getApp(id), reads: api };
+}
+
+/** The deck for a file or a picture, with the input values in the URL. */
 function SlidesExportCapture({
   id,
   api,
+  draft,
+  publishedCubes,
   address,
-}: Required<AppPageProps> & { readonly address: string }): ReactNode {
+}: CaptureProps & { readonly address: string }): ReactNode {
   const open = useCallback(async () => {
-    const [app, view] = await Promise.all([
-      api.getApp(id),
+    const [{ app, reads }, view] = await Promise.all([
+      readCaptured({ id, api, draft, publishedCubes }),
       import("../../slides/slides-export-view.tsx"),
     ]);
-    if (!("layout" in app) || app.slides === undefined) {
+    if (app === null || !("layout" in app) || app.slides === undefined) {
       return undefined;
     }
-    return { app: { ...app, slides: app.slides }, SlidesExportView: view.SlidesExportView };
-  }, [api, id]);
+    return {
+      app: { ...app, slides: app.slides },
+      api: { ...reads, getSlideImage: api.getSlideImage },
+      SlidesExportView: view.SlidesExportView,
+    };
+  }, [id, api, draft, publishedCubes]);
   return (
     <Opening api={api} open={open}>
       {(deck, setting) =>
-        deck === undefined ? null : (
-          <ExportedDeck {...deck} {...setting} api={api} address={address} />
-        )
+        deck === undefined ? null : <ExportedDeck {...deck} {...setting} address={address} />
       }
     </Opening>
   );
@@ -105,20 +121,14 @@ function ExportedDeck({
   return <View {...deck} inputs={inputs} slideId={params.get("slide") ?? undefined} />;
 }
 
-/** Headless reads must use the requested version, never an unrelated draft the editor sees. */
-function SummaryCapture({
-  id,
-  api,
-  draft,
-  publishedCubes,
-}: Required<AppPageProps> & { draft: boolean; publishedCubes: boolean }): ReactNode {
+function SummaryCapture({ id, api, draft, publishedCubes }: CaptureProps): ReactNode {
   const open = useCallback(async () => {
-    const [app, { AppView }, { AppHeading }] = await Promise.all([
-      draft ? api.getDraft(id, publishedCubes).then((view) => view.app) : api.getApp(id),
+    const [{ app, reads }, { AppView }, { AppHeading }] = await Promise.all([
+      readCaptured({ id, api, draft, publishedCubes }),
       import("../../app-view/app-view.tsx"),
       import("./app-heading.tsx"),
     ]);
-    return { app, AppView, AppHeading, reads: draft ? draftReads(api, { publishedCubes }) : api };
+    return { app, AppView, AppHeading, reads };
   }, [id, api, draft, publishedCubes]);
   return (
     <Opening api={api} open={open}>

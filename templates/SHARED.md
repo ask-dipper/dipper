@@ -42,7 +42,7 @@ Numbers in the steps, such as 14 days or the top fifth, are only a place to star
 Most apps end in someone doing something: placing an order, writing to a customer, changing a budget. The steps suggest what that could be, but every company does it differently. Treat the actions they name as ideas, and work out the real one with the person. If they aren't sure, build the safest useful version, such as a file or a draft message, and improve it once they've seen it.
 
 1. **Ask how it's done today.** "Once you've decided what to buy, what happens next?" Find out where it ends up, who does it, and what a finished one looks like. Ask them to paste a real example into the chat, such as all of last week's order file or email. It tells you more than a description. Ask for a paste, not an attachment: you see only the first few rows of an attached file.
-2. **See what you can use.** Look at `connection.list`, `function.list` and `mcp.list` for the tools already here. For another tool they name, read its API's documentation with `web.read` before you promise anything.
+2. **See what you can use.** Look at `connection.list` and `function.list` for the tools already here. For another tool they name, read its API's documentation with `web.read` before you promise anything.
 3. **Suggest one to three ways that would work,** the one you'd pick first. Say what each does, what it needs, and what stays by hand. Prefer the way that fits how they work now over the most automatic one.
 4. **Build it and try it together** on one real record. Ask whether the result is what they'd have made, and change it until it is. They can start with a file today and connect the tool later.
 

@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { rm } from "node:fs/promises";
 import Type from "typebox";
 import Value from "typebox/value";
-import { commandsOn, runCommand } from "../registry.ts";
+import { commands, commandsOn, runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { compactCommandIndex } from "./catalog.ts";
+import { COMMAND_GROUPS, compactCommandIndex } from "./catalog.ts";
 import { clientRepo } from "../test/client-repo.ts";
 
 const fake = fakeCube();
@@ -16,6 +16,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await rm(repoDir, { recursive: true, force: true });
+});
+
+it("describes only groups that have commands, so help names none that were removed", () => {
+  const used = new Set(commands.map(({ name }) => name.split(".")[0]));
+  expect(COMMAND_GROUPS.map(({ group }) => group).filter((group) => !used.has(group))).toEqual([]);
 });
 
 describe("catalog batch lookup", () => {
