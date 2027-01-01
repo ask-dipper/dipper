@@ -325,7 +325,7 @@ async function makeRepo(
     await account.run(dirname(repo), 'rm -rf -- "$1"', [folder]);
     await account.run(
       `${checkout}/dipper`,
-      'pnpm client:new "$1" --warehouse snowflake --timezone "$2" --admin "$3" --admin-role "$4" --offset "$5"',
+      'pnpm client:new "$1" --timezone "$2" --admin "$3" --admin-role "$4" --offset "$5"',
       [folder, timezone, admin, adminRole, String(offset)],
       { show: true },
     );

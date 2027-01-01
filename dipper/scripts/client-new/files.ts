@@ -28,19 +28,17 @@ export interface NewClient {
   readonly dipper: string;
   /** The short host name of the one machine that runs the client's stack, as `hostname -s` gives it. */
   readonly host: string;
-  readonly warehouse: "snowflake";
   readonly adminRole: "developer" | "editor" | "viewer";
 }
 
 const CLIENT_YAML = ({
   name,
   timezone,
-  warehouse,
 }: NewClient) => `# ${name}'s settings, read by Dipper and its connector library.
 version: 1
 client: ${name}
 reporting_time_zone: ${timezone}
-warehouse: ${warehouse}
+warehouse: snowflake
 # Build the dbt project in transform/ after loads change raw data.
 dbt:
   build_after_loads: true
@@ -296,14 +294,14 @@ export function filesFor(client: NewClient): Readonly<Record<string, string>> {
     "transform/macros/generate_schema_name.sql": SCHEMA_MACRO,
     "transform/models/marts/.gitkeep": "",
     "cube.js": CUBE_JS,
-    "model/cubes/coverage.yml": coverageCubeText({ warehouse: client.warehouse }),
+    "model/cubes/coverage.yml": coverageCubeText({ warehouse: "snowflake" }),
     "model/cubes/geo.yml": geoCubeText(),
     "model/cubes/geo_cities.yml": geoCubeText("geo_cities"),
     "model/cubes/geo_states.yml": geoCubeText("geo_states"),
     "model/cubes/geo_counties.yml": geoCubeText("geo_counties"),
     "model/cubes/calendar.yml": calendarCubeText({
       timezone: client.timezone,
-      warehouse: client.warehouse,
+      warehouse: "snowflake",
     }),
     "dipper.config.yaml": CONFIG,
     "access.yaml": ACCESS(client),

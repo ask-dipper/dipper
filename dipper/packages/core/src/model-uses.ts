@@ -1,6 +1,6 @@
 // Everything outside a cube that reads or stores a Cube model reference
 // (concept/metrics.md#changing-or-removing-one, #renaming-one, #joining-cubes): the apps, hubs,
-// skills, functions, shared components, and settings in the client repo, other cubes' SQL, app drafts, people's routines,
+// skills, functions, and settings in the client repo, other cubes' SQL, app drafts, people's routines,
 // routines, personal skills, and Home choices. One module owns both finding references and rewriting
 // external stores so every reference-bearing surface stays in sync. What the person can't open is
 // counted, never named (model-use-names.ts).
@@ -14,8 +14,6 @@ import { CubeDataset, CubeQuery, datasetMembers } from "@dipper/contracts";
 import { membersOf as queryMembers } from "./cube/client.ts";
 import { numbers } from "./home/references.ts";
 import { homeUses, type HomeUses } from "./home/desk-store.ts";
-import { componentFile, publishedComponents } from "./apps/components/shared.ts";
-import { componentDrafts } from "./apps/components/stored.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
 import { draftContent } from "./apps/drafts/replay.ts";
 import type { DraftBody } from "./apps/drafts/schema.ts";
@@ -128,13 +126,10 @@ async function referenceFiles(repoDir: string): Promise<RepoFile[]> {
     file: functionFile(name),
     text: source,
   }));
-  const components = (await publishedComponents(repoDir)).flatMap(({ name, files }) =>
-    Object.entries(files).map(([path, text]) => ({ file: componentFile(name, path), text })),
-  );
-  return [...read, ...functions, ...components];
+  return [...read, ...functions];
 }
 
-/** Every file of the apps, hubs, skills, functions, and components, and the top-level files, that matches. */
+/** Every file of the apps, hubs, skills, and functions, and the top-level files, that matches. */
 export async function filesNaming(
   repoDir: string,
   matches: (text: string) => boolean,
@@ -154,9 +149,7 @@ function placeOf(file: string) {
 
 /** Code everyone here shares, by its name, or a top-level file by its own. */
 const wordsOf = (file: string): string =>
-  file
-    .replace(/^functions\/(.*)\.py$/, "the function workspace.$1")
-    .replace(/^components\/([^/]+)\/.*$/, "the component workspace.$1");
+  file.replace(/^functions\/(.*)\.py$/, "the function workspace.$1");
 
 /** Resolve each app, hub, skill or shared code name once per plan, however many files match. */
 function fileNames(context: Context) {
@@ -301,17 +294,16 @@ const liveRoutines = async (context: Context): Promise<StoredRoutine[]> =>
 
 /** All the external sources for one model plan. A publish under the lock reads them afresh. */
 async function sourcesOf(context: Context) {
-  const [files, stored, functions, components, layouts = []] = await Promise.all([
+  const [files, stored, functions, layouts = []] = await Promise.all([
     referenceFiles(context.repoDir),
     storedQueries(context),
     functionDrafts.every(context),
-    componentDrafts.every(context),
     context.homeDesks?.all(),
   ]);
   const skills = stored.routines.every(({ skill }) => skill === null)
     ? []
     : personalSkills.list(context);
-  return { files, ...stored, skills, functions, components, layouts };
+  return { files, ...stored, skills, functions, layouts };
 }
 
 type Sources = Awaited<ReturnType<typeof sourcesOf>>;
@@ -332,8 +324,8 @@ function routinesHolding(context: Context, { routines, skills }: Sources, refs: 
     .map((routine) => routineUse(context, routine));
 }
 
-const codeDraftUse = (noun: "function" | "component", name: string): Use => ({
-  words: `the draft of the ${noun} ${name}`,
+const functionDraftUse = (name: string): Use => ({
+  words: `the draft of the function ${name}`,
 });
 
 /** What Dipper keeps outside the repo that names it: drafts, routines, and Home choices. */
@@ -343,10 +335,7 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
   );
   const functions = sources.functions
     .filter(({ definition }) => textMatches(definition.source, (text) => textUses(text, refs)))
-    .map(({ name }) => codeDraftUse("function", name));
-  const components = sources.components
-    .filter(({ definition }) => valueMatches(definition.files, refs))
-    .map(({ name }) => codeDraftUse("component", name));
+    .map(({ name }) => functionDraftUse(name));
   const using = sources.layouts.filter(({ data }) =>
     valueMatches(numbers(data.layout.items), refs),
   );
@@ -354,7 +343,6 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
     ...held,
     ...routinesHolding(context, sources, refs),
     ...functions,
-    ...components,
     ...homesUses(homeUses(using)),
   ];
 }
@@ -677,17 +665,10 @@ export async function renameInStores(
     ...definition,
     source: changeText(definition.source, rename.swap),
   }));
-  const components = await componentDrafts.rewrite(context, ({ name, files }) => ({
-    name,
-    files: Object.fromEntries(
-      Object.entries(files).map(([path, text]) => [path, rename.swap(text)]),
-    ),
-  }));
   return useWords([
     ...before,
     ...(await Promise.all(drafts.map(async (id) => appDraftUse(context, id)))),
-    ...functions.map((name) => codeDraftUse("function", name)),
-    ...components.map((name) => codeDraftUse("component", name)),
+    ...functions.map((name) => functionDraftUse(name)),
     ...(await renameInRoutines(context, rename)),
     ...(await renameOnHomes(context, rename)),
     ...renamePersonal(context, rename.swap).map((skill) => personalSkillUse(context, skill)),

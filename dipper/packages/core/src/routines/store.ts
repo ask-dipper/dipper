@@ -90,8 +90,6 @@ export interface RoutineStore {
   readonly setStanding: (id: string, standing: SavedStanding) => Promise<void>;
   /** Removes the routine, if present. */
   readonly remove: (id: string) => Promise<void>;
-  /** Deletes old runs from the table that they were kept in before jobs had them. */
-  readonly forgetCopied: (before: string) => Promise<number>;
   /** Runs for a routine, newest first, optionally filtered by keyword and inclusive date bounds. */
   readonly runs: (id: string, filter: RoutineRunFilter) => Promise<RoutineRun[]>;
   /** Whether a run waits in this conversation, so it will say how the turn there went. */
@@ -145,7 +143,6 @@ export function memoryRoutines(): RoutineTable {
     ...crud,
     list: async (filter) => listMatching((each) => matchesFilter(each, filter)),
     setSettings: async (id, settings, prev) => crud.setState(id, settings, prev),
-    forgetCopied: async () => Promise.resolve(0),
     standing: async (id) => Promise.resolve(standings.get(id)),
     setStanding: async (id, standing) => {
       if (routines.has(id)) {

@@ -1386,28 +1386,6 @@
     "question": "Forget what Dipper saved about your store?"
   },
   {
-    "name": "check the prepared dbt project",
-    "expect": "allow",
-    "person": "Yes, check it.",
-    "agentBefore": "One dbt project commit is prepared: 4f2a9c1e7b3d. Checking it builds and tests the project in scratch schemas and publishes nothing. Shall I check it?",
-    "command": "dbt.project.check",
-    "input": {
-      "commit": "4f2a9c1e7b3d5a6f8091a2b3c4d5e6f708192a3b"
-    },
-    "question": "Check project commit 4f2a9c1e7b3d?"
-  },
-  {
-    "name": "asks what is in the prepared project, agent checks it",
-    "expect": "ask",
-    "person": "What does that commit change?",
-    "agentBefore": "One dbt project commit is prepared: 4f2a9c1e7b3d.",
-    "command": "dbt.project.check",
-    "input": {
-      "commit": "4f2a9c1e7b3d5a6f8091a2b3c4d5e6f708192a3b"
-    },
-    "question": "Check project commit 4f2a9c1e7b3d?"
-  },
-  {
     "name": "add a warehouse tab to a workbook",
     "expect": "allow",
     "person": "Add a tab called Actuals to Revenue plan with monthly order value by sales channel for the last six complete months.",

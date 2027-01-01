@@ -36,8 +36,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "source.data.remove": "deletes what the source loaded",
   "source.table.data.remove": "deletes what the table loaded",
   "source.table.empty.apply": "deletes the table's rows",
-  "load.history.trim.apply": "deletes older rows",
-  "load.history.trim.rebuild": "rebuilds models without the trimmed rows",
   "source.key.remove": "deletes a key",
   "source.remove": "loses the source's old links",
   "mcp.server.remove": "deletes the server's key and sign-ins",
@@ -58,7 +56,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   // The question carries a choice, a cost, or a warning.
   "load.history.adopt.apply": "shows the days and tables the copy lacks",
   "source.table.key.check": "the tool bills the read",
-  "dbt.project.publish": "makes the reviewed project live and starts a build",
   "routine.create": "the person picks how it starts",
   "routine.update": "as routine.create",
   "routine.run": "as routine.create",
@@ -126,15 +123,9 @@ const ops = (...names: string[]) => ({ ops: names.map((op) => ({ op })) });
 describe("mayAutoAllow", () => {
   it.each([
     ["cube.remove", { cube: "coverage" }],
-    ...[
-      "dbt",
-      "dbt.seed",
-      "dbt.snapshot",
-      "dbt.project",
-      "source.pipe",
-      "function",
-      "component",
-    ].map((kind): [string, object] => ["draft.publish", { kind, name: "orders", version: 1 }]),
+    ...["dbt", "dbt.seed", "dbt.snapshot", "dbt.project", "source.pipe", "function"].map(
+      (kind): [string, object] => ["draft.publish", { kind, name: "orders", version: 1 }],
+    ),
     ["draft.publish", { kind: "cube", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.edit", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],
@@ -153,7 +144,6 @@ describe("mayAutoAllow", () => {
     ["app.workbook.edit", ops("setCells", "addWarehouse")],
     // The one change here that can't be undone: the person's own, and forgetting is what they asked.
     ["routine.pause", { id: "weekly" }],
-    ["dbt.project.check", { commit: "abc" }],
     ["app.workbook.refresh", { app: "plan", sheetId: "a", revision: 1 }],
     ["home.layout.edit", { version: 1, changes: [{ op: "remove", id: "note-1" }] }],
     ["home.starter.set", { version: 1, starterVersion: 0 }],
@@ -208,7 +198,6 @@ describe("mayAutoAllow", () => {
 describe("batchRefusal", () => {
   it.each([
     ["routine.pause", { id: "weekly" }],
-    ["dbt.project.check", { commit: "abc" }],
     ["app.workbook.edit", ops("addWarehouse")],
   ])("keeps a question of its own for %s %j", (name, input) => {
     expect(batchRefusal(named(name), input)).toBeDefined();

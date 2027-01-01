@@ -5,7 +5,6 @@ import { changeLoadConfiguration } from "./configuration.ts";
 import { historiesOf, namedLoad } from "./guard.ts";
 import { historyGoing, type LoadHistory } from "./history.ts";
 import {
-  canExtend,
   checkExtension,
   historySetting,
   withHistoryStart,
@@ -41,12 +40,7 @@ async function extend(context: Context, edit: Extension): Promise<LoadHistory> {
   if (changed === undefined) {
     throw new CommandError("not_set_up", said("noLoads"));
   }
-  const { retainFrom } = edit;
-  return {
-    ...changed,
-    ...(retainFrom === undefined ? {} : { retainFrom }),
-    canExtend: canExtend({ first: from, retainFrom }),
-  };
+  return { ...changed, canExtend: true };
 }
 
 export async function extendHistory(

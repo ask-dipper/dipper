@@ -5,28 +5,28 @@
     python -m analytics_ingestion.defs.load_history compare
 
 ``import`` copies every day and snapshot read that Dagster holds, those read
-in part too, then compares. It can run again at any time, also while loads
-run. ``compare`` changes no record. Both print each difference, by table and
-day, and exit with 1 while there is any. A load that finishes meanwhile can
-show as one; running the import again settles it.
+in part too, then compares. Nothing loads before one finishes, and then loads
+go by the load record, so it asks for ``--again`` to run once more: only after
+an older release has run on the stack. ``compare`` changes no record. Both
+print each difference, by table and day, and exit with 1 while there is any. A
+load that finishes meanwhile can show as one; running the import again settles
+it.
 """
 
 import argparse
 import os
 import sys
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import cast
 from zoneinfo import ZoneInfo
 
 import dagster as dg
-from analytics_client_config import ClientConfig, load, raw_target_name
+from analytics_client_config import load
 
-from analytics_ingestion.defs.retention import options_for
-from analytics_ingestion.kit import load_record, windowed
-from analytics_ingestion.kit.history_trim import applied_floor
+from analytics_ingestion.kit import load_record
 from analytics_ingestion.kit.load_record import (
     DayRead,
     LoadRecord,
@@ -35,9 +35,7 @@ from analytics_ingestion.kit.load_record import (
     TableRecord,
     day_read,
 )
-from analytics_ingestion.kit.raw_assets import table_path
-from analytics_ingestion.kit.runtime import target
-from analytics_ingestion.registry import default_registry
+from analytics_ingestion.kit.raw_assets import raw_table, table_path
 
 # Events fetched at once; SQLite binds at most 999 values in one query.
 PAGE = 500
@@ -65,14 +63,6 @@ class Difference:
         )
 
 
-def raw_table(key: dg.AssetKey) -> RawTable | None:
-    """The raw table whose loads ``key``'s materializations record."""
-    path = key.path
-    if path[0] != "raw" or len(path) not in (3, 4):
-        return None
-    return RawTable(".".join(path[1:-1]), path[-1])
-
-
 def _facts(found: dg.AssetMaterialization | None) -> dict[str, object]:
     if found is None:
         return {}
@@ -85,23 +75,15 @@ class DagsterHistory:
 
     instance: dg.DagsterInstance
     zone: ZoneInfo
-    # The first day a source keeps, when its history was trimmed.
-    kept_from: Callable[[str], date | None]
 
     def tables(self) -> set[RawTable]:
         keys = self.instance.get_asset_keys(prefix=["raw"])
-        return {table for key in keys if (table := raw_table(key)) is not None}
+        return {table for key in keys if (table := raw_table(key.path)) is not None}
 
     def read(self, table: RawTable) -> TableRecord:
-        """``table``'s days and snapshot read, without the days that a trim
-        deleted: Dagster can't forget single days."""
+        """``table``'s days and snapshot read."""
         key = dg.AssetKey(table_path(table.source, table.table))
-        floor = self.kept_from(table.source)
-        days = sorted(
-            day
-            for day in self.instance.get_materialized_partitions(key)
-            if floor is None or date.fromisoformat(day) >= floor
-        )
+        days = sorted(self.instance.get_materialized_partitions(key))
         reads = {read.day: read for read in self._days(key, days)}
         return TableRecord(reads, self._snapshot(key))
 
@@ -162,33 +144,10 @@ class DagsterHistory:
             cursor = page.cursor
 
 
-def trimmed(env: Mapping[str, str], config: ClientConfig, source: str) -> date | None:
-    """The first day ``source`` keeps: what client.yaml says while it is on,
-    else what the warehouse says a trim applied before it was turned off."""
-    declaration = default_registry().declarations.get(source.partition(".")[0])
-    if declaration is None or declaration.history_trim is None:
-        return None
-    options = options_for(config, source)
-    if options is not None:
-        return options.retain_from
-    if target(env, raw_target_name(source)).existing() is None:
-        return None
-    return applied_floor(windowed.pipeline(source, env), source)
-
-
 def dagster_history(
     instance: dg.DagsterInstance, env: Mapping[str, str]
 ) -> DagsterHistory:
-    config = load(env)
-    zone = ZoneInfo(config.reporting_time_zone)
-    floors: dict[str, date | None] = {}
-
-    def kept_from(source: str) -> date | None:
-        if source not in floors:
-            floors[source] = trimmed(env, config, source)
-        return floors[source]
-
-    return DagsterHistory(instance, zone, kept_from)
+    return DagsterHistory(instance, ZoneInfo(load(env).reporting_time_zone))
 
 
 def _told(read: DayRead | None) -> str:
@@ -254,8 +213,19 @@ def main(arguments: Sequence[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     _ = parser.add_argument("command", choices=["import", "compare"])
-    command = cast(dict[str, object], vars(parser.parse_args(arguments)))["command"]
+    _ = parser.add_argument(
+        "--again", action="store_true", help="import although one has finished"
+    )
+    asked = cast(dict[str, object], vars(parser.parse_args(arguments)))
+    command = asked["command"]
     record = load_record.open_record(os.environ)
+    if command == "import" and record.imported_at() and not asked["again"]:
+        sys.stderr.write(
+            "The history is already imported, and loads now go by the load "
+            "record. Import again, with --again, only after an older release "
+            "has run on this stack.\n"
+        )
+        return 2
     with dg.DagsterInstance.get() as instance:
         history = dagster_history(instance, os.environ)
         work = import_history if command == "import" else compare

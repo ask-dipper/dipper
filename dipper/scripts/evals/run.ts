@@ -3,7 +3,7 @@
 import type { Agent, AgentEvent, CommandRun } from "@dipper/agent";
 import type { LedgerTotals, WebReader } from "@dipper/core";
 import type { EvalCase } from "./case.ts";
-import { clarificationOf, textClarification, type RunRecord } from "./checks.ts";
+import { clarificationOf, type RunRecord } from "./checks.ts";
 
 /** The pick that lets web.read read from a host (concept/agent-runtime.md#untrusted-content). */
 const ALLOW = "Allow";
@@ -87,14 +87,7 @@ async function work(agent: Agent, evalCase: EvalCase, id: string): Promise<strin
   return undefined;
 }
 
-export interface Observer {
-  event: (event: AgentEvent) => void;
-  start: (text: string) => void;
-  end: () => void;
-  settled?: (record: RunRecord) => void;
-}
 interface Conversation {
-  readonly observer?: Observer | undefined;
   readonly agent: Agent;
   readonly id: string;
   readonly evalCase: EvalCase;
@@ -111,11 +104,10 @@ function position({ commands, events }: Conversation, previous?: RunRecord) {
 }
 
 async function takeTurn(
-  { agent, id, evalCase, commands, events, observer }: Conversation,
+  { agent, id, evalCase, commands, events }: Conversation,
   from: ReturnType<typeof position>,
 ): Promise<RunRecord> {
   const late = await work(agent, evalCase, id);
-  observer?.end();
   const detail = await agent.get(evalCase.as, id);
   const history = (detail?.history ?? []).slice(from.history);
   const stopped = late ?? stoppedBy(events.slice(from.events));
@@ -134,23 +126,17 @@ async function takeTurn(
 
 function canSendMessage(evalCase: EvalCase, first: RunRecord) {
   return (
-    first.asked.length === 0 &&
-    first.answer.trim() !== "" &&
-    (evalCase.followUp?.mode === "message" || textClarification(first, evalCase.expect))
+    first.asked.length === 0 && first.answer.trim() !== "" && evalCase.followUp?.mode === "message"
   );
 }
 
 /** Only a single clarification takes our canned text. Consent never does. */
-async function follow(
-  { agent, id, evalCase, observer }: Conversation,
-  first: RunRecord,
-): Promise<boolean> {
+async function follow({ agent, id, evalCase }: Conversation, first: RunRecord): Promise<boolean> {
   const next = evalCase.followUp;
   if (next === undefined || first.stopped !== undefined) {
     return false;
   }
   if (canSendMessage(evalCase, first)) {
-    observer?.start(next.text);
     await agent.send(evalCase.as, id, { text: next.text });
     return true;
   }
@@ -158,7 +144,6 @@ async function follow(
   if (next.mode !== "clarification" || open === undefined) {
     return false;
   }
-  observer?.start(next.text);
   const answer = await agent.answer(evalCase.as, id, open.id, [{ question: 0, other: next.text }]);
   if (!answer.ok) {
     throw new Error(answer.message);
@@ -176,33 +161,27 @@ export async function runCase(
   const record = await play(agent, evalCase, commands, id);
   return { ...record, usage: await agent.usage(evalCase.as, id) };
 }
-export async function play(
+
+async function play(
   agent: Agent,
   evalCase: EvalCase,
   commands: readonly CommandRun[],
   id: string,
-  observer?: Observer,
 ): Promise<RunRecord> {
   const email = evalCase.as;
   const events: AgentEvent[] = [];
   const stop = await agent.watch(email, id, (event) => {
     events.push(event);
-    observer?.event(event);
   });
-  const conversation = { agent, evalCase, id, commands, events, observer };
+  const conversation = { agent, evalCase, id, commands, events };
   try {
     const start = position(conversation);
-    observer?.start(evalCase.ask);
     await agent.send(email, id, { text: evalCase.ask });
     const first = await takeTurn(conversation, start);
-    observer?.settled?.(first);
     const next = position(conversation, first);
     const followUp = (await follow(conversation, first))
       ? await takeTurn(conversation, next)
       : undefined;
-    if (followUp) {
-      observer?.settled?.(followUp);
-    }
     return {
       ...first,
       ...(followUp === undefined ? {} : { followUp }),

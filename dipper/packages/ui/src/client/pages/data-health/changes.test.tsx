@@ -52,52 +52,6 @@ function command<A extends readonly unknown[], T = undefined>() {
   };
 }
 
-it("confirms the prepared project commit without starting a live build", async () => {
-  const check = command<[string]>();
-  const start = command<[string]>();
-  const commit = "12ab".repeat(10);
-  const loads = ACME_LOADS.loads
-    .filter((load) => load.name === "dbt_build")
-    .map((load) => ({ ...load, projectCommit: commit }));
-  const api = sampleApi({
-    listLoads: async () => Promise.resolve({ loads }),
-    checkProject: check.call,
-    startLoad: start.call,
-  });
-  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
-  fireEvent.click(await screen.findByRole("button", { name: "Check the new setup" }));
-  expect(screen.getByText(commit.slice(0, 12))).not.toBeNull();
-  expect(check.calls).toHaveLength(0);
-  click("Start check");
-  expect(check.calls).toEqual([[commit]]);
-  expect(start.calls).toHaveLength(0);
-  await check.answer(undefined);
-  expect(screen.getByText(/Checking the new setup/u)).not.toBeNull();
-});
-
-it("publishes only the confirmed project and its passing check, without repeating the check", async () => {
-  const check = command<[string]>();
-  const publish = command<[string, string], { buildProblem?: string }>();
-  const commit = "12ab".repeat(10);
-  const loads = ACME_LOADS.loads
-    .filter((load) => load.name === "dbt_build")
-    .map((load) => ({ ...load, projectCommit: commit, projectCheck: "reviewed-run" }));
-  const api = sampleApi({
-    listLoads: async () => Promise.resolve({ loads }),
-    checkProject: check.call,
-    publishProject: publish.call,
-  });
-  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
-  fireEvent.click(await screen.findByRole("button", { name: "Publish the new setup" }));
-  expect(screen.getByText(commit.slice(0, 12))).not.toBeNull();
-  expect(publish.calls).toHaveLength(0);
-  click("Publish and update");
-  expect(publish.calls).toEqual([[commit, "reviewed-run"]]);
-  expect(check.calls).toHaveLength(0);
-  await publish.answer({ buildProblem: "Start Build models again." });
-  expect(screen.getByText(/Start Build models again/u)).not.toBeNull();
-});
-
 it("closes at once on a first schedule, and the row says how it went", async () => {
   const add = command<[object], SettingsChanged>();
   const [load] = ACME_LOADS.loads;
@@ -381,7 +335,7 @@ it("says nothing about the rows that the deletion's run doesn't show", async () 
   expect(screen.queryByRole("button", { name: "Count the rows to delete" })).toBeNull();
 });
 
-it("offers load, extension and trim controls but leaves copied history to chat and the CLI", async () => {
+it("offers load and extension controls but leaves copied history to chat and the CLI", async () => {
   const { loadHistory } = sampleHistory("gaps");
   const api = sampleApi({
     listLoads: async () => Promise.resolve(ACME_LOADS),
@@ -389,13 +343,11 @@ it("offers load, extension and trim controls but leaves copied history to chat a
       ...(await loadHistory(load)),
       canAdopt: true,
       canExtend: true,
-      canTrim: true,
     }),
   });
   render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
   fireEvent.click(await screen.findByRole("button", { name: "History of Shopify orders" }));
   await screen.findByRole("button", { name: "Extend history…" });
-  expect(button("Preview trim")).toBeTruthy();
   expect(button("Load 38 days")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Record copied history" })).toBeNull();
 });

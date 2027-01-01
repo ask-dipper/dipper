@@ -315,7 +315,6 @@ flowchart LR
   clock --> routines["Routines<br/>a person's scheduled work"]
   clock --> summaries["Dynamic summaries<br/>written again when due"]
   clock --> work["Work that waits<br/>changes, retries, needs someone"]
-  clock --> trim["Reporting builds<br/>after a history trim"]
   clock --> rollup["Nightly usage rollup"]
   clock --> retention["Retention<br/>old runs deleted"]
   clock --> mirror["Home's mirror<br/>fresh tiles for the home page"]
@@ -325,7 +324,7 @@ flowchart LR
   followed --> agent
 
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
-  class checks,routines,summaries,work,trim,rollup,retention,mirror,followed,agent way
+  class checks,routines,summaries,work,rollup,retention,mirror,followed,agent way
 ```
 
 ## What keeps it honest

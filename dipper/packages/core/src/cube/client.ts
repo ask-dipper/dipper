@@ -21,14 +21,14 @@ import { refuseMissingGranularities } from "./granularities.ts";
 import type { JoinReach } from "./view-reach.ts";
 import { collectFilterMembers, splitMember, translatedJoinError } from "./join-error.ts";
 import { isTimeout, noReply, within, type Upstream } from "../upstream.ts";
-import type { Warehouse } from "../warehouse-settings.ts";
+import type { WarehouseSettings } from "../warehouse-settings.ts";
 import { sharedReads } from "./shared-reads.ts";
 import { inCubeTurn } from "./turns.ts";
 import { said } from "../failure-words.ts";
 
 export type { Loaded } from "./load-result.ts";
 
-export interface CubeConnection {
+export interface CubeConnection extends WarehouseSettings {
   /** Cube's REST API, such as http://localhost:4000/cubejs-api/v1. */
   readonly apiUrl: string;
   /** One per result, shared by its pages. Bypassing the result cache does not bypass rollups. */
@@ -41,8 +41,6 @@ export interface CubeConnection {
    * (model/cube-draft.ts). Unset, as almost always, Cube answers from the live model.
    */
   readonly draft?: string;
-  /** The warehouse Cube reads, whose SQL a member Dipper writes is in. Unset, it is DuckDB. */
-  readonly warehouse?: Warehouse;
   /**
    * The member lists this connection has read, by draft and groups, so one request reads each
    * once. Only a connection made for one request keeps them (contextFor); a lasting one, such as

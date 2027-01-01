@@ -122,6 +122,20 @@ Publishing doesn’t change who can open the app. If you have several related
 dashboards — such as orders, returns and marketing — you can also
 [group them into a hub](hubs.md) with shared filters.
 
+## Say how an app must be changed
+
+Some apps have rules worth keeping, such as “Keep this dashboard to six cards” or “Show money
+without cents.” Write them down once, and Dipper reads them before it first changes the app in
+a chat.
+
+1. Open the app’s **…** menu and choose **Instructions…**, or tell Dipper the rule in chat.
+2. Write the rules in your own words and save them. They join the app’s draft, so publish it
+   for them to count. A spreadsheet saves them at once.
+
+Everyone who can open the app can read its instructions. Admins and developers can also write
+[instructions for every app](workspace-settings.md#change-the-workspaces-defaults). Where the
+two disagree, the app’s own win.
+
 ## Keep related apps in a folder
 
 Folders keep the **Apps** page tidy, and everyone sees the same ones. Open an
@@ -156,7 +170,7 @@ Open the app’s **…** menu to manage a published dashboard over time:
 - **Archive or delete:** Choose **Archive…** to hide a dashboard without losing
   it — editors can bring it back anytime from **Apps → Archived → Restore**.
   Choose **Delete app…** only to remove it permanently; Dipper blocks deletion
-  while a draft is open, a hub includes the app or a spreadsheet depends on it.
+  while a draft is open or a hub includes the app.
 - **Delete an app you never published:** On **Apps**, open its **…** menu and
   choose **Delete draft…**. You don’t need to publish it first. The draft is the
   only copy, so this can’t be undone. Pins, settings and archiving come once the

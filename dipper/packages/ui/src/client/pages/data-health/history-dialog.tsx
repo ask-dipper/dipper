@@ -29,7 +29,6 @@ import { ExtendHistory } from "./extend-history.tsx";
 import { HistoryForm } from "./history-form.tsx";
 import { counted, formatDay } from "../../data/format.ts";
 import { HistoryEnded, HistoryRunning } from "./history-run.tsx";
-import { HistoryTrim } from "./history-trim.tsx";
 import { DaysStrip, DaysFacts } from "./history-strip.tsx";
 import type { OpenHistory } from "./open-history.ts";
 import type { Clock } from "../../data/clock.ts";
@@ -38,10 +37,7 @@ import { DATA_HEALTH } from "../../wording/data-health.ts";
 
 /** What a developer does with a load's history. */
 export interface HistoryChanges {
-  readonly api: Pick<
-    HealthCommands,
-    "extendHistory" | "startHistory" | "cancelHistory" | "trimHistory"
-  >;
+  readonly api: Pick<HealthCommands, "extendHistory" | "startHistory" | "cancelHistory">;
   /** Reads the runs again, once a history load starts or is canceled. */
   readonly started: () => void;
 }
@@ -54,63 +50,6 @@ interface DialogProps {
   readonly changes: HistoryChanges | undefined;
   readonly clock: Clock;
   readonly close: () => void;
-}
-
-function RetentionNote({ history }: { history: LoadHistory | undefined }): ReactNode {
-  const from = history?.retainFrom;
-  if (from === undefined) {
-    return null;
-  }
-  if (history?.trimPending === true) {
-    return (
-      <p role="status" className="text-caption text-fg-2">
-        The trim before {formatDay(from)} is not verified.
-        {history.canTrim === true
-          ? " A Developer can preview the same cutoff again once the trim run ends."
-          : null}
-      </p>
-    );
-  }
-  return (
-    <p className="text-caption text-fg-2">
-      Dates before {formatDay(from)} are outside this load’s retention cutoff, not missing days.
-    </p>
-  );
-}
-
-interface TrimControlProps extends Pick<DialogProps, "reading" | "changes" | "clock"> {
-  readonly load: string;
-}
-
-function TrimControl({ reading, load, changes, clock }: TrimControlProps): ReactNode {
-  const { history, refresh, extending } = reading;
-  if (changes === undefined || extending || history.state !== "loaded") {
-    return null;
-  }
-  const shown = history.value;
-  if (shown.trimBlocked !== undefined && shown.trimRun === undefined) {
-    return <p className="text-caption text-fg-2">{shown.trimBlocked}</p>;
-  }
-  if ((shown.canTrim !== true && shown.trimBlocked === undefined) || shown.days === undefined) {
-    return null;
-  }
-  return (
-    <HistoryTrim
-      key={shown.trimBlocked}
-      blockedReason={shown.trimBlocked}
-      api={changes.api.trimHistory}
-      load={load}
-      latest={shown.days.last}
-      retainFrom={shown.retainFrom}
-      pending={shown.trimPending}
-      trimRun={shown.trimRun?.id}
-      clock={clock}
-      changed={() => {
-        changes.started();
-        refresh();
-      }}
-    />
-  );
 }
 
 function HistoryExtension({ reading }: Pick<DialogProps, "reading">): ReactNode {
@@ -153,7 +92,6 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
               : `Every day this load keeps, from ${formatDay(days.first)} to today. Days that aren’t loaded are missing from your numbers.`}
           </DialogDescription>
         </DialogHeader>
-        <RetentionNote history={shown} />
         <HistoryExtension reading={reading} />
         <Problem text={problem ?? reading.refused} className="text-label text-bad" />
         {history.state === "loading" ? (
@@ -178,7 +116,6 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
             close={close}
           />
         )}
-        <TrimControl reading={reading} load={load.name} changes={changes} clock={clock} />
       </DialogContent>
     </Dialog>
   );

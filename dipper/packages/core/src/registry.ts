@@ -1,5 +1,4 @@
 import { appComponentBundle, appComponentGet } from "./commands/app-component.ts";
-import { componentCommands } from "./commands/component.ts";
 import type { Command, Commands, Context } from "./command.ts";
 import type { Envelope, Failure } from "./calls/command.ts";
 import type { Surface } from "./calls/caller.ts";
@@ -100,7 +99,6 @@ import {
   appSlidesCommentsResolve,
   appSlidesImagesAdd,
   appSlidesImagesGet,
-  appSlidesImport,
 } from "./commands/app-slides.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
 import { appFilters } from "./commands/app-filters.ts";
@@ -136,7 +134,6 @@ import { dbtDraft, dbtRemove } from "./commands/dbt.ts";
 import { dbtEdit, dbtGet } from "./commands/dbt-edit.ts";
 import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
 import { dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
-import { dbtProjectCheck, dbtProjectPublish } from "./commands/dbt-prepared.ts";
 import { dbtSnapshotGet, dbtSnapshotEdit } from "./commands/dbt-snapshot-edit.ts";
 import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts";
 import { dbtSeedEdit } from "./commands/dbt-seed-edit.ts";
@@ -219,12 +216,6 @@ import {
   loadHistoryAdoptStatus,
 } from "./commands/load-history-adopt.ts";
 import {
-  loadHistoryTrimApply,
-  loadHistoryTrimPreview,
-  loadHistoryTrimRebuild,
-  loadHistoryTrimStatus,
-} from "./commands/load-history-trim.ts";
-import {
   loadHistory,
   loadHistoryCancel,
   loadHistoryPreview,
@@ -267,7 +258,6 @@ import { templateList, templatePreview } from "./commands/templates.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import { subjectInitialize, subjectResolve } from "./commands/subjects.ts";
-import { toolkitGet } from "./commands/toolkit.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { analysisRun } from "./commands/analysis.ts";
 import type { OpenedDownload } from "./commands/csv-download.ts";
@@ -293,7 +283,6 @@ export const commands: readonly Command[] = [
   aiAsk,
   answerChart,
   appAddAnswer,
-  ...componentCommands,
   ...functionCommands(everyCommand),
   metricList,
   ...draftKeptCommands,
@@ -328,8 +317,6 @@ export const commands: readonly Command[] = [
   dbtSnapshotRemove,
   dbtProjectGet,
   dbtProjectEdit,
-  dbtProjectCheck,
-  dbtProjectPublish,
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
@@ -385,7 +372,6 @@ export const commands: readonly Command[] = [
   appSlidesCommentsResolve,
   appSlidesImagesAdd,
   appSlidesImagesGet,
-  appSlidesImport,
   appDraftUndo,
   appDiscard,
   appPublish,
@@ -494,7 +480,6 @@ export const commands: readonly Command[] = [
   stackConfig,
   stackGet,
   stackMigrate,
-  toolkitGet,
   warehouseCatalog,
   warehouseExport,
   warehouseGet,
@@ -510,10 +495,6 @@ export const commands: readonly Command[] = [
   loadHistoryAdoptPreview,
   loadHistoryAdoptApply,
   loadHistoryAdoptStatus,
-  loadHistoryTrimPreview,
-  loadHistoryTrimApply,
-  loadHistoryTrimStatus,
-  loadHistoryTrimRebuild,
   loadHistoryPreview,
   loadHistoryStart,
   loadHistoryCancel,

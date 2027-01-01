@@ -6,17 +6,9 @@ import { CommandError } from "../errors.ts";
 import { noReply, within, type Upstream } from "../upstream.ts";
 import type { LoadRunner } from "../loads/runner.ts";
 import { CHECK_JOB, CHECK_TAGS, RULES_JOB, type DbtChecks } from "../loads/dbt-checks.ts";
-import {
-  AFTER_TRIM,
-  EMPTY_JOB,
-  TRIM_APPLY,
-  TRIM_JOB,
-  trimApplyKey,
-  type Drops,
-  type HistoryTrims,
-} from "../loads/drop-runner.ts";
+import { EMPTY_JOB, type Drops } from "../loads/drop-runner.ts";
 import type { HistoryAdoptions } from "../loads/history-adopt-runner.ts";
-import { ADOPT_JOB, DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
+import { ADOPT_JOB } from "../toolkit/connector-jobs.ts";
 import { latestCheck, readCheck } from "./checks.ts";
 import { PIPE_CHECK_JOB, PIPE_CHECK_TAGS, type PipeChecks } from "../loads/pipe-checks.ts";
 import { latestPipeCheck } from "./pipe-checks.ts";
@@ -30,7 +22,7 @@ import { runMemoryOf } from "./recent-runs.ts";
 import { readsThrough } from "./overview.ts";
 import type { DagsterReads } from "./reads.ts";
 import { adoptOutput } from "./adopt-output.ts";
-import { finishedTrimApplies, latestTaggedRun, runsThrough, trimRevisions } from "./runs.ts";
+import { runsThrough } from "./runs.ts";
 import type { Runs } from "../loads/run-reader.ts";
 import { historiesThrough } from "./history.ts";
 import type { LoadHistories } from "../loads/history.ts";
@@ -154,32 +146,6 @@ function drops(ask: Ask): Drops {
   };
 }
 
-/** Dipper Connectors' jobs on the Dagster at `url` that trim a source's history. */
-export function dagsterTrims(url: string): HistoryTrims {
-  const ask = dagsterAsk(url);
-  return {
-    finishedTrimApplies: (signal) => finishedTrimApplies(ask, signal),
-    trimRevisions: async (id, signal) => trimRevisions(ask, id, signal),
-    startTrim: async ({ job, settings, tags }, signal) =>
-      startJob(
-        ask,
-        job,
-        { settings, tags },
-        `Dagster has no ${job}. Update Dipper Connectors to trim history.`,
-        signal,
-      ),
-    trimBuild: async (receipt, signal) =>
-      latestTaggedRun(ask, DBT_BUILD_JOB, { key: AFTER_TRIM, value: receipt }, signal),
-    latestTrim: async (source, cutoff, signal) =>
-      latestTaggedRun(
-        ask,
-        TRIM_JOB,
-        { key: TRIM_APPLY, value: trimApplyKey(source, cutoff) },
-        signal,
-      ),
-  };
-}
-
 /** Dipper Connectors' job that records copied history as loaded. */
 function adoptions(ask: Ask): HistoryAdoptions {
   return {
@@ -193,11 +159,6 @@ function adoptions(ask: Ask): HistoryAdoptions {
       ),
     adoptOutput: async (run, signal) => adoptOutput(ask, run, signal),
   };
-}
-
-/** Every run in flight on the Dagster at `url`, one run by id, and cancelling one. */
-export function dagsterRuns(url: string): Runs {
-  return runsThrough(dagsterAsk(url));
 }
 
 /** Every job, schedule, sensor, and asset the Dagster at `url` lists. */
@@ -226,8 +187,6 @@ export interface DagsterPorts {
   readonly lookups: Lookups;
   /** Starts Dipper Connectors' jobs that delete by name. */
   readonly drops: Drops;
-  /** Starts and reads Dipper Connectors' history trims for load.history.trim.*. */
-  readonly trims: HistoryTrims;
   /** Starts and reads the job that records copied history for load.history.adopt.*. */
   readonly adoptions: HistoryAdoptions;
 }
@@ -246,7 +205,6 @@ export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
     pipeChecks: pipeChecks(ask),
     lookups: lookups(ask),
     drops: drops(ask),
-    trims: dagsterTrims(url),
     adoptions: adoptions(ask),
   };
 }

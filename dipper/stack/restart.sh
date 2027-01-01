@@ -178,7 +178,7 @@ if [[ $version == nightly || ! -d $release ]]; then
 fi
 contract=$release/contract.json
 warehouse=$(toolkit_warehouse "$dir/client.yaml" "$contract") || exit 2
-# toolkit.get reads the notes of releases newer than the pin from this checkout as it is now. A
+# stack.get reads the notes of releases newer than the pin from this checkout as it is now. A
 # nightly pin reads the notes at its commit, whose Unreleased entries are what nightly carries.
 changelog=$repo/connectors/CHANGELOG.md
 if [[ $version == nightly ]]; then changelog=$release/CHANGELOG.md; fi

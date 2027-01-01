@@ -1,7 +1,7 @@
 ---
 title: Investigate a change in sales
 for: everyone
-commands: [function.list, function.run, function.draft, query.run, answer.chart]
+commands: [function.list, function.run, function.draft, query.run, answer.chart, function.write]
 ---
 
 # Investigate a change in sales
@@ -85,6 +85,19 @@ there when it’s ready, and Dipper picks up where it left off.
 
 To end one early, ask Dipper to stop it. **Stop** in the chat ends what Dipper is doing at that
 moment, not a function that already runs by itself.
+
+## Keep the result as a table
+
+A developer can save what a function works out as a table, such as a churn score for each
+customer, so metrics, dashboards and other functions can use it.
+
+1. Ask Dipper: “Save the churn scores as a table.” It shows a few rows, then asks before it
+   saves them. Each save replaces the whole table, up to 200,000 rows.
+2. The first time, say which columns hold personal details. Dipper then drafts the model and
+   metrics over the table for you to review.
+3. To keep the scores current, ask for a [routine](routines.md) that saves them again.
+
+If Dipper says it can’t save tables here, whoever hosts your Dipper has to turn that on.
 
 ## Read from another tool
 

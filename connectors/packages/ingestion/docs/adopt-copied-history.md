@@ -52,11 +52,6 @@ once Dagster knows which days it holds
 
 Only the tables that load by day need this. A snapshot's next load reads it in full.
 
-If you trimmed the source's history, a run refuses what a load would: a
-`retain_from` whose trim has not run, or one lowered or removed after its trim. It
-also refuses a copy with rows from before the cutoff. Take those rows out of the
-copy, not the original.
-
 If the preview says a table lacks a declared column, the other pipeline never
 loaded it. Load that table's history from the source instead, or add the column
 yourself if having no value for the old rows is acceptable. Never do that for a

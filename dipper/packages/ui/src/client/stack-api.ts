@@ -87,8 +87,6 @@ import {
   EmptyPreview,
   EmptyStatus,
   type EmptiedTable,
-  TrimPreview,
-  TrimStatus,
   SettingsChanged,
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
@@ -138,16 +136,6 @@ interface HistoryAsk {
   readonly from: string;
   readonly to: string;
   readonly reload: boolean;
-}
-
-interface TrimAsk {
-  readonly load: string;
-  readonly cutoff: string;
-}
-
-interface ConfirmTrim extends TrimAsk {
-  readonly preview: string;
-  readonly projectCheck: string;
 }
 
 export type Role = PersonInfo["role"];
@@ -282,20 +270,6 @@ function modelAndRawCommands(run: Run) {
   };
 }
 
-function trimHistoryCommands(run: Run) {
-  return {
-    preview: async (ask: TrimAsk): Promise<TrimPreview> =>
-      run("load.history.trim.preview", ask, TrimPreview),
-    apply: async (ask: ConfirmTrim): Promise<Static<typeof LoadStarted>> =>
-      run("load.history.trim.apply", ask, LoadStarted),
-    status: async (id: string): Promise<TrimStatus> =>
-      run("load.history.trim.status", { run: id }, TrimStatus),
-    check: async (id: string): Promise<OneRun> => run("run.get", { run: id }, OneRun),
-    rebuild: async (id: string, retry: boolean): Promise<Static<typeof LoadStarted>> =>
-      run("load.history.trim.rebuild", { run: id, retry }, LoadStarted),
-  };
-}
-
 function emptyTableCommands(run: Run) {
   return {
     preview: async (at: EmptiedTable): Promise<EmptyPreview> =>
@@ -339,17 +313,6 @@ function healthCommands(run: Run) {
     listLoads: async (signal?: AbortSignal): Promise<LoadList> =>
       run("load.list", {}, LoadList, signal),
     ...scheduleCommands(run),
-    /** Checks the prepared project in scratch schemas, without publishing it. */
-    checkProject: async (commit: string): Promise<void> => {
-      await run("dbt.project.check", { commit }, LoadStarted);
-    },
-    /** Makes the exact project commit live after reviewing its passing check. */
-    publishProject: async (commit: string, check: string) =>
-      run(
-        "dbt.project.publish",
-        { commit, check },
-        Type.Object({ buildProblem: Type.Optional(Type.String()) }),
-      ),
     /** Starts one run of a load, for developers. */
     startLoad: async (load: string, schedule?: string): Promise<void> => {
       await run("load.start", { load, schedule }, LoadStarted);
@@ -366,7 +329,6 @@ function healthCommands(run: Run) {
     /** Stops a history load, and answers with it as it then stands. */
     cancelHistory: async (id: string): Promise<HistoryLoad> =>
       (await run("load.history.cancel", { id }, HistoryCanceled)).historyLoad,
-    trimHistory: trimHistoryCommands(run),
     emptyTable: emptyTableCommands(run),
     /** Every run asked for since an instant, of any job, newest first, for the run timeline. */
     runHistory: async (since: string, signal?: AbortSignal): Promise<RunHistory> =>
@@ -630,7 +592,6 @@ export type AlertStartCommands = Pick<
   "checkFromDataset" | "previewCheck" | "createAlert"
 >;
 export type EmptyTableCommands = ReturnType<typeof emptyTableCommands>;
-export type TrimHistoryCommands = ReturnType<typeof trimHistoryCommands>;
 export type HealthCommands = ReturnType<typeof healthCommands>;
 export type PeopleCommands = ReturnType<typeof peopleCommands>;
 export type McpCommands = ReturnType<typeof mcpCommands>;

@@ -90,18 +90,6 @@ def test_only_ingestion_raw_loads_ask_for_a_build() -> None:
     assert decision.cursor == (START + timedelta(minutes=8)).isoformat()
 
 
-def test_history_trim_leaves_the_linked_build_to_the_caller() -> None:
-    decision = dbt_trigger.decide(
-        [_run("source_history_trim", 3), _run("source_history_trim", 4)],
-        START.isoformat(),
-        False,
-        NO_HISTORY,
-    )
-
-    assert isinstance(decision.request, dg.SkipReason)
-    assert decision.cursor == (START + timedelta(minutes=4)).isoformat()
-
-
 def test_a_waiting_build_covers_newer_loads() -> None:
     decision = dbt_trigger.decide(
         [_run("klaviyo_load", 2, loads_raw=True)], START.isoformat(), True, NO_HISTORY

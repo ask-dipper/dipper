@@ -1,6 +1,6 @@
 // The page a custom component's code runs in, under the same limits as a custom app's
 // (concept/custom-components.md#safety).
-import { SHARED_ENTRY, type ComponentOptions } from "@dipper/contracts";
+import type { ComponentOptions } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { needsWebServer } from "../../kept.ts";
@@ -10,7 +10,6 @@ import { appWithCode } from "../drafts/draft.ts";
 import { codeOf, customCards } from "./code.ts";
 import { cardReads } from "./reads.ts";
 import { declaredOptions } from "./review.ts";
-import { findComponent } from "./shared.ts";
 
 export interface ComponentBundle {
   readonly hash: string;
@@ -40,12 +39,6 @@ export async function bundleComponent(
     throw new CommandError("not_found", `App ${id} has no custom component ${component}.`);
   }
   return bundled(context, { id, entry: card.entry, files: codeOf(files, card) });
-}
-
-/** Compiles a published component everyone here shares, for a chat answer, which is in no app. */
-export async function bundleShared(context: Context, name: string): Promise<ComponentBundle> {
-  const { files } = await findComponent(context, name);
-  return bundled(context, { id: name, entry: SHARED_ENTRY, files });
 }
 
 async function bundled(

@@ -32,7 +32,6 @@ export async function prepareSnowflake(folder: string, namespace: string): Promi
   const client = clientFrom(
     {
       folder,
-      warehouse: "snowflake",
       timezone: "America/New_York",
       admin: DEVELOPER,
       offset: "7",
@@ -137,9 +136,9 @@ async function verify(folder: string, table: string) {
   const config = readConfig();
   if (
     config.repoDir !== folder ||
-    config.warehouse?.kind !== "snowflake" ||
-    config.warehouse.database === undefined ||
-    !table.startsWith(`${config.warehouse.database}.`)
+    config.cube.warehouse !== "snowflake" ||
+    config.cube.database === undefined ||
+    !table.startsWith(`${config.cube.database}.`)
   ) {
     throw new Error("Wrong warehouse for this fixture.");
   }

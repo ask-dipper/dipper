@@ -75,7 +75,7 @@ async function resolveConnectors(
 export const stackGet = defineCommand({
   name: "stack.get",
   description:
-    "Returns the running Dipper release and, when configured, the pinned version of Dipper Connectors, with update status and release notes for newer versions from GitHub Releases (falling back to local notes when offline).",
+    "Returns the running Dipper release and, when configured, the pinned version of Dipper Connectors, with update status and release notes for newer versions from GitHub Releases (falling back to local notes when offline). Use it when someone asks what version of Dipper, Dipper Connectors or the toolkit they are on, or what a newer one changes or needs first. A note that starts with Breaking: needs action before the upgrade, and a release whose needsSteps is false needs only the new version and a restart. Dipper can't upgrade itself or the toolkit, so say that whoever hosts the workspace does.",
   input: StackGetInput,
   output: StackInfo,
   effects: "read",

@@ -27,10 +27,6 @@ const EVENTS: Readonly<Record<PassName, { readonly failed: string; readonly aliv
   checks: { failed: "check_scheduler_failed", alive: "check_scheduler_ran" },
   routines: { failed: "routine_scheduler_failed", alive: "routine_scheduler_ran" },
   summaries: { failed: "summary_scheduler_failed", alive: "summary_scheduler_ran" },
-  trim_builds: {
-    failed: "history_trim_build_scheduler_failed",
-    alive: "history_trim_build_scheduler_ran",
-  },
   home_mirror: { failed: "home_mirror_failed" },
   usage_rollup: { failed: "usage_rollup_failed" },
   retention: { failed: "retention_failed" },
@@ -45,7 +41,6 @@ const TIMED = [
   "routines",
   "summaries",
   "home_mirror",
-  "trim_builds",
   "usage_rollup",
   "work",
   "news",

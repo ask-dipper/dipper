@@ -57,7 +57,6 @@ import {
   defaultApproval,
   type ApprovalConversations,
 } from "./conversations/approval-mode.ts";
-import { thinkingLevelsOf } from "./conversations/thinking.ts";
 import { currentModels, type CurrentModels } from "./models/current.ts";
 import { modelKeeper, type ModelKeeper } from "./models/keep-model.ts";
 import { fixedSettings, type LiveSettings, type ModelSettings } from "./models/live-settings.ts";
@@ -101,8 +100,6 @@ const context = BACKGROUND_CONTEXT;
  * event streams, its timers, and tests.
  */
 export interface Agent extends Conversations {
-  /** Effective reasoning default for offline experiments. */
-  effectiveThinking(): CurrentModels["startThinking"] | undefined;
   /**
    * Reads the AI settings and keys again, so a call after it goes by them. Every message, answer,
    * new conversation and routine does this itself. It never rejects: settings Dipper can't read
@@ -146,8 +143,6 @@ export interface AgentSetup extends ModelSettings {
   readonly models: Models;
   /** The settings above as an admin changes them. Left out, they never change. */
   readonly live?: LiveSettings | undefined;
-  /** An extra prompt section for controlled Acme experiments only. */
-  readonly experimentInstructions?: string;
   readonly now?: () => Date;
   /**
    * Where a failure in the background goes, such as stopping or recording a run, for the host to
@@ -240,7 +235,6 @@ function runtimeOf(
       work().catch(report);
     },
     onCommand: setup.onCommand,
-    experimentInstructions: setup.experimentInstructions,
   };
 }
 
@@ -619,20 +613,15 @@ function removeAllFor(store: Store, report: (error: unknown) => void): Agent["re
     });
 }
 
-type ModelCalls = Pick<
-  Agent,
-  "refresh" | "available" | "offReason" | "aiCatalog" | "effectiveThinking"
->;
+type ModelCalls = Pick<Agent, "refresh" | "available" | "offReason" | "aiCatalog">;
 
 /** What the agent says of its models. */
-function modelCalls(store: Store, { models, live }: Accounts): ModelCalls {
+function modelCalls({ live }: Accounts): ModelCalls {
   return {
     refresh: live.refresh,
     available: () => live.now().off === undefined,
     offReason: () => live.now().off,
     ...(live.catalog === undefined ? {} : { aiCatalog: live.catalog }),
-    effectiveThinking: () =>
-      thinkingLevelsOf(models, store.model).length > 1 ? store.thinking : undefined,
   };
 }
 
@@ -670,7 +659,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     get summaryWriter() {
       return current().summaryWriter;
     },
-    ...modelCalls(store, accounts),
+    ...modelCalls(accounts),
     list: async (email) => listConversations(store, email),
     get: detailReader(store, runtime, approval.setting),
     remove: removeFor(store, accounts),

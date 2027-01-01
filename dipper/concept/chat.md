@@ -59,7 +59,6 @@ A Sankey answer needs a modeled dataset of observed adjacent transitions, not ju
 
 - Each answer shows the chart, an "as of" time, and a "…" menu. The menu starts with one plain-language line describing the query, such as "Net revenue by week, last 8 weeks, all channels."
 - A table in an answer, or a chart viewed as a table, is as tall as its rows, up to 320 pixels, and its rows scroll past that, so a table of two rows leaves no empty space under them.
-- A [shared custom component](custom-components.md#sharing-one) can draw an answer when no built-in one fits. The menu then ends with "Custom component", as its card does in an app.
 - The menu holds Add to app, View as table, and Download (CSV or PNG). Thumbs up and down sit under the agent's reply. The card has no Expand button: the panel's makes the chat a full page.
 - Results from a [function](functions.md#result) carry a Custom calculation label, which shows on hover and opens to one sentence on how they were worked out, as on [an app's card](datasets.md#function-datasets).
 - “Show that as a chart” or “as a table” can draw the rows from an earlier query, function's table, script result, or calculated table in the same conversation. A calculated chart or table is labeled Custom calculation. A table shows an earlier result's own rows, never rows the agent typed, and may be empty. It keeps the numbers, dates, filters, and level of detail as they were; it does not run the calculation again. If the exact rows are not known or a chart would hide values, the agent says so. The selected group and the broader population remain separate and named, with distinct lines or side-by-side bars. These charts stay in the chat and cannot be added to an app.
@@ -210,7 +209,7 @@ A person can paste or drop an image into the message box, such as a screenshot o
 
 - The box takes PNG, JPEG, WebP, and GIF images, up to four per message. It says when an image is being prepared and waits before sending so it goes with the right message. Each ready image shows above the text with a button to remove it. A message can be images alone.
 - The browser shrinks an image before sending it: at most 2000 pixels on its longer side, and a JPEG when it is still large as a PNG. A GIF goes as a still of its first frame. The server refuses an image over 1.5 MB or one whose bytes aren't the type it claims.
-- The AI model is sent the images after the message's text. They are something the agent looks at, not a data source: nothing is loaded from them into the lake.
+- The AI model is sent the images after the message's text. They are something the agent looks at, not a data source: nothing is loaded from them into the warehouse.
 - If the client's AI model can't read images, the box says so and takes none, and the server refuses them too. An image is never dropped silently.
 - The person's bubble shows the images. The conversation's history names them by reference, and the server sends each only to the conversation's owner.
 - The agent trusts an image as it trusts the person's message, but a screenshot can show text someone else wrote ([untrusted content](agent-runtime.md#untrusted-content)).

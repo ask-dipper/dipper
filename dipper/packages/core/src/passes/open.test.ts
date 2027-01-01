@@ -17,7 +17,6 @@ import { lineOf, newJob, type Job } from "../jobs/schema.ts";
 import { alertDelivery } from "../routines/checks/deliver.ts";
 import { addCheckRun, alertRoutine } from "../routines/scenario.ts";
 import type { Config } from "../config.ts";
-import { startFakeDagster } from "../dagster/fake.ts";
 import { runCommand } from "../registry.ts";
 import type { SendMail } from "../email.ts";
 import { RoutineRun } from "../routines/schema.ts";
@@ -331,56 +330,6 @@ describe("a timer's pass", () => {
     expect(days).toEqual(["2026-11-18", "2026-11-19"]);
   });
 
-  it("starts a trim's build as Dipper's own call, not the developer's who trimmed", async () => {
-    const dagster = await startFakeDagster();
-    const trim = {
-      runId: "trim",
-      status: "SUCCESS",
-      jobName: "source_history_trim",
-      creationTime: 1,
-      startTime: 1,
-      endTime: 2,
-      hasTerminatePermission: true,
-      tags: [
-        { key: "dipper/started-by", value: "omar@acme.com" },
-        { key: "dipper/trim-apply", value: "klaviyo/2026-01-01" },
-      ],
-    };
-    const report = Object.entries({
-      source: "klaviyo",
-      cutoff: "2026-01-01",
-      mode: "apply",
-      reporting_time_zone: "America/New_York",
-      receipt_run: "trim",
-    }).map(([label, text]) => ({ label, text }));
-    const event = {
-      __typename: "ExecutionStepOutputEvent",
-      stepKey: "trim_history",
-      metadataEntries: report,
-    };
-    const eventConnection = { cursor: "1", hasMore: false, events: [event] };
-    const runs = (...results: object[]) => ({ runsOrError: { __typename: "Runs", results } });
-    const read = [
-      { runOrError: { __typename: "Run", ...trim, eventConnection } },
-      { f0: { __typename: "Runs", results: [] } },
-    ];
-    // The pass finds no build. By the time the command holds the repo's lock, there is one.
-    const build = { ...trim, runId: "build", jobName: "dbt_build" };
-    for (const data of [runs(trim), runs(), ...read, ...read, runs(build)]) {
-      dagster.replies.push({ body: { data } });
-    }
-    config = { ...config, dagsterUrl: dagster.url };
-    try {
-      expect(await open().onTimer("trim_builds", turn)).toMatchObject({ acted: 1, errors: [] });
-    } finally {
-      dagster.close();
-    }
-    expect(reported).toEqual([]);
-    expect(events.map(({ command, person }) => [command, person])).toEqual([
-      ["schedule.run", "dipper"],
-    ]);
-  });
-
   it("doesn't count a turn the process stopped as a failure", async () => {
     const stopping = new AbortController();
     const schedule = open(
@@ -427,7 +376,7 @@ describe("schedule.run", () => {
     const { passes } = await open().status();
     expect(
       passes.filter(({ unavailable }) => unavailable !== null).map(({ pass }) => pass),
-    ).toEqual(["summaries", "home_mirror", "trim_builds"]);
+    ).toEqual(["summaries", "home_mirror"]);
   });
 
   it("answers a failure by its kind, and reports the rest to the process's log", async () => {

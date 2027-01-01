@@ -1,8 +1,8 @@
 # Set up and smoke test a new client
 
 This is how we set up a client. [Set up a client on a Linux machine](#set-up-a-client-on-a-linux-machine) is the
-whole process for hosting one. [Part 1](#1-hosting) explains each piece for a Mac, another warehouse, or a
-client set up by hand, and Parts 2 to 7 try the new client out in Dipper.
+whole process for hosting one. [Part 1](#1-hosting) explains each piece for a Mac or a client
+set up by hand, and Parts 2 to 7 try the new client out in Dipper.
 
 Never set a client up with steps that aren't here. When something has to be done by hand, first try to
 remove the need for it, then put it in `host setup`, and only then write it down here. Keep each real
@@ -164,7 +164,7 @@ or `lockf`. macOS comes with `lockf`, and most Linux systems with `flock`, in `u
 ### Make the client's repo
 
 ```sh
-pnpm client:new ../../clients/<client> --warehouse snowflake --timezone America/Los_Angeles \
+pnpm client:new ../../clients/<client> --timezone America/Los_Angeles \
   --admin <email> --offset <n>
 ```
 
@@ -172,7 +172,7 @@ Pick an `--offset` that no other client's stack on this machine uses. The repo s
 source, mart, or cube of its own, only the coverage, calendar, and US metro reference cubes
 ([client-zero.md](../concept/client-zero.md#a-new-client)).
 
-Snowflake is the only warehouse. Set up a dedicated read-only Cube user and role.
+Set up a dedicated read-only Cube user and role.
 Fill in the Snowflake account, warehouse, role, database, user and key in the generated
 `.env.example` copy.
 The [Snowflake drill](snowflake-check.md) shows the modeled query, group restrictions and
@@ -217,7 +217,7 @@ there. `./check` passes when it ends with "Client checks passed against toolkit 
 
 Read [`connectors/CHANGELOG.md`](../../connectors/CHANGELOG.md) between the old and new versions for upgrade steps. For example,
 1.0.0 needs the `read_locations` scope on a client's Shopify app. A developer can ask Dipper
-instead: "what toolkit version are we on, and what's new?" (`toolkit.get`). `pnpm client:restart`
+instead: "what toolkit version are we on, and what's new?" (`stack.get`). `pnpm client:restart`
 points Dipper at that file in this checkout (`DIPPER_CONNECTORS_CHANGELOG`), so update the checkout
 to hear of newer versions. Dipper only reports the versions: moving the pin and restarting stay the
 steps above.

@@ -15,68 +15,30 @@ import {
   type HistorySpan,
 } from "../loads/history.ts";
 import { firstHistorySpan, historyPlan } from "../loads/history-plan.ts";
-import { actor, historiesOf, namedLoad, NO_TRIMS } from "../loads/guard.ts";
-import { canExtend, historySetting, type HistorySetting } from "../loads/history-settings.ts";
+import { actor, historiesOf, namedLoad } from "../loads/guard.ts";
+import { historySetting } from "../loads/history-settings.ts";
 import { canAdopt } from "../loads/history-adopt-ask.ts";
-import { trimSupport } from "../loads/history-trim-configuration.ts";
-import { trimActivity } from "../loads/history-trim-report.ts";
 import { historyReader } from "../toolkit/library.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
 const LoadName = Type.String({ description: "The load's name, as load.list gives it." });
 
 async function configuredHistory(context: Context, raw: LoadHistory): Promise<LoadHistory> {
-  const developer = hasRole(context.person, "developer");
+  if (!hasRole(context.person, "developer")) {
+    return raw;
+  }
   const read = historyReader(context.sources);
-  const adoptable = developer && (await canAdopt(context, raw, read));
-  const history = adoptable ? { ...raw, canAdopt: true as const } : raw;
+  const history = (await canAdopt(context, raw, read)) ? { ...raw, canAdopt: true as const } : raw;
   try {
     const setting = await historySetting(context, history, read);
-    const saved = await savedTrim(context, setting, developer);
-    if (!developer) {
-      return { ...history, ...saved };
-    }
-    const trim = trimAvailability(context, history, setting);
-    const extension =
-      setting === undefined ? {} : { canExtend: saved.trimPending !== true && canExtend(setting) };
-    return { ...history, ...saved, ...trim, ...extension };
+    return setting === undefined ? history : { ...history, canExtend: true };
   } catch (error) {
     // Dagster can still report history when the local source configuration isn't readable.
     if (error instanceof CommandError) {
-      return developer ? { ...history, trimBlocked: error.message } : history;
+      return history;
     }
     throw error;
   }
-}
-
-async function savedTrim(
-  context: Context,
-  setting: HistorySetting | undefined,
-  developer: boolean,
-): Promise<Pick<LoadHistory, "retainFrom" | "trimPending" | "trimRun">> {
-  if (setting?.retainFrom === undefined) {
-    return {};
-  }
-  const retainFrom = setting.retainFrom;
-  const activity = await trimActivity(context, setting.source.label, retainFrom);
-  return developer
-    ? { retainFrom, ...activity }
-    : {
-        retainFrom,
-        ...(activity.trimPending === undefined ? {} : { trimPending: activity.trimPending }),
-      };
-}
-
-function trimAvailability(
-  context: Context,
-  history: LoadHistory,
-  setting: HistorySetting | undefined,
-): Pick<LoadHistory, "canTrim" | "trimBlocked"> {
-  const support = trimSupport(history, setting);
-  if (support.reason !== undefined) {
-    return { trimBlocked: support.reason };
-  }
-  return context.trims === undefined ? { trimBlocked: NO_TRIMS } : { canTrim: true };
 }
 
 export const loadHistory = defineCommand({

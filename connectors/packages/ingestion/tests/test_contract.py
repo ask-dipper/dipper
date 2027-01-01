@@ -16,7 +16,6 @@ from typing import cast, get_args
 import dagster as dg
 import pytest
 from analytics_client_config import (
-    HISTORY_TRIM_SOURCES,
     RESULTS_SOURCE,
     raw_dataset_name,
 )
@@ -52,7 +51,6 @@ from analytics_ingestion.defs import (
     source_check_drop,
     source_drop,
     source_history_adopt,
-    source_history_trim,
     source_table_drop,
     source_table_empty,
 )
@@ -90,7 +88,6 @@ SHARED_STARTABLE_JOBS = {
     raw_look_defs.JOB_NAME: "lookup",
     source_drop.JOB_NAME: "maintenance",
     source_history_adopt.JOB_NAME: "maintenance",
-    source_history_trim.JOB_NAME: "maintenance",
     source_table_empty.JOB_NAME: "maintenance",
     source_table_drop.JOB_NAME: "maintenance",
 }
@@ -279,7 +276,7 @@ def drop_jobs() -> dict[str, object]:
     loaded = dg.Definitions.merge(
         source_check_drop.build_definitions({REPO_VARIABLE: "/srv/client"}),
         dg.Definitions(jobs=[source_table_drop.job, source_table_empty.job]),
-        dg.Definitions(jobs=[source_drop.job, source_history_trim.job]),
+        dg.Definitions(jobs=[source_drop.job]),
     )
     jobs: dict[str, dict[str, object]] = {
         name: {
@@ -292,15 +289,7 @@ def drop_jobs() -> dict[str, object]:
             (source_table_empty.JOB_NAME, source_table_empty.METADATA),
             (source_check_drop.JOB_NAME, source_check_drop.METADATA),
             (source_drop.JOB_NAME, source_drop.METADATA),
-            (source_history_trim.JOB_NAME, source_history_trim.METADATA),
         )
-    }
-    # A run holds the source's exclusive resource itself (kit.dagster.hold).
-    jobs[source_history_trim.JOB_NAME]["sources"] = sorted(HISTORY_TRIM_SOURCES)
-    jobs[source_history_trim.JOB_NAME]["failure_metadata"] = ["refusal_kind"]
-    jobs[source_history_trim.JOB_NAME]["warnings"] = {
-        source: list(source_history_trim.trimmable(source).warnings)
-        for source in sorted(HISTORY_TRIM_SOURCES)
     }
     # What a load that the job can confirm reports when it fails.
     refused = dict(source_table_empty.REFUSED_LOAD)

@@ -514,15 +514,6 @@ export const api = {
     const query = `v=${encodeURIComponent(hash)}${draft === true ? "&draft=1" : ""}`;
     return { hash, options, frameUrl: `${path}?${query}` };
   },
-  bundleShared: async (name: string): Promise<ComponentBundle> => {
-    const { hash, options } = await run(
-      "app.component.shared.bundle",
-      { name },
-      ComponentBundleResult,
-    );
-    const path = `/api/app-components/${encodeURIComponent(name)}/frame`;
-    return { hash, options, frameUrl: `${path}?v=${encodeURIComponent(hash)}` };
-  },
   runCustomDataset: async (
     app: string,
     dataset: string,
@@ -835,9 +826,6 @@ export const api = {
     app: string,
     picture: Pick<SlideImage, "name" | "dataUrl">,
   ): Promise<SlideImage> => run("app.slides.images.add", { app, ...picture }, SlideImage),
-  /** Puts a PowerPoint file's slides in the draft in place of the deck's. */
-  importSlides: async (app: string, base64: string): Promise<DraftView> =>
-    (await run("app.slides.import", { app, base64 }, Type.Object({ draft: DraftView }))).draft,
   listSlideComments: async (app: string): Promise<SlideCommentThread[]> =>
     slideComments("list", { app }),
   addSlideComment: async (

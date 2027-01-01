@@ -34,7 +34,6 @@ import type { AppDraftStore } from "./apps/drafts/schema.ts";
 import type { DraftStores } from "./drafts/stores.ts";
 import type { McpServers } from "./mcp/service.ts";
 import type { IssueFiler } from "./feedback/issue-filer.ts";
-import type { WarehouseFacts } from "./warehouse-settings.ts";
 import type { Feature } from "./features.ts";
 import type { SchemaUpdate } from "./tables/update.ts";
 import type { Quiet } from "./schedule/cron.ts";
@@ -237,12 +236,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   /** The folder function.write leaves a result in for Dipper Connectors. Unset, it isn't offered. */
   readonly resultsDir?: string | undefined;
   /**
-   * The warehouse by kind and name, for warehouse.get, never anything that signs in to it. Unset,
-   * it is DuckDB.
-   */
-  readonly warehouse?: WarehouseFacts | undefined;
-  /**
-   * Dipper Connectors' CHANGELOG.md, for toolkit.get. Unset, toolkit.get gives the pinned version alone.
+   * Dipper Connectors' CHANGELOG.md, for stack.get when GitHub can't be reached.
    */
   readonly toolkitNotes?: string | undefined;
   /** Dipper's local CHANGELOG.md fallback, for stack.get (tests override this). */

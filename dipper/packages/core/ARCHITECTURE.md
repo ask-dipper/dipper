@@ -39,7 +39,7 @@ flowchart TB
   settings["Client settings<br/>dipper.config.yaml and the AI models it names"]
   loading["Loading<br/>sources, pipes, loads, Dagster, dbt"]
   data["Data<br/>the Cube model, the warehouse, queries, the sandbox"]
-  found["Foundations<br/>calls/, kernel/, access, repo, drafts, db, schedule, usage"]
+  found["Foundations<br/>calls/, jobs/, access, repo, drafts, db, schedule, usage"]
   base["Base<br/>config.ts, dates, errors, small helpers"]
 
   subgraph outside["Outside core"]
@@ -78,8 +78,8 @@ flowchart TB
   folders imports a command in return.
 - **`calls/` holds the command machinery**: who is calling, how a command is defined, and its role
   and input checks. It knows nothing of what a command reaches, so it sits low, in Foundations.
-- **`kernel/` keeps work that waits, repeats or changes something**: who asked, who agreed, and how
-  it ended ([concept/work.md](../../concept/work.md)). It names no task and imports only `db/`.
+- **`jobs/` keeps the jobs Dipper does by itself**: one row each, whose access it runs with, and how
+  it ended ([concept/work.md](../../concept/work.md)). `passes/jobs.ts` lists what each kind runs.
 - **`command.ts` puts the whole `Context` over that machinery.** Any file may import its types,
   because `Context` still names every area. Running its code follows the layers.
 
@@ -99,7 +99,7 @@ plan one kind of edit, high enough to look for what uses a member before they ch
   the model's files are. They also reach apps, routines, and Home, through `model-uses.ts`, since a
   metric is shown there. Sources read dbt, since a source is turned off only once no dbt model reads it.
 - **Core assembles validation and stores near the top.** `validate-repo.ts` coordinates the checks
-  owned by the areas, such as apps, hubs, cubes, events, skills, terms, and theme. `stores.ts` opens
+  owned by the areas, such as apps, hubs, cubes, skills, and theme. `stores.ts` opens
   the feature stores. `db/` owns pooling and transactions, and `tables/` owns the tables and checks
   that a database isn't behind the code.
 
@@ -143,10 +143,6 @@ flowchart LR
 ```
 
 The run-reading port and queued-run schemas live alongside the load port under `loads/`.
-History trim commands share the report validation and receipt-linked rebuild workflow there.
-`loads/history-trim-reconcile.ts` decides which completed trims still need a first reporting
-build. The workflow in `passes/trim-builds.ts` connects Dagster's readers and runs the
-rebuild command with the original developer's current access.
 `loads/history-adopt-ask.ts` checks the copied days a person names, and `loads/history-adopt-report.ts`
 reads the job's whole report. `toolkit/connector-jobs.ts` holds that job's names and compares them with
 the contract.
@@ -197,7 +193,7 @@ flowchart LR
   web preview and Dagster adapter count backfill runs by the same policy.
 - `routines/lifecycle.ts` owns routine changes. `routines/due.ts` and `routines/manual.ts` start
   a run on schedule and on demand, `routines/task.ts` is what each run does in a chat,
-  `routines/plain.ts` what one without a chat does, through `tasks/one.ts`, and `routines/history.ts` reads what the runs say of a routine.
+  `routines/plain.ts` what one without a chat does, and `routines/history.ts` reads what the runs say of a routine.
 - `passes/open.ts` makes every scheduled pass over ports for email, the agent, and the Home
   mirror, and `passes/work.ts` says what each does. The web server's timers and the schedule
   commands call the same functions. One effect stays outside commands on purpose, as bookkeeping

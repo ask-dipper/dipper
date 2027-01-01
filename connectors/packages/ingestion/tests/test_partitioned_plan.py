@@ -11,6 +11,7 @@ import pytest
 from analytics_client_config import Refresh
 from analytics_client_config.run_tags import API_BUDGET
 
+from analytics_ingestion.kit import load_record
 from analytics_ingestion.kit.partitioned import Plan, partitioned_capture
 from analytics_ingestion.kit.partitioned_schedules import RANGE_END, RANGE_START
 from analytics_ingestion.kit.windowed import WindowedSource
@@ -196,6 +197,7 @@ def test_refresh_fills_a_large_gap_oldest_first_a_bounded_span_at_a_time(
         "sources:\n  roster: {history_start: 2026-07-01}\n",
         zone="America/New_York",
     )
+    load_record.open_record({}).clear(NAME)
     bounded_rec = Recorder()
     bounded_source = WindowedSource(NAME, TABLES, bounded_rec.read)
     bounded_defs = partitioned_capture(

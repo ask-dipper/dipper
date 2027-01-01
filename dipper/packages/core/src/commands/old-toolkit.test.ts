@@ -95,7 +95,6 @@ describe("a client below the oldest toolkit Dipper reads", () => {
   it.each([
     ["query.run", { measures: ["orders.count"] }],
     ["lineage.get", {}],
-    ["toolkit.get", {}],
   ])("%s still works", async (command, input) => {
     const { context } = await pinning("7.2.0");
     expect(await runCommand(command, input, context)).toMatchObject({ ok: true });

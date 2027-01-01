@@ -2,7 +2,7 @@
 (ADR 0115).
 
 A person who moves from another pipeline can copy its raw tables into the
-source's dataset, but a load knows only the days Dagster recorded, so it
+source's dataset, but a load knows only the days in the load record, so it
 would read all of that history again. A person, or a tool such as Dipper,
 starts ``source_history_adopt`` with the source and the days the copy holds in
 full. A preview checks the tables. An apply names the preview, checks them
@@ -11,7 +11,7 @@ never changes a row.
 """
 
 import os
-from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
+from collections.abc import Generator, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
@@ -19,7 +19,6 @@ from zoneinfo import ZoneInfo
 
 import dagster as dg
 from analytics_client_config import (
-    ClientConfig,
     load,
     raw_dataset_name,
     raw_target_name,
@@ -31,18 +30,18 @@ from dlt.common.destination.exceptions import DestinationException
 from pydantic import Field
 
 from analytics_ingestion.declared_columns import declared
-from analytics_ingestion.defs.retention import check_retention
 from analytics_ingestion.defs.sources import (
     configured_source,
     first_day,
     source_options,
 )
-from analytics_ingestion.kit import load_record, windowed
+from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.adopt import Checked, check
 from analytics_ingestion.kit.dagster import hold, run_setting
-from analytics_ingestion.kit.history_trim import HistoryTrim, preview_trim
+from analytics_ingestion.kit.incremental import day_reads
 from analytics_ingestion.kit.load_record import DayRead, RawTable
 from analytics_ingestion.kit.raw_assets import table_path
+from analytics_ingestion.kit.record_loads import ready_record
 from analytics_ingestion.kit.review import reviewed_output, successful_run
 from analytics_ingestion.kit.runtime import resource_tag, target
 from analytics_ingestion.kit.tables import Table
@@ -94,16 +93,13 @@ class AdoptConfig(dg.Config):
 
 @dataclass(frozen=True)
 class _Copied:
-    """The tables and days to record, the days' partitions, and what the
-    source's retention is checked against."""
+    """The tables and days to record, and the days' partitions."""
 
     source: str
     tables: Sequence[Table]
     days: Sequence[str]
     daily: dg.DailyPartitionsDefinition
     zone: ZoneInfo
-    config: ClientConfig
-    history_trim: Callable[[], HistoryTrim] | None
 
 
 def _listed(value: str) -> list[str]:
@@ -169,8 +165,6 @@ def _copied(env: Mapping[str, str], ask: AdoptConfig) -> _Copied:
         [day for day in every if day not in out],
         daily,
         zone,
-        config,
-        declaration.history_trim,
     )
 
 
@@ -180,7 +174,6 @@ def _check(env: Mapping[str, str], copied: _Copied) -> Checked:
     pipeline = windowed.pipeline(copied.source, env)
     if pipeline.has_pending_data:
         raise ValueError(f"{copied.source} has an unfinished load. Run its load first.")
-    trim = check_retention(env, copied.source, copied.config)
     found = check(
         (pipeline.destination, raw_dataset_name(copied.source)),
         copied.tables,
@@ -191,14 +184,6 @@ def _check(env: Mapping[str, str], copied: _Copied) -> Checked:
         raise ValueError(
             "A load can't continue from these tables. " + ". ".join(found.problems)
         )
-    if trim is not None and copied.history_trim is not None:
-        counts = preview_trim(pipeline, trim, copied.history_trim())
-        if early := [table for table, count in counts.items() if count]:
-            raise ValueError(
-                f"The copy has rows from before {trim.cutoff}, the cutoff of a "
-                f"history trim already applied, in {', '.join(early)}. Take them "
-                "out of the copy, then preview again."
-            )
     return found
 
 
@@ -254,20 +239,14 @@ def _record(
     """Record each day of each table as loaded, but a day a load or an earlier
     apply already recorded; the days recorded, by table."""
     recorded: dict[str, int] = {}
+    record = ready_record(context.instance)
     for table in copied.tables:
         key = dg.AssetKey(table_path(copied.source, table.name))
-        known = context.instance.get_materialized_partitions(key)
+        known = day_reads(record, key)
         days = [day for day in copied.days if day not in known]
         # Dagster indexes only the last asset in a batch. Never mix tables.
         batch = generate_event_batch_id()
         windows = [copied.daily.time_window_for_partition_key(day) for day in days]
-        _ = load_record.open_record(os.environ).save_days(
-            RawTable(copied.source, table.name),
-            [
-                DayRead(window.start.date(), window.end, window.end, context.run_id)
-                for window in windows
-            ],
-        )
         for index, (day, window) in enumerate(zip(days, windows, strict=True), 1):
             yield dg.DagsterEvent.asset_materialization(
                 context.get_step_execution_context(),
@@ -284,6 +263,14 @@ def _record(
                     batch, is_end=index == len(days)
                 ),
             )
+        # Last, so an apply stopped before here reports the days again.
+        _ = record.save_days(
+            RawTable(copied.source, table.name),
+            [
+                DayRead(window.start.date(), window.end, window.end, context.run_id)
+                for window in windows
+            ],
+        )
         recorded[table.name] = len(days)
     return recorded
 
@@ -296,6 +283,7 @@ def _operate(
         hold(context, resource_tag(copied.source), copied.source)
         found = _check(env, copied)
         if ask.mode == "apply":
+            _ = ready_record(context.instance)
             _confirmed(context.instance, ask, found)
     except (
         dg.Failure,

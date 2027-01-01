@@ -43,7 +43,6 @@ max-complexity = 15
 # Command-line entry points print their results on purpose. Library code logs.
 "deploy/dagster/smoke-dagster.py" = ["T20"]
 "scripts/*.py" = ["T20"]
-"scripts/memory/*.py" = ["T20"]
 "packages/client-config/src/analytics_client_config/__main__.py" = ["T20"]
 "packages/transformations/src/analytics_transformations/check_client.py" = ["T20"]
 "packages/transformations/src/analytics_transformations/client_dbt.py" = ["T20"]

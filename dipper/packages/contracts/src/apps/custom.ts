@@ -185,7 +185,7 @@ export const CardCapabilities = Type.Pick(
     ...strict,
     minProperties: 1,
     description:
-      "What the code may do besides drawing, through dipper from @dipper/component-sdk: keep each person's preferences, save records in the app's tables, run the app's own Python functions, and ask the person to allow a Dipper action. Only for the app's own code, not a shared component. Write its functions/<name>.py and tables/<name>.yaml with app.code first in the same edit.",
+      "What the code may do besides drawing, through dipper from @dipper/component-sdk: keep each person's preferences, save records in the app's tables, run the app's own Python functions, and ask the person to allow a Dipper action. Write its functions/<name>.py and tables/<name>.yaml with app.code first in the same edit.",
   },
 );
 export type CardCapabilities = Static<typeof CardCapabilities>;

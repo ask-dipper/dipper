@@ -1,5 +1,0 @@
-as: sam@acme.com
-ask: "Check the Sales hub. What tabs and shared filters does it have?"
-expect:
-  command: { name: hub.get, input: { hub: sales } }
-  reply: true

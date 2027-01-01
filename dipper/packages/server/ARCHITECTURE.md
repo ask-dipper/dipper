@@ -81,9 +81,6 @@ is still running.
   timer of their own.
 - [Work](../../concept/work.md) that waits is done as it falls due, on a loop of its own, and a pass
   looks again each minute.
-- History trims check Dagster each minute when configured.
-  [Core](../core/src/passes/trim-builds.ts) looks for a completed trim that still
-  needs its first reporting build. Once a build exists, a developer decides whether to retry it.
 - Home checks the client's refresh schedule each minute if its [mirror](src/home-mirror.ts) opened.
 - Usage checks hourly and rolls up once per UTC day.
 

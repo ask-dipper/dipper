@@ -41,7 +41,6 @@ export {
   clientsFolder,
   readConfig,
   aiNetworkOf,
-  decisionSettings,
   jevModel,
   pagesUrlOf,
   readTestStack,
