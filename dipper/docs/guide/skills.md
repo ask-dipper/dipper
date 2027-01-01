@@ -1,7 +1,7 @@
 ---
 title: Write and share a skill
 for: everyone
-commands: [skill.list, skill.inspect, skill.get, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.delete]
+commands: [skill.list, skill.get, skill.save, skill.share, skill.switch, skill.publish, skill.remove]
 ---
 
 # Write and share a skill
@@ -12,7 +12,7 @@ for the product that moved most. Write that down once as a skill, and anyone
 you share it with can repeat the review on current data.
 
 **Who can do this:** Anyone can write a skill for themselves and share it with colleagues. Making
-a skill an official workspace method needs approval from an admin or developer.
+a skill an official workspace method takes an admin or developer.
 
 ## Write, test and share a skill
 
@@ -28,7 +28,8 @@ a skill an official workspace method needs approval from an admin or developer.
 4. Ask Dipper to share the skill with specific people or groups. Check the
    audience before confirming. They get the method.
 5. To offer the skill to the whole workspace, ask an admin or developer to
-   publish it. Your own skill stays private, so you can delete it afterward.
+   publish it under a name of its own. Your own skill stays, so you can delete it
+   afterward. If you are an admin or developer, publishing your own moves it.
 
 Once a skill works, you can [schedule it as a routine](routines.md).
 
@@ -45,7 +46,7 @@ files. Admins and developers manage that copy from then on.
 ## Troubleshooting
 
 - **You want to change a skill you don’t own.** Ask Dipper to make a private
-  copy. You get the method and its questions. Files, access, approval
+  copy under another name. You get the method and its questions. Who can run it
   and future edits stay with the original.
 - **You don’t want a built-in skill.** An admin or developer can switch it off
   for the workspace.

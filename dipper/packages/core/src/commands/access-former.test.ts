@@ -3,7 +3,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "bun:test";
-import Type from "typebox";
 import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { findPerson } from "../access/access.ts";
@@ -22,7 +21,6 @@ const LI = "li@acme.com";
 const SAM = "sam@acme.com";
 const OMAR = "omar@acme.com";
 const FORMER = "li@acme.com (former, 2026-11-18 14:00:00.000)";
-const Made = Type.Object({ id: Type.String() });
 
 let repo: DraftsRepo;
 let stores: ReturnType<typeof memoryStores>;
@@ -80,28 +78,24 @@ it("keeps their work and unpublished app, and only admins open the app", async (
   });
 });
 
+const LAUNCH =
+  "---\nname: launch-list\ndescription: How a launch runs.\n---\n\n1. Start from the brief.\n";
+
 it("leaves a skill they shared working for the people it was for, whom nobody can change it for", async () => {
-  const { id } = Value.Parse(
-    Made,
-    await works(LI, "skill.create", {
-      title: "Launch list",
-      description: "How a launch runs.",
-      instructions: "1. Start from the brief.",
-      intendedAudience: "Sam",
-    }),
-  );
+  await works(LI, "skill.save", { name: "launch-list", text: LAUNCH });
   const audience = { people: [SAM], groups: ["finance"], workspace: false };
-  await works(LI, "skill.share", { id, version: 1, audience });
+  await works(LI, "skill.share", { name: "launch-list", audience });
   await remove(LI);
   await add(LI);
 
-  expect(await works(SAM, "skill.inspect", { id })).toMatchObject({
-    ...{ author: FORMER, canRun: true, canCopy: true, canEdit: false },
+  const read = { name: "launch-list", saved: true };
+  expect(await works(SAM, "skill.get", read)).toMatchObject({
+    saved: { author: FORMER, enabled: true, canChange: false },
   });
   await works(MAYA, "access.edit", {
     ops: [{ op: "group.add_people", group: "finance", people: [LI] }],
   });
-  expect(await works(LI, "skill.inspect", { id })).toMatchObject({ canEdit: false });
+  expect(await works(LI, "skill.get", read)).toMatchObject({ saved: { canChange: false } });
 });
 
 const spent = (person: string, costUsd: number): LedgerRun => ({

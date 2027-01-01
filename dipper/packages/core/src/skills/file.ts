@@ -189,7 +189,7 @@ function checkInputs(inputs: readonly { readonly name: string }[]): string[] {
   return repeated.map((name) => `The skill has more than one input named ${name}.`);
 }
 
-export function checkSteps(instructions: string): string[] {
+function checkSteps(instructions: string): string[] {
   if (instructions === "") {
     return ["The skill has no steps after its front matter."];
   }

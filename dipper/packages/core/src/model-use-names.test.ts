@@ -17,8 +17,7 @@ import { withRuns } from "./routines/history.ts";
 import type { StoredRoutine } from "./routines/schema.ts";
 import { memoryRoutines, type RoutineStore } from "./routines/store.ts";
 import { memoryJobs } from "./jobs/store.ts";
-import type { PersonalSkill } from "./skills/personal-schema.ts";
-import { personalSkills } from "./skills/personal.ts";
+import { personalSkills, type PersonalSkill } from "./skills/personal.ts";
 import { commitAll, SALES } from "./test/client-repo.ts";
 import { cubeReply, fakeCube } from "./test/fake-cube.ts";
 import { authorIn, repoWithModel, resetCube } from "./test/metric-repo.ts";
@@ -59,7 +58,6 @@ const SKILL: PersonalSkill = {
   title: "Secret method",
   description: "Looks at orders.count.",
   instructions: "Read orders.count.",
-  intendedAudience: "Me",
   owner: MAYA,
   audience: onlyMe(),
   inputs: [],

@@ -3,8 +3,6 @@
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, it } from "bun:test";
-import Type from "typebox";
-import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { parseAccess } from "../access/access.ts";
 import type { Context } from "../command.ts";
@@ -133,8 +131,6 @@ it("does clear the last person's pins", async () => {
   expect(await works(SAM, "pin.list", {})).toEqual([]);
 });
 
-const Made = Type.Object({ id: Type.String() });
-
 it("keeps a renamed group's use of a connection", async () => {
   await connections.save(
     {
@@ -163,19 +159,14 @@ it("keeps a renamed group's use of a connection", async () => {
 
 it("keeps a renamed group's view of a shared skill", async () => {
   await edit({ op: "group.create", group: "brand", description: "Brand", people: [SAM] });
-  const { id } = Value.Parse(
-    Made,
-    await works(LI, "skill.create", {
-      title: "Launch list",
-      description: "How a launch runs.",
-      instructions: "1. Start from the brief.",
-      intendedAudience: "Brand",
-    }),
-  );
+  await works(LI, "skill.save", {
+    name: "launch-list",
+    text: "---\nname: launch-list\ndescription: How a launch runs.\n---\n\n1. Start from the brief.\n",
+  });
   const audience = { people: [], groups: ["brand"], workspace: false };
-  await works(LI, "skill.share", { id, version: 1, audience });
-  expect(await run(SAM, "skill.inspect", { id })).toMatchObject({ ok: true });
+  await works(LI, "skill.share", { name: "launch-list", audience });
+  expect(await run(SAM, "skill.get", { name: "launch-list" })).toMatchObject({ ok: true });
   await edit({ op: "group.rename", group: "brand", to: "studio" });
 
-  expect(await run(SAM, "skill.inspect", { id })).toMatchObject({ ok: true });
+  expect(await run(SAM, "skill.get", { name: "launch-list" })).toMatchObject({ ok: true });
 });

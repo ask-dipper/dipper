@@ -182,7 +182,6 @@ const DEVELOPER_ONLY: readonly string[] = [
   "function.remove",
   "function.write",
   "analysis.run",
-  "skill.preview",
   "skill.publish",
   "skill.remove",
   "source.add",
