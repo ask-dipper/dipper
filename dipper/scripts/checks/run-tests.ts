@@ -68,7 +68,7 @@ export function shares(
 }
 
 /** How many CI runners share each kind of stack test. stack.yml names them browser-1 and so on. */
-const RUNNERS = { browser: 3, readers: 2, writers: 2 } as const;
+const RUNNERS = { browser: 4, readers: 2, writers: 2 } as const;
 type Kind = keyof typeof RUNNERS;
 const KINDS = ["browser", "readers", "writers"] as const satisfies readonly Kind[];
 

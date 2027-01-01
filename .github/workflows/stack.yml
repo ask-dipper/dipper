@@ -21,7 +21,8 @@ jobs:
       matrix:
         # The groups of scripts/checks/run-tests.ts, which splits the files by the time each took.
         # Every group has an Acme of its own, and the writers in one take turns.
-        group: [browser-1, browser-2, browser-3, readers-1, readers-2, writers-1, writers-2]
+        group:
+          [browser-1, browser-2, browser-3, browser-4, readers-1, readers-2, writers-1, writers-2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,6 +33,14 @@ jobs:
             /templates/
             /.githooks/
             /.github/
+      # Docker unpacks the images onto the disk that every setup step writes to. In memory it
+      # doesn't wait for them, and the machine has 16 GB.
+      - name: Keep Docker's images in memory
+        run: |
+          sudo systemctl stop docker.socket docker containerd
+          sudo mount -t tmpfs -o size=10g tmpfs /var/lib/docker
+          sudo mount -t tmpfs -o size=10g tmpfs /var/lib/containerd
+          sudo systemctl start containerd docker
       # Without a tracking ID the runner leaves it running when this step ends.
       - name: Start pulling and building images behind the next steps
         run: RUNNER_TRACKING_ID='' nohup stack/warm.sh > "$RUNNER_TEMP/warm.log" 2>&1 &

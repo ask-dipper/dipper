@@ -12,7 +12,7 @@ name: Dipper
 # A push is compared with the last commit whose push passed here, which `last-pass` looks up, so
 # a failed or cancelled run's changes are checked again by the next one. When the push changed only
 # source and docs, `test` runs the unit tests those files can affect. Other pushes, manual runs
-# and scheduled runs run every unit test. Two runners share the checks, five the unit tests, and seven the stack tests.
+# and scheduled runs run every unit test. Two runners share the checks, five the unit tests, and eight the stack tests.
 # The stack tests take longest and don't depend on what changed, so they start without `last-pass`.
 #
 # Nightly: each passing push advances the nightly tag and GitHub prerelease, without changing main.
