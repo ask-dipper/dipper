@@ -1,4 +1,5 @@
 {
+  "../.githooks/pre-push": 1,
   "packages/core/src/privacy/redact.test.ts": 1,
   "scripts/client-new.ts": 1,
   "scripts/client-toolkit.test.ts": 1,
