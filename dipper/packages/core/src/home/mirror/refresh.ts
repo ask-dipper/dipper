@@ -1,7 +1,6 @@
 // Refresh the team's starting numbers and each personal layout over its saved dates.
 // Read as every group together. home.metric.run checks each reader before returning a tile.
 import { STARTER } from "../desk-store.ts";
-import { PULSE_RANGES } from "../pulse-schema.ts";
 import { modelAccess } from "../../access/access.ts";
 import { readAccessFile } from "../../access/file.ts";
 import { parseCron, lastDue } from "../../schedule/cron.ts";
@@ -15,15 +14,7 @@ import { daysKey, type HomeMirror } from "./store.ts";
 /** What a refresh needs of a context: the client, its Cube, and where choices and tiles live. */
 export type MirrorParts = Pick<
   Context,
-  | "cube"
-  | "repoDir"
-  | "timezone"
-  | "weekStart"
-  | "now"
-  | "homeMetrics"
-  | "homeDesks"
-  | "pulse"
-  | "signal"
+  "cube" | "repoDir" | "timezone" | "weekStart" | "now" | "homeMetrics" | "homeDesks" | "signal"
 > & { readonly homeMirror: HomeMirror };
 
 /** How a refresh went. */
@@ -39,49 +30,17 @@ interface Tile {
   readonly range: HomeRange;
 }
 
-function addMetricWindows(
-  tiles: Map<string, Tile>,
-  dated: ReadonlySet<string>,
-  metric: string,
-  ranges: readonly HomeRange[],
-): void {
-  if (!dated.has(metric)) {
-    return;
-  }
-  for (const range of ranges) {
-    tiles.set(`${metric} ${daysKey(range)}`, { metric, range });
-  }
-}
-
-const PULSE_WINDOWS: readonly HomeRange[] = [PULSE_RANGES["7d"], PULSE_RANGES["30d"]];
-
-async function customPulseMetrics(parts: MirrorParts): Promise<string[]> {
-  const rows = (await parts.pulse?.all()) ?? [];
-  return rows.flatMap(({ choice }) =>
-    choice.mode === "custom" && choice.metrics !== undefined ? choice.metrics : [],
-  );
-}
-
-/**
- * The team layout replaces the configured numbers. Arranged desktops keep their own choices.
- * Phone Pulse reads both the 7-day and 30-day completed windows for every Pulse metric.
- */
+/** The team layout replaces the configured numbers. Arranged desktops keep their own choices. */
 async function tilesInUse(parts: MirrorParts, dated: ReadonlySet<string>): Promise<Tile[]> {
-  const [saved, pulseMetrics] = await Promise.all([
-    parts.homeDesks?.metrics.all() ?? [],
-    customPulseMetrics(parts),
-  ]);
+  const saved = (await parts.homeDesks?.metrics.all()) ?? [];
   const choices = saved.some(({ person }) => person === STARTER)
     ? saved
     : [...saved, { metrics: parts.homeMetrics ?? [], range: DEFAULT_HOME_RANGE }];
   const tiles = new Map<string, Tile>();
   for (const { metrics, range } of choices) {
-    for (const metric of metrics) {
-      addMetricWindows(tiles, dated, metric, [range, ...PULSE_WINDOWS]);
+    for (const metric of metrics.filter((name) => dated.has(name))) {
+      tiles.set(`${metric} ${daysKey(range)}`, { metric, range });
     }
-  }
-  for (const metric of pulseMetrics) {
-    addMetricWindows(tiles, dated, metric, PULSE_WINDOWS);
   }
   return [...tiles.values()];
 }

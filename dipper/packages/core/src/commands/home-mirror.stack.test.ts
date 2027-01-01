@@ -60,8 +60,8 @@ describe("the Home mirror against Cube", () => {
       },
     });
     const refreshed = await refreshHomeMirror({ ...context, homeDesks, homeMirror });
-    // Four metrics over 7d and 30d completed days (Home + Pulse), and again over Priya's 4 weeks.
-    expect(refreshed).toEqual({ tiles: 12, failed: 0 });
+    // Four metrics over the last 7 completed days, and again over Priya's 4 weeks.
+    expect(refreshed).toEqual({ tiles: 8, failed: 0 });
     expect(await homeMirror.refreshedAt()).toBeDefined();
     const { homeRefresh, timezone } = await readClientConfig(config.repoDir);
     const schedule = { cron: homeRefresh, timezone };
@@ -97,7 +97,7 @@ it("refreshes the team's starting numbers instead of the configured defaults, pl
   } as const;
   await arranged.save("sam@acme.com", 0, { layout, pins: [], chosen: true, range });
   const refreshed = await refreshHomeMirror({ ...context, homeDesks: arranged, homeMirror });
-  expect(refreshed).toEqual({ tiles: 3, failed: 0 });
+  expect(refreshed).toEqual({ tiles: 2, failed: 0 });
   for (const days of [DEFAULT_HOME_RANGE, range]) {
     const key = { metric: "orders.count", range: days, today: dayOf(context).today };
     expect(await homeMirror.get(key)).toBeDefined();

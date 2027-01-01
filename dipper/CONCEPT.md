@@ -135,7 +135,6 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
 | Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
-| | [Phone and PWA](concept/phone.md) | The three-tab phone companion (Pulse, Inbox, Chat), desktop link handoff, and baseline PWA |
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
 | | [Inbox](concept/inbox.md) | Routine reports, alerts, questions and news |
 | | [Alerts](concept/alerts.md) | A routine's check on data: its SQL, schedules and the quiet period, sending, failed runs |
@@ -193,7 +192,7 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **Saved scenarios and the planner app,** and the `table` input.
 - **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.
 - **Checked questions from brands:** editors pin a question and its expected answer, rerun after each AI model change.
-- **Push notifications and desktop-only pages on phones.** Phones get the three-tab companion ([Phone and PWA](concept/phone.md)); Web Push notifications and viewing full apps, hubs, Data, or Settings on phones are deferred. People can also connect and use Dipper in Claude or ChatGPT through [external MCP](concept/external-mcp.md).
+- **The web app on phones.** Phones show a [notice to open the link on a computer](concept/interface.md#shared-states) instead. People can still connect and use Dipper in Claude or ChatGPT through [external MCP](concept/external-mcp.md).
 - **Goals:** goals with progress and smaller goals inside them. Targets on metrics, such as a budget, cover plans ([metrics](concept/metrics.md#metrics)).
 - **Attribution:** Dipper shows the conversions and attributed revenue that ad platforms, Klaviyo, and Postscript report, and builds no attribution or incrementality model of its own.
 - **Other store platforms and marketplaces.**
