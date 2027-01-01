@@ -17,6 +17,8 @@ A routine can have a **check**, some SQL over a query. With one, the prompt, ski
   - **Always report:** posts the full reply and marks the conversation unread, for scheduled briefings such as a Monday sales report.
   - **Quiet when nothing new:** when nothing noteworthy changed, records a **quiet run**—a collapsed, expandable divider (`Dec 7 · 9:00 AM · Nothing new`) with no unread dot—for checks such as new Dipper releases or broken apps.
 - **Delivery channel (`channel`):** any routine can send its reports and notices to `inbox`, `email`, or `both` (defaulting to `both` for check-only alerts and `inbox` for prompt, skill, or task routines). Both channels are independent, so a failure on one never blocks the other.
+  - An email links to the routine's page, where its chat opens. One that can't go out, as when Postmark refuses it or no email is set up, goes to Inbox instead, which says why.
+  - **Personal data is never emailed.** When the owner has the `pii` scope, the email says only that a report, question or problem is there, since the report may name customers anywhere in its words. For anyone else, email addresses and phone numbers in it are masked. Inbox has the full words.
 
 ## A routine without AI
 
