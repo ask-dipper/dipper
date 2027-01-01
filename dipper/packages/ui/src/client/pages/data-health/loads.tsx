@@ -43,8 +43,6 @@ export type LoadCommands = HistoryChanges["api"] &
     | "switchSchedule"
     | "addSchedule"
     | "startLoad"
-    | "checkProject"
-    | "publishProject"
     | "previewSchedules"
     | "applySchedules"
   > &
@@ -340,7 +338,6 @@ function useChanged(
   change: LoadsCardProps["load"]["change"],
   say: (text: string) => void,
 ) {
-  const words = useWording(DATA_HEALTH);
   const schedules = useScheduleChanges(changes, change, say);
   const { busy, problem, run } = useAction({ again: true });
   const [starting, setStarting] = useState<string>();
@@ -349,18 +346,6 @@ function useChanged(
       ? undefined
       : {
           ...schedules,
-          checkProject: async (commit) => {
-            await changes.api.checkProject(commit);
-            say(words("checkRequested", { commit: commit.slice(0, 12) }));
-            changes.started();
-          },
-          publishProject: async (commit, check) => {
-            const { buildProblem } = await changes.api.publishProject(commit, check);
-            say(
-              `${words("projectLive", { commit: commit.slice(0, 12) })} ${buildProblem ?? words("buildRequested")}`,
-            );
-            changes.started();
-          },
           start: (name, schedule) => {
             setStarting(rowKey(name, schedule));
             run(async () => {

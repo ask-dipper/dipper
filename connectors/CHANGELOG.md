@@ -35,15 +35,19 @@ first whether an upgrade needs any step.
   under `function_results`. Upgrade step: to use it, set
   `FUNCTION_RESULTS_HOST_DIR` to the folder the tool leaves results in. A pipe
   can no longer be named `functions`: rename one that is.
-- Each load also records which days each table has loaded in Postgres tables
+- Breaking: which days each table has loaded is now recorded in Postgres tables
   of our own, the `load_record` schema of the `dagster` database
-  ([ADR 0124](docs/adrs/0124-keep-our-own-record-of-loaded-days.md)). Dagster
-  still decides what loads next, so loads behave as before. A backup of that
-  database includes the new tables. Upgrade step: after the upgrade, copy the
-  existing history once, in the stack's ingestion container:
-  `python -m analytics_ingestion.defs.load_history import`. It can run while
-  loads do. If it lists a difference it exits with 1: run it again. A later
-  release needs a finished import before it starts.
+  ([ADR 0124](docs/adrs/0124-keep-our-own-record-of-loaded-days.md)). Loads,
+  schedules and `source_history_adopt` plan by it and no longer read Dagster's
+  materializations, which are still written for Dagster's UI and for Dipper. A
+  backup of that database includes the new tables. Wiping an asset in
+  Dagster's UI no longer makes it load again: use `source_table_drop`. Upgrade
+  step: nothing loads until the existing history is copied, so right after the
+  upgrade run this once in the stack's ingestion container:
+  `python -m analytics_ingestion.defs.load_history import`. If it lists a
+  difference it exits with 1: run it again. Loads and schedules fail with this
+  instruction until it exits with 0. A new stack needs no import. After going
+  back to an older release and forward again, run it with `--again`.
 - `source_drop` and `source_table_drop` forget what loaded before they delete
   it, not after. One that stops partway leaves rows that load again, never
   days that only look loaded. Upgrade step: none.

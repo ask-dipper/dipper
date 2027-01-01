@@ -2,18 +2,12 @@
 // (concept/interface.md#data-health-page; placeOfLoad in core). Keeps it visually distinct from
 // scheduled data sources without filling a table row with dashes.
 import type { OneLoad } from "@dipper/core/browser";
-import { useState, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
-import { useAction } from "../../data/action.ts";
-import { Problem } from "../../states/problem.tsx";
+import type { ReactNode } from "react";
 import type { Clock } from "../../data/clock.ts";
 import { LastRun } from "./last-run.tsx";
 import type { RunActions } from "./run-details.tsx";
 import { SourceIcon } from "../../components/source-icon.tsx";
 import { compactDuration, RunNow, tookMs, waysOf, type LoadEdits } from "./way-cells.tsx";
-import { useWording } from "../../wording/level.tsx";
-import { DATA_HEALTH } from "../../wording/data-health.ts";
 
 interface BuildStripProps {
   readonly load: OneLoad;
@@ -54,77 +48,9 @@ export function BuildStrip({ load, clock, edits, getRun }: BuildStripProps): Rea
       <div className="flex flex-wrap items-center gap-5 text-label tabular-nums">
         <LastRun run={way.lastRun} clock={clock} getRun={getRun} />
         <Duration took={took} average={average} />
-        {edits !== undefined && load.projectCommit !== undefined ? (
-          <>
-            <ProjectAction key={load.projectCommit} commit={load.projectCommit} edits={edits} />
-            {load.projectCheck === undefined ? null : (
-              <ProjectAction
-                key={`${load.projectCommit}:${load.projectCheck}`}
-                commit={load.projectCommit}
-                check={load.projectCheck}
-                edits={edits}
-              />
-            )}
-          </>
-        ) : null}
         {edits === undefined ? null : <RunNow load={load} way={way} edits={edits} />}
       </div>
     </div>
-  );
-}
-
-/** A new commit or a new passing run closes an open confirmation. */
-function ProjectAction({
-  commit,
-  check,
-  edits,
-}: {
-  readonly commit: string;
-  readonly check?: string;
-  readonly edits: LoadEdits;
-}): ReactNode {
-  const say = useWording(DATA_HEALTH);
-  const [open, show] = useState(false);
-  const { busy, problem, run } = useAction({ again: true });
-  const publish = check !== undefined;
-  const action = publish ? say("publishAction") : "Start check";
-  return (
-    <Popover open={open} onOpenChange={show}>
-      <PopoverTrigger className="text-label font-medium underline-offset-4 hover:underline">
-        {say(publish ? "publishProject" : "checkProject")}
-      </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-80 flex-col gap-3 text-body">
-        <p className="font-medium">
-          {say(publish ? "publishCommit" : "checkCommit")} <code>{commit.slice(0, 12)}</code>
-        </p>
-        {publish ? (
-          <>
-            <p>
-              Review the results of check <code>{check.slice(0, 12)}</code> in Runs first.
-            </p>
-            <p>{say("publishAbout")}</p>
-          </>
-        ) : (
-          <p>{say("checkAbout")}</p>
-        )}
-        <Problem text={problem} className="text-label text-bad" />
-        <Button
-          disabled={busy}
-          onClick={() => {
-            run(async () => {
-              if (publish) {
-                await edits.publishProject(commit, check);
-              } else {
-                await edits.checkProject(commit);
-              }
-              show(false);
-            });
-          }}
-        >
-          {busy ? "Starting…" : action}
-        </Button>
-      </PopoverContent>
-    </Popover>
   );
 }
 
