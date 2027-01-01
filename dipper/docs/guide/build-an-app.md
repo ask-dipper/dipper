@@ -1,7 +1,7 @@
 ---
 title: Create and publish a dashboard
 for: everyone
-commands: [app.list, app.get, app.create, app.copy, app.folder.rename, app.add_answer, app.edit, app.summary, app.check, app.draft.get, app.draft.undo, app.publish, app.discard, app.history, app.restore_version, app.set, app.remove]
+commands: [app.list, app.get, app.create, app.copy, app.folder.rename, app.add_answer, app.edit, app.summary, app.check, app.draft.get, app.draft.undo, app.publish, app.discard, version.list, version.restore, app.set, app.remove]
 ---
 
 # Create and publish a dashboard

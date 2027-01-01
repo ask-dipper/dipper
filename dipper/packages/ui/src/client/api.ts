@@ -726,15 +726,20 @@ export const api = {
   },
   /** Each published version, newest first. */
   appHistory: async (app: string): Promise<PublishedVersion[]> =>
-    run("app.history", { app }, Type.Array(PublishedVersion)),
+    run("version.list", { kind: "app", name: app }, Type.Array(PublishedVersion)),
   /**
    * Puts an earlier version into the draft. `replacing` is the version of the draft whose changes
    * the person agreed to discard first. A draft that changed since is refused.
    */
   restoreVersion: async (app: string, commit: string, replacing?: number): Promise<DraftView> =>
     run(
-      "app.restore_version",
-      { app, commit, ...(replacing === undefined ? {} : { replace: true, version: replacing }) },
+      "version.restore",
+      {
+        kind: "app",
+        name: app,
+        commit,
+        ...(replacing === undefined ? {} : { replace: true, version: replacing }),
+      },
       DraftView,
     ),
   listTemplates: async (): Promise<TemplateSummary[]> =>

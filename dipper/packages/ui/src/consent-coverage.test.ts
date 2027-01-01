@@ -7,13 +7,11 @@ import { expect, test } from "bun:test";
 const DESCRIBED = new Set([
   "app",
   "hub",
-  "event",
   "load",
   // Only alerts on this profile (core's routines/calls.ts).
   "routine",
   "code",
-  "note",
-  "skill",
+  "version",
 ]);
 
 /** Additional write command groups described in DeveloperDisclosure for the developer MCP scope. */

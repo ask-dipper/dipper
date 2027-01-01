@@ -1,7 +1,7 @@
 ---
 title: Build and use a custom app
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.interact, app.custom.test, app.table.find, app.draft.get, app.publish, app.discard, app.history, app.restore_version, app.set]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.interact, app.custom.test, app.table.find, app.draft.get, app.publish, app.discard, version.list, version.restore, app.set]
 ---
 
 # Build and use a custom app

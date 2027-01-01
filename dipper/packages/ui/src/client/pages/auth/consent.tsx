@@ -89,22 +89,21 @@ function DeveloperDisclosure(): ReactNode {
             as a notebook’s steps.
           </li>
           <li>
-            Draft, edit, rename, preview and publish metrics, segments, dimensions, cubes, views,
-            joins, dbt models, snapshots, seeds and custom pipes.
+            Draft, edit, restore, rename, preview and publish metrics, segments, dimensions, cubes,
+            views, joins, dbt models, snapshots, seeds and custom pipes.
           </li>
           <li>
             Turn sources on or off, manage their tables, history loads and schedules, and cancel
             runs.
           </li>
           <li>
-            Change your name, and manage people, groups, scopes, routines, skills, functions, shared
-            components, Home settings and chart colors.
+            Change your name, and manage people, groups, scopes, routines, skills, functions, Home
+            settings and chart colors.
           </li>
           <li>
             Change workspace settings, update Dipper’s database tables and run scheduled work,
             including sending alerts and starting builds.
           </li>
-          <li>Create and revise private note drafts, and publish notes as you.</li>
           <li>If you’re an admin, choose the workspace’s AI models and set its spending limits.</li>
         </ul>
       </div>
@@ -121,8 +120,7 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
           <h2 className="font-semibold text-foreground">What it can read</h2>
           <p>
             The app can read the data you can see in Dipper, including customer names and emails if
-            you have permission to see them. It can also read the notes you can see, including your
-            private drafts.
+            you have permission to see them.
           </p>
           {choices.writes ? <p>With reading only, it can’t change anything.</p> : null}
         </div>
@@ -135,17 +133,14 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
             <p>Within your Dipper role, the app can also:</p>
             <ul className="list-disc space-y-1.5 pl-5 marker:text-fg-3">
               <li>
-                Draft, publish, lock or archive apps and hubs, and change who owns or sees them.
+                Draft, publish, lock or archive apps and hubs, bring back their earlier versions,
+                and change who owns or sees them.
               </li>
               <li>
                 Create spreadsheets, refresh their data and save independent edits immediately.
                 Changes that affect protected cells go into a draft the app can publish.
               </li>
-              <li>
-                Write and revise private note drafts, publish notes to the workspace under your
-                name, and replace or withdraw notes.
-              </li>
-              <li>Publish skills, manage events and start data loads.</li>
+              <li>Start data loads.</li>
               <li>
                 Manage, pause or run your alerts and send you email, even if an alert is paused.
               </li>

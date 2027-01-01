@@ -99,3 +99,7 @@ export function salesCube(): StartedCube {
   });
   return fake;
 }
+
+/** How a command's input names an app: by kind and name where it takes other things too. */
+export const namingApp = (command: string, app: string): Record<string, string> =>
+  /^(?:draft|version)\./.test(command) ? { kind: "app", name: app } : { app };

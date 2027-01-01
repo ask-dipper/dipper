@@ -78,7 +78,6 @@ export type {
   DriverDirection,
   DriverImpactUnits,
   DriverNode,
-  DriverRelation,
   DriverTreeComponent,
   WalkedDriverNode,
 } from "./apps/kinds/driver-tree.ts";

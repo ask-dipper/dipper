@@ -1,7 +1,7 @@
 ---
 title: Check what a metric counts
 for: everyone
-commands: [metric.list, metric.history, metric.restore_version, discover, view.open, freshness.list, query.run]
+commands: [metric.list, version.list, version.restore, discover, view.open, freshness.list, query.run]
 ---
 
 # Check what a metric counts

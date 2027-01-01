@@ -194,7 +194,7 @@ describe("applyDriverSplits", () => {
     expect(lastChild?.node.label).toBe("Other (3 more)");
     expect(lastChild?.current).toBe(300 + 200 + 100);
     expect(applied.origins.get("net_rev__split__other")?.isRolledUpOther).toBe(true);
-    expect(resolved.reconciliation?.status).toBe("reconciled");
+    expect(resolved.reconciliation).toBe("reconciled");
 
     // 7 slices should not roll the 7th into "Other (1 more)".
     const sevenApplied = applyDriverSplits(

@@ -5,16 +5,16 @@
 import type { Command } from "./command.ts";
 import { fieldsOf } from "./json.ts";
 
-/** The commands that put an earlier version into a draft. */
-const RESTORES = new Set(["app.restore_version", "metric.restore_version"]);
-
 /**
  * Whether the call throws away the draft's changes, other editors' included, as app.discard does:
  * a restore with replace true (concept/edit-lifecycle.md, "Restore asks first").
  */
-export function restoresOverDraft(name: string, input: unknown): boolean {
-  return RESTORES.has(name) && fieldsOf(input).get("replace") === true;
-}
+export const restoresOverDraft = (name: string, input: unknown): boolean =>
+  name === "version.restore" && fieldsOf(input).get("replace") === true;
+
+/** A hub has no draft, so restoring one takes effect straight away. */
+const restoresHub = (name: string, input: unknown): boolean =>
+  name === "version.restore" && fieldsOf(input).get("kind") === "hub";
 
 /**
  * Whether running the command with this input asks the person first. An external command always
@@ -33,5 +33,9 @@ export function asksFirst(
   if (command.effects !== "write" || command.unasked === true) {
     return false;
   }
-  return command.draft !== true || restoresOverDraft(command.name, input);
+  return (
+    command.draft !== true ||
+    restoresOverDraft(command.name, input) ||
+    restoresHub(command.name, input)
+  );
 }

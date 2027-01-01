@@ -100,7 +100,7 @@ import {
   appSlidesImagesAdd,
   appSlidesImagesGet,
 } from "./commands/app-slides.ts";
-import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
+import { appPublish } from "./commands/app-publish.ts";
 import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
@@ -121,11 +121,11 @@ import {
 import { discover } from "./commands/discover.ts";
 import { exportBrowser } from "./commands/export-browser.ts";
 import { exportApp } from "./commands/export.ts";
-import { hubGet, hubHistory, hubList, hubRemove, hubRestore, hubSave } from "./commands/hubs.ts";
+import { hubGet, hubList, hubRemove, hubSave } from "./commands/hubs.ts";
 import { inputOptions } from "./commands/inputs.ts";
 import { metricList } from "./commands/metrics.ts";
 import { metricDraft } from "./commands/metric-drafts.ts";
-import { metricHistory, metricRestoreVersion } from "./commands/metric-history.ts";
+import { versionCommands } from "./commands/versions.ts";
 import { draftKeptCommands } from "./commands/draft.ts";
 import { martCommands } from "./commands/marts.ts";
 import { lineageGet } from "./commands/lineage.ts";
@@ -290,8 +290,7 @@ export const commands: readonly Command[] = [
   metricList,
   ...draftKeptCommands,
   metricDraft,
-  metricHistory,
-  metricRestoreVersion,
+  ...versionCommands,
   segmentDraft,
   ...modelRemoves,
   cubeAccessDraft,
@@ -380,14 +379,10 @@ export const commands: readonly Command[] = [
   appDraftUndo,
   appDiscard,
   appPublish,
-  appHistory,
-  appRestoreVersion,
   hubList,
   hubGet,
-  hubHistory,
   hubSave,
   hubRemove,
-  hubRestore,
   accessGet,
   accessList,
   accessEdit,

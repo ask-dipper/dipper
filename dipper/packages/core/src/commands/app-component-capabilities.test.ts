@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { memoryCustomState, type CustomAppStateStore } from "../apps/custom/state-store.ts";
 import { runCommand } from "../registry.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { draftsRepo, salesCube, namingApp, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
 const LI = "li@acme.com";
@@ -40,7 +40,7 @@ let repo: DraftsRepo;
 let customState: CustomAppStateStore;
 
 const call = async (name: string, input: object = {}, email = LI) =>
-  runCommand(name, { app, ...input }, { ...repo.as(email), customState });
+  runCommand(name, { ...namingApp(name, app), ...input }, { ...repo.as(email), customState });
 const edit = async (...ops: object[]) => call("app.edit", { ops });
 const note = async (text: string, draft = false) =>
   call("app.table.insert", { table: "notes", record: { text }, draft });
@@ -136,10 +136,10 @@ it("keeps the table when its last card goes, and its columns when an older versi
     ok: true,
   });
   expect(await call("app.publish")).toMatchObject({ ok: true });
-  const history = await call("app.history");
+  const history = await call("version.list");
   const commits = JSON.stringify(history).match(/"commit":"([0-9a-f]+)"/g) ?? [];
   const commit = commits[1]?.slice('"commit":"'.length, -1);
-  const restored = await call("app.restore_version", { commit });
+  const restored = await call("version.restore", { commit });
   expect(restored).toMatchObject({ ok: true, result: { problems: [] } });
   expect(await call("app.discard")).toMatchObject({ ok: true });
 

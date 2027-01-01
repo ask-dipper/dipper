@@ -26,6 +26,12 @@ export function unknownCommand(name: string, surface: Surface): Failure {
   return failure("unknown_command", UNKNOWN[surface.name](name));
 }
 
+/** Whether the connection may do what only the developer profile offers, for a command in both. */
+export function offersDeveloperTools(from: Surface): boolean {
+  const surface = connectionOf(from);
+  return surface.name !== "mcp" || surface.profile === "developer";
+}
+
 /**
  * Whether an MCP connection on the profile is offered the command: the analyst profile only
  * commands marked for it, and the developer profile also those marked "developer"

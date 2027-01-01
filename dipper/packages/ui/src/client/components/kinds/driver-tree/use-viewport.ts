@@ -2,8 +2,8 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -18,38 +18,38 @@ interface ViewportTransform {
   readonly zoom: number;
 }
 
+interface View extends ViewportTransform {
+  /** Whether the tree glides to this place, as a button moves it, or jumps there. */
+  readonly animate: boolean;
+}
+
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.0;
+const WHEEL_PAN_SETTLE_MS = 200;
 
 function clampZoom(value: number): number {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
 }
 
-/** The room kept clear of the tree: for the controls at the bottom, and what is drawn at the top. */
-interface Reserve {
-  readonly surface: "page" | "well";
-  readonly top: number;
-}
-
+/** The canvas's own space, or nothing while it is hidden or has no size yet. */
 function spaceOf({ current }: RefObject<HTMLElement | null>): OwnSpace | undefined {
-  return current === null ? undefined : ownSpace(current);
+  const space = current === null ? undefined : ownSpace(current);
+  return space !== undefined && space.width > 0 && space.height > 0 ? space : undefined;
 }
 
-function fitTransform(
+/** Shows the whole tree, clear of the controls at the bottom and `top` of what is drawn above it. */
+function fitted(
   rect: OwnSpace,
   bounds: TreeLayout["bounds"],
-  reserve: Reserve,
-): ViewportTransform | undefined {
-  if (rect.width <= 0 || rect.height <= 0) {
-    return undefined;
-  }
-  const bottomReserve = reserve.surface === "page" ? 68 : 48;
-  const free = rect.height - bottomReserve - reserve.top;
+  surface: "page" | "well",
+  top: number,
+): ViewportTransform {
+  const free = rect.height - (surface === "page" ? 68 : 48) - top;
   const scaleX = (rect.width - 36) / bounds.width;
   const scaleY = (free - 24) / bounds.height;
   const zoom = clampZoom(Math.min(scaleX, scaleY, 1));
   const x = Math.max(12, Math.round((rect.width - bounds.width * zoom) / 2));
-  const y = reserve.top + Math.max(12, Math.round((free - bounds.height * zoom) / 2));
+  const y = top + Math.max(12, Math.round((free - bounds.height * zoom) / 2));
   return { x, y, zoom };
 }
 
@@ -58,92 +58,109 @@ function zoomedAtPoint(
   point: { readonly x: number; readonly y: number },
   factor: number,
 ): ViewportTransform {
-  const nextZoom = clampZoom(prev.zoom * factor);
-  const ratio = nextZoom / prev.zoom;
+  const zoom = clampZoom(prev.zoom * factor);
+  const ratio = zoom / prev.zoom;
   return {
     x: point.x - (point.x - prev.x) * ratio,
     y: point.y - (point.y - prev.y) * ratio,
-    zoom: nextZoom,
+    zoom,
   };
 }
 
-function useWheelPanZoom(
+/** Moves the view from where it is. */
+type Move = (animate: boolean, change: (from: ViewportTransform) => ViewportTransform) => void;
+
+/** Pans and zooms with the wheel. True until shortly after it stops. */
+function useWheel(
   containerRef: RefObject<HTMLDivElement | null>,
   surface: "page" | "well",
-  setTransform: React.Dispatch<React.SetStateAction<ViewportTransform>>,
-  onWheelActivity: () => void,
-): void {
+  move: Move,
+): boolean {
+  const [turning, setTurning] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const handleWheel = useEffectEvent((event: WheelEvent): void => {
+    const zooms = event.ctrlKey || event.metaKey;
+    // In a dashboard, an upright turn of the wheel scrolls the page.
+    if (!zooms && surface === "well" && Math.abs(event.deltaX) <= Math.abs(event.deltaY)) {
+      return;
+    }
+    event.preventDefault();
+    const at = spaceOf(containerRef)?.at(event);
+    if (zooms && at === undefined) {
+      return;
+    }
+    setTurning(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setTurning(false);
+    }, WHEEL_PAN_SETTLE_MS);
+    move(false, (from) =>
+      zooms && at !== undefined
+        ? zoomedAtPoint(from, at, Math.exp(-event.deltaY * 0.0025))
+        : { ...from, x: from.x - event.deltaX, y: from.y - event.deltaY },
+    );
+  });
   useEffect(() => {
     const container = containerRef.current;
-    if (container === null) {
-      return undefined;
-    }
-    const handleWheel = (event: WheelEvent): void => {
-      if (event.ctrlKey || event.metaKey) {
-        event.preventDefault();
-        const space = ownSpace(container);
-        if (space.width <= 0 || space.height <= 0) {
-          return;
-        }
-        const at = space.at(event);
-        const factor = Math.exp(-event.deltaY * 0.0025);
-        onWheelActivity();
-        setTransform((prev) => zoomedAtPoint(prev, at, factor));
-        return;
-      }
-      if (surface === "page" || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
-        event.preventDefault();
-        onWheelActivity();
-        setTransform((prev) => ({ ...prev, x: prev.x - event.deltaX, y: prev.y - event.deltaY }));
-      }
+    const listener = (event: WheelEvent): void => {
+      handleWheel(event);
     };
-    container.addEventListener("wheel", handleWheel, { passive: false });
+    // React listens passively, which can't keep the page from scrolling too.
+    container?.addEventListener("wheel", listener, { passive: false });
     return () => {
-      container.removeEventListener("wheel", handleWheel);
+      container?.removeEventListener("wheel", listener);
+      clearTimeout(timer.current);
     };
-  }, [containerRef, onWheelActivity, setTransform, surface]);
+  }, [containerRef]);
+  return turning;
 }
 
 /** Where the pointer went down, and where the tree was then. */
 interface DragStart {
-  readonly startX: number;
-  readonly startY: number;
-  readonly originX: number;
-  readonly originY: number;
+  readonly pointer: { readonly clientX: number; readonly clientY: number };
+  readonly from: ViewportTransform;
   /** The screen's pixels to one of the canvas's own (data/on-screen.ts). */
   readonly scale: number;
 }
 
-function usePointerDrag(
-  dragRef: RefObject<DragStart | undefined>,
-  setTransform: React.Dispatch<React.SetStateAction<ViewportTransform>>,
-  setDragging: React.Dispatch<React.SetStateAction<boolean>>,
-): void {
+const INTERACTIVE = "[data-node-interactive='true'], button, [role='menu'], [role='menuitem']";
+
+function useDrag(view: ViewportTransform, move: Move) {
+  const [drag, setDrag] = useState<DragStart>();
   useEffect(() => {
-    const onMove = (event: PointerEvent): void => {
-      const drag = dragRef.current;
-      if (drag === undefined) {
-        return;
-      }
-      setTransform((prev) => ({
-        ...prev,
-        x: drag.originX + (event.clientX - drag.startX) / drag.scale,
-        y: drag.originY + (event.clientY - drag.startY) / drag.scale,
+    if (drag === undefined) {
+      return undefined;
+    }
+    const { pointer, from, scale } = drag;
+    const stop = new AbortController();
+    const { signal } = stop;
+    const onMove = ({ clientX, clientY }: PointerEvent): void => {
+      move(false, ({ zoom }) => ({
+        zoom,
+        x: from.x + (clientX - pointer.clientX) / scale,
+        y: from.y + (clientY - pointer.clientY) / scale,
       }));
     };
     const onUp = (): void => {
-      dragRef.current = undefined;
-      setDragging(false);
+      setDrag(undefined);
     };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("pointermove", onMove, { signal });
+    window.addEventListener("pointerup", onUp, { signal });
+    window.addEventListener("pointercancel", onUp, { signal });
     return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
+      stop.abort();
     };
-  }, [dragRef, setDragging, setTransform]);
+  }, [drag, move]);
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const { target, currentTarget, button, clientX, clientY } = event;
+    if (button !== 0 || (target instanceof Element && target.closest(INTERACTIVE) !== null)) {
+      return;
+    }
+    move(false, (from) => from);
+    setDrag({ pointer: { clientX, clientY }, from: view, scale: screenScale(currentTarget) });
+  };
+  return { dragging: drag !== undefined, handlePointerDown };
 }
 
 /**
@@ -173,53 +190,37 @@ function useAutoFit(
   }, [containerRef, fitToView, movedRef]);
 }
 
-function useBranchAnchor(
-  layout: TreeLayout,
-  movedRef: RefObject<boolean>,
-  setTransform: React.Dispatch<React.SetStateAction<ViewportTransform>>,
-  setAnimateTransform: React.Dispatch<React.SetStateAction<boolean>>,
-): (nodeId: string) => void {
-  const anchorRef = useRef<{
-    readonly nodeId: string;
-    readonly x: number;
-    readonly y: number;
-  } | null>(null);
+/** Keeps a node where it is on the screen when opening or closing its branch moves it in the tree. */
+function useBranchAnchor({ nodes }: TreeLayout, move: Move): (nodeId: string) => void {
+  const anchorRef = useRef<TreeLayout["nodes"][number]>(undefined);
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
-    if (anchor === null) {
-      return;
+    anchorRef.current = undefined;
+    const next = nodes.find(({ node }) => node.id === anchor?.node.id);
+    if (
+      anchor !== undefined &&
+      next !== undefined &&
+      (next.x !== anchor.x || next.y !== anchor.y)
+    ) {
+      move(false, ({ x, y, zoom }) => ({
+        x: x - (next.x - anchor.x) * zoom,
+        y: y - (next.y - anchor.y) * zoom,
+        zoom,
+      }));
     }
-    anchorRef.current = null;
-    const next = layout.nodes.find((item) => item.node.id === anchor.nodeId);
-    if (next === undefined || (next.x === anchor.x && next.y === anchor.y)) {
-      return;
-    }
-    setAnimateTransform(false);
-    setTransform((prev) => ({
-      ...prev,
-      x: prev.x - (next.x - anchor.x) * prev.zoom,
-      y: prev.y - (next.y - anchor.y) * prev.zoom,
-    }));
-  }, [layout, setAnimateTransform, setTransform]);
+  }, [nodes, move]);
 
-  return useCallback(
-    (nodeId: string) => {
-      movedRef.current = true;
-      const placed = layout.nodes.find((item) => item.node.id === nodeId);
-      if (placed !== undefined) {
-        anchorRef.current = { nodeId, x: placed.x, y: placed.y };
-      }
-    },
-    [layout.nodes, movedRef],
-  );
+  return (nodeId) => {
+    move(false, (from) => from);
+    anchorRef.current = nodes.find(({ node }) => node.id === nodeId);
+  };
 }
 
 export interface ViewportState {
-  readonly transform: ViewportTransform;
+  readonly view: View;
   readonly dragging: boolean;
   readonly panning: boolean;
-  readonly animateTransform: boolean;
   readonly fitToView: (animate: boolean) => boolean;
   readonly zoomBy: (factor: number) => void;
   readonly resetZoomToOne: () => void;
@@ -227,162 +228,53 @@ export interface ViewportState {
   readonly handlePointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
 }
 
-function useZoomActions({
-  containerRef,
-  bounds: { width, height },
-  reserve,
-  movedRef,
-  setTransform,
-  setAnimateTransform,
-}: {
-  readonly containerRef: RefObject<HTMLDivElement | null>;
-  readonly bounds: TreeLayout["bounds"];
-  readonly reserve: Reserve;
-  readonly movedRef: RefObject<boolean>;
-  readonly setTransform: React.Dispatch<React.SetStateAction<ViewportTransform>>;
-  readonly setAnimateTransform: React.Dispatch<React.SetStateAction<boolean>>;
-}) {
-  const fitToView = useCallback(
-    (animate: boolean): boolean => {
-      const rect = spaceOf(containerRef);
-      const next = rect === undefined ? undefined : fitTransform(rect, { width, height }, reserve);
-      if (next === undefined) {
-        return false;
-      }
-      // An explicit Fit or Expand all also follows branches whose data is still arriving.
-      movedRef.current = false;
-      setAnimateTransform(animate);
-      setTransform(next);
-      return true;
-    },
-    [width, height, containerRef, reserve, movedRef, setAnimateTransform, setTransform],
-  );
-
-  const zoomBy = useCallback(
-    (factor: number) => {
-      const rect = spaceOf(containerRef);
-      movedRef.current = true;
-      setAnimateTransform(true);
-      setTransform((prev) =>
-        rect === undefined || rect.width <= 0 || rect.height <= 0
-          ? { ...prev, zoom: clampZoom(prev.zoom * factor) }
-          : zoomedAtPoint(prev, { x: rect.width / 2, y: rect.height / 2 }, factor),
-      );
-    },
-    [containerRef, movedRef, setAnimateTransform, setTransform],
-  );
-
-  const resetZoomToOne = useCallback(() => {
-    const rect = spaceOf(containerRef);
-    movedRef.current = true;
-    setAnimateTransform(true);
-    setTransform((prev) =>
-      rect === undefined || rect.width <= 0 || rect.height <= 0
-        ? { ...prev, zoom: 1 }
-        : {
-            x: 24,
-            y: reserve.top + Math.max(16, Math.round((rect.height - reserve.top - height) / 2)),
-            zoom: 1,
-          },
-    );
-  }, [height, containerRef, movedRef, reserve.top, setAnimateTransform, setTransform]);
-
-  return { fitToView, zoomBy, resetZoomToOne };
-}
-
-const WHEEL_PAN_SETTLE_MS = 200;
-
-function useWheelActivity(
-  movedRef: RefObject<boolean>,
-  setAnimateTransform: React.Dispatch<React.SetStateAction<boolean>>,
-): {
-  readonly wheelPanning: boolean;
-  readonly onWheelActivity: () => void;
-} {
-  const [wheelPanning, setWheelPanning] = useState(false);
-  const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  const onWheelActivity = useCallback(() => {
-    movedRef.current = true;
-    setAnimateTransform(false);
-    setWheelPanning(true);
-    clearTimeout(wheelTimerRef.current);
-    wheelTimerRef.current = setTimeout(() => {
-      setWheelPanning(false);
-    }, WHEEL_PAN_SETTLE_MS);
-  }, [movedRef, setAnimateTransform]);
-
-  useEffect(
-    () => () => {
-      clearTimeout(wheelTimerRef.current);
-    },
-    [],
-  );
-
-  return { wheelPanning, onWheelActivity };
-}
-
 export function useTreeViewport(
   containerRef: RefObject<HTMLDivElement | null>,
   layout: TreeLayout,
   surface: "page" | "well",
-  topReserve = 0,
+  top = 0,
 ): ViewportState {
-  const [transform, setTransform] = useState<ViewportTransform>({ x: 24, y: 24, zoom: 1 });
-  const [dragging, setDragging] = useState(false);
-  const [animateTransform, setAnimateTransform] = useState(false);
+  const [view, setView] = useState<View>({ x: 24, y: 24, zoom: 1, animate: false });
   // Once the person pans, zooms, or opens a branch, the view is theirs and stays where they put it.
   const movedRef = useRef(false);
-  const { wheelPanning, onWheelActivity } = useWheelActivity(movedRef, setAnimateTransform);
-  const dragRef = useRef<DragStart | undefined>(undefined);
-  const reserve = useMemo((): Reserve => ({ surface, top: topReserve }), [surface, topReserve]);
-
-  const { fitToView, zoomBy, resetZoomToOne } = useZoomActions({
-    containerRef,
-    bounds: layout.bounds,
-    reserve,
-    movedRef,
-    setTransform,
-    setAnimateTransform,
-  });
-
-  useAutoFit(containerRef, fitToView, movedRef);
-  const captureAnchor = useBranchAnchor(layout, movedRef, setTransform, setAnimateTransform);
-  useWheelPanZoom(containerRef, surface, setTransform, onWheelActivity);
-  usePointerDrag(dragRef, setTransform, setDragging);
-
-  const handlePointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      const interactive =
-        event.target instanceof Element &&
-        event.target.closest(
-          "[data-node-interactive='true'], button, [role='menu'], [role='menuitem']",
-        ) !== null;
-      if (event.button !== 0 || interactive) {
-        return;
+  const move = useCallback<Move>((animate, change) => {
+    movedRef.current = true;
+    setView((from) => ({ ...change(from), animate }));
+  }, []);
+  const { width, height } = layout.bounds;
+  const fitToView = useCallback(
+    (animate: boolean): boolean => {
+      const space = spaceOf(containerRef);
+      if (space === undefined) {
+        return false;
       }
-      movedRef.current = true;
-      setAnimateTransform(false);
-      setDragging(true);
-      dragRef.current = {
-        startX: event.clientX,
-        startY: event.clientY,
-        originX: transform.x,
-        originY: transform.y,
-        scale: screenScale(event.currentTarget),
-      };
+      // An explicit Fit or Expand all also follows branches whose data is still arriving.
+      movedRef.current = false;
+      setView({ ...fitted(space, { width, height }, surface, top), animate });
+      return true;
     },
-    [transform.x, transform.y],
+    [containerRef, width, height, surface, top],
   );
 
+  useAutoFit(containerRef, fitToView, movedRef);
+  const captureAnchor = useBranchAnchor(layout, move);
+  const turning = useWheel(containerRef, surface, move);
+  const { dragging, handlePointerDown } = useDrag(view, move);
+
   return {
-    transform,
+    view,
     dragging,
-    panning: dragging || wheelPanning,
-    animateTransform,
+    panning: dragging || turning,
     fitToView,
-    zoomBy,
-    resetZoomToOne,
+    zoomBy: (factor) => {
+      const { width: across = 0, height: down = 0 } = spaceOf(containerRef) ?? {};
+      move(true, (from) => zoomedAtPoint(from, { x: across / 2, y: down / 2 }, factor));
+    },
+    resetZoomToOne: () => {
+      const free = (spaceOf(containerRef)?.height ?? 0) - top;
+      const y = top + Math.max(16, Math.round((free - height) / 2));
+      move(true, () => ({ x: 24, y, zoom: 1 }));
+    },
     captureAnchor,
     handlePointerDown,
   };

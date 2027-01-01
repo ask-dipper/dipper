@@ -1,6 +1,5 @@
-// Publish, history, and restore (concept/edit-lifecycle.md#history-and-restore). Publish commits
-// the draft in the client repo as the person; history is git log for the app's file; restore puts
-// an earlier version into the draft, where it goes through Review and publish like any change.
+// Publishing an app's draft, which commits it in the client repo as the person, and the app's
+// earlier versions, which version.restore puts in the draft (concept/edit-lifecycle.md).
 import { strict } from "../strict.ts";
 import { randomUUID } from "node:crypto";
 import { withWriteLock } from "../repo/lock.ts";
@@ -11,13 +10,8 @@ import { withEntries } from "../apps/drafts/draft.ts";
 import { appDraftKind } from "./app-draft-kind.ts";
 import { restoredFiles } from "../apps/custom/restored-tables.ts";
 import { codeAt } from "../apps/components/files.ts";
-import {
-  DraftView,
-  Published,
-  PublishedVersion,
-  SeenVersion,
-  type DraftEntry,
-} from "../apps/drafts/schema.ts";
+import { DraftView, Published, type DraftEntry } from "../apps/drafts/schema.ts";
+import type { VersionKind } from "../drafts/version-kind.ts";
 import { appFile, findApp } from "../apps/files.ts";
 import { mustRestore } from "../apps/permissions.ts";
 import { fileAt } from "../repo/git.ts";
@@ -77,29 +71,6 @@ export const appPublish = defineCommand({
   },
 });
 
-/** The app's whole folder, which holds its code when it has any, besides its app.yaml. */
-export const appHistory = defineCommand({
-  name: "app.history",
-  description:
-    "Lists each published version of an app, newest first: its commit, who published it, when, and the message made from its changes. Empty where the client repo keeps no history.",
-  input: Type.Object({ app: AppId }, strict),
-  output: Type.Array(PublishedVersion),
-  effects: "read",
-  mcp: "analyst",
-  role: "viewer",
-  run: async ({ app: id }, context) => {
-    return withWriteLock(
-      context.repoDir,
-      async () => {
-        const viewer = await currentViewer(context);
-        const app = await findApp(viewer, id);
-        return { result: await appVersions(viewer, app) };
-      },
-      { signal: context.signal },
-    );
-  },
-});
-
 /** The app file at the commit, for an app the person can see. */
 async function versionAt(repoDir: string, id: string, commit: string): Promise<string> {
   const text = await fileAt(repoDir, commit, appFile(id));
@@ -109,33 +80,23 @@ async function versionAt(repoDir: string, id: string, commit: string): Promise<s
   return text;
 }
 
-export const appRestoreVersion = defineCommand({
-  name: "app.restore_version",
-  description:
-    "Puts an earlier published version of an app, from app.history, into its draft as one change, to review and publish like any other. The app's owner, lock, and sharing stay as they are now. If the draft already has changes, it is refused unless replace is true, which discards them. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked.",
-  input: Type.Object(
-    {
-      app: AppId,
-      commit: Type.String({
-        pattern: "^[0-9a-f]{7,40}$",
-        description: "A commit from app.history.",
-      }),
-      replace: Type.Optional(
-        Type.Boolean({ description: "True discards the draft's changes first." }),
-      ),
-      version: SeenVersion,
-    },
-    strict,
-  ),
+export const appVersionKind: VersionKind = {
+  noun: "app",
+  name: AppId,
   output: DraftView,
-  effects: "write",
-  mcp: "analyst",
-  draft: true,
-  role: "editor",
-  run: async ({ app: id, commit: requested, replace = false, version }, context) => {
+  list: async (context, id) =>
+    withWriteLock(
+      context.repoDir,
+      async () => {
+        const viewer = await currentViewer(context);
+        return appVersions(viewer, await findApp(viewer, id));
+      },
+      { signal: context.signal },
+    ),
+  restore: async (context, { name: id, commit: requested, replace, version }) => {
     const kind = await appDraftKind(context, id);
     if ("restore" in kind) {
-      return { result: await kind.restore(context, id, requested, replace, version) };
+      return kind.restore(context, id, requested, replace, version);
     }
     const result = await editAndPreview(
       context,
@@ -171,6 +132,6 @@ export const appRestoreVersion = defineCommand({
       },
       version,
     );
-    return { result };
+    return result;
   },
-});
+};

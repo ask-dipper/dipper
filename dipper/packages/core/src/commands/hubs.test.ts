@@ -38,6 +38,7 @@ it("keeps private tabs in place but never offers one for editing or restoring", 
   await commitAll(repo.repoDir, "Two tabs");
 
   const ask = { hub: "weekly" };
+  const named = { kind: "hub", name: "weekly" };
   expect(await repo.run(editor, "hub.get", ask)).toMatchObject({
     result: { apps: ["sales"], hidden: 1, tabs: [{ app: "sales" }] },
   });
@@ -60,7 +61,7 @@ it("keeps private tabs in place but never offers one for editing or restoring", 
   expect(await repo.run("maya@acme.com", "hub.get", ask)).toMatchObject({
     result: { apps: ["ads", "sales"], hidden: 0 },
   });
-  expect(await repo.run(editor, "hub.history", ask)).toMatchObject({ result: [] });
+  expect(await repo.run(editor, "version.list", named)).toMatchObject({ result: [] });
 });
 
 it("requires an active tab but keeps accessible archived apps in the editor's list", async () => {
@@ -90,14 +91,15 @@ it("checks present-day tab access again before restoring a removed hub", async (
   const repo = await draftsRepo(fake.cube);
   const hub = { id: "weekly", title: "Weekly", apps: ["sales"] };
   const ask = { hub: hub.id };
+  const named = { kind: "hub", name: hub.id };
   expect(await repo.run(editor, "hub.save", hub)).toMatchObject({ ok: true });
   const commit = await headAt(repo.repoDir);
   expect(await repo.run(editor, "hub.remove", ask)).toMatchObject({ ok: true });
-  expect(await repo.run(editor, "hub.history", ask)).toMatchObject({ result: [{ commit }] });
-  const restore = { ...ask, commit };
-  expect(await repo.run("ana@acme.com", "hub.restore", restore)).toMatchObject({
+  expect(await repo.run(editor, "version.list", named)).toMatchObject({ result: [{ commit }] });
+  const restore = { ...named, commit };
+  expect(await repo.run("ana@acme.com", "version.restore", restore)).toMatchObject({
     error: { code: "not_found" },
   });
-  expect(await repo.run(editor, "hub.restore", restore)).toMatchObject({ result: ask });
+  expect(await repo.run(editor, "version.restore", restore)).toMatchObject({ result: ask });
   expect(await repo.run(editor, "hub.get", ask)).toMatchObject({ result: hub });
 });

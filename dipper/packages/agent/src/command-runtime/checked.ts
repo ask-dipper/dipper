@@ -28,8 +28,7 @@ function checksOne(name: string, input: unknown): boolean {
   );
 }
 
-const isAppWrite = (name: string): boolean =>
-  name.startsWith("app.") && commandDefinition(name)?.effects === "write";
+const writes = (name: string): boolean => commandDefinition(name)?.effects === "write";
 
 /** app.check's input for the draft a write returned, or nothing when there is nothing to check. */
 function checkInput(
@@ -38,7 +37,7 @@ function checkInput(
   edit: unknown,
 ): Record<string, unknown> | undefined {
   // A draft that doesn't check has no app to draw, and its own problems say why.
-  if (!isAppWrite(name) || !Value.Check(Draft, result) || result.app === null) {
+  if (!writes(name) || !Value.Check(Draft, result) || result.app === null) {
     return undefined;
   }
   const input = { app: result.id, draft: true };

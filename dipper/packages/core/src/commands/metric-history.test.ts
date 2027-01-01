@@ -1,4 +1,4 @@
-// Tests for metric.history and metric.restore_version (concept/metrics.md#adding-a-metric): what
+// Tests for a metric's version.list and version.restore (concept/metrics.md#adding-a-metric): what
 // counts as a version of one metric, and what a restore puts in its draft, refuses, and never tells.
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -41,9 +41,9 @@ async function edit(from: string | RegExp, to: string, message = "Edit"): Promis
 }
 
 const history = async (context = developer(), of = metric) =>
-  runCommand("metric.history", { metric: of }, context);
+  runCommand("version.list", { kind: "metric", name: of }, context);
 const restore = async (commit: string, more: object = {}, context = developer()) =>
-  runCommand("metric.restore_version", { metric, commit, ...more }, context);
+  runCommand("version.restore", { kind: "metric", name: metric, commit, ...more }, context);
 const drafts = async () => runCommand("draft.list", { kind: "metric" }, developer());
 
 /** The history as only what each version says it changed. */
@@ -69,7 +69,7 @@ beforeEach(async () => {
   ]);
 });
 
-describe("metric.history", () => {
+describe("version.list", () => {
   it("lists a metric the repo's first commit added, and nothing before there is a commit", async () => {
     await rm(join(repoDir, ".git"), { recursive: true });
     await git(repoDir, ["init", "--quiet"]);
@@ -139,7 +139,7 @@ async function editIn(file: string, from: string, to: string): Promise<void> {
   await commitAll(repoDir, "Edit");
 }
 
-describe("metric.restore_version", () => {
+describe("version.restore", () => {
   const FILTERED = `${COUNT}        filters: [{ sql: "{CUBE}.order_value > 200" }]\n`;
 
   it("asks before it replaces a draft, and refuses one that changed since", async () => {
@@ -161,12 +161,12 @@ describe("metric.restore_version", () => {
     const old = await edit(COUNT, FILTERED);
     await edit(FILTERED, COUNT);
     expect(await restore(old)).toMatchObject({ ok: true });
-    const input = { metric, commit: old, replace: true };
-    expect(unreadVersion("metric.restore_version", input)).toContain("draft.get");
-    expect(unreadVersion("metric.restore_version", { ...input, version: 1 })).toBeUndefined();
-    expect(
-      await removeSummary(developer(), "metric.restore_version", { ...input, version: 1 }),
-    ).toMatch(/^Throws away the metric's draft, which says: Changes the metric "Orders"/);
+    const input = { kind: "metric", name: metric, commit: old, replace: true };
+    expect(unreadVersion("version.restore", input)).toContain("draft.get");
+    expect(unreadVersion("version.restore", { ...input, version: 1 })).toBeUndefined();
+    expect(await removeSummary(developer(), "version.restore", { ...input, version: 1 })).toMatch(
+      /^Throws away the metric's draft, which says: Changes the metric "Orders"/,
+    );
   });
 
   it("keeps who sees the metric now, whoever saw the old version", async () => {

@@ -13,7 +13,7 @@ import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { memoryAudit } from "../usage/audit.ts";
 import { git } from "../repo/git.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { draftsRepo, salesCube, namingApp, type DraftsRepo } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
 
 const fake = salesCube();
@@ -49,7 +49,7 @@ async function run<S extends TSchema>(
   more: Partial<Context> = {},
 ): Promise<Static<S>> {
   const context = { ...repo.as(LI), bundleCustomApp: compiles, ...more };
-  return answer(schema, await runCommand(name, { app: "sales", ...input }, context));
+  return answer(schema, await runCommand(name, { ...namingApp(name, "sales"), ...input }, context));
 }
 
 const edit = async (repo: DraftsRepo, ops: unknown[]) => run(repo, EditedApp, "app.edit", { ops });
