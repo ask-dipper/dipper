@@ -8,7 +8,7 @@ import type { CreateCustomInput } from "./input.ts";
 
 function starterEntry(title: string): string {
   return `import { useEffect, useState } from "react";
-import { dipper } from "@dipper/app-sdk";
+import { dipper } from "@dipper/sdk";
 
 export default function App() {
   const [viewer, setViewer] = useState("");

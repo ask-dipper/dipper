@@ -17,11 +17,14 @@ Anything else is refused by name, before the code runs, and the refusal says whe
 
 ## Dipper's own modules
 
-| Module | For | Holds |
-|---|---|---|
-| `@dipper/app-sdk` | Custom apps | Queries, datasets, saved records, Python, and actions |
-| `@dipper/component-sdk` | Custom components | The types of its props, `setInput`, `offerDownload`, and `holdReady`, and `dipper` for saved records, preferences, Python, and actions |
-| `@dipper/kit` | Both | A tooltip, a legend, a number with its change, an empty state, line and bar charts, and helpers for the tokens |
+Both kinds of code import the same two.
+
+| Module | Holds |
+|---|---|
+| `@dipper/sdk` | `dipper`, for saved records, preferences, Python and actions, and a custom app's data, links and files. For a component, the types of its props, `setInput`, `offerDownload` and `holdReady` |
+| `@dipper/kit` | A tooltip, a legend, a number with its change, an empty state, line and bar charts, and helpers for the tokens |
+
+A custom app reads its own data, and a component gets its data from its card. A call that belongs to the other kind is refused. Code saved with the SDK's older names, `@dipper/app-sdk` and `@dipper/component-sdk`, keeps working.
 
 ## Styles
 

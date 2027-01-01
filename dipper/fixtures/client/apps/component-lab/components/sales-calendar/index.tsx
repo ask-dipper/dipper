@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { setInput, type ComponentProps } from "@dipper/component-sdk";
+import { setInput, type ComponentProps } from "@dipper/sdk";
 import { EmptyState, Tooltip } from "@dipper/kit";
 import { differenceInCalendarWeeks, format as writeDate, getDay, parseISO } from "date-fns";
 

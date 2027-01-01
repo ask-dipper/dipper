@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { offerDownload, type ComponentProps } from "@dipper/component-sdk";
+import { offerDownload, type ComponentProps } from "@dipper/sdk";
 import { EmptyState, Slider } from "@dipper/kit";
 import NumberFlow from "@number-flow/react";
 

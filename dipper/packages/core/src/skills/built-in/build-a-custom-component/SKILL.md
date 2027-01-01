@@ -10,8 +10,8 @@ and error states work like every other card.
 Try built-in chart types first. When the whole screen needs custom code, load
 `build-a-custom-app` with `skill.get` instead.
 
-For the full `@dipper/component-sdk` and `@dipper/kit` TypeScript signatures and complete
-TSX examples, call `docs.get` with `{ "name": "custom-component-sdk" }`. For allowed
+For the full `@dipper/sdk` and `@dipper/kit` TypeScript signatures and complete
+TSX examples, call `docs.get` with `{ "name": "custom-code-sdk" }`. For allowed
 packages, call `docs.get` with `{ "name": "custom-code-packages" }`.
 
 ## Workflow
@@ -76,7 +76,7 @@ packages, call `docs.get` with `{ "name": "custom-code-packages" }`.
   `order`/`limit`, `data.comparison.rows` aligns with `data.rows` by index.
 - **Inputs & size:** `inputs` updates immediately while `data` reloads (Dipper dims the
   card—don't render a spinner). Fill `size` (`width`, `height`) without fixed heights.
-- **SDK calls (`@dipper/component-sdk`):**
+- **SDK calls (`@dipper/sdk`):**
   - `setInput(name, value)` updates an app filter listed in `sets` (only on user gesture,
     never on load; reject errors should be shown). Give the card a dataset that ignores
     the filter it sets if unselected marks should stay visible.
@@ -111,7 +111,7 @@ A card only draws unless its `capabilities` say more. Send the files and the car
 - `tables`, `functions` and `actions` list names, and `preferences` is `true`. Declare only
   what the card uses. Two cards can name the same table.
 - Call them with `dipper.tables`, `dipper.function`, `dipper.preferences` and
-  `dipper.actions.request` from `@dipper/component-sdk`, and show what a rejected call says.
+  `dipper.actions.request` from `@dipper/sdk`, and show what a rejected call says.
 - Save from a button's `onClick`. The frame blocks `<form>`, so `onSubmit` never runs.
 - Pick the table's `write` with the person: `editors` (the default), `viewers` or `owner`.
 - After a publish a table can gain columns, but never lose one or be removed.

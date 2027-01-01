@@ -1,5 +1,5 @@
 // Compiles the code of custom apps and custom components (concept/custom-code.md) with Vite, against
-// the packages Dipper supplies, and injects @dipper/app-sdk or @dipper/component-sdk.
+// the packages Dipper supplies.
 import { createHash } from "node:crypto";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import {
   CommandError,
   importProblem,
-  type CodeKind,
   type CustomBundleInput,
   type CustomBundleOutput,
   type CustomBundler,
@@ -21,87 +20,12 @@ import type { loopGuards as LoopGuards } from "./custom-loops.ts";
 import { LOOP_GUARD, PLOTLY, resolvesFrom, sdkFile } from "./custom-packages.ts";
 import { baseStyles, utilityStyles } from "./custom-styles.ts";
 
-const SDK_VIRTUAL_ID = "\0dipper-app-sdk";
 const TEST_KIT = fileURLToPath(new URL("custom-test-kit.ts", import.meta.url));
 const MAX_CACHE = 48;
 // An app with a chart library can have five million characters of JavaScript alone.
 // Budget up to two bytes per character, around 32 MiB across all finished bundles.
 const MAX_CHARACTERS = 16 * 1024 * 1024;
 const IDLE_MS = 10 * 60_000;
-
-const SDK_SOURCE = `
-let nextId = 1;
-const pending = new Map();
-
-window.addEventListener("message", (event) => {
-  const msg = event.data;
-  if (!msg || typeof msg !== "object" || msg.type !== "dipper:response") return;
-  const entry = pending.get(msg.id);
-  if (!entry) return;
-  pending.delete(msg.id);
-  if (msg.ok) entry.resolve(msg.result);
-  else entry.reject(new Error(typeof msg.error === "string" ? msg.error : "Host rejected call"));
-});
-
-function invoke(method, payload) {
-  return new Promise((resolve, reject) => {
-    const id = "req_" + String(nextId++);
-    pending.set(id, { resolve, reject });
-    window.parent.postMessage({ type: "dipper:request", id, method, payload }, "*");
-  });
-}
-
-export const dipper = {
-  dataset: (dataset, inputs) => invoke("dataset", { dataset, inputs }),
-  query: (query) => invoke("query", { query }),
-  function: (name, params) => invoke("function", { name, params }),
-  user: {
-    current: () => invoke("user.current", {}),
-  },
-  navigate: (path) => invoke("navigate", { path }),
-  download: (file) => invoke("download", file),
-  preferences: {
-    get: (key) => invoke("preferences.get", { key }),
-    set: (key, value) => invoke("preferences.set", { key, value }),
-  },
-  tables: {
-    find: (table, filter, options) =>
-      invoke("tables.find", {
-        table,
-        ...(filter === undefined ? {} : { filter }),
-        ...(options?.limit === undefined ? {} : { limit: options.limit }),
-      }),
-    page: (table, filter, options) =>
-      invoke("tables.page", {
-        table,
-        ...(filter === undefined ? {} : { filter }),
-        ...(options?.limit === undefined ? {} : { limit: options.limit }),
-        ...(options?.offset === undefined ? {} : { offset: options.offset }),
-      }),
-    insert: (table, record) => invoke("tables.insert", { table, record }),
-    update: (table, id, patch, options) =>
-      invoke("tables.update", {
-        table,
-        id,
-        patch,
-        ...(options?.version === undefined ? {} : { version: options.version }),
-      }),
-    delete: (table, id) => invoke("tables.delete", { table, id }),
-  },
-  actions: {
-    request: (command, payload) => invoke("actions.request", { command, payload }),
-  },
-};
-`;
-
-/** In a test there is no host to answer, so a call fails at once instead of waiting forever. */
-const TEST_SDK_SOURCE = SDK_SOURCE.replace(
-  /function invoke[\s\S]*?\n\}\n/u,
-  `function invoke(method) {
-  return Promise.reject(new Error("Tests can't call dipper." + method + ". Pass made-up inputs instead."));
-}
-`,
-);
 
 /** Runs one test file and writes the results where Dipper's browser reads them (unit-tests.ts). */
 function testEntrySource(test: string): string {
@@ -113,85 +37,16 @@ void runTests(() => import("./${test}")).then((results) => {
 `;
 }
 
-// A frame keeps its key presses, so it hands Dipper's own shortcuts (search and the chat) to the host.
-const KEY_RELAY_SOURCE = `  window.addEventListener("keydown", (event) => {
-    const key = event.key.toLowerCase();
-    if (event.altKey || !(event.metaKey || event.ctrlKey) || (key !== "k" && key !== "j")) return;
-    event.preventDefault();
-    window.parent.postMessage(
-      {
-        type: "dipper:key",
-        key,
-        metaKey: event.metaKey,
-        ctrlKey: event.ctrlKey,
-        shiftKey: event.shiftKey,
-      },
-      "*",
-    );
-  });
-`;
-
-function entryWrapperSource(entry: string): string {
-  return `
-import { Component } from "react";
-import { createRoot } from "react-dom/client";
-import App from "./${entry}";
-
-class DipperErrorBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { error: null };
-  }
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-  componentDidCatch(error) {
-    const message = error instanceof Error ? error.message : String(error);
-    window.parent.postMessage({ type: "dipper:error", message }, "*");
-  }
-  render() {
-    // The host draws the error over the frame, with a copy button and a way to send it to Dipper.
-    if (this.state.error) return null;
-    return this.props.children;
-  }
-}
-
-const rootEl = document.getElementById("root");
-if (rootEl) {
-  window.addEventListener("message", (event) => {
-    const msg = event.data;
-    if (!msg || typeof msg !== "object" || msg.type !== "dipper:theme") return;
-    const html = document.documentElement;
-    if (typeof msg.dark === "boolean") {
-      html.classList.toggle("dark", msg.dark);
-    }
-    if (typeof msg.accent === "string" && msg.accent !== "" && msg.accent !== "coral") {
-      html.setAttribute("data-accent", msg.accent);
-    } else if ("accent" in msg) {
-      html.removeAttribute("data-accent");
-    }
-  });
-${KEY_RELAY_SOURCE}  createRoot(rootEl).render(
-    <DipperErrorBoundary>
-      <App />
-    </DipperErrorBoundary>
-  );
-}
-`;
-}
-
-/** A component's own frame lives in packages/app-kit, which passes the code its props. */
-const componentEntrySource = (entry: string): string => `
-import { mount } from "@dipper/app-kit/mount";
-import Body from "./${entry}";
-mount(Body);
-`;
-
 function entrySource({ kind, entry, test }: CustomBundleInput): string {
   if (test !== undefined) {
     return testEntrySource(test);
   }
-  return kind === "app" ? entryWrapperSource(entry) : componentEntrySource(entry);
+  // The frame's own side lives in packages/app-kit. It comes first, so it hears the code fail to load.
+  return `
+import { mount } from "@dipper/app-kit/${kind === "app" ? "mount-app" : "mount"}";
+import Body from "./${entry}";
+mount(Body);
+`;
 }
 
 function keyOf(input: CustomBundleInput): string {
@@ -335,9 +190,6 @@ function refuseWorker(source: string): void {
 const testFile = (source: string, testing: boolean): string | undefined =>
   testing && source === "@dipper/app-test" ? TEST_KIT : undefined;
 
-const suppliedFile = (source: string): string | undefined =>
-  source === "@dipper/app-sdk" ? SDK_VIRTUAL_ID : sdkFile(source);
-
 function refuseMissing(source: string): never {
   throw new CommandError(
     "invalid_input",
@@ -345,15 +197,15 @@ function refuseMissing(source: string): never {
   );
 }
 
-function requireAllowed(source: string, kind: CodeKind): void {
-  const problem = importProblem(source, kind);
+function requireAllowed(source: string): void {
+  const problem = importProblem(source);
   if (problem !== undefined) {
     throw new CommandError("invalid_input", `Can't import ${problem}`);
   }
 }
 
 /** What code may import by its kind, and where each package comes from. */
-function allowlistPlugin(realRoot: string, kind: CodeKind, testing: boolean): Plugin {
+function allowlistPlugin(realRoot: string, testing: boolean): Plugin {
   const own = join(realRoot, ENTRY);
   return {
     name: "dipper-supplied-packages",
@@ -379,19 +231,13 @@ function allowlistPlugin(realRoot: string, kind: CodeKind, testing: boolean): Pl
         return kit;
       }
       if (importer !== own) {
-        requireAllowed(source, kind);
+        requireAllowed(source);
       }
       return (
-        suppliedFile(source) ??
+        sdkFile(source) ??
         (await this.resolve(source, resolvesFrom(source), { skipSelf: true }).catch(() => null)) ??
         refuseMissing(source)
       );
-    },
-    load(id) {
-      if (id !== SDK_VIRTUAL_ID) {
-        return null;
-      }
-      return testing ? TEST_SDK_SOURCE : SDK_SOURCE;
     },
     transform(code, id) {
       const [file = ""] = id.split("?");
@@ -404,8 +250,8 @@ function allowlistPlugin(realRoot: string, kind: CodeKind, testing: boolean): Pl
 }
 
 /** What keeps the code to its own files and the supplied packages. Every bundle needs all of it. */
-const fileGuards = (realRoot: string, kind: CodeKind, testing: boolean): Plugin[] => [
-  allowlistPlugin(realRoot, kind, testing),
+const fileGuards = (realRoot: string, testing: boolean): Plugin[] => [
+  allowlistPlugin(realRoot, testing),
   fileLookupGuard(realRoot),
 ];
 
@@ -441,7 +287,7 @@ export function buildOptions(
   loopGuards: typeof LoopGuards,
 ): InlineConfig {
   const { kind } = input;
-  const guards = () => fileGuards(realRoot, kind, input.test !== undefined);
+  const guards = () => fileGuards(realRoot, input.test !== undefined);
   return {
     root: realRoot,
     configFile: false,

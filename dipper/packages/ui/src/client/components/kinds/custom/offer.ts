@@ -3,7 +3,7 @@
 import { csvHeader, csvRows } from "@dipper/core/browser";
 import type { Download } from "../../exports.tsx";
 import { browserCsv } from "../../../browser-csv.ts";
-import type { Offer } from "./messages.ts";
+import type { Offer } from "../../../custom-code/frame-messages.ts";
 
 /** A file name with nothing a file system or browser reads as more than a name. */
 export function offerFilename(name: string): string {

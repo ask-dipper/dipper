@@ -6,7 +6,7 @@ import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { useFrameTheme } from "../../../browser/frame-theme.ts";
 import { pressOnPage } from "../../../browser/sandbox-events.ts";
 import type { BridgeResponse, SandboxRequest } from "../../../custom-code/bridge.ts";
-import { readMessage, type FrameMessage, type Offer } from "./messages.ts";
+import { useFrameMessages, type Offer } from "../../../custom-code/frame-messages.ts";
 import { changedParts, type Sent } from "./sent.ts";
 import { trackPresses, type Presses } from "./set-input.ts";
 
@@ -37,28 +37,6 @@ export interface ComponentFrameProps {
 type FrameRef = RefObject<HTMLIFrameElement | null>;
 
 const NOT_PRESSED = "A component can change a filter only after the person clicks or types in it.";
-
-/** Hands on each message that comes from this frame and reads as one of its own. */
-function useFrameMessages(frame: FrameRef, handle: (message: FrameMessage) => void): void {
-  const onMessage = useEffectEvent(handle);
-  useEffect(() => {
-    const listen = (event: MessageEvent<unknown>): void => {
-      const own = frame.current?.contentWindow;
-      // A sandboxed frame without allow-same-origin always has the opaque "null" origin.
-      if (own === undefined || own === null || event.source !== own || event.origin !== "null") {
-        return;
-      }
-      const message = readMessage(event.data);
-      if (message !== undefined) {
-        onMessage(message);
-      }
-    };
-    window.addEventListener("message", listen);
-    return () => {
-      window.removeEventListener("message", listen);
-    };
-  }, [frame]);
-}
 
 /**
  * Repeats on the page a press or Escape inside the frame that has the keyboard, so what either

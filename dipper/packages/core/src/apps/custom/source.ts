@@ -1,6 +1,6 @@
 // What custom code may not do, read from its text without running it (concept/custom-code.md). The
 // compiler and the frame's own limits enforce the same rules; this says so early, in plain words.
-import { importProblem, type CodeKind } from "@dipper/contracts";
+import { importProblem } from "@dipper/contracts";
 
 const IMPORT =
   /(?:^|[\n;])\s*(?:import|export)\s+(?:[^'"]*?\s+from\s+)?["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)/g;
@@ -17,7 +17,7 @@ const UNSAFE: readonly { readonly pattern: RegExp; readonly message: string }[] 
   {
     pattern: /\b(?:localStorage|sessionStorage)\b/,
     message:
-      "uses browser storage, which is blocked in the sandbox; a custom app has dipper.preferences instead",
+      "uses browser storage, which is blocked in the sandbox; use dipper.preferences instead",
   },
   {
     pattern: /\b(?:eval\s*\(|new\s+Function\b)/,
@@ -42,9 +42,9 @@ const isRelative = (specifier: string): boolean =>
   specifier.startsWith("./") || specifier.startsWith("../");
 
 /** Why the file can't run, from its imports and the browser features it names. */
-export function sourceProblems(path: string, content: string, kind: CodeKind): string[] {
+export function sourceProblems(path: string, content: string): string[] {
   const imports = importsOf(content).flatMap((specifier) => {
-    const problem = isRelative(specifier) ? undefined : importProblem(specifier, kind);
+    const problem = isRelative(specifier) ? undefined : importProblem(specifier);
     return problem === undefined ? [] : [`${path}: can't import ${problem}`];
   });
   const unsafe = UNSAFE.filter(({ pattern }) => pattern.test(content)).map(

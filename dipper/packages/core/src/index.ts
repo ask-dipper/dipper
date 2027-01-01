@@ -300,6 +300,7 @@ export { draftPictures } from "./commands/screenshot.ts";
 export { writesCustomDraft } from "./chat/draft-picture.ts";
 export {
   APP_PACKAGES,
+  DIPPER_MODULES,
   importProblem,
   packageOf,
   suppliedBy,

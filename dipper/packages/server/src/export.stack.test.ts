@@ -100,7 +100,7 @@ describe("view.screenshot", () => {
 });
 
 /** Fails unless its frame measures the card's body, which a capture at 2x once halved. */
-const MEASURES = `import type { ComponentProps } from "@dipper/component-sdk";
+const MEASURES = `import type { ComponentProps } from "@dipper/sdk";
 export default function Measures({ data, size }: ComponentProps) {
   if (size.height < 150) throw new Error("The body is " + size.height + " pixels tall.");
   return <p>{data?.rows.length} rows</p>;

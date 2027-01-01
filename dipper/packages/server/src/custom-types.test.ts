@@ -14,7 +14,7 @@ it("names the file and line of a type error, and knows the packages' types", asy
   const errors = await checkCustomTypes({
     "index.tsx": [
       'import { scaleLinear } from "d3-scale";',
-      'import type { ComponentProps } from "@dipper/component-sdk";',
+      'import type { ComponentProps } from "@dipper/sdk";',
       "export default function Card({ data }: ComponentProps) {",
       "  return <p>{scaleLinear().domian([0, 1]).name}{data?.row.length}</p>;",
       "}",

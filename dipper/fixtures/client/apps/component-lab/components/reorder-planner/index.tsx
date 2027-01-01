@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { offerDownload, type ComponentProps } from "@dipper/component-sdk";
+import { offerDownload, type ComponentProps } from "@dipper/sdk";
 import { EmptyState, Slider } from "@dipper/kit";
 import Fuse from "fuse.js";
 import { SearchIcon } from "lucide-react";

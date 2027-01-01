@@ -1,7 +1,6 @@
 // Draws a custom component in its frame: gives the code its props, measures its body, and tells
 // the page when it has painted or thrown (concept/custom-components.md).
 import {
-  Component,
   useEffect,
   useMemo,
   useRef,
@@ -10,12 +9,10 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import { createRoot } from "react-dom/client";
 import { formatCell, formatNumber, formatTick } from "@dipper/contracts";
-import { connect, latestProps, markPainted, reportError, subscribe } from "./frame.ts";
-import { loaded } from "./loading.ts";
-import { plainError } from "./plain-errors.ts";
+import { frameHolds, latestProps, markPainted, subscribe } from "./frame.ts";
 import { seriesColors } from "./series-colors.ts";
+import { Guard, start } from "./start.tsx";
 import type { ComponentProps, Format, HostProps, NumberStyle } from "./types.ts";
 
 const numberFormat = (style: NumberStyle | undefined) =>
@@ -37,20 +34,6 @@ const format: Format = Object.assign(
       formatTick(value, column?.format),
   },
 );
-
-/** A crash in the code shows on its card, which the page draws. */
-class Guard extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
-  override state = { failed: false };
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
-  }
-  override componentDidCatch(error: unknown): void {
-    reportError(plainError(error));
-  }
-  override render(): ReactNode {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 function useSize(): [(box: HTMLDivElement | null) => void, ComponentProps["size"] | undefined] {
   const [size, setSize] = useState<ComponentProps["size"]>();
@@ -114,34 +97,10 @@ function Host({ body }: { readonly body: ComponentType<ComponentProps> }): React
   );
 }
 
-const WRAPPERS: readonly unknown[] = ["react.memo", "react.forward_ref", "react.lazy"].map((name) =>
-  Symbol.for(name),
-);
-
-/** A function or class, or what memo, forwardRef, or lazy makes of one. */
-function isComponent(value: unknown): value is ComponentType<ComponentProps> {
-  return (
-    typeof value === "function" ||
-    (typeof value === "object" &&
-      value !== null &&
-      "$$typeof" in value &&
-      WRAPPERS.includes(value.$$typeof))
-  );
-}
+// Here, so it runs before the code that the compiler's entry imports next.
+frameHolds("component");
 
 /** Draws the component the code exports. */
 export function mount(body: unknown): void {
-  const root = document.getElementById("root");
-  if (root === null) {
-    return;
-  }
-  loaded();
-  connect();
-  if (isComponent(body)) {
-    createRoot(root).render(<Host body={body} />);
-  } else {
-    reportError(
-      "The code's default export isn't a React component. Export a function that draws the card.",
-    );
-  }
+  start(body, (Body: ComponentType<ComponentProps>) => <Host body={Body} />);
 }

@@ -166,12 +166,13 @@ export const APP_PACKAGES: readonly AppPackage[] = PACKAGE_AREAS.flatMap((area) 
   })),
 );
 
-/** The modules Dipper writes itself, which only the code of the kind named can import. */
-const DIPPER_MODULES = {
-  "@dipper/app-sdk": "app",
-  "@dipper/component-sdk": "component",
-  "@dipper/kit": "both",
-} as const;
+/** The modules Dipper writes itself. Saved code may still name the SDK as it was called before. */
+export const DIPPER_MODULES: readonly string[] = [
+  "@dipper/sdk",
+  "@dipper/kit",
+  "@dipper/app-sdk",
+  "@dipper/component-sdk",
+];
 export type CodeKind = "app" | "component";
 
 /** The package a specifier names: its first part, or its first two under a scope. */
@@ -197,24 +198,14 @@ export function suppliedBy(specifier: string): string | undefined {
   return PARENTS.get(packageOf(specifier));
 }
 
-/** Whether this kind of code can import one of Dipper's own modules. */
-function isDipperModule(specifier: string, kind: CodeKind): boolean {
-  return Object.entries(DIPPER_MODULES).some(
-    ([name, only]) => name === specifier && (only === "both" || only === kind),
-  );
-}
-
 /** Why the code can't import the module, or undefined when it can. */
-export function importProblem(specifier: string, kind: CodeKind): string | undefined {
+export function importProblem(specifier: string): string | undefined {
   // A path out of the package, or one of the compiler's own suffixes such as ?raw.
   if (/(?:^|\/)\.\.?(?:\/|$)|[\\?#]/u.test(specifier)) {
     return `"${specifier}". Name the package, or a file inside it.`;
   }
-  if (isDipperModule(specifier, kind) || suppliedBy(specifier) !== undefined) {
+  if (DIPPER_MODULES.includes(specifier) || suppliedBy(specifier) !== undefined) {
     return undefined;
-  }
-  if (Object.hasOwn(DIPPER_MODULES, specifier)) {
-    return `"${specifier}", which is only for custom ${kind === "app" ? "components" : "apps"}.`;
   }
   return `"${specifier}", which isn't one of the packages Dipper supplies. docs.get custom-code-packages lists them.`;
 }

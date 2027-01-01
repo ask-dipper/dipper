@@ -1,4 +1,4 @@
-// Needs Chromium, but no stack. Compiles components and runs each in the frame a card gives it.
+// Needs Chromium, but no stack. Compiles custom code and runs it in the frame a page gives it.
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { expect, it } from "bun:test";
@@ -18,7 +18,7 @@ const PROPS = {
   colors: {},
 };
 
-/** A page with one card, which keeps the frame's errors on its body. */
+/** A page with one frame, which keeps the frame's errors on its body. */
 const HOST = `<body><iframe sandbox="allow-scripts" src="/frame" width="600" height="400"></iframe>
 <script>
   const frame = document.querySelector("iframe");
@@ -26,13 +26,18 @@ const HOST = `<body><iframe sandbox="allow-scripts" src="/frame" width="600" hei
     if (data.type === "dipper:hello") frame.contentWindow.postMessage(${JSON.stringify(PROPS)}, "*");
     if (data.type === "dipper:error") document.body.dataset.error ??= data.message;
     if (data.type === "dipper:drawn") document.body.dataset.drawn = "";
+    if (data.type === "dipper:request") {
+      const ok = data.method === "tables.page";
+      const answer = ok ? { ok, result: { records: [], total: 7 } } : { ok, error: "Refused." };
+      frame.contentWindow.postMessage({ type: "dipper:response", id: data.id, ...answer }, "*");
+    }
   });
 </script>`;
 
-/** Opens a card that holds the code. */
-async function open(code: string) {
+/** Opens a page whose frame holds the code. */
+async function open(code: string, kind: "app" | "component" = "component") {
   const files = { "index.tsx": code };
-  const input = { kind: "component", id: "frame", entry: "index.tsx", files } as const;
+  const input = { kind, id: "frame", entry: "index.tsx", files } as const;
   const { scriptHash, html } = sandboxPage(await createCustomBundler()(input));
   const server = createServer(({ url }, response) => {
     const headers = url === "/frame" ? sandboxHeaders(scriptHash) : {};
@@ -51,8 +56,8 @@ async function open(code: string) {
   return page;
 }
 
-async function errorOf(code: string): Promise<string | null> {
-  const page = await open(code);
+async function errorOf(code: string, kind?: "app"): Promise<string | null> {
+  const page = await open(code, kind);
   const body = page.locator("body[data-error]");
   await body.waitFor({ timeout: 25_000 });
   const error = await body.getAttribute("data-error");
@@ -67,7 +72,7 @@ it("tells the page what went wrong in plain words", async () => {
     ),
   ).toBe("Cannot read properties of undefined (reading 'width')");
   expect(await errorOf('export default "hello";')).toBe(
-    "The code's default export isn't a React component. Export a function that draws the card.",
+    "The code's default export isn't a React component. Export a function that draws it.",
   );
   expect(
     await errorOf("const row = JSON.parse('{\"a\":1}'); export default () => <p>{row}</p>;"),
@@ -136,4 +141,29 @@ export default memo(function Card() {
     picture: true,
   });
   expect(await page.locator("body").getAttribute("data-error")).toBeNull();
+}, 60_000);
+
+it("runs an app saved with the SDK's old name, and says why one doesn't load", async () => {
+  const page = await open(
+    `import { useEffect, useState } from "react";
+import { dipper } from "@dipper/app-sdk";
+const early = dipper.tables.page("notes");
+export default function App() {
+  const [total, setTotal] = useState(0);
+  useEffect(() => {
+    void dipper.navigate("/nowhere");
+    void early.then((found) => setTotal(found.total));
+  }, []);
+  return <button onClick={() => { throw new Error("One bad click"); }}>{total} notes</button>;
+}`,
+    "app",
+  );
+  await page.frameLocator("iframe").getByText("7 notes").click();
+  await Bun.sleep(200);
+  // Neither a refused call the app doesn't catch nor a click that fails takes it down.
+  expect(await page.locator("body").getAttribute("data-error")).toBeNull();
+  await page.close();
+  expect(await errorOf("const a = JSON.parse('{}'); export default a.b.c;", "app")).toBe(
+    "Cannot read properties of undefined (reading 'c')",
+  );
 }, 60_000);

@@ -85,13 +85,13 @@ async function createAndPublishCrm(): Promise<void> {
 }
 
 describe("app.create, edit, get, and check", () => {
-  it("finds @dipper/app-sdk and dipper.query in docs.search and reads custom-app-sdk", async () => {
-    const byPkg = await repo.run("sam@acme.com", "docs.search", { query: "@dipper/app-sdk" });
-    expect(JSON.stringify(byPkg)).toContain('"name":"custom-app-sdk"');
+  it("finds @dipper/sdk and dipper.query in docs.search and reads custom-code-sdk", async () => {
+    const byPkg = await repo.run("sam@acme.com", "docs.search", { query: "@dipper/sdk" });
+    expect(JSON.stringify(byPkg)).toContain('"name":"custom-code-sdk"');
     const byMethod = await repo.run("sam@acme.com", "docs.search", { query: "dipper.query" });
-    expect(JSON.stringify(byMethod)).toContain('"name":"custom-app-sdk"');
-    const doc = await repo.run("sam@acme.com", "docs.get", { name: "custom-app-sdk" });
-    expect(doc).toMatchObject({ ok: true, result: { name: "custom-app-sdk" } });
+    expect(JSON.stringify(byMethod)).toContain('"name":"custom-code-sdk"');
+    const doc = await repo.run("sam@acme.com", "docs.get", { name: "custom-code-sdk" });
+    expect(doc).toMatchObject({ ok: true, result: { name: "custom-code-sdk" } });
   });
 
   it("records a file an app makes for whoever can open the app, and only for a custom app", async () => {

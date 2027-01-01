@@ -1,11 +1,13 @@
 // The calls a card's code makes to Dipper, as messages to the page.
 import { beforeEach, expect, it, spyOn } from "bun:test";
 import { dipper } from "./dipper.ts";
+import { frameHolds, offerDownload, setInput } from "./frame.ts";
 
 type Told = Readonly<Record<string, unknown>>;
 const told: Told[] = [];
 beforeEach(() => {
   told.length = 0;
+  frameHolds("component");
   spyOn(window.parent, "postMessage").mockImplementation((message: Told) => {
     told.push(message);
   });
@@ -50,4 +52,23 @@ it("holds a picture of the card until a read is drawn", async () => {
   expect(await found).toEqual([]);
   await Bun.sleep(80);
   expect(told.at(-1)).toMatchObject({ type: "dipper:drawn", drawn: true });
+});
+
+it("sends an app's reads without what it left out, and refuses what only a card can do", async () => {
+  frameHolds("app");
+  void dipper.tables.page("notes", undefined, { limit: 2 });
+  expect(asked()).toMatchObject({ method: "tables.page" });
+  expect(JSON.stringify(asked()?.["payload"])).toBe('{"table":"notes","limit":2}');
+  expect(await setInput("x", 1).catch((error: unknown) => error)).toMatchObject({
+    message: "setInput works only in a custom component, on a dashboard's card.",
+  });
+  expect(() => {
+    offerDownload(null);
+  }).toThrow("offerDownload works only in a custom component");
+});
+
+it("refuses a call at once where no page would answer", async () => {
+  frameHolds(undefined);
+  expect(await dipper.query({}).catch(String)).toContain("Tests can't call dipper.query");
+  expect(await setInput("x", 1).catch(String)).toContain("Tests can't call setInput");
 });
