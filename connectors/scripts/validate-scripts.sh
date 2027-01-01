@@ -4,7 +4,7 @@
 set -eu
 
 shellcheck scripts/platform scripts/platform.d/*.sh scripts/*.sh \
-    .githooks/pre-commit examples/sample-client/check
+    .githooks/* examples/sample-client/check
 # Every symlink in the checkout must resolve, not only documentation links.
 # (BSD find has no -xtype.)
 broken_links=$(find . -type l -not -path './.git/*' ! -exec test -e {} \; -print)

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Refuse a push that fails the checks that need no container: pull requests have
+# no CI, and one of these failures on main stops every check lane. The
+# repository's hook runs this when a branch changes this tree.
+set -eu
+CDPATH='' cd -- "$(dirname -- "$0")/.."
+# Git names its own folder to a hook. Without that, the checks run as by hand.
+unset GIT_DIR
+sh scripts/check-host.sh
+# Changed documentation links, and a changelog entry for a contract change.
+python3 scripts/ci_docs.py "$(git merge-base origin/main HEAD)" >/dev/null

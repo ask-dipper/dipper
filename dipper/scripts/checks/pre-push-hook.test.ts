@@ -12,7 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { REPO } from "./files.ts";
+import { REPO, ROOT } from "./files.ts";
+
+const THEIR_HOOK = "connectors/.githooks/pre-push";
 
 let work: string;
 let repo: string;
@@ -63,6 +65,9 @@ beforeEach(() => {
   git(work, "init", "--quiet", "--bare", "remote");
   git(repo, "init", "--quiet", "--initial-branch=main");
   cpSync(resolve(REPO, ".githooks/pre-push"), join(repo, ".githooks/pre-push"));
+  cpSync(resolve(ROOT, ".githooks/pre-push"), join(repo, "dipper/.githooks/pre-push"));
+  // Dipper Connectors tests its own hook, and the jobs that run this leave its folder out.
+  write(join(repo, THEIR_HOOK), '#!/bin/sh\necho theirs >> "$HOME/checked"\n');
   write(join(repo, "dipper/a.ts"), "start\n");
   git(repo, "add", ".");
   git(repo, "commit", "--quiet", "--message", "Start");
@@ -94,7 +99,7 @@ test("refuses a push whose files fail them", () => {
   const { status, stderr } = git(repo, "push", "--quiet", "origin", "change");
   expect(status).toBe(1);
   expect(stderr).toContain("Unused exports (3)");
-  expect(stderr).toContain("pre-push: Fix what `pnpm check-fast` found");
+  expect(stderr).toContain("pre-push: Fix what the quick checks of dipper/ found");
   expect(pushed()).toBe(false);
 });
 
@@ -106,10 +111,21 @@ test("refuses a push the scan stops before any check runs", () => {
   expect(pushed()).toBe(false);
 });
 
-test("leaves a push of Dipper Connectors' files alone", () => {
+test("runs Dipper Connectors' own hook on its files, and only that", () => {
   branchWith(repo, "connectors/a.py");
   expect(git(repo, "push", "--quiet", "origin", "change").status).toBe(0);
-  expect(recorded("checked")).toBe("");
+  expect(recorded("checked")).toBe("theirs\n");
+  expect(pushed()).toBe(true);
+});
+
+test("refuses a push that hook fails", () => {
+  branchWith(repo, "connectors/a.py");
+  write(join(repo, THEIR_HOOK), "#!/bin/sh\necho '3 excess lines'\nexit 1\n");
+  const { status, stderr } = git(repo, "push", "--quiet", "origin", "change");
+  expect(status).toBe(1);
+  expect(stderr).toContain("3 excess lines");
+  expect(stderr).toContain("pre-push: Fix what the quick checks of connectors/ found");
+  expect(pushed()).toBe(false);
 });
 
 test("leaves a branch that isn't checked out alone, since the checks can't read it", () => {
