@@ -113,6 +113,33 @@ Dipper reads `analytics/schedule-role` to order schedules. Each switch stands al
 - **Skip the next start.** Dipper requires more than a minute to activate a skip. If verification finishes at or after the reviewed start, Dipper tries to restore the batch and warns that the run may have started.
 - **Reload reads the file.** Dipper commits `client.yaml`, asks the schedule's code location to read it again and checks the resulting schedule. Dipper Connectors [restarts its code server](#reloading-code-locations). For a location that reloads in place, use `dagster code-server start`.
 
+## Assigning a load to a separate worker
+
+An operator can transfer a single load with one fixed schedule to the
+[private worker](../../connectors/deploy/roster-worker/README.md). Keep the
+Dagster job and schedule in the catalog, with the schedule stopped. Fence
+the old writer before routing requests. Under `DIPPER_DATA_DIR`, install a
+private `load-worker.json` alongside the worker's control directory:
+
+```json
+{
+  "load": "roster_load",
+  "schedule": "roster_refresh_schedule",
+  "folder": "roster-worker",
+  "runPrefix": "roster-",
+  "historyPrefix": "history-"
+}
+```
+
+Restart the web process. Check the load's history and next run in Dipper.
+Only the assigned load uses `<folder>/worker.sock`. The worker owns manual
+starts, history loads and the schedule switch. Changing cadence or source
+configuration needs a coordinated redeployment. Old run IDs still resolve
+through Dagster. A worker connection failure is an error: check history
+before retrying a start. Never remove the assignment to bypass a failed
+socket. Drain and stop the worker first. Preserve the assignment, worker
+image and matching Dipper code across stack upgrades.
+
 ## Reloading code locations
 
 Dipper checks the running workspace before each change. Older Dipper Connectors releases and external Dagsters without a restart marker keep using `reloadRepositoryLocation`. A bare `dagster api grpc` server keeps its definitions on that call.
