@@ -12,7 +12,7 @@ name: Dipper
 # A push is compared with the last commit whose push passed here, which `last-pass` looks up, so
 # a failed or cancelled run's changes are checked again by the next one. When the push changed only
 # source and docs, `test` runs the unit tests those files can affect. Other pushes, manual runs
-# and scheduled runs run every unit test. Three runners share the unit tests, and seven the stack tests.
+# and scheduled runs run every unit test. Two runners share the checks, four the unit tests, and seven the stack tests.
 # The stack tests take longest and don't depend on what changed, so they start without `last-pass`.
 #
 # Nightly: each passing push advances the nightly tag and GitHub prerelease, without changing main.
@@ -164,6 +164,11 @@ jobs:
     needs: last-pass
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The first runs the checks its step names, about half the work, and the second all others.
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -204,9 +209,10 @@ jobs:
       # everything, run them all in parallel below.
       - name: Run non-test checks
         env:
+          PART: ${{ matrix.part }}
           PYTHON_APART: ${{ needs.last-pass.outputs.channel == 'stable' || github.ref != 'refs/heads/main' && inputs.run == 'all' }}
         run: |
-          pattern=$(node -e 'const skip = new Set(["check:test", "check:links", ...(process.env.PYTHON_APART === "true" ? ["check:py-test"] : [])]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k)).map((k) => k.slice(6)); console.log("/^check:(" + s.join("|") + ")$/")')
+          pattern=$(node -e 'const skip = new Set(["check:test", "check:links", ...(process.env.PYTHON_APART === "true" ? ["check:py-test"] : [])]); const first = new Set(["check:lint", "check:imports", "check:cli", "check:py-types"]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k) && first.has(k) === (process.env.PART === "1")).map((k) => k.slice(6)); console.log("/^check:(" + s.join("|") + ")$/")')
           pnpm run --no-bail "$pattern"
 
   python:
@@ -245,7 +251,7 @@ jobs:
       fail-fast: false
       matrix:
         # The runs below name the same number of shards.
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -268,12 +274,12 @@ jobs:
           if git fetch --quiet --depth=1 origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
           fi
-          pnpm exec node scripts/checks/unit-test.ts --ci --shard=${{ matrix.shard }}/3
+          pnpm exec node scripts/checks/unit-test.ts --ci --shard=${{ matrix.shard }}/4
       - name: Run all unit tests
         if: needs.last-pass.outputs.scope == 'full'
         env:
           CI: "1"
-        run: pnpm exec node scripts/checks/unit-test.ts --all --shard=${{ matrix.shard }}/3
+        run: pnpm exec node scripts/checks/unit-test.ts --all --shard=${{ matrix.shard }}/4
 
   # Both release jobs require one of these two, with its whole matrix, to pass.
   stack:

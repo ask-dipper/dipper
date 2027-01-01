@@ -10,7 +10,7 @@ from typing import NamedTuple
 # Packages whose tests are split between jobs, and between how many. One more
 # job runs the package's other checks, and checks that the shards together
 # run every test once (scripts/shard_tests.py).
-SHARDS = {"ingestion": 2, "transformations": 3}
+SHARDS = {"ingestion": 3, "transformations": 7}
 
 
 class Lane(NamedTuple):
@@ -18,6 +18,7 @@ class Lane(NamedTuple):
     command: str
 
 
+CONFIG = Lane("config", "verify --config-only")
 STACK = Lane("stack", "verify --stack-only")
 UPGRADE = Lane("upgrade", "upgrade")
 # The checks every package lane starts with, for a change that needs no lane.
@@ -41,7 +42,7 @@ def lanes(packages: list[str], *, integration: bool, upgrade: bool) -> list[Lane
     """The jobs for the lanes the change router selected."""
     found = [lane for package in packages for lane in package_lanes(package)]
     if integration:
-        found.append(STACK)
+        found += [CONFIG, STACK]
     if upgrade:
         found.append(UPGRADE)
     return found or [DOCS]

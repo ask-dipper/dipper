@@ -58,8 +58,15 @@ address() {
   echo "$mapped"
 }
 
+# Acme's data goes up to now, so CI keeps one day's warehouse, as `pnpm acme` does.
 prepare_acme() {
+  local kept=${DIPPER_TEST_ACME_CACHE:-}
   node scripts/acme-repo.ts "$DIPPER_CLIENT_DIR"
+  if [[ -s $kept ]]; then
+    uv sync --locked --group acme
+    cp "$kept" "$DIPPER_DATA_DIR/warehouse.duckdb"
+    return
+  fi
   (cd fixtures/client/generator && uv run --project "$root" --locked --group acme python -m acme_seed.load "$DIPPER_DATA_DIR")
   # Build the marts from the same client revision that Cube will mount.
   uv run --project "$root" --locked --group acme dbt build --quiet \
@@ -74,6 +81,9 @@ with open_warehouse(Path(argv[1])) as warehouse:
     for path in argv[2:]:
         warehouse.execute(Path(path).read_text())
 ' "$DIPPER_DATA_DIR" "$root/stack/cube-join-fixture.sql")
+  if [[ -n $kept ]]; then
+    cp "$DIPPER_DATA_DIR/warehouse.duckdb" "$kept"
+  fi
 }
 
 build_sandbox() {
@@ -115,7 +125,14 @@ prepare_group() {
   build_sandbox &
   jobs+=("$!")
   if [[ $1 == browser && ${GITHUB_ACTIONS:-} == true ]]; then
-    pnpm --filter @dipper/core exec playwright install --with-deps chromium &
+    # GitHub's image has the libraries Chromium needs.
+    pnpm --filter @dipper/core exec playwright install chromium &
+    jobs+=("$!")
+  fi
+  # Browser tests share a finished UI bundle instead of racing Vite's dependency
+  # optimizer when parallel test servers start with a cold cache.
+  if [[ $1 == browser ]]; then
+    pnpm --filter @dipper/ui exec vite build &
     jobs+=("$!")
   fi
   for pid in "${jobs[@]}"; do
@@ -147,9 +164,7 @@ run_stack() {
   proxy=$(address smokescreen 4750)
   export DIPPER_TEST_CUBE_URL="http://$cube/cubejs-api/v1" DIPPER_TEST_PROXY_URL="http://$proxy"
   export DIPPER_TEST_DATABASE_URL="postgres://dipper:local-dev-only@$postgres/dipper"
-  # Browser tests share a finished UI bundle instead of racing Vite's dependency
-  # optimizer when parallel test servers start with a cold cache.
-  if [[ $setup != services ]]; then
+  if [[ $setup == local ]]; then
     pnpm --filter @dipper/ui exec vite build
   fi
   CI=1 pnpm exec node scripts/checks/run-tests.ts run "$@"
