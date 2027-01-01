@@ -1,14 +1,9 @@
 // What still uses commands and files from before written context became documents, for
-// context.upgrade.preview. It opens only the client's shared skills this person may use and the
-// workspace routines they look after. Nothing else is read or counted, and it never says what the
+// context.upgrade.preview. It opens only the client's shared skills this person may use.
+// Nothing else is read or counted, and it never says what the
 // text around a match is.
 import Type, { type Static } from "typebox";
-import { parseAccess } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
-import { manages } from "../access/narrows.ts";
-import { routineIdOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
-import type { StoredRoutine } from "../routines/schema.ts";
 import type { Skill } from "../skills/file.ts";
 import { isFor, readSkills } from "../skills/repo.ts";
 
@@ -78,15 +73,14 @@ const OLD_WAYS = [
 ] as const;
 
 const MANUAL =
-  "This covers only the client's shared skills you may use and the workspace routines you look after. Check scripts, apps, functions, unreadable files and pending requests by hand. Ask people to check their own skills and routines and any you can't open.";
-const NO_ROUTINES = " Workspace routines couldn't be read, so check those by hand too.";
+  "This covers only the client's shared skills you may use. Check scripts, apps, functions, unreadable files and pending requests by hand. Ask people to check their own skills and routines and any you can't open.";
 
 export const References = Type.Object(
   {
     found: Type.Array(
       Type.Object({
-        kind: Type.Enum(["skill", "routine"]),
-        id: Type.String({ description: "The skill's name, or the routine's ID." }),
+        kind: Type.Enum(["skill"]),
+        id: Type.String({ description: "The skill's name." }),
         uses: Type.String({ description: "The old command, file, or setting it names." }),
         now: Type.String({ description: "What to do instead." }),
       }),
@@ -95,7 +89,7 @@ export const References = Type.Object(
   },
   {
     description:
-      "Shared skills and workspace routines that name something this version changed. Someone should review each: it may be fine already. context.upgrade doesn't change them, and they don't stop it.",
+      "Shared skills that name something this version changed. Someone should review each: it may be fine already. context.upgrade doesn't change them, and they don't stop it.",
   },
 );
 export type References = Static<typeof References>;
@@ -113,12 +107,6 @@ const skillTexts = ({ description, summary = "", instructions }: Skill): string[
   instructions,
 ];
 
-const routineTexts = ({ prompt, skillInputs, task }: StoredRoutine): string[] => [
-  prompt ?? "",
-  ...Object.values(skillInputs),
-  JSON.stringify(task ?? null),
-];
-
 /** A skill Dipper can't check has no known audience, so it is left out: its problems show elsewhere. */
 async function inSkills({ repoDir, person }: Context): Promise<Found[]> {
   const { skills } = await readSkills(repoDir);
@@ -128,30 +116,6 @@ async function inSkills({ repoDir, person }: Context): Promise<Found[]> {
     .flatMap((skill) => oldWaysIn("skill", skill.name, skillTexts(skill)));
 }
 
-/** Undefined where routines can't be read, which shouldn't hold up converting files. */
-async function inRoutines({ repoDir, person, routines }: Context): Promise<Found[] | undefined> {
-  if (routines === undefined) {
-    return undefined;
-  }
-  const access = parseAccess(await readAccessFile(repoDir));
-  // By ID, so no one's own routine is ever read.
-  const ids = access.routines
-    .filter((routine) => manages(person, routine))
-    .map(({ email }) => routineIdOf(email));
-  const read = await Promise.allSettled(ids.map(async (id) => routines.get(id)));
-  if (read.some(({ status }) => status === "rejected")) {
-    return undefined;
-  }
-  return read
-    .flatMap((each) => (each.status === "fulfilled" ? (each.value ?? []) : []))
-    .filter(({ workspace }) => Boolean(workspace))
-    .flatMap((routine) => oldWaysIn("routine", routine.id, routineTexts(routine)));
-}
-
 export async function staleReferences(context: Context): Promise<References> {
-  const [skills, routines] = await Promise.all([inSkills(context), inRoutines(context)]);
-  return {
-    found: [...skills, ...(routines ?? [])],
-    manual: routines === undefined ? MANUAL + NO_ROUTINES : MANUAL,
-  };
+  return { found: await inSkills(context), manual: MANUAL };
 }

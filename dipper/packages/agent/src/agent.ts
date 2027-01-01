@@ -74,7 +74,7 @@ import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
 import { imageOf } from "./attachments/images.ts";
 import { approvalsHere } from "./conversations/allowed-work.ts";
-import { answererOf, answerQuestions } from "./conversations/answer-questions.ts";
+import { answerQuestions } from "./conversations/answer-questions.ts";
 import {
   deliveryOf,
   finishWrite,
@@ -635,15 +635,15 @@ function answerer(
     beforeDecision,
   ) => {
     const model = await accounts.keeper.next(await ownConversation(store, email, id));
-    const as = await answererOf(store, email, id, questionsId);
-    await checkLimits(accounts.spending, as.by, model);
+    const by = personKey(email);
+    await checkLimits(accounts.spending, by, model);
     const outcome = await answerQuestions(store, email, id, {
-      as,
+      by,
       questionsId,
       answers,
       approvals,
       submit,
-      readNote: noteQuestionFor(runtime.backend, as.by),
+      readNote: noteQuestionFor(runtime.backend, by),
       beforeDecision,
     });
     if (outcome.ok) {
@@ -895,7 +895,6 @@ async function detailOf(
   const { open = [] } = questions ?? {};
   const info = await infoFor(store, id);
   const shared = info?.shared === true ? { owner: info.owner } : undefined;
-  const looksAfter = await store.workspace.managed(personKey(email));
   const history = await historyFor(conversation, questions ?? {}, shared);
   const sharing = await sharingOf(store, { email, conversation }, info, history);
   return {
@@ -910,7 +909,6 @@ async function detailOf(
         displayedQuestions(set, {
           you: personKey(email),
           owner: shared?.owner,
-          looksAfter,
           read:
             notePreview === undefined || notePreview === set.id
               ? checkNote(email, id, set.id)

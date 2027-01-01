@@ -59,7 +59,5 @@ to schedule or pause data loads—use `load.schedule.preview` and `load.schedule
   draft or anything that needs approval (such as `web.read`), is refused, and its report says
   so. A change that must happen on a schedule is a `task` with no AI. **Create & test now**
   runs a new routine once so the person can check its report.
-- **Steering & workspace ownership:** when the person steers a routine in chat, propose
-  `routine.update` so it sticks; inspect past runs with `routine.runs`. Admins and
-  developers can hand a recurring routine to the workspace from the owner button beside
-  **Run now** (or CLI `routine.transfer`).
+- **Steering:** when the person steers a routine in chat, propose `routine.update` so it
+  sticks; inspect past runs with `routine.runs`.

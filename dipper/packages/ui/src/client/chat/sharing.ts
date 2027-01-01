@@ -41,9 +41,9 @@ export function nameIn({ people, you }: Pick<Sharing, "people" | "you">, email: 
 export const isGuest = ({ owner }: { readonly owner?: string | undefined }): boolean =>
   owner !== undefined;
 
-/** Whether the chat is the reader's to run: their own, or that of a routine they look after. */
-export const runsIt = ({ people, you, runs }: Pick<Sharing, "people" | "you" | "runs">): boolean =>
-  runs === true || people.some(({ email, owner }) => owner === true && email === you);
+/** Whether the chat is the reader's to run. */
+export const runsIt = ({ people, you }: Pick<Sharing, "people" | "you">): boolean =>
+  people.some(({ email, owner }) => owner === true && email === you);
 
 /** A few names, then how many more: "Sam Lee, Priya Shah and 10 others". */
 export function namesOf(people: readonly Named[], show = 3): string {

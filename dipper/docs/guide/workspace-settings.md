@@ -196,9 +196,7 @@ conversations:
 
 - **All routines:** See every routine in the workspace, alerts included, with its owner,
   schedule, state, last run and AI spend. You can **Pause** or **Remove** any of them, though only
-  the owner can edit one, turn it back on or read its results. For one
-  [the workspace owns](routines.md#hand-a-routine-to-the-workspace), that’s every admin and developer
-  with at least its access. You never see private prompts or chat history.
+  the owner can edit one, turn it back on or read its results. You never see private prompts or chat history.
 - **All apps and devices:** Review everyone's connected apps and sign-ins, and
   end any of them.
 - **All tokens:** Review every active personal API token across the workspace
@@ -262,4 +260,4 @@ Ask “show me the workspace settings” to see them all, with who can change ea
   won’t, your Dipper has no place to keep keys: ask whoever hosts it.
 - **You’re an admin, but can’t turn someone else’s routine back on.** Only a
   routine’s owner can resume or edit it; ask them to choose **Turn on** under
-  **Routines**. If the workspace owns it, ask an admin or developer who looks after it.
+  **Routines**.

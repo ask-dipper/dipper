@@ -23,10 +23,5 @@ export function peopleSection(info: ConversationInfo, sender: string): string | 
     "Only the person whose message led to a change can approve it.",
     "Never look up or save personal preferences or suggestions here. Use a private chat for those.",
     "Don't offer to save a person's note here. If they ask, direct them to a private chat or What Dipper knows.",
-    ...(isRoutineKey(info.owner)
-      ? [
-          "@routine is this chat's own routine, which the workspace owns. The people who look after it approve what it asks.",
-        ]
-      : []),
   ].join(" ");
 }

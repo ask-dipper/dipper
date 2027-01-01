@@ -75,7 +75,6 @@ import {
   RoutineRun,
   RoutineRunStarted,
   RoutineView,
-  type RoutineTransferInput,
   RunCanceled,
   RunHistory,
   RunLog,
@@ -539,15 +538,6 @@ function routineCommands(run: Run) {
       run("routine.run", { id }, RoutineRunStarted),
     removeRoutine: async (id: string): Promise<void> => {
       await run("routine.remove", { id }, RemovedRoutine);
-    },
-    /** Hands the person's routine to the workspace, or changes what one it has may see and do. */
-    transferRoutine: async (transfer: RoutineTransferInput): Promise<RoutineView> =>
-      run("routine.transfer", transfer, RoutineView),
-    takeRoutine: async (id: string): Promise<RoutineView> =>
-      run("routine.take", { id }, RoutineView),
-    /** Lends the routine the person's sign-in to an MCP server, or takes it back. */
-    lendRoutine: async (id: string, server: string, lend: boolean): Promise<void> => {
-      await run("routine.lend", { id, server, lend }, Type.Unknown());
     },
   };
 }

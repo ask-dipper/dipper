@@ -83,13 +83,11 @@ function latelyAsked<T>(): (key: string, read: () => Promise<T>) => Promise<T> {
 }
 
 /** The workspace, asked at most every FRESH_MS, since each answer reads a file. */
-function briefly({ sharing, lists, lacks, managed, nameOf }: Workspace): Workspace {
+function briefly({ sharing, lists, lacks, nameOf }: Workspace): Workspace {
   const flags = latelyAsked<boolean>();
-  const keys = latelyAsked<string[]>();
   return {
     sharing: async () => flags("sharing", sharing),
     lists: async (email) => flags(`lists:${email}`, async () => lists(email)),
-    managed: async (email) => keys(email, async () => managed(email)),
     lacks,
     nameOf,
   };

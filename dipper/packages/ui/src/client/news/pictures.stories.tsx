@@ -1,13 +1,7 @@
 // The picture of each piece of news in "New in Dipper", one story each, named after its id in NEWS
 // (packages/core/src/home/steps.ts). Help and Inbox show them as saved files: after a change here,
 // run `pnpm news:pictures <id>` (docs/release-policy.md).
-import type {
-  AccessList,
-  CustomPackageView,
-  InboxItem,
-  RoutineView,
-  Workbook,
-} from "@dipper/core/browser";
+import type { AccessList, CustomPackageView, InboxItem, Workbook } from "@dipper/core/browser";
 import { composeStory, type Meta, type StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { within } from "storybook/test";
@@ -20,13 +14,9 @@ import reviewLight from "../../../stories/news/template-weekly-review-light.webp
 import { Crop, NewsStage, wordsIn } from "../../../stories/news-picture.tsx";
 import { CRM_APP, CRM_BUNDLE, CRM_PACKAGE, SETTING } from "../../../stories/sample-custom-app.ts";
 import { MAYA, sampleApi } from "../../../stories/sample.ts";
-import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
-import { KEEPER } from "../../../test/client/chat/sample-keeper.ts";
 import { fakeApi, liveApp } from "../../../test/client/fake-api.ts";
 import { ACCESS } from "../../../test/client/settings/people-sample.ts";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import type { RoutineController } from "../chat/chat-controller.ts";
-import { ActiveRoutineHeader } from "../chat/routine-header.tsx";
 import summaryMeta, { Briefing } from "../components/kinds/dynamic-summary.stories.tsx";
 import metroMeta, { Ranking } from "../components/map.stories.tsx";
 import appMeta, { EditingADraft } from "../pages/app/app-page.stories.tsx";
@@ -47,7 +37,6 @@ import { useDark } from "../theme/mode.ts";
 import { WorkbookPage } from "../workbook/page.tsx";
 
 const nothing = (): void => undefined;
-const never = async (): Promise<void> => Promise.resolve();
 const ME = "maya@acme.com";
 const NOW = "2026-12-04T15:00:00.000Z";
 
@@ -78,42 +67,6 @@ function Templates(): ReactNode {
     </NewsStage>
   );
 }
-
-const ROUTINE: RoutineView = {
-  id: "r-briefing",
-  owner: "routine:r-briefing",
-  name: "Monday sales briefing",
-  kind: "recurring",
-  schedule: "0 8 * * 1",
-  runAt: null,
-  delivery: "always",
-  state: "active",
-  pausedReason: null,
-  createdAt: "2026-11-15T14:00:00.000Z",
-  updatedAt: "2026-12-05T14:00:00.000Z",
-  lastRun: null,
-  spendUsd: 0.42,
-  scheduleInWords: "Mondays at 8:00 AM",
-  nextRunAt: "2026-12-07T13:00:00.000Z",
-  prompt: "Sum up last week's sales.",
-  skill: null,
-  skillInputs: {},
-  conversation: "conv-briefing",
-  workspace: { role: "viewer", groups: ["finance"], scopes: [], by: KEEPER.email, lent: [] },
-};
-const CONTROLLER: RoutineController = {
-  byConversation: new Map([["conv-briefing", ROUTINE]]),
-  current: ROUTINE,
-  pendingFollowUps: [],
-  busy: undefined,
-  error: undefined,
-  ...{ pause: nothing, resume: nothing, runNow: nothing, remove: nothing },
-  ...{ transfer: never, take: never, lend: never },
-};
-const CHAT_API = fakeChatApi({
-  whoami: async () => Promise.resolve(KEEPER),
-  listMcpServers: async () => Promise.resolve({ servers: [], known: [] }),
-});
 
 const ANALYST: AccessList = {
   ...ACCESS,
@@ -266,26 +219,6 @@ export default meta;
 type Story = StoryObj;
 
 export const StartAnAppFromATemplate: Story = { render: () => <Templates /> };
-
-export const HandARoutineToTheWorkspace: Story = {
-  render: () => (
-    <NewsStage
-      ring={(root) => root.querySelector('[aria-label="Owned by the workspace"]')}
-      play={(root) => {
-        root.querySelector<HTMLElement>('[aria-label="Owned by the workspace"]')?.click();
-      }}
-    >
-      <div className="absolute top-10 left-[120px] w-[480px] overflow-hidden rounded-card bg-card shadow-pop">
-        <ActiveRoutineHeader
-          api={CHAT_API}
-          routines={CONTROLLER}
-          running={false}
-          now={new Date(NOW)}
-        />
-      </div>
-    </NewsStage>
-  ),
-};
 
 export const TryACubeChangeInADashboard: Story = {
   render: () => (

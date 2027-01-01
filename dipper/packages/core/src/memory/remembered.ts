@@ -11,9 +11,8 @@ export interface Remembered extends MemorySnapshot {
 
 /** Undefined where nothing can be kept, such as without sign-in. */
 export async function rememberedOf(context: Context): Promise<Remembered | undefined> {
-  const { memory, discovery, person: caller } = context;
-  // A routine the workspace owns has no preferences, and reads nobody's.
-  if (memory === undefined || discovery === undefined || caller.routine !== undefined) {
+  const { memory, discovery } = context;
+  if (memory === undefined || discovery === undefined) {
     return undefined;
   }
   try {

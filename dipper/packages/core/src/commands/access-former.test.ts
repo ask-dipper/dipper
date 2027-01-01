@@ -12,7 +12,6 @@ import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { commitAll } from "../test/client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
-import { fakeRunner } from "../test/routines.ts";
 import type { LedgerRun } from "../usage/ledger.ts";
 import { UsageStatus } from "../usage/status.ts";
 
@@ -137,31 +136,6 @@ it("never holds up a removal for a mistake in dipper.config.yaml", async () => {
   await commitAll(repo.repoDir, "Break the config");
   await remove(LI);
   expect(await inRepo("access.yaml")).not.toContain(LI);
-});
-
-it("no longer counts a sign-in they lent as the new person's", async () => {
-  shared = {
-    ...shared,
-    routineRunner: fakeRunner({ createConversation: async () => Promise.resolve("chat-1") }),
-  };
-  const routine = { name: "Weekly check", schedule: "0 9 * * 1", prompt: "Check sales." };
-  const { id } = Value.Parse(Made, await works(OMAR, "routine.create", routine));
-  await works(OMAR, "routine.transfer", { id, role: "viewer", groups: [] });
-  const held = await stores.routines.get(id);
-  if (!held?.workspace) {
-    throw new Error("The routine isn't the workspace's.");
-  }
-  await stores.routines.setHolding(
-    id,
-    { ...held, workspace: { ...held.workspace, lent: { gmail: OMAR, drive: LI } } },
-    held.updatedAt,
-  );
-  await remove(OMAR);
-  const former = FORMER.replace("li@", "omar@");
-  expect((await stores.routines.get(id))?.workspace).toEqual({
-    by: former,
-    lent: { gmail: former, drive: LI },
-  });
 });
 
 it("clears what a removal by hand in Git left once the address is added again", async () => {

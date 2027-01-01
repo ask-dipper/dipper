@@ -169,6 +169,44 @@ const TABLES = [
   `CREATE INDEX IF NOT EXISTS alert_run_alert ON alert_run (alert, at)`,
 ];
 
+/** What a routine the workspace owned was doing, which nothing can go on with. */
+const LEFT_GOING = "person LIKE 'routine:%' AND state IN ('ready', 'running', 'waiting')";
+/** A change cut off partway may have happened. */
+const IN_DOUBT = "state = 'running' AND began AND change";
+const CUT_OFF = "'It was stopped partway, so check what it did.'";
+
+// Each goes back to whoever handed it over, paused, to start a new chat. Their old chat stays the
+// routine's, so nobody gains a way into it, and its run history loses the words taken from it.
+// Lent sign-ins go with the column.
+/** The notices sent to those who looked after it, whose questions can't be answered any more. */
+const ITS_NOTICES = `SELECT 1 FROM routine
+  WHERE workspace IS NOT NULL AND t.id LIKE 'routine-' || routine.id || '-%'`;
+const RETURN_WORKSPACE_ROUTINES: readonly Step[] = [
+  `UPDATE inbox_thread t SET body = jsonb_set(body, '{messages}', (
+      SELECT jsonb_agg((message - 'questionId') || CASE WHEN message->'question' = 'true'
+        THEN '{"question":false}'::jsonb ELSE '{}' END ORDER BY position)
+      FROM jsonb_array_elements(body->'messages') WITH ORDINALITY AS m(message, position)))
+    WHERE body->'messages' @> '[{"question":true}]' AND EXISTS (${ITS_NOTICES})`,
+  `UPDATE inbox_member t SET needs_answer = false
+    WHERE EXISTS (${ITS_NOTICES.replace("t.id", "t.thread")})`,
+  `INSERT INTO action_log (run, task, person, origin, at, what, via, error, because)
+    SELECT id, task, person, origin, now(), CASE WHEN ${IN_DOUBT} THEN 'unknown' ELSE 'stopped' END,
+      'clock', CASE WHEN ${IN_DOUBT} THEN ${CUT_OFF} END, 'The workspace no longer owns routines.'
+    FROM run WHERE ${LEFT_GOING}`,
+  `UPDATE run SET state = CASE WHEN ${IN_DOUBT} THEN 'unknown' ELSE 'stopped' END,
+      error = CASE WHEN ${IN_DOUBT} THEN ${CUT_OFF} END, question = NULL, holder = NULL,
+      lease = NULL, due = NULL, began = false, stuck = false, updated = now(), ended = now()
+    WHERE ${LEFT_GOING}`,
+  `UPDATE routine_run SET outcome = CASE WHEN outcome = 'waiting' THEN 'skipped' ELSE outcome END,
+      summary = NULL, error = NULL, conversation = NULL, continuation = NULL
+    WHERE routine IN (SELECT id FROM routine WHERE workspace IS NOT NULL)`,
+  `UPDATE routine SET owner = workspace->>'by', state = 'paused', conversation = NULL,
+      paused_reason = 'The workspace no longer owns routines, so this one is yours again. Turn it on to run it with your own access, or remove it.',
+      updated_at = date_trunc('milliseconds', now())
+    WHERE workspace IS NOT NULL`,
+  "ALTER TABLE routine DROP COLUMN workspace",
+];
+
 /** The changes, in order. Each keeps IF NOT EXISTS where a database made before numbering has it. */
 export const CHANGES: readonly (readonly Step[])[] = [
   TABLES,
@@ -806,4 +844,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   TERM_NOTES,
   // An AI routine only reads (concept/routines.md), so no routine holds a standing permission.
   ["ALTER TABLE routine DROP COLUMN grants"],
+  // The workspace no longer owns routines (concept/routines.md#owner-access-and-cost).
+  RETURN_WORKSPACE_ROUTINES,
 ];

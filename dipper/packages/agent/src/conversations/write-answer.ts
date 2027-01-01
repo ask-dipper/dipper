@@ -13,7 +13,6 @@ export interface AskedWrite {
   readonly calls: readonly CommandCall[];
   /** The question, such as "Publish Weekly sales?". */
   readonly question: string;
-  /** The standing permission saved with this answer, if the person chose one. */
 }
 
 /** A call as the note names it. A closing tag inside the input is broken up, so the note ends where Dipper ends it. */

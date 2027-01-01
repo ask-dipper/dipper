@@ -54,18 +54,17 @@ function peopleRows(
   accessYaml: string,
   caps: Caps | undefined,
 ): NonNullable<UsageStatus["people"]> {
-  const { people, routines } = parseAccess(accessYaml);
-  const known = new Set([...people, ...routines].map(({ email }) => personKey(email)));
+  const { people } = parseAccess(accessYaml);
+  const known = new Set(people.map(({ email }) => personKey(email)));
   const spent = new Set(spend.map(({ person }) => person));
   const others = people
     .filter(({ email, support }) => !support && !spent.has(personKey(email)))
     .map(({ email }) => spendOf([], email));
   return [...spend, ...others].map((row) => {
     const listed = known.has(row.person);
-    const routine = routines.find(({ email }) => email === row.person)?.routine;
     return {
       ...row,
-      ...(isRoutineKey(row.person) ? { routine: routine ?? "A routine" } : {}),
+      ...(isRoutineKey(row.person) ? { routine: "A routine" } : {}),
       limitUsd: listed ? (personLimit(caps, row.person) ?? null) : null,
       ownLimit: listed && ownLimit(caps, row.person) !== undefined,
       listed,

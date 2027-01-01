@@ -8,15 +8,13 @@ import { StatusChip } from "../components/status-chip.tsx";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import { formatNextRun } from "./routine-time.ts";
 import type { RoutineController } from "./chat-controller.ts";
-import { RoutineOwner, type RoutineOwnerApi } from "./routine-owner.tsx";
 
 interface RoutineProps {
-  readonly api: RoutineOwnerApi;
   readonly routine: RoutineView;
   readonly controller: RoutineController;
 }
 
-function PauseResumeButton({ routine, controller }: Omit<RoutineProps, "api">): ReactNode {
+function PauseResumeButton({ routine, controller }: RoutineProps): ReactNode {
   const paused = routine.state === "paused";
   const label = paused ? "Resume routine" : "Pause routine";
   return (
@@ -42,7 +40,6 @@ function PauseResumeButton({ routine, controller }: Omit<RoutineProps, "api">): 
 }
 
 function RoutineControls({
-  api,
   routine,
   controller,
   running,
@@ -65,7 +62,6 @@ function RoutineControls({
       >
         <PlayIcon />
       </Button>
-      <RoutineOwner api={api} routine={routine} controller={controller} />
       <PauseResumeButton routine={routine} controller={controller} />
     </div>
   );
@@ -128,7 +124,6 @@ function RoutineNotices({
 
 /** Slim two-row header strip anchored beneath ChatHeader when viewing a recurring routine. */
 function RoutineHeader({
-  api,
   routine,
   controller,
   running,
@@ -162,7 +157,7 @@ function RoutineHeader({
       </div>
       <div className="mt-0.5 flex items-center justify-between gap-2">
         <RoutineSubtitle routine={routine} now={clockNow} timezone={timezone} />
-        <RoutineControls api={api} routine={routine} controller={controller} running={running} />
+        <RoutineControls routine={routine} controller={controller} running={running} />
       </div>
       <RoutineNotices pausedReason={pausedReason} error={controller.error} />
     </section>
@@ -171,12 +166,10 @@ function RoutineHeader({
 
 /** Mount the header and its clock only for a recurring routine's conversation. */
 export function ActiveRoutineHeader({
-  api,
   routines,
   running,
   now,
 }: {
-  readonly api: RoutineOwnerApi;
   readonly routines: RoutineController | undefined;
   readonly running: boolean;
   readonly now?: Date | undefined;
@@ -185,12 +178,6 @@ export function ActiveRoutineHeader({
     return null;
   }
   return (
-    <RoutineHeader
-      api={api}
-      routine={routines.current}
-      controller={routines}
-      running={running}
-      now={now}
-    />
+    <RoutineHeader routine={routines.current} controller={routines} running={running} now={now} />
   );
 }

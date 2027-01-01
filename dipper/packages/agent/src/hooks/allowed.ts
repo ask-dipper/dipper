@@ -94,7 +94,6 @@ async function ran(
     ...allower,
     activity: options.activity,
     partOf: options.partOf,
-    approvedBy: options.approver,
     ...answeredWith(call),
   };
   const allowed = {

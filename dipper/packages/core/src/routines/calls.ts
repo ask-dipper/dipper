@@ -10,7 +10,6 @@ import { APPLY, ApplyInput, applyWords } from "../connections/apply.ts";
 import { checkApply } from "../connections/reach.ts";
 import { checkCode } from "../functions/code.ts";
 import { FunctionRunInput } from "../functions/schema.ts";
-import { LENT_TO_FUNCTION, readMcpServers } from "../mcp/file.ts";
 import { offers, unknownCommand } from "../surface.ts";
 import { actionWords } from "./actions.ts";
 import { callOf, usesAi, type StoredRoutine, type TaskCall } from "./schema.ts";
@@ -94,17 +93,6 @@ export async function checkTask(
   await checkFunctionTask(context, name, input);
 }
 
-/** A routine of the workspace's has no sign-in of its own, and a function can't use a lent one. */
-async function refuseLent({ person, repoDir }: Context, used: readonly string[]): Promise<void> {
-  if (person.routine === undefined || used.length === 0) {
-    return;
-  }
-  const servers = await readMcpServers(repoDir);
-  if (servers.some(({ id, signIn }) => signIn === "person" && used.includes(id))) {
-    throw new CommandError("forbidden", LENT_TO_FUNCTION);
-  }
-}
-
 /**
  * Refuses a function the routine couldn't run. A draft can change at any time, so the routine keeps
  * to the code its owner saw. An outside AI app can't run a function that uses MCP servers, so it
@@ -119,7 +107,6 @@ async function checkFunctionRun(context: Context, input: FunctionRunInput): Prom
       `${name} uses an MCP server, so set this routine up in Dipper's chat.`,
     );
   }
-  await refuseLent(context, bundle.servers);
   if (bundle.drafts.length > 0 && code === undefined) {
     throw new CommandError(
       "invalid_input",

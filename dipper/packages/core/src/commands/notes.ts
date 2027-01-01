@@ -227,8 +227,7 @@ export const noteCreate = defineCommand({
 });
 
 /**
- * Nobody puts words under another person's name, whatever their role. A routine's managers may under
- * its own. An admin may take over a published note that is always included, under their own name.
+ * Nobody puts words under another person's name, whatever their role. An admin may take over a published note that is always included, under their own name.
  */
 function own({ answersFor }: Desk, revision: NoteRevision, takenOver = false): void {
   if (!answersFor(revision.person) && !takenOver) {

@@ -1,7 +1,7 @@
 ---
 title: Schedule a routine in chat
 for: everyone
-commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.preview, routine.remove, routine.transfer, routine.take, routine.lend, skill.list]
+commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.preview, routine.remove, skill.list]
 ---
 
 # Schedule a routine in chat
@@ -15,8 +15,7 @@ A routine can run your own wording or a saved [skill](skills.md). It can repeat,
 or run just once, such as “check this again tomorrow.”
 
 **Who can do this:** Anyone with chat can schedule routines, viewers included, in workspaces where
-routines are set up. A routine is yours alone until you
-[hand it to the workspace](#hand-a-routine-to-the-workspace). Each run uses the access you have at that
+routines are set up. A routine is yours alone. Each run uses the access you have at that
 moment and counts toward your workspace’s AI usage. You can have up to ten
 active routines that use AI, and 25 that don’t, such as alerts.
 
@@ -83,34 +82,6 @@ chat aren’t held up.
 
 A routine that uses AI can use an [outside service’s](mcp-servers.md) tool only when the
 tool just reads and is set to **Always allow**.
-
-## Hand a routine to the workspace
-
-Your routines stop when you leave. If the team depends on one, an admin or a developer
-can hand it over, so it goes on without them:
-
-1. Open the routine’s conversation and choose the person icon in the bar at the top — or, for
-   a routine without AI, open it from **Routines** and choose **Yours** in the header.
-2. Choose **Hand it to the workspace…**.
-3. Choose the role, groups and sensitive data it may use, up to what you have
-   yourself. Give it only what its report needs.
-4. To let it go on reading a [service you sign in to](mcp-servers.md), such as Slack,
-   tick it. Everyone who looks after the routine sees what it reports from there.
-5. Choose **Hand it over**.
-
-The routine starts a new conversation, and yours stays private. Admins and developers with at least the routine’s access now look
-after it: they read its conversation, change it and answer what it asks. Its reports
-still come to you.
-
-The same menu then lets them change its access, lend it a sign-in or take theirs back.
-**Make it yours…** turns it into a personal routine again.
-
-For a routine without AI, the dialog shows the exact task it runs, and handing it over
-approves that task to run with the routine’s new access.
-
-You can’t hand over a one-time routine, an [alert](alerts.md) or another routine with a
-check, or one that uses a personal skill or makes changes in another tool with a saved
-function.
 
 ## Troubleshooting
 

@@ -12,9 +12,7 @@ import {
   hostLimitUsd,
   isRoutineKey,
   jevModel,
-  managedBy,
   readClientConfig,
-  routineName,
   type Config,
   type Keychain,
   type ThinkingLevel,
@@ -78,11 +76,10 @@ const workspaceOf = (
   sharing: async () =>
     (await readClientConfig(repoDir).catch(() => undefined))?.sharedChats ?? false,
   lists: async (email) => accessLists(repoDir, email),
-  managed: async (email) => managedBy(repoDir, email),
   lacks: async (emails) => accessLacks(repoDir, emails),
   nameOf: async (email) =>
     isRoutineKey(email)
-      ? routineName(repoDir, email)
+      ? "A routine"
       : (await accounts?.())?.profile(email).then((profile) => profile?.name),
 });
 

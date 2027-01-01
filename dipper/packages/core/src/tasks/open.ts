@@ -32,9 +32,9 @@ export function openWork({ repoDir, work, now }: WorkPlace, tasks: readonly Task
     store,
     tasks: new Map(tasks.map((task) => [task.name, task])),
     person: async (id) => {
-      const { people, routines } = parseAccess(await readAccessFile(repoDir));
-      const person = [...people, ...routines].find(({ email }) => personKey(email) === id);
-      return person && { name: person.routine ?? person.email, admin: person.admin };
+      const { people } = parseAccess(await readAccessFile(repoDir));
+      const person = people.find(({ email }) => personKey(email) === id);
+      return person && { name: person.email, admin: person.admin };
     },
     now,
     leaseMs: LEASE_MS,

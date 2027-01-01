@@ -30,10 +30,7 @@ export function fakeRunner(over: Partial<RoutineRunner> = {}): RoutineRunner {
   };
 }
 
-type Place = Pick<Context, "repoDir" | "routines" | "work" | "now" | "timezone"> & {
-  /** Says why a sign-in the routine was lent has ended. */
-  readonly lenderGone?: (() => Promise<string | undefined>) | undefined;
-};
+type Place = Pick<Context, "repoDir" | "routines" | "work" | "now" | "timezone">;
 
 /**
  * Looks for what is due, as each minute does, then moves it until it waits: once to start the turn,
@@ -58,14 +55,13 @@ export async function dueRoutines(
   const report = (error: unknown): never => {
     throw error;
   };
-  const { timezone, lenderGone } = place;
+  const { timezone } = place;
   const started = await startDue({
     kernel,
     store,
     timezone,
     chat,
     report,
-    ...(lenderGone && { lenderGone }),
   });
   await drain(kernel);
   later = 30_000;

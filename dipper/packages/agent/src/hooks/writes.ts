@@ -15,7 +15,7 @@ import {
   CommandError,
   asksFirst,
   canonical,
-  mayCall,
+  mayRun,
   personKey,
   unreadVersion,
   worthExplaining,
@@ -77,7 +77,7 @@ async function writeOf(
     return undefined;
   }
   const as = await senderContext(runtime, api, api.conversationId, context);
-  return mayCall(as.person, command) ? { command, input, as } : undefined;
+  return mayRun(as.person, command) ? { command, input, as } : undefined;
 }
 
 /** A message may start a read, and anything else asks. */

@@ -1,6 +1,7 @@
 // What a routine's check finds (concept/alerts.md): the query one starts from, a try on current data,
 // and routine.run, which looks at the check first. A check's row holds data its owner's groups may
 // see, so it is the owner's alone.
+import { callerOf } from "../tasks/open.ts";
 import Type from "typebox";
 import { hasRole } from "../access/access.ts";
 import { personOf } from "../access/person.ts";
@@ -36,7 +37,6 @@ import {
   type Checking,
   type Routine,
 } from "../routines/schema.ts";
-import { callerFor } from "../routines/workspace.ts";
 import { scheduleOf } from "./schedule.ts";
 
 export const routinePreview = defineCommand({
@@ -182,7 +182,7 @@ async function checkThenRun(
   mine: boolean,
 ): Promise<RoutineRunStarted> {
   const { id } = routine;
-  const ran = await scheduleOf(context).checkNow(routine, callerFor(context, routine));
+  const ran = await scheduleOf(context).checkNow(routine, callerOf(context));
   if (ran === "running") {
     throw new CommandError("conflict", "Its check is running now. routine.runs shows its result.");
   }

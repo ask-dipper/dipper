@@ -4,7 +4,6 @@
 import { parseAccess, type Person } from "../access/access.ts";
 import { checkDelivery, matchesAudience } from "../access/audience.ts";
 import { readAccessFile } from "../access/file.ts";
-import { routineIdOf } from "../access/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import type { NoteBody } from "../notes/store.ts";
 import type { Audience, Delivery } from "../schema/document.ts";
@@ -74,7 +73,7 @@ export interface DeliveryChange {
 
 export async function checkNoteDelivery(
   { repoDir, person }: { readonly repoDir: string; readonly person: Person },
-  { next, before, author, original }: DeliveryChange,
+  { next, before, original }: DeliveryChange,
 ): Promise<void> {
   if (!person.admin && [next, before].some(({ activation }) => activation === "always")) {
     throw adminsOnly();
@@ -86,8 +85,7 @@ export async function checkNoteDelivery(
       "A correction can't reach anyone the original is closed to. Leave out audience to use the original's.",
     );
   }
-  const routine = access.routines.find(({ email }) => routineIdOf(email) === author);
-  if (!matchesAudience(routine ?? person, next.audience)) {
+  if (!matchesAudience(person, next.audience)) {
     throw invalidInput(
       "The audience leaves out the note's own author, who couldn't open it again. Add one of their groups or roles.",
     );

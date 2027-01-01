@@ -2,8 +2,6 @@
 // (core's chat/allowed.ts). The conversation settles each other set once, in its own commit, and submits
 // the answers to the model together when ready.
 import {
-  isRoutineKey,
-  personKey,
   Refused,
   type AllowedWrite,
   type AnswerOutcome,
@@ -15,7 +13,6 @@ import type { Conversation } from "@earendil-works/pi-durable";
 import { noteCard } from "../note-cards.ts";
 import { infoFor, writableConversation, touch, type Store } from "./conversations.ts";
 import {
-  askerOf,
   closeWrite,
   lostWrites,
   settleQuestions,
@@ -30,7 +27,7 @@ const context = BACKGROUND_CONTEXT;
 
 /** The person's answer to one set of open questions, and what carries out an allowed write. */
 interface Answering {
-  readonly as: Answerer;
+  readonly by: string;
   readonly questionsId: string;
   readonly answers: unknown;
   readonly approvals: Approvals;
@@ -40,42 +37,14 @@ interface Answering {
   readonly beforeDecision?: BeforeDecision | undefined;
 }
 
-/** Whose answer it is: the person's own, or the routine's, given by someone who looks after it. */
-export interface Answerer {
+interface Asked {
   readonly by: string;
-  readonly approver?: string | undefined;
-}
-
-interface Asked extends Answerer {
   readonly store: Store;
   readonly conversation: Conversation;
 }
 
-/**
- * Whom the person answers this set as. What a routine of the workspace's asks is answered by
- * anyone who looks after it, and then goes on with the routine's access, never theirs.
- */
-export async function answererOf(
-  { harness, ids, workspace }: Store,
-  email: string,
-  conversation: string,
-  set: string,
-): Promise<Answerer> {
-  const person = personKey(email);
-  const id = ids.get(conversation);
-  if (id === undefined) {
-    return { by: person };
-  }
-  const asked = await askerOf(harness, id, set);
-  return asked !== undefined &&
-    isRoutineKey(asked) &&
-    (await workspace.managed(person)).includes(asked)
-    ? { by: asked, approver: person }
-    : { by: person };
-}
-
 async function answerOther(
-  { store, by, approver, conversation }: Asked,
+  { store, by, conversation }: Asked,
   { questionsId, answers, approvals, beforeDecision, submit }: Answering,
 ): Promise<AnswerOutcome> {
   const at = { harness: store.harness, conversation: conversation.id };
@@ -84,7 +53,7 @@ async function answerOther(
     const outcome = await settleQuestions(
       tx,
       at,
-      { by, approver },
+      { by },
       {
         questionsId,
         answers,
@@ -110,7 +79,7 @@ async function answerOther(
  * when Dipper stops in between, the kernel still carries it out and tells the chat.
  */
 async function answerWrite(
-  { store, by, approver, conversation }: Asked,
+  { store, by, conversation }: Asked,
   answering: Answering,
   {
     write,
@@ -136,7 +105,7 @@ async function answerWrite(
     return done;
   }, context);
   if (closed === false && !decided.mine) {
-    return answerOther({ store, by, approver, conversation }, answering);
+    return answerOther({ store, by, conversation }, answering);
   }
   if (decided.allowed) {
     await approvals.carryOut(write);
@@ -153,7 +122,7 @@ async function approvalProblem(
   answering: Answering,
   { calls }: AllowedWrite,
 ): Promise<string | undefined> {
-  const problem = privateApproval(calls, answering.as.by);
+  const problem = privateApproval(calls);
   if (problem !== undefined && (await infoFor(store, id))?.shared === true) {
     return problem;
   }
@@ -179,12 +148,12 @@ export async function answerQuestions(
   answering: Answering,
 ): Promise<AnswerOutcome> {
   const conversation = await writableConversation(store, email, id);
-  const asked = { store, conversation, ...answering.as };
+  const asked = { store, conversation, by: answering.by };
   const { questionsId, answers } = answering;
   const write = await writeAnswered(store.harness, conversation.id, {
     set: questionsId,
     answers,
-    ...answering.as,
+    by: answering.by,
   });
   if (write === undefined) {
     return answerOther(asked, answering);

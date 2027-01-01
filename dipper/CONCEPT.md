@@ -36,7 +36,6 @@ Dipper is narrowing to the direction above: it is not an operating system for a 
 - Long-running interactive work: `run.start`, `run.update`, and `run.note`, and their steps, artifacts, and session handoffs ([work](concept/work.md#long-running-work)).
 - [Inbox requests](concept/inbox.md#requests) that ask a colleague to approve exact commands.
 - [Suggestions about repeated work](concept/business-context.md#repeated-work) and learned [personal preferences](concept/business-context.md#personal-preferences).
-- [Routines the workspace owns](concept/routines.md#a-routine-the-workspace-owns), with their own role and groups, managers, and lent sign-ins.
 
 ### Decided: to keep
 

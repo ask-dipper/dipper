@@ -21,7 +21,6 @@ import {
   type RoutineView,
   type StoredRoutine,
   type TaskCall,
-  type WorkspaceView,
 } from "./schema.ts";
 
 /** A new one-off always reports. Only a recurring routine can go quiet. */
@@ -331,14 +330,6 @@ function nextRunFor(routine: Routine, context: Context): string | null {
 const recurringSchedule = ({ schedule }: Routine): string =>
   schedule === null ? "Schedule required" : scheduleInWords(schedule);
 
-/** What the caller may do with routines that aren't their own, from one read of access.yaml. */
-export interface Keeper {
-  /** Whether the routine is the caller's, or the workspace's and theirs to look after. */
-  readonly has: (routine: Pick<StoredRoutine, "owner">) => boolean;
-  /** Who and what the workspace's routine is, and undefined for a person's. */
-  readonly workspace: (routine: StoredRoutine) => WorkspaceView | undefined;
-}
-
 /** Whether the routine has work due that only an AI model can do. */
 const needsChat = (routine: Routine): boolean => routine.state === "active" && usesAi(routine);
 
@@ -370,7 +361,7 @@ interface Known {
   readonly emailOff?: string | undefined;
 }
 
-/** What only its owner, or who looks after it, reads. */
+/** What only its owner reads. */
 const ownerFieldsOf = (routine: Routine): Partial<RoutineView> => ({
   ...(routine.task ? { task: routine.task } : {}),
   prompt: routine.prompt,
@@ -388,14 +379,8 @@ const knownOf = (
   ...(emailOff === undefined ? {} : { emailOff }),
 });
 
-/** Formats a routine for the caller, omitting what only its owner or keepers read for other admins. */
-export function viewOfRoutine(
-  context: Context,
-  { has, workspace }: Pick<Keeper, "has" | "workspace">,
-  routine: Routine,
-  known: Known = {},
-): RoutineView {
-  const held = workspace(routine);
+/** Formats a routine for the caller, omitting what only its owner reads for other admins. */
+export function viewOfRoutine(context: Context, routine: Routine, known: Known = {}): RoutineView {
   const scheduleInWordsText =
     routine.kind === "recurring"
       ? recurringSchedule(routine)
@@ -417,9 +402,8 @@ export function viewOfRoutine(
     spendUsd: routine.spendUsd,
     scheduleInWords: scheduleInWordsText,
     nextRunAt: nextRunFor(routine, context),
-    ...(held === undefined ? {} : { workspace: held }),
     ...(routine.check ? { check: routine.check } : {}),
     ...knownOf(routine, known),
-    ...(has(routine) ? ownerFieldsOf(routine) : {}),
+    ...(routine.owner === personKey(context.person.email) ? ownerFieldsOf(routine) : {}),
   };
 }

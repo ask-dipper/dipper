@@ -5,7 +5,7 @@
 import { firstSentence } from "../listed.ts";
 import Type, { IsObject } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import { mayCall, resultOf, whyNotTheirs } from "../calls/command.ts";
+import { mayRun, resultOf, whyNotTheirs } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { said } from "../failure-words.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
@@ -308,7 +308,7 @@ function lacking(name: string, context: CatalogContext): Need | undefined {
 /** Whether the surface, the person's role and their credential let them run the command. */
 const allowed = (command: Command, { surface, person }: CatalogContext): boolean =>
   browsableOn(surface, command) &&
-  mayCall(person, command) &&
+  mayRun(person, command) &&
   (command.effects === "read" || credentialAllowsWrite(connectionOf(surface)));
 
 /**

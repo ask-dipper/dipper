@@ -271,14 +271,12 @@ export {
 export { CheckStart, Finding, type CheckReads } from "./routines/checks/schema.ts";
 export { checkValues } from "./routines/checks/values.ts";
 export {
-  callOf,
   hasRunOnce,
   RemovedRoutine,
   RoutineRun,
   RoutineRunStarted,
   RoutineView,
   type TaskCall,
-  type RoutineTransferInput,
 } from "./routines/schema.ts";
 export { COMPARISONS, presetName, type Comparison, Preset } from "./routines/checks/preset.ts";
 export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";

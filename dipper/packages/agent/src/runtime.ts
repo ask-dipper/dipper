@@ -73,7 +73,6 @@ type CallContext = Pick<
   | "chartResult"
   | "onCodeAsks"
   | "onScriptCall"
-  | "approvedBy"
   | "approvedEvidence"
   | "confirmed"
   | "lastingYes"
@@ -274,8 +273,7 @@ export async function personIn(
     ...as,
     // The preview reads as this person, outside the command's execution context.
     preview: async (name, input, detail, signal) => {
-      const refusal =
-        info.shared === true ? sharedChatProblem(name, as.person.routine !== undefined) : undefined;
+      const refusal = info.shared === true ? sharedChatProblem(name) : undefined;
       return refusal !== undefined
         ? { title: undefined, summary: undefined, refusal }
         : as.preview(name, input, detail, signal);

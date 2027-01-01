@@ -2,7 +2,6 @@
 // owner's and the people's they invited (concept/chat.md#conversations), so every call names the
 // person, and one they aren't in answers as if it didn't exist.
 import {
-  isRoutineKey,
   personKey,
   withoutTags,
   type BeforeAccess,
@@ -125,10 +124,6 @@ export async function createConversation(
           createdAt: at,
           updatedAt: at,
         });
-        // Whoever looks after a routine writes there as themselves, so each turn says whose it is.
-        if (isRoutineKey(owner)) {
-          info.shared = true;
-        }
         // Saved now, before the first turn, so a later change of settings can't change it.
         if (options.investigation) {
           info.investigation = true;
@@ -153,23 +148,13 @@ export async function createConversation(
 const waitingMark = (waiting: boolean): Pick<ConversationSummary, "waiting"> =>
   waiting ? { waiting: true } : {};
 
-/** The conversations in the person's own list, and in those of the routines they look after. */
-async function listedFor({ harness, workspace }: Store, person: string) {
-  const lists = await Promise.all(
-    [person, ...(await workspace.managed(person))].map(async (key) =>
-      harness.snapshot(OwnerIndexDoc, key, context),
-    ),
-  );
-  // A routine's comes last, so a chat they were invited to before they looked after it is there once.
-  return new Map(lists.flatMap((index) => Object.entries(index?.conversations ?? {})));
-}
-
 /** The person's conversations, most recently active first. */
 export async function listConversations(
   store: Store,
   email: string,
 ): Promise<ConversationSummary[]> {
-  const listed = await listedFor(store, personKey(email));
+  const index = await store.harness.snapshot(OwnerIndexDoc, personKey(email), context);
+  const listed = new Map(Object.entries(index?.conversations ?? {}));
   const waiting = new Set((await followedIn(store.harness)).map(({ id }) => id));
   const sharing = await store.workspace.sharing();
   return [...listed]
@@ -236,14 +221,13 @@ export async function writableConversation(
 
 /** Changes what is kept of a conversation, checking in the commit that it is the person's to run. */
 export async function changeOwn(
-  { workspace }: Pick<Store, "workspace">,
   conversation: Conversation,
   email: string,
   change: (info: ConversationInfo, tx: Tx) => void | Promise<void>,
 ): Promise<void> {
   await conversation.commit(async (tx) => {
     const info = await tx.doc(InfoDoc, conversation.id);
-    if (!(await runsChat(workspace, info, email))) {
+    if (!runsChat(info, email)) {
       throw isMember(info, personKey(email))
         ? new OwnerOnly("do this")
         : new ConversationNotFound(String(conversation.id));
@@ -260,13 +244,6 @@ const sharedMark = ({ owner, members = {} }: ConversationInfo, person: string) =
 const unreadBy = (info: ConversationInfo, person: string): boolean | undefined =>
   info.owner === person ? info.unread : info.members?.[person]?.unread;
 
-/** Whose marks and list hold the chat for this person: the routine's, for one they look after. */
-const standsFor = async (
-  { workspace }: Pick<Store, "workspace">,
-  info: ConversationInfo,
-  email: string,
-): Promise<string> => ((await runsChat(workspace, info, email)) ? info.owner : personKey(email));
-
 /** Read the waiting mark and the runs it describes together, even if a run ends mid-request. */
 export async function summaryWithRuns(
   store: Store,
@@ -278,7 +255,7 @@ export async function summaryWithRuns(
     return undefined;
   }
   const { title, createdAt, updatedAt } = info;
-  const person = await standsFor(store, info, email);
+  const person = personKey(email);
   const unread = unreadBy(info, person) ?? false;
   const id = String(conversation.id);
   const following = await followedFor(store.harness, id);
@@ -341,11 +318,7 @@ type Turn = { readonly id: ConversationId; readonly person: string } & (
 export async function touch(tx: Tx, turn: Turn): Promise<void> {
   const { id, person } = turn;
   const info = await tx.doc(InfoDoc, id);
-  // Who looks after a routine is in no list of its chat. They were checked as the turn began.
-  const inIt =
-    (info.owner === person && info.ownerLeft !== true) ||
-    isMember(info, person) ||
-    isRoutineKey(info.owner);
+  const inIt = (info.owner === person && info.ownerLeft !== true) || isMember(info, person);
   if (info.owner === "" || !inIt) {
     throw new ConversationNotFound(String(id));
   }
@@ -387,7 +360,7 @@ export async function markReadBy(store: Store, id: ConversationId, email: string
   if (store.ids.has(String(id))) {
     await store.harness.commit(async (tx) => {
       const info = await tx.doc(InfoDoc, id);
-      await markFor(tx, { id, info, person: await standsFor(store, info, email) }, false, "");
+      await markFor(tx, { id, info, person: personKey(email) }, false, "");
     }, context);
   }
 }
@@ -474,7 +447,7 @@ export async function deleteConversation(
     return false;
   }
   const info = await infoFor(store, id);
-  if (info === undefined || !(await runsChat(store.workspace, info, email))) {
+  if (info === undefined || !runsChat(info, email)) {
     throw new OwnerOnly("remove it. You can leave it instead");
   }
   const invited = invitedIn(info);

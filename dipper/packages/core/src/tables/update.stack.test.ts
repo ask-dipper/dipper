@@ -162,7 +162,7 @@ describe("an alert from before alerts were routines", () => {
         ...{ note: "Look", options: { repeatEveryHours: 72 }, app: "sales" },
       },
       ...{ schedule: "0 9 * * *", runAt: null, prompt: null, skill: null, skillInputs: {} },
-      ...{ delivery: "always", conversation: null, grants: [], state: "active" },
+      ...{ delivery: "always", conversation: null, state: "active" },
       ...{ pausedReason: null, createdAt: "2026-11-01T00:00:00.000Z" },
       ...{ updatedAt: "2026-11-01T00:00:00.000Z", spendUsd: 0 },
       lastRun: { at: failed.at, outcome: "failed" },

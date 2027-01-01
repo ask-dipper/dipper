@@ -6,7 +6,7 @@ import { SavedStanding } from "./checks/schema.ts";
 import { StoredRoutine } from "./schema.ts";
 import type { RoutineTable } from "./store.ts";
 
-const COLUMNS = `rt.id, rt.owner, rt.workspace, rt.name, rt.kind, rt.schedule, rt.condition AS "check",
+const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule, rt.condition AS "check",
   ${instant("rt.run_at")} AS "runAt", rt.prompt, rt.skill,
   rt.skill_inputs AS "skillInputs", rt.task, rt.delivery, rt.channel, rt.conversation,
   rt.state, rt.paused_reason AS "pausedReason",
@@ -20,10 +20,6 @@ const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
     prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9,
     task = $11::jsonb, condition = $12::jsonb, channel = $13
   WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
-
-const SET_HOLDING = `UPDATE routine SET owner = $2, workspace = $3::jsonb, conversation = $4,
-    updated_at = $5
-  WHERE id = $1 AND updated_at = $6::timestamptz RETURNING id`;
 
 const SET_STATE = `UPDATE routine SET state = $2, paused_reason = $3, updated_at = $4
   WHERE id = $1 AND updated_at = $5::timestamptz RETURNING id`;
@@ -50,8 +46,8 @@ const REMOVE = `DELETE FROM routine WHERE id = $1`;
 
 const FORGET_COPIED = `DELETE FROM routine_run WHERE at < $1::timestamptz RETURNING id`;
 
-/** No task, check or workspace is SQL's null, not a null in JSON. */
-const asJson = (value: StoredRoutine["task" | "check" | "workspace"]): string | null =>
+/** No task or check is SQL's null, not a null in JSON. */
+const asJson = (value: StoredRoutine["task" | "check"]): string | null =>
   value ? JSON.stringify(value) : null;
 
 function paramsOf(routine: StoredRoutine): unknown[] {
@@ -77,14 +73,13 @@ function paramsOf(routine: StoredRoutine): unknown[] {
   ];
 }
 
-// A person's routine has no workspace, a scheduled one no check, and one with a prompt no task, just as in the
+// A scheduled routine has no check, and one with a prompt no task, just as in the
 // in-memory store.
-function withoutNulls({ check, task, workspace, channel, ...rest }: StoredRoutine): StoredRoutine {
+function withoutNulls({ check, task, channel, ...rest }: StoredRoutine): StoredRoutine {
   return {
     ...rest,
     ...(check ? { check } : {}),
     ...(task ? { task } : {}),
-    ...(workspace ? { workspace } : {}),
     ...(channel ? { channel } : {}),
   };
 }
@@ -128,12 +123,6 @@ export function sqlRoutines(sql: Sql): RoutineTable {
         asJson(settings.task),
         asJson(settings.check),
         settings.channel ?? null,
-      ]);
-      return rows.length > 0;
-    },
-    setHolding: async (id, { owner, workspace, conversation, updatedAt }, prev) => {
-      const { rows } = await sql.query(SET_HOLDING, [
-        ...[id, owner, asJson(workspace), conversation, updatedAt, prev],
       ]);
       return rows.length > 0;
     },

@@ -8,7 +8,6 @@ import { useState, type ReactNode } from "react";
 import { userEvent, within } from "storybook/test";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
-import { KEEPER, signInServer } from "../../../test/client/chat/sample-keeper.ts";
 import { AnswerToolsProvider, PLAIN_LOOK } from "./answer-tools.ts";
 import { FeedbackProvider } from "./feedback-tools.ts";
 import { ChatPanel } from "./panel.tsx";
@@ -17,14 +16,7 @@ import type { ChatView } from "./view.ts";
 import type { RoutineController } from "./chat-controller.ts";
 
 const NOW = new Date("2026-12-06T15:00:00.000Z");
-const API = fakeChatApi({
-  whoami: async () => Promise.resolve(KEEPER),
-  listMcpServers: async () =>
-    Promise.resolve({
-      servers: [signInServer("slack", "Slack"), signInServer("notion", "Notion")],
-      known: [],
-    }),
-});
+const API = fakeChatApi();
 const NOOP = (): void => undefined;
 
 const CONVERSATIONS: readonly ConversationSummary[] = [
@@ -149,31 +141,6 @@ interface StoryHarnessProps {
 
 type Update = (id: string, fn: (each: RoutineView) => RoutineView) => void;
 
-/** Hands the story's routine over, back, and lends it a sign-in. */
-const owning = (update: Update): Pick<RoutineController, "transfer" | "take" | "lend"> => ({
-  transfer: async ({ id, role, groups = [], scopes = [], lend = [] }) => {
-    const lent = lend.map((server) => ({ server, by: "sam@acme.com" }));
-    const workspace = { role, groups, scopes, by: "sam@acme.com", lent };
-    update(id, (each) => ({ ...each, workspace }));
-    return Promise.resolve();
-  },
-  take: async (id) => {
-    update(id, ({ workspace: _workspace, ...each }) => each);
-    return Promise.resolve();
-  },
-  lend: async (id, server, lend) => {
-    update(id, ({ workspace, ...each }) => {
-      const others = (workspace?.lent ?? []).filter((one) => one.server !== server);
-      const lent = lend ? [...others, { server, by: "sam@acme.com" }] : others;
-      return {
-        ...each,
-        ...(workspace === undefined ? {} : { workspace: { ...workspace, lent } }),
-      };
-    });
-    return Promise.resolve();
-  },
-});
-
 function deriveController(
   routines: readonly RoutineView[],
   currentId: string,
@@ -211,7 +178,6 @@ function deriveController(
     remove: (id) => {
       setRoutines((prev) => prev.filter((each) => each.id !== id));
     },
-    ...owning(update),
   };
 }
 
@@ -274,37 +240,6 @@ export const RecurringRoutine: Story = {
     current: "conv-releases",
     initialRoutines: DEFAULT_ROUTINES,
     view: { history: [...RECURRING_HISTORY] },
-  },
-};
-
-const WORKSPACE_ROUTINES: readonly RoutineView[] = [
-  makeRoutine({
-    owner: "routine:r-releases",
-    workspace: {
-      role: "editor",
-      groups: ["finance"],
-      scopes: [],
-      by: "priya@acme.com",
-      lent: [{ server: "slack", by: "sam@acme.com" }],
-    },
-  }),
-];
-
-export const OwnedByTheWorkspace: Story = {
-  args: { ...RecurringRoutine.args, initialRoutines: WORKSPACE_ROUTINES },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "Owned by the workspace" }),
-    );
-  },
-};
-
-export const HandingItOver: Story = {
-  args: RecurringRoutine.args,
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Owned by you" }));
-    const page = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await page.findByRole("button", { name: "Hand it to the workspace…" }));
   },
 };
 

@@ -2,7 +2,6 @@
 // or when a check on data turns true.
 // Kept free of Node built-ins so browser code can share its schemas later.
 import Type, { type Static } from "typebox";
-import { Role } from "../access/result.ts";
 import { PlainSchedule } from "../schedule/plain.ts";
 import {
   CheckChanges,
@@ -67,21 +66,11 @@ const RoutineLastRun = Type.Object({
   outcome: RoutineRunOutcome,
 });
 
-/** What the table keeps of a routine the workspace owns, beside its access in access.yaml. */
-const WorkspaceHolding = Type.Object({
-  /** Who handed it over, who gets its ordinary reports. */
-  by: Type.String(),
-  /** Whose sign-in it reads each MCP server with: the server's ID, and the lender's email. */
-  lent: Type.Record(Type.String(), Type.String()),
-});
-
 /** A routine as its table keeps it. */
 export const StoredRoutine = Type.Object({
   id: Type.String(),
-  /** The owner's email, in lowercase, or the routine's own key where the workspace owns it. */
+  /** The owner's email, in lowercase. */
   owner: Type.String(),
-  /** Set for a routine the workspace owns. */
-  workspace: Type.Optional(Type.Union([WorkspaceHolding, Type.Null()])),
   name: Type.String(),
   kind: RoutineKind,
   /** The condition that starts it by turning true, looked at on its schedule. */
@@ -131,23 +120,7 @@ export const Routine = Type.Object({
 });
 export type Routine = Static<typeof Routine>;
 
-const AccessFields = {
-  role: Role,
-  groups: Type.Array(Type.String()),
-  scopes: Type.Array(Type.String()),
-};
-
-/** A routine the workspace owns, as people see it: what it may see and do, and whose sign-ins it has. */
-export const WorkspaceView = Type.Object({
-  ...AccessFields,
-  by: Type.String({ description: "Who handed it to the workspace." }),
-  lent: Type.Array(Type.Object({ server: Type.String(), by: Type.String() }), {
-    description: "Each MCP server it reads with someone's sign-in, and whose.",
-  }),
-});
-export type WorkspaceView = Static<typeof WorkspaceView>;
-
-/** What only a routine's owner reads, or who looks after one the workspace owns. */
+/** What only a routine's owner reads. */
 const OwnerFields = Type.Pick(Routine, ["prompt", "skill", "skillInputs", "task", "conversation"]);
 
 /**
@@ -156,8 +129,7 @@ const OwnerFields = Type.Pick(Routine, ["prompt", "skill", "skillInputs", "task"
  * inspects another person's routine.
  */
 export const RoutineView = Type.Object({
-  ...Type.Omit(Type.Omit(Routine, Type.KeyOf(OwnerFields)), ["workspace"]).properties,
-  workspace: Type.Optional(WorkspaceView),
+  ...Type.Omit(Routine, Type.KeyOf(OwnerFields)).properties,
   scheduleInWords: Type.String({
     description: "The schedule in words, in the client's time zone, such as Weekdays at 9:00 AM.",
   }),
@@ -180,45 +152,6 @@ export const RoutineView = Type.Object({
   ...Type.Partial(OwnerFields).properties,
 });
 export type RoutineView = Static<typeof RoutineView>;
-
-/** What a routine the workspace owns may see and do. */
-const RoutineAccess = Type.Object({
-  role: Type.Union([...Role.anyOf], {
-    description: "viewer, editor or developer. Never more than your own.",
-  }),
-  groups: Type.Optional(
-    Type.Array(Type.String({ minLength: 1 }), {
-      maxItems: 50,
-      uniqueItems: true,
-      description: "Groups of yours to put it in, such as finance.",
-    }),
-  ),
-  scopes: Type.Optional(
-    Type.Array(Type.String({ minLength: 1 }), {
-      maxItems: 50,
-      uniqueItems: true,
-      description: "Scopes of yours it holds directly, such as pii.",
-    }),
-  ),
-});
-export type RoutineAccess = Static<typeof RoutineAccess>;
-
-export const RoutineTransferInput = Type.Object(
-  {
-    id: Type.String({ minLength: 1 }),
-    ...RoutineAccess.properties,
-    lend: Type.Optional(
-      Type.Array(Type.String({ minLength: 1 }), {
-        maxItems: 50,
-        uniqueItems: true,
-        description:
-          "MCP servers it may go on reading with your sign-in, by ID from mcp.list. It can read whatever you can there.",
-      }),
-    ),
-  },
-  { additionalProperties: false },
-);
-export type RoutineTransferInput = Static<typeof RoutineTransferInput>;
 
 /** One execution attempt of a routine. */
 export const RoutineRun = Type.Object({

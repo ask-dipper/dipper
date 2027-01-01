@@ -3,7 +3,6 @@
 // sandbox. Those that make changes are in mcp-changes.test.ts.
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { Surface } from "../calls/caller.ts";
-import { runCommand } from "../registry.ts";
 import { returnedFixture } from "../functions/fixtures.ts";
 import { FunctionResult } from "../functions/schema.ts";
 import { RoutineView } from "../routines/schema.ts";
@@ -136,15 +135,6 @@ it("runs as a draft for its author and whoever may publish it, and nobody else",
   expect(said(await on.run("li", "function.run", theirs, { surface: CHAT }))).toStartWith(
     "not_found",
   );
-});
-
-it("isn't for a routine of the workspace's with a lent sign-in", async () => {
-  await on.signIn("omar");
-  const context = on.as("omar", { ...on.more, surface: SCHEDULE });
-  const person = { ...context.person, routine: "r1" };
-  await runCommand("function.run", { name: NAME }, { ...context, person });
-  expect(on.world.told[0]).toContain("the workspace owns");
-  expect(on.desk.calls).toEqual([]);
 });
 
 describe("a routine that runs its owner's draft", () => {

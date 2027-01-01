@@ -1,11 +1,4 @@
-import {
-  contextFor,
-  managedBy,
-  memoryStores,
-  runCommand,
-  type Context,
-  type WebReader,
-} from "@dipper/core";
+import { contextFor, memoryStores, runCommand, type Context, type WebReader } from "@dipper/core";
 import { onTestFinished } from "bun:test";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
@@ -88,7 +81,6 @@ export async function open({
   const { agent } = await testAgent({
     ...options,
     repoDir,
-    managed: async (email) => managedBy(repoDir, email),
     apiUrl: CONFIG.cube.apiUrl,
     routines: stores.routines,
     captureContext: async (email) => ({

@@ -26,7 +26,6 @@ import type { CommandRun } from "../types.ts";
 export const openWorkspace: Workspace = {
   sharing: async () => Promise.resolve(true),
   lists: async () => Promise.resolve(true),
-  managed: async () => Promise.resolve([]),
   lacks: async () => Promise.resolve([]),
   nameOf: async () => Promise.resolve(undefined),
 };
@@ -69,7 +68,6 @@ export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError" 
   /** The name a person goes by. Left out, nobody has one. */
   readonly nameOf?: (email: string) => Promise<string | undefined>;
   /** The routines the workspace owns that the person looks after. None when left out. */
-  readonly managed?: (email: string) => Promise<string[]>;
   /** The clock conversations and the prompt's date go by. Left out, 9 a.m. in New York on one day. */
   readonly now?: () => Date;
   /** Gives a person's context, in place of one read from the repo. */
@@ -86,16 +84,14 @@ const liveWhile = (modelReady: () => boolean, judge: Judge | undefined): LiveSet
 const workspaceOf = ({
   sharing = () => true,
   lists = () => true,
-  managed = openWorkspace.managed,
   nameOf = openWorkspace.nameOf,
 }: {
-  readonly [Key in "sharing" | "lists" | "managed" | "nameOf"]: TestAgentOptions[Key] | undefined;
+  readonly [Key in "sharing" | "lists" | "nameOf"]: TestAgentOptions[Key] | undefined;
 }): Workspace => ({
   sharing: async () => Promise.resolve(sharing()),
   lists: async (email) => Promise.resolve(lists(email)),
   lacks: async (emails) => Promise.resolve(emails.filter((email) => !lists(email))),
   nameOf,
-  managed,
 });
 
 /** The agent on the faux AI model, which answers with `responses` in order. */
@@ -116,7 +112,6 @@ export async function testAgent({
   caps,
   sharing,
   lists,
-  managed,
   nameOf,
   modelReady,
   // 9 a.m. in New York.
@@ -149,7 +144,7 @@ export async function testAgent({
             ...(capture === undefined ? {} : { capture, webUrl: "http://127.0.0.1:5173" }),
           }
         : { audit, ...(await captureContext(email)) },
-    workspace: workspaceOf({ sharing, lists, managed, nameOf }),
+    workspace: workspaceOf({ sharing, lists, nameOf }),
     clientOf: async () => ({ ...(await readClientConfig(repoDir)), ...monthly }),
     now,
     onCommand,
