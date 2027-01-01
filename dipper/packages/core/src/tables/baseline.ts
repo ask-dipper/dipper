@@ -293,8 +293,8 @@ const OF_REVISION =
   "FOREIGN KEY (workspace, note, revision) REFERENCES note_revision (workspace, note, id)";
 
 /**
- * Durable notes and their history (concept/business-context.md#notes). Every key starts with the
- * workspace, so a row can't join another workspace's note.
+ * Notes an older Dipper kept, which nothing reads now (concept/privacy-and-retention.md). Every key
+ * starts with the workspace, so a row can't join another workspace's note.
  */
 const NOTES = [
   // A note can correct one revision of another.
@@ -324,7 +324,7 @@ const NOTES = [
     REFERENCES note_revision (workspace, note, id)`,
   `CREATE INDEX note_corrections ON note (workspace, corrects_id, corrects_revision)
     WHERE corrects_id IS NOT NULL`,
-  // The days sit beside the words so note erasure removes both (notes/sql.ts).
+  // The days sit beside the words so note erasure removes both.
   `CREATE INDEX note_revision_from ON note_revision
     (workspace, (coalesce(body #>> '{effective,from}', '')) COLLATE "C")`,
   `CREATE INDEX note_revision_to ON note_revision
@@ -390,7 +390,7 @@ const NOTES = [
   ),
 ];
 
-/** Business events (concept/business-context.md#events). */
+/** Events an older Dipper kept, which nothing reads now (concept/privacy-and-retention.md). */
 const EVENTS = [
   `CREATE TABLE business_event (
     id uuid PRIMARY KEY,

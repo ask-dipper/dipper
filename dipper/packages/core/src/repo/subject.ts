@@ -20,7 +20,6 @@ export const SubjectKind = Type.Enum([
   "analysis",
   "source",
   "member",
-  "event",
   "workspace",
   "person",
   "group",

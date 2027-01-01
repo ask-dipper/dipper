@@ -35,7 +35,7 @@ function SeriesView({ component }: { component: SeriesComponent }): ReactNode {
     (...from: Parameters<typeof chartData>) => withLayers(chartData(...from), layers),
     [layers],
   );
-  const { drawn, result, box, events, levels } = useBucketChart(component, build, waiting);
+  const { drawn, result, box, levels } = useBucketChart(component, build, waiting);
   const title = component.title ?? chartTitle(component, result);
   const skeleton = <ChartSkeleton plot={SERIES_DRAWINGS[component.type].skeleton} />;
   return (
@@ -60,7 +60,6 @@ function SeriesView({ component }: { component: SeriesComponent }): ReactNode {
                 comparisonLabel={
                   loaded.comparison === null ? undefined : datesLabel(loaded.comparison.dates)
                 }
-                events={events}
                 dates={loaded.current.dates}
                 horizontal={component.horizontal}
                 percent={component.percent}

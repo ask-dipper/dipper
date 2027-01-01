@@ -32,7 +32,7 @@ export async function resolveSubject(
   return (await subjectResolver(context))(lookup);
 }
 
-export const SubjectName = Type.Object(
+const SubjectName = Type.Object(
   { kind: SubjectKind, name: Type.String({ minLength: 1, maxLength: 320 }) },
   strict,
 );

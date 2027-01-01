@@ -11,9 +11,6 @@ import { memoryNewsSent, sqlNewsSent, type NewsSent } from "./home/news-sent.ts"
 import { memoryApprovals, sqlApprovals } from "./connections/approvals.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
-import { sqlEvents } from "./events/sql.ts";
-import { memoryEvents } from "./events/store.ts";
-import { sqlNotes } from "./notes/sql.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
@@ -77,7 +74,6 @@ export function memoryStores(
       origins: memoryOrigins(),
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
-      events: memoryEvents(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       inbox,
@@ -127,8 +123,6 @@ async function sqlStores(
       usage: sqlUsage(sql),
       origins: sqlOrigins(sql, report),
       audit: sqlAudit(sql),
-      notes: sqlNotes(sql),
-      events: sqlEvents(sql),
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),

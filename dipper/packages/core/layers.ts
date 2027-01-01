@@ -66,7 +66,6 @@ export const LAYERS: readonly Layer[] = [
       "email.ts",
       "kernel/",
       "keychain/",
-      "notes/",
       "repo/",
       "schedule/",
       "surface.ts",
@@ -83,7 +82,6 @@ export const LAYERS: readonly Layer[] = [
     areas: [
       "cube/",
       "derived/",
-      "events/",
       "geo/",
       "marts/",
       "model/",

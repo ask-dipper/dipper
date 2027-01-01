@@ -68,7 +68,7 @@ describe("makeAcmeRepo", () => {
   });
 
   it("writes an eval's planted files over the copy, inside its one commit", async () => {
-    const files = { "apps/plant/app.yaml": "title: Planted\n", "context.md": "Planted.\n" };
+    const files = { "apps/plant/app.yaml": "title: Planted\n", "notes.md": "Planted.\n" };
     await makeAcmeRepo(target, { files });
     expect(await readFile(join(target, "apps/plant/app.yaml"), "utf8")).toBe("title: Planted\n");
     expect(logOf()).toHaveLength(1);

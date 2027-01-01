@@ -16,7 +16,6 @@ import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { DocumentReader, ConversationId } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { noteCard } from "../note-cards.ts";
 import type { AgentContext } from "../runtime.ts";
 import { pageOf } from "../conversations/page.ts";
 
@@ -73,10 +72,6 @@ function refusal(
   }
   if (!together) {
     return asksFirst(command, input) ? unreadVersion(name, input) : `${name} needs no permission.`;
-  }
-  // One question each, so its words are never cut to a line of a list.
-  if (noteCard(name) !== undefined) {
-    return `${name} shows the note's words for approval, so ask about each one on its own.`;
   }
   return batchRefusal(command, input) ?? unreadVersion(name, input);
 }

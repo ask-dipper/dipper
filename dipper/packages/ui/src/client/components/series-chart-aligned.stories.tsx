@@ -1,12 +1,12 @@
 import { type DatasetResult, type SeriesType, chartData } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
-import { REVENUE, REVENUE_WEEKLY, SAMPLE_EVENTS } from "../../../stories/sample.ts";
+import { REVENUE, REVENUE_WEEKLY } from "../../../stories/sample.ts";
 import { SeriesChart } from "./series-chart.tsx";
 
 const WEEKS: DatasetResult = { ...REVENUE_WEEKLY, comparison: null };
 
-/** The weeks' revenue as a chart of the kind, with the brand's events above their weeks. */
+/** The weeks' revenue as a chart of the kind. */
 function Chart({ kind }: { readonly kind: SeriesType }): ReactNode {
   const data = chartData({ y: [REVENUE.name] }, WEEKS, {});
   if (data === null) {
@@ -14,7 +14,7 @@ function Chart({ kind }: { readonly kind: SeriesType }): ReactNode {
   }
   return (
     <div className="h-72 rounded-card bg-card p-4 shadow-card">
-      <SeriesChart kind={kind} data={data} events={SAMPLE_EVENTS} dates={WEEKS.current.dates} />
+      <SeriesChart kind={kind} data={data} />
     </div>
   );
 }
@@ -39,8 +39,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * A line chart above a bar chart of the same weeks: each week's point sits over its bar, the
- * event markers line up, and both axes label the same weeks in the same places.
+ * A line chart above a bar chart of the same weeks: each week's point sits over its bar, and both axes label the same weeks in the same places.
  */
 export const LineAboveBar: Story = { args: { kinds: ["line", "bar"] } };
 

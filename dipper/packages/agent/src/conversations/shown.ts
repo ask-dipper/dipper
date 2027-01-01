@@ -34,7 +34,6 @@ import {
   type ShownAnswer,
   type ToolDisplay,
 } from "../browser.ts";
-import { gatheredOf, openedOf, searchedOf } from "./context-read.ts";
 import { cardsIn } from "./script-cards.ts";
 import { customPreviewIn, scriptSteps } from "./script-steps.ts";
 
@@ -214,9 +213,6 @@ type Card = (blocks: readonly string[]) => Omit<ToolDisplay, "image" | "images">
 /** The commands whose own result the chat draws. A script refuses each or carries it. */
 const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
   "answer.show": answerOf,
-  "context.search": searchedOf,
-  "context.get": openedOf,
-  "context.history": searchedOf,
   "draft.preview": (blocks) => ({ ...previewOf(blocks), ...cubePreviewOf(blocks) }),
   "app.custom.create": customPreviewOf,
   "app.custom.edit": customPreviewOf,
@@ -228,8 +224,6 @@ const cards = new Map<string, Card>([
   // No script can run these: one is for the chat alone, and old conversations keep the others.
   ["answer.chart", answerOf],
   ["answer.from_app", answerOf],
-  ["recall", gatheredOf],
-  ["context.assemble", gatheredOf],
 ]);
 
 function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {
@@ -240,7 +234,7 @@ function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {
 /**
  * What the chat keeps of a successful call's result: a function's result, a code run's script and
  * result with the queries it showed, an answer shown, a query's rows, a new metric's, segment's, or cube's preview, a
- * source's key form, what people wrote that it found or opened, or the agent's plan.
+ * source's key form, or the agent's plan.
  */
 export function shownOf(
   called: Called,

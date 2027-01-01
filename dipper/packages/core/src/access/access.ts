@@ -5,7 +5,7 @@ import Type, { type Static } from "typebox";
 import { Role, type GroupInfo } from "./result.ts";
 export type { Role } from "./result.ts";
 import { CommandError } from "../errors.ts";
-import { warehouseAccess } from "./audience-match.ts";
+import { warehouseAccess } from "./warehouse-access.ts";
 import { parseYaml } from "../parse.ts";
 import { latestParsed } from "../repo/parsed-files.ts";
 import { SubjectId, type SubjectEntry } from "../repo/subject.ts";

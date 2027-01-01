@@ -1,30 +1,27 @@
-// Places events, and the dates a layer marks, on a chart over time. Each bucket covers its own stretch of time, from its start
-// to the next one of its size, and an event goes on the first bucket that holds one of its days in
-// the chart's dates. An event that no bucket holds, such as one after the last bucket, before the
-// first, or on days with no row, isn't marked.
+// Places the dates a layer marks on a chart over time (concept/apps.md#chart-layers). Each bucket
+// covers its own stretch of time, from its start to the next one of its size, and a date goes on the
+// bucket that holds it. A date outside the chart's own dates, or that no bucket holds, such as one
+// with no row, isn't marked.
 import { minutesOf, type DatasetResult } from "@dipper/core/browser";
-import type { EventRange } from "../api.ts";
-import { eventRange } from "./event-range.ts";
 
 type Dates = DatasetResult["current"]["dates"];
 
-/** Something on a chart's dates: its days, YYYY-MM-DD, the last included. */
+/** Something on one of a chart's days, as YYYY-MM-DD. */
 export interface Dated {
-  readonly first: string;
-  readonly last: string;
+  readonly day: string;
 }
 
-/** The events on one bucket, with its date and its row in the plot. */
-interface EventMark<E extends Dated> {
+/** The items on one bucket, with its date and its row in the plot. */
+interface DateMark<D extends Dated> {
   readonly index: number;
   readonly date: Date;
-  readonly events: readonly E[];
+  readonly items: readonly D[];
 }
 
-/** Collect events on their buckets in row order. */
-interface Bucket<E extends Dated> extends EventMark<E> {
+/** Collects items on their buckets in row order. */
+interface Bucket<D extends Dated> extends DateMark<D> {
   readonly end: Date;
-  readonly events: E[];
+  readonly items: D[];
 }
 
 /**
@@ -32,45 +29,43 @@ interface Bucket<E extends Dated> extends EventMark<E> {
  * series.ts makes them. `granularity` is the buckets' size, such as week or hour; a day when
  * unknown. `dates` are the days the chart's dataset shows, when it says.
  */
-export function eventMarks<E extends Dated>(
-  events: readonly E[],
+export function dateMarks<D extends Dated>(
+  items: readonly D[],
   rows: readonly Record<string, unknown>[],
   dates: Dates,
   granularity?: string,
-): EventMark<E>[] {
-  if (events.length === 0) {
-    return [];
-  }
-  const buckets: Bucket<E>[] = [];
+): DateMark<D>[] {
+  const buckets: Bucket<D>[] = [];
   for (const [index, { date, label }] of rows.entries()) {
     if (date instanceof Date && typeof label === "string") {
-      buckets.push({ index, date, end: after(date, granularity), events: [] });
+      buckets.push({ index, date, end: after(date, granularity), items: [] });
     }
   }
-  const shown = eventRange([dates]) ?? {};
-  for (const event of events) {
-    firstBucket(buckets, daysOf(event, shown))?.events.push(event);
+  for (const item of items) {
+    if (isShown(item.day, dates)) {
+      bucketOf(buckets, item.day)?.items.push(item);
+    }
   }
-  return buckets.filter((bucket) => bucket.events.length > 0);
+  return buckets.filter((bucket) => bucket.items.length > 0);
 }
 
-/** The event's days within the chart's dates, or undefined when it has none there. */
-function daysOf({ first: start, last: end }: Dated, shown: EventRange): Dated | undefined {
-  const first = shown.from !== undefined && shown.from > start ? shown.from : start;
-  const last = shown.to !== undefined && shown.to < end ? shown.to : end;
-  return first <= last ? { first, last } : undefined;
+/** Whether the day is between the first and the last the chart shows. An open end stays open. */
+function isShown(day: string, dates: Dates): boolean {
+  const periods = dates?.match === "in" ? dates.periods : [];
+  return (
+    periods.length === 0 ||
+    (periods.some(({ first }) => first === null || first <= day) &&
+      periods.some(({ last }) => last === null || last >= day))
+  );
 }
 
-/** The first bucket that holds part of the days, from the first day's midnight to the last's end. */
-function firstBucket<E extends Dated>(
-  buckets: readonly Bucket<E>[],
-  days: Dated | undefined,
-): Bucket<E> | undefined {
-  if (days === undefined) {
-    return undefined;
-  }
-  const from = midnight(days.first, 0);
-  const until = midnight(days.last, 1);
+/** The first bucket that holds part of the day. */
+function bucketOf<D extends Dated>(
+  buckets: readonly Bucket<D>[],
+  day: string,
+): Bucket<D> | undefined {
+  const from = midnight(day, 0);
+  const until = midnight(day, 1);
   return buckets.find((bucket) => bucket.date < until && bucket.end > from);
 }
 
