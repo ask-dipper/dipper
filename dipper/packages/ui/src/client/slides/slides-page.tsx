@@ -436,22 +436,29 @@ interface SlideStageProps {
 function SlideStage(props: SlideStageProps): ReactNode {
   const { activeSlide, selectedElement, editable } = props;
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center p-6">
-      {editable && selectedElement !== undefined && !props.commentMode ? (
-        <div className="mb-3">
-          <ElementFormatBar
-            element={selectedElement}
-            onUpdate={(patch) => {
-              props.onUpdateElement(selectedElement.id, patch);
-            }}
-            onDuplicate={props.onDuplicateElement}
-            onRemove={() => {
-              props.onRemoveElement(selectedElement.id);
-            }}
-          />
+    <div
+      className={`relative flex min-h-0 flex-1 flex-col items-center px-6 pb-6 ${editable ? "pt-2" : "pt-6"}`}
+    >
+      {editable && !props.commentMode ? (
+        // Its room is kept while nothing is selected, so the press that selects an element doesn't
+        // move the slide from under the mouse.
+        <div className="mb-3 flex h-8 items-center">
+          {selectedElement === undefined ? null : (
+            <ElementFormatBar
+              element={selectedElement}
+              onUpdate={(patch) => {
+                props.onUpdateElement(selectedElement.id, patch);
+              }}
+              onDuplicate={props.onDuplicateElement}
+              onRemove={() => {
+                props.onRemoveElement(selectedElement.id);
+              }}
+            />
+          )}
         </div>
       ) : null}
-      <div className="w-full max-w-5xl">
+      {/* As large as leaves the bars above and the dock below on the screen. */}
+      <div className="w-full max-w-[clamp(24rem,(100dvh-22rem)*16/9,64rem)]">
         <SlideCanvas
           slide={activeSlide}
           slideIndex={props.activeIndex}

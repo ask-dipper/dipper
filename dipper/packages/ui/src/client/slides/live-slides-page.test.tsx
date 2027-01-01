@@ -316,3 +316,15 @@ it("saves no theme while the company's own can't be read", async () => {
   await screen.findByText("Can't read the themes.");
   expect(saveSlideBrand).not.toHaveBeenCalled();
 });
+
+it("keeps the browser's own drag of a picture or selected words from taking over a move", () => {
+  const view = draftView(app(slide("s1", "Old")));
+  render(<Deck start={view} api={fakeApi(READS)} />);
+  // The slide on the canvas comes after its small copy in the filmstrip.
+  const words = screen.getAllByText(/^Sold/u).at(-1);
+  if (words === undefined) {
+    throw new Error("No slide is shown.");
+  }
+  // False says the page prevented it.
+  expect(fireEvent.dragStart(words)).toBe(false);
+});

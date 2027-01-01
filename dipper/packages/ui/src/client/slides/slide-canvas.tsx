@@ -10,7 +10,7 @@ import {
   type SlideCommentThread,
   type SlideElement,
 } from "@dipper/core/browser";
-import { SlideElementView, type SlideRenderContext } from "./slide-elements.tsx";
+import { SlideElementView, themePalette, type SlideRenderContext } from "./slide-elements.tsx";
 import { CommentOverlay } from "./comment-overlay.tsx";
 import { snapMoveBox, snapResizeBox, type GuideLine } from "./snap-guides.ts";
 
@@ -255,7 +255,10 @@ export function SlideFooter({
     return null;
   }
   return (
-    <div className="pointer-events-none absolute right-20 bottom-6 left-20 flex items-center justify-between text-caption text-muted-foreground">
+    <div
+      className="pointer-events-none absolute right-20 bottom-6 left-20 flex items-center justify-between text-caption"
+      style={{ color: themePalette(theme).muted }}
+    >
       <span>{theme.footer}</span>
       {showNumbers ? (
         <span className="tabular-nums">
@@ -421,6 +424,10 @@ export function SlideCanvas(props: SlideCanvasProps): ReactNode {
     <div
       ref={hostRef}
       className={`relative flex aspect-video w-full items-center justify-center overflow-hidden ${props.className ?? ""}`}
+      // The browser's own drag, of a picture or selected text, would take the mouse from ours.
+      onDragStart={(event) => {
+        event.preventDefault();
+      }}
       onMouseDown={() => {
         if (ix.editable) {
           ix.setEditingTextId(null);

@@ -2,6 +2,7 @@
 // (concept/apps.md#headless-rendering). Load Playwright lazily to keep CLI startup fast.
 import type { Browser, errors, Frame, Locator, Page } from "playwright";
 import { setTimeout as delay } from "node:timers/promises";
+import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@dipper/contracts";
 import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
 import { createGate } from "../gate.ts";
@@ -387,12 +388,25 @@ async function heightOf(page: Page): Promise<number> {
 }
 
 /**
- * The screen grows as tall as the page. On a shorter one, the bars that stay at the top cover part of
+ * Leaves a deck's slides alone on the page, and says whether it is one. Dipper's top bar would push
+ * each slide off the page of the PDF made for it.
+ */
+async function slidesAlone(page: Page): Promise<boolean> {
+  return page.evaluate(`(() => {
+    const slides = document.querySelector("[data-slides-export]");
+    if (slides !== null) document.body.replaceChildren(slides);
+    return slides !== null;
+  })()`);
+}
+
+/**
+ * The screen grows as tall as the page, and as wide as a deck's slides. On a shorter one, the bars that stay at the top cover part of
  * the app in its picture, and Chromium neither sizes nor paints a sandboxed frame that is off the
  * screen. Charts and custom code may then draw again at their real size.
  */
 async function paintWhole(page: Page, TimeoutError: typeof errors.TimeoutError): Promise<void> {
-  await page.setViewportSize({ ...VIEWPORT, height: await heightOf(page) });
+  const width = (await slidesAlone(page)) ? SLIDE_WIDTH : VIEWPORT.width;
+  await page.setViewportSize({ width, height: await heightOf(page) });
   const painted = async () =>
     // Code that never lets go of its frame would hold this open, so it gives up in the end.
     Promise.race([
@@ -425,14 +439,14 @@ async function settle(target: Locator): Promise<void> {
   }
 }
 
-/** One page as tall as the app, or one 16:9 (1600x900) page per slide for slide decks. */
+/** One page as tall as the app, or one page per slide for slide decks. */
 async function pdfOf(page: Page): Promise<Buffer> {
   await inCodeFrames(page, "window.holdSize?.()");
   const isSlides = (await page.locator("[data-slides-export]").count()) > 0;
   if (isSlides) {
     return page.pdf({
-      width: "1600px",
-      height: "900px",
+      width: `${String(SLIDE_WIDTH)}px`,
+      height: `${String(SLIDE_HEIGHT)}px`,
       printBackground: true,
     });
   }

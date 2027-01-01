@@ -71,9 +71,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     model: "Rename metrics, segments, dimensions, and cubes across the model and workspace.",
     lineage: "Trace how raw tables, staging tables, dbt models, cubes, apps, and routines connect.",
     draft: "Inspect, preview, publish, and discard versioned drafts.",
-    event: "List, preview, publish, and remove brand events on the calendar.",
-    context: "Search and open documents, see what changed and check what Dipper always reads.",
-    note: "Write down what a word means here, or what someone observed or decided and why, publish it, and read it back.",
     workspace: "Check the workspace's own files for problems.",
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
   }),
@@ -84,11 +81,9 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     mcp: "Use the tools of outside MCP servers the workspace added, such as a helpdesk or a mailbox, and set what those tools may do.",
     connection:
       "List the outside APIs that functions can reach, look at what one returns, save or remove its key, and see what was changed through one.",
-    warehouse: "Say which warehouse or data lake the workspace's data is in.",
+    warehouse: "Say which warehouse the workspace's data is in.",
     stack:
       "Say which app and connector library versions run this workspace and which features are set up, and update its database.",
-    toolkit:
-      "Say which Dipper Connectors version the workspace runs and what newer versions change.",
     dbt: "Draft, check, preview, publish, and remove the client's own dbt models, and change its macros, tests, and project settings.",
     mart: "List dbt marts and read their definitions, SQL, and sample rows.",
   }),
@@ -338,7 +333,7 @@ function groupSummary(group: string, names: ReadonlySet<string>): string {
   if (group === "warehouse") {
     return names.has("warehouse.catalog") || names.has("warehouse.query")
       ? "Read warehouse info, inspect catalog tables and columns, and run read-only SQL queries."
-      : "Say which warehouse or data lake the workspace's data is in.";
+      : "Say which warehouse the workspace's data is in.";
   }
   if (group === "view" && names.has("view.screenshot")) {
     return "Open links to apps or pages in Dipper's web app, and take screenshots of apps and custom app drafts.";

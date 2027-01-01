@@ -14,6 +14,15 @@ export const NAME_LENGTH = 64;
 /** Names datasets, inputs, and components, such as revenue_weekly. */
 export const Name = Type.String({ pattern: NAME.source, maxLength: NAME_LENGTH });
 
+/**
+ * A component's id where Dipper names one: its own, or on a deck its slide's and its own, such as
+ * exec-summary.revenue, since two slides may use the same element id.
+ */
+export const ComponentId = Type.String({
+  pattern: `${NAME.source}|^[a-z][a-z0-9_-]*[.][a-z][a-z0-9_-]*$`,
+  maxLength: 100,
+});
+
 const Height = Type.Integer({ minimum: 1, maximum: MAX_HEIGHT, description: "In 20-pixel rows." });
 
 /** Where a component sits on the grid, and how large it is (concept/apps.md#layout). */

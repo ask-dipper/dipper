@@ -15,7 +15,9 @@ import {
 } from "@dipper/core/browser";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { TextArea } from "../components/text-area.tsx";
-import type { Load } from "../data/load.ts";
+import { loadedValue } from "../components/dataset.ts";
+import { kpiTitle } from "../components/kpi.tsx";
+import { LOADING, type Load } from "../data/load.ts";
 import { usePage } from "../page.ts";
 import type { SlideImages } from "./slide-images.ts";
 
@@ -47,7 +49,7 @@ const ROLE_SIZE: Readonly<Record<NonNullable<TextElement["role"]>, number>> = {
   footnote: 15,
 };
 
-function themePalette(theme?: SlideTheme): { accent: string; muted: string; ink: string } {
+export function themePalette(theme?: SlideTheme): { accent: string; muted: string; ink: string } {
   return {
     accent: theme?.accent ?? "var(--theme-accent-strong)",
     muted: theme?.muted ?? "var(--theme-text-2)",
@@ -232,7 +234,13 @@ function ComponentCard({
   readonly still: boolean;
 }): ReactNode {
   const component = slideComponent(slide, element);
-  const { title } = component;
+  const { datasets } = usePage();
+  // A chart's slide says what it shows, but a number alone says nothing without its metric's name.
+  const title =
+    component.title ??
+    (component.type === "kpi"
+      ? kpiTitle(component.field, loadedValue(datasets.get(component.dataset) ?? LOADING))
+      : undefined);
   return (
     <div
       className={`h-full w-full overflow-hidden rounded-card border border-border bg-card text-card-foreground ${still ? "pointer-events-none" : ""}`}

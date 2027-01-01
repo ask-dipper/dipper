@@ -331,13 +331,9 @@ const VERBS: Readonly<Record<string, string>> = {
   "pin.remove": "Unpin",
   "version.restore": "Discard the draft's changes and restore an earlier version of",
   "draft.discard": "Discard the draft of",
-  "access.publish": "Change who sees",
   "join.add": "Add a join from",
   "join.remove": "Remove a join from",
-  "view.publish": "Publish",
   "view.remove": "Remove",
-  "snapshot.remove": "Remove",
-  "seed.remove": "Remove",
 };
 
 /** What a question calls the thing a kind of draft is of, such as Cube view. */

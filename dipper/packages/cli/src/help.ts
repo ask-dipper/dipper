@@ -48,7 +48,7 @@ const TOPICS = [
     "Build and publish apps",
     "Edit with app.edit, review with draft.get, then publish with draft.publish.",
   ],
-  ["model", "Manage metrics and workspace context", "Find definitions with metric.list."],
+  ["model", "Manage metrics and skills", "Find definitions with metric.list."],
   ["connect", "Connect and load data", "Start with source.list or load.list."],
   ["monitor", "Monitor runs and freshness", "See why a load is waiting with run.list or run.get."],
   ["access", "Manage access and usage", "Start with access.list or usage.status."],

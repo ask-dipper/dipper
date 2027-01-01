@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { beforeEach, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { AppCheck } from "../apps/check-result.ts";
+import { DraftView } from "../apps/drafts/schema.ts";
 import type { runCommand } from "../registry.ts";
 import { namingApp, draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { cubeReply } from "../test/fake-cube.ts";
@@ -121,6 +123,16 @@ it("keeps frozen rows out of the deck's file and from anyone who can't see the m
   expect(textOf(await powerPoint(LI))).toContain("1,234,567 orders cost $98,765");
 });
 
+it("freezes the numbers of the draft, not of the deck as published", async () => {
+  await edit({ op: "dataset.add", name: "late", dataset: { measures: ["orders.count"] } });
+  cube.replies.push(numbers, numbers, numbers);
+  await edit({ op: "slide.freeze" });
+  expect(await call(LI, "dataset.run", { dataset: "late", draft: true })).toMatchObject({
+    ok: true,
+    result: { current: { rows: [{ "orders.count": 1234567 }] } },
+  });
+});
+
 it("freezes only on its own, and never takes rows from the person", async () => {
   expect(
     await call(LI, "app.edit", { ops: [{ op: "slide.unfreeze" }, { op: "slide.freeze" }] }),
@@ -154,14 +166,18 @@ it("reports a slide's problems, and each component's numbers, from app.check", a
     },
   );
   cube.replies.push(COGS);
-  const result = await ok(
-    Type.Object({ slides: Type.Array(Type.Object({ code: Type.String() })) }),
-    call(LI, "app.check", { draft: true }),
-  );
-  expect(result.slides.map(({ code }) => code).toSorted()).toEqual([
+  const result = await ok(AppCheck, call(LI, "app.check", { draft: true }));
+  expect(result.slides?.map(({ code }) => code).toSorted()).toEqual([
     "element_overlap",
     "missing_image",
   ]);
+});
+
+it("gives the page a draft it can read when a component on a slide changed", async () => {
+  const set = { component: { type: "kpi", dataset: "open", field: "orders.count" } };
+  await edit({ op: "slide.element.update", slide: "s1", id: "cost", set });
+  const draft = await ok(DraftView, call(LI, "draft.get"));
+  expect(draft.changed).toEqual(["s1.cost"]);
 });
 
 it("refuses a component whose dataset isn't there", async () => {
