@@ -126,6 +126,8 @@ upgrade_cleanup() {
     trap - EXIT
     # GitHub throws the machine away after the job.
     [ "$upgrade_rc" -ne 0 ] || [ "${GITHUB_ACTIONS:-}" != true ] || exit 0
+    # A build still going would leave its images behind.
+    wait || :
     [ "$upgrade_rc" -eq 0 ] || [ -z "$upgrade_tree" ] ||
         upgrade_stack logs --no-color --tail 200 || :
     # Dagster launches run containers outside compose. Stop what starts them,
@@ -180,7 +182,14 @@ upgrade_kept=${ANALYTICS_RELEASE_IMAGES:-}
 } > "$upgrade_work/release.log" 2>&1 &
 upgrade_release=$!
 upgrade_tree=$upgrade_root upgrade_version=$upgrade_new
-upgrade_stack --profile toolkit build --quiet webserver ingestion transformations-toolkit
+# The previous release's stack needs only the candidate's fixture, so the
+# candidate's other images go on building beside it.
+{
+    upgrade_stack --profile toolkit build --quiet webserver ingestion transformations-toolkit &&
+        upgrade_client "$upgrade_root" "$upgrade_new"
+} > "$upgrade_work/candidate.log" 2>&1 &
+upgrade_candidate=$!
+upgrade_stack build --quiet ingestion
 upgrade_released=0
 wait "$upgrade_release" || upgrade_released=$?
 cat "$upgrade_work/release.log"
@@ -190,7 +199,6 @@ if [ -n "$upgrade_kept" ] && [ ! -s "$upgrade_kept" ]; then
         "analytics-ingestion:$upgrade_old" "analytics-transformations:$upgrade_old"
 fi
 upgrade_client "$upgrade_work/base" "$upgrade_old"
-upgrade_client "$upgrade_root" "$upgrade_new"
 
 # The fixture has two orders updated on the first day and one on the second.
 upgrade_tree=$upgrade_work/base upgrade_version=$upgrade_old
@@ -199,6 +207,11 @@ upgrade_since=$(date +%s)
 upgrade_step run shopify_orders_load 2026-01-01
 upgrade_step settle "$upgrade_since" dbt_build
 upgrade_stack down --remove-orphans
+
+upgrade_built=0
+wait "$upgrade_candidate" || upgrade_built=$?
+cat "$upgrade_work/candidate.log"
+[ "$upgrade_built" -eq 0 ] || exit "$upgrade_built"
 
 echo "Upgrading the same volumes to this checkout."
 upgrade_tree=$upgrade_root upgrade_version=$upgrade_new

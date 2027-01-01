@@ -10,7 +10,7 @@ from typing import NamedTuple
 # Packages whose tests are split between jobs, and between how many. One more
 # job runs the package's other checks, and checks that the shards together
 # run every test once (scripts/shard_tests.py).
-SHARDS = {"ingestion": 2, "transformations": 5}
+SHARDS = {"ingestion": 3, "transformations": 7}
 
 
 class Lane(NamedTuple):
