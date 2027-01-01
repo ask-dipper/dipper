@@ -29,7 +29,9 @@ it("keeps unpublished custom drafts private and draws the published version by d
   const repo = await draftsRepo(fake.cube);
   const owner = "omar@acme.com";
   const app = "sales-lab";
-  expect(await repo.run(owner, "app.custom.create", { app, title: "Sales Lab" })).toMatchObject({
+  expect(
+    await repo.run(owner, "app.create", { kind: "custom", app, title: "Sales Lab" }),
+  ).toMatchObject({
     ok: true,
   });
   const draw = drawer(repo, app, captures);

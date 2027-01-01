@@ -53,6 +53,7 @@ async function fillDraft() {
 
 async function create(email = owner) {
   const board = {
+    kind: "custom",
     title: "Idea Board",
     capabilities: { tables: ["cards", "notes"] },
     files: {
@@ -61,7 +62,7 @@ async function create(email = owner) {
       "tables/notes.yaml": table("notes"),
     },
   };
-  const created = await call("app.custom.create", board, {}, email);
+  const created = await call("app.create", board, {}, email);
   if (!created.ok) {
     throw new Error(created.error.message);
   }

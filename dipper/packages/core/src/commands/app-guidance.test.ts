@@ -72,7 +72,7 @@ describe("what the agent is given", () => {
 });
 
 it("drafts and publishes a custom app's instructions", async () => {
-  await ok("app.custom.create", { app: "crm", title: "CRM" });
+  await ok("app.create", { kind: "custom", app: "crm", title: "CRM" });
   await ok("app.custom.edit", { app: "crm", version: 1, instructions: SIX });
   expect(await given("crm")).toEqual([expect.stringContaining(SIX)]);
   await ok("draft.publish", { kind: "app", name: "crm", version: 2 });
@@ -80,7 +80,7 @@ it("drafts and publishes a custom app's instructions", async () => {
 });
 
 it("saves a spreadsheet's at once, and sends any other app to its draft", async () => {
-  await ok("app.workbook.create", { app: "plan", title: "Plan" });
+  await ok("app.create", { kind: "spreadsheet", app: "plan", title: "Plan" });
   await ok("app.set", { app: "plan", instructions: SIX });
   expect(await given("plan")).toEqual([expect.stringContaining(SIX)]);
   await ok("app.set", { app: "plan", instructions: null });

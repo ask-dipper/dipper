@@ -74,22 +74,22 @@ function editedCards(input: unknown, result: unknown): Look | undefined {
   return rest.length === 0 ? { app: id, component: first } : { app: id };
 }
 
-const CUSTOM_WRITES: ReadonlySet<string> = new Set<ChatStep>([
-  "app.custom.create",
-  "app.custom.edit",
-]);
+const CUSTOM_EDIT: ChatStep = "app.custom.edit";
+const CREATE: ChatStep = "app.create";
+const NewCustom = Type.Object({ app: Type.Object({ custom: Type.Object({}) }) });
 
 const APP_EDIT: ChatStep = "app.edit";
 
 /** Whether the command writes a custom app's draft. */
-export const writesCustomDraft = (command: string): boolean => CUSTOM_WRITES.has(command);
+export const writesCustomDraft = (command: string, result: unknown): boolean =>
+  command === CUSTOM_EDIT || (command === CREATE && Value.Check(NewCustom, result));
 
 /** What to take a picture of after this command, or undefined when its result says enough. */
 export function pictureAfter(command: string, input: unknown, result: unknown): Look | undefined {
   if (command === APP_EDIT) {
     return editedCards(input, result);
   }
-  return writesCustomDraft(command) && Value.Check(CustomWrite, result)
+  return writesCustomDraft(command, result) && Value.Check(CustomWrite, result)
     ? { app: result.id }
     : undefined;
 }

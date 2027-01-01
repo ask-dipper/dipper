@@ -3,7 +3,7 @@ name: build-a-deck
 description: Design, draft, and visually verify a 16:9 slide deck backed by governed data. Use when someone asks for a presentation, slide deck, monthly review deck, or board update.
 ---
 
-Use a slide deck (`app.create` with `slides: true`) when the person wants a presentation
+Use a slide deck (`app.create` with `kind: slides`) when the person wants a presentation
 built on governed metrics that they can present full screen or share with leadership. Keep
 live operational monitoring as dashboards (`build-a-dashboard`) and formula models as
 spreadsheets (`build-a-spreadsheet`).

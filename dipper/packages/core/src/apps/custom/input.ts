@@ -1,4 +1,4 @@
-// What app.custom.create and app.custom.edit take (concept/custom-apps.md).
+// What app.create takes for a custom app, and app.custom.edit (concept/custom-apps.md).
 import {
   AppId,
   CustomCapabilities,
@@ -10,7 +10,6 @@ import {
 } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
-import { AppTitle } from "../drafts/schema.ts";
 
 const Version = Type.Optional(
   Type.Integer({
@@ -38,23 +37,25 @@ export type CustomFilePatch = Static<typeof CustomFilePatch>;
 const InlineFilesDescription =
   "Inline UTF-8 file contents keyed by package path (not local filesystem paths or file references).";
 
-export const CreateCustomInput = Type.Object(
+/** What a new custom app may start with, over the starter's own. */
+export const CustomStart = Type.Object(
   {
-    app: AppId,
-    title: AppTitle,
     entry: Type.Optional(CustomEntryPath),
     capabilities: Type.Optional(CustomCapabilities),
     datasets: Type.Optional(Type.Record(Name, Dataset, strict)),
     files: Type.Optional(
       Type.Record(CustomFilePath, Type.String(), {
         ...strict,
-        description: InlineFilesDescription,
+        description: `For a custom app only: files under src/, functions/, tables/ and tests/, in place of the starter's. ${InlineFilesDescription}`,
       }),
     ),
   },
   strict,
 );
-export type CreateCustomInput = Static<typeof CreateCustomInput>;
+export interface CreateCustomInput extends Static<typeof CustomStart> {
+  readonly app: string;
+  readonly title: string;
+}
 
 export const EditCustomInput = Type.Object(
   {

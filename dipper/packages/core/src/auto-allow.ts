@@ -115,7 +115,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // Apps, hubs, pins, and Home.
   "app.set": JUDGE,
   "app.folder.rename": JUDGE,
-  "app.workbook.create": JUDGE,
   // Its result holds the ops that undo it.
   "app.workbook.edit": JUDGE,
   // `confirm` accepts what a refresh would change elsewhere, which only the person can.

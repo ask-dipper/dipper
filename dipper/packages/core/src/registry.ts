@@ -55,7 +55,6 @@ import { appSet } from "./commands/app-settings.ts";
 import {
   appCustomBundle,
   appCustomCheck,
-  appCustomCreate,
   appCustomDataset,
   appCustomEdit,
   appCustomGet,
@@ -74,13 +73,12 @@ import {
   appTableUpdate,
 } from "./commands/app-custom-state.ts";
 import {
-  appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
 } from "./commands/app-workbook.ts";
-import { appCopy, appCreate, appEdit } from "./commands/app-drafts.ts";
+import { appCopy, appEdit } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
 import {
   appSlidesBrandGet,
@@ -163,6 +161,7 @@ import {
   skillSwitch,
 } from "./commands/skill-writes.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
+import { appCreate } from "./commands/app-create.ts";
 import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
 import { personFluencySet, personNameSet, whoami } from "./commands/people.ts";
@@ -321,12 +320,10 @@ export const commands: readonly Command[] = [
   appSummaryGet,
   appSet,
   appFolderRename,
-  appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
-  appCustomCreate,
   appCustomEdit,
   appCustomGet,
   appCustomCheck,
