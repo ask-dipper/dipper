@@ -66,7 +66,7 @@ function mustHavePassed(name: string, version: number, check: Check | undefined)
 }
 
 /** Starts dbt_build after a publish, or says why it couldn't: the commit stands either way. */
-export async function startBuild(
+async function startBuild(
   context: Context,
   tag: Readonly<Record<string, string>>,
 ): Promise<{ build: LoadRun } | { buildProblem: string }> {

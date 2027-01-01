@@ -112,7 +112,7 @@ flowchart LR
   line --> turn(["The agent carries on"])
 
   timer(["The web server's<br/>minute timer"]) --> routines["routines/<br/>a routine is due"]
-  routines --> turn2(["A turn in that routine's<br/>conversation, with its grants"])
+  routines --> turn2(["A turn in that routine's<br/>conversation, which only reads"])
 
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66

@@ -1,7 +1,8 @@
-"""Record what a load of the reference Dagster consumer read, in our own record
-(``kit.load_record``, ADR 0124), beside its Dagster materializations.
+"""How the reference Dagster consumer uses our own record of what has loaded
+(``kit.load_record``, ADR 0124): ``ready_record`` opens it for planning, and the
+others record what a load read, beside its Dagster materializations.
 
-Call these once the rows are in the warehouse and before reporting the
+Record a load once the rows are in the warehouse and before reporting the
 materializations. A crash in between leaves the day recorded here and not in
 Dagster, whose rows are loaded all the same."""
 
@@ -14,10 +15,49 @@ from datetime import datetime
 import dagster as dg
 
 from analytics_ingestion.kit import load_record, windowed
-from analytics_ingestion.kit.load_record import RawTable, SnapshotRead, day_read
+from analytics_ingestion.kit.load_record import (
+    LoadRecord,
+    RawTable,
+    SnapshotRead,
+    day_read,
+)
+from analytics_ingestion.kit.raw_assets import raw_table
 from analytics_ingestion.kit.windowed import Metadata
 
 log = logging.getLogger(__name__)
+
+IMPORT = "python -m analytics_ingestion.defs.load_history import"
+
+
+def ready_record(instance: dg.DagsterInstance) -> LoadRecord:
+    """The record, once it holds everything that has loaded. A record without
+    its history would look as if nothing had loaded, so this refuses until an
+    import has finished with no difference. A stack where nothing has loaded
+    yet has nothing to import."""
+    record = load_record.open_record(os.environ)
+    if record.imported_at() is None:
+        if record.tables() or _has_loaded(instance):
+            raise dg.Failure(
+                "The record of loaded days lacks this stack's history, so nothing "
+                f"loads yet. In the ingestion container, run: {IMPORT}",
+                allow_retries=False,
+            )
+        record.finish_import()
+    return record
+
+
+def _has_loaded(instance: dg.DagsterInstance) -> bool:
+    """Whether Dagster holds a load that an import would copy."""
+    for key in instance.get_asset_keys(prefix=["raw"]):
+        if raw_table(key.path) is None:
+            continue
+        if instance.get_materialized_partitions(key):
+            return True
+        event = instance.get_latest_materialization_event(key)
+        found = None if event is None else event.asset_materialization
+        if found is not None and "window_end" in found.metadata:
+            return True
+    return False
 
 
 @dataclass(frozen=True)

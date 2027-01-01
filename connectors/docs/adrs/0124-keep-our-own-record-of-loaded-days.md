@@ -20,7 +20,7 @@ and DBOS, the likely successor, keeps no such record. Without one, a move
 would read every source's whole history again or trust a guess. The worst
 mistake is a day recorded as loaded when it isn't: nothing would ever read it.
 
-These are the places that write, clear or read Dagster's record:
+These places wrote, cleared or read Dagster's record before this decision:
 
 | Where | Does | Needs to know |
 | --- | --- | --- |
@@ -62,9 +62,16 @@ Doubt always leaves a day out, since reading it again is harmless:
   clears its days, deletes the rows, then puts the days back: the source has
   just listed no rows, so those days are as loaded as they were.
 
-Move in two releases. In the first, everything writes both records, Dagster's
-still decides what loads, and `defs.load_history` imports the history and
-compares the two. In the second, planning reads ours.
+Planning, gap recovery, incremental reads, schedules, coverage and adoption
+read only this record. There is no fallback to Dagster. Loads still report
+materializations, which Dagster's UI and Dipper's history view show.
+
+A missing history must never look like an empty one. `defs.load_history`
+copies what Dagster holds and compares the two, and until an import has
+finished with no difference every load and schedule refuses and says what to
+run. A stack where nothing has loaded has nothing to import and needs no step.
+Afterwards an import must be asked for with `--again`, because Dagster can list
+a day that our record left out on purpose.
 
 Only the toolkit's own process writes the record. A client pipe's code runs in
 a child with an empty environment and no sockets
@@ -80,8 +87,10 @@ database or its password.
 - Dagster can't forget single days, so it still lists days that a trim
   deleted. The import and the comparison leave out days before the source's
   retention cutoff.
-- A person who wipes an asset in Dagster's UI must run the import again, which
-  clears the same days here.
+- Wiping an asset in Dagster's UI no longer makes it load again. Use
+  `source_table_drop`.
+- A stack that goes back to a release without the record, then forward, needs
+  `import --again`: the older release's loads and drops aren't in the record.
 - When two loads of a day overlap, the record keeps the longer read while
   Dagster's last event may be the shorter one. The comparison looks at every
   read of such a day.

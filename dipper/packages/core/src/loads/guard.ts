@@ -1,8 +1,6 @@
 // What every load command checks first: that Dagster is set up (concept/data-stack.md#loading).
 // Who may change a load is each command's own role: developers.
 import type { Context } from "../command.ts";
-import { preparedProject, projectCheck } from "./prepared-project.ts";
-import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { CommandError, required } from "../errors.ts";
 import type { HistoryTrims } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
@@ -41,19 +39,8 @@ export async function loadListing(context: Context): Promise<LoadList> {
   const loads = await listedLoads(context, undefined, (failure) => {
     failedLocations.push(failure);
   });
-  const build = loads.find((load) => load.name === DBT_BUILD_JOB);
-  const projectCommit = build === undefined ? undefined : await preparedProject(context);
-  const check =
-    projectCommit === undefined ? undefined : await projectCheck(context, projectCommit);
   return {
-    loads:
-      projectCommit === undefined
-        ? loads
-        : loads.map((load) =>
-            load === build
-              ? { ...load, projectCommit, ...(check === undefined ? {} : { projectCheck: check }) }
-              : load,
-          ),
+    loads,
     ...(failedLocations.length ? { failedLocations } : {}),
   };
 }
