@@ -111,18 +111,6 @@ const LoadSensor = Type.Object({
 /** A load: a job that brings one source's data into the lake, which Dipper can start. */
 export const Load = Type.Object({
   name: Type.String({ description: "The load's name, which load.start takes." }),
-  projectCheck: Type.Optional(
-    Type.String({
-      description:
-        "Run ID of the current passing check for projectCommit. Review the results before publishing.",
-    }),
-  ),
-  projectCommit: Type.Optional(
-    Type.String({
-      description:
-        "On Build models, the prepared project commit a developer can check with dbt.project.check.",
-    }),
-  ),
   jobRole: Type.Optional(
     Type.Enum(["load", "build", "other"], {
       description:

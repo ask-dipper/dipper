@@ -86,18 +86,6 @@ export const SETTINGS_WORDINGS: Readonly<Record<string, Worded>> = {
   "settings.set": workspaceWording,
   "theme.palette.set": paletteWording,
   "dbt.project.edit": projectWording,
-  "dbt.project.check": (input) => ({
-    question: `Check project commit ${String(fieldsOf(input).get("commit")).slice(0, 12)}?`,
-    effect:
-      "Dipper builds and tests the project in scratch schemas with the current source settings. Nothing is published.",
-    details: "The check uses warehouse compute and replaces any earlier check of this commit.",
-  }),
-  "dbt.project.publish": (input) => ({
-    question: `Publish project commit ${String(fieldsOf(input).get("commit")).slice(0, 12)}?`,
-    effect:
-      "Dipper makes the checked project live and starts Build models. Future builds use this project even if the first build fails.",
-    details: `Review the scratch results for run ${String(fieldsOf(input).get("check"))} before publishing.`,
-  }),
   "source.set": sourceWording,
   "source.table.set": sourceWording,
   "source.connection.name.set": connectionNameWording,
