@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../../command.ts";
 import { functionSandbox, returnedFixture } from "../../functions/fixtures.ts";
-import { memoryWork } from "../../kernel/store.ts";
+import { memoryJobs } from "../../jobs/store.ts";
 import { runCommand } from "../../registry.ts";
 import { clientRepo } from "../../test/client-repo.ts";
 import { cubeReply } from "../../test/fake-cube.ts";
@@ -66,7 +66,7 @@ beforeEach(async () => {
   fake.members.set("finance", [...members]);
   context = {
     ...fake.as("li@acme.com", repoDir),
-    routines: withRuns(memoryRoutines(), memoryWork()),
+    routines: withRuns(memoryRoutines(), memoryJobs()),
     sandbox: functionSandbox(() => ({
       ...returnedFixture(),
       tables: {
@@ -210,7 +210,7 @@ it("keeps personal data out of a message, however far down the check reads it", 
   const { check, ...alert } = alertRoutine("a", "li@acme.com", "2026-11-17T14:00:00.000Z");
   const { query: _query, ...settings } = check;
   const routine = { ...alert, check: { ...settings, ...(data && { data }), sql } };
-  const work = memoryWork();
+  const work = memoryJobs();
   const store = withRuns(memoryRoutines(), work);
   await store.create(routine);
   // Even an owner who may see personal data gets none of it in a message.

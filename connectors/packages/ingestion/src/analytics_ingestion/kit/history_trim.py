@@ -140,18 +140,31 @@ def _receipt_table(sql: SqlClientBase[object]) -> str | None:
     return ".".join(sql.make_qualified_table_name_path(_RECEIPTS, dataset_name=SCHEMA))
 
 
-def _check_floor(sql: SqlClientBase[object], source: str, cutoff: date | None) -> None:
+def _floor(sql: SqlClientBase[object], source: str) -> date | None:
     relation = _receipt_table(sql)
     if relation is None:
-        return
+        return None
     found: Sequence[Sequence[object]] | None = sql.execute_sql(
         f"select max(retain_from) from {relation} where source = %s", source
     )
     floor = found[0][0] if found else None
+    if floor is not None and not isinstance(floor, date):
+        raise ValueError("The applied retention cutoff is not a date")
+    return floor
+
+
+def applied_floor(pipeline: Pipeline, source: str) -> date | None:
+    """The latest cutoff a trim of ``source`` has applied, if any."""
+    if not _supported(pipeline):
+        return None
+    with _client(pipeline) as sql:
+        return _floor(sql, source)
+
+
+def _check_floor(sql: SqlClientBase[object], source: str, cutoff: date | None) -> None:
+    floor = _floor(sql, source)
     if floor is None:
         return
-    if not isinstance(floor, date):
-        raise ValueError("The applied retention cutoff is not a date")
     if cutoff is None or cutoff < floor:
         raise ValueError(
             f"Cannot lower or remove the already applied cutoff of {floor}"

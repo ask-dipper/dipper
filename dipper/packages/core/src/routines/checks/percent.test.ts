@@ -2,7 +2,7 @@
 // 0.02, and a person reads 2% in the name, the preview, the message and the alert's page.
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../../command.ts";
-import { memoryWork } from "../../kernel/store.ts";
+import { memoryJobs } from "../../jobs/store.ts";
 import { runCommand } from "../../registry.ts";
 import { clientRepo } from "../../test/client-repo.ts";
 import { salesCube } from "../../test/drafts-repo.ts";
@@ -25,7 +25,7 @@ let context: Context;
 beforeEach(async () => {
   context = {
     ...fake.as("li@acme.com", await clientRepo(false)),
-    routines: withRuns(memoryRoutines(), memoryWork()),
+    routines: withRuns(memoryRoutines(), memoryJobs()),
   };
   fake.members.set("everyone", [
     { name: RATE, kind: "measure", title: "Refund rate", format: "percent" },

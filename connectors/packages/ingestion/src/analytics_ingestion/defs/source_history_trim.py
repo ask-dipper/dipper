@@ -17,6 +17,7 @@ from pydantic import Field
 
 from analytics_ingestion.defs.history_trim_revision import checked_config
 from analytics_ingestion.defs.retention import options_for
+from analytics_ingestion.kit import load_record
 from analytics_ingestion.kit.dagster import hold, holder, run_setting
 from analytics_ingestion.kit.history_trim import (
     ConfirmedTrim,
@@ -195,6 +196,9 @@ def _operate(
     reviewed, counts = _proof(context, ask)
     _ = checked_config(env, reviewed, trim)
     support.verify_zone(env, trim)
+    # Forget the trimmed days before deleting their rows. Dagster can't forget
+    # single days, and none before the cutoff is a partition any more.
+    load_record.open_record(env).clear(trim.source, before=trim.cutoff)
     receipt = apply_trim(
         pipeline, trim, support, ConfirmedTrim(counts, context.run_id, revision)
     )

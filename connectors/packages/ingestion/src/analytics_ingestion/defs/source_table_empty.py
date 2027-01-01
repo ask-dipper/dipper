@@ -31,8 +31,9 @@ from analytics_ingestion.defs.sources import (
     first_day,
     source_options,
 )
-from analytics_ingestion.kit import windowed
+from analytics_ingestion.kit import load_record, windowed
 from analytics_ingestion.kit.dagster import hold, run_setting
+from analytics_ingestion.kit.load_record import RawTable
 from analytics_ingestion.kit.partitioned import EPOCH
 from analytics_ingestion.kit.prune import (
     CONFIRM_JOB,
@@ -154,7 +155,19 @@ def _operate(
             f"Nothing was deleted. {error}"
         ) from error
     pipeline = windowed.pipeline(source.name, env)
-    return delete_emptied(pipeline, found.keys, began, reviewed)
+    # Until the deletion is known to have finished, no day counts as loaded.
+    # After it, the days are as loaded as before: the source has no rows.
+    emptied = RawTable(source.name, found.keys.table.name)
+    record = load_record.open_record(env)
+    held = record.take(emptied)
+    try:
+        counts = delete_emptied(pipeline, found.keys, began, reviewed)
+    except ValueError:
+        # The reviewed counts changed, and nothing was deleted.
+        record.put_back(emptied, held)
+        raise
+    record.put_back(emptied, held)
+    return counts
 
 
 @dg.op(name=OP_NAME, out=dg.Out(dg.Nothing))

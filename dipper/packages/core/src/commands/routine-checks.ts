@@ -1,7 +1,7 @@
 // What a routine's check finds (concept/alerts.md): the query one starts from, a try on current data,
 // and routine.run, which looks at the check first. A check's row holds data its owner's groups may
 // see, so it is the owner's alone.
-import { callerOf } from "../tasks/open.ts";
+import { callerOf } from "../jobs/open.ts";
 import Type from "typebox";
 import { hasRole } from "../access/access.ts";
 import { personOf } from "../access/person.ts";

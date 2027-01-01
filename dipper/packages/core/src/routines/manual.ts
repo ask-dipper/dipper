@@ -1,47 +1,43 @@
-// Starts a routine on demand, as the same run of the kernel's that the scheduler starts.
-import { callerOf } from "../tasks/open.ts";
+// Starts a routine on demand, as the same job that the scheduler starts.
 import { Value } from "typebox/value";
 import { chatOffNow } from "../ai-calls/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept, needsWebServer } from "../kept.ts";
-import { openWork, refusing } from "../tasks/open.ts";
-import { linkWork } from "../tasks/activity.ts";
-import { runId, start } from "../kernel/runs.ts";
-import { isOver, type Run } from "../kernel/schema.ts";
-import { advance } from "../kernel/steps.ts";
-import type { Kernel } from "../kernel/types.ts";
-import { workOf } from "./begin.ts";
+import { linkWork } from "../jobs/activity.ts";
+import { callerOf, openJobs, refusing } from "../jobs/open.ts";
+import { advance, start, type Jobs } from "../jobs/run.ts";
+import { isOver, jobId, type Job } from "../jobs/schema.ts";
+import { quickRoom } from "../sandbox/turns.ts";
+import { taskParts, wantOf, workOf } from "./begin.ts";
 import { routinesOf } from "./lifecycle.ts";
 import { routineEmail } from "./mailing.ts";
-import { memoOf, originOf } from "./history.ts";
+import { turnIn } from "./history.ts";
 import { settleEarlier } from "./look-again.ts";
-import { plainTasks } from "./plain.ts";
+import { plainWorks } from "./plain.ts";
 import type { RoutineRunner } from "./runner.ts";
 import type { RoutineStore } from "./store.ts";
 import {
   hasRunOnce,
-  PLAIN_TASK,
-  ROUTINE_TASK,
   RoutineResult,
   usesAi,
   type Routine,
   type RoutineRunStarted,
   type RoutineWork,
 } from "./schema.ts";
-import { routineTask } from "./task.ts";
+import { routineWork } from "./task.ts";
 
 /**
  * The conversation the run is in, or the refusal that says why it never started. Null while its
  * task still runs, since its turn comes after that.
  */
-function startedIn(run: Run | undefined, going: boolean): string | null {
-  const memo = run === undefined ? undefined : memoOf(run);
+function startedIn(run: Job | undefined, hasTask: boolean): string | null {
+  const memo = run === undefined ? undefined : turnIn(run);
   if (memo !== undefined) {
     return memo.conversation;
   }
-  if (going) {
+  if (run !== undefined && !isOver(run) && hasTask) {
     return null;
   }
   const result: unknown = run?.result;
@@ -109,17 +105,12 @@ export async function runRoutineNow(
 }
 
 /** Starts the run the scheduler would, though nothing is due. */
-async function startManual(kernel: Kernel, context: Context, routine: Routine, named?: string) {
+async function startManual(jobs: Jobs, context: Context, routine: Routine, named?: string) {
   const { id } = routine;
   const input: RoutineWork = { ...workOf(routine, context.now()), manual: true };
   const key = named ?? `routine:${id}:manual:${input.at}`;
-  await linkWork(context, runId(key));
-  return refusing(
-    start(kernel, callerOf(context), {
-      ...{ task: usesAi(routine) ? ROUTINE_TASK : PLAIN_TASK, input, origin: originOf(id) },
-      key,
-    }),
-  );
+  await linkWork(context, jobId(key));
+  return refusing(start(jobs, callerOf(context), { ...wantOf(routine, input), key }));
 }
 
 /** Runs it to its end, unless another process has it and takes long. */
@@ -132,16 +123,9 @@ async function runPlain(
   // As the scheduler runs it: as nobody's chat.
   const { origin: _origin, ...rest } = context;
   const own: Context = { ...rest, surface: { name: "schedule" } };
-  const kernel = openWork(
-    context,
-    plainTasks(mailedRoutines(context), commands, async () => Promise.resolve(own)),
-  );
-  const id = await startManual(kernel, context, routine, key);
-  await advance(kernel, id);
-  for (const child of await kernel.store.children(id)) {
-    await advance(kernel, child.id);
-  }
-  const run = await advance(kernel, id);
+  const works = plainWorks(mailedRoutines(context), commands, async () => Promise.resolve(own));
+  const jobs = openJobs(context, works, quickRoom);
+  const run = await advance(jobs, await startManual(jobs, context, routine, key));
   return run !== undefined && isOver(run) ? "finished" : "started";
 }
 
@@ -156,24 +140,16 @@ async function startNow(
   const store = mailedRoutines(context);
   const { origin: _origin, ...rest } = context;
   const own: Context = { ...rest, surface: { name: "schedule" } };
-  const kernel = openWork(context, [
-    ...(routine.task ? plainTasks(store, commands, async () => Promise.resolve(own)) : []),
-    routineTask({
+  const works = [
+    routineWork({
       store,
       work: kept(context.work, "Work that waits is"),
       runner: async () => Promise.resolve(runner),
+      tasks: taskParts(commands, async () => Promise.resolve(own)),
     }),
-  ]);
-  await settleEarlier(kernel, store, routine);
-  const id = await startManual(kernel, context, routine, key);
-  let run = await advance(kernel, id);
-  let going = false;
-  if (routine.task) {
-    for (const child of await kernel.store.children(id)) {
-      const ended = await advance(kernel, child.id);
-      going ||= ended !== undefined && !isOver(ended);
-    }
-    run = await advance(kernel, id);
-  }
-  return startedIn(run, going);
+  ];
+  const jobs = openJobs(context, works, quickRoom);
+  await settleEarlier(jobs, store, routine);
+  const run = await advance(jobs, await startManual(jobs, context, routine, key));
+  return startedIn(run, Boolean(routine.task));
 }

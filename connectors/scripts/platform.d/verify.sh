@@ -127,3 +127,4 @@ fi
 ./scripts/platform ci admission || exit $?
 ./scripts/platform ci up || exit $?
 ./scripts/platform ci smoke || exit $?
+./scripts/platform ci load-record || exit $?

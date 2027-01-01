@@ -11,8 +11,12 @@ from analytics_client_config.run_tags import EXCLUSIVE_RESOURCE, STARTABLE, WORK
 from analytics_client_config.sources.google_sheets import SheetTab
 
 from analytics_ingestion.definitions import defs
+from analytics_ingestion.defs import source_table_drop
 from analytics_ingestion.defs.source_table_drop import JOB_NAME, METADATA, job
 from analytics_ingestion.google_sheets import source
+from analytics_ingestion.kit import load_record
+from analytics_ingestion.kit.drop import DropFailed
+from analytics_ingestion.kit.load_record import RawTable, SnapshotRead
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.kit.windowed import pipeline as windowed_pipeline
 from tests import bigquery_fakes
@@ -137,6 +141,35 @@ def test_a_drop_deletes_one_tabs_table_and_forgets_its_asset(
     assert rows(tmp_path, "select sku from raw_google_sheets_d.products", "d") == [
         ("Z-9",)
     ]
+
+
+def test_a_drop_stopped_while_it_deletes_leaves_no_read_recorded(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = loaded(tmp_path, throttled_adapter, monkeypatch)
+    record = load_record.open_record(env)
+    prices, products = (
+        RawTable("google_sheets.c", name) for name in ("prices", "products")
+    )
+    for table in (prices, products):
+        record.save_snapshot(table, SnapshotRead(WINDOW[1], "earlier"))
+
+    def stopped(*_: object) -> bool:
+        raise DropFailed("stopped")
+
+    with dg.instance_for_test() as instance:
+        instance.report_runless_asset_event(
+            dg.AssetMaterialization(["raw", "google_sheets", "c", "prices"])
+        )
+        with monkeypatch.context() as patch:
+            patch.setattr(source_table_drop, "drop_table", stopped)
+            with pytest.raises(dg.Failure, match="stopped"):
+                _ = job.execute_in_process(
+                    run_config=settings(PRICES_TABLE), instance=instance
+                )
+        assert instance.get_asset_keys() == []
+    assert record.tables() == {products}
+    assert rows(tmp_path, TABLES, "c") == [("prices",), ("products",)]
 
 
 def test_a_drop_run_again_finds_nothing(

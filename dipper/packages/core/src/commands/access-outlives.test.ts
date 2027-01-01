@@ -10,7 +10,7 @@ import { parseAccess } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { mayUse } from "../connections/rules.ts";
 import { connectionsOver } from "../connections/service.ts";
-import { newRun } from "../kernel/moves.ts";
+import { lineOf, newJob } from "../jobs/schema.ts";
 import { sealedRecords } from "../keychain/records.ts";
 import { sealWith } from "../keychain/seal.ts";
 import { memoryKeychain } from "../keychain/store.ts";
@@ -84,11 +84,9 @@ const skill = (title: string) => ({
 it("doesn't give a reused address the last person's work", async () => {
   const t = await workspace();
   const id = "r_layoffs";
-  const by = { person: SAM, askedBy: SAM, via: "person" } as const;
-  await t.work.add(
-    newRun({ id, task: "command:chat.call", input: {}, ...by }, "2026-11-18T10:00:00.000Z"),
-    [],
-  );
+  const at = "2026-11-18T10:00:00.000Z";
+  const work = newJob({ id, kind: "command:function", input: {}, person: SAM }, at);
+  await t.work.add(work, lineOf(work, "started", at));
   await reuseSamsAddress(t);
 
   expect(await t.run(SAM, "run.list", { kind: "work" })).toMatchObject({

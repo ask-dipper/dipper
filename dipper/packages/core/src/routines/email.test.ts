@@ -2,7 +2,7 @@
 // asked for by email is refused, and an alert that already goes there carries on and says so.
 import { beforeEach, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import { memoryWork } from "../kernel/store.ts";
+import { memoryJobs } from "../jobs/store.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo } from "../test/client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -27,7 +27,7 @@ const REFUSED = { ok: false, error: { code: "not_set_up" } };
 beforeEach(async () => {
   without = {
     ...fake.as("li@acme.com", await clientRepo(false)),
-    routines: withRuns(memoryRoutines(), memoryWork()),
+    routines: withRuns(memoryRoutines(), memoryJobs()),
   };
   withEmail = { ...without, inboxMail: async () => Promise.resolve() };
   fake.members.set("everyone", [{ name: COUNT, kind: "measure", title: "Orders" }]);

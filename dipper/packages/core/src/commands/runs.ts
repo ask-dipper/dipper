@@ -11,13 +11,13 @@ import { readRun, runEnded, runsOf, waitForRun } from "../loads/waiting.ts";
 import { HISTORY_DAYS, withinHistory } from "../dagster/run-window.ts";
 import { mustCancelRun } from "../loads/connection-allows.ts";
 import { OneRun, RunHistory, RunList, RunLog } from "../loads/run-reader.ts";
-import { RunState } from "../kernel/schema.ts";
-import { LIST_LIMIT } from "../kernel/store.ts";
+import { callerOf, openJobs } from "../jobs/open.ts";
+import { cancel } from "../jobs/run.ts";
+import { JobStatus } from "../jobs/schema.ts";
+import { isWork, WorkList, WorkRun } from "../jobs/shown.ts";
+import { LIST_LIMIT } from "../jobs/store.ts";
+import { listWork, readWork } from "../jobs/view.ts";
 import { strict } from "../strict.ts";
-import { callerOf, openWork, refusing } from "../tasks/open.ts";
-import { isWork, WorkList, WorkRun } from "../tasks/schema.ts";
-import { listWork, readWork } from "../tasks/view.ts";
-import { stop } from "../kernel/runs.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,8 +38,8 @@ const RunListInput = Type.Object(
       }),
     ),
     state: Type.Optional(
-      Type.Union([RunState, Type.Literal("active")], {
-        description: "Filter Dipper work runs by state, or 'active' for ready/running/waiting.",
+      Type.Union([JobStatus, Type.Literal("active")], {
+        description: "Filter Dipper work runs by state, or 'active' for queued/running.",
       }),
     ),
     task: Type.Optional(
@@ -77,7 +77,7 @@ const runList = defineCommand({
         (state !== undefined || task !== undefined || query !== undefined || limit !== undefined));
     return {
       result: wantsWork
-        ? await listWork(context, { state, task, query, limit })
+        ? await listWork(context, { status: state, kind: task, query, limit })
         : await runsOf(context).active(context.signal),
     };
   },
@@ -149,7 +149,7 @@ const runGet = defineCommand({
   summary: "Returns one run's status and why it is waiting or failed.",
   example: { run: "<id from run.list>" },
   description:
-    "Returns one run by its id: its job, how it stands, when it was asked for, started, and ended, how long the job usually takes, and while it is queued, why it waits and behind which runs. A failed run includes the reason Dagster reported. An id that starts r_ is Dipper's own work, such as a routine's: its person sees all of it, whoever asked sees what was asked and how it went, and an admin sees only its state.",
+    "Returns one run by its id: its job, how it stands, when it was asked for, started, and ended, how long the job usually takes, and while it is queued, why it waits and behind which runs. A failed run includes the reason Dagster reported. An id that starts r_ is Dipper's own work, such as a routine's: its person sees all of it, and an admin sees only whose it is, its state and its times.",
   guidance:
     "Read it first for why a run failed, or for what one run reported. To wait for a run to end, call run.wait once instead of reading this again.",
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
@@ -199,7 +199,7 @@ const runWait = defineCommand({
 const runCancel = defineCommand({
   name: "run.cancel",
   description:
-    "Cancels one run that is queued or running, for developers: a queued run never starts, and a running one is stopped where it is, so what it had loaded so far may stay. Any job's run, including one Dipper didn't start, such as a history backfill's. Returns the run as it then stands. A run that has ended is refused, and so is one with cancelable false. An id that starts r_ is Dipper's own work: a developer can cancel theirs and what they asked for, an admin any, and anyone a function they ran.",
+    "Cancels one run that is queued or running, for developers: a queued run never starts, and a running one is stopped where it is, so what it had loaded so far may stay. Any job's run, including one Dipper didn't start, such as a history backfill's. Returns the run as it then stands. A run that has ended is refused, and so is one with cancelable false. An id that starts r_ is Dipper's own work: a developer can cancel theirs, an admin any, and anyone a function they ran.",
   guidance:
     "Name the run's job and what it is for when you ask, and say that a running load stops partway. Never cancel a run to move another one along unless the person asked for that.",
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
@@ -218,8 +218,9 @@ const runCancel = defineCommand({
       );
     }
     if (isWork(id)) {
-      const k = openWork(context, []);
-      await refusing(stop(k, callerOf(context), id));
+      // Nobody else may know that it is there.
+      await readWork(context, id);
+      await cancel(openJobs(context), callerOf(context), id);
       return {
         result: { run: (await functionRunOf(context, id)) ?? (await readWork(context, id)) },
       };

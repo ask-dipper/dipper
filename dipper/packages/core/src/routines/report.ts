@@ -7,9 +7,9 @@ import { QueryResult } from "../cube/schema.ts";
 import { AppliedResult } from "../connections/schema.ts";
 import { changeLines, proposedLines } from "../connections/propose.ts";
 import { answerLine } from "../connections/words.ts";
+import type { OneCall } from "../functions/background.ts";
 import { FunctionResult, LATER_STEPS } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
-import type { OneCall } from "../tasks/one.ts";
 import { actionWords } from "./actions.ts";
 
 const ROWS = 10;
