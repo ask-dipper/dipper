@@ -145,7 +145,7 @@ interface ChatListsProps {
 }
 
 /** Context can show metric cards without chat. Only an ask box needs menus and attachments. */
-export function ChatLists({ api, listMetrics, home, opened, children }: ChatListsProps): ReactNode {
+function ChatLists({ api, listMetrics, home, opened, children }: ChatListsProps) {
   const load = useLoad(listMetrics, { again: useFocusCount() });
   const metrics: Metrics = useMemo(
     () => metricsByName(load.state === "loaded" ? load.value : []),

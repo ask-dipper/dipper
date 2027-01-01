@@ -19,22 +19,9 @@ const SYSTEM_DARK = "(prefers-color-scheme: dark)";
 const mode = store<Mode>("system");
 const dark = store(false);
 
-/** Keeps the browser chrome color in sync with the active surface token for installed PWAs. */
-function syncThemeColor(): void {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta === null) {
-    return;
-  }
-  const color = getComputedStyle(document.documentElement).getPropertyValue("--theme-card").trim();
-  if (color !== "") {
-    meta.content = color;
-  }
-}
-
 /** Shows light or dark, and tells the components that draw differently in each. */
 function show(next: boolean): void {
   document.documentElement.classList.toggle("dark", next);
-  syncThemeColor();
   if (dark.get() !== next) {
     showTabIcon();
   }
