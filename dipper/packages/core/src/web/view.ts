@@ -11,7 +11,6 @@ export const TOP_PAGES = [
   { id: "settings", title: "Settings", path: "/settings" },
   { id: "data-health", title: "Data health", path: "/data-health" },
   { id: "routines", title: "Routines", path: "/routines" },
-  { id: "knowledge", title: "What Dipper knows", path: "/knowledge" },
   { id: "help", title: "Help", path: "/help" },
 ] as const;
 
@@ -78,7 +77,6 @@ function topPathOf(to: Exclude<Destination, { readonly page: "app" | "hub" }>): 
     case "home":
     case "settings":
     case "data-health":
-    case "knowledge":
     case "help":
       return topPage(to.page).path;
   }

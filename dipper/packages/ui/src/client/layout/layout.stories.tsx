@@ -136,7 +136,6 @@ const API = fakeApi({
     revenue_weekly: REVENUE_WEEKLY,
     by_channel: BY_CHANNEL,
   }),
-  listEvents: async () => Promise.resolve([]),
 });
 
 /** How long the story's server takes to answer, so the drop is seen drawn before it does. */

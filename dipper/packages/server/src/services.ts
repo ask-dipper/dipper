@@ -42,11 +42,6 @@ function reportDraft(error: unknown): void {
   log("warn", "draft_unreadable", { error: errorName(error) });
 }
 
-/** A note left out because access to it couldn't be checked. The line says nothing of the note. */
-function reportNoteAccess(): void {
-  log("warn", "note_access_unchecked");
-}
-
 /** The services of this server, for the web app, the CLI, the chat, and /mcp alike. */
 export function servicesFor(
   config: Pick<Config, "outboundProxyUrl" | "auth" | "databaseUrl" | "publicUrl" | "webUrl"> &
@@ -66,7 +61,6 @@ export function servicesFor(
     // provider can also supply the stores directly, including a hosted test server.
     readOnlyHome: config.databaseUrl === undefined && signIn === undefined,
     report: reportDraft,
-    reportNoteAccess,
     reportAuditLoss,
     stores,
     heldAnswers,

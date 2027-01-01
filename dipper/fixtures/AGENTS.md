@@ -11,8 +11,8 @@ repo.
 
 - `access.yaml`: Acme's people, roles, groups, and scopes. Tests and `pnpm dipper --as` sign in as
   these people, such as `sam@acme.com`.
-- `dipper.config.yaml`: the workspace's settings. `context.md`: the brand context, which a new database copies once.
-- `apps/`, `hubs/`, `skills/`, `themes/`, `events.yaml`, `terms.yml`: what a client publishes.
+- `dipper.config.yaml`: the workspace's settings.
+- `apps/`, `hubs/`, `skills/`, `themes/`: what a client publishes.
 - `model/cubes/`: the Cube model, which `cube.js` loads.
 - `transform/`: the dbt project that builds Acme's marts from its staging tables.
 - `generator/`: makes Acme's synthetic data in the shapes of Dipper Connectors' staging tables

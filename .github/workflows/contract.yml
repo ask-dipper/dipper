@@ -28,6 +28,7 @@ on:
       - dipper/packages/core/src/dagster/jobs.ts
       - dipper/packages/core/src/dagster/pipe-checks.ts
       - dipper/packages/core/src/dagster/schedules.ts
+      - dipper/packages/core/src/functions/results-folder.ts
       - dipper/packages/core/src/loads/dbt-checks.ts
       - dipper/packages/core/src/loads/cadence.ts
       - dipper/packages/core/src/loads/calendar.ts

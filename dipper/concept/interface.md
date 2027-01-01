@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, [What Dipper knows](#what-dipper-knows), Data health, Routines, Settings, [Help](#help), Light/Dark/System, and Sign out.
+Data, Metrics, Data health, Routines, Settings, [Help](#help), Light/Dark/System, and Sign out.
 
 ## Home
 
@@ -182,17 +182,6 @@ A page for anyone signed in, at `/help`, opened from the avatar menu and from th
 - **Read the docs** opens [the docs site](guide.md) this server ships, in a new tab.
 - **Your AI use this month** is what the person has spent against their own limit, and what stops when they reach it ([models and usage](models-and-usage.md#caps)). An admin sees their own here, and everyone's in Settings.
 - **Your access** says what the person's role lets them do, and which admins can change it.
-
-## What Dipper knows
-
-One page for anyone signed in, at `/knowledge`, where people read and fix what Dipper goes by. It opens from the avatar menu and search.
-
-- **The page** groups the entries by topic or what they're about. Search a few words, choose a topic or narrow the list by kind. Dipper checks access before it looks for matches. Show more to continue the same search. If some results are unavailable, say so.
-- **Opening a title** shows the words, who wrote them, when, what they're about and when Dipper uses them. **In every answer** shows what Dipper starts with and the approximate token count. Admins can preview it for another person, within their own access. On a note they can set who can read it separately from who always gets it. Dipper follows [instructions](skills.md#scoped-skills) when they apply. **What changed** compares the versions this person may read. A link from chat opens the very version the agent read.
-- **Private drafts.** Under **Notes**, the person's own drafts are separate from the results. Saving changes to a draft leaves it private. Sharing it publishes that version.
-- **Fixing.** An author changes their own note there, and anyone else publishes a [correction](business-context.md#notes) beside it. Authors and admins remove a note. Editors remove an event. For anything else, start a message and finish it in chat, which has the checks and previews for each. **Add a note** writes one about the company or an app. On an event, read or add notes about that event.
-- **Developers and admins** can also filter by subject, author, source, when an entry is used and when it was recorded. **Changes** compares what people wrote across the company. Open a date change to see what moved and look for notes about it. These are [document changes](business-context.md#finding-context), separate from the [action log](measurement.md#the-action-log). The same access rules hold.
-- **Turning it on.** In a workspace from before [stable references](access.md#stable-references), the page still shows events. It says notes can't be kept yet, and gives an admin a button that runs `subject.initialize`.
 
 ## Drafts in the app
 

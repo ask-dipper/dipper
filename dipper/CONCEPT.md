@@ -119,7 +119,6 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | Data | [Data stack](concept/data-stack.md) | Dipper Connectors, client dbt marts, Cube, and optional Dagster; freshness |
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
 | | [Metrics and dimensions](concept/metrics.md) | Definitions in the Cube model, targets, `discover`, who changes what, the Metrics page |
-| | [Business context](concept/business-context.md) | Who can read each document, what Dipper always reads, how it finds the rest and follows corrections |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
 | | [The guide](concept/guide.md) | Public articles for people, which the agent reads too |
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |

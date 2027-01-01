@@ -26,7 +26,7 @@ function open(first: OptionsResult) {
       weekStart="monday"
       timezone="America/New_York"
       onInputsChange={() => undefined}
-      api={fakeApi({ options, listEvents: async () => Promise.resolve([]) })}
+      api={fakeApi({ options })}
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: /SKU/ }));

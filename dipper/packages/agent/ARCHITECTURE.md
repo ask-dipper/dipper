@@ -134,8 +134,8 @@ them: names and labels in `content/`, and what a conversation keeps in `conversa
   runner the conversation needs, and `hooks/allowed.ts` provides it. `conversations/write-answer.ts`
   formats the result. `conversations/cut-off.ts` says, as the agent opens, which changes may have
   happened when Dipper stopped.
-- **Prompt sections share a reader per render.** `prompt-content.ts` reads the brand context
-  and skills. The next render starts with a fresh reader.
+- **Prompt sections share a reader per render.** `prompt-content.ts` reads the skills.
+  The next render starts with a fresh reader.
 - **Preview data comes from the workspace.** `write-preview.ts` reads the visible app
   and sheet names and the changes in a specific draft version. `hooks/wordings.ts` turns it into the question the person sees.
 - **Names and labels sit at the bottom.** `content/command-names.ts` names the tools and reads a

@@ -43,7 +43,6 @@ import { changeText, textMatches } from "./functions/source.ts";
 import { functionDrafts } from "./functions/stored.ts";
 import {
   appDraftUse,
-  eventUse,
   folderUse,
   routineUse,
   personalSkillUse,
@@ -348,9 +347,6 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
   const components = sources.components
     .filter(({ definition }) => valueMatches(definition.files, refs))
     .map(({ name }) => codeDraftUse("component", name));
-  const events = ((await context.events?.list()) ?? []).flatMap(({ body, slug }) =>
-    body !== null && valueMatches(body, refs) ? [eventUse(context, slug, body)] : [],
-  );
   const using = sources.layouts.filter(({ data }) =>
     valueMatches(numbers(data.layout.items), refs),
   );
@@ -359,7 +355,6 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
     ...routinesHolding(context, sources, refs),
     ...functions,
     ...components,
-    ...events,
     ...homesUses(homeUses(using)),
   ];
 }

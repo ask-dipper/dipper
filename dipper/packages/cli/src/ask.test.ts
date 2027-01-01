@@ -110,20 +110,6 @@ it("prints all that a call to an outside service would send, before the ways to 
   expect(out.indexOf("bcc")).toBeLessThan(out.indexOf("conversation.answer"));
 });
 
-it("labels the readable note as a preview, not what gets sent", async () => {
-  const options = [{ label: "Allow", description: "" }];
-  const question = {
-    header: "Permission",
-    question: "Publish this note?",
-    options,
-    notePreview: "Ask [email].",
-  };
-  const { out } = await asked([{ questions: [{ id: "q", kind: "write", questions: [question] }] }]);
-  expect(out).toContain("Note preview:");
-  expect(out).toContain("Ask [email].");
-  expect(out).not.toContain("What it sends:");
-});
-
 it("prints what an approval does and its exact call, without waiting for a summary", async () => {
   const options = [
     { label: "Allow", description: "" },

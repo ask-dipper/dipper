@@ -148,39 +148,8 @@ export function unsupportedOption(args: Arguments): string | undefined {
 
 const LOCAL_ACTIONS = new Set<Action>(["validate", REVIEW]);
 
-/** context.search also accepts the argv of grep. Once grep starts, even a pattern like
- * --host belongs to it. Keep the normal JSON and --input-file forms for typed filters. */
-function withGrep(args: string[]): string[] {
-  const { tokens } = parseArgs({ ...flags, args, strict: false, tokens: true });
-  const command = tokens.find((token) => token.kind === "positional");
-  if (command?.value !== "context.search") {
-    return args;
-  }
-  for (const token of tokens) {
-    if (token.index <= command.index) {
-      continue;
-    }
-    if (
-      token.kind === "option" &&
-      token.rawName.startsWith("--") &&
-      Object.hasOwn(flags.options, token.name)
-    ) {
-      continue;
-    }
-    if (token.kind === "positional" && token.value.trimStart().startsWith("{")) {
-      return args;
-    }
-    const grep = args.slice(token.index);
-    return [...args.slice(0, token.index), JSON.stringify({ grep })];
-  }
-  return args;
-}
-
 export function parse(args: string[]): Arguments {
-  const parsed = parseArgs({
-    ...flags,
-    args: args.includes("context.search") ? withGrep(args) : args,
-  });
+  const parsed = parseArgs({ ...flags, args });
   const action = args.length === 0 ? "help" : actionOf(parsed);
   return { ...parsed, action };
 }

@@ -7,12 +7,11 @@ import { newRun, over, waiting } from "../kernel/moves.ts";
 import type { Run } from "../kernel/schema.ts";
 import { sqlWork } from "../kernel/sql.ts";
 import { testDatabases } from "../test/databases.ts";
-import { CHANGES } from "./changes.ts";
+import { releaseTables } from "../test/release-database.ts";
 import { updateSchema } from "./update.ts";
 
 const { connect } = testDatabases("long_running_removal");
 const AT = "2026-11-01T10:00:00.000Z";
-const removal = CHANGES.findIndex((change) => change.join(" ").includes("task = 'command:work'"));
 
 const run = (id: string, task: string): Run =>
   newRun(
@@ -52,7 +51,7 @@ const NOTE = { id: "note", kind: "note", text: "Mine", x: 8, y: 0, w: 2, h: 2 };
 
 it("stops what run.start left open, and takes its widget off Home, and nothing else", async () => {
   const sql = connect("long_running_removal");
-  await updateSchema(sql, CHANGES.slice(0, removal));
+  await releaseTables(sql);
   const work = sqlWork(sql);
   for (const row of [...STARTED, ...OTHERS]) {
     await work.add(row, []);
