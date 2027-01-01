@@ -8,8 +8,6 @@ import type { Save, WorkStore } from "./store.ts";
 import { at, barredFrom, questionOf, taskOf } from "./steps.ts";
 import { Refused, type Caller, type Kernel, type Shown, type TaskName } from "./types.ts";
 
-/** Whose work the caller acts on. The log still says it was them. */
-
 const NO_SUCH = "You can see no such run.";
 
 export interface Want {
@@ -18,8 +16,6 @@ export interface Want {
   /** The same key twice starts one run. */
   readonly key?: string;
   readonly origin?: string;
-  /** Runs it as someone else, who is asked before anything runs. */
-  readonly as?: string;
   /** What its person has been shown already, so it asks that at once. */
   readonly shown?: Shown;
   /** The setting that lets a change go ahead unasked, such as an approval mode. Never from input. */
@@ -30,20 +26,15 @@ export interface Want {
 export async function start(k: Kernel, caller: Caller, want: Want): Promise<string> {
   const { input, key = randomUUID(), origin, allowed } = want;
   const task = taskOf(k, want.task);
-  const person = want.as ?? caller.person;
+  const { person, via } = caller;
   if (!Value.Check(task.input, input)) {
     throw new Refused(`That isn't what ${task.name} takes.`);
-  }
-  if (allowed !== undefined && person !== caller.person) {
-    throw new Refused("Only the person it runs as can let it go ahead.");
   }
   const why = await barredFrom(k, { person, input }, task);
   if (why !== undefined) {
     throw new Refused(why);
   }
-  const { via } = caller;
-  const askedBy = caller.person;
-  const about = { task: task.name, input, person, askedBy, via, origin, allowed };
+  const about = { task: task.name, input, person, askedBy: person, via, origin, allowed };
   return add(k, caller, newRun({ id: runId(key), ...about }, at(k)), want.shown);
 }
 
@@ -76,13 +67,6 @@ function askedWith(run: Run, shown: Shown, now: string): { put: Run; line: Line 
     put: waiting(run, { question, yes: null, agreed: null }),
     line: lineOf(run, "asked", now, { shown: words, seen, target }),
   };
-}
-
-/** Puts what it would do now to its person, in place of what they were shown before. */
-export async function askAgain(k: Kernel, id: string, shown: Shown): Promise<void> {
-  await eachOf(k, await k.store.read(id).then((run) => (run === undefined ? [] : [run])), (row) =>
-    isAsking(row) ? askedWith(row, shown, at(k)) : undefined,
-  );
 }
 
 /** The run, for someone who may act on it as its person does. */

@@ -51,6 +51,7 @@ const ReaderConfig = Type.Object(
         closed,
       ),
     ),
+    resultsDir: Type.Optional(Type.String()),
     connectorsChangelog: Type.Optional(Type.String()),
     warehouse: Type.Optional(
       Type.Object({ kind: Type.String(), database: Type.Optional(Type.String()) }, closed),

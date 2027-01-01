@@ -1,19 +1,13 @@
-// Answering an open question. The kernel takes the answer about a write and carries it out
-// (core's chat/allowed.ts). The conversation settles each other set once, in its own commit, and submits
-// the answers to the model together when ready.
-import {
-  Refused,
-  type AllowedWrite,
-  type AnswerOutcome,
-  type Approvals,
-  type BeforeDecision,
-} from "@dipper/core";
+// Answering an open question. The conversation settles each set once, in its own commit, makes what
+// the person allowed, and submits the answers to the model together when ready.
+import { workUuid, type AnswerOutcome, type BeforeDecision } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { writableConversation, touch, type Store } from "./conversations.ts";
+import { ownConversation, writableConversation, touch, type Store } from "./conversations.ts";
+import { runEach, type AllowedWrite, type Ended, type RunAllowed } from "./allowed-work.ts";
 import {
   closeWrite,
-  lostWrites,
+  finishWrite,
   settleQuestions,
   writeAnswered,
   type ReadyAnswers,
@@ -23,12 +17,12 @@ import { originOfEntry } from "./activity.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-/** The person's answer to one set of open questions, and what carries out an allowed write. */
+/** The person's answer to one set of open questions, and what runs an allowed call. */
 interface Answering {
   readonly by: string;
   readonly questionsId: string;
   readonly answers: unknown;
-  readonly approvals: Approvals;
+  readonly run: RunAllowed;
   /** Sends the answers to the AI model once they are ready, in their turn. */
   readonly submit: (conversation: Conversation, draft: ReadyAnswers | undefined) => Promise<void>;
   readonly beforeDecision?: BeforeDecision | undefined;
@@ -42,10 +36,9 @@ interface Asked {
 
 async function answerOther(
   { store, by, conversation }: Asked,
-  { questionsId, answers, approvals, beforeDecision, submit }: Answering,
+  { questionsId, answers, beforeDecision, submit }: Answering,
 ): Promise<AnswerOutcome> {
   const at = { harness: store.harness, conversation: conversation.id };
-  const lost = await lostWrites(store.harness, conversation.id, approvals);
   const settled = await conversation.commit(async (tx) => {
     const outcome = await settleQuestions(
       tx,
@@ -54,7 +47,6 @@ async function answerOther(
       {
         questionsId,
         answers,
-        lost,
         beforeDecision,
       },
     );
@@ -71,44 +63,68 @@ async function answerOther(
   return { ok: true };
 }
 
-/**
- * Answers a write's question. The kernel has the answer before the chat closes the question, so
- * when Dipper stops in between, the kernel still carries it out and tells the chat.
- */
-async function answerWrite(
+interface Decision {
+  readonly write: AllowedWrite;
+  readonly allowed: boolean;
+  readonly said: number | undefined;
+}
+
+/** Makes what the person allowed, for the request that led to the question. */
+async function made(
   { store, by, conversation }: Asked,
-  answering: Answering,
-  {
-    write,
-    allowed,
-    said,
-  }: { readonly write: AllowedWrite; readonly allowed: boolean; readonly said: number | undefined },
-): Promise<AnswerOutcome> {
-  const { approvals, beforeDecision } = answering;
-  await beforeDecision?.("write");
-  const request =
+  run: RunAllowed,
+  { write, said }: Decision,
+): Promise<Ended[]> {
+  const { id } = conversation;
+  const activity =
     said === undefined
       ? undefined
       : await originOfEntry(store.harness, conversation, said, context);
-  const decided = await approvals.decide(write, allowed, request);
-  const lost = await lostWrites(store.harness, conversation.id, approvals);
+  return runEach(write.calls, async (call, index) =>
+    run(
+      {
+        conversationId: id,
+        person: by,
+        operationId: workUuid("allowed", String(id), write.set, String(index)),
+        activity,
+        testRun: write.testRun === true,
+      },
+      call,
+    ),
+  );
+}
+
+/**
+ * Answers a write's question. The chat closes the question before anything runs, so only the first
+ * answer makes the change, and a change that Dipper stops partway is never made again.
+ */
+async function answerWrite(
+  asked: Asked,
+  answering: Answering,
+  decision: Decision,
+): Promise<AnswerOutcome> {
+  const { store, by, conversation } = asked;
+  const { write, allowed } = decision;
+  await answering.beforeDecision?.();
   const closed = await conversation.commit(async (tx) => {
-    const decision = { write, by, allowed: decided.allowed };
-    const done = await closeWrite(tx, conversation.id, decision, lost);
+    const done = await closeWrite(tx, conversation.id, { write, by, allowed });
     if (done !== false) {
       const { message } = done;
       await touch(tx, { id: conversation.id, person: by, message, now: store.now });
     }
     return done;
   }, context);
-  if (closed === false && !decided.mine) {
-    return answerOther({ store, by, conversation }, answering);
+  if (closed === false) {
+    return answerOther(asked, answering);
   }
-  if (decided.allowed) {
-    await approvals.carryOut(write);
-  } else if (closed !== false) {
+  if (!allowed) {
     await answering.submit(conversation, closed.draft);
+    return { ok: true };
   }
+  const ended = await made(asked, answering.run, decision);
+  // They may have lost the chat while the change ran.
+  await ownConversation(store, by, String(conversation.id));
+  await answering.submit(conversation, await finishWrite(conversation, by, write, ended));
   return { ok: true };
 }
 
@@ -138,12 +154,5 @@ export async function answerQuestions(
     return { ok: false, message: write.problem };
   }
   const at = { harness: store.harness, conversation: conversation.id };
-  try {
-    return await whileRunning(at, async () => answerWrite(asked, answering, write));
-  } catch (error) {
-    if (error instanceof Refused) {
-      return { ok: false, message: error.message };
-    }
-    throw error;
-  }
+  return whileRunning(at, async () => answerWrite(asked, answering, write));
 }

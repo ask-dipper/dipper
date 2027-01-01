@@ -2,7 +2,6 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { Value } from "typebox/value";
-import { discardOfDraft, recordsInDraft } from "../apps/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import { restoresOverDraft } from "../asks.ts";
 import type { Commands, Context } from "../command.ts";
@@ -25,20 +24,11 @@ import { metricDraftSummary } from "../metrics/summary.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
 import { KINDS } from "./draft.ts";
 
-/** What the draft changes, and what becomes of the records entered in it. */
-async function appPublishSummary(as: Context, id: string, version: number) {
-  const told = await draftSummary(as, id, version);
-  const records = told === undefined ? undefined : await recordsInDraft(as, id);
-  return told === undefined || records === undefined
-    ? told
-    : { ...told, summary: `${told.summary}. ${records.says}` };
-}
-
 /** Approvals require app.publish to name a version and show its changes in place of the counter. */
 const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
   guidance:
     "Read the draft with app.draft.get, tell the person what it changes, then run app.publish with that version.",
-  summary: appPublishSummary,
+  summary: draftSummary,
 };
 
 /** The same for draft.publish, by the kind of draft its input names. A set may hold an app's too. */
@@ -79,14 +69,9 @@ const discardsChanges = (name: string, input: unknown): boolean =>
   name === "app.discard" || restoresOverDraft(name, input);
 
 /**
- * The changes a discard of an app's or a metric's draft throws away, when it names the version that holds them,
- * and what becomes of the records entered in it. A restore leaves those in the draft.
+ * The changes a discard of an app's or a metric's draft throws away, when it names the version that holds them.
  */
-async function discardSummary(
-  as: Context,
-  name: string,
-  input: unknown,
-): Promise<string | undefined> {
+async function discardSummary(as: Context, input: unknown): Promise<string | undefined> {
   const fields = fieldsOf(input);
   const [app, metric, version] = ["app", "metric", "version"].map((key) => fields.get(key));
   if (typeof metric === "string" && typeof version === "number") {
@@ -99,12 +84,7 @@ async function discardSummary(
     return undefined;
   }
   const changes = await draftSummary(as, app, version);
-  if (changes === undefined) {
-    return undefined;
-  }
-  const lost = `Throws away these changes: ${changes.summary}`;
-  const records = name === "app.discard" ? await discardOfDraft(as, app) : undefined;
-  return records === undefined ? lost : `${lost}. ${records.says}`;
+  return changes === undefined ? undefined : `Throws away these changes: ${changes.summary}`;
 }
 
 /**
@@ -117,7 +97,7 @@ export async function removeSummary(
   input: unknown,
 ): Promise<string | undefined> {
   if (discardsChanges(name, input)) {
-    return discardSummary(as, name, input);
+    return discardSummary(as, input);
   }
   const snapshot = name === "dbt.snapshot.remove" ? fieldsOf(input).get("snapshot") : undefined;
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;

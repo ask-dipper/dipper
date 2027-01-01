@@ -1,5 +1,5 @@
 import type { CustomSavedChecks } from "@dipper/core/browser";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
 import {
   CRM_APP,
@@ -162,23 +162,14 @@ describe("CustomAppPage", () => {
     expect(box.isConnected).toBe(false);
     fireEvent.click(dialog.getByRole("checkbox", { name: /Publish even though/ }));
     fireEvent.click(publish);
-    expect(publishDraft).toHaveBeenCalledWith("retention-crm", 2, [path], undefined);
+    expect(publishDraft).toHaveBeenCalledWith("retention-crm", 2, [path]);
     // The refused publish leaves Review open to try again.
     expect(await dialog.findByRole("button", { name: "Publish" })).toBeDefined();
   });
 
-  it("asks in Review whether a first publish copies the draft's records, with yes as the default", async () => {
-    const records = {
-      firstPublish: true,
-      tables: [{ table: "notes", count: 16 }],
-      says: "This draft has 16 records in notes.",
-    };
+  it("says a draft's data is deleted, and publishes it for the first time without asking more", async () => {
     const publishDraft = vi.fn(async () => Promise.reject(new Error("Stop here.")));
-    const draft = draftView(CRM_APP, {
-      version: 2,
-      published: false,
-      customReview: { ...CRM_REVIEW, records },
-    });
+    const draft = draftView(CRM_APP, { version: 2, published: false, customReview: CRM_REVIEW });
     render(
       <OpenedApp
         id="retention-crm"
@@ -189,17 +180,14 @@ describe("CustomAppPage", () => {
       />,
     );
     await screen.findByTitle("Retention CRM");
-    expect(screen.getByRole("note").textContent).toContain("Draft data.");
+    expect(screen.getByRole("note").textContent).toContain(
+      "deleted when you publish or discard the draft",
+    );
     fireEvent.click(screen.getByRole("button", { name: /^Publish/ }));
-    const dialog = within(await screen.findByRole("dialog"));
-    expect(publishDraft).not.toHaveBeenCalled();
-    expect(dialog.getByText(records.says)).toBeDefined();
-    fireEvent.click(dialog.getByRole("button", { name: "Publish" }));
-    expect(publishDraft).toHaveBeenLastCalledWith("retention-crm", 2, [], "copy");
-    await dialog.findByRole("button", { name: "Publish" });
-    fireEvent.click(dialog.getByRole("checkbox", { name: /Copy these records/ }));
-    fireEvent.click(dialog.getByRole("button", { name: "Publish" }));
-    expect(publishDraft).toHaveBeenLastCalledWith("retention-crm", 2, [], "keep");
+    await waitFor(() => {
+      expect(publishDraft).toHaveBeenCalledWith("retention-crm", 2, undefined);
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("presses Dipper's shortcuts on the page when the app's frame holds the keyboard", async () => {

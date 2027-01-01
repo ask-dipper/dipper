@@ -336,7 +336,6 @@ const VERBS: Readonly<Record<string, string>> = {
   "pin.add": "Pin",
   "pin.remove": "Unpin",
   restore_version: "Discard the draft's changes and restore an earlier version of",
-  "app.table.restore": "Restore the records left out of",
   discard: "Discard the draft of",
   "draft.discard": "Discard the draft of",
   "access.publish": "Change who sees",

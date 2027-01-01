@@ -173,14 +173,6 @@ it("keeps a custom app's draft and records for its owner and admins once it is d
   expect(await reached(KIM, "ideas", "notes")).toEqual([]);
   const { version } = await repo.drafts.get("ideas");
   await works(OMAR, "app.discard", { app: "ideas", version });
-  // app.discard sets the records aside, for the same people.
-  const kept = { app: "ideas", table: "notes", kept: true };
-  for (const email of [OMAR, MAYA]) {
-    expect(await works(email, "app.table.find", kept)).toMatchObject({
-      records: [{ data: { text: "Hi" } }],
-    });
-  }
-  expect(await run(KIM, "app.table.find", kept)).toMatchObject({ ok: false });
 });
 
 it("lets nobody share an app before it is published, so its draft names no group", async () => {

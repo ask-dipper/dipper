@@ -72,6 +72,13 @@ export const Published = Type.Object({
       metadata_by_table: Labels,
     }),
   ),
+  // Toolkits before 12.1.0 have none.
+  function_results: Type.Optional(
+    Type.Intersect([
+      NamedJob,
+      Type.Object({ dataset: Type.String(), types: Type.Record(Type.String(), Type.String()) }),
+    ]),
+  ),
   raw_look: NamedJob,
   // Each job a source offers beside its loads. Toolkits up to 8.2.0 publish the one there was, the
   // lookup of a spreadsheet's tabs, under a key of its own.

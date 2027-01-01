@@ -80,18 +80,8 @@ export {
 export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
 export type { ScheduleServices } from "./passes/setting.ts";
-export { chatTasks, wordsOf } from "./chat/allowed.ts";
 export { buildsOn } from "./chat/builds-on.ts";
-export {
-  CommandCall,
-  Ran,
-  type AllowedWrite,
-  type Approvals,
-  type ChatWork,
-  type Ended,
-} from "./chat/approvals.ts";
 export { memoryWork } from "./kernel/store.ts";
-export { Refused } from "./kernel/types.ts";
 export type { PassName } from "./schedule/passes.ts";
 export { writeMessage } from "./routines/checks/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";
@@ -310,7 +300,12 @@ export type {
 } from "./chat/conversations.ts";
 export { chatFileIn } from "./chat/conversations.ts";
 
-export { AI_NOTE, FunctionResult, type StartedFunction } from "./functions/schema.ts";
+export {
+  AI_NOTE,
+  FunctionResult,
+  FunctionWriteInput,
+  type StartedFunction,
+} from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export type { ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";

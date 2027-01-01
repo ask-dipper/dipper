@@ -5,7 +5,7 @@ import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import Type from "typebox";
 import { newBell } from "../kernel/bell.ts";
 import { createRoom } from "../kernel/room.ts";
-import { answer, askAgain, retry, settle, start, stop, told, type Want } from "../kernel/runs.ts";
+import { answer, retry, settle, start, stop, told, type Want } from "../kernel/runs.ts";
 import { newRun, over } from "../kernel/moves.ts";
 import type { Run } from "../kernel/schema.ts";
 import { advance, claim, drain, perform, recover } from "../kernel/steps.ts";
@@ -211,20 +211,6 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     ]);
   },
 
-  "asks whoever it would run as, for someone else's request, even to read": async (store) => {
-    let reads = 0;
-    const read = taskFor("command:list.read", async () => Promise.resolve({ result: ++reads }));
-    const k = kitchen(store, [read]);
-    const mode = { as: "ben", allowed: "auto" };
-    expect(await refusal(go(k, "command:list.read", mode))).toMatch(/Only the person it runs as/);
-    const id = await go(k, "command:list.read", { as: "ben" });
-    await drain(k);
-    expect([reads, await stateOf(k, id)]).toEqual([0, "waiting"]);
-    expect(await refusal(yes(k, id))).toMatch(/no such run/);
-    await yes(k, id, BEN);
-    expect(await runOf(k, id)).toMatchObject({ state: "done", person: "ben", askedBy: "ana" });
-  },
-
   "goes ahead unasked where a setting allows it, and says which in its log": async (store) => {
     const made: unknown[] = [];
     const k = kitchen(store, [changing(made)]);
@@ -237,34 +223,29 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     });
   },
 
-  "asks at once what its person was shown already, and shows it again when that changed": async (
+  "asks at once what its person was shown already, and clears those words with its origin": async (
     store,
   ) => {
     const made: unknown[] = [];
-    let target = "one";
-    const k = kitchen(store, [changing(made, { target: () => target })]);
+    const k = kitchen(store, [changing(made, { target: () => "one" })]);
     const shown = { words: "Add one", target: "one" };
     // Postgres gives the keys of an object back in its own order.
     const input = { long: 1, a: 2 };
-    const id = await go(k, "command:list.add", { as: "ben", shown, origin: "thread", input });
+    const id = await go(k, "command:list.add", { shown, origin: "thread", input });
     expect(await runOf(k, id)).toMatchObject({ state: "waiting", question: shown });
-    const old = await seenOf(k, id);
-    target = "two";
-    await askAgain(k, id, { words: "Add two", target });
-    expect(await refusal(answer(k, BEN, id, { yes: true, seen: old }))).toMatch(/it changed/);
-    await answer(k, BEN, id, { yes: true, seen: await seenOf(k, id), note: "For Pat." });
+    await answer(k, ANA, id, { yes: true, seen: await seenOf(k, id), note: "For Pat." });
     expect(await advance(k, id)).toMatchObject({ state: "done" });
     expect((await k.store.lines(id)).flatMap(({ shown: words }) => words ?? [])).toEqual([
-      ...["Add one", "Add two", "Add two"],
+      ...["Add one", "Add one"],
     ]);
 
     await k.store.clear("thread");
     expect((await k.store.from("thread")).map((run) => [run.id, run.input])).toEqual([[id, null]]);
     const lines = await k.store.lines(id);
     expect(lines.every((line) => line.shown === null && line.target === null)).toBe(true);
-    expect(lines.map(({ by }) => by)).toContain("ben");
+    expect(lines.map(({ by }) => by)).toContain("ana");
     // A person's note goes with the words. Who let it go ahead stays.
-    expect(lines.flatMap(({ because }) => because ?? [])).toEqual(["ben"]);
+    expect(lines.flatMap(({ because }) => because ?? [])).toEqual(["ana"]);
   },
 
   "finds the newest run by what it came to and when it ended": async (store) => {

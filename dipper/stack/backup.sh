@@ -79,7 +79,7 @@ tar_or_changed() {
   ((code <= allowed)) || fail "Couldn't copy $data."
 }
 tar_or_changed -cf "$archive" --exclude='*.sqlite' --exclude='*.sqlite-wal' --exclude='*.sqlite-shm' \
-  --exclude='*.lock' --exclude='home-mirror.duckdb*' -C "$data" .
+  --exclude='*.lock' --exclude='home-mirror.duckdb*' --exclude='*/function-results/*.jsonl' -C "$data" .
 mkdir "$staged"
 # A server may have these open, and copying a file could miss what its write-ahead log holds.
 copy_sqlite='

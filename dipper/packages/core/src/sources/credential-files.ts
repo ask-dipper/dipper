@@ -17,18 +17,21 @@ import { CommandError, ifMissing } from "../errors.ts";
 import { encryptSettings } from "../toolkit/encrypt.ts";
 
 /** Sharing is explicit. Only the operator's dedicated Dagster group gets read access. */
-function sharingGroup(folder: Stats | undefined): number | undefined {
+export function sharingGroup(folder: Stats | undefined): number | undefined {
   if (folder === undefined) {
     return undefined;
   }
   if (!folder.isDirectory()) {
-    throw new CommandError("invalid_file", "Use a real directory for source credentials.");
+    throw new CommandError(
+      "invalid_file",
+      "Use a real directory for files shared with Dipper Connectors.",
+    );
   }
   if ((folder.mode & 0o2000) === 0) {
     if ((folder.mode & 0o022) !== 0) {
       throw new CommandError(
         "invalid_file",
-        "Only the owner may write the source credentials folder.",
+        "Only the owner may write a folder shared with Dipper Connectors.",
       );
     }
     return undefined;
@@ -36,7 +39,7 @@ function sharingGroup(folder: Stats | undefined): number | undefined {
   if ((folder.mode & 0o7777) !== 0o2750) {
     throw new CommandError(
       "invalid_file",
-      "The source credentials folder must have mode 2750 to share keys with Dagster’s group.",
+      "A folder shared with Dagster’s group must have mode 2750.",
     );
   }
   return folder.gid;

@@ -5,10 +5,8 @@ import {
   mayRaiseWorkspace,
   personKey,
   readClientConfig,
-  Refused,
   type AiCatalog,
   type BeforeAccess,
-  type ChatWork,
   type ChatOffReason,
   type Context,
   type Conversations,
@@ -73,16 +71,10 @@ import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
 import { imageOf } from "./attachments/images.ts";
-import { approvalsHere } from "./conversations/allowed-work.ts";
+import { sayCutOff } from "./conversations/cut-off.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
-import {
-  deliveryOf,
-  finishWrite,
-  submitAnswers,
-  type ReadyAnswers,
-} from "./conversations/questions-state.ts";
-import { ReadOnly, type Workspace } from "./conversations/access.ts";
-import { ConversationNotFound } from "./errors.ts";
+import { deliveryOf, submitAnswers, type ReadyAnswers } from "./conversations/questions-state.ts";
+import type { Workspace } from "./conversations/access.ts";
 import { againId, submitLeft } from "./conversations/left-message.ts";
 import { floorOf, type Floor } from "./conversations/floor.ts";
 import {
@@ -122,7 +114,6 @@ const context = BACKGROUND_CONTEXT;
 export interface Agent extends Conversations {
   /** Effective reasoning default for offline experiments. */
   effectiveThinking(): CurrentModels["startThinking"] | undefined;
-  readonly work: ChatWork;
   /**
    * Reads the AI settings and keys again, so a call after it goes by them. Every message, answer,
    * new conversation and routine does this itself. It never rejects: settings Dipper can't read
@@ -358,6 +349,7 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
   late.spending = spending;
   const leftOver = new Set((await unrecorded(harness)).map(({ id }) => id));
   await closeRoutineQuestions(harness, store.ids.values());
+  await sayCutOff(harness, store.ids.values(), store.now);
   harness.resume();
   const recorder = runRecorder({
     spending,
@@ -570,23 +562,6 @@ function openRoutineRunner(
   return runner;
 }
 
-/** Gives the chat how an allowed write went, which is the person's answer, and starts its turn. */
-function teller(store: Store, submit: Submit): ChatWork["tell"] {
-  return async (person, write, ended) => {
-    const id = write.conversation;
-    const conversation = await findConversation(store, person, id);
-    if (conversation === undefined) {
-      throw new Refused("The chat was removed.");
-    }
-    const draft = await finishWrite(conversation, person, write, ended);
-    await submit(conversation, draft).catch((error: unknown) => {
-      // They lost the chat while the write ran, so trying again wouldn't help.
-      const lost = error instanceof ConversationNotFound || error instanceof ReadOnly;
-      throw lost ? new Refused(error.message) : error;
-    });
-  };
-}
-
 type Submit = Parameters<typeof answerQuestions>[3]["submit"];
 
 type AfterRun = ReturnType<typeof afterRunner>;
@@ -622,18 +597,9 @@ function answerer(
   runtime: Runtime,
   accounts: Accounts,
   { afterRun, submit }: { readonly afterRun: AfterRun; readonly submit: Submit },
-): Pick<Agent, "answer" | "work"> {
-  const run = allowedRunner(runtime, store.ids, accounts.onError);
-  const tell = teller(store, submit);
-  const here = approvalsHere(run, tell);
-  const answer: Agent["answer"] = async (
-    email,
-    id,
-    questionsId,
-    answers,
-    approvals = here,
-    beforeDecision,
-  ) => {
+): Pick<Agent, "answer"> {
+  const run = allowedRunner(runtime, accounts.onError);
+  const answer: Agent["answer"] = async (email, id, questionsId, answers, beforeDecision) => {
     const model = await accounts.keeper.next(await ownConversation(store, email, id));
     const by = personKey(email);
     await checkLimits(accounts.spending, by, model);
@@ -641,7 +607,7 @@ function answerer(
       by,
       questionsId,
       answers,
-      approvals,
+      run,
       submit,
       beforeDecision,
     });
@@ -651,7 +617,7 @@ function answerer(
     }
     return outcome;
   };
-  return { work: { run, tell }, answer };
+  return { answer };
 }
 
 /** What starts each turn: a message, answers, or either once it waited (floor.ts). */

@@ -68,7 +68,7 @@ A card only draws unless its `capabilities` say more. They are the ones a [custo
 
 The code calls them through `dipper` from `@dipper/component-sdk`, with the same methods as a custom app's. A card with any of them may also ask who is looking.
 
-- **The rules are a custom app's.** Records and functions are checked, kept, tried in a draft, and copied on a first publish as [its own are](custom-apps.md#persistence-privacy-and-safe-upgrades). A table can gain columns and never lose records. A picture of the page only reads.
+- **The rules are a custom app's.** Records and functions are checked, kept, and tried in a draft as [its own are](custom-apps.md#persistence-privacy-and-safe-upgrades). What a card saves in a draft is deleted when the draft is published or discarded. A table can gain columns and never lose live records. A picture of the page only reads.
 - **Tables and functions belong to the app.** Two cards can name the same one. The page answers a card's code only for what that card names. The commands behind it allow what any card of the app names, since each runs as the person looking.
 - **Review shows what a publish adds.** An editor sees the new tables, functions and actions before anyone's data is touched, as for a custom app.
 - **Only the app's own code.** A component [everyone here shares](#sharing-one) can't have capabilities, since a change to it would reach apps whose editors never reviewed it. Neither can one in a notebook or a chat answer.

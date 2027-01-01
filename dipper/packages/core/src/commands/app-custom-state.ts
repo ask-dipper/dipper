@@ -8,7 +8,6 @@ import {
   getCustomPreference,
   insertCustomRecord,
   insertCustomRecords,
-  restoreKeptRecords,
   setCustomPreference,
   updateCustomRecord,
 } from "../apps/custom/state.ts";
@@ -40,7 +39,7 @@ const TableFindResult = Type.Object(
   {
     app: AppId,
     table: Name,
-    scope: Type.Enum(["live", "draft", "kept"]),
+    scope: Type.Enum(["live", "draft"]),
     records: Type.Array(CustomRecord),
     total: Type.Integer({
       minimum: 0,
@@ -83,7 +82,7 @@ export const appTableFind = defineCommand({
   summary: "Queries records stored in a custom app's operational table.",
   example: { app: "customer-workbench", table: "winback_notes", limit: 25 },
   description:
-    "Reads typed operational records stored by a custom app or a dashboard's custom cards (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Returns the newest 100 unless limit says otherwise, and total says how many match in all: raise limit or pass offset to read the rest. Enforces the caller's access to the app; draft: true reads isolated draft scratch records. kept: true reads the draft records a publish left out of the live app or a discard dropped, which Dipper keeps for 30 days. For an app that was never published, only its owner and admins can read them.",
+    "Reads typed operational records stored by a custom app or a dashboard's custom cards (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Returns the newest 100 unless limit says otherwise, and total says how many match in all: raise limit or pass offset to read the rest. Enforces the caller's access to the app; draft: true reads the draft's preview records, which are deleted when it is published or discarded.",
   guidance:
     "Use when a person asks about live operational records kept inside a custom app or a dashboard's custom cards (notes, owners, stages, saved segments, or scenarios) alongside Cube metrics.",
   input: Type.Object(
@@ -96,12 +95,6 @@ export const appTableFind = defineCommand({
         Type.Integer({ minimum: 0, description: "How many of the newest records to skip." }),
       ),
       draft: FromDraft,
-      kept: Type.Optional(
-        Type.Boolean({
-          description:
-            "Read the draft records a publish left out or a discard dropped. Editors only. app.table.restore adds them to the live app or a draft.",
-        }),
-      ),
     },
     strict,
   ),
@@ -121,7 +114,7 @@ export const appTableInsert = defineCommand({
     record: { customer_key: "cust_1", stage: "outreach", note: "Sent 15% offer" },
   },
   description:
-    "Validates a record against apps/<app>/tables/<table>.yaml and inserts it with audit metadata. Respects the table's write policy (editors by default) and isolates draft writes from live records. An app's first publish can copy the draft's records to the live app; a later one leaves them out. Use app.table.insert_many for several records.",
+    "Validates a record against apps/<app>/tables/<table>.yaml and inserts it with audit metadata. Respects the table's write policy (editors by default) and isolates draft writes from live records: records saved in a draft are deleted when it is published or discarded. Use app.table.insert_many for several records.",
   input: Type.Object({ app: AppId, table: Name, record: RecordFields, draft: FromDraft }, strict),
   output: CustomRecord,
   effects: "write",
@@ -160,28 +153,6 @@ export const appTableInsertMany = defineCommand({
   role: "viewer",
   run: async (input, context) => ({
     result: { records: await insertCustomRecords(context, input) },
-  }),
-});
-
-export const appTableRestore = defineCommand({
-  name: "app.table.restore",
-  summary: "Adds the draft records a publish or a discard set aside to a custom app's table.",
-  example: { app: "customer-workbench", table: "winback_notes" },
-  description:
-    "Moves every kept draft record of one table into the live app, with who wrote each and when: those a publish left out, and those of a discarded draft. Dipper keeps them for 30 days after that. draft: true moves them into the app's draft instead, for an app that was never published or a table the live app doesn't have. For an app whose only draft was discarded, first create it again with app.custom.create, the same ID and the same tables. Only its owner and admins can restore those. Records already in the table stay. Nothing moves when a record doesn't fit the table's columns. Read them first with app.table.find and kept: true. Follows the table's write policy.",
-  guidance:
-    "Use when records saved in an app's draft are missing after it was published or discarded. Tell the person how many there are before restoring them.",
-  input: Type.Object({ app: AppId, table: Name, draft: FromDraft }, strict),
-  output: Type.Object({ app: AppId, table: Name, restored: Type.Integer({ minimum: 1 }) }, strict),
-  effects: "write",
-  mcp: "analyst",
-  role: "editor",
-  run: async (input, context) => ({
-    result: {
-      app: input.app,
-      table: input.table,
-      restored: await restoreKeptRecords(context, input),
-    },
   }),
 });
 

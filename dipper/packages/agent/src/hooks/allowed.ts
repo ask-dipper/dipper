@@ -1,20 +1,11 @@
 // Runs a write or external command once the person allowed it (concept/commands.md). Dipper runs
 // the call it kept with its question, as the person who allowed it, so what runs is exactly what
 // the person saw: the AI model doesn't send the call again, and can't change it on the way.
-import {
-  APPLY,
-  CommandError,
-  Refused,
-  unreadVersion,
-  type ChatWork,
-  type CommandCall,
-  type Envelope,
-  type Ran,
-} from "@dipper/core";
+import { APPLY, CommandError, unreadVersion, type Envelope } from "@dipper/core";
+import type { AllowedAs, CommandCall, Ran, RunAllowed } from "../conversations/allowed-work.ts";
 import { WorkbookCreated } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { ConversationId } from "@earendil-works/pi-durable";
 import { personIn, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/test-run.ts";
@@ -40,7 +31,7 @@ async function changedSince(
   return undefined;
 }
 
-/** The work log may keep this error. Never copy a command's private details into it. */
+/** Rejects when the command can't say whether it happened. The error holds no private details. */
 function requireKnownOutcome({ command }: CommandCall, envelope: Envelope): void {
   // function.apply names each change it made and the one in doubt, which the person has to know.
   if (command !== APPLY && !envelope.ok && envelope.error.code === "unsure") {
@@ -64,9 +55,8 @@ const answeredWith = ({ lasting, server }: CommandCall) => ({
  */
 async function ran(
   runtime: Runtime,
-  { conversationId, person }: { readonly conversationId: ConversationId; readonly person: string },
+  { conversationId, person, operationId, activity, testRun: wantsTestRun }: AllowedAs,
   call: CommandCall,
-  options: NonNullable<Parameters<ChatWork["run"]>[3]>,
 ): Promise<Ran> {
   const input: unknown = JSON.parse(call.input);
   // Questions kept before a publish or a discard required a version can still be open.
@@ -86,21 +76,20 @@ async function ran(
   }
   const as = {
     ...allower,
-    activity: options.activity,
-    partOf: options.partOf,
+    activity,
     ...answeredWith(call),
   };
   const allowed = {
     name: call.command,
     input,
     as,
-    operationId: options.operationId,
+    operationId,
   };
   const { envelope, result } = await ranCommand(runtime, allowed);
   requireKnownOutcome(call, envelope);
   const text = textBlocks(result.output ?? []).join("\n");
   const testRun =
-    options.testRun === true && call.command === "routine.create" && envelope.ok
+    wantsTestRun && call.command === "routine.create" && envelope.ok
       ? await startCreatedTestRun(as, envelope.result)
       : undefined;
   return {
@@ -126,22 +115,11 @@ function openedPage(command: string, envelope: Envelope): Pick<Ran, "openedApp">
   return { openedApp: { app, title, path } };
 }
 
-/**
- * What runs allowed calls. One that breaks instead of answering is reported, and the kernel then
- * says it may have taken effect, since a write is never run a second time to find out.
- */
-export function allowedRunner(
-  runtime: Runtime,
-  ids: ReadonlyMap<string, ConversationId>,
-  report: (error: unknown) => void,
-): ChatWork["run"] {
-  return async (person, conversation, call, options) => {
-    const id = ids.get(conversation);
-    if (id === undefined) {
-      throw new Refused("The chat was removed.");
-    }
+/** What runs allowed calls. One that breaks instead of answering is reported, then rejects. */
+export function allowedRunner(runtime: Runtime, report: (error: unknown) => void): RunAllowed {
+  return async (at, call) => {
     try {
-      return await ran(runtime, { conversationId: id, person }, call, options ?? {});
+      return await ran(runtime, at, call);
     } catch (error) {
       if (!(error instanceof CommandError && error.code === "unsure")) {
         report(error);

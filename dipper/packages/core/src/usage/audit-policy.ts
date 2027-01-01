@@ -37,6 +37,8 @@ const DEFERRED = new Set([
   "function.draft",
   // Its own run records it, as it asks for its first change (function-apply.ts).
   "function.apply",
+  // As function.apply, before it leaves its result for the load (function-write.ts).
+  "function.write",
   "app.component.share",
   "app.edit",
   "app.custom.edit",
