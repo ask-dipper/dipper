@@ -101,7 +101,6 @@ async function ran(
     name: call.command,
     input,
     as,
-    answered: true,
     operationId: options.operationId,
   };
   const { envelope, result } = await ranCommand(runtime, allowed);

@@ -1,5 +1,4 @@
 import {
-  addressed,
   explainChange,
   feedbackFooter,
   guidanceFor,
@@ -35,9 +34,7 @@ export function hostedBackend(
         ...owner,
         runsAllowed: async (input) => runsAllowed(owner, input),
         mcpCallFirst: async (input) => mcpCallFirst(owner, input),
-        addressRequest: async (input) => addressed(owner, input),
-        run: async (name, input, call, answered) =>
-          runCommand(name, input, { ...owner, ...call, inboxApproved: answered }),
+        run: async (name, input, call) => runCommand(name, input, { ...owner, ...call }),
         prompt: () => promptContent(owner),
         guidance: async (app, unattended) => guidanceFor(owner, app, unattended),
         ...(owner.quickWriter === undefined

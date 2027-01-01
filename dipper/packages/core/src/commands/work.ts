@@ -3,16 +3,13 @@
 import Type from "typebox";
 import { personOf } from "../access/person.ts";
 import type { CallContext } from "../calls/caller.ts";
-import { defineCommand, type Command, type Commands } from "../command.ts";
+import { defineCommand, type Command } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { requestKernel } from "../inbox/task.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
 import { WorkNeeding, WorkRun } from "../tasks/schema.ts";
 import { workNeeding } from "../tasks/needing.ts";
 import { readWork } from "../tasks/view.ts";
-import { noteAnswer } from "../inbox/answer.ts";
 import { answer, retry, settle } from "../kernel/runs.ts";
-import { advance } from "../kernel/steps.ts";
 import type { Kernel } from "../kernel/types.ts";
 import { NOTHING, strict } from "../strict.ts";
 
@@ -59,19 +56,24 @@ const runSettle = defineCommand({
   },
 });
 
-/** Rows of the removed long-running work have no code to do them, so one would wait for good. */
+/** What ran removed work, by task. No code does it now, so trying one again would leave it waiting. */
+const REMOVED: ReadonlyMap<string, string> = new Map([
+  ["command:work", "Long-running work was removed from Dipper, so this can't be tried again."],
+  [
+    "command:in_order",
+    "Inbox requests were removed, so this can't be tried again. Make the change yourself.",
+  ],
+]);
+
 async function refuseRemoved(k: Kernel, context: CallContext, id: string): Promise<void> {
   const run = await k.store.read(id);
-  if (run?.task === "command:work" && run.person === personOf(context)) {
-    throw new CommandError(
-      "conflict",
-      "Long-running work was removed from Dipper, so this can't be tried again.",
-    );
+  const why = REMOVED.get(run?.task ?? "");
+  if (why !== undefined && run?.person === personOf(context)) {
+    throw new CommandError("conflict", why);
   }
 }
 
-/** The commands. Work that asks its person again does so at once, where this process can look. */
-export function workCommands(commands: Commands): Command[] {
+export function workCommands(): Command[] {
   const runRetry = defineCommand({
     name: "run.retry",
     description:
@@ -82,10 +84,9 @@ export function workCommands(commands: Commands): Command[] {
     role: "viewer",
     mcp: false,
     run: async ({ run: id }, context) => {
-      const k = requestKernel(context, commands);
+      const k = openWork(context, []);
       await refuseRemoved(k, context, id);
       await refusing(retry(k, callerOf(context), id));
-      await advance(k, id);
       return { result: await readWork(context, id) };
     },
   });
@@ -100,10 +101,10 @@ export function workCommands(commands: Commands): Command[] {
     ),
     output: WorkRun,
     run: async ({ run: id, note, ...said }, context) => {
-      const k = requestKernel(context, commands);
+      const k = openWork(context, []);
       const reply = { ...said, ...(note === undefined ? {} : { note }) };
       await refusing(answer(k, callerOf(context), id, reply));
-      await noteAnswer(context, await advance(k, id));
+
       return { result: await readWork(context, id) };
     },
   });

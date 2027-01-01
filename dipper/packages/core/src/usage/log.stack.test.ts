@@ -143,16 +143,7 @@ it("starts no change while the log is blocked, takes access away all the same, a
     RoutineView,
     await run("routine.create", { name: "Pin", schedule: "0 9 * * *", task }),
   );
-  const asked = await run(
-    "inbox.request",
-    { to: SAM, commands: [{ command: "pin.add", input: { app: "sales" } }] },
-    "maya@acme.com",
-  );
-  expect(asked).toMatchObject({ ok: true });
   const before = await pins();
-  const [request] = (await stores.inbox.list(SAM)).filter(({ needsAnswer }) => needsAnswer);
-  const allow = async () =>
-    run("inbox.answer", { id: request?.id, version: request?.version, decision: "allow" });
 
   await sql.query("ALTER TABLE action_log ADD CONSTRAINT blocked CHECK (false) NOT VALID");
   now = new Date("2026-11-18T14:05:00.000Z");
@@ -161,15 +152,13 @@ it("starts no change while the log is blocked, takes access away all the same, a
   expect(await run("token.revoke", { id: "gone" })).toMatchObject({ error: { code: "not_found" } });
   expect(losses).toMatchObject([{ command: "token.revoke", stage: "start" }]);
   await pass().catch(() => undefined);
-  await allow().catch(() => undefined);
   expect(await run("whoami", {})).toMatchObject({ ok: true });
   expect([tokens.days, await pins()]).toEqual([[], before]);
 
   await sql.query("ALTER TABLE action_log DROP CONSTRAINT blocked");
   expect(await run("token.create", { name: "New", days: 7 })).toMatchObject({ ok: true });
-  expect(await allow()).toMatchObject({ ok: true });
-  expect(await pins()).toBe(before + 1);
   now = new Date("2026-11-19T14:05:00.000Z");
   expect(await pass()).toBe(1);
+  expect(await pins()).toBe(before + 1);
   expect((await stores.routines.runs(id, { limit: 5 })).at(0)).toMatchObject({ outcome: "ran" });
 });

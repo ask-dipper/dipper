@@ -16,16 +16,6 @@ export const SAMPLE_NEWS: HomeSteps["news"] = [
     },
   },
   {
-    added: "2026-11-02",
-    title: "Answer approval requests in your Inbox",
-    about: "Reports, alerts and anything waiting on you, in one place.",
-    picture: {
-      name: "answer-approval-requests-in-your-inbox",
-      alt: "A request in Inbox from Sam to load past Shopify orders, with its Allow button ringed.",
-    },
-    button: { label: "Open Inbox", page: "/inbox" },
-  },
-  {
     added: "2026-10-28",
     title: "Choose your AI models",
     about: "Use your own keys, and pick the models Dipper answers with.",

@@ -1,15 +1,8 @@
-import {
-  InboxItem,
-  InboxList,
-  WorkRun,
-  type InboxAnswer,
-  type InboxMark,
-} from "@dipper/core/browser";
+import { InboxItem, InboxList, WorkRun, type InboxMark } from "@dipper/core/browser";
 import Type from "typebox";
 import type { Run } from "./stack-api.ts";
 
 const WorkStopped = Type.Object({ run: WorkRun });
-const Id = Type.Object({ id: Type.String() });
 
 function buildInboxCommands(run: Run) {
   return {
@@ -20,8 +13,6 @@ function buildInboxCommands(run: Run) {
     inboxGet: async (id: string, signal?: AbortSignal) =>
       run("inbox.get", { id }, InboxItem, signal),
     inboxMark: async (input: InboxMark) => run("inbox.mark", input, InboxItem),
-    inboxDiscuss: async (id: string) => run("inbox.discuss", { id }, Id),
-    inboxAnswer: async (input: InboxAnswer) => run("inbox.answer", input, InboxItem),
     runSettle: async (id: string, happened: boolean) =>
       run("run.settle", { run: id, happened }, WorkRun),
     workStop: async (id: string) => run("run.cancel", { run: id }, WorkStopped),

@@ -1,6 +1,4 @@
 import type { InboxItem, InboxMark, InboxRow } from "@dipper/core/browser";
-import { ApiError } from "../../response.ts";
-import { hasCode } from "../../data/load.ts";
 import type { Api } from "../../api.ts";
 import type { Clock } from "../../data/clock.ts";
 import type { InboxApi } from "../../inbox-api.ts";
@@ -46,27 +44,4 @@ export function sections(
     { title: "Today", rows: rest.filter(recent) },
     { title: "Earlier", rows: rest.filter((row) => !recent(row)) },
   ].filter((group) => group.rows.length);
-}
-
-/** Refresh a stale thread in place. Never replay the person's action. */
-export async function withReview<T>(
-  reader: Reader,
-  item: InboxItem,
-  update: Update,
-  action: () => Promise<T>,
-  message: string,
-): Promise<T> {
-  try {
-    return await action();
-  } catch (error) {
-    if (!hasCode(error, "conflict")) {
-      throw error;
-    }
-    const latest = await reader.api.inboxGet(item.id);
-    if (latest.version === item.version) {
-      throw error;
-    }
-    update(latest);
-    throw new ApiError(message, { code: "conflict" });
-  }
 }

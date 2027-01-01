@@ -17,6 +17,7 @@ import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import type { LegacyTerm } from "../terms/history.ts";
 import { TERM_NOTES } from "./term-notes.ts";
+import { CLOSE_REQUEST_RUNS } from "./request-removal.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
 import type { Event } from "../events/event.ts";
 import { copyOldEvents, EVENT_DOCUMENTS, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
@@ -830,4 +831,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Personal preferences and suggestions about repeated work are gone, and what they kept with them.
   ERASE_PERSONAL,
+  // Inbox requests are gone. Their unfinished runs are closed, and no other run is touched.
+  CLOSE_REQUEST_RUNS,
 ];

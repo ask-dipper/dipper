@@ -81,11 +81,6 @@ export interface Conversations {
       readonly title: string;
       readonly text: string;
       readonly requestId: string;
-      /** A new private investigation must ask before every write. */
-      readonly investigation?: true;
-      /** A private reference to read on demand, without copying coworkers' words into chat. */
-      readonly thread?: string;
-      readonly message?: string;
     },
   ) => Promise<string>;
   /** Stores the message. The agent answers in the background. */

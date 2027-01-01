@@ -106,7 +106,7 @@ export async function unrecordedConversations(store: Store): Promise<Kept[]> {
 export async function createConversation(
   store: Store,
   email: string,
-  options: NewConversation & { readonly investigation?: true } = {},
+  options: NewConversation = {},
 ): Promise<ConversationSummary> {
   const title = options.title ?? "";
   const thinkingLevel = store.thinking;
@@ -130,9 +130,6 @@ export async function createConversation(
           info.shared = true;
         }
         // Saved now, before the first turn, so a later change of settings can't change it.
-        if (options.investigation) {
-          info.investigation = true;
-        }
         if (approval !== undefined) {
           info.approval = approval;
         }

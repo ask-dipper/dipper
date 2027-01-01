@@ -26,6 +26,8 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "answer.from_app": ["Showed the answer from an app", "Showing the answer from an app"],
   "dataset.run": ["Read an app's data", "Reading an app's data"],
   "input.options": ["Read a filter's choices", "Reading a filter's choices"],
+  // Removed, but conversations saved before then still show it.
+  "inbox.request": ["Requested approval", "Requesting approval"],
   "ai.ask": ["Filled in columns with AI", "Filling in columns with AI"],
   "function.run": ["Ran a function", "Running a function"],
   "function.list": ["Read the functions", "Reading the functions"],
@@ -238,7 +240,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "web.read": ["Read a web page", "Reading a web page"],
   "inbox.list": ["Checked your inbox", "Checking your inbox"],
   "inbox.get": ["Read an Inbox item", "Reading an Inbox item"],
-  "inbox.request": ["Requested approval", "Requesting approval"],
   "inbox.mark": ["Updated an Inbox item", "Updating an Inbox item"],
   "feedback.file": ["Filed an issue with the Dipper team", "Filing an issue with the Dipper team"],
   "usage.totals": ["Checked daily usage totals", "Checking daily usage totals"],

@@ -102,7 +102,7 @@ const Info = Type.Object({
   ownerLeft: Type.Optional(Type.Literal(true)),
   /** Who is in it beside its owner, by personKey. */
   members: Type.Optional(Type.Record(Type.String(), Member)),
-  /** Persist the provenance across questions, restarts and even deletion of the routine. */
+  /** A private discussion of an Inbox request, from before those were removed. It asks first. */
   investigation: Type.Optional(Type.Literal(true)),
   routine: Type.Optional(Type.Object({ id: Type.String(), fromMessage: Type.Boolean() })),
 });
