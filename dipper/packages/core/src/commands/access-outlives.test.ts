@@ -139,7 +139,7 @@ it("doesn't let a new group by an old name change things in other tools", async 
     },
     "made-up-key",
   );
-  const share = { connection: "mail", people: [], groups: ["finance"] };
+  const share = { kind: "api", connection: "mail", people: [], groups: ["finance"] };
   expect(await t.run(MAYA, "connection.share", share)).toMatchObject({ ok: true });
   const mayAnaUseIt = async () => {
     const mail = await t.connections.get("mail");

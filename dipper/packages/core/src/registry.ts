@@ -171,15 +171,7 @@ import { sourceConnectionNameSet } from "./commands/source-connection-name.ts";
 import { sourceSet, sourceTableSet } from "./commands/source-settings.ts";
 import { settingsGet, settingsList, settingsSet } from "./commands/settings.ts";
 import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
-import {
-  mcpChoiceSet,
-  mcpLimitSet,
-  mcpServerShare,
-  mcpList,
-  mcpServerAdd,
-  mcpServerEdit,
-  mcpServerRemove,
-} from "./commands/mcp-servers.ts";
+import { mcpChoiceSet, mcpServerAdd, mcpServerEdit } from "./commands/mcp-servers.ts";
 import {
   mcpSecretRemove,
   mcpProviderGet,
@@ -188,7 +180,7 @@ import {
   mcpSignInStart,
   mcpSignOut,
 } from "./commands/mcp-sign-in.ts";
-import { mcpCall, mcpRead, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
+import { mcpCall, mcpRead, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
 import { usageAudit } from "./commands/usage-audit.ts";
@@ -437,15 +429,10 @@ export const commands: readonly Command[] = [
   sessionList,
   sessionRevoke,
   ...connectionCommands,
-  mcpList,
   mcpServerAdd,
   mcpServerEdit,
-  mcpServerRemove,
-  mcpLimitSet,
-  mcpServerShare,
   mcpChoiceSet,
   mcpToolList,
-  mcpToolFind,
   mcpToolGet,
   mcpCall,
   mcpRead,

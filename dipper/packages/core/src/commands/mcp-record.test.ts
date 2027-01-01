@@ -20,7 +20,7 @@ async function setup(options: HelpdeskOptions = {}) {
   const apis = await outsideApis();
   const desk = await withHelpdesk(apis, {}, options);
   await apis.publish("reply", REPLY);
-  await desk.run("omar", "mcp.limit.set", { server: "helpdesk", changes: "allow" });
+  await desk.run("omar", "mcp.server.edit", { server: "helpdesk", limits: { changes: "allow" } });
   apis.world.play = async (_ask, use) => {
     await use("helpdesk", "reply_ticket", { text: "Hi" });
   };
@@ -103,10 +103,10 @@ describe("the record", () => {
 
 describe("who may use a server", () => {
   const share = async (who: string, input: object) =>
-    said(await on.run(who, "mcp.server.share", { server: "helpdesk", ...input }));
+    said(await on.run(who, "connection.share", { kind: "mcp", connection: "helpdesk", ...input }));
   const find = async (who: string) =>
-    said(await on.run(who, "mcp.tool.find", { server: "helpdesk" }, { surface: CHAT }));
-  const listed = async (who: string) => on.run(who, "mcp.list", {});
+    said(await on.run(who, "mcp.tool.list", { server: "helpdesk" }, { surface: CHAT }));
+  const listed = async (who: string) => on.run(who, "connection.list", {});
 
   it("is everyone, until a developer or an admin names people and groups", async () => {
     await on.signIn("ana");

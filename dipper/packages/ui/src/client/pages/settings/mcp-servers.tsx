@@ -120,7 +120,7 @@ function sharedNote({ setup }: McpServerView): string {
   return sharedWith.length === 0 ? "" : `. Same client as ${listed(sharedWith)}`;
 }
 
-/** Who it is for, once someone narrowed that with mcp.server.share. */
+/** Who it is for, once someone narrowed that with connection.share. */
 function usersNote({ users }: McpServerView): string {
   const named = [...(users?.groups ?? []), ...(users?.people ?? [])];
   return users === undefined ? "" : `. Only for ${listed([...named, "developers", "admins"])}`;

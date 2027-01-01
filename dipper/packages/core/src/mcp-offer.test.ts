@@ -241,6 +241,7 @@ const NEVER: readonly string[] = [
   "connection.request",
   "connection.remove",
   "connection.save",
+  "connection.share",
   "feedback.file",
   "home.layout.edit",
   "home.set",

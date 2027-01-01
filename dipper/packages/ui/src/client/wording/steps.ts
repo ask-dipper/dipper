@@ -37,7 +37,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "ai.ask": ["Filled in columns with AI", "Filling in columns with AI"],
   "function.run": ["Ran a function", "Running a function"],
   "function.list": ["Read the functions", "Reading the functions"],
-  "connection.list": ["Read the outside APIs", "Reading the outside APIs"],
+  "connection.list": ["Read the connections", "Reading the connections"],
   "connection.key.form": ["Showed a key form", "Showing a key form"],
   "connection.request": ["Looked in an outside tool", "Looking in an outside tool"],
   "function.write": [
@@ -50,7 +50,8 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
     "Reading which functions run without asking",
   ],
   "function.approval.revoke": ["Made a function ask you again", "Making a function ask you again"],
-  "connection.share": ["Changed who may use an outside API", "Changing who may use an outside API"],
+  "connection.share": ["Changed who may use a connection", "Changing who may use a connection"],
+  "connection.remove": ["Removed a connection", "Removing a connection"],
   "connection.changes": ["Read what changed in other tools", "Reading what changed in other tools"],
   "function.get": ["Read a function", "Reading a function"],
   "function.draft": ["Drafted a function", "Drafting a function"],
@@ -329,18 +330,11 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "routine.preview": ["Ran a routine's check", "Running a routine's check"],
   "routine.from_dataset": ["Worked out a check's query", "Working out a check's query"],
   // Servers outside Dipper whose tools the chat can use, not Dipper's own MCP server.
-  "mcp.list": ["Checked the MCP servers", "Checking the MCP servers"],
-  "mcp.tool.find": ["Looked for an MCP server's tool", "Looking for an MCP server's tool"],
+  "mcp.tool.list": ["Looked for an MCP server's tool", "Looking for an MCP server's tool"],
   "mcp.tool.get": ["Read how an MCP tool works", "Reading how an MCP tool works"],
   "mcp.call": ["Used an MCP server's tool", "Using an MCP server's tool"],
   "mcp.server.add": ["Added an MCP server", "Adding an MCP server"],
   "mcp.server.edit": ["Changed an MCP server", "Changing an MCP server"],
-  "mcp.server.remove": ["Removed an MCP server", "Removing an MCP server"],
-  "mcp.server.share": ["Changed who may use an MCP server", "Changing who may use an MCP server"],
-  "mcp.limit.set": [
-    "Changed what an MCP server's tools may do",
-    "Changing what an MCP server's tools may do",
-  ],
   "mcp.choice.set": [
     "Changed what an MCP server's tools may do for you",
     "Changing what an MCP server's tools may do for you",
@@ -365,7 +359,8 @@ const PLAIN: Readonly<Record<string, Words>> = {
   "function.get": ["Read some custom code", "Reading some custom code"],
   "function.draft": ["Drafted custom code", "Drafting custom code"],
   "function.remove": ["Removed custom code", "Removing custom code"],
-  "connection.list": ["Checked the outside services", "Checking the outside services"],
+  "connection.list": ["Checked the connected tools", "Checking the connected tools"],
+  "connection.remove": ["Removed a connected tool", "Removing a connected tool"],
   "connection.share": [
     "Changed who may use an outside service",
     "Changing who may use an outside service",
@@ -455,8 +450,7 @@ const PLAIN: Readonly<Record<string, Words>> = {
   "source.pipe.diagnose.get": ["Read a connector's test", "Reading a connector's test"],
   "source.pipe.remove": ["Turned off a connector", "Turning off a connector"],
   "routine.from_dataset": ["Worked out what a check looks at", "Working out what a check looks at"],
-  "mcp.list": ["Checked the connected tools", "Checking the connected tools"],
-  "mcp.tool.find": [
+  "mcp.tool.list": [
     "Looked for something a connected tool can do",
     "Looking for something a connected tool can do",
   ],
@@ -464,15 +458,6 @@ const PLAIN: Readonly<Record<string, Words>> = {
   "mcp.call": ["Used a connected tool", "Using a connected tool"],
   "mcp.server.add": ["Connected a tool", "Connecting a tool"],
   "mcp.server.edit": ["Changed a connected tool", "Changing a connected tool"],
-  "mcp.server.remove": ["Removed a connected tool", "Removing a connected tool"],
-  "mcp.server.share": [
-    "Changed who may use a connected tool",
-    "Changing who may use a connected tool",
-  ],
-  "mcp.limit.set": [
-    "Changed what a connected tool may do",
-    "Changing what a connected tool may do",
-  ],
   "mcp.choice.set": [
     "Changed what a connected tool may do for you",
     "Changing what a connected tool may do for you",

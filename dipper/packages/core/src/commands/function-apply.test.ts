@@ -174,6 +174,7 @@ describe("a change that ends the run, whatever the function does about it", () =
 describe("who may use a connection that makes changes", () => {
   it("never switches between reading and changes, and keeps whom it was shared with", async () => {
     await apis.run("maya", "connection.share", {
+      kind: "api",
       connection: "ads",
       people: [],
       groups: ["marketing"],
