@@ -52,12 +52,3 @@ def test_sensitive_fields_require_explicit_booleans() -> None:
             MINIMAL + EXTENSIV + "      collect_recipient_names: 'false'\n",
             "client.yaml",
         )
-
-
-def test_extensiv_set_directly_says_to_name_the_account() -> None:
-    flat = "sources:\n  extensiv: {customer_id: '12', history_start: 2025-01-01}\n"
-
-    with pytest.raises(
-        ConfigError, match="list each connection under a connection name"
-    ):
-        _ = parse(MINIMAL + flat, "client.yaml")

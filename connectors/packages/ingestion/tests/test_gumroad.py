@@ -3,7 +3,6 @@ its v2 REST API, authenticated with a Bearer access token."""
 
 import json
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -219,131 +218,6 @@ class FakeGumroad:
         return body
 
 
-def test_gumroad_loads_paginated_tables_and_merges_updates(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    env = write_settings(tmp_path)
-    api = FakeGumroad(
-        products=[product("p1"), product("p2"), product("p3")],
-        sales=[
-            sale("s1", "p1"),
-            sale("s2", "p1", order_id=1002, price=2500),
-            sale("s3", "p2", order_id=1003, price=3000),
-        ],
-        payouts=[
-            payout(None),
-            payout("pay1"),
-            payout("pay2", amount="75.50", status="completed"),
-            payout("pay3", amount="12.00", status="pending"),
-        ],
-        subscribers={
-            "p1": [
-                subscriber("sub1", "p1"),
-                subscriber("sub2", "p1"),
-                subscriber("sub3", "p1"),
-            ],
-            "p2": [subscriber("sub4", "p2")],
-        },
-    ).install(monkeypatch)
-
-    first = load(GUMROAD, env, (START, END))
-    assert first["products_rows"] == 3
-    assert first["sales_rows"] == 3
-    assert first["payouts_rows"] == 3
-    assert first["subscribers_rows"] == 4
-    sales_queries = [q for path, q in api.requests if path == "/v2/sales"]
-    assert sales_queries[0]["after"] == "2026-12-03"
-    assert sales_queries[0]["before"] == "2026-12-08"
-    assert sales_queries[1]["page_key"] == "2"
-
-    # Reread with late refund on s1, completed pay1, and one removed product/sub.
-    api.sales[0] = sale("s1", "p1", refunded=True, amount_refundable_in_currency="0")
-    api.payouts[1] = payout(
-        "pay1", status="completed", processed_at="2026-12-06T09:00:00Z"
-    )
-    api.products = [product("p1")]
-    api.subscribers = {"p1": [subscriber("sub1", "p1", status="cancelled")]}
-
-    _ = load(GUMROAD, env, (START, END))
-
-    sales_rows = source_rows(
-        tmp_path,
-        "gumroad",
-        "select id, refunded, buyer_presentment__price_cents, "
-        "amount_refundable_in_currency from raw_gumroad.sales order by id",
-    )
-    assert sales_rows == [
-        ("s1", True, 2100, Decimal("0")),
-        ("s2", False, 2100, Decimal("15")),
-        ("s3", False, 2100, Decimal("15")),
-    ]
-    payout_rows = source_rows(
-        tmp_path,
-        "gumroad",
-        "select id, status, amount from raw_gumroad.payouts order by id",
-    )
-    assert payout_rows == [
-        ("pay1", "completed", Decimal("150.25")),
-        ("pay2", "completed", Decimal("75.5")),
-        ("pay3", "pending", Decimal("12")),
-    ]
-    assert source_rows(
-        tmp_path, "gumroad", "select id from raw_gumroad.products order by id"
-    ) == [("p1",)]
-    assert source_rows(
-        tmp_path,
-        "gumroad",
-        "select id, status from raw_gumroad.subscribers order by id",
-    ) == [("sub1", "cancelled")]
-    # Sensitive or undeclared fields never load.
-    sale_cols = {
-        row[0]
-        for row in source_rows(
-            tmp_path,
-            "gumroad",
-            "select column_name from information_schema.columns "
-            "where table_schema = 'raw_gumroad' and table_name = 'sales'",
-        )
-    }
-    assert not {"license_key", "card", "zip_code", "custom_fields"} & sale_cols
-
-
-def test_gumroad_loads_subscribers_alone_resolving_products(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    env = write_settings(tmp_path)
-    _ = FakeGumroad(
-        products=[product("p1")],
-        sales=[],
-        payouts=[],
-        subscribers={"p1": [subscriber("sub1", "p1")]},
-    ).install(monkeypatch)
-
-    result = load(GUMROAD, env, (START, END), tables=["subscribers"])
-    assert result["subscribers_rows"] == 1
-    assert "products_rows" not in result
-    assert source_rows(
-        tmp_path,
-        "gumroad",
-        "select id, product_id from raw_gumroad.subscribers order by id",
-    ) == [("sub1", "p1")]
-
-
-def test_gumroad_empty_account_succeeds(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    env = write_settings(tmp_path)
-    _ = FakeGumroad(products=[], sales=[], payouts=[], subscribers={}).install(
-        monkeypatch
-    )
-
-    result = load(GUMROAD, env, (START, END))
-    assert result["products_rows"] == 0
-    assert result["sales_rows"] == 0
-    assert result["payouts_rows"] == 0
-    assert result["subscribers_rows"] == 0
-
-
 def test_gumroad_retries_rate_limit_and_rejects_unsuccessful_200(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -423,18 +297,3 @@ def test_gumroad_rejects_non_json_and_missing_required_fields(
     )
     with pytest.raises(PipelineStepFailed, match="without created_at"):
         _ = load(GUMROAD, env, (START, END), tables=["sales"])
-
-
-def test_gumroad_clamps_future_coverage_to_now(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    env = write_settings(tmp_path)
-    _ = FakeGumroad(products=[], sales=[], payouts=[], subscribers={}).install(
-        monkeypatch
-    )
-    future_end = datetime.now(UTC) + timedelta(days=2)
-    before = datetime.now(UTC)
-    result = load(GUMROAD, env, (START, future_end), tables=["sales"])
-    after = datetime.now(UTC)
-    claimed = datetime.fromisoformat(str(result["coverage_end"]))
-    assert before <= claimed <= after

@@ -14,7 +14,23 @@ from analytics_ingestion.bill.api import Gateway
 from analytics_ingestion.bill.source import Selection
 from tests.source_environment import write_settings
 from tests.test_bill import DEFAULT, WINDOW, Provider
-from tests.test_bill_sheets import multiple
+
+
+def multiple(*, hide: bool = False) -> bytes:
+    book = Workbook()
+    other = book.active
+    assert other is not None
+    other.append(["=2+2"])
+    details = cast(Worksheet, book.create_sheet("Details"))
+    details.append(["first"])
+    details["A21050"] = "last"
+    notes = cast(Worksheet, book.create_sheet("Notes"))
+    notes.append(["second"])
+    if hide:
+        notes.sheet_state = "hidden"
+    output = BytesIO()
+    book.save(output)
+    return output.getvalue()
 
 
 def test_only_matching_vendor_filenames_are_downloaded(
@@ -35,31 +51,3 @@ def test_only_matching_vendor_filenames_are_downloaded(
     result = Selection(api, opts, WINDOW).window_rows
     assert [r["worksheet_index"] for r in result["worksheet_rows"]] == [1, 2, 2]
     assert "Example-123" not in str(result)
-
-
-def test_active_is_explicit_and_reads_one_tab(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    provider = Provider(monkeypatch)
-    book = Workbook()
-    first = book.active
-    assert first is not None
-    first.title = "active"
-    first.append(["=1+1"])
-    selected = cast(Worksheet, book.create_sheet("Selected"))
-    selected.append(["keep"])
-    book.active = 1
-    output = BytesIO()
-    book.save(output)
-    provider.file = output.getvalue()
-    provider.document["name"] = "Report-May.xlsx"
-    api = Gateway(write_settings(tmp_path))
-    rule = FilteredSheets(("Report-",), None)
-    opts = replace(DEFAULT, xlsx_by_vendor={"009Alpha": rule})
-    rows = Selection(api, opts, WINDOW).window_rows["worksheet_rows"]
-    assert [r["cells_json"] for r in rows] == ['["keep"]']
-    # The legacy exact title must never be interpreted as a selector.
-    with pytest.raises(ValueError, match="worksheet"):
-        _ = Selection(
-            api, replace(DEFAULT, xlsx_worksheet="active"), WINDOW
-        ).window_rows

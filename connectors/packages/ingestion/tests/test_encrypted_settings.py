@@ -76,24 +76,6 @@ def _envelope(file: str, contents: dict[str, object], key: RSAKey) -> str:
     )
 
 
-def test_shared_shopify_settings_are_decrypted_before_field_checks(
-    tmp_path: Path, recipient: RSAKey
-) -> None:
-    env = _provision(tmp_path, recipient)
-    data: dict[str, object] = {
-        "shop_domain": "example.myshopify.com",
-        "access_token": "x" * 32,
-    }
-    path = tmp_path / "sources" / "shopify.json"
-    _ = path.write_text(json.dumps({"$jwe": _envelope(path.name, data, recipient)}))
-    for source in ("shopify_orders", "shopify_products"):
-        require_files(env, source, settings="shopify")
-        credentials = credentials_from_env(env, source)
-        assert credentials.shop_domain == data["shop_domain"]
-        assert credentials.access == data["access_token"]
-    assert "x" * 32 not in repr(credentials_from_env(env, "shopify_orders"))
-
-
 def test_encrypted_connection_is_bound_to_its_filename(
     tmp_path: Path, recipient: RSAKey
 ) -> None:

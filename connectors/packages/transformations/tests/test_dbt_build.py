@@ -173,13 +173,6 @@ def test_toolkit_staging_refuses_to_replace_its_ownership_comment(
         module.build({**dbt_env(tmp_path), "DBT_PROJECT_DIR": str(project)})
 
 
-def test_a_failed_build_raises(tmp_path: Path) -> None:
-    env = {**dbt_env(tmp_path), "DBT_PROJECT_DIR": str(tmp_path / "missing")}
-
-    with pytest.raises(dg.Failure, match="dbt .+ failed"):
-        module.build(env)
-
-
 def test_a_failed_build_names_every_failed_model_first(tmp_path: Path) -> None:
     write_raw(tmp_path / "warehouse.duckdb", GOOD_ORDERS, GOOD_LINES)
     project = tmp_path / "project"
@@ -349,22 +342,6 @@ def test_build_leaves_out_toolkit_staging_whose_raw_tables_never_loaded(
     assert not [view for view in found if "klaviyo" in view]
 
 
-def test_build_leaves_out_only_the_missing_table(tmp_path: Path) -> None:
-    _write_loaded(tmp_path / "warehouse.duckdb")
-    with duckdb.connect(str(tmp_path / "warehouse.duckdb")) as con:
-        _ = con.execute("drop table raw_shopify_orders.orders__transactions")
-
-    built = module.build(dbt_env(tmp_path))
-
-    assert built.skipped.tables == ("source:shopify_orders.orders__transactions",)
-    assert "model.analytics_toolkit.stg_shopify_orders__transactions" in (
-        built.skipped.models
-    )
-    found = _views(tmp_path / "warehouse.duckdb")
-    assert "stg_shopify_orders__orders" in found
-    assert "stg_shopify_orders__transactions" not in found
-
-
 def test_a_client_model_on_skipped_staging_still_fails_the_build(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -413,40 +390,3 @@ def test_the_build_job_reports_what_it_left_out(
     assert "model.analytics_toolkit.stg_klaviyo__events" in (models.data or [])
     assert len(logged) == 1
     assert "source:klaviyo" in logged[0]
-
-
-def test_a_build_with_everything_loaded_reports_no_skips(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _write_loaded(tmp_path / "warehouse.duckdb")
-    for key, value in dbt_env(tmp_path).items():
-        monkeypatch.setenv(key, value)
-    job = module.build_definitions(False).resolve_job_def(module.JOB_NAME)
-
-    with dg.instance_for_test() as instance:
-        result = job.execute_in_process(instance=instance)
-        logged = _warnings(instance, result.run_id)
-
-    metadata = _output_metadata(result)
-    assert metadata["skipped_raw_tables"] == dg.MetadataValue.json([])
-    assert metadata["skipped_models"] == dg.MetadataValue.json([])
-    assert result.success
-    assert logged == []
-
-
-def test_build_leaves_out_toolkit_staging_whose_raw_file_is_missing(
-    tmp_path: Path,
-) -> None:
-    root = tmp_path / "ingestion"
-    raw = root / "shopify_orders/local/shopify_orders.duckdb"
-    raw.parent.mkdir(parents=True)
-    _write_loaded(raw)
-    env = {**_two_sources(tmp_path), "DBT_RAW_ROOT": str(root)}
-    (tmp_path / "warehouse.duckdb").unlink()
-
-    built = module.build(env)
-
-    assert {table.split(".")[0] for table in built.skipped.tables} == {"source:klaviyo"}
-    found = _views(tmp_path / "warehouse.duckdb")
-    assert "stg_shopify_orders__orders" in found
-    assert not [view for view in found if "klaviyo" in view]

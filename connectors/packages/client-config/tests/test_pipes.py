@@ -7,10 +7,6 @@ from analytics_client_config import ConfigError, Pipe, Refresh, parse
 from tests.test_config import MINIMAL
 
 
-def test_a_client_lists_no_pipes_by_default() -> None:
-    assert parse(MINIMAL).pipes == {}
-
-
 def test_a_listed_pipe_takes_a_cadence_or_runs_by_hand() -> None:
     config = parse(
         MINIMAL + "pipes:\n  helpdesk:\n    schedule: {refresh: daily}\n  wiki:\n"

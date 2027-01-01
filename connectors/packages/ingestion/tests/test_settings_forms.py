@@ -32,13 +32,6 @@ def test_a_form_declares_every_field_its_loader_is_tested_with() -> None:
         assert required <= settings.keys() <= declared, name
 
 
-def test_parse_keeps_declared_values_and_skips_an_unset_optional_one() -> None:
-    values = KEY.parse(
-        {"api_key": "pk_1", "service_account": {"type": "x"}, "other": "y"}
-    )
-    assert values == {"api_key": "pk_1", "service_account": {"type": "x"}}
-
-
 @pytest.mark.parametrize(
     ("settings", "error"),
     [

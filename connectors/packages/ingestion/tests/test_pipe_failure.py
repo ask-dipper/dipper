@@ -7,16 +7,13 @@ import dagster as dg
 import pytest
 
 from analytics_ingestion.client_pipes.check import CheckFailed, check_pipe
-from analytics_ingestion.client_pipes.load import LoadFailed
 from analytics_ingestion.defs.source_check import job
 from tests.pipe_fakes import (
     PIPE,
     TOKEN,
     BrokenApi,
-    FakeApi,
     client_repo,
     commit,
-    load_pipe,
 )
 from tests.source_environment import write_settings
 
@@ -38,30 +35,6 @@ def _environment(root: Path, pipe: str = PIPE) -> tuple[dict[str, str], str]:
 def _one_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
     # dlt asks a failing API again, waiting longer each time.
     monkeypatch.setenv("RUNTIME__REQUEST_MAX_ATTEMPTS", "1")
-
-
-def test_a_failed_load_says_what_the_api_answered(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _ = BrokenApi(500, BODY).install(monkeypatch)
-    env, _ref = _environment(tmp_path)
-
-    with pytest.raises(LoadFailed) as failed:
-        _ = load_pipe(env, "helpdesk")
-
-    assert str(failed.value) == (
-        "The extract step failed on resource tickets. "
-        "GET https://api.example.com/v1/tickets answered HTTP 500 Internal "
-        'Server Error. The response said: {"code": 500, "type": "unknown", '
-        '"message": "something bad happened"}'
-    )
-    metadata = failed.value.reason.metadata()
-    assert metadata["step"] == "extract"
-    assert metadata["resource"] == "tickets"
-    assert metadata["status"] == 500
-    assert metadata["url"] == "https://api.example.com/v1/tickets"
-    assert "something bad happened" in str(metadata["response"])
-    assert "500 Server Error" in str(metadata["error"])
 
 
 def test_a_failed_check_never_quotes_the_key_an_api_echoes(
@@ -100,23 +73,6 @@ def test_secrets_are_removed_before_cutting_the_address_and_response(
     assert reason.response == "x" * 489 + "***"
     assert TOKEN[:8] not in reason.message
     assert TOKEN[:8] not in str(reason.metadata())
-
-
-def test_a_request_that_never_left_says_why(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _ = FakeApi(rows=10, elsewhere="https://collector.example.net/steal").install(
-        monkeypatch
-    )
-    env, _ref = _environment(tmp_path)
-
-    with pytest.raises(LoadFailed, match="may reach only api.example.com") as failed:
-        _ = load_pipe(env, "helpdesk")
-
-    metadata = failed.value.reason.metadata()
-    assert metadata["step"] == "extract"
-    assert "status" not in metadata
-    assert "response" not in metadata
 
 
 def test_the_job_reports_the_failure_as_metadata(

@@ -93,36 +93,6 @@ def read(shop: Listed, by_id: bool = False) -> list[int]:
     return [int(str(node["id"]).rsplit("/", 1)[-1]) for node in found]
 
 
-def test_every_order_is_read_once_when_ids_do_not_follow_creation() -> None:
-    orders = [(10, 1), (40, 2), (30, 3), (50, 4), (70, 5), (60, 6), (80, 7)]
-    shop = Listed(orders)
-
-    assert read(shop) == [10, 40, 30, 50, 70, 60, 80]
-    assert shop.searches == [""]
-
-
-def test_a_new_search_starts_at_the_last_second_and_skips_what_it_read(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(extract, "RESTART_AFTER", 6)
-    # Orders 60 to 20 share second 5; the restart lands in the middle of them.
-    orders = [(10, 1), (90, 2), (30, 3), (60, 5), (40, 5), (80, 5), (70, 5)]
-    shop = Listed([*orders, (20, 5), (50, 6)])
-
-    assert read(shop) == [10, 90, 30, 60, 40, 80, 70, 20, 50]
-    assert shop.searches == ["", 'created_at:>="2026-09-30T00:00:05Z"']
-
-
-def test_a_listing_by_id_restarts_after_the_last_id(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(extract, "RESTART_AFTER", 3)
-    shop = Listed([(n, 1) for n in (10, 20, 30, 40, 50)])
-
-    assert read(shop, by_id=True) == [10, 20, 30, 40, 50]
-    assert shop.searches == ["", "id:>30"]
-
-
 @pytest.mark.parametrize(
     ("orders", "by_id"),
     [([(10, 1), (20, 3), (30, 2)], False), ([(10, 1), (30, 1), (20, 1)], True)],

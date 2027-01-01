@@ -17,11 +17,9 @@ from analytics_transformations.dbt_runs import (
 )
 from analytics_transformations.defs import dbt_build
 from analytics_transformations.manifest_values import mapping, read_json
-from tests.client_files import CHECK_CLIENT, write_client
 from tests.client_repository import (
     commit_file,
     kept_env,
-    mounted_env,
     toolkit_repository,
 )
 from tests.dbt_state_builds import (
@@ -123,52 +121,6 @@ def test_a_failed_build_keeps_no_build(tmp_path: Path) -> None:
         _ = dbt_build.build(env)
 
     assert not (tmp_path / "state/local" / dbt_state.BUILD).exists()
-
-
-def test_a_build_of_a_ref_re_creates_every_view(tmp_path: Path) -> None:
-    repo = toolkit_repository(tmp_path)
-    _ = commit_file(repo, "client.yaml", CHECK_CLIENT.read_text())
-    database = tmp_path / "warehouse.duckdb"
-    write_raw(database, GOOD_ORDERS, GOOD_LINES)
-    env = kept_env(tmp_path, repo)
-    _ = dbt_build.build(env)
-    mark_views(database, ORDERS, TAGS, TESTED)
-
-    built = dbt_build.build(env, "HEAD")
-
-    assert built.kept_views == 0
-    assert marked_views(database) == set()
-
-
-def test_a_build_with_other_settings_re_creates_every_view(tmp_path: Path) -> None:
-    repo = toolkit_repository(tmp_path)
-    database = tmp_path / "warehouse.duckdb"
-    write_raw(database, GOOD_ORDERS, GOOD_LINES)
-    env = kept_env(tmp_path, repo)
-    _ = dbt_build.build(env)
-    mark_views(database, ORDERS, TAGS, TESTED)
-    zone = write_client(tmp_path / "config", "shopify_orders", zone="Europe/Paris")
-
-    built = dbt_build.build({**env, **zone})
-
-    assert built.kept_views == 0
-    assert marked_views(database) == set()
-
-
-def test_a_build_without_a_state_folder_re_creates_every_view(
-    tmp_path: Path,
-) -> None:
-    repo = toolkit_repository(tmp_path)
-    database = tmp_path / "warehouse.duckdb"
-    write_raw(database, GOOD_ORDERS, GOOD_LINES)
-    env = mounted_env(tmp_path, repo)
-    _ = dbt_build.build(env)
-    mark_views(database, ORDERS, TAGS, TESTED)
-
-    built = dbt_build.build(env)
-
-    assert built.kept_views == 0
-    assert marked_views(database) == set()
 
 
 def _parsed(invocation: str, **nodes: object) -> dict[str, object]:

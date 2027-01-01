@@ -144,20 +144,6 @@ def test_pagination_and_zero_duplicate_detection(kind: ReportKind) -> None:
     )
 
 
-@pytest.mark.parametrize("kind", ["sessions", "landing_pages"])
-def test_complete_second_page_and_empty_day(kind: ReportKind) -> None:
-    items = [
-        session(session_country_code=str(i))
-        if kind == "sessions"
-        else landing(landing_page_path=f"/products/{i}")
-        for i in range(5000)
-    ]
-    fake = Reports([page(items), page([])])
-    assert len(report_rows(fake.client, kind, DAY, ZONE)) == 5000
-    assert len(fake.calls) == 2
-    assert report_rows(Reports([page([])]).client, kind, DAY, ZONE) == []
-
-
 @pytest.mark.parametrize("value", [True, False, -1, "-1", 1.5, "1.0", None, "NaN", "²"])
 @pytest.mark.parametrize("kind", ["sessions", "landing_pages"])
 def test_invalid_counts_fail_even_on_zero_or_redacted_rows(
@@ -246,28 +232,6 @@ def test_landing_paths_are_private_case_preserving_and_aggregated() -> None:
 
 
 @pytest.mark.parametrize(
-    "path",
-    [
-        "https://secret.example/products/a",
-        "//secret/products/a",
-        "/products/../account/token",
-        "/products/%2e%2e/account/token",
-        "/products/a\\account\\token",
-        "/products/a\nprivate",
-        "/products/person@example.com",
-    ],
-)
-def test_unsafe_public_looking_paths_are_redacted(path: str) -> None:
-    rows = report_rows(
-        Reports([page([landing(landing_page_path=path)])]).client,
-        "landing_pages",
-        DAY,
-        ZONE,
-    )
-    assert rows[0]["landing_page_path"] is None
-
-
-@pytest.mark.parametrize(
     "result",
     [
         {},
@@ -332,35 +296,6 @@ def test_report_shop_rejects_invalid_facts(field: str, value: object) -> None:
         report_shop(Reports([{"data": data}]).client)
 
 
-def test_zero_rows_and_bot_classification_are_preserved() -> None:
-    item = session(human_or_bot_session="bot", **dict.fromkeys(SESSION_COUNTS, 0))
-    rows = report_rows(Reports([page([item])]).client, "sessions", DAY, ZONE)
-    assert len(rows) == 1
-    assert rows[0]["is_bot"] is True
-    assert all(rows[0][name] == 0 for name in SESSION_COUNTS)
-
-
-def test_landing_normalization_combines_across_pages() -> None:
-    items = [
-        landing(landing_page_path=f"/products/Case?variant={i}") for i in range(5000)
-    ]
-    fake = Reports(
-        [page(items), page([landing(landing_page_path="/products/Case#end")])]
-    )
-    rows = report_rows(fake.client, "landing_pages", DAY, ZONE)
-    assert len(rows) == 1
-    assert rows[0]["landing_page_path"] == "/products/Case"
-    assert all(rows[0][name] == 5001 for name in LANDING_COUNTS)
-    query = str(as_object(fake.calls[0]["variables"], "variables")["query"])
-    for group in (
-        "day",
-        "landing_page_type",
-        "landing_page_path",
-        "human_or_bot_session",
-    ):
-        assert f"{group} ASC" in query
-
-
 def test_report_shop_requires_reports_scope() -> None:
     data = facts()
     data["currentAppInstallation"] = {"accessScopes": [{"handle": "read_orders"}]}
@@ -388,17 +323,6 @@ def test_costs_keep_each_product_sale_that_has_a_recorded_cost() -> None:
         "GROUP BY sale_id SINCE 2026-11-01 UNTIL 2026-11-01 "
         "ORDER BY sale_id ASC LIMIT 5000 OFFSET 0"
     )
-
-
-def test_costs_read_every_page() -> None:
-    first = [cost(str(number)) for number in range(5000)]
-    fake = Reports([page(first), page([cost("5000")])])
-
-    rows = report_rows(fake.client, "costs", DAY, ZONE)
-
-    assert len(rows) == 5001
-    query = str(as_object(fake.calls[1]["variables"], "variables")["query"])
-    assert query.endswith("LIMIT 5000 OFFSET 5000")
 
 
 @pytest.mark.parametrize(

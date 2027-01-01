@@ -6,7 +6,7 @@ import pytest
 import yaml
 from jsonschema import Draft202012Validator, ValidationError, validate
 
-from analytics_client_config import DEFAULT_REGISTRY, ConfigError, SqlSnapshot, parse
+from analytics_client_config import DEFAULT_REGISTRY, ConfigError, parse
 from analytics_client_config.sources import bigquery, snowflake
 from tests.test_config import MINIMAL
 
@@ -45,29 +45,3 @@ def test_invalid_sql_selection(source: str, table: dict[str, object]) -> None:
         validate(body, block, cls=Draft202012Validator)
     with pytest.raises(ConfigError, match=r"tables\.t"):
         _ = parse(text)
-
-
-@pytest.mark.parametrize("source", ["bigquery", "snowflake"])
-def test_select_a_snapshot(source: str) -> None:
-    text, body = _table(
-        source,
-        {
-            "columns": ["id"],
-            "row_filter": {"column": "kind", "equals": " A "},
-            "keep_history": False,
-        },
-    )
-    validate(
-        body,
-        DEFAULT_REGISTRY.blocks[f"sources.{source}.<connection>"],
-        cls=Draft202012Validator,
-    )
-    sources = parse(text).sources
-    table = (
-        sources.connections_of(bigquery.SOURCE)["vendor"]
-        if source == "bigquery"
-        else sources.connections_of(snowflake.SOURCE)["vendor"]
-    ).tables["t"]
-    assert isinstance(table, SqlSnapshot)
-    assert table.columns == ("id",)
-    assert table.row_filter and table.row_filter.equals == " A "

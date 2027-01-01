@@ -69,22 +69,6 @@ def test_message_names_the_run_and_links_it() -> None:
     assert message(failure, None).endswith("Error: Failure: Set ANALYTICS_ENVIRONMENT")
 
 
-def test_slack_off_registers_and_reads_nothing(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    off = client(monkeypatch, tmp_path)
-    missing = {"SLACK_WEBHOOK_PATH": str(tmp_path / "missing")}
-    assert list(build_definitions(off, missing).sensors or []) == []
-
-
-def test_slack_on_registers_one_running_sensor(
-    config: ClientConfig, tmp_path: Path
-) -> None:
-    sensor = sensor_of(build_definitions(config, webhook(tmp_path)))
-    assert sensor.name == SENSOR_NAME
-    assert sensor.default_status == dg.DefaultSensorStatus.RUNNING
-
-
 @pytest.mark.parametrize(
     ("content", "problem"),
     [

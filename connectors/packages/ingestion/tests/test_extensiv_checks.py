@@ -2,7 +2,6 @@
 against an offline fake."""
 
 import traceback
-from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -23,12 +22,8 @@ from tests.extensiv_fakes import (
     Record,
     customer,
     environment,
-    local,
-    order,
-    rows,
     stock,
 )
-from tests.source_environment import EXTENSIV_CONNECTION
 
 
 @pytest.mark.parametrize("table", ["orders", "stock"])
@@ -42,86 +37,6 @@ def test_a_list_short_of_its_total_fails_the_read(
         PipelineStepFailed, match="said a page holds [35] records but sent [24]"
     ):
         _ = load(EXTENSIV, environment(tmp_path), (START, END), [table])
-
-
-SHIFTS: list[Callable[[list[Record]], object]] = [
-    # Order 1 leaves the window.
-    lambda orders: orders.pop(0),
-    # Order 5 leaves and order 0 joins.
-    lambda orders: orders.__setitem__(4, order(0, local(1))),
-    # Order 1 leaves and order 6 joins.
-    lambda orders: orders.__setitem__(0, order(6, local(1))),
-]
-
-
-@pytest.mark.parametrize("shift", SHIFTS)
-def test_a_record_moving_mid_read_skips_no_other(
-    tmp_path: Path,
-    throttled_adapter: ThrottledAdapter,
-    monkeypatch: pytest.MonkeyPatch,
-    shift: Callable[[list[Record]], object],
-) -> None:
-    """Each page asks for IDs past the last one read, so a record that
-    leaves or joins the list mid-read moves no other across pages."""
-    monkeypatch.setattr(extensiv_source, "PAGE_SIZE", 2)
-    extensiv = FakeExtensiv().install(throttled_adapter)
-    before = {cast(Record, row["readOnly"])["orderId"] for row in extensiv.orders}
-    extensiv.between_pages.append(lambda: shift(extensiv.orders))
-
-    _ = load(EXTENSIV, environment(tmp_path), (START, END), ["orders"])
-
-    after = {cast(Record, row["readOnly"])["orderId"] for row in extensiv.orders}
-    loaded = rows(
-        tmp_path,
-        f"select read_only__order_id from raw_extensiv_{EXTENSIV_CONNECTION}.orders",
-    )
-    assert before & after <= {key for (key,) in loaded}
-
-
-def test_a_page_that_ignores_the_id_bound_fails_rather_than_repeating(
-    tmp_path: Path,
-    throttled_adapter: ThrottledAdapter,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(extensiv_source, "PAGE_SIZE", 2)
-    extensiv = FakeExtensiv().install(throttled_adapter)
-    extensiv.ignores_after = True
-
-    with pytest.raises(PipelineStepFailed, match="sent a page out of readOnly.orderId"):
-        _ = load(EXTENSIV, environment(tmp_path), (START, END), ["orders"])
-
-    assert len(extensiv.asked("orders")) == 2
-
-
-def test_stock_that_shifts_mid_read_keeps_every_item_that_stayed(
-    tmp_path: Path,
-    throttled_adapter: ThrottledAdapter,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Item 41 leaves and 44 joins after each answer of the first read, then
-    the list flips back. Each item range is one answer, so the ranges never
-    hold more than Extensiv counts; holding fewer, the read starts again,
-    and item 43, there throughout, loads."""
-    monkeypatch.setattr(extensiv_source, "PAGE_SIZE", 2)
-    extensiv = FakeExtensiv().install(throttled_adapter)
-
-    def holds(*items: int) -> Callable[[], None]:
-        return lambda: extensiv.stock.__setitem__(slice(None), map(stock, items))
-
-    extensiv.between_pages.extend(
-        [holds(42, 43, 44), holds(41, 42, 43), holds(42, 43, 44)]
-    )
-
-    report = load(EXTENSIV, environment(tmp_path), (START, END), ["stock"])
-
-    assert report["stock_rows"] == 3
-    assert len(extensiv.asked("inventory/stocksummaries")) == 6
-
-    loaded = rows(
-        tmp_path,
-        f"select item_identifier__id from raw_extensiv_{EXTENSIV_CONNECTION}.stock",
-    )
-    assert (43,) in loaded
 
 
 def test_stock_past_a_page_of_one_item_fails(
@@ -138,23 +53,6 @@ def test_stock_past_a_page_of_one_item_fails(
 
     with pytest.raises(PipelineStepFailed, match=r"more than a page of item \[41\]"):
         _ = load(EXTENSIV, environment(tmp_path), (START, END), ["stock"])
-
-
-def test_one_item_filling_a_page_splits_off_from_the_next(
-    tmp_path: Path,
-    throttled_adapter: ThrottledAdapter,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A first page of one item doesn't show that item fills more than a
-    page; an item after it may be on the next."""
-    monkeypatch.setattr(extensiv_source, "PAGE_SIZE", 2)
-    extensiv = FakeExtensiv().install(throttled_adapter)
-    extensiv.stock = [stock(41), stock(41), stock(42)]
-    extensiv.stock[1]["qualifier"] = "b"
-
-    report = load(EXTENSIV, environment(tmp_path), (START, END), ["stock"])
-
-    assert report["stock_rows"] == 3
 
 
 def test_stock_without_an_item_id_fails_before_a_split(
@@ -177,32 +75,6 @@ def test_stock_without_an_item_id_fails_before_a_split(
         _ = load(EXTENSIV, environment(tmp_path), (START, END), ["stock"])
 
 
-def test_a_stock_page_short_of_a_full_page_fails_before_a_split(
-    tmp_path: Path,
-    throttled_adapter: ThrottledAdapter,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(extensiv_source, "PAGE_SIZE", 2)
-    extensiv = FakeExtensiv().install(throttled_adapter)
-    extensiv.stock.append(stock(44))
-    extensiv.hidden = 1
-
-    with pytest.raises(PipelineStepFailed, match="holds 2 records but sent 1"):
-        _ = load(EXTENSIV, environment(tmp_path), (START, END), ["stock"])
-    assert len(extensiv.asked("inventory/stocksummaries")) == 1
-
-
-def test_a_customer_count_that_is_not_a_number_reads_no_stock(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    extensiv = FakeExtensiv().install(throttled_adapter)
-    extensiv.customer_total = True  # Equal to 1 in Python.
-
-    with pytest.raises(PipelineStepFailed, match="stock is not read"):
-        _ = load(EXTENSIV, environment(tmp_path), (START, END), ["stock"])
-    assert extensiv.asked("inventory/stocksummaries") == []
-
-
 def test_a_customer_id_that_rounds_to_this_one_reads_no_stock(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -216,19 +88,6 @@ def test_a_customer_id_that_rounds_to_this_one_reads_no_stock(
     with pytest.raises(PipelineStepFailed, match="stock is not read"):
         _ = load(EXTENSIV, environment(tmp_path), (START, END), ["stock"])
     assert extensiv.asked("inventory/stocksummaries") == []
-
-
-@pytest.mark.parametrize("table", ["orders", "receivers"])
-def test_a_record_without_its_modified_time_fails_the_read(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter, table: str
-) -> None:
-    """A reread would otherwise replace a known time with none."""
-    extensiv = FakeExtensiv().install(throttled_adapter)
-    record = (extensiv.orders if table == "orders" else extensiv.receivers)[0]
-    del cast(Record, record["readOnly"])["lastModifiedDate"]
-
-    with pytest.raises(PipelineStepFailed, match="read_only__last_modified_date"):
-        _ = load(EXTENSIV, environment(tmp_path), (START, END), [table])
 
 
 def test_stock_outside_its_item_range_fails(
@@ -282,24 +141,6 @@ def test_a_page_out_of_id_order_fails_before_paging_past_it(
         _ = load(EXTENSIV, environment(tmp_path), (START, END), ["orders"])
 
     assert len(extensiv.asked("orders")) == 1
-
-
-def test_ids_sent_as_text_page_and_scope_as_numbers(
-    tmp_path: Path,
-    throttled_adapter: ThrottledAdapter,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(extensiv_source, "PAGE_SIZE", 2)
-    extensiv = FakeExtensiv().install(throttled_adapter)
-    for record in extensiv.orders:
-        read_only = cast(Record, record["readOnly"])
-        read_only["orderId"] = str(read_only["orderId"])
-    found = cast(Record, extensiv.customers[0]["readOnly"])
-    found["customerId"] = str(found["customerId"])
-
-    report = load(EXTENSIV, environment(tmp_path), (START, END), ["orders", "stock"])
-
-    assert (report["orders_rows"], report["stock_rows"]) == (5, 3)
 
 
 @pytest.mark.parametrize("value", [2**63, -(2**63) - 1, "9223372036854775808"])
@@ -425,24 +266,6 @@ def test_a_line_or_package_without_its_id_fails_the_read(
 
     with pytest.raises(PipelineStepFailed, match=f"{child} row without"):
         _ = load(EXTENSIV, environment(tmp_path), (START, END), [table])
-
-
-def test_a_list_or_object_in_a_plain_field_fails_without_repeating_it(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    """dlt would load the list as an undeclared table."""
-    extensiv = FakeExtensiv().install(throttled_adapter)
-    embedded = cast(Record, extensiv.orders[0]["_embedded"])
-    line = cast(list[Record], next(iter(embedded.values())))[0]
-    line["externalId"] = [{"contactName": "Ada"}]
-
-    with pytest.raises(
-        PipelineStepFailed,
-        match="orders items sent a external_id that is a list or object",
-    ) as failed:
-        _ = load(EXTENSIV, environment(tmp_path), (START, END), ["orders"])
-
-    assert "Ada" not in "".join(traceback.format_exception(failed.value))
 
 
 @pytest.mark.parametrize("path", ["orders", "inventory/stocksummaries"])

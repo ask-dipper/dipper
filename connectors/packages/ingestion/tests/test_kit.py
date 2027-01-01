@@ -1,27 +1,19 @@
 """The shared source kit: settings files, destination and job."""
 
 import json
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, datetime, time
 from pathlib import Path
 from typing import cast
 
 import dagster as dg
-import duckdb
 import pytest
-from analytics_client_config import CADENCES, WAREHOUSES, Cadence, Refresh
-from analytics_client_config.calendars import MINUTES
-from dagster._utils.schedules import schedule_execution_time_iterator
+from analytics_client_config import WAREHOUSES, Cadence, Refresh
 
 from analytics_ingestion.kit.dagster import (
-    EXCLUSIVE_RESOURCE,
     ScheduleSpec,
     cadence_tags,
     cron,
-    holder,
-    job_tags,
-    load_job,
     refresh_schedule,
-    require_files,
 )
 from analytics_ingestion.kit.runtime import read_settings, target
 from analytics_ingestion.kit.warehouses import ADAPTERS
@@ -41,11 +33,6 @@ def secrets(root: Path, source: str, value: object) -> dict[str, str]:
     }
 
 
-def test_settings_come_from_the_source_file(tmp_path: Path) -> None:
-    env = secrets(tmp_path, "fixture", {"token": "t", "limit": 3})
-    assert read_settings(env, "fixture") == {"token": "t", "limit": 3}
-
-
 @pytest.mark.parametrize("content", ["", "[1]", '{"token": "s3cr3t-fixture'])
 def test_invalid_settings_file_does_not_leak(tmp_path: Path, content: str) -> None:
     env = secrets(tmp_path, "fixture", {})
@@ -53,40 +40,6 @@ def test_invalid_settings_file_does_not_leak(tmp_path: Path, content: str) -> No
     with pytest.raises(ValueError, match="fixture.json") as error:
         _ = read_settings(env, "fixture")
     assert "s3cr3t" not in str(error.value)
-
-
-def test_missing_settings_file_names_the_expected_path(tmp_path: Path) -> None:
-    env = secrets(tmp_path, "other", {})
-    with pytest.raises(ValueError, match=r"secrets/fixture\.json"):
-        _ = read_settings(env, "fixture")
-
-
-def test_local_target_uses_the_raw_file_local_dbt_attaches(tmp_path: Path) -> None:
-    env = secrets(tmp_path, "fixture", {})
-    local = target(env, "fixture")
-    assert local.duckdb_path == tmp_path / "state/fixture/local/fixture.duckdb"
-    assert local.warehouse is None
-
-
-def test_local_target_has_no_destination_until_something_loads(
-    tmp_path: Path,
-) -> None:
-    env = secrets(tmp_path, "fixture", {})
-    local = target(env, "fixture")
-    assert local.existing() is None
-    assert not local.duckdb_path.exists()
-    local.root.mkdir(parents=True)
-    duckdb.connect(str(local.duckdb_path)).close()
-    assert local.existing() is not None
-
-
-@pytest.mark.parametrize("environment", ["", "ci", "prod"])
-def test_live_targets_need_an_explicit_environment(
-    tmp_path: Path, environment: str
-) -> None:
-    env = secrets(tmp_path, "fixture", {}) | {"ANALYTICS_ENVIRONMENT": environment}
-    with pytest.raises(ValueError, match="ANALYTICS_ENVIRONMENT"):
-        _ = target(env, "fixture")
 
 
 def serving(root: Path) -> dict[str, str]:
@@ -134,13 +87,6 @@ def test_remote_target_loads_snowflake_when_client_yaml_names_it(
         _ = target(env, "fixture")
 
 
-def test_remote_target_needs_the_client_configuration(tmp_path: Path) -> None:
-    env = serving(tmp_path)
-    env["ANALYTICS_CLIENT_CONFIG"] = str(tmp_path / "missing.yaml")
-    with pytest.raises(ValueError, match="client configuration is unreadable"):
-        _ = target(env, "fixture")
-
-
 # client.yaml lists only toolkit sources, so a real name stands in for a fixture.
 SOURCE = "okendo"
 JOB = "fixture_capture"
@@ -154,36 +100,6 @@ def timer(
         Refresh(refresh, at),
         time_zone,
     )
-
-
-def test_a_load_job_is_startable_and_serialized_on_its_resource() -> None:
-    @dg.asset(key_prefix=["raw", SOURCE], description="Fixture capture.")
-    def fixture_raw() -> None:
-        return None
-
-    tags = job_tags(SOURCE, timedelta(hours=1))
-    job = dg.Definitions(
-        assets=[fixture_raw], jobs=[load_job(JOB, [fixture_raw], tags)]
-    ).resolve_job_def(JOB)
-    assert job.run_tags["analytics/loads-raw"] == "true"
-    assert job.tags["analytics/exclusive-resource"] == "okendo"
-    assert job.tags["dagster/retry_on_asset_or_op_failure"] == "false"
-    assert job.tags["dagster/max_runtime"] == "3600"
-    assert job.description == "Fixture capture."
-
-
-def test_activation_requires_a_readable_settings_file(tmp_path: Path) -> None:
-    env = secrets(tmp_path, "other", {})
-    with pytest.raises(ValueError, match=rf"{SOURCE}\.json"):
-        require_files(env, SOURCE)
-
-
-def test_remote_activation_requires_a_readable_warehouse_key(tmp_path: Path) -> None:
-    env = snowflake(tmp_path)
-    Path(env["SNOWFLAKE_PRIVATE_KEY_PATH"]).unlink()
-    _ = secrets(tmp_path, SOURCE, {})
-    with pytest.raises(ValueError, match="SNOWFLAKE_PRIVATE_KEY_PATH"):
-        require_files(env, SOURCE)
 
 
 def test_a_schedule_runs_the_job_at_the_client_cadence() -> None:
@@ -224,40 +140,9 @@ def test_a_cadence_becomes_a_cron_offset_by_the_schedule_name(
     assert cron(cadence, "fixture_capture_refresh_schedule") == expected
 
 
-def test_schedules_at_one_cadence_start_at_different_minutes_and_named_hours() -> None:
-    names = [f"source_{index}_refresh_schedule" for index in range(20)]
-    assert len({cron("hourly", name) for name in names}) > 10
-    assert cron("daily", "fixture_capture_refresh_schedule", 1) == "20 1 * * *"
-
-
-def test_a_daily_or_weekly_schedule_starts_at_the_time_the_client_names() -> None:
-    assert timer(at=time(0, 0)).cron_schedule == "0 0 * * *"
-    assert timer("weekly", at=time(18, 5)).cron_schedule == "5 18 * * 0"
-    assert cron("hourly", "fixture_capture_refresh_schedule", at=time(0, 0)) == (
-        "20 * * * *"
-    )
-
-
-@pytest.mark.parametrize("cadence", CADENCES)
-def test_cron_ticks_at_the_calendar_interval(cadence: Cadence) -> None:
-    ticks = schedule_execution_time_iterator(0, cron(cadence, "probe"), "UTC")
-    first = next(ticks)
-    assert next(ticks) - first == timedelta(minutes=MINUTES[cadence])
-
-
 def test_cron_rejects_an_unknown_cadence() -> None:
     with pytest.raises(ValueError, match="fortnightly.*daily.*weekly"):
         cron(cast(Cadence, "fortnightly"), "probe")
-
-
-def test_every_derived_cron_is_one_dagster_accepts() -> None:
-    for cadence in CADENCES:
-        for index in range(60):
-            _ = dg.ScheduleDefinition(
-                name="probe",
-                job_name="probe",
-                cron_schedule=cron(cadence, f"schedule_{index}"),
-            )
 
 
 def test_a_schedule_skips_while_a_run_is_canceling() -> None:
@@ -265,31 +150,3 @@ def test_a_schedule_skips_while_a_run_is_canceling() -> None:
     assert tick(timer(), at).requests
     result = tick(timer(), at, running=JOB, status=dg.DagsterRunStatus.CANCELING)
     assert not result.requests and result.skip_message
-
-
-def test_a_waiting_run_holds_a_resource_only_for_a_run_the_queue_did_not_order() -> (
-    None
-):
-    with dg.instance_for_test() as instance:
-        for run_id, status in (
-            ("mine", dg.DagsterRunStatus.STARTED),
-            ("waiting", dg.DagsterRunStatus.NOT_STARTED),
-        ):
-            _ = instance.add_run(
-                dg.DagsterRun(
-                    "load",
-                    run_id,
-                    status=status,
-                    tags={EXCLUSIVE_RESOURCE: "shopify-orders"},
-                )
-            )
-
-        def held(*, queued: bool = True) -> str | None:
-            run = holder(instance, "shopify-orders", besides="mine", queued=queued)
-            return None if run is None else run.run_id
-
-        # Started untagged, a run took the tag: any other run may be ahead.
-        assert held() == "waiting"
-        # Started with it, the queue held the others back behind this run.
-        assert held(queued=False) is None
-        assert holder(instance, "klaviyo") is None

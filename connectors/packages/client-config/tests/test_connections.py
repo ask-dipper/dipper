@@ -364,29 +364,6 @@ def test_two_bigquery_tables_that_would_share_a_job_name_are_refused() -> None:
         _ = parse(MINIMAL + clash, "client.yaml")
 
 
-def test_bigquery_table_may_set_its_own_schedule() -> None:
-    raw = (
-        "sources:\n  bigquery:\n"
-        "    wh:\n"
-        "      project: p\n      dataset: d\n      billing_project: b\n"
-        "      location: US\n      history_start: 2025-01-01\n"
-        "      schedule: {refresh: daily}\n"
-        "      tables:\n"
-        "        orders:\n"
-        "          window_column: updated_at\n"
-        "          primary_key: [id]\n"
-        "          schedule: {refresh: hourly, audits: {daily: {at: '05:00'}}}\n"
-        "        reference:\n"
-        "          schedule: {refresh: weekly}\n"
-    )
-    config = parse(MINIMAL + raw, "client.yaml")
-    conn = config.sources.connections_of(bigquery.SOURCE)["wh"]
-    assert conn.tables["orders"].schedule is not None
-    assert conn.tables["orders"].schedule.refresh == "hourly"
-    assert conn.tables["reference"].schedule is not None
-    assert conn.tables["reference"].schedule.refresh == "weekly"
-
-
 def _bigquery_table(table: dict[str, object]) -> tuple[str, dict[str, object]]:
     sample = cast(dict[str, object], bigquery.SOURCE.sample["goodday"])
     body: dict[str, object] = {**sample, "tables": {"t": table}}

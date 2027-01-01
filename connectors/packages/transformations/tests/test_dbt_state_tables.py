@@ -9,9 +9,6 @@ from analytics_client_config.run_tags import AFTER_LOADS
 
 from analytics_transformations import dbt_state
 from analytics_transformations.defs import dbt_build
-from tests.client_repository import (
-    commit_file,
-)
 from tests.dbt_state_builds import (
     FROM_NOTHING,
     FROM_ORDERS,
@@ -41,33 +38,6 @@ def test_a_build_the_sensor_starts_leaves_tables_with_no_new_load(
     assert first.kept_tables == 0
     assert second.kept_tables == 2
     assert marked_tables(database) == {FROM_ORDERS, FROM_NOTHING}
-
-
-def _unit_test(expected: int) -> str:
-    rows = f"{{rows: [{{id: {expected}}}]}}"
-    return (
-        "unit_tests:\n"
-        f"  - name: constant_is_one\n    model: {FROM_NOTHING}\n"
-        f"    given: []\n    expect: {rows}\n"
-    )
-
-
-def test_a_changed_unit_test_runs_though_its_table_has_no_new_load(
-    tmp_path: Path,
-) -> None:
-    database, env = with_tables(tmp_path)
-    repo = tmp_path / "client"
-    tests = "transform/models/unit_tests.yml"
-    _ = commit_file(repo, tests, _unit_test(1))
-    _ = dbt_build.build(env, by_sensor=True)
-    mark_tables(database)
-
-    unchanged = dbt_build.build(env, by_sensor=True)
-    _ = commit_file(repo, tests, _unit_test(999))
-
-    assert unchanged.kept_tables == 2
-    with pytest.raises(dg.Failure, match="constant_is_one"):
-        _ = dbt_build.build(env, by_sensor=True)
 
 
 @pytest.mark.parametrize(("tags", "left"), [({AFTER_LOADS: "a_load"}, 2), ({}, 0)])

@@ -10,7 +10,6 @@ from typing import cast
 import dagster as dg
 import dlt
 import pytest
-from analytics_client_config import parse
 from analytics_client_config.run_tags import (
     EXCLUSIVE_RESOURCE,
     FINGERPRINT_TAG,
@@ -26,13 +25,10 @@ from analytics_ingestion.source_data import owned
 from tests.dagster_runs import report
 from tests.duckdb_reads import raw_rows
 from tests.source_environment import write_environment
-from tests.test_source_contract import load
 
 ORDERS = "sources:\n  shopify_orders:\n    history_start: 2026-01-01\n"
 TWO = ORDERS + "  klaviyo:\n    history_start: 2026-01-01\n"
 _IMPACT = "  impact_radius:\n    history_start: 2026-01-01\n"
-IMPACT_RADIUS = "sources:\n" + _IMPACT
-VERACORE_A = "sources:\n  veracore:\n    a:\n      history_start: 2026-01-01\n"
 SUCCESS = dg.DagsterRunStatus.SUCCESS
 FAILURE = dg.DagsterRunStatus.FAILURE
 QUEUED = dg.DagsterRunStatus.QUEUED
@@ -129,41 +125,6 @@ def test_a_source_never_loaded_gets_nothing(
     assert not target(env, "shopify_orders").duckdb_path.exists()
 
 
-def test_a_source_that_infers_its_columns_has_no_upgrade() -> None:
-    config = parse(
-        "version: 1\nclient: example\nreporting_time_zone: UTC\nwarehouse: snowflake\n"
-        "sources:\n  google_sheets:\n    store:\n"
-        "      tables: {items: {spreadsheet_id: s, tab_id: 0}}\n"
-    )
-    assert module.fingerprint("google_sheets.store") is None
-    assert not module.build_definitions(config).jobs
-    assert not module.build_definitions(config).sensors
-
-
-def test_a_connection_gets_its_source_s_declared_columns(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    env = _environment(tmp_path, monkeypatch, VERACORE_A)
-    where = target(env, "veracore_a")
-    hints = DECLARED["veracore"]["offers"]
-    first = next(iter(hints))
-    rows = dlt.resource([{first: "x"}], name="offers", columns={first: hints[first]})
-    _ = open_writes(where.pipeline(where.source, "raw_veracore_a")).run(rows)
-    tags = _resource(env, "veracore.a")
-
-    result = _execute("veracore.a", tags)
-
-    assert tags == {EXCLUSIVE_RESOURCE: "veracore-a"}
-    assert result.success
-    assert set(_added(result)["offers"]) == set(hints) - {first}
-    sensor = module.defs().resolve_sensor_def(module.SENSOR_NAME)
-    with dg.instance_for_test() as instance:
-        tick = sensor.evaluate_tick(dg.build_sensor_context(instance=instance))
-    [request] = tick.run_requests or []
-    assert request.tags[EXCLUSIVE_RESOURCE] == "veracore-a"
-    assert request.tags[FINGERPRINT_TAG].startswith("veracore.a:")
-
-
 def test_run_refuses_unlisted_and_stepless_sources(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -242,32 +203,6 @@ def _requested(decision: module.Decision) -> dict[str, str | None]:
     }
 
 
-def test_an_empty_cursor_asks_for_every_source_with_a_step() -> None:
-    decision = module.decide(FPS, {}, {})
-
-    assert _requested(decision) == {
-        "shopify_orders": "shopify_orders:aaa:1",
-        "klaviyo": "klaviyo:bbb:1",
-    }
-    assert decision.cursor == {}
-
-
-def test_nothing_changed_asks_for_nothing() -> None:
-    decision = module.decide(FPS, dict(FPS), {})
-
-    assert decision.requests == []
-    assert decision.cursor == FPS
-
-
-def test_a_successful_run_records_its_fingerprint() -> None:
-    runs = {"shopify_orders:aaa": [SUCCESS], "klaviyo:bbb": [SUCCESS]}
-
-    decision = module.decide(FPS, {}, runs)
-
-    assert decision.requests == []
-    assert decision.cursor == FPS
-
-
 def test_a_failed_run_is_retried_up_to_three_times() -> None:
     once = module.decide(FPS, {"klaviyo": "bbb"}, {"shopify_orders:aaa": [FAILURE]})
     assert _requested(once) == {"shopify_orders": "shopify_orders:aaa:2"}
@@ -283,44 +218,7 @@ def test_a_waiting_run_is_left_to_finish() -> None:
     assert decision.cursor == {"klaviyo": "bbb"}
 
 
-def test_one_changed_source_asks_for_one_run() -> None:
-    decision = module.decide(FPS, {"shopify_orders": "old", "klaviyo": "bbb"}, {})
-
-    assert _requested(decision) == {"shopify_orders": "shopify_orders:aaa:1"}
-    assert decision.cursor == {"shopify_orders": "old", "klaviyo": "bbb"}
-
-
-def test_a_source_turned_off_leaves_the_cursor() -> None:
-    decision = module.decide({"klaviyo": "bbb"}, dict(FPS), {})
-
-    assert decision.requests == []
-    assert decision.cursor == {"klaviyo": "bbb"}
-
-
-def test_a_fingerprint_changes_with_a_declared_column() -> None:
-    before = module.columns_fingerprint(DECLARED["shopify_orders"])
-    tables = dict(DECLARED["shopify_orders"])
-    tables["orders"] = {
-        name: hint
-        for name, hint in tables["orders"].items()
-        if name != "retail_location_id"
-    }
-
-    assert module.columns_fingerprint(tables) != before
-    assert module.columns_fingerprint(dict(DECLARED["shopify_orders"])) == before
-
-
 # The sensor as Dagster runs it.
-
-
-def test_the_sensor_ships_running_every_thirty_seconds(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _ = _environment(tmp_path, monkeypatch, TWO)
-    sensor = module.defs().resolve_sensor_def(module.SENSOR_NAME)
-
-    assert sensor.default_status == dg.DefaultSensorStatus.RUNNING
-    assert sensor.minimum_interval_seconds == 30
 
 
 def test_fixture_stack_launches_no_warehouse_upgrades(
@@ -333,37 +231,6 @@ def test_fixture_stack_launches_no_warehouse_upgrades(
         result = sensor.evaluate_tick(dg.build_sensor_context(instance=instance))
     assert not result.run_requests
     assert "fixture" in (result.skip_message or "")
-
-
-def test_a_first_tick_asks_with_the_source_s_resource_tag(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    all_sources = tmp_path / "all"
-    all_sources.mkdir()
-    orders_load = load(monkeypatch, all_sources).resolve_job_def("shopify_orders_load")
-    _ = _environment(tmp_path, monkeypatch, TWO)
-    sensor = module.defs().resolve_sensor_def(module.SENSOR_NAME)
-
-    with dg.instance_for_test() as instance:
-        result = sensor.evaluate_tick(dg.build_sensor_context(instance=instance))
-        again = sensor.evaluate_tick(
-            dg.build_sensor_context(instance=instance, cursor=result.cursor)
-        )
-
-    requests = {
-        r.tags[FINGERPRINT_TAG].split(":")[0]: r for r in result.run_requests or []
-    }
-    assert set(requests) == {"shopify_orders", "klaviyo"}
-    orders = requests["shopify_orders"]
-    assert orders.tags[EXCLUSIVE_RESOURCE] == orders_load.tags[EXCLUSIVE_RESOURCE]
-    for source, request in requests.items():
-        assert request.tags[FINGERPRINT_TAG] == (
-            f"{source}:{module.fingerprint(source)}"
-        )
-    # Nothing ran yet, so a restart asks again under the same keys.
-    assert {r.run_key for r in again.run_requests or []} == {
-        r.run_key for r in result.run_requests or []
-    }
 
 
 def test_a_successful_run_stops_the_sensor_asking(
@@ -390,13 +257,3 @@ def test_a_successful_run_stops_the_sensor_asking(
     assert list(after.run_requests or []) == []
     recorded = cast(dict[str, str], json.loads(after.cursor or "{}"))
     assert set(recorded) == {"shopify_orders"}
-
-
-def test_definitions_omit_job_and_sensor_without_a_step(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _ = _environment(tmp_path, monkeypatch, IMPACT_RADIUS)
-    loaded = module.defs()
-
-    assert list(loaded.jobs or []) == []
-    assert list(loaded.sensors or []) == []

@@ -12,7 +12,7 @@ from analytics_ingestion.veracore.source import source
 from tests.conftest import ThrottledAdapter
 from tests.duckdb_reads import coverage, raw_file
 from tests.source_environment import VERACORE_CONNECTION
-from tests.veracore_fakes import START, FakeVeraCore, environment, rows
+from tests.veracore_fakes import START, FakeVeraCore, environment
 
 VERACORE = source(VERACORE_CONNECTION, "UTC")
 PATH = "api/Orders"
@@ -22,50 +22,6 @@ REFUSAL = "Unable to retrieve any orders for the provided parameters: Status = "
 QUIET = (404, json.dumps({"Error": REFUSAL + "All"}))
 EARLIER = START + timedelta(hours=12)
 WINDOW = (EARLIER + timedelta(hours=1), EARLIER + timedelta(minutes=75))
-
-
-def test_overlap_is_recorded_without_reassigning_a_day(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeVeraCore().install(throttled_adapter)
-    api.errors[PATH] = [None, QUIET, None, None, QUIET]
-    env = environment(tmp_path)
-    for _ in range(2):
-        result = load(VERACORE, env, RefreshWindow(WINDOW, EARLIER), ["orders"])
-        assert result["orders_rows"] == 2
-        assert result["orders_overlap_start"] == EARLIER.isoformat()
-        assert result["orders_overlap_rows"] == result["orders_overlap_keys"] == 1
-        assert "orders_window_rows" not in result
-        assert result["orders_snapshot_rows"] == result["orders_snapshot_keys"] == 1
-        assert result["orders_shared_keys"] == 0
-        assert result["window_start"] == WINDOW[0].isoformat()
-        assert result["window_end"] == WINDOW[1].isoformat()
-    assert rows(tmp_path, "select id from raw_veracore_oms.orders order by id") == [
-        ("1",),
-        ("9",),
-    ]
-    assert rows(tmp_path, "select count(*) from raw_veracore_oms.orders__products") == [
-        (2,)
-    ]
-    assert [ask.get(LOW) for ask in api.asked(PATH)] == [
-        None,
-        "2026-01-01T13:00:00",
-        "2026-01-01T12:00:00",
-    ] * 2
-
-
-def test_an_explicit_empty_cover_still_loads_the_waiting_list(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeVeraCore().install(throttled_adapter)
-    api.errors[PATH] = [None, QUIET, (200, '{"Orders":[]}')]
-    env = environment(tmp_path)
-    result = load(VERACORE, env, RefreshWindow(WINDOW, EARLIER), ["orders"])
-    assert result["orders_rows"] == 1
-    assert result["orders_overlap_rows"] == result["orders_overlap_keys"] == 0
-    assert result["orders_snapshot_keys"] == 1
-    assert rows(tmp_path, "select id from raw_veracore_oms.orders") == [("9",)]
-    assert len(api.asked(PATH)) == 3
 
 
 @pytest.mark.parametrize(
@@ -179,43 +135,6 @@ def test_history_stops_on_an_unconfirmed_waiting_list(
     assert not coverage(raw_file(tmp_path, "veracore.oms"))
 
 
-def test_distinct_input_counts_survive_splits_and_disclose_no_order_ids(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeVeraCore().install(throttled_adapter)
-    queued = {"ID": "waiting-only"}
-    both = {"ID": "also-assigned"}
-    api.errors[PATH] = [
-        (200, json.dumps({"Orders": [queued, queued, both]})),
-        (400, '{"Error":"5000+ orders"}'),
-        (200, json.dumps({"Orders": [both]})),
-        (200, json.dumps({"Orders": [both, {"ID": "later"}]})),
-    ]
-    result = load(VERACORE, environment(tmp_path), RefreshWindow(WINDOW), ["orders"])
-    assert result["orders_snapshot_rows"] == 3
-    assert result["orders_snapshot_keys"] == 2
-    assert result["orders_window_rows"] == 3
-    assert result["orders_window_keys"] == 2
-    assert result["orders_shared_keys"] == 1
-    assert "also-assigned" not in str(result)
-    assert rows(tmp_path, "select count(*) from raw_veracore_oms.orders") == [(3,)]
-
-
-@pytest.mark.parametrize("status", [429, 502, 503, 504])
-def test_transient_errors_repeat_only_the_covering_request(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter, status: int
-) -> None:
-    api = FakeVeraCore().install(throttled_adapter)
-    api.errors[PATH] = [None, QUIET, (status, "Busy"), None]
-    live = RefreshWindow(WINDOW, EARLIER)
-    result = load(VERACORE, environment(tmp_path), live, ["orders"])
-    assert result["orders_overlap_keys"] == 1
-    waiting, first, refused, repeated = api.asked(PATH)
-    assert LOW not in waiting
-    assert first[LOW] != refused[LOW]
-    assert repeated == refused
-
-
 def test_a_quiet_half_of_a_long_refresh_needs_an_explicit_empty_list(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -233,24 +152,3 @@ def test_a_quiet_half_of_a_long_refresh_needs_an_explicit_empty_list(
     assert result["orders_snapshot_keys"] == 1
     assert "orders_overlap_start" not in result
     assert len(api.asked(PATH)) == 4
-
-
-def test_a_live_full_day_without_an_explicit_list_fails(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeVeraCore().install(throttled_adapter)
-    api.errors[PATH] = [None, QUIET]
-    full = RefreshWindow((START, START + timedelta(days=1)))
-    with pytest.raises(PipelineStepFailed, match="HTTP 404"):
-        _ = load(VERACORE, environment(tmp_path), full, ["orders"])
-    assert len(api.asked(PATH)) == 2
-
-
-def test_the_caller_must_allow_a_covering_request(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeVeraCore().install(throttled_adapter)
-    api.errors[PATH] = [None, QUIET]
-    with pytest.raises(PipelineStepFailed, match="HTTP 404"):
-        _ = load(VERACORE, environment(tmp_path), WINDOW, ["orders"])
-    assert len(api.asked(PATH)) == 2

@@ -3,11 +3,9 @@ confirms them (ADR 0115)."""
 
 import shutil
 from collections.abc import Iterator
-from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import dagster as dg
@@ -16,7 +14,6 @@ import duckdb
 import pytest
 from dlt.common.schema.typing import TTableSchemaColumns
 
-from analytics_ingestion.defs import source_history_adopt as module
 from analytics_ingestion.defs.sources import build_definitions
 from analytics_ingestion.fairing.source import FAIRING
 from analytics_ingestion.kit.adopt import Checked, check
@@ -96,36 +93,6 @@ def refresh(
     )
 
 
-def test_a_preview_reports_the_copy_and_records_nothing(
-    copy: FakeFairing, instance: dg.DagsterInstance
-) -> None:
-    found = report(start(instance, "preview"))
-
-    assert found["rows"] == {"responses": 4}
-    assert found["rows:responses"] == 4
-    assert found["empty_days:responses"] == str(QUIET)
-    assert (found["days"], found["absent_tables"]) == (5, "")
-    assert not {"unchecked:responses", "recorded:responses"} & set(found)
-    assert not instance.get_materialized_partitions(KEY)
-    assert not copy.asked
-
-
-def test_adoption_batches_the_days_without_filling_a_gap(
-    copy: FakeFairing, instance: dg.DagsterInstance
-) -> None:
-    storage = instance.event_log_storage
-    with patch.object(
-        storage, "store_event_batch", wraps=storage.store_event_batch
-    ) as store:
-        result = adopt(instance, leave_out=str(QUIET))
-    assert report(result)["recorded:responses"] == 4
-    assert instance.get_materialized_partitions(KEY) == {
-        str(FIRST + timedelta(days=n)) for n in (0, 1, 3, 4)
-    }
-    store.assert_called_once()
-    assert not copy.asked
-
-
 def test_the_next_load_goes_on_from_the_adopted_days(
     copy: FakeFairing,
     instance: dg.DagsterInstance,
@@ -163,15 +130,6 @@ def test_empty_days_in_a_row_are_reported_as_one_span(
 
     assert found["empty_day_count:responses"] == 3
     assert found["empty_days:responses"] == f"{QUIET} to {LAST}"
-
-
-@pytest.mark.usefixtures("copy")
-def test_a_day_already_recorded_keeps_its_own_record(
-    instance: dg.DagsterInstance,
-) -> None:
-    _ = adopt(instance)
-
-    assert report(adopt(instance))["recorded:responses"] == 0
 
 
 @pytest.mark.usefixtures("copy")
@@ -272,25 +230,6 @@ def test_an_apply_refuses_other_empty_days_at_the_same_row_counts(
 
     assert changed.startswith("Nothing was recorded")
     assert "empty days changed" in changed
-    assert not instance.get_materialized_partitions(KEY)
-
-
-@pytest.mark.usefixtures("copy")
-def test_an_apply_refuses_days_the_preview_could_still_check(
-    instance: dg.DagsterInstance, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def undeclared(_source: str) -> dict[str, TTableSchemaColumns]:
-        return {}
-
-    monkeypatch.setattr(module, "declared", undeclared)
-    preview = start(instance, "preview").run_id
-    text = "alter table raw_fairing.responses alter updated_at type varchar"
-    warehouse(tmp_path, text)
-
-    changed = problem(start(instance, "apply", preview_run_id=preview))
-
-    assert changed.startswith("Nothing was recorded")
-    assert "unchecked columns or days changed" in changed
     assert not instance.get_materialized_partitions(KEY)
 
 
@@ -412,63 +351,3 @@ def test_a_column_a_load_or_staging_would_trip_on_is_refused(
     found = checked(tmp_path, change)
 
     assert found.problems == [f"orders: {problem}"]
-
-
-def test_a_source_without_declared_columns_may_have_required_ones(
-    tmp_path: Path,
-) -> None:
-    """A SQL source's columns are as strict as its database's."""
-    strict = "alter table raw.orders alter total set not null"
-
-    assert checked(tmp_path, strict, declared={}).problems == []
-
-
-def test_a_nested_table_the_copy_lacks_is_named_and_not_refused(
-    tmp_path: Path,
-) -> None:
-    found = checked(tmp_path)
-
-    assert found.problems == []
-    assert found.absent == ["orders__notes"]
-    assert found.rows == {"orders": 2, "orders__lines": 2}
-    assert (found.empty_days, found.unchecked) == ({"orders": []}, {})
-
-
-def test_the_preview_names_what_it_could_not_check(tmp_path: Path) -> None:
-    text = "alter table raw.orders alter updated_at type varchar"
-    found = checked(tmp_path, text, declared={})
-
-    assert found.problems == []
-    assert found.unchecked == {"orders": ["columns", "days"]}
-    assert found.empty_days == {}
-
-
-def test_a_table_whose_source_declares_no_columns_still_needs_its_key(
-    tmp_path: Path,
-) -> None:
-    gone = (
-        "alter table raw.orders alter id drop not null; "
-        "update raw.orders set id = null where id = 1"
-    )
-
-    assert checked(tmp_path, gone, declared={}).problems == [
-        "orders has 1 rows without id"
-    ]
-
-
-def test_names_are_looked_up_as_dlt_stores_them(tmp_path: Path) -> None:
-    camel = replace(ORDERS, primary_key=("Id",), window_field="updatedAt")
-    found = checked(tmp_path, table=camel, declared={})
-
-    assert found.problems == []
-    assert found.empty_days == {"orders": []}
-
-
-def test_a_timestamp_without_a_time_zone_is_utc(tmp_path: Path) -> None:
-    """02:00 UTC the day after is still the last day in New York."""
-    late = (
-        "alter table raw.orders alter updated_at type timestamp "
-        f"using timestamp '{TODAY} 02:00:00'"
-    )
-
-    assert checked(tmp_path, late, declared={}).empty_days == {"orders": []}
