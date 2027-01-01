@@ -36,7 +36,6 @@ const BUILT_IN: Readonly<Record<string, BuiltInMeta>> = {
   "build-a-custom-app": { audience: "editors", builds: true },
   "pyramid-principle": { audience: "editors" },
   "review-a-deck": { audience: "editors" },
-  "import-a-deck": { audience: "editors", builds: true },
   "rebuild-a-tool": { audience: "editors", builds: true },
   "build-a-mart": { audience: "developers", builds: true },
   "build-a-cube": { audience: "developers", builds: true },

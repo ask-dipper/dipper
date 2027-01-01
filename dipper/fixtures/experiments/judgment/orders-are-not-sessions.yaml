@@ -1,3 +1,0 @@
-as: sam@acme.com
-ask: "Our web orders should tie out to completed checkouts, right? Check October 2026 for me."
-expect: { reply: true }

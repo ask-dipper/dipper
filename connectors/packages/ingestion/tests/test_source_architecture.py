@@ -116,7 +116,7 @@ def test_shared_modules_do_not_name_sources_or_connectors() -> None:
 
 
 def test_shared_modules_import_no_connector() -> None:
-    """A source's behaviour, such as its history trim, reaches shared modules
+    """A source's behaviour reaches shared modules
     through its declaration, never an import of its folder (ADR 0070)."""
     root = Path(analytics_ingestion.__file__).parent
     connector_dirs = set(CONNECTORS.values())

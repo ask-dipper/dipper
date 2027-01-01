@@ -97,7 +97,6 @@ ORDERS = windowed_source(
     "sub_hourly",
     "The first day of order updates, in the reporting time zone.",
     connector=CONNECTOR,
-    history_trim=True,
     weekly_audit=True,
 )
 CUSTOMERS = SourceDeclaration(
@@ -119,12 +118,8 @@ DISCOUNTS = windowed_source(
     connector=CONNECTOR,
     weekly_audit=True,
 )
-SESSIONS = report_source(
-    "shopify_sessions", "quarter_hourly", connector=CONNECTOR, history_trim=True
-)
-LANDING_PAGES = report_source(
-    "shopify_landing_pages", "daily", connector=CONNECTOR, history_trim=True
-)
+SESSIONS = report_source("shopify_sessions", "quarter_hourly", connector=CONNECTOR)
+LANDING_PAGES = report_source("shopify_landing_pages", "daily", connector=CONNECTOR)
 COSTS = report_source("shopify_costs", "hourly", connector=CONNECTOR)
 GIFT_CARDS = report_source("shopify_gift_cards", "daily", connector=CONNECTOR)
 STORE_CREDIT_SUMMARIES = report_source(
@@ -135,7 +130,7 @@ STORE_CREDIT_TRANSACTIONS = report_source(
 )
 SUBSCRIPTIONS = report_source("shopify_subscriptions", "daily", connector=CONNECTOR)
 INVENTORY_HISTORY = report_source(
-    "shopify_inventory_history", "hourly", connector=CONNECTOR, history_trim=True
+    "shopify_inventory_history", "hourly", connector=CONNECTOR
 )
 
 

@@ -79,10 +79,7 @@ async function cubeSettings(lines: readonly string[]) {
 it("gives Cube only the client's DuckDB, signing and readiness settings", async () => {
   const query = '{"measures":["orders.count"]}';
   const settings = await cubeSettings([
-    "SNOWFLAKE_PRIVATE_KEY_BASE64=unused",
-    "CUBEJS_DB_SNOWFLAKE_PRIVATE_KEY=unused",
     "CUBEJS_DB_TYPE=duckdb",
-    "CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=unused",
     "PGPASSWORD=unused",
     `DIPPER_READY_QUERY='${query}'`,
   ]);

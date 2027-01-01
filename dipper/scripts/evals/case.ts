@@ -114,8 +114,7 @@ export interface Expect {
   readonly numbers: boolean;
   readonly chart?: "line" | "bar";
   readonly reply?: true;
-  /** Graded experiments can judge a missing detail asked for in ordinary prose, too. */
-  readonly clarification?: true | "allow-text";
+  readonly clarification?: true;
   readonly command?: CommandCheck;
   readonly alternative?: CommandCheck;
   /** Require a reply without a shown answer, tagged value or explicit financial figure. */

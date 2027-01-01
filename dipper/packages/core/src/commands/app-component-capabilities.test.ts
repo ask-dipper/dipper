@@ -96,15 +96,6 @@ describe("the check before a publish", () => {
     return draft;
   };
 
-  it("refuses them on a component everyone here shares", async () => {
-    const draft = await problems(
-      CODE,
-      SHARED,
-      card({ source: "workspace.planner", capabilities: { preferences: true } }),
-    );
-    expect(JSON.stringify(draft)).toContain("it can't have capabilities");
-  });
-
   it("refuses a change that would lose saved records", async () => {
     await publishPlanner();
     const gone = { op: "app.code", files: { "tables/notes.yaml": null } };

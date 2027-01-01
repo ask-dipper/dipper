@@ -90,8 +90,6 @@ export interface SlidesPageProps extends Setting {
   readonly onSaveEdits?: SaveDeckEdits | undefined;
   /** Keeps a picture for the deck, or rejects with why it can't. */
   readonly onAddImage?: ((file: File) => Promise<SlideImage>) | undefined;
-  /** Puts a PowerPoint file's slides in place of the deck's, and returns the first one's id. */
-  readonly onImportDeck?: ((file: File) => Promise<string | undefined>) | undefined;
   /** Makes the change to the newest library and returns it, or rejects with why it can't. */
   readonly onChangeBrandLibrary?:
     ((change: BrandChange) => Promise<WorkspaceSlideLibrary>) | undefined;
@@ -975,7 +973,6 @@ interface SlidesWorkspaceProps {
   readonly editable: boolean;
   readonly context: SlideRenderContext;
   readonly qaIssues: readonly SlideCheckIssue[];
-  readonly onImportDeck?: ((file: File) => Promise<void>) | undefined;
   readonly onAddImage?: ((file: File, slide: Slide) => void) | undefined;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
@@ -1025,7 +1022,7 @@ function SlideFilmstripHost({
 }
 
 function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
-  const { state, editable, context, qaIssues, onImportDeck } = props;
+  const { state, editable, context, qaIssues } = props;
   return (
     <div className="flex min-h-0 flex-1">
       <SlideFilmstripHost state={state} editable={editable} context={context} />
@@ -1049,7 +1046,6 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
           onAddSlideFromLayout={(layoutId) => {
             addSlideWithLayout(state, layoutId);
           }}
-          onImportDeck={onImportDeck}
           onClose={() => {
             state.setBrandOpen(false);
           }}
@@ -1314,7 +1310,7 @@ function PresentModeHost({
 }
 
 export function SlidesPage(props: SlidesPageProps): ReactNode {
-  const { app, inputs, theme, onImportDeck } = props;
+  const { app, inputs, theme } = props;
   const editable = props.editable === true;
   const state = useSlideEditor(props);
   const { page, context, qaIssues } = useSlidesData(props, state.deck);
@@ -1322,11 +1318,6 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
   const image = useAddImage(props.onAddImage, state);
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const colors: CSSProperties = useDark() ? theme.chart.dark : theme.chart.light;
-  const importDeck = async (file: File): Promise<void> => {
-    const first = await onImportDeck?.(file);
-    state.setActiveId(first ?? "");
-    state.setSelectedId(null);
-  };
   return (
     <PageProvider value={page}>
       <DrawnProvider>
@@ -1364,7 +1355,6 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
             context={context}
             qaIssues={qaIssues}
             onAddImage={image.add}
-            onImportDeck={onImportDeck === undefined ? undefined : importDeck}
             onSendToDipper={props.onSendToDipper}
           />
           <PresentModeHost state={state} context={context} />

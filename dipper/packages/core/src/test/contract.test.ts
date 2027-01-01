@@ -237,33 +237,6 @@ describe("the names Dipper uses", () => {
           `Dipper finds no ${label} in what source_check reports.`,
         ] as const,
     ),
-    ...["cutoff", "reporting_time_zone", "receipt_run", "build_revision"].map(
-      (label) =>
-        [
-          `a renamed ${label} in a trim's report`,
-          `"${label}"`,
-          `"new"`,
-          `source_history_trim doesn't report ${label}.`,
-        ] as const,
-    ),
-    [
-      "a renamed reason for a refused trim",
-      '"refusal_kind"',
-      '"new"',
-      "source_history_trim doesn't report refusal_kind when it fails.",
-    ],
-    [
-      "a renamed step of a trim",
-      '"trim_history": {',
-      '"trim_source": {',
-      "source_history_trim has no step named trim_history.",
-    ],
-    [
-      "a renamed step of a trim's check",
-      '"check_history_trim_project": {',
-      '"check_project": {',
-      "dbt_history_trim_check has no step named check_history_trim_project.",
-    ],
     [
       "a renamed coverage relation",
       '"relation": "coverage"',

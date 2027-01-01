@@ -96,7 +96,6 @@ export interface ChatBackend {
 
 export interface Runtime {
   readonly backend: ChatBackend;
-  readonly experimentInstructions?: string | undefined;
   /** The open Harness. Throws before it opens. */
   readonly harness: () => Harness;
   /** Whether the AI model reads images, which view.screenshot sends it. */

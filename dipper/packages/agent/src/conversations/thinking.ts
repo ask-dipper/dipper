@@ -1,22 +1,13 @@
-// Thinking level support for conversations: supported levels from pi-ai, clamping defaults to the
-// model, and changing a conversation's level.
+// Thinking level support for conversations: clamping defaults to the model, and changing a
+// conversation's level.
 import type { ThinkingLevel } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai";
-import { clampThinkingLevel, getSupportedThinkingLevels } from "@earendil-works/pi-ai/models";
+import { clampThinkingLevel } from "@earendil-works/pi-ai/models";
 import type { Conversation, Harness, ModelRef } from "@earendil-works/pi-durable";
 import { InfoDoc, type RoutingRecord } from "./docs.ts";
 
 const context = BACKGROUND_CONTEXT;
-
-/** The thinking levels the model supports, or `["off"]` when the model isn't in pi-ai's catalog. */
-export function thinkingLevelsOf(
-  models: Models,
-  ref: ModelRef | undefined,
-): readonly ThinkingLevel[] {
-  const model = ref === undefined ? undefined : models.getModel(ref.provider, ref.modelId);
-  return model === undefined ? ["off"] : getSupportedThinkingLevels(model);
-}
 
 /** Clamps a requested thinking level to the closest level the model supports. */
 export function defaultThinkingOf(

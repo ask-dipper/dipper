@@ -123,6 +123,12 @@ describe("a component's fields", () => {
     return new Map((component?.fields ?? []).map((field) => [field.name, field]));
   };
 
+  it("says where the code goes in the custom component brief", async () => {
+    const fields = await fieldsOf("custom");
+    const about = fields.get("source")?.about;
+    expect(about).toContain("components/channel-bubbles/index.tsx");
+  });
+
   it("requires no field of an update, which changes only the ones it names", async () => {
     const fields = await fieldsOf("kpi", "component.update");
     expect(fields.get("dataset")).toMatchObject({ type: "string" });

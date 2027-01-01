@@ -454,7 +454,6 @@ it("sends a batch back to the agent when a draft moved past the version it names
 
 /** Drafts of code and settings, whose question can't say all that changes inside them. */
 const FUNCTION = "workspace.order_total";
-const COMPONENT = "workspace.ring";
 const kept = <D>(name: string, definition: D, by = OMAR) => ({
   name,
   definition,
@@ -485,15 +484,6 @@ const CODE: Readonly<Record<string, (by?: string) => Promise<CodeDraft>>> = {
     const body = kept(FUNCTION, { name: FUNCTION, source }, by);
     await author.draftStores?.function?.update(FUNCTION, 0, body);
     return { kind: "function", name: FUNCTION, version: 1 };
-  },
-  component: async (by) => {
-    const files = {
-      "index.tsx": "// A ring.\nexport default function Ring() { return <b>one</b>; }\n",
-      "options.json": "{}",
-    };
-    const body = kept(COMPONENT, { name: COMPONENT, files }, by);
-    await author.draftStores?.component?.update(COMPONENT, 0, body);
-    return { kind: "component", name: COMPONENT, version: 1 };
   },
   dbt: async (by) => {
     const body = kept("fct_totals", model("fct_totals", "fct_orders"), by);
@@ -557,14 +547,10 @@ async function checkedDbt(draft: JsonObject): Promise<void> {
   resultOf(await runCommand("draft.check", draft, author));
 }
 
-it.each(["function", "component", "dbt", "dbt.seed", "dbt.project"])(
+it.each(["function", "dbt", "dbt.seed", "dbt.project"])(
   "publishes a %s draft unasked on a clear yes",
   async (kind) => {
     const draft = await drafted(kind);
-    author = {
-      ...author,
-      bundleCustomApp: async () => Promise.resolve({ code: "one", css: "", hash: "h" }),
-    };
     if (kind.startsWith("dbt")) {
       await checkedDbt(draft);
     }

@@ -32,7 +32,6 @@ test.each([
   ["export folder=connectors", 1],
   ["from analytics_ingestion.kit import runtime", 1],
   ["import analytics_transformations, analytics_client_config", 2],
-  ["entrypoint: [python, -m, tests.history_trim_fixture]", 1],
 ])("%s reaches into Dipper Connectors", (text, count) => {
   expect(countReaches(text, "any-file")).toBe(count);
 });

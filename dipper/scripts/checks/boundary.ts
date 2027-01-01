@@ -36,7 +36,6 @@ const PATTERNS: readonly RegExp[] = [
   /\$(?:connectors\b|\{connectors\})/g,
   // Python modules inside Dipper Connectors' images.
   /\banalytics_(?:ingestion|transformations|client_config)\b/g,
-  /\btests\.history_trim_fixture\b/g,
 ];
 
 /** In a .dockerignore only `!` lets files in, so its other lines keep Dipper Connectors out. */

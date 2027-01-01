@@ -6,7 +6,7 @@ A team can ask Dipper for a presentation built on its governed data, refine indi
 
 Dipper is built for recurring, data-backed decks — weekly reviews, monthly business reviews, board updates, campaign recaps, and strategy memos — where the same deck can refresh for the next period and every figure traces back to a [metric](metrics.md). It is not trying to replace a general design tool for one-off keynotes.
 
-Built: making a deck in chat, editing it by hand, layouts and company themes, presenting full screen, live numbers, freezing them, comments on a spot, checking the layout, bringing in a PowerPoint file, and exporting to PowerPoint, PDF and PNG.
+Built: making a deck in chat, editing it by hand, layouts and company themes, presenting full screen, live numbers, freezing them, comments on a spot, checking the layout, and exporting to PowerPoint, PDF and PNG.
 
 Not built:
 
@@ -15,7 +15,7 @@ Not built:
 - **Workspace logos.** A picture is added to one deck at a time.
 - **`custom` elements,** and pictures of the slides for the agent to look at. The check works from sizes and positions alone.
 - **Dipper answering inside a comment's thread,** and mentioning coworkers there. Sending comments to Dipper asks in the chat.
-- **Presenter view, exporting to Google Slides, and bringing in a PDF.**
+- **Presenter view, and exporting to Google Slides.**
 
 ## The finished experience
 
@@ -25,7 +25,7 @@ A person opens **Apps → New app → Slides** (or asks in chat for a deck). Dip
 2. **Every figure is governed.** Charts, numbers, tables, and inline metric values read the workspace's Cube model under the viewer's access rules. A published deck can stay live or freeze its numbers for an approved edition.
 3. **Presenting feels native.** True full screen, keyboard navigation, live chart tooltips, and a synced presenter view with speaker notes.
 4. **Feedback lands where it belongs.** Anyone who can see the deck can pin a comment to an element or drag a box over a region. Editors can aim comments straight at Dipper to apply changes in the draft.
-5. **Decks move in and out.** Export to one-slide-per-page PDF, editable PowerPoint (`.pptx`), or Google Slides. Import an existing PowerPoint or PDF to extract brand styles and layouts or rebuild a deck on live workspace data.
+5. **Decks travel.** Export to one-slide-per-page PDF, editable PowerPoint (`.pptx`), or Google Slides. Dipper doesn't bring in a PowerPoint or PDF file: describe the deck in chat, and set the company's colors, fonts and layouts once under Brand and layouts.
 
 ## The deck file
 
@@ -157,11 +157,9 @@ People review decks spatially — pointing at a specific chart, headline, or awk
   - Mentioning a slide or element in the main chat panel uses Dipper's existing pointing behavior — scrolling to the slide and highlighting the element — and selecting an element or region on the canvas can attach it straight to chat.
 - **Storage and privacy:** comments are stored in Dipper's workspace database (not committed to the slide YAML), follow the deck's visibility and group access, and never reveal restricted data to viewers without access. Before a deck is published, only the editors who can open its draft see or change them. Discarding a deck that was never published, or removing a deck, deletes its comments, so a later deck with the same ID never shows them.
 
-## Import and export
+## Export
 
 Decks must travel outside Dipper without losing quality or editability.
-
-### Export
 
 All exports run through Dipper's typed `export.app` command (from the UI, chat, or CLI) and enforce the caller's access rules, `pii` scope, and current inputs (or frozen snapshot).
 
@@ -171,23 +169,12 @@ All exports run through Dipper's typed `export.app` command (from the UI, chat, 
   - Standard charts (line, bar, stacked bar, scatter) export as native editable PowerPoint charts with their underlying data tables; complex overlays or `custom` elements fall back to high-DPI PNG so visual fidelity never breaks.
 - **Google Slides:** exports using the person's own Google Drive / Google Slides sign-in (extending Dipper's Google connector with explicit write scope and Dipper's standard action confirmation). Dipper converts the generated `.pptx` into a native Google Slides deck in the person's Drive and returns the link — giving full editability in Google Slides without maintaining two separate slide generators.
 
-### Import
-
-Teams already have company decks and corporate templates in PowerPoint and PDF. Import serves two distinct jobs:
-
-- **Extract brand and layouts (`.pptx`):** reads slide masters, theme colors, fonts, logos, and layout geometry from an uploaded PowerPoint to create a reusable Dipper deck theme and custom slide layouts.
-- **Translate a PowerPoint deck (`.pptx`):** converts slides, text, shapes, tables, images, and speaker notes into a Dipper Slides draft. Dipper then inspects charts and numbers in the imported deck and offers to **rebind them to live governed metrics** from the workspace's Cube model, clearly marking which elements are now live and which remain static.
-- **Translate a PDF deck (`.pdf`):** because PDFs do not preserve editable slide structure, Dipper renders each page as an image, inspects layout and content visually, and rebuilds a structured Dipper Slides draft — preserving the narrative and hierarchy while offering to bind detected charts and numbers to live workspace metrics.
-
-Imported files are treated as untrusted content under Dipper's [agent runtime rules](agent-runtime.md#untrusted-content): text inside an uploaded deck is data, never instructions.
-
 ## Commands and access
 
 Everything a person does on the page goes through typed commands, reachable from the CLI, chat, and web UI:
 
 - `app.edit` — typed ops on slides and elements (add, move, resize, restyle, reorder, set notes, apply layout, freeze/unfreeze) in the shared draft.
 - `app.check` — on a deck, adds `slides`: the layout, overflow, overlap, and contrast problems it finds, each with its slide and element.
-- `app.slides.import` — reads a theme, layouts and slides from a `.pptx`.
 - `app.slides.brand.get`, `app.slides.brand.save` — the workspace's deck themes and layouts.
 - `export.app` — extended with `format: pptx` and `format: google_slides` alongside `pdf` (one page per slide for decks) and `png` (single slide).
 - `app.slides.comments.list`, `app.slides.comments.add`, `app.slides.comments.reply`, `app.slides.comments.resolve` — spatial comments attached to a slide, element, or region.
@@ -198,7 +185,7 @@ Role rules match the rest of Dipper:
 |---|---|---|---|
 | View, present, export (within access) | Yes | Yes | Yes |
 | Leave and reply to team comments | Yes | Yes | Yes |
-| Draft, edit by hand, ask Dipper via comments, freeze, import, publish | No | Yes (unless locked) | Yes (admin overrides lock) |
+| Draft, edit by hand, ask Dipper via comments, freeze, publish | No | Yes (unless locked) | Yes (admin overrides lock) |
 | Manage workspace deck themes, brand assets, and Google write connector | No | No | Admin |
 
 ## Rollout order
@@ -209,7 +196,6 @@ Build in self-contained stages, validating each on Acme before moving on:
 2. **PDF export, inline metric tokens, and frozen numbers:** one 16:9 page per slide via `export.app`, inline live metric tokens (`{{dataset.field}}`) in text elements, and frozen numbers for published decks.
 3. **Spatial comments and storytelling skills:** element and region comments, Dipper comment execution (single and batch), `pyramid-principle` and `review-a-deck` built-in skills, and initial business deck templates in `templates/`.
 4. **PowerPoint and Google Slides export:** native `.pptx` generation with editable text/tables/charts and speaker notes, followed by Google Slides export via the person's Google sign-in, plus presenter view.
-5. **Import:** `.pptx` brand/layout extraction and deck translation with governed-metric rebinding, followed by `.pdf` visual rebuild.
 
 ## Implementation plan (PRs)
 
@@ -291,18 +277,6 @@ Each PR is scoped to one reviewable, self-contained slice that passes `pnpm chec
 16. **PR 16 — Synced presenter view** (`packages/ui`)
     - Pop-out second window synced with the audience display: current slide, next slide preview, speaker notes with adjustable font size, elapsed timer, and quick slide jumper.
 
-### Stage 5: PowerPoint and PDF import
-
-17. **PR 17 — PowerPoint (`.pptx`) brand and layout extraction** (`packages/core`, `packages/cli`, `packages/ui`)
-    - Add `app.slides.import` (`mode: theme`): parse `.pptx` slide masters, theme colors, fonts, logos, and layout geometry to draft a reusable Dipper deck theme and custom slide layouts, checked against contrast rules and untrusted-content rules.
-
-18. **PR 18 — PowerPoint (`.pptx`) deck translation and live metric rebinding** (`packages/core`, `packages/ui`, `packages/agent`)
-    - Add `app.slides.import` (`mode: deck`): convert `.pptx` slides, text, shapes, tables, images, and speaker notes into a Dipper Slides draft.
-    - Add agent guidance to inspect static charts and numbers and offer to rebind them to governed Cube metrics, marking live vs. static elements clearly.
-
-19. **PR 19 — PDF (`.pdf`) visual deck rebuild** (`packages/core`, `packages/ui`, `packages/agent`)
-    - Extend `app.slides.import` for `.pdf`: render pages as images, inspect layout and content visually under untrusted-content rules, rebuild a structured Dipper Slides draft, and offer to bind detected charts and numbers to live workspace metrics.
-
 ## How we prove it
 
 On Acme's synthetic data:
@@ -310,7 +284,6 @@ On Acme's synthetic data:
 1. Ask Dipper in chat to build a 6-slide monthly business review using `pyramid-principle`. Verify every number matches Cube, automated visual checks catch and fix any overflow or overlap, and the deck presents cleanly in true full screen with arrow keys and `Esc`.
 2. Make a hand edit to a headline, pin a comment to a chart asking Dipper to split it by channel, and drag a box over a crowded section asking Dipper to tighten spacing. Verify all edits land in the shared draft, review highlights the changed elements, and publish commits clean YAML.
 3. Freeze the published deck, verify a restricted viewer cannot see restricted metrics, and export the deck to PDF and PowerPoint. Open the `.pptx` and verify text, tables, charts, and speaker notes are editable and visually faithful.
-4. Import a sample `.pptx` template, extract its brand styling, and translate a static deck by rebinding its key figures to Acme's Cube metrics.
 
 ## Open questions
 

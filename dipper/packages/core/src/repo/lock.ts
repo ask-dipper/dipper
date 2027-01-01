@@ -67,8 +67,6 @@ export interface Held {
   readonly gitRoot: boolean;
 }
 
-type RepoOperation = "write" | "history-rebuild";
-
 /**
  * Where a repo's lock file lives: inside its git folder, which git never commits, when the client
  * repo is its own git repo; otherwise in the temp folder, named for the repo's real path, so it
@@ -76,9 +74,8 @@ type RepoOperation = "write" | "history-rebuild";
  */
 async function lockFileFor(
   repoDir: string,
-  operation: RepoOperation = "write",
 ): Promise<{ readonly path: string; readonly gitRoot: boolean }> {
-  const [inGit] = (await revParseAtRoot(repoDir, ["--git-path", `dipper-${operation}.lock`])) ?? [];
+  const [inGit] = (await revParseAtRoot(repoDir, ["--git-path", "dipper-write.lock"])) ?? [];
   if (inGit !== undefined) {
     return { path: resolve(await realpath(repoDir), inGit), gitRoot: true };
   }
@@ -86,7 +83,7 @@ async function lockFileFor(
     .update(await realpath(repoDir))
     .digest("hex")
     .slice(0, 16);
-  return { path: join(tmpdir(), `dipper-${operation}-${key}.lock`), gitRoot: false };
+  return { path: join(tmpdir(), `dipper-write-${key}.lock`), gitRoot: false };
 }
 
 /**
@@ -99,31 +96,19 @@ export async function withWriteLock<T>(
   work: (held: Held) => Promise<T>,
   options: LockOptions = {},
 ): Promise<T> {
-  return withRepoOperationLock(repoDir, "write", work, options);
-}
-
-/** Serializes an operation across callers and processes that share the client repo. */
-export async function withRepoOperationLock<T>(
-  repoDir: string,
-  operation: RepoOperation,
-  work: (held: Held) => Promise<T>,
-  options: LockOptions = {},
-): Promise<T> {
   const timing: Timing = {
     now: options.now ?? Date.now,
     sleep: options.sleep ?? defaultSleep,
     alive: options.alive ?? isRunning,
   };
   // Found at once, so changes take their turns in the order they arrive.
-  return inTurn(`${operation}:${realpathSync(repoDir)}`, options.signal, async () => {
-    const { path, gitRoot } = await lockFileFor(repoDir, operation);
+  return inTurn(realpathSync(repoDir), options.signal, async () => {
+    const { path, gitRoot } = await lockFileFor(repoDir);
     const mine = await acquire(path, timing, options.signal);
     try {
       return await work({ gitRoot });
     } finally {
-      if (operation === "write") {
-        repoWriteEnded();
-      }
+      repoWriteEnded();
       await release(path, mine);
     }
   });

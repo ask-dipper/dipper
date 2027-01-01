@@ -36,7 +36,6 @@ export interface Asked {
   readonly timezone?: string;
   readonly admin?: string;
   readonly offset?: string;
-  readonly warehouse?: string;
   readonly adminRole?: string;
 }
 
@@ -59,12 +58,6 @@ function clientBasics(
     : "Give --offset a number from 1 to 99 that no other client's stack uses.";
 }
 
-/** The warehouse asked for, or why it can't be used. */
-const warehouseFrom = ({
-  warehouse = "snowflake",
-}: Asked): Pick<NewClient, "warehouse"> | string =>
-  warehouse === "snowflake" ? { warehouse } : "Give --warehouse snowflake.";
-
 /** The new client the choices describe, pinned to a toolkit version, or why they can't be used. */
 export function clientFrom(asked: Asked, toolkit: string): NewClient | string {
   const name = basename(resolve(asked.folder));
@@ -72,15 +65,11 @@ export function clientFrom(asked: Asked, toolkit: string): NewClient | string {
   if (typeof basics === "string") {
     return basics;
   }
-  const warehouse = warehouseFrom(asked);
-  if (typeof warehouse === "string") {
-    return warehouse;
-  }
   const { adminRole = "developer" } = asked;
   if (adminRole !== "viewer" && adminRole !== "editor" && adminRole !== "developer") {
     return "Give --admin-role viewer, editor, or developer.";
   }
-  return { ...basics, name, toolkit, dipper: DIPPER, host: HOST, ...warehouse, adminRole };
+  return { ...basics, name, toolkit, dipper: DIPPER, host: HOST, adminRole };
 }
 
 /** A release tag in this checkout: what kind of object it is, and the VERSION at it, if any. */
@@ -162,7 +151,7 @@ export async function makeClientRepo(folder: string, client: NewClient): Promise
 
 const USAGE =
   "Usage: pnpm client:new <folder> --timezone <IANA zone> --admin <email> --offset <1-99>\n" +
-  "       [--warehouse snowflake] [--admin-role viewer|editor|developer]";
+  "       [--admin-role viewer|editor|developer]";
 
 const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
   1. Copy ${folder}/.env.example to .env and fill it in.
@@ -184,7 +173,6 @@ async function main(args: readonly string[]): Promise<number> {
       timezone: { type: "string" },
       admin: { type: "string" },
       offset: { type: "string" },
-      warehouse: { type: "string" },
       "admin-role": { type: "string" },
     },
   });

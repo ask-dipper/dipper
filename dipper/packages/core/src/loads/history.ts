@@ -3,8 +3,7 @@
 // loads that load the rest. Whoever builds a command's context hands one to commands, as with
 // loads. A history load is a backfill of the load's job in Dagster (docs/dagster-conventions.md#history).
 import Type, { type Static } from "typebox";
-import { Day } from "../dates/calendar.ts";
-import { EndStatus, LoadRun } from "./run.ts";
+import { EndStatus } from "./run.ts";
 
 /** One history load of a load. */
 export const HistoryLoad = Type.Object({
@@ -53,24 +52,6 @@ export const LoadHistory = Type.Object({
         "A Developer can record days copied into this load's raw tables from another pipeline, with load.history.adopt.preview.",
     }),
   ),
-  canTrim: Type.Optional(
-    Type.Literal(true, {
-      description:
-        "The Developer and this Dipper Connectors stack can preview a trim for this source.",
-    }),
-  ),
-  trimBlocked: Type.Optional(Type.String({ description: "Why this load cannot be trimmed." })),
-  trimPending: Type.Optional(
-    Type.Literal(true, {
-      description:
-        "The cutoff was saved, but its deletion is not verified. Loads may be paused. Preview the same cutoff again to recover once any apply run has ended.",
-    }),
-  ),
-  trimRun: Type.Optional(LoadRun),
-  retainFrom: Type.Optional({
-    ...Day,
-    description: "The configured retention cutoff. Earlier days cannot be loaded.",
-  }),
   canExtend: Type.Optional(
     Type.Boolean({
       description:

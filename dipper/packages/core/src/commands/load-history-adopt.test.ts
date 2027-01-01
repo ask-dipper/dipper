@@ -337,7 +337,6 @@ describe("load.history", () => {
       result: {
         canAdopt: true,
         canExtend: true,
-        trimBlocked: matching(/supports history trimming/u),
       },
     });
     // One for load visibility, one for all history options after Dagster's reply.
@@ -350,7 +349,7 @@ describe("load.history", () => {
     const next = await read();
     expect(next).toMatchObject({
       ok: true,
-      result: { canExtend: true, trimBlocked: matching(/no date-cutoff rule/u) },
+      result: { canExtend: true },
     });
     expect(next).not.toHaveProperty("result.canAdopt");
     expect(reads).toBe(4);
@@ -362,7 +361,7 @@ describe("load.history", () => {
     const result = await runCommand("load.history", { load: LOAD }, context);
     expect(result).toMatchObject({
       ok: true,
-      result: { days: HISTORY.days, canAdopt: true, trimBlocked: matching(/client.yaml/u) },
+      result: { days: HISTORY.days, canAdopt: true },
     });
     expect(result).not.toHaveProperty("result.canExtend");
   });

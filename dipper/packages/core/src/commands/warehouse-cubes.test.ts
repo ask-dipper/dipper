@@ -95,7 +95,7 @@ it("discovers warehouse columns without dbt, only for developers", async () => {
 });
 it("checks Snowflake discovery, paging and a normalized ZIP without dbt", async () => {
   const local = await developer();
-  const who = { ...local, warehouse: { kind: "snowflake" } };
+  const who = { ...local, cube: { ...local.cube, warehouse: "snowflake" as const } };
   metadata();
   expect(
     await runCommand("warehouse.catalog", { database: "shop", schema: "public", offset: 200 }, who),
@@ -215,7 +215,7 @@ it("supports validated read-only warehouse.sql with CTEs, window functions, and 
   });
 
   // Snowflake QUALIFY
-  const sf = { ...who, warehouse: { kind: "snowflake" } };
+  const sf = { ...who, cube: { ...who.cube, warehouse: "snowflake" as const } };
   const sfPlanned = await runCommand(
     "cube.draft",
     {

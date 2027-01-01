@@ -111,7 +111,7 @@ it("still shows the decisions people made about work before jobs, without their 
 });
 
 it("keeps one event per attempt, counts requests separately, then forgets every link and keeps audit", async () => {
-  const stores = await postgresStores(databases.urlOf(db), fail);
+  const stores = await postgresStores(databases.urlOf(db), fail, { makeTables: true });
   onTestFinished(stores.close);
   const sql = databases.connect(db);
   const audit = sqlAudit(sql);

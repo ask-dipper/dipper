@@ -60,12 +60,7 @@ export type PageApi = AppApi &
     | "replyToSlideComment"
     | "resolveSlideComment"
   > &
-  Partial<
-    Pick<
-      Api,
-      "getSlideBrand" | "saveSlideBrand" | "getSlideImage" | "addSlideImage" | "importSlides"
-    >
-  >;
+  Partial<Pick<Api, "getSlideBrand" | "saveSlideBrand" | "getSlideImage" | "addSlideImage">>;
 
 /** Opens the app again, as after a restore or a publish, with a line to show in a toast. */
 export type Reopen = (said?: Said) => void;

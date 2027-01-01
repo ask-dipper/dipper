@@ -83,14 +83,6 @@ Suggestion items already sent to an Inbox stay in the database and are never sho
 
 An older Dipper kept notes, events, and a description of the company, which it read to answer questions. Updating the database permanently deletes every version of each note and event, private drafts included. Earlier conversations keep what an answer quoted, and database backups keep what they held.
 
-### Trimmed source history
-
-A Developer can remove older history from the current warehouse and reports for supported Shopify
-sources. Dipper keeps the source and cutoff, who confirmed the trim, counts by table, and the job's
-outcome in Dagster. It does not copy the deleted rows into the record. A trim is not physical erasure:
-older warehouse history and backups follow their usual retention. Dipper does not restore trimmed
-history or use this operation to process a shopper's deletion request.
-
 ### Deleted conversations
 
 - Deleting a conversation stops its run and hides it for good: it leaves its owner's list, and every lookup of it fails.

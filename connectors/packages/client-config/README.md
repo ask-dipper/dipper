@@ -8,8 +8,7 @@ The [sample client](../../examples/sample-client/README.md) has a complete `clie
 
 Use the integer `1` for `version` and an IANA name such as `America/New_York`
 or `UTC` for `reporting_time_zone`. Each key can appear only once in a mapping.
-Nest connection settings under a connection name. Only sources using the shared
-windowed parser can enable history trimming.
+Nest connection settings under a connection name.
 
 In `contract.json`, `client_yaml.blocks` defines source and pipe settings.
 The `settings` index derives their paths from those schemas, including table
@@ -36,11 +35,6 @@ schedules and audit times. Dipper uses the index to discover sources.
 | `raw_names.py` | The one rule that names a source's raw schema and its state folder (`raw_dataset_name`, `raw_target_name`) |
 | `environments.py` | The `ANALYTICS_ENVIRONMENT` values, listed once for every package |
 | `run_tags.py` | The run and job tags every code location spells the same way |
-
-For Shopify Orders, inventory history, sessions, and landing pages, `retain_from` is the date set by a
-confirmed history trim. `history_start` is the first day the loader can request. It can be later
-than `retain_from`, but cannot be earlier. An unset `retain_from` leaves the existing behavior
-unchanged.
 
 Check one file:
 

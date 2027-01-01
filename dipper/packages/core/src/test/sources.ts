@@ -86,11 +86,6 @@ const BLOCKS = {
   },
 };
 
-const TEST_ORDER_WARNINGS = [
-  "An earlier order and its details go even if the order was refunded in the retained period.",
-  "Some returning customers will count as new. Order counts restart with retained history, and comparisons against removed years are no longer supported.",
-];
-
 /** The parts of contract.json Dipper reads, in its shape, for a toolkit with no source. */
 export const NO_SOURCES = {
   format: 1,
@@ -161,12 +156,7 @@ const CONTRACT = {
     blocks: BLOCKS,
   },
   drop_jobs: {
-    jobs: {
-      source_history_trim: {
-        sources: ["shopify_orders"],
-        warnings: { shopify_orders: TEST_ORDER_WARNINGS },
-      },
-    },
+    jobs: {},
   },
   startable_jobs: {
     ...NO_SOURCES.startable_jobs,

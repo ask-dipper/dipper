@@ -23,8 +23,16 @@ first whether an upgrade needs any step.
   `ducklake_storage` in `contract.json` are gone. Upgrade step: on Snowflake,
   none. On DuckLake or MotherDuck, stay on 12.0.0, or set up Snowflake,
   change `warehouse` and load the history again; no migration is provided.
-- Breaking: `source_history_trim` runs only on local DuckDB files. Snowflake
-  never supported it. Upgrade step: none.
+- Breaking: `source_history_trim`, `dbt_history_trim_check` and the
+  `retain_from` setting are gone
+  ([ADR 0125](docs/adrs/0125-remove-the-history-trim.md)). They never worked on
+  Snowflake. `client.yaml` refuses `retain_from`, and `contract.json` no longer
+  lists the jobs. Upgrade step: delete any `retain_from` line from
+  `client.yaml`. To keep less history, turn the source off, run `source_drop`,
+  and turn it on with a later `history_start`.
+- dbt builds local files on DuckDB 1.5.6 again, the version loads use
+  ([ADR 0126](docs/adrs/0126-run-loads-and-builds-on-one-duckdb-version.md)).
+  Snowflake builds are unchanged. Upgrade step: none.
 - A warehouse is one adapter in each package, so another can be added without
   editing the loads or jobs. Upgrade step: none.
 - New job `function_results_load` loads a table another tool worked out, such as

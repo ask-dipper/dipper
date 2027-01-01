@@ -84,9 +84,9 @@ database or its password.
 
 - A load fails if it can't write the record. It uses the Postgres that holds
   Dagster's storage, without which no run starts.
-- Dagster can't forget single days, so it still lists days that a trim
-  deleted. The import and the comparison leave out days before the source's
-  retention cutoff.
+- Dagster can't forget single days, so it still lists days that an old history
+  trim deleted. [ADR 0125](0125-remove-the-history-trim.md) removed that trim,
+  and the import copies those days as loaded.
 - Wiping an asset in Dagster's UI no longer makes it load again. Use
   `source_table_drop`.
 - A stack that goes back to a release without the record, then forward, needs
