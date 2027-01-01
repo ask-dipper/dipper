@@ -2,30 +2,7 @@
 # summary: Run the offline checks a change needs: check [<package>|sample-client] [--part K/N|static/N] [--base REV] [--no-build]
 # targets: local ci
 
-sh scripts/check-versions.sh || exit $?
-# The raw columns transformations reads equal the ones ingestion declares.
-python3 scripts/raw_columns.py || exit $?
-# Ingestion's shared-staging sources and dbt's meta.connections sources agree.
-python3 scripts/staging_agreement.py || exit $?
-# A name that contract.json no longer lists, or retypes, since the last release
-# has a "Breaking:" entry in CHANGELOG.md.
-python3 scripts/contract_changes.py || exit $?
-# The table of records in docs/adrs/README.md equals the records.
-python3 scripts/adr_index.py || exit $?
-# Each Dagster instance file equals the template with its run limits.
-python3 scripts/dagster_instances.py || exit $?
-# No tracked file names a client; fixtures use made-up values.
-python3 scripts/client_identifiers.py || exit $?
-# Code imports each run tag from run_tags.py instead of spelling it again.
-python3 scripts/run_tag_spellings.py || exit $?
-# Every lint or type suppression names its rule and gives a reason.
-python3 scripts/check_suppressions.py || exit $?
-# Each agent guide stays within 80 lines, with a CLAUDE.md link beside it.
-python3 scripts/agents_md.py || exit $?
-# Every tracked test_*.py or *_test.py is collected by a test run.
-python3 scripts/uncollected_tests.py || exit $?
-# Each file's excess over the size limits stays within size-limits.json.
-sh scripts/check-size.sh || exit $?
+sh scripts/check-host.sh || exit $?
 
 # A package is a folder of packages/ with a pyproject.toml, so none is listed.
 check_package=

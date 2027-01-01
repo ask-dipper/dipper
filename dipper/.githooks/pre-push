@@ -1,0 +1,7 @@
+#!/bin/sh
+# The repository's hook runs this when a pushed branch changes dipper/ or the root's hooks and workflows.
+set -eu
+CDPATH='' cd -- "$(dirname -- "$0")/.."
+# Git names its own folder to a hook. Without that, the checks run as they do by hand.
+unset GIT_DIR
+pnpm check-fast
