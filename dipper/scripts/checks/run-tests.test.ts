@@ -42,7 +42,7 @@ test("new files default to readers and writers stay serial even under a browser 
   expect(inKind("readers")).toEqual({ stack: [port, reader], writes: [] });
   expect(inKind("writers")).toEqual({ stack: [], writes: [writer] });
   expect(stackTests(files)).toEqual({ stack: [browser, hosted, port, reader], writes: [writer] });
-  for (const group of ["typo", "browser", "browser-0", "browser-4"]) {
+  for (const group of ["typo", "browser", "browser-0", "browser-9"]) {
     expect(() => stackTests(files, group)).toThrow("Unknown stack test group");
   }
 });
