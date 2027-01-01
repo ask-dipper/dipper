@@ -1,7 +1,6 @@
 // Both /mcp and dipper mcp serve the same tools, prompts and instructions. The transports
 // differ in how long they can reuse a person's access (concept/external-mcp.md#local-mcp).
 import {
-  alwaysContextForModel,
   CommandError,
   commandsFor,
   compactCommandIndex,
@@ -49,14 +48,11 @@ async function buildServer(
   const ready = "error" in opened ? undefined : opened.context;
   // Local stdio keeps these instructions even if access changes. Only a command can
   // check the person's current access on that connection.
-  const [company, fluency] = await Promise.all([
-    ready && alwaysContextForModel(ready, { maskContacts: person?.via === "local" }),
-    ready && fluencyOf(ready),
-  ]);
+  const fluency = ready && (await fluencyOf(ready));
   const commandIndex =
     ready && compactCommandIndex(commandsFor(ready), DIRECT_COMMANDS, INDEX_LIMIT);
   const scripts = ready?.sandbox !== undefined;
-  const instructions = serverInstructions(company, person?.scope, {
+  const instructions = serverInstructions(person?.scope, {
     commandIndex,
     fluency,
     scripts,

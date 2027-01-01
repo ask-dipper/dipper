@@ -90,7 +90,7 @@ export const discover = defineCommand({
     ),
   }),
   guidance:
-    "Call it first when a question names a metric, a dimension, an app, or a business topic in the person's own words. It gives member names, the dates each matching metric can use, and the ids of apps, hubs, and skills. Use a date from the metric's cube and respect splitsOnly. A metric's own definition decides how a number is calculated. When no metric fits, search notes for the word and its other names with context.search. Give the note's meaning and say you couldn't find a matching metric. Don't substitute a similar number or assume nobody tracks it. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. When match is close, say which name you took the words to mean. To list every metric or read one's whole definition, use metric.list instead.",
+    "Call it first when a question names a metric, a dimension, an app, or a business topic in the person's own words. It gives member names, the dates each matching metric can use, and the ids of apps, hubs, and skills. Use a date from the metric's cube and respect splitsOnly. A metric's own definition decides how a number is calculated. When no metric fits, say you couldn't find a matching one. Don't substitute a similar number or assume nobody tracks it. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. When match is close, say which name you took the words to mean. To list every metric or read one's whole definition, use metric.list instead.",
   effects: "read",
   mcp: "analyst",
   role: "viewer",

@@ -71,9 +71,9 @@ function mustReachRows(ctx: Context, app: App): void {
 }
 
 /** Clears the rows the app kept, or says why they stay. The app's files are already gone. */
-async function clearRows(ctx: Context, { id, owner }: App): Promise<{ rowsLeft?: string }> {
+async function clearRows(ctx: Context, { id }: App): Promise<{ rowsLeft?: string }> {
   try {
-    await ctx.customState?.clearApp(id, owner);
+    await ctx.customState?.clearApp(id);
     return {};
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

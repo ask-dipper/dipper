@@ -23,7 +23,6 @@ import { Problem } from "../states/problem.tsx";
 import { counted } from "../data/format.ts";
 import { sinceText } from "../data/when.ts";
 import { CustomReviewSection } from "./custom-review.tsx";
-import { DraftRecordsSection } from "./draft-records.tsx";
 import { SavedChecksSection } from "./saved-checks.tsx";
 import { FileDiff } from "./file-diff.tsx";
 import type { DraftActions } from "./use-draft.ts";
@@ -180,12 +179,10 @@ function Changes({ changes, timezone, onUndo, busy }: ChangesProps): ReactNode {
 interface DiscardProps {
   readonly actions: DraftActions;
   readonly count: number;
-  /** What becomes of the records entered in the draft, when it holds any. */
-  readonly records: string | undefined;
 }
 
 /** Discard asks once more, since it drops every change. */
-function Discard({ actions, count, records }: DiscardProps): ReactNode {
+function Discard({ actions, count }: DiscardProps): ReactNode {
   return (
     <ConfirmAction
       className="flex items-center gap-2 text-label"
@@ -199,14 +196,9 @@ function Discard({ actions, count, records }: DiscardProps): ReactNode {
         </Button>
       )}
     >
-      <span className="flex min-w-0 flex-col">
-        <span>
-          {count === 0
-            ? "This draft has no changes. Discard it?"
-            : `Drop ${count === 1 ? "the change" : `all ${String(count)} changes`}?`}
-        </span>
-        {records === undefined ? null : <span className="text-fg-2">{records}</span>}
-      </span>
+      {count === 0
+        ? "This draft has no changes. Discard it?"
+        : `Drop ${count === 1 ? "the change" : `all ${String(count)} changes`}?`}
     </ConfirmAction>
   );
 }
@@ -232,40 +224,23 @@ function useAcceptance({ version, customReview }: DraftView) {
 }
 type Acceptance = ReturnType<typeof useAcceptance>;
 
-/** Whether a first publish copies the draft's records, which it does until the person says no. */
-function useRecordsChoice({ customReview }: DraftView) {
-  const [copy, setCopy] = useState(true);
-  const asked = customReview?.records?.firstPublish === true;
-  return { copy, setCopy, records: asked ? (copy ? "copy" : "keep") : undefined } as const;
-}
-type RecordsChoice = ReturnType<typeof useRecordsChoice>;
-
 /** What Review adds for a custom app: its automated checks, saved checks and capabilities. */
 function CustomSections({
   view,
   timezone,
   actions,
   acceptance,
-  choice,
 }: Pick<ReviewProps, "view" | "timezone" | "actions"> & {
   readonly acceptance: Acceptance;
-  readonly choice: RecordsChoice;
 }): ReactNode {
   const review = view.customReview;
   if (review === undefined) {
     return null;
   }
-  const { saved, records } = review;
+  const { saved } = review;
   const canEdit = view.can.edit;
   return (
     <>
-      {records === undefined ? null : (
-        <DraftRecordsSection
-          records={records}
-          copy={choice.copy}
-          onCopy={canEdit ? choice.setCopy : undefined}
-        />
-      )}
       {saved === undefined ? null : (
         <SavedChecksSection
           saved={saved}
@@ -285,10 +260,8 @@ function PublishButton({
   view,
   actions,
   acceptance: { checks, accepted },
-  choice,
 }: Pick<ReviewProps, "view" | "actions"> & {
   readonly acceptance: Acceptance;
-  readonly choice: RecordsChoice;
 }): ReactNode {
   const waiting = checks.length > 0 && !accepted;
   return (
@@ -296,7 +269,7 @@ function PublishButton({
       type="button"
       disabled={actions.busy || !publishable(view) || waiting}
       onClick={() => {
-        actions.publish(checks, choice.records);
+        actions.publish(checks);
       }}
     >
       {actions.busy ? "Working…" : neededNames(view) === undefined ? "Publish" : "Publish together"}
@@ -307,7 +280,6 @@ function PublishButton({
 export function Review({ view, title, timezone, actions, onClose }: ReviewProps): ReactNode {
   const canEdit = view.can.edit;
   const acceptance = useAcceptance(view);
-  const choice = useRecordsChoice(view);
   return (
     <Dialog
       open
@@ -330,7 +302,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
           <Problems view={view} title={title} onClose={onClose} />
           <Unchecked text={view.unchecked} />
           <Drift view={view} />
-          <CustomSections {...{ view, timezone, actions, acceptance, choice }} />
+          <CustomSections {...{ view, timezone, actions, acceptance }} />
           <Changes
             changes={view.changes}
             timezone={timezone}
@@ -342,8 +314,8 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
         <Problem text={actions.problem} className="text-body" />
         {canEdit ? (
           <DialogFooter className="sm:items-center sm:justify-between">
-            <Discard actions={actions} count={view.changes.length} records={view.discard?.says} />
-            <PublishButton {...{ view, actions, acceptance, choice }} />
+            <Discard actions={actions} count={view.changes.length} />
+            <PublishButton {...{ view, actions, acceptance }} />
           </DialogFooter>
         ) : null}
       </DialogContent>

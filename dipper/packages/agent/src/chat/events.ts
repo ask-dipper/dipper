@@ -8,7 +8,6 @@ import {
   type EntryRecord,
 } from "@earendil-works/pi-durable";
 import { commandsOn, personKey } from "@dipper/core";
-import { noteCard } from "../note-cards.ts";
 import { closedForChat, watchQuestions } from "../conversations/questions-state.ts";
 import type { QuestionsState } from "../conversations/docs.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
@@ -19,7 +18,7 @@ import { calledOf, namesOf } from "./called.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
 import { shownAfter, type Called, type Ended } from "../conversations/shown.ts";
-import { displayedQuestions } from "./note-questions.ts";
+import { displayedQuestions } from "./open-questions.ts";
 import { infoFor, type Store } from "../conversations/conversations.ts";
 import { sharedWatch } from "./shared-events.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
@@ -172,14 +171,14 @@ async function runEnd(conversation: Conversation): Promise<AgentEvent> {
 }
 
 /** The questions events a change of the questions document makes. */
-async function questionEvents(
+function questionEvents(
   before: QuestionsState | null,
   after: QuestionsState,
   viewer: {
     readonly you: string;
     readonly owner: string | undefined;
   },
-): Promise<AgentEvent[]> {
+): AgentEvent[] {
   const previous = before === null ? {} : closedForChat(before);
   const closed = Object.entries(closedForChat(after))
     .filter(([id]) => previous[id] === undefined)
@@ -187,13 +186,13 @@ async function questionEvents(
   const shown = new Set(before?.open.map(({ id }) => id));
   const opened = after.open
     .filter(({ id }) => !shown.has(id))
-    .map(async (set): Promise<AgentEvent> => ({
+    .map((set): AgentEvent => ({
       type: "questions",
-      ...(await displayedQuestions(set, viewer)),
+      ...displayedQuestions(set, viewer.owner),
     }));
   return [
     ...closed,
-    ...(await Promise.all(opened)),
+    ...opened,
     ...summaryEvents(before, after),
     ...ranEvents(before, after, viewer.you),
     ...unaskedEvents(before, after),
@@ -205,10 +204,7 @@ function summaryEvents(before: QuestionsState | null, after: QuestionsState): Ag
   const waiting = new Set(
     before?.open.flatMap(({ id, questions }) => (questions[0]?.summary === null ? [id] : [])),
   );
-  return after.open.flatMap(({ id, questions, call }): AgentEvent[] => {
-    if (noteCard(call?.command) !== undefined) {
-      return [];
-    }
+  return after.open.flatMap(({ id, questions }): AgentEvent[] => {
     const summary = questions[0]?.summary;
     return waiting.has(id) && summary !== null
       ? [{ type: "question_summary", id, ...(summary === undefined ? {} : { summary }) }]
@@ -278,7 +274,7 @@ export async function watchConversation(
     }
     const now = { ...value };
     await shared.pass(
-      await questionEvents(seen, now, {
+      questionEvents(seen, now, {
         you: personKey(email),
         owner: await owner(),
       }),

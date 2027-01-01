@@ -266,11 +266,7 @@ describe("app commands against Cube", () => {
 describe("dipper validate against Cube", () => {
   it("passes the fixture client's files", async () => {
     const reports = await validateRepo(stackConfig);
-    // Only the files an older Dipper kept events and the brand context in have something to say.
-    expect(reports.filter(({ warnings }) => warnings).map(({ file }) => file)).toEqual([
-      "events.yaml",
-      "context.md",
-    ]);
+    expect(reports.filter(({ warnings }) => warnings)).toEqual([]);
     expect(reports.map(({ file, problems }) => ({ file, problems }))).toEqual(
       [
         "apps/component-lab/app.yaml",
@@ -289,8 +285,6 @@ describe("dipper validate against Cube", () => {
         "hubs/sales.yaml",
         "themes/acme.yaml",
         "colors.yaml",
-        "events.yaml",
-        "context.md",
         "skills/promotion-recap/SKILL.md",
         "skills/returns-check/SKILL.md",
         "skills/weekly-review/SKILL.md",

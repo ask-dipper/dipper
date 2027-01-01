@@ -25,7 +25,6 @@ import {
   ShownAnswer,
   type StreamEvent,
   type Answer,
-  type OpenQuestions,
   type PageContext,
   type ApprovalMode,
 } from "@dipper/agent/browser";
@@ -182,17 +181,6 @@ const callChat = async (...call: Parameters<typeof callRoute>): Promise<unknown>
 
 const path = (id: string, rest = ""): string =>
   `/api/chat/conversations/${encodeURIComponent(id)}${rest}`;
-
-/** Re-read one publication card through conversation.get, with its full deadline. */
-export async function readNoteCard(
-  id: string,
-  set: string,
-  signal: AbortSignal,
-): Promise<OpenQuestions | undefined> {
-  const url = path(id, `?note_preview=${encodeURIComponent(set)}`);
-  const detail = parsed(ConversationDetail, await callChat(url, "GET", undefined, signal));
-  return detail.questions.find((open) => open.id === set);
-}
 
 function watch(id: string, watcher: Watcher): () => void {
   return watchRoute(path(id, "/events"), {

@@ -28,6 +28,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "input.options": ["Read a filter's choices", "Reading a filter's choices"],
   // Removed, but conversations saved before then still show them.
   "inbox.request": ["Requested approval", "Requesting approval"],
+  "app.table.restore": ["Restored draft records", "Restoring draft records"],
   "pulse.get": ["Read your Pulse metrics", "Reading your Pulse metrics"],
   "pulse.set": ["Changed your Pulse settings", "Changing your Pulse settings"],
   "ai.ask": ["Filled in columns with AI", "Filling in columns with AI"],
@@ -104,7 +105,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "app.summary": ["Read an app's summary", "Reading an app's summary"],
   "app.summary.get": ["Read an app's summary", "Reading an app's summary"],
   "app.table.find": ["Looked up app records", "Looking up app records"],
-  "app.table.restore": ["Restored draft records", "Restoring draft records"],
   "app.workbook.create": ["Created a spreadsheet", "Creating a spreadsheet"],
   "app.workbook.preview": ["Previewed warehouse data", "Previewing warehouse data"],
   "app.workbook.read": ["Read spreadsheet cells", "Reading spreadsheet cells"],
@@ -205,11 +205,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
     "Checking what Dipper reads before every answer",
   ],
   "context.search": ["Searched what people wrote", "Searching what people wrote"],
-  "context.upgrade.preview": [
-    "Checked which files need the new format",
-    "Checking which files need the new format",
-  ],
-  "context.upgrade": ["Moved files to the new format", "Moving files to the new format"],
   "context.get": ["Opened something people wrote", "Opening something people wrote"],
   "context.publish": ["Saved the brand context", "Saving the brand context"],
   "context.history": [

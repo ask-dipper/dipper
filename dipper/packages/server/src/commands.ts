@@ -232,7 +232,7 @@ function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): 
   if (scope.kind !== "app") {
     return shared || (name === "conversation.answer.get" && readsAnswer(scope, input));
   }
-  if (shared || name === "event.list") {
+  if (shared) {
     return true;
   }
   return (
