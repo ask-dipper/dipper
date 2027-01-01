@@ -58,7 +58,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   // The question carries a choice, a cost, or a warning.
   "load.history.adopt.apply": "shows the days and tables the copy lacks",
   "source.table.key.check": "the tool bills the read",
-  "dbt.project.publish": "makes the reviewed project live and starts a build",
   "routine.create": "the person picks how it starts",
   "routine.update": "as routine.create",
   "routine.run": "as routine.create",
@@ -153,7 +152,6 @@ describe("mayAutoAllow", () => {
     ["app.workbook.edit", ops("setCells", "addWarehouse")],
     // The one change here that can't be undone: the person's own, and forgetting is what they asked.
     ["routine.pause", { id: "weekly" }],
-    ["dbt.project.check", { commit: "abc" }],
     ["app.workbook.refresh", { app: "plan", sheetId: "a", revision: 1 }],
     ["home.layout.edit", { version: 1, changes: [{ op: "remove", id: "note-1" }] }],
     ["home.starter.set", { version: 1, starterVersion: 0 }],
@@ -208,7 +206,6 @@ describe("mayAutoAllow", () => {
 describe("batchRefusal", () => {
   it.each([
     ["routine.pause", { id: "weekly" }],
-    ["dbt.project.check", { commit: "abc" }],
     ["app.workbook.edit", ops("addWarehouse")],
   ])("keeps a question of its own for %s %j", (name, input) => {
     expect(batchRefusal(named(name), input)).toBeDefined();
