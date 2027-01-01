@@ -19,8 +19,6 @@ Docs for people who run or use Dipper. The spec lives in `concept/`, not here. T
   for Dipper to work with it. Code comments link to their headings, so keep heading names.
 - `snowflake-check.md` explains the opt-in `pnpm e2e:snowflake` drill against an approved
   development Snowflake account.
-- `eval-experiments.md` explains `pnpm eval:experiment`, which compares agent configurations on
-  Acme.
 - `publish-safely.md` says how to keep client names and credentials out of this public repo.
 - `workbook-engine.md` records the spreadsheet engine decision and how to check the operating plan in the app.
 - `release-policy.md` says what a version and a breaking change are, what goes in

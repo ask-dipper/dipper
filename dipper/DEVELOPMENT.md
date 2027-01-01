@@ -202,7 +202,6 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | `pnpm check-fast` | After any change. Formatting, docs, new commands' words, and other quick checks. The push hook runs it too |
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
-| `pnpm eval:experiment` | Compare agent configurations on Acme ([guide](docs/eval-experiments.md)) |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
 | `pnpm storybook`  | To preview laptop and desktop layouts without the stack                                     |
 

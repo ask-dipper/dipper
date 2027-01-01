@@ -1,5 +1,0 @@
-as: sam@acme.com
-ask: "Which published dashboards can I open with my current access?"
-expect:
-  command: { name: app.list }
-  reply: true
