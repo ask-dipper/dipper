@@ -1,16 +1,12 @@
 import Type from "typebox";
 import { personOf } from "../access/person.ts";
-import { defineCommand, type Command, type Commands, type Context } from "../command.ts";
+import { defineCommand, type Command, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { publicItem } from "../inbox/shared-data.ts";
 import { InboxItem, InboxList, InboxMark } from "../inbox/schema.ts";
 import { inboxOf, mine, listedFor } from "../inbox/access.ts";
-import { answerRequest } from "../inbox/answer.ts";
-import { InboxAnswer, Proposal } from "../inbox/content.ts";
-import { discuss } from "../inbox/discuss.ts";
-import { createRequest } from "../inbox/create.ts";
 import { strict } from "../strict.ts";
-import { answerSuggestion, withSuggestion, withSuggestions } from "./suggestion-items.ts";
+import { withSuggestion, withSuggestions } from "./suggestion-items.ts";
 
 /** An item as its reader may see it now. */
 const shown = async (context: Context, item: InboxItem): Promise<InboxItem> =>
@@ -81,46 +77,4 @@ const mark = defineCommand({
   },
 });
 
-const PERSONAL = { ...INBOX, agent: false } as const;
-
-const Id = Type.Object({ id: Type.String() }, strict);
-const discussion = defineCommand({
-  ...PERSONAL,
-  name: "inbox.discuss",
-  description:
-    "Opens your private Dipper conversation about this approval. Returning to it uses the same chat. Nothing is sent.",
-  effects: "write",
-  input: Id,
-  output: Id,
-  run: async ({ id }, context) => ({ result: { id: await discuss(context, id) } }),
-});
-
-export function inboxCommands(commands: Commands): Command[] {
-  const request = defineCommand({
-    ...INBOX,
-    name: "inbox.request",
-    description:
-      "Request approval for exact load or Home pin actions, or to publish a workspace skill, from one person. Use their email or handle. Never include a message.",
-    effects: "write",
-    input: Proposal,
-    output: InboxItem,
-    run: async (input, context) => ({
-      result: await publicItem(context, await createRequest(context, commands, input)),
-    }),
-  });
-  const answer = defineCommand({
-    ...PERSONAL,
-    name: "inbox.answer",
-    description:
-      "Allow or decline exact actions, or take up or turn down a suggestion. Review the item first with inbox.get. A changed target needs another review. Taking up a suggested routine or skill sets nothing up: ask for it in chat, where you agree to it.",
-    effects: "write",
-    input: InboxAnswer,
-    output: InboxItem,
-    run: async (input, context) => {
-      const { source } = await mine(context, input.id);
-      const answered = source === "suggestion" ? answerSuggestion : answerRequest;
-      return { result: await shown(context, await answered(context, commands, input)) };
-    },
-  });
-  return [list, get, mark, request, answer, discussion];
-}
+export const inboxCommands: readonly Command[] = [list, get, mark];

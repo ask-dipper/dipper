@@ -1,17 +1,14 @@
 // run.needing, run.answer, run.retry and run.settle: what a person does about Dipper's own work that didn't
 // end well (concept/work.md). run.get and run.cancel (runs.ts) take the same runs.
 import Type from "typebox";
-import { defineCommand, type Command, type Commands } from "../command.ts";
+import { defineCommand, type Command } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { requestKernel } from "../inbox/task.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
 import { WorkNeeding, WorkRun } from "../tasks/schema.ts";
 import { workNeeding } from "../tasks/needing.ts";
 import { readWork } from "../tasks/view.ts";
-import { noteAnswer } from "../inbox/answer.ts";
 import { answer, noteRun, openRun, retry, settle, updateRun } from "../kernel/runs.ts";
 import { MAX_NOTE_BYTES, WorkArtifact, WorkStep } from "../kernel/schema.ts";
-import { advance } from "../kernel/steps.ts";
 import type { TaskName } from "../kernel/types.ts";
 import { NOTHING, strict } from "../strict.ts";
 
@@ -33,6 +30,9 @@ function toTaskName(raw: string): TaskName {
 const Note = Type.Optional(
   Type.String({ maxLength: 500, description: "Why, for the log. Leave out anyone's data." }),
 );
+
+/** What ran an Inbox request. Nothing does now, so trying one again would leave it waiting. */
+const REMOVED = "command:in_order";
 
 /** Only a person can say what they saw, or give their own yes. */
 const BY_HAND = { effects: "write", role: "viewer", mcp: false, agent: false } as const;
@@ -197,8 +197,7 @@ const runNote = defineCommand({
   },
 });
 
-/** The commands. Work that asks its person again does so at once, where this process can look. */
-export function workCommands(commands: Commands): Command[] {
+export function workCommands(): Command[] {
   const runRetry = defineCommand({
     name: "run.retry",
     description:
@@ -209,9 +208,14 @@ export function workCommands(commands: Commands): Command[] {
     role: "viewer",
     mcp: false,
     run: async ({ run: id }, context) => {
-      const k = requestKernel(context, commands);
+      const k = openWork(context, []);
+      if ((await k.store.read(id))?.task === REMOVED) {
+        throw new CommandError(
+          "conflict",
+          "Inbox requests were removed, so this can't be tried again. Make the change yourself.",
+        );
+      }
       await refusing(retry(k, callerOf(context), id));
-      await advance(k, id);
       return { result: await readWork(context, id) };
     },
   });
@@ -226,10 +230,10 @@ export function workCommands(commands: Commands): Command[] {
     ),
     output: WorkRun,
     run: async ({ run: id, note, ...said }, context) => {
-      const k = requestKernel(context, commands);
+      const k = openWork(context, []);
       const reply = { ...said, ...(note === undefined ? {} : { note }) };
       await refusing(answer(k, callerOf(context), id, reply));
-      await noteAnswer(context, await advance(k, id));
+
       return { result: await readWork(context, id) };
     },
   });

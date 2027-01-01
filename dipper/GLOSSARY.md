@@ -30,7 +30,7 @@ _Today_: each kind describes itself in its own way. A connector's tools all go t
 One time a task or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
 _Not_: what was run, which is the task or job
 _Avoid_: job (for one time it ran), execution
-_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for Inbox requests, routines and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
+_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for routines and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
 
 **Routine**:
 A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person, or with access of its own once an admin or developer hands it to the workspace. A one-off runs once. Active, paused, or completed.
@@ -315,10 +315,7 @@ _Avoid_: divider, heading, separator (for the component)
 ## Inbox
 
 **Inbox**
-Where Dipper delivers reports, questions, alerts and approval decisions. Read and Done states are personal.
-
-**Request**
-A reviewed set of exact actions for one named person to allow or decline. Dipper shows the outcome to that person and the requester.
+Where Dipper delivers reports, questions, alerts and news. Read and Done states are personal.
 
 ## Alerts
 

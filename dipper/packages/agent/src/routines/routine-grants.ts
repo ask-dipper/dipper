@@ -83,7 +83,7 @@ export async function startCreatedTestRun(
   if (!Value.Check(CreatedRecurring, createdValue)) {
     return undefined;
   }
-  const started = await runAs("routine.run", { id: createdValue.id }, as, true);
+  const started = await runAs("routine.run", { id: createdValue.id }, as);
   return {
     conversation: createdValue.conversation,
     note: started.ok

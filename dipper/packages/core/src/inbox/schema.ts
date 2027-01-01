@@ -1,6 +1,5 @@
 // What a person sees in Inbox. Postgres keeps one thread and a separate state for each reader.
 import Type, { type Static } from "typebox";
-import { InboxRequest } from "./content.ts";
 import { SuggestionKind } from "../discovery/settings.ts";
 import { strict } from "../strict.ts";
 import { WorkNeeding } from "../tasks/schema.ts";
@@ -27,7 +26,6 @@ export const InboxMessage = Type.Object({
   question: Type.Optional(Type.Boolean()),
   questionId: Type.Optional(Type.String()),
   pendingNotice: Type.Optional(Type.Literal(true)),
-  request: Type.Optional(InboxRequest),
   picture: Type.Optional(NewsPicture),
   offer: Type.Optional(InboxOffer),
   email: Type.Optional(Type.Enum(["sent", "unavailable", "failed"])),
@@ -37,7 +35,7 @@ export type InboxMessage = Static<typeof InboxMessage>;
 const Header = {
   id: Type.String(),
   // Nothing makes a gap item now. Those Dipper sent before still open.
-  source: Type.Enum(["routine", "alert", "approval", "work", "chat", "news", "gap", "suggestion"]),
+  source: Type.Enum(["routine", "alert", "work", "chat", "news", "gap", "suggestion"]),
   subject: Type.String(),
   starter: Type.String(),
   updatedAt: Type.String(),

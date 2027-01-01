@@ -1,12 +1,6 @@
 // What browser code may import from core: schemas, types, and pure functions that never reach
 // Node's built-in modules. Everything in @dipper/contracts comes with it, so a new contract needs
 // no line here. dependency-cruiser.config.js enforces the Node-free boundary.
-export {
-  InboxAnswer,
-  InboxRequest,
-  Proposal as InboxProposal,
-  proposedActions,
-} from "./inbox/content.ts";
 export { InboxList, InboxItem, InboxRow, InboxMessage, InboxMark } from "./inbox/schema.ts";
 export * from "@dipper/contracts";
 export {
@@ -415,7 +409,7 @@ export { NoteView } from "./notes/schema.ts";
 export { Audience as DocumentAudience } from "./schema/document.ts";
 export { matchesAudience } from "./access/audience-match.ts";
 export { MemorySnapshot, PreferenceReceipt } from "./memory/store.ts";
-export { ConsentState, type Suggestion } from "./discovery/store.ts";
+export { ConsentState } from "./discovery/store.ts";
 export { ShownAnswer } from "./apps/answer.ts";
 export {
   LineageConsumerKind,

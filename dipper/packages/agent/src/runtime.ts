@@ -85,17 +85,11 @@ export type AgentContext = Pick<
   "person" | "timezone" | "surface" | "routines" | "weekStart" | "web"
 > &
   CallContext & {
-    /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
-    readonly addressRequest?: (input: unknown) => Promise<unknown>;
     /** Whether the person lets this function.apply run unasked. Left out, each asks. */
     readonly runsAllowed?: (input: unknown) => Promise<boolean>;
+    /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
     readonly mcpCallFirst?: (input: unknown) => Promise<McpCallFirst>;
-    readonly run: (
-      name: string,
-      input: unknown,
-      call: CallContext,
-      answered: boolean,
-    ) => Promise<Envelope>;
+    readonly run: (name: string, input: unknown, call: CallContext) => Promise<Envelope>;
     readonly prompt: () => PromptContent;
     /** What people saved for changing the app, or for making one when none is named. */
     readonly guidance: (

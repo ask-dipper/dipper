@@ -2,18 +2,12 @@
 // one made before the changes were numbered all end with the same tables, columns, and indexes.
 import { describe, expect, it, onTestFinished } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { findPerson } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
-import { InboxItem } from "../inbox/schema.ts";
-import { runCommand } from "../registry.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
-import { testContext } from "../test/context.ts";
 import { fail, testDatabases } from "../test/databases.ts";
-import { answer } from "../test/result.ts";
 import { aiKeysOf } from "../ai/keys.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
 import { KEY, oldFile, SECRET } from "../test/old-ai-key.ts";
@@ -273,7 +267,7 @@ it("protects unfinished work and retires only messaging during the Inbox upgrade
   expect(await sqlRoutines(sql).get("old")).toMatchObject({ state: "paused", schedule: null });
 });
 
-it("turns a skill proposal that waits into a request its approver can allow", async () => {
+it("keeps a skill proposal that waited, and shows nobody the request it became", async () => {
   const sql = connect(PROPOSALS);
   const requests = CHANGES.findIndex((change) =>
     change.some((one) => String(one).includes("skill-proposal:")),
@@ -305,37 +299,20 @@ it("turns a skill proposal that waits into a request its approver can allow", as
   for (const person of [sam, maya]) {
     await sql.query(
       `INSERT INTO inbox_member (thread, person, version, updated_at, summary, unread, done, needs_answer)
-      VALUES ($1, $2, 1, $3, '{}', true, false, true)`,
+      VALUES ($1, $2, 1, $3, '{"source":"approval"}', true, false, true)`,
       [id, person, at],
     );
   }
   await updateSchema(sql);
+  const kept = await sql.query("SELECT body->>'source' AS source FROM inbox_thread");
+  expect(kept.rows).toEqual([{ source: "approval" }]);
   const stores = await postgresStores(urlOf(PROPOSALS), fail);
   onTestFinished(stores.close);
-  expect((await stores.inbox.get(sam, id))?.needsAnswer).toBe(false);
-  expect(await stores.inbox.get(maya, id)).toMatchObject({
-    needsAnswer: true,
-    messages: [
-      { id, author: "Dipper", request: { commands: [{ command: "skill.publish", input: skill }] } },
-    ],
-  });
-  const repoDir = await fixtureRepo();
-  const person = findPerson(await readAccessFile(repoDir), maya);
-  const cube = { apiUrl: "", secret: "test" };
-  const context = testContext({ ...stores, repoDir, person, cube });
-  const allow = async (version: number) =>
-    answer(
-      InboxItem,
-      await runCommand("inbox.answer", { id, version, decision: "allow" }, context),
-    );
-  // It was never checked the way a request is, so the first yes shows what it would do now.
-  const shown = await allow(1);
-  expect(shown.messages[0]?.request).toMatchObject({
-    state: "changed",
-    description: "Publish a skill · tidy · new",
-  });
-  expect((await allow(shown.version)).messages[0]?.request?.state).toBe("succeeded");
-  expect(await readFile(join(repoDir, "skills/tidy/SKILL.md"), "utf8")).toBe(text);
+  for (const person of [sam, maya]) {
+    expect(await stores.inbox.get(person, id)).toBeUndefined();
+    expect(await stores.inbox.list(person)).toEqual([]);
+    expect(await stores.inbox.count(person)).toBe(0);
+  }
 });
 
 it("copies the AI keys an earlier Dipper kept in files, once", async () => {

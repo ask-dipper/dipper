@@ -1,6 +1,3 @@
-import { Proposal } from "./content.ts";
-import type { InboxStore } from "./store.ts";
-import { Value } from "typebox/value";
 import { parseAccess, type Access } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { personOf } from "../access/person.ts";
@@ -8,7 +5,8 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { connectionOf, contactsMaskedFor } from "../surface.ts";
-import type { InboxItem, InboxThread, InboxRow } from "./schema.ts";
+import type { InboxItem, InboxRow } from "./schema.ts";
+import type { InboxStore } from "./store.ts";
 
 export function inboxOf(context: Context): InboxStore {
   const surface = connectionOf(context.surface);
@@ -24,15 +22,6 @@ export async function mine(context: Context, id: string): Promise<InboxItem> {
     throw new CommandError("not_found", "There is no such item in your inbox.");
   }
   return item;
-}
-
-export function changed(): CommandError {
-  return new CommandError("conflict", "The item changed. Read it again with inbox.get.");
-}
-
-export function advance(item: InboxItem, context: Context): InboxThread {
-  const { unread, done, needsAnswer, ...thread } = item;
-  return { ...thread, version: thread.version + 1, updatedAt: context.now().toISOString() };
 }
 
 /** Give an agent without the pii scope usable names without unmasking people's email addresses. */
@@ -53,30 +42,9 @@ function directory(access: Access) {
   return { people };
 }
 
-export async function workspace(context: Context): Promise<Access> {
-  return parseAccess(await readAccessFile(context.repoDir));
-}
-
-export function recipient(access: Access, name: string): string {
-  const key = name.trim().toLowerCase();
-  const listed = directory(access).people.find(
-    ({ email, handle }) => email === key || handle === key,
-  );
-  if (!listed) {
-    throw new CommandError("invalid_input", "Name a current approver by email or handle.");
-  }
-  return listed.email;
-}
-
-export async function addressed(context: Context, raw: unknown): Promise<Proposal> {
-  if (!Value.Check(Proposal, raw)) {
-    throw new CommandError("invalid_input", "Specify one approver and exact actions.");
-  }
-  return { ...raw, to: recipient(await workspace(context), raw.to) };
-}
 /** Model-side routing fields must still identify people after the ordinary contact mask. */
 async function handleFor(context: Context) {
-  const { people } = directory(await workspace(context));
+  const { people } = directory(parseAccess(await readAccessFile(context.repoDir)));
   const handles = new Map(people.map((p) => [p.email, p.handle]));
   return (email: string) => handles.get(email) ?? email;
 }
@@ -95,10 +63,9 @@ export async function addressedToModel(context: Context, item: InboxItem): Promi
     return item;
   }
   const handle = await handleFor(context);
-  const messages = item.messages.map(({ author, request, ...rest }) => ({
+  const messages = item.messages.map(({ author, ...rest }) => ({
     ...rest,
     author: handle(author),
-    ...(request ? { request: { ...request, to: handle(request.to) } } : {}),
   }));
   return { ...item, ...names(item, handle), messages };
 }

@@ -1,13 +1,7 @@
 // The picture of each piece of news in "New in Dipper", one story each, named after its id in NEWS
 // (packages/core/src/home/steps.ts). Help and Inbox show them as saved files: after a change here,
 // run `pnpm news:pictures <id>` (docs/release-policy.md).
-import type {
-  AccessList,
-  CustomPackageView,
-  InboxItem,
-  RoutineView,
-  Workbook,
-} from "@dipper/core/browser";
+import type { AccessList, CustomPackageView, RoutineView, Workbook } from "@dipper/core/browser";
 import { composeStory, type Meta, type StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { within } from "storybook/test";
@@ -34,7 +28,6 @@ import healthMeta, { CustomSchedule } from "../pages/data-health/data-health.sto
 import { SqlSource } from "../pages/data/sql-source.tsx";
 import homeMeta, { HillsDesktop } from "../pages/home/home.stories.tsx";
 import { OpenedApp } from "../pages/app/opened-app.tsx";
-import { InboxPage } from "../pages/inbox/inbox.tsx";
 import knowledgeMeta, {
   AboutTheCompany,
   AsAnAdmin,
@@ -48,7 +41,6 @@ import { WorkbookPage } from "../workbook/page.tsx";
 
 const nothing = (): void => undefined;
 const never = async (): Promise<void> => Promise.resolve();
-const ME = "maya@acme.com";
 const NOW = "2026-12-04T15:00:00.000Z";
 
 function Sheet({ src, className }: { readonly src: string; readonly className: string }) {
@@ -125,29 +117,6 @@ const ANALYST: AccessList = {
   ),
 };
 const PEOPLE_API = sampleApi({ listAccess: async () => Promise.resolve(ANALYST) });
-
-const REQUEST: InboxItem = {
-  ...{ id: "history", source: "approval", subject: "Load past Shopify orders" },
-  ...{ starter: "sam@acme.com", updatedAt: NOW, version: 1 },
-  ...{ unread: false, done: false, needsAnswer: true },
-  messages: [
-    {
-      ...{ id: "ask", at: NOW, author: "sam@acme.com", text: "Approval requested" },
-      request: {
-        to: ME,
-        commands: [{ command: "load.history.start", input: { load: "shopify_orders" } }],
-        description: "Load past days of Shopify orders, from January 1 to June 30, 2026.",
-        target: "shopify_orders",
-        state: "pending",
-      },
-    },
-  ],
-};
-const INBOX_API = sampleApi({
-  inboxList: async () => Promise.resolve({ items: [{ ...REQUEST, preview: "" }], unread: 0 }),
-  inboxGet: async () => Promise.resolve(REQUEST),
-  inboxMark: async () => Promise.resolve(REQUEST),
-});
 
 /**
  * What a custom app might draw, in the colors the page has now. Its own page is sealed off, so it
@@ -329,16 +298,6 @@ export const BringAChartFromAnyAppOntoHome: Story = {
     <NewsStage ring={(root) => root.querySelector("[data-tile=trend]")}>
       <Crop screen={1280} x={245} y={480}>
         <Home />
-      </Crop>
-    </NewsStage>
-  ),
-};
-
-export const AnswerApprovalRequestsInYourInbox: Story = {
-  render: () => (
-    <NewsStage ring={(root) => wordsIn(root, "Allow")?.closest("button")}>
-      <Crop screen={985} x={362}>
-        <InboxPage me={ME} api={INBOX_API} open="history" onOpen={nothing} />
       </Crop>
     </NewsStage>
   ),

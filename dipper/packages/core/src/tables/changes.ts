@@ -17,6 +17,7 @@ import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import type { LegacyTerm } from "../terms/history.ts";
 import { TERM_NOTES } from "./term-notes.ts";
+import { CLOSE_REQUEST_RUNS } from "./request-removal.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
 import {
   DELIVERED_SUGGESTIONS,
@@ -804,4 +805,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   NOTE_ERASURE_AUDIENCES,
   // Each term in the client repo becomes a note. Its file stays, and nothing reads it again.
   TERM_NOTES,
+  // Inbox requests are gone. Their unfinished runs are closed, and no other run is touched.
+  CLOSE_REQUEST_RUNS,
 ];
