@@ -17,10 +17,16 @@ export const PLOTLY = "plotly.js/dist/plotly";
 /** What the compiler imports to stop endless loops. Code can't import it by name. */
 export const LOOP_GUARD = "@dipper/app-kit/loop-guard";
 
+const SDK = fileURLToPath(import.meta.resolve("@dipper/app-kit/sdk"));
+
 const SDK_FILES: Readonly<Record<string, string>> = {
-  "@dipper/component-sdk": fileURLToPath(import.meta.resolve("@dipper/app-kit/component-sdk")),
+  "@dipper/sdk": SDK,
+  // What saved apps and components import it as.
+  "@dipper/app-sdk": SDK,
+  "@dipper/component-sdk": SDK,
   "@dipper/kit": fileURLToPath(import.meta.resolve("@dipper/app-kit/kit")),
   "@dipper/app-kit/mount": MOUNT,
+  "@dipper/app-kit/mount-app": fileURLToPath(import.meta.resolve("@dipper/app-kit/mount-app")),
   [LOOP_GUARD]: fileURLToPath(import.meta.resolve("@dipper/app-kit/loop-guard")),
 };
 

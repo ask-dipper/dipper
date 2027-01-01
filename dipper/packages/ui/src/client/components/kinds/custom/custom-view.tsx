@@ -20,7 +20,7 @@ import { TileError, TileRestricted } from "../../../states/tile-states.tsx";
 import { useCardRequests } from "./card-requests.ts";
 import { ComponentFrame, type FrameHandlers } from "./component-frame.tsx";
 import { useCustomCards } from "./context.ts";
-import type { Offer } from "./messages.ts";
+import type { Offer } from "../../../custom-code/frame-messages.ts";
 import { offerDownload } from "./offer.ts";
 import { dataOf, inputsOf, resultsOf, sentNow, type Sent } from "./sent.ts";
 import { checkedInput, useBurst } from "./set-input.ts";

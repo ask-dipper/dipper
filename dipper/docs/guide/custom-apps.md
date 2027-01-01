@@ -15,9 +15,9 @@ conversation, and publish it to **Apps** when it’s ready.
 A custom app owns the page below Dipper’s header (and can expand to full screen)
 and may use its own layout and visual styling while still reading governed
 metrics, keeping team records, and running isolated Python. Developers
-and agents writing custom app code can read the full `@dipper/app-sdk` method
+and agents writing custom app code can read the full `@dipper/sdk` method
 signatures, table schema format, and Python contract in the
-[Custom app SDK](custom-app-sdk.md) guide.
+[Custom code SDK](custom-code-sdk.md) guide.
 
 To give one card of an ordinary dashboard its own code, use a
 [custom component](custom-components.md) instead. It can save records, run Python and ask for actions too.

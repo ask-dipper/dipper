@@ -1,10 +1,10 @@
-// The agent's guide to custom components, held to the code it describes: every example compiles
-// with no notes, and each type it writes out is the one @dipper/component-sdk or @dipper/kit has.
+// The agent's guide to custom code, held to the code it describes: every example compiles
+// with no notes, and each type it writes out is the one @dipper/sdk or @dipper/kit has.
 import { readFile } from "node:fs/promises";
 import { expect, it } from "bun:test";
 import { codeTools } from "./code-tools.ts";
 
-const GUIDE = new URL("../../../docs/guide/custom-component-sdk.md", import.meta.url);
+const GUIDE = new URL("../../../docs/guide/custom-code-sdk.md", import.meta.url);
 const guide = await readFile(GUIDE, "utf8");
 
 const blocks = (language: string): string[] =>

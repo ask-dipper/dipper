@@ -1,23 +1,28 @@
 // Sandboxed iframe host for a custom app (concept/custom-apps.md): mounts a strict-CSP HTML
-// bundle inside <iframe sandbox="allow-scripts"> and mediates @dipper/app-sdk postMessage calls.
+// bundle inside <iframe sandbox="allow-scripts"> and mediates its @dipper/sdk calls.
 import {
   MAX_INTERACTION_READS,
   type InteractionTrace,
   type CustomActionPreview,
 } from "@dipper/core/browser";
 import { Dipping } from "../states/dipping.tsx";
-import { Value } from "typebox/value";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api, BridgeApi } from "../api.ts";
 import { useFrameTheme } from "../browser/frame-theme.ts";
-import { pressOnPage, SandboxErrorEvent, SandboxKeyEvent } from "../browser/sandbox-events.ts";
+import { pressOnPage } from "../browser/sandbox-events.ts";
 import { useLoad } from "../data/load.ts";
 import { navigate } from "../navigation/router.tsx";
 import { ActionApprovalDialog } from "../components/action-approval-dialog.tsx";
 import { useActionConfirmation } from "../custom-code/action-confirmation.ts";
 import { AppError } from "./app-error.tsx";
-import { captureRead, dispatchBridgeCall, SandboxRequest } from "../custom-code/bridge.ts";
+import {
+  captureRead,
+  dispatchBridgeCall,
+  type BridgeDispatch,
+  type SandboxRequest,
+} from "../custom-code/bridge.ts";
+import { useFrameMessages } from "../custom-code/frame-messages.ts";
 
 export type SandboxApi = BridgeApi & Pick<Api, "bundleCustomApp">;
 
@@ -80,96 +85,44 @@ function useCapture(capture: boolean) {
   };
 }
 
-interface ListenerOptions {
+interface AppHost extends Pick<BridgeDispatch, "appId" | "isDraft" | "api" | "onNavigate"> {
   readonly dispatch: typeof dispatchBridgeCall;
   readonly capture: boolean;
-  readonly frameRef: React.RefObject<HTMLIFrameElement | null>;
-  readonly appId: string;
-  readonly isDraft: boolean;
-  readonly api: BridgeApi;
-  readonly onNavigate: (path: string) => void;
   readonly onRuntimeError: (message: string) => void;
   readonly onConfirmAction: (preview: CustomActionPreview) => Promise<boolean>;
 }
 
-function handleFrameSignal(
-  data: unknown,
-  capture: boolean,
-  report: (message: string) => void,
-): boolean {
-  if (Value.Check(SandboxErrorEvent, data)) {
-    report(data.message);
-    return true;
-  }
-  if (!Value.Check(SandboxKeyEvent, data)) {
-    return false;
-  }
-  if (!capture) {
-    pressOnPage(data);
-  }
-  return true;
-}
-
-function useBridgeListener(options: ListenerOptions): void {
-  const {
-    dispatch,
-    capture,
-    frameRef,
-    appId,
-    isDraft,
-    api,
-    onNavigate,
-    onRuntimeError,
-    onConfirmAction,
-  } = options;
-  useEffect(() => {
-    const controller = new AbortController();
-    const onMessage = (event: MessageEvent<unknown>): void => {
-      const target = frameRef.current?.contentWindow;
-      if (target === undefined || target === null || event.source !== target) {
-        return;
-      }
-      // Sandboxed iframes without allow-same-origin always have the opaque "null" origin.
-      if (event.origin !== "null") {
-        return;
-      }
-      if (
-        handleFrameSignal(event.data, capture, onRuntimeError) ||
-        !Value.Check(SandboxRequest, event.data)
-      ) {
-        return;
-      }
-      const request = event.data;
-      void dispatch({
-        request,
-        appId,
-        isDraft,
-        api,
-        onNavigate,
-        signal: controller.signal,
-        onConfirmAction,
-      }).then((response) => {
-        if (frameRef.current?.contentWindow === target) {
-          target.postMessage(response, "*");
-        }
-      });
-    };
-    window.addEventListener("message", onMessage);
-    return () => {
-      controller.abort();
-      window.removeEventListener("message", onMessage);
-    };
-  }, [
-    dispatch,
-    capture,
-    frameRef,
-    appId,
-    isDraft,
-    api,
-    onNavigate,
-    onRuntimeError,
-    onConfirmAction,
-  ]);
+/** Does what the app's frame asks, until the app leaves the page. */
+function useAppHost(
+  frame: React.RefObject<HTMLIFrameElement | null>,
+  { dispatch, capture, onRuntimeError, ...call }: AppHost,
+): void {
+  const leaving = useRef<AbortController>(undefined);
+  useEffect(
+    () => () => {
+      leaving.current?.abort();
+      leaving.current = undefined;
+    },
+    [],
+  );
+  const answer = async (request: SandboxRequest): Promise<void> => {
+    const asking = frame.current?.contentWindow;
+    leaving.current ??= new AbortController();
+    const response = await dispatch({ ...call, request, signal: leaving.current.signal });
+    // A reload puts another page in the frame, which never asked.
+    if (asking !== null && frame.current?.contentWindow === asking) {
+      asking?.postMessage(response, "*");
+    }
+  };
+  useFrameMessages(frame, (message) => {
+    if (message.type === "dipper:error") {
+      onRuntimeError(message.message);
+    } else if (message.type === "dipper:key" && !capture) {
+      pressOnPage(message);
+    } else if (message.type === "dipper:request") {
+      void answer(message);
+    }
+  });
 }
 
 function useFrameLoad(
@@ -211,10 +164,9 @@ function SandboxFrameInner({
   );
   const picture = useCapture(capture);
   const onFrameLoad = useFrameLoad(frameRef, picture.onLoad);
-  useBridgeListener({
+  useAppHost(frameRef, {
     dispatch: picture.dispatch,
     capture,
-    frameRef,
     appId,
     isDraft,
     api,

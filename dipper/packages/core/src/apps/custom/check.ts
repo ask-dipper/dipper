@@ -353,7 +353,7 @@ export function reviewCustomApp({
   );
   const safetyProblems = Object.entries(files)
     .filter(([path]) => isCodeSource(path))
-    .flatMap(([path, content]) => sourceProblems(path, content, "app"));
+    .flatMap(([path, content]) => sourceProblems(path, content));
   const checks: CustomCheckItem[] = [
     entryCheckItem(custom.entry, files, limitProblems),
     checkItem(

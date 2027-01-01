@@ -1,10 +1,13 @@
 // The frame's side of the messages with its page.
 import { beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
-import { connect, latestProps, offerDownload, setInput } from "./frame.ts";
+import { connect, frameHolds, latestProps, offerDownload, setInput } from "./frame.ts";
 import type { HostProps } from "./types.ts";
 
 const told: unknown[] = [];
-beforeAll(connect);
+beforeAll(() => {
+  frameHolds("component");
+  connect();
+});
 beforeEach(() => {
   told.length = 0;
   spyOn(window.parent, "postMessage").mockImplementation((message: unknown) => {

@@ -9,6 +9,7 @@ import { dirname, isAbsolute, join, sep } from "node:path";
 import {
   APP_PACKAGES,
   CommandError,
+  DIPPER_MODULES,
   importsOf,
   packageOf,
   toolEnv,
@@ -22,8 +23,6 @@ const TSC = join(dirname(require.resolve("tsgo/package.json")), "bin/tsc");
 const TIME_LIMIT_MS = 30_000;
 /** The most errors an author reads at once. */
 const MOST_ERRORS = 12;
-
-const DIPPER = ["@dipper/component-sdk", "@dipper/kit"];
 
 const config = {
   compilerOptions: {
@@ -39,7 +38,7 @@ const config = {
     resolveJsonModule: true,
     allowImportingTsExtensions: true,
     types: [],
-    paths: Object.fromEntries(DIPPER.map((name) => [name, [sdkFile(name)]])),
+    paths: Object.fromEntries(DIPPER_MODULES.map((name) => [name, [sdkFile(name)]])),
   },
   include: ["."],
 };

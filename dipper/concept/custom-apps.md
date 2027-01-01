@@ -50,7 +50,7 @@ Live customer records, team notes, saved scenarios, secrets, and warehouse snaps
 ```text
 Dipper host shell (identity, access, draft/publish, capability review, approvals)
   └── Sandboxed iframe (allow-scripts only, strict CSP, connect-src 'none')
-        └── Narrow postMessage SDK (@dipper/app-sdk)
+        └── Narrow postMessage SDK (@dipper/sdk)
               ├── Governed reads through Cube (dipper.query, dipper.dataset)
               ├── Personal preferences & shared tables (dipper.preferences.*, dipper.tables.*)
               ├── Files the page saves for the person (dipper.download)

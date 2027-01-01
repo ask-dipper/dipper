@@ -153,7 +153,7 @@ export const missingCode = (app: App, files: CodeFiles): string[] =>
 const fileProblems = (name: string, files: Readonly<Record<string, string>>): string[] =>
   Object.entries(files)
     .filter(([path]) => /\.(?:tsx|ts|jsx|js)$/u.test(path))
-    .flatMap(([path, text]) => sourceProblems(`${name}/${path}`, text, "component"));
+    .flatMap(([path, text]) => sourceProblems(`${name}/${path}`, text));
 
 /**
  * How many custom components one app holds. Each has a frame of its own: on a four-core machine, 24

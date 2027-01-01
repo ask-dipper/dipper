@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { holdReady, type ComponentProps } from "@dipper/component-sdk";
+import { holdReady, type ComponentProps } from "@dipper/sdk";
 import { EmptyState, resolveColor, Slider, useDarkMode } from "@dipper/kit";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 

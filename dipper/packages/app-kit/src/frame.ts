@@ -1,16 +1,20 @@
-// The component's side of its frame: what it was sent, and what it tells the page. The page
-// (packages/ui/src/client/components/kinds/custom) checks everything that arrives here from the
+// The code's side of its frame: what it was sent, and what it tells the page. The page
+// (packages/ui/src/client/custom-code/frame-messages.ts) checks everything that arrives from the
 // frame.
 import { fileOf } from "./offer.ts";
 import type { HostProps, OfferedDownload, PropsMessage } from "./types.ts";
 
 type Listener = () => void;
+/** An app fills the page and reads its own data. A component sits on a card, which hands it its data. */
+type Kind = "app" | "component";
 
 const listeners = new Set<Listener>();
 let current: HostProps | undefined;
 let nextRequest = 1;
 const waiting = new Map<number, { resolve: () => void; reject: (error: Error) => void }>();
 let holds = 0;
+/** What the frame holds. Undefined on the page an app's tests run on, where nothing answers. */
+let holding: Kind | undefined;
 /** The seq of the props last painted. */
 let painted = 0;
 
@@ -151,7 +155,27 @@ function relayKeysAndPresses(): void {
   window.addEventListener("pointercancel", press, true);
 }
 
-/** Starts listening, then asks the page for the component's props. */
+/** Says what the frame holds, before any of its code runs. */
+export function frameHolds(kind: Kind | undefined): void {
+  holding = kind;
+}
+
+/** Refuses a call on a test page, where it would wait forever. */
+export function mustHaveHost(call: string): void {
+  if (holding === undefined) {
+    throw new Error(`Tests can't call ${call}. Pass made-up inputs instead.`);
+  }
+}
+
+/** Refuses what only a dashboard's card can do. */
+function mustBeCard(call: string): void {
+  mustHaveHost(call);
+  if (holding === "app") {
+    throw new Error(`${call} works only in a custom component, on a dashboard's card.`);
+  }
+}
+
+/** Starts listening, then asks the page for a card's props. */
 export function connect(): void {
   window.addEventListener("message", (event: MessageEvent<unknown>) => {
     if (event.source !== window.parent || !isMessage(event.data)) {
@@ -165,6 +189,12 @@ export function connect(): void {
       answered(event.data);
     }
   });
+  relayKeysAndPresses();
+  tell({ type: "dipper:hello" });
+  // One failed click in an app leaves the rest of it working, and an error would cover the page.
+  if (holding === "app") {
+    return;
+  }
   window.addEventListener("error", ({ message }) => {
     reportError(message);
   });
@@ -175,8 +205,6 @@ export function connect(): void {
     }
     reportError(reason instanceof Error ? reason.message : String(reason));
   });
-  relayKeysAndPresses();
-  tell({ type: "dipper:hello" });
 }
 
 export function subscribe(listener: Listener): () => void {
@@ -201,6 +229,7 @@ export function reportError(message: string): void {
  * key press in the component.
  */
 export async function setInput(name: string, value: unknown): Promise<void> {
+  mustBeCard("setInput");
   const id = nextRequest;
   nextRequest += 1;
   return new Promise((resolve, reject) => {
@@ -215,6 +244,7 @@ export async function setInput(name: string, value: unknown): Promise<void> {
  * can't make a file, and then the card offers none.
  */
 export function offerDownload(offer: OfferedDownload | null): void {
+  mustBeCard("offerDownload");
   try {
     tell({ type: "dipper:offer", offer: offer === null ? null : fileOf(offer) });
   } catch (error) {

@@ -1,4 +1,4 @@
-import { type ComponentProps } from "@dipper/component-sdk";
+import { type ComponentProps } from "@dipper/sdk";
 import { EmptyState } from "@dipper/kit";
 import { getDate, getDaysInMonth, parseISO } from "date-fns";
 import { PartyPopperIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";

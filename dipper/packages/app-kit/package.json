@@ -5,10 +5,11 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
-    "./component-sdk": "./src/component-sdk.ts",
     "./kit": "./src/kit.tsx",
     "./loop-guard": "./src/loop-guard.ts",
-    "./mount": "./src/mount.tsx"
+    "./mount": "./src/mount.tsx",
+    "./mount-app": "./src/mount-app.tsx",
+    "./sdk": "./src/sdk.ts"
   },
   "dependencies": {
     "@dagrejs/dagre": "3.1.5",

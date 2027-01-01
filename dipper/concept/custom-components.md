@@ -35,7 +35,7 @@ A component with no `dataset` is allowed, such as a callout or a calculator. It 
 
 ## What the code receives
 
-The entry file's default export is a React component. Its props come from `@dipper/component-sdk`, a module Dipper supplies when it compiles the code:
+The entry file's default export is a React component. Its props come from `@dipper/sdk`, a module Dipper supplies when it compiles the code:
 
 - **`data`:** the main dataset's result: its columns with their titles and formats, the current rows, the comparison's rows when it has one, the dates each covers, how fresh the data is, and whether rows were left out. It holds the rows the page holds, up to the page's [row limit](datasets.md#row-limits).
 - **`datasets`:** the same for each dataset in `also`, by name.
@@ -66,7 +66,7 @@ A card only draws unless its `capabilities` say more. They are the ones a [custo
 | `functions: [forecast]` | Run the app's `functions/forecast.py` |
 | `actions: [routine.create]` | Ask for one of the four commands custom apps may ask for, which Dipper confirms with the person first |
 
-The code calls them through `dipper` from `@dipper/component-sdk`, with the same methods as a custom app's. A card with any of them may also ask who is looking.
+The code calls them through `dipper` from `@dipper/sdk`, with the same methods as a custom app's. A card with any of them may also ask who is looking.
 
 - **The rules are a custom app's.** Records and functions are checked, kept, and tried in a draft as [its own are](custom-apps.md#persistence-privacy-and-safe-upgrades). What a card saves in a draft is deleted when the draft is published or discarded. A table can gain columns and never lose live records. A picture of the page only reads.
 - **Tables and functions belong to the app.** Two cards can name the same one. The page answers a card's code only for what that card names. The commands behind it allow what any card of the app names, since each runs as the person looking.

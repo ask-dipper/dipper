@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { holdReady, setInput, type ComponentProps } from "@dipper/component-sdk";
+import { holdReady, setInput, type ComponentProps } from "@dipper/sdk";
 import { EmptyState, resolveColor, textOn, Tooltip, useDarkMode } from "@dipper/kit";
 import * as echarts from "echarts";
 
