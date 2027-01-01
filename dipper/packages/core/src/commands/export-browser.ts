@@ -18,7 +18,6 @@ const Report = Type.Union([
       conversation: Reference,
       call: Reference,
       rows: Type.Integer({ minimum: 0, maximum: ROW_LIMIT * 2 }),
-      revision: Type.Optional(BundleRevision),
     },
     strict,
   ),
@@ -86,7 +85,6 @@ async function checked(input: Static<typeof Report>, context: Context): Promise<
       part: "answer",
       conversation: input.conversation,
       call: input.call,
-      ...(input.revision === undefined ? {} : { reportedRevision: input.revision }),
     };
   }
   const { subject, variant } = await source(input, context);

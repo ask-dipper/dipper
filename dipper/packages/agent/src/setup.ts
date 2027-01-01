@@ -3,7 +3,6 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { recoverStreams } from "./recover-stream.ts";
 import { chatFileIn, preparePrivateSqlite } from "@dipper/core";
-import { dirname, join } from "node:path";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import type { Provider } from "@earendil-works/pi-ai/models";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
@@ -91,33 +90,19 @@ function withDefaultOpenAIModels(
 /** Opens pi-ai's models, and its own providers, which a workspace's keys and addresses go on. */
 export async function openModels(
   piAuthFile: string | undefined,
-  installedOnly = false,
   observeOpenAI?: (transport: typeof globalThis.fetch) => typeof globalThis.fetch,
 ): Promise<{ readonly base: Models; readonly builtin: Models }> {
   const builtin = withDefaultOpenAIModels(builtinModels(), observeOpenAI?.(globalThis.fetch));
   return {
     builtin,
-    base: piAuthFile === undefined ? builtin : await piLogin(piAuthFile, installedOnly),
+    base: piAuthFile === undefined ? builtin : await piLogin(piAuthFile),
   };
 }
 
 /** The models a developer's own Pi login reaches. */
-async function piLogin(piAuthFile: string, installedOnly: boolean): Promise<Models> {
+async function piLogin(piAuthFile: string): Promise<Models> {
   // Hosted chat needs only the providers above. Keep the developer credential runtime local.
   const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");
-  if (installedOnly) {
-    // Pi needs a config path to restore its on-disk catalog. Use an empty config rather
-    // than loading a developer's provider overrides, endpoints or key commands.
-    const models = await ModelRuntime.create({
-      authPath: piAuthFile,
-      modelsPath: join(import.meta.dirname, "experiment-models.json"),
-      modelsStorePath: join(dirname(piAuthFile), "models-store.json"),
-      allowModelNetwork: false,
-      refreshOnCreate: false,
-    });
-    await models.refresh({ allowNetwork: false, providers: ["openai-codex"] });
-    return models;
-  }
   return ModelRuntime.create({
     authPath: piAuthFile,
     modelsPath: null,

@@ -53,6 +53,7 @@ meant finding them all.
   memory measurement now run on them.
 - **A history trim runs only on DuckDB**, as its one-transaction deletion has
   not been built for Snowflake. That leaves it for local work.
+  [0125](0125-remove-the-history-trim.md) removes it.
 
 To add a warehouse: add its name, an adapter in each package, a dbt output and
 the dispatched macros it needs, and a Compose overlay of the same name.

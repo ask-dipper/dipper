@@ -9,8 +9,7 @@
 - Breaking: frozen numbers and slide pictures are kept in Dipper's database, so freezing and adding a
   picture need one. Each person sees only the frozen numbers their access allows. Upgrade step: set up
   Dipper's database if you haven't.
-- **Add image** on a slide now picks a picture from your computer, and a PowerPoint file's charts,
-  tables and pictures stay after a reload. Upgrade step: none.
+- **Add image** on a slide now picks a picture from your computer. Upgrade step: none.
 - Only admins change a workspace's slide themes and layouts, and new workspaces start with one neutral
   theme. Upgrade step: none.
 - Dipper can use your company's own slide layouts when it builds a deck. Upgrade step: none.

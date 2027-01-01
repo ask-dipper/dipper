@@ -52,7 +52,7 @@ function changedCards(app: App, ops: readonly AppEditOp[]): string[] {
       return changes.some(
         (change) =>
           change.card === id ||
-          (folder !== undefined && change.folder === folder) ||
+          change.folder === folder ||
           change.uses?.some((name) => uses.includes(name)) === true,
       );
     })

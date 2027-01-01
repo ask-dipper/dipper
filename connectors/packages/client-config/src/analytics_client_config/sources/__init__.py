@@ -32,9 +32,9 @@ REPORT_FIRST_DAY = "The first day of report history, in the reporting time zone.
 @dataclass(frozen=True)
 class SourceDeclaration[T]:
     """Everything client-config needs to know about one source. ``lane``,
-    ``windowed``, ``weekly_audit`` and ``history_trim`` are each written here
-    once; ``rules`` derives from them what ``parse`` and ``schema`` both
-    take, so the parser and the JSON Schema accept the same block."""
+    ``windowed`` and ``weekly_audit`` are each written here once; ``rules``
+    derives from them what ``parse`` and ``schema`` both take, so the parser
+    and the JSON Schema accept the same block."""
 
     name: str
     connector: str
@@ -45,7 +45,6 @@ class SourceDeclaration[T]:
     # Whether the source reads days from a ``history_start``. Such a source
     # has a daily audit beside a refresh faster than daily (ADR 0077).
     windowed: bool = False
-    history_trim: bool = False
     weekly_audit: bool = False
     # Refuses a source's connections that are each valid but clash with one
     # another, given the source's reader and its connections as ``parse``
@@ -58,14 +57,8 @@ class SourceDeclaration[T]:
     sample: Mapping[str, object] = field(default_factory=dict[str, object])
 
     def __post_init__(self) -> None:
-        if (self.weekly_audit or self.history_trim) and not self.windowed:
-            raise ValueError(
-                f"{self.name}: only a windowed source has a weekly audit or a "
-                "history trim"
-            )
-
-        if self.history_trim and self.parse is not parse_windowed:
-            raise ValueError(f"{self.name}: history_trim requires parse_windowed")
+        if self.weekly_audit and not self.windowed:
+            raise ValueError(f"{self.name}: only a windowed source has a weekly audit")
 
     @property
     def block_path(self) -> str:
@@ -78,7 +71,7 @@ class SourceDeclaration[T]:
         audits = allowed_audit_slots(
             self.lane, windowed=self.windowed, weekly_audit=self.weekly_audit
         )
-        return Rules(self.lane, audits, self.history_trim)
+        return Rules(self.lane, audits)
 
     @property
     def block(self) -> Schema:
@@ -94,7 +87,6 @@ class WindowedFlags(TypedDict, total=False):
     """What a windowed source may set beside its name, lane and first day."""
 
     connector: str
-    history_trim: bool
     # Pairs the source with a toolkit-owned Sunday weekly audit.
     weekly_audit: bool
 
@@ -109,7 +101,6 @@ def windowed_source(
         parse=parse_windowed,
         schema=lambda rules: windowed_schema(rules, first_day),
         windowed=True,
-        history_trim=flags.get("history_trim", False),
         weekly_audit=flags.get("weekly_audit", False),
         sample=SAMPLE_WINDOW,
     )
@@ -146,7 +137,6 @@ class SourceRegistry:
     connection_connectors: frozenset[str]
     connection_sources: tuple[str, ...]
     lanes: Mapping[str, Lane]
-    history_trim_sources: frozenset[str]
     weekly_audit_sources: frozenset[str]
     blocks: dict[str, Schema]
 
@@ -202,9 +192,6 @@ class SourceRegistry:
                 item.name for item in ordered if item.connector in connection_connectors
             ),
             lanes={item.name: item.lane for item in ordered},
-            history_trim_sources=frozenset(
-                item.name for item in ordered if item.history_trim
-            ),
             weekly_audit_sources=frozenset(
                 item.name for item in ordered if item.weekly_audit
             ),

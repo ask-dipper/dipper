@@ -83,7 +83,7 @@ export function commit(): string {
 }
 
 /** The case's query run directly on Cube as its person, which the agent's answer must match. */
-export async function expectedOf(
+async function expectedOf(
   config: Config,
   evalCase: EvalCase,
   expect?: Expect,
@@ -166,7 +166,7 @@ async function oneRun(
 }
 
 /** Runs the jobs, a few at a time, and returns their results in order. */
-export async function pooled<T>(jobs: readonly (() => Promise<T>)[], size: number): Promise<T[]> {
+async function pooled<T>(jobs: readonly (() => Promise<T>)[], size: number): Promise<T[]> {
   const results: T[] = [];
   const queue = jobs.entries();
   const worker = async (): Promise<void> => {

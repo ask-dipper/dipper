@@ -9,8 +9,8 @@ live operational monitoring as dashboards (`build-a-dashboard`) and formula mode
 spreadsheets (`build-a-spreadsheet`).
 
 For the full slide ops and element schema reference, call `docs.get` with `{ "name": "slides" }`.
-Pair with `pyramid-principle` for answer-first executive decks, `review-a-deck` for a full
-quality pass before presenting, or `import-a-deck` when learning a company's `.pptx` style.
+Pair with `pyramid-principle` for answer-first executive decks, or `review-a-deck` for a full
+quality pass before presenting.
 
 ## Workflow
 

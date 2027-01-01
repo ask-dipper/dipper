@@ -1,5 +1,5 @@
 // Questions for writes whose command name says little to the person asked, such as
-// load.history.trim.apply (concept/commands.md, "The in-app agent asks before a write").
+// stack.migrate (concept/commands.md, "The in-app agent asks before a write").
 import { fieldsOf } from "@dipper/core";
 import { always, type Fields, type Worded } from "./approval.ts";
 
@@ -15,10 +15,6 @@ const joined = (input: unknown): [cube: string, to: string] => {
 };
 
 export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
-  "app.component.unshare": always(
-    (fields) => `Remove the shared component ${of(fields, "name")}?`,
-    `No app can use it any more. ${NOW}`,
-  ),
   "function.remove": always(
     (fields) => `Remove the function ${of(fields, "name")}?`,
     `Nobody can run it any more. ${NOW}`,
@@ -72,13 +68,5 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
   "stack.migrate": always(
     () => "Update the tables Dipper keeps for itself?",
     "It creates or updates them where they are out of date. Your company’s data stays as it is.",
-  ),
-  "load.history.trim.apply": always(
-    (fields) => `Delete the rows of ${of(fields, "load")} from before ${of(fields, "cutoff")}?`,
-    "The older rows are deleted from the warehouse for good. Dipper then builds the reports again.",
-  ),
-  "load.history.trim.rebuild": always(
-    () => "Build the reports again after deleting older rows?",
-    "Nothing more is deleted.",
   ),
 };

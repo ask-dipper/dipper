@@ -69,9 +69,6 @@ export function sections(runtime: Runtime): PromptSection[] {
     section("skills", skills),
     section("mcp-servers", servers),
     section("person", who),
-    ...(runtime.experimentInstructions === undefined
-      ? []
-      : [section("experiment", async () => Promise.resolve(runtime.experimentInstructions))]),
     section("page", page),
     section("now", now),
   ];

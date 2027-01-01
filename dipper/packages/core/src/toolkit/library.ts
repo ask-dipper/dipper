@@ -62,14 +62,7 @@ const Contract = Type.Object({
     by_source: Type.Record(Type.String(), Type.Record(Type.String(), Type.Unknown())),
   }),
   drop_jobs: Type.Object({
-    jobs: Type.Record(
-      Type.String(),
-      Type.Object({
-        // Only the history trim has these: the sources it takes, and what each loses with its rows.
-        sources: Type.Optional(Type.Array(Type.String())),
-        warnings: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
-      }),
-    ),
+    jobs: Type.Record(Type.String(), Type.Unknown()),
   }),
   // The job that records copied history. Toolkits up to 9.0.0 have none. loads/ checks the rest.
   history_adoption: Type.Optional(Type.Unknown()),
@@ -270,20 +263,14 @@ export interface PipeCodeRules {
 interface HistoryLibrary {
   readonly presets: readonly Preset[];
   readonly adoption: unknown;
-  /** What a person must confirm before trimming. Missing when the contract has no rule. */
-  readonly trimWarnings: (job: string, source: string) => readonly string[] | undefined;
 }
 
-/** History settings, adoption and trimming all describe one release of Dipper Connectors. */
+/** History settings and adoption both describe one release of Dipper Connectors. */
 export async function readHistoryLibrary(setup: SourceSetup): Promise<HistoryLibrary> {
   const contract = await readContract(setup);
   return {
     presets: presetsOf(contract),
     adoption: contract.history_adoption,
-    trimWarnings(job, source) {
-      const rule = contract.drop_jobs.jobs[job];
-      return rule?.sources?.includes(source) === true ? rule.warnings?.[source] : undefined;
-    },
   };
 }
 

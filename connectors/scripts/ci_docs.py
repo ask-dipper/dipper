@@ -92,7 +92,7 @@ UPGRADE_PATHS = (
     "packages/ingestion/src/analytics_ingestion/kit/load_record.py",
     "packages/client-config/src/analytics_client_config/raw_names.py",
     "packages/ingestion/tests/upgrade_rows.py",
-    "packages/ingestion/tests/history_trim_fixture.py",
+    "packages/ingestion/tests/shopify_fixture.py",
     "packages/ingestion/tests/fixtures/raw_schema_names.json",
 )
 

@@ -485,7 +485,7 @@ export function jevModel(env: Env = process.env): string {
 }
 
 /** TypeSafe's key and the Jev release to ask, left out when the key is unset. */
-export function decisionSettings(env: Env = process.env): Pick<Config, "decisions"> {
+function decisionSettings(env: Env = process.env): Pick<Config, "decisions"> {
   const key = (env["DIPPER_TYPESAFE_API_KEY"] ?? "").trim();
   if (key === "") {
     return {};

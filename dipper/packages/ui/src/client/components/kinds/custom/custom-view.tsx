@@ -1,4 +1,4 @@
-// A card whose body is code, its app's own or a component everyone here shares (concept/custom-components.md). Dipper owns the
+// A card whose body is code, the app's own (concept/custom-components.md). Dipper owns the
 // card: its title, menus, loading, restricted and failed states, and its data. The code draws in a
 // sandboxed frame inside it, and one that fails leaves the rest of the app working.
 import { cardReads, custom, type CustomComponent, type DraftView } from "@dipper/core/browser";
@@ -37,9 +37,6 @@ const NO_FRAME = "Open the app in Dipper to see this component.";
 /** The draft's text of the app's own files that draw the card, which changes when they do. */
 function codeKey(code: DraftView["code"], component: CustomComponent): string {
   const own = custom.folderOf(component);
-  if (own === undefined) {
-    return "";
-  }
   const folder = `components/${own}/`;
   return JSON.stringify(
     (code ?? []).flatMap(({ path, after }) => (path.startsWith(folder) ? [[path, after]] : [])),
@@ -327,7 +324,6 @@ function useReloadOn(sent: Sent | undefined, error: string | undefined, reload: 
 export function CustomView({ component }: { readonly component: CustomComponent }): ReactNode {
   const { id, title, dataset, also } = component;
   const { app, api, changed } = usePage();
-  const { answer } = useCustomCards();
   const unavailable = api.bundleComponent === undefined;
   const capturing = useCapturing();
   const [box, near] = useNear(capturing);
@@ -342,10 +338,12 @@ export function CustomView({ component }: { readonly component: CustomComponent 
       revision === undefined
         ? undefined
         : offerDownload(offer, {
-            ...(answer ?? { app: app.id, component: id, draft: changed !== undefined }),
+            app: app.id,
+            component: id,
+            draft: changed !== undefined,
             revision,
           }),
-    [offer, answer, app.id, id, changed, revision],
+    [offer, app.id, id, changed, revision],
   );
   return (
     <Frame id={id} title={title} dataset={dataset} also={also} custom={{ shown }}>

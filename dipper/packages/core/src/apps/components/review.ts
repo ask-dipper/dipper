@@ -99,18 +99,11 @@ const unsetFields = (
       : [],
   );
 
-/** What's wrong with the options the code declares or the card sets, in an app. */
-export const cardProblems = (
+/** What's wrong with the options the code declares or the card sets. */
+export function cardProblems(
   app: App,
   card: CustomComponent,
   files: Readonly<Record<string, string>>,
-): string[] => optionsProblems(card, files, (field) => fieldProblem(app, card, field));
-
-/** The same for a card whose rows are in hand, where `wrongField` checks the columns it names. */
-export function optionsProblems(
-  card: Pick<CustomComponent, "id" | "options">,
-  files: Readonly<Record<string, string>>,
-  wrongField: FieldCheck,
 ): string[] {
   const declared = declaredOptions(files);
   if ("problem" in declared) {
@@ -119,7 +112,10 @@ export function optionsProblems(
   const set = card.options ?? {};
   const wrong = Object.entries(set).flatMap(([name, value]) => {
     const option = Object.hasOwn(declared.options, name) ? declared.options[name] : undefined;
-    const problem = option === undefined ? undefined : settingProblem(option, value, wrongField);
+    const problem =
+      option === undefined
+        ? undefined
+        : settingProblem(option, value, (field) => fieldProblem(app, card, field));
     return problem === undefined ? [] : [`${card.id}'s option ${name} ${problem}.`];
   });
   return [...wrong, ...unsetFields(card, declared.options)];
@@ -144,29 +140,17 @@ export function unusedOptions(
         );
 }
 
-/** The cards drawn by the app's own code whose entry file isn't there. */
+/** The cards whose entry file isn't there. */
 export const cardsWithoutCode = (app: App, files: CodeFiles): CustomComponent[] =>
-  customCards(app).flatMap(({ card, folder }) =>
-    folder === undefined || Object.hasOwn(files, card.source) ? [] : [card],
-  );
+  customCards(app).flatMap(({ card }) => (Object.hasOwn(files, card.source) ? [] : [card]));
 
 export const missingCode = (app: App, files: CodeFiles): string[] =>
   cardsWithoutCode(app, files).map(
     ({ id, source }) => `${id} is drawn by ${source}, which doesn't exist.`,
   );
 
-/** The cards drawn by a shared component that isn't there. */
-const missingShared = (app: App, files: CodeFiles): string[] =>
-  customCards(app).flatMap((each) =>
-    each.shared === undefined || Object.hasOwn(codeOf(files, each), each.entry)
-      ? []
-      : [
-          `${each.card.id} is drawn by ${each.shared}, and there is no such component. See them with app.component.list.`,
-        ],
-  );
-
 /** What a component's files do that custom code may not. `name` is what to call their folder. */
-export const fileProblems = (name: string, files: Readonly<Record<string, string>>): string[] =>
+const fileProblems = (name: string, files: Readonly<Record<string, string>>): string[] =>
   Object.entries(files)
     .filter(([path]) => /\.(?:tsx|ts|jsx|js)$/u.test(path))
     .flatMap(([path, text]) => sourceProblems(`${name}/${path}`, text, "component"));
@@ -177,7 +161,7 @@ export const fileProblems = (name: string, files: Readonly<Record<string, string
  */
 const MAX_CARDS = 24;
 
-/** What's wrong with the app's custom components. `files` has the shared ones' code too. */
+/** What's wrong with the app's custom components. */
 export function codeProblems(app: App, files: CodeFiles): string[] {
   const cards = customCards(app);
   return [
@@ -187,7 +171,6 @@ export function codeProblems(app: App, files: CodeFiles): string[] {
         ]
       : []),
     ...missingCode(app, files),
-    ...missingShared(app, files),
     ...cards.flatMap((each) => cardProblems(app, each.card, codeOf(files, each))),
     ...ownFolders(app).flatMap((folder) => fileProblems(folder, filesIn(files, folder))),
   ];

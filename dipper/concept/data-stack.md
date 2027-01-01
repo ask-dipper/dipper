@@ -126,11 +126,6 @@ Dipper Connectors tags each schedule whose cadence `client.yaml` sets with the s
 
 ### History
 
-A confirmed trim sets a retention cutoff for a supported source. History shows days before it as
-outside the cutoff, not as missing. Developers can still extend the first selectable day down to
-the cutoff if it starts later, and backfill missing days inside that range. Dipper Connectors preserves past
-runs and partition events without offering the retired days or letting them count as loaded now.
-
 A load's **history** is its past days. A load whose tables are kept by day, as Dipper Connectors keeps a windowed source's, has a day for each date from its first to today, in the client's reporting time zone. A **history load** loads a span of those days, a few days a run: in Dagster it is a backfill of the load's job. A load that reads its source whole each run, such as a snapshot, has no days, and `load.start` brings it up to date. Turning a source on doesn't load its history: that is a step of its own. A byDay load's plain run, `load.start` with no schedule, reads its snapshot tables and catches its days up from the last one loaded; a byDay load that has never loaded its days, or is more than a week behind, needs `load.history.start`, and its plain run refuses.
 
 - **What Dipper shows.** `load.history` gives a load's first and last day, how many days are loaded, the spans of days that are missing, and its newest history loads with how many of their days loaded, failed, or were canceled, and who started each. A day is loaded when every table of the load that is kept by day has it. Anyone who sees loads reads it, from every surface. `load.list` marks the loads that have days with `byDay`.

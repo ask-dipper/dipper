@@ -185,12 +185,6 @@ def test_a_source_with_its_own_settings_type_needs_no_shared_edit() -> None:
     assert registry.blocks["sources.erp"]["required"] == ["company"]
 
 
-def test_custom_windowed_parser_cannot_claim_history_trim() -> None:
-    source = analytics_client_config.DEFAULT_REGISTRY.declarations["loop_returns"]
-    with pytest.raises(ValueError, match="history_trim requires parse_windowed"):
-        _ = replace(source, history_trim=True)
-
-
 @pytest.mark.parametrize(
     ("source", "key"),
     [

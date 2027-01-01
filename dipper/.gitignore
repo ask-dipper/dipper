@@ -37,7 +37,6 @@ storybook-static/
 # What `pnpm eval` writes.
 eval-report*.md
 eval-report*.json
-/.eval-history/
 
 # macOS folder settings
 .DS_Store

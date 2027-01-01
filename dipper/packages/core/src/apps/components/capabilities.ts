@@ -11,20 +11,11 @@ interface Version {
   readonly files: CodeFiles;
 }
 
-/** The cards that can't have capabilities at all. */
-function misplaced(app: App): string[] {
-  const cards = customCards(app).filter(({ card }) => card.capabilities !== undefined);
-  if (cards.length > 0 && app.analysis === true) {
-    return ["A notebook's cards only draw, so they can't have capabilities. Use a dashboard."];
-  }
-  return cards.flatMap(({ card, shared }) =>
-    shared === undefined
-      ? []
-      : [
-          `${card.id} is drawn by ${shared}, which everyone here shares, so it can't have capabilities. Copy its code into this app with component.code first.`,
-        ],
-  );
-}
+/** A notebook's cards can't have capabilities at all. */
+const misplaced = (app: App): string[] =>
+  app.analysis === true && customCards(app).some(({ card }) => card.capabilities !== undefined)
+    ? ["A notebook's cards only draw, so they can't have capabilities. Use a dashboard."]
+    : [];
 
 /** What a publish would let the cards do, or undefined when they only draw, now and before. */
 export function reviewCards(

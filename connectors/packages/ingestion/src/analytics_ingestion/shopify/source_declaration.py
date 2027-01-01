@@ -1,14 +1,12 @@
 """Shopify connector declarations for ingestion."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import timedelta
 from typing import cast
-from zoneinfo import ZoneInfo
 
-from analytics_client_config import ClientConfig, Windowed
+from analytics_client_config import ClientConfig
 from analytics_client_config.sources import shopify as shopify_config
 
-from analytics_ingestion.kit.history_trim import HistoryTrim
 from analytics_ingestion.kit.reads import Reads, prunes
 from analytics_ingestion.kit.setup_guide import CHECK_FIELDS
 from analytics_ingestion.kit.source_job import SourceJob
@@ -37,35 +35,12 @@ def _orders_declared() -> Declared:
     return _shopify(order_model.TABLES)
 
 
-def _orders_trim() -> HistoryTrim:
-    from analytics_ingestion.shopify.history_trim import ORDERS
-
-    return ORDERS
-
-
-def _report_trim(kind: ReportKind) -> Callable[[], HistoryTrim]:
-    def trim() -> HistoryTrim:
-        from analytics_ingestion.shopify.history_trim import report
-
-        return report(kind)
-
-    return trim
-
-
 def _orders_loader(
-    config: ClientConfig, _env: Mapping[str, str], _connection: str | None
+    _config: ClientConfig, _env: Mapping[str, str], _connection: str | None
 ) -> WindowedSource:
     from analytics_ingestion.shopify.order_source import windowed
-    from analytics_ingestion.shopify.report_source import midnight
 
-    options = config.sources.get(shopify_config.ORDERS)
-    assert options is not None
-    floor = options.retain_from
-    return (
-        windowed()
-        if floor is None
-        else windowed(retain_from=midnight(floor, ZoneInfo(config.reporting_time_zone)))
-    )
+    return windowed()
 
 
 def _customers_declared() -> Declared:
@@ -151,22 +126,15 @@ def _report(
     kind: ReportKind,
     *,
     finance: bool = False,
-    history_trim: bool = False,
 ) -> SourceDeclaration:
     name = f"shopify_{kind}"
 
     def load_report(
-        config: ClientConfig, _env: Mapping[str, str], _connection: str | None
+        _config: ClientConfig, _env: Mapping[str, str], _connection: str | None
     ) -> WindowedSource:
         from analytics_ingestion.shopify.report_source import windowed
 
-        options = cast(Windowed | None, config.sources.raw(name))
-        assert options is not None
-        return (
-            windowed(kind)
-            if options.retain_from is None
-            else windowed(kind, retain_from=options.retain_from)
-        )
+        return windowed(kind)
 
     label = kind.replace("_", " ")
     return SourceDeclaration(
@@ -175,7 +143,6 @@ def _report(
         settings=SETTINGS,
         loader=load_report,
         declared_columns=lambda: _report_declared(kind, finance=finance),
-        history_trim=_report_trim(kind) if history_trim else None,
         days_per_run=DAYS_PER_RUN[kind],
         api_budget=SHOPIFYQL_BUDGET,
         rows=f"the Shopify {label} report",
@@ -211,7 +178,6 @@ SOURCES: tuple[SourceDeclaration, ...] = (
         loader=_orders_loader,
         api_budget=ADMIN_BUDGET,
         declared_columns=_orders_declared,
-        history_trim=_orders_trim,
         days_per_run=1,
         max_runtime=timedelta(hours=6),
         incremental=True,
@@ -262,10 +228,10 @@ SOURCES: tuple[SourceDeclaration, ...] = (
         ),
         rows="Shopify discount updates",
     ),
-    _report("sessions", history_trim=True),
-    _report("landing_pages", history_trim=True),
+    _report("sessions"),
+    _report("landing_pages"),
     _report("costs"),
-    _report("inventory_history", history_trim=True),
+    _report("inventory_history"),
     _report("gift_cards", finance=True),
     _report("store_credit_summaries", finance=True),
     _report("store_credit_transactions", finance=True),

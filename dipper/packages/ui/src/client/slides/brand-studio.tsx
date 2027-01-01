@@ -21,7 +21,6 @@ import {
 } from "@dipper/core/browser";
 import { Problem } from "../states/problem.tsx";
 import type { BrandChange } from "./brand-change.ts";
-import { PptxImportTab } from "./pptx-import-tab.tsx";
 
 interface BrandStudioPanelProps {
   readonly library: WorkspaceSlideLibrary;
@@ -29,11 +28,10 @@ interface BrandStudioPanelProps {
   readonly problem?: string | undefined;
   readonly activeTheme: SlideTheme | undefined;
   readonly activeSlide: Slide | undefined;
-  readonly initialTab?: "themes" | "layouts" | "import" | undefined;
+  readonly initialTab?: "themes" | "layouts" | undefined;
   readonly onApplyTheme: (theme: SlideTheme) => void;
   readonly onChangeLibrary: (change: BrandChange) => void;
   readonly onAddSlideFromLayout: (layoutId: string) => void;
-  readonly onImportDeck?: ((file: File) => Promise<void>) | undefined;
   readonly onClose: () => void;
 }
 
@@ -506,7 +504,6 @@ function ThemesTab({
 const STUDIO_TABS = [
   { id: "themes", label: "Themes" },
   { id: "layouts", label: "Layouts" },
-  { id: "import", label: "Import .pptx" },
 ] as const;
 
 function BrandStudioHeader({ onClose }: { readonly onClose: () => void }): ReactNode {
@@ -529,7 +526,7 @@ function BrandStudioHeader({ onClose }: { readonly onClose: () => void }): React
 }
 
 export function BrandStudioPanel(props: BrandStudioPanelProps): ReactNode {
-  const [tab, setTab] = useState<"themes" | "layouts" | "import">(props.initialTab ?? "themes");
+  const [tab, setTab] = useState<"themes" | "layouts">(props.initialTab ?? "themes");
   const currentTheme = props.activeTheme ?? { showSlideNumbers: true };
 
   return (
@@ -558,18 +555,12 @@ export function BrandStudioPanel(props: BrandStudioPanelProps): ReactNode {
             onApplyTheme={props.onApplyTheme}
             onChangeLibrary={props.onChangeLibrary}
           />
-        ) : tab === "layouts" ? (
+        ) : (
           <LayoutsTab
             library={props.library}
             activeSlide={props.activeSlide}
             onChangeLibrary={props.onChangeLibrary}
             onAddSlideFromLayout={props.onAddSlideFromLayout}
-          />
-        ) : (
-          <PptxImportTab
-            onApplyTheme={props.onApplyTheme}
-            onChangeLibrary={props.onChangeLibrary}
-            onImportDeck={props.onImportDeck}
           />
         )}
       </div>

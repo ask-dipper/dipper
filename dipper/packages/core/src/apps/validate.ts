@@ -17,7 +17,6 @@ import { customMinutes, missingGranularity } from "../dates/grain.ts";
 import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import type { FileReport } from "../repo/files.ts";
 import { reportEach, type Repo } from "../repo-validation.ts";
-import { publishedComponentProblems } from "./components/shared.ts";
 import { functionDatasets, publishedFunctionProblems } from "./function-datasets.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { appFile, listAppIds, readApp } from "./files.ts";
@@ -101,7 +100,6 @@ async function cubeProblems(
     ...shared.problems,
     ...segments,
     ...(await publishedFunctionProblems(app, repo.repoDir)),
-    ...(await publishedComponentProblems(app, repo.repoDir)),
     ...weekProblems(app, model, repo.weekStart),
     ...minuteProblems(app, model),
     ...(await multiFactProblems(app, { model, reach, seen })),

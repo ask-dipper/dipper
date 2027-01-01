@@ -10,7 +10,7 @@ import type { Preset } from "./library.ts";
 import type { Placement } from "./placement.ts";
 
 /** Settings Dipper fills in itself, from source.add's own inputs. */
-const OWN = new Set(["schedule", "history_start", "retain_from"]);
+const OWN = new Set(["schedule", "history_start"]);
 
 /** Other configuration a Developer can provide when turning the source on. */
 export function settingsForSourceAdd(preset: Preset): readonly string[] {
@@ -42,9 +42,6 @@ export function neededSettings(preset: Preset): string[] {
 /** The settings beyond schedule and history start, each one the preset takes. */
 function otherSettings(preset: Preset, settings: Readonly<Record<string, unknown>> = {}) {
   for (const name of Object.keys(settings)) {
-    if (name === "retain_from") {
-      throw new CommandError("invalid_input", "Use a confirmed history trim to set this cutoff.");
-    }
     if (OWN.has(name)) {
       throw new CommandError(
         "invalid_input",

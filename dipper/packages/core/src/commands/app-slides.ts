@@ -1,5 +1,5 @@
-// Slide deck commands: the workspace's themes and layouts, a deck's comments and pictures, and
-// bringing in a PowerPoint file. app.check checks a deck, and app.edit changes one.
+// Slide deck commands: the workspace's themes and layouts, and a deck's comments and pictures.
+// app.check checks a deck, and app.edit changes one.
 import { randomUUID } from "node:crypto";
 import Type, { type Static } from "typebox";
 import {
@@ -8,8 +8,6 @@ import {
   captureSlideAsLayout,
   CommentAnchor,
   createSlideFromWorkspaceLayout,
-  importSlidesPptx,
-  UnreadableFile,
   intersectingElementIds,
   resolveWorkspaceLayouts,
   Slide,
@@ -25,7 +23,6 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
 import { openAppDraft, publishedText } from "../apps/drafts/draft.ts";
-import { DraftView } from "../apps/drafts/schema.ts";
 import { findApp } from "../apps/files.ts";
 import { changeBrandLibrary, readBrandLibrary } from "../apps/slides-brand.ts";
 import {
@@ -35,7 +32,6 @@ import {
 } from "../apps/slides-comments.ts";
 import { addSlideImage, readSlideImage } from "../apps/slides-images.ts";
 import { feedsModel } from "../surface.ts";
-import { importDeck } from "./app-slides-import.ts";
 
 const COMMENTS_RESULT = Type.Object({ threads: Type.Array(SlideCommentThread) }, strict);
 
@@ -298,47 +294,5 @@ export const appSlidesCommentsResolve = defineCommand({
       return resolved ? { ...open, status: "resolved", ...by } : { ...open, status: "open" };
     });
     return { result: { threads } };
-  },
-});
-
-const IMPORT_SUMMARY = Type.Object(
-  {
-    slideCount: Type.Integer(),
-    layoutCount: Type.Integer(),
-    chartCount: Type.Integer(),
-    tableCount: Type.Integer(),
-    imageCount: Type.Integer(),
-    skippedCount: Type.Integer({
-      description: "Charts, tables and pictures left out, as unreadable or too large.",
-    }),
-    fonts: Type.Array(Type.String()),
-  },
-  strict,
-);
-
-export const appSlidesImport = defineCommand({
-  name: "app.slides.import",
-  description:
-    "Replaces the slides of a deck's draft with those of a PowerPoint (.pptx) file, given in base64. Its charts and tables become Dipper's own, over the numbers the file holds, which aren't governed. Its pictures are kept with the deck. Returns the draft and what came over.",
-  input: Type.Object({ app: AppId, base64: Type.String({ minLength: 1 }) }, strict),
-  output: Type.Object({ draft: DraftView, summary: IMPORT_SUMMARY }, strict),
-  effects: "write",
-  mcp: "analyst",
-  draft: true,
-  role: "editor",
-  run: async ({ app, base64 }, context) => {
-    const file = new Uint8Array(Buffer.from(base64, "base64"));
-    const imported = await importSlidesPptx(file).catch((error: unknown) => {
-      throw error instanceof UnreadableFile
-        ? new CommandError("invalid_input", error.message)
-        : error;
-    });
-    const draft = await importDeck(context, app, imported);
-    return {
-      result: {
-        draft,
-        summary: { ...imported.summary, fonts: [...imported.summary.fonts] },
-      },
-    };
   },
 });

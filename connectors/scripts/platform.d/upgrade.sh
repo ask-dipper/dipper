@@ -161,7 +161,7 @@ upgrade_password=$(openssl rand -hex 24)
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=fixture.myshopify.com \
     -addext subjectAltName=DNS:fixture.myshopify.com \
     -keyout "$upgrade_work/tls/server.key" -out "$upgrade_work/tls/server.crt" 2>/dev/null
-# The fixture accepts only this made-up token (tests/history_trim_fixture.py).
+# The fixture accepts only this made-up token (tests/shopify_fixture.py).
 printf '{"shop_domain": "fixture.myshopify.com", "access_token": "not-a-real-shopify-key"}\n' \
     > "$upgrade_work/sources/shopify.json"
 # The containers read these as UID 10001.

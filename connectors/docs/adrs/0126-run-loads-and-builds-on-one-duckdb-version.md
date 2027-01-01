@@ -1,4 +1,4 @@
-# 0125: Run loads and builds on one DuckDB version
+# 0126: Run loads and builds on one DuckDB version
 
 Date: 2027-01-01
 
