@@ -6,12 +6,12 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Dipper brings your company’s data together, turns it into something useful and sends it where it’s needed.</strong></p>
+<p align="center"><strong>Dipper is your business’s data, acted on.</strong></p>
 
 <p align="center">
-  Dipper is an open-source data platform you can self-host.<br>
-  Load data from the tools you use, shape it into tables and metrics your team agrees on,
-  then use it in dashboards, spreadsheets, alerts and chat.
+  Dipper is open-source business intelligence (BI) and custom BI tooling you can self-host.<br>
+  Bring your business’s data together, shape it into numbers your team can trust,
+  see them in dashboards, spreadsheets and chat, and act on them.
 </p>
 
 <p align="center">
@@ -30,9 +30,9 @@ Bring data in, shape it, send it out. A sales dashboard works that way: orders c
 Shopify, become a table and a few metrics, and go out as charts. Scoring which customers might
 leave and sending those scores to your email tool is the same job with a different ending.
 
-Dipper does the first two steps today, and sends results to people through dashboards,
-spreadsheets, alerts and chat. Chat can also use tools in services you connect, such as a helpdesk.
-Sending a whole table to another tool on a schedule isn’t built yet. See
+Today Dipper shows results in dashboards, spreadsheets, alerts and chat. Chat and Python
+functions can also send changes back to services you connect, such as a helpdesk.
+Sending a whole table to another tool, such as a score for every customer, isn’t built yet. See
 [what Dipper is for](dipper/CONCEPT.md#what-dipper-is-for).
 
 ## “Why is revenue up when orders are down?”
