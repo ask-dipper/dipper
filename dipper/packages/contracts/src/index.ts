@@ -417,3 +417,4 @@ export {
   type ResolvedSlideLayout,
 } from "./apps/slides-brand.ts";
 export { importSlidesPptx, type ImportedPptxDeck } from "./apps/slides-pptx-import.ts";
+export { UnreadableFile } from "./apps/slides-unzip.ts";
