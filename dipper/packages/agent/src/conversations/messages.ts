@@ -3,7 +3,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag, personKey, type Approvals } from "@dipper/core";
+import { escapeClosingTag, personKey } from "@dipper/core";
 import {
   infoFor,
   ownConversation,
@@ -26,7 +26,7 @@ import { appErrorBlock } from "../attachments/app-error-message.ts";
 import { nodeBlock } from "../attachments/node-message.ts";
 import { FILE_NOTE } from "../attachments/csv-files.ts";
 import { contentOf } from "../attachments/images.ts";
-import { declineQuestions, lostWrites } from "./questions-state.ts";
+import { declineQuestions } from "./questions-state.ts";
 import type { SubmissionLink, WithdrawOutcome } from "@dipper/core";
 import { linkSubmission, submissionKey, whenBusyIn } from "./activity.ts";
 import { dipperNote } from "../content/notes.ts";
@@ -154,18 +154,15 @@ function titleText(message: Outgoing): string {
 /**
  * Commits what a message changes besides the transcript: the conversation's time and title, the
  * page, and its open questions, which close, since a new message instead of an answer is the reply
- * (concept/chat.md#asking-questions). Returns a note for the AI model about a write a stopped
- * process cut off, or nothing.
+ * (concept/chat.md#asking-questions).
  */
 async function commitMessage(
   store: Store,
   email: string,
   conversation: Conversation,
   message: Outgoing,
-  approvals?: Approvals,
-): Promise<string> {
-  const lost = await lostWrites(store.harness, conversation.id, approvals);
-  return conversation.commit(async (tx) => {
+): Promise<void> {
+  await conversation.commit(async (tx) => {
     // Checked again in the commit, so a conversation deleted meanwhile refuses the message.
     await touch(tx, {
       id: conversation.id,
@@ -179,7 +176,7 @@ async function commitMessage(
       page.by = personKey(email);
       Object.assign(page, pageState(message.page));
     }
-    return declineQuestions(tx, conversation.id, personKey(email), lost);
+    await declineQuestions(tx, conversation.id, personKey(email));
   }, context);
 }
 
@@ -202,13 +199,11 @@ export async function sendMessage(
   email: string,
   id: string,
   message: Outgoing,
-  approvals?: Approvals,
   onSubmit?: SubmissionLink,
 ): Promise<void> {
   const conversation = await writableConversation(store, email, id);
-  const cutOff = await commitMessage(store, email, conversation, message, approvals);
-  const by = (await infoFor(store, id))?.shared === true ? dipperNote(sentBy(email)) : "";
-  const notes = `${cutOff}${by}`;
+  await commitMessage(store, email, conversation, message);
+  const notes = (await infoFor(store, id))?.shared === true ? dipperNote(sentBy(email)) : "";
   const whenBusy = await whenBusyIn(conversation);
   await linkSubmission(store.harness, conversation.id, message.requestId, onSubmit, async () =>
     conversation.submit(

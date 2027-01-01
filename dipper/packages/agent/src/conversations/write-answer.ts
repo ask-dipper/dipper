@@ -1,7 +1,7 @@
 // The answer about a write belongs to the conversation. The chat shows the choice while the
 // model also receives a note about the calls that ran or the scope of a refusal.
-import { escapeClosingTag, type CommandCall, type Ended } from "@dipper/core";
-import { labeledText } from "../content/result-label.ts";
+import { escapeClosingTag } from "@dipper/core";
+import type { CommandCall, Ended } from "./allowed-work.ts";
 import type { Answer } from "../browser.ts";
 import { dipperNote } from "../content/notes.ts";
 
@@ -47,16 +47,13 @@ function permissionScopeNote(call: CommandCall): string {
     : "Their permission covered that one call, never a later or changed one.";
 }
 
-/** Describe only what the worker confirmed. A cut-off call may have taken effect. */
-function outcome(command: string, ended: Ended | undefined): string {
+/** Describe only what was confirmed. A call that broke partway may have taken effect. */
+function outcome(ended: Ended | undefined): string {
   if (ended === undefined) {
     return "Not run.";
   }
-  if ("why" in ended) {
-    if (ended.why === null) {
-      return "The outcome is unconfirmed. It may or may not have taken effect. Check what changed before asking to run it again.";
-    }
-    return `It stopped. ${escapeClosingTag(labeledText(command, ended.why), "dipper-note")}`;
+  if (ended === "unconfirmed") {
+    return "The outcome is unconfirmed. It may or may not have taken effect. Check what changed before asking to run it again.";
   }
   const result = escapeClosingTag(ended.result, "dipper-note");
   return `It ${ended.ok ? "worked" : "failed"}. Its result:\n${result}`;
@@ -72,14 +69,14 @@ export function allowedAnswer(asked: AskedWrite, ran: readonly Ended[]): string 
   const [first] = ran;
   if (only !== undefined && first !== undefined && more.length === 0) {
     const extra =
-      "why" in first || first.testRunNote === undefined
+      first === "unconfirmed" || first.testRunNote === undefined
         ? ""
         : ` ${escapeClosingTag(first.testRunNote, "dipper-note")}`;
-    const note = `The person allowed ${whatOf(only)}. Don't run it again: say how it went. ${permissionScopeNote(only)}${extra} ${outcome(only.command, first)}`;
+    const note = `The person allowed ${whatOf(only)}. Don't run it again: say how it went. ${permissionScopeNote(only)}${extra} ${outcome(first)}`;
     return noted(asked, "Allowed", note)();
   }
   const each = asked.calls.map(
-    (call, index) => `${String(index + 1)}. ${whatOf(call)}: ${outcome(call.command, ran[index])}`,
+    (call, index) => `${String(index + 1)}. ${whatOf(call)}: ${outcome(ran[index])}`,
   );
   const note = `The person allowed these ${String(asked.calls.length)} calls. Don't run them yourself: say how each went, including any that didn't run. Their permission covered these calls, never a later or changed one.\n${each.join("\n")}`;
   return noted(asked, "Allowed", note)();
