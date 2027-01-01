@@ -40,7 +40,14 @@ jobs:
         with:
           working-directory: dipper
           enable-cache: true
-      # Restore only the final proxy image, not a Go toolchain or any Acme data.
+      # Acme's warehouse, whose data goes up to the day it was made.
+      - id: day
+        run: echo "day=$(TZ=America/New_York date +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/acme.duckdb
+          key: acme-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.day.outputs.day }}-${{ hashFiles('dipper/fixtures/client/**', 'dipper/uv.lock', 'dipper/stack/test.sh', 'dipper/stack/cube-join-fixture.sql') }}
+      # Restore only the final proxy image, not a Go toolchain.
       - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/smokescreen.tar
@@ -48,4 +55,5 @@ jobs:
       - uses: ./dipper/scripts/actions/setup-node-pnpm
       - run: pnpm test:stack --group ${{ matrix.group }}
         env:
+          DIPPER_TEST_ACME_CACHE: ${{ runner.temp }}/acme.duckdb
           DIPPER_TEST_PROXY_CACHE: ${{ runner.temp }}/smokescreen.tar

@@ -58,8 +58,15 @@ address() {
   echo "$mapped"
 }
 
+# Acme's data goes up to now, so CI keeps one day's warehouse, as `pnpm acme` does.
 prepare_acme() {
+  local kept=${DIPPER_TEST_ACME_CACHE:-}
   node scripts/acme-repo.ts "$DIPPER_CLIENT_DIR"
+  if [[ -s $kept ]]; then
+    uv sync --locked --group acme
+    cp "$kept" "$DIPPER_DATA_DIR/warehouse.duckdb"
+    return
+  fi
   (cd fixtures/client/generator && uv run --project "$root" --locked --group acme python -m acme_seed.load "$DIPPER_DATA_DIR")
   # Build the marts from the same client revision that Cube will mount.
   uv run --project "$root" --locked --group acme dbt build --quiet \
@@ -74,6 +81,9 @@ with open_warehouse(Path(argv[1])) as warehouse:
     for path in argv[2:]:
         warehouse.execute(Path(path).read_text())
 ' "$DIPPER_DATA_DIR" "$root/stack/cube-join-fixture.sql")
+  if [[ -n $kept ]]; then
+    cp "$DIPPER_DATA_DIR/warehouse.duckdb" "$kept"
+  fi
 }
 
 build_sandbox() {
