@@ -1,112 +1,143 @@
-// skill.preview, skill.publish, and skill.remove (concept/skills.md#who-writes-them). Skills shape
-// everyone's answers, so only admins and developers write them, from the chat or the CLI, and they
-// publish with no approval. They manage every skill, even one whose access leaves them out. Each
-// change commits like a publish.
+// The commands that write skills (concept/skills.md#who-writes-them). Anyone saves and shares their
+// own. Workspace skills shape everyone's answers, so only admins and developers publish, switch and
+// remove those, with no approval, even one whose access leaves them out. Each change to one commits
+// like a publish.
 import { checkPublication } from "../skills/publication.ts";
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
-import { repoText } from "../repo/files.ts";
 import { changeRepoFile, removeRepoFile } from "../model/change-repo.ts";
 import { skillFile } from "../skills/file.ts";
-import { BUILT_IN_NAMES, builtInSkills } from "../skills/built-in.ts";
+import { Audience } from "../library/share-schema.ts";
+import { BUILT_IN_NAMES } from "../skills/built-in.ts";
+import { personalId, personalSkills } from "../skills/personal.ts";
+import { removePersonal, savePersonal, sharePersonal } from "../skills/personal-writes.ts";
+import { managesSkills, unavailable } from "../skills/saved.ts";
+import { switchSkill } from "../skills/workspace.ts";
+import { readSkills } from "../skills/repo.ts";
 import { SkillName } from "../skills/summary.ts";
 
-/** How the agent is told to write the file skill.preview and skill.publish take. */
+/** How the agent is told to write the file skill.save and skill.publish take. */
 const SKILL_TEXT =
-  "The whole SKILL.md: front matter between --- lines with name (the skill's name), description (what it does and when to use it), and optionally access: { groups: [...] } and inputs: [{ name: promotion, prompt: Which promotion? }], then numbered steps in Markdown. Inputs describe what the skill needs. In chat, Dipper asks for missing required details before running the steps. Declare up to five inputs, each with a lowercase hyphenated name and a one-line prompt, and required unless it says required: false. Write a question the skill always needs answered as an input, not as a step. When the skill always closes with the same table, declare its columns as output: [{ name: rate, type: number, about: The period's return rate as a fraction }], with type string, number, time, or boolean, and Dipper checks them. Name metrics and commands, never percentages or amounts.";
+  "The whole SKILL.md: front matter between --- lines with name (the skill's name), description (what it does and when to use it), and optionally, on a workspace skill, access: { groups: [...] }, and on any skill inputs: [{ name: promotion, prompt: Which promotion? }], then numbered steps in Markdown. Inputs describe what the skill needs. In chat, Dipper asks for missing required details before running the steps. Declare up to five inputs, each with a lowercase hyphenated name and a one-line prompt, and required unless it says required: false. Write a question the skill always needs answered as an input, not as a step. When the skill always closes with the same table, declare its columns as output: [{ name: rate, type: number, about: The period's return rate as a fraction }], with type string, number, time, or boolean, and Dipper checks them. Name metrics and commands, never percentages or amounts.";
 
 const SkillText = Type.String({ minLength: 1, maxLength: 40_000, description: SKILL_TEXT });
 
-const Written = Type.Object({ skill: SkillName, text: SkillText }, { additionalProperties: false });
+const Written = Type.Object({ name: SkillName, text: SkillText }, { additionalProperties: false });
 
 const Warnings = Type.Array(Type.String(), {
   description:
     "What to fix that doesn't stop the skill from running, such as a percentage or an amount in its steps.",
 });
 
-export const skillPreview = defineCommand({
-  name: "skill.preview",
+export const skillSave = defineCommand({
+  name: "skill.save",
   description:
-    "Checks a skill file and returns it as skill.publish would save it, beside the file it would replace, without saving it. Admins and developers only. Show it to the person before publishing. A built-in skill's name checks the brand's own version, which replaces the built-in one for this client once published.",
-  input: Written,
-  output: Type.Object({
-    file: Type.String(),
-    text: Type.String(),
-    replaces: Type.Union([Type.String(), Type.Null()], {
-      description:
-        "The skill's file as it is now, the built-in skill's when the brand has no version of its own, or null for a new skill.",
-    }),
-    warnings: Warnings,
+    "Saves a personal skill, which only its owner can run until they share it. To change one, first read it with skill.get and saved: true, then send the whole file with its version. Show the person what changes, and who it changes for.",
+  input: Type.Object(
+    {
+      ...Written.properties,
+      version: Type.Optional(
+        Type.Integer({ minimum: 1, description: "The version you read, to change a skill." }),
+      ),
+    },
+    { additionalProperties: false },
+  ),
+  output: Type.Object({ version: Type.Integer(), warnings: Warnings }),
+  effects: "write",
+  role: "viewer",
+  mcp: false,
+  run: async (input, context) => ({
+    result: await savePersonal(context, { ...input, text: withEnding(input.text) }),
   }),
-  effects: "read",
-  role: "developer",
-  orAdmin: true,
-  mcp: "developer",
-  run: async ({ skill, text }, context) => {
-    const file = skillFile(skill);
-    const own = await repoText(context.repoDir, file);
-    const replaces = own ?? (await builtInText(skill));
-    const saved = withEnding(text);
-    const warnings = await checkPublication(context, skill, saved, own === undefined);
-    return { result: { file, text: saved, replaces, warnings } };
+});
+
+export const skillShare = defineCommand({
+  name: "skill.share",
+  description:
+    "Sets which people and groups can run one of the person's own skills. They always get its latest version, and run it with their own access. Empty lists make it private again. For everyone, an admin or developer publishes it with skill.publish.",
+  input: Type.Object({ name: SkillName, audience: Audience }, { additionalProperties: false }),
+  output: Type.Object({ audience: Type.String() }),
+  effects: "write",
+  role: "viewer",
+  mcp: false,
+  run: async ({ name, audience }, context) => ({
+    result: { audience: await sharePersonal(context, name, audience) },
+  }),
+});
+
+export const skillSwitch = defineCommand({
+  name: "skill.switch",
+  description:
+    "Switches a skill on or off for everyone who can run it. A personal skill's owner does this, and admins and developers for workspace and built-in skills.",
+  input: Type.Object({ name: SkillName, enabled: Type.Boolean() }, { additionalProperties: false }),
+  output: Type.Object({ enabled: Type.Boolean() }),
+  effects: "write",
+  role: "viewer",
+  mcp: false,
+  run: async ({ name, enabled }, context) => {
+    await switchSkill(context, name, enabled);
+    return { result: { enabled } };
   },
 });
 
 export const skillPublish = defineCommand({
   name: "skill.publish",
   description:
-    "Adds the skill, or replaces the one with its name, in skills/<name>/SKILL.md, and commits the change as the person. Everyone its access allows can run it from then on. Admins and developers only. How one app must be changed is not a skill: it goes in the app's instructions. Check it with skill.preview first.",
+    "Adds the skill, or replaces the one with its name, in skills/<name>/SKILL.md, and commits the change as the person. Everyone its access allows can run it from then on. Admins and developers only. Publishing one of your own personal skills under its name moves it into the workspace. How one app must be changed is not a skill: it goes in the app's instructions.",
   input: Written,
   output: Type.Object({ file: Type.String(), warnings: Warnings }),
   effects: "write",
   role: "developer",
   orAdmin: true,
   mcp: "developer",
-  run: async ({ skill, text }, context) => {
-    const file = skillFile(skill);
+  run: async ({ name, text }, context) => {
+    const file = skillFile(name);
     const saved = withEnding(text);
-    return {
-      result: await changeRepoFile(context, file, async (before) => {
-        const warnings = await checkPublication(context, skill, saved, before === undefined);
-        return {
-          text: saved,
-          message: `${before === undefined ? "Add" : "Change"} skill ${skill}`,
-          result: { file, warnings },
-        };
-      }),
-    };
+    const result = await changeRepoFile(context, file, async (before) => {
+      const warnings = await checkPublication(context, name, saved, before === undefined);
+      return {
+        text: saved,
+        message: `${before === undefined ? "Add" : "Change"} skill ${name}`,
+        result: { file, warnings },
+      };
+    });
+    if (personalSkills.find(context, personalId(name))?.owner === personOf(context)) {
+      removePersonal(context, name);
+    }
+    return { result };
   },
 });
 
 export const skillRemove = defineCommand({
   name: "skill.remove",
   description:
-    "Removes the brand's skill with this name, and commits the change as the person. A built-in skill of the same name comes back. Admins and developers only. A built-in skill can't be removed: switch it off with skill.switch instead.",
-  input: Type.Object({ skill: SkillName }, { additionalProperties: false }),
-  output: Type.Object({ file: Type.String() }),
+    "Removes a skill for good: one of the person's own, or a workspace skill, which takes an admin or developer and commits as the person. Copies others saved stay. A built-in skill comes back once the workspace's version of it is gone, and can only be switched off, with skill.switch.",
+  input: Type.Object({ name: SkillName }, { additionalProperties: false }),
+  output: Type.Object({ name: Type.String() }),
   effects: "write",
-  role: "developer",
-  orAdmin: true,
+  role: "viewer",
   mcp: "developer",
-  run: async ({ skill }, context) => {
-    const file = skillFile(skill);
-    const gone = (): CommandError =>
-      BUILT_IN_NAMES.includes(skill)
+  run: async ({ name }, context) => {
+    const { skills } = await readSkills(context.repoDir);
+    if (!skills.some(({ folder }) => folder === name) && !BUILT_IN_NAMES.includes(name)) {
+      removePersonal(context, name);
+      return { result: { name } };
+    }
+    if (!managesSkills(context)) {
+      throw new CommandError("forbidden", "Only admins and developers remove workspace skills.");
+    }
+    await removeRepoFile(context, skillFile(name), `Remove skill ${name}`, () =>
+      BUILT_IN_NAMES.includes(name)
         ? new CommandError(
             "invalid_input",
-            `${skill} is built into Dipper, so it can't be removed. skill.switch stops offering it.`,
+            `${name} is built into Dipper, so it can't be removed. skill.switch stops offering it.`,
           )
-        : new CommandError("not_found", `There is no skill named ${skill}.`);
-    return {
-      result: await removeRepoFile(context, file, `Remove skill ${skill}`, gone),
-    };
+        : unavailable(name),
+    );
+    return { result: { name } };
   },
 });
 
 const withEnding = (text: string): string => (text.endsWith("\n") ? text : `${text}\n`);
-
-/** The built-in skill's text, when the name is one. */
-async function builtInText(name: string): Promise<string | null> {
-  return (await builtInSkills()).find((each) => each.name === name)?.text ?? null;
-}

@@ -1,15 +1,57 @@
+import Type, { type Static } from "typebox";
+import { OutputColumns } from "../ai-calls/output.ts";
 import type { Context } from "../command.ts";
 import { canRead } from "../library/audience.ts";
 import { changeLibrary, records } from "../library/db.ts";
 import type { Skill } from "./file.ts";
-import { PersonalSkill } from "./personal-schema.ts";
+import { Audience } from "../library/share-schema.ts";
+import { SkillInput } from "./summary.ts";
 import { Value } from "typebox/value";
+import { stringify } from "yaml";
+
+/** Not strict: a skill saved by an earlier Dipper may hold a field that nothing reads now. */
+const PersonalSkill = Type.Object({
+  id: Type.String(),
+  version: Type.Integer({ minimum: 1 }),
+  name: Type.String(),
+  title: Type.String({ pattern: "\\S", maxLength: 120 }),
+  description: Type.String({ pattern: "\\S", maxLength: 1024 }),
+  instructions: Type.String({ pattern: "\\S", maxLength: 40000 }),
+  inputs: Type.Array(SkillInput),
+  output: Type.Optional(OutputColumns),
+  enabled: Type.Boolean(),
+  owner: Type.String(),
+  audience: Audience,
+});
+export type PersonalSkill = Static<typeof PersonalSkill>;
+
+/** The key a personal skill is stored under. */
+export const personalId = (name: string): string => `skill:${name}`;
 
 export const personalSkills = records("personal-skills", PersonalSkill);
 
+/** The skill as the SKILL.md its owner reads and sends back to change it. */
+function fileText({
+  name,
+  title,
+  description,
+  instructions,
+  inputs,
+  output,
+}: PersonalSkill): string {
+  const fields = {
+    name,
+    dipperTitle: title,
+    description,
+    ...(inputs.length === 0 ? {} : { inputs }),
+    ...(output === undefined ? {} : { output }),
+  };
+  return `---\n${stringify(fields)}---\n\n${instructions}\n`;
+}
+
 /** The runtime needs the method and inputs, never private sharing metadata or files. */
-function runnable(row: PersonalSkill): Skill {
-  const { name, title, description, instructions, inputs } = row;
+export function runnable(row: PersonalSkill): Skill {
+  const { name, title, description, instructions, inputs, output } = row;
   return {
     kind: "personal",
     name,
@@ -17,8 +59,9 @@ function runnable(row: PersonalSkill): Skill {
     description,
     instructions,
     ...(inputs.length === 0 ? {} : { inputs }),
+    ...(output === undefined ? {} : { output }),
     file: row.id,
-    text: instructions,
+    text: fileText(row),
   };
 }
 

@@ -131,13 +131,10 @@ describe("getting one person started", () => {
       ask: "I'd like to set an alert. Ask me which number to watch.",
     });
     expect(await runCommand("pin.add", { app: "sales" }, sam)).toMatchObject({ ok: true });
-    const skill = {
-      title: "Weekly wrap",
-      description: "Sums up the week.",
-      instructions: "List what changed.",
-      intendedAudience: "Me",
-    };
-    expect(await runCommand("skill.create", skill, sam)).toMatchObject({ ok: true });
+    const text =
+      "---\nname: weekly-wrap\ndescription: Sums up the week.\n---\n\nList what changed.\n";
+    const saved = await runCommand("skill.save", { name: "weekly-wrap", text }, sam);
+    expect(saved).toMatchObject({ ok: true });
     expect(await done(sam)).toEqual(["pin", "connect", "skill"]);
     // A skill of Sam's is no step of Li's.
     expect(await done({ ...sam, person: { ...sam.person, email: "li@acme.com" } })).toEqual([]);

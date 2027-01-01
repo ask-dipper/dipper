@@ -1,8 +1,6 @@
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";
 
-const ItemId = Type.String({ minLength: 1, maxLength: 240 });
-
 const names = Type.Array(Type.String({ minLength: 1, maxLength: 254 }), {
   uniqueItems: true,
   maxItems: 100,
@@ -25,8 +23,3 @@ export function audienceText(a: Audience): string {
   }
   return [...a.people, ...a.groups.map((name) => `Group · ${name}`)].join(", ");
 }
-export const Versioned = Type.Object({ id: ItemId, version: Type.Integer({ minimum: 1 }) }, strict);
-export type Versioned = Static<typeof Versioned>;
-export const Share = Type.Object({ ...Versioned.properties, audience: Audience }, strict);
-export type Share = Static<typeof Share>;
-export const ItemKey = Type.Object({ id: ItemId }, strict);

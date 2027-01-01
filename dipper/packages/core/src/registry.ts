@@ -118,7 +118,6 @@ import {
   exportDataset,
   openDatasetDownload,
 } from "./commands/datasets.ts";
-import { personalSkillCommands } from "./commands/personal-skills.ts";
 import { discover } from "./commands/discover.ts";
 import { exportBrowser } from "./commands/export-browser.ts";
 import { exportApp } from "./commands/export.ts";
@@ -164,7 +163,13 @@ import { homeStepsGet } from "./commands/home-steps.ts";
 import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
 import { functionCommands } from "./commands/function.ts";
 import { queryRun } from "./commands/query.ts";
-import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
+import {
+  skillPublish,
+  skillRemove,
+  skillSave,
+  skillShare,
+  skillSwitch,
+} from "./commands/skill-writes.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
@@ -275,7 +280,6 @@ export const everyCommand: Commands = {
 /** Every command, in the order surfaces list them. */
 export const commands: readonly Command[] = [
   discover,
-  ...personalSkillCommands,
   queryRun,
   answerShow,
   answerExport,
@@ -322,7 +326,9 @@ export const commands: readonly Command[] = [
   workspaceValidate,
   skillList,
   skillGet,
-  skillPreview,
+  skillSave,
+  skillShare,
+  skillSwitch,
   skillPublish,
   skillRemove,
   appList,

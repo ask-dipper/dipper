@@ -47,8 +47,6 @@ const PRIVATE = new Set([
   "app.copy",
   "app.custom.create",
   "source.pipe.test",
-  "skill.create",
-  "skill.copy",
   "code.run",
   // Personal state and conversations. Changes to approval settings still need audit.
   "app.custom.pref.set",
@@ -77,6 +75,11 @@ function analysisDraft(input: unknown): boolean {
   return typeof input === "object" && input !== null && "draft" in input && input.draft === true;
 }
 
+/** A new skill is only its owner's. Changing one can change it for others. */
+function newSkill(input: unknown): boolean {
+  return typeof input === "object" && input !== null && !("version" in input);
+}
+
 function needsAudit({ name, effects }: Effect, input: unknown): boolean {
   if (effects === "external") {
     return true;
@@ -86,6 +89,9 @@ function needsAudit({ name, effects }: Effect, input: unknown): boolean {
   }
   if (name === "analysis.run") {
     return !analysisDraft(input);
+  }
+  if (name === "skill.save") {
+    return !newSkill(input);
   }
   return !PRIVATE.has(name);
 }

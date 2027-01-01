@@ -131,16 +131,14 @@ const createWording: Worded = (input, shown) => {
 };
 
 function skillWording(input: unknown): Wording {
-  const d = fieldsOf(input);
-  const editing = d.has("id");
-  const visibility = editing
-    ? `Changes how it works for everyone with access to ${String(d.get("id"))}.`
-    : `Meant for ${String(d.get("intendedAudience"))}. Only you can run it until you share it.`;
-  const said = [d.get("title"), d.get("description")].filter((each) => typeof each === "string");
-  return {
-    question: editing ? "Apply these skill changes?" : "Save this skill privately?",
-    effect: [briefly(said).join("\n"), visibility].filter(Boolean).join("\n\n"),
-  };
+  const fields = fieldsOf(input);
+  const name = String(fields.get("name"));
+  return fields.has("version")
+    ? { question: `Change the skill ${name}?`, effect: "It changes for everyone who can run it." }
+    : {
+        question: `Save the skill ${name} privately?`,
+        effect: "Only you can run it until you share it.",
+      };
 }
 function shareWording(input: unknown): Wording | undefined {
   const data = fieldsOf(input);
@@ -150,7 +148,7 @@ function shareWording(input: unknown): Wording | undefined {
   }
   return {
     question: "Change who can use this skill?",
-    effect: `${String(data.get("id"))}\n${audienceText(sharing)} · No data access is granted.`,
+    effect: `${String(data.get("name"))}\n${audienceText(sharing)} · No data access is granted.`,
   };
 }
 
@@ -232,8 +230,7 @@ const WORDINGS = new Map<string, Worded>([
   ["app.workbook.refresh", refreshWorkbookWording],
   ["routine.create", createWording],
   ["routine.update", taskWording("routine.update")],
-  ["skill.create", skillWording],
-  ["skill.edit", skillWording],
+  ["skill.save", skillWording],
   ["skill.share", shareWording],
   [
     "app.remove",

@@ -3,7 +3,8 @@ import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkSkill } from "./file.ts";
-import { personalSkills } from "./personal.ts";
+import { personOf } from "../access/person.ts";
+import { personalId, personalSkills } from "./personal.ts";
 import { MAX_SKILLS, readSkills, unknownGroups } from "./repo.ts";
 
 /**
@@ -17,7 +18,8 @@ export async function checkPublication(
   text: string,
   added: boolean,
 ): Promise<string[]> {
-  if (added && personalSkills.find(context, `skill:${skill}`)) {
+  const personal = added ? personalSkills.find(context, personalId(skill)) : undefined;
+  if (personal !== undefined && personal.owner !== personOf(context)) {
     throw new CommandError("conflict", "Use another name for this workspace skill.");
   }
   const { skill: read, problems, warnings } = checkSkill(skill, text);
