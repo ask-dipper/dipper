@@ -10,7 +10,7 @@ Git keeps what Dipper does: apps, metrics, functions and `access.yaml`. This kee
 
 - A change shows what it would do, then waits. Only the person it runs as can say yes. An agent, a script or a schedule never can.
 - **A yes is for exactly what was shown.** When the target has changed by the time the change begins, nothing runs and the person is asked again.
-- Work can run as someone other than whoever asked for it. It then waits for that person's own yes, even to read, and keeps who asked.
+- Work runs as whoever asked for it, never as someone else.
 - Where a setting lets a change go ahead unasked, such as an approval mode, the log says which.
 
 ## Access
