@@ -14,7 +14,6 @@ import { editYaml } from "../../edit.ts";
 import { appFile } from "../../files.ts";
 import { workbookProblems } from "../../workbook.ts";
 import { evaluate, referencesTo } from "../dependencies.ts";
-import { consumers } from "../links.ts";
 import { independentSave } from "../save.ts";
 import { editState, update, type State } from "../state.ts";
 import { transition } from "./changes.ts";
@@ -61,12 +60,11 @@ async function affectedBy(
   if (!locations.length) {
     return [];
   }
-  const links = await consumers(context, state.app.id);
   const books = state.pending ? [state.published, state.working] : [state.working];
   const affected = new Set<string>();
   for (const book of books) {
     const snapshot = await evaluate(context, book);
-    for (const ref of referencesTo(snapshot, sheet.id, locations, links)) {
+    for (const ref of referencesTo(snapshot, sheet.id, locations)) {
       affected.add(ref);
     }
   }

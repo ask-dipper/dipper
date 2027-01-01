@@ -20,7 +20,7 @@ import { firstPublication } from "../apps/subjects.ts";
 import { refresh } from "../apps/workbook/warehouse/refresh.ts";
 import { previewOf } from "../apps/workbook/warehouse/results.ts";
 import { stateOf, editState } from "../apps/workbook/state.ts";
-import { materialize, warningsFor } from "../apps/workbook/links.ts";
+import { materialize, warningsFor } from "../apps/workbook/materialize.ts";
 import { calculate, valueAt } from "../apps/workbook/calculate.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
 import { defineCommand } from "../command.ts";
@@ -165,7 +165,7 @@ export const appWorkbookEdit = defineCommand({
   description:
     "Edits a spreadsheet atomically. Protected changes go into the shared draft, including changes to inputs feeding those outputs. Use app.get or, when there is a draft, app.draft.get for the current revision and sheet IDs. Add, rename, duplicate, move, lock or delete tabs. importCsv adds a tab from a CSV's text. Insert, move or delete entire rows and columns. Set manual sizes, replace cells including their formatting or clear cells with null. Formulas start with = and reference tabs by name. To undo, send the returned undo as ops with the returned revision. A conflict requires reading again.",
   guidance:
-    "Use for spreadsheet apps only. Preserve the rest of a cell when changing the formula, value or formatting. Never send a formula's calculated value. Use app.workbook.preview before addWarehouse. Use one-based positions for rows, columns and tabs. A move specifies the final start position. Formulas, formats, sizes and named ranges follow structural edits. Confirm deletions by sheet name and exact rows or columns. Unlock an ordinary sheet only when requested. Never write into a warehouse or linked tab. Use snapshot only for an explicitly requested editable copy of workspace data. Use defineRange for a named output and addOutput to link to a published range in another workbook. If a draft is returned, explain its impact and offer Review.",
+    "Use for spreadsheet apps only. Preserve the rest of a cell when changing the formula, value or formatting. Never send a formula's calculated value. Use app.workbook.preview before addWarehouse. Use one-based positions for rows, columns and tabs. A move specifies the final start position. Formulas, formats, sizes and named ranges follow structural edits. Confirm deletions by sheet name and exact rows or columns. Unlock an ordinary sheet only when requested. Never write into a warehouse tab. Use snapshot only for an explicitly requested editable copy of workspace data. Use defineRange to name a range for formulas or to protect it. If a draft is returned, explain its impact and offer Review.",
   input: Type.Object(
     {
       app: AppId,

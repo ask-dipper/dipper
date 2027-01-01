@@ -1,7 +1,6 @@
 import { MAX_SHEETS, SheetName } from "@dipper/core/browser";
 import {
   DatabaseIcon,
-  Link2Icon,
   LockKeyholeIcon,
   PlusIcon,
   FileSpreadsheetIcon,
@@ -268,7 +267,7 @@ function TabDialog({ tab, tabs, action, manage, close }: TabDialogProps) {
   const sheetId = tab.id;
   if (action === "delete") {
     const info =
-      tab.kind === "warehouse" || tab.kind === "output"
+      tab.kind === "warehouse"
         ? "Only this tab will be removed. The source stays in place."
         : "This removes every cell on this sheet, including formulas and formatting.";
     return (
@@ -344,7 +343,6 @@ function TabButton({ tab, active, gridId, select, navigate, open }: TabButtonPro
       }}
     >
       {tab.kind === "warehouse" ? <DatabaseIcon className="size-3.5" aria-hidden="true" /> : null}
-      {tab.kind === "output" ? <Link2Icon className="size-3.5" aria-hidden="true" /> : null}
       {tab.locked === true ? <LockKeyholeIcon className="size-3.5" aria-hidden="true" /> : null}
       {tab.name}
     </button>

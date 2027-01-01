@@ -12,7 +12,7 @@ import { linkOpenedApp } from "../subjects.ts";
 import { appCan, mustEdit } from "../permissions.ts";
 import { workbookProblems } from "../workbook.ts";
 import { assess, evaluate } from "./dependencies.ts";
-import { consumers, materialize } from "./links.ts";
+import { materialize } from "./materialize.ts";
 import { editState, update, type State } from "./state.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
 
@@ -50,10 +50,9 @@ async function review(context: Context, state: State): Promise<DraftView> {
   if (!draft?.workbook) {
     throw new CommandError("not_found", `${app.title} has no draft.`);
   }
-  const links = await consumers(context, app.id);
   const first = await evaluate(context, await materialize(context, app.id, published));
   const last = await evaluate(context, await materialize(context, app.id, working));
-  const { review: changes, outputs } = assess(first, last, links).details();
+  const { review: changes, outputs } = assess(first, last).details();
   return {
     id: app.id,
     version,
