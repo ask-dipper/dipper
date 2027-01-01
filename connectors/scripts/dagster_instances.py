@@ -18,9 +18,9 @@ from generated import main
 
 TEMPLATE = "deploy/dagster/instance.yaml"
 # Instance folder: who it serves, and the runs that open the warehouse at once.
-# A DuckDB target's runs share working DuckDB files, so one. A
-# warehouse that takes concurrent writers gets four, so loads of different sources, a build
-# and a check of a draft run together (ADR 0057).
+# A DuckDB target's runs share working DuckDB files, so one. A warehouse that
+# takes concurrent writers gets four, so loads of different sources, a build and
+# a check of a draft run together (ADR 0057).
 INSTANCES = {
     "duckdb": ("a DuckDB target", 1),
     "concurrent-writers": ("Snowflake targets", 4),
