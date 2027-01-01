@@ -1,6 +1,8 @@
 // The kernel as a process that nobody is signed in to has it: every task it can do, each as
 // whoever the work is for, with the access they have now.
+import { pagesUrlOf } from "../config.ts";
 import { everyCommand } from "../registry.ts";
+import { routineEmail } from "../routines/mailing.ts";
 import { plainTasks } from "../routines/plain.ts";
 import { routineTask } from "../routines/task.ts";
 import { openWork } from "../tasks/open.ts";
@@ -25,7 +27,8 @@ export function kernelOf(
   const chat = services.chat?.();
   const contextOf = async (person: string) =>
     ownerContext(config, person, { stores, connections, mcp });
-  const routines = { ...stores.routines, mail: mailFor(setting), report };
+  const email = routineEmail(mailFor(setting), { repoDir, pagesUrl: pagesUrlOf(config) });
+  const routines = { ...stores.routines, email, report };
   return openWork({ repoDir, work: stores.work, now }, [
     checkTask(checkParts(setting, report)),
     ...(chat === undefined
