@@ -119,32 +119,28 @@ def test_a_large_result_arrives_whole(folder: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("rows", "columns", "count", "reason"),
+    ("left", "reason"),
     [
-        ([], COLUMNS, None, "no rows"),
-        (ROWS, COLUMNS, 3, "cut off"),
-        (ROWS, COLUMNS, 1, "more rows"),
-        ([["c1"]], COLUMNS, None, "a value for each column"),
-        ([["x"]], [{"name": "A b", "type": "string"}], None, "lowercase"),
-        ([["x"]], [{"name": "a", "type": "blob"}], None, "one of the types"),
+        (([], COLUMNS, None), "no rows"),
+        ((ROWS, COLUMNS, 3), "cut off"),
+        ((ROWS, COLUMNS, 1), "more rows"),
+        (([["c1"]], COLUMNS, None), "a value for each column"),
+        (([["x"]], [{"name": "A b", "type": "string"}], None), "lowercase"),
+        (([["x"]], [{"name": "a", "type": "blob"}], None), "one of the types"),
         (
-            [["c9"]],
-            [{"name": "score", "type": "string"}],
-            None,
+            ([["c9"]], [{"name": "score", "type": "string"}], None),
             "held double and now comes as text",
         ),
     ],
 )
 def test_a_refused_result_leaves_the_rows_there_were(
     folder: Path,
-    rows: list[list[object]],
-    columns: list[dict[str, str]],
-    count: int | None,
+    left: tuple[list[list[object]], list[dict[str, str]], int | None],
     reason: str,
 ) -> None:
     leave(folder)
     _ = run()
-    leave(folder, rows, columns, count)
+    leave(folder, *left)
 
     with pytest.raises(dg.Failure, match=reason):
         _ = run()
