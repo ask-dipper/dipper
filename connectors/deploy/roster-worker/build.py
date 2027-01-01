@@ -10,6 +10,9 @@ import requests
 
 URL = "http://webserver:3000/graphql"
 TAG = "analytics/dbos-request"
+# dbt_build leaves unaffected tables in place only on runs the shared sensor's
+# tag marks. Snowflake's own table change times tell it what this load wrote.
+AFTER_LOADS = "analytics/after-loads"
 
 
 def graphql(query: str, variables: dict) -> dict:
@@ -80,7 +83,12 @@ def launch(token: str) -> dict:
                     "pipelineName": "dbt_build",
                 },
                 "runConfigData": {},
-                "executionMetadata": {"tags": [{"key": TAG, "value": token}]},
+                "executionMetadata": {
+                    "tags": [
+                        {"key": TAG, "value": token},
+                        {"key": AFTER_LOADS, "value": "roster_load"},
+                    ]
+                },
             }
         },
     )
