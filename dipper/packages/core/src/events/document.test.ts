@@ -3,7 +3,6 @@ import { newSubjectId } from "../repo/subject.ts";
 import {
   besideDocument,
   eventDocument,
-  eventProblem,
   eventToSave,
   isTitleDerived,
   savedEvent,
@@ -130,67 +129,4 @@ it("keeps each version of an event, the newest first, and its removal", async ()
     { version: 1, removed: false, body: LAUNCH },
   ]);
   expect(await store.list({ history: true, id: newSubjectId() })).toEqual([]);
-});
-
-describe("what is wrong with a saved event", () => {
-  const OLD = { type: "launch", title: "Spring launch", dates: { start: "2027-03-10" } };
-  const row = (body: unknown, more: object = {}) => ({
-    ...{ slug: "spring", body, document: null, reported_at: "2027-01-01", ...more },
-  });
-  const documented = (body: EventBody) =>
-    row(besideDocument(body), { document: eventToSave(body) });
-
-  it("is nothing for a good one, with or without a document", () => {
-    const limited = { ...LAUNCH, text: "Why.", access: { groups: ["marketing"] } };
-    expect(eventProblem(row(OLD), [])).toBeUndefined();
-    expect(eventProblem(documented(limited), ["marketing"])).toBeUndefined();
-    const audience = { groups: ["marketing"] };
-    expect(eventProblem(documented({ ...LAUNCH, audience }), ["marketing"])).toBeUndefined();
-    expect(eventProblem(documented({ ...LAUNCH, audience }), [])).toBe("unknown_group");
-  });
-
-  it.each<[string, unknown]>([
-    ["bad_shape", null],
-    ["bad_shape", "Private"],
-    ["bad_shape", {}],
-    ["bad_shape", { ...OLD, type: "Private" }],
-    ["bad_shape", { ...OLD, private: "Private" }],
-    ["bad_shape", { ...OLD, scope: { channel: [] } }],
-    ["bad_shape", { ...OLD, link: "ftp://private" }],
-    ["bad_shape", { ...OLD, type: "Private", dates: { start: "2027-02-30" } }],
-    ["bad_date", { ...OLD, dates: { start: "2027-02-30" } }],
-    ["bad_date", { ...OLD, dates: { start: "2027-03-10", end: "Private" } }],
-    ["end_before_start", { ...OLD, dates: { start: "2027-03-10", end: "2027-03-09" } }],
-    ["blank_words", { ...OLD, title: "" }],
-    ["blank_words", { ...OLD, scope: { channel: [" "] } }],
-    ["unknown_group", { ...OLD, access: { groups: ["marketing", "Private"] } }],
-    ["title_derived", { ...OLD, title: "Spring\nlaunch" }],
-    ["title_derived", { ...OLD, title: "  " }],
-    // What stops it from being used comes before a title to look at.
-    [
-      "end_before_start",
-      { ...OLD, title: " a", dates: { start: "2027-03-10", end: "2027-03-09" } },
-    ],
-  ])("is %s in an older one, whatever it says: %j", (code, body) => {
-    expect(eventProblem(row(body), ["marketing"])).toBe(code);
-  });
-
-  it("reports a calendar index that disagrees with the saved header", () => {
-    const event = documented(LAUNCH);
-    const shifted = { dates: { start: "2027-03-12" } };
-    expect(eventProblem({ ...event, body: shifted }, [])).toBe("index_mismatch");
-  });
-
-  it("is a code for a bad ID, report day or document too", () => {
-    expect(eventProblem(row(OLD, { slug: "Private Launch" }), [])).toBe("bad_id");
-    expect(eventProblem(row(OLD, { reported_at: "2027-02-30" }), [])).toBe("bad_date");
-    expect(eventProblem(row({}, { document: "Private" }), [])).toBe("unreadable_document");
-    expect(eventProblem(row(OLD, { document: eventToSave(LAUNCH) }), [])).toBe("bad_shape");
-    const { document } = documented(LAUNCH);
-    const ends = { ...LAUNCH, dates: { start: "2027-03-10", end: "2027-03-09" } };
-    expect(eventProblem(documented(ends), [])).toBe("end_before_start");
-    expect(eventProblem(row({}, { document: `${String(document)} \n` }), [])).toBe("blank_words");
-    const long = `${String(document)}${"a".repeat(20_001)}`;
-    expect(eventProblem(row({}, { document: long }), [])).toBe("too_long");
-  });
 });

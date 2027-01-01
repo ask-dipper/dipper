@@ -2,15 +2,14 @@
 import { expect, it } from "bun:test";
 import { testDatabases } from "../test/databases.ts";
 import { sqlRoutines } from "../routines/sql.ts";
-import { CHANGES } from "./changes.ts";
+import { releaseTables } from "../test/release-database.ts";
 import { updateSchema } from "./update.ts";
 
 const { connect } = testDatabases("schema_routine_owners");
 
 it("returns each paused to its giver, stops its work and keeps nothing its chat held", async () => {
   const sql = connect("schema_routine_owners");
-  const removal = CHANGES.findIndex((change) => change.join(" ").includes("DROP COLUMN workspace"));
-  await updateSchema(sql, CHANGES.slice(0, removal));
+  await releaseTables(sql);
   await sql.query(
     `INSERT INTO routine (id, owner, workspace, name, kind, schedule, prompt, delivery,
        conversation, state, created_at, updated_at)

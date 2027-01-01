@@ -49,7 +49,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "app.slides.comments.resolve": "as app.slides.comments.add",
   "note.supersede": "can't be undone",
   "note.withdraw": "can't be undone",
-  "context.upgrade": "rewrites many files at once, so a person looks at its preview first",
   "stack.migrate": "has no way back to the old tables",
   // Sends something outside Dipper or to someone.
   "access.person.invite": "emails the person",

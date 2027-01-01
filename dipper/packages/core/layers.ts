@@ -59,7 +59,6 @@ export const LAYERS: readonly Layer[] = [
     areas: [
       "access/",
       "asks.ts",
-      "brand-context.ts",
       "calls/",
       "crash.ts",
       "db/",
@@ -91,7 +90,6 @@ export const LAYERS: readonly Layer[] = [
       "query/",
       "repo-validation.ts",
       "sandbox/",
-      "terms/",
       "warehouse/",
     ],
   },

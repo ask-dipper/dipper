@@ -28,8 +28,7 @@ rules apply here too.
   (`cube-draft.ts`, `publish.ts`). `cubes/`, `metrics/`, and `dimensions/` each plan one kind of
   edit on top of it, and `model/` imports none of them.
 - `access/` owns people, groups, invites, and tokens. `events/` reads and edits the
-  client's events. Business terms are notes now, and `terms/` only reads the old term files to
-  move them there. `geo/` holds the place cubes a new client starts with. `home/` owns pins,
+  client's events. `geo/` holds the place cubes a new client starts with. `home/` owns pins,
   metric tiles, and their mirror.
 - `notes/` keeps the notes a workspace publishes, and only ever adds to them.
   `commands/note-access.ts` decides who reads which version. A Home note is part of `home/`.
@@ -46,8 +45,9 @@ rules apply here too.
   spending limits among them.
 - `loads/` defines the load, run, history, drop, check, and lookup ports. `dagster/` holds their
   adapters, and the port for reading Dagster itself (`reads.ts`).
-- `db/` opens Postgres and DuckDB. `tables/` holds the stack's Postgres tables: every numbered
-  change to them (`changes.ts`), and what applies the ones a database lacks (`update.ts`).
+- `db/` opens Postgres and DuckDB. `tables/` holds the stack's Postgres tables as a new
+  database gets them (`baseline.ts`), every numbered change since (`changes.ts`), and what applies
+  the ones a database lacks (`update.ts`).
 - `chat/` holds attachments, mentions, and text shared with the agent. `feedback/` holds ratings,
   review, and issue filing. `privacy/` masks sensitive text, `schema/` explains union errors,
   and `web/` holds page addresses and the web reader. `typesafe/` is the client for TypeSafe's

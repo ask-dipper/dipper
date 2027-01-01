@@ -111,7 +111,7 @@ async function currentOf(
   }
   if (content.legacy) {
     reasons.add(
-      "Some instructions are still in an older format until context.upgrade converts them.",
+      "Some instructions are left out until a developer adds type: instruction and a title to them.",
     );
     return undefined;
   }

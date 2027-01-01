@@ -2,7 +2,7 @@
 // records and open drafts' stay.
 import { expect, it } from "bun:test";
 import { testDatabases } from "../test/databases.ts";
-import { CHANGES, DROP_KEPT_RECORDS } from "./changes.ts";
+import { releaseTables } from "../test/release-database.ts";
 import { updateSchema } from "./update.ts";
 
 const NAME = "dipper_kept_records_removal_test";
@@ -10,7 +10,7 @@ const databases = testDatabases(NAME);
 
 it("deletes only the records kept from drafts", async () => {
   const sql = databases.connect(NAME);
-  await updateSchema(sql, CHANGES.slice(0, CHANGES.indexOf(DROP_KEPT_RECORDS)));
+  await releaseTables(sql);
   for (const scope of ["live", "draft", "kept"]) {
     await sql.query(
       `INSERT INTO custom_apps.record (app_id, scope, table_name, id, entity_key, data, version,

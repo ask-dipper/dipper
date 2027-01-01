@@ -5,27 +5,19 @@ import { eventToSave } from "./events/document.ts";
 import { sqlEvents } from "./events/sql.ts";
 import type { EventSave } from "./events/store.ts";
 import { newSubjectId } from "./repo/subject.ts";
-import { CHANGES } from "./tables/changes.ts";
 import { updateSchema } from "./tables/update.ts";
 import { testDatabases } from "./test/databases.ts";
 
 const EVENTS = "documents_events";
 const { connect } = testDatabases(EVENTS);
 
-const added = CHANGES.findIndex((change) =>
-  change.some((one) =>
-    String(one).includes("business_event_revision ADD COLUMN IF NOT EXISTS document"),
-  ),
-);
-
-/** A database an older Dipper filled, then brought up to date. */
-async function upgraded(database: string, fill: readonly (readonly [string, unknown[]])[]) {
+/** A database with rows as an older Dipper saved them. */
+async function holding(database: string, fill: readonly (readonly [string, unknown[]])[]) {
   const sql = connect(database);
-  await updateSchema(sql, CHANGES.slice(0, added));
+  await updateSchema(sql);
   for (const [text, values] of fill) {
     await sql.query(text, values);
   }
-  await updateSchema(sql);
   return sql;
 }
 
@@ -34,7 +26,7 @@ it("reads an older event unchanged, then keeps each new version as a document", 
   const revision = newSubjectId();
   const aside = newSubjectId();
   const old = { type: "launch", title: "Spring  launch\n", dates: { start: "2027-03-08" } };
-  const sql = await upgraded(EVENTS, [
+  const sql = await holding(EVENTS, [
     ["INSERT INTO business_event (id, slug, version) VALUES ($1, 'spring', 1)", [id]],
     [
       `INSERT INTO business_event_revision
@@ -98,7 +90,7 @@ it("reads an older event unchanged, then keeps each new version as a document", 
   const { id: _id, expectedRevision: _expected, ...fresh } = save;
   await store.save({ ...fresh, slug: "summer", version: 0 });
   const all = await store.list({ history: true });
-  // "set-aside" was removed with no removal, as copying events.yaml does, so nobody ever read it.
+  // "set-aside" was removed with no removal, as 0.18.0's copying of events.yaml did, so nobody ever read it.
   expect(all.map(({ slug, version }) => [slug, version])).toEqual([
     ["summer", 1],
     ["spring", 3],

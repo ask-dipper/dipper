@@ -281,7 +281,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   /** The scheduled passes, for schedule.* and routine.run. Unset where nothing keeps routines. */
   readonly schedule?: (Schedule & CheckRunner) | undefined;
   /** Brings the stack's database up to this release, for stack.migrate. Unset without one. */
-  readonly migrateStores?: ((check?: "context") => Promise<SchemaUpdate>) | undefined;
+  readonly migrateStores?: (() => Promise<SchemaUpdate>) | undefined;
   /**
    * Which of Dipper's optional features are set up, for stack.config. Worked out when asked for,
    * since it takes settings and services that a read worker leaves on the main thread.

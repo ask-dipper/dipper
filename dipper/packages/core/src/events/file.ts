@@ -1,30 +1,13 @@
 // Business events from the workspace's database (concept/business-context.md#events): what
 // happened, or will happen, on which days. A person reads only the events their groups allow.
-import Type from "typebox";
 import { policyNamesOf, type Person } from "../access/access.ts";
 import { matchesAudience } from "../access/audience.ts";
 import type { Context } from "../command.ts";
-import { checkYaml, withProblems, type Checked } from "../parse.ts";
-import { checkRepoFile, repoText } from "../repo/files.ts";
-import { endsBeforeStart, Event, type EventType } from "./event.ts";
-import { strict } from "../strict.ts";
+import { repoText } from "../repo/files.ts";
+import { endsBeforeStart, type Event, type EventType } from "./event.ts";
 import { eventViewOf } from "./store.ts";
 
 export const EVENTS_FILE = "events.yaml";
-
-/** What an older Dipper's file could say: any title, and none of what documents added. */
-const {
-  topics: _topics,
-  aliases: _aliases,
-  text: _text,
-  activation: _activation,
-  audience: _audience,
-  alwaysFor: _alwaysFor,
-  ...OLD
-} = Event.properties;
-const EventsFile = Type.Array(
-  Type.Object({ ...OLD, title: Type.String({ minLength: 1 }) }, strict),
-);
 
 /** Days to look between. A missing end leaves that side open. Both are YYYY-MM-DD. */
 export interface DayRange {
@@ -37,35 +20,9 @@ export async function readEvents(context: Pick<Context, "events">): Promise<Even
   return ((await context.events?.list()) ?? []).map(eventViewOf);
 }
 
-/**
- * The events an older Dipper kept in the client repo's events.yaml. Only the database update
- * copies them. The file stays, so going back to that Dipper still finds it.
- */
-export async function oldEventsFile(repoDir: string): Promise<Event[] | undefined> {
-  const checked = await checkRepoFile(repoDir, EVENTS_FILE, checkEvents);
-  if (checked === undefined) {
-    return undefined;
-  }
-  if ("problems" in checked) {
-    throw new Error(`${EVENTS_FILE} has problems: ${checked.problems.join(" ")}`);
-  }
-  return checked.value;
-}
-
 /** Whether an older Dipper's events.yaml is still in the client repo. */
 export async function hasOldEventsFile(repoDir: string): Promise<boolean> {
   return (await repoText(repoDir, EVENTS_FILE)) !== undefined;
-}
-
-/**
- * Parses an older Dipper's events.yaml: a list of events, each id used once, each range ending on
- * or after it starts, and each link an http or https address. An empty file has no events.
- */
-function checkEvents(text: string): Checked<Event[]> {
-  return withProblems(checkYaml(EventsFile, text, []), (events) => [
-    ...repeatedIds(events),
-    ...events.flatMap(eventProblems),
-  ]);
 }
 
 /** Problems with one event that its schema can't show. */
@@ -90,13 +47,6 @@ export function unknownGroups(
           `The event ${event.id} names the group ${group}, which access.yaml doesn't have.`,
       ),
   );
-}
-
-function repeatedIds(events: readonly Event[]): string[] {
-  const counts = Map.groupBy(events, (event) => event.id);
-  return [...counts]
-    .filter(([, same]) => same.length > 1)
-    .map(([id]) => `More than one event has the id ${id}. Give each its own.`);
 }
 
 /**

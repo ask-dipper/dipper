@@ -33,7 +33,7 @@ aliases: [Spring drop]
 - **Dates** are a single day or a range, in the client's time zone. The start is required and the inclusive end, if given, can't be earlier. Future dates are allowed, so a planned sale is an event too, and comparisons can use it.
 - **Scope** is optional and names values of shared dimensions ([metrics](metrics.md#dimensions)), so a wholesale price change isn't offered as context for an online dip. Validation checks that each dimension and value exists. An event without a scope applies to the whole brand.
 - **One home.** Events live in the stack's database, each with a permanent subject ID, append-only revisions, and separate reporter (`added`) and actor (`updated`) fields; correcting an event's dates moves chart markers without rewriting any note linked to it.
-- **From an older Dipper.** Events used to live in the client repo's `events.yaml`. Updating the database copies that file once and leaves it in place, so going back to the older version still works. Dipper doesn't read the file after that, and `workspace.validate` says so.
+- **From an older Dipper.** Events used to live in the client repo's `events.yaml`. Dipper 0.18.0 was the last release to copy that file into the database. Dipper doesn't read it now, and `workspace.validate` says so.
 - **Who.** Editors add, change, and remove events from the chat or the CLI. Changes to delivery and changes to an always-included event ask for approval in chat (`event.list`, `event.preview`, `event.publish`, `event.remove`). Changing or removing an event requires its current revision, so a stale edit is refused. A new version replaces the whole event, including any topics, aliases and text. Viewers can read every event their groups allow.
 - **Access.** An event can name groups with the same `access` field as an app ([access](access.md#what-groups-and-scopes-control)), for something like an unannounced launch. Without it, everyone can see the event.
 - **Read where they are kept.** Chart markers and the agent read events through `event.list` from the database, so a new event shows at once.
@@ -68,7 +68,7 @@ The body might say “We close the week on Saturday in London. A week labelled 5
 - **Editing.** Only admins can set or change these rules or change a document that is always included. Usual writing permissions still apply. Omit a field to keep it on update. Use `null` to clear an audience or `alwaysFor`, and `on_demand` to stop automatic inclusion and clear its audience for that purpose. [Names used in history](access.md#renaming-and-removing-a-group) cannot be recycled through Dipper.
 - **Starting text.** Chat refreshes it each turn. External MCP gives it to the host in the server instructions; a host can retain earlier instructions. Dipper masks contacts for the model as usual and always masks them for local MCP and shared chat. Shared chats start only with public, untargeted documents: no audience, group restriction or restricted subject. Nothing is ranked or silently cut to a token budget.
 - **Preview.** `context.always` lists the documents with an estimate for the combined Markdown (characters divided by four, rounded up). `full: true` includes that text. An admin may pass another person's email as `as`. Only show documents that person starts with and the admin can read, masked for both. Estimates exclude other prompt sections. Sources that could not be checked appear in `unavailable`.
-- **Upgrade.** The former brand description becomes one workspace note, with its current version always included. Older versions migrate with an admins-only audience. Each business term in the client repo becomes a note too ([below](#terms-from-an-older-dipper)). Follow the [upgrade steps](../docs/context-upgrade.md) before starting a new writer.
+- **Upgrade.** Dipper 0.18.0 was the last release to turn the former brand description and the client repo's business terms into notes. A workspace from before it [upgrades through that release](../docs/context-upgrade.md) first.
 
 ## Notes
 
@@ -102,16 +102,6 @@ Notes need [sign-in](access.md), because each one belongs to a real person and i
 Each note is stored under its workspace's ID, which comes from `access.yaml` and never from a caller, so two workspaces that share a database can't reach each other's notes.
 
 Each fact has one home. Events and notes belong in the database, and [skills](skills.md) in the client repo's files. A number's meaning belongs to its [metric](metrics.md#defined-and-measured).
-
-### Terms from an older Dipper
-
-An older Dipper kept business terms as files, in `terms/` or `terms.yml` in the client repo. Updating the database turns each term there now into an ordinary published note about the workspace, once.
-
-- **What moves.** The title, aliases, topics, words, audience and when Dipper uses it. A text over 20,000 characters moves whole, and has to be shortened the next time someone changes it.
-- **History.** Each version in Git becomes a version of the note, with the time and email of its commit. Words that were never committed have an unknown author and the time of the update. A term removed earlier stays removed.
-- **What can't be read.** A term that can't be read as it is now stops the whole update, and nothing changes until someone fixes it. An earlier version that can't be read is left out. The check before the update reports both, and names the file to fix when it runs on Dipper's own machine.
-- **Whose they are.** A note belongs to the person who last changed the term, if `access.yaml` still lists that email. The usual [note rules](#notes) then decide who changes it. When nobody listed wrote it, an admin can withdraw it and write a new note.
-- **The files stay.** Dipper doesn't read them again or check them, so they can be deleted once the notes look right.
 
 ## Offering to keep the why
 

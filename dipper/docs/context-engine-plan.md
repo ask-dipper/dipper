@@ -163,7 +163,7 @@ Start with failing contract tests. Cover every write surface, privacy and negati
 
 The company description is now a normal workspace note. Notes and events share three optional fields: `audience` limits reading, `activation: always` includes a published revision automatically, and `alwaysFor` narrows who starts with it. See [the rules](../concept/business-context.md#who-reads-a-document). An admin can preview someone's list but cannot use it to read something they couldn't open. The token count is an estimate, with no hidden ranking, budget or truncation. Untrusted documents never become instructions. The old brief's word limit and stale-number warnings retire with it.
 
-The upgrade turns old brand versions into note revisions and drops the old store. Take the snapshot and follow [the upgrade guide](context-upgrade.md). Document audience selectors reference groups and scopes by name. Change any live references before moving a name and don't reuse a name that appears on an earlier version. This avoids rewriting immutable revisions or letting a later group read what the old one could.
+The upgrade turns old brand versions into note revisions and drops the old store. Dipper 0.18.0 was the last release to do this ([upgrade guide](context-upgrade.md)). Document audience selectors reference groups and scopes by name. Change any live references before moving a name and don't reuse a name that appears on an earlier version. This avoids rewriting immutable revisions or letting a later group read what the old one could.
 
 ### Evidence and rollout
 

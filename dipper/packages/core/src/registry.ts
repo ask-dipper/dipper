@@ -126,7 +126,6 @@ import {
   contextVersions,
   contextChanges,
 } from "./commands/context-search.ts";
-import { contextUpgrade, contextUpgradePreview } from "./commands/context-upgrade.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
   datasetDimensions,
@@ -369,8 +368,6 @@ export const commands: readonly Command[] = [
   contextSearch,
   contextVersions,
   contextChanges,
-  contextUpgradePreview,
-  contextUpgrade,
   contextAlways,
   workspaceValidate,
   skillList,

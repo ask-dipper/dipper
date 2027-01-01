@@ -3,13 +3,12 @@
 // fields too. Its ID, revision, people, and `access` groups are never in the document. Dipper keeps
 // them beside it.
 import { strict } from "../strict.ts";
-import Type, { type Static, type TSchema } from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import type { Checked } from "../parse.ts";
-import { DeliveryFields, DocumentFields, Title, type Delivery } from "../schema/document.ts";
+import { DeliveryFields, DocumentFields, Title } from "../schema/document.ts";
 import { legacyTitle, printDocument, readDocument } from "../markdown.ts";
-import { Day } from "../dates/calendar.ts";
-import { endsBeforeStart, EventDraft, EventId, EventType } from "./event.ts";
+import { EventDraft, EventType } from "./event.ts";
 
 const { dates, scope, link, access, text } = EventDraft.properties;
 
@@ -110,96 +109,3 @@ export const wordsOf = (event: Omit<EventBody, "type" | "dates" | "access">): st
 /** What a store hands back for a new revision: the same as reading it later. */
 export const asSaved = (event: EventBody, slug: string): EventBody =>
   savedEvent(eventToSave(event), besideDocument(event), slug);
-
-/** What a saved event breaks, by the kind of rule and never by what the event says. */
-function shapeProblem(schema: TSchema, value: unknown): string | undefined {
-  if (Value.Check(schema, value)) {
-    return undefined;
-  }
-  const broken = new Set(Value.Errors(schema, value).map(({ keyword }) => keyword));
-  const only = (keyword: "format" | "minLength") => broken.size === 1 && broken.has(keyword);
-  if (only("format")) {
-    return "bad_date";
-  }
-  return only("minLength") ? "blank_words" : "bad_shape";
-}
-
-const isBlank = (words: string): boolean => words.trim() === "";
-
-function indexProblem(event: EventBody, indexed: EventColumn["dates"]): string | undefined {
-  if (indexed && (indexed.start !== event.dates.start || indexed.end !== event.dates.end)) {
-    return "index_mismatch";
-  }
-  return undefined;
-}
-
-/** Every group an event names: those its access lists, and those it is for or always given to. */
-const groupsNamedBy = ({
-  access: named,
-  audience,
-  alwaysFor,
-}: Delivery & Pick<EventBody, "access">): string[] => [
-  ...[...(named?.groups ?? []), ...(audience?.groups ?? []), ...(alwaysFor?.groups ?? [])],
-];
-
-/** What is wrong with an event whose fields all have the right shape. */
-function wordsProblem(
-  event: EventBody,
-  column: EventColumn,
-  groups: readonly string[],
-): string | undefined {
-  const mismatch = indexProblem(event, column.dates);
-  if (mismatch !== undefined) {
-    return mismatch;
-  }
-  if (endsBeforeStart(event)) {
-    return "end_before_start";
-  }
-  if (event.text !== undefined && !Value.Check(text, event.text)) {
-    return isBlank(event.text) ? "blank_words" : "too_long";
-  }
-  if (
-    Object.entries(event.scope ?? {})
-      .flat(2)
-      .some(isBlank)
-  ) {
-    return "blank_words";
-  }
-  return groupsNamedBy(event).some((group) => !groups.includes(group))
-    ? "unknown_group"
-    : undefined;
-}
-
-/**
- * Why a saved event can't be used or needs someone to look at it, as a fixed code that says nothing
- * of what it holds. Undefined for one that is fine. Never throws. `groups` are the names an event
- * may be limited to. A removal has no body, so don't check one.
- */
-export function eventProblem(
-  row: {
-    readonly slug: string;
-    readonly body: unknown;
-    readonly document: string | null;
-    readonly reported_at: string;
-  },
-  groups: readonly string[],
-): string | undefined {
-  const { slug, body: column, document } = row;
-  if (!Value.Check(EventId, slug)) {
-    return "bad_id";
-  }
-  if (!Value.Check(EventColumn, column) || (document === null) !== "title" in column) {
-    return shapeProblem(document === null ? OldEvent : BesideDocument, column);
-  }
-  if (document !== null && "problems" in readDocument(EventHeader, document)) {
-    return "unreadable_document";
-  }
-  if (!Value.Check(Day, row.reported_at)) {
-    return "bad_date";
-  }
-  const event = savedEvent(document, column, slug);
-  return (
-    wordsProblem(event, column, groups) ??
-    (isTitleDerived(document, column) ? "title_derived" : undefined)
-  );
-}

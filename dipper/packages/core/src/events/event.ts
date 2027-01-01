@@ -12,7 +12,7 @@ export const EventType = Type.Enum(
 );
 export type EventType = Static<typeof EventType>;
 
-export const EventId = Type.String({
+const EventId = Type.String({
   pattern: "^[a-z0-9]+(-[a-z0-9]+)*$",
   description: "Lowercase letters and digits joined by hyphens, such as bfcm-2026.",
 });
