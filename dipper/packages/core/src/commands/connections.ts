@@ -20,7 +20,6 @@ import {
   ConnectionChanges,
   ConnectionFields,
   ConnectionId,
-  OUTSIDE_ID,
   ConnectionKeyAsk,
   ConnectionKeyForm,
   type ConnectionList,
@@ -35,9 +34,7 @@ import { checkAudience } from "../library/audience.ts";
 import { workspaceFunctions } from "../functions/shared.ts";
 import { connectionsIn } from "../functions/source.ts";
 import { needsWebServer } from "../kept.ts";
-import { auditOf } from "../usage/audit.ts";
 import { credentialAllowsWrite, maskFor, signedIn } from "../surface.ts";
-import { OutsideChange } from "../usage/outside-change.ts";
 
 const IN_PERSON = { mcp: false, agent: false, webSession: true } as const;
 
@@ -362,34 +359,6 @@ const connectionShare = defineCommand({
   },
 });
 
-const connectionChanges = defineCommand({
-  name: "connection.changes",
-  description:
-    "Lists what Dipper changed in other tools, through a connection or an MCP server, the newest first: when, as whom, by which function or in chat, what was sent, and what the tool answered. A change made with someone's own sign-in names the tool alone. One that is unknown was sent and never answered, so it may or may not have happened.",
-  guidance:
-    "Use when someone asks what Dipper changed in another tool, or whether a change went through.",
-  input: Type.Object(
-    {
-      connection: Type.Optional(
-        Type.String({
-          pattern: OUTSIDE_ID,
-          description: "A connection's ID, or an MCP server's.",
-        }),
-      ),
-      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })),
-    },
-    { additionalProperties: false },
-  ),
-  output: Type.Object({ changes: Type.Array(OutsideChange) }),
-  effects: "read",
-  role: "developer",
-  orAdmin: true,
-  mcp: "developer",
-  run: async ({ connection, limit = 50 }, context) => {
-    return { result: { changes: await auditOf(context).changes({ connection, limit }) } };
-  },
-});
-
 export const connectionCommands = [
   connectionList,
   connectionKeyForm,
@@ -397,5 +366,4 @@ export const connectionCommands = [
   connectionRemove,
   connectionShare,
   connectionRequest,
-  connectionChanges,
 ] as const;

@@ -85,8 +85,8 @@ import {
   type TokenDays,
   TokenInfo,
   EmptyPreview,
-  EmptyStatus,
   type EmptiedTable,
+  ReadRun,
   SettingsChanged,
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
@@ -281,8 +281,7 @@ function emptyTableCommands(run: Run) {
     apply: async (
       ask: EmptiedTable & { readonly preview: string; readonly rows: number },
     ): Promise<EmptyPreview> => run("source.table.empty.apply", ask, EmptyPreview),
-    status: async (id: string): Promise<EmptyStatus> =>
-      run("source.table.empty.status", { run: id }, EmptyStatus),
+    status: async (id: string): Promise<ReadRun> => run("run.get", { run: id }, ReadRun),
   };
 }
 

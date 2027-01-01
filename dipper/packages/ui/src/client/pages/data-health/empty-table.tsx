@@ -1,6 +1,6 @@
 // Confirming, from a failed load, that a source has really emptied a table: count its rows, then
 // delete them once a developer agrees. Dipper Connectors checks the source again before it does.
-import type { EmptiedTable, EmptyPreview, EmptyStatus } from "@dipper/core/browser";
+import type { EmptiedTable, EmptyPreview, ReadRun } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
@@ -23,7 +23,7 @@ interface Work {
   readonly id: string;
 }
 
-const moving = ({ run }: EmptyStatus): boolean => inFlight(run.status);
+const moving = (run: ReadRun): boolean => inFlight(run.status);
 
 interface Ended {
   /** Why the run gave no result. */
@@ -34,7 +34,7 @@ interface Ended {
 }
 
 /** What is known of a run that ended without its rows. A deletion can stop after the rows went. */
-function unreported({ step }: Work, { run }: EmptyStatus): Ended {
+function unreported({ step }: Work, run: ReadRun): Ended {
   if (step === "preview") {
     return { problem: run.reason ?? "The count gave no result. Count them again." };
   }
@@ -48,7 +48,7 @@ function unreported({ step }: Work, { run }: EmptyStatus): Ended {
 /** How the run went, once it has ended. */
 function useEnded(api: EmptyTableCommands, work: Work | undefined): Ended {
   const ticks = useRefreshes(work === undefined ? undefined : 4_000);
-  const read = useCallback(async (): Promise<EmptyStatus> => {
+  const read = useCallback(async (): Promise<ReadRun> => {
     if (work === undefined) {
       throw new Error("There is no run to read.");
     }
@@ -63,11 +63,11 @@ function useEnded(api: EmptyTableCommands, work: Work | undefined): Ended {
   if (status.state === "failed") {
     return { unread: status.message };
   }
-  const { run, total } = status.value;
+  const run = status.value;
   if (run.id !== work.id || inFlight(run.status)) {
     return {};
   }
-  return total === undefined ? unreported(work, status.value) : { total };
+  return run.outcome?.kind === "emptied" ? { total: run.outcome.total } : unreported(work, run);
 }
 
 export function EmptyTable({ at, api, changed }: Props): ReactNode {

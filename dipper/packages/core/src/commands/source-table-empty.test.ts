@@ -65,11 +65,9 @@ describe("source.table.empty", () => {
       table: "items",
       mode: "preview",
     });
-    expect(
-      await runCommand("source.table.empty.status", { run: "preview-1" }, context),
-    ).toMatchObject({
+    expect(await runCommand("run.get", { run: "preview-1" }, context)).toMatchObject({
       ok: true,
-      result: { ...AT, mode: "preview", rows: { items: 1, items__tags: 2 }, total: 3 },
+      result: { outcome: { ...AT, mode: "preview", rows: { items: 1, items__tags: 2 }, total: 3 } },
     });
   });
 

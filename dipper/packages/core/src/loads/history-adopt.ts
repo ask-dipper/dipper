@@ -3,7 +3,6 @@
 import Type, { type Static } from "typebox";
 import { Day } from "../dates/calendar.ts";
 import { LoadRun } from "./run.ts";
-import { OneRun } from "./run-reader.ts";
 
 const DaySpan = Type.Object({ from: Day, to: Day }, { additionalProperties: false });
 
@@ -40,22 +39,21 @@ export const AdoptReviewed = Type.Object({
   preview: Type.String({ description: "The preview run's ID, from the last 15 minutes." }),
   rows: Type.Integer({
     minimum: 0,
-    description: "The total load.history.adopt.status gave for that preview.",
+    description: "The total run.get gave for that preview.",
   }),
   emptyDays: Type.Integer({
     minimum: 0,
-    description: "The emptyTotal load.history.adopt.status gave for that preview.",
+    description: "The emptyTotal run.get gave for that preview.",
   }),
   unchecked: Type.Optional(
     Type.Array(Type.String(), {
-      description:
-        "Each table load.history.adopt.status lists under unchecked. Required when it lists any.",
+      description: "Each table run.get lists under unchecked. Required when it lists any.",
     }),
   ),
   absentTables: Type.Optional(
     Type.Array(Type.String(), {
       description:
-        "Each table load.history.adopt.status lists under absentTables, once the person says the other pipeline never had rows for it. Required when it lists any.",
+        "Each table run.get lists under absentTables, once the person says the other pipeline never had rows for it. Required when it lists any.",
     }),
   ),
 });
@@ -107,17 +105,18 @@ export const AdoptReport = Type.Object({
 });
 export type AdoptReport = Static<typeof AdoptReport>;
 
-export const AdoptStatus = Type.Object({
-  run: Type.Omit(OneRun, ["reported", "eventsTruncated"]),
+/** What a run of the job that succeeded found or recorded, which run.get returns. */
+export const AdoptOutcome = Type.Object({
+  kind: Type.Literal("history"),
   mode: Type.Optional(
     Type.Enum(["preview", "apply"], {
       description:
-        "Whether the run checked the copy or recorded its days. Unset until it has succeeded.",
+        "Whether the run checked the copy or recorded its days. Unset where its report doesn't say.",
     }),
   ),
   report: Type.Optional({
     ...AdoptReport,
-    description: "What the job reported. Unset until it has succeeded with a whole report.",
+    description: "What the job reported. Unset where the report isn't whole.",
   }),
   problem: Type.Optional(
     Type.String({
@@ -132,4 +131,4 @@ export const AdoptStatus = Type.Object({
     }),
   ),
 });
-export type AdoptStatus = Static<typeof AdoptStatus>;
+export type AdoptOutcome = Static<typeof AdoptOutcome>;

@@ -73,7 +73,7 @@ should stay up to date in the warehouse belongs in a load instead.
      `task: "command:function.apply"`, passing `code` and a `limit`).
    - To keep a result as a table in the warehouse, such as a score for each customer, see
      [below](#save-a-result-as-a-table).
-   - Inspect past outside changes with `connection.changes` (developers/admins).
+   - Inspect past outside changes with `usage.audit` with `outside: true` (developers/admins).
 
 ## Save a result as a table
 

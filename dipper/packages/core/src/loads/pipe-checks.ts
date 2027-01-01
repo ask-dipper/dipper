@@ -20,7 +20,7 @@ export const CheckedTable = Type.Object({
 });
 export type CheckedTable = Static<typeof CheckedTable>;
 
-/** The latest check of a pipe's draft. */
+/** A check of a pipe's draft, or of the pipe as published. */
 export const PipeCheck = Type.Object({
   run: LoadRun,
   version: Type.Integer({
@@ -39,6 +39,13 @@ export const PipeCheck = Type.Object({
 });
 export type PipeCheck = Static<typeof PipeCheck>;
 
+/** What a check that ended loaded, which run.get returns. */
+export const PipeOutcome = Type.Object({
+  kind: Type.Literal("pipe"),
+  ...Type.Omit(PipeCheck, ["run"]).properties,
+});
+export type PipeOutcome = Static<typeof PipeOutcome>;
+
 export const PipeCheckNow = CheckedNow(PipeCheck);
 export type PipeCheckNow = Static<typeof PipeCheckNow>;
 
@@ -55,6 +62,8 @@ interface PipeCheckStart {
 export interface PipeChecks {
   readonly start: (start: PipeCheckStart, signal?: AbortSignal) => Promise<LoadRun>;
   readonly latest: (pipe: string, signal?: AbortSignal) => Promise<PipeCheck | undefined>;
+  /** One check, by its run's id. */
+  readonly read: (run: string, signal?: AbortSignal) => Promise<PipeCheck | undefined>;
 }
 
 /** The tags a check carries: the draft's pipe and version. */

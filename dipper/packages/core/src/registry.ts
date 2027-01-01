@@ -193,11 +193,7 @@ import { freshnessList } from "./commands/freshness.ts";
 import { dagsterCommands } from "./commands/dagster.ts";
 import { loadSchedulePreview, loadScheduleApply } from "./commands/load-calendar.ts";
 import { loadHistoryExtend } from "./commands/load-history-extend.ts";
-import {
-  loadHistoryAdoptApply,
-  loadHistoryAdoptPreview,
-  loadHistoryAdoptStatus,
-} from "./commands/load-history-adopt.ts";
+import { loadHistoryAdoptApply, loadHistoryAdoptPreview } from "./commands/load-history-adopt.ts";
 import {
   loadHistory,
   loadHistoryCancel,
@@ -212,7 +208,6 @@ import { sourceKeyCheck } from "./commands/source-key-check.ts";
 import { sourceKeyList, sourceKeyRemove, sourceKeySet } from "./commands/source-keys.ts";
 import {
   sourcePipeDiagnose,
-  sourcePipeDiagnoseGet,
   sourcePipeGet,
   sourcePipeList,
 } from "./commands/source-pipe-published.ts";
@@ -227,11 +222,7 @@ import {
   sourceTableOptions,
   sourceTableRemove,
 } from "./commands/source-table.ts";
-import {
-  sourceTableEmptyApply,
-  sourceTableEmptyPreview,
-  sourceTableEmptyStatus,
-} from "./commands/source-table-empty.ts";
+import { sourceTableEmptyApply, sourceTableEmptyPreview } from "./commands/source-table-empty.ts";
 import { sourceTableKeyCheck } from "./commands/source-table-key.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
@@ -454,7 +445,6 @@ export const commands: readonly Command[] = [
   loadHistoryExtend,
   loadHistoryAdoptPreview,
   loadHistoryAdoptApply,
-  loadHistoryAdoptStatus,
   loadHistoryPreview,
   loadHistoryStart,
   loadHistoryCancel,
@@ -481,7 +471,6 @@ export const commands: readonly Command[] = [
   sourceTableDataRemove,
   sourceTableEmptyPreview,
   sourceTableEmptyApply,
-  sourceTableEmptyStatus,
   sourceRemove,
   sourceDataRemove,
   ...inboxCommands,
@@ -493,7 +482,6 @@ export const commands: readonly Command[] = [
   sourcePipeList,
   sourcePipeGet,
   sourcePipeDiagnose,
-  sourcePipeDiagnoseGet,
   sourcePipeRemove,
   usageStatus,
   usageTotals,

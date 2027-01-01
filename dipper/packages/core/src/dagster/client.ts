@@ -105,6 +105,7 @@ function pipeChecks(ask: Ask): PipeChecks {
       latestPipeCheck(
         await readCheck(ask, taggedRuns(PIPE_CHECK_JOB, PIPE_CHECK_TAGS.pipe, pipe), signal),
       ),
+    read: async (run, signal) => latestPipeCheck(await readCheck(ask, { runIds: [run] }, signal)),
   };
 }
 
