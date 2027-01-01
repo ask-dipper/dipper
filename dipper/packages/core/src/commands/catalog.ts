@@ -80,7 +80,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   ...helpTopic("connect", {
     source:
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
-    load: "List the loads that bring each source's data into the lake, and start one.",
+    load: "List the loads that bring each source's data into the warehouse, and start one.",
     mcp: "Use the tools of outside MCP servers the workspace added, such as a helpdesk or a mailbox, and set what those tools may do.",
     connection:
       "List the outside APIs that functions can reach, look at what one returns, save or remove its key, and see what was changed through one.",

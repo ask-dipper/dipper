@@ -36,7 +36,7 @@ export const SETTINGS = wording({
       plain:
         "Everyone in it stays in it, and what it opens stays open. Dipper changes the name everywhere it’s used.",
       technical:
-        "Dipper changes the name in every file that names it, in one commit: access.yaml, apps and hubs shared with it, events, skills, and the Cube model’s access policies.",
+        "Dipper changes the name in every file that names it, in one commit: access.yaml, apps and hubs shared with it, skills, and the Cube model’s access policies.",
     },
   },
   renameScope: {

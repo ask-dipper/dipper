@@ -33,18 +33,16 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 - An image a person pastes into the chat goes to the AI model as pasted, whether or not they have `pii`. A screenshot that shows customer details sends those details to the AI model provider.
 - A screenshot the agent takes of an app ([chat](chat.md#screenshots)) is drawn with the person's access, so values masked for them stay masked in the picture.
 
-- [Inbox](inbox.md) approvals show the requester and the named approver the exact actions and receipts. Private results stay with the approver.
-
 ## Retention
 
 | Data | Kept | Then |
 |---|---|---|
-| Inbox notices, approval items, receipts and each person's read and Done state | The contract term | Marking Done changes only the reader's view |
+| Inbox notices, and each person's read and Done state | The contract term | Marking Done changes only the reader's view. Approval requests from an older Dipper are kept too, and no longer shown |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
 | Each person's [Home](interface.md#home) layout, with its pins, metrics, Home notes, links, and filter values | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
 | Records and preferences saved in the preview of a [custom app's](custom-apps.md) draft | Until the draft is published or discarded | Deleted with the draft. They can't be restored |
 | A routine's checks, with the row each one read | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
-| Routines, [alerts](alerts.md) included | The contract term | A person can delete their own at any time, which deletes its grants and run summaries too ([routines](routines.md)) |
+| Routines, [alerts](alerts.md) included | The contract term | A person can delete their own at any time, which deletes its run summaries too ([routines](routines.md)) |
 | A [function's result](functions.md#writing-a-result) left for the warehouse load | 1 day | Deleted by the retention pass. The table in the warehouse stays. Backups leave the file out |
 | A routine's runs and summaries | 365 days | Deleted by the retention pass, with or without an AI model |
 | A person's sign-in to an [MCP server](mcp-servers.md#sign-ins-and-keys), sealed | Until they sign out, lose access, or the provider won't renew it, or the server is removed | Deleted from Dipper. The provider keeps its own record |

@@ -66,7 +66,7 @@ function recurringTurnNote(
   const safeId = escapeClosingTag(routine.id, "dipper-note");
   const lines = [
     `Dipper, not the person directly, started the scheduled recurring routine "${safeName}" (id: ${safeId}).`,
-    `Take the likely reading and state any assumptions instead of calling ask, reserving pauses for unapproved actions or followed runs.`,
+    `Take the likely reading and state any assumptions instead of calling ask. This turn only reads: say in the report what you couldn't do.`,
     `Your context starts fresh on each run. Earlier runs of this routine can be searched with routine.runs using id "${safeId}" and optional query, from, and to filters.`,
   ];
   if (routine.check) {
@@ -134,7 +134,7 @@ export function routineTurnPrompt(
   const note =
     routine.kind === "recurring"
       ? recurringTurnNote(routine, previousRun !== undefined, taskResult !== undefined)
-      : `<dipper-note>\nDipper, not the person directly, started the scheduled routine "${safeName}". Take the likely reading and state any assumptions instead of calling ask, reserving pauses for unapproved actions or followed runs.${oneOffExtra}\n</dipper-note>`;
+      : `<dipper-note>\nDipper, not the person directly, started the scheduled routine "${safeName}". Take the likely reading and state any assumptions instead of calling ask. This turn only reads: say in the report what you couldn't do.${oneOffExtra}\n</dipper-note>`;
   const parts = [note];
   if (previousRun !== undefined) {
     parts.push(previousRunBlock(previousRun));
