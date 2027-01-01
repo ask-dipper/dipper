@@ -1,4 +1,4 @@
-// Needs Chromium (pnpm exec playwright install chromium), but no Dipper server. Runs hostile code in
+// Needs Chromium (pnpm exec playwright install chromium-headless-shell), but no Dipper server. Runs hostile code in
 // the page custom code gets, and listens on this machine for anything that leaves it.
 import { createSocket } from "node:dgram";
 import { once } from "node:events";

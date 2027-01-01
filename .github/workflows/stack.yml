@@ -35,11 +35,11 @@ jobs:
       # Without a tracking ID the runner leaves it running when this step ends.
       - name: Start pulling and building images behind the next steps
         run: RUNNER_TRACKING_ID='' nohup stack/warm.sh > "$RUNNER_TEMP/warm.log" 2>&1 &
-      # Find Python cache inputs before pnpm creates node_modules.
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           working-directory: dipper
-          enable-cache: true
+          # stack/test.sh fetches the packages beside its other work, sooner than a cache restores.
+          enable-cache: false
       # Acme's warehouse, whose data goes up to the day it was made.
       - id: day
         run: echo "day=$(TZ=America/New_York date +%F)" >> "$GITHUB_OUTPUT"

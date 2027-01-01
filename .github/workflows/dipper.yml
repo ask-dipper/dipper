@@ -12,7 +12,7 @@ name: Dipper
 # A push is compared with the last commit whose push passed here, which `last-pass` looks up, so
 # a failed or cancelled run's changes are checked again by the next one. When the push changed only
 # source and docs, `test` runs the unit tests those files can affect. Other pushes, manual runs
-# and scheduled runs run every unit test. Two runners share the checks, four the unit tests, and seven the stack tests.
+# and scheduled runs run every unit test. Two runners share the checks, five the unit tests, and seven the stack tests.
 # The stack tests take longest and don't depend on what changed, so they start without `last-pass`.
 #
 # Nightly: each passing push advances the nightly tag and GitHub prerelease, without changing main.
@@ -251,7 +251,7 @@ jobs:
       fail-fast: false
       matrix:
         # The runs below name the same number of shards.
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -274,12 +274,12 @@ jobs:
           if git fetch --quiet --depth=1 origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
           fi
-          pnpm exec node scripts/checks/unit-test.ts --ci --shard=${{ matrix.shard }}/4
+          pnpm exec node scripts/checks/unit-test.ts --ci --shard=${{ matrix.shard }}/5
       - name: Run all unit tests
         if: needs.last-pass.outputs.scope == 'full'
         env:
           CI: "1"
-        run: pnpm exec node scripts/checks/unit-test.ts --all --shard=${{ matrix.shard }}/4
+        run: pnpm exec node scripts/checks/unit-test.ts --all --shard=${{ matrix.shard }}/5
 
   # Both release jobs require one of these two, with its whole matrix, to pass.
   stack:

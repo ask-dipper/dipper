@@ -126,7 +126,7 @@ prepare_group() {
   jobs+=("$!")
   if [[ $1 == browser && ${GITHUB_ACTIONS:-} == true ]]; then
     # GitHub's image has the libraries Chromium needs.
-    pnpm --filter @dipper/core exec playwright install chromium &
+    pnpm --filter @dipper/core exec playwright install chromium-headless-shell &
     jobs+=("$!")
   fi
   # Browser tests share a finished UI bundle instead of racing Vite's dependency
