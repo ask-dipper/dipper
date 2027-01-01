@@ -50,7 +50,7 @@ it("accepts a worker run once and reads it back through the same assignment", as
     status: "queued",
     job: "test_load",
     queuedAt: "2027-01-01T00:00:00Z",
-  };
+  } as const;
   const requests: string[] = [];
   const server = createServer((socket) => {
     socket.once("data", (data) => {
