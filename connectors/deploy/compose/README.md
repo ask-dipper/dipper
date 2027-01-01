@@ -519,6 +519,7 @@ dbt's target follows from `ANALYTICS_ENVIRONMENT` and the `client.yaml`
 | `SOURCE_SETTINGS_KEY_HOST_PATH` | With encrypted source settings | `ingestion` and its runs (local, development) | Absolute path to a separate workspace private key, mounted read-only. See [prepare or rotate an encrypted directory](../../docs/encrypted-source-settings.md) |
 | `SLACK_WEBHOOK_HOST_PATH` | With `alerts.slack` | `ingestion` (local, development) | Host file holding one Slack incoming-webhook URL |
 | `CLIENT_REPO_HOST_DIR` | Always on `development`; optional on `local` | `transformations`, `ingestion` (local, development) | Absolute host path of the client's git repository; see [the client repository](#the-client-repository-for-dbt-runs) |
+| `FUNCTION_RESULTS_HOST_DIR` | No | `ingestion` (local, development) | Absolute host path of the folder another tool leaves tables in; see [function results](#function-results) |
 | `CLIENT_REPO_DBT_FOLDER`, `CLIENT_REPO_PIPES_FOLDER` | No | `transformations`, `ingestion` (local, development) | The dbt project's folder (default `transform`) and the pipes' folder (default `pipes`) inside the client's git repository; see [the client repository](#the-client-repository-for-dbt-runs) |
 | `DUCKLAKE_CATALOG_PASSWORD_HOST_PATH` | DuckLake on `development` | `postgres`, `ingestion`, `transformations` | Host file holding the DuckLake catalog role's password, one line |
 | `DUCKLAKE_READER_PASSWORD_HOST_PATH` | DuckLake on `development` | `postgres` | Host file holding the password of `ducklake_reader`, the catalog's read-only login, one line |
@@ -710,6 +711,18 @@ commit or branch a run names (`CLIENT_REPO_PIPES_FOLDER` names another
 folder), and each pipe that `client.yaml` lists under `pipes` loads from the
 repository's latest commit. Listing a pipe without the repository stops the
 ingestion definitions loading. See the [ingestion guide](../../packages/ingestion/docs/pipes.md#a-clients-own-pipes).
+
+## Function results
+
+A tool that works something out of the warehouse's data, such as a churn score
+for each customer, can have it loaded as a table
+([ADR 0122](../../docs/adrs/0122-load-results-another-tool-leaves-in-a-folder.md)).
+Set `FUNCTION_RESULTS_HOST_DIR` to the absolute path of the folder it leaves the
+files in. Dipper's is `DIPPER_FUNCTION_RESULTS_DIR`. Ingestion and its runs then
+mount it read-only at `/var/lib/analytics/function-results`, and
+`function_results_load` registers. The files must be readable by the run
+containers' user (UID 10001), and the tool deletes them. They can hold personal
+data, so keep the folder private. Unset, the job doesn't register.
 
 ## dbt documentation site
 

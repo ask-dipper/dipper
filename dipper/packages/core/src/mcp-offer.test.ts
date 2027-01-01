@@ -25,7 +25,6 @@ const ANALYST: readonly string[] = [
   "app.set",
   "app.slides.brand.get",
   "app.slides.brand.save",
-  "app.slides.check",
   "app.slides.import",
   "app.summary.get",
   "app.table.find",

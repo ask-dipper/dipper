@@ -59,7 +59,11 @@ numbers again tomorrow at noon in this conversation.”
 A routine writes its answer in chat and tells you in your Inbox. To get a short summary by
 email too, open the routine from **Routines** and choose **Email** or **Both** under
 **Send to**, or ask in chat. Email needs your workspace to have email set up. The full
-answer stays in chat.
+answer stays in chat, and the email links to the routine.
+
+If you can see customers’ personal data, the email says only that your report or question is
+ready, so customer details never leave Dipper. If an email can’t be sent, the message goes to your
+Inbox instead and says why.
 
 Unless it waits for a check, a routine isn’t held back by your workspace’s quiet period, so
 an early-morning briefing arrives on time.

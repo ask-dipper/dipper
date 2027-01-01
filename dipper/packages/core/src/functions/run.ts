@@ -71,11 +71,14 @@ export async function runFunction(
     find,
     readsFor,
     beforeChanges,
+    whole,
   }: {
     readonly find: Find;
     readonly readsFor: (name: string, bundle: Bundle) => Promise<Talk["call"]>;
     /** Set for a run that makes changes. Refuses one that shouldn't, before its code starts. */
     readonly beforeChanges?: ((tablesAsOf: string | null) => void) | undefined;
+    /** Gives every row of its tables, up to 200,000, for a result written to the warehouse. */
+    readonly whole?: true | undefined;
   },
 ): Promise<Ran> {
   // Refused before any table is read.
@@ -94,7 +97,7 @@ export async function runFunction(
     tables,
   );
   beforeChanges?.(input.asOf);
-  const given = { name, tables: input.sent, params };
+  const given = { name, tables: input.sent, params, whole };
   const { returned, ms } =
     call === undefined
       ? await calculated(context, bundle, given)

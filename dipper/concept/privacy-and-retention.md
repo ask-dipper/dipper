@@ -46,6 +46,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | Records and preferences saved in the preview of a [custom app's](custom-apps.md) draft | Until the draft is published or discarded | Deleted with the draft. They can't be restored |
 | A routine's checks, with the row each one read | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
 | Routines, [alerts](alerts.md) included | The contract term | A person can delete their own at any time, which deletes its grants and run summaries too ([routines](routines.md)) |
+| A [function's result](functions.md#writing-a-result) left for the warehouse load | 1 day | Deleted by the retention pass. The table in the warehouse stays. Backups leave the file out |
 | A routine's runs and summaries | 365 days | Deleted by the retention pass, with or without an AI model |
 | A person's sign-in to an [MCP server](mcp-servers.md#sign-ins-and-keys), sealed | Until they sign out, lose access, or the provider won't renew it, or the server is removed | Deleted from Dipper. The provider keeps its own record |
 | An MCP server's shared key or client secret, sealed | Until someone removes it or the server | Deleted |

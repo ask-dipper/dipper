@@ -42,6 +42,8 @@ class Given(BaseModel):
     params: dict[str, JsonValue] = {}
     # Only load it, to find mistakes in the file.
     check: bool = False
+    # Send back every row, for a result that is written to the warehouse.
+    whole: bool = False
 
 
 class Returned(BaseModel):
@@ -61,6 +63,8 @@ class Returned(BaseModel):
 
 # The most rows of one table that go back. A pipeline of functions passes whole tables on.
 MOST_ROWS = 10_000
+# The most of a result that is written to the warehouse, as many as a function can be given.
+WHOLE_ROWS = 200_000
 
 VALUE = TypeAdapter(dict[str, JsonValue])
 
@@ -96,7 +100,7 @@ def _plain(value: object) -> object:
     return client.cell(value)
 
 
-def returned(result: object, shapes: object = None) -> Returned:
+def returned(result: object, shapes: object = None, most: int = MOST_ROWS) -> Returned:
     """Sort what a function returned into its summary, warnings, tables, and other values."""
     if isinstance(result, pd.DataFrame):
         parts: dict[str, object] = {"result": result}
@@ -109,27 +113,43 @@ def returned(result: object, shapes: object = None) -> Returned:
     rest = {key: _plain(each) for key, each in parts.items() if key not in tables}
     summary, warnings = rest.pop("summary", None), rest.pop("warnings", None)
     long = [
-        f"{key} has {len(each):,} rows. Only the first {MOST_ROWS:,} are here."
+        f"{key} has {len(each):,} rows. Only the first {most:,} are here."
         for key, each in tables.items()
-        if len(each) > MOST_ROWS
+        if len(each) > most
     ]
     return Returned(
         summary=None if summary is None else str(summary),
         warnings=[str(each) for each in cast("list[object]", warnings or [])] + long,
         values=VALUE.validate_python(rest),
-        tables={key: _sendable(each) for key, each in tables.items()},
-        cut=[key for key, each in tables.items() if len(each) > MOST_ROWS],
+        tables={key: _sendable(each, most) for key, each in tables.items()},
+        cut=[key for key, each in tables.items() if len(each) > most],
     )
 
 
-def _sendable(frame: pd.DataFrame) -> Table:
+def _sendable(frame: pd.DataFrame, most: int) -> Table:
     """The table's first rows, with every kind of missing value as null."""
-    first = frame.head(MOST_ROWS).astype(object)
+    first = frame.head(most).astype(object)
     records = first.where(first.notna(), None).to_dict(orient="records")
     table = client.table_of([{str(key): each for key, each in row.items()} for row in records])
+    known = {str(name): frame.iloc[:, at] for at, name in enumerate(frame.columns)}
+    columns = [
+        column.model_copy(update={"type": _empty_type(known[column.name])})
+        if all(row[column.name] is None for row in table.rows)
+        else column
+        for column in table.columns
+    ]
     # A table with no rows still has its columns.
     empty = [Column(name=str(name), title=str(name), type="string") for name in frame.columns]
-    return table if table.columns else Table(columns=empty, rows=[])
+    return Table(columns=columns or empty, rows=table.rows)
+
+
+def _empty_type(values: pd.Series) -> client.Kind:
+    """The type of a column with no values, which only the DataFrame knows."""
+    if pd.api.types.is_bool_dtype(values):
+        return "boolean"
+    if pd.api.types.is_numeric_dtype(values):
+        return "number"
+    return "time" if pd.api.types.is_datetime64_any_dtype(values) else "string"
 
 
 def _check_shapes(tables: Mapping[str, pd.DataFrame], shapes: object) -> None:
@@ -169,7 +189,8 @@ def execute(given: Given) -> Returned:
             if error.title != getattr(run, "__name__", None):
                 raise
             return Returned(problem=_asked_wrong(given.name, run, error))
-        return returned(result, getattr(module, "RETURNS", None))
+        most = WHOLE_ROWS if given.whole else MOST_ROWS
+        return returned(result, getattr(module, "RETURNS", None), most)
     except InputProblemError as error:
         return Returned(problem=str(error))
     except ReplyNeededError:

@@ -4,7 +4,7 @@ import Type from "typebox";
 import { AppCheck, Expected, TreeSplit } from "../apps/check-result.ts";
 import { drawComponents } from "../apps/drawn.ts";
 import { InputValues } from "../apps/inputs.ts";
-import { AppId, Name } from "@dipper/contracts";
+import { AppId, checkSlideDeck, Name, type App } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
@@ -43,10 +43,17 @@ async function readsDraft(context: Context, id: string): Promise<boolean> {
   }
 }
 
+/** What looks wrong on a deck's slides. Nothing for an app that isn't a deck. */
+function slideIssues({ slides, datasets }: App): Pick<AppCheck, "slides"> {
+  return slides === undefined
+    ? {}
+    : { slides: checkSlideDeck(slides, new Set(Object.keys(datasets ?? {}))).issues };
+}
+
 export const appCheck = defineCommand({
   name: "app.check",
   description:
-    "Says what each component of an app shows, without opening the page: whether it drew, came back empty, or failed and why, with its first rows and a KPI's change written as the page writes them. Run it with draft: true after changing an app. Check cubeDrafts for unpublished changes it used or skipped. To verify KPI or driver tree numbers, pass expected totals from an independent calculation and the same inputs. Drawing a component does not verify its numbers.",
+    "Says what each component of an app shows, without opening the page: whether it drew, came back empty, or failed and why, with its first rows and a KPI's change written as the page writes them. On a slide deck it lists the layout problems on its slides. Run it with draft: true after changing an app. Check cubeDrafts for unpublished changes it used or skipped. To verify KPI or driver tree numbers, pass expected totals from an independent calculation and the same inputs. Drawing a component does not verify its numbers.",
   input: Type.Object(
     {
       app: AppId,
@@ -108,6 +115,7 @@ export const appCheck = defineCommand({
     return {
       result: {
         ...checked,
+        ...slideIssues(app),
         ...preview,
         ...(input.hub === undefined ? {} : { inputs: { ...inputs } }),
       },

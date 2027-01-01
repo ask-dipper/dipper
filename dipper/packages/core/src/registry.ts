@@ -100,7 +100,6 @@ import { appCheck } from "./commands/app-check.ts";
 import {
   appSlidesBrandGet,
   appSlidesBrandSave,
-  appSlidesCheck,
   appSlidesCommentsAdd,
   appSlidesCommentsList,
   appSlidesCommentsReply,
@@ -419,7 +418,6 @@ export const commands: readonly Command[] = [
   appCheck,
   appSlidesBrandGet,
   appSlidesBrandSave,
-  appSlidesCheck,
   appSlidesCommentsAdd,
   appSlidesCommentsList,
   appSlidesCommentsReply,
