@@ -55,10 +55,7 @@ export function warehouseRequests(input: unknown): Question["warehouse"] {
 }
 
 function addition(
-  op: Extract<
-    WorkbookOp,
-    { op: "addWarehouse" | "snapshot" | "addOutput" | "addSheet" | "importCsv" }
-  >,
+  op: Extract<WorkbookOp, { op: "addWarehouse" | "snapshot" | "addSheet" | "importCsv" }>,
   names: Map<string, string>,
 ) {
   names.set(op.op === "snapshot" ? op.id : op.sheetId, op.name);
@@ -71,8 +68,6 @@ function addition(
       return [
         `Copy ${names.get(op.sheetId) ?? op.sheetId} into ${op.name} as ordinary editable cells. The copy won’t refresh.`,
       ];
-    case "addOutput":
-      return [`Add ${op.name} linked to ${op.source.app} / ${op.source.id}.`];
     case "addSheet":
       return [`Add the sheet ${op.name}.`];
     case "importCsv":

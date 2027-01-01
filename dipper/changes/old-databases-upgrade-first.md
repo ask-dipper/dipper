@@ -3,6 +3,5 @@
   descriptions, events and business terms kept in the client repo. The commands `context.upgrade`
   and `context.upgrade.preview` are gone, and `stack.migrate` no longer takes `checkContext`.
   Upgrade step: from a version before 0.18.0, move to 0.18.0 and run `stack.migrate` and
-  `context.upgrade` there first ([guide](../docs/context-upgrade.md)). From 0.18.0, run
-  `context.upgrade` there if any automatic skill still lacks a type and title, then update and run
-  `stack.migrate`.
+  `context.upgrade` there first ([guide](../docs/context-upgrade.md)). From 0.18.0, update
+  and run `stack.migrate`.

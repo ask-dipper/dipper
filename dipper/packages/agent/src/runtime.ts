@@ -1,14 +1,6 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
 import { CommandError } from "@dipper/core";
-import type {
-  Asked,
-  Context,
-  Envelope,
-  Fluency,
-  Guidance,
-  Proposed,
-  StartedFunction,
-} from "@dipper/core";
+import type { Asked, Context, Envelope, Fluency, Proposed, StartedFunction } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
@@ -80,11 +72,8 @@ export type AgentContext = Pick<
     readonly mcpCallFirst?: (input: unknown) => Promise<McpCallFirst>;
     readonly run: (name: string, input: unknown, call: CallContext) => Promise<Envelope>;
     readonly prompt: () => PromptContent;
-    /** What people saved for changing the app, or for making one when none is named. */
-    readonly guidance: (
-      app: string | undefined,
-      unattended: boolean,
-    ) => Promise<Guidance | undefined>;
+    /** The workspace's instructions, then the app's. Only the workspace's when none is named. */
+    readonly guidance: (app: string | undefined) => Promise<readonly string[]>;
     /** A fast AI model's summary of a question. Left out, there is no model to write one. */
     readonly explain?: (asked: Asked) => Promise<string | undefined>;
     readonly preview: (

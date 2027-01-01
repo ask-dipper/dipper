@@ -9,7 +9,15 @@ import { CommandError } from "../errors.ts";
 import type { Change } from "./change.ts";
 import type { KeyChange } from "./edit.ts";
 import { findApp, openApp } from "./files.ts";
-import { Color, Icon, type Look, Title, Visibility, type App } from "@dipper/contracts";
+import {
+  Color,
+  Icon,
+  Instructions,
+  type Look,
+  Title,
+  Visibility,
+  type App,
+} from "@dipper/contracts";
 import { canLock, canSetOwner, mustEdit } from "./permissions.ts";
 
 export const COMMITS = "The change is committed to the client repo, like a publish.";
@@ -78,6 +86,8 @@ export interface Settings {
   readonly color?: Look["color"] | null;
   /** The folder to list it in, or null for none. */
   readonly folder?: string | null;
+  /** How a spreadsheet must be changed, or null for none. */
+  readonly instructions?: string | null;
   readonly visibility?: Visibility;
   readonly groups?: readonly string[];
   readonly owner?: string;
@@ -126,6 +136,30 @@ function moveTo(folder: string | null): Change {
       folder === null
         ? `Take app "${app.title}" out of its folder`
         : `Move app "${app.title}" to the folder "${folder}"`,
+  };
+}
+
+/** A spreadsheet saves these at once, as it does its cells. Any other app keeps them in its draft. */
+function instruct(instructions: string | null): Change {
+  return {
+    open: async (context, id) => {
+      const app = await toEdit(context, id);
+      if (app.workbook === undefined) {
+        const draft =
+          app.custom === undefined
+            ? "app.edit's app.instructions change"
+            : "app.custom.edit's instructions";
+        throw new CommandError(
+          "invalid_input",
+          `Only a spreadsheet's instructions are saved here. Change this app's in its draft, with ${draft}.`,
+        );
+      }
+      return app;
+    },
+    keys: [keyOf("instructions", instructions)],
+    message: plain(
+      instructions === null ? "Remove the instructions of" : "Change the instructions of",
+    ),
   };
 }
 
@@ -189,9 +223,9 @@ function archive(context: Context, archived: boolean): Change {
   return { open: toEdit, keys: [{ key: "archived", value: by }], message: plain("Archive") };
 }
 
-/** The changes the settings name, in the order the menu lists them. */
-async function changesOf(context: Context, id: string, settings: Settings): Promise<Change[]> {
-  const { title, description, icon, color, folder, visibility, groups, owner, locked } = settings;
+/** The changes to what the app says of itself, in the order the menu lists them. */
+function ownChanges(settings: Settings): Change[] {
+  const { title, description, icon, color, folder, instructions } = settings;
   const changes: Change[] = [];
   if (title !== undefined) {
     changes.push(rename(title));
@@ -205,6 +239,16 @@ async function changesOf(context: Context, id: string, settings: Settings): Prom
   if (folder !== undefined) {
     changes.push(moveTo(folder));
   }
+  if (instructions !== undefined) {
+    changes.push(instruct(instructions));
+  }
+  return changes;
+}
+
+/** The changes the settings name, in the order the menu lists them. */
+async function changesOf(context: Context, id: string, settings: Settings): Promise<Change[]> {
+  const { visibility, groups, owner, locked } = settings;
+  const changes = ownChanges(settings);
   if (visibility !== undefined) {
     changes.push(share(visibility, groups ?? []));
   }
@@ -284,6 +328,12 @@ export const SettingsInput = {
     Type.Union([Type.String({ ...Title }), Type.Null()], {
       description:
         "The folder to list it in on the Apps page, by name, or null to take it out of its folder. Naming a new folder makes it, and one with no apps left is gone. app.list says which folder each app is in.",
+    }),
+  ),
+  instructions: Type.Optional(
+    Type.Union([Instructions, Type.Null()], {
+      description:
+        "For a spreadsheet only: how it must be changed, in Markdown, replacing the whole text it had, or null to remove it. Everyone who can open it can read it. Any other app's are changed in its draft, with app.edit or app.custom.edit.",
     }),
   ),
   visibility: Type.Optional(Visibility),

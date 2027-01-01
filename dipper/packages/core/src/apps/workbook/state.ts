@@ -7,7 +7,7 @@ import { CommandError } from "../../errors.ts";
 import { openApp } from "../files.ts";
 import { canEdit, mustEdit } from "../permissions.ts";
 import { evaluate, outputsOf } from "./dependencies.ts";
-import { consumers, materialize } from "./links.ts";
+import { materialize } from "./materialize.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
 
 type Plan = NonNullable<DraftBody["workbook"]>;
@@ -75,9 +75,7 @@ export async function publishedView(
   }
   const revision = app.workbook.revision + (await extraVersion(context, app));
   const workbook = await materialize(context, app.id, { ...app.workbook, revision });
-  const outputs = workbook.ranges
-    ? outputsOf(await evaluate(context, workbook), await consumers(context, app.id))
-    : undefined;
+  const outputs = workbook.ranges ? outputsOf(await evaluate(context, workbook)) : undefined;
   return { app: { ...app, workbook }, outputs };
 }
 

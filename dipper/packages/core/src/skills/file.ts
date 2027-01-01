@@ -3,11 +3,8 @@
 import Type, { type Static } from "typebox";
 import { OutputColumns, wrongColumns } from "../ai-calls/output.ts";
 import { checkYaml, MARKDOWN_PARTS } from "../parse.ts";
-import { SubjectRef } from "../repo/subject.ts";
-import { DocumentFields } from "../schema/document.ts";
-import { readDocument } from "../markdown.ts";
-import { strict } from "../strict.ts";
-import { SkillTasks, type SkillInput, type SkillOutput } from "./summary.ts";
+import { leftoverProblem } from "./leftover.ts";
+import type { SkillInput, SkillOutput } from "./summary.ts";
 
 /** The longest the steps may be, since the agent reads them whole (concept/skills.md). */
 const MAX_WORDS = 2000;
@@ -30,18 +27,6 @@ const InputField = Type.Object(
   { additionalProperties: false },
 );
 
-const SkillActivation = Type.Enum(["explicit", "automatic"]);
-type SkillActivation = Static<typeof SkillActivation>;
-
-const SkillApplies = Type.Object(
-  {
-    subjects: Type.Optional(Type.Array(SubjectRef, { minItems: 1, maxItems: 20 })),
-    tasks: Type.Optional(SkillTasks),
-  },
-  { additionalProperties: false },
-);
-type SkillApplies = Static<typeof SkillApplies>;
-
 /**
  * The front matter Dipper reads. The standard's other fields, such as license and metadata, are
  * allowed and ignored, so the same file works in other agents.
@@ -55,36 +40,14 @@ const FrontMatter = Type.Object({
       { additionalProperties: false },
     ),
   ),
-  applies: Type.Optional(SkillApplies),
-  activation: Type.Optional(SkillActivation),
-  summary: Type.Optional(Type.String({ minLength: 1, maxLength: 400 })),
+  // Only an old skill that applied by itself says these (./leftover.ts).
+  applies: Type.Optional(Type.Unknown()),
+  activation: Type.Optional(Type.Unknown()),
   inputs: Type.Optional(Type.Array(InputField, { maxItems: MAX_INPUTS })),
   output: Type.Optional(OutputColumns),
   dipperTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
   dipperEnabled: Type.Optional(Type.Boolean()),
-  type: Type.Optional(Type.Unknown()),
 });
-
-const { dipperTitle: _dipperTitle, ...skillFields } = FrontMatter.properties;
-
-/**
- * An automatic skill's front matter. Dipper gives it to the agent without anyone asking, so it is a
- * document like a note: it says its type and title, and takes no key Dipper doesn't
- * know. The Agent Skills standard's own fields stay allowed.
- */
-const Instruction = Type.Object(
-  {
-    ...skillFields,
-    ...DocumentFields,
-    type: Type.Literal("instruction"),
-    activation: Type.Literal("automatic"),
-    license: Type.Optional(Type.Unknown()),
-    compatibility: Type.Optional(Type.Unknown()),
-    metadata: Type.Optional(Type.Unknown()),
-    "allowed-tools": Type.Optional(Type.Unknown()),
-  },
-  strict,
-);
 
 /** Where a skill comes from: Dipper's code, or the client repo (concept/skills.md). */
 type SkillKind = "built-in" | "client" | "personal";
@@ -97,21 +60,12 @@ export interface Skill {
   readonly name: string;
   readonly kind: SkillKind;
   readonly title?: string;
-  /** What an automatic skill is grouped under and also found by. */
-  readonly topics?: readonly string[];
-  readonly aliases?: readonly string[];
   readonly disabled?: true;
   /** Who may run a built-in skill, by the commands it needs. Undefined for a client skill. */
   readonly audience?: Audience;
   readonly description: string;
   /** The groups that may run it. Undefined when everyone may. */
   readonly groups?: readonly string[] | undefined;
-  /** Optional subject and task scope for task-time matching (concept/skills.md). */
-  readonly applies?: SkillApplies;
-  /** Explicit (default) or automatic at task time. Personal skills are always explicit. */
-  readonly activation?: SkillActivation;
-  /** Short exact instruction loaded at task time; full steps stay on demand via skill.get. */
-  readonly summary?: string;
   /** What it asks the person before it runs, in order. Undefined when it asks nothing. */
   readonly inputs?: readonly SkillInput[];
   /** The columns of the table it closes with. Undefined when it promises none. */
@@ -134,11 +88,6 @@ export interface CheckedSkill {
   readonly skill?: Skill;
   readonly problems: readonly string[];
   readonly warnings: readonly string[];
-  /**
-   * An automatic skill without a type and title, when that is all it lacks. It isn't followed until
-   * a developer adds them.
-   */
-  readonly legacy?: Skill;
 }
 
 /** A skill's name as a title, such as Weekly review, for one that has none. */
@@ -166,7 +115,20 @@ export function checkSkill(folder: string, text: string): CheckedSkill {
   if ("problems" in checked) {
     return { problems: [...checked.problems, ...bodyProblems], warnings: [] };
   }
-  const { name, description, access, inputs = [], output = [] } = checked.value;
+  const leftover = leftoverProblem(checked.value);
+  return leftover === undefined
+    ? checkFields(folder, checked.value, { text, instructions }, bodyProblems)
+    : { problems: [leftover], warnings: [] };
+}
+
+/** Checks what the front matter says of a skill people ask for, beside its steps' problems. */
+function checkFields(
+  folder: string,
+  fields: Static<typeof FrontMatter>,
+  { text, instructions }: Pick<Skill, "text" | "instructions">,
+  bodyProblems: readonly string[],
+): CheckedSkill {
+  const { name, description, access, inputs = [], output = [] } = fields;
   const problems = [
     ...checkName(folder, name),
     ...checkInputs(inputs),
@@ -182,69 +144,24 @@ export function checkSkill(folder: string, text: string): CheckedSkill {
     kind: "client",
     description,
     groups: access?.groups,
-    ...declared(checked.value),
+    ...declared(fields),
     ...(inputs.length === 0 ? {} : { inputs: inputs.map(withRequired) }),
     file: skillFile(folder),
     text,
     instructions,
   };
-  return asDocument(skill, checked.value, text, warnings);
-}
-
-const NEEDS_TYPE =
-  "An automatic skill needs type: instruction and a one-line title in its front matter.";
-
-/** Holds an automatic skill to its document's fields, and leaves any other as it is. */
-function asDocument(
-  skill: Skill,
-  { type, activation }: Static<typeof FrontMatter>,
-  text: string,
-  warnings: readonly string[],
-): CheckedSkill {
-  if (activation !== "automatic") {
-    return type === "instruction"
-      ? {
-          problems: ["type: instruction is only for a skill with activation: automatic."],
-          warnings,
-        }
-      : { skill, problems: [], warnings };
-  }
-  if (type === undefined) {
-    const legacy = { ...skill, title: skill.title ?? titleFromName(skill.name) };
-    return { problems: [NEEDS_TYPE], warnings, legacy };
-  }
-  const read = readDocument(Instruction, text);
-  if ("problems" in read) {
-    return { problems: read.problems, warnings };
-  }
-  const { title, topics, aliases } = read.value.header;
-  const found = {
-    ...skill,
-    title,
-    ...(topics === undefined ? {} : { topics }),
-    ...(aliases === undefined ? {} : { aliases }),
-  };
-  return { skill: found, problems: [], warnings };
+  return { skill, problems: [], warnings };
 }
 
 function declared({
   output,
   dipperTitle,
   dipperEnabled,
-  applies,
-  activation,
-  summary,
-}: Static<typeof FrontMatter>): Pick<
-  Skill,
-  "output" | "title" | "disabled" | "applies" | "activation" | "summary"
-> {
+}: Static<typeof FrontMatter>): Pick<Skill, "output" | "title" | "disabled"> {
   return {
     ...(output === undefined ? {} : { output }),
     ...(dipperTitle === undefined ? {} : { title: dipperTitle }),
     ...(dipperEnabled === false ? { disabled: true } : {}),
-    ...(applies === undefined ? {} : { applies }),
-    ...(activation === undefined ? {} : { activation }),
-    ...(summary === undefined ? {} : { summary }),
   };
 }
 

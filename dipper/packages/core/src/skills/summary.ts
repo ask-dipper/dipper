@@ -3,8 +3,6 @@
 // lists them in the chat's / menu and in search.
 import Type, { type Static } from "typebox";
 import { OutputColumns } from "../ai-calls/output.ts";
-import { SubjectRef } from "../repo/subject.ts";
-import { DocumentFields } from "../schema/document.ts";
 
 export const SkillName = Type.String({
   pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
@@ -22,32 +20,14 @@ export type SkillInput = Static<typeof SkillInput>;
 
 export type SkillOutput = Static<typeof OutputColumns>;
 
-/**
- * What automatic guidance can apply to. Dipper looks it up at that moment, so a task it never
- * looks up would be guidance nobody gets.
- */
-export const SkillTasks = Type.Array(Type.Enum(["edit"]), { minItems: 1, maxItems: 10 });
-
 export const SkillSummary = Type.Object({
   name: Type.String(),
   kind: Type.Union([Type.Literal("built-in"), Type.Literal("client"), Type.Literal("personal")], {
     description:
       "built-in when the skill ships with Dipper, client when it is in the client repo, personal for a method a person owns and can share. A client skill with a built-in skill's name replaces it.",
   }),
-  title: Type.Optional(DocumentFields.title),
-  topics: DocumentFields.topics,
-  aliases: DocumentFields.aliases,
+  title: Type.Optional(Type.String()),
   description: Type.String(),
-  activation: Type.Optional(Type.Enum(["explicit", "automatic"])),
-  applies: Type.Optional(
-    Type.Object(
-      {
-        subjects: Type.Optional(Type.Array(SubjectRef, { minItems: 1, maxItems: 20 })),
-        tasks: Type.Optional(SkillTasks),
-      },
-      { additionalProperties: false },
-    ),
-  ),
   inputs: Type.Optional(Type.Array(SkillInput)),
   output: Type.Optional(OutputColumns),
   builds: Type.Optional(

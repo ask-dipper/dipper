@@ -66,7 +66,7 @@ function duplicate(
 }
 function lock(sheet: WorkbookSheet, locked: boolean): WorkbookOp {
   if (sheet.kind !== "sheet") {
-    throw new CommandError("invalid_input", "Warehouse and linked tabs always stay read-only.");
+    throw new CommandError("invalid_input", "Warehouse tabs always stay read-only.");
   }
   const previous = sheet.locked === true;
   if (locked) {
@@ -84,9 +84,6 @@ function restore(sheet: WorkbookSheet): WorkbookOp[] {
     return [
       { op: "addWarehouse", sheetId, name, source: sheet.source, preview: sheet.placement.preview },
     ];
-  }
-  if (sheet.kind === "output") {
-    return [{ op: "addOutput", sheetId, name, source: sheet.source }];
   }
   const undo: WorkbookOp[] = [{ op: "addSheet", sheetId, name }];
   if (Object.keys(sheet.cells).length) {
