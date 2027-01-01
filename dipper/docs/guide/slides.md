@@ -7,8 +7,8 @@ commands: [app.create, app.edit, app.slides.layouts, app.check, draft.publish]
 # Build a slide deck
 
 A slide deck is a presentation whose numbers come from your company's data, so the same
-deck can be used again next month. Ask Dipper in chat for the deck you want. Then change it
-slide by slide, present it full screen, or export it.
+deck can be used again next month. Ask Dipper in chat for the deck you want, or choose
+**Apps → New app → Slides** to start that chat. Then change it slide by slide, present it full screen, or export it.
 
 **Who can do this:** Editors and developers can build a deck. Anyone who can see it can present it.
 

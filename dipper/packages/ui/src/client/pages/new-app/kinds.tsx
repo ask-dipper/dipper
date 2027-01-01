@@ -27,7 +27,7 @@ export const KINDS: Readonly<Record<Kind, Look>> = {
   notebook: { label: "Notebook", icon: NotebookPenIcon, ink: "text-look-honey" },
   tree: { label: "Driver tree", icon: GitForkIcon, ink: "text-look-plum" },
   custom: { label: "Custom app", icon: AppWindowIcon, ink: "text-look-teal" },
-  slides: { label: "Slides", icon: PresentationIcon, ink: "text-look-plum" },
+  slides: { label: "Slides", icon: PresentationIcon, ink: "text-look-lavender" },
 };
 
 export function KindLine({ kind }: { readonly kind: Kind }): ReactNode {

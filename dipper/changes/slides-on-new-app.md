@@ -1,0 +1,1 @@
+- **New app** has a **Slides** card, which opens the chat to build a slide deck with you. Upgrade step: none.

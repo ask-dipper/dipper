@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { AppKind } from "@dipper/core/browser";
 import { expect, it } from "bun:test";
 import { templatesApi } from "../../../../stories/templates.ts";
 import { PageChatProvider } from "../../page-chat.ts";
+import { KINDS } from "./kinds.tsx";
 import { NewAppPage } from "./new-app.tsx";
 import { TemplatePage } from "./template-page.tsx";
 
@@ -34,20 +36,36 @@ const pick = (name: RegExp): void => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
 
+// A kind added to `app.create` or to templates fails here until it has a card in `CHOICES`.
+it("has a card for every kind of app Dipper can make", () => {
+  open(true, true);
+  const shown = choices();
+  const labels = new Map<string, string>(
+    Object.entries(KINDS).map(([kind, { label }]) => [kind, label]),
+  );
+  const missing = [...new Set([...AppKind.enum, ...labels.keys()])].filter((kind) => {
+    const label = labels.get(kind);
+    return label === undefined || !shown.some((card) => card?.startsWith(label) === true);
+  });
+  expect(missing).toEqual([]);
+});
+
 it("lists each kind of app, with the question that starts the ones Dipper builds", () => {
   open(true);
   expect(choices()).toEqual([
     "DashboardCharts and KPIs on a grid",
+    "SlidesYour numbers, ready to present",
     "SpreadsheetFormulas and live data tabs",
     "Driver treeA metric and what moves it",
     "Custom appYour own tool, built in chat",
   ]);
   asked.length = 0;
-  for (const name of [/^Dashboard/, /^Driver tree/, /^Custom app/]) {
+  for (const name of [/^Dashboard/, /^Slides/, /^Driver tree/, /^Custom app/]) {
     pick(name);
   }
   expect(asked).toEqual([
     "I'd like to make a new dashboard. Ask me what it should show.",
+    "I'd like to make a new slide deck. Ask me what it's for and who will see it.",
     "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.",
     "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.",
   ]);

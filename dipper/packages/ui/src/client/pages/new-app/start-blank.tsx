@@ -38,6 +38,11 @@ const CHOICES: readonly Choice[] = [
     starts: "I'd like to make a new dashboard. Ask me what it should show.",
   },
   {
+    kind: "slides",
+    description: "Your numbers, ready to present",
+    starts: "I'd like to make a new slide deck. Ask me what it's for and who will see it.",
+  },
+  {
     kind: "spreadsheet",
     description: "Formulas and live data tabs",
     starts: {
@@ -149,7 +154,7 @@ interface StartBlankProps {
 }
 
 /**
- * Dashboard, Driver tree and Custom app start a conversation with the agent. Spreadsheet and
+ * Dashboard, Slides, Driver tree and Custom app start a conversation with the agent. Spreadsheet and
  * Notebook open a dialog that creates a blank draft, so without a chat only they show, with why.
  */
 export function StartBlank({ api, makesAnalyses }: StartBlankProps): ReactNode {
@@ -184,7 +189,7 @@ export function StartBlank({ api, makesAnalyses }: StartBlankProps): ReactNode {
         ))}
       </ul>
       {ask === undefined ? (
-        <NeedsChat needs="Dashboards, driver trees, custom apps and templates need AI chat." />
+        <NeedsChat needs="Dashboards, slides, driver trees, custom apps and templates need AI chat." />
       ) : null}
       {naming === undefined ? null : (
         <BlankDialog
