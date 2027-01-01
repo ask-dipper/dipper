@@ -17,13 +17,12 @@ const draftCode = (bundle: AppApi["bundleComponent"]): Pick<AppApi, "bundleCompo
     : { bundleComponent: async (app, component) => bundle(app, component, { draft: true }) };
 
 /** Catalogs other than the dashboard's own filter and split choices are always published. */
-function catalogs({ listCubes, listApps, getApp, listMetrics, listEvents }: AppApi) {
+function catalogs({ listCubes, listApps, getApp, listMetrics }: AppApi) {
   return {
     ...(listCubes === undefined ? {} : { listCubes }),
     ...(listApps === undefined ? {} : { listApps }),
     ...(getApp === undefined ? {} : { getApp }),
     ...(listMetrics === undefined ? {} : { listMetrics }),
-    ...(listEvents === undefined ? {} : { listEvents }),
   };
 }
 

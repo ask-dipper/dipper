@@ -8,7 +8,6 @@ import {
   HouseIcon,
   InboxIcon,
   LayoutGridIcon,
-  LightbulbIcon,
   SettingsIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -22,6 +21,5 @@ export const PAGE_ICONS: Readonly<Record<TopPageId, LucideIcon>> = {
   settings: SettingsIcon,
   "data-health": ActivityIcon,
   routines: RepeatIcon,
-  knowledge: LightbulbIcon,
   help: CircleHelpIcon,
 };

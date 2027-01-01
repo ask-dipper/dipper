@@ -3,8 +3,7 @@
 import { expect, it, onTestFinished } from "bun:test";
 import { postgresStores } from "../stores.ts";
 import { fail, testDatabases } from "../test/databases.ts";
-import { CHANGES } from "./changes.ts";
-import { CLOSE_REQUEST_RUNS } from "./request-removal.ts";
+import { releaseTables } from "../test/release-database.ts";
 import { updateSchema } from "./update.ts";
 
 const NAME = "dipper_request_removal_test";
@@ -25,7 +24,7 @@ const REQUESTS = [
 
 it("closes only request runs that haven't ended, and says which may have changed something", async () => {
   const sql = databases.connect(NAME);
-  await updateSchema(sql, CHANGES.slice(0, CHANGES.indexOf(CLOSE_REQUEST_RUNS)));
+  await releaseTables(sql);
   const add = async (
     id: string,
     task: string,

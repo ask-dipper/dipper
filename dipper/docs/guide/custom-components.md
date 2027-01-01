@@ -52,9 +52,8 @@ A card can save records everyone on the dashboard shares, remember each person's
 a Python calculation, and ask to make a routine, an app, a metric or a dbt model. Dipper always
 asks you before it makes one.
 
-**Review** lists what a card can newly do before you publish. While you try the draft, what you
-save stays in the draft. The first time you publish the dashboard, choose whether to copy it. Later
-publishes leave it out, and Dipper keeps it for 30 days in case you want it back.
+**Review** lists what a card can newly do before you publish. What you save while you
+try the draft is only for trying it: Dipper deletes it when you publish or discard the draft.
 
 ## Download its data
 

@@ -12,10 +12,7 @@ export const CODE_RUN = "code.run";
 export const PLAN = "plan";
 
 /** The commands loaded up front, each as its own typed tool. Evals decide what joins. */
-export const TYPED_COMMANDS = ["discover", "context.search", "context.get", QUERY, CODE_RUN];
-
-/** The prompt section, and so the tag, that holds the notes every chat includes. */
-export const COMPANY_CONTEXT = "company-context";
+export const TYPED_COMMANDS = ["discover", QUERY, CODE_RUN];
 
 /** The generic runner's name. */
 export const RUN_COMMAND = "run_command";
@@ -45,7 +42,10 @@ export function editedApp(command: string, input: unknown): string | undefined {
 /** The part shared by a live tool call and one read back from a conversation. */
 export type Call = Pick<ToolHookCall, "name" | "arguments">;
 
-const COMMAND_OF = new Map(TYPED_COMMANDS.map((name) => [toolName(name), name]));
+/** Typed once. Their commands are gone, but old conversations still name the steps. */
+const OLD_TYPED = ["context.search", "context.get"];
+
+const COMMAND_OF = new Map([...TYPED_COMMANDS, ...OLD_TYPED].map((name) => [toolName(name), name]));
 
 /** Where a call's result came from: the command it ran, or the tool's own name. */
 export function sourceOf(call: Call): string {

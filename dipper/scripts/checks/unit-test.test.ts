@@ -55,7 +55,7 @@ test.each([
   "stack/up.sh",
   "packages/ui/index.html",
   "packages/ui/src/client/theme/tokens.css",
-  "packages/core/src/skills/built-in/set-up-dipper/SKILL.md",
+  "packages/core/src/skills/built-in/build-a-cube/SKILL.md",
   "../.github/workflows/dipper.yml",
   "../templates/weekly-review/SKILL.md",
   "../templates/weekly-review/light.webp",

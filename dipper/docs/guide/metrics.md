@@ -74,7 +74,7 @@ same one.
 
 ## Troubleshooting
 
-- **You have a definition but no number.** Ask Dipper to look for a [note](notes.md) about it. A note can explain how your team defines sell-through even before a developer [makes it chartable](make-it-chartable.md). Once there’s a metric, its definition decides what the number counts.
+- **You have a definition but no number.** A developer can [make it chartable](make-it-chartable.md). Once there’s a metric, its definition decides what the number counts.
 - **You can’t find a metric.** Try **Show unlisted** if the page offers it. Some
   metrics are kept out of the main list.
 - **A colleague can see it and you can’t.** Metrics are shared with groups.

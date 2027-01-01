@@ -8,7 +8,7 @@ import {
   type SeriesType,
 } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { resultOf, REVENUE, REVENUE_WEEKLY, SAMPLE_EVENTS } from "../../../stories/sample.ts";
+import { resultOf, REVENUE, REVENUE_WEEKLY } from "../../../stories/sample.ts";
 import { SeriesChart, type SeriesChartProps } from "./series-chart.tsx";
 
 const meta = {
@@ -89,7 +89,7 @@ export const Bar: Story = { args: layered("bar") };
 
 export const StackedArea: Story = { args: layered("stacked_area") };
 
-/** A layer's dates sit beside the brand's own events, and a fixed axis leaves room for the band. */
-export const WithEvents: Story = {
-  args: layered("line", { events: SAMPLE_EVENTS, yAxis: { min: 20_000 } }),
+/** A fixed axis leaves room for the band. */
+export const FixedAxis: Story = {
+  args: layered("line", { yAxis: { min: 20_000 } }),
 };

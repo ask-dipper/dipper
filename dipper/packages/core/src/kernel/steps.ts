@@ -79,7 +79,7 @@ async function end(k: Kernel, run: Run, { result, outcome }: Ending): Promise<vo
  */
 async function begin(k: Kernel, run: Run, task: Task): Promise<boolean> {
   const change = task.changes(run.input);
-  const asks = !run.passed && (change || run.askedBy !== run.person);
+  const asks = !run.passed && change;
   // Looking can be slow, so it is done before anything is held.
   const question = asks ? questionOf(run, await task.look(run.input, run.person)) : null;
   let began = false;

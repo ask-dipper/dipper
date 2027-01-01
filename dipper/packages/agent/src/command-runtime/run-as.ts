@@ -9,7 +9,6 @@ export async function runAs(name: string, input: unknown, as: AgentContext): Pro
     operationId: as.operationId,
     partOf: as.partOf,
     ...(as.lastingYes === undefined ? {} : { lastingYes: as.lastingYes }),
-    ...(as.approvedEvidence === undefined ? {} : { approvedEvidence: as.approvedEvidence }),
     ...(onCodeAsks === undefined ? {} : { onCodeAsks }),
     ...(onScriptCall === undefined ? {} : { onScriptCall }),
     ...(origin === undefined ? {} : { origin }),

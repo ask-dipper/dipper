@@ -331,7 +331,7 @@ export const appDraftUndo = defineCommand({
 
 export const appDiscard = defineCommand({
   name: "app.discard",
-  description: `Discards an app's draft and every change in it. The published app stays as it is; an app never published is gone. Records an app's own code saved in the draft stay for 30 days, and records says how many and how to restore them. With version, a draft that changed since that version is refused. ${WHO}`,
+  description: `Discards an app's draft and every change in it. The published app stays as it is; an app never published is gone. Records and personal preferences saved while previewing the draft are deleted with it. With version, a draft that changed since that version is refused. ${WHO}`,
   input: Type.Object({ app: AppId, version: SeenVersion }, strict),
   output: DiscardedApp,
   effects: "write",
@@ -339,7 +339,7 @@ export const appDiscard = defineCommand({
   role: "editor",
   run: async ({ app, version }, context) => {
     const kind = await appDraftKind(context, app);
-    const records = await kind.discard(context, app, version);
-    return { result: { app, ...(records === undefined ? {} : { records }) } };
+    await kind.discard(context, app, version);
+    return { result: { app } };
   },
 });

@@ -12,7 +12,7 @@ import { pageOf } from "../conversations/page.ts";
 import { peopleSection } from "./people.ts";
 import { personSection } from "./person.ts";
 import { HOSTED } from "./rules.ts";
-import { COMPANY_CONTEXT, TYPED_COMMANDS } from "../content/command-names.ts";
+import { TYPED_COMMANDS } from "../content/command-names.ts";
 import { setOf, setSections, sharedRules } from "./sets.ts";
 import { toolGuidance } from "./tool-guidance.ts";
 
@@ -41,14 +41,6 @@ function promptFor(runtime: Runtime) {
 
 export function sections(runtime: Runtime): PromptSection[] {
   const prompt = promptFor(runtime);
-  // Read each turn, so a note pinned, changed or taken back holds from the next message.
-  const company: Render = async (input, context) => {
-    const info = await input.read.snapshot(InfoDoc, input.conversationId, context);
-    // Without knowing who reads the chat, include only what anyone may read.
-    return (await prompt(input, context)).content.company(
-      info === undefined || info.shared === true,
-    );
-  };
   // One line per skill the person can run. skill.get loads the steps when a skill fits.
   const skills: Render = async (input, context) => (await prompt(input, context)).content.skills();
   const servers: Render = async (input, context) =>
@@ -83,7 +75,6 @@ export function sections(runtime: Runtime): PromptSection[] {
     section("tool-guidance", toolGuidance),
     // The commands, then each command set's rules and commands, while the conversation lists it.
     ...setSections(prompt),
-    section(COMPANY_CONTEXT, company),
     section("skills", skills),
     section("mcp-servers", servers),
     section("person", who),

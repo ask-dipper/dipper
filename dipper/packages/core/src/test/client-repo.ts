@@ -82,7 +82,7 @@ export async function clientRepo(history: boolean, app = SALES): Promise<string>
 }
 
 /**
- * A client repo with one more file at its top, such as events.yaml. With `history`, a second commit
+ * A client repo with one more file at its top, such as mcp.yaml. With `history`, a second commit
  * adds the file, with a message that names it without its ending: "Add events".
  */
 export async function clientRepoWith(

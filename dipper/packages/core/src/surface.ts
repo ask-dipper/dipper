@@ -10,7 +10,7 @@ import { atLeast } from "@dipper/wording";
 import { asksFirst } from "./asks.ts";
 import { unattendedProblem } from "./calls/unattended.ts";
 import { ifMissing } from "./errors.ts";
-import { hasContactMask, maskContacts, seesContacts } from "./privacy/mask.ts";
+import { maskContacts, seesContacts } from "./privacy/mask.ts";
 
 const UNKNOWN: Readonly<Record<Surface["name"], (name: string) => string>> = {
   cli: (name) => `There is no command named ${name}. Run dipper --help.`,
@@ -169,18 +169,10 @@ function needsWritingCli(surface: Surface, command: Command): boolean {
   return surface.name === "cli" && kept && !credentialAllowsWrite(surface);
 }
 
-/** Apply the same rule to execution, previews and approvals left open when a chat was shared. */
-export function sharedChatProblem(name: string): string | undefined {
-  if (["note.create", "note.revise", "note.publish"].includes(name)) {
-    return "Work on your note in a private chat or What Dipper knows.";
-  }
-  return undefined;
-}
-
 /** Why the chat's turn can't run the command: one Dipper started, or one in a shared chat. */
 function turnProblem(command: Command, origin: Context["origin"]): string | undefined {
   const unattended = origin?.unattended === true ? unattendedProblem(command) : undefined;
-  return unattended ?? (origin?.shared ? sharedChatProblem(command.name) : undefined);
+  return unattended;
 }
 
 /** Why the surface won't run the command for this person, if it won't. */
@@ -203,20 +195,6 @@ export function refusal(
     return failure("forbidden", readOnlyFor(surface));
   }
   return undefined;
-}
-
-/** A model may edit an older masked copy or save it in a routine that runs later. */
-export function risksReplacingContacts(
-  surface: Surface,
-  before: string | undefined,
-  next: string,
-): boolean {
-  return (
-    (feedsModel(surface) || surface.name === "schedule") &&
-    before !== undefined &&
-    hasContactMask(next) &&
-    maskContacts(before) !== before
-  );
 }
 
 /** Whether command results on this surface have contact details masked before reaching a model. */

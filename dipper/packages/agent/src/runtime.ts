@@ -1,5 +1,5 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import { CommandError, sharedChatProblem } from "@dipper/core";
+import { CommandError } from "@dipper/core";
 import type {
   Asked,
   Context,
@@ -31,8 +31,6 @@ export interface WritePreview {
   readonly described?: string | null;
   /** Someone else last changed a draft Dipper can't fully describe, so the person is asked. */
   readonly othersEdit?: boolean;
-  /** The person is asked in Auto too, as when every chat includes what the call changes. */
-  readonly asks?: true;
   readonly sheets?: ReadonlyMap<string, string>;
   /** Why the connected Dagster won't let it happen, so nobody is asked to allow it. */
   readonly refusal?: string;
@@ -42,16 +40,12 @@ export interface WritePreview {
   readonly changes?: Partial<Pick<Proposed, "passes" | "tools" | "waits">>;
   /** The run that works out what to ask about, when the refusal is that it goes on. */
   readonly started?: StartedFunction;
-  readonly retryNote?: boolean;
-  readonly noteEvidence?: string;
 }
 
 /** What happens before an mcp.call: it runs as it is, asks the person, or is sent back. */
 export type McpCallFirst = "run" | "ask" | { readonly block: string };
 
 export interface PromptContent {
-  /** The notes the person always gets. A shared chat gets only what everyone may read. */
-  readonly company: (shared: boolean) => Promise<string | undefined>;
   readonly skills: () => Promise<string | undefined>;
   /** The workspace's MCP servers. */
   readonly mcpServers: () => Promise<string | undefined>;
@@ -70,7 +64,6 @@ type CallContext = Pick<
   | "chartResult"
   | "onCodeAsks"
   | "onScriptCall"
-  | "approvedEvidence"
   | "confirmed"
   | "lastingYes"
 >;
@@ -262,13 +255,6 @@ export async function personIn(
     : {};
   return {
     ...as,
-    // The preview reads as this person, outside the command's execution context.
-    preview: async (name, input, detail, signal) => {
-      const refusal = info.shared === true ? sharedChatProblem(name) : undefined;
-      return refusal !== undefined
-        ? { title: undefined, summary: undefined, refusal }
-        : as.preview(name, input, detail, signal);
-    },
     origin: {
       conversation,
       ...source,

@@ -257,6 +257,22 @@ datasets:
     expect(await problemsOf(repoDir)).toEqual([[]]);
   });
 
+  it("draws a chart saved with an older Dipper's events option, and takes it nowhere else", () => {
+    const checked = (component: object) =>
+      checkApp(
+        {
+          ...{ id: "sales", title: "Sales" },
+          datasets: { main: { measures: ["orders.count"], dimensions: ["orders.channel"] } },
+          layout: [{ id: "c", dataset: "main", at: { x: 0, y: 0, w: 12, h: 12 }, ...component }],
+        },
+        "monday",
+      );
+    const bar = checked({ type: "bar", y: ["orders.count"], events: false });
+    expect(bar).toMatchObject({ ok: true });
+    expect(JSON.stringify(bar)).not.toContain("events");
+    expect(checked({ type: "table", events: false }).ok).toBe(false);
+  });
+
   it("refuses a target read from a dataset or a column that isn't there", () => {
     const problems = (value: object) => {
       const checked = checkApp(

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
-import type { DatasetResult, Event, SeriesComponent } from "@dipper/core/browser";
+import type { DatasetResult, SeriesComponent } from "@dipper/core/browser";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { PageProvider, type Page } from "../../page.ts";
 import { drawSeries } from "./series.tsx";
@@ -69,16 +69,20 @@ function resultIn(month: string, before: string): DatasetResult {
   };
 }
 
-const EVENTS: Event[] = [
-  {
-    id: "guide",
-    type: "press",
-    title: "Gear guide",
-    dates: { start: "2026-10-03" },
-    link: "https://example.com/guide",
-    added: { by: "sam@acme.com", at: "2026-10-04" },
+/** A date the chart's layer marks. */
+const GUIDES: DatasetResult = {
+  columns: [
+    { name: "guides.date.day", type: "time", title: "Day" },
+    { name: "guides.name", type: "string", title: "Guide" },
+  ],
+  current: {
+    dates: null,
+    truncated: false,
+    rows: [{ "guides.date.day": "2026-10-03T00:00:00.000", "guides.name": "Gear guide" }],
   },
-];
+  comparison: null,
+  note: null,
+};
 
 function pageOf(chart: SeriesComponent, range: string, result: DatasetResult): Page {
   return {
@@ -91,13 +95,19 @@ function pageOf(chart: SeriesComponent, range: string, result: DatasetResult): P
           dimensions: [CHANNEL],
           timeDimension: { dimension: DATE, granularity: "day" },
         },
+        guides: {
+          dimensions: ["guides.name"],
+          timeDimension: { dimension: "guides.date", granularity: "day" },
+        },
       },
       layout: [chart],
     },
     api: fakeApi({}),
     inputs: { range },
-    datasets: new Map([["daily", { state: "loaded", value: result }]]),
-    events: EVENTS,
+    datasets: new Map([
+      ["daily", { state: "loaded", value: result }],
+      ["guides", { state: "loaded", value: GUIDES }],
+    ]),
     slotMap: {},
     weekStart: "monday",
     timezone: "America/New_York",
@@ -105,7 +115,10 @@ function pageOf(chart: SeriesComponent, range: string, result: DatasetResult): P
 }
 
 function draw(type: "line" | "stacked_bar") {
-  const chart: SeriesComponent = { id: "sales", type, dataset: "daily", x: DATE, y: [METRIC] };
+  const chart: SeriesComponent = {
+    ...{ id: "sales", type, dataset: "daily", x: DATE, y: [METRIC] },
+    layers: [{ dataset: "guides", label: "Press", markers: "guides.name" }],
+  };
   render(
     <div style={{ width: 800, height: 400 }}>
       <PageProvider value={pageOf(chart, "october", resultIn("10", "09"))}>
@@ -116,7 +129,7 @@ function draw(type: "line" | "stacked_bar") {
 }
 
 for (const type of ["line", "stacked_bar"] as const) {
-  it(`inspects ${type} values and nearby events by keyboard without opening chat`, async () => {
+  it(`inspects ${type} values and nearby marked dates by keyboard without opening chat`, async () => {
     draw(type);
     const chart = await screen.findByRole("group", { name: /chart\. Use arrow keys/u });
     fireEvent.keyDown(chart, { key: "ArrowRight" });
@@ -134,7 +147,7 @@ for (const type of ["line", "stacked_bar"] as const) {
   });
 }
 
-it("shows an event's name and day when its marker takes the focus", async () => {
+it("shows a marked date's name and day when its marker takes the focus", async () => {
   draw("stacked_bar");
   const marker = await screen.findByRole("button", { name: /^Gear guide, Press · Oct 3/ });
   expect(screen.queryByText("Gear guide", { selector: "div" })).toBeNull();

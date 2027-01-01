@@ -336,7 +336,6 @@ const VERBS: Readonly<Record<string, string>> = {
   "pin.add": "Pin",
   "pin.remove": "Unpin",
   restore_version: "Discard the draft's changes and restore an earlier version of",
-  "app.table.restore": "Restore the records left out of",
   discard: "Discard the draft of",
   "draft.discard": "Discard the draft of",
   "access.publish": "Change who sees",
@@ -412,7 +411,6 @@ const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
   "draft.publish": ["kind"],
   "model.rename": ["kind"],
   // The summary says who gets it (write-preview.ts).
-  "event.publish": ["id", "activation", "audience", "alwaysFor"],
   "hub.save": ["id"],
 };
 

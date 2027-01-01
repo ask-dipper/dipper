@@ -28,7 +28,6 @@ describe("pageActions", () => {
       "inbox",
       "apps",
       "metrics",
-      "knowledge",
       "data-health",
       "routines",
       "settings",
@@ -100,7 +99,6 @@ describe("pageActions", () => {
     expect(matchIds(actions, "data health")[0]).toBe("data-health");
     expect(matchIds(actions, "routines")[0]).toBe("routines");
     expect(matchIds(actions, "alerts")).toContain("routines");
-    expect(matchIds(actions, "knows")).toContain("knowledge");
     expect(matchIds(actions, "data")).toContain("data");
     expect(matchIds(actions, "models")).toContain("data:models");
     expect(matchIds(actions, "staging")).toContain("data:staging");
@@ -111,7 +109,6 @@ describe("pageActions", () => {
 
     for (const id of [
       "data",
-      "knowledge",
       "data-health",
       "routines",
       "data:models",
@@ -122,7 +119,6 @@ describe("pageActions", () => {
     }
     expect(visited).toEqual([
       "/data",
-      "/knowledge",
       "/data-health",
       "/routines",
       "/data/models",

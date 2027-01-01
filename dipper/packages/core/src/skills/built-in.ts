@@ -21,7 +21,6 @@ interface BuiltInMeta {
 
 /** Who may run each built-in skill, and whether it builds something over many steps. */
 const BUILT_IN: Readonly<Record<string, BuiltInMeta>> = {
-  "set-up-dipper": { audience: "admins", builds: true },
   "get-started": { audience: "everyone" },
   "investigate-a-change": { audience: "everyone" },
   "verify-a-number": { audience: "everyone" },
@@ -63,8 +62,6 @@ export function inAudience(audience: Audience, person: Person): boolean {
       return makesAnalyses(person);
     case "developers":
       return builds(person);
-    case "admins":
-      return person.admin;
   }
 }
 

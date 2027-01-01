@@ -95,12 +95,6 @@ function keepsToolsAsking(fields: Fields): boolean {
   return uses.every((use) => use === "ask" || use === "never");
 }
 
-/** The fields that change who may read a document, or whose conversations always include it. */
-const DELIVERY_FIELDS = ["audience", "activation", "alwaysFor"];
-
-/** Whether the call leaves who gets the document as it is. */
-const keepsDelivery = (fields: Fields): boolean => !DELIVERY_FIELDS.some((key) => fields.has(key));
-
 export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // The model: publishes, changes, and removals, each refused while something still uses it.
   "draft.publish": JUDGE,
@@ -116,9 +110,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "dbt.project.edit": JUDGE,
   // Builds in scratch schemas. dbt.project.publish asks.
   "dbt.project.check": JUDGE,
-  // Changing who may read one, or whose conversations always include it, asks.
-  "event.publish": keepsDelivery,
-  "event.remove": JUDGE,
   // Skills. A personal one keeps no earlier text, so skill.edit and skill.delete ask.
   "skill.publish": JUDGE,
   "skill.remove": JUDGE,
@@ -194,8 +185,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
 const WHO_SEES = new Set([
   "access.edit",
   "connection.share",
-  "event.publish",
-  "note.publish",
   "mcp.server.share",
   "skill.publish",
   "skill.share",

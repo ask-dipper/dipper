@@ -1,9 +1,0 @@
-as: priya@acme.com
-ask: "Do we have a clean way to pull just the stockists, or is that still just a name people use?"
-plant:
-  notes:
-    - by: priya@acme.com
-      title: Wholesale account
-      aliases: [stockist, retailer, B2B account]
-      text: A store that buys from Acme at wholesale prices to resell.
-expect: { reply: true }

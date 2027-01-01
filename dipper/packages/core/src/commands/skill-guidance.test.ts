@@ -72,7 +72,7 @@ it("waits when what covers the app is still in the old format, and only then", a
   const text = await readFile(file, "utf8");
   await writeFile(file, text.replace("type: instruction\ntitle: small\n", ""));
   const asked = await guidanceFor(maya, "weekly-sales", false);
-  expect(asked?.text).toContain("context.upgrade");
+  expect(asked?.text).toContain("adds type: instruction and a title");
   expect(asked?.text).not.toContain("six cards");
   expect(asked?.stop).toBe(false);
   expect(await guidanceFor(maya, "weekly-sales", true)).toMatchObject({ stop: true });

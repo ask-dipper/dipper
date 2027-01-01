@@ -13,8 +13,8 @@ import { parsedJson } from "../json.ts";
 import { privateDirectory, readPrivateText, restrictDirectory } from "../private-files.ts";
 import { strict } from "../strict.ts";
 
-/** The folder that also held AI keys before they moved to the keychain (saved-files.ts). */
-export const AI_FOLDER = "ai-keys";
+/** The folder that also held AI keys before they moved to the keychain. */
+const AI_FOLDER = "ai-keys";
 const FILE = "_workspace-limit.json";
 
 /** Removes a file in the folder, or the link in its place. Refuses a folder that is itself a link. */
