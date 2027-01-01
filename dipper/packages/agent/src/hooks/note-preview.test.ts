@@ -580,13 +580,6 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
   });
   try {
     const { id } = await agent.create(email);
-    const call = { command: "note.publish", input: JSON.stringify(input) };
-    const missing = await agent.work.run(email, id, call);
-    expect(missing.ok).toBe(false);
-    expect(missing.result).toContain("didn't check");
-    const wrong = await agent.work.run(email, id, { ...call, noteEvidence: "wrong" });
-    expect(wrong.ok).toBe(false);
-    expect(wrong.result).toContain("evidence or correction changed");
     await agent.send(email, id, { text: "Publish my note." });
     await agent.idle(email, id);
     const pending = async (preview?: false | string, viewer = email) => {

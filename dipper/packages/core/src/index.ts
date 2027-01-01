@@ -80,18 +80,8 @@ export {
 export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
 export type { ScheduleServices } from "./passes/setting.ts";
-export { chatTasks, wordsOf } from "./chat/allowed.ts";
 export { buildsOn } from "./chat/builds-on.ts";
-export {
-  CommandCall,
-  Ran,
-  type AllowedWrite,
-  type Approvals,
-  type ChatWork,
-  type Ended,
-} from "./chat/approvals.ts";
 export { memoryWork } from "./kernel/store.ts";
-export { Refused } from "./kernel/types.ts";
 export type { PassName } from "./schedule/passes.ts";
 export { writeMessage } from "./routines/checks/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";

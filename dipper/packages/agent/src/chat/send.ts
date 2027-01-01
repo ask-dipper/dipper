@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { personKey, type Approvals, type SubmissionLink } from "@dipper/core";
+import { personKey, type SubmissionLink } from "@dipper/core";
 import type { Models } from "@earendil-works/pi-ai";
 import type { Conversation, ModelRef } from "@earendil-works/pi-durable";
 import { checkFiles, type CheckedFile } from "../attachments/csv-files.ts";
@@ -30,7 +30,6 @@ export type Send = (
   email: string,
   id: string,
   message: Message,
-  approvals?: Approvals,
   onSubmit?: SubmissionLink,
 ) => Promise<void>;
 
@@ -136,9 +135,9 @@ async function outgoing(
 /** Share an in-flight send until Pi can recognize its request ID durably. */
 function shareRetries(send: Send): Send {
   const sending = new Map<string, Promise<string | undefined>>();
-  return async (email, id, message, approvals, onSubmit) => {
+  return async (email, id, message, onSubmit) => {
     if (message.requestId === undefined) {
-      return send(email, id, message, approvals, onSubmit);
+      return send(email, id, message, onSubmit);
     }
     const key = JSON.stringify([email, id, message.requestId]);
     const pending = sending.get(key);
@@ -150,7 +149,7 @@ function shareRetries(send: Send): Send {
       return;
     }
     let admitted: string | undefined;
-    const sent = send(email, id, message, approvals, async (submission, mode) => {
+    const sent = send(email, id, message, async (submission, mode) => {
       admitted = submission;
       await onSubmit?.(submission, mode);
     }).then(() => admitted);
@@ -183,7 +182,6 @@ export function waitedSender(sender: Sender) {
 
 /** What a message was sent with that can't be stored: lost on a restart, and only a trace. */
 interface Link {
-  readonly approvals?: Approvals | undefined;
   readonly onSubmit?: SubmissionLink | undefined;
 }
 
@@ -191,18 +189,18 @@ async function startTurn(
   sender: Sender,
   incoming: Incoming & { readonly message: Outgoing },
   onlyFast: boolean,
-  { approvals, onSubmit }: Link = {},
+  { onSubmit }: Link = {},
 ): Promise<void> {
   const { email, id, message } = incoming;
   await sender.beforeRun(id);
   await prepareTurn(sender, incoming, onlyFast);
-  await sendMessage(sender.store, email, id, message, approvals, onSubmit);
+  await sendMessage(sender.store, email, id, message, onSubmit);
   await sender.afterRun(email, id);
 }
 
 export function chatSender(sender: Sender): Send {
   const { store, accounts, floor, links } = sender;
-  return shareRetries(async (email, id, message, approvals, onSubmit) => {
+  return shareRetries(async (email, id, message, onSubmit) => {
     const conversation = await writableConversation(store, email, id);
     const { requestId = randomUUID() } = message;
     if (
@@ -222,10 +220,10 @@ export function chatSender(sender: Sender): Send {
       at: store.now().toISOString(),
       message: JSON.stringify({ ...sending, files: undefined, requestId }),
     };
-    links.set(requestId, { approvals, onSubmit });
+    links.set(requestId, { onSubmit });
     await floor.takeOrWait(conversation, waiting, async () => {
       links.delete(requestId);
-      await startTurn(sender, { email, id, message: sending }, onlyFast, { approvals, onSubmit });
+      await startTurn(sender, { email, id, message: sending }, onlyFast, { onSubmit });
     });
   });
 }
