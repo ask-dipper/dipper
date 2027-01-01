@@ -23,8 +23,16 @@ first whether an upgrade needs any step.
   `ducklake_storage` in `contract.json` are gone. Upgrade step: on Snowflake,
   none. On DuckLake or MotherDuck, stay on 12.0.0, or set up Snowflake,
   change `warehouse` and load the history again; no migration is provided.
-- Breaking: `source_history_trim` runs only on local DuckDB files. Snowflake
-  never supported it. Upgrade step: none.
+- Breaking: `source_history_trim`, `dbt_history_trim_check` and the
+  `retain_from` setting are gone
+  ([ADR 0125](docs/adrs/0125-remove-the-history-trim.md)). They never worked on
+  Snowflake. `client.yaml` refuses `retain_from`, and `contract.json` no longer
+  lists the jobs. Upgrade step: delete any `retain_from` line from
+  `client.yaml`. To keep less history, turn the source off, run `source_drop`,
+  and turn it on with a later `history_start`.
+- dbt builds local files on DuckDB 1.5.6 again, the version loads use
+  ([ADR 0126](docs/adrs/0126-run-loads-and-builds-on-one-duckdb-version.md)).
+  Snowflake builds are unchanged. Upgrade step: none.
 - A warehouse is one adapter in each package, so another can be added without
   editing the loads or jobs. Upgrade step: none.
 - New job `function_results_load` loads a table another tool worked out, such as
@@ -32,15 +40,19 @@ first whether an upgrade needs any step.
   under `function_results`. Upgrade step: to use it, set
   `FUNCTION_RESULTS_HOST_DIR` to the folder the tool leaves results in. A pipe
   can no longer be named `functions`: rename one that is.
-- Each load also records which days each table has loaded in Postgres tables
+- Breaking: which days each table has loaded is now recorded in Postgres tables
   of our own, the `load_record` schema of the `dagster` database
-  ([ADR 0124](docs/adrs/0124-keep-our-own-record-of-loaded-days.md)). Dagster
-  still decides what loads next, so loads behave as before. A backup of that
-  database includes the new tables. Upgrade step: after the upgrade, copy the
-  existing history once, in the stack's ingestion container:
-  `python -m analytics_ingestion.defs.load_history import`. It can run while
-  loads do. If it lists a difference it exits with 1: run it again. A later
-  release needs a finished import before it starts.
+  ([ADR 0124](docs/adrs/0124-keep-our-own-record-of-loaded-days.md)). Loads,
+  schedules and `source_history_adopt` plan by it and no longer read Dagster's
+  materializations, which are still written for Dagster's UI and for Dipper. A
+  backup of that database includes the new tables. Wiping an asset in
+  Dagster's UI no longer makes it load again: use `source_table_drop`. Upgrade
+  step: nothing loads until the existing history is copied, so right after the
+  upgrade run this once in the stack's ingestion container:
+  `python -m analytics_ingestion.defs.load_history import`. If it lists a
+  difference it exits with 1: run it again. Loads and schedules fail with this
+  instruction until it exits with 0. A new stack needs no import. After going
+  back to an older release and forward again, run it with `--again`.
 - `source_drop` and `source_table_drop` forget what loaded before they delete
   it, not after. One that stops partway leaves rows that load again, never
   days that only look loaded. Upgrade step: none.

@@ -18,7 +18,7 @@ services:
   shopify-fixture:
     image: ${REHEARSAL_FIXTURE_IMAGE:?Build the candidate's ingestion image}
     user: "0:0"
-    entrypoint: [python, -m, tests.history_trim_fixture]
+    entrypoint: [python, -m, tests.shopify_fixture]
     working_dir: /fixture
     volumes:
       - ${REHEARSAL_TLS_DIR:?Generate the rehearsal certificate}:/run/e2e:ro

@@ -19,7 +19,6 @@ it.each([
   ["load.history.start", { ...LOAD, ...DAYS }, "from"],
   ["load.history.extend", { ...LOAD, from: NO_SUCH_DAY }, "from"],
   ["load.history.adopt.preview", { ...LOAD, ...DAYS }, "from"],
-  ["load.history.trim.preview", { ...LOAD, cutoff: NO_SUCH_DAY }, "cutoff"],
   ["source.table.key.check", { ...TABLE, ...DAYS }, "from"],
 ])("%s refuses February 30", async (command, input, field) => {
   const { context } = await setUp();

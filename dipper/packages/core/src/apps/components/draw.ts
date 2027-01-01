@@ -20,7 +20,7 @@ const drawnInChromium: DrawCheck = async (target) =>
   });
 
 /** Why a component's code doesn't compile, or undefined when it does or nothing here can compile it. */
-export async function uncompiled(
+async function uncompiled(
   { bundleCustomApp }: Pick<Context, "bundleCustomApp">,
   code: Pick<CustomBundleInput, "id" | "entry" | "files">,
 ): Promise<string | undefined> {

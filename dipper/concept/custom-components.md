@@ -1,6 +1,6 @@
 # Custom components
 
-A custom component is a card in a [grid app](apps.md) whose body is code, written for that app or [shared by everyone here](#sharing-one), usually by asking Dipper in chat: a bubble chart with quadrants, a progress ring against a goal, a small what-if slider, a styled callout. It sits beside the governed components, follows the app's filters, and downloads like them.
+A custom component is a card in a [grid app](apps.md) whose body is code, written for that app, usually by asking Dipper in chat: a bubble chart with quadrants, a progress ring against a goal, a small what-if slider, a styled callout. It sits beside the governed components, follows the app's filters, and downloads like them.
 
 Use a governed component when one fits. Use a custom component when one part of a dashboard needs its own drawing or interaction. Use a [custom app](custom-apps.md) when the whole page does. Either can save records, run Python, and ask for Dipper actions: a custom app says so once, and a dashboard [says it on the card](#what-a-card-may-do).
 
@@ -12,7 +12,7 @@ Use a governed component when one fits. Use a custom component when one part of 
 - id: channel_bubbles
   type: custom
   title: Channel efficiency
-  source: components/channel-bubbles/index.tsx   # or a shared one: workspace.channel_bubbles
+  source: components/channel-bubbles/index.tsx
   dataset: channels          # optional: the main dataset
   also: [goals]              # optional: other datasets it reads
   sets: [channel]            # optional: the inputs it may change
@@ -71,7 +71,7 @@ The code calls them through `dipper` from `@dipper/component-sdk`, with the same
 - **The rules are a custom app's.** Records and functions are checked, kept, and tried in a draft as [its own are](custom-apps.md#persistence-privacy-and-safe-upgrades). What a card saves in a draft is deleted when the draft is published or discarded. A table can gain columns and never lose live records. A picture of the page only reads.
 - **Tables and functions belong to the app.** Two cards can name the same one. The page answers a card's code only for what that card names. The commands behind it allow what any card of the app names, since each runs as the person looking.
 - **Review shows what a publish adds.** An editor sees the new tables, functions and actions before anyone's data is touched, as for a custom app.
-- **Only the app's own code.** A component [everyone here shares](#sharing-one) can't have capabilities, since a change to it would reach apps whose editors never reviewed it. Neither can one in a notebook or a chat answer.
+- **Dashboards only.** A card in a notebook can't have capabilities.
 
 Hover shared between cards doesn't reach inside a custom component yet.
 
@@ -116,17 +116,9 @@ apps/weekly-sales/
 
 An app's own code belongs to that app. Duplicating the card makes a second card on the same code, and changing the code changes both; for a separate version, the agent copies the code first. Copying the app copies its code. A publish removes code that no card uses, but never a table, whose records outlast the card.
 
-## Sharing one
+## Using one in another app
 
-A component worth using twice becomes the workspace's, as a [function](functions.md#where-a-function-lives) does. Its card names it by `source: workspace.channel_bubbles`, and its files are in the client repo's `components/channel_bubbles/`, with `index.tsx` as the entry.
-
-- **Who.** Any editor drafts one with `app.component.share`, from an app's own component or from files, and sees only their own drafts. A developer or an admin publishes it with `draft.publish`.
-- **It works on any dataset.** The code names no columns. Each one it reads is a field option, required when it can't draw without it, and the card says which column of its dataset that is. `index.tsx` opens with a comment that says what it draws and when to use it, which `app.component.list` shows.
-- **In answers.** A chat answer can draw one, since it has no code of its own. It draws the query's rows, or an earlier result's, and its fields must be among their columns.
-- **One version.** Every app draws the newest published one, so a fix reaches them all. The question before a publish names each app it changes. A version that would stop a card in a published app, by needing an option the card doesn't set, is refused, and goes out under a new name instead.
-- **Trying one.** An app's draft draws the component's draft for whoever may see that draft. The app publishes only once the component has.
-- **Removing one.** `app.component.unshare` refuses while a published app draws it, and names the apps. Those the person can't open are counted, never named.
-- **No new access.** Sharing shares code and no data. A card's datasets run as the viewer, in the app they opened, whoever wrote the code.
+Dipper copies it. In chat, the agent reads the component's code and writes it into the other app's draft with its card, pointed at that app's datasets, and brings the functions and tables it needs or says what is missing. The copies then change separately. There is no library of components everyone shares: each app's folder holds all the code that draws it, and its Review shows every change to it.
 
 ## How it is marked
 

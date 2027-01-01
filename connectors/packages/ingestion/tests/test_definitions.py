@@ -45,7 +45,6 @@ def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:
         "scaffold_check",
         "source_drop",
         "source_history_adopt",
-        "source_history_trim",
     }
 
 
@@ -113,7 +112,6 @@ def test_only_loads_are_ever_run_again(
         "source_check_drop",
         "source_drop",
         "source_history_adopt",
-        "source_history_trim",
         "source_table_drop",
         "source_table_empty",
     }

@@ -28,7 +28,6 @@ import {
   type CodeFiles,
 } from "../components/code.ts";
 import { drawProblems } from "../components/draw.ts";
-import { publishedCode, visibleCode } from "../components/shared.ts";
 import { reviewCards } from "../components/capabilities.ts";
 import { readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
@@ -209,21 +208,14 @@ interface ReviewedState extends DraftState {
   readonly cards?: CustomReview;
 }
 
-async function stateOf(
-  context: Context,
-  opened: OpenedAppDraft,
-  draft: DraftBody,
-): Promise<ReviewedState> {
+function stateOf(context: Context, opened: OpenedAppDraft, draft: DraftBody): ReviewedState {
   const state = draftState(draft, opened, context.weekStart);
   if (state.app === undefined) {
     return state;
   }
   const own = folderProblems(draft.app, state.app);
   const small = shrunkTooFar(state.published?.layout ?? [], state.app.layout);
-  const code = codeProblems(state.app, {
-    ...(await visibleCode(context, state.app)),
-    ...state.files,
-  });
+  const code = codeProblems(state.app, state.files);
   const { app, files, published } = state;
   const cards = reviewCards({ app, files }, published && { app: published, files: opened.code });
   const problems = [...state.problems, ...own, ...small, ...code, ...(cards?.problems ?? [])];
@@ -275,7 +267,7 @@ function changedIn(draft: DraftBody, state: DraftState, code: CodeFiles): string
   const folders = changedFolders(code, state.files);
   const differs = (path: string): boolean => code[path] !== state.files[path];
   for (const { card, folder } of state.app === undefined ? [] : customCards(state.app)) {
-    if ((folder !== undefined && folders.has(folder)) || capabilityFiles(card).some(differs)) {
+    if (folders.has(folder) || capabilityFiles(card).some(differs)) {
       changed.add(card.id);
     }
   }
@@ -304,16 +296,16 @@ function codeChanges(from: CodeFiles, to: CodeFiles): NonNullable<DraftView["cod
 /** The app's draft as Review shows it, for the person. */
 export async function readDraftView(context: Context, id: string): Promise<DraftView> {
   const opened = await openAppDraft(context, id, { change: false });
-  const review = await reviewOf(context, opened, draftIn(opened));
+  const review = reviewOf(context, opened, draftIn(opened));
   return { ...review, version: opened.stored.version };
 }
 
-async function reviewOf(
+function reviewOf(
   context: Context,
   opened: OpenedAppDraft,
   draft: DraftBody,
-): Promise<Omit<DraftView, "version">> {
-  const state = await stateOf(context, opened, draft);
+): Omit<DraftView, "version"> {
+  const state = stateOf(context, opened, draft);
   const driverTrees = driverTreesOf(state.app);
   const code =
     state.app === undefined ? [] : codeChanges(opened.code, usedCode(state.app, state.files));
@@ -340,7 +332,7 @@ export async function appToRead(context: Context, id: string, draft = false): Pr
   return draft ? (await draftToRead(context, id)).app : openApp(context, id);
 }
 
-/** An app with the code of its custom components, shared ones too, from its draft or as published. */
+/** An app with the code of its custom components, from its draft or as published. */
 export async function appWithCode(
   context: Context,
   id: string,
@@ -348,12 +340,10 @@ export async function appWithCode(
 ): Promise<{ readonly app: App; readonly files: CodeFiles }> {
   if (draft) {
     const { app, files } = await draftToRead(context, id);
-    return { app, files: { ...(await visibleCode(context, app)), ...files } };
+    return { app, files };
   }
-  const { repoDir } = context;
   const app = await openApp(context, id);
-  const [shared, own] = await Promise.all([publishedCode(repoDir, app), readCode(repoDir, id)]);
-  return { app, files: { ...shared, ...own } };
+  return { app, files: await readCode(context.repoDir, id) };
 }
 
 async function draftToRead(
@@ -481,7 +471,7 @@ export async function changeAppDraft(
       throw new CommandError("not_found", `There is no app ${id}.`);
     }
     const updated = await next(draft, opened);
-    const review = await reviewOf(context, opened, updated);
+    const review = reviewOf(context, opened, updated);
     return { ...review, version: await save(context, id, opened, updated) };
   });
 }
@@ -656,7 +646,7 @@ function requireUse(draft: DraftBody, all: CodeFiles, used: CodeFiles, before: C
 
 /** The app a publish of the draft writes, once Cube has all it reads. Throws what stops it. */
 async function checkedState(context: Context, checked: OpenedAppDraft, draft: DraftBody) {
-  const state = await stateOf(context, checked, draft);
+  const state = stateOf(context, checked, draft);
   const { app, doc } = state;
   const problems =
     app === undefined || state.problems.length > 0
@@ -699,8 +689,7 @@ export async function prepareAppPublish(
   requireChanges(checked, draft);
   const { state, app, text, files } = await checkedState(over, checked, draft);
   requireUse(draft, state.files, files, checked.code);
-  const all = { ...(await publishedCode(context.repoDir, app)), ...files };
-  const undrawn = await drawProblems(over, app, all, {
+  const undrawn = await drawProblems(over, app, files, {
     draft: true,
     only: toDraw(draft, state, app, checked.code),
   });

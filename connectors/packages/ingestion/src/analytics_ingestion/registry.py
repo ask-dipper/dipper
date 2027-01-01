@@ -2,7 +2,7 @@
 
 Each connector package under ``analytics_ingestion`` declares its sources in
 ``<connector>/source_declaration.py``. Shared registries (settings forms,
-declared/inferred columns, shared staging, history trim) derive from these
+declared/inferred columns, shared staging) derive from these
 declarations so adding a connector edits only its own folder.
 """
 
@@ -19,7 +19,6 @@ from analytics_client_config import ClientConfig
 from dlt.common.schema.typing import TColumnSchema, TTableSchemaColumns
 
 import analytics_ingestion
-from analytics_ingestion.kit.history_trim import HistoryTrim
 from analytics_ingestion.kit.reads import Reads
 from analytics_ingestion.kit.settings_file import SettingsFile
 from analytics_ingestion.kit.source_job import SourceJob
@@ -51,9 +50,6 @@ class SourceDeclaration:
     loader: Loader
     declared_columns: Callable[[], Declared] | None = None
     shared_staging: bool = False
-    # The source's rows before a history trim's cutoff (ADR 0065), for a
-    # source whose client.yaml block takes ``retain_from``.
-    history_trim: Callable[[], HistoryTrim] | None = None
     rerun_days: int = 1
     days_per_run: int = 7
     max_runtime: timedelta | None = None

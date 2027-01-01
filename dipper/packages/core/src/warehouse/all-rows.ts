@@ -36,9 +36,8 @@ export interface AllRows {
 
 /** The numbered rows, each with one hash of every number and row together. */
 function fingerprinted(context: Context, numbered: string): string {
-  const kind = context.warehouse?.kind ?? context.cube.warehouse ?? "duckdb";
   const all =
-    kind === "snowflake"
+    context.cube.warehouse === "snowflake"
       ? "bitxor_agg(hash(dipper_n, dipper_row)) over ()"
       : "bit_xor(hash(dipper_n, dipper_row)) over ()";
   return `select dipper_n, dipper_row, cast(${all} as varchar) as dipper_whole from (${numbered}) as dipper_numbered`;

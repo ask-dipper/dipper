@@ -31,22 +31,9 @@ export interface Queried {
  * query that had more says so, each as its number and its JSON.
  */
 export async function checkedSql(context: Context, input: string, most: number): Promise<string> {
-  const kind = context.warehouse?.kind ?? context.cube.warehouse ?? "duckdb";
-  if (context.cube.warehouse !== undefined && kind !== context.cube.warehouse) {
-    throw new CommandError(
-      "not_set_up",
-      "The configured warehouse and Cube use different SQL dialects.",
-    );
-  }
-  if (kind === "snowflake") {
+  if (context.cube.warehouse === "snowflake") {
     const { select, order } = await snowflakeSelect(input);
     return `SELECT ROW_NUMBER() OVER (ORDER BY ${order}) AS dipper_n, TO_JSON(OBJECT_CONSTRUCT_KEEP_NULL(dipper_result.*)) AS dipper_row FROM (${select}) AS dipper_result ORDER BY dipper_n LIMIT ${String(most + 1)}`;
-  }
-  if (kind !== "duckdb") {
-    throw new CommandError(
-      "not_set_up",
-      `Dipper can't check ${kind} SQL. warehouse.query supports DuckDB and Snowflake.`,
-    );
   }
   const select = await checkSelect(input);
   return `select row_number() over () as dipper_n, to_json(dipper_result)::varchar as dipper_row from (${select}) as dipper_result limit ${String(most + 1)}`;

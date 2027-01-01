@@ -4,17 +4,6 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { CommandError } from "../errors.ts";
-import {
-  TRIM_APPLY,
-  TRIM_CHECK_JOB,
-  TRIM_CHECK_REPORT_STEP,
-  TRIM_JOB,
-  TRIM_REPORT_STEP,
-  TRIM_REVISION_LABELS,
-  TRIM_WARNINGS,
-  type FinishedTrimApply,
-  type TrimRevisions,
-} from "../loads/drop-runner.ts";
 import type {
   Canceled,
   OneRun,
@@ -23,9 +12,8 @@ import type {
   Runs,
   RunWindow,
 } from "../loads/run-reader.ts";
-import type { LoadRun } from "../loads/runner.ts";
 import { partitionRangeOf } from "./history-days.ts";
-import { instant, ListedRun, runOf, taggedRuns } from "./job-runs.ts";
+import { instant, ListedRun, runOf } from "./job-runs.ts";
 import { BACKFILL_TAG, factsOf, queueOf, type QueueLimits, type TagLimit } from "./queue.ts";
 import type { Ask } from "./ask.ts";
 import { ENTRY, EventPage, FIRST_EVENTS, reportPages, type ReportEvent } from "./run-events.ts";
@@ -380,45 +368,17 @@ async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined): Pr
   throw new CommandError("upstream", `Dagster didn't cancel the run (${stopped.__typename}).`);
 }
 
-const Commit = Type.String({ pattern: "^[0-9a-f]{40}$" });
-
-function trimRevisionsOf(
-  event: ReportEvent,
-  warningsDigest: string | undefined,
-): TrimRevisions | undefined {
-  const metadata = event.metadataEntries ?? [];
-  const revision = metadata.find(({ label }) => label === TRIM_REVISION_LABELS.revision)?.text;
-  const buildRevision = metadata.find(
-    ({ label }) => label === TRIM_REVISION_LABELS.buildRevision,
-  )?.text;
-  if (!Value.Check(Commit, revision)) {
-    return undefined;
-  }
-  return {
-    revision,
-    ...(warningsDigest === undefined ? {} : { warningsDigest }),
-    ...(Value.Check(Commit, buildRevision) ? { buildRevision } : {}),
-  };
-}
-
-interface StepOutput {
-  readonly tags: Static<typeof ListedRun>["tags"];
-  /** Unset where it lies beyond the events Dipper reads. */
-  readonly output: ReportEvent | undefined;
-}
-
-/** What the step of a successful run left, uncut, by the step each job reports from. */
+/** What the step of a successful run left, uncut. Unset past the events Dipper reads. */
 export async function stepOutput(
   ask: Ask,
-  { id, steps }: { readonly id: string; readonly steps: ReadonlyMap<string, string> },
+  { id, job, step }: Readonly<{ id: string; job: string; step: string }>,
   signal: AbortSignal | undefined,
-): Promise<StepOutput | undefined> {
+): Promise<ReportEvent | undefined> {
   const { runOrError: run } = await ask({ query: ONE, variables: { id }, signal }, One);
-  if (run.__typename !== "Run" || !("eventConnection" in run) || run.status !== "SUCCESS") {
+  if (run.__typename !== "Run" || !("eventConnection" in run)) {
     return undefined;
   }
-  const step = steps.get(run.jobName);
-  if (step === undefined) {
+  if (run.status !== "SUCCESS" || run.jobName !== job) {
     return undefined;
   }
   for await (const page of reportPages(ask, run, signal)) {
@@ -426,69 +386,10 @@ export async function stepOutput(
       (event) => event.__typename === "ExecutionStepOutputEvent" && event.stepKey === step,
     );
     if (output !== undefined) {
-      return { tags: run.tags, output };
+      return output;
     }
   }
-  return { tags: run.tags, output: undefined };
-}
-
-const TRIM_STEPS = new Map([
-  [TRIM_JOB, TRIM_REPORT_STEP],
-  [TRIM_CHECK_JOB, TRIM_CHECK_REPORT_STEP],
-]);
-
-/** Internal commit IDs for this job protocol only. Public run reports still mask opaque values. */
-export async function trimRevisions(
-  ask: Ask,
-  id: string,
-  signal?: AbortSignal,
-): Promise<TrimRevisions | undefined> {
-  const { tags, output } = (await stepOutput(ask, { id, steps: TRIM_STEPS }, signal)) ?? {};
-  return output === undefined ? undefined : trimRevisionsOf(output, tagValue(tags, TRIM_WARNINGS));
-}
-
-/** Successful applies written by Dipper, newest first. */
-export async function* finishedTrimApplies(
-  ask: Ask,
-  signal?: AbortSignal,
-): AsyncGenerator<FinishedTrimApply> {
-  let cursor: string | undefined;
-  do {
-    const variables = {
-      filter: { pipelineName: TRIM_JOB, statuses: ["SUCCESS"] },
-      limit: FLIGHT_SIZE,
-      cursor,
-    };
-    const runs = await windowRuns(
-      ask,
-      variables,
-      () => "Dagster couldn't list completed history trims.",
-      signal,
-    );
-    for (const run of runs) {
-      const applyKey = tagValue(run.tags, TRIM_APPLY);
-      const { startedBy } = factsOf(run);
-      if (applyKey !== undefined && startedBy !== undefined) {
-        yield { id: run.runId, startedBy, applyKey };
-      }
-    }
-    cursor = nextCursor(runs, cursor);
-  } while (cursor !== undefined);
-}
-
-export async function latestTaggedRun(
-  ask: Ask,
-  job: string,
-  tag: Readonly<{ key: string; value: string }>,
-  signal?: AbortSignal,
-): Promise<LoadRun | undefined> {
-  const [found] = await windowRuns(
-    ask,
-    { filter: taggedRuns(job, tag.key, tag.value), limit: 1 },
-    () => `Dagster couldn't read the latest ${job} run.`,
-    signal,
-  );
-  return found === undefined ? undefined : runOf(found);
+  return undefined;
 }
 
 /** Dagster's runs, asked through `ask`. */

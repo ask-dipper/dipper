@@ -18,6 +18,7 @@ const ReaderConfig = Type.Object(
         apiUrl: Type.String(),
         secret: Type.String(),
         warehouse: Type.Optional(Type.Enum(["duckdb", "snowflake"])),
+        database: Type.Optional(Type.String()),
       },
       closed,
     ),
@@ -53,9 +54,6 @@ const ReaderConfig = Type.Object(
     ),
     resultsDir: Type.Optional(Type.String()),
     connectorsChangelog: Type.Optional(Type.String()),
-    warehouse: Type.Optional(
-      Type.Object({ kind: Type.String(), database: Type.Optional(Type.String()) }, closed),
-    ),
   } satisfies Record<Exclude<keyof Config, Secrets>, TSchema>,
   closed,
 );

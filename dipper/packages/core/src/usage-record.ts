@@ -48,7 +48,6 @@ const PAGE_POLLS = new Set([
   "run.wait",
   "load.list",
   "load.history",
-  "load.history.trim.status",
   "source.table.empty.status",
   "draft.check.get",
   "source.pipe.diagnose.get",

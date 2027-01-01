@@ -1,11 +1,8 @@
 // Whether Dipper finds what it reads in the reports of Dipper Connectors' jobs. A check's report and a
-// tab are built from what the contract publishes, then read as Dipper reads a real run's. A trim's labels
-// are compared by name.
+// tab are built from what the contract publishes, then read as Dipper reads a real run's.
 import { latestCheck } from "../dagster/checks.ts";
 import { latestPipeCheck } from "../dagster/pipe-checks.ts";
 import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
-import { TRIM_JOB, TRIM_REVISION_LABELS } from "../loads/drop-runner.ts";
-import { REFUSAL_KIND, TRIM_REPORT_LABELS } from "../loads/history-trim-report.ts";
 import { PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import { adoptionProblems } from "../toolkit/connector-jobs.ts";
@@ -68,22 +65,6 @@ function pipeCheckProblems({ client_pipes: { check_job: job } }: Published): str
   return missingParts(PIPE_CHECK_JOB, { commit, dataset, hosts: hosts[0], tables: tables[0] });
 }
 
-function trimProblems({ drop_jobs: { jobs } }: Published): string[] {
-  const trim = jobs[TRIM_JOB];
-  if (trim === undefined) {
-    return [];
-  }
-  const { metadata = [], failure_metadata: failure = [] } = trim;
-  return [
-    ...[...TRIM_REPORT_LABELS, ...Object.values(TRIM_REVISION_LABELS)]
-      .filter((label) => !metadata.includes(label))
-      .map((label) => `${TRIM_JOB} doesn't report ${label}.`),
-    ...(failure.includes(REFUSAL_KIND)
-      ? []
-      : [`${TRIM_JOB} doesn't report ${REFUSAL_KIND} when it fails.`]),
-  ];
-}
-
 /** The same check the commands make before they start the job, so its settings and step too. */
 const adoptProblems = ({ history_adoption: published }: Published): string[] =>
   published === undefined ? [] : adoptionProblems(published);
@@ -106,7 +87,6 @@ export function reportProblems(contract: Published): string[] {
   return [
     ...modelCheckProblems(contract),
     ...pipeCheckProblems(contract),
-    ...trimProblems(contract),
     ...adoptProblems(contract),
     ...tabProblems(contract),
   ];

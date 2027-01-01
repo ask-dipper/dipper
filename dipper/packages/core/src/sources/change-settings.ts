@@ -37,7 +37,6 @@ import { datasetOf, onSource, type TablePlace } from "./table-change.ts";
 const ELSEWHERE: Readonly<Record<string, string>> = {
   schedule: "load.schedule.apply changes when it runs",
   tables: "source.table.add, source.table.set, and source.table.remove change its tables",
-  retain_from: "load.history.trim.apply sets it with the trim it belongs to",
 };
 
 /** Settings that say how the next load reads, and nothing of which data a table holds. */

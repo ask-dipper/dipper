@@ -92,24 +92,9 @@ When a shop has more than one page of orders spanning at least an hour, the
 listing splits `created_at` into up to sixty-four sub-windows plus an open
 tail slice, scheduled newest-first across sixteen workers so skewed recent
 order volume stays parallel instead of stalling on one straggler.
-If the caller supplies a retention floor, both reads omit orders placed before
-it. They use the processed instant, or the creation instant if unavailable.
-The ID listing asks Shopify only for orders processed or created on or after
-the floor, so it reads the retained orders, not the shop's whole history.
-The cutoff applies before follow-up reads and is independent of the update
-window. Any caller loads it with `kit.windowed.load(windowed(), env,
+Any caller loads them with `kit.windowed.load(windowed(), env,
 (start, end), tables)`; it imports no orchestrator and keeps no cursor,
 version or evidence.
-
-A history trim (`shopify.history_trim`) deletes by date in the warehouse and
-asks Shopify nothing. The trim contract lists the reporting consequences under
-`drop_jobs.jobs.source_history_trim.warnings` for callers to show before confirmation.
-It removes `orders` rows placed before the cutoff, their
-nested rows, and those orders' `order_ids` rows. An `order_ids` row whose
-order never loaded into `orders` stays until the next load replaces the list.
-That is safe: pruning deletes only `orders` rows missing from `order_ids`, so
-an extra ID deletes nothing, and no dbt model reads `order_ids`. The next load
-lists only retained IDs, because the trim's apply step sets `retain_from`.
 
 The listing is sorted by creation time (`sortKey: CREATED_AT`). Order IDs do
 not follow creation time, so a listing sorted by ID cannot restart after the

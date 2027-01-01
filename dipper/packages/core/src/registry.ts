@@ -1,5 +1,4 @@
 import { appComponentBundle, appComponentGet } from "./commands/app-component.ts";
-import { componentCommands } from "./commands/component.ts";
 import type { Command, Commands, Context } from "./command.ts";
 import type { Envelope, Failure } from "./calls/command.ts";
 import type { Surface } from "./calls/caller.ts";
@@ -100,7 +99,6 @@ import {
   appSlidesCommentsResolve,
   appSlidesImagesAdd,
   appSlidesImagesGet,
-  appSlidesImport,
 } from "./commands/app-slides.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
 import { appFilters } from "./commands/app-filters.ts";
@@ -218,12 +216,6 @@ import {
   loadHistoryAdoptStatus,
 } from "./commands/load-history-adopt.ts";
 import {
-  loadHistoryTrimApply,
-  loadHistoryTrimPreview,
-  loadHistoryTrimRebuild,
-  loadHistoryTrimStatus,
-} from "./commands/load-history-trim.ts";
-import {
   loadHistory,
   loadHistoryCancel,
   loadHistoryPreview,
@@ -290,7 +282,6 @@ export const commands: readonly Command[] = [
   aiAsk,
   answerChart,
   appAddAnswer,
-  ...componentCommands,
   ...functionCommands(everyCommand),
   metricList,
   ...draftKeptCommands,
@@ -380,7 +371,6 @@ export const commands: readonly Command[] = [
   appSlidesCommentsResolve,
   appSlidesImagesAdd,
   appSlidesImagesGet,
-  appSlidesImport,
   appDraftUndo,
   appDiscard,
   appPublish,
@@ -504,10 +494,6 @@ export const commands: readonly Command[] = [
   loadHistoryAdoptPreview,
   loadHistoryAdoptApply,
   loadHistoryAdoptStatus,
-  loadHistoryTrimPreview,
-  loadHistoryTrimApply,
-  loadHistoryTrimStatus,
-  loadHistoryTrimRebuild,
   loadHistoryPreview,
   loadHistoryStart,
   loadHistoryCancel,

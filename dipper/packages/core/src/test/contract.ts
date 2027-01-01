@@ -13,14 +13,7 @@ import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { CommandError } from "../errors.ts";
 import { intervalOf, minutesBetween, runsAt } from "../loads/cadence.ts";
 import { baseWindow } from "../loads/calendar.ts";
-import {
-  DROPS,
-  EMPTY_JOB,
-  TRIM_CHECK_JOB,
-  TRIM_CHECK_REPORT_STEP,
-  TRIM_JOB,
-  TRIM_REPORT_STEP,
-} from "../loads/drop-runner.ts";
+import { DROPS, EMPTY_JOB } from "../loads/drop-runner.ts";
 import {
   DBT_BUILD_JOB,
   NON_LOAD_JOBS,
@@ -30,7 +23,7 @@ import {
 import { ScheduleRole } from "../loads/runner.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
-import { readHistoryLibrary, readLibrary } from "../toolkit/library.ts";
+import { readLibrary } from "../toolkit/library.ts";
 import type { SourceSetup } from "../config.ts";
 import { WRITTEN_TYPES } from "../functions/results-folder.ts";
 import { KEY_CHECKS, keyCheckSettings } from "../sources/key-check.ts";
@@ -73,8 +66,6 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   [CHECK_JOB, ["ref", "name"]],
   [RULES_JOB, ["ref", "name"]],
   [PIPE_CHECK_JOB, ["ref", "name"]],
-  [TRIM_CHECK_JOB, ["source", "revision"]],
-  [TRIM_JOB, ["source", "cutoff", "mode", "preview_run_id", "project_check_run_id"]],
   [EMPTY_JOB, ["source", "table", "mode", "preview_run_id"]],
   [sheetTabs.job, Object.keys(sheetTabs.asking("name", "id").settings)],
   ["shopify_connection_check", ["choices"]],
@@ -82,12 +73,6 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   ...Object.values(KEY_CHECKS).map((job) => [job, KEY_SETTINGS] as const),
   ...Object.values(DROPS).map(({ job, setting }) => [job, [setting]] as const),
 ];
-
-/** The steps Dipper reads a job's report from. */
-const REPORT_STEPS = [
-  [TRIM_JOB, TRIM_REPORT_STEP],
-  [TRIM_CHECK_JOB, TRIM_CHECK_REPORT_STEP],
-] as const;
 
 type Jobs = ReadonlyMap<string, Settings>;
 
@@ -109,13 +94,6 @@ function jobsOf(contract: Published): Jobs {
       .flat()
       .map(({ name, settings }) => [name, settings] as const),
   ]);
-}
-
-function stepProblems(jobs: Jobs): string[] {
-  return REPORT_STEPS.flatMap(([job, step]) => {
-    const steps = jobs.get(job);
-    return steps === undefined || step in steps ? [] : [`${job} has no step named ${step}.`];
-  });
 }
 
 function jobProblems(contract: Published, named: readonly string[]): string[] {
@@ -142,7 +120,6 @@ function jobProblems(contract: Published, named: readonly string[]): string[] {
   return [
     ...missing,
     ...started,
-    ...stepProblems(jobs),
     ...pipes.flatMap(([theirs, ours]) =>
       theirs === ours ? [] : [`It says ${theirs} where Dipper says ${ours}.`],
     ),
@@ -297,10 +274,6 @@ async function missingParts(setup: SourceSetup): Promise<string[]> {
       presets.every(
         ({ settings, cadences }) => !settings.includes("schedule") || cadences.length > 0,
       ),
-    ],
-    [
-      "the trim of Shopify's orders",
-      (await readHistoryLibrary(setup)).trimWarnings(TRIM_JOB, "shopify_orders") !== undefined,
     ],
   ];
   return read.flatMap(([part, found]) => (found ? [] : [part]));

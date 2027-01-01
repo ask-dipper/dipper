@@ -6,16 +6,13 @@
 * ``orders`` holds each order with its lines, refunds, transactions,
   discounts, shipping, sales agreements, fulfillments and attribution. A load
   reads every order Shopify's ``updated_at`` search puts in its window,
-  follows each eligible order's nested connections to their last pages, and
+  follows each order's nested connections to their last pages, and
   merges the order on its key as Shopify has it now. Wide windows split into
   disjoint ``updated_at`` sub-windows listed side by side, and each page's
   follow-up reads run in a bounded worker pool so several pages complete at
   once while the next are listed.
-* ``order_ids`` lists every eligible order Shopify has now. Replaced by each
+* ``order_ids`` lists every order Shopify has now. Replaced by each
   load, it prunes ``orders`` with their children (``kit.prune``).
-
-When the caller supplies a retention floor, both reads omit orders processed
-before that instant (by creation time if the processing time is unavailable).
 
 Every listing is sorted by creation time, which order IDs do not follow. A
 search follows its cursor, and well before Shopify's 25,000-node cursor limit
@@ -47,8 +44,6 @@ from analytics_ingestion.shopify.jsonvalue import (
     as_object,
     gid,
     objects,
-    optional_instant,
-    required_instant,
     required_str,
 )
 from analytics_ingestion.shopify.order_extras import Followed, unique, with_extras
@@ -81,10 +76,7 @@ from analytics_ingestion.shopify.pipeline import (
     nested_tables,
     table_resource,
 )
-from analytics_ingestion.shopify.queries import (
-    format_instant,
-    search_window,
-)
+from analytics_ingestion.shopify.queries import search_window
 from analytics_ingestion.shopify.settings import credentials_from_env
 
 SOURCE = "shopify_orders"
@@ -112,16 +104,13 @@ TABLES = (
 def windowed(
     transport: Transport | None = None,
     sleeper: Callable[[float], None] = time.sleep,
-    *,
-    retain_from: datetime | None = None,
 ) -> WindowedSource:
-    """Orders behind the ``kit.windowed`` interface, with an optional floor
-    on order date independent of each update window."""
+    """Orders behind the ``kit.windowed`` interface."""
 
     def read(env: Mapping[str, str], start: datetime, end: datetime) -> WindowRead:
         credentials = credentials_from_env(env, SOURCE)
         shop = Shop(credentials, REQUIRED_SCOPES, LIMITS, transport, sleeper)
-        reader = Reader(shop, retain_from)
+        reader = Reader(shop)
         return WindowRead(orders(reader, start, end), end, reader.unread_listings)
 
     return WindowedSource(SOURCE, TABLES, read)
@@ -140,9 +129,8 @@ def orders(reader: Reader, start: datetime, end: datetime) -> list[DltResource]:
 class Reader:
     """Reads one shop's orders across parallel sub-windows and completion workers."""
 
-    def __init__(self, shop: Shop, retain_from: datetime | None = None) -> None:
+    def __init__(self, shop: Shop) -> None:
         self.shop = shop
-        self.retain_from = retain_from
         self.unread_listings = {ROOT_TABLE: 0}
         self._count_lock = threading.Lock()
 
@@ -159,37 +147,10 @@ class Reader:
         """
         windows = [search_window("updated_at", s, e) for s, e in slices(start, end)]
         _ = self.shop.shop_id  # Resolved here, before any worker thread starts.
-        yield from stream_orders(
-            self.client, windows, self.retained, self.complete_page
-        )
-
-    def _since(self) -> str:
-        if self.retain_from is None:
-            return ""
-        floor = format_instant(self.retain_from)
-        return f'(processed_at:>="{floor}" OR created_at:>="{floor}")'
-
-    def retained(self, node: JsonObject) -> bool:
-        if self.retain_from is None:
-            return True
-        placed = optional_instant(node, "processedAt") or required_instant(
-            node, "createdAt"
-        )
-        return placed >= self.retain_from
-
-    def keys(self) -> Iterator[tuple[str, str]]:
-        """Every retained key, parallelized across ``created_at`` sub-windows.
-
-        The search asks Shopify only for orders processed or created on or
-        after the cutoff, a superset of the retained ones, so a load reads the
-        retained orders' IDs rather than every order the shop ever had.
-        """
-        yield from stream_ids(
-            self.client, self.shop.shop_id, self._since(), self.retained
-        )
+        yield from stream_orders(self.client, windows, self.complete_page)
 
     def ids(self) -> Iterator[Row]:
-        for shop_id, order_id in self.keys():
+        for shop_id, order_id in stream_ids(self.client, self.shop.shop_id):
             yield {"shop_id": shop_id, "order_id": order_id}
 
     def complete_page(self, roots: Sequence[JsonObject]) -> Iterator[Row]:

@@ -232,7 +232,6 @@ export type CatalogContext = Pick<
   | "runs"
   | "histories"
   | "dagster"
-  | "warehouse"
   | "sandbox"
   | "dbtChecks"
   | "pipeChecks"

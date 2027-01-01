@@ -84,7 +84,6 @@ def test_only_the_project_build_is_offered_as_a_build() -> None:
         "dbt_build": "build",
         "dbt_check": "check",
         "dbt_rules": "check",
-        "dbt_history_trim_check": "check",
         "dbt_check_drop": "maintenance",
         "dbt_model_drop": "maintenance",
     }

@@ -22,7 +22,7 @@ Before starting each step, read its documentation page with `docs.get`: `connect
 (includes connector-specific notes for Postscript, Extensiv, Northbeam, Klaviyo, BILL,
 RetailNext, BigQuery, and Snowflake), `build-a-connector`, `load-data`, `schedules`,
 `shape-tables`, `make-it-chartable`, and `freshness`. For specialized tasks, read
-`google-sheets`, `load-history`, `adopt-copied-history`, `trim-history`, `snapshots`,
+`google-sheets`, `load-history`, `adopt-copied-history`, `snapshots`,
 `seeds`, `runs-and-the-queue`, `when-something-goes-wrong`, or `remove-a-source`. Read
 each command's input with `command.describe` before first use.
 

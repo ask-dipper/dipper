@@ -21,12 +21,7 @@ import { SlidesPage } from "./slides-page.tsx";
 
 type LiveSlidesApi = AppApi &
   CommentsApi &
-  Partial<
-    Pick<
-      Api,
-      "getSlideBrand" | "saveSlideBrand" | "getSlideImage" | "addSlideImage" | "importSlides"
-    >
-  >;
+  Partial<Pick<Api, "getSlideBrand" | "saveSlideBrand" | "getSlideImage" | "addSlideImage">>;
 
 interface LiveSlidesPageProps extends Setting {
   readonly title: string;
@@ -137,11 +132,8 @@ function editorActions(
   api: LiveSlidesApi,
   app: string,
   draft: DraftOnPage,
-): Pick<
-  Parameters<typeof SlidesPage>[0],
-  "onSaveEdits" | "onAddImage" | "onImportDeck" | "onChangeBrandLibrary"
-> {
-  const { addSlideImage, importSlides, getSlideBrand, saveSlideBrand } = api;
+): Pick<Parameters<typeof SlidesPage>[0], "onSaveEdits" | "onAddImage" | "onChangeBrandLibrary"> {
+  const { addSlideImage, getSlideBrand, saveSlideBrand } = api;
   return {
     onSaveEdits: draft.actions.edit,
     ...(addSlideImage === undefined
@@ -152,15 +144,6 @@ function editorActions(
               name: file.name.slice(0, 160),
               dataUrl: `data:${file.type};base64,${await base64Of(file)}`,
             }),
-        }),
-    ...(importSlides === undefined
-      ? {}
-      : {
-          onImportDeck: async (file) => {
-            const view = await importSlides(app, await base64Of(file));
-            draft.show(view);
-            return view.app?.slides?.slides[0]?.id;
-          },
         }),
     // Saving replaces the whole library, so a change starts from the newest one, never the page's.
     ...(getSlideBrand === undefined || saveSlideBrand === undefined

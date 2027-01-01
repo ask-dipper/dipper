@@ -20,16 +20,9 @@ cube_setting() {
 }
 each_private_setting "${DIPPER_CLIENT_DIR:?}/.env" cube_setting
 
-# An old login may still be present after switching warehouses.
 overlay=$'services:\n  cube:\n    environment:\n      CUBEJS_CACHE_AND_QUEUE_DRIVER: memory'
-shopt -s nocasematch
 for name in "${names[@]-}"; do
-  case $name in
-    "") continue ;;
-    # With this token, Cube's DuckDB would read MotherDuck, which Dipper doesn't support.
-    CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN) continue ;;
-    CUBEJS_DB_SNOWFLAKE_*|SNOWFLAKE_PRIVATE_KEY_BASE64) [[ ${CUBEJS_DB_TYPE:-} == snowflake ]] || continue ;;
-  esac
+  [[ -n $name ]] || continue
   overlay+=$'\n'"      $name:"
 done
 exec "$@" <<<"$overlay"

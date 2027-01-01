@@ -36,8 +36,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "source.data.remove": "deletes what the source loaded",
   "source.table.data.remove": "deletes what the table loaded",
   "source.table.empty.apply": "deletes the table's rows",
-  "load.history.trim.apply": "deletes older rows",
-  "load.history.trim.rebuild": "rebuilds models without the trimmed rows",
   "source.key.remove": "deletes a key",
   "source.remove": "loses the source's old links",
   "mcp.server.remove": "deletes the server's key and sign-ins",
@@ -125,15 +123,9 @@ const ops = (...names: string[]) => ({ ops: names.map((op) => ({ op })) });
 describe("mayAutoAllow", () => {
   it.each([
     ["cube.remove", { cube: "coverage" }],
-    ...[
-      "dbt",
-      "dbt.seed",
-      "dbt.snapshot",
-      "dbt.project",
-      "source.pipe",
-      "function",
-      "component",
-    ].map((kind): [string, object] => ["draft.publish", { kind, name: "orders", version: 1 }]),
+    ...["dbt", "dbt.seed", "dbt.snapshot", "dbt.project", "source.pipe", "function"].map(
+      (kind): [string, object] => ["draft.publish", { kind, name: "orders", version: 1 }],
+    ),
     ["draft.publish", { kind: "cube", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.edit", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],

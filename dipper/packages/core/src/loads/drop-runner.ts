@@ -28,56 +28,6 @@ export type Drop = (typeof DROPS)[keyof typeof DROPS];
 export const EMPTY_JOB = "source_table_empty" satisfies NonLoadJob;
 export const EMPTY_REPORT_STEP = "confirm_empty_table";
 
-/** The jobs that trim a source's history and check the client's dbt project for it. */
-export const TRIM_JOB = "source_history_trim" satisfies NonLoadJob;
-export const TRIM_CHECK_JOB = "dbt_history_trim_check" satisfies NonLoadJob;
-export const TRIM_WARNINGS = "dipper/trim-warnings";
-export const TRIM_REPORT_STEP = "trim_history";
-export const TRIM_CHECK_REPORT_STEP = "check_history_trim_project";
-/** The labels a trim's report gives its commits under. */
-export const TRIM_REVISION_LABELS = {
-  revision: "revision",
-  buildRevision: "build_revision",
-} as const;
-export const AFTER_TRIM = "dipper/after-trim";
-export const TRIM_APPLY = "dipper/trim-apply";
-
-export function trimApplyKey(source: string, cutoff: string): string {
-  return `${source}/${cutoff}`;
-}
-
-interface TrimWork {
-  readonly job: typeof TRIM_JOB | typeof TRIM_CHECK_JOB;
-  readonly settings: Readonly<Record<string, string>>;
-  readonly tags: Readonly<Record<string, string>>;
-}
-
-export interface TrimRevisions {
-  readonly warningsDigest?: string;
-  readonly revision: string;
-  readonly buildRevision?: string;
-}
-
-export interface FinishedTrimApply {
-  readonly id: string;
-  readonly startedBy: string;
-  readonly applyKey: string;
-}
-
-/** Starts and reads Dipper Connectors' history trims. */
-export interface HistoryTrims {
-  readonly finishedTrimApplies: (signal?: AbortSignal) => AsyncIterable<FinishedTrimApply>;
-  /** Throws not_set_up where Dagster has no such job. */
-  readonly startTrim: (work: TrimWork, signal?: AbortSignal) => Promise<LoadRun>;
-  readonly trimBuild: (receipt: string, signal?: AbortSignal) => Promise<LoadRun | undefined>;
-  readonly latestTrim: (
-    source: string,
-    cutoff: string,
-    signal?: AbortSignal,
-  ) => Promise<LoadRun | undefined>;
-  readonly trimRevisions: (run: string, signal?: AbortSignal) => Promise<TrimRevisions | undefined>;
-}
-
 /** Starts Dipper Connectors' drop jobs. Whoever builds a command's context hands one to commands. */
 export interface Drops {
   /** Previews or applies a confirmed emptying. Throws not_set_up where Dagster has no such job. */

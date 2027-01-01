@@ -254,7 +254,6 @@ export async function contextFor(
     ...dagsterOf(config),
     sources: config.sources,
     resultsDir: config.resultsDir,
-    warehouse: config.warehouse,
     toolkitNotes: config.connectorsChangelog,
     schedule: options.schedule,
     migrateStores: options.migrateStores,

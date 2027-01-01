@@ -5,7 +5,6 @@ import { Problem } from "../states/problem.tsx";
 import {
   ANSWER,
   boundOf,
-  custom,
   isDerived,
   readsDataset,
   type AnswerParts,
@@ -24,9 +23,6 @@ import type { ShownAnswer } from "@dipper/agent/browser";
 
 /** The component as an answer has it, or undefined for one an answer can't be. */
 function answerIn(component: Component): AnswerParts["component"] | undefined {
-  if (custom.is(component)) {
-    return custom.answerOf(component);
-  }
   return readsDataset(component) ? boundOf(component).answer : undefined;
 }
 

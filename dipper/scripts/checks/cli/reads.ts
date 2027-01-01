@@ -30,7 +30,6 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   Connections: ["list", "read"],
   Conversations: ["seesImages"],
   DagsterReads: ["assets", "jobs"],
-  HistoryTrims: ["finishedTrimApplies", "latestTrim", "trimRevisions"],
   Invites: ["signedIn"],
   LoadHistories: ["get", "read"],
   LoadRunner: ["list", "locations"],

@@ -4,7 +4,6 @@ import { CHAT_OFF } from "../ai/settings-file.ts";
 import { startDueChecks } from "../routines/checks/task.ts";
 import { runDueSummaries } from "../apps/summary-pass.ts";
 import { readClientConfig } from "../client-config/file.ts";
-import { historyTrimBuildPass } from "./trim-builds.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
 import { startDue } from "../routines/due.ts";
 import { dayOf, startOf } from "../usage/rollup.ts";
@@ -161,26 +160,6 @@ function homeMirrorPass({ config, stores, services }: Setting): Pass {
   };
 }
 
-function trimBuildsPass({ config, stores }: Setting): Pass {
-  // The pass remembers the trims it has handled, so it is made once and told where to report.
-  let report: PassTurn["report"] = () => undefined;
-  const pass = historyTrimBuildPass(config, stores, (error) => {
-    report(error);
-  });
-  return {
-    about: "Starts the reporting build each finished history trim still needs.",
-    everyMinutes: 1,
-    missing:
-      pass === undefined
-        ? "This Dipper isn't connected to Dagster. Set DIPPER_DAGSTER_URL."
-        : undefined,
-    run: async (turn) => {
-      ({ report } = turn);
-      return (await pass?.(turn.signal)) ?? 0;
-    },
-  };
-}
-
 /** Whether the day's usage rollup worked. */
 const rolledUp = (last: PassRecord | undefined, today: string): boolean =>
   last !== undefined && last.succeededAt !== null && dayOf(last.succeededAt) === today;
@@ -231,7 +210,6 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
     routines: routinesPass(setting),
     summaries: summariesPass(setting),
     home_mirror: homeMirrorPass(setting),
-    trim_builds: trimBuildsPass(setting),
     usage_rollup: rollupPass(setting),
     retention: {
       about:

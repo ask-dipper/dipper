@@ -1,6 +1,6 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
 // or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml,
-// mcp.yaml, skills, functions, shared components, and the Cube model's dates.
+// mcp.yaml, skills, functions, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { validateApps } from "./apps/validate.ts";
@@ -19,7 +19,6 @@ import { cubeForRequest } from "./cube/request.ts";
 import { MCP_FILE, parseMcpFile } from "./mcp/file.ts";
 import { checkRepoFile, type FileReport } from "./repo/files.ts";
 import type { Repo } from "./repo-validation.ts";
-import { validateComponents } from "./apps/components/shared.ts";
 import { validateFunctions } from "./functions/validate.ts";
 import { validateSkills } from "./skills/repo.ts";
 import { validateTheme } from "./theme/load.ts";
@@ -49,7 +48,6 @@ export async function validateRepo(
     validateMcp(config.repoDir),
     validateSkills(config.repoDir, repo.groups),
     validateFunctions(config.repoDir),
-    validateComponents(config.repoDir),
     dateWarnings(config.repoDir, zone),
     preAggregationReports(config.repoDir),
     // cubeFileReports names a cube file Dipper can't read, and no view can be checked beside it.

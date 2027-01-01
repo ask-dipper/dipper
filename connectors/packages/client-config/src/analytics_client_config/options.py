@@ -21,17 +21,11 @@ class Windowed:
 
     history_start: date
     schedule: Refresh | None
-    retain_from: date | None = None
 
 
 def parse_windowed(source: Reader, rules: Rules) -> Windowed:
-    retention = ("retain_from",) if rules.history_trim else ()
-    source.only("history_start", "schedule", *retention)
-    first = source.day("history_start")
-    floor = source.day("retain_from") if source.has("retain_from") else None
-    if floor is not None and first < floor:
-        raise source.error("must be on or after retain_from", "history_start")
-    return Windowed(first, rules.schedule(source), floor)
+    source.only("history_start", "schedule")
+    return Windowed(source.day("history_start"), rules.schedule(source))
 
 
 def parse_refreshed(source: Reader, rules: Rules) -> Refreshed:

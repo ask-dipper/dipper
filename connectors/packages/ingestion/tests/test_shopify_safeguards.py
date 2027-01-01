@@ -31,7 +31,7 @@ def test_unrelated_ids_cannot_erase_all_orders(tmp_path: Path) -> None:
 def test_an_empty_page_with_more_to_come_is_not_an_empty_shop() -> None:
     more = {"hasNextPage": True, "endCursor": "next"}
     reply = ok({"data": {"orders": {"nodes": [], "pageInfo": more}}})
-    listed = stream_ids(client(Replies([reply])), "shop", "", lambda _order: True)
+    listed = stream_ids(client(Replies([reply])), "shop")
     with pytest.raises(SourceError, match="empty but not the last"):
         _ = list(listed)
 

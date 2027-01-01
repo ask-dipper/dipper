@@ -161,7 +161,7 @@ upgrade_password=$(openssl rand -hex 24)
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=fixture.myshopify.com \
     -addext subjectAltName=DNS:fixture.myshopify.com \
     -keyout "$upgrade_work/tls/server.key" -out "$upgrade_work/tls/server.crt" 2>/dev/null
-# The fixture accepts only this made-up token (tests/history_trim_fixture.py).
+# The fixture accepts only this made-up token (tests/shopify_fixture.py).
 printf '{"shop_domain": "fixture.myshopify.com", "access_token": "not-a-real-shopify-key"}\n' \
     > "$upgrade_work/sources/shopify.json"
 # The containers read these as UID 10001.
@@ -195,7 +195,7 @@ upgrade_step settle
 upgrade_stack exec -T ingestion python - compare "$upgrade_before" \
     < packages/ingestion/tests/upgrade_rows.py
 # Dagster alone holds what the previous release loaded (ADR 0124). Its days are
-# missing from the load record until the import, which can run again.
+# missing from the load record until the import, and nothing loads before it.
 upgrade_history() {
     upgrade_stack exec -T ingestion \
         python -m analytics_ingestion.defs.load_history "$1"
@@ -205,7 +205,7 @@ if upgrade_history compare; then
     exit 1
 fi
 upgrade_history import
-upgrade_history import
+upgrade_history compare
 upgrade_step run shopify_orders_load 2026-01-02
 upgrade_history compare
 upgrade_step run dbt_build
