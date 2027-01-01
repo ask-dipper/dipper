@@ -18,6 +18,7 @@ import {
   SAMPLE_IMAGES,
   sampleDeckApp,
 } from "../../../stories/sample-deck.ts";
+import { SamplePage } from "../../../stories/sample-page.tsx";
 import { storyTheme } from "../../../stories/theme.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import { ApiError, type AppApi } from "../api.ts";
@@ -79,7 +80,6 @@ const STORY_API: AppApi = fakeApi({
       ? Promise.reject(new ApiError(`The deck has no dataset ${dataset}.`))
       : Promise.resolve(result);
   },
-  listEvents: async () => Promise.resolve([]),
   options: async () => Promise.resolve({ options: [] }),
 });
 
@@ -210,12 +210,14 @@ export const LayoutPresets: Story = {
             <span className="text-label font-semibold text-foreground">{layout.label}</span>
             <span className="text-caption text-muted-foreground">{layout.description}</span>
           </div>
-          <SlideCanvas
-            slide={createSlideFromLayout(`preset_${String(index)}`, layout.name)}
-            slideIndex={index}
-            slideCount={SLIDE_LAYOUTS.length}
-            context={{ images: SAMPLE_IMAGES }}
-          />
+          <SamplePage>
+            <SlideCanvas
+              slide={createSlideFromLayout(`preset_${String(index)}`, layout.name)}
+              slideIndex={index}
+              slideCount={SLIDE_LAYOUTS.length}
+              context={{ images: SAMPLE_IMAGES }}
+            />
+          </SamplePage>
         </div>
       ))}
     </div>

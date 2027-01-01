@@ -56,11 +56,10 @@ async function overlapping(
     now: NOON,
     fresh: true,
     run: async ({ name }) => {
-      if (name !== at) {
-        return name === "seed" ? status : 0;
+      if (name === at) {
+        await during();
       }
-      await during();
-      return 0;
+      return name === "seed" ? status : 0;
     },
   });
 }

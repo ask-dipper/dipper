@@ -249,8 +249,8 @@ describe("who runs scripts", () => {
     const [skills] = (await script("code.run", MCP_WRITES, [{ command: "skill.list" }])).replies;
     expect(JSON.stringify(skills)).toContain("build-a-dashboard");
     expect(JSON.stringify(skills)).not.toContain("build-a-custom-app");
-    const setUp = { command: "skill.get", input: { name: "build-a-pipeline" } };
-    const [skill] = (await script("code.read", MCP_READS, [setUp])).replies;
+    const build = { command: "skill.get", input: { name: "build-a-dashboard" } };
+    const [skill] = (await script("code.read", MCP_READS, [build])).replies;
     expect(skill).toMatchObject({ envelope: { ok: false, error: { code: "forbidden" } } });
   });
 
