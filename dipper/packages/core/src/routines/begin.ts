@@ -50,7 +50,7 @@ export function wantOf(routine: Routine, input: RoutineWork): Want {
   return {
     ...{ kind: usesAi(routine) ? ROUTINE_JOB : PLAIN_JOB, input, origin: originOf(id) },
     // One that runs a saved function needs a place to run it in.
-    slow: Boolean(task) && FUNCTIONS.has(callOf(task).command),
+    slow: task ? FUNCTIONS.has(callOf(task).command) : false,
     // Setting the routine up was its owner's yes to exactly this call, each time it runs.
     because: action === undefined ? undefined : `Its owner set it up to do this: ${action}.`,
   };

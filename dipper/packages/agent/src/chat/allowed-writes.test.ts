@@ -224,13 +224,15 @@ it("clears what an older version's work log kept of a chat when the chat is dele
   const at = "2026-11-18T10:00:00.000Z";
   const job = {
     ...{ id: "r_old", kind: "command:chat.call", input: { asked: "Pin Weekly sales?" } },
-    ...{ person: MAYA, origin: `chat:${conversation}`, status: "done", due: null, attempts: 1 },
+    ...{ person: MAYA, origin: `chat:${conversation}`, due: null, attempts: 1 },
+    status: "done",
     ...{ slow: false, changing: true, progress: null, result: null, error: null },
     ...{ holder: null, lease: null, created: at, updated: at, ended: at },
   } as const;
   const line = {
-    ...{ run: job.id, task: job.kind, person: MAYA, origin: job.origin, at, what: "done" },
-    ...{ by: null, via: "clock", because: null, outcome: null, error: null },
+    ...{ run: job.id, task: job.kind, person: MAYA, origin: job.origin, at },
+    ...({ what: "done", via: "clock" } as const),
+    ...{ by: null, because: null, outcome: null, error: null },
   } as const;
   await work.add(job, line);
   await session.run("conversation.remove", { conversation }, Type.Unknown());

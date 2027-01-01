@@ -59,7 +59,7 @@ beforeEach(async () => {
 });
 
 it("keeps their work and unpublished app, and only admins open the app", async () => {
-  const about = { id: "r_plan", kind: "command:function", input: {}, person: LI };
+  const about = { id: "r_plan", kind: "command:function", input: {}, person: LI } as const;
   const work = newJob(about, "2026-11-18T10:00:00.000Z");
   await stores.work.add(work, lineOf(work, "started", work.created));
   await works(LI, "app.create", { app: "pay-review", title: "Pay review" });

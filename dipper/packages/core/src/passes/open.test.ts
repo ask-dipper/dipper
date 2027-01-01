@@ -119,7 +119,7 @@ describe("work that waits", () => {
   /** A check of Sam's routine that is due. */
   async function dueCheck(): Promise<void> {
     await stores.routines.create(LOW);
-    const about = { id: "r_due", kind: "command:routine.check", origin: "routine:low" };
+    const about = { id: "r_due", kind: "command:routine.check", origin: "routine:low" } as const;
     const at = NOW.toISOString();
     const job = newJob({ ...about, person: SAM, input: { routine: "low", at } }, at);
     await stores.work.add(job, lineOf(job, "started", at));
@@ -149,6 +149,29 @@ describe("work that waits", () => {
       ok: true,
       result: { state: "failed", error: why },
     });
+  });
+
+  it("of a routine cut off during its change isn't done again, and its owner is told", async () => {
+    const task = { name: "command:app.pin", input: { app: "sales" } };
+    await stores.routines.create({ ...LOW, check: null, task });
+    const at = NOW.toISOString();
+    const about = { id: "r_cut", kind: "command:routine.task", origin: "routine:low" } as const;
+    const job = newJob({ ...about, person: SAM, input: { routine: "low", at } }, at);
+    const lease = new Date(NOW.getTime() - 1000).toISOString();
+    const cut = { ...job, status: "running", holder: "gone", lease, changing: true } as const;
+    await stores.work.add(cut, lineOf(job, "started", at));
+    await open().run("work");
+    await open().run("work");
+    expect(await stores.work.read("r_cut")).toMatchObject({ status: "unknown" });
+    const why =
+      "Dipper stopped partway. The change may or may not have happened. Check before trying again.";
+    expect(await stores.routines.runs("low", { limit: 5 })).toMatchObject([
+      { outcome: "failed", error: why },
+    ]);
+    expect(await stores.routines.get("low")).toMatchObject({ state: "paused" });
+    expect(await stores.inbox.list(SAM)).toHaveLength(1);
+    const lines = await stores.work.lines("r_cut");
+    expect(lines.map(({ what }) => what)).toEqual(["started", "unknown"]);
   });
 
   it("is stopped by any admin, who sees no more than whose it is and how it stands", async () => {

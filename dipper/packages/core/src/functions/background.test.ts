@@ -216,6 +216,9 @@ describe("a function run by itself", () => {
     "has 1,000 calls and 100 MB in chat, as in a routine: $calls calls of $mb MB",
     async ({ calls, mb, ends }) => {
       jest.useRealTimers();
+      // The worker waits on the clock it started with.
+      await worker.stop(0);
+      serve();
       if (mb > 0) {
         apis.world.reply = () => new Response("a".repeat(mb * 1024 ** 2));
       }
@@ -539,8 +542,10 @@ it("is what a routine's run does too, with the owner's yes from when it was set 
     },
   );
   expect(await inState(jobId("due"), "done")).toMatchObject({
-    ...{ changing: true, result: { outcome: "ran", summary: containing("Made 1 change") } },
+    result: { outcome: "ran", summary: containing("Made 1 change") },
   });
+  const lines = await stores.work.lines(jobId("due"));
+  expect(lines.map(({ what }) => what)).toEqual(["started", "began", "done"]);
 });
 
 describe("the long places", () => {

@@ -142,9 +142,9 @@ it("still shows the decisions people made about work before jobs, without their 
   const stores = await postgresStores(databases.urlOf(decisions), fail, { makeTables: true });
   onTestFinished(stores.close);
   await databases.connect(decisions).query(
-    `INSERT INTO action_log (run, task, person, at, what, by, via, shown, because)
-     VALUES ('r_1', 'command:send', $1, $2, 'declined', $1, 'person', 'private', 'private'),
-       ('r_2', 'command:send', $1, $2, 'settled', $1, 'person', 'private', 'private')`,
+    `INSERT INTO action_log (run, task, person, at, what, by, via, shown, because, outcome)
+     VALUES ('r_1', 'command:send', $1, $2, 'declined', $1, 'person', 'private', 'private', NULL),
+       ('r_2', 'command:send', $1, $2, 'settled', $1, 'person', 'private', 'private', 'It happened.')`,
     [person, at],
   );
   const actions = await stores.audit?.list({});

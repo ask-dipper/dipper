@@ -99,7 +99,10 @@ export async function runCommandOnce(
   const reply = await commands.run(command, input, context);
   if (reply.ok) {
     const { result, asOf } = reply;
-    return { text: report({ command, input }, result), result, asOf };
+    return {
+      ...{ text: report({ command, input }, result), result },
+      ...(asOf === undefined ? {} : { asOf }),
+    };
   }
   const { code, message } = reply.error;
   if (code === "unsure") {
