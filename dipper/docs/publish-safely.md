@@ -41,7 +41,8 @@ After that scan, a push of the checked-out branch that changes `dipper/`, `.gith
 runs `pnpm check-fast`, and stops if it fails. That includes two quick tests, `pnpm check:command-words`:
 every command and tool in chat has a plain-words label, and the consent page describes every write
 command an outside app can use. A push that changes `connectors/` runs [its checks that need no
-container](../../connectors/scripts/check-host.sh) and its link check. A pull request has no CI, so
+container](../../connectors/scripts/check-host.sh) and its link check, and has Dipper read `contract.json`, which
+fails for a connector with no logo. A pull request has no CI, so
 nothing else runs these checks before a merge.
 
 ## Set up GitHub before relying on it
