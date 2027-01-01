@@ -200,18 +200,6 @@ export const pictureOf = ({ id, picture }: News): NewsPicture => ({ name: id, al
  */
 export const NEWS: readonly News[] = [
   {
-    id: "choose-what-dipper-always-reads",
-    added: "2026-12-30",
-    role: "viewer",
-    title: "See what Dipper always reads",
-    about:
-      "Check which documents Dipper starts with and how many tokens they use. Admins can choose who gets each one.",
-    label: "See the documents",
-    page: "/knowledge",
-    picture:
-      "What Dipper knows, showing two notes included in every answer and their estimated token count.",
-  },
-  {
     id: "edit-dbt-templates",
     added: "2026-12-30",
     role: "developer",
@@ -221,18 +209,6 @@ export const NEWS: readonly News[] = [
     label: "See how to edit a table",
     page: "/docs/shape-tables.html",
     picture: "A model’s SQL with the list of columns ringed above a loop that sums each one.",
-  },
-  {
-    id: "see-what-dipper-knows",
-    added: "2026-12-30",
-    role: "viewer",
-    title: "See what Dipper knows",
-    about:
-      "Find what your team wrote about a topic. Open a note to see when Dipper uses it or add a correction.",
-    label: "See what Dipper knows",
-    page: "/knowledge",
-    picture:
-      "What Dipper knows, showing a note and an event about the spring collection. The note is open, with when Dipper reads it marked.",
   },
   {
     id: "start-an-app-from-a-template",

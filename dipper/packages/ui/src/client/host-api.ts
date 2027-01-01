@@ -1,12 +1,6 @@
 // The commands a view in a chat runs. It has no server of its own to call, so it asks its host,
 // such as Claude.ai, to call Dipper's MCP tools. Every reply is checked against a schema.
-import {
-  CalendarResult,
-  Event,
-  OptionsResult,
-  QueryInput,
-  ThemeResult,
-} from "@dipper/core/browser";
+import { CalendarResult, OptionsResult, QueryInput, ThemeResult } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Api, AppApi } from "./api.ts";
@@ -101,6 +95,5 @@ export function hostApi(host: Host): AppApi & Pick<Api, "theme" | "calendar"> {
         { app, input, ...(asked?.search === undefined ? {} : { search: asked.search }) },
         OptionsResult,
       ),
-    listEvents: async (range) => read("event.list", range, Type.Array(Event)),
   };
 }

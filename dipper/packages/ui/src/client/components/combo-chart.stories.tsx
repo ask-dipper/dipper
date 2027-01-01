@@ -9,7 +9,6 @@ import {
   RETURNS,
   REVENUE,
   REVENUE_WEEKLY,
-  SAMPLE_EVENTS,
 } from "../../../stories/sample.ts";
 import { ComboChart, type ComboChartProps } from "./combo-chart.tsx";
 
@@ -82,11 +81,6 @@ export const LabelsAndFormats: Story = {
     format: { decimals: 0 },
     formats: { [RATE.name]: { decimals: 1, compact: false } },
   }),
-};
-
-/** The brand's events above their weeks. */
-export const WithEvents: Story = {
-  args: { ...chartOf(WEEKLY), events: SAMPLE_EVENTS, dates: WEEKLY.current.dates },
 };
 
 /** One bucket has no line through it, so its line value draws as a dot. */

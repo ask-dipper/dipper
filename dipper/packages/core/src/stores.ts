@@ -10,13 +10,7 @@ import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryNewsSent, sqlNewsSent, type NewsSent } from "./home/news-sent.ts";
 import { memoryApprovals, sqlApprovals } from "./connections/approvals.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
-import { noteHome, oldBrandContextFile } from "./brand-context.ts";
-import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
-import { oldEventsFile } from "./events/file.ts";
-import { sqlEvents } from "./events/sql.ts";
-import { memoryEvents } from "./events/store.ts";
-import { sqlNotes } from "./notes/sql.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
@@ -30,14 +24,10 @@ import { memoryOrigins, sqlOrigins, type OriginTable } from "./tasks/activity.ts
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
 import { sqlLedger, sqlUsage } from "./usage/sql.ts";
 import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
-import { readAccessFile } from "./access/file.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
-import { checkContext } from "./tables/check-context.ts";
-import { legacyTerms } from "./terms/history.ts";
 import { checkSchema, updateSchema, type SchemaUpdate } from "./tables/update.ts";
 import type { Config } from "./config.ts";
-import { readClientConfig } from "./client-config/file.ts";
 import { CommandError } from "./errors.ts";
 import type { OpenStores, Stores } from "./store-types.ts";
 
@@ -84,7 +74,6 @@ export function memoryStores(
       origins: memoryOrigins(),
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
-      events: memoryEvents(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       inbox,
@@ -110,32 +99,8 @@ export interface DatabaseOptions {
    * database isn't behind, and stack.migrate applies them (storeMigration).
    */
   readonly makeTables?: boolean;
-  /** The workspace whose default numbers are applied during the Home upgrade. */
-  readonly repoDir?: string;
-  /** Where a Dipper before this one kept AI keys in files, which the update copies. */
-  readonly keyFiles?: Pick<Config, "auth" | "dataDir"> | undefined;
   /** The most connections to open at a time, for a thread that is one of several. */
   readonly connections?: number;
-}
-
-type Workspace = Pick<Config, "auth" | "databaseUrl" | "dataDir"> & {
-  readonly repoDir?: string | undefined;
-};
-
-/** An update copies what older Dippers kept in the workspace's files. */
-async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<SchemaUpdate> {
-  return updateSchema(sql, undefined, {
-    ...(repoDir === undefined
-      ? {}
-      : {
-          homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics,
-          brandContext: async () => oldBrandContextFile(repoDir),
-          noteHome: async () => noteHome(await readAccessFile(repoDir)),
-          events: async () => oldEventsFile(repoDir),
-          terms: async () => legacyTerms(repoDir),
-        }),
-    aiKeys: async () => savedAiKeys(files),
-  });
 }
 
 /**
@@ -145,10 +110,10 @@ async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<Sche
 async function sqlStores(
   sql: Sql & { readonly close: () => Promise<void> },
   report: Report,
-  { makeTables = false, repoDir, keyFiles }: DatabaseOptions = {},
+  { makeTables = false }: DatabaseOptions = {},
 ): Promise<OpenStores> {
   try {
-    await (makeTables ? upgrade(sql, { ...keyFiles, repoDir }) : checkSchema(sql));
+    await (makeTables ? updateSchema(sql) : checkSchema(sql));
   } catch (error) {
     await sql.close();
     throw error;
@@ -158,8 +123,6 @@ async function sqlStores(
       usage: sqlUsage(sql),
       origins: sqlOrigins(sql, report),
       audit: sqlAudit(sql),
-      notes: sqlNotes(sql),
-      events: sqlEvents(sql),
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
@@ -193,27 +156,17 @@ export async function postgresStores(
  * a database.
  */
 export function storeMigration(
-  workspace: Workspace,
+  { databaseUrl }: Pick<Config, "databaseUrl">,
   report: Report,
-): ((check?: "context") => Promise<SchemaUpdate>) | undefined {
-  const { databaseUrl } = workspace;
+): (() => Promise<SchemaUpdate>) | undefined {
   if (databaseUrl === undefined) {
     return undefined;
   }
-  return async (check) => {
+  return async () => {
     const sql = postgres(databaseUrl, report);
     try {
-      if (check === "context") {
-        return await checkContext(sql, workspace.repoDir);
-      }
-      return await upgrade(sql, workspace);
+      return await updateSchema(sql);
     } catch (error) {
-      if (check === "context") {
-        throw new CommandError(
-          "upstream",
-          "Dipper couldn't check stored context. Check the database version and workspace access file before upgrading.",
-        );
-      }
       const why = error instanceof Error ? error.message : "";
       throw new CommandError("upstream", `The database couldn't be updated. ${why}`.trim());
     } finally {

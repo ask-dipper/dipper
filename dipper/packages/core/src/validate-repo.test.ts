@@ -200,19 +200,6 @@ filters:
     }
   });
 
-  it("warns about a leftover events.yaml without failing validation", async () => {
-    const repoDir = await repoWith({ "events.yaml": "- id: sale\n" });
-    expect(await validateRepo({ repoDir, cube })).toEqual([
-      {
-        file: "events.yaml",
-        problems: [],
-        warnings: [
-          "Dipper keeps events in its database now and copied this file there once. Change them with event.publish and event.remove, and delete this file.",
-        ],
-      },
-    ]);
-  });
-
   it.each([
     ["DuckDB", cube, "timezone('America/Los_Angeles', calendar_date::TIMESTAMP)"],
     [
@@ -353,17 +340,6 @@ ${joins}    measures: [{ name: count, type: count }]
     expect(reports.map(({ file }) => file)).toEqual(["model/cubes/orders.yml"]);
     expect(reports[0]?.problems).toEqual([
       expect.stringContaining("orders has pre-aggregations, which Dipper doesn't support"),
-    ]);
-  });
-
-  it("says that an older Dipper's context.md changes nothing now", async () => {
-    const repoDir = await repoWith({ "context.md": "Acme sells outdoor apparel.\n" });
-    expect(await validateRepo({ repoDir, cube })).toEqual([
-      {
-        file: "context.md",
-        problems: [],
-        warnings: [expect.stringContaining("before you delete this file")],
-      },
     ]);
   });
 

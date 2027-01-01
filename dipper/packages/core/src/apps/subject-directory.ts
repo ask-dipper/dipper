@@ -4,7 +4,6 @@ import type { App } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { currentAccount, type CurrentAccount } from "../access/subjects.ts";
 import type { Context } from "../command.ts";
-import { eventSubjects } from "../events/subjects.ts";
 import { memberSubjects } from "../model/subjects.ts";
 import { sourceSubjects } from "../pipes/subjects.ts";
 import { isGitRoot } from "../repo/git.ts";
@@ -63,7 +62,6 @@ export function subjectsFor({ viewer, access }: CurrentAccount): {
     analysis: identities,
     member: memberSubjects,
     source: sourceSubjects,
-    event: eventSubjects,
   };
   const indexes = new Map<(typeof owners)[SubjectKind], Promise<SubjectIndex>>();
   async function indexOf(kind: SubjectKind) {

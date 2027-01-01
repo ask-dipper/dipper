@@ -1,3 +1,0 @@
-as: sam@acme.com
-ask: Which promotions are recorded on our events calendar?
-expect: { command: { name: event.list }, reply: true }

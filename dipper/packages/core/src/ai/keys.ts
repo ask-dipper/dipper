@@ -58,7 +58,7 @@ const SHOWS_ENDING = 12;
 const MAX_KEY = 4096;
 
 /** Sealed as one, so the address can't change without the key. */
-export const SavedAiKey = Type.Object(
+const SavedAiKey = Type.Object(
   {
     address: Type.String(),
     key: Type.String({ minLength: 1 }),
@@ -67,7 +67,7 @@ export const SavedAiKey = Type.Object(
   },
   strict,
 );
-export type SavedAiKey = Static<typeof SavedAiKey>;
+type SavedAiKey = Static<typeof SavedAiKey>;
 
 /** No MCP server's ID holds a colon, so removing a server never removes a provider's key. */
 export const aiKeyRow = (provider: string): KeychainRow => ({
@@ -208,7 +208,7 @@ export function aiKeysOf(
   /** Says when the server's own key waits behind the saved one. */
   const overServer = (provider: string, address: string, status: AiKeyStatus): AiKeyStatus =>
     server.has(provider, address) ? { ...status, hostKeyBehind: true } : status;
-  /** The file an earlier Dipper kept this key in goes with it (saved-files.ts). */
+  /** The file an earlier Dipper kept this key in goes with it. */
   const forgetOld = async (provider: string) => forgetFile(dataDir, `${provider}.json`);
   const find = finderIn(config, records);
   const openFrom = async (provider: string, baseUrl: string): Promise<OpenedKey> => {

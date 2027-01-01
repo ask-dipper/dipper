@@ -109,12 +109,6 @@ export function pageActions(session: Session, go: (path: string) => void = navig
     ...(canBrowseData(session) ? [DATA_ACTION(go)] : []),
     TOP_PAGE_ACTION("metrics", "Browse metrics", ["definitions"], go),
     TOP_PAGE_ACTION(
-      "knowledge",
-      "See what Dipper knows",
-      ["notes", "memory", "events", "words", "context"],
-      go,
-    ),
-    TOP_PAGE_ACTION(
       "data-health",
       "Open data health",
       ["loads", "runs", "freshness", "schedules", "pipelines", "sync"],

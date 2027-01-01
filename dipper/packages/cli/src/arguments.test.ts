@@ -43,25 +43,6 @@ const CALLS: readonly (readonly [Action, readonly string[]])[] = [
   ["status", ["status"]],
 ];
 
-it("accepts grep arguments after context.search without interpreting patterns as CLI options", () => {
-  const grep = ["-inE", "-e", "drop|launch", "-e", "--host"];
-  const call = parse(["--as", "sam@acme.com", "context.search", ...grep]);
-  expect(call.positionals).toEqual(["context.search", JSON.stringify({ grep })]);
-  expect(call.values).toEqual({ as: "sam@acme.com" });
-  expect(parse(["context.search", "spring drop"]).positionals).toEqual([
-    "context.search",
-    JSON.stringify({ grep: ["spring drop"] }),
-  ]);
-  const input = '{"grep":["-i","spring"],"type":"event"}';
-  expect(parse(["context.search", input, "--json"]).positionals).toEqual(["context.search", input]);
-  expect(parse(["context.search", "--help"]).action).toBe("help");
-  expect(parse(["context.search", "--as", "sam@acme.com", "-n", "^title:"]).positionals).toEqual([
-    "context.search",
-    JSON.stringify({ grep: ["-n", "^title:"] }),
-  ]);
-  expect(parse(["ask", "context.search"]).positionals).toEqual(["ask", "context.search"]);
-});
-
 describe("CLI option allow-table", () => {
   it("refuses every disallowed option for every kind of call, naming the option and call", () => {
     expect<string[]>(CALLS.map(([action]) => action).toSorted()).toEqual(

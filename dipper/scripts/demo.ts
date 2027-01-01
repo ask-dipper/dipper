@@ -152,8 +152,7 @@ if (import.meta.main) {
   const report = (error: unknown): void => {
     throw error;
   };
-  const tables = { makeTables: true, repoDir: config.repoDir, keyFiles: config };
-  const stores = await postgresStores(config.databaseUrl, report, tables);
+  const stores = await postgresStores(config.databaseUrl, report, { makeTables: true });
   try {
     const surface = { name: "cli", via: "process", scope: "write" } as const;
     const maya = await contextFor(config, "maya@acme.com", surface, { stores });
