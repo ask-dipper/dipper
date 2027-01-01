@@ -93,6 +93,22 @@ def test_reviewed_transition_cannot_lower_the_saved_cutoff(tmp_path: Path) -> No
         _ = checked_config(env, parent, trim)
 
 
+def record_two_days() -> RawTable:
+    """Record the orders of the day before the cutoff and of the cutoff."""
+    recorded = RawTable(SOURCE, "orders")
+    _ = load_record.open_record(os.environ).save_days(
+        recorded,
+        [
+            day_read((noon, noon + timedelta(days=1)), {}, "earlier")
+            for noon in (
+                datetime(2025, 12, 31, 12, tzinfo=UTC),
+                datetime(2026, 1, 1, 12, tzinfo=UTC),
+            )
+        ],
+    )
+    return recorded
+
+
 def test_only_matching_confirmation_can_delete(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -117,17 +133,7 @@ def test_only_matching_confirmation_can_delete(
             instance.report_runless_asset_event(
                 dg.AssetMaterialization(orders, partition=partition)
             )
-        recorded = RawTable(SOURCE, "orders")
-        _ = load_record.open_record(os.environ).save_days(
-            recorded,
-            [
-                day_read((noon, noon + timedelta(days=1)), {}, "earlier")
-                for noon in (
-                    datetime(2025, 12, 31, 12, tzinfo=UTC),
-                    datetime(2026, 1, 1, 12, tzinfo=UTC),
-                )
-            ],
-        )
+        recorded = record_two_days()
 
         def left() -> list[str]:
             days = load_record.open_record(os.environ).read(recorded).days
