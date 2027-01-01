@@ -5,12 +5,11 @@
 // publish added and checks whether Dagster can reload. Dagster reads the pipe's file as it loads: the
 // file says which tables the load has and which days. So a pipe published again is read again too.
 import type { Context } from "../command.ts";
-import { withInstallation } from "../sources/subjects.ts";
 import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { loadReadAgain, reloadUntilGone } from "../loads/reload.ts";
-import { clientBlocks, withoutSource } from "../toolkit/client-yaml.ts";
+import { clientBlocks, withoutSource, withSource } from "../toolkit/client-yaml.ts";
 import { FIRST_CADENCE } from "../loads/pipe-checks.ts";
 import type { PipeDraft } from "./schema.ts";
 import { mustHaveKeyFor } from "./keys.ts";
@@ -60,7 +59,7 @@ export async function turnOnPipe(context: Context, draft: PipeDraft): Promise<Tu
       }
       const block = { schedule: { refresh: FIRST_CADENCE } };
       return {
-        text: withInstallation(before, path, block),
+        text: withSource(before, path, block),
         message: `Load pipe ${pipe} ${FIRST_CADENCE}`,
         result: {
           undo: (now) => withoutSource(now, path),

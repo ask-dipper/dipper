@@ -14,7 +14,6 @@ import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
-import { memoryOrigins, sqlOrigins, type OriginTable } from "./jobs/activity.ts";
 import { sqlJobs } from "./jobs/sql.ts";
 import { memoryJobs } from "./jobs/store.ts";
 import { memoryPasses } from "./schedule/pass-store.ts";
@@ -35,9 +34,8 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "routines"> & {
+type DomainStores = Omit<Stores, "usage" | "homeMirror" | "routines"> & {
   readonly news: NewsSent;
-  readonly origins: OriginTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
 };
@@ -51,9 +49,7 @@ function opened(
     usage: log,
     ...rest,
     routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
-    rollUp: async (today) => {
-      await Promise.all([usage.rollUp(today), rest.origins.rollUp(today)]);
-    },
+    rollUp: usage.rollUp,
     settled: log.settled,
     close: async () => {
       await log.settled();
@@ -71,7 +67,6 @@ export function memoryStores(
   return opened(
     {
       usage: memoryUsage(),
-      origins: memoryOrigins(),
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
       ledger: memoryLedger(),
@@ -121,7 +116,6 @@ async function sqlStores(
   return opened(
     {
       usage: sqlUsage(sql),
-      origins: sqlOrigins(sql, report),
       audit: sqlAudit(sql),
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),

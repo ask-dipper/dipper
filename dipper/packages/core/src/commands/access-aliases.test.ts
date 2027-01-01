@@ -60,12 +60,6 @@ describe("an access.yaml whose entries share values", () => {
     expect(await edit({ op: "person.change", email: LI, role: "editor" })).toEqual(REFUSED);
     expect(await text()).toBe(access);
   });
-
-  it("is refused for new permanent IDs", async () => {
-    const { dir, text } = await repoWith(LISTS);
-    expect(await runCommand("subject.initialize", {}, fake.as(MAYA, dir))).toEqual(REFUSED);
-    expect(await text()).toBe(LISTS);
-  });
 });
 
 it("changes a plain access.yaml as before", async () => {

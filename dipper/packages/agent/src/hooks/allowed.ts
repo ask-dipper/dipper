@@ -55,7 +55,7 @@ const answeredWith = ({ lasting, server }: CommandCall) => ({
  */
 async function ran(
   runtime: Runtime,
-  { conversationId, operationId, activity, testRun: wantsTestRun }: AllowedAs,
+  { conversationId, operationId, testRun: wantsTestRun }: AllowedAs,
   call: CommandCall,
 ): Promise<Ran> {
   const input: unknown = JSON.parse(call.input);
@@ -76,7 +76,6 @@ async function ran(
   }
   const as = {
     ...allower,
-    activity,
     ...answeredWith(call),
   };
   const allowed = {

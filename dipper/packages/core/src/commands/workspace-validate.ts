@@ -16,7 +16,7 @@ const Report = Type.Object({
 export const workspaceValidate = defineCommand({
   name: "workspace.validate",
   description:
-    "Checks every file in the client repo that Dipper reads: apps, hubs, the theme, MCP servers, skills, functions, Home's metrics, the Cube model's dates and views, and the permanent IDs that links follow. Returns how many files it checked, whether all passed, and each file with a problem or a warning. A warning alone passes. Run it when Dipper says a file has problems. Nothing changes.",
+    "Checks every file in the client repo that Dipper reads: apps, hubs, the theme, MCP servers, skills, functions, Home's metrics, and the Cube model's dates and views. Returns how many files it checked, whether all passed, and each file with a problem or a warning. A warning alone passes. Run it when Dipper says a file has problems. Nothing changes.",
   input: NOTHING,
   output: Type.Object({
     ok: Type.Boolean({ description: "Whether no file has a problem." }),

@@ -22,7 +22,7 @@ import { wordsOf, type AllowedWrite, type CommandCall, type Ended } from "./allo
 import { answerText, checkAnswers } from "./questions.ts";
 import type { Answer } from "../browser.ts";
 import { messageEntry } from "./message-entry.ts";
-import { startedByRoutine, whenBusyIn } from "./activity.ts";
+import { startedByRoutine, whenBusyIn } from "./turn-entry.ts";
 import { entryById } from "../content/transcript.ts";
 
 const context = BACKGROUND_CONTEXT;

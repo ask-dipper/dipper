@@ -129,9 +129,6 @@ describe("makeClientRepo", () => {
     expect(project).toContain("    +meta:\n      owner: beta-blankets\n");
     const access = await read("access.yaml");
     expect(access).toContain("email: dev@beta.com, role: developer, admin: true");
-    expect(access).toMatch(/^workspaceId: [\da-f-]{36}$/mu);
-    expect(access).toMatch(/id: [\da-f-]{36}/u);
-    expect(await read("model/cubes/calendar.yml")).toContain("subject_id:");
     expect(await read(".env.example")).toContain("DIPPER_PORT_OFFSET=7\n");
     expect(await read(".env.example")).toContain("DIPPER_CONNECTORS_CONTRACT=\n");
     // pnpm client:restart runs the Dipper release this pins.

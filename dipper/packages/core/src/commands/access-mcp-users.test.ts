@@ -3,7 +3,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "bun:test";
-import { identityIn } from "../access/access.ts";
+import { findPerson } from "../access/access.ts";
 import { parseMcpFile, serversIn } from "../mcp/file.ts";
 import { mcpServersFor } from "../mcp/users.ts";
 import { runCommand } from "../registry.ts";
@@ -20,13 +20,13 @@ let dir: string;
 
 const inRepo = async (file: string) => readFile(join(dir, file), "utf8");
 const edit = async (op: object) => {
-  const { person, principalId } = identityIn(await inRepo("access.yaml"), MAYA);
-  const context = { ...fake.as(MAYA, dir), person, principalId };
+  const person = findPerson(await inRepo("access.yaml"), MAYA);
+  const context = { ...fake.as(MAYA, dir), person };
   expect(await runCommand("access.edit", { ops: [op] }, context)).toMatchObject({ ok: true });
 };
 const users = async () => serversIn(parseMcpFile(await inRepo("mcp.yaml")))[0]?.users;
 const uses = async (email: string): Promise<boolean> => {
-  const { person } = identityIn(await inRepo("access.yaml"), email);
+  const person = findPerson(await inRepo("access.yaml"), email);
   return (await mcpServersFor(dir, person)).length > 0;
 };
 const keepTo = async (people: string[], groups: string[]) =>

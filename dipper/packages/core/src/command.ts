@@ -10,7 +10,6 @@ import {
 import type { SendMail } from "./email.ts";
 import type { AuditLoss, AuditMetadata } from "./usage/audit.ts";
 import type { Caps } from "./usage/caps.ts";
-import type { ActivityOrigin, ActivityTarget, PendingOrigin } from "./usage/activity.ts";
 import type { ChartResult } from "./apps/answer.ts";
 import type { QuickWriter } from "./ai-calls/quick-writer.ts";
 import type { SummaryWriter } from "./apps/summary-writer.ts";
@@ -54,15 +53,8 @@ import type { WebReader } from "./web/reader.ts";
 
 /** Who is calling, and what the command can reach. */
 export interface Context extends CallContext, Partial<CommandStores>, Partial<DagsterPorts> {
-  /** Supplied by the trusted executor, not derived from the caller's input or surface. */
-  readonly activity?: PendingOrigin | undefined;
-  /** Current access identity. Null means ambiguous, undefined means an older workspace. */
-  readonly principalId?: string | null | undefined;
-  readonly activityTarget?: ((target: ActivityTarget) => void) | undefined;
-  /** An owner recognized a previously admitted request after checking the caller. */
-  readonly activityRetry?: ((original: ActivityOrigin) => void) | undefined;
   /** Says that work of its own does this and is recorded instead (commands/run-apart.ts). */
-  readonly activityMoved?: (() => void) | undefined;
+  readonly runsApart?: (() => void) | undefined;
   /** Deferred commands reserve once the owner checks the subject or identifies the effect. */
   readonly beforeEffect?: ((metadata?: AuditMetadata) => Promise<void>) | undefined;
   /** The audit log's name for this call, which the registry reserves before the effect. */

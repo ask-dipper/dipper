@@ -6,7 +6,7 @@ import { beforeEach, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
-import { identityIn } from "../access/access.ts";
+import { findPerson } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { mayUse } from "../connections/rules.ts";
 import { connectionsOver, type Connections } from "../connections/service.ts";
@@ -30,8 +30,8 @@ let connections: Connections;
 let skill: string;
 
 async function run(email: string, name: string, input: unknown) {
-  const { person, principalId } = identityIn(await access(), email);
-  return runCommand(name, input, { ...fake.as(email, dir), ...shared, person, principalId });
+  const person = findPerson(await access(), email);
+  return runCommand(name, input, { ...fake.as(email, dir), ...shared, person });
 }
 const access = async () => readFile(join(dir, "access.yaml"), "utf8");
 
@@ -51,7 +51,7 @@ const create = (group: string) => ({
 /** Which of the connection and the skill the person reaches. */
 async function reach(email: string): Promise<string[]> {
   const mail = await connections.get("mail");
-  const { person } = identityIn(await access(), email);
+  const person = findPerson(await access(), email);
   return [
     ...(mail !== undefined && mayUse(mail, person) ? ["connection"] : []),
     ...((await run(email, "skill.inspect", { id: skill })).ok ? ["skill"] : []),

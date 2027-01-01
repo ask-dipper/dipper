@@ -49,7 +49,7 @@ const NEEDED = new Map([
 ]);
 
 /**
- * The draft that puts the metric's earlier definition back, under the name it has now. Throws when
+ * The draft that puts the metric's earlier definition back. Throws when
  * the version holds something a draft can't, which would restore another number than it showed.
  */
 export function restoredDraft(
@@ -86,9 +86,6 @@ export function restoredDraft(
     definition,
     notes: [
       ...filled.map(([, words]) => `That version had no ${words}, so the draft keeps today's.`),
-      ...(old.name === now.name
-        ? []
-        : [`The metric keeps the name it has now, ${cube}.${now.name}.`]),
       ...(kept.length === 0 ? [] : [`These stay as they are now: ${listed(kept)}.`]),
     ],
   };

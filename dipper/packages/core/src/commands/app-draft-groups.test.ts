@@ -4,7 +4,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "bun:test";
-import { identityIn } from "../access/access.ts";
+import { findPerson } from "../access/access.ts";
 import { memoryCustomState } from "../apps/custom/state-store.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
@@ -30,8 +30,8 @@ let shared: Partial<Context>;
 /** Runs the command with the groups access.yaml gives the person now, as each request does. */
 async function run(email: string, name: string, input: object) {
   const access = await readFile(join(repo.repoDir, "access.yaml"), "utf8");
-  const { person, principalId } = identityIn(access, email);
-  return runCommand(name, input, { ...repo.as(MAYA), ...shared, person, principalId });
+  const person = findPerson(access, email);
+  return runCommand(name, input, { ...repo.as(MAYA), ...shared, person });
 }
 
 async function works(email: string, name: string, input: object): Promise<unknown> {
@@ -73,11 +73,8 @@ async function reached(email: string, app: string, table?: string): Promise<stri
       found.push(name);
     }
   }
-  // Search, pins and links find apps through the subjects a person can resolve.
-  const lookups: [string, object][] = [
-    ["app.list", {}],
-    ["subject.resolve", { kind: "app", name: app }],
-  ];
+  // Every way to find an app goes by who may see it.
+  const lookups: [string, object][] = [["app.list", {}]];
   for (const [name, input] of lookups) {
     const reply = await run(email, name, input);
     if (reply.ok && JSON.stringify(reply.result).includes(`"${app}"`)) {
@@ -120,10 +117,9 @@ it("shows a group both apps, their drafts and the records while they are shared 
   await sharedWithBrand([KIM]);
   const opens = ["app.get", "app.draft.get", "app.history", "app.discard"];
   const table = ["app.table.find", "app.table.insert"];
-  // The sales app has no ID yet, so nothing links to it.
   expect(await kimReaches()).toEqual([
     ...[...opens, "app.list"],
-    ...[...opens, ...table, ...table, "app.list", "subject.resolve"],
+    ...[...opens, ...table, ...table, "app.list"],
   ]);
 });
 

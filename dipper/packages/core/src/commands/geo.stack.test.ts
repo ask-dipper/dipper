@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { geoCubeText } from "../geo/geo-file.ts";
-import { withoutAddedIds } from "../model/subject-ids.ts";
 import { planJoinIn } from "../cubes/join-plan.ts";
 import { cubesIn, readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
@@ -219,8 +218,7 @@ for (const [index, to] of levels.entries()) {
     expect(text).toContain("name: county_match");
     expect(text.includes("name: state_match")).toBe(to === "geo_states");
     const installed = await readFile(join(context.repoDir, `model/cubes/${to}.yml`), "utf8");
-    expect(installed).toContain("subject_id");
-    expect(withoutAddedIds(installed)).toBe(geoCubeText(to));
+    expect(installed).toBe(geoCubeText(to));
   });
 }
 

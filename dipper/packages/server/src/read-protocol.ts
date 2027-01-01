@@ -1,6 +1,6 @@
 // What the main thread and its read workers send each other (read-pool.ts, read-worker.ts). Each
 // side checks every message, since a mistake here could answer one person with another's data.
-import { Activity, type Config } from "@dipper/core";
+import type { Config } from "@dipper/core";
 import Type, { type Static, type TSchema } from "typebox";
 import type { ErrorFields } from "./telemetry/log.ts";
 
@@ -137,7 +137,6 @@ const Usage = Type.Array(
       app: Type.Union([Type.String(), Type.Null()]),
       ms: Type.Number(),
       ok: Type.Boolean(),
-      activity: Type.Optional(Activity),
     },
     closed,
   ),

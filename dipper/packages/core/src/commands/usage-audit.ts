@@ -1,7 +1,7 @@
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { currentViewer } from "../access/subjects.ts";
+import { currentViewer } from "../access/file.ts";
 import { hasRole } from "../access/access.ts";
 import { AuditAction, AuditPage, auditOf } from "../usage/audit.ts";
 

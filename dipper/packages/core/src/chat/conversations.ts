@@ -49,9 +49,6 @@ export interface TurnState {
 /** Called after validating an open permission question, before changing any permissions. */
 export type BeforeDecision = () => Promise<void>;
 
-/** The agent identifies the admitted message. Retries can consult, never replace, its link. */
-export type SubmissionLink = (key: string, mode: "new" | "retry") => Promise<void>;
-
 /**
  * The calls the commands make. Each throws a CommandError for what the person can't have, such as
  * not_found for a conversation that isn't theirs.
@@ -73,12 +70,7 @@ export interface Conversations {
     },
   ) => Promise<string>;
   /** Stores the message. The agent answers in the background. */
-  readonly send: (
-    email: string,
-    id: string,
-    message: Static<typeof NewMessage>,
-    onSubmit?: SubmissionLink,
-  ) => Promise<void>;
+  readonly send: (email: string, id: string, message: Static<typeof NewMessage>) => Promise<void>;
   /**
    * Waits until the agent stops working on the conversation, a question opens, the time is up, or
    * the signal fires, whichever comes first.

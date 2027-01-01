@@ -6,7 +6,6 @@ import { hasCapabilities } from "../apps/capabilities.ts";
 import { appFile, findApp } from "../apps/files.ts";
 import { listAppRepoFiles } from "../apps/custom/files.ts";
 import { onlyADraft } from "../apps/drafts/summary.ts";
-import { linkOpenedApp } from "../apps/subjects.ts";
 import { mustEdit } from "../apps/permissions.ts";
 import { withRepoChange } from "../model/change-repo.ts";
 import { defineCommand, type Context } from "../command.ts";
@@ -121,7 +120,6 @@ export const appRemove = defineCommand({
       mustEdit(app, ctx.person);
       mustReachRows(ctx, app);
       await checkUse(ctx, id);
-      await linkOpenedApp(ctx, app, "published");
       const primary = appFile(id);
       const extra = (await committedFiles(ctx.repoDir, id, gitRoot))
         .filter((file) => file !== primary)

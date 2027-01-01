@@ -4,13 +4,7 @@
 // them. The repo starts with no source or mart, and six cubes: the coverage cube, which reads how
 // far Dipper Connectors has loaded each source, so freshness shows once a load has run, and the calendar
 // cube, one row per day, and US geography references shared with Acme.
-import {
-  calendarCubeText,
-  coverageCubeText,
-  geoCubeText,
-  newSubjectId,
-  withMemberIds,
-} from "@dipper/core";
+import { calendarCubeText, coverageCubeText, geoCubeText } from "@dipper/core";
 
 /** What the person chose for the new client. */
 export interface NewClient {
@@ -215,9 +209,8 @@ const ACCESS = ({
   admin,
   adminRole,
 }: NewClient) => `# People and groups (concept/access.md in Dipper's repo).
-workspaceId: ${newSubjectId()}
 people:
-  - { id: ${newSubjectId()}, email: ${admin}, role: ${adminRole}, admin: true, groups: [] }
+  - { email: ${admin}, role: ${adminRole}, admin: true, groups: [] }
 groups: {}
 `;
 
@@ -307,10 +300,5 @@ export function filesFor(client: NewClient): Readonly<Record<string, string>> {
     "access.yaml": ACCESS(client),
     "README.md": README(client),
   };
-  for (const [file, text] of Object.entries(files)) {
-    if (file.startsWith("model/cubes/")) {
-      files[file] = withMemberIds(file, text);
-    }
-  }
   return files;
 }

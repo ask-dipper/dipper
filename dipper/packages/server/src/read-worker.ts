@@ -69,8 +69,7 @@ async function answer(
       ...stores,
       homeMirror: start.homeMirror ? mainOnlyMirror() : undefined,
       usage: {
-        opened: stores.usage.opened,
-        totals: stores.usage.totals,
+        ...stores.usage,
         record: (event: UsageEvent) => {
           usage.push(event);
         },

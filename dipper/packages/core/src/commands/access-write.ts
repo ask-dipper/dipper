@@ -24,7 +24,7 @@ import { scopeMoves } from "./access-scope-moves.ts";
 import { scopeOps } from "./access-scopes.ts";
 import { clearAppOwners, clearLeavers, freeAddresses } from "./access-leavers.ts";
 import { freeNames } from "./access-names.ts";
-import { noteMoves, revokeTokensOf, type Moves } from "./access-tokens.ts";
+import { listedIn, noteMoves, revokeTokensOf, type Moves } from "./access-tokens.ts";
 import { clearMcpUsers } from "../mcp/clear-users.ts";
 import { clearLimitsOf } from "../settings/limits.ts";
 import { moveName } from "./name-moves.ts";
@@ -50,6 +50,27 @@ function opOf(input: unknown): AccessOp {
   return op;
 }
 
+/**
+ * Refuses to take an address off and list it again in one change: what the old person had is cleared
+ * before the change is written, so a write that failed would cost someone who is still listed. `gone` holds who earlier ops took off.
+ */
+function refuseSwap(before: string, after: string, gone: Set<string>): void {
+  const [was, now] = [listedIn(before), listedIn(after)];
+  for (const email of now) {
+    if (!was.has(email) && gone.has(email)) {
+      throw new CommandError(
+        "invalid_input",
+        `Remove ${email} in an access.edit of its own, then add the address again in another. Nothing changed.`,
+      );
+    }
+  }
+  for (const email of was) {
+    if (!now.has(email)) {
+      gone.add(email);
+    }
+  }
+}
+
 /** The ops' changes one after another, each reading the text the one before it left. */
 function inOrder(
   context: Context,
@@ -58,6 +79,7 @@ function inOrder(
   return (before) => {
     let text = before;
     const edits: Edit[] = [];
+    const gone = new Set<string>();
     for (const input of ops) {
       const { edit } = opOf(input);
       if (edit === undefined) {
@@ -67,6 +89,7 @@ function inOrder(
         );
       }
       const made = edit(context, input)(text, parseAccess(text));
+      refuseSwap(text, made.text, gone);
       edits.push(made);
       text = made.text;
     }

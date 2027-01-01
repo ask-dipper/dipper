@@ -1,7 +1,7 @@
 // What the person allows in a chat. Dipper makes the changes while it takes the answer. When it
 // stops partway, nothing goes on with them: as it starts again, the chat says they may have
 // happened (cut-off.ts).
-import { buildsOn, parsedJson, type PendingOrigin } from "@dipper/core";
+import { buildsOn, parsedJson } from "@dipper/core";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import type { Answer, Question } from "../browser.ts";
@@ -54,8 +54,6 @@ export interface AllowedAs {
   readonly conversationId: ConversationId;
   /** Names this one call, so the audit log refuses a second. */
   readonly operationId: string;
-  /** The message that led to the question, which the call's use counts towards. */
-  readonly activity: PendingOrigin | undefined;
   readonly testRun: boolean;
 }
 

@@ -8,7 +8,6 @@ import { GrantDetails } from "../access/grants.ts";
 import { personOf } from "../access/person.ts";
 import type { CallContext } from "../calls/caller.ts";
 import { CommandError, required } from "../errors.ts";
-import { SubjectId } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
 import type { OutsideChange } from "./outside-change.ts";
 
@@ -19,10 +18,13 @@ const Report = {
   verifiedSession: Type.Boolean(),
   reportedRows: Type.Integer({ minimum: 0, maximum: 20_000 }),
 };
-const ExportSubject = Type.Union([
-  Type.Object({ kind: Type.Enum(["app", "analysis"]), id: SubjectId }, strict),
-  Type.Null(),
-]);
+/** In older records, an ID the app had. New ones never say which app it was. */
+const OldSubject = Type.Optional(
+  Type.Union([
+    Type.Object({ kind: Type.Enum(["app", "analysis"]), id: Type.String() }, strict),
+    Type.Null(),
+  ]),
+);
 const Reference = Type.String({ minLength: 1, maxLength: 200 });
 const Name = Type.String({ minLength: 1 });
 const Names = Type.Array(Name);
@@ -77,7 +79,7 @@ export const AuditMetadata = Type.Union([
     {
       ...Report,
       part: Type.Literal("app"),
-      subject: ExportSubject,
+      subject: OldSubject,
       variant: Type.Enum(["draft", "published"]),
     },
     strict,
@@ -86,7 +88,7 @@ export const AuditMetadata = Type.Union([
     {
       ...Report,
       part: Type.Literal("card"),
-      subject: ExportSubject,
+      subject: OldSubject,
       variant: Type.Enum(["draft", "published"]),
       reportedRevision: BundleRevision,
     },
@@ -276,7 +278,7 @@ async function answered<T>(wait: AuditWait, ask: (limit: AuditLimit) => Promise<
 }
 
 /** Only the host can supply a retry key. Don't retain its raw value or derive it from content:
- * two intentional, identical requests are two actions. Never substitute usage correlation IDs. */
+ * two intentional, identical requests are two actions. */
 export async function authorize(
   command: string,
   context: Place,

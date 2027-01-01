@@ -32,8 +32,6 @@ export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./geo/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
-export { withMemberIds } from "./model/subject-ids.ts";
-export { newSubjectId } from "./repo/subject.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
   toolEnv,
@@ -236,8 +234,7 @@ export { memoryAppDrafts } from "./apps/drafts/draft.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
-export { Activity, type PendingOrigin, activityOrigin } from "./usage/activity.ts";
-export { workUuid, workKey } from "./jobs/activity.ts";
+export { workUuid } from "./jobs/work-uuid.ts";
 export {
   authorize as authorizeAction,
   authorizeRemoval,
@@ -292,7 +289,6 @@ export type {
   Conversations,
   NewConversation,
   StoredImage,
-  SubmissionLink,
   TurnState,
   WithdrawOutcome,
 } from "./chat/conversations.ts";
