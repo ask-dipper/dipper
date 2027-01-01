@@ -242,7 +242,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    */
   readonly warehouse?: WarehouseFacts | undefined;
   /**
-   * Dipper Connectors' CHANGELOG.md, for toolkit.get. Unset, toolkit.get gives the pinned version alone.
+   * Dipper Connectors' CHANGELOG.md, for stack.get when GitHub can't be reached.
    */
   readonly toolkitNotes?: string | undefined;
   /** Dipper's local CHANGELOG.md fallback, for stack.get (tests override this). */

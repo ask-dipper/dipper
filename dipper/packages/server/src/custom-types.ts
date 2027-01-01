@@ -86,6 +86,9 @@ const READABLE = [APP_KIT, dirname(dirname(besideOf("react"))), dirname(TSC)].ma
 const OUTSIDE =
   "This code reads a file outside its own folder, so its types weren't checked. Import only its own files and the packages Dipper supplies.";
 
+const TOO_MANY =
+  "This code has too many type errors to list, or takes too long to check, so its types weren't checked. Check it in smaller parts.";
+
 /** Whether the compiler read any other file, whose contents its errors could repeat. */
 async function readsOutside(output: string, folder: string): Promise<boolean> {
   const own = [...READABLE, await realpath(folder)];
@@ -96,14 +99,17 @@ async function readsOutside(output: string, folder: string): Promise<boolean> {
 
 /** The type errors the compiler finds, without the folder it ran in. */
 async function errorsIn(folder: string): Promise<string[]> {
-  const output = await new Promise<string>((resolve, reject) => {
+  const output = await new Promise<string | undefined>((resolve, reject) => {
     execFile(
       process.execPath,
       [TSC, "-p", folder, "--pretty", "false", "--listFiles"],
       { cwd: folder, timeout: TIME_LIMIT_MS, maxBuffer: 4_000_000, env: toolEnv("chromium") },
       (error, stdout) => {
-        // It exits with 1 or 2 when it finds errors, which it has written out.
-        if (error !== null && stdout === "") {
+        // It exits with 1 or 2 when it finds errors, which it has written out. One stopped at the
+        // time or size limit has no exit code, and hasn't listed every file it read.
+        if (error !== null && stdout !== "" && typeof error.code !== "number") {
+          resolve(undefined);
+        } else if (error !== null && stdout === "") {
           reject(new Error("The type checker didn't run.", { cause: error }));
         } else {
           resolve(stdout);
@@ -111,6 +117,9 @@ async function errorsIn(folder: string): Promise<string[]> {
       },
     );
   });
+  if (output === undefined) {
+    return [TOO_MANY];
+  }
   return (await readsOutside(output, folder)) ? [OUTSIDE] : errorsOf(output);
 }
 

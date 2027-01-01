@@ -87,7 +87,7 @@ Two things apply to all ten. **State** is every version of every item, which Git
 | Surfaces | Web UI (React and Vite on a small Node server, shadcn), CLI, external MCP | Thin adapters over commands |
 | Commands | TypeScript + TypeBox | One definition of every action, including role checks |
 | Identity | Better Auth | Sign-in for the UI and OAuth for external MCP, with one set of roles and groups |
-| Agent | Pi Durable | Chat, shared by everyone in it |
+| Agent | Pi Durable | Chat, each with one owner |
 | Functions | Python (pandas, SciPy, statsmodels, scikit-learn) | Saved Python on governed data: ten for statistics that ship with Dipper, and the brand's own |
 | AI models | pi-ai: my ChatGPT subscription locally; for clients, DeepSeek on Fireworks, Claude on the Anthropic API, or any provider an admin adds that takes OpenAI's or Anthropic's request format | The in-app agent's AI model, metered against monthly caps for the workspace and each person |
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition |
@@ -96,7 +96,7 @@ Two things apply to all ten. **State** is every version of every item, which Git
 | Warehouse | Snowflake | Cube reads the client's warehouse; Acme uses a local DuckDB file |
 | Local compute | DuckDB (native in Node) | Derived datasets in apps; the Home mirror |
 | Rendering | Headless Chromium via Playwright | PDF and PNG exports |
-| Secrets | A `.env` file per client, and keys admins enter, encrypted in the stack's data folder; never committed | Keys for the lake, sources, AI providers, and services, kept out of conversations |
+| Secrets | A `.env` file per client, and keys admins enter, encrypted in the stack's data folder; never committed | Keys for the warehouse, sources, AI providers, and services, kept out of conversations |
 
 ## Spec files
 
@@ -134,7 +134,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Inbox](concept/inbox.md) | Routine reports, alerts, questions and news |
 | | [Alerts](concept/alerts.md) | A routine's check on data: its SQL, schedules and the quiet period, sending, failed runs |
 | | [Work](concept/work.md) | One small record of the jobs Dipper does by itself: routines, alerts and saved functions. A change whose outcome is unknown is never resent |
-| | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. A routine can also run one command or function without AI, and an admin or developer can hand one to the workspace |
+| | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, and rolling summaries. One that uses AI only reads. A routine can also run one command or function without AI |
 | | [Settings](concept/settings.md) | Your account, and the workspace pages for admins, AI and API keys included |
 | | [External MCP](concept/external-mcp.md) | Tools for Claude and ChatGPT, the command tools, API tokens, MCP Apps views |
 | | [MCP servers](concept/mcp-servers.md) | Outside services whose tools the chat can use: what may run, signing in, shared keys, calling a tool |

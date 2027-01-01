@@ -156,9 +156,16 @@ def query(cube_query: Mapping[str, JsonValue], *, show: bool = False) -> list[di
     return found.rows
 
 
+def _is_missing(value: object) -> bool:
+    """Whether it is None or pandas' own missing value, told by name so pandas isn't imported."""
+    return value is None or type(value).__name__ in {"NaTType", "NAType"}
+
+
 def cell(value: object) -> Cell:
-    """A value a table cell can hold: times as ISO text, numbers that aren't finite as null."""
-    if value is None or isinstance(value, bool | int | str):
+    """A value a table cell can hold: times as ISO text, missing and infinite numbers as null."""
+    if _is_missing(value):
+        return None
+    if isinstance(value, bool | int | str):
         return value
     if isinstance(value, float):
         return value if math.isfinite(value) else None
@@ -186,7 +193,7 @@ def _kind(value: object) -> Kind:
 
 
 def _column(name: str, values: list[object]) -> Column:
-    kinds: set[Kind] = {_kind(value) for value in values if value is not None}
+    kinds: set[Kind] = {_kind(value) for value in values if not _is_missing(value)}
     kind: Kind = kinds.pop() if len(kinds) == 1 else "string"
     return Column(name=name, title=name, type=kind)
 

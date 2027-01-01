@@ -31,6 +31,22 @@ ROWS = {
 }
 
 
+def test_a_missing_time_or_value_in_a_table_is_null(tmp_path: Path) -> None:
+    code = """
+import pandas as pd
+import dipper
+
+days = pd.to_datetime(pd.Series(["2026-11-20", None]))
+counts = pd.Series([3, None], dtype="Int64")
+dipper.answer(table=pd.DataFrame({"day": days, "count": counts}))
+"""
+    _, end = _run(code, [], tmp_path)
+    assert end.error is None
+    assert end.table is not None
+    assert [column.type for column in end.table.columns] == ["time", "number"]
+    assert end.table.rows[1] == {"day": None, "count": None}
+
+
 def test_a_script_reads_rows_and_answers_with_a_table(tmp_path: Path) -> None:
     code = """
 import pandas as pd

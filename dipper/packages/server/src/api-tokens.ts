@@ -2,8 +2,9 @@
 // an MCP client such as Claude Code sends one as `Authorization: Bearer dipper_…`, to /mcp or the
 // web API, and reads Dipper as the token's owner. Dipper keeps only a hash of each token. The token
 // commands (packages/core/src/commands/tokens.ts) make, list, and revoke them through TokenStore.
+import { bearerOf } from "./bearer.ts";
 import { accountId, endedOwner, EVERY_ROW, withOwners } from "./account-owners.ts";
-import { revokeAppGrants } from "./app-grants.ts";
+import { revokeAppGrants, When } from "./app-grants.ts";
 import { forgetProfile, unlinkGoogle } from "./google-accounts.ts";
 import { apiKey } from "@better-auth/api-key";
 import {
@@ -51,9 +52,6 @@ export interface TokenAuth<Options extends BetterAuthOptions> {
   readonly api: Pick<Endpoints, "createApiKey" | "verifyApiKey">;
   readonly $context: Promise<AuthContext<Options>>;
 }
-
-/** A date from the database, which Better Auth returns as a Date. */
-const When = Type.Refine(Type.Unsafe<Date>({}), (value) => value instanceof Date);
 
 /** A token's row in the database, without the hash. */
 const Row = Type.Object({
@@ -196,7 +194,7 @@ export function apiTokenReader<Options extends BetterAuthOptions>(
   auth: TokenAuth<Options>,
 ): (authorization: string | undefined) => Promise<string | undefined> {
   return async (authorization) => {
-    const key = /^Bearer (\S+)$/i.exec(authorization ?? "")?.[1];
+    const key = bearerOf(authorization);
     if (key?.startsWith(PREFIX) !== true) {
       return undefined;
     }

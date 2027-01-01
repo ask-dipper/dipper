@@ -168,7 +168,7 @@ Dipper turns sources from Dipper's standard library on and off (`source.list`, `
 
 ## Toolkit versions
 
-`toolkit.get` tells a developer the toolkit version the client pins, from `TOOLKIT_VERSION` in the client repo's `toolkit.env`, and the release notes of each newer version. The notes come from Dipper Connectors' `CHANGELOG.md`, not Dipper's, at the path `DIPPER_CONNECTORS_CHANGELOG` names. Unset, `toolkit.get` gives the pinned version alone. A client may pin `nightly`, which Dipper Connectors moves to each push that passes its checks; then `toolkit.get` gives the newest release and the `## Unreleased` notes nightly carries beyond it.
+`stack.get` tells a developer the toolkit version the client pins, from `TOOLKIT_VERSION` in the client repo's `toolkit.env`, and the release notes of each newer version. The notes come from GitHub's releases, or, when those can't be reached, from Dipper Connectors' `CHANGELOG.md` at the path `DIPPER_CONNECTORS_CHANGELOG` names. With neither, it gives the pinned version alone. A client may pin `nightly`, which Dipper Connectors moves to each push that passes its checks; then `stack.get` gives the newest release and the `## Unreleased` notes nightly carries beyond it.
 
 - **What Dipper reads.** Each `## MAJOR.MINOR.PATCH` heading is a release, and the text under it is that release's notes, passed on as written. Dipper Connectors' release command refuses a version without that heading. Any other section is left out, and `## Unreleased` is read only for a nightly pin.
 - **Breaking.** A release is breaking when one of its notes starts with `- Breaking:` (Dipper Connectors' `engineering-standards.md`).

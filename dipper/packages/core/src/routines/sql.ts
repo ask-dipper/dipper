@@ -44,8 +44,6 @@ const SET_STANDING = `UPDATE routine SET standing = $2::jsonb WHERE id = $1`;
 
 const REMOVE = `DELETE FROM routine WHERE id = $1`;
 
-const FORGET_COPIED = `DELETE FROM routine_run WHERE at < $1::timestamptz RETURNING id`;
-
 /** No task or check is SQL's null, not a null in JSON. */
 const asJson = (value: StoredRoutine["task" | "check"]): string | null =>
   value ? JSON.stringify(value) : null;
@@ -126,7 +124,6 @@ export function sqlRoutines(sql: Sql): RoutineTable {
       ]);
       return rows.length > 0;
     },
-    forgetCopied: async (before) => (await sql.query(FORGET_COPIED, [before])).rows.length,
     standing: async (id) =>
       rowsOf(Standing, (await sql.query(STANDING, [id])).rows).at(0)?.standing,
     setStanding: async (id, standing) => {

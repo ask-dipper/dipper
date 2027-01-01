@@ -13,11 +13,8 @@ import type { AuthContext, BetterAuthOptions } from "better-auth";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { accountId, endedOwner, EVERY_ROW, withOwners } from "./account-owners.ts";
-import { revokeAppConnection } from "./app-grants.ts";
+import { revokeAppConnection, When } from "./app-grants.ts";
 import { browserNamed } from "./device-name.ts";
-
-/** A date from the database, which Better Auth returns as a Date. */
-const When = Type.Refine(Type.Unsafe<Date>({}), (value) => value instanceof Date);
 
 const SessionRow = Type.Object({
   id: Type.String(),

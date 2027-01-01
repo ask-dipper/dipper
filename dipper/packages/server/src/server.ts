@@ -132,10 +132,16 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   const { agent, signIn, stores = memoryOnly(), capture } = options;
   const { mcp = openMcpServers(config, stores.keychain) } = options;
   const ports = portsOf(agent);
-  const schedule = openPasses(config, stores, ports, { mcp });
-  const {
-    services = servicesFor(config, { stores, mcp, signIn, agent: ports, schedule, capture }),
-  } = options;
+  const services =
+    options.services ??
+    servicesFor(config, {
+      stores,
+      mcp,
+      signIn,
+      agent: ports,
+      schedule: openPasses(config, stores, ports, { mcp }),
+      capture,
+    });
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
   warnIfUnsandboxed(config.sandbox);

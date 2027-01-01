@@ -47,7 +47,6 @@ them, in `packages/core`, and every way in runs the same list:
 | `docs/`               | The guide for people who use Dipper, which the agent reads too, and the conventions   | [AGENTS.md](docs/AGENTS.md) |
 | `../connectors/`       | [Dipper Connectors](../connectors/README.md): standard library for loading and staging | [AGENTS.md](../connectors/AGENTS.md) |
 | `concept/`            | The spec, one file per area                                                           | [CONCEPT.md](CONCEPT.md)                                 |
-| `prototypes/`         | Throwaway spikes, outside every check                                                 |                                                          |
 
 ## Run it
 

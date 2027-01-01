@@ -8,8 +8,7 @@ The [sample client](../../examples/sample-client/README.md) has a complete `clie
 
 Use the integer `1` for `version` and an IANA name such as `America/New_York`
 or `UTC` for `reporting_time_zone`. Each key can appear only once in a mapping.
-Nest connection settings under a connection name. Only sources using the shared
-windowed parser can enable history trimming.
+Nest connection settings under a connection name.
 
 In `contract.json`, `client_yaml.blocks` defines source and pipe settings.
 The `settings` index derives their paths from those schemas, including table

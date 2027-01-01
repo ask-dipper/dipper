@@ -257,7 +257,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "stack.config": ["Checked the stack settings", "Checking the stack settings"],
   "stack.migrate": ["Updated Dipper’s database tables", "Updating Dipper’s database tables"],
   "stack.get": ["Checked the stack versions", "Checking the stack versions"],
-  "toolkit.get": ["Checked the toolkit version", "Checking the toolkit version"],
   "load.list": ["Listed the loads", "Listing the loads"],
   "load.start": ["Started a load", "Starting a load"],
   "load.schedule": ["Switched a load's schedule", "Switching a load's schedule"],

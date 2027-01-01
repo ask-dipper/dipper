@@ -30,7 +30,7 @@ A question that one query answers never needs the sandbox, so Dipper still answe
 
 ## What a run works out
 
-- Rows come into a run only through `query.run`, `dataset.run`, and other read commands, so a run sees exactly what the person sees: their groups apply, and customer names and emails stay masked for people outside `pii` ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)). A run has no warehouse login and no access to Cube or the lake but through commands.
+- Rows come into a run only through `query.run`, `dataset.run`, and other read commands, so a run sees exactly what the person sees: their groups apply, and customer names and emails stay masked for people outside `pii` ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)). A run has no warehouse login and no access to Cube or the warehouse but through commands.
 - What a script works out isn't governed. A number from a script is not a metric, and the agent says how it was worked out.
 - Rows a script shows stay governed. `dipper.query(q, show=True)` puts Dipper's own copy of the rows in the result, taken before the script sees them, so the script can't change them. The agent tags numbers in them as it does a query's ([chat](chat.md#numbers)), named after the run: `q3f9a1-2` is the second query it showed. A run shows at most 20 queries, with 200 rows of each.
 - The agent prefers a saved [function](functions.md) to its own version of one. A script is for what they don't cover, and calls them with `dipper.function`. A script worth keeping becomes a function.

@@ -108,7 +108,7 @@ const LoadSensor = Type.Object({
   on: Type.Boolean({ description: "Whether it starts the load. Off, it never does." }),
 });
 
-/** A load: a job that brings one source's data into the lake, which Dipper can start. */
+/** A load: a job that brings one source's data into the warehouse, which Dipper can start. */
 export const Load = Type.Object({
   name: Type.String({ description: "The load's name, which load.start takes." }),
   projectCheck: Type.Optional(

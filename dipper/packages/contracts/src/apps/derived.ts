@@ -453,7 +453,12 @@ export function boundsOf(dates: Resolved): { start: string | null; end: string |
   return { start: dates.spans[0]?.start ?? null, end: dates.spans.at(-1)?.end ?? null };
 }
 
-const TABLE_KEYWORDS = new Set(["from", "join"]);
+/** The words that start another part of a query than its tables, where a comma is between other things. */
+const ENDS_TABLES = new Set(
+  "with select where group having order limit offset qualify window union intersect except".split(
+    " ",
+  ),
+);
 
 function renameTableToken(
   raw: string,
@@ -471,9 +476,68 @@ function isCommentOrSpace(raw: string): boolean {
   return raw.trim() === "" || raw.startsWith("--") || raw.startsWith("/*");
 }
 
+/** What is between one pair of parentheses, or outside them all. */
+interface SqlLevel {
+  /** Whether it is in the tables of a FROM, where a comma comes before another table. */
+  inTables: boolean;
+  /** Whether it is a query, by its first word. The FROM in extract(year FROM day) names no table. */
+  isQuery?: boolean;
+}
+
 interface SqlRewriteState {
   expectTable: boolean;
   prevToken: string;
+  /** The levels the piece is in, outermost first. */
+  readonly levels: SqlLevel[];
+}
+
+/** Reads a word that could be a keyword. True when it is one that says where tables are. */
+function readKeyword(lower: string, state: SqlRewriteState, level: SqlLevel): boolean {
+  // IS DISTINCT FROM compares two values.
+  if (lower === "from" && level.isQuery === true && state.prevToken !== "distinct") {
+    level.inTables = true;
+    state.expectTable = true;
+    return true;
+  }
+  if (lower === "join") {
+    state.expectTable = true;
+    return true;
+  }
+  if (ENDS_TABLES.has(lower)) {
+    level.inTables = false;
+    state.expectTable = false;
+    return true;
+  }
+  return false;
+}
+
+/** Reads a character between names, such as a parenthesis or a comma. */
+function readMark(raw: string, state: SqlRewriteState): void {
+  if (raw === "(") {
+    // FROM (a JOIN b) holds tables. Any other parenthesis may hold a query of its own.
+    state.levels.push({ inTables: state.expectTable });
+    return;
+  }
+  if (raw === ")" && state.levels.length > 1) {
+    state.levels.pop();
+  }
+  state.expectTable = raw === "," && state.levels.at(-1)?.inTables === true;
+}
+
+/** Reads a name, and renames it where it is a table, or comes before a table's column. */
+function renameName(
+  raw: string,
+  lower: string,
+  place: {
+    readonly state: SqlRewriteState;
+    readonly qualifies: boolean;
+    readonly datasetRenames: ReadonlyMap<string, string>;
+  },
+): string {
+  const { state, qualifies, datasetRenames } = place;
+  const isTable = state.expectTable || (qualifies && state.prevToken !== ".");
+  state.expectTable = false;
+  return isTable ? renameTableToken(raw, lower, datasetRenames) : raw;
 }
 
 function rewriteSqlPiece(
@@ -483,30 +547,28 @@ function rewriteSqlPiece(
   inputRenames: ReadonlyMap<string, string>,
   datasetRenames: ReadonlyMap<string, string>,
 ): { readonly text: string; readonly end: number } {
-  const piece = pieceAt(sql, at);
-  const raw = sql.slice(at, piece.end);
-  if (piece.parameter !== undefined) {
-    const next = inputRenames.get(piece.parameter.toLowerCase());
+  const { end, parameter, name } = pieceAt(sql, at);
+  const raw = sql.slice(at, end);
+  if (isCommentOrSpace(raw)) {
+    return { text: raw, end };
+  }
+  let text = raw;
+  const level = state.levels.at(-1) ?? { inTables: false };
+  level.isQuery ??= /^(?:with|select|from)$/iu.test(raw);
+  if (parameter !== undefined) {
+    const next = inputRenames.get(parameter.toLowerCase());
+    text = next === undefined ? raw : `$${next}`;
     state.expectTable = false;
-    state.prevToken = "$";
-    return { text: next === undefined ? raw : `$${next}`, end: piece.end };
+  } else if (name === undefined) {
+    readMark(raw, state);
+  } else {
+    const lower = name.toLowerCase();
+    if (raw.startsWith('"') || !readKeyword(lower, state, level)) {
+      text = renameName(raw, lower, { state, qualifies: sql[end] === ".", datasetRenames });
+    }
   }
-  if (piece.name !== undefined) {
-    const lower = piece.name.toLowerCase();
-    const shouldRename: boolean =
-      state.expectTable || (sql[piece.end] === "." && state.prevToken !== ".");
-    state.expectTable = !shouldRename && TABLE_KEYWORDS.has(lower);
-    state.prevToken = lower;
-    return {
-      text: shouldRename ? renameTableToken(raw, lower, datasetRenames) : raw,
-      end: piece.end,
-    };
-  }
-  if (!isCommentOrSpace(raw)) {
-    state.expectTable = false;
-    state.prevToken = raw;
-  }
-  return { text: raw, end: piece.end };
+  state.prevToken = raw.toLowerCase();
+  return { text, end };
 }
 
 /**
@@ -522,7 +584,11 @@ export function rewriteDerivedSql(
     return sql;
   }
   const out: string[] = [];
-  const state: SqlRewriteState = { expectTable: false, prevToken: "" };
+  const state: SqlRewriteState = {
+    expectTable: false,
+    prevToken: "",
+    levels: [{ inTables: false }],
+  };
   let at = 0;
   while (at < sql.length) {
     const step = rewriteSqlPiece(sql, at, state, inputRenames, datasetRenames);

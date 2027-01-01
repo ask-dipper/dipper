@@ -15,7 +15,7 @@ import { withWriteLock } from "../repo/lock.ts";
 export const loadList = defineCommand({
   name: "load.list",
   description:
-    "Lists the loads that can be started: each one's name, what it does, the settings a run may be given, and how its last run went. A load brings one source's data into the lake, and names the dataset its rows land in where Dagster says.",
+    "Lists the loads that can be started: each one's name, what it does, the settings a run may be given, and how its last run went. A load brings one source's data into the warehouse, and names the dataset its rows land in where Dagster says.",
   guidance:
     "Use for which loads there are, their schedules and settings, and how each last ran. Report failedLocations alongside the available loads. A calendar on a schedule means load.schedule.preview can change its timing. Without a calendar, use only the advertised controls. A schedule with switchable false can't be changed from Dipper: say so and don't offer it. Report each schedule from its own lastRun. A newer refresh, manual run or history load cannot clear a failed audit. Never use it for what is running or queued now: that is run.list.",
   input: NOTHING,

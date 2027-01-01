@@ -33,7 +33,7 @@ _Avoid_: job (for one time it ran), execution
 _Today_: Dipper keeps one small table of its own runs ([work](concept/work.md)), for saved functions, routines and their checks, and calls each a job there. Dagster keeps the data stack's runs, which the `run.*` commands read
 
 **Routine**:
-A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person, or with access of its own once an admin or developer hands it to the workspace. A one-off runs once. Active, paused, or completed.
+A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
 _Not_: always an agent, or always on a clock. A load's schedule belongs to the load
 _Avoid_: cron job, scheduled task, automation (as a noun)
 _Today_: a prompt or skill in a private chat, or one command or function without AI, or a message alone, on a time, with a check when it waits for a condition or for new data
