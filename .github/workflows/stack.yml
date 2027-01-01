@@ -49,6 +49,11 @@ jobs:
           working-directory: dipper
           # stack/test.sh fetches the packages beside its other work, sooner than a cache restores.
           enable-cache: false
+      # Python itself comes from GitHub's releases, which can take minutes to send it.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ env.UV_PYTHON_INSTALL_DIR }}
+          key: uv-python-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dipper/.python-version') }}
       # Acme's warehouse, whose data goes up to the day it was made.
       - id: day
         run: echo "day=$(TZ=America/New_York date +%F)" >> "$GITHUB_OUTPUT"

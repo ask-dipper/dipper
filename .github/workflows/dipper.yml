@@ -182,6 +182,7 @@ jobs:
         with:
           working-directory: dipper
           enable-cache: true
+          cache-python: true
       - run: bash scripts/cloud-setup.sh
       # Prefer the same lockfile. After a dependency change, Prettier still checks file
       # contents, options and both Node and Prettier versions. We use no Prettier plugins.
