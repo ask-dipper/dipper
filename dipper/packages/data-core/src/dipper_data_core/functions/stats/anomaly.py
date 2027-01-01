@@ -12,7 +12,7 @@ import pandas as pd
 from scipy.special import ndtr, ndtri
 from statsmodels.tsa.seasonal import MSTL
 
-from dipper_data_core.functions.series import Series, seasons_in, split
+from dipper_data_core.functions.series import Series, seasons_in, slope_of, split
 from dipper_data_core.functions.support import (
     FEWEST,
     InputProblemError,
@@ -47,8 +47,7 @@ def expected_of(series: Series) -> Vector:
             steady = np.clip(values, expected - reach, expected + reach)
         return expected
     at = np.arange(len(values), dtype=np.float64)
-    pairs = [(values[lag:] - values[:-lag]) / lag for lag in range(1, len(values))]
-    slope = float(np.median(np.concatenate(pairs)))
+    slope = slope_of(values, season=1)
     return np.median(values - slope * at) + slope * at
 
 

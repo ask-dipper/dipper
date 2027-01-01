@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import ndtr
 
-from dipper_data_core.functions.series import MIN_SEASONS, seasons_in, split
+from dipper_data_core.functions.series import MIN_SEASONS, seasons_in, slope_of, split
 from dipper_data_core.functions.support import (
     FEWEST,
     SIGNIFICANCE,
@@ -26,12 +26,6 @@ from dipper_data_core.functions.support import (
 RETURNS = {
     "trends": ["group", "direction", "change_per_period", "p_value", "periods", "season_length"]
 }
-
-
-def slope_of(values: Vector, season: int) -> float:
-    """The middle of the slopes between every two periods a whole number of seasons apart."""
-    lags = range(season, len(values), season)
-    return float(np.median(np.concatenate([(values[lag:] - values[:-lag]) / lag for lag in lags])))
 
 
 def p_value_of(values: Vector, season: int) -> float:

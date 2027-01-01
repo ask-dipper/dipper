@@ -115,3 +115,15 @@ it.each(["src/main.js", "src/pages/main.ts", "src/pages/main.jsx", "src/main.tsx
   },
   60_000,
 );
+
+it("gives no errors when they are too long to say which files were read", async () => {
+  // The compiler lists the files it read after the errors, so a cut list could hide one.
+  const many = "nope;".repeat(45_000);
+  const errors = await checkCustomTypes({
+    "index.tsx": 'import "./a.ts";\nimport "./b.ts";\nexport default () => null;',
+    "a.ts": many,
+    "b.ts": many,
+  });
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain("too many");
+}, 60_000);

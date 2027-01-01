@@ -9,6 +9,7 @@ import {
   nearestIndex,
   numberOf,
   numberX,
+  rowBandX,
   spanNumberX,
 } from "./x-model.ts";
 
@@ -71,13 +72,20 @@ describe("a chart's x", () => {
     expect(spanNumberX([], value, [0, 100]).scale.domain()).toEqual([0, 1]);
   });
 
+  it("gives rows with the same name a band each", () => {
+    const same = [{ price: "$130" }, { price: "$130" }, { price: "$140" }];
+    const x = rowBandX(same, 300);
+    const [first = 0, second = 0, third = 0] = same.map(x.at);
+    expect(second - first).toBeCloseTo(x.scale.step());
+    expect(third - second).toBeCloseTo(x.scale.step());
+  });
+
   it("places each time bucket where a bar chart of the same buckets centers its bar", () => {
     const days: Record<string, unknown>[] = [1, 2, 3].map((day) => ({
       date: new Date(2026, 1, day),
     }));
     const x = bucketTimeX(days, (row) => dateOf(row["date"]), 300);
-    const keys = new Map(days.map((row, index) => [row, String(index)]));
-    const bars = categoryX(bands([...keys.values()], 300), (row) => keys.get(row) ?? "");
+    const bars = rowBandX(days, 300);
     expect(days.map(x.at).map(Math.round)).toEqual(days.map(bars.at).map(Math.round));
     expect(bucketTimeX([], (row) => dateOf(row["date"]), 300).scale.domain()).toHaveLength(2);
   });
