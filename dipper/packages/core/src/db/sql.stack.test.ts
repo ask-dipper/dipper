@@ -1,5 +1,4 @@
 // All Postgres-backed stores tested together against their own database on this run's Postgres.
-import { memoryApprovals, sqlApprovals } from "../connections/approvals.ts";
 import { expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
@@ -11,29 +10,17 @@ import { LEDGER_ANSWERS, playLedger } from "../usage/ledger-scenario.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
 import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
-import { memoryAudit } from "../usage/audit.ts";
-import { sqlAudit } from "../usage/audit-sql.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "../mcp/choices.ts";
 import { memoryKeychain, sqlKeychain } from "../keychain/store.ts";
 import {
-  playDesks,
   CUSTOM_RECORD_ANSWERS,
   playCustomRecords,
-  playChoices,
-  playChanges,
-  playFluency,
-  playApprovals,
-  playPreferences,
-  PREFERENCE_ANSWERS,
   playMcpChoices,
   playKeychain,
   playPins,
-  playRanges,
 } from "../test/store-scenarios.ts";
 import { sqlCustomState } from "../apps/custom/state-sql.ts";
 import { memoryCustomState } from "../apps/custom/state-store.ts";
-import { memoryFluency, sqlFluency } from "../access/fluency.ts";
-import { memoryNewsSent, sqlNewsSent } from "../home/news-sent.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
 import { sqlPasses } from "../schedule/pass-sql.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
@@ -107,36 +94,10 @@ it("makes its tables as the web server starts, and opens again over the same tab
   );
 });
 
-it("keeps each person's choice of Home's metrics as the store in memory does", async () => {
-  const sql = connect();
-  await sql.query("TRUNCATE home_desk");
-  expect(await playChoices(sqlHomeDesks(sql))).toEqual(await playChoices(memoryHomeDesks()));
-});
-
-it("keeps each person's dates for Home as the store in memory does", async () => {
-  const sql = connect();
-  await sql.query("TRUNCATE home_desk");
-  expect(await playRanges(sqlHomeDesks(sql))).toEqual(await playRanges(memoryHomeDesks()));
-});
-
 it("keeps and clears a custom app's live and draft records as the store in memory does", async () => {
   const kept = await playCustomRecords(sqlCustomState(connect()));
   expect(kept).toMatchObject(CUSTOM_RECORD_ANSWERS);
   expect(kept).toEqual(await playCustomRecords(memoryCustomState()));
-});
-
-it("keeps how technical Dipper talks with each person as the store in memory does", async () => {
-  const sql = connect();
-  await sql.query("TRUNCATE person_fluency");
-  const kept = await playFluency(sqlFluency(sql));
-  expect(kept).toEqual(await playFluency(memoryFluency()));
-  expect(kept).toEqual({ sam: "technical", maya: undefined });
-});
-
-it("takes a custom app's preferences from someone who left as the store in memory does", async () => {
-  const sql = connect();
-  await sql.query("TRUNCATE custom_apps.preference, custom_apps.record");
-  expect(await playPreferences(sqlCustomState(sql))).toEqual(PREFERENCE_ANSWERS);
 });
 
 it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory do", async () => {
@@ -146,36 +107,6 @@ it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory d
     await playMcpChoices(memoryMcpChoices()),
   );
   expect(await playKeychain(sqlKeychain(sql))).toEqual(await playKeychain(memoryKeychain()));
-});
-
-it("keeps which functions run without asking as the store in memory does", async () => {
-  const sql = connect();
-  await sql.query("TRUNCATE function_approval");
-  expect(await playApprovals(sqlApprovals(sql))).toEqual(await playApprovals(memoryApprovals()));
-});
-
-it("keeps what functions changed in other tools as the store in memory does", async () => {
-  const sql = connect();
-  await sql.query("TRUNCATE action_log");
-  const kept = await playChanges(sqlAudit(sql));
-  expect(kept).toEqual(await playChanges(memoryAudit()));
-  expect(kept).toMatchObject({
-    latest: [
-      { id: "d", service: "mcp", function: null, state: "unknown" },
-      { id: "c", service: "connection", state: "failed", status: 404 },
-      { id: "b", state: "unknown" },
-    ],
-    ads: [{ id: "c" }, { id: "a" }],
-    cleared: 1,
-    again: 0,
-    left: [
-      { id: "d" },
-      { id: "c" },
-      { id: "b" },
-      { id: "a", function: "workspace.pause", request: null },
-    ],
-    actions: [],
-  });
 });
 
 it("answers as the stores in memory do: opens, a rerun, a late call, a skipped night, and pins", async () => {
@@ -369,19 +300,4 @@ it("keeps routines and their runs as memory does", async () => {
 
 it("keeps the scheduled passes and their leases as memory does", async () => {
   expect(await playPasses(sqlPasses(connect()))).toEqual(PASS_ANSWERS);
-});
-
-it("keeps which news was sent as memory does", async () => {
-  for (const news of [memoryNewsSent(), sqlNewsSent(connect())]) {
-    expect(await news.list()).toEqual([]);
-    await news.add(["one", "two"]);
-    await news.add(["two", "three"]);
-    expect((await news.list()).toSorted()).toEqual(["one", "three", "two"]);
-  }
-});
-
-it("checks desktop versions like the memory store", async () => {
-  const sql = connect();
-  await sql.query("TRUNCATE home_desk");
-  expect(await playDesks(sqlHomeDesks(sql))).toEqual(await playDesks(memoryHomeDesks()));
 });

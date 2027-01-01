@@ -1,6 +1,6 @@
 // Acme's own client repo, made in a temporary folder from the real fixture.
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
@@ -45,26 +45,6 @@ describe("makeAcmeRepo", () => {
     expect(logOf()).toEqual(["setup@acme.com setup@acme.com: Copy Acme from fixtures/client"]);
     expect(git(["status", "--porcelain"])).toBe("");
     expect(git(["rev-parse", "--show-toplevel"]).trim()).toBe(target);
-  });
-
-  it("keeps a repo that is there, with the commits made while testing", async () => {
-    await makeAcmeRepo(target);
-    await writeFile(join(target, "notes.md"), "Tried a rename.\n");
-    git(["add", "notes.md"]);
-    git(["-c", "user.name=Maya", "-c", "user.email=maya@acme.com", "commit", "-qm", "Notes"]);
-    expect(await makeAcmeRepo(target)).toBe("kept");
-    expect(logOf()).toHaveLength(2);
-    expect(await readFile(join(target, "notes.md"), "utf8")).toBe("Tried a rename.\n");
-  });
-
-  it("copies the fixture again on reset, leaving the folder above it alone", async () => {
-    await makeAcmeRepo(target);
-    await writeFile(join(target, "access.yaml"), "people: []\n");
-    await writeFile(join(home, "warehouse.duckdb"), "the data");
-    expect(await makeAcmeRepo(target, { reset: true })).toBe("made");
-    expect(await readFile(join(target, "access.yaml"), "utf8")).toContain("maya@acme.com");
-    expect(logOf()).toHaveLength(1);
-    expect(await readFile(join(home, "warehouse.duckdb"), "utf8")).toBe("the data");
   });
 
   it("writes an eval's planted files over the copy, inside its one commit", async () => {

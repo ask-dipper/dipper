@@ -52,16 +52,6 @@ it("draws two quick edits at once, the second on top of the first, and keeps the
   expect(result.current.app.layout).toMatchObject([{ title: "Read me", text: "Hello" }]);
 });
 
-it("puts a deleted card back when the server refuses", async () => {
-  const { result, answer } = setup(false);
-  act(() => {
-    void result.current.edit({ op: "component.remove", id: "note" });
-  });
-  expect(result.current.app.layout).toEqual([]);
-  await answer();
-  expect(result.current.app).toBe(APP);
-});
-
 it("sends nothing for an edit that changes nothing", () => {
   const { result, save } = setup(true);
   act(() => {

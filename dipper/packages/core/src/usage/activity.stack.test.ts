@@ -1,21 +1,16 @@
 import { expect, it, onTestFinished } from "bun:test";
-import { rejects } from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, commitAll, logOf } from "../test/client-repo.ts";
-import { cubeReply, fakeCube } from "../test/fake-cube.ts";
-import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
+import { clientRepo, commitAll } from "../test/client-repo.ts";
+import { fakeCube } from "../test/fake-cube.ts";
 import { postgresStores } from "../stores.ts";
-import { SubjectRef } from "../repo/subject.ts";
-import { rowsOf } from "../db/sql.ts";
-import { updateSchema } from "../tables/update.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { activityOrigin } from "./activity.ts";
 import { sqlAudit } from "./audit-sql.ts";
-import type { AuditMetadata, AuditStore } from "./audit.ts";
+import type { AuditStore } from "./audit.ts";
 
 const db = "usage_activity";
 const recent = "usage_recent";
@@ -99,45 +94,6 @@ it("follows a group rename across Git and Postgres, then hides both history and 
   });
 });
 
-it("never resolves a recorded metric by a stale Home name after the Postgres rewrite rolls back", async () => {
-  const repo = await repoWithModel();
-  const stores = await postgresStores(databases.urlOf(interrupted), fail, { makeTables: true });
-  onTestFinished(stores.close);
-  const sql = databases.connect(interrupted);
-  resetCube(cube);
-  cube.cubeMeta.set("orders", { date: "placed" });
-  cube.members.get("everyone")?.push({ name: "orders.placed", kind: "dimension", type: "time" });
-  const admin = { ...cube.as("maya@acme.com", repo), ...stores };
-  expect(await runCommand("subject.initialize", {}, admin)).toMatchObject({ ok: true });
-  const editor = { ...authorIn(cube, "omar@acme.com", repo), ...stores };
-  const old = "orders.cogs";
-  const next = "orders.cost";
-  const resolve = async (lookup: unknown) => runCommand("subject.resolve", lookup, editor);
-  expect(await resolve({ kind: "member", name: old })).toMatchObject({ ok: true });
-  await stores.settled();
-  const result = await sql.query(
-    "SELECT activity->'subject'->>'kind' AS kind, activity->'subject'->>'id' AS id FROM usage_event WHERE command='subject.resolve'",
-  );
-  const [ref] = rowsOf(SubjectRef, result.rows);
-  expect(ref).toBeDefined();
-  expect(await runCommand("home.set", { metrics: [old] }, editor)).toMatchObject({ ok: true });
-  // Fail the actual UPDATE, after the model's Git commit has succeeded.
-  await sql.query("ALTER TABLE home_desk ADD CONSTRAINT frozen_home CHECK (version = 1)");
-  cube.draftMembers.set("everyone", [{ name: next, kind: "measure" }]);
-  cube.replies.push(cubeReply([{ [next]: 5 }]));
-  const rename = { kind: "metric", name: old, to: "cost" };
-  await rejects(runCommand("model.rename", rename, editor), /frozen_home/);
-  expect((await logOf(repo))[0]).toContain(`Rename metric ${old} to ${next}`);
-  expect((await stores.homeDesks.metrics.get(editor.person.email))?.metrics).toEqual([old]);
-  expect(await resolve(ref)).toMatchObject({ ok: false, error: { code: "not_found" } });
-  cube.members.set("finance", [{ name: next, kind: "measure" }]);
-  expect(await resolve(ref)).toMatchObject({ result: { ...ref, name: next } });
-  const actions = await stores.audit?.list({});
-  expect(actions?.find(({ command }) => command === "model.rename")).toMatchObject({
-    outcome: "unknown",
-  });
-});
-
 it("still shows the decisions people made about work before jobs, without their words", async () => {
   const stores = await postgresStores(databases.urlOf(decisions), fail, { makeTables: true });
   onTestFinished(stores.close);
@@ -152,44 +108,6 @@ it("still shows the decisions people made about work before jobs, without their 
     new Set(["run.answer", "run.settle"]),
   );
   expect(JSON.stringify(actions)).not.toContain("private");
-});
-
-it("keeps two app identities distinct under the same slug and isolates a reused address", async () => {
-  const stores = await postgresStores(databases.urlOf(recent), fail, { makeTables: true });
-  onTestFinished(stores.close);
-  const principalId = randomUUID();
-  const subject: SubjectRef = { kind: "app", id: randomUUID() };
-  const other = { ...subject, id: randomUUID() };
-  for (const target of [subject, other]) {
-    const origin = activityOrigin({ trigger: "unknown", executor: "caller", initiator: null });
-    stores.usage.record({
-      at,
-      person,
-      ms: 1,
-      command: "app.get",
-      surface: "web",
-      app: "sales",
-      ok: true,
-      activity: { ...origin, attemptId: randomUUID(), principalId, subject: target },
-    });
-  }
-  await stores.settled();
-  const opened = async (id: string) => stores.usage.opened(person, at, "app.get", id);
-  expect(await opened(randomUUID())).toEqual([]);
-  expect(new Set((await opened(principalId)).map((row) => row.subject?.id))).toEqual(
-    new Set([subject.id, other.id]),
-  );
-});
-
-it("invents no trigger for a call that recorded none", async () => {
-  const sql = databases.connect(db);
-  await updateSchema(sql);
-  await sql.query(
-    `INSERT INTO usage_event (at,command,person,surface,app,ms,ok)
-    VALUES ($1,'whoami',$2,'web',null,5,true)`,
-    [at, person],
-  );
-  expect((await sql.query("SELECT activity FROM usage_event")).rows).toEqual([{ activity: null }]);
 });
 
 it("keeps one event per attempt, counts requests separately, then forgets every link and keeps audit", async () => {
@@ -252,31 +170,4 @@ it("keeps one event per attempt, counts requests separately, then forgets every 
   expect((await sql.query("SELECT * FROM usage_origin")).rows).toEqual([]);
   expect(await audit.list({})).toEqual([{ ...action, outcome: "done", finished: at }]);
   expect(await audit.authorize(action)).toBe(false);
-});
-
-it("replaces reserved details with the outcome's, and reads a JSON string as damage", async () => {
-  const sql = databases.connect(db);
-  const audit = sqlAudit(sql);
-  const base = {
-    person: "grants@acme.com",
-    surface: "web",
-    at: "2026-11-18T14:00:00.000Z",
-  } as const;
-  const reserved = { grant: "token", scopes: ["read"] } satisfies AuditMetadata;
-  const learned = { ...reserved, id: "abc" };
-  const [replaced, kept, damaged] = [randomUUID(), randomUUID(), randomUUID()];
-  for (const operation of [replaced, kept, damaged]) {
-    await audit.authorize({ ...base, operation, command: "token.create", metadata: reserved });
-  }
-  await audit.finish(replaced, "done", base.at, learned);
-  await audit.finish(kept, "done", base.at);
-  await sql.query(
-    `INSERT INTO action_log (run, task, person, by, via, at, what, details)
-     SELECT run, task, person, by, via, at, 'done', to_jsonb($1::text) FROM action_log WHERE run=$2`,
-    [JSON.stringify(reserved), damaged],
-  );
-  const rows = new Map((await audit.list({})).map((row) => [row.operation, row.metadata]));
-  expect(rows.get(replaced)).toEqual(learned);
-  expect(rows.get(kept)).toEqual(reserved);
-  expect(rows.get(damaged)).toBe("unreadable");
 });

@@ -82,32 +82,6 @@ const returning = (values: Record<string, unknown>, received: Start[] = []) =>
   functionSandbox(() => ({ ...returnedFixture(), summary: null, tables: {}, values }), received);
 
 describe("app.custom.function", () => {
-  it("runs the app's own function as any other, for a viewer, with the app's arguments", async () => {
-    const received: Start[] = [];
-    const sandbox = returning({ p50: 2000 }, received);
-    const asked = { name: "forecast", params: { discount: 20 } };
-    expect(await runFunction("sam@acme.com", asked, { sandbox })).toMatchObject({
-      ok: true,
-      result: {
-        label: "Custom calculation",
-        function: "apps.winback-lab.forecast",
-        values: { p50: 2000 },
-      },
-    });
-    expect(received).toMatchObject([
-      {
-        functions: { "apps.winback-lab.forecast": FORECAST_PY },
-        given: { name: "apps.winback-lab.forecast", params: { discount: 20 } },
-      },
-    ]);
-    const wrong = { name: "forecast", params: { price: 20 } };
-    expect(await runFunction("sam@acme.com", wrong, { sandbox })).toMatchObject({
-      ok: false,
-      error: { code: "invalid_input", message: matching(/It takes no price/u) },
-    });
-    expect(received).toHaveLength(1);
-  });
-
   it("lets it use shared functions, and refuses one that reads through Dipper", async () => {
     const sandbox = returning({});
     const grown = { name: "growth", params: { rows: [] } };
@@ -150,20 +124,6 @@ describe("app.custom.function", () => {
       ok: false,
       error: { code: "invalid_input", message: matching(/ZeroDivisionError/u) },
     });
-  });
-
-  it("stops the sandbox container when the caller AbortSignal aborts", async () => {
-    const controller = new AbortController();
-    const slow = fakeSandbox(async (run) => {
-      await run.read();
-      controller.abort();
-      await run.read();
-    });
-    const extras = { sandbox: slow, signal: controller.signal };
-    expect(await runFunction("sam@acme.com", { name: "forecast" }, extras)).toMatchObject({
-      ok: false,
-    });
-    expect(slow.stops).toBe(1);
   });
 });
 

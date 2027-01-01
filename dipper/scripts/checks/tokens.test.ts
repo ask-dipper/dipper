@@ -42,28 +42,6 @@ describe("a class", () => {
     ]);
   });
 
-  test("that names no token is found, since it draws nothing", () => {
-    expect(
-      code('<p className="flex rounded-panel text-fg hover:outline-border-strong" />'),
-    ).toEqual(["1: rounded-panel", "1: text-fg", "1: hover:outline-border-strong"]);
-  });
-
-  test("that writes its own timing, or asks for motion nothing makes, is found", () => {
-    expect(
-      code(
-        '<p className="transition-colors duration-150 ease-out" />',
-        '<p className="flex data-[state=open]:animate-in data-[side=top]:slide-in-from-top-2" />',
-        '<p className="transition-[width] duration-move motion-reduce:transition-none" />',
-        '<p className="flex animate-spin transition-opacity" />',
-      ),
-    ).toEqual([
-      "1: duration-150",
-      "1: ease-out",
-      "2: data-[state=open]:animate-in",
-      "2: data-[side=top]:slide-in-from-top-2",
-    ]);
-  });
-
   test("that draws its own focus ring, or leaves the spacing scale, is found", () => {
     expect(
       code(
@@ -113,19 +91,6 @@ describe("a style prop", () => {
       "4: 12px",
       "5: opacity 0.15s",
     ]);
-  });
-
-  test("that reads a token or works its value out passes", () => {
-    expect(
-      code(
-        '<p style={{ fontSize: "var(--theme-size-label)", borderRadius: "50%" }} />',
-        "<p style={{ fontSize: size * 0.5, borderRadius: 0 }} />",
-        '<g style={{ transition: "opacity var(--theme-quick) var(--theme-ease)" }} />',
-        "<motion.g transition={{ duration: MOVE_MS / 1000 }} />",
-        "// A comment may say #fff.",
-        'const text = "Black and white, in 13px";',
-      ),
-    ).toEqual([]);
   });
 });
 

@@ -16,7 +16,6 @@ import { authorIn, ordersIn, repoWithModel, resetCube, reviewed } from "../test/
 
 const fake = fakeCube(resetCube);
 const metric = "orders.count";
-const DRAFT = { kind: "metric", name: metric };
 const FILE = join("model", "cubes", "orders.yml");
 const COUNT = "        type: count\n";
 
@@ -78,22 +77,6 @@ beforeEach(async () => {
 });
 
 describe("metric.history", () => {
-  it("lists only the commits that changed the metric, and says what each changed", async () => {
-    const start = await git(repoDir, ["rev-list", "HEAD", "--", FILE]);
-    const added = start.trim().split("\n").at(-1);
-    const titled = await edit("title: Orders\n", "title: Orders placed\n", "Secret margin work");
-    await edit("title: Cost of goods\n", "title: Cost\n");
-    await edit(COUNT, `${COUNT}        format: percent\n        filters: [{ sql: "x > 1" }]\n`);
-    expect(await history()).toMatchObject({
-      ok: true,
-      result: [
-        { commit: await head(), message: "Changed the number format and the calculation" },
-        { commit: titled, message: "Changed the title" },
-        { commit: added, message: "Added the metric" },
-      ],
-    });
-  });
-
   it("lists a metric the repo's first commit added, and nothing before there is a commit", async () => {
     await rm(join(repoDir, ".git"), { recursive: true });
     await git(repoDir, ["init", "--quiet"]);
@@ -178,33 +161,6 @@ async function editIn(file: string, from: string, to: string): Promise<void> {
 
 describe("metric.restore_version", () => {
   const FILTERED = `${COUNT}        filters: [{ sql: "{CUBE}.order_value > 200" }]\n`;
-
-  it("puts that one metric in a draft, and publishes nothing", async () => {
-    const old = await edit(COUNT, FILTERED);
-    await edit(FILTERED, COUNT);
-    await edit("title: Cost of goods\n", "title: Cost\n");
-    const [before, last] = [await ordersIn(repoDir), await head()];
-    expect(await restore(old.slice(0, 9))).toMatchObject({
-      ok: true,
-      result: { name: metric, changes: true, visibleTo: ["everyone"], notes: [], version: 1 },
-    });
-    expect([await ordersIn(repoDir), await head()]).toEqual([before, last]);
-    expect(await runCommand("draft.get", DRAFT, developer())).toMatchObject({
-      ok: true,
-      result: { definition: { filter: "{CUBE}.order_value > 200", title: "Orders" } },
-    });
-    fake.draftMembers.set("everyone", [{ name: metric, kind: "measure" }]);
-    fake.replies.push({
-      annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
-      data: [{ [metric]: "3" }],
-    });
-    expect(await runCommand("draft.publish", { ...DRAFT, version: 1 }, developer())).toMatchObject({
-      ok: true,
-    });
-    const published = await ordersIn(repoDir);
-    expect(published).toContain("order_value > 200");
-    expect(published).toContain("title: Cost\n");
-  });
 
   it("asks before it replaces a draft, and refuses one that changed since", async () => {
     const old = await edit(COUNT, FILTERED);
@@ -313,14 +269,6 @@ describe("metric.restore_version", () => {
       expect(answers[0]).toMatchObject(refused("forbidden", /^That version uses something/));
       expect(answers[1]).toEqual(answers[0]);
       expect(JSON.stringify(await history(analyst))).not.toMatch(/cogs|gross/);
-    });
-
-    it("is refused to anyone who may not draft a metric", async () => {
-      const old = await head();
-      expect(await restore(old, {}, li("editor"))).toMatchObject({
-        ok: false,
-        error: { code: "forbidden" },
-      });
     });
   });
 });

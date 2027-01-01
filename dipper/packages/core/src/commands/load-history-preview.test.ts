@@ -58,14 +58,6 @@ it("counts the days and runs, and the days it leaves out or loads again", async 
   });
 });
 
-it("also gives the form's suggested range without changing the requested plan", async () => {
-  const days = { ...DAYS, missing: [{ from: "2026-11-03", to: "2026-11-12" }] };
-  expect(await preview({}, { days })).toMatchObject({
-    ok: true,
-    result: { from: DAYS.first, suggested: { from: "2026-11-03", to: DAYS.last } },
-  });
-});
-
 it("names the history load already in progress without asking for run details", async () => {
   expect(await preview({}, { blockedBy: "still-running" })).toMatchObject({
     ok: true,

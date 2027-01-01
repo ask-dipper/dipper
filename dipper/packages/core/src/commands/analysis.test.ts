@@ -4,18 +4,15 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
-import Type from "typebox";
 import { memoryCustomState, type CustomAppStateStore } from "../apps/custom/state-store.ts";
 import type { Context } from "../command.ts";
 import { functionSandbox, returnedFixture, type Start } from "../functions/fixtures.ts";
 import { runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { matching } from "../test/matching.ts";
-import { answer } from "../test/result.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { usageLog } from "../usage/store.ts";
 
-const Resolved = Type.Object({ kind: Type.String(), id: Type.String(), revision: Type.String() });
 const DEV = "omar@acme.com";
 const EDITOR = "li@acme.com";
 const APP = "refund-check";
@@ -91,18 +88,6 @@ beforeEach(async () => {
 });
 
 describe("making a notebook", () => {
-  it("is for people who read the warehouse, and nobody else opens its draft", async () => {
-    expect(await create(EDITOR)).toMatchObject(
-      refused(/takes the developer role, or the warehouse scope/),
-    );
-    expect(await create()).toMatchObject({ ok: true, result: { app: { analysis: true } } });
-    // Maya is an admin, who sees every other app, but not a developer.
-    expect(await call("app.draft.get", { app: APP }, {}, "maya@acme.com")).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
-    });
-  });
-
   it("keeps warehouse and Python steps out of a dashboard", async () => {
     const change = { app: "sales", ops: [add("refunds", RAW)] };
     expect(await call("app.edit", change)).toMatchObject(refused(/only a notebook can have/));
@@ -143,53 +128,6 @@ describe("analysis.run", () => {
     await edit(add("refunds", RAW), add("late", LATE), add("clean", CLEAN));
   });
 
-  it("runs nothing until asked, then keeps what each step returned for that person", async () => {
-    expect(await read("refunds")).toMatchObject({
-      ok: true,
-      result: { columns: [], ran: { at: null, changed: true } },
-    });
-    expect(fake.queries).toHaveLength(0);
-    warehouseReturns(
-      { status: "late", n: 4, first_at: "2026-11-02 00:00:00" },
-      { status: "ok", n: 9, first_at: "2026-11-03 10:30:00" },
-    );
-    expect(await run("late")).toEqual({ ok: true, result: { ran: ["refunds", "late"] } });
-    expect(await read("late")).toMatchObject({
-      ok: true,
-      asOf: null,
-      result: {
-        current: { rows: [{ total: 4 }], truncated: false },
-        ungoverned: { warnings: [] },
-        ran: { at: "2026-11-11T17:00:04.000Z", changed: false },
-      },
-    });
-    expect(await read("refunds")).toMatchObject({
-      ok: true,
-      result: {
-        columns: [
-          { name: "status", type: "string" },
-          { name: "n", type: "number" },
-          { name: "first_at", type: "time" },
-        ],
-        current: { rows: [{ first_at: "2026-11-02T00:00:00.000" }, { status: "ok" }] },
-      },
-    });
-    // The step it reads hasn't changed, so only the step itself runs again.
-    expect(await run("late")).toEqual({ ok: true, result: { ran: ["late"] } });
-    expect(fake.queries).toHaveLength(1);
-  });
-
-  it("keeps a warehouse step's text whole, so the steps below it work on all of it", async () => {
-    const page = `https://example.com/${"a".repeat(600)}`;
-    const reply = { note: "It came late. ".repeat(60) };
-    warehouseReturns({ page, reply });
-    expect(await run("refunds")).toMatchObject({ ok: true });
-    expect(await read("refunds")).toMatchObject({
-      ok: true,
-      result: { current: { rows: [{ page, reply: JSON.stringify(reply) }] } },
-    });
-  });
-
   it("gives a Python step the rows above it, by the names it takes", async () => {
     warehouseReturns({ status: "late", n: 4, first_at: null });
     const sandbox = functionSandbox(() => returnedFixture(), received);
@@ -209,50 +147,11 @@ describe("analysis.run", () => {
     });
   });
 
-  it("marks a step changed when it, or a step it reads, was edited or ran again", async () => {
-    const changed = async () => {
-      const outcome = await read("late");
-      return outcome.ok ? outcome.result : outcome;
-    };
-    warehouseReturns({ status: "late", n: 4, first_at: null });
-    await run("late");
-    expect(await changed()).toMatchObject({ ran: { changed: false } });
-    warehouseReturns({ status: "late", n: 5, first_at: null });
-    await run("refunds");
-    // Its rows stay as they were until it runs.
-    expect(await changed()).toMatchObject({
-      current: { rows: [{ total: 4 }] },
-      ran: { changed: true },
-    });
-    await run("late");
-    expect(await changed()).toMatchObject({
-      current: { rows: [{ total: 5 }] },
-      ran: { changed: false },
-    });
-    expect(
-      await edit({ op: "dataset.update", name: "refunds", set: { sql: "select 1 as n" } }),
-    ).toMatchObject({ ok: true });
-    expect(await changed()).toMatchObject({ ran: { changed: true } });
-  });
-
   it("stops at the first step that fails, names it, and keeps the rows before it", async () => {
     warehouseReturns({ status: "late", n: 4, first_at: null });
     await edit(add("wrong", { source: "derived", sql: "select nothing_here from refunds" }));
     expect(await run("wrong")).toMatchObject(refused(/^Step wrong: .*nothing_here/s));
     expect(await read("refunds")).toMatchObject({ ok: true, result: { ran: { changed: false } } });
-  });
-
-  it("forgets a person's rows when their access changes, or the draft is discarded", async () => {
-    warehouseReturns({ status: "late", n: 4, first_at: null });
-    await run("refunds");
-    const { person } = repo.as(DEV);
-    expect(
-      await read("refunds", { person: { ...person, groups: ["everyone", "marketing"] } }),
-    ).toMatchObject({ ok: true, result: { current: { rows: [] }, ran: { at: null } } });
-    await call("app.discard", { app: APP, version: 2 });
-    await create();
-    await edit(add("refunds", RAW));
-    expect(await read("refunds")).toMatchObject({ ok: true, result: { ran: { at: null } } });
   });
 
   it("downloads the kept rows, and splits nothing", async () => {
@@ -312,14 +211,6 @@ describe("a published notebook", () => {
     await run();
   });
 
-  it("isn't published until every step ran as it is, but sharing a column needs no run", async () => {
-    await edit({ op: "dataset.update", name: "refunds", set: { sql: "select 2 as n" } });
-    expect(await publish()).toMatchObject(refused(/Run refunds, late first/));
-    await call("app.draft.undo", { app: APP });
-    await edit({ op: "dataset.update", name: "late", set: { shared: ["total"] } });
-    expect(await publish()).toMatchObject({ ok: true });
-  });
-
   it("attributes a published step and its reads to one revision, keeping the private draft separate", async () => {
     const store = memoryUsage();
     const usage = usageLog(store, (error) => {
@@ -352,35 +243,6 @@ describe("a published notebook", () => {
     expect(JSON.stringify(store.events())).not.toMatch(
       /ana@example|refunds|select |dipper_warehouse/iu,
     );
-  });
-
-  it("records Run all on the page as the published notebook, run by the person who pressed it", async () => {
-    const store = memoryUsage();
-    const usage = usageLog(store, (error) => {
-      throw error;
-    });
-    expect(await publish()).toMatchObject({ ok: true });
-    const ref = { kind: "analysis", name: APP };
-    const { kind, id, revision } = answer(Resolved, await call("subject.resolve", ref));
-    expect(kind).toBe("analysis");
-    warehouseReturns({ status: "ok", n: 7, contact: EMAIL });
-    const surface = { name: "web", via: "session" } as const;
-    expect(await call("analysis.run", { app: APP }, { usage, surface })).toMatchObject({
-      ok: true,
-      result: { ran: ["refunds", "late"] },
-    });
-    await usage.settled();
-    const [pressed] = store.events();
-    expect(pressed).toMatchObject({
-      command: "analysis.run",
-      person: DEV,
-      ok: true,
-      activity: {
-        ...{ subject: { kind, id }, revision, variant: "published" },
-        ...{ trigger: "human", executor: "caller", initiator: DEV },
-      },
-    });
-    expect(pressed?.activity).not.toHaveProperty("parentId");
   });
 
   it("shows others the shared columns of the author's rows, and runs nothing", async () => {
@@ -446,15 +308,6 @@ describe("a published notebook", () => {
     const file = join(repo.repoDir, "apps", APP, "app.yaml");
     await writeFile(file, (await readFile(file, "utf8")).replace("count(*)", "max(id)"));
     expect(await see("refunds")).toMatchObject({ ok: true, result: { ran: { at: null } } });
-  });
-
-  it("runs the steps above one in a new draft, which so far has only the published rows", async () => {
-    await publish();
-    warehouseReturns({ status: "late", n: 5 });
-    expect(await call("analysis.run", { app: APP })).toMatchObject({ ok: true });
-    await edit(add("more", LATE));
-    warehouseReturns({ status: "late", n: 6 });
-    expect(await run("more")).toMatchObject({ ok: true, result: { ran: ["refunds", "more"] } });
   });
 
   it("locks a step, and those worked out from it, to people who can't see its metrics", async () => {

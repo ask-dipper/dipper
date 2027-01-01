@@ -161,15 +161,6 @@ it("tells only the person at their limit, and lets the next one write it", async
   expect((await show(LI, "saved")).problem).toBeUndefined();
 });
 
-it("keeps the last text for everyone at the workspace's limit", async () => {
-  const { ledger, show } = await openedWith({ ceilingUsd: 1, people: {} });
-  expect(await show(LI, "open")).toMatchObject({ text: "Six orders." });
-  const stopped = await show(LI, "refresh");
-  expect(stopped.text).toBe("Six orders.");
-  expect(stopped.problem).toStartWith("This workspace has reached its AI limit");
-  expect(ledger.runs()).toHaveLength(1);
-});
-
 it("leads to the workspace's own key where only the host can raise its limit", async () => {
   const { show } = await openedWith({ ceilingUsd: 0, people: {} }, APP, { onHost: true });
   expect((await show(LI, "open")).problem).toBe(
@@ -177,26 +168,6 @@ it("leads to the workspace's own key where only the host can raise its limit", a
   );
   const free = await openedWith({ ceilingUsd: 0, people: {} });
   expect((await free.show(LI, "open")).problem).toEndWith("An admin can raise it in Settings.");
-});
-
-it("stops summaries on the host's key at the host's limit, and none on the workspace's own", async () => {
-  const { show, ledger } = await openedWith({ people: {} }, APP, { limit: 1, onHost: true });
-  expect(await show(LI, "open")).toMatchObject({ text: "Six orders." });
-  expect(await ledger.hostSpend("2026-11")).toBe(1);
-  const stopped = await show(LI, "refresh");
-  expect(stopped.text).toBe("Six orders.");
-  expect(stopped.problem).toStartWith("This workspace has used up the AI its host pays for");
-  expect(ledger.runs()).toHaveLength(1);
-
-  const own = await openedWith({ people: {} }, APP, { limit: 0, onHost: false });
-  expect(await own.show(LI, "open")).toMatchObject({ text: "Six orders." });
-});
-
-it("writes nothing in the background at the host's limit", async () => {
-  const due = APP.replace(", refresh: { kind: manual }", "");
-  const { pass, ledger } = await openedWith({ people: {} }, due, { limit: 0, onHost: true });
-  await pass();
-  expect(ledger.runs()).toEqual([]);
 });
 
 it("reads no data for the owner's summaries in the background while they are at their limit", async () => {

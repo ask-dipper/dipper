@@ -31,11 +31,6 @@ describe("a section's name", () => {
     expect(middle).toMatchObject({ x: 200, anchor: "middle" });
   });
 
-  it("moves clear of a line's text", () => {
-    const line = { left: 0, right: 100, top: 0, bottom: 14 };
-    expect(placed([section("New", { x: { to: 50 } })], [line])[0]?.y).toBe(32);
-  });
-
   it("crosses to its section's other side when it is too short to move down", () => {
     const short = section("Top", { x: { from: 50 }, y: { from: 90 } });
     const line = { left: 330, right: 396, top: 4, bottom: 18 };

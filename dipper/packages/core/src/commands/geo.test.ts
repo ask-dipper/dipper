@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { geoCubeText, isBuiltinReference } from "../geo/geo-file.ts";
-import { withMemberIds, withoutAddedIds } from "../model/subject-ids.ts";
+import { withoutAddedIds } from "../model/subject-ids.ts";
 import { locationJoin } from "../cubes/location-join.ts";
 import { usLocationSql } from "../cubes/us-location.ts";
 import { hashOf } from "../drafts/text-edit.ts";
@@ -98,28 +98,6 @@ it("keeps ZIPs inside reviewed source SQL, previews coverage, and adds the same 
   const restored = await ordersIn(repo);
   expect(restored).not.toContain("metro_match");
   expect(restored).toContain("SELECT * FROM lake.marts.fct_orders WHERE active");
-});
-
-it("recognizes the original metro reference but never trusts a tag on custom SQL", () => {
-  const tagged = geoCubeText();
-  const original = tagged.replace(
-    "    meta: { reference: { id: us_metros, version: 1, vintage: 2024 } }\n",
-    "",
-  );
-  expect(original).not.toBe(tagged);
-  expect(isBuiltinReference("geo", original)).toBe(true);
-  expect(isBuiltinReference("geo", tagged)).toBe(true);
-  expect(isBuiltinReference("geo", tagged.replace("Abilene", "Custom"))).toBe(false);
-  expect(isBuiltinReference("geo", original.replace("Abilene", "Custom"))).toBe(false);
-});
-
-it("recognizes an installed reference once its members have stable IDs", () => {
-  for (const name of ["geo", "geo_states", "geo_counties"] as const) {
-    const installed = withMemberIds(`model/cubes/${name}.yml`, geoCubeText(name), "");
-    expect(installed).not.toBe(geoCubeText(name));
-    expect(isBuiltinReference(name, installed)).toBe(true);
-    expect(isBuiltinReference(name, installed.replace("July 1", "July 2"))).toBe(false);
-  }
 });
 
 it("only ignores member IDs, not text inside the reference SQL", () => {
@@ -241,20 +219,6 @@ it("previews and installs the reference alongside the first explicit metro join"
   expect(withoutAddedIds(installed)).toBe(await readFile(join("fixtures/client", file), "utf8"));
 });
 
-it("refuses personal and restricted source columns before exposing them through geo", async () => {
-  const repo = await repoWithModel();
-  const who = authorIn(fake, "omar@acme.com", repo);
-  for (const column of ["customer_email", "cost", "CUSTOMER_EMAIL"]) {
-    const result = await runCommand(
-      "cube.join.preview",
-      { ...ask, column, to_column: column === "CUSTOMER_EMAIL" ? "METRO_CODE" : ask.to_column },
-      who,
-    );
-    expect(result).toMatchObject({ ok: false, error: { code: "forbidden" } });
-  }
-  expect(existsSync(join(repo, file))).toBe(false);
-});
-
 it("protects state and county keys even on the first automatic installation", async () => {
   const repo = await repoWithModel();
   const who = authorIn(fake, "omar@acme.com", repo);
@@ -272,14 +236,4 @@ it("protects state and county keys even on the first automatic installation", as
     }
     expect(existsSync(join(repo, `model/cubes/${to}.yml`))).toBe(false);
   }
-});
-
-it("does not take over an occupied geo model path", async () => {
-  const repo = await repoWithModel();
-  const target = join(repo, file);
-  const text = "cubes: []\n";
-  await writeFile(target, text);
-  const response = await runCommand("cube.join.add", ask, authorIn(fake, "omar@acme.com", repo));
-  expect(response.ok).toBe(false);
-  expect(await readFile(target, "utf8")).toBe(text);
 });

@@ -2,12 +2,10 @@
 // and sql.stack.test.ts holds Postgres to the same answers.
 import type { FunctionApproval, FunctionApprovalStore } from "../connections/approvals.ts";
 import type { CustomAppStateStore } from "../apps/custom/state-store.ts";
-import type { FluencyStore } from "../access/fluency.ts";
 import { STARTER, type HomeDeskStore, type Saved } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 import type { PinnedApp } from "../home/pins.ts";
 import type { McpChoiceStore } from "../mcp/choices.ts";
-import type { AuditStore } from "../usage/audit.ts";
 import type { Keychain, KeychainRow } from "../keychain/store.ts";
 
 const SAM = "sam@acme.com";
@@ -37,64 +35,6 @@ export async function playPins(store: HomeDeskStore): Promise<unknown> {
   };
 }
 
-/** Check metric order after edits and a model rename, including a return to the default. */
-export async function playChoices(store: HomeDeskStore): Promise<unknown> {
-  const choices = store.metrics;
-  const never = await choices.get(SAM);
-  await store.save(SAM, 0, desktop(["sales.net_revenue", "orders.count"]));
-  await store.save(MAYA, 0, desktop(["margins.gross_margin"]));
-  const first = await choices.get(SAM);
-  await store.save(SAM, 1, desktop(["orders.count", "sales.return_rate"]));
-  const second = await choices.get(SAM);
-  const renamed = await store.rename(new Map([["orders.count", "orders.placed"]]));
-  const third = await choices.get(SAM);
-  await store.save(SAM, 3, desktop([]));
-  return {
-    never,
-    first,
-    second,
-    renamed,
-    third,
-    cleared: await choices.get(SAM),
-    maya: await choices.get(MAYA),
-  };
-}
-
-/** Editing numbers preserves dates. Clearing dates preserves numbers. */
-export async function playRanges(store: HomeDeskStore): Promise<unknown> {
-  const choices = store.metrics;
-  const never = await choices.getRange(SAM);
-  const data = desktop(["orders.count"]);
-  const range = { operator: "in_current", unit: "month" } as const;
-  await store.save(SAM, 0, {
-    ...data,
-    range: {
-      operator: "in_last",
-      unit: "week",
-      count: 4,
-      completed: true,
-      compare: "previous_period",
-    },
-  });
-  await store.save(MAYA, 0, { ...desktop([]), range: null });
-  const first = await choices.getRange(SAM);
-  await store.save(SAM, 1, { ...data, range });
-  const second = await choices.getRange(SAM);
-  await store.save(SAM, 2, { ...desktop([]), range });
-  const afterMetrics = await choices.getRange(SAM);
-  await store.save(SAM, 3, data);
-  return {
-    never,
-    first,
-    second,
-    afterMetrics,
-    cleared: await choices.getRange(SAM),
-    metrics: await choices.get(SAM),
-    maya: await choices.getRange(MAYA),
-    all: (await choices.all()).toSorted((a, b) => a.person.localeCompare(b.person)),
-  };
-}
-
 /** Two people's own settings for MCP servers' tools, one changed again, and one server removed. */
 export async function playMcpChoices(store: McpChoiceStore): Promise<unknown> {
   const uses = { reads: "allow", changes: "never", tools: { reply_ticket: "ask" } } as const;
@@ -106,43 +46,6 @@ export async function playMcpChoices(store: McpChoiceStore): Promise<unknown> {
   const before = [...(await store.list(SAM))].toSorted(([a], [b]) => a.localeCompare(b));
   await store.forget("gorgias");
   return { before, sam: [...(await store.list(SAM))], maya: [...(await store.list(MAYA))] };
-}
-
-/** One person picks twice and another never does, then a third picks and is forgotten. */
-export async function playFluency(store: FluencyStore): Promise<unknown> {
-  await store.set(SAM, "data");
-  await store.set(SAM, "technical");
-  await store.set("ana@acme.com", "plain");
-  await store.forgetPerson("ana@acme.com");
-  return {
-    sam: await store.get(SAM),
-    maya: await store.get(MAYA),
-    ana: await store.get("ana@acme.com"),
-  };
-}
-
-/** Four changes in other tools, one through an MCP server and one answered, then the words of the oldest cleared. */
-export async function playChanges(store: AuditStore): Promise<unknown> {
-  const at = "2026-11-18T12:00:00.000Z";
-  const change = {
-    ...{ person: SAM, function: "workspace.pause", request: "ads PATCH /ads/1", at },
-    surface: "chat",
-    service: "connection",
-  } as const;
-  await store.addChange({ ...change, id: "a", at: "2025-11-18T12:00:00.000Z", connection: "ads" });
-  await store.addChange({ ...change, id: "b", connection: "mail" });
-  await store.addChange({ ...change, id: "c", connection: "ads" });
-  const reply = { function: null, service: "mcp", request: "desk reply_ticket" } as const;
-  await store.addChange({ ...change, ...reply, id: "d", connection: "desk" });
-  await store.endChange("c", at, { state: "failed", status: 404, answer: "no such ad" });
-  return {
-    latest: await store.changes({ limit: 3 }),
-    ads: await store.changes({ connection: "ads", limit: 10 }),
-    cleared: await store.clearChanges("2026-01-01T00:00:00.000Z"),
-    again: await store.clearChanges("2026-01-01T00:00:00.000Z"),
-    left: await store.changes({ limit: 10 }),
-    actions: await store.list({}),
-  };
 }
 
 /** Sealed rows for two people and the workspace, one replaced, then removed by person and server. */

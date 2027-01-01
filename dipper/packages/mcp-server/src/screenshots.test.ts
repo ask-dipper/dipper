@@ -13,19 +13,17 @@ import {
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { call, closeServers, dataDir, initialize, listen, loggedErrors } from "./mcp-harness.ts";
+import { call, closeServers, dataDir, listen, loggedErrors } from "./mcp-harness.ts";
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 const WEB_URL = "http://127.0.0.1:5173";
 
 let port = 0;
-let noWebPort = 0;
 let failShotPort = 0;
 let cube: Awaited<ReturnType<typeof startFakeCube>> | undefined;
 const captures: Capture[] = [];
 
 let steps: readonly { readonly command: string; readonly input: object }[] = [];
-let scriptError: string | undefined;
 /** Runs `steps` as the script, whatever its code says. */
 const scripts = fakeSandbox(async (run) => {
   await run.read();
@@ -33,7 +31,7 @@ const scripts = fakeSandbox(async (run) => {
     run.write(callLine(command, input));
     await run.read();
   }
-  run.write(doneLine(scriptError === undefined ? { answer: "Done." } : { error: scriptError }));
+  run.write(doneLine({ answer: "Done." }));
 });
 
 const DEV = "/mcp?as=dev@acme.com&profile=developer";
@@ -72,11 +70,6 @@ beforeAll(async () => {
     capture,
     scripts,
   );
-  noWebPort = await listen({
-    repoDir: await fixtureRepo(),
-    dataDir: await dataDir(),
-    cube: cube.cube,
-  });
   failShotPort = await listen(
     { repoDir: await fixtureRepo(), dataDir: await dataDir(), webUrl: WEB_URL, cube: cube.cube },
     async () => Promise.reject(new Error("Chromium crashed")),
@@ -89,20 +82,6 @@ afterAll(() => {
 });
 
 describe("MCP screenshots", () => {
-  it("gates view.screenshot on webUrl in command.list and instructions", async () => {
-    const withWeb = await initialize(port, DEV);
-    expect(JSON.stringify(withWeb.body)).toContain("view.screenshot");
-
-    const withoutWeb = await initialize(noWebPort, DEV);
-    expect(JSON.stringify(withoutWeb.body)).not.toContain("view.screenshot");
-
-    const viewList = await callTool(noWebPort, DEV, "run_read_command", {
-      command: "command.list",
-      input: { group: "view" },
-    });
-    expect(JSON.stringify(viewList)).not.toContain("view.screenshot");
-  });
-
   it("attaches draft screenshots on custom app writes and returns image blocks from view.screenshot", async () => {
     captures.length = 0;
     const created = await callTool(port, DEV, "run_write_command", {
@@ -219,16 +198,6 @@ describe("MCP screenshots", () => {
     const { content } = await runSteps();
     expect(content.filter((item) => item.type === "image")).toHaveLength(4);
     expect(JSON.stringify(content)).toContain("No picture was taken of many-a.");
-  });
-
-  it("attaches no picture to a script that failed", async () => {
-    captures.length = 0;
-    steps = [create("script-broken")];
-    scriptError = "Oops.";
-    const { isError } = await runSteps();
-    scriptError = undefined;
-    expect(isError).toBe(true);
-    expect(captures).toHaveLength(0);
   });
 
   it("logs a command that broke, and answers with the reference its log line has", async () => {

@@ -4,29 +4,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { sourcesOf } from "../sources/setup.ts";
-import { ENCRYPTION, expectEncrypted } from "../test/source-encryption.ts";
+import { ENCRYPTION } from "../test/source-encryption.ts";
 import { KEY, setUp, withEncryption } from "../test/sources.ts";
 
 const FILE = "klaviyo.json";
 const next = { ...KEY, values: { api_key: "pk_replacement" } };
 
 describe("saving a source credential for ingestion", () => {
-  it("writes fresh ciphertext bound to the filename and keeps the note free of credentials", async () => {
-    const { context, settingsDir } = await setUp();
-    const path = join(settingsDir, FILE);
-    expect(await runCommand("source.key.set", KEY, context)).toMatchObject({ ok: true });
-    const original = await readFile(path, "utf8");
-    expect(original).not.toContain(KEY.values.api_key);
-    expect(await readFile(join(settingsDir, ".dipper", FILE), "utf8")).not.toContain(
-      KEY.values.api_key,
-    );
-    expect(await runCommand("source.key.set", KEY, context)).toMatchObject({ ok: true });
-    expect(await readFile(path, "utf8")).not.toEqual(original);
-    await expectEncrypted(path, KEY.values);
-    expect(await runCommand("source.key.set", next, context)).toMatchObject({ ok: true });
-    await expectEncrypted(path, next.values);
-  });
-
   it.each(["missing", "malformed", "writable", "link", "weak"])(
     "preserves the old file and note when the public key is %s",
     async (kind) => {

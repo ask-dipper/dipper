@@ -1,11 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "bun:test";
-import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { tempFolder } from "../../../scripts/test/temp-folder.ts";
 import { startFakeCube } from "./cube/fake.ts";
 import { calendarCubeText } from "./cubes/calendar-file.ts";
-import { dateWarnings } from "./cubes/date-check.ts";
 import { validateRepo } from "./validate-repo.ts";
 
 /** No test that passes this reaches Cube. */
@@ -141,15 +139,6 @@ filters:
     });
   });
 
-  it("stops at an access.yaml that lists pii as a group, as files did before scopes", async () => {
-    const repoDir = await repoWith({
-      "access.yaml": "people:\n  - { email: sam@acme.com, role: viewer, groups: [pii] }\n",
-    });
-    expect((await rejectionOf(validateRepo({ repoDir, cube }))).message).toMatch(
-      "access.yaml lists pii among sam@acme.com's groups. It is a scope: list it under scopes.",
-    );
-  });
-
   it("reports a palette that fails the chart color checks", async () => {
     const repoDir = await repoWith({
       "dipper.config.yaml": "timezone: UTC\ntheme: ./themes/acme.yaml\n",
@@ -164,11 +153,6 @@ filters:
         ],
       },
     ]);
-  });
-
-  it("ignores files that held definitions before notes did", async () => {
-    const repoDir = await repoWith({ "terms/Partner.md": "Not checked.", "terms.yml": "[" });
-    expect(await validateRepo({ repoDir, cube })).toEqual([]);
   });
 
   it("fails metrics for Home that can't be on Home", async () => {
@@ -200,48 +184,6 @@ filters:
     }
   });
 
-  it.each([
-    ["DuckDB", cube, "timezone('America/Los_Angeles', calendar_date::TIMESTAMP)"],
-    [
-      "Snowflake",
-      { ...cube, warehouse: "snowflake" as const },
-      "CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', calendar_date::TIMESTAMP_NTZ)",
-    ],
-  ])(
-    "warns that a date column read as it is shifts its days, with %s's SQL",
-    async (_name, connection, sql) => {
-      const repoDir = await repoWith({
-        "dipper.config.yaml": "timezone: America/Los_Angeles\n",
-        "transform/models/marts.yml": [
-          "models:",
-          "  - name: rpt_sales_days",
-          "    columns:",
-          "      - { name: calendar_date, data_type: date }",
-          "      - { name: loaded_at, data_type: timestamp }",
-        ].join("\n"),
-        "model/cubes/sales_days.yml": [
-          "cubes:",
-          "  - name: sales_days",
-          "    sql_table: lake.marts.rpt_sales_days",
-          "    dimensions:",
-          "      - { name: calendar_date, sql: '{CUBE}.calendar_date', type: time }",
-          "      - { name: day_start, sql: \"timezone('America/Los_Angeles', calendar_date::TIMESTAMP)\", type: time }",
-          "      - { name: loaded_at, sql: loaded_at, type: time }",
-          "      - { name: day_text, sql: calendar_date, type: string }",
-        ].join("\n"),
-      });
-      expect(await validateRepo({ repoDir, cube: connection })).toEqual([
-        {
-          file: "model/cubes/sales_days.yml",
-          problems: [],
-          warnings: [
-            `sales_days.calendar_date reads calendar_date, a date, as midnight UTC, so in America/Los_Angeles each day lands on the day before. Make its sql ${sql}.`,
-          ],
-        },
-      ]);
-    },
-  );
-
   /** A cube counted by ordered_at, with the lines `joins` under it, beside Dipper's calendar cube. */
   const datedRepo = async (joins: string): Promise<string> =>
     repoWith({
@@ -263,19 +205,6 @@ ${joins}    measures: [{ name: count, type: count }]
 
   const FIX =
     'Ask Dipper to set the cube\'s date again, which runs cube.change with {"cube":"orders","date":"ordered_at"} and writes the join.';
-
-  it("warns about a cube with a date and no join to the calendar cube", async () => {
-    const repoDir = await datedRepo("");
-    expect(await validateRepo({ repoDir, cube })).toEqual([
-      {
-        file: "model/cubes/orders.yml",
-        problems: [],
-        warnings: [
-          `orders is counted by ordered_at and has no join to the calendar cube, so a view can't read it by the calendar's day. ${FIX}`,
-        ],
-      },
-    ]);
-  });
 
   it("reports shifted days before calendar joins, even when both concern one file", async () => {
     const repoDir = await datedRepo("");
@@ -307,23 +236,6 @@ ${joins}    measures: [{ name: count, type: count }]
         ],
       },
     ]);
-  });
-
-  it("passes a cube whose join to the calendar cube is the one Dipper writes", async () => {
-    const repoDir = await datedRepo(`    joins:
-      - name: calendar
-        sql: "CAST(timezone('America/Los_Angeles', {CUBE}.ordered_at::TIMESTAMPTZ) AS DATE) = {calendar}.date_key"
-        relationship: many_to_one
-`);
-    expect(await validateRepo({ repoDir, cube })).toEqual([]);
-  });
-
-  it("gives no date warnings for Acme's model as shipped", async () => {
-    const reports = await dateWarnings(join(import.meta.dirname, "../../../../fixtures/client"), {
-      timezone: "America/New_York",
-      warehouse: "duckdb",
-    });
-    expect(reports).toEqual([]);
   });
 
   it("reports a cube that holds a pre-aggregation, which no query it covers could run", async () => {

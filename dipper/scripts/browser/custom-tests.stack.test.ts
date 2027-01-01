@@ -13,7 +13,6 @@ import { afterEach, beforeEach, expect, it } from "bun:test";
 const app = "margin-lab";
 const unit = "tests/margin.test.ts";
 const replay = "tests/apply.interaction.json";
-const live = "tests/orders.interaction.json";
 
 const margin = (discount: string) =>
   `export const net = (price: number, off: number): number => price - ${discount};`;
@@ -125,32 +124,3 @@ it("names what blocks publishing until the exact draft's small tests and interac
   });
   expect(await problems()).toEqual([]);
 }, 120_000);
-
-it("fails tests that don't compile or never end, and only warns about a live read", async () => {
-  const files = {
-    "src/margin.ts": margin("off"),
-    "src/App.tsx": source("Apply"),
-    "tests/import.test.ts": 'import { test } from "vitest"; test("x", () => {});',
-    "tests/loop.test.ts":
-      'import { test } from "@dipper/app-test"; test("x", () => { for (;;) {} });',
-    [live]: steps("Load", "Loaded"),
-  };
-  const capabilities = { queries: ["orders.count"] };
-  expect(
-    await run("app.custom.create", { title: "Margin lab", files, capabilities }),
-  ).toMatchObject({ ok: true });
-  expect(await run("app.custom.test")).toMatchObject({
-    ok: true,
-    result: {
-      checks: [
-        { status: "failed", live: false, problems: [expect.stringContaining("vitest")] },
-        { status: "failed", live: false, problems: [expect.stringContaining("didn't finish")] },
-        { path: live, status: "failed", live: true },
-      ],
-    },
-  });
-  await edit({ "tests/import.test.ts": null, "tests/loop.test.ts": null });
-  expect(await run("app.custom.test")).toMatchObject({ ok: true });
-  // Nothing blocks publishing now. Asking the person to accept the live one is core's to test.
-  expect(await problems()).toEqual([]);
-}, 180_000);

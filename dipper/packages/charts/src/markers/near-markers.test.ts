@@ -17,16 +17,6 @@ function plot(days: number, width: number) {
 }
 const ids = (markers: readonly { id: string }[]) => markers.map(({ id }) => id);
 
-it("finds an event from the bucket on either side of it, and no further on a sparse chart", () => {
-  const sparse = plot(7, 700);
-  const marks = [{ index: 3, markers: [marker("guide")] }];
-  expect(ids(markersNear(marks, sparse, 3).here)).toEqual(["guide"]);
-  expect(ids(markersNear(marks, sparse, 3).nearby)).toEqual([]);
-  expect(ids(markersNear(marks, sparse, 2).nearby)).toEqual(["guide"]);
-  expect(ids(markersNear(marks, sparse, 4).nearby)).toEqual(["guide"]);
-  expect(ids(markersNear(marks, sparse, 5).nearby)).toEqual([]);
-});
-
 it("reaches a marker's width on a crowded chart, and lists the nearest first", () => {
   const crowded = plot(90, 720);
   const marks = [

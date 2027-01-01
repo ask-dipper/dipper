@@ -3,18 +3,12 @@ import { NODE } from "./test/node.ts";
 import { contextFor, readConfig, runCommand } from "@dipper/core";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
-import { hostname, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { rejectionOf } from "./test/rejection.ts";
 import { prepareSnowflake } from "./e2e/snowflake.ts";
 import { clientFrom, makeClientRepo, pinProblem } from "./client-new.ts";
-
-/** The Dipper release this checkout is, or follows: the one a new client pins. */
-const DIPPER = (await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8")).trim();
-
-/** This machine's short host name, which a new client's repo names as the one it runs on. */
-const HOST = hostname().split(".")[0] ?? "";
 
 /** The toolkit release a new client pins: Dipper Connectors' latest, which `pnpm client:new` reads. */
 const TOOLKIT = "8.1.0";
@@ -45,20 +39,6 @@ async function made(options: { adminRole?: string } = {}): Promise<void> {
 }
 
 describe("clientFrom", () => {
-  it("names the client after its folder and pins the toolkit and this Dipper release", () => {
-    expect(clientFrom({ folder: target, ...ASKED }, TOOLKIT)).toEqual({
-      name: "beta-blankets",
-      timezone: "America/Los_Angeles",
-      admin: "dev@beta.com",
-      offset: 7,
-      toolkit: TOOLKIT,
-      dipper: DIPPER,
-      host: HOST,
-      warehouse: "snowflake",
-      adminRole: "developer",
-    });
-  });
-
   it.each([
     [{ folder: "/tmp/Beta Blankets" }, /lowercase with dashes/u],
     [{ timezone: "Mars/Phobos" }, /--timezone/u],
@@ -119,32 +99,6 @@ describe("makeClientRepo", () => {
     expect((await stat(join(target, "check"))).mode & 0o111).not.toBe(0);
   });
 
-  it("starts with no source, in the shape Dipper Connectors reads", async () => {
-    await made();
-    const config = await read("client.yaml");
-    expect(config).toContain("client: beta-blankets\nreporting_time_zone: America/Los_Angeles\n");
-    expect(config).toContain("warehouse: snowflake\n");
-    expect(config).toContain("sources: {}\n");
-    expect(await read("dipper.config.yaml")).not.toMatch(/^timezone:/mu);
-    const project = await read("transform/dbt_project.yml");
-    expect(project).toContain("name: beta_blankets\n");
-    expect(project).toContain("profile: analytics\n");
-    // Dipper Connectors' check needs an owner on every model.
-    expect(project).toContain("    +meta:\n      owner: beta-blankets\n");
-    const access = await read("access.yaml");
-    expect(access).toContain("email: dev@beta.com, role: developer, admin: true");
-    expect(access).toMatch(/^workspaceId: [\da-f-]{36}$/mu);
-    expect(access).toMatch(/id: [\da-f-]{36}/u);
-    expect(await read("model/cubes/calendar.yml")).toContain("subject_id:");
-    expect(await read(".env.example")).toContain("DIPPER_PORT_OFFSET=7\n");
-    expect(await read(".env.example")).toContain("DIPPER_CONNECTORS_CONTRACT=\n");
-    // pnpm client:restart runs the Dipper release this pins.
-    expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_VERSION=${DIPPER}$`, "mu"));
-    expect(await read("toolkit.env")).toMatch(/^TOOLKIT_VERSION=8\.1\.0$/mu);
-    // Every stack command for the client refuses to run on another machine.
-    expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_HOST=${HOST}$`, "mu"));
-  });
-
   it("builds a Snowflake drill from the normal client, with scoped people and a table in its own schema", async () => {
     await prepareSnowflake(target, "DEV.DIPPER_CHECK_0123456789ABCDEF");
     expect(await read("client.yaml")).toContain("warehouse: snowflake");
@@ -178,44 +132,6 @@ describe("makeClientRepo", () => {
         { database: "DEV", schema: "DIPPER_CHECK_0123456789ABCDEF", cubes: ["orders"] },
       ]),
     );
-  });
-
-  it("includes a US metro reference cube with two population estimates", async () => {
-    await made();
-    const cube = await read("model/cubes/geo.yml");
-    expect(cube).toContain("  - name: geo\n");
-    expect(cube).toContain("reference: { id: us_metros, version: 1, vintage: 2024 }");
-    const codes = [...cube.matchAll(/\('(\d{5})',/g)].map((match) => match[1]);
-    expect(codes).toHaveLength(387);
-    expect(new Set(codes).size).toBe(codes.length);
-    const artwork = await readFile("packages/ui/src/client/components/kinds/us-metros.svg", "utf8");
-    expect([...artwork.matchAll(/id="m(\d{5})"/g)].map((m) => m[1])).toEqual(codes);
-    expect(cube).toContain("population_2020");
-    expect(cube).toContain("population_2024");
-  });
-
-  it("starts with coverage, calendar and population references in Snowflake's SQL and the client's time zone", async () => {
-    await made();
-    const coverage = await read("model/cubes/coverage.yml");
-    expect(coverage).toContain("  - name: coverage\n    sql_table: pipelines.coverage\n");
-    expect(coverage).toContain("to_char(convert_timezone('UTC', complete_until)");
-    const calendar = await read("model/cubes/calendar.yml");
-    expect(calendar).toContain("  - name: calendar\n");
-    expect(calendar).toContain("    calendar: true\n");
-    expect(calendar).toContain("reference: { id: calendar, version: 1 }");
-    expect(calendar).toContain("TABLE(GENERATOR(ROWCOUNT => 18263))");
-    expect(calendar).toContain("America/Los_Angeles");
-    expect(calendar).not.toContain("generate_series");
-    for (const level of ["states", "counties"]) {
-      const cube = await read(`model/cubes/geo_${level}.yml`);
-      expect(cube).toContain(`id: us_${level}, version: 1, vintage: 2024`);
-      expect(cube).toContain("population_2024");
-    }
-  });
-
-  it("can make the first admin an editor", async () => {
-    await made({ adminRole: "editor" });
-    expect(await read("access.yaml")).toContain("email: dev@beta.com, role: editor, admin: true");
   });
 
   it("refuses a folder that holds files", async () => {

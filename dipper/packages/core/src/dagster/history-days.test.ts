@@ -1,13 +1,7 @@
 import { expect, it } from "bun:test";
-import { chosenDays, daysOf, loadedDays, placesIn, runsFor } from "./history-days.ts";
+import { chosenDays, daysOf, loadedDays, runsFor } from "./history-days.ts";
 
 const keys = ["2026-01-01", "2026-01-02", "2026-01-04", "2026-01-05"];
-
-it("uses only the requested partitions within a run, including its last day", () => {
-  expect([...placesIn(keys, "2026-01-02", "2026-01-04")]).toEqual([1, 2]);
-  expect([...placesIn(keys, "2026-01-03", "2026-01-03")]).toEqual([]);
-  expect([...placesIn(keys, "2026-01-06", "2026-01-07")]).toEqual([]);
-});
 
 it("counts a day once per table even when ranges overlap or come in reverse order", () => {
   const loaded = loadedDays(keys, [

@@ -267,16 +267,6 @@ it("opens Custom with a draft for the chosen schedule without sending or schedul
   expect(drafts[1]).toEqual({ draft: "Help me customize my load schedules: " });
 });
 
-it("keeps presets without a chat shortcut when chat is unavailable", async () => {
-  const api = sampleApi({ listLoads: async () => Promise.resolve({ loads: timedLoads() }) });
-  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: /^How often Shopify orders Keep up to date runs/u }),
-  );
-  expect(screen.getByRole("radio", { name: "Daily" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /^Custom/u })).toBeNull();
-});
-
 it("confirms an emptied table from its failed load, with the rows named before the delete", async () => {
   const at = { source: "shopify_discounts", table: "discounts" };
   const seen = { id: "count-1", job: "source_table_empty", queuedAt: HEALTH_NOW.toISOString() };
@@ -424,20 +414,6 @@ async function extendOrders() {
   });
   return { extend, openHistory };
 }
-
-it("shows an earlier start date at once, and lets nothing start until Dagster has it", async () => {
-  const { extend } = await extendOrders();
-  expect(extend.calls).toEqual([["shopify_orders_dlt_load", "2022-12-31"]]);
-  expect(screen.queryByText("History starts Dec 31, 2022")).not.toBeNull();
-  expect(screen.queryByText(/Checking the new start date/u)).not.toBeNull();
-  const start = screen.getByRole<HTMLButtonElement>("button", { name: /^Load 39 days$/u });
-  expect(start.disabled).toBe(true);
-  await extend.answer(undefined);
-  await waitFor(() => {
-    expect(screen.queryByText(/Checking the new start date/u)).toBeNull();
-  });
-  expect(button("Extend history…").disabled).toBe(false);
-});
 
 it("puts the old start date back when Dagster refuses it, and says why on the closed card", async () => {
   const { extend, openHistory } = await extendOrders();

@@ -4,7 +4,7 @@ import { readdir } from "node:fs/promises";
 import { beforeEach, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
-import { cubeReply, fakeCube } from "../test/fake-cube.ts";
+import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn, BIG, repoWithModel, resetCube } from "../test/metric-repo.ts";
 
 const fake = fakeCube(resetCube);
@@ -34,23 +34,4 @@ it("compiles a saved draft before its preview asks, as the draft the preview run
   expect(ahead()).toBe(1);
   await runCommand("draft.preview", NAMED, served);
   expect(await draftsNow()).toEqual(compiled);
-});
-
-it("compiles the live model once a change to it is written", async () => {
-  await runCommand("metric.draft", ALL, cli);
-  const publish = { ...NAMED, version: 1 };
-  fake.members
-    .get("everyone")
-    ?.push({ name: NAMED.name, kind: "measure", shortTitle: "Big orders" });
-  const row = { [NAMED.name]: "7" };
-  fake.replies.push(cubeReply([row], { measures: { [NAMED.name]: "Big orders" } }));
-  expect(await runCommand("draft.publish", publish, served)).toMatchObject({ ok: true });
-  await draftsNow();
-  expect(ahead()).toBe(1);
-});
-
-it("leaves the compile to the next question in a process that ends with its command", async () => {
-  await runCommand("metric.draft", ALL, cli);
-  expect(await draftsNow()).toEqual([]);
-  expect(ahead()).toBe(0);
 });

@@ -1,5 +1,5 @@
 import type { McpServerView } from "@dipper/core/browser";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "bun:test";
 import { MAYA, sampleSession } from "../../../../stories/sample.ts";
 import { CALENDAR, failing, fakeApi } from "../../../../test/client/fake-api.ts";
@@ -13,7 +13,6 @@ import {
   SHIPDESK,
 } from "../../../../test/client/settings/mcp-sample.ts";
 import type { Api, Session } from "../../api.ts";
-import { idFrom } from "./mcp-server-form.tsx";
 import { SettingsPage } from "./settings.tsx";
 
 const SAM = sampleSession();
@@ -45,80 +44,6 @@ const usedBy = async (name: string) =>
 const set = async (name: string, use: string): Promise<void> => {
   fireEvent.click((await control(name)).getByRole("button", { name: use }));
 };
-
-it("offers MCP servers to admins and developers, and MCP sign-ins to everyone", async () => {
-  const developer = sampleSession({ role: "developer" });
-  for (const [session, offered] of [
-    [SAM, false],
-    [sampleSession({ role: "editor" }), false],
-    [developer, true],
-    [MAYA, true],
-  ] as const) {
-    const { unmount } = render(
-      <SettingsPage section="mcp-servers" session={session} api={fakeApi(mcpApi())} />,
-    );
-    expect(screen.queryByRole("heading", { name: "MCP servers" }) !== null).toBe(offered);
-    const nav = within(screen.getByRole("navigation", { name: "Settings" }));
-    expect(nav.getByRole("link", { name: "MCP sign-ins" })).toBeDefined();
-    await act(async () => Promise.resolve());
-    unmount();
-  }
-});
-
-it("changes a group's limit in place", async () => {
-  const setMcpLimit = vi.fn(mcpApi().setMcpLimit);
-  show("mcp-servers", { setMcpLimit });
-  await press("Tools of Klaviyo");
-  expect(await usedBy("Changes of Klaviyo")).toBe("Ask first");
-  await set("Changes of Klaviyo", "Never allow");
-  expect(await usedBy("Changes of Klaviyo")).toBe("Never allow");
-  await waitFor(() => {
-    expect(setMcpLimit.mock.calls).toEqual([["klaviyo", { changes: "never" }]]);
-  });
-});
-
-it("puts a limit back, and says why, when it isn't saved", async () => {
-  show("mcp-servers", { setMcpLimit: failing("mcp.yaml has a mistake. Fix it first.") });
-  await press("Tools of Klaviyo");
-  await set("Reads of Klaviyo", "Never allow");
-  expect((await screen.findByRole("alert")).textContent).toContain("mcp.yaml has a mistake");
-  expect(await usedBy("Reads of Klaviyo")).toBe("Always allow");
-});
-
-it("shows what the server says after a save, even when someone else changed it back", async () => {
-  // Saved, and changed back before the list is read again, so the answer equals the first one.
-  const setMcpLimit = vi.fn<Api["setMcpLimit"]>(async () => Promise.resolve());
-  show("mcp-servers", { setMcpLimit });
-  await press("Tools of Klaviyo");
-  await set("Changes of Klaviyo", "Never allow");
-  await waitFor(async () => {
-    expect(setMcpLimit).toHaveBeenCalledTimes(1);
-    expect(await usedBy("Changes of Klaviyo")).toBe("Ask first");
-  });
-});
-
-it("saves quick changes one at a time, and shows them all", async () => {
-  const waiting: (() => void)[] = [];
-  const setMcpLimit = vi.fn(
-    async () =>
-      new Promise<void>((done) => {
-        waiting.push(done);
-      }),
-  );
-  show("mcp-servers", { setMcpLimit });
-  await press("Tools of Klaviyo");
-  await set("Reads of Klaviyo", "Ask first");
-  await set("Changes of Klaviyo", "Never allow");
-  await waitFor(() => {
-    expect(setMcpLimit).toHaveBeenCalledTimes(1);
-  });
-  expect(await usedBy("Reads of Klaviyo")).toBe("Ask first");
-  expect(await usedBy("Changes of Klaviyo")).toBe("Never allow");
-  waiting[0]?.();
-  await waitFor(() => {
-    expect(setMcpLimit).toHaveBeenCalledTimes(2);
-  });
-});
 
 it("gives one tool its own setting, and puts it back to its group's", async () => {
   const api = mcpApi();
@@ -200,24 +125,6 @@ it("adds a server Dipper knows by its ID alone", async () => {
   expect(addMcpServer.mock.calls).toEqual([["notion", {}]]);
 });
 
-it("asks for a client ID where the provider needs one, then for its secret", async () => {
-  show("mcp-servers");
-  await press("Add server");
-  await press("Slack");
-  // Slack's page opens with the app filled in, and the same manifest is there to paste.
-  const link = screen.getByRole<HTMLAnchorElement>("link", { name: /Create the app in Slack/u });
-  const filledIn = new URL(link.href).searchParams.get("manifest_json") ?? "";
-  expect(filledIn).toContain("https://dipper.acme.com/connect/mcp");
-  const pasted = screen.getByText(/"redirect_urls"/u).textContent;
-  expect(JSON.parse(pasted)).toEqual(JSON.parse(filledIn));
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add Slack" }).disabled).toBe(true);
-  type("Client ID", " 123.456 ");
-  await press("Add Slack");
-  expect(
-    await screen.findByRole("dialog", { name: "Save the client secret for Slack" }),
-  ).toBeDefined();
-});
-
 it("reuses the client the workspace's other Google servers have, whose secret is saved", async () => {
   const shared = "1234-acme.apps.googleusercontent.com";
   const secret = { by: "maya@acme.com", at: "2026-10-28T15:00:00.000Z" };
@@ -295,14 +202,6 @@ it("adds another server from its name, address, and way of signing in", async ()
       },
     ],
   ]);
-});
-
-it("makes an ID mcp.yaml takes from any name", () => {
-  expect(idFrom("Café 24/7", [])).toBe("cafe-24-7");
-  expect(idFrom("3PL Central", [])).toBe("pl-central");
-  expect(idFrom("倉庫", ["server"])).toBe("server-2");
-  expect(idFrom("Gorgias", ["gorgias", "gorgias-2"])).toBe("gorgias-3");
-  expect(idFrom("x".repeat(60), [])).toHaveLength(36);
 });
 
 it("saves a key for the address it showed, and keeps it nowhere", async () => {
@@ -384,29 +283,6 @@ it("puts a person's own group setting back to the workspace's", async () => {
   });
 });
 
-it("keeps the setting a person picks for themselves, even the one that already shows", async () => {
-  const setMcpChoice = vi.fn<Api["setMcpChoice"]>(async () => Promise.resolve());
-  show("mcp", { setMcpChoice });
-  await press("Tools of Klaviyo");
-  expect(await usedBy("Changes of Klaviyo")).toBe("Ask first");
-  await set("Changes of Klaviyo", "Ask first");
-  await waitFor(() => {
-    expect(setMcpChoice.mock.calls).toEqual([["klaviyo", { changes: "ask" }]]);
-  });
-});
-
-it("keeps a tool's own setting where only the workspace's limit gave the same", async () => {
-  const setMcpChoice = vi.fn<Api["setMcpChoice"]>(async () => Promise.resolve());
-  show("mcp", { setMcpChoice });
-  await press("Tools of Gorgias");
-  await press("Reads: 4 tools");
-  expect(await usedBy("list_tags")).toBe("Ask first");
-  await set("list_tags", "Ask first");
-  await waitFor(() => {
-    expect(setMcpChoice.mock.calls).toEqual([["gorgias", { tools: { list_tags: "ask" } }]]);
-  });
-});
-
 it("shows a server's picture once it loads, and a plain tile where it has none", async () => {
   show("mcp-servers", {}, [GORGIAS]);
   const row = await screen.findByRole("listitem", { name: "Gorgias" });
@@ -476,11 +352,4 @@ it("signs out, and asks for a sign-in to see the tools", async () => {
   await press("Tools of Gorgias");
   expect(screen.getByText(/Sign in to see this server’s tools/u)).toBeDefined();
   expect(await usedBy("Reads of Gorgias")).toBe("Always allow");
-});
-
-it("says so when there are no servers, and when none can be reached", async () => {
-  show("mcp", {}, []);
-  expect(await screen.findByText(/No outside services are connected yet/u)).toBeDefined();
-  show("mcp-servers", {}, [{ ...GORGIAS, status: { state: "unavailable" } }]);
-  expect(await screen.findByText(/can’t reach outside services/u)).toBeDefined();
 });

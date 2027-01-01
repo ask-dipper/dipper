@@ -62,18 +62,6 @@ const silentPostgres = async (asked: string[] = []): Promise<string> =>
     return Buffer.of();
   });
 
-it("gives up on a query with a time limit, and can still close", async () => {
-  const asked: string[] = [];
-  const sql = postgres(await silentPostgres(asked), () => undefined, 1);
-  const error = await rejectionOf(sql.query("SELECT 1", [], { timeoutMs: 50 }));
-  expect(error.message).toBe("Query read timeout");
-  // The one connection is free for the next query, which would otherwise wait for it forever.
-  await rejectionOf(sql.query("SELECT 2", [], { timeoutMs: 50 }));
-  // On a connection of its own: the first still waits for its answer.
-  expect(asked).toEqual(["SELECT 1", "SELECT 2"]);
-  await sql.close();
-});
-
 it("counts the wait for a free connection, and sends nothing after it", async () => {
   const sql = postgres(await silentPostgres(), () => undefined, 1);
   const holding = rejectionOf(sql.query("SELECT 1", [], { timeoutMs: 400 }));

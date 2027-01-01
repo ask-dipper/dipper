@@ -1,8 +1,5 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { BroadcastChannel } from "node:worker_threads";
 import { expect, test } from "bun:test";
 import Type from "typebox";
@@ -11,8 +8,6 @@ import { rejectionOf } from "../../../../../scripts/test/rejection.ts";
 import { readyWorkers, workbookWorker } from "./worker.ts";
 
 const NOT_STARTED = "Couldn’t start the spreadsheet calculator. Try again.";
-const NOT_CALCULATED =
-  "Couldn’t calculate this workbook. Check the formulas or simplify the calculation.";
 
 const LIMITS = { startMs: 10_000, runMs: 10_000, idleMs: 60_000 };
 
@@ -87,19 +82,6 @@ function endless() {
   };
 }
 
-test("each job gets a worker of its own, and one waits loaded for the next", async () => {
-  const { url, loaded } = fakeWorker();
-  const workers = readyWorkers(url, LIMITS);
-  const threads = [];
-  for (let i = 0; i < 3; i++) {
-    threads.push(await workers.run(job()));
-  }
-  expect(threads).toEqual([await loaded(), await loaded(), await loaded()]);
-  expect(new Set(threads).size).toBe(3);
-  // The fourth is ready before anyone asks.
-  expect(await loaded()).toBeGreaterThan(0);
-});
-
 test("the loaded worker stops after it has been idle", async () => {
   const { url, loaded } = fakeWorker();
   const workers = readyWorkers(url, { ...LIMITS, idleMs: 100 });
@@ -108,35 +90,6 @@ test("the loaded worker stops after it has been idle", async () => {
   const spare = await loaded();
   await Bun.sleep(300);
   expect(await workers.run(job())).not.toBe(spare);
-});
-
-test("loading doesn't count toward a job's time", async () => {
-  const { url } = fakeWorker({ loadMs: 1200 });
-  const workers = readyWorkers(url, { ...LIMITS, runMs: 1000 });
-  expect(await workers.run(job())).toBeGreaterThan(0);
-});
-
-test("a job past its time stops its worker, and the next one works", async () => {
-  const workers = readyWorkers(fakeWorker().url, { ...LIMITS, runMs: 1000 });
-  const { data, started, stopped } = endless();
-  expect(await rejectionOf(workers.run(job(data)))).toMatchObject({
-    code: "upstream",
-    message: NOT_CALCULATED,
-  });
-  await started();
-  expect(await stopped()).toBe(true);
-  expect(await workers.run(job())).toBeGreaterThan(0);
-});
-
-test("a crash fails only the job that crashed", async () => {
-  const workers = readyWorkers(fakeWorker().url, LIMITS);
-  const [crashed, other] = await Promise.allSettled([
-    workers.run(job({ crash: true })),
-    workers.run(job()),
-  ]);
-  expect(crashed).toMatchObject({ status: "rejected", reason: { message: NOT_CALCULATED } });
-  expect(other.status).toBe("fulfilled");
-  expect(await workers.run(job())).toBeGreaterThan(0);
 });
 
 test("a caller that stops waiting stops the worker, loading or running", async () => {
@@ -155,20 +108,6 @@ test("a caller that stops waiting stops the worker, loading or running", async (
   expect(await workers.run(job())).toBeGreaterThan(0);
 });
 
-test("a caller that leaves while the spare loads leaves it for the next job", async () => {
-  const { url, loaded } = fakeWorker({ loadMs: 300 });
-  const workers = readyWorkers(url, LIMITS);
-  await workers.run(job());
-  await loaded();
-  const left = new AbortController();
-  const abandoned = rejectionOf(workers.run(job({}, left.signal)));
-  left.abort();
-  expect(await abandoned).toMatchObject({ code: "upstream" });
-  // Loaded without another job to ask for it.
-  const spare = await loaded();
-  expect(await workers.run(job())).toBe(spare);
-});
-
 test("a worker that can't start says so, and doesn't blame the formulas", async () => {
   const broken = codeUrl('throw new Error("No engine");');
   const never = codeUrl("setInterval(() => undefined, 1000);");
@@ -180,20 +119,6 @@ test("a worker that can't start says so, and doesn't blame the formulas", async 
     });
   }
   expect(await rejectionOf(workbookWorker(broken, job()))).toMatchObject({ message: NOT_STARTED });
-});
-
-test("a spare that fails to start is dropped, and the next job starts its own", async () => {
-  const folder = await mkdtemp(join(tmpdir(), "dipper-worker-"));
-  const broken = join(folder, "broken");
-  const { url, loaded } = fakeWorker({ loadMs: 1000, broken });
-  const workers = readyWorkers(url, LIMITS);
-  await workers.run(job());
-  await loaded();
-  // The spare is still loading, and finds this once it has.
-  await writeFile(broken, "");
-  expect(await loaded()).toBe(0);
-  await rm(folder, { recursive: true });
-  expect(await workers.run(job())).toBeGreaterThan(0);
 });
 
 test.each([

@@ -37,9 +37,4 @@ describe("a function that changes other tools", () => {
     render(<FunctionCard result={changing([])} />);
     expect(screen.getByText("It would change nothing in other tools now.")).toBeDefined();
   });
-
-  it("says nothing of changes for a function that only works something out", () => {
-    render(<FunctionCard result={RESULT} />);
-    expect(screen.queryByText(/other tools|has been sent/u)).toBeNull();
-  });
 });

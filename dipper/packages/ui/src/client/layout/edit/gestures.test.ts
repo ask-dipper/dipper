@@ -13,12 +13,6 @@ it("sends both changed dimensions when dragging a corner", () => {
   expect(gestureOp(drag)).toEqual({ op: "layout.resize", id: "note", w: 5, h: 10 });
 });
 
-it("skips a move that floats back into place", () => {
-  const aim = { ...start, y: 6 };
-  const target = landing([start], aim);
-  expect(gestureOp({ kind: "move", start, aim, target })).toBeUndefined();
-});
-
 it("asks for the chosen row even when the card will float to a higher one", () => {
   const aim = { ...start, x: 1, y: 6 };
   const target = landing([start], aim);

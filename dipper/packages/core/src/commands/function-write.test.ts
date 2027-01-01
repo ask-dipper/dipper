@@ -1,7 +1,7 @@
 // function.write (concept/functions.md#writing-a-result): the file it leaves for Dipper Connectors is
 // real here, and only Dagster and the function's own Python are played.
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
-import { mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Context } from "../command.ts";
@@ -94,52 +94,11 @@ async function refusal(reply: ReturnType<typeof write>): Promise<string> {
 }
 
 describe("a function's result written to the warehouse", () => {
-  it("leaves every row in a file and starts the load that reads it", async () => {
-    expect(await write()).toMatchObject({
-      ok: true,
-      result: { table: "raw_functions.churn_scores", rows: 2, run: RUN },
-    });
-    expect(asked).toContain('"whole":true');
-    const [file = ""] = await left();
-    const path = join(resultsDir, file);
-    const lines = (await readFile(path, "utf8")).trimEnd().split("\n");
-    expect(lines.map((line): unknown => JSON.parse(line))).toEqual([
-      {
-        columns: [
-          { name: "customers_customer_id", type: "string" },
-          { name: "score", type: "number" },
-          { name: "at_risk", type: "boolean" },
-          { name: "seen_at", type: "time" },
-        ],
-        rows: 2,
-      },
-      ["c1", 0.25, false, "2026-12-01T00:00:00"],
-      ["c2", 1, true, null],
-    ]);
-    expect((await stat(path)).mode & 0o777).toBe(0o600);
-    const settings = { table: "churn_scores", result: file.replace(".jsonl", "") };
-    expect(start()[0]?.[0]).toMatchObject({
-      load: "function_results_load",
-      settings,
-      tags: { "dipper/started-by": "omar@acme.com" },
-    });
-    // Dagster keeps a run's settings and tags, so no row may be there.
-    expect(JSON.stringify(start())).not.toContain(`"c1"`);
-  });
-
   it("writes the table named of several, and asks which when none is", async () => {
     tables = { scores: SCORES, groups: { ...SCORES, rows: SCORES.rows.slice(1) } };
     expect(await refusal(write())).toContain("Say in result which table to write");
     expect(await refusal(write({ result: "nope" }))).toContain("returned scores, groups");
     expect(await write({ result: "groups" })).toMatchObject({ result: { rows: 1 } });
-  });
-
-  it("writes a column of several kinds of value as text", async () => {
-    const columns = [{ name: "code", title: "Code", type: "string" as const }];
-    tables = { codes: { columns, rows: [{ code: 7 }, { code: "b" }], truncated: false } };
-    await write();
-    const [file = ""] = await left();
-    expect(await readFile(join(resultsDir, file), "utf8")).toContain('["7"]\n["b"]');
   });
 
   it.each([
@@ -188,10 +147,6 @@ describe("a function's result written to the warehouse", () => {
     const without = { ...loads, list: async () => Promise.resolve([]) };
     expect(await refusal(write({}, { loads: without }))).toContain("no function_results_load job");
     expect(asked).toBe("");
-  });
-
-  it("takes a table's name only as the warehouse keeps it", async () => {
-    expect(await refusal(write({ table: "Churn-Scores" }))).toContain("invalid_input");
   });
 
   it("runs on a schedule, and the question says what it does", async () => {

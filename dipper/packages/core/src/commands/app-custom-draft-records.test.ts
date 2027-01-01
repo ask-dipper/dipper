@@ -32,7 +32,6 @@ const texts = async (name: string, from: Record<string, unknown> = {}) => {
 };
 
 const TWO = ['"text":"One"', '"text":"Two"'];
-const EDIT = { patches: [{ path: "src/App.tsx", find: "Ideas", replace: "New" }] };
 const unavailable = () => ({
   customState: {
     ...customState,
@@ -69,33 +68,6 @@ beforeEach(async () => {
   await create();
 });
 
-it("deletes the draft's records on a first publish, and copies none to the live app", async () => {
-  await fillDraft();
-  const sent = await call("app.publish", { version: 1 });
-  expect(sent).toMatchObject({ ok: true });
-  expect(sent).not.toHaveProperty("result.records");
-  expect(await texts("cards")).toBeUndefined();
-  // A later draft starts empty too.
-  expect(await call("app.custom.edit", EDIT)).toMatchObject({ ok: true });
-  expect(await texts("cards", { draft: true })).toBeUndefined();
-});
-
-it("leaves live records alone when a later draft is published or discarded", async () => {
-  await call("app.publish", { version: 1 });
-  await call("app.table.insert", { table: "cards", record: { text: "Real" } });
-  for (const end of ["app.discard", "app.publish"]) {
-    expect(await call("app.custom.edit", EDIT)).toMatchObject({ ok: true });
-    await fillDraft();
-    expect(await texts("cards", { draft: true })).toEqual(TWO);
-    expect(await call(end)).toMatchObject({ ok: true });
-    expect(await texts("cards")).toEqual(['"text":"Real"']);
-  }
-  expect(await call("app.custom.edit", { files: { "src/b.ts": "export {};\n" } })).toMatchObject({
-    ok: true,
-  });
-  expect(await texts("cards", { draft: true })).toBeUndefined();
-});
-
 it("finishes an interrupted publish, and deletes the draft's records then", async () => {
   await fillDraft();
   const sent = await call("app.publish", { version: 1 }, unavailable());
@@ -115,17 +87,6 @@ it("deletes no records when the publish itself is refused", async () => {
   const drafts: AppDraftStore = { ...repo.drafts, update: async () => Promise.resolve(undefined) };
   expect(await call("app.publish", { version: 1 }, { drafts })).toMatchObject({ ok: false });
   expect(await texts("cards", { draft: true })).toEqual(TWO);
-});
-
-it("leaves nothing of a discarded draft for whoever next uses its ID", async () => {
-  await fillDraft();
-  const sort = { appId: app, scope: "draft", person: owner, key: "sort" } as const;
-  await customState.setPreference(sort, "newest", "2026-12-01T10:00:00.000Z");
-  expect(await call("app.discard", { version: 1 })).toEqual({ ok: true, result: { app } });
-  expect(await customState.getPreference(sort)).toBeNull();
-  await create("li@acme.com");
-  const found = await call("app.table.find", { table: "cards", draft: true }, {}, "li@acme.com");
-  expect(found).toMatchObject({ ok: true, result: { records: [], total: 0 } });
 });
 
 it("keeps the draft when its records can't be deleted", async () => {

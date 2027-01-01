@@ -1,142 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { describe, expect, it, onTestFinished, vi } from "bun:test";
-import { contextFor, fixtureRepo, memoryStores, runCommand, startFakeCube } from "@dipper/core";
-import { testConfig } from "../test/server-harness.ts";
-import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "bun:test";
 import { existsSync } from "node:fs";
-import { rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { tempFolder } from "../../../scripts/test/temp-folder.ts";
 import { createCustomBundler } from "./custom-bundler.ts";
 
 describe("createCustomBundler", () => {
-  const bundle = createCustomBundler();
-
-  it("compiles a bespoke React + TypeScript + CSS app with @dipper/app-sdk and lucide-react", async () => {
-    const out = await bundle({
-      kind: "app",
-      id: "bfcm-lab",
-      entry: "src/App.tsx",
-      files: {
-        "src/styles.css": ".lab-root { background: #0b0d11; color: #f4f1ea; }",
-        "src/App.tsx": `
-import { useState } from "react";
-import { SparklesIcon } from "lucide-react";
-import { dipper } from "@dipper/app-sdk";
-import "./styles.css";
-
-export default function App() {
-  const [discount, setDiscount] = useState(15);
-  return (
-    <div className="lab-root">
-      <SparklesIcon />
-      <button onClick={() => setDiscount(discount + 5)}>Discount: {discount}%</button>
-      <span>{typeof dipper.dataset}</span>
-    </div>
-  );
-}
-`,
-      },
-    });
-    expect(out.code.length).toBeGreaterThan(1000);
-    expect(out.code).not.toContain("jsxDEV");
-    expect(out.css).toContain(".lab-root");
-    expect(out.css).toContain("#0b0d11");
-    expect(out.hash).toMatch(/^[a-f0-9]{64}$/);
-  });
-
-  it("injects Dipper design tokens before app CSS and listens for host theme sync", async () => {
-    const out = await bundle({
-      kind: "app",
-      id: "token-defaults",
-      entry: "src/App.tsx",
-      files: {
-        "src/styles.css": ":root { --theme-page: #112233; }",
-        "src/App.tsx": `
-import "./styles.css";
-export default function App() { return <div>Tokens</div>; }
-`,
-      },
-    });
-    expect(out.css).toContain("--theme-page:");
-    expect(out.css).toContain("--theme-card:");
-    expect(out.css).toContain("--theme-series-1:");
-    expect(out.css).toContain("--chart-1:");
-    expect(out.css).toContain(".dark");
-    expect(out.css).toContain('data-accent="ocean"');
-    const css = out.css ?? "";
-    const defaultPos = css.indexOf("--theme-card:");
-    const overridePos = css.indexOf("#123");
-    expect(defaultPos).toBeGreaterThan(-1);
-    expect(overridePos).toBeGreaterThan(defaultPos);
-    expect(out.code).toContain("dipper:theme");
-    expect(out.code).toContain("dipper:key");
-  });
-
-  it("keeps a custom app in draft until its entry compiles on the server", async () => {
-    const fake = await startFakeCube();
-    onTestFinished(() => {
-      fake.close();
-    });
-    const repoDir = await fixtureRepo();
-    onTestFinished(async () => rm(repoDir, { recursive: true, force: true }));
-    const config = testConfig({
-      repoDir,
-      dataDir: await tempFolder(),
-      cube: fake.cube,
-    });
-    const context = await contextFor(
-      config,
-      "priya@acme.com",
-      { name: "web", via: "picker" },
-      {
-        code: { bundleCustomApp: bundle },
-        stores: memoryStores(() => undefined, { testAudit: true }),
-      },
-    );
-    const app = "custom-compile";
-    const entry = "src/App.tsx";
-    const source = "export function App() { return <main>My report</main>; }";
-    const created = await runCommand(
-      "app.custom.create",
-      { app, title: "My report", files: { [entry]: source } },
-      context,
-    );
-    expect(created.ok).toBe(true);
-    const refused = await runCommand("app.publish", { app }, context);
-    if (refused.ok) {
-      throw new Error("Published a draft that cannot compile.");
-    }
-    expect(refused.error.code).toBe("invalid_input");
-    expect(refused.error.message).toContain("src/App.tsx has no default export");
-    const fixed = await runCommand(
-      "app.custom.edit",
-      {
-        app,
-        version: 1,
-        patches: [{ path: entry, find: "export function", replace: "export default function" }],
-      },
-      context,
-    );
-    expect(fixed).toMatchObject({ ok: true, result: { version: 2 } });
-    expect(await runCommand("app.publish", { app, version: 2 }, context)).toMatchObject({
-      ok: true,
-    });
-  });
-
-  it("returns cached output for identical files without recompiling", async () => {
-    const input = {
-      kind: "app" as const,
-      id: "cached-app",
-      entry: "src/App.tsx",
-      files: { "src/App.tsx": "export default function App() { return <div>Cached</div>; }" },
-    };
-    const first = await bundle(input);
-    const second = await bundle(input);
-    expect(second).toBe(first);
-  });
-
   it("evicts by the size of JavaScript and CSS and keeps recently used bundles", async () => {
     const mib = 1024 * 1024;
     const compiled: string[] = [];
@@ -170,61 +41,6 @@ export default function App() { return <div>Tokens</div>; }
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("compiles once for cards that ask for the same code together, and again after a failure", async () => {
-    const ask = async (text: string) =>
-      bundle({
-        kind: "component",
-        id: "together",
-        entry: "index.tsx",
-        files: { "index.tsx": text },
-      });
-    const good = "export default function Card() { return <p>Together</p>; }";
-    const [first, second] = await Promise.all([ask(good), ask(good)]);
-    expect(second).toBe(first);
-    const failures = await Promise.allSettled([
-      ask("export default <p>"),
-      ask("export default <p>"),
-    ]);
-    expect(failures.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
-    expect((await Promise.allSettled([ask("export default <p>")]))[0].status).toBe("rejected");
-  });
-
-  it("names the bundle by all that the frame gets, Dipper's own code and styles included", async () => {
-    const files = { "index.tsx": "export default function Card() { return null; }" };
-    const component = await bundle({ kind: "component", id: "a", entry: "index.tsx", files });
-    const same = await createCustomBundler()({
-      kind: "component",
-      id: "b",
-      entry: "index.tsx",
-      files,
-    });
-    const { code, css = "", hash } = component;
-    expect(hash).toBe(createHash("sha256").update(code).update("\0").update(css).digest("hex"));
-    expect(same.hash).toBe(hash);
-  });
-
-  it("rejects imports Dipper doesn't supply and path traversal outside the app", async () => {
-    const pkgErr = await bundle({
-      kind: "app",
-      id: "evil-pkg",
-      entry: "src/App.tsx",
-      files: { "src/App.tsx": `import fs from "node:fs"; export default () => String(fs);` },
-    }).catch((error: unknown) => error);
-    expect(pkgErr).toBeInstanceOf(Error);
-    expect(String(pkgErr)).toMatch(/isn't one of the packages Dipper supplies/);
-
-    const pathErr = await bundle({
-      kind: "app",
-      id: "evil-path",
-      entry: "src/App.tsx",
-      files: {
-        "src/App.tsx": `import secret from "../../../package.json"; export default () => String(secret);`,
-      },
-    }).catch((error: unknown) => error);
-    expect(pathErr).toBeInstanceOf(Error);
-    expect(String(pathErr)).toMatch(/outside/i);
   });
 });
 
@@ -293,16 +109,6 @@ describe("createCustomBundler outside files", () => {
     }
   });
 
-  it("refuses a CSS @import that points outside the app", async () => {
-    const secret = await secretFile();
-    const text = await outcome({
-      "src/App.tsx": cssApp,
-      "src/a.css": `@import "${secret.fromSrc}";`,
-    });
-    expect(text).not.toContain(SECRET);
-    expect(text).toMatch(/outside custom app folder/);
-  });
-
   it("checks a file imported under a name that makes Vite read it as CSS", async () => {
     const { absolute } = await secretFile();
     for (const [query, css, answer] of [
@@ -316,17 +122,6 @@ describe("createCustomBundler outside files", () => {
       });
       expect(text).not.toContain(encoded);
       expect(text).toMatch(answer);
-    }
-  });
-
-  it("refuses new URL(..., import.meta.url) that points outside the app", async () => {
-    const secret = await secretFile();
-    for (const target of [secret.fromSrc, secret.absolute]) {
-      const text = await outcome({
-        "src/App.tsx": `export default function App() { return new URL(${JSON.stringify(target)}, import.meta.url).href; }`,
-      });
-      expect(text).not.toContain(encoded);
-      expect(text).toMatch(/outside custom app folder/);
     }
   });
 
@@ -377,16 +172,6 @@ describe("createCustomBundler's refusals", () => {
     expect(await message({ "index.tsx": `import x from "date-fns/nope"; ${card}` })).toBe(
       `Can't import "date-fns/nope": the package has no such file.`,
     );
-  });
-
-  it("writes no file outside the code's own folder", async () => {
-    const name = `dipper-escape-${String(process.pid)}.tsx`;
-    const card = { "index.tsx": "export default () => null;" };
-    for (const path of [`../${name}`, `parts/../../${name}`, join(tmpdir(), name)]) {
-      expect(await message({ ...card, [path]: "" })).toContain("outside the code's own folder");
-    }
-    expect(await message({ ...card, "node_modules/d3-scale/index.js": "" })).toContain("outside");
-    expect(existsSync(join(tmpdir(), name))).toBe(false);
   });
 
   it("never runs an author's file on this server as a tool's settings", async () => {

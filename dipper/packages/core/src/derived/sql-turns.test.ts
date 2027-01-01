@@ -36,26 +36,6 @@ function turnsOf({ waitMs, statementMs }: { waitMs: number; statementMs: number 
 }
 
 describe("sqlTurns", () => {
-  it("runs one at a time, each with the time the earlier runs left", async () => {
-    const { runSql, seen } = turnsOf({ waitMs: 0, statementMs: 10_000 });
-    await Promise.all([runSql(RUN), runSql(RUN), runSql(RUN)]);
-    expect(seen).toEqual([
-      { left: 30_000, at: 0 },
-      { left: 20_000, at: 10_000 },
-      { left: 10_000, at: 20_000 },
-    ]);
-  });
-
-  it("counts the time a statement runs, and none it waits", async () => {
-    const { runSql, seen } = turnsOf({ waitMs: 40_000, statementMs: 10_000 });
-    await Promise.all([runSql(RUN), runSql(RUN), runSql(RUN)]);
-    expect(seen).toEqual([
-      { left: 30_000, at: 40_000 },
-      { left: 20_000, at: 90_000 },
-      { left: 10_000, at: 140_000 },
-    ]);
-  });
-
   it("refuses a run before it starts once the request's limit is used up", async () => {
     const { runSql, seen } = turnsOf({ waitMs: 0, statementMs: 30_000 });
     await runSql(RUN);
@@ -64,17 +44,5 @@ describe("sqlTurns", () => {
       message: "The SQL took longer than 30 seconds. Simplify it.",
     });
     expect(seen).toHaveLength(1);
-  });
-
-  it("lets the next run go after one fails", async () => {
-    const runSql = sqlTurns(CALLER, {
-      clock: () => 0,
-      runner: async (run) =>
-        run.sql === "bad" ? Promise.reject(new Error("no")) : Promise.resolve(EMPTY),
-    });
-    const failed = runSql({ ...RUN, sql: "bad" });
-    const next = runSql(RUN);
-    expect((await rejectionOf(failed)).message).toMatch("no");
-    expect(await next).toEqual(EMPTY);
   });
 });

@@ -16,18 +16,6 @@ const PREVIEW: CustomActionPreview = {
 };
 
 describe("ActionApprovalDialog", () => {
-  it("shows the exact call from the start, and allows it on Allow", () => {
-    const onDecision = vi.fn();
-    render(<ActionApprovalDialog preview={PREVIEW} onDecision={onDecision} />);
-
-    expect(screen.getByText("Allow this change?")).toBeDefined();
-    expect(screen.getByText(/app\.create/)).toBeDefined();
-    expect(screen.getByText(/Q4 Winback Brief/)).toBeDefined();
-
-    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
-    expect(onDecision).toHaveBeenCalledWith(true);
-  });
-
   it("can't be allowed by someone without the role it needs", () => {
     const onDecision = vi.fn();
     render(

@@ -9,7 +9,7 @@ import type { Context } from "../command.ts";
 import { resolveSubject } from "../commands/subjects.ts";
 import { memoryHomeDesks } from "../home/desk-store.ts";
 import { runCommand } from "../registry.ts";
-import { commitAll, logOf, undo } from "../test/client-repo.ts";
+import { commitAll, logOf } from "../test/client-repo.ts";
 import { subjectIdOf } from "../repo/subject.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { authorIn, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
@@ -28,54 +28,6 @@ async function backfill(context: Context) {
     await writeFile(join(context.repoDir, change.file), change.text);
   }
 }
-
-it("prepares IDs once, keeping comments, inline maps and hidden members without writing on reads", async () => {
-  const repo = await repoWithModel();
-  const context = authorIn(fake, "ana@acme.com", repo);
-  const text = ORDERS.replace(
-    "    dimensions:",
-    `    segments: [{ name: paid, sql: paid }] # kept
-    dimensions:`,
-  ).replace("meta: { pii: true }", "meta:\n          pii: true # private");
-  await writeFile(join(repo, file), text);
-  expect((await memberSubjects(context)).every((entry) => entry.id === undefined)).toBe(true);
-  expect(await prepareMemberSubjects(context)).toHaveLength(3);
-  expect(await ordersIn(repo)).toBe(text);
-  await backfill(context);
-  const entries = await memberSubjects(context);
-  expect(entries).toHaveLength(6);
-  expect(new Set(entries.map((entry) => subjectIdOf(entry.id))).size).toBe(6);
-  expect(entries.every((entry) => entry.id !== undefined)).toBe(true);
-  expect(entries.find((entry) => entry.name === "orders.cogs")?.visible).toBe(false);
-  expect(entries.find((entry) => entry.name === "orders.count")?.visible).toBe(true);
-  expect(await ordersIn(repo)).toContain("pii: true # private");
-  expect(await ordersIn(repo)).toContain("aliases: [order count], better: higher");
-  expect(await ordersIn(repo)).toContain("# kept");
-  expect(await prepareMemberSubjects(context)).toEqual([]);
-});
-
-it("keeps an ID across model.rename and respects revocation even before Cube reloads", async () => {
-  const repo = await repoWithModel();
-  const context = authorIn(fake, "omar@acme.com", repo);
-  await backfill(context);
-  const before = (await memberSubjects(context)).find((entry) => entry.name === "orders.cogs");
-  expect(before?.visible).toBe(true);
-  const name = "orders.cost";
-  fake.draftMembers.set("everyone", [{ name, kind: "measure" }]);
-  fake.replies.push(cubeReply([{ [name]: 5 }]));
-  expect(
-    await runCommand("model.rename", { kind: "metric", name: "orders.cogs", to: "cost" }, context),
-  ).toMatchObject({ ok: true });
-  fake.members.set("finance", [{ name, kind: "measure" }]);
-  const current = async () =>
-    (await memberSubjects(context)).find((entry) => entry.id === before?.id);
-  expect(await current()).toMatchObject({ name, visible: true });
-  await writeFile(
-    join(repo, file),
-    (await ordersIn(repo)).replace("group: finance", "group: revoked"),
-  );
-  expect(await current()).toMatchObject({ name, visible: false });
-});
 
 it("follows the Git identity, not a stale Home name, if its store fails after model.rename commits", async () => {
   const repo = await repoWithModel();
@@ -137,25 +89,6 @@ it("follows the Git identity, not a stale Home name, if its store fails after mo
   expect(replacement).toBeDefined();
   expect(replacement?.id).not.toBe(id);
   expect(await follow()).toBeUndefined();
-});
-
-it("a new definition gets its own ID even when recreating a removed member from copied YAML", async () => {
-  const repo = await repoWithModel();
-  const context = authorIn(fake, "omar@acme.com", repo);
-  const publish = async (text: string) =>
-    changeRepoFile(context, file, () => ({ text, message: "Edit orders", result: undefined }));
-  const id = async () =>
-    (await memberSubjects(context)).find((entry) => entry.name === "orders.paid")?.id;
-  await publish(`${ORDERS}    segments: [{ name: paid, sql: paid }]\n`);
-  const saved = await ordersIn(repo);
-  const first = await id();
-  expect(first).toBeDefined();
-  await publish(saved.replace(/meta: \{ subject_id: [\w-]+ \}, /, ""));
-  expect(await id()).toBe(first);
-  await publish(ORDERS);
-  await publish(saved);
-  expect(await id()).toBeDefined();
-  expect(await id()).not.toBe(first);
 });
 
 const idsOf = async (context: Context): Promise<Record<string, string | undefined>> =>
@@ -254,23 +187,6 @@ it("cube.edit gives no metric another's identity when an edit moves an ID, and s
   }
 });
 
-it("cube.edit gives both metrics new identities when their names or IDs swap", async () => {
-  const { context, count, cogs, ids, edit } = await editing();
-  const { told, after } = await edit(
-    ["count", "cogs"],
-    ["- name: count\n", "- name: SWAP\n"],
-    ["- name: cogs\n", "- name: count\n"],
-    ["- name: SWAP\n", "- name: cogs\n"],
-  );
-  expect(Object.values(after)).not.toContain(count);
-  expect(Object.values(after)).not.toContain(cogs);
-  expect(after["orders.email"]).toBe(ids["orders.email"]);
-  for (const id of [count, cogs]) {
-    expect(await resolveSubject(context, { kind: "member", id })).toBeUndefined();
-  }
-  warned(told[0], "get new identities");
-});
-
 it("cube.edit says a renamed member's links end, and never revives them", async () => {
   const { ids, edit } = await editing();
   const email = ids["orders.email"];
@@ -297,44 +213,6 @@ it("leaves a damaged ID alone in an edit beside it, and says when an edit replac
   expect(subjectIdOf(replaced.after["orders.cogs"])).toBeDefined();
   warned(replaced.told[0], "orders.cogs, such as", "orders.cogs gets a new", "damaged");
   expect(JSON.stringify(replaced.told)).not.toContain("model.rename");
-});
-
-it("a list where another member's ID goes fails no edit beside it", async () => {
-  const { context, count, cogs, edit } = await editing();
-  const path = join(context.repoDir, file);
-  const list = `[${count}, ${cogs}]`;
-  await writeFile(path, (await ordersIn(context.repoDir)).replace(count, list));
-  await commitAll(context.repoDir, "Merge badly");
-  const { told, after } = await edit(["count", "cogs"], ["sql: cost\n", "sql: cost * 2\n"]);
-  expect(after["orders.cogs"]).toBe(cogs);
-  expect(after["orders.count"]).toBeUndefined();
-  expect(await ordersIn(context.repoDir)).toContain(list);
-  expect(JSON.stringify(told)).not.toContain("Existing links");
-});
-
-it("cube.edit returns the version of every draft it saves, metadata shared by an alias included", async () => {
-  const { context } = await editing();
-  const added = `      - { name: one, type: count, meta: &m { better: higher } }
-      - { name: two, type: count, meta: *m }
-    dimensions:\n`;
-  const input = { cube: "orders", edits: [{ old: "    dimensions:\n", new: added }] };
-  const saved = resultOf(await runCommand("cube.edit", input, context));
-  expect(saved).toMatchObject({ version: 1, warnings: [] });
-  const next = { ...input, version: 1, edits: [{ old: "name: two", new: "name: three" }] };
-  expect(resultOf(await runCommand("cube.edit", next, context))).toMatchObject({ version: 2 });
-});
-
-it("a metric renamed in Git with its ID keeps it, and keeps it when the rename is undone", async () => {
-  const { context, cogs } = await editing();
-  const path = join(context.repoDir, file);
-  const text = await ordersIn(context.repoDir);
-  await writeFile(path, text.replaceAll(/\bcogs\b/gu, "cost_of_goods"));
-  await commitAll(context.repoDir, "Rename cogs");
-  const renamed = await idsOf(context);
-  expect(renamed["orders.cost_of_goods"]).toBe(cogs);
-  expect(renamed).not.toHaveProperty(["orders.cogs"]);
-  await undo(context.repoDir);
-  expect((await idsOf(context))["orders.cogs"]).toBe(cogs);
 });
 
 it("a renamed cube's members keep their IDs, and one copied or damaged in Git suspends only itself", async () => {

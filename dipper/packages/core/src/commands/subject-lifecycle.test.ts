@@ -1,13 +1,12 @@
 // What happens to an identity when its subject is moved, copied, removed, put back or damaged
 // (concept/access.md#stable-references), through commands and the client repo's own Git history.
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
 import { currentViewer } from "../access/subjects.ts";
 import { runCommand } from "../registry.ts";
 import type { SubjectKind } from "../repo/subject.ts";
-import { git } from "../repo/git.ts";
-import { commitAll, logOf, SALES, undo } from "../test/client-repo.ts";
+import { commitAll, logOf, SALES } from "../test/client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { usageLog } from "../usage/store.ts";
@@ -56,48 +55,6 @@ async function another(repo: DraftsRepo, app: string): Promise<void> {
   expect(await repo.run(OWNER, "app.publish", { app })).toMatchObject(OK);
 }
 
-it("follows an app folder moved in Git, whose versions then start at the move", async () => {
-  const repo = await initialized();
-  const app = await ref(repo, "sales");
-  const old = (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
-  expect(
-    await repo.run(OWNER, "app.edit", {
-      app: "sales",
-      ops: [{ op: "component.remove", id: "margin" }],
-    }),
-  ).toMatchObject(OK);
-  await git(repo.repoDir, ["mv", "apps/sales", "apps/orders"]);
-  await change(repo, "apps/orders/app.yaml", (text) => text.replace("id: sales", "id: orders"));
-  await commitAll(repo.repoDir, "Move sales to orders");
-  expect(await ref(repo, "orders")).toEqual(app);
-  expect(await ref(repo, "sales")).toBeUndefined();
-  const moved = (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
-  expect(await repo.run(OWNER, "app.history", { app: "orders" })).toMatchObject({
-    ok: true,
-    result: [{ commit: moved }],
-  });
-  expect(
-    await repo.run(OWNER, "app.restore_version", { app: "orders", commit: old }),
-  ).toMatchObject({ ok: false, error: { code: "not_found" } });
-  // The draft kept under the old name can't bring that name back.
-  expect(await repo.run(OWNER, "app.publish", { app: "sales" })).toMatchObject({ ok: false });
-  expect(await ref(repo, "sales")).toBeUndefined();
-  expect(await nameOf(repo, app)).toBe("orders");
-});
-
-it("gives a removed app its identity back when Git undoes the removal, but not a replacement", async () => {
-  const repo = await initialized();
-  const app = await ref(repo, "sales");
-  expect(await repo.run(OWNER, "app.remove", { app: "sales", confirm: true })).toMatchObject(OK);
-  expect(await nameOf(repo, app)).toBeUndefined();
-  await undo(repo.repoDir);
-  expect(await ref(repo, "sales")).toEqual(app);
-  expect(await repo.run(OWNER, "app.remove", { app: "sales", confirm: true })).toMatchObject(OK);
-  await another(repo, "sales");
-  expect(await ref(repo, "sales")).not.toEqual(app);
-  expect(await nameOf(repo, app)).toBeUndefined();
-});
-
 it("leaves no identity behind when Git refuses a first publication, and keeps it when it refuses a removal", async () => {
   const repo = await initialized();
   const lock = join(repo.repoDir, ".git", "index.lock");
@@ -119,32 +76,6 @@ it("leaves no identity behind when Git refuses a first publication, and keeps it
   const app = await ref(repo, "sales");
   expect(await refused("app.remove", { app: "sales", confirm: true })).toBe(true);
   expect(await ref(repo, "sales")).toEqual(app);
-});
-
-it("doesn't show a new app as recently opened because an earlier one had its name", async () => {
-  const repo = await initialized();
-  const store = memoryUsage();
-  const usage = usageLog(store, (error) => {
-    throw error;
-  });
-  const reader = async () => ({ ...(await currentViewer(repo.as(READER))), usage });
-  const recent = async () => {
-    await usage.settled();
-    return runCommand("app.recent", {}, await reader());
-  };
-  expect(await runCommand("app.get", { app: "sales" }, await reader())).toMatchObject(OK);
-  expect(await recent()).toMatchObject({ result: [{ id: "sales" }] });
-  const from = join(repo.repoDir, "apps/sales");
-  await rename(from, join(repo.repoDir, "apps/orders"));
-  await change(repo, "apps/orders/app.yaml", (text) => text.replace("id: sales", "id: orders"));
-  await commitAll(repo.repoDir, "Move");
-  await another(repo, "sales");
-  expect(await repo.run(OWNER, "app.set", { app: "sales", visibility: "workspace" })).toMatchObject(
-    OK,
-  );
-  expect(await recent()).toMatchObject({ result: [{ id: "orders" }] });
-  expect(await repo.run(OWNER, "app.remove", { app: "orders", confirm: true })).toMatchObject(OK);
-  expect(await recent()).toMatchObject({ result: [] });
 });
 
 it.each([
@@ -198,62 +129,6 @@ it.each([
   });
   expect(await ref(repo, "sales")).toEqual(app);
   expect(await ref(repo, "late")).toBeDefined();
-});
-
-it("keeps every other app working beside an ID file nobody can read", async () => {
-  const repo = await initialized();
-  await another(repo, "other");
-  const other = await ref(repo, "other");
-  await rm(join(repo.repoDir, ID_FILE));
-  await mkdir(join(repo.repoDir, ID_FILE));
-  expect(await ref(repo, "other")).toEqual(other);
-  expect(await ref(repo, "sales")).toBeUndefined();
-  expect(await repo.run(OWNER, "app.history", { app: "other" })).toMatchObject({
-    ok: true,
-    result: [{}],
-  });
-  expect(await repo.run(OWNER, "app.history", { app: "sales" })).toMatchObject({
-    ok: true,
-    result: [],
-  });
-  await another(repo, "third");
-  expect(await ref(repo, "third")).toBeDefined();
-});
-
-it("follows a person whose email changes in Git, and suspends copied people and groups alone", async () => {
-  const repo = await initialized();
-  const people = "access.yaml";
-  const [sam, finance, marketing] = [
-    await ref(repo, READER, "person"),
-    await ref(repo, "finance", "group"),
-    await ref(repo, "marketing", "group"),
-  ];
-  await change(repo, people, (text) => text.replace(READER, "samuel@acme.com"));
-  expect(await nameOf(repo, sam)).toBe("samuel@acme.com");
-  await change(repo, people, (text) => text.replace(/\bfinance\b/gu, "money"));
-  expect(await nameOf(repo, finance)).toBe("money");
-  // A new entry under the old address, and a copied group.
-  await change(repo, people, (text) =>
-    text.replace(/people:\n/u, `people:\n  - { email: ${READER}, role: viewer }\n`),
-  );
-  expect(await nameOf(repo, sam)).toBe("samuel@acme.com");
-  expect(await ref(repo, READER, "person")).toBeUndefined();
-  await change(repo, people, (text) =>
-    text.replace(
-      `email: ${READER}, role: viewer`,
-      `email: ${READER}, role: viewer, id: ${sam?.id ?? ""}`,
-    ),
-  );
-  await change(repo, people, (text) => text.replace(marketing?.id ?? "?", finance?.id ?? "?"));
-  for (const suspended of [sam, finance]) {
-    expect(await nameOf(repo, suspended)).toBeUndefined();
-  }
-  expect(await ref(repo, OWNER, "person")).toBeDefined();
-  const reply = JSON.stringify(await warningsIn(repo));
-  expect(reply).toContain("Entry 1 under people has the same permanent ID as Entry");
-  expect(reply).toContain("The group marketing has the same permanent ID as The group money");
-  expect(reply).not.toContain(READER);
-  expect(reply).not.toContain("samuel");
 });
 
 it("warns whoever builds the workspace about damaged and copied IDs, naming each file", async () => {

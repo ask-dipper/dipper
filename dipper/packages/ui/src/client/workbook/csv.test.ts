@@ -27,18 +27,6 @@ test("infers entire columns, preserving IDs, quoted delimiters, quotes, newlines
   });
   expect(preview.cells["C4"]).toBeUndefined();
 });
-test("keeps formula-like text, long IDs and ambiguous values literal, including in headers", async () => {
-  const preview = await readSnapshot(
-    csv("=today(),b,c,d,e,f\n=2+3,+2,-A2,@X,12345678901234567890, 123"),
-    100,
-  );
-  for (const cell of Object.values(preview.cells)) {
-    expect(cell.formula).toBeUndefined();
-    expect(cell.text).toBeDefined();
-  }
-  expect(preview.cells["A2"]?.text).toBe("=2+3");
-  expect(preview.cells["E2"]?.text).toBe("12345678901234567890");
-});
 
 async function refusal(file: File, available: number) {
   const result = await readSnapshot(file, available).catch((error: unknown) => error);

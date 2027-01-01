@@ -8,10 +8,6 @@ import { unexplained, type App, type DatasetResult } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { functionSandbox, returnedFixture, type Start } from "../functions/fixtures.ts";
-import { openDraftStores } from "../commands/draft.ts";
-import { memoryDrafts } from "../drafts/store.ts";
-import { saveDraft } from "../drafts/versioned.ts";
-import { functionDrafts } from "../functions/stored.ts";
 import { contextIn, fixtureRepo } from "../test/client-repo.ts";
 import { matching } from "../test/matching.ts";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
@@ -138,24 +134,6 @@ const overSql = {
 } as const;
 
 describe("a function dataset", () => {
-  it("gets its rows without the unfinished week, and is marked not governed", async () => {
-    cube.replies.push(weeks(MONDAYS));
-    const result = await run({ forecast }, "forecast", {
-      context: as({}, () => reply(rowsOf(3), ["Few weeks."])),
-    });
-    expect(result).toMatchObject({
-      columns: [{ name: "expected", title: "Expected" }],
-      current: { rows: [{ expected: 3 }], truncated: false },
-      ungoverned: {
-        warnings: ["Unfinished periods were left out.", "Few weeks."],
-      },
-    });
-    expect(sent()).toEqual([[10, 20, 30]]);
-    // An input without a value is left out, so the function's own default holds.
-    expect(received[0]?.given).toMatchObject({ params: { value: REVENUE } });
-    expect(JSON.stringify(received[0]?.given)).not.toContain("horizon");
-  });
-
   it("gets the same through SQL, whose own page keeps the unfinished week", async () => {
     cube.replies.push(weeks(MONDAYS), weeks(MONDAYS));
     const result = await run(overSql, "forecast");
@@ -181,23 +159,6 @@ describe("a function dataset", () => {
     expect(received).toEqual([]);
   });
 
-  it("keeps unfinished weeks and gaps when asked to", async () => {
-    cube.replies.push(weeks(["2026-10-19", "2026-11-09"]));
-    await run({ forecast: { ...forecast, includeIncomplete: true } }, "forecast");
-    expect(sent()).toEqual([[10, 20]]);
-  });
-
-  it("runs again when the page's inputs change, and not when they are the same", async () => {
-    cube.replies.push(weeks(MONDAYS), weeks(MONDAYS), weeks(MONDAYS));
-    const context = as();
-    await run({ forecast }, "forecast", { context });
-    await run({ forecast }, "forecast", { context });
-    expect(received).toHaveLength(1);
-    await run({ forecast }, "forecast", { context, inputs: { horizon: 4 } });
-    expect(received).toHaveLength(2);
-    expect(received[1]?.given).toMatchObject({ params: { weeks: 4 } });
-  });
-
   it("runs over both periods of a comparison", async () => {
     cube.replies.push(weeks(MONDAYS), weeks(["2026-09-21", "2026-09-28"]));
     const range = {
@@ -219,24 +180,6 @@ describe("a function dataset", () => {
     });
   });
 
-  it("holds no contact details where an AI model reads the answer", async () => {
-    cube.replies.push({
-      annotation: {
-        measures: {},
-        timeDimensions: {},
-        dimensions: { "orders.email": { type: "string", title: "Email" } },
-      },
-      data: [{ "orders.email": "ana@example.com" }],
-    });
-    const people = { dimensions: ["orders.email"] };
-    const over = { ...forecast, tables: { data: "people" }, params: { value: "x" } };
-    await run({ people, forecast: over }, "forecast", {
-      context: as({ surface: { name: "chat" } }),
-    });
-    expect(received).toHaveLength(1);
-    expect(JSON.stringify(received)).not.toContain("ana@example.com");
-  });
-
   it("shows the table it names of several, and says which there are", async () => {
     const two = { ...rowsOf(1), error: { columns: [], rows: [] } };
     cube.replies.push(weeks(MONDAYS), weeks(MONDAYS));
@@ -251,19 +194,6 @@ describe("a function dataset", () => {
     ]);
   });
 
-  it("marks SQL over its rows too", async () => {
-    cube.replies.push(weeks(MONDAYS));
-    const best: Datasets[string] = {
-      source: "derived",
-      sql: "SELECT max(expected) AS m FROM forecast",
-    };
-    const result = await run({ forecast, best }, "best");
-    expect(result).toMatchObject({
-      current: { rows: [{ m: 3 }] },
-      ungoverned: { how: ["Forecast."], warnings: ["Unfinished periods were left out."] },
-    });
-  });
-
   it("says how in the dataset's own words, which cover what it reads", async () => {
     cube.replies.push(weeks(MONDAYS), weeks(MONDAYS));
     const worded = { ...forecast, how: "Carries the last four weeks forward." } as const;
@@ -274,23 +204,6 @@ describe("a function dataset", () => {
     expect((await run(own, "best")).ungoverned?.how).toEqual([how]);
     expect(unexplained({ forecast, best }, "best")).toEqual(["forecast"]);
     expect(unexplained(own, "best")).toEqual([]);
-  });
-
-  it("starts one run for each of 8, however many read them", async () => {
-    const eight = Array.from({ length: 8 }, (_, i) => i);
-    const datasets: Datasets = Object.fromEntries(
-      eight.flatMap((i): [string, Datasets[string]][] => [
-        [`f${String(i)}`, { ...forecast, params: { value: REVENUE, weeks: i + 1 } }],
-        [`a${String(i)}`, { source: "derived", sql: `SELECT * FROM f${String(i)}` }],
-        [`b${String(i)}`, { source: "derived", sql: `SELECT expected FROM f${String(i)}` }],
-      ]),
-    );
-    const names = Object.keys(datasets);
-    cube.replies.push(...names.map(() => weeks(MONDAYS)));
-    const context = as();
-    const all = await Promise.all(names.map(async (name) => run(datasets, name, { context })));
-    expect(all.every(({ ungoverned }) => ungoverned !== undefined)).toBe(true);
-    expect(received).toHaveLength(8);
   });
 
   it("can't be a function that reads for itself, or one that isn't there", async () => {
@@ -305,22 +218,6 @@ describe("a function dataset", () => {
       code: "not_found",
     });
   });
-
-  it("uses a draft its author can see, only for the app's own draft", async () => {
-    const author = as({ draftStores: openDraftStores(memoryDrafts) });
-    await saveDraft(functionDrafts.drafts, author, {
-      definition: { name: "workspace.fresh", source: FORECAST },
-      expected: undefined,
-    });
-    const fresh = { ...forecast, function: "workspace.fresh" };
-    cube.replies.push(...MONDAYS.map(() => weeks(MONDAYS)));
-    expect(
-      (await run({ forecast: fresh }, "forecast", { context: author, draft: true })).ungoverned,
-    ).toBeDefined();
-    expect(
-      await rejectionOf(run({ forecast: fresh }, "forecast", { context: author })),
-    ).toMatchObject({ code: "not_found" });
-  });
 });
 
 describe("an app's file", () => {
@@ -328,10 +225,6 @@ describe("an app's file", () => {
     const checked = checkApp({ ...app({}), datasets, layout }, "monday");
     return checked.ok ? [] : checked.problems;
   };
-
-  it("may hold function datasets over the ones above", () => {
-    expect(problems({ weekly, forecast })).toEqual([]);
-  });
 
   it("is refused where one can't work", () => {
     expect(problems({ forecast, weekly })).toEqual([

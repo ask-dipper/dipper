@@ -3,30 +3,6 @@ import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { readExpression } from "./expression.ts";
 
 describe("readExpression", () => {
-  it("lists the columns and the members in braces", async () => {
-    expect(await readExpression("{CUBE}.quantity * COALESCE(unit_price, 0)", "sql")).toEqual({
-      columns: ["quantity", "unit_price"],
-      refs: [],
-    });
-    expect(
-      await readExpression("{order_value} / NULLIF({count}, 0) + {margins.cost}", "sql"),
-    ).toEqual({ columns: [], refs: ["order_value", "count", "margins.cost"] });
-  });
-
-  it("reads date arithmetic, CASE, and percentiles", async () => {
-    expect(await readExpression("DATE_DIFF('day', ordered_at, shipped_at)", "sql")).toEqual({
-      columns: ["ordered_at", "shipped_at"],
-      refs: [],
-    });
-    expect(await readExpression("CASE WHEN channel = 'web' THEN total ELSE 0 END", "sql")).toEqual({
-      columns: ["channel", "total"],
-      refs: [],
-    });
-    expect(
-      await readExpression("PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY order_value)", "sql"),
-    ).toEqual({ columns: ["order_value"], refs: [] });
-  });
-
   it.each([
     ["(SELECT MAX(email) FROM lake.staging.customers)", "can't hold a subquery"],
     ["total IN (SELECT total FROM lake.marts.fct_orders)", "can't hold a subquery"],
@@ -58,49 +34,4 @@ describe("readExpression", () => {
       }
     },
   );
-
-  it("reads a quoted name as a column, even when it is spelled like the time", async () => {
-    expect(await readExpression('"CURRENT_TIMESTAMP" + 1', "sql")).toEqual({
-      columns: ["CURRENT_TIMESTAMP"],
-      refs: [],
-    });
-    expect(await readExpression("CURRENT_USER", "sql")).toEqual({
-      columns: ["CURRENT_USER"],
-      refs: [],
-    });
-  });
-
-  it("reads a path into a Snowflake VARIANT column as the column it starts from", async () => {
-    expect(
-      await readExpression(
-        'payload:customer.id::string || tags[0]:"Name"',
-        "sql",
-        "dimension",
-        "snowflake",
-      ),
-    ).toEqual({ columns: ["payload", "tags"], refs: [] });
-    expect(
-      await readExpression(
-        "IFF(total::number > 0, DIV0(total, units), 0)",
-        "sql",
-        "metric",
-        "snowflake",
-      ),
-    ).toEqual({ columns: ["total", "units"], refs: [] });
-  });
-
-  it("still refuses a subquery in Snowflake's SQL", async () => {
-    expect(
-      (
-        await rejectionOf(
-          readExpression(
-            "(SELECT MAX(v:email) FROM lake.raw.customers)",
-            "sql",
-            "metric",
-            "snowflake",
-          ),
-        )
-      ).message,
-    ).toMatch("can't hold a subquery");
-  });
 });

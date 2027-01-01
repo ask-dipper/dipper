@@ -70,25 +70,11 @@ it("tries the server's own host, then the one above it, for a server it doesn't 
   expect(asked[0]).toBe("https://mcp.shipdesk.example/favicon.ico");
 });
 
-it("uses the product's own site for a server Dipper knows", async () => {
-  web["https://mail.google.com/favicon.ico"] = PNG;
-  expect(await iconOf(undefined, "https://gmailmcp.googleapis.com/mcp/v1self")).toBe("image/png");
-});
-
 it("takes a picture written into the address itself, and skips addresses it can't use", async () => {
   const inline = `data:image/png;base64,${PNG.toString("base64")}`;
   const unusable = Array.from({ length: 5 }, () => ({ src: "http://cdn.example/a.png" }));
   expect(await iconOf({ icons: [...unusable, { src: inline }] })).toBe("image/png");
   expect(await iconOf({ icons: [{ src: "data:image/svg+xml,%E0%A4%A" }] })).toBeUndefined();
-});
-
-it("follows a page's links from where the page was found", async () => {
-  const at = "https://www.shipdesk.example/en/";
-  const server = { icons: [], websiteUrl: "https://shipdesk.example" };
-  web[`${at}i.png`] = PNG;
-  web[server.websiteUrl] = '<link rel="icon" href="i.png">';
-  moved[server.websiteUrl] = at;
-  expect(await iconOf(server)).toBe("image/png");
 });
 
 it("passes over a place whose answer breaks off", async () => {

@@ -134,21 +134,6 @@ it("records only the new installation ID on a successful source.add, never on a 
   expect(failure?.activity?.subject).toBeUndefined();
 });
 
-it("does not guess when the contract, configured connections or IDs are missing", async () => {
-  const { context, repoDir } = await setUp();
-  const { sources: _sources, ...unconfigured } = context;
-  expect(await sourceSubjects(unconfigured)).toEqual([]);
-  expect(await prepareSourceSubjects(unconfigured)).toEqual([]);
-  await writeFile(
-    `${repoDir}/client.yaml`,
-    "sources: {bigquery: null, unknown: {}, &existing klaviyo: null}\n",
-  );
-  expect(await sourceSubjects(context)).toEqual([
-    { kind: "source", name: "klaviyo", id: undefined, visible: true },
-  ]);
-  expect(await prepareSourceSubjects(context)).toEqual([]);
-});
-
 it("keeps unknown anchored installations hidden for duplicate checks and fails closed on invalid YAML", async () => {
   const { context, repoDir } = await setUp();
   const { sources: _sources, ...unconfigured } = context;

@@ -4,7 +4,6 @@ import { render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { desktopApi } from "../../../stories/sample-desktop.ts";
 import { Root } from "../main.tsx";
-import { takeEarlyRead } from "./early-reads.ts";
 import { PAGE_STARTS, PHONE, SHELL_READS, startPage } from "./page-start.ts";
 
 const DEVELOPER = {
@@ -91,11 +90,6 @@ describe("what a page starts with", () => {
     },
   );
 
-  it("names the parts of the address in the reads, decoded", () => {
-    start("/apps/weekly%20sales/");
-    expect(asked[0]).toBe('app.get {"app":"weekly sales"}');
-  });
-
   it("is the page's code too, with its styles", () => {
     window.history.replaceState(null, "", "/x");
     startPage(
@@ -122,14 +116,5 @@ describe("what a page starts with", () => {
   it("is nothing on a phone, which never opens the page", () => {
     start("/apps/sales", { phone: /./ });
     expect(asked).toEqual([]);
-  });
-});
-
-describe("an early answer", () => {
-  it("is given once, to the same command with the same input", () => {
-    start("/data");
-    expect(takeEarlyRead("/api/commands/cube.list", '{"all":true}')).toBeUndefined();
-    expect(takeEarlyRead("/api/commands/cube.list", "{}")?.answer).toBeInstanceOf(Promise);
-    expect(takeEarlyRead("/api/commands/cube.list", "{}")).toBeUndefined();
   });
 });

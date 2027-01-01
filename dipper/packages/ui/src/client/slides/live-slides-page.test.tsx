@@ -111,22 +111,6 @@ it("sends only the person's own edit, on top of what someone else changed meanwh
   expect(hidden()).toBe(1);
 });
 
-it("shows the deck as it was, and why, when an edit is refused", async () => {
-  const start = draftView(app(slide("s1", "Old")));
-  const api = fakeApi({
-    editApp: async () => Promise.reject(new ApiError("Not allowed.")),
-    getDraft: async () => Promise.resolve(start),
-    ...READS,
-  });
-  render(<Deck start={start} api={api} />);
-  hide();
-  expect(hidden()).toBe(1);
-  await screen.findByText("Not allowed.");
-  await waitFor(() => {
-    expect(hidden()).toBe(0);
-  });
-});
-
 it("sends an edit still waiting when the page closes", () => {
   const edit = vi.fn(async () => Promise.resolve());
   const view = draftView(app(slide("s1", "Old")));

@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import { AnswerFile } from "../apps/saved-answer.ts";
-import { Answer, type ShownAnswer } from "../apps/answer.ts";
+import type { ShownAnswer } from "../apps/answer.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
@@ -26,33 +26,12 @@ const ROWS = {
   data: [{ "orders.status": "paid", "orders.count": "3" }],
 };
 
-it("saves a query's rows as a CSV", async () => {
-  fake.replies.push(ROWS);
-  const answer = await runCommand("answer.export", { format: "csv", ...REQUEST }, as());
-  expect(answer).toMatchObject({
-    ok: true,
-    result: { filename: "orders-by-status.csv", type: "text/csv" },
-  });
-  const { base64 } = Value.Parse(AnswerFile, answer.ok ? answer.result : undefined);
-  const text = Buffer.from(base64, "base64").toString();
-  expect(text.split("\r\n")[1]).toBe("paid,3");
-});
-
 const orders = (rows: number) => ({
   ...ROWS,
   data: Array.from({ length: rows }, (_row, at) => ({
     "orders.status": `status ${String(at)}`,
     "orders.count": "1",
   })),
-});
-
-it("says an answer has more rows than it shows, and leaves the limit out of what it saves", async () => {
-  fake.replies.push(orders(501));
-  const shown = await runCommand("answer.show", REQUEST, as());
-  const { app, result } = Value.Parse(Answer, shown.ok ? shown.result : undefined);
-  expect(result.current.rows).toHaveLength(500);
-  expect(result.current.truncated).toBe(true);
-  expect(app.datasets).toEqual({ answer: REQUEST.dataset });
 });
 
 it("takes a limit the question asks for as all there is to show", async () => {

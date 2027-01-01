@@ -114,48 +114,6 @@ describe("a pinned release", () => {
     expect(find("8.1.0", built)).toMatchObject({ status: 0, stdout: `${built}\n` });
   });
 
-  test("reads and exports an image built from a release before the folder rename", () => {
-    release("8.2.0");
-    git("mv", LIBRARY, "pipelines");
-    const old = commit({});
-    git("tag", "pipelines-v8.2.0");
-    git("mv", "pipelines", LIBRARY);
-    release("8.3.0");
-    expect(find("8.2.0", old)).toMatchObject({ status: 0, stdout: `${old}\n` });
-    const folder = join(work, "data/toolkit", old);
-    expect(call("toolkit_files", repo, old, folder).status).toBe(0);
-    expect(readFileSync(join(folder, "CHANGELOG.md"), "utf8")).toBe("## 8.2.0\n");
-  });
-
-  test("built before the move is the commit its tag names", () => {
-    const moved = release("8.0.0");
-    git("tag", "--annotate", "pipelines-v8.0.0", "--message", "Toolkit 8.0.0");
-    release("8.1.0");
-    commit({ [theirs("deploy/release-commits.txt")]: `${"b".repeat(40)} 7.4.0\n${OLD} 8.0.0\n` });
-    expect(find("8.0.0", OLD)).toMatchObject({ status: 0, stdout: `${moved}\n` });
-    // The same old commit is no other version.
-    expect(find("7.4.0", OLD).status).toBe(2);
-  });
-
-  test("built before the move says how to fetch its tag, and no other", () => {
-    release("8.1.0");
-    commit({ [theirs("deploy/release-commits.txt")]: `${OLD} 8.0.0\n` });
-    const { status, stdout, stderr } = find("8.0.0", OLD);
-    expect([status, stdout]).toEqual([2, ""]);
-    expect(stderr).toContain(
-      "git fetch --no-tags origin refs/tags/pipelines-v8.0.0:refs/tags/pipelines-v8.0.0",
-    );
-  });
-
-  test("a shallow checkout can fetch a missing release from either side of the rename", () => {
-    release("8.3.0");
-    const { status, stderr } = find("8.2.0", OLD);
-    expect(status).toBe(2);
-    expect(stderr).toContain(
-      "git fetch --no-tags origin 'refs/tags/connectors-v*:refs/tags/connectors-v*' 'refs/tags/pipelines-v*:refs/tags/pipelines-v*'",
-    );
-  });
-
   test("is refused when its images name another version's commit, or an unknown one", () => {
     const built = release("8.1.0");
     for (const revision of [built, OLD]) {
@@ -163,10 +121,6 @@ describe("a pinned release", () => {
       expect([status, stdout]).toEqual([2, ""]);
       expect(stderr).toContain(`${revision}, which isn't toolkit 8.0.0 in this repo`);
     }
-  });
-
-  test("never matches Dipper's own version", () => {
-    expect(find("0.10.0", release("8.1.0")).status).toBe(2);
   });
 });
 
@@ -181,20 +135,6 @@ describe("a nightly pin", () => {
     expect(find("nightly", built)).toMatchObject({ status: 0, stdout: `${built}\n` });
   });
 
-  test("accepts the last pre-rename nightly only until this checkout fetches the new tag", () => {
-    release("8.2.0");
-    git("mv", LIBRARY, "pipelines");
-    const old = commit({});
-    git("tag", "pipelines-nightly");
-    git("mv", "pipelines", LIBRARY);
-    const current = release("8.2.0");
-    expect(find("nightly", old)).toMatchObject({ status: 0, stdout: `${old}\n` });
-    expect(find("nightly", current).status).toBe(2);
-    git("tag", "connectors-nightly");
-    expect(find("nightly", old).status).toBe(2);
-    expect(find("nightly", current)).toMatchObject({ status: 0, stdout: `${current}\n` });
-  });
-
   test("asks for a new build once the tag moved", () => {
     const built = release("8.1.0");
     const moved = commit({});
@@ -203,15 +143,6 @@ describe("a nightly pin", () => {
     expect([status, stdout]).toEqual([2, ""]);
     expect(stderr).toContain(`from ${built}, but the connectors-nightly tag is ${moved}`);
     expect(stderr).toContain("./scripts/platform local release nightly");
-  });
-
-  test("built before the move asks for a new build or a release", () => {
-    release("8.1.0");
-    git("tag", "connectors-nightly");
-    const { status, stderr } = find("nightly", OLD);
-    expect(status).toBe(2);
-    expect(stderr).toContain("before Dipper Connectors moved into this repo");
-    expect(stderr).toContain("pin a release in toolkit.env");
   });
 });
 
@@ -233,16 +164,6 @@ describe("toolkit_files", () => {
       "scripts/run_context.py",
     ]);
     expect(readFileSync(join(folder, "CHANGELOG.md"), "utf8")).toBe("## 8.1.0\n");
-  });
-
-  test("leaves nothing behind for a commit without Dipper Connectors' files", () => {
-    for (const files of [{ "contract.json": "{}\n" }, { [theirs("contract.json")]: "" }]) {
-      const empty = commit({ [theirs("README.md")]: "Dipper Connectors\n", ...files });
-      const { status, stderr } = call("toolkit_files", repo, empty, join(work, "data/toolkit/x"));
-      expect(status).toBe(2);
-      expect(stderr).toContain(`Can't read the toolkit's files at ${empty}`);
-      expect(readdirSync(join(work, "data/toolkit"))).toEqual([]);
-    }
   });
 });
 

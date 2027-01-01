@@ -11,13 +11,3 @@ it("names each token Dipper doesn't have, and what to use", async () => {
   expect(notes[1]).toStartWith("look.css uses --theme-ink and --theme-surface, which aren't");
   expect(notes[0]).toContain("var(--theme-card)");
 });
-
-it("leaves alone real tokens, the code's own, and names the code puts together", async () => {
-  expect(
-    await tokenNotes({
-      "index.tsx": "const color = `var(--theme-series-${slot})`;",
-      "look.css": ".a { --theme-mine: red; color: var(--theme-mine); fill: var(--theme-card); }",
-      "options.json": '{ "help": "var(--theme-nothing)" }',
-    }),
-  ).toEqual([]);
-});

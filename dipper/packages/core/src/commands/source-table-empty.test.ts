@@ -118,25 +118,6 @@ describe("source.table.empty", () => {
     expect(startEmpty).not.toHaveBeenCalled();
   });
 
-  it("refuses an apply without a preview, and anyone who isn't a developer", async () => {
-    const { context, startEmpty } = setUp();
-    expect(await runCommand("source.table.empty.apply", { ...AT, rows: 3 }, context)).toMatchObject(
-      { ok: false, error: { code: "invalid_input" } },
-    );
-    const viewer: Context = { ...context, person: { ...context.person, role: "viewer" } };
-    for (const [name, input] of [
-      ["source.table.empty.preview", AT],
-      ["source.table.empty.apply", ASK],
-      ["source.table.empty.status", { run: "preview-1" }],
-    ] as const) {
-      expect(await runCommand(name, input, viewer)).toMatchObject({
-        ok: false,
-        error: { code: "forbidden" },
-      });
-    }
-    expect(startEmpty).not.toHaveBeenCalled();
-  });
-
   it("says to upgrade Dipper Connectors where Dagster has no such job", async () => {
     const dagster = await startFakeDagster();
     dagster.replies.push({

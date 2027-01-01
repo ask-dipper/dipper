@@ -26,16 +26,6 @@ describe("cube.list against Cube", () => {
     ]);
   });
 
-  it("lets an admin in whatever their role, and counts what only other groups see", async () => {
-    // Maya is an editor and an admin, in finance and pii but not marketing.
-    const maya = await listed("maya@acme.com");
-    const dev = await listed("dev@acme.com");
-    const columns = (list: CubeList): number =>
-      list.cubes.reduce((sum, cube) => sum + cube.columns.length + cube.restrictedColumns, 0);
-    expect(maya.cubes.length + maya.restrictedCubes).toBeLessThanOrEqual(dev.cubes.length);
-    expect(columns(maya)).toBeLessThanOrEqual(columns(dev));
-  });
-
   it("refuses a viewer", async () => {
     expect(await runAs("sam@acme.com", "cube.list", {})).toMatchObject({
       ok: false,

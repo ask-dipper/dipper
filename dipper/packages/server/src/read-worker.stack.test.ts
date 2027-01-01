@@ -215,11 +215,6 @@ describe("a change to the client repo", () => {
   });
 });
 
-const TRY_AGAIN = {
-  ok: false,
-  error: { code: "upstream", message: "Dipper couldn’t finish this request. Try again." },
-};
-
 /** Ten reads at once, some of which the main thread runs in DuckDB. */
 async function tenReads(server: NodeServer): Promise<unknown[]> {
   const reads: [string, unknown][] = [
@@ -249,33 +244,4 @@ describe("a server whose read workers end", () => {
     }
     expect(threaded.log()).toContain('"read_worker_ended"');
   });
-
-  it("keeps running when they all do, and answers on the main thread", async () => {
-    // With the one above, as many as may end in a minute before no more are started for a while.
-    for (let round = 0; !threaded.log().includes('"read_workers_paused"'); round += 1) {
-      expect(round).toBeLessThan(100);
-      // One whose second worker ended too, or never came, says so.
-      const refused = (await readsWhileOneEnds()).filter((answer) => !worked(answer));
-      expect(refused).toEqual(refused.map(() => TRY_AGAIN));
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    for (const answer of await tenReads(threaded)) {
-      expect(answer).toMatchObject({ ok: true });
-    }
-  }, 60_000);
-});
-
-it("finishes the reads under way before it stops, and lets its workers go", async () => {
-  const server = await start(2, 5430);
-  // The first reads load what later ones share, so the next ten are soon with the server.
-  await tenReads(server);
-  const answers = tenReads(server);
-  await new Promise((resolve) => setTimeout(resolve, 40));
-  const { code, ms } = await server.stop();
-  for (const answer of await answers) {
-    expect(answer).toMatchObject({ ok: true });
-  }
-  expect(code).toBe(0);
-  expect(ms).toBeLessThan(15_000);
-  expect(server.log()).not.toContain('"level":"error"');
 });

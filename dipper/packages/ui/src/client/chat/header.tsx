@@ -77,7 +77,7 @@ function ApprovalItem({ mode }: { readonly mode: ApprovalMode }): ReactNode {
 }
 
 /** The conversation's approval mode, and a menu to change it. */
-export function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl): ReactNode {
+function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl): ReactNode {
   const { name, Icon } = APPROVALS[mode];
   return (
     <DropdownMenu>

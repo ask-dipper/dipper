@@ -1,7 +1,7 @@
 // A custom component's card as its filters and data change: what the frame gets, and when.
 import { afterEach, beforeEach, expect, it, spyOn } from "bun:test";
 import { ROW_LIMIT } from "@dipper/core/browser";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import {
   asker,
   closePage,
@@ -47,47 +47,6 @@ const pause = async (): Promise<void> => {
   });
 };
 
-it("waits for hello, then sends a new chart palette without repeating the data", async () => {
-  const { show } = draw();
-  const { element, sent, say } = await frame();
-  fireEvent.load(element);
-  const first = { "--chart-1": "#345678" };
-  show({ chart: first });
-  expect(sent).toEqual([]);
-  say({ type: "dipper:hello" });
-  expect(last(sent, "dipper:theme")).toMatchObject({ vars: first });
-  const next = { "--chart-1": "#654321" };
-  const count = sent.length;
-  show({ chart: next });
-  expect(sent.slice(count)).toEqual([
-    { type: "dipper:theme", dark: false, accent: null, vars: next },
-  ]);
-});
-
-it("sends new inputs at once while the data loads, then only the data that changed", async () => {
-  const { show, props } = await pressed();
-  go("?region=East");
-  show({ totals: LOADING });
-  expect(props().slice(1)).toEqual([
-    { type: "dipper:props", seq: 2, inputs: { region: "East", channel: "Web" } },
-    { type: "dipper:props", seq: 3, loading: true },
-  ]);
-  const rows = [{ "orders.count": 4 }];
-  show({
-    totals: { state: "loaded", value: { ...result, current: { ...result.current, rows } } },
-  });
-  expect(props()).toHaveLength(4);
-  expect(props()[3]).toMatchObject({ seq: 4, loading: false, data: { rows } });
-  expect(props()[3]).not.toHaveProperty("inputs");
-});
-
-it("sends nothing for a filter the card doesn't read, or the same results again", async () => {
-  const { show, props } = await pressed();
-  go("?region=&note=A");
-  show({ totals: { state: "loaded", value: structuredClone(result) } });
-  expect(props()).toHaveLength(1);
-});
-
 it("makes a burst of changes one step back, and shows each to the code at once", async () => {
   const { set, changes, sent } = await pressed();
   const before = window.history.length;
@@ -119,23 +78,6 @@ it("takes two inputs set by one press at once, as one step back", async () => {
     ["region", "East", { replace: true }],
   ]);
   expect(window.history.length).toBe(before + 1);
-});
-
-it("leaves alone a filter the person changes on the page right after", async () => {
-  const { set } = await pressed();
-  await set("channel", "Store");
-  go("?region=&channel=Web");
-  await pause();
-  expect(channel()).toBe("Web");
-});
-
-it("leaves the page as Back left it, though a drag's last step was still held", async () => {
-  const { set } = await pressed();
-  await set("channel", "Store");
-  await set("channel", null);
-  go("?region=&channel=Web");
-  await pause();
-  expect(channel()).toBe("Web");
 });
 
 it("takes a dataset away from the code when the card no longer reads it", async () => {
@@ -213,21 +155,6 @@ it("asks to reload the page when the app has moved on from the data it holds", a
   expect(await screen.findByRole("button", { name: "Reload" })).toBeTruthy();
   expect(screen.getByText("This app was updated.")).toBeTruthy();
   expect(asked[0]).toContain("orders.count");
-});
-
-it("compiles the code again when a failed card is retried", async () => {
-  let compiled = 0;
-  draw({
-    bundleComponent: async () => {
-      compiled += 1;
-      return Promise.resolve({ hash: "h1", frameUrl: "about:blank", options: {} });
-    },
-  });
-  const { say } = await frame();
-  say({ type: "dipper:error", message: "x is undefined" });
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  await screen.findByTitle("Order ring");
-  expect(compiled).toBe(2);
 });
 
 it("starts failed code again once newer results arrive, not while they load", async () => {

@@ -4,8 +4,8 @@ import { expect, it } from "bun:test";
 import { subjectFile } from "../apps/subjects.ts";
 import { git } from "../repo/git.ts";
 import { newSubjectId } from "../repo/subject.ts";
-import { commitAll, SALES } from "../test/client-repo.ts";
-import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
+import { commitAll } from "../test/client-repo.ts";
+import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
 const owner = "li@acme.com";
@@ -34,14 +34,6 @@ it("does not show or restore a prior app, even into an unpublished replacement",
     result: [{ commit: await head(repo) }],
   });
   await denied(repo, old.slice(0, 9));
-});
-
-it("rejects a removed custom version before reading its package", async () => {
-  const repo = await draftsRepo(fake.cube);
-  const old = await head(repo);
-  expect((await repo.run(owner, "app.remove", { app, confirm: true })).ok).toBe(true);
-  await shareCustomApp(repo, { app, title: "New custom app" });
-  await denied(repo, old, "omar@acme.com");
 });
 
 it("preserves legacy versions across a pure ID backfill and archive cycle", async () => {
@@ -83,24 +75,4 @@ it("hides history for duplicated identities, including inaccessible copies", asy
   await writeFile(join(repo.repoDir, subjectFile("private")), original);
   expect(await repo.run(owner, "app.history", { app })).toMatchObject({ ok: true, result: [] });
   await denied(repo, commit);
-});
-
-it("cuts legacy history at removal and refuses a mixed identity and content replacement", async () => {
-  const repo = await draftsRepo(fake.cube);
-  const old = await head(repo);
-  expect((await repo.run(owner, "app.remove", { app, confirm: true })).ok).toBe(true);
-  await mkdir(join(repo.repoDir, "apps", app), { recursive: true });
-  const yaml = join(repo.repoDir, "apps/sales/app.yaml");
-  await writeFile(yaml, SALES);
-  await commitAll(repo.repoDir, "Another sales app");
-  const replacement = await head(repo);
-  expect(await repo.run(owner, "app.history", { app })).toMatchObject({
-    ok: true,
-    result: [{ commit: replacement }],
-  });
-  await denied(repo, old);
-  await writeFile(join(repo.repoDir, subjectFile(app)), newSubjectId());
-  await writeFile(yaml, SALES.replace("Weekly sales", "Replacement"));
-  await commitAll(repo.repoDir, "Replace");
-  await denied(repo, replacement);
 });

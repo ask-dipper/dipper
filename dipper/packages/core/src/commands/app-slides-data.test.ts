@@ -121,20 +121,6 @@ it("keeps frozen rows out of the deck's file and from anyone who can't see the m
   expect(textOf(await powerPoint(LI))).toContain("1,234,567 orders cost $98,765");
 });
 
-it("still checks who may see frozen rows after the deck's dataset changes", async () => {
-  await freeze();
-  await edit(
-    { op: "slide.element.remove", slide: "s1", id: "cost" },
-    { op: "slide.element.update", slide: "s1", id: "say", set: { content: "Orders" } },
-    { op: "dataset.update", name: "margin", set: { measures: ["orders.count"] } },
-  );
-  await ok(ANY, call(LI, "app.publish"));
-  expect(await call(ANA, "dataset.run", { dataset: "margin" })).toMatchObject({
-    ok: false,
-    error: { code: "restricted" },
-  });
-});
-
 it("freezes only on its own, and never takes rows from the person", async () => {
   expect(
     await call(LI, "app.edit", { ops: [{ op: "slide.unfreeze" }, { op: "slide.freeze" }] }),

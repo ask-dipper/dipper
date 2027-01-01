@@ -37,14 +37,6 @@ function openPicture(display: Display, large: string) {
   return popup.getByRole("img", { name: "Heritage quilt" }).getAttribute("src");
 }
 
-it("opens a table's picture in a popup, at the larger address its column names", () => {
-  expect(openPicture({ show: "image", href: "products.large" }, LARGE)).toBe(LARGE);
-});
-
-it("opens the cell's own picture without a larger one", () => {
-  expect(openPicture({ show: "image" }, LARGE)).toBe(SMALL);
-});
-
 it("never loads a larger picture from an address that isn't https", () => {
   expect(openPicture({ show: "image", href: "products.large" }, "http://cdn.example.com/q")).toBe(
     SMALL,

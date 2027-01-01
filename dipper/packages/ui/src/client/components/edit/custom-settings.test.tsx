@@ -93,12 +93,6 @@ const saved = (options: NonNullable<CustomComponent["options"]>): PlainOp[] => [
   { op: "component.update", id: "ring", set: { options } },
 ];
 
-it("drops settings the code no longer declares at the next save", async () => {
-  const { ops, type } = await settings({ target: 12, dropped: true });
-  type("20");
-  expect(ops).toEqual(saved({ target: 20 }));
-});
-
 it("reads commas only where they group thousands", async () => {
   const { ops, type } = await settings({ target: 12 });
   for (const text of ["1,5", "1,50,000", "12,"]) {

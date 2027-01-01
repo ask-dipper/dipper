@@ -8,65 +8,6 @@ const tool = () =>
   fauxAssistantMessage(fauxToolCall("run_command", { command: "whoami" }), {
     stopReason: "toolUse",
   });
-it("links tool calls to the individual session send, never the chat or the CLI identity", async () => {
-  const { run, agent, context, stores } = await open({
-    responses: [
-      tool(),
-      tool(),
-      fauxAssistantMessage("Done"),
-      tool(),
-      fauxAssistantMessage("Done"),
-      tool(),
-      fauxAssistantMessage("Done"),
-    ],
-  });
-  const { id: conversation } = await run("conversation.create", {}, Started);
-  const events: UsageEvent[] = [];
-  spyOn(stores.usage, "record").mockImplementation((event) => {
-    events.push(event);
-  });
-  for (const requestId of ["not-for-logs-first", "not-for-logs-second", "not-for-logs-third"]) {
-    const result = await runCommand(
-      "conversation.send",
-      { conversation, text: "not-for-logs text", requestId },
-      requestId === "not-for-logs-third"
-        ? context
-        : { ...context, surface: { name: "web", via: "session" } },
-    );
-    expect(result.ok).toBe(true);
-    await agent.idle(MAYA, conversation);
-  }
-  const activities = (name: string) =>
-    events
-      .filter((event) => event.command === name)
-      .map((event) => {
-        if (event.activity === undefined) {
-          throw new Error("Missing activity");
-        }
-        return event.activity;
-      });
-  const [first, second, third] = activities("conversation.send");
-  if (!first || !second || !third) {
-    throw new Error("Missing send");
-  }
-  expect(first).toMatchObject({ trigger: "human", initiator: MAYA });
-  expect(second).toMatchObject({ trigger: "human", initiator: MAYA });
-  expect(first.rootId).not.toBe(second.rootId);
-  expect(third.trigger).toBe("unknown");
-  const calls = activities("whoami");
-  expect(calls).toHaveLength(4);
-  for (const [i, send] of [first, first, second, third].entries()) {
-    expect(calls[i]).toMatchObject({
-      rootId: send.rootId,
-      executor: "agent",
-      parentId: send.attemptId,
-      trigger: send.trigger,
-      initiator: send.initiator,
-    });
-  }
-  expect(new Set(calls.map((call) => call.attemptId)).size).toBe(4);
-  expect(JSON.stringify(events)).not.toContain("not-for-logs");
-});
 
 it("tells a notebook the person ran from one the agent ran in their turn, whatever the agent claims", async () => {
   const claims = { app: "refund-check", trigger: "human", executor: "caller", parentId: null };

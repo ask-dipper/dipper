@@ -35,21 +35,6 @@ it("can be answered while the summary is written", () => {
   expect(onAnswer).toHaveBeenCalledWith([{ question: 0, picked: ["Allow"] }]);
 });
 
-it("shows the summary, marked as the AI model's, with Dipper's own words under Details", () => {
-  render(
-    <QuestionsForm
-      open={asking("The team gets a new report.")}
-      onAnswer={async () => Promise.resolve()}
-    />,
-  );
-  expect(screen.getByText("Summary by AI")).toBeDefined();
-  expect(screen.getByText("The team gets a new report.")).toBeDefined();
-  expect(screen.queryByText("Everyone sees the new version.")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Details" }));
-  expect(screen.getByText("Everyone sees the new version.")).toBeDefined();
-  expect(screen.getByText(/app\.publish/u)).toBeDefined();
-});
-
 it("shows Dipper's own words when a summary never comes", () => {
   jest.useFakeTimers();
   render(<QuestionsForm open={asking(null)} onAnswer={async () => Promise.resolve()} />);

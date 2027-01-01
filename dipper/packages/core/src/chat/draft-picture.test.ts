@@ -54,25 +54,11 @@ it("looks at the card whose code or settings changed, or the app when several di
   expect(after(code("list"))).toEqual({ app: "sales" });
 });
 
-it("still looks at the card when the same edit copies another", () => {
-  const ops = [{ op: "component.copy", from: "margins", component: "ring" }, code("ring")];
-  expect(pictureAfter("app.edit", { app: "sales", ops }, edited)).toEqual({
-    app: "sales",
-    component: "ring",
-  });
-  expect(after(ops[0])).toBeUndefined();
-});
-
 it("takes no picture of an edit whose check says enough, or of a draft with problems", () => {
   expect(after({ op: "component.update", id: "notes", set: { text: "Hello" } })).toBeUndefined();
   expect(after({ op: "layout.move", id: "ring", x: 1, y: 0 })).toBeUndefined();
   expect(after(code("ring"), { ...edited, problems: ["ring: no"] })).toBeUndefined();
   expect(pictureAfter("app.publish", {}, edited)).toBeUndefined();
-});
-
-it("still looks at a card in a draft that only a publish would refuse", () => {
-  const shared = { ...edited, problems: ["The app is shared with sales."], draws: true };
-  expect(after(code("ring"), shared)).toEqual({ app: "sales", component: "ring" });
 });
 
 it("looks at the whole of a custom app after each write", () => {

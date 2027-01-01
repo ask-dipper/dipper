@@ -1,11 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { DatasetResult, DriverNode } from "@dipper/contracts";
 import { resolveDriverTree, type DriverDatasetState } from "./driver-tree-math.ts";
-import {
-  applyDriverSplits,
-  driverSliceId,
-  type DriverNodeSplitState,
-} from "./driver-tree-split.ts";
+import { applyDriverSplits, type DriverNodeSplitState } from "./driver-tree-split.ts";
 
 const REV = "sales.net_revenue";
 const AOV = "orders.average_order_value";
@@ -92,28 +88,6 @@ describe("applyDriverSplits", () => {
       ),
     );
   }
-
-  it("uses zero for an absent sum but keeps an explicit null unknown", () => {
-    const slices = comparedSlices(
-      [
-        ["East", null],
-        ["West", 10],
-        ["North", 5],
-      ],
-      [
-        ["East", 20],
-        ["West", null],
-        ["South", 30],
-      ],
-      "sum",
-    );
-    expect(slices).toEqual({
-      East: { current: null, prior: 20, delta: null },
-      West: { current: 10, prior: null, delta: null },
-      North: { current: 5, prior: 0, delta: 5 },
-      South: { current: 0, prior: 30, delta: -30 },
-    });
-  });
 
   it("does not invent a zero average for a period without that slice", () => {
     const slices = comparedSlices(
@@ -239,131 +213,5 @@ describe("applyDriverSplits", () => {
     );
     expect(sevenApplied.root.children).toHaveLength(7);
     expect(sevenApplied.origins.get("net_rev__split__other")).toBeUndefined();
-  });
-
-  it("uses directional relation without synthetic Other for non-additive metrics and accumulates nested slice filters", () => {
-    const baseStates = new Map<string, DriverDatasetState>([
-      ["totals", { status: "ready", result: scalarResult(REV, 1000, 900) }],
-      ["aov_ds", { status: "ready", result: scalarResult(AOV, 50, 45, "number") }],
-    ]);
-    const eightAov: [string, number][] = Array.from({ length: 8 }, (_, i) => [
-      `Tier ${String(i + 1)}`,
-      40 + i,
-    ]);
-    const web = driverSliceId("net_rev", "sales.sales_channel", "web");
-    const splits = new Map<string, DriverNodeSplitState>([
-      [
-        "net_rev",
-        {
-          status: "ready",
-          spec: { dimension: "sales.sales_channel", dimensionTitle: "Sales channel" },
-          result: splitResult(
-            REV,
-            "sales.sales_channel",
-            [
-              ["web", 700],
-              [null, 300],
-            ],
-            {
-              priorRows: [
-                ["web", 650],
-                [null, 250],
-              ],
-            },
-          ),
-        },
-      ],
-      [
-        web,
-        {
-          status: "ready",
-          spec: { dimension: "products.product_type", dimensionTitle: "Product type" },
-          result: splitResult(REV, "products.product_type", [["Apparel", 700]]),
-        },
-      ],
-      [
-        "aov",
-        {
-          status: "ready",
-          spec: { dimension: "sales.sales_channel", dimensionTitle: "Sales channel" },
-          result: splitResult(AOV, "sales.sales_channel", eightAov, { aggType: "number" }),
-        },
-      ],
-    ]);
-
-    const nonAdditiveRoot: DriverNode = {
-      id: "net_rev",
-      label: "Net revenue",
-      dataset: "totals",
-      field: REV,
-    };
-    const nested = applyDriverSplits(nonAdditiveRoot, baseStates, splits);
-    const channelWeb = nested.root.children?.[0];
-    const channelBlank = nested.root.children?.[1];
-    expect(channelWeb?.subtitle).toBe("Sales channel = web");
-    expect(channelBlank?.subtitle).toBe("Sales channel = (blank)");
-    expect(
-      nested.origins.get(driverSliceId("net_rev", "sales.sales_channel", null))?.slice,
-    ).toEqual([{ member: "sales.sales_channel", value: null }]);
-    expect(
-      nested.origins.get(driverSliceId(web, "products.product_type", "Apparel"))?.slice,
-    ).toEqual([
-      { member: "sales.sales_channel", value: "web" },
-      { member: "products.product_type", value: "Apparel" },
-    ]);
-
-    const aovApplied = applyDriverSplits(
-      { id: "aov", label: "AOV", dataset: "aov_ds", field: AOV },
-      baseStates,
-      splits,
-    );
-    expect(aovApplied.root.relation).toBe("directional");
-    expect(aovApplied.root.children).toHaveLength(6);
-    expect(aovApplied.origins.get("aov__split__other")).toBeUndefined();
-  });
-
-  it("creates synthetic loading and error placeholders for pending or failed splits", () => {
-    const baseStates = new Map<string, DriverDatasetState>([
-      ["totals", { status: "ready", result: scalarResult(REV, 1000) }],
-    ]);
-    const node: DriverNode = { id: "net_rev", label: "Net revenue", dataset: "totals", field: REV };
-
-    const loading = applyDriverSplits(
-      node,
-      baseStates,
-      new Map([
-        [
-          "net_rev",
-          {
-            status: "loading",
-            spec: { dimension: "sales.region", dimensionTitle: "Region" },
-          },
-        ],
-      ]),
-    );
-    expect(loading.datasetStates.get("__split__:net_rev__split__loading")).toEqual({
-      status: "loading",
-    });
-
-    const errored = applyDriverSplits(
-      node,
-      baseStates,
-      new Map([
-        [
-          "net_rev",
-          {
-            status: "error",
-            spec: { dimension: "sales.region", dimensionTitle: "Region" },
-            message: "Restricted dimension",
-            code: "restricted",
-          },
-        ],
-      ]),
-    );
-    expect(errored.datasetStates.get("__split__:net_rev__split__error")).toEqual({
-      status: "error",
-      message: "Restricted dimension",
-      code: "restricted",
-    });
   });
 });

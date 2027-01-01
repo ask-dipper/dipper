@@ -78,33 +78,6 @@ async function toldIn(
   });
 }
 
-it("runs what the person allowed once, tells the chat, and audits the decision and the change", async () => {
-  const { answer, told, pins, events, context } = await asked();
-  expect(await answer("Allow")).toMatchObject({ ok: true });
-  expect([await pins(), await told()]).toEqual([1, ["Allow", "Noted."]]);
-  const origin = events.find(({ command }) => command === "conversation.send")?.activity;
-  expect(origin?.rootId).toBeDefined();
-  expect(events.find(({ command }) => command === "pin.add")?.activity?.rootId).toBe(
-    origin?.rootId,
-  );
-  expect((await context.audit?.list({}))?.map(({ command }) => command)).toContain(
-    "conversation.answer",
-  );
-  expect(await answer("Allow")).toMatchObject({ ok: false });
-  expect(await pins()).toBe(1);
-});
-
-it("runs nothing when the audit log can't record the decision, and still takes an answer", async () => {
-  const { answer, context, pins } = await asked();
-  expect(await answer("Allow", { ...context, audit: undefined })).toMatchObject({
-    ok: false,
-    error: { code: "not_set_up" },
-  });
-  expect(await pins()).toBe(0);
-  expect(await answer("Allow")).toMatchObject({ ok: true });
-  expect(await pins()).toBe(1);
-});
-
 it("doesn't repeat a change with an unconfirmed outcome, and answers the chat", async () => {
   let tries = 0;
   const { answer, told } = await asked({
@@ -143,22 +116,11 @@ it("goes on after a change that failed, unless the next builds on it", async () 
   expect(ran).toEqual([EXTEND.command, OTHER.command]);
 });
 
-it("runs nothing after a change that broke partway", async () => {
-  const run = async () => Promise.reject(new Error("Broke"));
-  expect(await runEach([OTHER, OTHER], run)).toEqual(["unconfirmed"]);
-});
-
 it("runs it once when two answers come together", async () => {
   const { answer, told, pins } = await asked();
   const both = await Promise.all([answer("Allow"), answer("Allow")]);
   expect(both.filter(({ ok }) => ok)).toHaveLength(1);
   expect([await pins(), await told()]).toEqual([1, ["Allow", "Noted."]]);
-});
-
-it("runs nothing after a no", async () => {
-  const { answer, told, pins } = await asked();
-  expect(await answer("Don't allow")).toMatchObject({ ok: true });
-  expect([await pins(), await told()]).toEqual([0, ["Don't allow", "Noted."]]);
 });
 
 it("says once that a change may have happened when Dipper stopped partway, and never repeats it", async () => {

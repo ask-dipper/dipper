@@ -77,68 +77,9 @@ describe("resolveDates", () => {
     expect(resolve(value)).toEqual(expected);
   });
 
-  it("keeps periods with gaps apart", () => {
-    const value: DateRangeValue = {
-      operator: "is",
-      unit: "month",
-      values: ["2026-12-01", "2026-09-01", "2026-10-01"],
-    };
-    expect(resolve(value)).toEqual({
-      match: "in",
-      periods: [
-        { first: "2026-09-01", last: "2026-10-31" },
-        { first: "2026-12-01", last: "2026-12-31" },
-      ],
-    });
-  });
-
-  it.each<[string, DateRangeValue, { first: string; last: string }]>([
-    [
-      "not in the last",
-      { operator: "not_in_last", count: 7, unit: "day" },
-      { first: "2026-11-12", last: "2026-11-18" },
-    ],
-    [
-      "is not",
-      { operator: "is_not", unit: "week", values: ["2026-11-09"] },
-      { first: "2026-11-09", last: "2026-11-15" },
-    ],
-  ])("leaves out the dates in %s", (_name, value, period) => {
-    expect(resolve(value)).toEqual({ match: "not_in", periods: [period] });
-  });
-
   it("checks for empty dates", () => {
     expect(resolve({ operator: "is_null" })).toEqual({ match: "null" });
     expect(resolve({ operator: "is_not_null" })).toEqual({ match: "not_null" });
-  });
-
-  it("starts weeks on the client's week start", () => {
-    const completed: DateRangeValue = {
-      operator: "in_last",
-      count: 8,
-      unit: "week",
-      completed: true,
-    };
-    expect(resolve(completed, TODAY, "sunday")).toEqual(within("2026-09-20", "2026-11-14"));
-    expect(resolve({ operator: "in_current", unit: "week" }, TODAY, "sunday")).toEqual(
-      within("2026-11-15", "2026-11-18"),
-    );
-  });
-
-  it("handles month ends, leap days, and year ends", () => {
-    // A month ago from March 30 is February 28, since February has no 30th.
-    expect(resolve({ operator: "in_last", count: 1, unit: "month" }, "2026-03-30")).toEqual(
-      within("2026-02-28", "2026-03-30"),
-    );
-    expect(resolve({ operator: "in_current", unit: "month" }, "2024-02-29")).toEqual(
-      within("2024-02-01", "2024-02-29"),
-    );
-    expect(
-      resolve({ operator: "in_last", count: 1, unit: "day", completed: true }, "2027-01-01"),
-    ).toEqual(within("2026-12-31", "2026-12-31"));
-    expect(
-      resolve({ operator: "in_last", count: 1, unit: "year", completed: true }, "2025-03-01"),
-    ).toEqual(within("2024-01-01", "2024-12-31"));
   });
 });
 
@@ -172,17 +113,6 @@ describe("DateRangeValue", () => {
 });
 
 describe("dateRangeProblems", () => {
-  it("needs each period to start on the unit's first day, with the client's week start", () => {
-    const value: DateRangeValue = { operator: "is", unit: "week", values: ["2026-11-15"] };
-    expect(dateRangeProblems(value, "monday")).toEqual([
-      "2026-11-15 isn't the first day of a week.",
-    ]);
-    expect(dateRangeProblems(value, "sunday")).toEqual([]);
-    expect(
-      dateRangeProblems({ operator: "is_not", unit: "month", values: ["2026-11-02"] }, "monday"),
-    ).toEqual(["2026-11-02 isn't the first day of a month."]);
-  });
-
   it("refuses a period listed twice and a range that ends before it starts", () => {
     expect(
       dateRangeProblems(

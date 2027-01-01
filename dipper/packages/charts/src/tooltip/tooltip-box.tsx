@@ -50,7 +50,7 @@ function resolveTop(box: {
   return Math.max(OFFSET, Math.min(y - height / 2, containerHeight - height - OFFSET));
 }
 
-export function resolveTooltipLeft(
+function resolveTooltipLeft(
   x: number,
   width: number,
   containerWidth: number,

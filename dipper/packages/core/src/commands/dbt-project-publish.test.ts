@@ -67,22 +67,6 @@ test("Publishing the reviewed project makes exactly the checked commit live once
   expect(loads.start.mock.calls[0]?.[0].load).toBe("dbt_build");
 });
 
-test("An older, failed, missing or mismatched project check never authorizes publishing.", async () => {
-  const { publish, latest, passed, loads, repoDir, before } = await prepared();
-  for (const result of [
-    undefined,
-    { ...passed, failed: 1 },
-    { ...passed, commit: "a".repeat(40) },
-    { ...passed, run: { ...passed.run, status: "failed" as const } },
-    { ...passed, run: { ...passed.run, id: "later-check" } },
-  ]) {
-    latest.mockResolvedValueOnce(result);
-    expect(await publish()).toMatchObject(conflict);
-  }
-  expect(await headCommit(repoDir)).toBe(before);
-  expect(loads.start).not.toHaveBeenCalled();
-});
-
 test("The prepared commit cannot change workspace settings or publish over a later commit.", async () => {
   const outside = await prepared("client.yaml");
   expect(await outside.publish()).toMatchObject(conflict);

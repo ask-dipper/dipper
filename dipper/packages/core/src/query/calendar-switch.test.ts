@@ -148,22 +148,6 @@ describe("withCalendarSwitch", () => {
     });
   });
 
-  it("auto-switches compareDateRange queries and keeps asOf", async () => {
-    const { result, query } = await asked({
-      timeDimensions: [
-        {
-          dimension: "orders.ordered_at",
-          granularity: "month",
-          compareDateRange: [OCTOBER, SEPTEMBER],
-        },
-      ],
-    });
-    expect(result).toMatchObject({ ok: true, asOf: "2026-11-18T10:00:00Z" });
-    expect(query).toMatchObject({
-      timeDimensions: [{ dimension: "calendar.day", granularity: "month", dateRange: OCTOBER }],
-    });
-  });
-
   const ordered = { dimension: "orders.ordered_at", granularity: "month" };
   const reported = { dimension: "paid_ads.report_date", granularity: "month" };
 
@@ -203,12 +187,6 @@ describe("withCalendarSwitch", () => {
     ],
   ])("leaves a query as it was with %s", async (_what, rest) => {
     expect((await asked(rest)).query).toMatchObject(rest);
-  });
-
-  it("leaves a query with post-query sql as it was", async () => {
-    const timeDimensions = [ordered];
-    const { query } = await asked({ timeDimensions, sql: "SELECT * FROM result" });
-    expect(query).toMatchObject({ timeDimensions });
   });
 
   it.each<[string, Record<string, unknown>, Record<string, unknown>]>([

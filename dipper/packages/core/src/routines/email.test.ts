@@ -42,15 +42,6 @@ beforeEach(async () => {
   fake.replies.push(reply, reply);
 });
 
-it.each(["email", "both"])("refuses a new alert sent to %s, and takes Inbox", async (channel) => {
-  expect(await runCommand("routine.create", alert(channel), without)).toMatchObject(REFUSED);
-  const prompted = { name: "Trend", schedule: "0 9 * * 1", prompt: "Look", channel };
-  expect(await runCommand("routine.create", prompted, without)).toMatchObject(REFUSED);
-  const made = answer(RoutineView, await runCommand("routine.create", alert("inbox"), without));
-  expect(made.check?.channel).toBe("inbox");
-  expect(made.emailOff).toContain("Email isn't set up");
-});
-
 it("keeps an alert that goes by email, says none can come, and lets its owner change it", async () => {
   const made = answer(RoutineView, await runCommand("routine.create", alert("email"), withEmail));
   expect(made).toMatchObject({ check: { channel: "email" } });

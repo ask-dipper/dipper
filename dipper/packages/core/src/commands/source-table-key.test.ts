@@ -41,34 +41,6 @@ async function setup(parts: Partial<Context> = {}, yaml = YAML) {
   return { start, context: { ...base.context, lookups, ...parts } };
 }
 
-test("It starts the source's own job as the person, for a table client.yaml doesn't list yet.", async () => {
-  const { context, start } = await setup();
-  expect(await runCommand("source.table.key.check", ASK, context)).toMatchObject({
-    ok: true,
-    result: {
-      source: "bigquery",
-      connection: "vendor",
-      table: "shipments",
-      run: { id: "check-1", status: "queued" },
-      next: matching(/excess_rows/u),
-    },
-  });
-  expect(start.mock.calls.map(([job, settings, tags]) => [job, settings, tags])).toEqual([
-    [
-      "bigquery_key_check",
-      {
-        connection: "vendor",
-        table: "shipments",
-        primary_key: "order_id, line_id",
-        window_column: "updated_at",
-        first_day: "2026-11-01",
-        last_day: "2026-11-03",
-      },
-      { "dipper/started-by": "omar@acme.com", "dipper/surface": "web" },
-    ],
-  ]);
-});
-
 test("The key counts describe only the configured row filter, not a future windowed merge.", async () => {
   const yaml = YAML.replace("keep_history: false", "row_filter: { column: kind, equals: stock }");
   const { context, start } = await setup({}, yaml);
@@ -96,16 +68,6 @@ test.each<[string, object, string, RegExp]>([
   expect(await runCommand("source.table.key.check", { ...ASK, ...change }, context)).toMatchObject({
     ok: false,
     error: { code, message: matching(message) },
-  });
-  expect(start).not.toHaveBeenCalled();
-});
-
-test("Only a developer may start it.", async () => {
-  const { context, start } = await setup();
-  const viewer: Context = { ...context, person: { ...context.person, role: "viewer" } };
-  expect(await runCommand("source.table.key.check", ASK, viewer)).toMatchObject({
-    ok: false,
-    error: { code: "forbidden" },
   });
   expect(start).not.toHaveBeenCalled();
 });

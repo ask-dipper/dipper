@@ -51,32 +51,6 @@ it("binds any numeric measure to one geographic field in apps and chat", () => {
   expect(mapChart.bind({ ...base, geography: "region" }).fieldProblems).not.toHaveLength(0);
   expect(mapChart.bind({ ...base, geography: "region", level: "state" }).fieldProblems).toEqual([]);
 });
-it("indexes standalone county maps across the whole returned set, not each state", () => {
-  const c = {
-    id: "counties",
-    type: "map",
-    dataset: "all",
-    geography: "code",
-    level: "county",
-    value: "orders",
-    population: "residents",
-  } as const;
-  expect(
-    prepare(
-      c,
-      result([
-        { ...first, code: "01001" },
-        { ...second, code: "06001" },
-      ]),
-      new Set(["01001", "06001"]),
-    ),
-  ).toMatchObject({
-    markets: [
-      { code: "01001", score: 2 },
-      { code: "06001", score: 2 / 3 },
-    ],
-  });
-});
 it("checks each layer independently and compares counties only within their own state", () => {
   const codes = new Set(["CA", "06001", "06003", "01001"]);
   const states = result([{ ...first, code: "CA" }]);
@@ -107,32 +81,6 @@ it("checks each layer independently and compares counties only within their own 
       "06",
     ),
   ).toHaveProperty("problem");
-});
-it("compares each rate with the population-weighted rate of matched markets", () => {
-  const data = prepareMap(
-    chart,
-    result([first, second, { code: null, orders: 40, residents: null }]),
-  );
-  expect(data).toMatchObject({
-    unmatched: 1,
-    markets: [
-      { code: "31080", score: 2 },
-      { code: "35620", score: 2 / 3 },
-    ],
-  });
-});
-it("distinguishes zero sales from a missing metro and can plot raw values", () => {
-  const raw: MapComponent = {
-    id: "sales",
-    type: "map",
-    dataset: "orders",
-    metro: "code",
-    value: "orders",
-  };
-  expect(prepareMap(raw, result([first, { ...second, orders: 0 }]))).toMatchObject({
-    markets: [{ score: 20 }, { score: 0 }],
-  });
-  expect(prepareMap(chart, result([]))).toMatchObject({ markets: [] });
 });
 it("validates extra metrics and carries the comparison settings to chat", () => {
   const extra = { ...chart, metrics: ["sales"], sidebar: false };

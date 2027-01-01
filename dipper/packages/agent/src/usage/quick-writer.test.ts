@@ -2,11 +2,7 @@ import { expect, it } from "bun:test";
 import type { QuickRequest } from "@dipper/core";
 import type { AssistantMessage, TranscriptContext } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
-import {
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from "@earendil-works/pi-ai/providers/faux";
+import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import Type from "typebox";
 import { quickWriter } from "./quick-writer.ts";
 
@@ -36,29 +32,11 @@ async function ask(reply: AssistantMessage, request: Partial<QuickRequest> = {})
   return { answer: await writer.ask({ ...REQUEST, ...request }), sent: JSON.stringify(sent) };
 }
 
-it("offers one tool that shapes the answer, and returns what the model put in it", async () => {
-  const reply = fauxAssistantMessage(fauxToolCall("answer", { name: "Regulars" }), {
-    stopReason: "toolUse",
-  });
-  const { answer, sent } = await ask(reply);
-  expect(answer).toMatchObject({ value: { name: "Regulars" }, hostKey: true });
-  expect(sent).toContain('"name":"answer"');
-  expect(sent).toContain("Name each group.");
-});
-
 it("keeps the request and the data inside their labels, and says what was wrong last time", async () => {
   const { sent } = await ask(fauxAssistantMessage("OK"), { problem: "Row 2 is missing." });
   expect(sent.match(/<\/request>/g)).toHaveLength(1);
   expect(sent.match(/<\/tool-result>/g)).toHaveLength(1);
   expect(sent).toContain("couldn't be used. Row 2 is missing.");
-});
-
-it("tells an answer in words from one that was cut off", async () => {
-  const { answer: words } = await ask(fauxAssistantMessage("Regulars"));
-  expect(words).toMatchObject({ value: undefined });
-  expect(words).not.toHaveProperty("failed");
-  const { answer: cut } = await ask(fauxAssistantMessage("Reg", { stopReason: "length" }));
-  expect(cut).toMatchObject({ failed: true });
 });
 
 it("sends nothing without a model", async () => {

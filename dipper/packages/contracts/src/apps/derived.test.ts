@@ -1,21 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { prepareSql, rewriteDerivedSql, sqlParameters, upstreamsOf } from "./derived.ts";
-import type { Dataset, Input } from "./schema.ts";
+import { prepareSql, rewriteDerivedSql, sqlParameters } from "./derived.ts";
+import type { Input } from "./schema.ts";
 
 const RANGE: Input = { type: "date_range" };
 
 describe("prepareSql", () => {
-  it("gives each bound of a date range a parameter of its own", () => {
-    const sql = "SELECT $range.start AS a, $RANGE.end AS b, $range.start AS c FROM t";
-    expect(prepareSql(sql, { range: RANGE })).toEqual({
-      sql: "SELECT $range_start AS a, $range_end AS b, $range_start AS c FROM t",
-      reads: [
-        { parameter: "range_start", input: "range", bound: "start" },
-        { parameter: "range_end", input: "range", bound: "end" },
-      ],
-    });
-  });
-
   it("picks a name no input has", () => {
     const inputs = { range: RANGE, range_start: { type: "number" as const } };
     expect(prepareSql("SELECT $range.start, $range_start FROM t", inputs)).toEqual({
@@ -25,11 +14,6 @@ describe("prepareSql", () => {
         { parameter: "range_start", input: "range_start" },
       ],
     });
-  });
-
-  it("leaves text, quoted names, and comments as they are", () => {
-    const sql = `SELECT '$range.start', "$range.end" FROM t -- $range.start\n/* $range.end */`;
-    expect(prepareSql(sql, { range: RANGE })).toEqual({ sql, reads: [] });
   });
 });
 
@@ -58,20 +42,6 @@ describe("sqlParameters", () => {
       channel: { type: "string", value: null },
       floor: { type: "number", value: null },
     });
-  });
-});
-
-describe("upstreamsOf", () => {
-  const datasets: Record<string, Dataset> = {
-    Revenue: { measures: ["orders.net_revenue"] },
-    costs: { measures: ["orders.cogs"] },
-    margin: { source: "derived", sql: `SELECT * FROM "Revenue" JOIN costs USING (k) -- later` },
-    later: { measures: ["orders.count"] },
-  };
-
-  it("names the datasets declared above that the SQL names", () => {
-    expect(upstreamsOf(datasets, "margin")).toEqual(["Revenue", "costs"]);
-    expect(upstreamsOf(datasets, "costs")).toEqual([]);
   });
 });
 

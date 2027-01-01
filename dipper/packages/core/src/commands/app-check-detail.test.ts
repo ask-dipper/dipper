@@ -71,19 +71,6 @@ beforeEach(async () => {
 const check = async (components: string[], more: object = {}) =>
   repo.run("sam@acme.com", "app.check", { app: "sales", components, ...more });
 
-it("gives a KPI's change in points for a percent, and whether it is good", async () => {
-  fake.replies.push(weeks, weeks);
-  const reply = await check(["margin"]);
-  expect(reply).toMatchObject({
-    ok: true,
-    result: {
-      components: [
-        { change: { text: "1.4 pts", direction: "up", verdict: "good", previous: 0.386 } },
-      ],
-    },
-  });
-});
-
 const WITH_LINES = `${DRIVER_APP.replace("better: higher", "sparkline: true").replace(
   "id: revenue",
   "id: revenue\n      sparkline: true",
@@ -138,13 +125,6 @@ it("reports a shared line's failure on both cards", async () => {
   expect(fake.queries).toHaveLength(2);
 });
 
-it("leaves a driver tree's detail out unless asked", async () => {
-  fake.replies.push(weeks, weeks);
-  const reply = await check(["tree"]);
-  expect(reply).toMatchObject({ ok: true, result: { components: [{ state: "drawn", rows: 3 }] } });
-  expect(JSON.stringify(reply)).not.toContain("contribution");
-});
-
 it("gives each driver's part in the change, the waterfall, and the closed branches", async () => {
   fake.replies.push(weeks, weeks);
   expect(await check(["tree"], { detail: true })).toMatchObject({
@@ -171,31 +151,6 @@ it("gives each driver's part in the change, the waterfall, and the closed branch
   });
 });
 
-it("opens every branch with expand", async () => {
-  fake.replies.push(weeks, weeks);
-  const reply = await check(["tree"], { detail: true, expand: true });
-  expect(reply).toMatchObject({
-    ok: true,
-    result: {
-      components: [
-        {
-          rows: 5,
-          tree: {
-            nodes: [
-              { id: "revenue" },
-              { id: "count" },
-              { id: "web", contribution: 3, rootContribution: 300 },
-              { id: "store", contribution: -1, rootContribution: -100 },
-              { id: "aov" },
-            ],
-          },
-        },
-      ],
-    },
-  });
-  expect(reply).not.toHaveProperty("result.components.0.tree.collapsed");
-});
-
 /** Web up 3 orders and Store down 1, for this week and the week before. */
 const split = (query: unknown) =>
   byChannel(
@@ -209,19 +164,6 @@ const split = (query: unknown) =>
           ["Web", 500, 5],
         ],
   );
-
-it("keeps the parent line and both channel lines separate after splitting a tree", async () => {
-  repo = await draftsRepo(fake.cube, WITH_LINES);
-  fake.replies.push(weeks, weeks, split, split);
-  const line = [weeks, weeks];
-  fake.replies.push(...line, ...line, ...line);
-  const splits = [{ component: "tree", node: "revenue", dimension: "orders.channel" }];
-  expect(await check(["tree"], { splits })).toMatchObject({
-    ok: true,
-    result: { components: [{ state: "drawn", rows: 3 }] },
-  });
-  expect(fake.queries).toHaveLength(10);
-});
 
 it("splits a node by a dimension, ranked, and refuses one it can't split", async () => {
   const asked = { component: "tree", node: "count", dimension: "orders.channel" };

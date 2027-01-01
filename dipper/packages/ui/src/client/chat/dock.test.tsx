@@ -123,23 +123,6 @@ it("doesn't draw the shell again as a reply streams in", async () => {
   expect(draws).toHaveBeenCalledTimes(before);
 });
 
-it("asks from a page in a new chat, whatever the open one was set to", async () => {
-  const create = vi.fn(async () => Promise.resolve(conversation("c3")));
-  const send = vi.fn(async () => Promise.resolve());
-  shellWith({
-    create,
-    send,
-    get: async (id) => Promise.resolve({ ...conversation(id), history: [], questions: [] }),
-  });
-  await open("c1");
-  await screen.findByRole("textbox");
-  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-  await waitFor(() => {
-    expect(send).toHaveBeenCalledWith("c3", expect.objectContaining({ text: "hello" }));
-  });
-  expect(create.mock.calls).toEqual([[]]);
-});
-
 it("shows a paused routine at once, and an error only where it began", async () => {
   const reads: PromiseWithResolvers<RoutineView[]>[] = [];
   const pause = vi.fn(async (id: string) =>

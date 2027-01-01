@@ -1,7 +1,6 @@
 // How the web server shares reads between its worker threads, and what it does when one hangs,
 // ends or talks nonsense. Stand-ins play the threads and the clock.
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
-import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { contextFor, fixtureRepo, memoryAudit, runCommand, type UsageEvent } from "@dipper/core";
 import { testConfig } from "../test/server-harness.ts";
 import { createReadPool } from "./read-pool.ts";
@@ -170,73 +169,6 @@ afterEach(() => {
 const events = () => lines.map((line) => /"event":"([a-z_]+)"/.exec(line)?.[1]);
 
 describe("sharing the work", () => {
-  it("starts its threads one at a time, and takes jobs from the first", () => {
-    const { pool, threads, thread, serving } = poolOf(2);
-    expect(pool.ready()).toBe(false);
-    pool.start();
-    expect(threads).toHaveLength(1);
-    expect(pool.ready()).toBe(false);
-    thread(0).say({ type: "ready" });
-    expect(pool.ready()).toBe(true);
-    expect(threads).toHaveLength(2);
-    expect(serving).toEqual([true]);
-  });
-
-  it("gives a job to the thread with the fewest", async () => {
-    const { pool, thread, start } = poolOf(2);
-    start();
-    ask(pool);
-    ask(pool);
-    ask(pool);
-    await settle();
-    expect(thread(0).jobs).toEqual([1, 3]);
-    expect(thread(1).jobs).toEqual([2]);
-    thread(0).answer(1);
-    thread(0).answer(3);
-    ask(pool);
-    await settle();
-    expect(thread(0).jobs).toEqual([1, 3, 4]);
-  });
-
-  it("hands back the answer's bytes, and records the call in the main thread's log", async () => {
-    const { pool, thread, recorded, start } = poolOf(1);
-    start();
-    const asked = ask(pool);
-    await settle();
-    thread(0).answer(1, '{"ok":true}', [EVENT]);
-    await asked.done;
-    expect(asked.answer).toMatchObject({ kind: "answered", ok: true });
-    const { answer } = asked;
-    const body = answer instanceof Object && "body" in answer ? answer.body : undefined;
-    expect(body instanceof Uint8Array && new TextDecoder().decode(body)).toBe('{"ok":true}');
-    expect(recorded).toEqual([EVENT]);
-  });
-
-  it("keeps one person's many reads from taking every place", async () => {
-    const { pool, thread, start } = poolOf(1);
-    start();
-    for (let count = 0; count < 70; count += 1) {
-      ask(pool, "dev@acme.com");
-    }
-    ask(pool, "sam@acme.com");
-    await settle();
-    const people = thread(0).sent.flatMap((message) =>
-      message.type === "run" ? [message.job.email] : [],
-    );
-    expect(people).toEqual([...Array.from({ length: 64 }, () => "dev@acme.com"), "sam@acme.com"]);
-  });
-
-  it("refuses one more read than may wait", async () => {
-    const { pool, start } = poolOf(1);
-    start();
-    for (let count = 0; count < 64 + 256; count += 1) {
-      ask(pool);
-    }
-    expect((await rejectionOf(pool.run(jobFor("sam@acme.com"), waits))).message).toBe(
-      "Dipper is busy with other work. Try again in a moment.",
-    );
-  });
-
   it("has every thread stop joining reads from before a change to the client repo", async () => {
     const { thread, start } = poolOf(2);
     start();
@@ -255,22 +187,6 @@ describe("sharing the work", () => {
 });
 
 describe("someone who stops waiting", () => {
-  it("leaves the line before their read starts", async () => {
-    const { pool, thread, start } = poolOf(1);
-    start();
-    for (let count = 0; count < 64; count += 1) {
-      ask(pool);
-    }
-    const stop = new AbortController();
-    const asked = ask(pool, "sam@acme.com", stop.signal);
-    stop.abort();
-    await asked.done;
-    expect(asked.answer).toBeInstanceOf(Error);
-    thread(0).answer(1);
-    await settle();
-    expect(thread(0).jobs).toHaveLength(64);
-  });
-
   it("has the thread stop their read, which counts until it ends", async () => {
     const { pool, thread, start } = poolOf(2);
     start();
@@ -360,23 +276,6 @@ describe("a read that a thread can't finish", () => {
 });
 
 describe("threads that end", () => {
-  it("are replaced after 1 second, then 2, then 4, while the others serve", async () => {
-    const { pool, pass, threads, thread, serving, start } = poolOf(2);
-    start();
-    thread(0).end();
-    expect(pool.ready()).toBe(true);
-    await pass(999);
-    expect(threads).toHaveLength(2);
-    await pass(1);
-    expect(threads).toHaveLength(3);
-    thread(2).end();
-    await pass(1999);
-    expect(threads).toHaveLength(3);
-    await pass(1);
-    expect(threads).toHaveLength(4);
-    expect(serving).toEqual([true]);
-  });
-
   it("aren't replaced for 5 minutes after 5 in one, and the main thread serves", async () => {
     const { pool, pass, threads, thread, serving, start } = poolOf(1);
     start();

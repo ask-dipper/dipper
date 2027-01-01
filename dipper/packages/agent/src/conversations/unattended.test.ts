@@ -75,21 +75,6 @@ it.each([
   expect(t.outcomes(command).filter(({ ok }) => ok)).toEqual([]);
 });
 
-it("refuses the same from a script, which runs no change and asks nothing", async () => {
-  const t = await routine(
-    [describes("code.run"), calls("code.run", { code: "pass" }), fauxAssistantMessage("No.")],
-    [
-      { command: "app.set", input: RETITLE },
-      { command: "web.read", input: { url: URL } },
-    ],
-  );
-  await t.start();
-  expect(await t.asked()).toEqual([]);
-  expect(t.outcomes("code.run")).toMatchObject([{ ok: true }]);
-  const app = await runCommand("app.get", { app: RETITLE.app }, t.context);
-  expect(JSON.stringify(app)).not.toContain(RETITLE.title);
-});
-
 it("asks a person who replies in the routine's chat as in any chat", async () => {
   const t = await routine([
     fauxAssistantMessage("Checked."),

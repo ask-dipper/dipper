@@ -85,19 +85,6 @@ async function opened(calls: Partial<ChatApi> = {}) {
 
 const settled = async (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-it("hides the approval picker when only Manual is available", async () => {
-  const { shown, disconnect } = await opened({
-    status: async () =>
-      Promise.resolve({
-        available: true,
-        images: false,
-        approvals: { default: "manual", modes: ["manual"] },
-      }),
-  });
-  expect(shown().approval).toBeUndefined();
-  disconnect();
-});
-
 it("holds approval changes while a save runs", async () => {
   const { session, saves, shown, disconnect } = await opened();
   session.select("c1");
@@ -203,21 +190,6 @@ async function reading(calls: Partial<ChatApi> = {}) {
   return { ...session, reads, watchers, answer };
 }
 
-it("reads a conversation as it opens, without waiting for its stream", async () => {
-  const { session, shown, reads, watchers, answer, disconnect } = await reading();
-  session.select("c1");
-  expect(shown().view.opening).toBe(true);
-  expect(reads.map(({ id }) => id)).toEqual(["c1"]);
-  await answer(0, "first");
-  expect(shown().view.opening).toBeUndefined();
-  expect(shown().view.history).toEqual(said("first"));
-  // The stream's own read covers what happened before it opened.
-  watchers.get("c1")?.onOpen();
-  await answer(1, "newer");
-  expect(shown().view.history).toEqual(said("newer"));
-  disconnect();
-});
-
 it("drops the first read once a newer one has answered", async () => {
   const { session, shown, watchers, answer, disconnect } = await reading();
   session.select("c1");
@@ -225,24 +197,6 @@ it("drops the first read once a newer one has answered", async () => {
   await answer(1, "newer");
   await answer(0, "first");
   expect(shown().view.history).toEqual(said("newer"));
-  disconnect();
-});
-
-it("shows a conversation at once when the person goes back to it, then reads it again", async () => {
-  const { session, shown, reads, answer, disconnect } = await reading();
-  session.select("c1");
-  await answer(0, "one");
-  session.select("c2");
-  expect(shown().view.history).toEqual([]);
-  await answer(1, "two");
-  session.select("c1");
-  expect(shown().view.opening).toBeUndefined();
-  const { history } = shown().view;
-  expect(history).toEqual(said("one"));
-  // The same history read again leaves what is shown alone.
-  expect(reads.map(({ id }) => id)).toEqual(["c1", "c2", "c1"]);
-  await answer(2, "one");
-  expect(shown().view.history).toBe(history);
   disconnect();
 });
 

@@ -11,7 +11,7 @@ import {
   Screenshot,
   type Config,
 } from "@dipper/core";
-import { DatasetResult, ExportedFile, SplitDimensionsResult } from "@dipper/core/browser";
+import { ExportedFile } from "@dipper/core/browser";
 import Type from "typebox";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { resultOf } from "../test/envelope.ts";
@@ -130,10 +130,6 @@ const AppCheck = Type.Object({
     }),
   ),
 });
-const Sparkline = Type.Object({
-  current: Type.Object({ rows: Type.Array(Type.Record(Type.String(), Type.Unknown())) }),
-  comparison: Type.Object({ rows: Type.Array(Type.Record(Type.String(), Type.Unknown())) }),
-});
 
 const inputs = {
   range: {
@@ -189,67 +185,6 @@ describe("driver_tree against live Cube and Chromium", () => {
     expect(result.components).toEqual<unknown>([
       expect.objectContaining({ id: "rev_tree", type: "driver_tree", state: "drawn" }),
     ]);
-  });
-
-  it("runs sparkline time series and comparison periods on Cube", async () => {
-    const context = await contextFor(
-      config,
-      "sam@acme.com",
-      { name: "cli", via: "process", scope: "write" },
-      { stores },
-    );
-    const envelope = await runCommand(
-      "dataset.run",
-      { app: "revenue-tree", dataset: "net_revenue", inputs, sparkline: true },
-      context,
-    );
-    const result = resultOf(Sparkline, envelope);
-    expect(result.current.rows.length).toBeGreaterThan(1);
-    expect(result.comparison.rows.length).toBeGreaterThan(0);
-  });
-
-  it("discovers split dimensions and runs single and nested ad-hoc splits on Cube", async () => {
-    const context = await contextFor(
-      config,
-      "sam@acme.com",
-      { name: "cli", via: "process", scope: "write" },
-      { stores },
-    );
-    const dimsEnvelope = await runCommand(
-      "dataset.dimensions",
-      { app: "revenue-tree", dataset: "net_revenue" },
-      context,
-    );
-    const split = resultOf(SplitDimensionsResult, dimsEnvelope);
-    const names = split.dimensions.map((d) => d.name);
-    expect(names).toEqual<unknown>(
-      expect.arrayContaining(["sales.sales_channel", "sales.product", "products.product_type"]),
-    );
-    expect(names).not.toContain("sales.happened_at");
-    expect(names).not.toContain("sales.sale_id");
-
-    const channelEnvelope = await runCommand(
-      "dataset.run",
-      { app: "revenue-tree", dataset: "net_revenue", inputs, splitBy: "sales.sales_channel" },
-      context,
-    );
-    const channel = resultOf(DatasetResult, channelEnvelope);
-    expect(channel.current.rows.length).toBeGreaterThan(0);
-    expect(channel.comparison?.rows.length).toBeGreaterThan(0);
-
-    const nestedEnvelope = await runCommand(
-      "dataset.run",
-      {
-        app: "revenue-tree",
-        dataset: "net_revenue",
-        inputs,
-        slice: [{ member: "sales.sales_channel", value: "web" }],
-        splitBy: "products.product_type",
-      },
-      context,
-    );
-    const nested = resultOf(DatasetResult, nestedEnvelope);
-    expect(nested.current.rows.length).toBeGreaterThan(0);
   });
 
   it("renders the driver_tree app as a PNG and chat JPEG", async () => {

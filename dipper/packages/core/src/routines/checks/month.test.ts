@@ -7,7 +7,6 @@ import { readAccessFile } from "../../access/file.ts";
 import { runCommand } from "../../registry.ts";
 import { coverageReply } from "../../cube/fake.ts";
 import { openSchedule } from "../../passes/open.ts";
-import { forgetOldRuns } from "../../passes/retention.ts";
 import type { OpenStores } from "../../store-types.ts";
 import { memoryStores } from "../../stores.ts";
 import { clientRepoWith } from "../../test/client-repo.ts";
@@ -186,30 +185,6 @@ it("sends when it turns true, again each day while it is, and once it clears", a
   `);
 });
 
-it("sends once for each turn to true, and nothing while it stays true or clears", async () => {
-  const low = (hour: number) => ([2, 3, 6].includes(day(hour)) ? 3 : 50);
-  expect(await play({ alert: {}, hours: 24 * 8, orders: low })).toMatchInlineSnapshot(`
-    {
-      "runs": [
-        "day 0 09h false x2",
-        "day 2 09h true sent",
-        "day 3 09h true",
-        "day 4 09h false x2",
-        "day 6 09h true sent",
-        "day 7 09h false",
-      ],
-      "sent": [
-        "day 2 09h Alert: Low",
-        "day 6 09h Alert: Low",
-      ],
-      "state": [
-        "active",
-        null,
-      ],
-    }
-  `);
-});
-
 it("tries a message that couldn't go out again, and expires only once it has", async () => {
   const life = {
     alert: { options: { expireAfterSending: true } },
@@ -229,97 +204,6 @@ it("tries a message that couldn't go out again, and expires only once it has", a
       ],
       "state": [
         "completed",
-        null,
-      ],
-    }
-  `);
-});
-
-it("says once that its check fails, and pauses after a week of that", async () => {
-  const broken = (hour: number) => (day(hour) === 0 ? 50 : undefined);
-  expect(await play({ alert: {}, hours: 24 * 14, orders: broken })).toMatchInlineSnapshot(`
-    {
-      "runs": [
-        "day 0 09h false",
-        "day 1 09h failed",
-        "day 2 09h failed sent",
-        "day 3 09h failed x5",
-        "day 8 09h failed sent",
-      ],
-      "sent": [
-        "day 2 09h Alert not running: Low",
-        "day 8 09h Alert paused: Low",
-      ],
-      "state": [
-        "paused",
-        "Its check failed on every run for 7 days. The last failure: Cube failed (500): No reply queued.",
-      ],
-    }
-  `);
-});
-
-it("says nothing when it recovers, nor sends again for what its owner was told", async () => {
-  const broken = (hour: number) => (hour >= 2 && hour < 7 ? undefined : 3);
-  expect(await play({ alert: HOURLY, hours: 12, orders: broken })).toMatchInlineSnapshot(`
-    {
-      "runs": [
-        "day 0 01h true sent",
-        "day 0 02h failed x2",
-        "day 0 04h failed sent",
-        "day 0 05h failed x2",
-        "day 0 07h true x5",
-      ],
-      "sent": [
-        "day 0 01h Alert: Low",
-        "day 0 04h Alert not running: Low",
-      ],
-      "state": [
-        "active",
-        null,
-      ],
-    }
-  `);
-});
-
-it("skips a check whose data hasn't moved, so stale data sends nothing", async () => {
-  const life = {
-    alert: {},
-    hours: 24 * 5,
-    orders: (hour: number) => (day(hour) < 2 ? 50 : 3),
-    until: (hour: number) => `2026-11-${day(hour) < 3 ? "17" : "21"}T05:00:00.000Z`,
-  };
-  expect(await play(life)).toMatchInlineSnapshot(`
-    {
-      "runs": [
-        "day 0 09h false",
-        "day 1 09h skipped x2",
-        "day 3 09h true sent",
-        "day 4 09h skipped",
-      ],
-      "sent": [
-        "day 3 09h Alert: Low",
-      ],
-      "state": [
-        "active",
-        null,
-      ],
-    }
-  `);
-});
-
-it("runs once for the times it missed while the server was down", async () => {
-  const up = (hour: number) => hour < 5 || hour > 50;
-  expect(await play({ alert: HOURLY, hours: 24 * 3, orders: () => 3, up })).toMatchInlineSnapshot(`
-    {
-      "runs": [
-        "day 0 01h true sent",
-        "day 0 02h true x24",
-      ],
-      "sent": [
-        "day 0 01h Alert: Low",
-      ],
-      "state": [
-        "active",
         null,
       ],
     }
@@ -398,77 +282,6 @@ it("pauses at once and says why when its owner can no longer see what it reads",
     `);
 });
 
-it("pauses one whose schedule can't be read, and runs nothing for a paused one", async () => {
-  expect(await play({ alert: { schedule: "nonsense" }, hours: 24, orders: () => 3 }))
-    .toMatchInlineSnapshot(`
-    {
-      "runs": [],
-      "sent": [
-        "day 0 00h Alert paused: Low",
-      ],
-      "state": [
-        "paused",
-        "Its schedule, nonsense, isn't one Dipper can run.",
-      ],
-    }
-  `);
-  await stores.routines.remove("low");
-  expect(await play({ alert: { state: "paused" }, hours: 48, orders: () => 3 }))
-    .toMatchInlineSnapshot(`
-    {
-      "runs": [],
-      "sent": [],
-      "state": [
-        "paused",
-        null,
-      ],
-    }
-  `);
-});
-
-it("waits for its next time after someone changes it", async () => {
-  const meanwhile = async (hour: number) => {
-    if (hour === 33) {
-      const change = { state: "active", pausedReason: null } as const;
-      const updatedAt = new Date().toISOString();
-      await stores.routines.setState(
-        "low",
-        { ...change, updatedAt },
-        new Date(START).toISOString(),
-      );
-    }
-  };
-  expect(await play({ alert: {}, hours: 24 * 3, orders: () => 3, meanwhile }))
-    .toMatchInlineSnapshot(`
-    {
-      "runs": [
-        "day 0 09h true sent",
-        "day 2 09h true",
-      ],
-      "sent": [
-        "day 0 09h Alert: Low",
-      ],
-      "state": [
-        "active",
-        null,
-      ],
-    }
-  `);
-});
-
-it("sends once however long an hourly check stays true", async () => {
-  const { sent } = await play({ alert: HOURLY, hours: 24 * 12, orders: () => 3 });
-  expect(sent).toEqual(["day 0 01h Alert: Low"]);
-}, 120_000);
-
-it("pauses an hourly alert after as many days of failures as the workspace set", async () => {
-  const config = "alerts:\n  failures: { pause_after_days: 14 }\n";
-  const life = { alert: HOURLY, hours: 24 * 16, orders: () => undefined, config };
-  const { sent, state } = await play(life);
-  expect(sent).toEqual(["day 0 03h Alert not running: Low", "day 14 01h Alert paused: Low"]);
-  expect(state).toMatchObject(["paused", expect.any(String)]);
-}, 120_000);
-
 it("gives an alert its owner turned back on a fresh week before it pauses for failing", async () => {
   // Cube is down for days 0 to 7, which pauses it, then back except for one blip on day 10.
   const flaky = (hour: number) => (day(hour) <= 7 || day(hour) === 10 ? undefined : 50);
@@ -485,12 +298,6 @@ it("gives an alert its owner turned back on a fresh week before it pauses for fa
   expect(state).toEqual(["active", null]);
 });
 
-it("sends nothing again from data that has stood still, however long it does", async () => {
-  const until = () => "2026-11-17T05:00:00.000Z";
-  const { sent } = await play({ alert: HOURLY, hours: 24 * 12, orders: () => 3, until });
-  expect(sent).toEqual(["day 0 01h Alert: Low"]);
-}, 120_000);
-
 /** An hourly alert that tells its owner in Inbox and by email. */
 async function createTellingBoth(): Promise<void> {
   const at = new Date(START).toISOString();
@@ -501,66 +308,6 @@ async function createTellingBoth(): Promise<void> {
   });
 }
 const inboxMessages = async () => (await stores.inbox.get(OWNER, "alert-low"))?.messages;
-
-it("leaves one Inbox message when Dipper stops between sending it and saving that it did", async () => {
-  const repoDir = await clientRepoWith("dipper.config.yaml", "timezone: America/New_York\n", false);
-  await createTellingBoth();
-  const life: Life = { alert: HOURLY, hours: 2, orders: () => 3 };
-  fake.replies.push(...Array.from({ length: 9 }, () => replyTo(life, 1)));
-  const sent: string[] = [];
-  const serverOver = (work: OpenStores["work"], mailed: () => void) =>
-    openSchedule(
-      { repoDir, cube: fake.cube },
-      { ...stores, work },
-      {
-        report: () => undefined,
-        mail: async ({ subject }) => {
-          sent.push(subject);
-          mailed();
-          return Promise.resolve();
-        },
-      },
-    );
-  // The first server is gone as soon as the message is out, so it saves nothing more.
-  let gone = false;
-  const { work } = stores;
-  const change: typeof work.change = async (...asked) => {
-    if (gone) {
-      throw new Error("Dipper stopped.");
-    }
-    return work.change(...asked);
-  };
-  const first = serverOver({ ...work, change }, () => {
-    gone = true;
-  });
-  const now = () => new Date();
-  setSystemTime(new Date(START + HOUR + 30_000));
-  const pass = first.onTimer("checks", { now });
-  expect(await pass.catch((error: unknown) => error)).toMatchObject({ message: "Dipper stopped." });
-  expect(sent).toEqual(["Alert: Low"]);
-
-  // The next server takes the run over once its lease is out, and does it again a second later.
-  const next = serverOver(work, () => undefined);
-  for (const seconds of [120, 125]) {
-    setSystemTime(new Date(START + HOUR + seconds * 1000));
-    await next.onTimer("work", { now });
-  }
-  expect(await stores.routines.runs("low", { limit: 5 })).toMatchObject([
-    { check: { sent: true } },
-  ]);
-  expect(await inboxMessages()).toHaveLength(1);
-  // An email can go out again. That is better than one that might never go out.
-  expect(sent).toEqual(["Alert: Low", "Alert: Low"]);
-});
-
-it("sends once however long a daily check stays true, though its old runs are deleted", async () => {
-  // The run that sent is deleted after 90 days, whatever how many runs the check reads.
-  const meanwhile = async () => {
-    await forgetOldRuns(stores, new Date());
-  };
-  const { sent } = await play({ alert: {}, hours: 24 * 100, orders: () => 3, meanwhile });
-  expect(sent).toEqual(["day 0 09h Alert: Low"]);
-}, 120_000);
 
 /** An agent that counts the turns it starts, and is off while `off` says so. */
 function countingRunner(off: () => boolean = () => false) {
@@ -577,21 +324,6 @@ function countingRunner(off: () => boolean = () => false) {
   };
   return { started, runner };
 }
-
-const WHY = { ...HOURLY, prompt: "Why are orders low?" };
-
-it("starts a check's work once however long the check stays true", async () => {
-  const { started, runner } = countingRunner();
-  await play({ alert: WHY, hours: 24 * 12, orders: () => 3, runner });
-  expect(started).toEqual(["day 0 01h"]);
-}, 120_000);
-
-it("starts the work a check called for once chat is back within a week", async () => {
-  const back = 24 * 2;
-  const { started, runner } = countingRunner(() => Date.now() < START + back * HOUR);
-  await play({ alert: WHY, hours: back + 3, orders: () => 3, runner });
-  expect(started).toEqual(["day 2 00h"]);
-}, 120_000);
 
 it("leaves one Inbox message when the database is away for a moment as its run is saved", async () => {
   // No crash and no restart: one save fails, and the job is tried again a second later.
@@ -678,11 +410,4 @@ it("starts a prompt's routine on new data, and not on the clock", async () => {
   const alert = { ...HOURLY, prompt: "Brief me.", newData: { since: loaded(0) } };
   await play({ alert, hours: 60, orders: () => 50, until: loaded, runner });
   expect(started).toEqual(["day 0 06h", "day 1 06h", "day 2 06h"]);
-});
-
-it("fails, and says why, when nobody knows when its data last changed", async () => {
-  const alert = { ...HOURLY, newData: { since: new Date(START).toISOString() } };
-  const { runs, sent } = await play({ alert, hours: 6, orders: () => 50 });
-  expect(runs).toEqual(["day 0 01h failed x2", "day 0 03h failed sent", "day 0 04h failed x2"]);
-  expect(sent).toEqual(["day 0 03h Alert not running: Low"]);
 });

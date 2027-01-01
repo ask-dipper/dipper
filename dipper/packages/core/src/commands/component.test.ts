@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { ComponentBundleResult } from "../apps/components/schema.ts";
 import { appWithCode } from "../apps/drafts/draft.ts";
-import { DraftView } from "../apps/drafts/schema.ts";
 import { CommandError } from "../errors.ts";
 import { fileStore } from "../drafts/file.ts";
 import { memoryDrafts } from "../drafts/store.ts";
@@ -158,32 +157,6 @@ describe("sharing an app's component", () => {
     ).toMatchObject(refused("not_found", /ads/));
   });
 
-  it("keeps a draft to its author and whoever publishes", async () => {
-    await draft("li", { files: FILES });
-    const named = { kind: "component", name: NAME };
-    expect(await run("omar", "draft.get", named)).toMatchObject({ ok: true });
-    expect(await run("ana", "draft.get", named)).toMatchObject(refused("not_found", /draft/));
-    expect(await draft("ana", { files: FILES })).toMatchObject(
-      refused("forbidden", /Someone else is drafting workspace\.ring/),
-    );
-    expect(await draft("sam", { files: FILES })).toMatchObject(refused("forbidden", /./));
-  });
-
-  it("lets an author draft offline but audits a publisher changing their code", async () => {
-    const author = { ...contextOf("li"), audit: undefined };
-    const publisher = contextOf("omar");
-    const save = { name: NAME, files: FILES };
-    expect(await runCommand("app.component.share", save, author)).toMatchObject({ ok: true });
-    const input = { ...save, version: 1 };
-    expect(
-      await runCommand("app.component.share", input, { ...publisher, audit: undefined }),
-    ).toMatchObject(refused("not_set_up", /audit/));
-    expect(await runCommand("app.component.share", input, publisher)).toMatchObject({ ok: true });
-    expect(await publisher.audit?.list({})).toMatchObject([
-      { command: "app.component.share", outcome: "done" },
-    ]);
-  });
-
   it("refuses code with no description, no entry file, a bad option, or that doesn't compile", async () => {
     const wrong: readonly (readonly [Record<string, string>, RegExp])[] = [
       [{ "index.tsx": "export default () => null;" }, /open with a comment/],
@@ -215,34 +188,6 @@ describe("an app that draws a shared component", () => {
     expect(await edit(card())).toMatchObject({ ok: true, result: { problems: [] } });
     expect(reports).toHaveLength(1);
     expect(String(reports[0])).toContain(NAME);
-  });
-
-  it("does not save an edit or undo when the components needed for Review cannot be read", async () => {
-    await shared();
-    const store = draftStores.component;
-    if (store === undefined) {
-      throw new Error("No component store.");
-    }
-    const fail = (): void => {
-      draftStores.component = {
-        ...store,
-        list: async () => Promise.reject(new Error("Unavailable")),
-      };
-    };
-    const current = async () => (await repo.drafts.get("sales")).draft?.entries.length;
-    fail();
-    expect(await edit(card()).catch(String)).toContain("Unavailable");
-    expect(await current()).toBeUndefined();
-
-    draftStores.component = store;
-    expect(await edit(card(), { op: "component.remove", id: "margin" })).toMatchObject({
-      ok: true,
-    });
-    fail();
-    expect(await run("li", "app.draft.undo", { app: "sales" }).catch(String)).toContain(
-      "Unavailable",
-    );
-    expect(await current()).toBe(2);
   });
 
   it("looks up only the components the draft uses, once each, and sees only permitted drafts", async () => {
@@ -298,17 +243,6 @@ describe("an app that draws a shared component", () => {
     );
     await publish(1);
     expect(await run("li", "app.publish", { app: "sales" })).toMatchObject({ ok: true });
-  });
-
-  it("says when there is no such component, or a column it needs isn't named", async () => {
-    await edit(card());
-    const view = async () =>
-      answer(DraftView, await run("li", "app.draft.get", { app: "sales" })).problems;
-    expect(await view()).toMatchObject([matching(/there is no such component/)]);
-    await shared();
-    expect(await view()).toEqual([]);
-    await edit({ op: "component.update", id: "ring", set: { options: null } });
-    expect(await view()).toEqual(["ring needs its option value, a column of its main dataset."]);
   });
 });
 

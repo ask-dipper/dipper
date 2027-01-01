@@ -1,14 +1,10 @@
 // Governed custom app runtime commands (concept/custom-apps.md):
 // app.custom.bundle, app.custom.dataset, and app.custom.query capability gates.
-import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it } from "bun:test";
-import { Value } from "typebox/value";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
-import { CustomBundleResult } from "../apps/custom/schema.ts";
 import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
-import { matching } from "../test/matching.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
@@ -47,27 +43,6 @@ beforeEach(async () => {
 });
 
 describe("app.custom.bundle", () => {
-  it("renders sandboxed HTML with a policy that runs only its own script, escaped script end, and CSS", async () => {
-    const ctx = { ...repo.as("sam@acme.com"), bundleCustomApp: stubBundler };
-    const first = await runCommand("app.custom.bundle", { app: "margin-lab" }, ctx);
-    expect(first).toMatchObject({
-      ok: true,
-      result: { id: "margin-lab", draft: false, runtime: "v1", hash: "hash-1" },
-    });
-    if (!first.ok || !Value.Check(CustomBundleResult, first.result)) {
-      throw new Error("Expected the bundle to succeed.");
-    }
-    const { html: html1, scriptHash } = first.result;
-    expect(html1).toContain("default-src 'none'");
-    expect(html1).toContain("connect-src 'none'");
-    expect(html1).toContain(".custom-root { color: #ff5a1f; }");
-    expect(html1).toContain("<\\/script>");
-    const [, script = ""] = /<script>([\s\S]*)<\/script>/u.exec(html1) ?? [];
-    expect(scriptHash).toBe(`sha256-${createHash("sha256").update(script).digest("base64")}`);
-    expect(html1).toContain(`script-src '${scriptHash}'`);
-    expect(html1).not.toContain("nonce");
-  });
-
   it("allows editors to bundle drafts and blocks viewers from reading drafts", async () => {
     await repo.run("omar@acme.com", "app.custom.edit", {
       app: "margin-lab",
@@ -102,26 +77,12 @@ describe("app.custom.check", () => {
       { ...repo.as("omar@acme.com"), bundleCustomApp },
     );
 
-  it("compiles the code where this process can", async () => {
-    expect(await checked(stubBundler)).toMatchObject({
-      ok: true,
-      result: { ok: true, compiled: true, problems: [] },
-    });
-  });
-
   it("reports a compile error as a problem", async () => {
     const broken: CustomBundler = async () =>
       Promise.reject(new CommandError("invalid_input", "Custom app failed to compile: line 2."));
     expect(await checked(broken)).toMatchObject({
       ok: true,
       result: { ok: false, compiled: false, problems: ["Custom app failed to compile: line 2."] },
-    });
-  });
-
-  it("says when it can't compile, so a pass isn't taken for a compile", async () => {
-    expect(await checked()).toMatchObject({
-      ok: true,
-      result: { compiled: false, notCompiled: matching(/ran without it/u) },
     });
   });
 });

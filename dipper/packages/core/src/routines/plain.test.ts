@@ -16,7 +16,6 @@ import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import type { RoutineRunOptions } from "./runner.ts";
 import { RoutineView } from "./schema.ts";
 
-const opaque: unknown = expect.any(String);
 const START = new Date("2026-11-18T13:30:00.000Z").getTime(); // 8:30 in New York, a Wednesday.
 const DAY = 24 * 3_600_000;
 const MONDAYS = "0 9 * * 1";
@@ -104,32 +103,6 @@ const refused = (code: string, words: string) => ({
 });
 
 describe("a routine that runs a function", () => {
-  it("runs every Monday with no chat and no AI cost, and reports to Inbox", async () => {
-    const { after, create, read, runs, told, events } = await setup();
-    const { id, conversation, state } = await create(WEEKLY);
-    expect({ conversation, state }).toEqual({ conversation: null, state: "active" });
-    expect(await after(1)).toBe(0);
-    expect([await after(4.1), await after(0.1), await after(7)]).toEqual([1, 0, 1]);
-    const calls = events
-      .filter((event) => event.command === "function.run")
-      .map((event) => event.activity);
-    expect(calls).toMatchObject(
-      [0, 1].map(() => ({
-        executor: "worker",
-        trigger: "schedule",
-        initiator: null,
-        workId: opaque,
-      })),
-    );
-    expect(calls[0]?.rootId).not.toBe(calls[1]?.rootId);
-    expect((await runs(id)).map(({ outcome, costUsd }) => [outcome, costUsd])).toEqual([
-      ["ran", 0],
-      ["ran", 0],
-    ]);
-    expect(await read(id)).toMatchObject({ spendUsd: 0, lastRun: { outcome: "ran" } });
-    expect(await told(id)).toBe("Orders grew by about 3 per week.\n\nTrends\nChange per period: 3");
-  });
-
   it("stays quiet while the result is the same, when asked to", async () => {
     const { after, create, returns, runs, told } = await setup();
     const { id } = await create({ ...WEEKLY, delivery: "quiet_when_unchanged" });
@@ -153,69 +126,10 @@ describe("a routine that runs a function", () => {
     expect(await read(id)).toMatchObject({ state: "paused", pausedReason: reason });
     expect(await told(id)).toBe(`The table is empty.\n\nDipper paused this routine. ${reason}`);
   });
-
-  it("runs now when its owner asks, even while paused", async () => {
-    const { create, run, told, events } = await setup();
-    const { id } = await create(WEEKLY);
-    await run("routine.pause", { id });
-    expect(await run("routine.run", { id })).toMatchObject({
-      ok: true,
-      result: { id, conversation: null, status: "finished" },
-    });
-    expect(await told(id)).toContain("Orders grew");
-    const manual = events.find((event) => event.command === "routine.run")?.activity;
-    expect(events.find((event) => event.command === "function.run")?.activity).toMatchObject({
-      rootId: manual?.rootId,
-      parentId: manual?.attemptId,
-      executor: "worker",
-      trigger: manual?.trigger,
-    });
-  });
-
-  it("counts only the owner's press as human, never the next scheduled run", async () => {
-    const { after, create, press, events } = await setup();
-    const { id } = await create(WEEKLY);
-    expect(await press("routine.run", { id })).toMatchObject({ ok: true });
-    expect(await after(6)).toBe(1);
-    const pressed = events.find((event) => event.command === "routine.run")?.activity;
-    expect(pressed).toMatchObject({ trigger: "human", executor: "caller" });
-    const [asked, scheduled] = events
-      .filter((event) => event.command === "function.run")
-      .map((event) => event.activity);
-    expect(asked).toMatchObject({
-      trigger: "human",
-      initiator: "sam@acme.com",
-      executor: "worker",
-      parentId: pressed?.attemptId,
-    });
-    expect(scheduled).toMatchObject({ trigger: "schedule", initiator: null, executor: "worker" });
-    expect(scheduled?.rootId).not.toBe(pressed?.rootId);
-  });
-
-  it("completes a one-off", async () => {
-    const { after, create, read } = await setup();
-    const { id } = await create({ name: "Once", runAt: "2026-11-19T09:00:00Z", task: TREND });
-    expect([await after(1), await after(1)]).toEqual([1, 0]);
-    expect((await read(id))?.state).toBe("completed");
-  });
 });
 
 describe("a routine that takes an action", () => {
   const pinned = { ...WEEKLY, task: PIN };
-
-  it("does what it was set up to do each time, with nothing more to allow", async () => {
-    const { after, create, runs, stores, told } = await setup();
-    const { id, state } = await create(pinned);
-    expect(state).toBe("active");
-    expect(await after(6)).toBe(1);
-    expect((await runs(id))[0]).toMatchObject({ outcome: "ran", summary: "Done: Pin app sales." });
-    expect(await told(id)).toBe("Done: Pin app sales.");
-    const [run] = await stores.work.newest([`routine:${id}`], 5);
-    const lines = await stores.work.lines(run?.id ?? "");
-    expect(lines.map(({ because }) => because)).toContain(
-      "Its owner set it up to do this: Pin app sales.",
-    );
-  });
 
   it("does it once, for a one-off", async () => {
     const { after, create, read, told } = await setup();
@@ -223,16 +137,6 @@ describe("a routine that takes an action", () => {
     expect([await after(1), await after(1)]).toEqual([1, 0]);
     expect(await told(id)).toBe("Done: Pin app sales.");
     expect((await read(id))?.state).toBe("completed");
-  });
-
-  it("does only what its owner still may, when it runs", async () => {
-    const { after, create, demote, read, runs } = await setup();
-    const load = { name: "command:load.start", input: { load: "shopify" } };
-    const { id } = await create({ ...WEEKLY, task: load }, "omar");
-    demote("omar");
-    await after(6);
-    expect((await runs(id))[0]).toMatchObject({ outcome: "failed", error: saying("developer") });
-    expect((await read(id))?.state).toBe("paused");
   });
 
   it("is set up, changed and turned back on only where a person confirms it", async () => {

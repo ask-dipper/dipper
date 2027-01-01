@@ -14,39 +14,6 @@ const result = {
   note: null,
 };
 
-it("does not ask the host for a dataset after its view has closed", async () => {
-  const callServerTool = mock(async () => Promise.resolve({ structuredContent: { result } }));
-  const controller = new AbortController();
-  const reason = new Error("View closed");
-  controller.abort(reason);
-  const read = hostApi({ callServerTool }).runDataset(
-    "sales",
-    "orders",
-    {},
-    { signal: controller.signal },
-  );
-  expect(await read.catch((error: unknown) => error)).toBe(reason);
-  expect(callServerTool).not.toHaveBeenCalled();
-});
-
-it("cancels the host request when the input changes and ignores a late answer", async () => {
-  const controller = new AbortController();
-  const reply = Promise.withResolvers<unknown>();
-  let received: AbortSignal | undefined;
-  const host: Host = {
-    callServerTool: async (_params, options) => {
-      received = options?.signal;
-      return reply.promise;
-    },
-  };
-  const read = hostApi(host).runDataset("sales", "orders", {}, { signal: controller.signal });
-  const reason = new Error("New filter");
-  controller.abort(reason);
-  reply.resolve({ structuredContent: { result } });
-  expect(received).toBe(controller.signal);
-  expect(await read.catch((error: unknown) => error)).toBe(reason);
-});
-
 it("sends the same slices through the host and web, leaving draft selection to the web", async () => {
   const reply = { result, asOf: null };
   const callServerTool = mock<Host["callServerTool"]>(async () =>

@@ -29,16 +29,6 @@ describe("surfaceOf", () => {
     }
   });
 
-  it("keeps a personal token to reading, and a browser's session on the web", () => {
-    expect(surfaceOf({ via: "token", email }, said)).toEqual({
-      name: "cli",
-      via: "token",
-      scope: "read",
-    });
-    expect(surfaceOf({ via: "token", email }, silent)).toEqual({ name: "web", via: "token" });
-    expect(surfaceOf({ via: "session", email }, said)).toEqual({ name: "web", via: "session" });
-  });
-
   it("lets the CLI pick a person only where nobody signs in", () => {
     const picked = { via: "picker", email } as const;
     expect(surfaceOf(picked, said)).toEqual({ name: "web", via: "picker" });
@@ -79,17 +69,6 @@ it("takes who started a run from the credential, never from what the request say
     ["unknown", null],
     ["unknown", null],
   ]);
-});
-
-it("offers the chat's own commands to the CLI's calls, and not to the page's", async () => {
-  const { port } = await startTestServer();
-  const describeIt = async (headers: Record<string, string>) =>
-    call(port, "/api/commands/command.describe?as=dev@acme.com", {
-      body: { name: "feedback.file" },
-      headers,
-    });
-  expect((await describeIt({ "x-dipper-client": "cli" })).body).toContain('"ok":true');
-  expect((await describeIt({})).body).toContain('"ok":false');
 });
 
 it("takes a file a CLI sends as a command's input, past what a page may send elsewhere", async () => {

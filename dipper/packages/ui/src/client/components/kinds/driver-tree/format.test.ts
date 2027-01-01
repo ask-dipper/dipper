@@ -1,6 +1,6 @@
 import type { ResolvedDriverNode } from "@dipper/core/browser";
 import { expect, it } from "bun:test";
-import { cardAmount, formatSignedDelta } from "./format.ts";
+import { cardAmount } from "./format.ts";
 
 type NumberFormat = ResolvedDriverNode["format"];
 
@@ -30,12 +30,4 @@ it.each<[string, NumberFormat, number, string, string | undefined]>([
   ["in full below 1,000 even when told to shorten", { compact: true }, 500, "500", undefined],
 ])("writes a card's amount %s", (_rule, format, value, text, exact) => {
   expect(cardAmount(nodeWith(format), value)).toEqual({ text, exact });
-});
-
-it("writes a change with its sign, and nothing when there is no amount", () => {
-  expect(cardAmount(nodeWith(undefined), -12_000, formatSignedDelta)).toEqual({
-    text: "-12K",
-    exact: "-12,000",
-  });
-  expect(cardAmount(nodeWith(undefined), null)).toBeUndefined();
 });

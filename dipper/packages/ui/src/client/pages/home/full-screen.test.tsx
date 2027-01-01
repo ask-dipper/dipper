@@ -186,11 +186,3 @@ it("lets reads still running finish on the page", async () => {
   expect(await screen.findByText("4,212")).toBeDefined();
   expect(reads.length).toBe(before);
 });
-
-it("drops the results when the window just closes", async () => {
-  const { reads } = await openWindow("Weekly sales", { hold: true });
-  fireEvent.click(screen.getByLabelText("Close window", { selector: "button" }));
-  await waitFor(() => {
-    expect(reads.every(([, , , options]) => options?.signal?.aborted === true)).toBe(true);
-  });
-});

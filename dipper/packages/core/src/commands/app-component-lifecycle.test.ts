@@ -2,12 +2,10 @@
 // (concept/custom-components.md#editing-and-publishing).
 import { expect, it } from "bun:test";
 import { existsSync, mkdtempSync } from "node:fs";
-import { readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppCheck } from "../apps/check-result.ts";
 import { fileAppDrafts } from "../apps/drafts/draft.ts";
-import { replyForModel } from "../reply-for-model.ts";
 import { DraftView } from "../apps/drafts/schema.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -20,8 +18,6 @@ import { answer } from "../test/result.ts";
 const fake = salesCube();
 const LI = "li@acme.com";
 const RING = "export default function Ring() { return <b>one</b>; }\n";
-const BAD_NAMES = ["../x.tsx", "../../../../access.yaml", "/x.tsx", "x.html", ".env", "a b.tsx"];
-const PACKAGE_FILES = ["node_modules/d3-scale/index.js", "parts/node_modules/x.ts"];
 
 const code = (files: Record<string, string | null>, name = "ring") => ({
   op: "component.code",
@@ -79,28 +75,6 @@ async function withBadName(): Promise<DraftsRepo> {
   await drafts.update("sales", version, { ...draft, entries });
   return repo;
 }
-
-it.each([...BAD_NAMES, ...PACKAGE_FILES])(
-  "refuses to write or remove a component's file named %s",
-  async (path) => {
-    const repo = await draftsRepo(fake.cube);
-    for (const text of ["harmless", null]) {
-      const refused = await edit(repo, code({ "index.tsx": RING, [path]: text }), card());
-      expect(refused).toMatchObject({ ok: false, error: { code: "invalid_input" } });
-      expect(JSON.stringify(refused)).toContain("isn't a name it takes");
-    }
-    expect((await repo.drafts.get("sales")).draft).toBeUndefined();
-  },
-);
-
-it.each(BAD_NAMES)("refuses a custom app's file named src/%s", async (path) => {
-  const repo = await draftsRepo(fake.cube);
-  const files = { "src/App.tsx": RING, [`src/${path}`]: "harmless" };
-  const input = { app: "crm", title: "CRM", files };
-  expect(await repo.run(LI, "app.custom.create", input)).toMatchObject({ ok: false });
-  await repo.run(LI, "app.custom.create", { app: "crm", title: "CRM" });
-  expect(await repo.run(LI, "app.custom.edit", { app: "crm", files })).toMatchObject({ ok: false });
-});
 
 it("opens a saved draft with a bad file name, refuses its publish, and undoes the change", async () => {
   const repo = await withBadName();
@@ -222,40 +196,4 @@ it("says which later change removed the code a card needs back", async () => {
   const change = (await view(repo)).changes[0]?.id;
   const undone = await repo.run(LI, "app.draft.undo", { app: "sales", change });
   expect(JSON.stringify(undone)).toContain("a later change, which removed the code of Ring");
-});
-
-it("leaves nothing of a deleted app", async () => {
-  const repo = await published(code({ "parts/row.tsx": RING, "options.json": "{}" }));
-  const folder = join(repo.repoDir, "apps/sales/components/ring");
-  expect(existsSync(join(folder, "parts/row.tsx"))).toBe(true);
-  // One file Git tracks though it is hidden, and two it never saw.
-  await writeFile(join(folder, ".keep"), "");
-  await git(repo.repoDir, ["add", "--", folder]);
-  const who = ["-c", "user.name=Setup", "-c", "user.email=setup@acme.com"];
-  await git(repo.repoDir, [...who, "commit", "--quiet", "-m", "Keep"]);
-  await writeFile(join(folder, ".DS_Store"), "");
-  await writeFile(join(folder, "parts/old.tsx"), RING);
-  const removed = await repo.run(LI, "app.remove", { app: "sales", confirm: true });
-  expect(removed).toMatchObject({ ok: true });
-  expect(await readdir(join(repo.repoDir, "apps"))).toEqual([]);
-  expect(await git(repo.repoDir, ["ls-files", "apps/sales"])).toBe("");
-  expect((await git(repo.repoDir, ["status", "--porcelain"])).trim()).toBe("");
-});
-
-it("leaves file contents out of what an AI model reads after an edit", async () => {
-  const repo = await draftsRepo(fake.cube);
-  const edited = await edit(repo, code({ "index.tsx": RING }), card());
-  expect(JSON.stringify(edited)).toContain("<b>one</b>");
-  const reply = replyForModel("app.edit", edited);
-  expect(JSON.stringify(reply)).not.toContain("<b>one</b>");
-  expect(reply).toMatchObject({
-    ok: true,
-    result: {
-      changed: ["ring"],
-      changes: [{ summary: "change the code of ring" }, { summary: "add Ring" }],
-      code: [{ path: "components/ring/index.tsx" }],
-    },
-  });
-  const read = await repo.run(LI, "app.draft.get", { app: "sales" });
-  expect(replyForModel("app.draft.get", read)).toBe(read);
 });

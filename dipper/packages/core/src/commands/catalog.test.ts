@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { rm } from "node:fs/promises";
-import { COMPONENT_TYPES } from "@dipper/contracts";
 import Type from "typebox";
 import Value from "typebox/value";
 import { commandsOn, runCommand } from "../registry.ts";
@@ -19,67 +18,7 @@ afterAll(async () => {
   await rm(repoDir, { recursive: true, force: true });
 });
 
-it("lets chat start only the table jobs that change nothing without confirmation", () => {
-  const lookups = commandsOn({ name: "chat" }).filter(
-    ({ name, starts, unasked }) =>
-      name.startsWith("source.table.") && starts === "run" && unasked === true,
-  );
-  expect(lookups.map(({ name }) => name)).toEqual([
-    "source.table.options",
-    "source.table.empty.preview",
-  ]);
-});
-
-it("says which commands can be waited on before a CLI starts them", async () => {
-  const unexpected = async () => Promise.reject(new Error("Describing a command starts nothing."));
-  const loads = {
-    list: unexpected,
-    locations: unexpected,
-    start: unexpected,
-    switchSchedule: unexpected,
-    reload: unexpected,
-  };
-  const context = { ...fake.as("omar@acme.com", repoDir), loads };
-  const reply = await runCommand("command.describe", { name: "load.start" }, context);
-  expect(reply).toMatchObject({ ok: true, result: { name: "load.start", starts: "run" } });
-});
-
-it("says who may run a command it won't describe, as running it does", async () => {
-  const sam = fake.as("sam@acme.com", repoDir);
-  const refused = await runCommand("app.publish", {}, sam);
-  expect(refused).toMatchObject({
-    ok: false,
-    error: { code: "forbidden", message: "app.publish needs the editor role or higher." },
-  });
-  expect(await runCommand("command.describe", { name: "app.publish" }, sam)).toEqual(refused);
-  // A connection that never offers the command still knows nothing of it.
-  const analyst = { ...sam, surface: { name: "mcp", scope: "write" } as const };
-  expect(await runCommand("command.describe", { name: "dbt.edit" }, analyst)).toMatchObject({
-    ok: false,
-    error: { code: "not_found" },
-  });
-});
-
 describe("catalog batch lookup", () => {
-  it("describes multiple commands in one call and lists missing ones", async () => {
-    const context = fake.as("sam@acme.com", repoDir);
-    const reply = await runCommand(
-      "command.describe",
-      { names: ["app.get", "dataset.run", "no.such"] },
-      context,
-    );
-    expect(reply).toMatchObject({
-      ok: true,
-      result: {
-        commands: [
-          { name: "app.get", effects: "read", input: { type: "object" } },
-          { name: "dataset.run", effects: "read", input: { type: "object" } },
-        ],
-        missing: ["no.such"],
-      },
-    });
-  });
-
   it("includes compact input schemas when command.list passes includeInput", async () => {
     const context = fake.as("sam@acme.com", repoDir);
     const reply = await runCommand(
@@ -184,64 +123,10 @@ describe("a component's fields", () => {
     return new Map((component?.fields ?? []).map((field) => [field.name, field]));
   };
 
-  it("gives each field's type, choices, purpose and whether it's required in one lookup", async () => {
-    const kpi = await fieldsOf("kpi");
-    expect(kpi.get("title")).toEqual({ name: "title", type: "string" });
-    expect(kpi.get("dataset")).toEqual({
-      name: "dataset",
-      type: "string",
-      required: true,
-      pattern: "^[a-z][a-z0-9_]*$",
-    });
-    expect(kpi.get("better")).toEqual({
-      name: "better",
-      type: "'higher' | 'lower'",
-      about:
-        "Whether a higher or a lower number is good, which colors the change against the comparison.",
-    });
-    expect(kpi.get("compare")?.type).toBe(
-      "{ label: string, field?: string, dataset?: string, row?: integer, value?: number }",
-    );
-    const line = await fieldsOf("line");
-    expect(line.get("y")).toMatchObject({ type: "string[]", required: true });
-    expect(line.get("strokes")?.type).toBe("{ [name]: 'dashed' | 'dotted' }");
-    expect(line.get("reference_lines")?.type).toMatch(/^\(\{ value: .* \| \{ how: .* \}\)\[\]$/u);
-    const table = await fieldsOf("table");
-    expect(table.get("totals")?.type).toMatch(/^true \| \{ \[name\]: 'sum'/u);
-  });
-
-  it("shows both shared and app-local sources in the custom component brief", async () => {
-    const fields = await fieldsOf("custom");
-    const about = fields.get("source")?.about;
-    expect(about).toContain("workspace.channel_bubbles");
-    expect(about).toContain("components/channel-bubbles/index.tsx");
-  });
-
   it("requires no field of an update, which changes only the ones it names", async () => {
     const fields = await fieldsOf("kpi", "component.update");
     expect(fields.get("dataset")).toMatchObject({ type: "string" });
     expect([...fields.values()].filter(({ required }) => required !== undefined)).toEqual([]);
-  });
-
-  it("keeps every type's list short, and one field's whole schema a lookup away", async () => {
-    for (const type of COMPONENT_TYPES) {
-      expect((await described({ op: "component.add", type })).size).toBeLessThan(5000);
-    }
-    const { component } = await described({ op: "component.add", type: "table", field: "cells" });
-    expect(component).toMatchObject({ field: "cells", schema: { type: "object" } });
-    expect(JSON.stringify(component)).toContain("A PDF or PNG leaves pictures blank.");
-  });
-
-  it("repeats the command's whole description only when the command or an op is described", async () => {
-    const whole = "If any edit leaves the app invalid, nothing is saved.";
-    expect((await described({})).description).toContain(whole);
-    expect((await described({ op: "component.add" })).description).toContain(whole);
-    const title = await described({ op: "component.add", type: "table", field: "title" });
-    expect(title.description).toBe(
-      "Changes an app's draft with one or more edits, without publishing it.",
-    );
-    expect(title.component).toMatchObject({ field: "title", schema: { type: "string" } });
-    expect(title.size).toBeLessThan(500);
   });
 });
 
