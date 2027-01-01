@@ -9,6 +9,7 @@ import { mcpPreview } from "../mcp-servers.ts";
 import { testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
 import { MCP_WORDINGS } from "./mcp-wording.ts";
+import { OUTSIDE_WORDINGS } from "./outside-wording.ts";
 
 const MAYA = "maya@acme.com";
 
@@ -204,7 +205,8 @@ it("says which Google client a new server gets, and that a removed one leaves it
   const cube = { apiUrl: "http://localhost:1", secret: "test" };
   const context = await contextFor({ repoDir, cube }, MAYA, { name: "chat" }, { mcp });
   const shown = async (name: string, input: object) =>
-    MCP_WORDINGS[name]?.(input, await mcpPreview(context, name, input)).effect;
+    (MCP_WORDINGS[name] ?? OUTSIDE_WORDINGS[name])?.(input, await mcpPreview(context, name, input))
+      ?.effect;
   const line = "Client ID: agent-app, which gmail uses too";
   const add = "mcp.server.add";
   expect(await shown(add, { server: "google-drive" })).toContain(`${drive}\n${line}`);
@@ -212,14 +214,18 @@ it("says which Google client a new server gets, and that a removed one leaves it
   expect(await shown(add, { server: "files", title: "Files", url: drive })).toContain(line);
   expect(await shown(add, { server: "google-drive", clientId: "other" })).not.toContain(line);
   expect(await shown(add, { server: "slack" })).not.toContain(line);
-  expect(await shown("mcp.server.remove", { server: "gmail" })).toContain("deletes its key");
+  expect(await shown("connection.remove", { kind: "mcp", connection: "gmail" })).toContain(
+    "deletes its key",
+  );
   await writeFile(join(repoDir, "mcp.yaml"), entry("gmail", gmail) + entry("drive", drive));
-  expect(await shown("mcp.server.remove", { server: "gmail" })).not.toContain("secret stays");
+  expect(await shown("connection.remove", { kind: "mcp", connection: "gmail" })).not.toContain(
+    "secret stays",
+  );
   const edit = { server: "gmail", clientId: "other" };
   expect(await shown("mcp.server.edit", edit)).not.toContain("only for the old client ID");
   saved.push({ by: MAYA, at: "2026-12-23T12:00:00Z" });
   expect(await shown("mcp.server.edit", edit)).toContain("only for the old client ID");
-  const kept = await shown("mcp.server.remove", { server: "gmail" });
+  const kept = await shown("connection.remove", { kind: "mcp", connection: "gmail" });
   expect(kept).toContain("Its client secret stays, for drive.");
   expect(kept).not.toContain("deletes its key");
 });

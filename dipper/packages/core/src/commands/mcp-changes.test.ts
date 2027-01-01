@@ -24,7 +24,7 @@ async function setup() {
   expect(said(await run("omar", "connection.save", ADS))).toBe("It ran.");
   await apis.publish("tickets", BOTH);
   await signIn("omar");
-  await run("omar", "mcp.limit.set", { server: "helpdesk", changes: "allow" });
+  await run("omar", "mcp.server.edit", { server: "helpdesk", limits: { changes: "allow" } });
   apis.world.reply = () => Response.json({ id: 9 }, { status: 201 });
   const dry = async (surface: Surface = CHAT) =>
     run("omar", "function.run", { name: NAME }, { surface });
@@ -93,14 +93,14 @@ describe("a tool's own setting", () => {
       ["ask", "Ask first"],
       ["never", "Never allow"],
     ] as const) {
-      await on.run("omar", "mcp.limit.set", { server: "helpdesk", changes: use });
+      await on.run("omar", "mcp.server.edit", { server: "helpdesk", limits: { changes: use } });
       for (const reply of [await run("function.run", { name: NAME }), await live()]) {
         expect(reply).toStartWith("forbidden: ");
         expect(reply).toContain(`reply_ticket on Helpdesk is set to ${words}`);
         expect(reply).toContain("Settings → MCP servers");
       }
     }
-    await on.run("omar", "mcp.limit.set", { server: "helpdesk", changes: "allow" });
+    await on.run("omar", "mcp.server.edit", { server: "helpdesk", limits: { changes: "allow" } });
     await on.run("omar", "mcp.choice.set", { server: "helpdesk", tools: { reply_ticket: "ask" } });
     expect(await live()).toContain("Settings → MCP sign-ins");
     expect(on.desk.calls).toEqual([]);
@@ -111,7 +111,7 @@ describe("a tool's own setting", () => {
     const { code } = await on.shown();
     on.world.play = async (_ask, use) => {
       await use("helpdesk", "reply_ticket", { text: "1" });
-      await on.run("omar", "mcp.limit.set", { server: "helpdesk", changes: "ask" });
+      await on.run("omar", "mcp.server.edit", { server: "helpdesk", limits: { changes: "ask" } });
       await use("helpdesk", "reply_ticket", { text: "2" });
     };
     const lasting = { surface: CHAT, lastingYes: true };

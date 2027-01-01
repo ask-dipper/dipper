@@ -160,7 +160,7 @@ export function mcpApi(
         limit: useIn(limit, tool),
         use: stricterOf(useIn(limit, tool), useIn(mine, tool)),
       }));
-      return Promise.resolve({ server: id, tools: views });
+      return Promise.resolve({ server: id, tools: views, more: 0 });
     },
     addMcpServer: async (id, fields) => {
       servers = [...servers, added(id, fields)];
