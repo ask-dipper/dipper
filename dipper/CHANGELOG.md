@@ -9,7 +9,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## 0.18.0
 
-- Breaking: Dipper searches company knowledge by the words you use and opens the exact version behind an answer. Every entry needs a title, and you can give it topics and other names. Upgrade step: [check and convert your workspace](docs/context-upgrade.md) before restarting. Replace `recall` in scripts, skills and routines with `context.search` and `context.get`, supply a title to `note.create`, `note.revise`, `brand.publish`, `memory.learn` and `memory.edit`, and check callers of `discover` that used its note and event hints.
+- Breaking: Dipper searches company knowledge by the words you use and opens the exact version behind an answer. Every entry needs a title, and you can give it topics and other names. Upgrade step: [check and convert your workspace](https://github.com/ask-dipper/dipper/blob/v0.18.0/dipper/docs/context-upgrade.md) before restarting. Replace `recall` in scripts, skills and routines with `context.search` and `context.get`, supply a title to `note.create`, `note.revise`, `brand.publish`, `memory.learn` and `memory.edit`, and check callers of `discover` that used its note and event hints.
 - Breaking: Shared chats and external AI apps can read published notes but can no longer open your private drafts. Upgrade step: move calls to `note.create`, `note.revise` and `note.publish` to a private Dipper chat, the app or the CLI.
 - Breaking: CSV files name their columns as the table does, such as "Sales channel" where they said
   "Sales Sales channel". When two columns would share a name, each gets a longer one. Upgrade step:
@@ -19,7 +19,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
   many records match. `app.table.find` takes an `offset` and a `limit` of up to 10,000, and
   returns the `total`. Upgrade step: pass a `limit` to `dipper.tables.find` in an app that relied
   on getting the newest 100.
-- Breaking: The company description and business definitions are now notes. Admins can choose who can read a note or event and who starts with it. **What Dipper knows** shows the included documents and estimated tokens. Publishing a metric leaves notes alone. Upgrade step: Snapshot the database and client repo, follow the [context upgrade guide](docs/context-upgrade.md) to check workspace IDs and migrate, then replace `brand.*`, `term.*` and `discover.terms` with `context.always`, `context.search` and the normal note commands.
+- Breaking: The company description and business definitions are now notes. Admins can choose who can read a note or event and who starts with it. **What Dipper knows** shows the included documents and estimated tokens. Publishing a metric leaves notes alone. Upgrade step: Snapshot the database and client repo, follow the [context upgrade guide](https://github.com/ask-dipper/dipper/blob/v0.18.0/dipper/docs/context-upgrade.md) to check workspace IDs and migrate, then replace `brand.*`, `term.*` and `discover.terms` with `context.always`, `context.search` and the normal note commands.
 - Breaking: `function.apply` makes each change as the function runs. A run that fails or reaches its
   limit partway keeps the changes it already made and says which, where it used to make none, and a
   routine then pauses. `function.apply` no longer takes `seen`. Upgrade step: leave `seen` out of
