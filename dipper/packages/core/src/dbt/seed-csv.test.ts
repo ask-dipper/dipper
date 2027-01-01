@@ -12,7 +12,7 @@ describe("header-only empty seeds", () => {
     expect(() => readSeedCsv("\n", { columns: ["tag"], cap: 1000 })).toThrow(/no header row/i);
   });
 
-  it("lets dbt.seed.edit add the first row and refuses update cleanly", () => {
+  it("lets dbt.edit add the first row and refuses update cleanly", () => {
     const base = {
       seed: "exchange_tags",
       description: "Order tags that denote exchanges.",

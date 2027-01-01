@@ -155,10 +155,16 @@ it.each([undefined, "Oops."])("follows a run a script started: error %p", async 
     { name: "region", type: "varchar", description: "The region.", pii: false },
     { name: "target", type: "integer", description: "Its target.", pii: false },
   ];
-  const seed = { seed: "targets", description: "Targets.", csv: "region,target\neu,1\n", columns };
+  const seed = {
+    kind: "dbt.seed",
+    name: "targets",
+    description: "Targets.",
+    csv: "region,target\neu,1\n",
+    columns,
+  };
   const { detail } = await chatScript(
     [
-      { command: "dbt.seed.draft", input: seed },
+      { command: "dbt.draft", input: seed },
       {
         command: "draft.check",
         input: { kind: "dbt.seed", name: "targets", version: 1 },

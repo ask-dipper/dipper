@@ -24,10 +24,11 @@ export const IncludedDrafts = Type.Optional(
   ),
 );
 
-/** What dbt.edit takes: the model and exact-match replacements for its SQL and/or YAML files. */
+/** What dbt.edit takes for a model: its name and exact-match replacements for its SQL and/or YAML files. */
 export const DbtEdit = Type.Object(
   {
-    model: Type.String({
+    kind: Type.Literal("dbt"),
+    name: Type.String({
       pattern: MODEL_NAME,
       maxLength: 60,
       description: "The model's name, which is its table's name, such as fct_orders.",

@@ -1,7 +1,7 @@
 ---
 title: Track changes to a row
 for: developers
-commands: [dbt.snapshot.draft, dbt.snapshot.get, dbt.snapshot.edit, dbt.snapshot.remove, draft.check, draft.check.get, draft.preview, draft.publish, run.wait]
+commands: [dbt.draft, dbt.get, dbt.edit, dbt.remove, draft.check, draft.check.get, draft.preview, draft.publish, run.wait]
 ---
 
 # Track changes to a row

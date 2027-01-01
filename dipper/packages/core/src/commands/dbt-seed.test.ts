@@ -1,4 +1,4 @@
-// How much CSV dbt.seed.draft takes as text: a file's worth where no AI model writes it, and a
+// How much CSV dbt.draft takes as text: a file's worth where no AI model writes it, and a
 // paste's worth where one does.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -21,9 +21,10 @@ const long = `region,target\n${Array.from({ length: 4000 }, (_, i) => `r${String
 
 const draftFrom = async (surface: Surface, csv = long) =>
   runCommand(
-    "dbt.seed.draft",
+    "dbt.draft",
     {
-      seed: "targets",
+      kind: "dbt.seed",
+      name: "targets",
       description: "One region's target.",
       csv,
       columns: [

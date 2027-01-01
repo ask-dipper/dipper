@@ -1,7 +1,7 @@
 ---
 title: Upload a CSV as a lookup table
 for: developers
-commands: [dbt.seed.draft, dbt.seed.edit, dbt.seed.remove, draft.check, draft.check.get, draft.preview, draft.publish, run.wait]
+commands: [dbt.draft, dbt.edit, dbt.remove, draft.check, draft.check.get, draft.preview, draft.publish, run.wait]
 ---
 
 # Upload a CSV as a lookup table

@@ -1,32 +1,31 @@
-// dbt.seed.draft and dbt.seed.remove, and a seed's kind of the draft.* commands
+// A seed's dbt.draft, and its kind of the draft.* commands
 // (concept/data-stack.md#seeds). A draft holds one of the client's
 // dbt seeds, new or changed: a small table someone hands Dipper as CSV to keep as given, and the
 // YAML that gives each column its type, description, and pii decision. It goes the way a model's
 // draft does (dbt.ts): Dipper Connectors' rules check as it is saved, and its dbt_check, which builds the
 // whole project, when asked, under the seed's name.
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { defineCommand, type Context } from "../command.ts";
+import type { Context } from "../command.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { Previewed } from "../dbt/previewed.ts";
 import { previewCsv } from "../dbt/csv-preview.ts";
-import { PASTE_CAP, SEED_FILE_CAP } from "../dbt/seed-csv.ts";
+import { PASTE_CAP } from "../dbt/seed-csv.ts";
 import { SeedChange, TableSummary } from "../dbt/seed-change.ts";
 import { columnChanges, compareCsv } from "../dbt/seed-diff.ts";
 import { SeedDrafted, SeedDraftBody, SeedName, type SeedDraft } from "../dbt/seed.ts";
-import { publishedSeed, seedFilesOf, seedRemoval, type SeedFiles } from "../dbt/seed-files.ts";
+import { publishedSeed, seedFilesOf, type SeedFiles } from "../dbt/seed-files.ts";
 import { SEED_DRAFTS } from "../dbt/stored.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { codeSummaryOf, PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
 import { developerKept, type CheckedKind } from "../loads/draft-checks.ts";
-import { previewed } from "../dbt/publish.ts";
-import { removableKind, WholeFile } from "./dbt-kind.ts";
+import { previewed, publishStep } from "../dbt/publish.ts";
+import { ofKind, WholeFile } from "./dbt-kind.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
 import type { DraftStep } from "../drafts/kind.ts";
 import { feedsModel } from "../surface.ts";
-import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Kept = Type.Object({ ...SeedDraftBody.properties, version: Version });
 
@@ -79,47 +78,39 @@ function mustFitSurface(context: Context, csv: string): void {
 const BOTH =
   "Give the table one way: csv, the table's text, or file, the ID of a CSV file attached to a message.";
 
-export const dbtSeedDraft = defineCommand({
-  name: "dbt.seed.draft",
-  description: `Checks one of the client's dbt seeds, new or changed, and saves it as that seed's draft, replacing the draft it had. A seed is a small table someone hands Dipper as CSV to keep as given, such as a list of regions and their targets, which models then read with ref(). ${ONLY} csv is the table's text, header row first: at most ${PASTE_CAP.toLocaleString("en-US")} characters pasted in a chat or sent by an AI model, or ${SEED_FILE_CAP.toLocaleString("en-US")} bytes from the CLI. For a CSV file the person attached to a message, give file, its ID, instead of csv: it holds up to ${SEED_FILE_CAP.toLocaleString("en-US")} bytes, and only its header and first rows ever reach you. columns gives each header name, in its order, a warehouse type, a description, and a pii decision. key, where some columns name one row, has dbt test that no two rows share them. Refused, naming the problem, for a header that doesn't match columns or isn't plain snake_case names, or a row with the wrong number of values. A header-only CSV with zero data rows is allowed because columns declares every type explicitly. Changing a published seed replaces its whole table: use dbt.seed.edit instead to add or correct one row. Publishing writes seeds/<seed>.csv and the YAML beside it. Returns the YAML file in full, the CSV's header, first rows, and counts, whether the project has the seed already, and the draft's new version. A seed can't share a name with a model or a snapshot. Where Dipper Connectors builds the project (the client repo has client.yaml), Dipper runs Dipper Connectors' rules check on the draft as it saves it, as dbt.draft does: a draft that fails it is saved all the same, and rules.fix says what to change before drafting again. It doesn't load the seed: draft.check does.`,
-  guidance:
-    "Offer a seed when someone hands over a small table to keep for later. For a table maintained in a spreadsheet, offer a Google Sheets load instead. To add or correct a seed row, use dbt.seed.edit. For an attached CSV file, pass the ID its attached-file note names as file, never its rows as csv. Propose each column's type, description, and pii decision from the header and the first rows, and draft only once the person confirms them.",
-  input: Type.Object(
-    { ...SeedDrafted.properties, version: ReadVersion },
-    { additionalProperties: false },
-  ),
-  output: Type.Object({
-    seed: Type.String(),
-    changes: Type.Boolean({
-      description: "True when the project has the seed, so publishing replaces its table.",
-    }),
-    files: Type.Array(WholeFile, { description: "The YAML file publishing would write." }),
-    table: Type.Object(
-      {
-        file: Type.String({ description: "The CSV file's path in the client repo." }),
-        ...TableSummary.properties,
-      },
-      { description: "The CSV publishing would write, without its every row." },
-    ),
-    version: Version,
-    rules: Type.Optional(RulesResult),
+const { seed: _seed, ...SEED_FIELDS } = SeedDrafted.properties;
+export const SeedGiven = ofKind("dbt.seed", SeedName, { ...SEED_FIELDS, version: ReadVersion });
+
+export const SeedDraftOutput = Type.Object({
+  name: Type.String(),
+  changes: Type.Boolean({
+    description: "True when the project has the seed, so publishing replaces its table.",
   }),
-  effects: "write",
-  // Nothing reads a draft, and the person sees it before it is published, so the in-app agent
-  // saves one without asking.
-  draft: true,
-  ...FOR_AUTHORS,
-  run: async ({ version: expected, csv: pasted, file, ...rest }, context) => {
-    const draft = { ...rest, ...(await tableOf(context, { csv: pasted, file })) };
-    const { seed } = draft;
-    // Refused here before Dipper Connectors' rules run; saving checks again under the repo lock.
-    await mustBeFreeName(context, "seed", seed);
-    const { csv, yaml, files, table, changes } = await seedFilesOf(context.repoDir, draft);
-    const saved = await saveRuled(context, SEED_DRAFTS, { name: seed, files, draft, expected });
-    const summary = { file: csv.file, ...table.summary };
-    return { result: { seed, changes, files: [yaml], table: summary, ...saved } };
-  },
+  files: Type.Array(WholeFile, { description: "The YAML file publishing would write." }),
+  table: Type.Object(
+    {
+      file: Type.String({ description: "The CSV file's path in the client repo." }),
+      ...TableSummary.properties,
+    },
+    { description: "The CSV publishing would write, without its every row." },
+  ),
+  version: Version,
+  rules: Type.Optional(RulesResult),
 });
+
+/** dbt.draft for a seed. */
+export async function draftSeed(
+  { kind, name: seed, version: expected, csv: pasted, file, ...rest }: Static<typeof SeedGiven>,
+  context: Context,
+): Promise<{ result: Static<typeof SeedDraftOutput> }> {
+  const draft = { seed, ...rest, ...(await tableOf(context, { csv: pasted, file })) };
+  // Refused here before Dipper Connectors' rules run; saving checks again under the repo lock.
+  await mustBeFreeName(context, "seed", seed);
+  const { csv, yaml, files, table, changes } = await seedFilesOf(context.repoDir, draft);
+  const saved = await saveRuled(context, SEED_DRAFTS, { name: seed, files, draft, expected });
+  const summary = { file: csv.file, ...table.summary };
+  return { result: { name: seed, changes, files: [yaml], table: summary, ...saved } };
+}
 
 const SeedNamed = Type.Object({ seed: SeedName }, { additionalProperties: false });
 
@@ -149,7 +140,7 @@ const filesOf = async (context: Context, draft: SeedDraft) => seedFilesOf(contex
 /** What draft.check and draft.check.get run for a dbt seed. */
 const seedCheck = dbtCheckOf(SEED_DRAFTS, filesOf, {
   about:
-    "The check loads the seed's table in scratch, with its column types, and tests it and the models that use it. Draft the seed with dbt.seed.draft first.",
+    "The check loads the seed's table in scratch, with its column types, and tests it and the models that use it. Draft the seed with dbt.draft first.",
   reading:
     "A dbt seed's check says the same of the seed, each model, and each test. A value that doesn't fit its column's type fails the build: fix the type or the value, draft again, and check again.",
 });
@@ -243,25 +234,19 @@ const seedPreview: DraftStep = {
 };
 
 /**
- * A dbt seed's drafts, as the draft.* commands take them, and dbt.seed.remove. draft.publish
+ * A dbt seed's drafts, as the draft.* commands take them. draft.publish
  * publishes only the version named, once Dipper Connectors' check of it passed. It commits the CSV and the
  * YAML as the person, removes the draft with its check's branch and scratch build, and starts
  * dbt_build, which loads the seed's table.
  */
-export const { kind: dbtSeedKind, remove: dbtSeedRemove } = removableKind({
-  kept: dbtSeedKept,
+export const dbtSeedKind: CheckedKind = {
+  ...dbtSeedKept,
   preview: seedPreview,
-  publishing: {
+  publish: publishStep({
     key: "seed",
     drafts: SEED_DRAFTS,
     noun: "dbt seed",
     tag: "dipper/published-dbt-seed",
     filesOf,
-  },
-  removal: {
-    name: "dbt.seed.remove",
-    description: `Removes one of the client's dbt seeds: its CSV and its YAML entry, or the YAML's whole file when it holds only that one, committed as the person. ${ONLY} Refused, naming them, while models read it with ref(), a snapshot watches it, or a cube is on it. Once it's committed, Dipper starts Dipper Connectors' dbt_model_drop, which deletes the seed's table in the warehouse: drop is its run, which run.wait waits for. Where it didn't start, dropProblem says why, and the table stays until a drop of it runs.`,
-    Name: SeedName,
-    files: seedRemoval,
-  },
-});
+  }),
+};
