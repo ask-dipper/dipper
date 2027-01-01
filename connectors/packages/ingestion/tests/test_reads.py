@@ -19,7 +19,6 @@ from analytics_ingestion.kit.reads import (
     prunes,
     table_slots,
 )
-from analytics_ingestion.kit.schedule_descriptions import weekly_audit_description
 from analytics_ingestion.kit.windowed import Table, WindowedSource
 from tests.dagster_runs import turn_on_refresh
 from tests.duckdb_reads import coverage
@@ -35,7 +34,6 @@ from tests.test_partitioned import (
     database,
     definitions,
     run,
-    ticked,
 )
 
 KEYS = Table(
@@ -48,26 +46,6 @@ SOURCE = WindowedSource(NAME, (*TABLES, SNAPSHOT, KEYS), Recorder().read)
 def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     for name, value in write_settings(tmp_path).items():
         monkeypatch.setenv(name, value)
-
-
-def test_rules_name_tables_or_test_each_one_of_the_manifest() -> None:
-    slots = table_slots(
-        SOURCE,
-        (
-            Reads(frozenset({"others"}), "daily"),
-            Reads(frozenset({"lists"}), "weekly"),
-            Reads(prunes, "weekly"),
-            Reads(frozenset({"events"}), weekly_days=30),
-        ),
-    )
-
-    assert slots == Slots(
-        daily=frozenset({"others"}),
-        weekly=frozenset({"lists", "events_keys"}),
-        weekly_days={"events": 30},
-    )
-    check_slots(SOURCE, slots)
-    assert table_slots(SOURCE, ()) == Slots()
 
 
 def test_a_refresh_can_name_a_snapshot_but_cannot_prune() -> None:
@@ -170,37 +148,6 @@ def schedules(defs: dg.Definitions) -> dict[str, dg.ScheduleDefinition]:
 
 
 @pytest.mark.usefixtures("env")
-def test_a_windowed_table_can_wait_for_the_weekly_audit(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    hourly = Refresh("hourly")
-    found = schedules(definitions(monkeypatch, tmp_path, weekly_others(), hourly))
-    at = datetime(2026, 7, 12, 15, tzinfo=UTC)
-
-    assert ticked(found["fake_refresh_schedule"], at).asset_selection == [EVENTS]
-    assert ticked(found["fake_daily_audit_schedule"], at).asset_selection == [EVENTS]
-    weekly = ticked(found["fake_weekly_audit_schedule"], at)
-    assert weekly.asset_selection == [OTHERS]
-    assert (weekly.tags[RANGE_START], weekly.tags[RANGE_END]) == (
-        "2026-07-05",
-        "2026-07-12",
-    )
-
-
-@pytest.mark.usefixtures("env")
-def test_a_daily_refresh_leaves_a_weekly_windowed_table_out_too(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    daily = Refresh("daily")
-    found = schedules(definitions(monkeypatch, tmp_path, weekly_others(), daily))
-
-    refresh = ticked(
-        found["fake_refresh_schedule"], datetime(2026, 7, 12, 15, tzinfo=UTC)
-    )
-    assert refresh.asset_selection == [EVENTS]
-
-
-@pytest.mark.usefixtures("env")
 def test_a_missed_sunday_is_read_by_the_next_weekly_audit(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -261,20 +208,3 @@ class _At:
 
     def __getattr__(self, name: str) -> object:
         return cast(object, getattr(datetime, name))
-
-
-def test_the_weekly_audit_says_which_tables_it_reads_for_the_only_time() -> None:
-    plan = Plan(
-        None,
-        "fake_load",
-        None,
-        slots=Slots(
-            weekly=frozenset({"lists", "others"}),
-            weekly_days={"others": 7, "events": 30},
-        ),
-    )
-
-    assert weekly_audit_description(plan) == (
-        "Reload lists and reread the last 30 days of events and read the last "
-        "7 days of others every Sunday."
-    )

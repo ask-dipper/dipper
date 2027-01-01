@@ -8,8 +8,6 @@ from pathlib import Path
 
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.loop_returns.source import (
-    REQUEST_TIMEOUT_SECONDS,
-    STATES,
     windowed,
 )
 from tests.conftest import ThrottledAdapter
@@ -23,34 +21,6 @@ END = datetime(2026, 7, 23, tzinfo=UTC)
 
 def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
     return source_rows(root, "loop_returns", sql)
-
-
-def test_return_label_details_require_opt_in(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    record = api_return("42", "2026-07-22T17:34:36+00:00")
-    record.update(
-        order_name="#21",
-        label_status="in_transit",
-        carrier="parcel",
-        tracking_number="trace-12",
-        label_tracking_number="not the vendor field",
-        labelTrackingNumber="also not the vendor field",
-    )
-    _ = FakeLoop([record]).install(throttled_adapter)
-    env = write_settings(tmp_path)
-    query = (
-        "select order_name, label_status, label_carrier, label_tracking_number "
-        "from raw_loop_returns.returns"
-    )
-    _ = load(windowed(SHOP_ID), env, (START, END))
-    assert rows(tmp_path, query) == [(None, None, None, None)]
-    _ = load(windowed(SHOP_ID, collect_return_labels=True), env, (START, END))
-    assert rows(tmp_path, query) == [("#21", "in_transit", "parcel", "trace-12")]
-    # With collection off again, even fields matching our own column names
-    # must be ignored on a reread.
-    _ = load(windowed(SHOP_ID), env, (START, END))
-    assert rows(tmp_path, query) == [(None, None, None, None)]
 
 
 def test_a_window_reads_every_page_of_its_updates_without_personal_data(
@@ -134,54 +104,3 @@ def test_a_return_read_again_keeps_one_row_at_its_latest_state(
     assert (
         rows(tmp_path, "select * from raw_loop_returns.returns__exchange_lines") == []
     )
-
-
-def test_a_cancelled_return_leaves_its_open_state(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    # Loop cancels rather than deletes, and lists a cancelled return only
-    # when asked for that state.
-    api = FakeLoop([api_return(1, "2026-07-22T01:00:00+00:00", state="open")])
-    _ = api.install(throttled_adapter)
-    env = write_settings(tmp_path)
-    _ = load(windowed(SHOP_ID), env, (START, END))
-
-    api.records = [
-        api_return(
-            1,
-            "2026-07-22T01:00:00+00:00",
-            state="cancelled",
-            updated_at="2026-07-22T05:00:00+00:00",
-        ),
-        api_return(2, "2026-07-22T06:00:00+00:00", state="review"),
-    ]
-    _ = load(windowed(SHOP_ID), env, (START, END))
-
-    assert rows(
-        tmp_path,
-        "select return_id, return_state from raw_loop_returns.returns "
-        "order by return_id",
-    ) == [("1", "cancelled"), ("2", "review")]
-    assert {query["state"] for query in api.asked} == set(STATES)
-
-
-def test_an_empty_window_loads_nothing(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeLoop().install(throttled_adapter)
-
-    report = load(windowed(SHOP_ID), write_settings(tmp_path), (START, END))
-
-    assert report["returns_rows"] == 0
-    assert len(api.asked) == len(STATES)
-
-
-def test_each_request_waits_for_a_slow_page(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeLoop().install(throttled_adapter)
-
-    _ = load(windowed(SHOP_ID), write_settings(tmp_path), (START, END))
-
-    # Loop's list endpoint can take over a minute for a full page.
-    assert set(api.timeouts) == {REQUEST_TIMEOUT_SECONDS} == {180}

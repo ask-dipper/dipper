@@ -2,7 +2,7 @@
 import { beforeEach, expect, it } from "bun:test";
 import { keepDeckValue } from "../apps/slides-store.ts";
 import { runCommand } from "../registry.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { namingApp, draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const cube = salesCube();
 const LI = "li@acme.com";
@@ -24,14 +24,14 @@ let repo: DraftsRepo;
 const call = async (email: string, verb: string, input: object = {}) =>
   repo.run(email, `app.slides.comments.${verb}`, { app: DECK, ...input });
 const ok = async (name: string, input: object): Promise<void> => {
-  const outcome = await repo.run(LI, name, { app: DECK, ...input });
+  const outcome = await repo.run(LI, name, { ...namingApp(name, DECK), ...input });
   if (!outcome.ok) {
     throw new Error(`${name} failed: ${outcome.error.message}`);
   }
 };
 const create = async () => ok("app.create", { title: "Board review", slides: true });
 const share = async () => {
-  await ok("app.publish", { version: 1 });
+  await ok("draft.publish", { version: 1 });
   await ok("app.set", { visibility: "restricted", groups: ["finance"] });
 };
 /** The id of the deck's only thread. */
@@ -82,7 +82,7 @@ it("never writes over comments it can't read", async () => {
 });
 
 it("starts a new deck without the comments of a discarded one with its ID", async () => {
-  await ok("app.discard", {});
+  await ok("draft.discard", {});
   expect(await call(LI, "list")).toMatchObject(REFUSED);
   await create();
   expect(await call(LI, "list")).toEqual({ ok: true, result: { threads: [] } });

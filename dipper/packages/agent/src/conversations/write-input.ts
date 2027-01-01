@@ -17,6 +17,12 @@ const PARTS = [
   { of: "cube.view.", label: "Cube view", key: "view" },
 ] as const;
 
+/** Commands that take a kind of thing and its name. */
+const KINDED = [
+  { of: /^(?:draft|version)\./, label: "draft" },
+  { of: /^model\.rename$/, label: "model" },
+] as const;
+
 /**
  * The thing a write changes and the input key that names it. A pin names an app or a hub by its own
  * key, which the input gives.
@@ -35,11 +41,9 @@ export function writeTarget(
     const noun = fieldsOf(input).has("hub") ? "hub" : "app";
     return { label: noun, key: noun };
   }
-  if (name.startsWith("draft.") || name === "version.restore") {
-    return { label: "draft", key: "name" };
-  }
-  if (name === "model.rename") {
-    return { label: "model", key: "name" };
+  const kinded = KINDED.find(({ of }) => of.test(name));
+  if (kinded !== undefined) {
+    return { label: fieldsOf(input).get("kind") === "app" ? "app" : kinded.label, key: "name" };
   }
   const group = commandGroup(name);
   const fields = fieldsOf(input);

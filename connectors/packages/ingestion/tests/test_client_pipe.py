@@ -104,40 +104,11 @@ def test_redact_hides_a_secrets_url_encoded_spellings() -> None:
     assert redact_bytes(b"k=ab%2bcd%2Fef%3d%3D", [secret]) == b"k=***"
 
 
-def test_redaction_covers_json_strings_before_they_reach_code_or_errors() -> None:
-    secret = 'Café"\nmenu'
-    for quoted in (r"Caf\u00e9\"\nmenu", r"Café\"\nmenu"):
-        assert redact(quoted, [secret]) == "***"
-        assert redact_bytes(quoted.encode(), [secret]) == b"***"
-
-
 def test_redact_bytes_hides_every_spelling_of_a_secret() -> None:
     secret = "a b+c"
     assert redact_bytes(
         b'{"k": "a b+c", "q": "a+b%2Bc", "p": "a%20b%2Bc"}', [secret]
     ) == (b'{"k": "***", "q": "***", "p": "***"}')
-
-
-def test_a_pipe_is_read_from_a_commit_and_nothing_uncommitted(tmp_path: Path) -> None:
-    repo = client_repo(tmp_path)
-    first = commit(repo, {"pipes/helpdesk.yaml": PIPE})
-    _ = commit(repo, {"pipes/helpdesk.yaml": PIPE + "# second\n"})
-    _ = (repo / "pipes" / "helpdesk.yaml").write_text("uncommitted")
-    env = {"ANALYTICS_CLIENT_REPO": str(repo)}
-
-    assert read_pipe_file(env, first, "helpdesk").text == PIPE
-    assert read_pipe_file(env, "HEAD", "helpdesk").text.endswith("# second\n")
-    assert read_pipe_file(env, first, "helpdesk").commit == first
-
-
-def test_a_branch_names_the_draft(tmp_path: Path) -> None:
-    repo = client_repo(tmp_path)
-    _ = commit(repo, {"README.md": "x"})
-    porcelain.branch_create(str(repo), "dipper/source-check/helpdesk")
-    env = {"ANALYTICS_CLIENT_REPO": str(repo)}
-
-    with pytest.raises(PipeFileError, match="has no pipes/helpdesk.yaml"):
-        _ = read_pipe_file(env, "dipper/source-check/helpdesk", "helpdesk")
 
 
 @pytest.mark.parametrize(

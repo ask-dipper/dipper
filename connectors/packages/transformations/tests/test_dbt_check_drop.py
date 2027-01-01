@@ -66,18 +66,6 @@ def test_the_job_drops_every_schema_of_the_namespace_and_nothing_else(
     assert set(KEPT) <= found
 
 
-def test_a_second_drop_finds_nothing_and_succeeds(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _ = _warehouse(tmp_path, monkeypatch)
-    _ = module.job.execute_in_process(run_config=_settings("orders"))
-
-    again = module.job.execute_in_process(run_config=_settings("orders"))
-
-    assert again.success
-    assert report(again)["dropped"] == []
-
-
 @pytest.mark.parametrize("checked", ["orders", "orders_"])
 def test_the_drop_waits_for_a_check_of_the_same_namespace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, checked: str

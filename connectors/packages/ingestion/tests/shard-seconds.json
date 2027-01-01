@@ -1,5 +1,4 @@
 {
-  "tests/test_ads_empty_tables.py": 4,
   "tests/test_alerts.py": 3,
   "tests/test_audit_schedules.py": 11,
   "tests/test_bigquery_source.py": 10,

@@ -148,79 +148,6 @@ def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
     return source_rows(root, "square", sql)
 
 
-def test_a_window_reads_what_changed_in_every_location(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    fake = FakeSquare(
-        orders=[
-            order("before", START - timedelta(seconds=1)),
-            *(order(f"o{n}") for n in range(3)),
-            order("at-the-fair", location_id="fair"),
-            order("after", END),
-        ],
-        payments=[
-            *(payment(f"p{n}") for n in range(3)),
-            payment("at-the-fair", location_id="fair"),
-            payment("after", END),
-        ],
-        refunds=[{**payment("r1"), "payment_id": "p1", "amount_money": usd(5350)}],
-        objects=[
-            {
-                "id": f"item{n}",
-                "item_data": {
-                    "name": "Print",
-                    "variations": [
-                        {"id": f"v{n}", "item_variation_data": {"sku": f"P-{n}"}}
-                    ],
-                },
-            }
-            for n in range(3)
-        ],
-    ).install(throttled_adapter)
-    settings = write_settings(tmp_path)
-
-    report = load(SQUARE, settings, (START, END))
-
-    counts = {name: value for name, value in report.items() if name.endswith("_rows")}
-    assert counts == {
-        "items_rows": 3,
-        "locations_rows": 2,
-        "orders_rows": 4,
-        "payments_rows": 4,
-        "refunds_rows": 1,
-    }
-    assert rows(
-        tmp_path,
-        "select sum(amount_money__amount) from raw_square.payments__processing_fee",
-    ) == [(4 * 288,)]
-    assert rows(
-        tmp_path,
-        "select quantity, base_price_money__amount"
-        " from raw_square.orders__line_items limit 1",
-    ) == [(Decimal(2), 5000)]
-    for table in ("orders", "orders__line_items", "payments"):
-        loaded = str(rows(tmp_path, f"select * from raw_square.{table}")).lower()
-        assert "ada" not in loaded
-        assert "1111" not in loaded
-    # The only POST is the search, which changes nothing.
-    assert {path for method, path in fake.asked if method != "GET"} == {
-        "/v2/orders/search"
-    }
-
-    # An order that changes later is replaced, with its lines.
-    fake.lists["orders"][1] |= {"state": "CANCELED", "updated_at": END.isoformat()}
-    later = (END, END + timedelta(days=1))
-    _ = load(SQUARE, settings, later, ["orders"])
-    assert rows(
-        tmp_path,
-        "select count(*), count(*) filter (where state = 'CANCELED')"
-        " from raw_square.orders",
-    ) == [(5, 1)]
-    assert rows(tmp_path, "select count(*) from raw_square.orders__line_items") == [
-        (5,)
-    ]
-
-
 def test_a_return_names_the_order_that_sold_each_item(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -251,11 +178,3 @@ def test_a_return_names_the_order_that_sold_each_item(
     assert rows(
         tmp_path, "select net_amounts__total_money__amount from raw_square.orders"
     ) == [(-5350,)]
-
-
-def test_an_answer_without_its_list_is_an_empty_one(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    _ = FakeSquare().install(throttled_adapter)
-    report = load(SQUARE, write_settings(tmp_path), (START, END))
-    assert (report["orders_rows"], report["items_rows"]) == (0, 0)

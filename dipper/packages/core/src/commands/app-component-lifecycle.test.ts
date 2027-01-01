@@ -38,9 +38,9 @@ const card = (more: Record<string, unknown> = {}) => ({
 const edit = async (repo: DraftsRepo, ...ops: unknown[]) =>
   repo.run(LI, "app.edit", { app: "sales", ops });
 const publish = async (repo: DraftsRepo, more: Partial<Context> = {}) =>
-  runCommand("app.publish", { app: "sales" }, { ...repo.as(LI), ...more });
+  runCommand("draft.publish", { kind: "app", name: "sales" }, { ...repo.as(LI), ...more });
 const view = async (repo: DraftsRepo) =>
-  answer(DraftView, await repo.run(LI, "app.draft.get", { app: "sales" }));
+  answer(DraftView, await repo.run(LI, "draft.get", { kind: "app", name: "sales" }));
 const check = async (repo: DraftsRepo) => {
   const { components } = answer(
     AppCheck,
@@ -84,7 +84,7 @@ it("opens a saved draft with a bad file name, refuses its publish, and undoes th
   expect(problems[0]).toContain(`can't have a file named "../../../../outside.tsx"`);
   expect(await publish(repo)).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   expect(existsSync(join(repo.repoDir, "outside.tsx"))).toBe(false);
-  const undone = await repo.run(LI, "app.draft.undo", { app: "sales", change: "bad" });
+  const undone = await repo.run(LI, "draft.undo", { kind: "app", name: "sales", change: "bad" });
   expect(answer(DraftView, undone).problems).toEqual([]);
   expect(await publish(repo)).toMatchObject({ ok: true });
 });
@@ -194,6 +194,6 @@ it("says which later change removed the code a card needs back", async () => {
   const repo = await published();
   await edit(repo, { op: "component.remove", id: "ring" }, code({ "index.tsx": null }));
   const change = (await view(repo)).changes[0]?.id;
-  const undone = await repo.run(LI, "app.draft.undo", { app: "sales", change });
+  const undone = await repo.run(LI, "draft.undo", { kind: "app", name: "sales", change });
   expect(JSON.stringify(undone)).toContain("a later change, which removed the code of Ring");
 });

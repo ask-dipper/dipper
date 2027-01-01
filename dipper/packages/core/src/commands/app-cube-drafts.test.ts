@@ -182,7 +182,7 @@ describe("an app's draft over open Cube drafts", () => {
     expect(readFileSync(folder, "utf8")).toContain("name: value");
 
     const before = await readFile(join(repoDir, "apps/check/app.yaml"), "utf8");
-    expect(await run(OMAR, "app.publish", { app: "check" })).toMatchObject({
+    expect(await run(OMAR, "draft.publish", { kind: "app", name: "check" })).toMatchObject({
       ok: false,
       error: { message: matching(/orders\.value isn't in the Cube model/) },
     });
@@ -193,11 +193,11 @@ describe("an app's draft over open Cube drafts", () => {
     await ok(OMAR, "draft.publish", { kind: "cube.edit", name: "orders", version: 1 });
     fake.members.set("everyone", fake.draftMembers.get("everyone") ?? []);
     loads = [];
-    const view = await ok(OMAR, "app.draft.get", { app: "check" });
+    const view = await ok(OMAR, "draft.get", { kind: "app", name: "check" });
     expect(view).not.toHaveProperty("result.cubeDrafts");
     await ok(OMAR, "dataset.run", { app: "check", dataset: "drafted", draft: true });
     expect(loads.every((load) => load.draft === undefined)).toBe(true);
-    await ok(OMAR, "app.publish", { app: "check" });
+    await ok(OMAR, "draft.publish", { kind: "app", name: "check" });
   });
 
   const TOGETHER = [
@@ -221,7 +221,9 @@ describe("an app's draft over open Cube drafts", () => {
     });
     expect(await logOf(repoDir)).toEqual(before);
     expect(await ordersIn(repoDir)).toBe(model);
-    expect(await ok(OMAR, "draft.list", {})).toMatchObject({ result: [{ name: "orders" }] });
+    expect(await ok(OMAR, "draft.list", { kind: "cube.edit" })).toMatchObject({
+      result: [{ name: "orders" }],
+    });
   });
 
   it("keeps the published app, and a draft read as a publish checks it, on the live model", async () => {
@@ -231,7 +233,7 @@ describe("an app's draft over open Cube drafts", () => {
     expect(await run(OMAR, "dataset.run", points(true))).toMatchObject(rowsAre(99));
     expect(await run(OMAR, "dataset.run", points())).toMatchObject(rowsAre(10));
     const reads = fake.metaReads.length;
-    const view = await ok(OMAR, "app.draft.get", { app: "check", publishedCubes: true });
+    const view = await ok(OMAR, "draft.get", { kind: "app", name: "check", publishedCubes: true });
     expect(view).not.toHaveProperty("result.cubeDrafts");
     expect(fake.metaReads).toHaveLength(reads);
     expect(await run(OMAR, "dataset.run", { ...points(true), publishedCubes: true })).toMatchObject(
@@ -311,10 +313,10 @@ describe("an app's draft over open Cube drafts", () => {
     expect(await runCommand("dataset.run", points(true), analyst)).toMatchObject(rowsAre(10));
     expect(await runCommand("metric.draft", BIG, analyst)).toMatchObject({ ok: true });
     const metric = { kind: "metric", name: "orders.big_orders", version: 1 };
-    const view = await runCommand("app.draft.get", { app: "check" }, analyst);
+    const view = await runCommand("draft.get", { kind: "app", name: "check" }, analyst);
     expect(view).toMatchObject({ result: { cubeDrafts: { drafts: [metric], warnings: [] } } });
     expect(await runCommand("dataset.run", points(true), analyst)).toMatchObject(rowsAre(99));
-    expect(await run(OMAR, "app.draft.get", { app: "check" })).toMatchObject({
+    expect(await run(OMAR, "draft.get", { kind: "app", name: "check" })).toMatchObject({
       result: {
         cubeDrafts: { drafts: [{ kind: "cube.edit", name: "orders" }, metric], warnings: [] },
       },
@@ -332,7 +334,7 @@ describe("an app's draft over open Cube drafts", () => {
       drafts: [],
       warnings: [matching(/cube\.edit draft of orders was left out/)],
     };
-    expect(await run(OMAR, "app.draft.get", { app: "check" })).toMatchObject({
+    expect(await run(OMAR, "draft.get", { kind: "app", name: "check" })).toMatchObject({
       result: { cubeDrafts },
     });
     expect(await run(OMAR, "app.check", { app: "check", draft: true })).toMatchObject({
@@ -373,7 +375,7 @@ describe("an app's draft over open Cube drafts", () => {
       cube: "visits",
       edits: [{ old: "title: Sessions", new: "title: Web sessions" }],
     });
-    const view = answer(DraftView, await ok(OMAR, "app.draft.get", { app: "check" }));
+    const view = answer(DraftView, await ok(OMAR, "draft.get", { kind: "app", name: "check" }));
     expect(view.cubeDrafts?.drafts.map(({ name }) => name).toSorted()).toEqual([
       "orders",
       "products",
@@ -420,7 +422,7 @@ describe("an app's draft over open Cube drafts", () => {
     // cube.edit may already have asked Cube for the names it exposes. Count dashboard reads only.
     failedCompiles = 0;
     await ok(OMAR, "app.edit", { app: "check", ops });
-    const read = async () => ok(OMAR, "app.draft.get", { app: "check" });
+    const read = async () => ok(OMAR, "draft.get", { kind: "app", name: "check" });
     await read();
     await ok(OMAR, "dataset.run", points(true));
     expect(failedCompiles).toBe(1);
@@ -432,8 +434,8 @@ describe("an app's draft over open Cube drafts", () => {
     expect(failedCompiles).toBe(2);
     const context = as(OMAR);
     await runCommand(
-      "app.draft.get",
-      { app: "check" },
+      "draft.get",
+      { kind: "app", name: "check" },
       { ...context, now: () => new Date(context.now().getTime() + 60_000) },
     );
     expect(failedCompiles).toBe(3);
@@ -451,7 +453,7 @@ describe("an app's draft over open Cube drafts", () => {
     await ok(OMAR, "cube.edit", ADD_VALUE);
     await startAppDraft();
     unavailable = true;
-    const preview = answer(DraftView, await ok(OMAR, "app.draft.get", { app: "check" }));
+    const preview = answer(DraftView, await ok(OMAR, "draft.get", { kind: "app", name: "check" }));
     expect(preview.cubeDrafts).toMatchObject({ drafts: [{ name: "orders" }], warnings: [] });
     expect(await run(OMAR, "dataset.run", points(true))).toMatchObject({ ok: false });
     unavailable = false;
@@ -516,7 +518,7 @@ describe("an app's draft over open Cube drafts", () => {
     });
     await writeFile(file, text.replace("Totals", "Restricted totals"));
     await commitAll(repoDir, "Change totals");
-    expect(await run(OMAR, "app.draft.get", { app: "check" })).toMatchObject({
+    expect(await run(OMAR, "draft.get", { kind: "app", name: "check" })).toMatchObject({
       result: {
         cubeDrafts: {
           drafts: [{ kind: "cube.edit", name: "orders" }],

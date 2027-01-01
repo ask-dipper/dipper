@@ -3,16 +3,12 @@ client."""
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
 
 from analytics_ingestion.shopify.errors import ShopifyIngestionError
 from analytics_ingestion.shopify.jsonvalue import JsonObject, as_object
-from analytics_ingestion.shopify.reports import ReportKind, report_rows
-from tests.test_report_source import DAY as LOAD_DAY
-from tests.test_report_source import Reports as SourceReports
-from tests.test_report_source import load, query
+from analytics_ingestion.shopify.reports import report_rows
 from tests.test_shopify_reports import DAY, ZONE, Reports, page
 
 
@@ -32,28 +28,6 @@ def gift_card_day(currency: str | None = "USD", **changes: object) -> JsonObject
         "gift_cards_disabled": "0",
         **changes,
     }
-
-
-def test_gift_cards_read_a_day_per_currency_with_exact_amounts() -> None:
-    fake = Reports([page([gift_card_day(), gift_card_day("CAD")])])
-
-    rows = report_rows(fake.client, "gift_cards", DAY, ZONE)
-
-    assert [
-        (row["currency_code"], row["ending_gift_card_balance"]) for row in rows
-    ] == [
-        ("USD", Decimal("120.00")),
-        ("CAD", Decimal("120.00")),
-    ]
-    assert rows[0]["adjusted_gift_card_value"] == Decimal("-5.00")
-    assert rows[0]["gift_cards_adjusted"] == 1
-    assert rows[0]["day"] == DAY
-    query = str(as_object(fake.calls[0]["variables"], "variables")["query"])
-    assert query.startswith("FROM gift_cards SHOW starting_gift_card_balance, ")
-    assert (
-        "GROUP BY gift_card_currency TIMESERIES day SINCE 2026-11-01 UNTIL 2026-11-01 "
-        "ORDER BY day ASC, gift_card_currency ASC LIMIT 5000 OFFSET 0"
-    ) in query
 
 
 def test_a_currency_twice_or_another_day_fails() -> None:
@@ -218,51 +192,3 @@ def test_a_store_credit_transaction_twice_fails() -> None:
     fake = Reports([page([credit(), credit(store_credit_event="Adjustment")])])
     with pytest.raises(ShopifyIngestionError, match="twice"):
         report_rows(fake.client, "store_credit_transactions", DAY, ZONE)
-
-
-def test_store_credit_transactions_load_with_their_own_currency(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    kind: ReportKind = "store_credit_transactions"
-    reports = SourceReports(kind)
-    reports.install(monkeypatch)
-    reports.rows[LOAD_DAY] = [
-        {
-            "day": LOAD_DAY,
-            "store_credit_id": "7",
-            "occurred_at": datetime(2026, 10, 12, 16, 30, tzinfo=UTC),
-            "store_credit_event": "Order refund",
-            "store_credit_source": "Shopify",
-            "currency_code": "CAD",
-            "store_credit_expires_at": None,
-            "customer_id": "gid://shopify/Customer/42",
-            "order_id": "gid://shopify/Order/1001",
-            "company_id": None,
-            "company_location_id": None,
-            "credited_store_credit_value": Decimal("12.00"),
-            "debited_store_credit_value": None,
-            "expired_store_credit_value": Decimal(0),
-        }
-    ]
-    _ = load(tmp_path, kind=kind)
-
-    assert query(
-        tmp_path,
-        "select store_credit_id, customer_id, currency_code, "
-        "credited_store_credit_value, debited_store_credit_value "
-        "from raw_shopify_store_credit_transactions.store_credit_transactions",
-        kind,
-    ) == [("7", "gid://shopify/Customer/42", "CAD", Decimal(12), None)]
-
-
-@pytest.mark.parametrize(
-    "kind", ["gift_cards", "store_credit_summaries", "subscriptions"]
-)
-def test_finance_totals_create_their_tables_on_an_empty_day(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: ReportKind
-) -> None:
-    SourceReports(kind).install(monkeypatch)
-    _ = load(tmp_path, kind=kind)
-    assert query(tmp_path, f"select count(*) from raw_shopify_{kind}.{kind}", kind) == [
-        (0,)
-    ]

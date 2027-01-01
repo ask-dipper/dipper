@@ -29,22 +29,11 @@ const PLURALS: ReadonlyMap<string, string> = new Map([
 const DBT = new Set<string>(
   BATCHABLE.filter((kind) => kind.batchable === "dbt").map((kind) => kind.noun),
 );
-const APP_PUBLISH = "app.publish";
 
-/** An app published with the model changes it reads (concept/edit-lifecycle.md#change-sets). */
-const AppInput = Type.Object(
-  { app: Type.String(), version: Type.Integer({ minimum: 1 }) },
-  { additionalProperties: false },
-);
-interface AppDraft {
-  readonly kind: "app";
-  readonly name: string;
-  readonly version: number;
-}
-
+/** An app can be published with the model changes it reads (concept/edit-lifecycle.md#change-sets). */
 const Draft = Type.Object(
   {
-    kind: Type.Enum(BATCHABLE.map(({ noun }) => noun)),
+    kind: Type.Enum(["app", ...BATCHABLE.map(({ noun }) => noun)]),
     name: Type.String(),
     version: Type.Integer({ minimum: 1 }),
   },
@@ -53,7 +42,7 @@ const Draft = Type.Object(
 type Draft = Static<typeof Draft>;
 
 type Join = Static<typeof JoinInput> & { readonly kind: "cube.join" };
-type ModelChange = Draft | AppDraft | Join;
+type ModelChange = Draft | Join;
 
 const isJoin = (change: ModelChange): change is Join => change.kind === "cube.join";
 /** One commit holds Cube-model drafts and the apps that read them. dbt builds each of its own. */
@@ -76,8 +65,6 @@ function asModelBatch(asks: readonly RunAsk[]): ModelChange[] | undefined {
       changes.push(input);
     } else if (command === JOIN && Value.Check(JoinInput, input)) {
       changes.push({ kind: "cube.join", ...input });
-    } else if (command === APP_PUBLISH && Value.Check(AppInput, input)) {
-      changes.push({ kind: "app", name: input.app, version: input.version });
     } else {
       return undefined;
     }
@@ -85,7 +72,7 @@ function asModelBatch(asks: readonly RunAsk[]): ModelChange[] | undefined {
   return changes.every(({ kind }) => kind === "app") ? undefined : changes;
 }
 
-async function draftLine(as: AgentContext, draft: Draft | AppDraft): Promise<Line> {
+async function draftLine(as: AgentContext, draft: Draft): Promise<Line> {
   const shown = await as.preview(PUBLISH, draft);
   const { summary, details, described } = shown;
   if (summary === undefined && described === undefined) {
@@ -149,9 +136,7 @@ function askOf(change: ModelChange): RunAsk {
     const { kind, ...input } = change;
     return { command: JOIN, input };
   }
-  return change.kind === "app"
-    ? { command: APP_PUBLISH, input: { app: change.name, version: change.version } }
-    : { command: PUBLISH, input: change };
+  return { command: PUBLISH, input: change };
 }
 
 function runsOf(changes: readonly ModelChange[]): ModelChange[][] {

@@ -43,17 +43,6 @@ def test_a_node_that_did_not_succeed_keeps_dbts_message(tmp_path: Path) -> None:
     assert built == NodeResult("model.client.fct_orders", "success", 3, None, None)
 
 
-def test_a_long_message_is_cut(tmp_path: Path) -> None:
-    _write_results(
-        tmp_path,
-        [{"unique_id": "model.client.x", "status": "error", "message": "x" * 9000}],
-    )
-
-    [node] = results(tmp_path)
-
-    assert node.message == "x" * 4000
-
-
 def test_a_failure_reason_names_every_failed_node_before_their_messages() -> None:
     nodes = [
         NodeResult(

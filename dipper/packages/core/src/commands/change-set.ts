@@ -140,7 +140,7 @@ async function mustJoin(context: Context, id: string): Promise<void> {
 const alone = (id: string): CommandError =>
   new CommandError(
     "invalid_input",
-    `${id} can't be published with other drafts: a notebook, a custom app, and a spreadsheet are checked against the published model. Publish the others first, then run app.publish for ${id}.`,
+    `${id} can't be published with other drafts: a notebook, a custom app, and a spreadsheet are checked against the published model. Publish the others first, then run draft.publish for ${id}.`,
   );
 
 async function prepareApp(context: Context, all: Context, app: SetApp): Promise<void> {
@@ -229,7 +229,7 @@ function appsIn(items: readonly SetItem[]): SetApp[] {
   if (apps.length === items.length) {
     throw new CommandError(
       "invalid_input",
-      "drafts holds only apps. Publish an app that needs no other draft with app.publish.",
+      "drafts holds only apps. Publish an app that needs no other draft with draft.publish.",
     );
   }
   return apps.map(({ name, version }) => ({ id: name, version }));

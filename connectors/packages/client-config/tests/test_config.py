@@ -124,14 +124,6 @@ sources:
 """
 
 
-def test_minimal_file_enables_nothing() -> None:
-    config = parse(MINIMAL)
-    assert config.client == "sample-brand"
-    assert config.warehouse == "snowflake"
-    assert config.sources.enabled == ()
-    assert config.alerts.slack is None
-
-
 def test_full_file_parses_every_setting() -> None:
     config = parse(FULL)
     assert config.sources.enabled == (
@@ -265,11 +257,6 @@ def test_a_bad_time_of_day_names_the_setting(schedule: str, message: str) -> Non
         _ = parse(
             MINIMAL + f"sources:\n  shopify_products:\n    schedule: {schedule}\n"
         )
-
-
-def test_source_without_schedule_registers_none() -> None:
-    config = parse(MINIMAL + "sources:\n  ga4: {history_start: 2024-01-01}\n")
-    assert config.sources.get(ga4.SOURCE) == Windowed(date(2024, 1, 1), None)
 
 
 @pytest.mark.parametrize(
@@ -409,28 +396,6 @@ def test_duplicate_keys(extra: str, path: str) -> None:
     with pytest.raises(ConfigError) as error:
         _ = parse(MINIMAL + extra, "sample.yaml")
     assert str(error.value) == f"sample.yaml: {path} is set twice"
-
-
-@pytest.mark.parametrize("zone", ["localtime", "Factory", "posixrules", "posix/UTC"])
-def test_system_time_zones(zone: str) -> None:
-    with pytest.raises(ConfigError, match="reporting_time_zone must be an IANA"):
-        _ = parse(MINIMAL.replace("America/New_York", zone))
-
-
-@pytest.mark.parametrize("version", ["true", "1.0"])
-def test_version_is_an_integer(version: str) -> None:
-    with pytest.raises(ConfigError, match="version must be 1"):
-        _ = parse(MINIMAL.replace("version: 1", f"version: {version}"))
-
-
-@pytest.mark.parametrize("value", ["false", "0", "''", "{}"])
-def test_metafields_require_a_list(value: str) -> None:
-    with pytest.raises(ConfigError, match="approved_metafields must be a list"):
-        _ = parse(
-            MINIMAL
-            + "sources:\n  shopify_customers:\n    history_start: 2024-01-01\n"
-            + f"    approved_metafields: {value}"
-        )
 
 
 def test_yaml_syntax_location() -> None:

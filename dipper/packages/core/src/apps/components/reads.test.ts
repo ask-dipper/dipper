@@ -4,7 +4,7 @@ import { Value } from "typebox/value";
 import { App } from "@dipper/contracts";
 import { CommandError } from "../../errors.ts";
 import { runCommand } from "../../registry.ts";
-import { draftsRepo, salesCube } from "../../test/drafts-repo.ts";
+import { namingApp, draftsRepo, salesCube } from "../../test/drafts-repo.ts";
 import { ComponentBundleResult } from "./schema.ts";
 import { cardReads } from "./reads.ts";
 
@@ -23,7 +23,7 @@ it("gives a page the code only while the app holds the data the page opened with
     bundleCustomApp: async () => Promise.resolve({ code: "", css: "", hash: "h" }),
   };
   const run = async (name: string, input: Record<string, unknown>) => {
-    const answer = await runCommand(name, { app: "sales", ...input }, context);
+    const answer = await runCommand(name, { ...namingApp(name, "sales"), ...input }, context);
     if (!answer.ok) {
       throw new CommandError(answer.error.code, answer.error.message);
     }
@@ -35,7 +35,7 @@ it("gives a page the code only while the app holds the data the page opened with
       { op: "component.add", component: { ...CARD, title: "Ring" } },
     ],
   });
-  await run("app.publish", {});
+  await run("draft.publish", {});
   const opened = Value.Decode(
     Type.Object({ datasets: App.properties.datasets }),
     await run("app.get", {}),

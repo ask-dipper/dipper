@@ -34,10 +34,10 @@ small change to an existing one.
      (`source: function` with `how`); draft with `function.draft` if none fits and label
      what it shows as an estimate, not a reported figure.
 6. **Verify data and draft.** Read the returned `check` and fix any failed component
-   with `component.update` or `app.draft.undo`. Review warnings (raw labels, excessive
+   with `component.update` or `draft.undo`. Review warnings (raw labels, excessive
    precision, cut-off table headers, stacked full-width charts, uneven neighbors, orphan
    headings) while keeping layouts or formats the person explicitly requested.
-   - Read `app.draft.get` so `problems` is empty, or `cubeDrafts.needed` is all that is
+   - Read `draft.get` so `problems` is empty, or `cubeDrafts.needed` is all that is
      left, and you have the current `version`.
      If `cubeDrafts` is present, tell the person which unpublished cube drafts are used
      and that `cubeDrafts.needed`, if set, publishes with the app.
@@ -49,7 +49,7 @@ small change to an existing one.
 7. **Visual review before publishing.** Take and inspect `view.screenshot` with
    `draft: true` (if unavailable, ask the person for a screenshot). Fix clipped labels,
    crowded legends, empty tiles, or awkward gaps. Publish only when asked.
-8. **Publish, open, and recheck.** Publish with `app.publish` and the reviewed `version`.
+8. **Publish, open, and recheck.** Publish with `draft.publish` and the reviewed `version`.
    With `cubeDrafts.needed`, use one `draft.publish` with `drafts` instead, holding each of
    those and `{ kind: app, name, version }`.
    Open with `view.open` (`page: "app"`, or share the returned link outside chat). In

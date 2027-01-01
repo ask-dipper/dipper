@@ -5,7 +5,7 @@ import { memoryCustomState, type CustomAppStateStore } from "../apps/custom/stat
 import type { AppDraftStore } from "../apps/drafts/schema.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { namingApp, draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
 const app = "idea-board";
@@ -20,7 +20,12 @@ const call = async (
   input: Record<string, unknown> = {},
   context: Partial<Context> = {},
   email = owner,
-) => runCommand(name, { app, ...input }, { ...repo.as(email), customState, ...context });
+) =>
+  runCommand(
+    name,
+    { ...namingApp(name, app), ...input },
+    { ...repo.as(email), customState, ...context },
+  );
 
 const texts = async (name: string, from: Record<string, unknown> = {}) => {
   const found = await call("app.table.find", { table: name, ...from });
@@ -70,13 +75,13 @@ beforeEach(async () => {
 
 it("finishes an interrupted publish, and deletes the draft's records then", async () => {
   await fillDraft();
-  const sent = await call("app.publish", { version: 1 }, unavailable());
+  const sent = await call("draft.publish", { version: 1 }, unavailable());
   expect(sent).toHaveProperty(
     "result.warning",
     "Published, but the draft remains: Database unavailable.",
   );
   // The next editor who opens the app clears the draft.
-  expect(await call("app.draft.get")).toMatchObject({ ok: false, error: { code: "not_found" } });
+  expect(await call("draft.get")).toMatchObject({ ok: false, error: { code: "not_found" } });
   expect(await texts("cards")).toBeUndefined();
   const scope = { appId: app, scope: "draft", table: "cards" } as const;
   expect(await customState.countFound(scope)).toBe(0);
@@ -85,15 +90,15 @@ it("finishes an interrupted publish, and deletes the draft's records then", asyn
 it("deletes no records when the publish itself is refused", async () => {
   await fillDraft();
   const drafts: AppDraftStore = { ...repo.drafts, update: async () => Promise.resolve(undefined) };
-  expect(await call("app.publish", { version: 1 }, { drafts })).toMatchObject({ ok: false });
+  expect(await call("draft.publish", { version: 1 }, { drafts })).toMatchObject({ ok: false });
   expect(await texts("cards", { draft: true })).toEqual(TWO);
 });
 
 it("keeps the draft when its records can't be deleted", async () => {
   await fillDraft();
-  const failed = await rejectionOf(call("app.discard", { version: 1 }, unavailable()));
+  const failed = await rejectionOf(call("draft.discard", { version: 1 }, unavailable()));
   expect(failed.message).toBe("Database unavailable.");
-  expect(await call("app.draft.get")).toMatchObject({ ok: true });
+  expect(await call("draft.get")).toMatchObject({ ok: true });
   expect(await texts("cards", { draft: true })).toEqual(TWO);
 });
 

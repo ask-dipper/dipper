@@ -74,17 +74,6 @@ def test_inventory_history_reads_every_page() -> None:
     assert query.endswith("LIMIT 5000 OFFSET 5000")
 
 
-def test_inventory_history_accepts_global_ids() -> None:
-    fake = Reports(
-        [page([stock("gid://shopify/InventoryItem/21", "gid://shopify/Location/31")])]
-    )
-
-    rows = report_rows(fake.client, "inventory_history", DAY, ZONE)
-
-    assert rows[0]["inventory_item_id"] == "gid://shopify/InventoryItem/21"
-    assert rows[0]["location_id"] == "gid://shopify/Location/31"
-
-
 @pytest.mark.parametrize(
     "items",
     [

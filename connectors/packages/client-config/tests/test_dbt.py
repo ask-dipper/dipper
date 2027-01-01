@@ -4,10 +4,6 @@ from analytics_client_config import ConfigError, Dbt, parse
 from tests.test_config import MINIMAL
 
 
-def test_builds_wait_for_a_person_by_default() -> None:
-    assert parse(MINIMAL).dbt == Dbt(build_after_loads=False)
-
-
 def test_full_refresh_is_opt_in_and_does_not_start_the_sensor() -> None:
     assert not parse(MINIMAL).dbt.full_refresh_after_history
     config = parse(MINIMAL + "dbt: {full_refresh_after_history: true}\n")

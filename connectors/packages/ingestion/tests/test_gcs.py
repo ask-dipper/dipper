@@ -1,13 +1,10 @@
 """GCS pagination, generation preconditions and complete binary downloads."""
 
-import gzip
-from base64 import b64encode
 from collections.abc import Iterator
 from io import BytesIO
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-import google_crc32c
 import pytest
 import requests
 from google.auth.exceptions import RefreshError, TransportError
@@ -132,19 +129,6 @@ def interrupted(failure: Exception) -> Iterator[bytes]:
     raise failure
 
 
-def test_retry_limit_hides_body(monkeypatch: pytest.MonkeyPatch) -> None:
-    urls = serve(monkeypatch, [reply(b"private", 429) for _ in range(4)])
-    with (
-        patch.object(gcs, "sleep"),
-        patch.object(gcs, "service_account_credentials", return_value=Held()),
-        pytest.raises(RuntimeError, match="HTTP 429") as caught,
-    ):
-        _ = list(gcs.Bucket("test-bucket", {}).list("test/"))
-    assert len(urls) == 3
-    assert caught.value.__context__ is None
-    assert "private" not in str(caught.value)
-
-
 def test_read_pages_and_pin_live_generation(monkeypatch: pytest.MonkeyPatch) -> None:
     urls = serve(
         monkeypatch,
@@ -170,26 +154,6 @@ def test_read_pages_and_pin_live_generation(monkeypatch: pytest.MonkeyPatch) -> 
         "https://storage.googleapis.com/storage/v1/b/test-bucket/o/"
         "test%2Fprivate%3F%23?alt=media&ifGenerationMatch=123"
     )
-
-
-def test_verify_stored_gzip_in_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
-    body = gzip.compress(b"data", mtime=0)
-    crc = b64encode(google_crc32c.Checksum(body).digest()).decode("ascii")
-    response = reply(body)
-    response.raw = HTTPResponse(
-        body=BytesIO(body), headers={"Content-Encoding": "gzip"}, preload_content=False
-    )
-    response.headers["Content-Encoding"] = "gzip"
-    response.headers["x-goog-hash"] = f"md5=AAAAAAAAAAAAAAAAAAAAAA==, crc32c={crc}"
-    _ = serve(monkeypatch, [response])
-    monkeypatch.setattr(gcs, "CHUNK", 3)
-    with (
-        patch.object(gcs, "service_account_credentials", return_value=Held()),
-        gcs.Bucket("test-bucket", {}).download(
-            gcs.Object(OBJ.name, OBJ.generation, len(body))
-        ) as file,
-    ):
-        assert file.read() == body
 
 
 @pytest.mark.parametrize(

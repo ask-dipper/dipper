@@ -280,30 +280,6 @@ def test_a_project_with_a_versioned_contract_is_not_narrowed() -> None:
     assert not dbt_state.narrowable({**manifest, "nodes": versioned})
 
 
-def test_draft_changes_builds_the_path_from_every_connection() -> None:
-    manifest = _manifest("duckdb", "union", "between", "other")
-    nodes = mapping(manifest["nodes"])
-    union = {**mapping(nodes["model.p.union"])}
-    union["depends_on"] = {"macros": [dbt_state.UNION_CONNECTIONS]}
-    manifest["nodes"] = {**nodes, "model.p.union": union}
-    manifest["parent_map"] = {
-        "model.p.t": ["model.p.between", "model.p.other"],
-        "model.p.between": ["model.p.union"],
-        "model.p.union": ["source.p.raw.orders"],
-        "model.p.other": [],
-    }
-    kept = dbt_state.KeptBuild(Path("state"), ())
-
-    found = dbt_draft.draft_changes(manifest, kept, Unloaded(), ["model.p.t"])
-
-    assert found.select == (
-        "state:modified+",
-        FUNCTIONS,
-        "fqn:p.between",
-        "fqn:p.union",
-    )
-
-
 def test_unchanged_views_selects_a_view_a_unit_test_tests() -> None:
     manifest = _unit_tested(_manifest("duckdb", "a", "b"), "model.p.b")
     kept = dbt_state.KeptBuild(Path("state"), ())

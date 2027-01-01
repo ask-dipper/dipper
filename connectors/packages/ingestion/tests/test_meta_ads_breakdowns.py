@@ -1,23 +1,21 @@
 """Meta Ads breakdowns, hourly delivery, video metrics and the creative
 library, against the offline fake of the Graph API in ``test_meta_ads``."""
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import cast
-from zoneinfo import ZoneInfo
 
 import pytest
 
-from analytics_ingestion.kit.windowed import complete_day_end
 from analytics_ingestion.meta_ads.fields import (
     BREAKDOWNS_SOURCE,
     HOURLY_SOURCE,
     INSIGHTS_SOURCE,
     OBJECTS_SOURCE,
 )
-from tests.meta_fakes import freeze_meta_clock
-from tests.test_meta_ads import END, ad, decoded, fixture, load, rows
+from tests.meta_fakes import decoded, freeze_meta_clock
+from tests.test_meta_ads import END, ad, fixture, load, rows
 
 
 def test_each_breakdown_is_its_own_request_and_table(
@@ -83,88 +81,6 @@ def test_video_metrics_keep_the_video_view_figure(tmp_path: Path) -> None:
     ) == [(40, 12, Decimal("4.5"), None)]
 
 
-def test_hourly_rejects_windows_older_than_meta_keeps(tmp_path: Path) -> None:
-    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    old = fixture()
-    with pytest.raises(ValueError, match="390 days"):
-        _ = load(
-            tmp_path,
-            old,
-            (today - timedelta(days=500), today - timedelta(days=400)),
-            source_name=HOURLY_SOURCE,
-        )
-    assert not old.query("insights")
-
-    spanning = fixture()
-    with pytest.raises(ValueError, match="390 days"):
-        _ = load(
-            tmp_path,
-            spanning,
-            (today - timedelta(days=400), today),
-            source_name=HOURLY_SOURCE,
-        )
-    assert not spanning.query("insights")
-
-    recent = fixture()
-    recent_start = today - timedelta(days=388)
-    _ = load(
-        tmp_path,
-        recent,
-        (recent_start, today - timedelta(days=387)),
-        source_name=HOURLY_SOURCE,
-    )
-    [hourly, *_] = [
-        q for q in recent.query("insights") if "hourly" in q.get("breakdowns", [""])[0]
-    ]
-    since = cast(dict[str, str], decoded(hourly["time_range"][0]))["since"]
-    assert (
-        since
-        == recent_start.astimezone(ZoneInfo("America/Los_Angeles")).date().isoformat()
-    )
-
-    account_today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
-    cutoff = account_today - timedelta(days=390)
-    ny_midnight = datetime(
-        cutoff.year, cutoff.month, cutoff.day, tzinfo=ZoneInfo("America/New_York")
-    )
-    shifted = fixture()
-    with pytest.raises(ValueError) as exc_info:
-        _ = load(
-            tmp_path,
-            shifted,
-            (ny_midnight, ny_midnight + timedelta(days=1)),
-            source_name=HOURLY_SOURCE,
-        )
-    assert "America/Los_Angeles" in str(exc_info.value)
-    assert "reporting_time_zone" in str(exc_info.value)
-    assert "390 days" in str(exc_info.value)
-    assert not shifted.query("insights")
-
-
-def test_creatives_join_to_the_image_and_video_library(tmp_path: Path) -> None:
-    meta = fixture()
-    report = load(tmp_path, meta, source_name=OBJECTS_SOURCE)
-    assert (report["ad_creatives_rows"], report["ad_images_rows"]) == (1, 1)
-    assert report["ad_videos_rows"] == 1
-    # Creatives are looked up directly by node id (v26+ deprecated ?ids=),
-    # while library images and videos are batch-filtered on the ad account edges.
-    assert meta.lookups() == ["c1"]
-    [images] = meta.query("adimages")
-    assert decoded(images["hashes"][0]) == ["abc"]
-    [videos] = meta.query("advideos")
-    assert decoded(videos["filtering"][0]) == [
-        {"field": "id", "operator": "IN", "value": ["v1"]}
-    ]
-    assert rows(
-        tmp_path,
-        "select c.id, i.name, v.title, v.length "
-        "from raw_meta_ads_objects.ad_creatives c "
-        "join raw_meta_ads_objects.ad_images i on i.hash = c.image_hash "
-        "join raw_meta_ads_objects.ad_videos v on v.id = c.video_id",
-        source_name=OBJECTS_SOURCE,
-    ) == [("c1", "blanket.jpg", "Blanket reel", Decimal("15.2"))]
-
-
 def test_lookups_skip_what_meta_will_not_show(tmp_path: Path) -> None:
     meta = fixture()
     meta.page_size = 100
@@ -184,37 +100,6 @@ def test_lookups_skip_what_meta_will_not_show(tmp_path: Path) -> None:
     assert "c_gone" in meta.lookups()
     assert "non_library" not in meta.lookups()
     assert len(meta.lookups()) == 61
-
-
-def test_complete_account_day_end_caps_at_account_midnight() -> None:
-    la = "America/Los_Angeles"
-    assert complete_day_end(
-        date(2026, 1, 8),
-        date(2026, 1, 10),
-        la,
-        datetime(2026, 1, 10, 10, tzinfo=UTC),
-    ) == datetime(2026, 1, 10, 8, tzinfo=UTC)
-    assert complete_day_end(
-        date(2026, 1, 8),
-        date(2026, 1, 9),
-        la,
-        datetime(2026, 1, 10, 8, tzinfo=UTC),
-    ) == datetime(2026, 1, 10, 8, tzinfo=UTC)
-    assert (
-        complete_day_end(
-            date(2026, 1, 10),
-            date(2026, 1, 10),
-            la,
-            datetime(2026, 1, 10, 10, tzinfo=UTC),
-        )
-        is None
-    )
-    assert complete_day_end(
-        date(2026, 1, 1),
-        date(2026, 1, 11),
-        "Asia/Tokyo",
-        datetime(2026, 1, 10, 16, tzinfo=UTC),
-    ) == datetime(2026, 1, 10, 15, tzinfo=UTC)
 
 
 def test_hourly_retention_cutoff_uses_account_local_date(

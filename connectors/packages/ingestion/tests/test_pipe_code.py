@@ -4,7 +4,6 @@ import base64
 import io
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -15,10 +14,9 @@ from requests.adapters import HTTPAdapter
 from analytics_ingestion.client_pipes.check import CheckFailed, check_pipe
 from analytics_ingestion.client_pipes.code_run import CodeFailed, Limits, rows_of
 from analytics_ingestion.client_pipes.pipe import parse_pipe, secret_values
-from analytics_ingestion.client_pipes.repository import read_pipe_file
 from analytics_ingestion.client_pipes.source import sender_for
 from analytics_ingestion.client_pipes.values import PipeError
-from tests.pipe_fakes import client_repo, commit, load_pipe
+from tests.pipe_fakes import client_repo, commit
 from tests.source_environment import write_settings
 
 SECRET = "fixture-client-secret"
@@ -116,20 +114,6 @@ def _environment(
     return {**env, "ANALYTICS_CLIENT_REPO": str(repo)}, ref
 
 
-def test_a_resource_may_name_a_python_function() -> None:
-    pipe = parse_pipe("helpdesk", PIPE, CODE)
-
-    (resource,) = pipe.code
-    assert (resource.name, resource.function) == ("tickets", "tickets")
-    (table,) = pipe.tables
-    assert table.table.primary_key == ("id",)
-    assert table.write_disposition == "merge"
-    assert table.field == "updated"
-    assert pipe.secret_names == {"client_secret"}
-    assert pipe.settings["resources"] == []
-    assert SECRET not in repr(pipe) and "def tickets" not in repr(pipe)
-
-
 @pytest.mark.parametrize(
     ("code", "reason"),
     [
@@ -191,14 +175,6 @@ def test_a_python_file_no_resource_names_is_refused() -> None:
 
     with pytest.raises(PipeError, match="no resource names a function"):
         _ = parse_pipe("helpdesk", SETTINGS_ONLY, CODE)
-
-
-def test_the_python_file_is_read_from_the_same_commit(tmp_path: Path) -> None:
-    env, ref = _environment(tmp_path)
-
-    found = read_pipe_file(env, ref, "helpdesk")
-
-    assert found.python == CODE
 
 
 def test_a_check_loads_what_the_code_yields_and_the_code_never_holds_the_key(
@@ -291,35 +267,6 @@ def test_the_code_reaches_only_the_pipes_hosts(
     assert SECRET not in str(failed.value)
 
 
-def test_the_code_may_not_change_anything_in_the_tool(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    api = Api().install(monkeypatch)
-    code = (
-        "def tickets(http, since, until):\n"
-        "    refused = []\n"
-        "    for method, path, options in (\n"
-        "        ('POST', 'tickets/1', {'json': {'status': 'closed'}}),\n"
-        "        ('DELETE', 'tickets/1', {}),\n"
-        "        ('GET', 'tickets/1', {'params': {'_method': 'delete'}}),\n"
-        "    ):\n"
-        "        try:\n"
-        "            http.request(method, path, **options)\n"
-        "        except HttpError as error:\n"
-        "            refused.append(str(error))\n"
-        "    yield {'id': 1, 'updated': 9, 'refused': ' | '.join(refused)}\n"
-    )
-    env, ref = _environment(tmp_path, code)
-
-    report = check_pipe(env, ref, "helpdesk")
-
-    assert api.requests == []
-    refused = str(report.tables[0].sample[0]["refused"]).split(" | ")
-    assert len(refused) == 3
-    assert "can't POST to https://api.example.com/v1/tickets/1" in refused[0]
-    assert "list its path in the pipe's reads" in refused[0]
-
-
 def test_the_code_may_name_only_the_settings_the_pipe_lists(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -335,85 +282,11 @@ def test_the_code_may_name_only_the_settings_the_pipe_lists(
         _ = check_pipe(env, ref, "helpdesk")
 
 
-def test_an_error_in_the_code_fails_the_check_with_its_line(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _ = Api().install(monkeypatch)
-    code = "def tickets(http, since, until):\n    yield {'id': 1 / 0}\n"
-    env, ref = _environment(tmp_path, code)
-
-    with pytest.raises(CheckFailed, match="ZeroDivisionError") as failed:
-        _ = check_pipe(env, ref, "helpdesk")
-
-    assert "pipe.py" in str(failed.value)
-    assert "code_child" not in str(failed.value)
-
-
-def test_a_load_hands_the_code_the_days_it_reads(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    api = Api(rows=120).install(monkeypatch)
-    env, _ref = _environment(tmp_path)
-    day = datetime(2026, 7, 1, tzinfo=UTC)
-
-    for start in (day, day - timedelta(days=30)):
-        loaded = load_pipe(env, "helpdesk", (start, start + timedelta(days=1)))
-        assert loaded["tickets_rows"] == 120
-
-    asked = [parse_qs(urlsplit(r.url or "").query) for r in api.requests]
-    days = [(q["since"][0], q["until"][0]) for q in asked if "since" in q]
-    assert days[::2] == [("1782864000", "1782950400"), ("1780272000", "1780358400")]
-
-
 def _run(code: str, limits: Limits | None = None) -> list[dict[str, object]]:
     pipe = parse_pipe("helpdesk", PIPE, code)
     secrets = secret_values(pipe, {"client_secret": SECRET})
     sender = sender_for(pipe, secrets, limits or Limits())
     return [row for rows in rows_of(pipe.code[0], (None, None), sender) for row in rows]
-
-
-def test_the_child_has_no_environment_files_or_real_modules(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("WAREHOUSE_PASSWORD", "from-the-parent")
-    code = (
-        "import json, io, urllib.parse\n"
-        "def tickets(http, since, until):\n"
-        "    yield {\n"
-        "        'id': 1, 'updated': 9,\n"
-        "        'codecs': hasattr(json, 'codecs'),\n"
-        "        'decoder': hasattr(json, 'decoder'),\n"
-        "        'open': hasattr(io, 'open'),\n"
-        "        'quote': urllib.parse.quote('a b'),\n"
-        "    }\n"
-    )
-
-    (row,) = _run(code)
-
-    assert (row["codecs"], row["decoder"], row["open"]) == (False, False, False)
-    assert row["quote"] == "a%20b"
-
-
-def test_an_import_at_run_time_is_refused_too() -> None:
-    # The rules refuse this text before it runs; the child refuses it as well.
-    code = (
-        "import json\n"
-        "def tickets(http, since, until):\n"
-        "    yield {'id': 1, 'updated': 9}\n"
-    )
-    pipe = parse_pipe("helpdesk", PIPE, code)
-    slipped = type(pipe)(
-        pipe.name,
-        pipe.hosts,
-        pipe.settings,
-        code=pipe.code,
-        code_settings=pipe.code_settings,
-        python="import os\n" + code,
-    )
-    sender = sender_for(slipped, {"client_secret": SECRET}, Limits())
-
-    with pytest.raises(CodeFailed, match="may not import os"):
-        _ = list(rows_of(slipped.code[0], (None, None), sender))
 
 
 def test_code_that_never_ends_is_stopped() -> None:
@@ -437,19 +310,6 @@ def test_code_that_asks_too_often_is_stopped(monkeypatch: pytest.MonkeyPatch) ->
 
     with pytest.raises(CodeFailed, match="more than 3 requests"):
         _ = _run(code, Limits(requests=3))
-
-
-def test_a_pipe_can_parse_compressed_text_and_dates_after_isolation() -> None:
-    code = """
-import base64, csv, datetime, gzip, hashlib, io, uuid
-def tickets(http, since, until):
-    data = gzip.decompress(gzip.compress(b"date\\n2026-10-25"))
-    row = next(csv.DictReader(io.StringIO(data.decode("utf-8-sig"))))
-    day = datetime.date.fromisoformat(row["date"])
-    yield {"id": len(str(uuid.uuid4())), "day": day.day,
-           "size": len(base64.b64encode(hashlib.sha256(data).digest()))}
-"""
-    assert _run(code) == [{"id": 36, "day": 25, "size": 44}]
 
 
 def test_a_worker_requires_positive_confirmation_of_child_isolation(

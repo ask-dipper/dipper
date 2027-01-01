@@ -72,7 +72,7 @@ export interface DraftStep {
 
 /** Metadata a kind of draft carries for batch tools and plain-English chat prompts. */
 export interface DraftKindMeta {
-  readonly noun: Noun;
+  readonly noun: Noun | "app";
   /** Singular label for chat prompts, e.g. "metric", "Cube view", "dbt model", "pipe". */
   readonly singular: string;
   /** Plural label for batch prompts, e.g. "metrics", "Cube views", "dbt models". */
@@ -81,6 +81,11 @@ export interface DraftKindMeta {
   readonly batchable?: "cube" | "dbt";
   /** Command that saves drafts of this kind (e.g. "metric.draft"). */
   readonly draftCommand: string;
+}
+
+/** What draft.get takes of an app's draft alone. */
+interface DraftRead {
+  readonly publishedCubes?: boolean | undefined;
 }
 
 /** The lock-side steps of a publish: refuse a draft that moved on, and clear it once committed. */
@@ -133,7 +138,12 @@ export function namedVersion({ name, version, unpreviewed }: DraftCall): number 
  */
 export interface KeptKind {
   readonly approval: DraftPublishApproval;
-  readonly noun: Noun;
+  readonly noun: Noun | "app";
+  /**
+   * True when any editor keeps, reads and publishes drafts of the kind, as far as each app lets
+   * them. Claude and ChatGPT do too, on either profile.
+   */
+  readonly forEditors?: true;
   readonly meta: DraftKindMeta;
   /** Why the kind has no preview, and what shows its draft instead. */
   readonly unpreviewed?: string;
@@ -152,14 +162,21 @@ export interface KeptKind {
   /** A stored draft as get and discard return it, and one row of the list. */
   readonly Kept: TSchema;
   readonly Listed: TSchema;
-  readonly get: (context: Context, name: string) => Promise<unknown>;
+  readonly get: (context: Context, name: string, extra?: DraftRead) => Promise<unknown>;
   readonly list: (context: Context) => Promise<unknown[]>;
   readonly discard: (
     context: Context,
     named: { readonly name: string; readonly expected: number | undefined },
   ) => Promise<unknown>;
-  /** Takes out the draft's last change, and returns the draft as it then is. */
-  readonly undo: KeptKind["discard"];
+  /** Takes out the draft's last change, or the one named, and returns the draft as it then is. */
+  readonly undo: (
+    context: Context,
+    named: {
+      readonly name: string;
+      readonly expected: number | undefined;
+      readonly change?: string | undefined;
+    },
+  ) => Promise<unknown>;
   /** Keeps the drafts of someone who left under another name (authored.ts). */
   readonly retire: (context: Context, person: string, former: string) => Promise<void>;
   /** What draft.preview runs, when the kind has a preview. */

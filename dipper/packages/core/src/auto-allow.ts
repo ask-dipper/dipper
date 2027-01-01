@@ -96,7 +96,7 @@ function keepsToolsAsking(fields: Fields): boolean {
 
 export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // The model: publishes, changes, and removals, each refused while something still uses it.
-  "draft.publish": JUDGE,
+  "draft.publish": (fields) => !fields.has("acknowledge"),
   "draft.discard": JUDGE,
   "cube.remove": JUDGE,
   "cube.join.add": JUDGE,
@@ -121,9 +121,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // `confirm` accepts what a refresh would change elsewhere, which only the person can.
   "app.workbook.refresh": (fields) => !fields.has("confirm"),
   // Records entered in a custom app's draft stay for 30 days, so they can be restored.
-  "app.discard": JUDGE,
   // Only the person accepts checks that failed.
-  "app.publish": (fields) => !fields.has("acknowledge"),
   "version.restore": JUDGE,
   "hub.save": JUDGE,
   "hub.remove": JUDGE,
@@ -249,16 +247,18 @@ export function batchRefusal(command: Command, input: unknown): string | undefin
   if (!asksFirst(command, input)) {
     return `${name} needs no permission, so run it yourself and leave it out.`;
   }
-  if (name === "draft.publish" || name === "cube.join.add") {
+  const fields = fieldsOf(input);
+  const model = name === "draft.publish" && fields.get("kind") !== "app";
+  if (model || name === "cube.join.add") {
     return `${name} can't share a general batch question. Batch model drafts or joins together in run_command, which checks each version, or run one on its own.`;
   }
   if (changesWhoSees(name, input)) {
     return `${name} can change who sees it, so the person is asked about it on its own. Run it by itself.`;
   }
-  if (name === "app.publish" && fieldsOf(input).has("acknowledge")) {
+  if (fields.has("acknowledge")) {
     return "Ask about publishing an app whose checks failed on its own, so the person can weigh them.";
   }
-  if (name === "app.workbook.edit" && opsOf(fieldsOf(input).get("ops")).includes("addWarehouse")) {
+  if (name === "app.workbook.edit" && opsOf(fields.get("ops")).includes("addWarehouse")) {
     return "Ask about adding a warehouse tab on its own so the person can see a sample first.";
   }
   if (!mayShare(command, input)) {

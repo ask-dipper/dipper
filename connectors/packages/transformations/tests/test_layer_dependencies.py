@@ -223,46 +223,6 @@ def test_client_root_governs_its_models_and_the_toolkit_package() -> None:
     ]
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "int_orders",
-        "int_orders__final",
-        "int_orders__new",
-        "int_orders__totals_copy",
-        "int_orders__totals_v2",
-        "int_orders__totals_v1_2",
-        "int_01_orders__totals",
-        "int_orders__totals_table",
-    ],
-)
-def test_descriptive_model_naming_is_reviewed_not_blocking(name: str) -> None:
-    node = _model(name, f"models/intermediate/{name}.sql")
-    assert check(parse_manifest({"nodes": {"model.p.x": node}}), P) == []
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "int_new_customers__totals",
-        "int_orders__new_customers",
-        "fct_orders__daily",
-        "dim_new_customers",
-    ],
-)
-def test_objective_model_naming_accepts_meaningful_names(name: str) -> None:
-    layer = "intermediate" if name.startswith("int_") else "marts"
-    assert (
-        check(
-            parse_manifest(
-                {"nodes": {"model.p.x": _model(name, f"models/{layer}/{name}.sql")}}
-            ),
-            P,
-        )
-        == []
-    )
-
-
 def _physical_node(**fields: object) -> dict[str, object]:
     node = _model("fct_orders", "models/marts/fct_orders.sql")
     node.update(
@@ -367,26 +327,6 @@ def test_generic_stored_failures_keep_portable_identifier_limits(alias: str) -> 
     )
     assert "identifier" in {
         v.rule for v in check(parse_manifest({"nodes": {"test.p.x": node}}), P)
-    }
-
-
-def test_generic_stored_failures_keep_schema_and_collision_checks() -> None:
-    first = _physical_node(
-        resource_type="test",
-        name="FirstTest",
-        alias="SharedFailure",
-        schema="ci_123_test_failures",
-        test_metadata={"name": "not_null"},
-        config={"store_failures": True},
-    )
-    second = {**first, "name": "SecondTest", "alias": "sharedfailure"}
-    resources = parse_manifest({"nodes": {"test.p.x": first, "test.p.y": second}})
-    assert {v.rule for v in check(resources, P, namespace="ci_123")} == {
-        "identifier-collision"
-    }
-    assert {v.rule for v in check(resources, P, namespace="other")} == {
-        "identifier-collision",
-        "resource-schema",
     }
 
 

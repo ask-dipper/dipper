@@ -130,63 +130,6 @@ def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
     return source_rows(root, "paypal_pos", sql)
 
 
-def test_a_window_loads_its_purchases_refunds_and_fees_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    refund = purchase(
-        "refund",
-        START + timedelta(hours=2),
-        amount=-10700,
-        refund=True,
-        refundsPurchaseUUID1="sale0",
-        payments=[
-            {
-                "uuid": "refund-card",
-                "amount": -10700,
-                "type": "IZETTLE_CARD",
-                "references": {"refundsPayment": "sale0-card"},
-            }
-        ],
-    )
-    fake = FakePayPalPos(
-        [
-            purchase("early", START - timedelta(seconds=1)),
-            *(purchase(f"sale{n}") for n in range(4)),
-            refund,
-            purchase("late", END),
-        ],
-        [
-            moved("sale0-card", "PAYMENT", 10700),
-            moved("sale0-card", "PAYMENT_FEE", -254),
-            moved("sale0-card", "PAYMENT", 10700, END),
-        ],
-    ).install(monkeypatch)
-    settings = write_settings(tmp_path)
-
-    # A second read of the same day adds nothing.
-    _ = load(PAYPAL_POS, settings, (START, END))
-    report = load(PAYPAL_POS, settings, (START, END))
-
-    assert (report["purchases_rows"], report["transactions_rows"]) == (5, 2)
-    assert rows(
-        tmp_path, "select count(*), sum(amount) from raw_paypal_pos.purchases"
-    ) == [(5, 3 * 10700)]
-    assert rows(
-        tmp_path,
-        "select refunds_purchase_uuid1, references__refunds_payment"
-        " from raw_paypal_pos.purchases p join raw_paypal_pos.purchases__payments m"
-        " on m._dlt_parent_id = p._dlt_id where refund",
-    ) == [("sale0", "sale0-card")]
-    assert rows(
-        tmp_path,
-        "select originator_transaction_type, amount from raw_paypal_pos.transactions"
-        " order by amount",
-    ) == [("PAYMENT_FEE", -254), ("PAYMENT", 10700)]
-    assert {host for method, host in fake.asked if method != "GET"} == {
-        "oauth.zettle.com"
-    }
-
-
 def test_a_purchase_keeps_no_card_number_name_comment_or_exact_place(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

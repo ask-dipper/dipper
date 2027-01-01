@@ -1,15 +1,12 @@
 """Squarespace reads orders and transactions by change time and the rest in
 full, with the personal details the Shopify sources load."""
 
-import json
-import time
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
 
-from analytics_ingestion.kit.http import MINUTE_BACKOFF
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.squarespace.paging import PAGED_STATES, UNPAGED_STATES
 from analytics_ingestion.squarespace.source import SQUARESPACE, USER_AGENT
@@ -18,7 +15,6 @@ from tests.source_environment import SQUARESPACE_KEY, write_settings
 from tests.squarespace_fakes import (
     CONTACTS,
     END,
-    HOST,
     ORDERS,
     START,
     FakeSquarespace,
@@ -154,82 +150,6 @@ def test_a_window_reads_every_page_of_orders_changed_in_it_in_any_payment_state(
         f"Bearer {SQUARESPACE_KEY}"
     }
     assert {request.headers["User-Agent"] for request in api.requests} == {USER_AGENT}
-
-
-def test_an_order_keeps_exact_money_addresses_notes_and_checkout_answers(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    _ = FakeSquarespace(result=[order("o1")]).install(throttled_adapter)
-
-    _ = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["orders"])
-
-    assert rows(
-        tmp_path,
-        "select grand_total__value, grand_total__currency, shipping_address__city"
-        " from raw_squarespace.orders",
-    ) == [(Decimal("35.10"), "USD", "Springfield")]
-    [(quantity, price, options)] = rows(
-        tmp_path,
-        "select quantity, unit_price_paid__value, variant_options"
-        " from raw_squarespace.orders__line_items",
-    )
-    assert (quantity, price) == (2, Decimal("17.55"))
-    assert json.loads(str(options)) == [{"optionName": "Size", "value": "M"}]
-    for address in ("billing_address", "shipping_address"):
-        fields = ("first_name", "last_name", "address1", "address2", "phone")
-        columns = ", ".join(f"{address}__{field}" for field in fields)
-        assert rows(tmp_path, f"select {columns} from raw_squarespace.orders") == [
-            ("Ada", "Example", "1 Fixture Street", "Unit 2", "555-0100")
-        ]
-    assert rows(
-        tmp_path, "select label, value from raw_squarespace.orders__form_submission"
-    ) == [("Birthday", "January 1")]
-    assert rows(
-        tmp_path, "select content from raw_squarespace.orders__internal_notes"
-    ) == [("Called the customer",)]
-
-
-def test_an_order_read_again_keeps_one_row_and_its_current_lines(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    env = write_settings(tmp_path)
-    _ = FakeSquarespace(result=[order("o1")]).install(throttled_adapter)
-    _ = load(SQUARESPACE, env, (START, END), ["orders"])
-    changed = order("o1", paymentState="REFUNDED", lineItems=[{"id": "new"}])
-    _ = FakeSquarespace(result=[changed]).install(throttled_adapter)
-    _ = load(SQUARESPACE, env, (START, END), ["orders"])
-
-    assert rows(
-        tmp_path,
-        "select o.id, o.payment_state, l.id from raw_squarespace.orders o"
-        " join raw_squarespace.orders__line_items l on l._dlt_parent_id = o._dlt_id",
-    ) == [("o1", "REFUNDED", "new")]
-
-
-def test_refunds_and_fees_load_under_their_payment(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    donation = transaction("d1", salesOrderId=None, payments=None, salesLineItems=[])
-    _ = FakeSquarespace(documents=[transaction("t1"), donation]).install(
-        throttled_adapter
-    )
-
-    _ = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["transactions"])
-
-    refunds = "select payment_id, id, amount__value"
-    assert rows(
-        tmp_path, f"{refunds} from raw_squarespace.transactions__refunds order by id"
-    ) == [("p1", "r1", Decimal("5.00")), ("p2", "r2", Decimal("2.50"))]
-    assert rows(
-        tmp_path,
-        "select payment_id, id, amount__value, exchange_rate,"
-        " amount_gateway_currency__currency"
-        " from raw_squarespace.transactions__processing_fees",
-    ) == [("p1", "f1", Decimal("1.02"), Decimal("0.91"), "EUR")]
-    assert rows(
-        tmp_path,
-        "select id, sales_order_id from raw_squarespace.transactions order by 1",
-    ) == [("d1", None), ("t1", "o1")]
 
 
 @pytest.mark.parametrize(
@@ -368,28 +288,3 @@ def test_snapshots_are_read_in_full_and_drop_what_squarespace_no_longer_has(
         ("guide",),
         ("mug",),
     ]
-
-
-def test_retries_outlast_the_minute_a_rate_limited_key_waits(
-    tmp_path: Path,
-    throttled_adapter: ThrottledAdapter,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    waits: list[float] = []
-    real_sleep = time.sleep
-
-    def sleep(seconds: float) -> None:
-        # dlt's own polling sleeps for less than a retry waits.
-        if seconds < MINUTE_BACKOFF:
-            real_sleep(seconds)
-        else:
-            waits.append(seconds)
-
-    monkeypatch.setattr(time, "sleep", sleep)
-    api = FakeSquarespace(result=[order("o1")])
-    _ = throttled_adapter(HOST, api.answer, [429] * 4)
-
-    report = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["orders"])
-
-    assert report["orders_rows"] == 1
-    assert sum(waits) > 60

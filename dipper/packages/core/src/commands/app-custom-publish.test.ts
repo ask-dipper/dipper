@@ -31,7 +31,11 @@ it("refuses a publish when another edit arrives during compilation", async () =>
     expect(edit.ok).toBe(true);
     return { code: "compiled", hash: "hash" };
   };
-  const sent = await runCommand("app.publish", { app }, { ...repo.as(owner), bundleCustomApp });
+  const sent = await runCommand(
+    "draft.publish",
+    { kind: "app", name: app },
+    { ...repo.as(owner), bundleCustomApp },
+  );
   expect(sent).toMatchObject({ ok: false, error: { code: "conflict" } });
   expect(await readFile(file, "utf8")).toBe(before);
   expect((await repo.drafts.get(app)).draft?.custom?.files[path]).toBe(newer);
@@ -49,7 +53,11 @@ function keepMarked(store: AppDraftStore): AppDraftStore {
 async function interruptedPublish() {
   const { repo, file, before } = await editedApp();
   const drafts = keepMarked(repo.drafts);
-  const sent = await runCommand("app.publish", { app }, { ...repo.as(owner), drafts });
+  const sent = await runCommand(
+    "draft.publish",
+    { kind: "app", name: app },
+    { ...repo.as(owner), drafts },
+  );
   expect(sent).toMatchObject({
     ok: true,
     result: { warning: "Published, but the draft remains." },

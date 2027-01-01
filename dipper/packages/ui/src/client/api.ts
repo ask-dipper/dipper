@@ -681,10 +681,14 @@ export const api = {
     run("app.add_answer", { ...to, answer }, AddedAnswer),
   /** The app's draft as Review shows it. Fails with not_found when the app has none. */
   getDraft: async (app: string, publishedCubes = false): Promise<DraftView> =>
-    run("app.draft.get", { app, ...(publishedCubes ? { publishedCubes } : {}) }, DraftView),
+    run(
+      "draft.get",
+      { kind: "app", name: app, ...(publishedCubes ? { publishedCubes } : {}) },
+      DraftView,
+    ),
   /** Undoes the change with this id, or the person's own most recent change without one. */
   undoChange: async (app: string, change?: string): Promise<DraftView> =>
-    run("app.draft.undo", { app, change }, DraftView),
+    run("draft.undo", { kind: "app", name: app, change }, DraftView),
   /** Makes the ops' changes together in the draft as it is now. Starts the draft if there is none. */
   editApp: async (app: string, ops: readonly AppEditOp[]): Promise<DraftView> =>
     run("app.edit", { app, ops }, EditedApp),
@@ -696,9 +700,10 @@ export const api = {
     acknowledge: readonly string[] = [],
   ): Promise<Published> =>
     run(
-      "app.publish",
+      "draft.publish",
       {
-        app,
+        kind: "app",
+        name: app,
         version,
         ...(acknowledge.length === 0 ? {} : { acknowledge }),
       },
@@ -718,11 +723,11 @@ export const api = {
   testDraft: async (app: string, version: number): Promise<DraftView> => {
     // The checks run one after another, and may wait for a browser like a file does.
     successful(await post("app.custom.test", { app, version }, undefined, FILE_TIMEOUT_MS));
-    return run("app.draft.get", { app }, DraftView);
+    return run("draft.get", { kind: "app", name: app }, DraftView);
   },
   /** Discards the draft at the version the person saw. A draft that changed since is refused. */
   discardDraft: async (app: string, version: number): Promise<void> => {
-    await run("app.discard", { app, version }, DiscardedApp);
+    await run("draft.discard", { kind: "app", name: app, version }, DiscardedApp);
   },
   /** Each published version, newest first. */
   appHistory: async (app: string): Promise<PublishedVersion[]> =>

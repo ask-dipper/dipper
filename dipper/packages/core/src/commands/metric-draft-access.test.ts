@@ -42,7 +42,7 @@ it("lets an editor with the warehouse scope draft a metric that only a developer
   expect(await runCommand("metric.draft", MINE, analyst())).toMatchObject({ ok: true });
   const publish = { ...MY_DRAFT, version: 1 };
   expect(await runCommand("draft.publish", publish, analyst())).toMatchObject(
-    refused("forbidden", /needs the developer role/),
+    refused("forbidden", /are for developers/),
   );
   // An admin may run draft.publish for other kinds, and still doesn't publish a metric.
   for (const input of [publish, { drafts: [publish] }]) {

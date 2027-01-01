@@ -131,7 +131,7 @@ describe("mayAutoAllow", () => {
     ["draft.publish", { kind: "cube.access", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.review", name: "orders", version: 1 }],
     ["draft.publish", { drafts: [{ kind: "metric" }, { kind: "segment" }] }],
-    ["app.publish", { app: "weekly-sales", version: 3 }],
+    ["draft.publish", { kind: "app", name: "weekly-sales", version: 3 }],
     ["app.set", { app: "weekly-sales", archived: true }],
     ["app.set", { app: "weekly-sales", visibility: "everyone" }],
     ["app.set", { app: "weekly-sales", groups: ["finance"] }],
@@ -162,7 +162,7 @@ describe("mayAutoAllow", () => {
   });
 
   it.each([
-    ["app.publish", { app: "margin-lab", acknowledge: ["tests/a.json"] }],
+    ["draft.publish", { kind: "app", name: "margin-lab", acknowledge: ["tests/a.json"] }],
     ["access.edit", ops("person.add", "person.remove")],
     ["access.edit", ops("group.remove")],
     ["access.edit", ops("scope.remove")],

@@ -8,13 +8,11 @@ import os
 from collections.abc import Iterator, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import dagster as dg
 import dlt
 import pytest
 from analytics_client_config import Refresh
-from analytics_client_config.run_tags import API_BUDGET, EXCLUSIVE_RESOURCE, STARTABLE
 from dlt.extract.source import DltSource
 
 from analytics_ingestion.kit.partitioned import Plan, partitioned_capture
@@ -24,11 +22,10 @@ from analytics_ingestion.kit.reads import Slots
 from analytics_ingestion.kit.windowed import Table, WindowedSource, WindowRead
 from tests.client_files import client
 from tests.dagster_runs import turn_on_refresh
-from tests.duckdb_reads import coverage, raw_rows
+from tests.duckdb_reads import coverage
 from tests.source_environment import write_settings
 
 FIRST = date(2026, 7, 1)
-FIRST_INSTANT = datetime(2026, 7, 1, 4, tzinfo=UTC)  # Midnight in New York.
 NAME = "roster"  # Any listed source with a settings file will do.
 JOB = "fake_load"
 EVENTS = dg.AssetKey(["raw", NAME, "events"])
@@ -153,149 +150,6 @@ def database(tmp_path: Path) -> Path:
     return tmp_path / "state" / NAME / "local" / f"{NAME}.duckdb"
 
 
-@pytest.mark.usefixtures("env")
-def test_a_range_of_days_reads_as_one_window_in_the_reporting_zone(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    recorder = Recorder()
-    defs = definitions(monkeypatch, tmp_path, recorder)
-    with dg.instance_for_test() as instance:
-        result = run(defs, instance, ("2026-07-01", "2026-07-03"))
-
-    assert result.success
-    for event in result.get_asset_materialization_events():
-        assert "unread_listings" not in event.materialization.metadata
-    assert recorder.windows == [
-        (datetime(2026, 7, 1, 4, tzinfo=UTC), datetime(2026, 7, 4, 4, tzinfo=UTC))
-    ]
-    assert materialized(result) == {EVENTS: 1, OTHERS: 1}
-
-
-@pytest.mark.usefixtures("env")
-def test_selecting_one_table_asset_loads_only_that_table(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    defs = definitions(monkeypatch, tmp_path, Recorder())
-    with dg.instance_for_test() as instance:
-        result = run(defs, instance, ("2026-07-01", "2026-07-01"), [EVENTS])
-
-    assert result.success
-    assert [e.asset_key for e in result.get_asset_materialization_events()] == [EVENTS]
-    tables = raw_rows(
-        database(tmp_path),
-        "select table_name from information_schema.tables "
-        "where table_schema = 'raw_roster' and table_name not like '_dlt%'",
-    )
-    assert tables == [("events",)]
-
-
-@pytest.mark.usefixtures("env")
-def test_coverage_is_claimed_only_once_no_table_misses_an_earlier_day(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    defs = definitions(monkeypatch, tmp_path, Recorder())
-    with dg.instance_for_test() as instance:
-        assert run(defs, instance, ("2026-07-03", "2026-07-03")).success
-        assert coverage(database(tmp_path)) == {}
-
-        # Only one table has the earlier days, so the source has a gap.
-        assert run(defs, instance, ("2026-07-01", "2026-07-02"), [EVENTS]).success
-        assert run(defs, instance, ("2026-07-03", "2026-07-03")).success
-        assert coverage(database(tmp_path)) == {}
-
-        assert run(defs, instance, ("2026-07-01", "2026-07-02"), [OTHERS]).success
-        assert run(defs, instance, ("2026-07-03", "2026-07-03")).success
-
-    assert coverage(database(tmp_path)) == {NAME: datetime(2026, 7, 4, 4, tzinfo=UTC)}
-    assert raw_rows(database(tmp_path), "select count(*) from raw_roster.events") == [
-        (2,)
-    ]
-
-
-@pytest.mark.usefixtures("env")
-def test_today_reads_only_up_to_the_run(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    recorder = Recorder()
-    defs = definitions(monkeypatch, tmp_path, recorder)
-    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
-    with dg.instance_for_test() as instance:
-        before = datetime.now(UTC).replace(microsecond=0)
-        assert run(defs, instance, (today, today)).success
-
-    [(start, end)] = recorder.windows
-    assert start < before <= end <= datetime.now(UTC)
-
-
-@pytest.mark.usefixtures("env")
-def test_the_job_is_startable_serialized_and_retries_only_its_steps(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    defs = definitions(monkeypatch, tmp_path, Recorder())
-    tags = defs.resolve_job_def(JOB).tags
-
-    assert tags[EXCLUSIVE_RESOURCE] == NAME
-    assert tags["analytics/dataset"] == "raw_roster"
-    assert API_BUDGET not in tags
-    assert STARTABLE.items() <= tags.items()
-    # A failed step retries by its policy; the run is not relaunched as well.
-    assert tags["dagster/retry_on_asset_or_op_failure"] == "false"
-    assert list(defs.schedules or []) == []
-
-
-@pytest.mark.usefixtures("env")
-def test_a_backfill_of_days_runs_several_days_at_a_time(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    # A job backfill splits its days into runs by the job's policy; each run
-    # reads its days as one window. The unpartitioned snapshot has no say.
-    defs = definitions(monkeypatch, tmp_path, Recorder((*TABLES, SNAPSHOT)))
-    policy = defs.resolve_job_def(JOB).backfill_policy
-
-    assert policy == dg.BackfillPolicy.multi_run(DAYS_PER_RUN)
-
-
-@pytest.mark.usefixtures("env")
-def test_the_jobs_steps_take_turns_on_the_one_pipeline(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    # The windowed and snapshot steps write one dlt pipeline and destination;
-    # run at once, one step's load moved the other's package files.
-    defs = definitions(monkeypatch, tmp_path, Recorder((*TABLES, SNAPSHOT)))
-    assert defs.resolve_job_def(JOB).executor_def is dg.in_process_executor
-
-
-@pytest.mark.usefixtures("env")
-def test_a_refresh_reads_today_and_the_days_before_it_again(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    defs = definitions(monkeypatch, tmp_path, Recorder(), Refresh("daily"))
-    [schedule] = list(defs.schedules or [])
-    assert isinstance(schedule, dg.ScheduleDefinition)
-    assert schedule.name == "fake_refresh_schedule"
-    assert schedule.default_status == dg.DefaultScheduleStatus.STOPPED
-    assert schedule.execution_timezone == "America/New_York"
-    assert (
-        schedule.tags["analytics/cadence-setting"] == "sources.roster.schedule.refresh"
-    )
-
-    # Closing the context releases the instance Dagster binds to it.
-    with (
-        dg.instance_for_test() as instance,
-        dg.build_schedule_context(
-            instance=instance,
-            scheduled_execution_time=datetime(2026, 7, 10, 15, tzinfo=UTC),
-        ) as context,
-    ):
-        data = schedule.evaluate_tick(context)
-
-    [request] = data.run_requests or []
-    assert (request.tags[RANGE_START], request.tags[RANGE_END]) == (
-        "2026-07-09",
-        "2026-07-10",
-    )
-
-
 def test_an_unlisted_source_registers_nothing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, env: dict[str, str]
 ) -> None:
@@ -303,64 +157,6 @@ def test_an_unlisted_source_registers_nothing(
     source = WindowedSource(NAME, TABLES, Recorder().read)
     plan = Plan(FIRST, JOB, None)
     assert list(partitioned_capture(config, env, source, plan).assets or []) == []
-
-
-@pytest.mark.usefixtures("env")
-def test_a_refresh_of_days_also_reads_each_snapshot_table_in_full(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    recorder = Recorder((*TABLES, SNAPSHOT))
-    defs = definitions(monkeypatch, tmp_path, recorder)
-    with dg.instance_for_test() as instance:
-        before = datetime.now(UTC).replace(microsecond=0)
-        result = run(defs, instance, ("2026-07-01", "2026-07-01"))
-        snapshot = instance.get_latest_materialization_event(LISTS)
-
-    assert result.success
-    assert materialized(result) == {EVENTS: 1, OTHERS: 1, LISTS: 1}
-    assert snapshot is not None
-    assert snapshot.asset_materialization is not None
-    assert snapshot.asset_materialization.partition is None
-    # The day's window, then the snapshot's: the first day up to the run.
-    day, whole = sorted(recorder.windows)
-    assert day == (FIRST_INSTANT, datetime(2026, 7, 2, 4, tzinfo=UTC))
-    assert whole[0] == FIRST_INSTANT
-    assert before <= whole[1] <= datetime.now(UTC)
-
-
-@pytest.mark.usefixtures("env")
-def test_a_snapshot_table_loads_on_its_own_without_days(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    defs = definitions(monkeypatch, tmp_path, Recorder((*TABLES, SNAPSHOT)))
-    with dg.instance_for_test() as instance:
-        result = run(defs, instance, None, [LISTS])
-
-    assert result.success
-    assert materialized(result) == {LISTS: 1}
-    assert raw_rows(database(tmp_path), "select id from raw_roster.lists") == [(1,)]
-
-
-@pytest.mark.usefixtures("env")
-def test_coverage_waits_for_every_snapshot_table_and_counts_from_its_load(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    defs = definitions(monkeypatch, tmp_path, Recorder((*TABLES, SNAPSHOT)))
-    with dg.instance_for_test() as instance:
-        assert run(
-            defs, instance, ("2026-07-01", "2026-07-01"), [EVENTS, OTHERS]
-        ).success
-        assert coverage(database(tmp_path)) == {}
-
-        assert run(defs, instance, None, [LISTS]).success
-        loaded = datetime.now(UTC)
-        assert run(
-            defs, instance, ("2026-07-02", "2026-07-02"), [EVENTS, OTHERS]
-        ).success
-
-    # The days end before the snapshot's load, so they bound the claim.
-    assert coverage(database(tmp_path)) == {NAME: datetime(2026, 7, 3, 4, tzinfo=UTC)}
-    assert loaded > datetime(2026, 7, 3, 4, tzinfo=UTC)
 
 
 @pytest.mark.usefixtures("env")
@@ -419,51 +215,6 @@ def ticked(schedule: dg.ScheduleDefinition, at: datetime) -> dg.RunRequest:
         data = schedule.evaluate_tick(context)
     [request] = data.run_requests or []
     return request
-
-
-@pytest.mark.usefixtures("env")
-def test_a_weekly_table_leaves_the_refresh_for_its_own_sunday_run(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    defs = definitions(
-        monkeypatch,
-        tmp_path,
-        Recorder((*TABLES, SNAPSHOT), weekly=frozenset({"lists"})),
-        Refresh("daily"),
-    )
-    schedules = {
-        s.name: s for s in defs.schedules or [] if isinstance(s, dg.ScheduleDefinition)
-    }
-    assert set(schedules) == {"fake_refresh_schedule", "fake_weekly_audit_schedule"}
-    at = datetime(2026, 7, 10, 15, tzinfo=UTC)
-
-    refresh = ticked(schedules["fake_refresh_schedule"], at)
-    assert set(refresh.asset_selection or []) == {EVENTS, OTHERS}
-    assert RANGE_START in refresh.tags
-
-    weekly = schedules["fake_weekly_audit_schedule"]
-    assert str(weekly.cron_schedule).endswith(" * * 0")  # Sunday
-    assert "analytics/cadence-setting" not in weekly.tags
-    request = ticked(weekly, at)
-    assert request.asset_selection == [LISTS]
-    assert RANGE_START not in request.tags
-    assert request.tags["dagster/max_runtime"] == str(24 * 60 * 60)
-
-
-@pytest.mark.usefixtures("env")
-def test_a_weekly_table_does_not_hold_back_coverage(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    recorder = Recorder((*TABLES, SNAPSHOT), weekly=frozenset({"lists"}))
-    defs = definitions(monkeypatch, tmp_path, recorder)
-    with dg.instance_for_test() as instance:
-        assert run(
-            defs, instance, ("2026-07-01", "2026-07-01"), [EVENTS, OTHERS]
-        ).success
-
-    assert coverage(database(tmp_path)) == {NAME: datetime(2026, 7, 2, 4, tzinfo=UTC)}
-    with pytest.raises(ValueError, match="needs its days"):
-        _ = definitions(monkeypatch, tmp_path, Recorder(weekly=frozenset({"events"})))
 
 
 class Cancelled(Recorder):

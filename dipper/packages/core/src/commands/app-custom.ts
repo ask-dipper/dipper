@@ -30,7 +30,7 @@ export const appCustomCreate = defineCommand({
   summary: "Creates a new custom app in a private draft with starter code and capabilities.",
   example: { app: "retention-crm", title: "Retention CRM" },
   description:
-    "Creates a custom app in a private draft owned by the caller, with a pinned runtime, entry file, optional datasets, capabilities, and inline UTF-8 package files under src/, functions/, tables/, and tests/. Only its owner and admins see it until shared with app.set after app.publish. An id already taken by an app or draft is a conflict.",
+    "Creates a custom app in a private draft owned by the caller, with a pinned runtime, entry file, optional datasets, capabilities, and inline UTF-8 package files under src/, functions/, tables/, and tests/. Only its owner and admins see it until shared with app.set after draft.publish. An id already taken by an app or draft is a conflict.",
   input: CreateCustomInput,
   output: CreatedApp,
   effects: "write",
@@ -51,7 +51,7 @@ export const appCustomEdit = defineCommand({
     files: { "src/App.tsx": "export default function App() { return <main>Hello</main>; }\n" },
   },
   description:
-    "Changes a custom app's shared draft atomically: write or remove inline UTF-8 package files under src/, functions/, tables/, and tests/ (pass null to remove a file), apply targeted search-and-replace edits via patches without resending whole files, update declared capabilities or datasets, or change the entry point. Starts a draft from the published package if none exists. Any editor who can see the app can edit it unless locked. Viewers keep seeing the published app until app.publish.",
+    "Changes a custom app's shared draft atomically: write or remove inline UTF-8 package files under src/, functions/, tables/, and tests/ (pass null to remove a file), apply targeted search-and-replace edits via patches without resending whole files, update declared capabilities or datasets, or change the entry point. Starts a draft from the published package if none exists. Any editor who can see the app can edit it unless locked. Viewers keep seeing the published app until draft.publish.",
   input: EditCustomInput,
   output: EditedApp,
   effects: "write",
@@ -98,7 +98,7 @@ export const appCustomCheck = defineCommand({
     "Runs pre-publish safety, capability, migration, Cube, and compile checks on a custom app.",
   example: { app: "retention-crm", draft: true },
   description:
-    "Checks a custom app's entry point, imports of packages Dipper supplies, sandbox safety rules, declared capabilities, additive-only table migrations, and Cube model references, then compiles its code. Where Dipper can't compile, compiled is false and notCompiled says why, so the code itself is unchecked. Pass draft: true to verify a draft before calling app.publish; review.records then counts the records entered in the draft and says what publishing does with them.",
+    "Checks a custom app's entry point, imports of packages Dipper supplies, sandbox safety rules, declared capabilities, additive-only table migrations, and Cube model references, then compiles its code. Where Dipper can't compile, compiled is false and notCompiled says why, so the code itself is unchecked. Pass draft: true to verify a draft before calling draft.publish; review.records then counts the records entered in the draft and says what publishing does with them.",
   input: Type.Object({ app: AppId, draft: FromDraft }, strict),
   output: CustomCheckResult,
   effects: "read",

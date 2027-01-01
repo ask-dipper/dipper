@@ -6,7 +6,7 @@ with the same rules. For example, `app.edit` handles one draft edit or a series 
 together. Preview and publish stay separate: checking the result and making it live are two
 different decisions.
 
-Name a command for what it affects and what it does, such as `app.publish`. Use `get` and `list`
+Name a command for what it affects and what it does, such as `draft.publish`. Use `get` and `list`
 for reads. Distinguish changing a display title from changing an identifier that other things
 refer to. Keep existing IDs working for scripts. Add a shortcut only when it makes a frequent task
 easier, not just to offer another spelling. Before retiring an existing ID, check its callers and
@@ -72,8 +72,8 @@ one command's current input schema and guidance.
 - **Query revenue.** Start under Query and analyze data. `dipper help discover` shows how to find
   the measure by its name. Pass the measure that comes back to `query.run`; `dipper help query.run`
   shows an example.
-- **Review and publish an app draft.** Start under Build and publish apps. Use `app.draft.get` to
-  check the draft's problems and get its version. `dipper help app.publish` shows where to pass
+- **Review and publish an app draft.** Start under Build and publish apps. Use `draft.get` to
+  check the draft's problems and get its version. `dipper help draft.publish` shows where to pass
   that version, so you don't publish a draft that changed after you reviewed it.
 - **Find out why a load is waiting.** Start under Monitor runs and freshness. Use `run.list` to see
   the queue. `dipper help run.get` shows how to read one run using its ID from the list.

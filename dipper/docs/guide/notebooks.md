@@ -1,7 +1,7 @@
 ---
 title: Dig deeper with a notebook
 for: everyone
-commands: [app.create, app.edit, analysis.run, app.publish, app.set, metric.draft, function.draft]
+commands: [app.create, app.edit, analysis.run, draft.publish, app.set, metric.draft, function.draft]
 ---
 
 # Dig deeper with a notebook

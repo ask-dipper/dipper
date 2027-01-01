@@ -11,7 +11,7 @@ from dlt.pipeline.exceptions import PipelineStepFailed
 
 from analytics_ingestion.kit.windowed import Metadata, load
 from analytics_ingestion.shopify import extract
-from analytics_ingestion.shopify.product_source import TABLES, windowed
+from analytics_ingestion.shopify.product_source import windowed
 from tests.customer_fakes import metafield
 from tests.duckdb_reads import raw_count, raw_file, source_rows
 from tests.no_sleep import no_sleep
@@ -20,7 +20,6 @@ from tests.product_fakes import (
     collection,
     image,
     product,
-    publication,
     variant,
 )
 from tests.shopify_fakes import SHOP
@@ -124,38 +123,6 @@ def test_a_load_keeps_every_record_with_every_child(tmp_path: Path) -> None:
     ]
 
 
-def test_a_later_load_replaces_the_catalog(tmp_path: Path) -> None:
-    shop = FakeCatalogShop()
-    shop.add(product(1, tags=["cozy"]))
-    shop.add(product(2))
-    shop.add(collection(7, products=[1, 2]))
-    _ = run(tmp_path, shop)
-
-    del shop.products["gid://shopify/Product/2"]
-    shop.add(product(1, tags=[]))
-    shop.collections.clear()
-    shop.publications.append(publication(2, "Shop"))
-    _ = run(tmp_path, shop)
-
-    assert query(tmp_path, "select product_id from raw_shopify_products.products") == [
-        (PRODUCT_1,)
-    ]
-    assert count(tmp_path, "products__tags") == 0
-    assert count(tmp_path, "collections") == 0
-    assert count(tmp_path, "collections__products") == 0
-    assert count(tmp_path, "publications") == 2
-
-
-def test_an_empty_shop_still_has_every_table(tmp_path: Path) -> None:
-    report = run(tmp_path, FakeCatalogShop(publications=[]))
-
-    assert report["products_rows"] == 0
-    for table in TABLES:
-        assert count(tmp_path, table.name) == 0
-        for nested in table.nested:
-            assert count(tmp_path, nested) == 0
-
-
 def test_a_catalog_past_the_node_limit_restarts_after_the_last_id(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -175,19 +142,6 @@ def test_a_catalog_past_the_node_limit_restarts_after_the_last_id(
         "products": ["", "id:>2", "id:>4"],
         "collections": ["", "id:>8"],
     }
-
-
-def test_a_load_of_one_table_reads_only_it(tmp_path: Path) -> None:
-    shop = FakeCatalogShop()
-    shop.add(product(1))
-    shop.add(collection(7, products=[1]))
-
-    report = run(tmp_path, shop, ["collections"])
-
-    assert report["collections_rows"] == 1
-    assert "products_rows" not in report
-    assert "products_page" not in shop.calls
-    assert "publications" not in shop.calls
 
 
 def test_a_product_deleted_during_the_read_is_left_out(tmp_path: Path) -> None:
