@@ -39,8 +39,8 @@ from analytics_ingestion.kit.load_record import (
 from analytics_ingestion.kit.partitioned import Plan, capture_by_day
 from analytics_ingestion.kit.partitioned_schedules import RANGE_END, RANGE_START
 from analytics_ingestion.kit.plan import windowed_keys
-from analytics_ingestion.kit.recovery import TickDays
 from analytics_ingestion.kit.record_loads import Loaded
+from analytics_ingestion.kit.recovery import TickDays
 from analytics_ingestion.kit.sql_client import sql_client
 from analytics_ingestion.kit.windowed import Table, WindowedSource, pipeline
 from analytics_ingestion.source_data import pipe_owned
@@ -152,10 +152,10 @@ def check_history() -> None:
     assert days[TODAY - timedelta(days=1)].read_through == ends
     opened = pipeline("drill_one", os.environ)
     with sql_client(opened.destination, "raw_drill_one") as client:
-        [[rows, distinct]] = client.execute_sql(
+        found: object = client.execute_sql(
             "select count(*), count(distinct day) from events"
-        ) or [[None, None]]
-    assert (rows, distinct) == (25, 25), "a day read again leaves no second row"
+        )
+    assert found == [(25, 25)], f"a day read again leaves no second row: {found}"
 
 
 def check_gap() -> None:

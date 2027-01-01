@@ -267,7 +267,7 @@ def windowed_assets(
             # and no in-place retry that could repeat those writes.
             if partial.saved:
                 saved = Loaded(
-                    source.name, partial.saved, partial.metadata, context.run_id
+                    source.name, partial.saved, partial.metadata, context.run.run_id
                 )
                 record_days(saved, days.daily, span)
             yield from results(keys, partial.saved, partial.metadata)
@@ -281,7 +281,7 @@ def windowed_assets(
         claim = incremental.held_back_windowed(record, loading, span[1], at)
         if claim is not None and gap_free(record, days.daily, span, loading):
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
-        loaded = Loaded(source.name, chosen, metadata, context.run_id)
+        loaded = Loaded(source.name, chosen, metadata, context.run.run_id)
         record_days(loaded, days.daily, span)
         if plain:
             log_days(context, chosen, days.daily, (span, metadata))
@@ -332,7 +332,7 @@ def snapshot_assets(
         claim = incremental.held_back_snapshots(record, others, end)
         if only_snapshots and claim is not None:
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
-        record_snapshots(Loaded(source.name, chosen, metadata, context.run_id))
+        record_snapshots(Loaded(source.name, chosen, metadata, context.run.run_id))
         yield from results(keys, chosen, metadata)
 
     return materialize
