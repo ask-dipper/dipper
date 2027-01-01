@@ -73,7 +73,7 @@ const DATASETS = {
     function: "workspace.forecast",
     tables: { data: "weekly" },
   },
-  stockouts: { source: "derived" as const, sql: "SELECT 1" },
+  stockouts: { source: "derived" as const, sql: "SELECT * FROM weekly" },
 };
 
 function drawn(

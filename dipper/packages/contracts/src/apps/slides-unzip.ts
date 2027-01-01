@@ -22,12 +22,43 @@ function findEocd(bytes: Uint8Array, view: DataView): number {
   throw new Error("Invalid ZIP archive: end of central directory not found.");
 }
 
-async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
-  const copy = new Uint8Array(compressed.byteLength);
-  copy.set(compressed);
-  const stream = new Blob([copy]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  const buf = await new Response(stream).arrayBuffer();
-  return new Uint8Array(buf);
+/** The most an archive may hold unpacked. A small file can unpack to more than the server has. */
+const MOST_BYTES = 200_000_000;
+
+function tooLarge(most: number): Error {
+  return new Error(
+    `This PowerPoint file unpacks to more than ${String(Math.round(most / 1_000_000))} MB, so Dipper can't bring it in. Save it with smaller pictures and try again.`,
+  );
+}
+
+/** Inflates one entry, stopping as soon as it passes `most` bytes, whatever size it claims. */
+async function inflateRaw(compressed: Uint8Array, most: number): Promise<Uint8Array | undefined> {
+  const copy = new Uint8Array(compressed);
+  const stream: ReadableStream<Uint8Array> = new Blob([copy])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate-raw"));
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    size += value.byteLength;
+    if (size > most) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return out;
 }
 
 interface ZipRecord {
@@ -59,26 +90,46 @@ function readCentralDirectory(bytes: Uint8Array, view: DataView, eocd: number): 
   return records;
 }
 
-/** Unpacks a ZIP archive into a map of entry path -> raw bytes (supports Store and Deflate). */
-export async function unzipArchive(bytes: Uint8Array): Promise<ReadonlyMap<string, Uint8Array>> {
+/** The entry's bytes as the archive holds them, or undefined where its own header is missing. */
+function packedBytes(bytes: Uint8Array, view: DataView, rec: ZipRecord): Uint8Array | undefined {
+  if (rec.localOffset + 30 > bytes.length || readU32(view, rec.localOffset) !== LFH_SIG) {
+    return undefined;
+  }
+  const nameLen = readU16(view, rec.localOffset + 26);
+  const extraLen = readU16(view, rec.localOffset + 28);
+  const start = rec.localOffset + 30 + nameLen + extraLen;
+  return bytes.subarray(start, start + rec.compSize);
+}
+
+/** Stored as it is, or deflated. Any other way of packing an entry can't be read. */
+const isReadable = ({ method }: ZipRecord): boolean => method === 0 || method === 8;
+
+/**
+ * Unpacks a ZIP archive into a map of entry path -> raw bytes (supports Store and Deflate). Refuses
+ * one whose entries come to more than `most` bytes together.
+ */
+export async function unzipArchive(
+  bytes: Uint8Array,
+  most = MOST_BYTES,
+): Promise<ReadonlyMap<string, Uint8Array>> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const eocd = findEocd(bytes, view);
   const records = readCentralDirectory(bytes, view, eocd);
   const out = new Map<string, Uint8Array>();
+  let unpacked = 0;
 
-  for (const rec of records) {
-    if (rec.localOffset + 30 > bytes.length || readU32(view, rec.localOffset) !== LFH_SIG) {
+  for (const rec of records.filter(isReadable)) {
+    const packed = packedBytes(bytes, view, rec);
+    if (packed === undefined) {
       continue;
     }
-    const nameLen = readU16(view, rec.localOffset + 26);
-    const extraLen = readU16(view, rec.localOffset + 28);
-    const start = rec.localOffset + 30 + nameLen + extraLen;
-    const slice = bytes.subarray(start, start + rec.compSize);
-    if (rec.method === 0) {
-      out.set(rec.name, new Uint8Array(slice));
-    } else if (rec.method === 8) {
-      out.set(rec.name, await inflateRaw(slice));
+    const raw =
+      rec.method === 8 ? await inflateRaw(packed, most - unpacked) : new Uint8Array(packed);
+    unpacked += raw?.byteLength ?? 0;
+    if (raw === undefined || unpacked > most) {
+      throw tooLarge(most);
     }
+    out.set(rec.name, raw);
   }
   return out;
 }

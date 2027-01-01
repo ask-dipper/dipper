@@ -15,10 +15,10 @@ const FILES: Readonly<Record<string, string>> = {
     tailscale: false,
   }),
   "/run/beta/web.conf":
-    "PGPASSWORD=new-reader\nDIPPER_AUTH_SECRET=new-key\nDIPPER_PUBLIC_URL=https://new\n",
-  [`${COPY}/run/beta/web.conf`]: "PGPASSWORD=old-reader\nDIPPER_AUTH_SECRET=old-key\n",
+    "CUBEJS_API_SECRET=new-reader\nDIPPER_AUTH_SECRET=new-key\nDIPPER_PUBLIC_URL=https://new\n",
+  [`${COPY}/run/beta/web.conf`]: "CUBEJS_API_SECRET=old-reader\nDIPPER_AUTH_SECRET=old-key\n",
   [`${COPY}/run/beta/key.pem`]: "old source key",
-  [`${COPY}${REPO}/.env`]: "PGPORT=5452\nDIPPER_PORT_OFFSET=20\n",
+  [`${COPY}${REPO}/.env`]: "DIPPER_PORT_OFFSET=20\n",
 };
 
 function fake(files: Readonly<Record<string, string>>) {
@@ -45,7 +45,7 @@ describe("getting a client back", () => {
     const kept = (secret: string) =>
       calls.find(({ line }) => line.includes(`--name=beta-${secret} `))?.input;
     expect(kept("web")).toBe(
-      "PGPASSWORD=new-reader\nDIPPER_AUTH_SECRET=old-key\nDIPPER_PUBLIC_URL=https://new\n",
+      "CUBEJS_API_SECRET=new-reader\nDIPPER_AUTH_SECRET=old-key\nDIPPER_PUBLIC_URL=https://new\n",
     );
     expect(kept("source-key")).toBe("old source key");
     const lines = calls.map(({ line }) => line).join("\n");

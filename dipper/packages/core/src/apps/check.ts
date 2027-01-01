@@ -17,6 +17,7 @@ import {
 } from "@dipper/contracts";
 import { blocksOf, placedComponents } from "./tree.ts";
 import { functionDatasetProblems, analysisProblems } from "./function-datasets.ts";
+import { withoutOldOptions } from "./old-options.ts";
 import { unsupportedParts } from "./unsupported.ts";
 import { customAppProblems } from "./custom/check.ts";
 import { slidesProblems } from "./slides-check.ts";
@@ -27,7 +28,8 @@ export type Checked =
   | { readonly ok: false; readonly problems: readonly string[] };
 
 /** Parses an app file's value. Problems are sentences a person can act on. */
-export function checkApp(value: unknown, weekStart: Weekday): Checked {
+export function checkApp(file: unknown, weekStart: Weekday): Checked {
+  const value = withoutOldOptions(file);
   if (!Value.Check(App, value)) {
     const unsupported = unsupportedParts(value);
     return {
@@ -96,6 +98,9 @@ function accessProblems({ access }: App): string[] {
 }
 
 function layoutProblems(app: App): string[] {
+  if (app.slides !== undefined) {
+    return []; // slides-check.ts checks a deck's ids.
+  }
   const problems = placeProblems(app);
   const seen = new Set<string>();
   for (const { component } of placedComponents(app)) {

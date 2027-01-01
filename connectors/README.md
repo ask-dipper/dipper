@@ -23,8 +23,8 @@ or [read the roadmap](ROADMAP.md).
   Build your own models on staging rather than raw data.
 - Dagster runs each load on the schedule you choose, in your reporting time zone.
 
-Each workspace has its own Docker stack and warehouse. The library supports DuckLake,
-MotherDuck and Snowflake. Offline checks use DuckDB. Metrics, dashboards and business
+Each workspace has its own Docker stack and warehouse. The library supports
+Snowflake, through an adapter that lets other warehouses be added. Offline checks use DuckDB. Metrics, dashboards and business
 marts live outside the library ([ADR 0039](docs/adrs/0039-focus-the-toolkit-on-source-pipelines.md)).
 
 ## Sources

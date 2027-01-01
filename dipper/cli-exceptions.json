@@ -30,7 +30,6 @@
     "dropRow": "stays: places and sizes blocks while someone drags them. app.edit takes the place it works out.",
     "findTopPage": "stays: finds the page someone moves to. A terminal has no page.",
     "formatTick": "stays: how many digits an axis or a cell has room for.",
-    "hasTimeAxis": "stays: decides whether the chart can display calendar events on its axis.",
     "inputsFromSearch": "stays: reads the inputs out of a page's address. dataset.run takes them as input.",
     "isMentionKind": "stays: draws and types @-mentions in the message box. A message's text holds the same tags from any surface.",
     "landing": "stays: places and sizes blocks while someone drags them. app.edit takes the place it works out.",

@@ -11,7 +11,6 @@ export const USAGE = `Usage:
   dipper ask "<text>" [--conversation <id>] [--attach <path>]... [--json]
   dipper login <address> [--read-only] [--name <name>]
   dipper <command> [<JSON> | --input-file <path|->] [--out <path|->] [--json] [--wait]
-  dipper context.search -inE 'drop|launch'   grep the company documents you can read
   dipper --as <email> <command> ...      on the machine that runs the stack
   dipper help [<namespace> | <command> | --all]
   dipper help <command> --op <op> [--all]     one op of a command that takes a list of them

@@ -337,7 +337,7 @@ describe("what a function may do", () => {
     await saved("reader", '"""Read."""\nimport dipper\n\ndef run():\n    dipper.call("x")\n');
     const seen: unknown[] = [];
     const input = { name: "workspace.reader" };
-    await runCommand("function.run", input, as(caller("event.list", seen)));
+    await runCommand("function.run", input, as(caller("app.list", seen)));
     await runCommand("function.run", input, as(caller("app.create", seen)));
     expect(seen).toMatchObject([
       { envelope: { ok: true } },
@@ -351,7 +351,7 @@ describe("what a function may do", () => {
     const answer = await runCommand(
       "function.run",
       { name: "workspace.pure" },
-      as(caller("event.list", seen)),
+      as(caller("app.list", seen)),
     );
     expect(answer).toMatchObject({ ok: false });
   });

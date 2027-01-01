@@ -6,7 +6,6 @@ import {
   reportAnswered,
   reportPageOpened,
   reportDraftChanged,
-  reportEventsChanged,
   reportFluencyChanged,
   reportHubChanged,
   reportRoutinesChanged,
@@ -61,9 +60,6 @@ function reportChanges(tools: readonly string[]): void {
     forgetStatus();
   }
   reportWrote();
-  if (changed("event.")) {
-    reportEventsChanged();
-  }
   if (changed("app.")) {
     reportDraftChanged();
   }

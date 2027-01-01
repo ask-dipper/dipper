@@ -22,9 +22,9 @@ as() { runuser -u "$c" -- env HOME="$home" XDG_RUNTIME_DIR="/run/user/$(id -u "$
 volume() { docker volume inspect --format '{{.Mountpoint}}' "\${a}_$1"; }
 
 newest=$(find "$from$home/.dipper/backups/daily" -mindepth 1 -maxdepth 1 -type d -name '20*Z' | sort | tail -n 1)
-lake=$(volume lake) state=$(volume ingestion-state)
-for each in "$newest/database.dump" "$newest/data.tar.gz" "$dumps/ducklake.dump" "$dumps/dagster.dump" \\
-  "$from$repo/dipper.env" "$from$lake" "$from$state"; do
+state=$(volume ingestion-state)
+for each in "$newest/database.dump" "$newest/data.tar.gz" "$dumps/dagster.dump" \\
+  "$from$repo/dipper.env" "$from$state"; do
   [[ -e $each ]] || { echo "The copy has no $each." >&2; exit 1; }
 done
 
@@ -56,12 +56,9 @@ database() {
 }
 database "$d-postgres-1" dipper dipper "$newest/database.dump"
 database "$a-postgres-1" dagster dagster "$dumps/dagster.dump"
-database "$a-postgres-1" dagster ducklake "$dumps/ducklake.dump"
 
-for folder in "$lake" "$state"; do
-  [[ ! -e $folder ]] || mv -T "$folder" "$folder.before-restore.$stamp"
-  cp -a "$from$folder" "$folder"
-done
+[[ ! -e $state ]] || mv -T "$state" "$state.before-restore.$stamp"
+cp -a "$from$state" "$state"
 
 # <folder>: moves it aside, and unpacks the archive it is given in its place.
 unpack() {

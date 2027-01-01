@@ -1,0 +1,51 @@
+# Acme's slide themes, which decks here can use beside Dipper's own.
+version: 1
+themes:
+  - id: dipper_default
+    name: Dipper Default
+    description: Follows the workspace light/dark theme tokens
+    theme:
+      showSlideNumbers: true
+  - id: acme_editorial
+    name: Acme Editorial
+    description: Warm paper canvas with Georgia serif headlines and terracotta accent
+    theme:
+      background: "#faf7f2"
+      surface: "#f1ebe1"
+      ink: "#1c1917"
+      muted: "#57534e"
+      accent: "#b45309"
+      titleFont: "Georgia"
+      bodyFont: "Helvetica Neue"
+      numberFont: "Georgia"
+      footer: "Acme Co · Confidential"
+      showSlideNumbers: true
+  - id: acme_midnight
+    name: Acme Midnight Board
+    description: Deep navy boardroom canvas with crisp sans typography and sky accent
+    theme:
+      background: "#0f172a"
+      surface: "#1e293b"
+      ink: "#f8fafc"
+      muted: "#cbd5e1"
+      accent: "#38bdf8"
+      titleFont: "Helvetica Neue"
+      bodyFont: "Helvetica Neue"
+      numberFont: "Menlo"
+      footer: "Acme Co · Board of Directors"
+      showSlideNumbers: true
+  - id: acme_forest
+    name: Acme Forest Clean
+    description: Bright white canvas with pine green accents for investor updates
+    theme:
+      background: "#ffffff"
+      surface: "#eef5f1"
+      ink: "#102a22"
+      muted: "#446257"
+      accent: "#0f766e"
+      titleFont: "Trebuchet MS"
+      bodyFont: "Helvetica Neue"
+      numberFont: "Trebuchet MS"
+      footer: "Acme Co · Investor Update"
+      showSlideNumbers: true
+layouts: []

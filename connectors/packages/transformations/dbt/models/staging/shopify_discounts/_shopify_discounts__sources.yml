@@ -3,7 +3,7 @@ sources:
   description: 'Raw Shopify discounts: each code and automatic discount as Shopify last had it when read, their redeem codes, and the IDs of the discounts Shopify has now.'
   # Local only (ADR 0029): read the loader's raw file attached read-only.
   database: '{{ ''raw_shopify_discounts'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
-  # The loader lowercases its schema on DuckDB and DuckLake; dbt relation
+  # The loader lowercases its schema on DuckDB; dbt relation
   # lookups match case.
   schema: raw_shopify_discounts
   tables:

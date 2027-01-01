@@ -7,7 +7,7 @@ export interface Save {
   readonly line?: Line | undefined;
 }
 
-export interface Claim {
+interface Claim {
   /** Only what this process knows how to do. */
   readonly kinds: readonly string[];
   /** Whether it has room for quick jobs, and a place for a slow one. */
@@ -80,20 +80,8 @@ export interface JobStore {
   readonly retirePerson: (person: string, former: string) => Promise<void>;
   /** Clears the words and data of what came from something a person deleted. */
   readonly clear: (origin: string) => Promise<void>;
-  /** The same for jobs of these kinds that have this text anywhere in them. */
-  readonly clearContaining: (text: string, kinds: readonly string[]) => Promise<void>;
   /** Deletes jobs, or one kind's, that ended before this. Their log stays. Gives how many. */
   readonly forget: (before: string, kind?: string) => Promise<number>;
-}
-
-/**
- * The text as a job's JSON has it: escaped once, or twice where it is in JSON kept as text, as a
- * chat call's input is.
- */
-export function asStored(text: string): string[] {
-  const escaped = (each: string): string => JSON.stringify(each).slice(1, -1);
-  const once = escaped(text);
-  return [once, escaped(once)];
 }
 
 type Kept = Map<string, Job>;
@@ -190,35 +178,14 @@ function historyOf(jobs: Kept): History {
   };
 }
 
-function clearingOf(jobs: Kept, log: Line[]): Pick<JobStore, "clear" | "clearContaining"> {
-  const blank = (which: (job: Job) => boolean): ReadonlySet<string> => {
-    const cleared = [...jobs.values()].filter(which);
-    for (const job of cleared) {
-      jobs.set(job.id, { ...job, input: null, progress: null, result: null, error: null });
-    }
-    return new Set(cleared.map(({ id }) => id));
-  };
-  const clearLog = (which: (line: Line) => boolean): void => {
-    for (const [i, line] of log.entries()) {
-      log[i] = which(line) ? { ...line, error: null } : line;
-    }
-  };
-  return {
-    clear: async (origin) => {
-      blank((job) => job.origin === origin);
-      clearLog((line) => line.origin === origin);
-      return Promise.resolve();
-    },
-    clearContaining: async (text, kinds) => {
-      const stored = asStored(text);
-      const ids = blank(({ kind, input, progress, result }) => {
-        const words = JSON.stringify([input, progress, result]);
-        return kinds.includes(kind) && stored.some((each) => words.includes(each));
-      });
-      clearLog(({ run }) => ids.has(run));
-      return Promise.resolve();
-    },
-  };
+/** Clears the words of what came from here. By origin, since lines outlive the jobs they are about. */
+function clearFrom(jobs: Kept, log: Line[], origin: string): void {
+  for (const job of [...jobs.values()].filter((each) => each.origin === origin)) {
+    jobs.set(job.id, { ...job, input: null, progress: null, result: null, error: null });
+  }
+  for (const [i, line] of log.entries()) {
+    log[i] = line.origin === origin ? { ...line, error: null } : line;
+  }
 }
 
 /** Jobs kept in memory, for a server with no database, and for tests. */
@@ -254,11 +221,14 @@ export function memoryJobs(): JobStore {
       return Promise.resolve(saved !== undefined);
     },
     ...historyOf(jobs),
-    ...clearingOf(jobs, log),
     retirePerson: async (person, former) => {
       for (const job of [...jobs.values()].filter((each) => each.person === person)) {
         jobs.set(job.id, { ...job, person: former });
       }
+      return Promise.resolve();
+    },
+    clear: async (origin) => {
+      clearFrom(jobs, log, origin);
       return Promise.resolve();
     },
     forget: async (before, kind) => {

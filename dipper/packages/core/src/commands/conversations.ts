@@ -81,12 +81,11 @@ const missing = (conversation: string): CommandError =>
 export async function ownConversation(
   context: Context,
   conversation: string,
-  options?: { readonly render?: boolean; readonly notePreview?: false | string | undefined },
+  options?: { readonly render?: boolean },
 ): Promise<ConversationDetail> {
   const detail = await conversationsOf(context, { ...options, evenOff: true }).get(
     context.person.email,
     conversation,
-    options?.notePreview,
   );
   if (detail === undefined) {
     throw missing(conversation);
@@ -140,12 +139,6 @@ export const conversationGet = defineCommand({
   input: Type.Object(
     {
       conversation: conversationId,
-      note_preview: Type.Optional(
-        Type.Union([Type.Literal(false), Type.String({ minLength: 1 })], {
-          description:
-            "Leave out to check all your pending note previews. Set false to defer those checks, or give a question set ID to check only that preview. Deferred cards cannot offer Allow.",
-        }),
-      ),
       quoted_rows: Type.Optional(
         Type.Boolean({
           description:
@@ -159,11 +152,8 @@ export const conversationGet = defineCommand({
   effects: "read",
   role: "viewer",
   ...peopleOnly,
-  run: async (
-    { conversation, quoted_rows: quotedRows = false, note_preview: notePreview },
-    context,
-  ) => {
-    const detail = await ownConversation(context, conversation, { notePreview });
+  run: async ({ conversation, quoted_rows: quotedRows = false }, context) => {
+    const detail = await ownConversation(context, conversation);
     return {
       result: quotedRows ? { ...detail, history: withQuotedRows(detail.history) } : detail,
     };
@@ -232,7 +222,7 @@ export const conversationSend = defineCommand({
     if (words === "" && (rest.images ?? []).length + (rest.files ?? []).length === 0) {
       throw new CommandError("invalid_input", "A message needs text, an image, or a file.");
     }
-    const { history } = await ownConversation(context, conversation, { notePreview: false });
+    const { history } = await ownConversation(context, conversation);
     const message = rest.requestId ?? randomUUID();
     const sent = { ...rest, text: words, requestId: message };
     await conversationsOf(context).send(
@@ -334,7 +324,7 @@ export const conversationAnswer = defineCommand({
   role: "viewer",
   ...peopleOnly,
   run: async ({ conversation, questionsId, answers }, context) => {
-    const { history } = await ownConversation(context, conversation, { notePreview: false });
+    const { history } = await ownConversation(context, conversation);
     const outcome = await conversationsOf(context).answer(
       context.person.email,
       conversation,

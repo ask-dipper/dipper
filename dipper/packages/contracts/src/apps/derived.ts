@@ -159,10 +159,23 @@ export function compares(datasets: Datasets, name: string): boolean {
   return false;
 }
 
-/** Whether Python or the warehouse's own tables gave any of its rows, so they are not governed. */
+/**
+ * Whether the dataset is SQL that reads no other, so its rows are values written into it. Only a
+ * slide deck has one, for a chart or a table brought in from a PowerPoint file.
+ */
+export function holdsValues(datasets: Datasets, name: string): boolean {
+  return (
+    datasetAt(datasets, name)?.source === "derived" && upstreamsOf(datasets, name).length === 0
+  );
+}
+
+/**
+ * Whether Python, the warehouse's own tables or values typed into SQL gave any of its rows, so they
+ * are not governed.
+ */
 export function isUngoverned(datasets: Datasets, name: string): boolean {
-  for (const [, dataset] of walkDatasets(datasets, name)) {
-    if (isPython(dataset) || dataset.source === "warehouse") {
+  for (const [each, dataset] of walkDatasets(datasets, name)) {
+    if (isPython(dataset) || dataset.source === "warehouse" || holdsValues(datasets, each)) {
       return true;
     }
   }
@@ -278,8 +291,16 @@ function sourceProblems(
   );
 }
 
-/** Why a derived dataset can't run, as sentences for the app's author. */
-export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs): string[] {
+/**
+ * Why a derived dataset can't run, as sentences for the app's author. `values` allows SQL that reads
+ * no dataset (holdsValues).
+ */
+export function derivedProblems(
+  name: string,
+  datasets: Datasets,
+  inputs: Inputs,
+  { values = false }: { readonly values?: boolean } = {},
+): string[] {
   const derived = derivedAt(datasets, name);
   if (derived === undefined) {
     return [];
@@ -302,20 +323,26 @@ export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs
       ? `Dataset ${name}'s SQL names ${name}, its own name. Rename the dataset, or the column or alias in the SQL.`
       : `Dataset ${name}'s SQL names ${other}, which is declared below it. A derived dataset reads only datasets declared above it; move ${other} up, or rename the column or alias in the SQL.`,
   );
-  if (below.length === 0 && !earlier.some((n) => reads.names.has(n.toLowerCase()))) {
+  if (!values && below.length === 0 && !earlier.some((n) => reads.names.has(n.toLowerCase()))) {
     problems.push(
       `Dataset ${name} is derived, so its SQL needs to read a dataset declared above it, by its name.`,
     );
   }
   problems.push(...sourceProblems(name, dataset.sources ?? {}, reads.names, earlier));
-  const refs = new Map(reads.inputs.map((ref) => [writeRef(ref), ref]));
-  for (const [text, ref] of refs) {
+  return [...problems, ...inputProblems(name, reads.inputs, inputs)];
+}
+
+/** What is wrong with the inputs the SQL names, each said once. */
+function inputProblems(
+  name: string,
+  named: ReturnType<typeof sqlReads>["inputs"],
+  inputs: Inputs,
+): string[] {
+  const refs = new Map(named.map((ref) => [writeRef(ref), ref]));
+  return [...refs].flatMap(([text, ref]) => {
     const problem = refProblem(ref, inputs);
-    if (problem !== undefined) {
-      problems.push(`Dataset ${name}'s SQL reads ${text}, which ${problem}.`);
-    }
-  }
-  return problems;
+    return problem === undefined ? [] : [`Dataset ${name}'s SQL reads ${text}, which ${problem}.`];
+  });
 }
 
 function inputOf(inputs: Inputs, name: string): Input | undefined {

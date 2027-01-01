@@ -1,39 +1,43 @@
-// Live backend-connected host for Dipper Slides inside OpenedApp:
-// 1) Runs Cube datasets, 2) Persists canvas edits to the shared draft,
-// 3) Exports real PDF/PNG/PPTX via export.app, 4) Persists comments & hands off to Dipper chat,
-// 5) Persists workspace brand themes & company layouts.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import {
-  buildSlidesPptx,
-  type App,
-  type ExportedFile,
-  type SlideCommentThread,
-  type Slides,
-  type SlideTable,
-  type WorkspaceSlideLibrary,
+// A deck's page over its shared draft: reads its numbers as a dashboard's are read, with its inputs
+// in the URL, saves hand edits to the draft, and keeps its pictures, comments and brand on the server.
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import type {
+  App,
+  ExportedFile,
+  SlideCommentThread,
+  Slides,
+  WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
 import type { Api, AppApi } from "../api.ts";
-import { usePageChat } from "../page-chat.ts";
+import { base64Of } from "../chat/shrink-image.ts";
+import { useInputs } from "../data/use-inputs.ts";
+import { cubeDraftsKey, draftReads } from "../drafts/draft-reads.ts";
 import type { DraftOnPage } from "../drafts/use-draft.ts";
+import { usePageChat } from "../page-chat.ts";
+import type { Setting } from "../states/opening.tsx";
 import { useDeckComments, type CommentsApi } from "./deck-comments.ts";
-import { readSlideTables } from "./slide-tables.ts";
+import { useSlideImages } from "./slide-images.ts";
 import { SlidesPage } from "./slides-page.tsx";
 
-type LiveSlidesApi = Pick<AppApi, "runDataset"> &
+type LiveSlidesApi = AppApi &
   CommentsApi &
-  Partial<Pick<Api, "exportApp" | "getSlideBrand" | "saveSlideBrand">>;
+  Partial<
+    Pick<
+      Api,
+      "getSlideBrand" | "saveSlideBrand" | "getSlideImage" | "addSlideImage" | "importSlides"
+    >
+  >;
 
-interface LiveSlidesPageProps {
-  readonly appId: string;
+interface LiveSlidesPageProps extends Setting {
   readonly title: string;
   readonly heading?: ReactNode;
-  readonly app: { readonly datasets?: App["datasets"] | undefined; readonly slides: Slides };
+  readonly app: App & { readonly slides: Slides };
   readonly draft: DraftOnPage;
   readonly editable: boolean;
   readonly api: LiveSlidesApi;
 }
 
-function triggerFileDownload(file: ExportedFile): void {
+function downloadFile(file: ExportedFile): void {
   const bin = atob(file.base64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i += 1) {
@@ -43,28 +47,6 @@ function triggerFileDownload(file: ExportedFile): void {
   const link = document.createElement("a");
   link.href = url;
   link.download = file.filename;
-  link.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 1000);
-}
-
-function triggerPptxDownload(
-  appId: string,
-  deck: Slides,
-  datasets: Readonly<Record<string, SlideTable>>,
-): void {
-  const bytes = buildSlidesPptx(deck, datasets);
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const url = URL.createObjectURL(
-    new Blob([copy], {
-      type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${appId}.pptx`;
   link.click();
   setTimeout(() => {
     URL.revokeObjectURL(url);
@@ -89,50 +71,7 @@ function formatCommentPrompt(
     const body = thread.messages.map((m) => `${m.author}: ${m.text}`).join(" | ");
     return `${String(idx + 1)}. ${slideLabel}, ${target}: ${body}`;
   });
-  return `Update slide deck "${appId}" in a draft to address these pinned comments, then fix what app.check finds:\n\n${lines.join("\n")}`;
-}
-
-function useLiveSlideDatasets(
-  appId: string,
-  datasetKey: string,
-  hasDraft: boolean,
-  runDataset: LiveSlidesApi["runDataset"],
-): Readonly<Record<string, SlideTable>> {
-  const [datasets, setDatasets] = useState<Readonly<Record<string, SlideTable>>>({});
-  useEffect(() => {
-    const names = datasetKey === "" ? [] : datasetKey.split(",");
-    if (names.length === 0) {
-      return undefined;
-    }
-    const controller = new AbortController();
-    // A dataset that can't be read leaves its own elements empty, and the rest of the deck shows.
-    void readSlideTables(
-      names,
-      async (name) => runDataset(appId, name, {}, { draft: hasDraft, signal: controller.signal }),
-      () => true,
-    ).then((tables) => {
-      if (!controller.signal.aborted) {
-        setDatasets(tables);
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [appId, datasetKey, hasDraft, runDataset]);
-  return datasets;
-}
-
-async function downloadExport(
-  appId: string,
-  api: LiveSlidesApi,
-  format: "pdf" | "png",
-  slideId: string,
-): Promise<void> {
-  if (api.exportApp === undefined) {
-    throw new Error("This page can't make a file of the deck.");
-  }
-  const slide = format === "png" ? { slide: slideId } : {};
-  triggerFileDownload(await api.exportApp({ app: appId, inputs: {}, format, ...slide }));
+  return `Update slide deck "${appId}" in a draft to address these pinned comments, then run app.check:\n\n${lines.join("\n")}`;
 }
 
 function useSendToDipper(appId: string) {
@@ -174,53 +113,103 @@ function useBrandLibrary(api: LiveSlidesApi): WorkspaceSlideLibrary | undefined 
   return brandLibrary;
 }
 
+/**
+ * The deck's reads, of its draft while it has one. Each change to its datasets or its freeze makes
+ * reads of its own, which the page's row cache goes by, so rows never outlive what they came from.
+ */
+function useDeckReads(
+  api: AppApi,
+  app: LiveSlidesPageProps["app"],
+  view: DraftOnPage["view"],
+): AppApi {
+  const cubeDrafts = cubeDraftsKey(view);
+  const source = JSON.stringify([app.datasets, app.slides.frozen?.snapshot]);
+  const drafted = view !== undefined;
+  const made = useMemo(() => {
+    const { datasetSource: _shared, ...reads } = drafted ? draftReads(api, { cubeDrafts }) : api;
+    return { source, reads };
+  }, [api, cubeDrafts, drafted, source]);
+  return made.reads;
+}
+
+/** What only an editor does, each settling once the server has answered. */
+function editorActions(
+  api: LiveSlidesApi,
+  app: string,
+  draft: DraftOnPage,
+): Pick<
+  Parameters<typeof SlidesPage>[0],
+  "onSaveEdits" | "onAddImage" | "onImportDeck" | "onChangeBrandLibrary"
+> {
+  const { addSlideImage, importSlides, saveSlideBrand } = api;
+  return {
+    onSaveEdits: draft.actions.edit,
+    ...(addSlideImage === undefined
+      ? {}
+      : {
+          onAddImage: async (file) =>
+            addSlideImage(app, {
+              name: file.name.slice(0, 160),
+              dataUrl: `data:${file.type};base64,${await base64Of(file)}`,
+            }),
+        }),
+    ...(importSlides === undefined
+      ? {}
+      : {
+          onImportDeck: async (file) => {
+            const view = await importSlides(app, await base64Of(file));
+            draft.show(view);
+            return view.app?.slides?.slides[0]?.id;
+          },
+        }),
+    ...(saveSlideBrand === undefined ? {} : { onChangeBrandLibrary: saveSlideBrand }),
+  };
+}
+
 export function LiveSlidesPage({
-  appId,
   title,
   heading,
   app,
   draft,
   editable,
   api,
+  ...setting
 }: LiveSlidesPageProps): ReactNode {
-  const datasetKey = Object.keys(app.datasets ?? {}).join(",");
-  const datasets = useLiveSlideDatasets(
-    appId,
-    datasetKey,
-    draft.view !== undefined,
-    api.runDataset,
-  );
-  const comments = useDeckComments(appId, api);
+  const { inputs, change } = useInputs(app, setting.weekStart);
+  const reads = useDeckReads(api, app, draft.view);
+  const { images } = useSlideImages(app.id, app.slides, api.getSlideImage);
+  const comments = useDeckComments(app.id, api);
   const brandLibrary = useBrandLibrary(api);
-  const sendToDipper = useSendToDipper(appId);
-  const initialSlideId =
-    typeof window !== "undefined"
-      ? (new URLSearchParams(window.location.search).get("slide") ?? undefined)
-      : undefined;
+  const sendToDipper = useSendToDipper(app.id);
+  const initialSlideId = new URLSearchParams(window.location.search).get("slide") ?? undefined;
+  const { exportApp } = api;
+  // A file is made of the published app, so a deck with a draft has none to download.
+  const canExport = exportApp !== undefined && draft.view === undefined;
 
   return (
     <SlidesPage
-      appId={appId}
+      {...setting}
+      {...(editable ? editorActions(api, app.id, draft) : {})}
+      app={app}
       title={title}
       heading={heading}
-      deck={app.slides}
-      datasets={datasets}
+      api={reads}
+      inputs={inputs}
+      onChangeInput={change}
+      images={images}
       editable={editable}
       initialSlideId={initialSlideId}
       initialBrandLibrary={brandLibrary}
       comments={comments}
-      onSaveEdits={editable ? draft.actions.edit : undefined}
-      onChangeBrandLibrary={(next) => {
-        void api.saveSlideBrand?.(next).catch(() => undefined);
-      }}
       onSendToDipper={sendToDipper}
-      onExport={async (format, slideId, deck) => {
-        if (format === "pptx") {
-          triggerPptxDownload(appId, deck, datasets);
-        } else {
-          await downloadExport(appId, api, format, slideId);
-        }
-      }}
+      onExport={
+        canExport
+          ? async (format, slideId) => {
+              const slide = format === "png" ? { slide: slideId } : {};
+              downloadFile(await exportApp({ app: app.id, inputs, format, ...slide }));
+            }
+          : undefined
+      }
     />
   );
 }

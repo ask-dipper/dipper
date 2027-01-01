@@ -1,7 +1,6 @@
 // A deck's comments follow who can open the deck (concept/slides.md#comments-and-collaboration).
 import { beforeEach, expect, it } from "bun:test";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { keepDeckValue } from "../apps/slides-store.ts";
 import { runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
@@ -95,8 +94,8 @@ it("says Dipper wrote what the agent posts", async () => {
   );
 });
 
-it("never writes over a comments file it can't read", async () => {
-  await writeFile(join(repo.repoDir, "apps", DECK, "slide-comments.json"), "{");
+it("never writes over comments it can't read", async () => {
+  await keepDeckValue(repo.as(LI), DECK, "comments", "garbled");
   expect(await call(LI, "add", WORDS)).toMatchObject({ ok: false });
   expect(await call(LI, "list")).toMatchObject({ ok: false });
 });

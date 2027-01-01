@@ -4,15 +4,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { UsageEvent } from "../usage/events.ts";
-import { identityIn } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { analysisFixture, functionSandbox, returnedFixture } from "../functions/fixtures.ts";
 import type { FunctionResult } from "../functions/schema.ts";
-import { NoteView } from "../notes/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
-import { memoryNotes } from "../test/memory-notes.ts";
 import { clientRepo } from "../test/client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
@@ -47,7 +43,6 @@ async function setup() {
       },
       { testAudit: true },
     ),
-    notes: memoryNotes(),
   };
   const events: UsageEvent[] = [];
   let at = START;
@@ -208,35 +203,6 @@ describe("a routine that runs a function", () => {
 describe("a routine that takes an action", () => {
   const pinned = { ...WEEKLY, task: PIN };
 
-  it("refuses to save a masked note from chat when the routine runs", async () => {
-    const { after, as, runs } = await setup();
-    const maya = as("maya@acme.com");
-    expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
-    const { person, principalId } = identityIn(await readAccessFile(maya.repoDir), "maya@acme.com");
-    const editor = { ...maya, person, principalId };
-    const title = "Stockist";
-    const before = "A store that resells our tents. Contact jules@example.org.";
-    const { id, revision } = answer(
-      NoteView,
-      await runCommand("note.create", { title, text: before }, editor),
-    );
-    const text = "A store that resells our tents. Contact [email].";
-    const task = { name: "command:note.revise", input: { id, revision, title, text } };
-    const created = await runCommand(
-      "routine.create",
-      { ...WEEKLY, task },
-      { ...editor, surface: { name: "chat" } },
-    );
-    const routine = answer(RoutineView, created);
-    await after(6);
-    expect((await runs(routine.id))[0]).toMatchObject({
-      outcome: "failed",
-      error: saying("Placeholders could replace contact details"),
-    });
-    const now = answer(NoteView, await runCommand("note.get", { id }, editor));
-    expect(now).toMatchObject({ revision, text: before });
-  });
-
   it("does what it was set up to do each time, with nothing more to allow", async () => {
     const { after, create, runs, stores, told } = await setup();
     const { id, state } = await create(pinned);
@@ -245,8 +211,7 @@ describe("a routine that takes an action", () => {
     expect((await runs(id))[0]).toMatchObject({ outcome: "ran", summary: "Done: Pin app sales." });
     expect(await told(id)).toBe("Done: Pin app sales.");
     const [run] = await stores.work.newest([`routine:${id}`], 5);
-    const [child] = await stores.work.children(run?.id ?? "");
-    const lines = await stores.work.lines(child?.id ?? "");
+    const lines = await stores.work.lines(run?.id ?? "");
     expect(lines.map(({ because }) => because)).toContain(
       "Its owner set it up to do this: Pin app sales.",
     );

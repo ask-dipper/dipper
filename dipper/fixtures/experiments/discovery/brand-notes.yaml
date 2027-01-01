@@ -1,5 +1,0 @@
-as: sam@acme.com
-ask: "Which company documents do you start with in every chat, and roughly how many tokens do they use?"
-expect:
-  command: { name: context.always }
-  reply: true

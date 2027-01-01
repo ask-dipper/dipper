@@ -1,5 +1,5 @@
 // Runs warehouse.query against the real Cube in the local stack (compose.yaml), so a developer's
-// SELECT reaches Acme's DuckLake through a draft cube, and its rows come back in its order, each
+// SELECT reaches Acme's warehouse through a draft cube, and its rows come back in its order, each
 // value as its own type. `pnpm test:stack` starts the stack first.
 import Type from "typebox";
 import { Value } from "typebox/value";

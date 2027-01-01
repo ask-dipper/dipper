@@ -17,14 +17,14 @@ previous record; the next run publishes its own. A source's row only moves
 forward: what was complete stays complete, so a rerun of an older window
 changes nothing.
 
-A dlt load is not one transaction on DuckLake or Snowflake, and each source
-loads its own dataset, so the record is written after the load instead of
-inside it.
+A dlt load is not one transaction on Snowflake, and each source loads its own
+dataset, so the record is written after the load instead of inside it.
 
-Sources publish at the same time, and DuckLake refuses concurrent updates of
-one table. So each publish only appends a row to ``pipelines.coverage_records``,
-and ``pipelines.coverage`` is a view of the furthest claim per source. Appends
-never conflict, and the view cannot move backwards.
+Sources publish at the same time, and a warehouse may refuse or queue
+concurrent updates of one table. So each publish only appends a row to
+``pipelines.coverage_records``, and ``pipelines.coverage`` is a view of the
+furthest claim per source. Appends never conflict, and the view cannot move
+backwards.
 """
 
 import re
@@ -37,8 +37,8 @@ from dlt.pipeline.pipeline import Pipeline
 SCHEMA = "pipelines"
 TABLE = "coverage"
 RECORDS = "coverage_records"
-# Column name to (SQL type, description). The types read the same on DuckDB,
-# DuckLake and Snowflake. The view and the records share these columns.
+# Column name to (SQL type, description). The types read the same on DuckDB
+# and Snowflake. The view and the records share these columns.
 COLUMNS = {
     "source": (
         "varchar",

@@ -2,7 +2,11 @@
 // layout presets, deck brand styling, and visual QA diagnostics.
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";
-import { Name } from "./kinds/parts.ts";
+import { combo } from "./kinds/combo.ts";
+import { kpi } from "./kinds/kpi.ts";
+import { scatter } from "./kinds/scatter.ts";
+import { series } from "./kinds/series.ts";
+import { table } from "./kinds/table.ts";
 
 export const SLIDE_WIDTH = 1600;
 export const SLIDE_HEIGHT = 900;
@@ -69,7 +73,6 @@ export const SlideTheme = Type.Object(
     titleFont: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     bodyFont: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     numberFont: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
-    logoAsset: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     footer: Type.Optional(Type.String({ maxLength: 140 })),
     showSlideNumbers: Type.Optional(Type.Boolean()),
   },
@@ -110,61 +113,37 @@ export const TextElement = Type.Object(
 );
 export type TextElement = Static<typeof TextElement>;
 
-const SlideChartType = Type.Enum(["line", "bar", "stacked_bar", "area", "scatter"]);
-type SlideChartType = Static<typeof SlideChartType>;
+/** What a component has in a dashboard's layout, and never on a slide: the element has both. */
+const PLACE = ["id", "at"] as const;
 
-export const ChartElement = Type.Object(
+/**
+ * The governed components a slide can hold, as an app's layout has them (kinds/index.ts). A chart's
+ * layers and a badge on Home are left out: a PowerPoint chart has no place for the first, and a deck
+ * counts no waiting work.
+ */
+export const SlideComponent = Type.Union([
+  Type.Omit(kpi.schema, [...PLACE, "homeBadge"]),
+  Type.Omit(series.schema, [...PLACE, "layers"]),
+  Type.Omit(combo.schema, [...PLACE]),
+  Type.Omit(scatter.schema, [...PLACE]),
+  Type.Omit(table.schema, [...PLACE]),
+]);
+export type SlideComponent = Static<typeof SlideComponent>;
+
+export const ComponentElement = Type.Object(
   {
     id: ElementId,
-    kind: Type.Literal("chart"),
+    kind: Type.Literal("component"),
     at: SlideBox,
-    title: Type.Optional(Type.String({ maxLength: 160 })),
-    subtitle: Type.Optional(Type.String({ maxLength: 240 })),
-    chartType: SlideChartType,
-    dataset: Name,
-    x: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
-    y: Type.Array(Type.String({ minLength: 1, maxLength: 120 }), { minItems: 1, maxItems: 8 }),
-    series: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
-    showLegend: Type.Optional(Type.Boolean()),
+    component: {
+      ...SlideComponent,
+      description:
+        "A chart, table or KPI as component.add takes it, without its id and at. It reads one of the deck's datasets.",
+    },
   },
   strict,
 );
-export type ChartElement = Static<typeof ChartElement>;
-
-export const NumberElement = Type.Object(
-  {
-    id: ElementId,
-    kind: Type.Literal("number"),
-    at: SlideBox,
-    label: Type.String({ minLength: 1, maxLength: 120 }),
-    dataset: Type.Optional(Name),
-    measure: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
-    value: Type.Optional(Type.String({ maxLength: 80 })),
-    delta: Type.Optional(Type.String({ maxLength: 80 })),
-    better: Type.Optional(Type.Enum(["higher", "lower"])),
-    positive: Type.Optional(Type.Boolean()),
-    footnote: Type.Optional(Type.String({ maxLength: 160 })),
-  },
-  strict,
-);
-export type NumberElement = Static<typeof NumberElement>;
-
-export const TableElement = Type.Object(
-  {
-    id: ElementId,
-    kind: Type.Literal("table"),
-    at: SlideBox,
-    title: Type.Optional(Type.String({ maxLength: 160 })),
-    dataset: Name,
-    columns: Type.Optional(
-      Type.Array(Type.String({ minLength: 1, maxLength: 120 }), { minItems: 1, maxItems: 12 }),
-    ),
-    maxRows: Type.Optional(Type.Integer({ minimum: 1, maximum: 50 })),
-    highlightRow: Type.Optional(Type.Integer({ minimum: 0, maximum: 49 })),
-  },
-  strict,
-);
-export type TableElement = Static<typeof TableElement>;
+export type ComponentElement = Static<typeof ComponentElement>;
 
 const ShapeKind = Type.Enum(["rect", "rounded", "pill", "line", "arrow", "divider"]);
 type ShapeKind = Static<typeof ShapeKind>;
@@ -186,13 +165,41 @@ export const ShapeElement = Type.Object(
 );
 export type ShapeElement = Static<typeof ShapeElement>;
 
+/** Names a picture kept for a deck in Dipper's database (core's apps/slides-store.ts). */
+export const AssetId = Type.String({ pattern: "^[a-z0-9][a-z0-9_-]{0,63}$" });
+
+/** The most characters of a picture's data URL, which is about 3 MB of picture. */
+export const MAX_IMAGE_CHARS = 4_000_000;
+
+export const SlideImage = Type.Object(
+  {
+    id: AssetId,
+    name: Type.String({ minLength: 1, maxLength: 160 }),
+    dataUrl: Type.String({
+      pattern: "^data:image/(png|jpeg|svg\\+xml);base64,[A-Za-z0-9+/=]+$",
+      maxLength: MAX_IMAGE_CHARS,
+    }),
+  },
+  strict,
+);
+export type SlideImage = Static<typeof SlideImage>;
+
 export const ImageElement = Type.Object(
   {
     id: ElementId,
     kind: Type.Literal("image"),
     at: SlideBox,
-    asset: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
-    src: Type.Optional(Type.String({ minLength: 1, maxLength: 2048 })),
+    asset: Type.Optional({
+      ...AssetId,
+      description: "A picture added to this deck, by the id app.slides.images.add gave it.",
+    }),
+    src: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 2048,
+        description: "The picture's web address, in place of asset.",
+      }),
+    ),
     alt: Type.String({ maxLength: 200 }),
     fit: Type.Optional(Type.Enum(["contain", "cover"])),
     radius: Type.Optional(Type.Number({ minimum: 0, maximum: 64 })),
@@ -201,14 +208,7 @@ export const ImageElement = Type.Object(
 );
 export type ImageElement = Static<typeof ImageElement>;
 
-export const SlideElement = Type.Union([
-  TextElement,
-  ChartElement,
-  NumberElement,
-  TableElement,
-  ShapeElement,
-  ImageElement,
-]);
+export const SlideElement = Type.Union([TextElement, ComponentElement, ShapeElement, ImageElement]);
 export type SlideElement = Static<typeof SlideElement>;
 
 export const Slide = Type.Object(
@@ -225,25 +225,21 @@ export const Slide = Type.Object(
 );
 export type Slide = Static<typeof Slide>;
 
-const SlideFrozenDataset = Type.Object(
-  {
-    columns: Type.Array(Type.String({ minLength: 1 })),
-    rows: Type.Array(Type.Record(Type.String(), Type.Union([Type.String(), Type.Number()]))),
-  },
-  strict,
-);
-type SlideFrozenDataset = Static<typeof SlideFrozenDataset>;
-
+/**
+ * Says the deck's numbers are frozen. The rows themselves are in Dipper's database under `snapshot`
+ * (concept/slides.md#live-and-frozen-numbers), since this file is shown to everyone who opens the deck.
+ */
 export const SlideFrozen = Type.Object(
   {
-    at: Type.String({ minLength: 1, maxLength: 64 }),
-    by: Type.String({ minLength: 1, maxLength: 160 }),
+    snapshot: Type.String({ pattern: "^[0-9a-f-]{36}$", description: "Names the kept rows." }),
+    at: Type.String({ minLength: 1, maxLength: 64, description: "When they were read." }),
+    by: Type.String({ minLength: 1, maxLength: 160, description: "Who froze them." }),
     label: Type.Optional(Type.String({ maxLength: 120 })),
-    datasets: Type.Record(Type.String(), SlideFrozenDataset),
   },
   {
     ...strict,
-    description: "Approved snapshot of dataset values captured when the deck was frozen.",
+    description:
+      "The approved snapshot the deck's numbers are shown from. Dipper writes it when someone freezes the deck.",
   },
 );
 export type SlideFrozen = Static<typeof SlideFrozen>;
@@ -271,7 +267,7 @@ const SlideCheckCode = Type.Enum([
   "element_overlap",
   "small_text",
   "low_contrast",
-  "missing_dataset",
+  "missing_data",
   "missing_image",
 ]);
 type SlideCheckCode = Static<typeof SlideCheckCode>;
@@ -288,24 +284,3 @@ export const SlideCheckIssue = Type.Object(
   strict,
 );
 export type SlideCheckIssue = Static<typeof SlideCheckIssue>;
-
-export const SlideCheckResult = Type.Object(
-  {
-    ok: Type.Boolean(),
-    slideCount: Type.Integer({ minimum: 0 }),
-    issues: Type.Array(SlideCheckIssue),
-  },
-  strict,
-);
-export type SlideCheckResult = Static<typeof SlideCheckResult>;
-
-export const BrandAsset = Type.Object(
-  {
-    id: Type.String({ pattern: "^[a-z][a-z0-9_-]{0,47}$" }),
-    name: Type.String({ minLength: 1, maxLength: 120 }),
-    mimeType: Type.Enum(["image/png", "image/jpeg", "image/webp", "image/svg+xml"]),
-    dataUrl: Type.String({ minLength: 1 }),
-  },
-  strict,
-);
-export type BrandAsset = Static<typeof BrandAsset>;

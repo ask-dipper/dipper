@@ -1,5 +1,5 @@
 // App edit operations shared by tile controls and layout gestures, and the app as they leave it.
-import type { App, AppOp } from "@dipper/core/browser";
+import type { App, PlainOp } from "@dipper/core/browser";
 import { createContext, useCallback, useContext, useLayoutEffect, useRef } from "react";
 import { previewOp } from "../layout/edit/preview.ts";
 import { useAhead } from "./ahead.ts";
@@ -9,10 +9,10 @@ import { useAhead } from "./ahead.ts";
  * through it, so a new kind of gesture needs no call of its own between the page and the server.
  * A refused op also settles, but only an accepted one calls onSaved.
  */
-export type SendOp = (op: AppOp, onSaved?: () => void) => Promise<void>;
+export type SendOp = (op: PlainOp, onSaved?: () => void) => Promise<void>;
 
 /** The op that sets a component's fields, as a hand edit sends it. Null removes a field. */
-export const update = (id: string, set: Readonly<Record<string, unknown>>): AppOp => ({
+export const update = (id: string, set: Readonly<Record<string, unknown>>): PlainOp => ({
   op: "component.update",
   id,
   set,

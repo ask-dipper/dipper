@@ -23,7 +23,6 @@ import {
   fieldsOf,
 } from "@dipper/core";
 import { Value } from "typebox/value";
-import { noteCard } from "../note-cards.ts";
 import type { Question } from "../browser.ts";
 import { textBlocks, withText } from "../content/blocks.ts";
 import { labeledOutput } from "../content/result-label.ts";
@@ -137,12 +136,6 @@ const UNSHOWN = new Map([
     "load.schedule.apply",
     "Run load.schedule.preview again. The version is out of date or the schedules could not be verified. Review the current proposal before asking again.",
   ],
-  ["note.publish", "No note you can read has that ID and revision, so there is nothing to ask."],
-  ["note.supersede", "You can’t read both of those notes, so there is nothing to ask."],
-  [
-    "note.withdraw",
-    "No published note you can read has that ID and revision, so there is nothing to ask.",
-  ],
 ]);
 
 function writeOpenSpec(
@@ -161,9 +154,6 @@ function writeOpenSpec(
     return { call: key, question: routineCreateQuestion(key.command, input), testRun: true };
   }
   const base = writeQuestion(key.command, input, shown);
-  if (shown.noteEvidence !== undefined) {
-    return { call: { ...key, noteEvidence: shown.noteEvidence }, question: base };
-  }
   if (key.command === "feedback.file") {
     return shown.summary === undefined
       ? { block: "Use hosted Dipper chat with a configured private inbox to send feedback." }
@@ -246,9 +236,8 @@ interface AskingCall {
   readonly callId: string;
 }
 
-/** A note has its own card. A function's yes can last, so Dipper's own words say what it means. */
-const inOwnWords = (call: CommandCall | undefined): boolean =>
-  call?.command === APPLY || noteCard(call?.command) !== undefined;
+/** A function's yes can last, so Dipper's own words say what it means. */
+const inOwnWords = (call: CommandCall | undefined): boolean => call?.command === APPLY;
 
 /**
  * Asks the person, then has a fast AI model sum up a long question for them. The question can be

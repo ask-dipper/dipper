@@ -639,7 +639,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Breaking: the commands `lake.move.preview` and `lake.move.start` are gone, so a lake's move to a
   bucket, or back to disk, is one job for the host. Dipper Connectors' `lake-cutover` already copied
   and checked the files itself while the lake stayed live
-  ([Switch Cube during a lake move](docs/new-client.md#switch-cube-during-a-lake-move)).
+  ([Switch Cube during a lake move](https://github.com/ask-dipper/dipper/blob/v0.18.0/dipper/docs/new-client.md#switch-cube-during-a-lake-move)).
   Upgrade step: update Dipper before the next Dipper Connectors release, whose `contract.json` no
   longer has the section older Dipper releases ask for. To move a lake, ask the host to run
   `lake-cutover`.
@@ -676,7 +676,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Lineage shows how many rows the last load brought in for each table of a library source, such as "37 rows loaded". It showed no count for these before. For a raw table this is what that load wrote, not the table's size. Upgrade step: none.
 - Dipper now names a cube's sources as Dipper Connectors does, such as `shopify_orders`, so `freshness.list` and lineage can say how fresh a cube's sources are. Its own examples said `shopify.orders`, which matches nothing Dipper Connectors publishes. Upgrade step: if `freshness.list` gives no time for a source with a name such as `shopify.orders`, and Dipper Connectors loads it, find that name in the cube's `sources` and change it to the name in `source.list`. For a source with named connections, use `veracore.<connection>`.
 - Developers can confirm that a source has really emptied a table, when its load refuses to delete every row. The failed run in **Data health** and the chat offer it: Dipper counts the rows, asks with the source, table and row count, then Dipper Connectors checks the source again and deletes them only if it is still empty. Over MCP and the CLI, a developer with write access applies a valid preview directly, as with the history trim. The commands are `source.table.empty.preview`, `source.table.empty.apply` and `source.table.empty.status`. Upgrade step: upgrade Dipper Connectors first, to the release with the `source_table_empty` job, then Dipper. With an older one, the failed run offers nothing, and the commands say the job is missing.
-- `dipper host lake-reader --client <client> bucket <s3 prefix> <reader settings file>` or `disk <volume>` points Cube at a DuckLake's new root during a lake move, replacing `.env` edits by hand. Going back to disk, it first checks that the catalog points at disk and that the volume holds every file the catalog lists, readable, at its recorded size and with a Parquet start and end. If not, it leaves Cube and `.env` alone. It is safe to run again ([Switch Cube during a lake move](docs/new-client.md#switch-cube-during-a-lake-move)). Upgrade step: before moving a lake, move the client to this release, then run this between `lake-cutover bucket` or `disk` and `lake-cutover finish`. `stack/lake-reader.sh` still takes the same arguments.
+- `dipper host lake-reader --client <client> bucket <s3 prefix> <reader settings file>` or `disk <volume>` points Cube at a DuckLake's new root during a lake move, replacing `.env` edits by hand. Going back to disk, it first checks that the catalog points at disk and that the volume holds every file the catalog lists, readable, at its recorded size and with a Parquet start and end. If not, it leaves Cube and `.env` alone. It is safe to run again ([Switch Cube during a lake move](https://github.com/ask-dipper/dipper/blob/v0.18.0/dipper/docs/new-client.md#switch-cube-during-a-lake-move)). Upgrade step: before moving a lake, move the client to this release, then run this between `lake-cutover bucket` or `disk` and `lake-cutover finish`. `stack/lake-reader.sh` still takes the same arguments.
 - Dipper's contract check accepts Dipper Connectors versions that list a source's own lookups under `source_jobs` in `contract.json`, as well as the releases that give `google_sheets_tabs` a key of its own. Listing a spreadsheet's tabs works with either. Upgrade step: before you move a client to Dipper Connectors with `source_jobs`, update the Dipper checkout that runs `pnpm client:restart`. The Dipper app it runs can be upgraded before or after.
 - `source.list` says what each table of a source takes, such as a BigQuery table's `window_column` or a Google Sheets tab's `header_row`, in `tableTakes`. Upgrade step: none.
 - Dipper reads the cadences each source allows from what Dipper Connectors publishes for that source, so a kind of schedule added there later isn't taken for a source that runs by hand. Upgrade step: none.
@@ -802,7 +802,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
   alone, and can reach MotherDuck at all: Cube's image has no certificates, so earlier versions
   failed to connect. Old snapshots are deleted after 7 days, or the days
   `ducklake.time_travel_days` sets on the Settings page, once the workspace runs a Dipper Connectors
-  version that does so. `pnpm e2e --motherduck` [tests it all](docs/motherduck-check.md) on a
+  version that does so. `pnpm e2e --motherduck` [tests it all](https://github.com/ask-dipper/dipper/blob/v0.18.0/dipper/docs/motherduck-check.md) on a
   disposable database. Upgrade step: in an existing MotherDuck client's `cube.js`, add
   `driverFactory: () => dipper.motherDuckDriver(process.env),` below the
   `...dipper({ model: ... })` line.
@@ -1263,7 +1263,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## 0.5.0
 
-- Breaking: a bucket reader needs a private settings file outside the client repo. Upgrade step: [check the bucket key file and Docker access](docs/new-client.md#bucket-backed-ducklake) before a restart or lake move.
+- Breaking: a bucket reader needs a private settings file outside the client repo. Upgrade step: [check the bucket key file and Docker access](https://github.com/ask-dipper/dipper/blob/v0.18.0/dipper/docs/new-client.md#bucket-backed-ducklake) before a restart or lake move.
 
 ## 0.4.0
 
@@ -1484,7 +1484,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## 0.1.2
 
 - DuckLake clients can query data in S3-compatible storage through Cube and the Data page
-  (#176). Upgrade step: follow [bucket-backed DuckLake setup](docs/new-client.md#bucket-backed-ducklake)
+  (#176). Upgrade step: follow [bucket-backed DuckLake setup](https://github.com/ask-dipper/dipper/blob/v0.18.0/dipper/docs/new-client.md#bucket-backed-ducklake)
   to configure the reader and update an existing client’s Cube driver factory.
 
 ## 0.1.1

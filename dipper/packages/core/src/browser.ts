@@ -103,7 +103,6 @@ export {
   chartData,
   colorOf,
   COMPARISON,
-  hasTimeAxis,
   measuresOf,
   seriesLegendId,
   seriesName,
@@ -165,7 +164,7 @@ export {
 export { isDbtEditDraft } from "./dbt/edit-draft.ts";
 export { HubSummary, HubTab, LiveHub } from "./hubs/schema.ts";
 export { summarySources } from "./apps/dynamic-sources.ts";
-export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
+export { blocksOf, placedComponents, slideComponent, withBlocks } from "./apps/tree.ts";
 export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
@@ -207,7 +206,6 @@ export {
 } from "./cubes/listed.ts";
 export { Calculation } from "./model/metric-result.ts";
 export { DraftPreview, SegmentPreviewResult } from "./model/segment-preview-result.ts";
-export { Event, EventType, lastDay } from "./events/event.ts";
 export { SkillSummary } from "./skills/summary.ts";
 export { CHART_BACKGROUNDS, chartVariables, PALETTES } from "./theme/palette.ts";
 export { assignSlots } from "./theme/slots.ts";
@@ -313,7 +311,7 @@ export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory, RunLog } from "./loads/run-reader.ts";
-export { isWork, WorkRun } from "./jobs/shown.ts";
+export { isWork } from "./jobs/shown.ts";
 export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
@@ -387,21 +385,6 @@ export {
   QueuedMessage,
   Sharing,
 } from "./chat/conversation-schema.ts";
-export { ContextRead } from "./notes/context-source.ts";
-export {
-  changesBetween,
-  ContextItem,
-  ContextAlways,
-  ContextPage,
-  ContextDocument,
-  ContextChange,
-  ContextChanges,
-  ContextKind,
-} from "./chat/context-documents.ts";
-export type { SubjectRef } from "./repo/subject.ts";
-export { NoteView } from "./notes/schema.ts";
-export { Audience as DocumentAudience } from "./schema/document.ts";
-export { matchesAudience } from "./access/audience-match.ts";
 export { ShownAnswer } from "./apps/answer.ts";
 export {
   LineageConsumerKind,

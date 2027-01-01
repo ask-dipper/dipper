@@ -3,18 +3,22 @@
 import os
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import pytest
-from analytics_client_config import ConfigError
+import yaml
+from analytics_client_config import WAREHOUSES, ConfigError
 
 from analytics_transformations.client_dbt import dbt_env, executable
+from analytics_transformations.manifest_values import mapping
+from analytics_transformations.warehouses import ADAPTERS
 from tests.client_files import ROOT, write_client
 
+PROFILES = ROOT / "dbt/profiles.yml"
 GENERATED = (
     "ANALYTICS_ENABLED_SOURCES",
     "ANALYTICS_REPORTING_TIME_ZONE",
     "DBT_TARGET",
-    "PGPASSWORD",
 )
 
 
@@ -56,135 +60,30 @@ def test_no_enabled_sources_is_an_empty_list(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("environment", ["local", "ci"])
-@pytest.mark.parametrize("warehouse", ["ducklake", "motherduck", "snowflake"])
+@pytest.mark.parametrize("warehouse", WAREHOUSES)
 def test_local_environments_use_local_duckdb_files(
     tmp_path: Path, environment: str, warehouse: str
 ) -> None:
     client = write_client(tmp_path, warehouse=warehouse)
     env = dbt_env({"ANALYTICS_ENVIRONMENT": environment, **client})
     assert env["DBT_TARGET"] == "local"
-    assert "PGPASSWORD" not in env
-    assert "MOTHERDUCK_TOKEN" not in env
 
 
 @pytest.mark.parametrize("environment", ["development", "production"])
-def test_remote_environments_use_snowflake_when_chosen(
-    tmp_path: Path, environment: str
+@pytest.mark.parametrize("warehouse", WAREHOUSES)
+def test_remote_environments_use_the_client_s_warehouse(
+    tmp_path: Path, environment: str, warehouse: str
 ) -> None:
-    client = write_client(tmp_path, warehouse="snowflake")
-    env = dbt_env(
-        {
-            "ANALYTICS_ENVIRONMENT": environment,
-            **client,
-            "DUCKLAKE_DATA_PATH": "invalid-unused-setting",
-        }
-    )
-    assert env["DBT_TARGET"] == "snowflake"
-    assert "PGPASSWORD" not in env
+    client = write_client(tmp_path, warehouse=warehouse)
+    env = dbt_env({"ANALYTICS_ENVIRONMENT": environment, **client})
+    assert env["DBT_TARGET"] == warehouse
 
 
-@pytest.mark.parametrize("environment", ["development", "production"])
-def test_remote_environments_read_the_ducklake_catalog_password_file(
-    tmp_path: Path, environment: str
-) -> None:
-    password = tmp_path / "catalog_password"
-    _ = password.write_text("pg-secret\n")
-    env = dbt_env(
-        {
-            "ANALYTICS_ENVIRONMENT": environment,
-            "DUCKLAKE_CATALOG_PASSWORD_PATH": str(password),
-            "DUCKLAKE_DATA_PATH": str(tmp_path / "lake"),
-            **write_client(tmp_path, warehouse="ducklake"),
-        }
-    )
-    assert env["DBT_TARGET"] == "ducklake"
-    assert env["PGPASSWORD"] == "pg-secret"
-
-
-@pytest.mark.parametrize(
-    ("contents", "message"),
-    [
-        (None, "must be readable"),
-        ("  \n", "is empty"),
-    ],
-)
-def test_ducklake_password_file_must_hold_a_password(
-    tmp_path: Path, contents: str | None, message: str
-) -> None:
-    password = tmp_path / "catalog_password"
-    if contents is not None:
-        _ = password.write_text(contents)
-    env = {
-        "ANALYTICS_ENVIRONMENT": "production",
-        "DUCKLAKE_CATALOG_PASSWORD_PATH": str(password),
-        "DUCKLAKE_DATA_PATH": str(tmp_path / "lake"),
-        **write_client(tmp_path),
-    }
-    with pytest.raises(ConfigError, match=message):
-        _ = dbt_env(env)
-
-
-@pytest.mark.parametrize("path", [None, "", "relative/password"])
-def test_ducklake_password_path_must_be_absolute(
-    tmp_path: Path, path: str | None
-) -> None:
-    env = {"ANALYTICS_ENVIRONMENT": "development", **write_client(tmp_path)}
-    if path is not None:
-        env["DUCKLAKE_CATALOG_PASSWORD_PATH"] = path
-    with pytest.raises(
-        ConfigError, match="DUCKLAKE_CATALOG_PASSWORD_PATH must be an absolute"
-    ):
-        _ = dbt_env(env)
-
-
-@pytest.mark.parametrize("environment", ["development", "production"])
-def test_remote_environments_read_the_motherduck_token_file(
-    tmp_path: Path, environment: str
-) -> None:
-    token = tmp_path / "motherduck_token"
-    _ = token.write_text("md-secret\n")
-    env = dbt_env(
-        {
-            "ANALYTICS_ENVIRONMENT": environment,
-            "MOTHERDUCK_TOKEN_PATH": str(token),
-            **write_client(tmp_path, warehouse="motherduck"),
-        }
-    )
-    assert env["DBT_TARGET"] == "motherduck"
-    assert env["MOTHERDUCK_TOKEN"] == "md-secret"
-    assert "PGPASSWORD" not in env
-
-
-@pytest.mark.parametrize(
-    ("contents", "message"),
-    [
-        (None, "MOTHERDUCK_TOKEN_PATH: .* must be readable"),
-        ("  \n", "MOTHERDUCK_TOKEN_PATH: .* is empty"),
-    ],
-)
-def test_motherduck_token_file_must_hold_a_token(
-    tmp_path: Path, contents: str | None, message: str
-) -> None:
-    token = tmp_path / "motherduck_token"
-    if contents is not None:
-        _ = token.write_text(contents)
-    env = {
-        "ANALYTICS_ENVIRONMENT": "production",
-        "MOTHERDUCK_TOKEN_PATH": str(token),
-        **write_client(tmp_path, warehouse="motherduck"),
-    }
-    with pytest.raises(ConfigError, match=message):
-        _ = dbt_env(env)
-
-
-def test_motherduck_token_path_must_be_absolute(tmp_path: Path) -> None:
-    env = {
-        "ANALYTICS_ENVIRONMENT": "development",
-        "MOTHERDUCK_TOKEN_PATH": "relative/token",
-        **write_client(tmp_path, warehouse="motherduck"),
-    }
-    with pytest.raises(ConfigError, match="MOTHERDUCK_TOKEN_PATH must be an absolute"):
-        _ = dbt_env(env)
+def test_every_warehouse_has_an_adapter_and_a_dbt_output() -> None:
+    assert set(ADAPTERS) == set(WAREHOUSES)
+    profiles = cast(object, yaml.safe_load(PROFILES.read_text()))
+    outputs = mapping(mapping(mapping(profiles)["analytics"])["outputs"])
+    assert set(outputs) == {"local", *WAREHOUSES}
 
 
 @pytest.mark.parametrize("environment", [None, "", "staging"])

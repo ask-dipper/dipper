@@ -103,7 +103,7 @@ home:
   refresh: "0 6 * * *"                               # when the Home mirror reads its tiles again; unset, 00:05 (concept/interface.md#home-mirror)
 alerts: { quiet: { start: "22:00", end: "06:00" } } # hours when no alert's check runs, and optionally failures (concept/alerts.md)
 connection_names: { veracore.east: East Warehouse }  # what people call a source's connections (concept/connectors.md#naming-a-connection)
-skills: { off: [set-up-dipper] }  # built-in skills this client doesn't want (concept/skills.md)
+skills: { off: [get-started] }  # built-in skills this client doesn't want (concept/skills.md)
 dbt_layers:                     # folders under the dbt model path for each layer; a layer left out keeps its own name (concept/interface.md#data-page)
   staging: [staging]
   intermediate: [intermediate]
@@ -119,5 +119,5 @@ A developer runs a client's stack on their own machine with `pnpm stack`, from D
 - The client's secrets and warehouse settings live in a plain `.env` in its folder, which its git repo ignores and agents never read: Cube's settings, such as `CUBEJS_API_SECRET`, `CUBEJS_DB_TYPE`, and the warehouse login, and any of Dipper's in `.env.example`. Dipper signs Cube requests with the same secret.
 - `pnpm tunnel` serves the running local stack and `/mcp` on the internet through Tailscale Funnel until it is stopped, so a developer can sign in and connect Claude or ChatGPT to it as themselves. It refuses to start without sign-in, turns the "viewing as" picker off, and for Acme needs the developer's own email in the repo's `access.yaml`.
 - Each client's drafts and conversations live in its own data folder, `~/.dipper/clients/<folder name>`.
-- A client's lake can come from another stack on the same machine, such as Dipper Connectors' with DuckLake. The client's `.env` names that stack's Docker volume of data files and its network, and the catalog's read-only login. Cube mounts the files read-only and reads the catalog through that login, so Dipper needs nothing from the other stack but what any DuckLake offers, and neither stack needs the other to run.
-- Acme needs no `.env`: its local-only settings and its lake in `~/.dipper/acme` come from `stack/acme.compose.yaml`, and only Acme's stack loads the lake and copies its repo ([client zero](client-zero.md#client-zero)).
+
+- Acme needs no `.env`: its local-only settings and its warehouse file in `~/.dipper/acme` come from `stack/acme.compose.yaml`, and only Acme's stack loads that file and copies its repo ([client zero](client-zero.md#client-zero)).

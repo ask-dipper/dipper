@@ -18,12 +18,10 @@ def _output(target: str) -> dict[str, object]:
     return mapping(mapping(mapping(profiles["analytics"])["outputs"])[target])
 
 
-@pytest.mark.parametrize("target", ["local", "ducklake", "motherduck"])
-def test_models_keep_the_meaning_cube_gives_their_sql(target: str) -> None:
+def test_models_keep_the_meaning_cube_gives_their_sql() -> None:
     with duckdb.connect() as conn:
-        for name, value in mapping(_output(target)["settings"]).items():
-            if not name.startswith("ducklake_"):
-                _ = conn.execute(f"SET {name} = '{value}'")
+        for name, value in mapping(_output("local")["settings"]).items():
+            _ = conn.execute(f"SET {name} = '{value}'")
         row = conn.execute(
             "SELECT 'abc' ~ 'b', 1 // 0, 1 % 0, list_transform([1], x -> x + 1)"
         ).fetchone()

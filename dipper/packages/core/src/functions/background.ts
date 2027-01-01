@@ -83,7 +83,7 @@ export interface CommandParts {
 
 /** What a function keeps as it lets go of a job, to go on in a long place. */
 const Long = Type.Object({ long: Type.Literal(true) }, strict);
-export const needsLong = (progress: unknown): boolean => Value.Check(Long, progress);
+const needsLong = (progress: unknown): boolean => Value.Check(Long, progress);
 
 /** Runs a command as the job's person, and notes first that it may change something. */
 export async function runCommandOnce(

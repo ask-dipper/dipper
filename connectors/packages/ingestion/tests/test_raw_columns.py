@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
@@ -28,7 +28,6 @@ from analytics_ingestion.kit.schema import DECLARED_ONLY, column
 from analytics_ingestion.kit.windowed import Table, WindowedSource, load
 from analytics_ingestion.shopify.pipeline import SCHEMA_CONTRACT
 from tests.test_kit_coverage import duckdb as duckdb_pipeline
-from tests.test_kit_coverage import ducklake
 
 # Every dlt type a source declares today.
 TYPES: list[TDataType] = sorted(
@@ -101,11 +100,10 @@ def _versions(pipeline: Pipeline) -> int:
     return int(str(count))
 
 
-@pytest.mark.parametrize("warehouse", [duckdb_pipeline, ducklake])
 def test_missing_declared_columns_are_added_as_dlt_types_them(
-    tmp_path: Path, warehouse: Callable[[Path], Pipeline]
+    tmp_path: Path,
 ) -> None:
-    pipeline = _loaded(warehouse(tmp_path))
+    pipeline = _loaded(duckdb_pipeline(tmp_path))
     before = _columns(pipeline, "raw")
     versions = _versions(pipeline)
 
@@ -137,26 +135,23 @@ def test_missing_declared_columns_are_added_as_dlt_types_them(
             assert after[(table, name)][1] == "YES"
 
 
-@pytest.mark.parametrize("warehouse", [duckdb_pipeline, ducklake])
 def test_adding_twice_adds_nothing_the_second_time(
-    tmp_path: Path, warehouse: Callable[[Path], Pipeline]
+    tmp_path: Path,
 ) -> None:
-    pipeline = _loaded(warehouse(tmp_path))
+    pipeline = _loaded(duckdb_pipeline(tmp_path))
     _ = add_columns(pipeline.destination, "raw", DECLARED_HERE)
 
     assert add_columns(pipeline.destination, "raw", DECLARED_HERE) == {}
 
 
 @pytest.mark.parametrize("contract", [DECLARED_ONLY, SCHEMA_CONTRACT])
-@pytest.mark.parametrize("warehouse", [duckdb_pipeline, ducklake])
 def test_the_next_load_writes_the_added_columns(
     tmp_path: Path,
-    warehouse: Callable[[Path], Pipeline],
     contract: TSchemaContract,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Both contracts sources use: columns frozen, and Shopify's evolving."""
-    pipeline = _loaded(warehouse(tmp_path))
+    pipeline = _loaded(duckdb_pipeline(tmp_path))
 
     def opened(_name: str, _env: Mapping[str, str]) -> Pipeline:
         return pipeline

@@ -85,7 +85,7 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(names(integration=False, upgrade=True), ["upgrade"])
         self.assertEqual(
             names("client-config", integration=True, upgrade=False),
-            ["client-config", "stack", "lake-disk", "lake-bucket"],
+            ["client-config", "stack"],
         )
         whole = lanes(list(LANES), integration=True, upgrade=True)
         self.assertEqual(len({job.lane for job in whole}), len(whole))
@@ -103,14 +103,9 @@ class RoutingTests(unittest.TestCase):
             }
             self.assertEqual(commands, expected)
         self.assertLessEqual(set(SHARDS), set(LANES))
-        # The stack and both lake drills together run what `ci verify` does.
+        # The stack and the rehearsal together run what `ci verify` does.
         self.assertLessEqual(
-            {
-                "verify --stack-only",
-                "lake-storage --mode disk",
-                "lake-storage --mode bucket",
-                "upgrade",
-            },
+            {"verify --stack-only", "upgrade"},
             {job.command for job in whole},
         )
 

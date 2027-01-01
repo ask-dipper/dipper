@@ -218,9 +218,6 @@ flowchart LR
   verification, and cleanup for drafts checked by Dagster. `pipes/check-draft.ts` and
   `pipes/publish-draft.ts` apply those steps to connector drafts. `dbt/draft-checks.ts`,
   `dbt/rules-check.ts`, and `dbt/publish.ts` apply them to models, snapshots, and seeds.
-- `notes/` is a foundation. It stores revisions and publications and selects the version known
-  at a given time. Read published notes through `readNotes` in `commands/note-access.ts`, not
-  the store: it checks current access to every subject and masks contact details.
 - `repo/` owns file and git operations. Root workflows such as `validate-repo.ts` and
   `model-rename.ts` coordinate the features that use them.
 

@@ -16,8 +16,6 @@ import { CalendarPreview, LoadList, WorkbookOps } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { workbookSummary } from "./hooks/workbook-wording.ts";
-import { noteShown, replacementShown, withdrawalShown } from "./hooks/note-preview.ts";
-import { eventRemovalShown, eventShown } from "./hooks/event-preview.ts";
 import { mcpPreview } from "./mcp-servers.ts";
 import { compactEdit } from "./hooks/workbook-impact.ts";
 import { writeTarget } from "./conversations/write-input.ts";
@@ -115,14 +113,7 @@ async function schedulesShown(
 const REBUILT = new Map<
   string,
   (as: Context, input: unknown) => Promise<Partial<WritePreview> & Pick<WritePreview, "summary">>
->([
-  ["load.schedule.apply", schedulesShown],
-  ["event.publish", eventShown],
-  ["event.remove", eventRemovalShown],
-  ["note.publish", noteShown],
-  ["note.supersede", replacementShown],
-  ["note.withdraw", withdrawalShown],
-]);
+>([["load.schedule.apply", schedulesShown]]);
 
 /**
  * Who receives a request, what a draft changes at the named version, or what a remove
@@ -134,7 +125,7 @@ async function publishSummary(
   name: string,
   input: unknown,
 ): Promise<
-  Pick<WritePreview, "summary" | "details" | "described" | "othersEdit" | "refusal" | "asks"> &
+  Pick<WritePreview, "summary" | "details" | "described" | "othersEdit" | "refusal"> &
     Partial<Pick<WritePreview, "title">>
 > {
   const rebuilt = REBUILT.get(name);

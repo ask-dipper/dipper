@@ -1,4 +1,4 @@
-"""Copy the loaded orders until the lake holds COPIES times as many.
+"""Copy the loaded orders until the warehouse holds COPIES times as many.
 
     python - COPIES    replaces the copies an earlier call made
 

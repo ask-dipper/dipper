@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { Job, Line } from "./schema.ts";
-import { asStored, LIST_LIMIT, type JobStore } from "./store.ts";
+import { LIST_LIMIT, type JobStore } from "./store.ts";
 
 /** The columns that hold JSON and instants. Every other one is kept as it is. */
 const JSONS: ReadonlySet<string> = new Set(["input", "progress", "result"]);
@@ -71,14 +71,6 @@ const BLANK = "UPDATE job SET input = 'null', progress = 'null', result = 'null'
 /** The fact of the action stays. Only its words go with the job that held them. */
 const CLEAR_LOG = `UPDATE action_log SET shown = NULL, target = NULL, error = NULL, body = NULL,
     because = CASE WHEN what IN ('agreed', 'declined', 'settled') THEN NULL ELSE because END`;
-const CLEAR_CONTAINING = `WITH cleared AS (
-    ${BLANK} WHERE kind = ANY($1) AND EXISTS (
-      SELECT 1 FROM unnest($2::text[]) AS stored(words)
-      WHERE strpos(concat_ws(' ', input, progress, result), words) > 0
-    ) RETURNING id
-  )
-  ${CLEAR_LOG} WHERE run IN (SELECT id FROM cleared)`;
-
 type History = Pick<JobStore, "open" | "newest" | "list" | "total">;
 type ReadJobs = (text: string, values: readonly unknown[]) => Promise<Job[]>;
 
@@ -149,9 +141,6 @@ export function sqlJobs(sql: Sql): JobStore {
         // By origin, since lines outlive the jobs they are about.
         await tx.query(`${CLEAR_LOG} WHERE origin = $1`, [origin]);
       });
-    },
-    clearContaining: async (text, kinds) => {
-      await sql.query(CLEAR_CONTAINING, [kinds, asStored(text)]);
     },
     forget: async (before, kind) => {
       const text =

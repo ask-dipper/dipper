@@ -203,8 +203,7 @@ export const SAID: Readonly<Record<string, Said>> = {
   warehouse: {
     about: "The kind of warehouse Dipper Connectors loads into.",
     by: "developer",
-    fixed:
-      "Everything loaded is in this warehouse, and another one would start empty. A host moves a DuckLake to a bucket or back with Dipper Connectors' lake-cutover.",
+    fixed: "Everything loaded is in this warehouse, and another one would start empty.",
   },
   reporting_time_zone: {
     about: "The time zone of every date and schedule in the workspace.",
@@ -215,12 +214,6 @@ export const SAID: Readonly<Record<string, Said>> = {
     about: "Whether the dbt project builds by itself once loads have changed raw data.",
     by: "developer",
     unset: false,
-  },
-  "ducklake.time_travel_days": {
-    about:
-      "How many days of snapshots a DuckLake or MotherDuck keeps for time travel. Lowering it deletes the older ones for good at the next nightly maintenance.",
-    by: "developer",
-    unset: 7,
   },
   "alerts.slack.dagster_url": {
     about: "Dagster's address, which a Slack message about a failed run links to.",
@@ -237,7 +230,6 @@ const CLIENT_YAML_VALUES: Readonly<Record<string, TSchema>> = {
     description: "A time zone's IANA name, such as America/New_York.",
   }),
   "dbt.build_after_loads": Type.Boolean(),
-  "ducklake.time_travel_days": Type.Integer({ minimum: 1 }),
   "alerts.slack.dagster_url": Type.String({ pattern: "^https?://\\S+$" }),
 };
 

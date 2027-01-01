@@ -30,7 +30,7 @@ interface Kitchen extends Jobs {
   readonly pass: (ms: number) => void;
 }
 
-export function kitchen(
+function kitchen(
   store: JobStore,
   run: (input: unknown, call: JobCall) => Promise<JobAnswer>,
   cutOff?: JobWork["cutOff"],
@@ -271,8 +271,6 @@ export const JOB_CASES: Readonly<Record<string, (store: JobStore) => Promise<voi
     expect(await store.read(id)).toMatchObject({ status: "cancelled", input: null });
     expect(await store.read(kept)).toMatchObject({ input: { secret: "words" } });
     expect(await whatOf(k, id)).toEqual(["started", "stopped"]);
-    await store.clearContaining("words", [SEND]);
-    expect(await store.read(kept)).toMatchObject({ input: null });
   },
 
   "deletes what ended long ago, and nothing that goes on": async (store) => {

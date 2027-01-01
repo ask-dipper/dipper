@@ -2,7 +2,7 @@
 
 Scope: `docs/`. Inherit the root and parent-folder agent instructions.
 
-Owns architecture decisions and the setup, backup and lake guides. Verify
+Owns architecture decisions and the setup guides. Verify
 implementation claims against the code.
 
 - `adrs/`: sequentially numbered ADRs and their index. Follow the conventions in
