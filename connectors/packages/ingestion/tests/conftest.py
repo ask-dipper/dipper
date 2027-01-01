@@ -40,9 +40,7 @@ def load_record_engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[sa.Engine]:
         poolclass=sa.StaticPool,
         connect_args={"check_same_thread": False},
     )
-    engine = memory.execution_options(
-        schema_translate_map={load_record.SCHEMA: None}
-    )
+    engine = memory.execution_options(schema_translate_map={load_record.SCHEMA: None})
 
     def opened(_: object) -> sa.Engine:
         return engine
