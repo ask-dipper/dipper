@@ -59,6 +59,7 @@ import { checkPresentation } from "./presentation.ts";
 import type { Actual, AppCheck, Drawn, Expected, TreeSplit } from "./check-result.ts";
 import { inputValues } from "./inputs.ts";
 import { kpiValues, verifyValues, type Comparison } from "./verify.ts";
+import { deckIssues } from "./slides-review.ts";
 import { placedComponents } from "./tree.ts";
 
 /** The most rows and columns of a component a check writes out. */
@@ -546,10 +547,19 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
   };
   const drawn = await Promise.all(asked.map(async (each) => marked(each, await draw(each), reads)));
   const components = checkLayout(checkPresentation(drawn, displays), app);
+  const found = { components, ...(await slidesFound(context, app, load)) };
   return expected === undefined || values === undefined
-    ? { components }
-    : { components, verification: await verified(context, request, expected, components, values) };
+    ? found
+    : { ...found, verification: await verified(context, request, expected, components, values) };
 }
+
+/** A deck's problems beside its components. Any other app has none to list. */
+const slidesFound = async (
+  context: Context,
+  app: App,
+  load: DrawReads["load"],
+): Promise<Pick<AppCheck, "slides">> =>
+  app.slides === undefined ? {} : { slides: await deckIssues(context, app, app.slides, load) };
 
 async function verified(
   context: Context,

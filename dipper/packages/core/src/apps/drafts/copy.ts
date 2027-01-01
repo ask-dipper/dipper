@@ -6,6 +6,8 @@ import { mustReadCode } from "../permissions.ts";
 import { requireDashboard } from "../workbook.ts";
 import { appCodeIn, filesIn, folderIn } from "../components/code.ts";
 import { readCode } from "../components/files.ts";
+import { thawed } from "../slides-frozen.ts";
+import { copySlideImages } from "../slides-images.ts";
 import { createAppDraft, entriesOf } from "./draft.ts";
 import type { DraftEntry } from "./schema.ts";
 import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
@@ -35,8 +37,11 @@ export async function copyAppDraft(
         archived: _archived,
         ...content
       } = source;
+      if (content.slides !== undefined) {
+        await copySlideImages(context, from, id, content.slides);
+      }
       return stringify(
-        { ...content, id, title, owner: context.person.email },
+        { ...thawed({ ...content, id, title }), id, title, owner: context.person.email },
         { ...WRITTEN_OUT, lineWidth: 100 },
       );
     },

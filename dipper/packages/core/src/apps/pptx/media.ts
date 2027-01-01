@@ -1,7 +1,7 @@
 // Image and SVG logo embedding for native PowerPoint (.pptx) export.
-import type { BrandAsset, ImageElement } from "./slides.ts";
-import { EMU_PER_PX, NS_OD, xmlEscape, type PptxPalette } from "./slides-pptx-scaffold.ts";
-import type { ZipEntry } from "./slides-zip.ts";
+import type { ImageElement, SlideImage } from "@dipper/contracts";
+import { EMU_PER_PX, NS_OD, xmlEscape, type PptxPalette } from "./scaffold.ts";
+import type { ZipEntry } from "./zip.ts";
 
 // Valid 1x1 transparent PNG used as the raster fallback alongside Office 2019+ svgBlip.
 const TRANSPARENT_PNG_B64 =
@@ -78,12 +78,12 @@ function pictureXml(shapeId: number, el: ImageElement, rasterRid: string, svgRid
 export function buildEmbeddedImage(
   shapeId: number,
   el: ImageElement,
-  assets: Readonly<Record<string, BrandAsset>>,
+  images: Readonly<Record<string, SlideImage>>,
   pal: PptxPalette,
   relId: number,
   mediaCounter: { count: number },
 ): EmbeddedImageResult | undefined {
-  const source = el.asset !== undefined ? assets[el.asset]?.dataUrl : el.src;
+  const source = el.asset !== undefined ? images[el.asset]?.dataUrl : el.src;
   if (source === undefined) {
     return undefined;
   }

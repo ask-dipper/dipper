@@ -8,12 +8,14 @@ import {
   type WorkspaceSlideLibrary,
   type WorkspaceSlideTheme,
 } from "@dipper/core/browser";
+import { errorMessage } from "../data/load.ts";
 
 interface PptxImportTabProps {
   readonly library: WorkspaceSlideLibrary;
   readonly onApplyTheme: (theme: SlideTheme) => void;
   readonly onChangeLibrary: (next: WorkspaceSlideLibrary) => void;
-  readonly onImportDeck: (imported: ImportedPptxDeck) => void;
+  /** Puts the file's slides in the draft, or rejects with why it can't. */
+  readonly onImportDeck?: ((file: File) => Promise<void>) | undefined;
 }
 
 function slugId(raw: string, fallback: string): string {
@@ -50,7 +52,7 @@ function ExtractedActions({
   readonly slideCount: number;
   readonly status: string | undefined;
   readonly onSaveBrand: () => void;
-  readonly onLoadSlides: () => void;
+  readonly onLoadSlides: (() => void) | undefined;
 }): ReactNode {
   return (
     <>
@@ -63,14 +65,16 @@ function ExtractedActions({
           <SparklesIcon className="size-3.5" />
           Apply brand &amp; save layouts
         </button>
-        <button
-          type="button"
-          onClick={onLoadSlides}
-          className="inline-flex items-center justify-center gap-1.5 rounded-control bg-primary px-2.5 py-1.5 text-caption font-medium text-primary-foreground"
-        >
-          <LayersIcon className="size-3.5" />
-          Import {slideCount} slides into deck
-        </button>
+        {onLoadSlides === undefined ? null : (
+          <button
+            type="button"
+            onClick={onLoadSlides}
+            className="inline-flex items-center justify-center gap-1.5 rounded-control bg-primary px-2.5 py-1.5 text-caption font-medium text-primary-foreground"
+          >
+            <LayersIcon className="size-3.5" />
+            Replace slides with these {slideCount}
+          </button>
+        )}
       </div>
       {status !== undefined ? (
         <div
@@ -94,7 +98,7 @@ function ExtractedPreview({
   readonly imported: ImportedPptxDeck;
   readonly status: string | undefined;
   readonly onSaveBrand: () => void;
-  readonly onLoadSlides: () => void;
+  readonly onLoadSlides: (() => void) | undefined;
 }): ReactNode {
   return (
     <div className="flex flex-col gap-2 rounded-card border border-border bg-background p-3">
@@ -177,13 +181,12 @@ function FileDropZone({
   );
 }
 
-export function PptxImportTab({
-  library,
-  onApplyTheme,
-  onChangeLibrary,
-  onImportDeck,
-}: PptxImportTabProps): ReactNode {
-  const [imported, setImported] = useState<ImportedPptxDeck | undefined>(undefined);
+/** The file picked, what it holds, and what the tab says about it. */
+function usePickedDeck(onImportDeck: PptxImportTabProps["onImportDeck"]) {
+  const [picked, setPicked] = useState<{
+    readonly file: File;
+    readonly imported: ImportedPptxDeck;
+  }>();
   const [error, setError] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<string | undefined>(undefined);
   const handleFile = async (file: File | undefined): Promise<void> => {
@@ -193,11 +196,34 @@ export function PptxImportTab({
     setError(undefined);
     setStatus(undefined);
     try {
-      setImported(await importSlidesPptx(new Uint8Array(await file.arrayBuffer())));
+      const imported = await importSlidesPptx(new Uint8Array(await file.arrayBuffer()));
+      setPicked({ file, imported });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read PowerPoint file.");
     }
   };
+  const loadSlides = async (file: File, count: number): Promise<void> => {
+    setError(undefined);
+    setStatus("Importing…");
+    try {
+      await onImportDeck?.(file);
+      setStatus(`Imported ${String(count)} slides`);
+    } catch (problem) {
+      setStatus(undefined);
+      setError(errorMessage(problem));
+    }
+  };
+  return { picked, error, status, setStatus, handleFile, loadSlides };
+}
+
+export function PptxImportTab({
+  library,
+  onApplyTheme,
+  onChangeLibrary,
+  onImportDeck,
+}: PptxImportTabProps): ReactNode {
+  const { picked, error, status, setStatus, handleFile, loadSlides } = usePickedDeck(onImportDeck);
+  const imported = picked?.imported;
   return (
     <div className="flex flex-col gap-2.5">
       <FileDropZone
@@ -210,7 +236,7 @@ export function PptxImportTab({
           {error}
         </div>
       ) : null}
-      {imported !== undefined ? (
+      {picked !== undefined && imported !== undefined ? (
         <ExtractedPreview
           imported={imported}
           status={status}
@@ -218,12 +244,15 @@ export function PptxImportTab({
             const { next, addedLayouts } = mergeImportedBrand(library, imported);
             onChangeLibrary(next);
             onApplyTheme(imported.theme);
-            setStatus(`Saved theme + ${String(addedLayouts)} layouts`);
+            setStatus(`Applied the theme and ${String(addedLayouts)} layouts`);
           }}
-          onLoadSlides={() => {
-            onImportDeck(imported);
-            setStatus(`Loaded ${String(imported.summary.slideCount)} slides`);
-          }}
+          onLoadSlides={
+            onImportDeck === undefined
+              ? undefined
+              : () => {
+                  void loadSlides(picked.file, imported.summary.slideCount);
+                }
+          }
         />
       ) : null}
     </div>

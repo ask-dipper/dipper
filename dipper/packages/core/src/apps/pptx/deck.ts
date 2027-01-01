@@ -1,22 +1,38 @@
 // Native widescreen (16:9, 13.333" x 7.5") PowerPoint (.pptx) exporter for Dipper Slides.
 import {
+  changeOf,
+  columnAsSet,
+  columnLabel,
+  COMPARES,
+  comparedValue,
+  compareSource,
+  formatSingle,
+  resolveMetricSegments,
+  singleFormat,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
-  type BrandAsset,
-  type NumberElement,
+  type App,
+  type Change,
+  type ComponentElement,
+  type DatasetResult,
   type ShapeElement,
   type Slide,
+  type SlideComponent,
+  type SlideImage,
+  type SlideResults,
   type Slides,
   type TextElement,
-} from "./slides.ts";
-import { resolveMetricSegments } from "./slides-tokens.ts";
+} from "@dipper/contracts";
+import type { SlotMap } from "../../theme/result.ts";
+import type { Palette } from "../../theme/palette.ts";
 import {
   buildChartFrameXml,
   buildChartPartXml,
   buildTableFrameXml,
-  type PptxDataset,
-} from "./slides-pptx-charts.ts";
-import { buildEmbeddedImage } from "./slides-pptx-media.ts";
+  plotOf,
+  type PlacedElement,
+} from "./charts.ts";
+import { buildEmbeddedImage } from "./media.ts";
 import {
   buildScaffoldEntries,
   EMU_PER_PX,
@@ -30,8 +46,10 @@ import {
   XML_DECL,
   xmlEscape,
   type PptxPalette,
-} from "./slides-pptx-scaffold.ts";
-import { buildZip, textZipEntry, type ZipEntry } from "./slides-zip.ts";
+} from "./scaffold.ts";
+import { buildZip, textZipEntry, type ZipEntry } from "./zip.ts";
+
+type Kpi = Extract<SlideComponent, { readonly type: "kpi" }>;
 
 // 1600px logical canvas maps to 13.333" (960pt), so 1 canvas px = 0.60 pt.
 const PX_TO_PT = 0.6;
@@ -46,14 +64,11 @@ const ROLE_PT: Readonly<Record<NonNullable<TextElement["role"]>, number>> = {
   footnote: 10,
 };
 
-function resolvePlainText(
-  content: string,
-  datasets: Readonly<Record<string, PptxDataset>>,
-): string {
-  return resolveMetricSegments(content, datasets)
-    .map((seg) => (seg.kind === "text" ? seg.text : (seg.value ?? seg.raw)))
+/** The text with its tokens written out. One the person can't see shows a dash, as on the page. */
+const resolvePlainText = (content: string, results: SlideResults): string =>
+  resolveMetricSegments(content, results)
+    .map((seg) => (seg.kind === "text" ? seg.text : (seg.value ?? "–")))
     .join("");
-}
 
 function alignAttr(align?: "left" | "center" | "right"): string {
   return align === "center" ? "ctr" : align === "right" ? "r" : "l";
@@ -101,7 +116,7 @@ const BOLD_ROLES = new Set(["title", "eyebrow", "heading"]);
 function textShapeXml(
   shapeId: number,
   el: TextElement,
-  datasets: Readonly<Record<string, PptxDataset>>,
+  results: SlideResults,
   pal: PptxPalette,
 ): string {
   const role = el.role ?? "body";
@@ -110,7 +125,7 @@ function textShapeXml(
     el.background === undefined
       ? "<a:noFill/>"
       : `<a:solidFill><a:srgbClr val="${hexOf(el.background, pal.surface)}"/></a:solidFill>`;
-  const body = paragraphsXml(resolvePlainText(el.content, datasets), {
+  const body = paragraphsXml(resolvePlainText(el.content, results), {
     size: Math.max(900, pt * 100),
     bold: el.bold === true || BOLD_ROLES.has(role),
     italic: el.italic === true,
@@ -159,32 +174,67 @@ function shapeXml(shapeId: number, el: ShapeElement, pal: PptxPalette): string {
   return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(el.at.x, el.at.y, el.at.w, el.at.h)}<a:prstGeom prst="${geom}">${av}</a:prstGeom><a:solidFill><a:srgbClr val="${fillHex}"/></a:solidFill>${strokeXml}</p:spPr><p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/>${label}</p:txBody></p:sp>`;
 }
 
-function numberValueOf(el: NumberElement, datasets: Readonly<Record<string, PptxDataset>>): string {
-  const row = el.dataset === undefined ? undefined : datasets[el.dataset]?.rows[0];
-  const raw = row === undefined || el.measure === undefined ? undefined : row[el.measure];
-  return raw === undefined ? (el.value ?? "—") : String(raw);
+const TONES = {
+  light: { good: "0C736A", bad: "C62F2B" },
+  dark: { good: "34D399", bad: "F87171" },
+} as const;
+
+const ARROWS = { up: "▲ ", down: "▼ ", none: "" } as const;
+
+/** The value a KPI compares with: its own earlier period's, or that of what its compare names. */
+function previousOf(component: Kpi, result: DatasetResult, results: SlideResults): unknown {
+  const source = compareSource(component);
+  if (source === undefined) {
+    return result.comparison?.rows[0]?.[component.field];
+  }
+  const rows = "dataset" in source ? results[source.dataset]?.current.rows : undefined;
+  return comparedValue(source, rows ?? []);
 }
 
-function deltaHexOf(el: NumberElement, pal: PptxPalette): string {
-  if (el.positive === undefined) {
-    return pal.muted;
+const againstOf = ({ compare }: Kpi, { comparison }: DatasetResult): string | undefined =>
+  compare?.label ??
+  COMPARES.find((each) => each.value === comparison?.compare)?.label.toLowerCase();
+
+/** What a KPI's value changed by, and what from, as its tile on the page says it. */
+function kpiChangeOf(
+  component: Kpi,
+  result: DatasetResult,
+  results: SlideResults,
+): { readonly change: Change; readonly against: string } | undefined {
+  const { field } = component;
+  const column = result.columns.find(({ name }) => name === field);
+  const value = result.current.rows[0]?.[field];
+  if (column === undefined || typeof value !== "number") {
+    return undefined;
   }
-  const good = el.better === "lower" ? !el.positive : el.positive;
-  if (pal.isDark) {
-    return good ? "34D399" : "F87171";
-  }
-  return good ? "0C736A" : "C62F2B";
+  const previous = previousOf(component, result, results);
+  const change = changeOf(
+    columnAsSet(column, component),
+    value,
+    typeof previous === "number" ? previous : null,
+  );
+  const against = againstOf(component, result);
+  return change === null || against === undefined ? undefined : { change, against };
 }
 
-function numberCardXml(
+function kpiCardXml(
   shapeId: number,
-  el: NumberElement,
-  datasets: Readonly<Record<string, PptxDataset>>,
+  el: PlacedElement,
+  component: Kpi,
+  { result, results }: { readonly result: DatasetResult; readonly results: SlideResults },
   pal: PptxPalette,
 ): string {
-  const val = numberValueOf(el, datasets);
+  const column = result.columns.find(({ name }) => name === component.field);
+  const label = component.title ?? (column === undefined ? component.field : columnLabel(column));
+  const value = result.current.rows[0]?.[component.field];
+  const written =
+    column === undefined
+      ? "–"
+      : formatSingle(value, column, singleFormat(value, column.format, component.format));
+  const compared = kpiChangeOf(component, result, results);
+  const tone = compared?.change.verdict ?? "neutral";
   const body = [
-    paragraphsXml(el.label, {
+    paragraphsXml(label, {
       size: 1100,
       bold: false,
       italic: false,
@@ -193,7 +243,7 @@ function numberCardXml(
       align: "l",
       spcAft: 300,
     }),
-    paragraphsXml(val, {
+    paragraphsXml(written, {
       size: 2800,
       bold: true,
       italic: false,
@@ -202,29 +252,50 @@ function numberCardXml(
       align: "l",
       spcAft: 250,
     }),
-    el.delta === undefined
+    compared === undefined
       ? ""
-      : paragraphsXml(el.delta, {
-          size: 1100,
-          bold: true,
-          italic: false,
-          colorHex: deltaHexOf(el, pal),
-          font: pal.bodyFont,
-          align: "l",
-        }),
-    el.footnote === undefined
-      ? ""
-      : paragraphsXml(el.footnote, {
-          size: 900,
-          bold: false,
-          italic: false,
-          colorHex: pal.muted,
-          font: pal.bodyFont,
-          align: "l",
-        }),
+      : paragraphsXml(
+          `${ARROWS[compared.change.direction]}${compared.change.text} vs. ${compared.against}`,
+          {
+            size: 1100,
+            bold: true,
+            italic: false,
+            colorHex: tone === "neutral" ? pal.muted : TONES[pal.isDark ? "dark" : "light"][tone],
+            font: pal.bodyFont,
+            align: "l",
+          },
+        ),
   ].join("");
+  return cardXml(shapeId, el, body, pal);
+}
+
+function cardXml(shapeId: number, el: PlacedElement, body: string, pal: PptxPalette): string {
   return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(el.at.x, el.at.y, el.at.w, el.at.h)}<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 6000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="${pal.surface}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="${pal.border}"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr lIns="160000" tIns="130000" rIns="160000" bIns="120000" anchor="ctr" wrap="square"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
 }
+
+/** Stands where a component would, and says why it has nothing to show. */
+const noteXml = (
+  shapeId: number,
+  {
+    el,
+    title,
+    note,
+  }: { readonly el: PlacedElement; readonly title?: string | undefined; readonly note: string },
+  pal: PptxPalette,
+): string =>
+  cardXml(
+    shapeId,
+    el,
+    paragraphsXml(title === undefined ? note : `${title}\n${note}`, {
+      size: 1100,
+      bold: false,
+      italic: false,
+      colorHex: pal.muted,
+      font: pal.bodyFont,
+      align: "ctr",
+    }),
+    pal,
+  );
 
 function footerShapesXml(
   shapeId: number,
@@ -272,8 +343,7 @@ interface SlideBuildState {
   readonly slide: Slide;
   readonly slideNum: number;
   readonly totalSlides: number;
-  readonly datasets: Readonly<Record<string, PptxDataset>>;
-  readonly assets: Readonly<Record<string, BrandAsset>>;
+  readonly reads: DeckReads;
   readonly pal: PptxPalette;
   readonly chartCounter: { count: number };
   readonly mediaCounter: { count: number };
@@ -297,6 +367,56 @@ interface SlideAcc {
   relId: number;
 }
 
+/** The rows a component shows, or why there are none to show. */
+function shownRows(
+  { component }: ComponentElement,
+  { results, problems = {} }: DeckReads,
+): { readonly result: DatasetResult } | { readonly note: string } {
+  const { dataset } = component;
+  const result = Object.hasOwn(results, dataset) ? results[dataset] : undefined;
+  if (result === undefined) {
+    return { note: problems[dataset] ?? "These numbers can't be read." };
+  }
+  return result.current.rows.length === 0 ? { note: "No data" } : { result };
+}
+
+function appendComponent(
+  el: ComponentElement,
+  shapeId: number,
+  { reads, pal, chartCounter }: SlideBuildState,
+  acc: SlideAcc,
+): void {
+  const { component } = el;
+  const { results, datasets = {}, slotMap = {} } = reads;
+  const shown = shownRows(el, reads);
+  if ("note" in shown) {
+    acc.shapes.push(noteXml(shapeId, { el, title: component.title, note: shown.note }, pal));
+    return;
+  }
+  const { result } = shown;
+  if (component.type === "kpi") {
+    acc.shapes.push(kpiCardXml(shapeId, el, component, { result, results }, pal));
+    return;
+  }
+  const plot = plotOf(
+    component,
+    { result, results, dataset: datasets[component.dataset], slotMap },
+    pal,
+  );
+  if (plot === null) {
+    acc.shapes.push(buildTableFrameXml(shapeId, el, component, result, pal));
+    return;
+  }
+  chartCounter.count += 1;
+  const name = `chart${String(chartCounter.count)}.xml`;
+  const rid = `rId${String(acc.relId)}`;
+  acc.relId += 1;
+  acc.rels.push(`<Relationship Id="${rid}" Type="${NS_OD}/chart" Target="../charts/${name}"/>`);
+  acc.extraEntries.push(textZipEntry(`ppt/charts/${name}`, buildChartPartXml(plot, pal)));
+  acc.chartPaths.push(`/ppt/charts/${name}`);
+  acc.shapes.push(buildChartFrameXml(shapeId, el, rid));
+}
+
 function appendElement(
   el: Slide["elements"][number],
   shapeId: number,
@@ -304,37 +424,25 @@ function appendElement(
   acc: SlideAcc,
 ): void {
   if (el.kind === "text") {
-    acc.shapes.push(textShapeXml(shapeId, el, ctx.datasets, ctx.pal));
+    acc.shapes.push(textShapeXml(shapeId, el, ctx.reads.results, ctx.pal));
     return;
   }
   if (el.kind === "shape") {
     acc.shapes.push(shapeXml(shapeId, el, ctx.pal));
     return;
   }
-  if (el.kind === "number") {
-    acc.shapes.push(numberCardXml(shapeId, el, ctx.datasets, ctx.pal));
+  if (el.kind === "component") {
+    appendComponent(el, shapeId, ctx, acc);
     return;
   }
-  if (el.kind === "table") {
-    acc.shapes.push(buildTableFrameXml(shapeId, el, ctx.datasets[el.dataset], ctx.pal));
-    return;
-  }
-  if (el.kind === "chart") {
-    ctx.chartCounter.count += 1;
-    const chartPath = `ppt/charts/chart${String(ctx.chartCounter.count)}.xml`;
-    const rid = `rId${String(acc.relId)}`;
-    acc.relId += 1;
-    acc.rels.push(
-      `<Relationship Id="${rid}" Type="${NS_OD}/chart" Target="../charts/chart${String(ctx.chartCounter.count)}.xml"/>`,
-    );
-    acc.extraEntries.push(
-      textZipEntry(chartPath, buildChartPartXml(el, ctx.datasets[el.dataset], ctx.pal)),
-    );
-    acc.chartPaths.push(`/${chartPath}`);
-    acc.shapes.push(buildChartFrameXml(shapeId, el, rid));
-    return;
-  }
-  const img = buildEmbeddedImage(shapeId, el, ctx.assets, ctx.pal, acc.relId, ctx.mediaCounter);
+  const img = buildEmbeddedImage(
+    shapeId,
+    el,
+    ctx.reads.images ?? {},
+    ctx.pal,
+    acc.relId,
+    ctx.mediaCounter,
+  );
   if (img !== undefined) {
     acc.shapes.push(img.shapeXml);
     acc.rels.push(...img.rels);
@@ -397,14 +505,22 @@ function buildOneSlide(ctx: SlideBuildState): BuiltSlide {
   };
 }
 
+/** What a deck's file is made from besides the deck: what the person making it may see. */
+export interface DeckReads {
+  /** Each dataset they could read. */
+  readonly results: SlideResults;
+  /** Why each of the others couldn't be, in words for a reader of the file. */
+  readonly problems?: Readonly<Record<string, string>> | undefined;
+  readonly datasets?: App["datasets"];
+  readonly images?: Readonly<Record<string, SlideImage>> | undefined;
+  /** The workspace's chart colors, and the values it gives fixed ones. */
+  readonly palette?: Palette | undefined;
+  readonly slotMap?: SlotMap | undefined;
+}
+
 /** Generates a native widescreen (16:9) PowerPoint (.pptx) archive from a Dipper slide deck. */
-export function buildSlidesPptx(
-  deck: Slides,
-  liveDatasets: Readonly<Record<string, PptxDataset>> = {},
-  assets: Readonly<Record<string, BrandAsset>> = {},
-): Uint8Array {
-  const datasets = deck.frozen?.datasets ?? liveDatasets;
-  const pal = paletteOf(deck.theme);
+export function buildSlidesPptx(deck: Slides, reads: DeckReads): Uint8Array {
+  const pal = paletteOf(deck.theme, reads.palette);
   const visible = deck.slides.filter((slide) => slide.hidden !== true);
   const slides = visible.length > 0 ? visible : deck.slides;
   const entries: ZipEntry[] = [];
@@ -421,8 +537,7 @@ export function buildSlidesPptx(
       slide,
       slideNum: num,
       totalSlides: slides.length,
-      datasets,
-      assets,
+      reads,
       pal,
       chartCounter,
       mediaCounter,

@@ -4,7 +4,7 @@ import {
   isDerived,
   isPython,
   type App,
-  type AppOp,
+  type PlainOp,
   type Component,
   type Dataset,
   type DatasetResult,
@@ -63,7 +63,7 @@ export function readsAt(spot: Spot, datasets: Datasets): string | undefined {
 }
 
 /** Adds a step and the table that shows it. */
-export function addStep(name: string, kind: Starter, spot: Spot, datasets: Datasets): AppOp[] {
+export function addStep(name: string, kind: Starter, spot: Spot, datasets: Datasets): PlainOp[] {
   const before = nextDataset(spot);
   return [
     {
@@ -84,7 +84,7 @@ export function addStep(name: string, kind: Starter, spot: Spot, datasets: Datas
  * Puts the table the page adds for the step at this spot in the file, so that text can go above it.
  * Undefined where something already shows the step.
  */
-export function showNext({ steps, index }: Spot): AppOp | undefined {
+export function showNext({ steps, index }: Spot): PlainOp | undefined {
   const next = steps[index];
   return next?.kind === "data" && next.components.every(isAdded)
     ? {
@@ -95,7 +95,7 @@ export function showNext({ steps, index }: Spot): AppOp | undefined {
     : undefined;
 }
 
-export function addText({ steps, index }: Spot): Extract<AppOp, { op: "component.add" }> {
+export function addText({ steps, index }: Spot): Extract<PlainOp, { op: "component.add" }> {
   return {
     op: "component.add",
     component: { id: newId("markdown"), type: "markdown", text: "" },
@@ -104,22 +104,22 @@ export function addText({ steps, index }: Spot): Extract<AppOp, { op: "component
 }
 
 /** Removes the step and everything that shows it. */
-export const removeStep = ({ name, components }: DataStep): AppOp[] => [
+export const removeStep = ({ name, components }: DataStep): PlainOp[] => [
   ...components
     .filter((component) => !isAdded(component))
-    .map(({ id }): AppOp => ({ op: "component.remove", id })),
+    .map(({ id }): PlainOp => ({ op: "component.remove", id })),
   { op: "dataset.remove", name },
 ];
 
 /** Changes what the step runs. */
-export const setCode = (name: string, dataset: Dataset, text: string): AppOp => ({
+export const setCode = (name: string, dataset: Dataset, text: string): PlainOp => ({
   op: "dataset.update",
   name,
   set: dataset.source === "python" ? { code: text } : { sql: text },
 });
 
 /** Shows a column to the people the notebook is shared with, or hides it from them again. */
-export function toggleShared(name: string, dataset: Dataset, column: string): AppOp | undefined {
+export function toggleShared(name: string, dataset: Dataset, column: string): PlainOp | undefined {
   if (!isDerived(dataset)) {
     return undefined;
   }
@@ -140,7 +140,7 @@ export const hasCode = (dataset: Dataset): boolean =>
  * Gives Python a step's rows, under the step's name, or takes them away. Undefined when it would be
  * left with none, since Python needs something to read.
  */
-export function toggleRead(name: string, dataset: Dataset, step: string): AppOp | undefined {
+export function toggleRead(name: string, dataset: Dataset, step: string): PlainOp | undefined {
   if (!isDerived(dataset) || !isPython(dataset)) {
     return undefined;
   }
@@ -186,9 +186,9 @@ export function drawnAs(
 }
 
 /** Swaps the one component that shows the step for another, in its place. */
-export function showAs(next: Component, steps: readonly Step[], step: DataStep): AppOp[] {
+export function showAs(next: Component, steps: readonly Step[], step: DataStep): PlainOp[] {
   const [shown] = step.components;
-  const removed: AppOp[] =
+  const removed: PlainOp[] =
     shown === undefined || isAdded(shown) ? [] : [{ op: "component.remove", id: shown.id }];
   return [
     ...removed,

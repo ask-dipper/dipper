@@ -10,7 +10,7 @@ import {
   scatterOverlays,
   series,
   type App,
-  type AppOp,
+  type PlainOp,
   type AxisEnds,
   type Column,
   type ComboComponent,
@@ -109,7 +109,7 @@ function LiveChart({
 /** Side-by-side live chart and Edit menu, applying `component.update` ops in local state. */
 function EditWorkbench({ initial, result, scaleEnds }: WorkbenchProps): ReactNode {
   const [app, setApp] = useState<App>({ id: "sample", title: "", layout: { fill: initial } });
-  const edit = async (op: AppOp): Promise<void> => {
+  const edit = async (op: PlainOp): Promise<void> => {
     setApp((from) => previewOp(from, op) ?? from);
     return Promise.resolve();
   };

@@ -254,7 +254,7 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "slide.element.add": "add element to slide",
   "slide.element.update": "change element on slide",
   "slide.element.remove": "remove element from slide",
-  "slide.freeze": "freeze deck numbers",
+  "slide.frozen.set": "freeze deck numbers",
   "slide.unfreeze": "unfreeze deck numbers",
 };
 
@@ -265,7 +265,7 @@ function describeSlideOp(op: SlideOp): string {
   if (
     op.op === "slide.reorder" ||
     op.op === "slide.theme.set" ||
-    op.op === "slide.freeze" ||
+    op.op === "slide.frozen.set" ||
     op.op === "slide.unfreeze"
   ) {
     return WORDS[op.op];

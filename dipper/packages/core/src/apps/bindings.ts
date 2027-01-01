@@ -54,7 +54,10 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
     ...Object.entries(datasets).flatMap(([name, dataset]) => [
       ...nameProblems("Dataset", name),
       ...(isDerived(dataset)
-        ? [...derivedProblems(name, datasets, inputs), ...derivedCompareProblems(name, datasets)]
+        ? [
+            ...derivedProblems(name, datasets, inputs, { values: app.slides !== undefined }),
+            ...derivedCompareProblems(name, datasets),
+          ]
         : datasetProblems(name, dataset, inputs, weekStart)),
     ]),
     ...placedComponents(app).flatMap(({ component }) => {

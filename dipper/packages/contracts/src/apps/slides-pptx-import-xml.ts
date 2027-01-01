@@ -2,14 +2,14 @@
 import {
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
-  type ChartElement,
+  type ComponentElement,
   type ShapeElement,
   type SlideBox,
   type SlideTheme,
-  type TableElement,
   type TextElement,
 } from "./slides.ts";
-import type { PptxDataset } from "./slides-pptx-charts.ts";
+import type { SqlDataset } from "./schema.ts";
+import { LONGEST_TITLE } from "./kinds/parts.ts";
 
 export interface SlideScale {
   readonly cx: number;
@@ -286,51 +286,82 @@ export function parseShapeElement(
   return buildTextEl(spXml, id, at, text, fill);
 }
 
-/** Parses an OOXML <a:tbl> graphicFrame into a TableElement + dataset. */
+/** A chart or a table from the file, over rows copied from it. */
+export interface ImportedComponent {
+  readonly element: ComponentElement;
+  readonly dataset: SqlDataset;
+}
+
+type Cell = string | number | null;
+
+const COPIED = "Copied from the PowerPoint file it was brought in with. It isn't live data.";
+/** SqlDataset's own limit on its SQL. */
+const LONGEST_SQL = 20_000;
+
+const sqlText = (text: string): string => `'${text.replaceAll("'", "''")}'`;
+const sqlCell = (cell: Cell): string =>
+  cell === null ? "NULL" : typeof cell === "number" ? String(cell) : sqlText(cell);
+
+/**
+ * The rows as SQL that only holds them, so they are saved with the deck. Undefined when there are
+ * too many to hold.
+ */
+function valuesDataset(
+  columns: readonly string[],
+  rows: readonly Cell[][],
+): SqlDataset | undefined {
+  const values = rows.map((row) => `(${row.map(sqlCell).join(", ")})`).join(", ");
+  const sql = `SELECT * FROM (VALUES ${values}) AS copied(${columns.join(", ")})`;
+  return rows.length === 0 || sql.length > LONGEST_SQL
+    ? undefined
+    : { source: "derived", sql, how: COPIED };
+}
+
+/** A name from the file as a component takes one: on one line, and not too long. */
+function labelOf(text: string, fallback: string): string {
+  const line = text.replace(/\s+/g, " ").trim().slice(0, LONGEST_TITLE).trim();
+  return line === "" ? fallback : line;
+}
+
+/** Labels for columns that are named c1, c2 and on, since a file's own names are any text. */
+const labelsFor = (names: readonly string[], prefix: string): Record<string, string> =>
+  Object.fromEntries(names.map((name, i) => [`${prefix}${String(i + 1)}`, name]));
+
+/** Parses an OOXML <a:tbl> graphicFrame into a table component over its rows. */
 export function parseTableFrame(
   frameXml: string,
   id: string,
   datasetId: string,
   scale: SlideScale,
   z: number,
-): { readonly element: TableElement; readonly dataset: PptxDataset } | undefined {
+): ImportedComponent | undefined {
   const at = parseBox(frameXml, scale, z);
-  if (at === undefined) {
-    return undefined;
-  }
-  const parsedRows: string[][] = [];
-  for (const trMatch of frameXml.matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/g)) {
-    const cells: string[] = [];
-    for (const tcMatch of (trMatch[1] ?? "").matchAll(/<a:tc\b[^>]*>([\s\S]*?)<\/a:tc>/g)) {
-      cells.push(extractParagraphText(tcMatch[1] ?? ""));
-    }
-    if (cells.length > 0) {
-      parsedRows.push(cells);
-    }
-  }
-  const header = parsedRows[0];
-  if (header === undefined || header.length === 0) {
-    return undefined;
-  }
-  const columns = header.map((col, idx) => (col === "" ? `Column ${String(idx + 1)}` : col));
-  const rows = parsedRows.slice(1).map((cells) => {
-    const record: Record<string, string | number> = {};
-    columns.forEach((col, idx) => {
-      record[col] = cells[idx] ?? "";
-    });
-    return record;
-  });
-  return {
-    element: {
-      id,
-      kind: "table",
-      at,
-      dataset: datasetId,
-      columns,
-      maxRows: Math.max(5, rows.length),
-    },
-    dataset: { columns, rows },
-  };
+  const [header = [], ...body] = [...frameXml.matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/g)].map(
+    (tr) =>
+      [...(tr[1] ?? "").matchAll(/<a:tc\b[^>]*>([\s\S]*?)<\/a:tc>/g)].map((tc) =>
+        extractParagraphText(tc[1] ?? ""),
+      ),
+  );
+  const labels = labelsFor(
+    header.map((name, i) => labelOf(name, `Column ${String(i + 1)}`)),
+    "c",
+  );
+  const columns = Object.keys(labels);
+  const dataset = valuesDataset(
+    columns,
+    body.map((cells) => columns.map((_, i) => cells[i] ?? "")),
+  );
+  return at === undefined || columns.length === 0 || dataset === undefined
+    ? undefined
+    : {
+        element: {
+          id,
+          kind: "component",
+          at,
+          component: { type: "table", dataset: datasetId, columns, labels },
+        },
+        dataset,
+      };
 }
 
 function parseChartValues(block: string): string[] {
@@ -343,17 +374,17 @@ function parseChartValues(block: string): string[] {
   return pts;
 }
 
-function inferChartType(chartXml: string): ChartElement["chartType"] {
+function inferChartType(chartXml: string): "line" | "bar" | "stacked_bar" | "area" {
   if (/<c:barChart\b/.test(chartXml)) {
     return /<c:grouping\b[^>]*\bval="stacked"/.test(chartXml) ? "stacked_bar" : "bar";
   }
-  if (/<c:areaChart\b/.test(chartXml)) {
-    return "area";
-  }
-  return "line";
+  return /<c:areaChart\b/.test(chartXml) ? "area" : "line";
 }
 
-/** Parses an OOXML ppt/charts/chartN.xml part into a ChartElement + dataset. */
+const partOf = (xml: string, tag: string): string =>
+  new RegExp(`<c:${tag}>([\\s\\S]*?)</c:${tag}>`).exec(xml)?.[1] ?? "";
+
+/** Parses an OOXML ppt/charts/chartN.xml part into a chart component over its points. */
 export function parseChartPart(
   frameXml: string,
   chartXml: string,
@@ -361,52 +392,51 @@ export function parseChartPart(
   datasetId: string,
   scale: SlideScale,
   z: number,
-): { readonly element: ChartElement; readonly dataset: PptxDataset } | undefined {
+): ImportedComponent | undefined {
   const at = parseBox(frameXml, scale, z);
-  if (at === undefined) {
+  const series = [...chartXml.matchAll(/<c:ser>([\s\S]*?)<\/c:ser>/g)].map((m) => m[1] ?? "");
+  if (at === undefined || series.length === 0) {
     return undefined;
   }
-  const titleBlock = /<c:title>([\s\S]*?)<\/c:title>/.exec(chartXml)?.[1];
-  const title =
-    titleBlock === undefined ? undefined : extractParagraphText(titleBlock) || undefined;
-  const seriesBlocks = [...chartXml.matchAll(/<c:ser>([\s\S]*?)<\/c:ser>/g)].map((m) => m[1] ?? "");
-  if (seriesBlocks.length === 0) {
-    return undefined;
-  }
-  const categories = parseChartValues(
-    /<c:cat>([\s\S]*?)<\/c:cat>/.exec(seriesBlocks[0] ?? "")?.[1] ?? "",
+  // A scatter plot has x values in place of categories.
+  const scatter = /<c:scatterChart\b/.test(chartXml);
+  const [first = ""] = series;
+  const categories = parseChartValues(partOf(first, scatter ? "xVal" : "cat"));
+  const points = series.map((ser) => parseChartValues(partOf(ser, scatter ? "yVal" : "val")));
+  const labels = labelsFor(
+    series.map((ser, i) => labelOf(parseNameOf(partOf(ser, "tx")), `Series ${String(i + 1)}`)),
+    "s",
   );
-  const yCols: string[] = [];
-  const seriesVals: number[][] = [];
-  seriesBlocks.forEach((ser, idx) => {
-    const rawName = /<c:tx>[\s\S]*?<c:v>([\s\S]*?)<\/c:v>[\s\S]*?<\/c:tx>/.exec(ser)?.[1];
-    yCols.push(rawName === undefined ? `Series ${String(idx + 1)}` : xmlUnescape(rawName));
-    const vals = parseChartValues(/<c:val>([\s\S]*?)<\/c:val>/.exec(ser)?.[1] ?? "").map((v) => {
-      const n = Number(v);
-      return Number.isFinite(n) ? n : 0;
-    });
-    seriesVals.push(vals);
-  });
-  const count = Math.max(categories.length, ...seriesVals.map((s) => s.length));
-  const rows = Array.from({ length: count }, (_, idx) => {
-    const row: Record<string, string | number> = { category: categories[idx] ?? String(idx + 1) };
-    yCols.forEach((col, sIdx) => {
-      row[col] = seriesVals[sIdx]?.[idx] ?? 0;
-    });
-    return row;
-  });
+  const number = (text: string | undefined): number | null => {
+    const value = text === undefined || text.trim() === "" ? Number.NaN : Number(text);
+    return Number.isFinite(value) ? value : null;
+  };
+  const count = Math.max(categories.length, ...points.map((each) => each.length));
+  const rows = Array.from({ length: count }, (_, i): Cell[] => [
+    scatter ? number(categories[i]) : (categories[i] ?? String(i + 1)),
+    ...points.map((each) => number(each[i])),
+  ]);
+  const y = Object.keys(labels);
+  const dataset = valuesDataset(["category", ...y], rows);
+  if (dataset === undefined) {
+    return undefined;
+  }
+  const title = labelOf(extractParagraphText(partOf(chartXml, "title")), "");
+  const shared = { dataset: datasetId, labels, ...(title === "" ? {} : { title }) };
   return {
     element: {
       id,
-      kind: "chart",
+      kind: "component",
       at,
-      ...(title === undefined ? {} : { title }),
-      chartType: inferChartType(chartXml),
-      dataset: datasetId,
-      x: "category",
-      y: yCols,
-      showLegend: /<c:legend\b/.test(chartXml),
+      component: scatter
+        ? { ...shared, type: "scatter", x: "category", y: "s1" }
+        : { ...shared, type: inferChartType(chartXml), x: "category", y },
     },
-    dataset: { columns: ["category", ...yCols], rows },
+    dataset,
   };
+}
+
+/** A series' name, which is a value on its own or one point of the sheet it was read from. */
+function parseNameOf(tx: string): string {
+  return xmlUnescape(/<c:v>([\s\S]*?)<\/c:v>/.exec(tx)?.[1] ?? "");
 }
