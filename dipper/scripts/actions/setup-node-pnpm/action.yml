@@ -23,9 +23,8 @@ runs:
         path: |
           ${{ steps.pnpm-store.outputs.path }}
           ~/.cache/pnpm
-        key: pnpm-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dipper/pnpm-lock.yaml') }}
-        restore-keys: |
-          pnpm-v2-${{ runner.os }}-${{ runner.arch }}-
+        # No restore-keys: a store that starts from an older one keeps every package it ever had.
+        key: pnpm-v3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dipper/pnpm-lock.yaml') }}
     - if: inputs.install == 'true'
       shell: bash
       working-directory: dipper

@@ -79,7 +79,6 @@ case "$target" in
         export ANALYTICS_PROJECT="${ANALYTICS_PROJECT:-analytics-ci}"
         env_file=${ANALYTICS_ENV_FILE:-deploy/compose/.env.local.example}
         overlays=ci
-        [ "${ANALYTICS_GHA_CACHE:-0}" != 1 ] || overlays="$overlays gha-cache"
         ;;
     development)
         # The client's real warehouse, with real credentials, so there is no
@@ -157,12 +156,7 @@ compose() {
     set -- -f deploy/compose/compose.yaml \
         $(printf -- '-f deploy/compose/%s.yaml ' $overlays) -- "$@"
     set -- scripts/run_context.py --env-file "$env_file" --project-name "$ANALYTICS_PROJECT" "$@"
-    case " $overlays " in
-        # The GitHub Actions cache needs the Buildx builder that CI creates.
-        *" gha-cache "*) set -- env BUILDX_BUILDER=analytics-gha python3 "$@" ;;
-        *) set -- python3 "$@" ;;
-    esac
-    "$@"
+    python3 "$@"
 }
 
 # shellcheck source=/dev/null

@@ -90,12 +90,12 @@ test.each(["0/3", "4/3", "3", "1/0", ""])("%p is no shard", (shard) => {
 test("dipper.yml runs every shard, in full and affected runs alike", () => {
   const text = readFileSync(resolve(REPO, ".github/workflows/dipper.yml"), "utf8");
   expect(parse(text)).toMatchObject({
-    jobs: { test: { strategy: { "fail-fast": false, matrix: { shard: [1, 2, 3] } } } },
+    jobs: { test: { strategy: { "fail-fast": false, matrix: { shard: [1, 2, 3, 4] } } } },
   });
   const runs = [...text.matchAll(/unit-test\.ts (--\S+) --shard=(\S+ \S+ \S+)$/gmu)];
   expect(runs.map(([, mode, shard]) => [mode, shard])).toEqual([
-    ["--ci", "${{ matrix.shard }}/3"],
-    ["--all", "${{ matrix.shard }}/3"],
+    ["--ci", "${{ matrix.shard }}/4"],
+    ["--all", "${{ matrix.shard }}/4"],
   ]);
 });
 

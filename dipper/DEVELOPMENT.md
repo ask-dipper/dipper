@@ -224,7 +224,7 @@ and never publishes anything. `-f run=<part>` runs less: `affected` (what a push
 `checks`, `unit`, `python` or `stack`. A newer run of the same part cancels the branch's older one.
 Don't run it on `main` to test something: there it can publish a release.
 
-CI also splits the unit tests, between three runners. `pnpm exec node scripts/checks/unit-test.ts --all --shard=1/3`
+CI also splits the unit tests, between four runners. `pnpm exec node scripts/checks/unit-test.ts --all --shard=1/4`
 runs the first share of them.
 
 ## Read and build the docs

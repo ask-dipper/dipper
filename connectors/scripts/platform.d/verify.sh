@@ -1,16 +1,16 @@
 # shellcheck shell=sh
-# summary: Run CI checks and integration with cleanup: verify [--base REV | --stack-only]
+# summary: Run CI checks and integration with cleanup: verify [--base REV | --config-only | --stack-only]
 # targets: ci
 
-# --stack-only runs the configuration checks and the stack alone: CI runs each
-# package and the upgrade rehearsal in jobs of their own, beside it (ADR 0083,
-# scripts/ci_lanes.py).
-verify_stack_only=
-if [ "$#" -eq 1 ] && [ "$1" = --stack-only ]; then
-    verify_stack_only=true
+# --config-only checks the scripts and the Compose configuration, and
+# --stack-only runs the stack. CI runs the two, each package and the upgrade
+# rehearsal in jobs of their own, side by side (ADR 0083, scripts/ci_lanes.py).
+verify_only=
+if [ "$#" -eq 1 ] && { [ "$1" = --config-only ] || [ "$1" = --stack-only ]; }; then
+    verify_only=$1
     shift
 elif [ "$#" -ne 0 ] && { [ "$#" -ne 2 ] || [ "$1" != --base ] || [ -z "$2" ]; }; then
-    echo 'Usage: scripts/platform ci verify [--base REV | --stack-only]' >&2
+    echo 'Usage: scripts/platform ci verify [--base REV | --config-only | --stack-only]' >&2
     exit 2
 fi
 
@@ -18,6 +18,12 @@ fi
 if [ "$#" -eq 0 ] && [ -z "${CI:-}" ]; then
     echo 'The full check runs only in CI. Here, name a base: verify --base main' >&2
     exit 2
+fi
+
+if [ "$verify_only" != --stack-only ]; then
+    sh scripts/validate-scripts.sh || exit $?
+    sh scripts/validate-config.sh || exit $?
+    [ -z "$verify_only" ] || exit 0
 fi
 
 if [ "$(uname -s)" = Linux ] && [ -z "${DOCKER_SOCKET_GID:-}" ]; then
@@ -28,6 +34,8 @@ fi
 verify_cleanup() {
     verify_rc=$?
     trap - EXIT
+    # GitHub throws the machine away after the job.
+    [ "$verify_rc" -ne 0 ] || [ "${GITHUB_ACTIONS:-}" != true ] || exit 0
     compose logs --no-color || :
     # Dagster launches run containers outside compose; remove them so that
     # compose can also remove the volumes they mount.
@@ -45,68 +53,9 @@ trap verify_cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-sh scripts/validate-scripts.sh || exit $?
-./scripts/platform ci config --quiet || exit $?
-# Nothing else resolves the development overlays. Fixture values stand in for
-# the real env file, which CI does not have; nothing starts.
-verify_snowflake=$(mktemp -d)
-ANALYTICS_ENV_FILE=deploy/compose/.env.development.example \
-    DAGSTER_POSTGRES_PASSWORD=config-check \
-    SOURCE_SETTINGS_HOST_DIR=/nonexistent/sources \
-    CLIENT_REPO_HOST_DIR=/nonexistent/client-repo \
-    SNOWFLAKE_ACCOUNT=config-check SNOWFLAKE_USER=config-check \
-    SNOWFLAKE_ROLE=config-check SNOWFLAKE_DATABASE=config_check \
-    SNOWFLAKE_WAREHOUSE=config-check \
-    SNOWFLAKE_PRIVATE_KEY_HOST_PATH=/nonexistent/snowflake-private-key \
-    ./scripts/platform development compose --profile toolkit config --format json > "$verify_snowflake/config.json" && \
-    python3 - "$verify_snowflake/config.json" <<'PYTHON'
-import json
-import sys
-
-with open(sys.argv[1]) as file:
-    services = json.load(file)["services"]
-for name in ("ingestion", "transformations"):
-    env = services[name]["environment"]
-    context = json.loads(env["DAGSTER_CONTAINER_CONTEXT"])["docker"]
-    assert "SNOWFLAKE_PRIVATE_KEY_PATH=/run/secrets/snowflake_private_key" in context["env_vars"]
-    assert "/nonexistent/snowflake-private-key:/run/secrets/snowflake_private_key:ro" in context["container_kwargs"]["volumes"]
-    state = "/var/lib/analytics/snowflake-dbt-state"
-    mounts = context["container_kwargs"]["volumes"]
-    if name == "transformations":
-        assert f"ANALYTICS_DBT_STATE_PATH={state}" in context["env_vars"]
-        assert any(volume.endswith(f"_snowflake-dbt-state:{state}:rw") for volume in mounts)
-    else:
-        assert not any("snowflake-dbt-state" in volume for volume in mounts)
-writers = {
-    name for name, service in services.items()
-    if any(volume.get("source") == "snowflake-dbt-state" for volume in service.get("volumes", []))
-}
-assert writers == {"permissions", "transformations"}, writers
-for name in ("ingestion", "transformations", "webserver", "daemon"):
-    assert services[name]["environment"]["DAGSTER_HOME"] == "/opt/dagster/instances/concurrent-writers"
-PYTHON
-verify_snowflake_rc=$?
-rm -r "$verify_snowflake"
-[ "$verify_snowflake_rc" -eq 0 ] || exit "$verify_snowflake_rc"
-# Development requires the client git repository: the configuration that just
-# passed must fail without it.
-if (
-    unset CLIENT_REPO_HOST_DIR
-    ANALYTICS_ENV_FILE=deploy/compose/.env.development.example \
-        DAGSTER_POSTGRES_PASSWORD=config-check \
-        SOURCE_SETTINGS_HOST_DIR=/nonexistent/sources \
-        SNOWFLAKE_ACCOUNT=config-check SNOWFLAKE_USER=config-check \
-        SNOWFLAKE_ROLE=config-check SNOWFLAKE_DATABASE=config_check \
-        SNOWFLAKE_WAREHOUSE=config-check \
-        SNOWFLAKE_PRIVATE_KEY_HOST_PATH=/nonexistent/snowflake-private-key \
-        ./scripts/platform development config --quiet
-) >/dev/null 2>&1; then
-    echo 'development config unexpectedly passed without CLIENT_REPO_HOST_DIR' >&2
-    exit 1
-fi
 # Integration does not make unrelated packages relevant. With no base, in CI,
 # this still runs every package and every dbt test.
-[ -n "$verify_stack_only" ] || ./scripts/platform ci check "$@" || exit $?
+[ -n "$verify_only" ] || ./scripts/platform ci check "$@" || exit $?
 # The upgrade rehearsal has its own project and cleanup (ADR 0075). It goes
 # first, so two stacks never run at once. With a base, it runs only for a
 # change to what it runs or to the upgrade code; CI rehearses main each night.
@@ -114,14 +63,16 @@ verify_upgrade=true
 if [ "$#" -eq 2 ]; then
     verify_upgrade=$(python3 scripts/ci_docs.py "$2" | sed -n 's/^upgrade=//p')
 fi
-if [ -n "$verify_stack_only" ]; then
+if [ -n "$verify_only" ]; then
     :
 elif [ "$verify_upgrade" = false ]; then
     echo 'This change leaves the upgrade rehearsal to the nightly run.'
 else
     ./scripts/platform ci upgrade || exit $?
 fi
+# Every image at once; the steps below find them built.
+compose --profile toolkit build || exit $?
 ./scripts/platform ci admission || exit $?
-./scripts/platform ci up || exit $?
+./scripts/platform ci up --no-build || exit $?
 ./scripts/platform ci smoke || exit $?
 ./scripts/platform ci load-record || exit $?
