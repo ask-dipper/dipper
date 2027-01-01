@@ -22,9 +22,8 @@ import { readClientConfig } from "./client-config/file.ts";
 import { loadMeta } from "./cube/client.ts";
 import { cubeForRequest } from "./cube/request.ts";
 import { MCP_FILE, parseMcpFile } from "./mcp/file.ts";
-import { checkRepoFile, type FileReport } from "./repo/files.ts";
+import { checkRepoFile, repoText, type FileReport } from "./repo/files.ts";
 import type { Repo } from "./repo-validation.ts";
-import { oldBrandContextFile } from "./brand-context.ts";
 import { EVENTS_FILE, hasOldEventsFile } from "./events/file.ts";
 import { validateComponents } from "./apps/components/shared.ts";
 import { validateFunctions } from "./functions/validate.ts";
@@ -127,14 +126,14 @@ async function validateMcp(repoDir: string): Promise<FileReport[]> {
 
 /** Says that an older Dipper's context.md changes nothing, so nobody edits it in vain or loses it. */
 async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
-  return (await oldBrandContextFile(repoDir)) === undefined
+  return ((await repoText(repoDir, "context.md")) ?? "").trim() === ""
     ? []
     : [
         {
           file: "context.md",
           problems: [],
           warnings: [
-            "Dipper no longer reads this file. Updating the database copies it once into a published note. Check that the note is there and says what you need before you delete this file.",
+            "Dipper no longer reads this file. Dipper 0.18.0 copied it once into a published note. Check that the note is there and says what you need before you delete this file.",
           ],
         },
       ];

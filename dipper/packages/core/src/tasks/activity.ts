@@ -137,13 +137,6 @@ export function memoryOrigins(): OriginTable {
   };
 }
 
-export const ORIGIN_TABLES = [
-  `CREATE TABLE IF NOT EXISTS usage_origin (
-    id uuid PRIMARY KEY, at timestamptz NOT NULL, origin jsonb NOT NULL
-  )`,
-  "CREATE INDEX IF NOT EXISTS usage_origin_at ON usage_origin (at)",
-];
-
 const Row = Type.Object({ origin: Origin });
 const limit = { timeoutMs: 1000 };
 

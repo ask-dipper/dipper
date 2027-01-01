@@ -157,7 +157,7 @@ it("shows an instruction from before titles only as an old revision", async () =
   const repoDir = await repoWith({ [SKILL]: legacy });
   const before = await read(repoDir);
   expect(before.items).toEqual([]);
-  expect(before.reasons.join(" ")).toContain("context.upgrade");
+  expect(before.reasons.join(" ")).toContain("adds type: instruction and a title");
   await write(repoDir, SKILL, skill("One."));
   await commitAll(repoDir, "Convert");
   expect((await read(repoDir)).items).toMatchObject([

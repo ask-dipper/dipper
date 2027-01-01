@@ -1,15 +1,15 @@
 // Notes in the real Postgres, opened as the web server and the CLI open it.
 import { expect, it, onTestFinished } from "bun:test";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { OpenStores } from "../store-types.ts";
-import { postgresStores, storeMigration } from "../stores.ts";
-import { CHANGES } from "../tables/changes.ts";
+import { postgresStores } from "../stores.ts";
 import { runCommand } from "../registry.ts";
 import { updateSchema } from "../tables/update.ts";
 import { knownBy, liveRevision } from "../notes/history.ts";
 import { NoteView } from "../notes/schema.ts";
-import { NOTE_OPERATIONS, NOTE_TABLES, sqlNotes } from "../notes/sql.ts";
+import { sqlNotes } from "../notes/sql.ts";
 import { newSubjectId } from "../repo/subject.ts";
 import { CONTEXT_CASES } from "../test/context-cases.ts";
 import { fail, testDatabases } from "../test/databases.ts";
@@ -20,7 +20,6 @@ import { DELIVERY_CASES } from "../test/note-delivery-cases.ts";
 import { TITLE_CASES } from "../test/note-title-cases.ts";
 
 const CASES = "note_cases";
-const OLDER = "note_older";
 const KEEPS = "note_keeps";
 const UNNAMED = "note_unnamed";
 const TIMES = "note_times";
@@ -37,7 +36,6 @@ const databases = testDatabases(
   CORRECTIONS,
   EVIDENCE,
   CASES,
-  OLDER,
   KEEPS,
   UNNAMED,
   TIMES,
@@ -59,31 +57,6 @@ noteCases(fake, open);
 noteCases(fake, open, CONTEXT_CASES);
 noteCases(fake, open, TITLE_CASES);
 noteCases(fake, open, DELIVERY_CASES);
-
-/** The schema stage 1 of the kernel shipped with. */
-const STAGE_ONE = CHANGES.indexOf(NOTE_TABLES);
-const BEFORE_OPERATIONS = CHANGES.indexOf(NOTE_OPERATIONS);
-
-it("adds its tables to a database stage 1 made, keeping what it holds", async () => {
-  const sql = databases.connect(OLDER);
-  expect(STAGE_ONE).toBeGreaterThan(0);
-  expect(BEFORE_OPERATIONS).toBeGreaterThan(STAGE_ONE);
-  await updateSchema(sql, CHANGES.slice(0, STAGE_ONE));
-  const kept = ["op", "app.publish", "sam@acme.com", "cli", "2026-11-18T14:00:00.000Z"];
-  await sql.query(
-    "INSERT INTO audit_action (operation,command,person,surface,at) VALUES ($1,$2,$3,$4,$5)",
-    kept,
-  );
-  const databaseUrl = databases.urlOf(OLDER);
-  expect((await rejectionOf(postgresStores(databaseUrl, fail))).message).toContain("stack.migrate");
-  const migrate = storeMigration({ databaseUrl }, fail);
-  expect(await migrate?.()).toEqual({ from: STAGE_ONE, to: CHANGES.length });
-  expect(await migrate?.()).toEqual({ from: CHANGES.length, to: CHANGES.length });
-  const stores = await postgresStores(databaseUrl, fail);
-  onTestFinished(stores.close);
-  expect(await stores.audit?.list({})).toMatchObject([{ operation: "op" }]);
-  expect(await stores.notes?.find(newSubjectId(), {})).toEqual([]);
-});
 
 it("lets one of two saves through, all of it or none, and never rewrites a revision", async () => {
   await updateSchema(databases.connect(KEEPS));
@@ -279,9 +252,9 @@ it("waits its turn when a correction is published again as it replaces its origi
 
 const AUTHOR = { email: "sam@acme.com" };
 
-async function seed(database: string, at: string, version: number, changes = CHANGES) {
+async function seed(database: string, at: string, version: number) {
   const sql = databases.connect(database);
-  await updateSchema(sql, changes);
+  await updateSchema(sql);
   const workspace = newSubjectId();
   const by = { person: newSubjectId(), ...AUTHOR };
   const subjects = [{ kind: "workspace" as const, id: workspace }];
@@ -300,31 +273,14 @@ async function seed(database: string, at: string, version: number, changes = CHA
   return { sql, workspace, by, note, revision };
 }
 
-it("upgrades a published note and its audit row without backfilling evidence", async () => {
+it("reads a note with no evidence, and only the evidence links it knows", async () => {
   const at = "2026-11-18T14:00:00.000Z";
-  const before = CHANGES.findIndex((step) =>
-    step.some(
-      (change) =>
-        typeof change === "string" && change.includes("ADD COLUMN IF NOT EXISTS evidence"),
-    ),
-  );
-  expect(before).toBeGreaterThan(BEFORE_OPERATIONS);
-  const { sql, workspace, by, note, revision } = await seed(
-    EVIDENCE,
-    at,
-    2,
-    CHANGES.slice(0, before),
-  );
-  await sql.query(
-    `INSERT INTO audit_action (operation,command,person,surface,at) VALUES ('op','note.publish',$1,'cli',$2)`,
-    [by.email, at],
-  );
+  const { sql, workspace, by, note, revision } = await seed(EVIDENCE, at, 2);
   await sql.query(
     `INSERT INTO note_action (workspace,note,what,person,email,at,revision,operation)
     VALUES ($1,$2,'published',$3,$4,$5,$6,'op')`,
     [workspace, note.id, by.person, by.email, at, revision.id],
   );
-  await updateSchema(sql);
   const store = sqlNotes(sql);
   expect(await store.find(workspace, {})).toEqual([
     {
@@ -332,9 +288,6 @@ it("upgrades a published note and its audit row without backfilling evidence", a
       revisions: [{ ...revision, at }],
       actions: [{ what: "published", ...by, at, revision: revision.id, operation: "op" }],
     },
-  ]);
-  expect((await sql.query("SELECT run, task FROM action_log")).rows).toEqual([
-    { run: "op", task: "command:note.publish" },
   ]);
   expect(
     (await rejectionOf(sql.query("UPDATE note_revision SET evidence = '[]'"))).message,
@@ -366,20 +319,22 @@ it("upgrades a published note and its audit row without backfilling evidence", a
 
 it("keeps legacy publications but refuses new ones without an audit operation", async () => {
   const at = "2026-11-18T14:00:00.000Z";
-  const { sql, workspace, by, note, revision } = await seed(
-    UNNAMED,
-    at,
-    2,
-    CHANGES.slice(0, BEFORE_OPERATIONS),
-  );
+  const { sql, workspace, by, note, revision } = await seed(UNNAMED, at, 2);
   const legacyPublish = async (id: string) =>
     sql.query(
       `INSERT INTO note_action (workspace, note, what, person, email, at, revision)
         VALUES ($1, $2, 'published', $3, $4, $5, $6)`,
       [workspace, note.id, by.person, by.email, at, id],
     );
+  // The rule is only for new rows, so a database can hold some from before it.
+  const rule = await sql.query(
+    "SELECT pg_get_constraintdef(oid) AS says FROM pg_constraint WHERE conname = 'note_action_requires_operation'",
+  );
+  const [{ says }] = Value.Parse(Type.Tuple([Type.Object({ says: Type.String() })]), rule.rows);
+  expect(says).toContain("NOT VALID");
+  await sql.query("ALTER TABLE note_action DROP CONSTRAINT note_action_requires_operation");
   await legacyPublish(revision.id);
-  await updateSchema(sql);
+  await sql.query(`ALTER TABLE note_action ADD CONSTRAINT note_action_requires_operation ${says}`);
   const store = sqlNotes(sql);
   const [found] = await store.find(workspace, { ids: [note.id] });
   expect(found).toMatchObject({
@@ -493,21 +448,9 @@ it("matches each publication to one audit row, even when the reply is lost", asy
   expect(await actionsOf(rolledBack)).toEqual([]);
 });
 
-it("upgrades evidence and audit history in place and prevents retargeting corrections", async () => {
-  const before = CHANGES.findIndex((step) =>
-    step.some(
-      (change) =>
-        typeof change === "string" && change.includes("ADD COLUMN IF NOT EXISTS corrects_id"),
-    ),
-  );
-  expect(before).toBeGreaterThan(BEFORE_OPERATIONS);
+it("keeps evidence and history beside a correction, and prevents retargeting it", async () => {
   const at = "2026-11-18T14:00:00.000Z";
-  const { sql, workspace, note, by, revision } = await seed(
-    CORRECTIONS,
-    at,
-    3,
-    CHANGES.slice(0, before),
-  );
+  const { sql, workspace, note, by, revision } = await seed(CORRECTIONS, at, 3);
   const evidence = [{ kind: "workspace", id: workspace, relation: "supports" } as const];
   const cited = newSubjectId();
   await sql.query(
@@ -516,15 +459,10 @@ it("upgrades evidence and audit history in place and prevents retargeting correc
     [workspace, note.id, cited, by.person, by.email, at, JSON.stringify(evidence)],
   );
   await sql.query(
-    `INSERT INTO audit_action (operation,command,person,surface,at) VALUES ('op','note.publish',$1,'cli',$2)`,
-    [by.email, at],
-  );
-  await sql.query(
     `INSERT INTO note_action (workspace,note,what,person,email,at,revision,operation)
  VALUES ($1,$2,'published',$3,$4,$5,$6,'op')`,
     [workspace, note.id, by.person, by.email, at, cited],
   );
-  await updateSchema(sql);
   const store = sqlNotes(sql);
   const [found] = await store.find(workspace, {});
   expect(found).toEqual({
@@ -535,9 +473,6 @@ it("upgrades evidence and audit history in place and prevents retargeting correc
     ],
     actions: [{ ...by, at, revision: cited, operation: "op", what: "published" }],
   });
-  expect((await sql.query("SELECT run, task FROM action_log")).rows).toEqual([
-    { run: "op", task: "command:note.publish" },
-  ]);
   const correction = {
     ...note,
     id: newSubjectId(),

@@ -2,7 +2,6 @@
 // and its text below (concept/business-context.md#notes). What Dipper decides for itself, such as
 // the author, the subjects and the evidence, is never in it.
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
 import { DeliveryFields, DocumentFields } from "../schema/document.ts";
 import { legacyTitle, printDocument, readDocument } from "../markdown.ts";
 import { strict } from "../strict.ts";
@@ -47,39 +46,6 @@ export function readBody(stored: StoredBody): NoteBody {
   }
   const { type: _note, ...fields } = read.value.header;
   return { ...fields, text: read.value.body };
-}
-
-/** The only thing a stack operator may learn from a stored note is a fixed issue code. */
-export function noteProblem(stored: unknown): string | undefined {
-  if (!Value.Check(StoredBody, stored)) {
-    return "bad_shape";
-  }
-  let body: NoteBody;
-  try {
-    body = readBody(stored);
-  } catch {
-    return "unreadable_document";
-  }
-  return indexProblem(body, stored.effective) ?? textProblem(body);
-}
-
-function indexProblem(body: NoteBody, indexed: NoteBody["effective"]): string | undefined {
-  if (indexed && (indexed.from !== body.effective?.from || indexed.to !== body.effective?.to)) {
-    return "index_mismatch";
-  }
-  return undefined;
-}
-
-function textProblem(body: NoteBody): string | undefined {
-  const blank = body.text.trim() === "";
-  if (!Value.Check(NoteText, body.text)) {
-    return blank ? "blank_words" : "too_long";
-  }
-  const { from, to } = body.effective ?? {};
-  if (from !== undefined && to !== undefined && from > to) {
-    return "end_before_start";
-  }
-  return body.title === undefined ? "title_derived" : undefined;
 }
 
 /** The document to store. It is read back first, so nothing is kept that can't be opened. */

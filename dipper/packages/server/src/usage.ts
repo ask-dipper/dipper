@@ -36,7 +36,5 @@ export async function openStores(config: Config): Promise<OpenStores> {
     ? memoryOnly()
     : postgresStores(config.databaseUrl, reportStores, {
         makeTables: true,
-        repoDir: config.repoDir,
-        keyFiles: config,
       });
 }

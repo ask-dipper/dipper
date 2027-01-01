@@ -4,8 +4,7 @@ import { expect, it } from "bun:test";
 import { sqlInbox } from "../inbox/sql.ts";
 import { newSubjectId } from "../repo/subject.ts";
 import { testDatabases } from "../test/databases.ts";
-import { CHANGES } from "./changes.ts";
-import { ERASE_PERSONAL } from "./personal.ts";
+import { releaseTables } from "../test/release-database.ts";
 import { updateSchema } from "./update.ts";
 
 const NAME = "erased_personal";
@@ -34,7 +33,7 @@ const TABLES = [
 
 it("erases preferences, choices and findings for everyone, and nothing of another feature", async () => {
   const sql = connect(NAME);
-  await updateSchema(sql, CHANGES.slice(0, CHANGES.indexOf(ERASE_PERSONAL)));
+  await releaseTables(sql);
   const [workspace, person, other] = [newSubjectId(), newSubjectId(), newSubjectId()];
   for (const each of [person, other]) {
     for (const text of [

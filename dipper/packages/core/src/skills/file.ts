@@ -135,8 +135,8 @@ export interface CheckedSkill {
   readonly problems: readonly string[];
   readonly warnings: readonly string[];
   /**
-   * An automatic skill from before those had a type and title, when that is all it lacks. It isn't
-   * followed until context.upgrade converts it.
+   * An automatic skill without a type and title, when that is all it lacks. It isn't followed until
+   * a developer adds them.
    */
   readonly legacy?: Skill;
 }
@@ -192,7 +192,7 @@ export function checkSkill(folder: string, text: string): CheckedSkill {
 }
 
 const NEEDS_TYPE =
-  "An automatic skill needs type: instruction and a one-line title in its front matter. context.upgrade adds them to one written before that.";
+  "An automatic skill needs type: instruction and a one-line title in its front matter.";
 
 /** Holds an automatic skill to its document's fields, and leaves any other as it is. */
 function asDocument(
