@@ -20,6 +20,9 @@ function prefixFrom(known: KnownTables, table: string, mart: string): string | u
     return undefined;
   }
   const prefix = table.slice(0, dot);
+  if (other === mart) {
+    return prefix;
+  }
   const [from, to] = [known.schemas.get(other), known.schemas.get(mart)];
   if (from === undefined || to === undefined) {
     return from === to ? prefix : undefined;
@@ -37,12 +40,18 @@ function prefixFrom(known: KnownTables, table: string, mart: string): string | u
 }
 
 /** The table a draft must name, since the other cubes don't settle it. */
-function mustName(prefixes: readonly string[], mart: string, schema: string | undefined): never {
+function mustName(prefixes: readonly string[], mart: string): never {
   throw invalidInput(
     prefixes.length === 0
-      ? `No cube reads a mart Dipper can name this one's table from. Name it with table, such as lake.${schema ?? "marts"}.${mart}.`
+      ? `Dipper can't tell where the warehouse keeps ${mart}. Name its table with table, as database.schema.${mart}. warehouse.catalog lists the tables.`
       : `By the model's other cubes, the mart's table could start with ${prefixes.join(" or ")}. Name the table with table.`,
   );
+}
+
+/** Where the other cubes say the mart's table is: one place when they settle it. */
+export function prefixesOf(known: KnownTables, mart: string): string[] {
+  const found = known.tables.map((each) => prefixFrom(known, each ?? "", mart));
+  return [...new Set(found.filter((prefix) => prefix !== undefined))];
 }
 
 /**
@@ -51,19 +60,17 @@ function mustName(prefixes: readonly string[], mart: string, schema: string | un
  */
 export function tableOf(known: KnownTables, draft: { mart: string; table?: string }): string {
   const { mart, table } = draft;
-  const found = known.tables.map((each) => prefixFrom(known, each ?? "", mart));
-  const prefixes = [...new Set(found.filter((prefix) => prefix !== undefined))];
+  const prefixes = prefixesOf(known, mart);
   const [only, ...more] = prefixes;
   if (table === undefined) {
-    return only !== undefined && more.length === 0
-      ? `${only}.${mart}`
-      : mustName(prefixes, mart, known.schemas.get(mart));
+    return only !== undefined && more.length === 0 ? `${only}.${mart}` : mustName(prefixes, mart);
   }
-  const dot = table.lastIndexOf(".");
-  if (table.slice(dot + 1) !== mart) {
+  const start = table.lastIndexOf(".") + 1;
+  // Snowflake lists its tables in capitals, and reads a name without quotes in either case.
+  if (table.slice(start).toLowerCase() !== mart.toLowerCase()) {
     throw invalidInput(`The table must be the mart's own, ending in ${mart}.`);
   }
   // A table the draft names wins over the other cubes', since dbt may build the mart in a schema
   // the project's files don't show. Cube runs it before the cube is published.
-  return table;
+  return `${table.slice(0, start)}${mart}`;
 }

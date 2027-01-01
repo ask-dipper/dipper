@@ -77,7 +77,7 @@ test("a circular reference is refused each time", async () => {
   for (const person of [li, sam]) {
     expect(await rejectionOf(calculate(plan(1, "B1"), person))).toMatchObject({
       code: "invalid_input",
-      message: "Circular reference. Check the formulas before calculating again.",
+      message: "Circular reference in Plan!B1. Check the formulas before calculating again.",
     });
   }
 });

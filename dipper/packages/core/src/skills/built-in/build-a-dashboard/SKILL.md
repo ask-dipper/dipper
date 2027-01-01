@@ -33,8 +33,8 @@ small change to an existing one.
    - For Python calculations (such as a forecast), use a saved function dataset
      (`source: function` with `how`); draft with `function.draft` if none fits and label
      what it shows as an estimate, not a reported figure.
-6. **Verify data and draft.** Read the returned `check` and fix any failed component
-   with `component.update` or `draft.undo`. Review warnings (raw labels, excessive
+6. **Verify data and draft.** Read the returned `check`, or run `app.check` with
+   `draft: true` when none came back, and fix any failed component with `component.update` or `draft.undo`. Review warnings (raw labels, excessive
    precision, cut-off table headers, stacked full-width charts, uneven neighbors, orphan
    headings) while keeping layouts or formats the person explicitly requested.
    - Read `draft.get` so `problems` is empty, or `cubeDrafts.needed` is all that is

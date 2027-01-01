@@ -249,11 +249,25 @@ function allErrors(schema: TSchema, value: unknown): SchemaError[] {
   }
 }
 
-/** The error in words, with the one value a constant takes, which TypeBox's own words leave out. */
-const worded = (error: SchemaError): Problem =>
-  error.keyword === "const"
-    ? { ...error, message: `must be ${JSON.stringify(error.params.allowedValue)}` }
-    : error;
+/** The most of a list's values to name, so a long one, such as the icons, doesn't bury the rest. */
+const MOST_VALUES = 30;
+
+/** The error in words, with the values a constant or a list takes, which TypeBox's words leave out. */
+function worded(error: SchemaError): Problem {
+  if (error.keyword === "const") {
+    return { ...error, message: `must be ${JSON.stringify(error.params.allowedValue)}` };
+  }
+  if (error.keyword === "enum") {
+    const values = error.params.allowedValues.map(String);
+    const more = values.length - MOST_VALUES;
+    const named = values.slice(0, MOST_VALUES).join(", ");
+    return {
+      ...error,
+      message: `must be one of ${named}${more > 0 ? `, and ${String(more)} more` : ""}`,
+    };
+  }
+  return error;
+}
 
 /** Why the value fails the schema, without the problems of union members its tags rule out. */
 export function taggedProblems(schema: TSchema, value: unknown): Problem[] {

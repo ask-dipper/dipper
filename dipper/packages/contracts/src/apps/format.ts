@@ -193,6 +193,8 @@ function made(style: Style, compact: boolean, decimals: number | undefined): Int
     ...(style === "number" ? {} : { style }),
     ...(style === "currency" ? { currency: CURRENCY } : {}),
     notation: compact ? "compact" : "standard",
+    // No minus on a zero, nor on a negative number that rounds to one.
+    signDisplay: "negative",
     ...digits,
   });
 }
@@ -200,6 +202,29 @@ function made(style: Style, compact: boolean, decimals: number | undefined): Int
 /** One number in the model's format, or the one a component sets. */
 export function formatNumber(value: number, format?: string, set: NumberFormat = {}): string {
   return numberFormatter(format, set)(value);
+}
+
+const TICKS = new Map<Style, Intl.NumberFormat>();
+
+/**
+ * Writes an axis's ticks. Three figures, or one decimal where that says more, tell neighboring
+ * ticks apart at any size: 0.005 and 0.01, or 1.25K and 1.5K.
+ */
+function tickFormatter(style: Style): Intl.NumberFormat {
+  const ticks =
+    TICKS.get(style) ??
+    new Intl.NumberFormat(LOCALE, {
+      ...(style === "number" ? {} : { style }),
+      ...(style === "currency" ? { currency: CURRENCY } : {}),
+      notation: "compact",
+      signDisplay: "negative",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 1,
+      maximumSignificantDigits: 3,
+      roundingPriority: "morePrecision",
+    });
+  TICKS.set(style, ticks);
+  return ticks;
 }
 
 /**
@@ -210,10 +235,7 @@ export function formatTick(value: number, format?: string, set: NumberFormat = {
   if (set.compact !== undefined) {
     return formatNumber(value, format, set);
   }
-  return formatNumber(value, format, {
-    ...(set.style === undefined ? {} : { style: set.style }),
-    compact: true,
-  });
+  return tickFormatter(set.style ?? styleOf(format)).format(value);
 }
 
 /** Whether the column is a time bucket shorter than a day, such as orders.ordered_at.minute_30. */

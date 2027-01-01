@@ -84,17 +84,19 @@ function levelOf(c: MapComponent): Level {
 }
 function geographyProblems(c: MapComponent): string[] {
   if ((c.geography === undefined) === (c.metro === undefined)) {
-    return ["Bind exactly one geography field. Use metro only for legacy CBSA maps."];
+    return [
+      `${c.id} must set exactly one of geography and metro. Use metro only for legacy CBSA maps.`,
+    ];
   }
   const known = referenceLevels.get(fieldOf(c));
   if (c.metro !== undefined && levelOf(c) !== "metro") {
-    return ["Use geography for non-metro maps."];
+    return [`${c.id} must set geography, not metro, for a map that isn't of metros.`];
   }
   if (known !== undefined && c.level !== undefined && known !== c.level) {
-    return ["The map level does not match its geography field."];
+    return [`${c.id} sets level ${c.level}, but ${fieldOf(c)} holds ${known} codes.`];
   }
   if (c.geography !== undefined && known === undefined && !c.level) {
-    return ["Specify level for a custom geographic code field."];
+    return [`${c.id} must set level, since ${fieldOf(c)} isn't a geography field Dipper ships.`];
   }
   return [];
 }
