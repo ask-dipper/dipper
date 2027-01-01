@@ -1,8 +1,8 @@
 import { expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
 import { openDuckDB } from "../db/duckdb.ts";
 import { usLocationSql } from "./us-location.ts";
 import { areaCodes } from "../geo/geo-file.ts";
+import { referenceRows } from "../geo/reference-rows.ts";
 
 function groups(row: string) {
   const parts = /^\('([A-Z|]+)','([0-9|]+)','(?:[0-9|]+)','([^']+)'\),?$/.exec(row);
@@ -13,10 +13,10 @@ function groups(row: string) {
   return { states, options, tokens };
 }
 function lookup(kind: string) {
-  const sql = readFileSync(new URL(`./us-${kind}.sql`, import.meta.url), "utf8");
+  const sql = referenceRows(new URL(`./us-${kind}.sql.gz`, import.meta.url));
   const entries = new Map<string, string>();
   const codes = areaCodes("metro");
-  for (const row of sql.trim().split("\n")) {
+  for (const row of sql.split("\n")) {
     const { states, options, tokens } = groups(row);
     for (const code of options.split("|")) {
       if (code !== "0" && !codes.has(code)) {
