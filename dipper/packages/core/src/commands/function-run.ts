@@ -72,10 +72,15 @@ async function runWith(
   run: RunCommand,
   context: Context,
   input: FunctionRunInput,
-  { change, before }: { readonly change: OnChange } & Partial<Live>,
+  {
+    change,
+    before,
+    whole,
+  }: { readonly change: OnChange; readonly whole?: true | undefined } & Partial<Live>,
 ): Promise<{ readonly ran: Ran; readonly reach: Reached }> {
   let reach: Reached = { changing: [], all: [], asYou: false };
   const ran = await runFunction(context, input, {
+    whole,
     find: finder(context, input.draft ?? false),
     readsFor: async (name, bundle) => {
       checkPublished(context, name, bundle);
@@ -100,6 +105,7 @@ export async function runDry(
   run: RunCommand,
   context: Context,
   input: FunctionRunInput,
+  { whole }: { readonly whole?: true } = {},
 ): Promise<{ readonly result: FunctionResult; readonly asOf: string | null }> {
   const held: { readonly words: string }[] = [];
   let refused: CommandError | undefined;
@@ -113,9 +119,11 @@ export async function runDry(
     held.push({ words });
     return Promise.resolve({ held: true });
   };
-  const { ran, reach } = await runWith(run, context, input, { change }).catch((error: unknown) => {
-    throw refused ?? error;
-  });
+  const { ran, reach } = await runWith(run, context, input, { change, whole }).catch(
+    (error: unknown) => {
+      throw refused ?? error;
+    },
+  );
   // Also when the function went on after it, so nobody allows a run that would stop there.
   if (refused !== undefined) {
     throw refused;

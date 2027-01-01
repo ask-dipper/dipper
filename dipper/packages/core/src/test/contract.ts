@@ -21,12 +21,18 @@ import {
   TRIM_JOB,
   TRIM_REPORT_STEP,
 } from "../loads/drop-runner.ts";
-import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../toolkit/connector-jobs.ts";
+import {
+  DBT_BUILD_JOB,
+  NON_LOAD_JOBS,
+  RESULTS_DATASET,
+  RESULTS_JOB,
+} from "../toolkit/connector-jobs.ts";
 import { ScheduleRole } from "../loads/runner.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
 import { readHistoryLibrary, readLibrary } from "../toolkit/library.ts";
 import type { SourceSetup } from "../config.ts";
+import { WRITTEN_TYPES } from "../functions/results-folder.ts";
 import { KEY_CHECKS, keyCheckSettings } from "../sources/key-check.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import { byVersion } from "../toolkit/releases.ts";
@@ -34,7 +40,7 @@ import { Published, type Settings } from "./contract-published.ts";
 import { reportProblems } from "./contract-reports.ts";
 
 /** Every job Dipper names. */
-const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
+const NAMED = [DBT_BUILD_JOB, RESULTS_JOB, ...Object.keys(NON_LOAD_JOBS)];
 
 /**
  * The first toolkit with each job that OLDEST_TOOLKIT lacks. The command that starts one must say
@@ -46,6 +52,7 @@ export const JOBS_SINCE: Readonly<Record<string, string>> = {
   bigquery_key_check: "10.0.0",
   snowflake_key_check: "10.0.0",
   shopify_connection_check: "11.11.0",
+  [RESULTS_JOB]: "12.1.0",
 };
 
 /** The settings Dipper gives a key check. */
@@ -71,6 +78,7 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   [EMPTY_JOB, ["source", "table", "mode", "preview_run_id"]],
   [sheetTabs.job, Object.keys(sheetTabs.asking("name", "id").settings)],
   ["shopify_connection_check", ["choices"]],
+  [RESULTS_JOB, ["table", "result"]],
   ...Object.values(KEY_CHECKS).map((job) => [job, KEY_SETTINGS] as const),
   ...Object.values(DROPS).map(({ job, setting }) => [job, [setting]] as const),
 ];
@@ -95,6 +103,7 @@ function jobsOf(contract: Published): Jobs {
       contract.raw_look,
       contract.google_sheets_tabs ?? [],
       contract.history_adoption ?? [],
+      contract.function_results ?? [],
       contract.client_pipes.check_job,
     ]
       .flat()
@@ -262,6 +271,21 @@ function logoProblems({ client_yaml: { connectors } }: Published): string[] {
     .map((name) => `${name} has no logo in packages/ui/public/logos.`);
 }
 
+/** Whether the load of a function's result takes each type Dipper writes, where Dipper says it goes. */
+function resultsProblems({ function_results: results }: Published): string[] {
+  if (results === undefined) {
+    return [];
+  }
+  return [
+    ...WRITTEN_TYPES.filter((type) => results.types[type] === undefined).map(
+      (type) => `A function's result takes no ${type} column.`,
+    ),
+    ...(results.dataset === RESULTS_DATASET
+      ? []
+      : [`It loads results to ${results.dataset} where Dipper says ${RESULTS_DATASET}.`]),
+  ];
+}
+
 /** What the parser accepts and Dipper still can't use. */
 async function missingParts(setup: SourceSetup): Promise<string[]> {
   const presets = await readLibrary(setup, { forKeyWrite: true });
@@ -326,6 +350,7 @@ export async function contractProblems(
     ...coverageProblems(contract),
     ...cadenceProblems(contract),
     ...logoProblems(contract),
+    ...resultsProblems(contract),
     ...reportProblems(contract),
   ];
 }

@@ -78,6 +78,8 @@ export interface Given {
   readonly name: string;
   readonly tables: ReadTables["sent"];
   readonly params: Readonly<Record<string, unknown>>;
+  /** Every row of its tables comes back, for a result written to the warehouse. */
+  readonly whole?: true | undefined;
 }
 
 /** Kept for the sandbox whose Python made them. */

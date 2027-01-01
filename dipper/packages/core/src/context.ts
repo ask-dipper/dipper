@@ -270,6 +270,7 @@ export async function contextFor(
     ...issuesOf(config),
     ...dagsterOf(config),
     sources: config.sources,
+    resultsDir: config.resultsDir,
     warehouse: config.warehouse,
     toolkitNotes: config.connectorsChangelog,
     schedule: options.schedule,

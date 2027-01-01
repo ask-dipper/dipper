@@ -42,6 +42,7 @@ interface Options extends Pick<
     | "attachedFiles"
     | "loads"
     | "histories"
+    | "drafts"
     | "inboxMail"
     | "pagesUrl"
     | "work"

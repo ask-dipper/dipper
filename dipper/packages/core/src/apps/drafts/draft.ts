@@ -33,15 +33,6 @@ import { reviewCards } from "../components/capabilities.ts";
 import { readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { rowsToPublish } from "../analysis/kept.ts";
-import { hasCapabilities } from "../capabilities.ts";
-import {
-  draftRecords,
-  keepDiscarded,
-  recordsToDiscard,
-  tablesToCopy,
-  withRecords,
-  type RecordsChoice,
-} from "../custom/draft-records.ts";
 import { appFile, folderProblems, openApp, openAppFile } from "../files.ts";
 import { firstPublication, linkOpenedApp } from "../subjects.ts";
 import { requireDashboard } from "../workbook.ts";
@@ -75,13 +66,13 @@ import {
 import {
   DraftBody,
   type AppDraftStore,
-  type DiscardedRecords,
   type DraftChange,
   type DraftEntry,
   type DraftView,
 } from "./schema.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
 import {
+  clearDiscarded,
   publishMarker,
   releaseDraft,
   type Released,
@@ -319,23 +310,6 @@ export async function readDraftView(context: Context, id: string): Promise<Draft
   return { ...review, version: opened.stored.version };
 }
 
-/** What the cards may do besides draw, and what becomes of the records saved while trying them. */
-async function cardsReview(
-  context: Context,
-  { app, cards }: ReviewedState,
-  published: boolean,
-): Promise<Pick<DraftView, "customReview" | "discard">> {
-  if (app === undefined || cards === undefined) {
-    return {};
-  }
-  const discard =
-    app.analysis === true ? undefined : await recordsToDiscard(context, app.id, published);
-  return {
-    customReview: withRecords(cards, await draftRecords(context, app, !published)),
-    ...(discard === undefined ? {} : { discard }),
-  };
-}
-
 async function reviewOf(
   context: Context,
   opened: OpenedAppDraft,
@@ -356,7 +330,7 @@ async function reviewOf(
     changes: changesOf(draft, state),
     changed: changedIn(draft, state, opened.code),
     ...(code.length === 0 ? {} : { code }),
-    ...(await cardsReview(context, state, opened.text !== undefined)),
+    ...(state.app === undefined || state.cards === undefined ? {} : { customReview: state.cards }),
     drift: state.drift,
     problems: [...state.problems],
     ...(driverTrees === undefined ? {} : { driverTrees }),
@@ -518,20 +492,14 @@ export async function discardAppDraft(
   context: Context,
   app: string,
   version?: number,
-): Promise<DiscardedRecords | undefined> {
-  return withEditableDraft(context, app, version, async (opened) => {
+): Promise<void> {
+  await withEditableDraft(context, app, version, async (opened) => {
     const draft = draftIn(opened);
     const dropped = await save(context, app, opened, null);
-    if (opened.app.analysis === true) {
-      // What a notebook's steps returned goes with it, so a later one of its id never shows them.
-      await context.customState?.clearDraftScope(app);
-      return undefined;
-    }
-    const published = opened.text !== undefined;
-    if (!published) {
+    if (opened.text === undefined && opened.app.analysis !== true) {
       await forgetSlideComments(context.repoDir, app);
     }
-    return keepDiscarded(context, { app: opened.app, published, draft, version: dropped });
+    await clearDiscarded(context, { app, draft, version: dropped });
   });
 }
 
@@ -701,31 +669,10 @@ async function checkedState(context: Context, checked: OpenedAppDraft, draft: Dr
   return { state, app, text: doc.toString(), files: usedCode(app, state.files) };
 }
 
-/**
- * Where the records saved in the draft go: a table's to the live app on its first publish, unless the
- * person said not to, and the rest aside. Undefined when the draft could hold none.
- */
-async function copiedRecords(
-  context: Context,
-  app: App,
-  { text, app: opened }: OpenedAppDraft,
-  choice: RecordsChoice | undefined,
-): Promise<string[] | undefined> {
-  if (app.analysis === true) {
-    return undefined;
-  }
-  const saves =
-    hasCapabilities(app) ||
-    hasCapabilities(opened) ||
-    ((await context.customState?.countRecords(app.id, "draft")) ?? []).length > 0;
-  return saves ? [...tablesToCopy(app, text === undefined, choice)] : undefined;
-}
-
 /** What a publish of the draft takes besides the version read. */
 interface PublishChoices {
   /** The model its data is checked against: the published one, or the one published with it. */
   readonly over?: Context | undefined;
-  readonly records?: RecordsChoice | undefined;
 }
 
 /** A checked draft, ready to write under the repo lock, on its own or with the model it reads. */
@@ -745,7 +692,7 @@ export async function prepareAppPublish(
   context: Context,
   id: string,
   expected: number | undefined,
-  { over = context, records }: PublishChoices = {},
+  { over = context }: PublishChoices = {},
 ): Promise<AppPublication> {
   const checked = await openAppDraft(context, id, { change: true });
   mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
@@ -765,12 +712,12 @@ export async function prepareAppPublish(
     ...(await firstPublication(context, id, checked.text)),
     ...publishChanges(id, text, files, checked),
   ];
-  const copyRecords = await copiedRecords(context, app, checked, records);
   const sending: DraftBody = {
     ...draft,
     sent: {
       ...publishMarker(draft, text, sameCode(files, checked.code) ? undefined : files),
-      ...(copyRecords === undefined ? {} : { copyRecords }),
+      // A notebook's draft results stay with the people who ran them.
+      ...(app.analysis === true ? {} : { clearsPreview: true as const }),
     },
   };
   let marked = checked.stored.version;
@@ -808,9 +755,8 @@ export async function publishAppDraft(
   context: Context,
   id: string,
   expected?: number,
-  { records }: Pick<PublishChoices, "records"> = {},
 ): Promise<PublishedApp> {
-  const publication = await prepareAppPublish(context, id, expected, { records });
+  const publication = await prepareAppPublish(context, id, expected);
   const { app, message, files } = publication;
   const publishRows = app.analysis === true ? await rowsToPublish(context, app) : undefined;
   return withWriteLock(

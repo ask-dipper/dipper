@@ -5,6 +5,7 @@ import {
   Change,
   DatasetResult,
   Name,
+  SlideCheckIssue,
   COMPONENT_TYPES,
   THEME_COLORS,
 } from "@dipper/contracts";
@@ -308,6 +309,12 @@ export type Drawn = Static<typeof Drawn>;
 export const AppCheck = Type.Object(
   {
     components: Type.Array(Drawn),
+    slides: Type.Optional(
+      Type.Array(SlideCheckIssue, {
+        description:
+          "On a slide deck, what looks wrong on its slides: out of bounds, overflow, overlap, small text, low contrast, or a missing dataset or image. Empty when nothing does.",
+      }),
+    ),
     cubeDrafts: Type.Optional(CubeDraftsRead),
     inputs: Type.Optional({
       ...InputValues,

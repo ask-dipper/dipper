@@ -67,6 +67,13 @@ Every run returns the same shape: a summary in plain words when the function giv
 - A developer or an admin publishes with `draft.publish`, as for any [versioned draft](edit-lifecycle.md). The functions it uses have to be published first. The question before a publish names what else uses the function and changes with it.
 - `function.remove` refuses while another function, an app or an [alert](alerts.md#from-a-component) uses it, one of its datasets included. It counts the apps and alerts the person can't open, and never names them.
 
-## Later
+## Writing a result
 
-- A function's result written to the warehouse on a schedule.
+`function.write` runs a function and saves a table it returns in the warehouse, such as a churn score for each customer. The scores are then a table like any other, for models, metrics, apps and other functions.
+
+- **Who.** Developers, from the chat and the CLI. From the chat it asks first. It takes what `function.run` takes, and the table's name, so the function still reads only what the person may.
+- **Where it goes.** Dipper has no login that can write to the warehouse. It leaves the rows as a file in a folder it shares with Dipper Connectors, and starts `function_results_load`, which replaces `raw_functions.<table>`. The file is deleted a day later.
+- **The whole table, each time.** A write holds up to 200,000 rows, and Dipper refuses a bigger one. A result with no rows, or a column whose type differs from the table's, fails the load and leaves the table as it was.
+- **The first time,** a developer declares the table with [`source.declare`](connectors.md#declaring-raw-tables), deciding which columns hold personal data, then adds a dbt model and a cube over it. The build that follows each later load brings in the new rows.
+- **On a schedule,** it is the task of a [routine without AI](routines.md#a-routine-without-ai), so scores stay current.
+- **On to another tool.** A second function reads the scores and [makes the changes](connections.md#making-changes) there. `function.write` refuses a function that makes changes.

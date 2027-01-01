@@ -3,6 +3,7 @@
 import { at, entryWith, listAt, numberAt, textAt } from "./read.ts";
 import { checked, cubeSteps, loadNamed, loadOnce, modelSteps } from "./shared.ts";
 import { removalSteps } from "./removal.ts";
+import { scoreSteps } from "./scores.ts";
 import { StepFailed, type Kit, type Step } from "./steps.ts";
 
 const PIPE = "e2e_petstore";
@@ -234,7 +235,10 @@ export function petstorePath(): Step[] {
         title: "Pets",
         description: "One row is one pet for sale in the Petstore.",
         primary_key: "pet_id",
-        dimensions: [{ column: "status", title: "Status", type: "string" }],
+        dimensions: [
+          { column: "pet_name", title: "Name", type: "string" },
+          { column: "status", title: "Status", type: "string" },
+        ],
         metrics: [
           {
             name: "count",
@@ -248,6 +252,7 @@ export function petstorePath(): Step[] {
         groups: ["everyone"],
       },
     }),
+    ...scoreSteps(),
     ...removalSteps({ pipe: PIPE, load: LOAD, cube: "e2e_pets", models: [MODEL, STAGED] }),
   ];
 }

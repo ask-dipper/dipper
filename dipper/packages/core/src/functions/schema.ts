@@ -71,6 +71,30 @@ export const FunctionRunInput = Type.Object(
 );
 export type FunctionRunInput = Static<typeof FunctionRunInput>;
 
+/** The command that saves a function's table in the warehouse. */
+export const WRITE = "function.write";
+
+export const FunctionWriteInput = Type.Object(
+  {
+    ...FunctionRunInput.properties,
+    table: Type.String({
+      pattern: "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+      maxLength: 64,
+      description:
+        "The table of raw_functions to write, such as churn_scores. What it holds now is replaced.",
+    }),
+    result: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description:
+          "Which table the function returns to write, by name. Needed when it returns several.",
+      }),
+    ),
+  },
+  strict,
+);
+export type FunctionWriteInput = Static<typeof FunctionWriteInput>;
+
 /** Beside anything an AI model wrote part of, wherever it is shown. */
 export const AI_NOTE = "AI wrote part of this. Check it before relying on it.";
 

@@ -162,40 +162,32 @@ describe("records saved while trying the draft", () => {
     expect(await call("app.table.insert", record)).toMatchObject({ ok: true });
   };
 
-  it("stay out of a published app, and can be restored", async () => {
+  it("stay out of a published app, and go with the draft", async () => {
     await publishPlanner();
     expect(
       await edit({ op: "component.update", id: "orders", set: { title: "Sold" } }),
     ).toMatchObject({ ok: true });
     expect(await note("Only a try", true)).toMatchObject({ ok: true });
-    expect(await call("app.draft.get")).toMatchObject({
-      result: {
-        customReview: { records: { firstPublish: false } },
-        discard: { tables: [{ count: 1 }] },
-      },
-    });
-    expect(await call("app.publish")).toMatchObject({
-      result: { records: { copied: [], kept: [{ table: "notes", count: 1 }] } },
-    });
+    expect(await call("app.publish")).toMatchObject({ ok: true });
     expect(await notes()).toMatchObject({ result: { records: [] } });
-    expect(await call("app.table.restore", { table: "notes" })).toMatchObject({
-      result: { restored: 1 },
-    });
+    expect(
+      await edit({ op: "component.update", id: "orders", set: { title: "Orders" } }),
+    ).toMatchObject({ ok: true });
+    expect(await notes({ draft: true })).toMatchObject({ result: { records: [] } });
   });
 
-  it("go live with the app's first publish, unless the person says not to", async () => {
+  it("don't go live with the app's first publish", async () => {
     await first();
-    expect(await call("app.publish", { app: "plans" })).toMatchObject({
-      result: { records: { copied: [{ table: "notes", count: 1 }], kept: [] } },
-    });
-    expect(await notes({ app: "plans" })).toMatchObject({ result: { records: [{}] } });
+    expect(await call("app.publish", { app: "plans" })).toMatchObject({ ok: true });
+    expect(await notes({ app: "plans" })).toMatchObject({ result: { records: [] } });
   });
 
-  it("are kept when the draft is discarded", async () => {
+  it("are deleted when the draft is discarded", async () => {
     await first();
-    expect(await call("app.discard", { app: "plans" })).toMatchObject({
-      result: { records: { kept: [{ table: "notes", count: 1 }] } },
-    });
+    expect(await call("app.discard", { app: "plans" })).toMatchObject({ ok: true });
+    await first();
+    const found = await notes({ app: "plans", draft: true });
+    expect(found).toMatchObject({ result: { records: [{ data: { text: "Try" } }], total: 1 } });
   });
 });
 

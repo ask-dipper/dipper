@@ -8,7 +8,7 @@ or investors. Check all four dimensions in order and propose concrete edits in t
 
 ## 1. Visual & layout QA (automated + by eye)
 
-- Call `app.slides.check` on the deck first.
+- Call `app.check` on the deck first, with `draft: true` when it has a draft, and read `slides`.
 - Fix every **error** (out-of-bounds elements, missing datasets, broken `{{dataset.field}}`
   inline metric tokens, missing images) and every **warning** (overflowing text boxes,
   unintended element overlaps, text smaller than 14px, low contrast).

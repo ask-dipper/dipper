@@ -28,8 +28,8 @@ rules apply here too.
   (`cube-draft.ts`, `publish.ts`). `cubes/`, `metrics/`, and `dimensions/` each plan one kind of
   edit on top of it, and `model/` imports none of them.
 - `access/` owns people, groups, invites, and tokens. `events/` reads and edits the
-  client's events, and `geo/` holds the place cubes a new
-  client starts with. `home/` owns pins, metric tiles, and their mirror.
+  client's events. `geo/` holds the place cubes a new client starts with. `home/` owns pins,
+  metric tiles, and their mirror.
 - `notes/` keeps the notes a workspace publishes, and only ever adds to them.
   `commands/note-access.ts` decides who reads which version. A Home note is part of `home/`.
 - `home/steps.ts` holds the first steps that Home and Help show, and the news that Help and

@@ -62,11 +62,10 @@ export function openPasses(
   config: Config,
   stores: OpenStores,
   agent: AgentPorts,
-  { chat, mcp }: Pick<ScheduleServices, "chat" | "mcp"> = {},
+  { mcp }: Pick<ScheduleServices, "mcp"> = {},
 ): OpenSchedule {
   return openSchedule(config, stores, {
     agent,
-    chat,
     mcp,
     connections: openConnections(config, stores.keychain),
     homeMirror: stores.homeMirror,

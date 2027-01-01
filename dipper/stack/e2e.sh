@@ -74,9 +74,11 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/dipper-e2e.XXXXXXXXXX")
 work=$(cd "$work" && pwd -P)
 client=$work/client
 sources=$work/sources
+results=$work/function-results
 project=dipper-e2e-$("${clean[@]}" node -p 'crypto.randomUUID()')
 platform_project=$project-connectors
 cube_project=$project-cube
+sandbox_image=$project-sandbox:local
 compose=$connectors/deploy/compose
 printf 'End-to-end files: %s\n' "$work"
 
@@ -88,7 +90,7 @@ platform() {
   "${clean[@]}" \
     ANALYTICS_ENVIRONMENT=development ANALYTICS_PROJECT="$platform_project" CLIENT_DIR="$client" \
     CLIENT_REPO_HOST_DIR="$client" SOURCE_SETTINGS_HOST_DIR="$sources" \
-    SOURCE_SETTINGS_KEY_HOST_PATH="$work/private/key.pem" \
+    SOURCE_SETTINGS_KEY_HOST_PATH="$work/private/key.pem" FUNCTION_RESULTS_HOST_DIR="$results" \
     DAGSTER_POSTGRES_PASSWORD="$dagster_password" DAGSTER_PORT=0 DOCKER_SOCKET_GID="$socket_group" \
     DUCKLAKE_CATALOG_PASSWORD_HOST_PATH="$work/catalog-password" \
     DUCKLAKE_READER_PASSWORD_HOST_PATH="$work/reader-password" \
@@ -140,7 +142,7 @@ cleanup() {
     if ((status != 0)); then platform logs --no-color >"$work/connectors.log" 2>&1 || true; fi
     # Dagster launches its own containers, outside Compose. Stop the launcher before removing them.
     platform stop daemon webserver || cleanup_status=1
-    local runs id service image
+    local runs id image
     runs=$("${clean[@]}" docker container ls -aq --filter "label=analytics/project=$platform_project") || cleanup_status=1
     for id in $runs; do
       "${clean[@]}" docker container rm -f "$id" >/dev/null || cleanup_status=1
@@ -150,8 +152,7 @@ cleanup() {
       echo "Cleanup failed. In MotherDuck, run DROP DATABASE $catalog;" >&2
       cleanup_status=1
     fi
-    for service in ingestion transformations toolkit control-plane; do
-      image=$platform_project-$service:local
+    for image in "$platform_project"-{ingestion,transformations,toolkit,control-plane}:local "$sandbox_image"; do
       if "${clean[@]}" docker image inspect "$image" >/dev/null 2>&1; then
         "${clean[@]}" docker image rm "$image" >/dev/null || cleanup_status=1
       fi
@@ -166,7 +167,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 umask 077
-mkdir -p "$sources" "$work/private" "$work/input" "$work/cube-drafts" "$work/tls"
+mkdir -p "$sources" "$results" "$work/private" "$work/input" "$work/cube-drafts" "$work/tls"
 # Dipper Connectors runs as a non-root container user. Keep the enclosing host folder private,
 # but allow readers of the mounted synthetic repo to read it.
 (
@@ -263,11 +264,17 @@ tool=analytics_ingestion.kit.prepare_settings
     chmod 2750 /fixture
     chmod 0640 /fixture/e2e_petstore.json /fixture/source-settings.pub
   "
+# function.write leaves results here for ingestion, which only reads them.
+"${offline[@]}" --user 0:0 --entrypoint sh \
+  --mount "type=bind,source=$results,target=/results" "$image" -ec "
+    chown $(id -u):10001 /results
+    chmod 2750 /results
+  "
 # Docker Desktop maps the container group to wheel on macOS. The host then clears setgid
 # on writes. Within this private synthetic workspace use the writer's own group instead.
 if [[ $(uname -s) == Darwin ]]; then
-  chgrp "$(id -g)" "$sources"
-  chmod 2750 "$sources"
+  chgrp "$(id -g)" "$sources" "$results"
+  chmod 2750 "$sources" "$results"
 fi
 if [[ $warehouse == motherduck ]]; then
   # The image's public certificates, and the fixture's own.
@@ -282,6 +289,7 @@ platform up --detach --wait --wait-timeout 240
 if [[ $warehouse == ducklake ]]; then
   platform exec -T ingestion python - <"$root/stack/e2e/snapshot.py"
 fi
+"${clean[@]}" docker build --quiet --tag "$sandbox_image" --file "$root/stack/sandbox/Dockerfile" "$root" >/dev/null
 cube_started=true
 cube up --detach --wait --wait-timeout 150 cube postgres
 dagster_address=$(address platform port webserver 3000)
@@ -291,7 +299,8 @@ database_address=$(address cube port postgres 5432)
   DIPPER_CUBE_URL="http://$cube_address/cubejs-api/v1" DIPPER_CUBE_SECRET="$cube_secret" \
   DIPPER_AUTH_DATABASE_URL="postgres://dipper:$postgres_password@$database_address/dipper" \
   DIPPER_DAGSTER_URL="http://$dagster_address" DIPPER_CONNECTORS_CONTRACT="$connectors/contract.json" \
-  DIPPER_SOURCE_SETTINGS_DIR="$sources" CUBEJS_DB_TYPE=duckdb CUBEJS_DB_NAME="$catalog" \
+  DIPPER_SOURCE_SETTINGS_DIR="$sources" DIPPER_FUNCTION_RESULTS_DIR="$results" \
+  DIPPER_SANDBOX_IMAGE="$sandbox_image" DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 CUBEJS_DB_TYPE=duckdb CUBEJS_DB_NAME="$catalog" \
   CUBEJS_DB_DUCKDB_EXTENSIONS="$([[ $warehouse == ducklake ]] && echo ducklake,postgres || echo motherduck)" \
   pnpm --dir "$root" exec node "${args[@]}" --report "$work/report.md"
 if [[ $warehouse == motherduck ]]; then

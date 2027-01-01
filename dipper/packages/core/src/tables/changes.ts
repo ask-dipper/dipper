@@ -49,6 +49,15 @@ const RETURN_WORKSPACE_ROUTINES: readonly string[] = [
   "ALTER TABLE routine DROP COLUMN workspace",
 ];
 
+/**
+ * Records saved in a draft's previews are thrown away (concept/custom-apps.md), so none are kept
+ * aside to restore, and nothing would read or delete those that were.
+ */
+const DROP_KEPT_RECORDS: readonly string[] = [
+  "DELETE FROM custom_apps.record WHERE scope = 'kept'",
+  "ALTER TABLE custom_apps.record DROP COLUMN kept_at, DROP COLUMN kept_for",
+];
+
 /** The changes, in order. The first is number 66. */
 export const CHANGES: readonly (readonly string[])[] = [
   // Long-running work is removed. Only run.start ever titled a run, and it alone used command:work,
@@ -83,6 +92,7 @@ export const CHANGES: readonly (readonly string[])[] = [
   RETURN_WORKSPACE_ROUTINES,
   // Phones show only a notice (concept/interface.md#shared-states), so their Pulse choices are gone.
   ["DROP TABLE pulse_choice"],
+  DROP_KEPT_RECORDS,
 ];
 
 /** The change this code needs. */

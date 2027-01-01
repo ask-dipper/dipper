@@ -1,7 +1,7 @@
 ---
 title: Build a slide deck
 for: everyone
-commands: [app.create, app.edit, app.slides.check, app.publish]
+commands: [app.create, app.edit, app.check, app.publish]
 ---
 
 # Build a slide deck
@@ -85,10 +85,10 @@ Name a column as the dataset returns it, with its cube: `orders.net_revenue`, no
 
 ## 3. Check it before sharing
 
-Run `app.slides.check` on the draft:
+Run `app.check` on the draft. `slides` lists what looks wrong:
 
 ```json
-{ "command": "app.slides.check", "input": { "app": "october-review" } }
+{ "command": "app.check", "input": { "app": "october-review", "draft": true } }
 ```
 
 Fix every error, such as a box outside the slide or a dataset that doesn't exist, and every warning, such as text that overflows, overlaps or is hard to read. The check doesn't look inside a dataset, so open the draft to see that each number shows. When the person is ready, publish with `app.publish`.

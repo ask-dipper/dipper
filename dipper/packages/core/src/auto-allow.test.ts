@@ -29,7 +29,6 @@ const asks = (command: (typeof commands)[number]): boolean =>
 const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   // Deletes data, a secret, or the only copy of something, for good.
   "app.remove": "deletes the rows the app stored",
-  "app.table.restore": "adds draft records to the live app, with no way to take them back at once",
   "dbt.remove": "deletes the model's table",
   "dbt.cleanup": "deletes the model's table",
   "dbt.snapshot.remove": "deletes history kept nowhere else",
@@ -55,6 +54,7 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "access.person.invite": "emails the person",
   "feedback.file": "files an issue",
   "function.apply": "changes another tool",
+  "function.write": "replaces what the table holds",
   "mcp.call": "has its own setting",
   "schedule.run": "runs what is due, sending what that sends",
   // The question carries a choice, a cost, or a warning.
