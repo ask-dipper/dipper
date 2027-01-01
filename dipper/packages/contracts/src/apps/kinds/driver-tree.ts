@@ -17,7 +17,7 @@ const Relation = Type.Enum(["sum", "signed_sum", "product", "quotient", "formula
   description:
     "How children combine into this parent node: sum (default), signed_sum (add/subtract), product (A × B), quotient (A / B), formula (the arithmetic in this node's formula, over its children's ids), or directional (related drivers with no arithmetic to the parent, which show their own change and no contribution amount). Prefer an exact relation whenever the children combine to the parent by arithmetic.",
 });
-export type DriverRelation = Static<typeof Relation>;
+type DriverRelation = Static<typeof Relation>;
 
 const Direction = Type.Enum(["up_is_good", "down_is_good", "neutral"], {
   description:
