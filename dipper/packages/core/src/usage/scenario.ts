@@ -80,7 +80,7 @@ const total = (
   day: string,
   [command, surface, app]: readonly [string, string, string],
   [calls, failures, people]: readonly [number, number, number],
-): DailyTotal => ({ day, command, surface, app, calls, failures, people, requests: null });
+): DailyTotal => ({ day, command, surface, app, calls, failures, people });
 
 const NOV_16 = [
   total("2026-11-16", ["app.get", "mcp", "margins"], [1, 0, 1]),

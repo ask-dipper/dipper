@@ -17,7 +17,7 @@ import {
   Waited,
 } from "../chat/conversation-schema.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
-import type { Conversations, SubmissionLink } from "../chat/conversations.ts";
+import type { Conversations } from "../chat/conversations.ts";
 import { withQuotedRows } from "../chat/quoted-rows.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -183,27 +183,6 @@ export const conversationCreate = defineCommand({
 
 const { text, ...attached } = NewMessage.properties;
 
-function submissionLink({
-  activity,
-  origins,
-  activityRetry,
-  now,
-}: Context): SubmissionLink | undefined {
-  if (!activity || !origins) {
-    return undefined;
-  }
-  return async (key, mode) => {
-    if (mode === "new") {
-      await origins.save(key, activity, now());
-      return;
-    }
-    const earlier = await origins.get(key, now());
-    if (earlier) {
-      activityRetry?.(earlier);
-    }
-  };
-}
-
 export const conversationSend = defineCommand({
   name: "conversation.send",
   description:
@@ -224,12 +203,7 @@ export const conversationSend = defineCommand({
     const { history } = await ownConversation(context, conversation);
     const message = rest.requestId ?? randomUUID();
     const sent = { ...rest, text: words, requestId: message };
-    await conversationsOf(context).send(
-      context.person.email,
-      conversation,
-      sent,
-      submissionLink(context),
-    );
+    await conversationsOf(context).send(context.person.email, conversation, sent);
     // Sent again under the same ID, it is in the history already, perhaps with its reply.
     const earlier = history.findIndex(
       (item) => item.type === "person" && item.requestId === message,

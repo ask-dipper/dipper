@@ -1,16 +1,16 @@
 // Revoke browser sessions, app grants, API tokens and MCP sign-ins when someone joins or leaves. Removing
 // access takes effect at once. Listing an address again also clears credentials that a direct
 // edit of access.yaml could have left behind (concept/access.md, API tokens).
-import { checkedAccess, parseAccess, type Access } from "../access/access.ts";
+import { listPeople, parseAccess, type Access } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import type { SignInsEnded } from "../access/result.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import type { Editor } from "./access-change.ts";
 
-/** Each listed email, in lowercase, with the permanent ID of the person who has it. */
-const listedIn = (text: string): Map<string, string> =>
-  new Map(checkedAccess(text).file.people.map(({ email, id = "" }) => [email.toLowerCase(), id]));
+/** The emails access.yaml lists, in lowercase. */
+export const listedIn = (text: string): Set<string> =>
+  new Set(listPeople(text).map((email) => email.toLowerCase()));
 
 const namesIn = ({ groups, scopes }: Access): string[] =>
   [...groups, ...scopes].map(({ name }) => name);
@@ -23,25 +23,15 @@ export interface Moves {
   readonly named: Set<string>;
 }
 
-/**
- * The editor, noting whom its change lists and takes off. It refuses to take an address off and
- * list it again in one change: what the old person had is cleared before the change is written, so
- * a write that failed would cost someone who is still listed.
- */
+/** The editor, noting whom its change lists and takes off. */
 export function noteMoves<T>(editor: Editor<T>, { joined, left, named }: Moves): Editor<T> {
   return (text, access) => {
     const edit = editor(text, access);
     const was = listedIn(text);
     const now = listedIn(edit.text);
-    for (const [email, id] of now) {
-      const before = was.get(email);
-      if (before === undefined) {
+    for (const email of now) {
+      if (!was.has(email)) {
         joined.add(email);
-      } else if (before !== id) {
-        throw new CommandError(
-          "invalid_input",
-          `Remove ${email} in an access.edit of its own, then add the address again in another. Nothing changed.`,
-        );
       }
     }
     const before = new Set(namesIn(access));
@@ -50,7 +40,7 @@ export function noteMoves<T>(editor: Editor<T>, { joined, left, named }: Moves):
         named.add(name);
       }
     }
-    for (const email of was.keys()) {
+    for (const email of was) {
       if (!now.has(email)) {
         left.add(email);
       }

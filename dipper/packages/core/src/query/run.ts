@@ -6,7 +6,6 @@ import { CommandError } from "../errors.ts";
 import type { SqlPage } from "../cube/column-page.ts";
 import { collected, loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
 import { loadQuery, membersOf, type LoadRequest } from "../cube/client.ts";
-import { needsMainThread } from "../main-thread.ts";
 import { withCalendarSwitch } from "./calendar-switch.ts";
 import { afterCoverage, coverageOf } from "./coverage.ts";
 import { requestFor } from "./request.ts";
@@ -28,9 +27,6 @@ export async function runQuery(
   context: Context,
   covered?: { readonly asOf: string | null },
 ): Promise<{ readonly result: QueryResult; readonly asOf: string | null }> {
-  if (input.sql !== undefined) {
-    needsMainThread("DuckDB");
-  }
   const effective = await withCalendarSwitch(input, context);
   const { sql: _sql, total: _total, ...query } = effective;
   const asOf = covered === undefined ? await coverageOf(context, membersOf(query)) : covered.asOf;

@@ -28,7 +28,7 @@ function rejection(status: number, kind: string | undefined): string {
 }
 
 /** Answers a request that ended in a bug, and logs what errorFields says of it. */
-export function answerCrash(response: Response, error: ErrorFields): void {
+function answerCrash(response: Response, error: ErrorFields): void {
   log("error", "request_crashed", { ...error });
   response.status(500).json(failure("upstream", "Dipper couldn’t finish this request. Try again."));
 }

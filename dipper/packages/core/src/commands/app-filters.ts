@@ -33,7 +33,6 @@ export const appFilters = defineCommand({
   output: FilterPicker,
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async (input, context) => {
     const opened = await appToRead(context, input.app, input.draft);

@@ -32,16 +32,12 @@ export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./geo/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
-export { withMemberIds } from "./model/subject-ids.ts";
-export { newSubjectId } from "./repo/subject.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
   toolEnv,
   pickerIsOn,
   clientsFolder,
   readConfig,
-  readWorkerCount,
-  readWorkerEnv,
   aiNetworkOf,
   jevModel,
   pagesUrlOf,
@@ -119,11 +115,6 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError, ifRefused } from "./errors.ts";
-export { createGate } from "./gate.ts";
-export { markReadWorker, NeedsMain } from "./main-thread.ts";
-export { onRepoWrite } from "./repo/writes.ts";
-export { newSharedReads } from "./cube/shared-reads.ts";
-export { configureCubeGate, cubeShare } from "./cube/turns.ts";
 export { sandboxHeaders, sandboxPage } from "./apps/custom/bundle.ts";
 export { CustomBundleResult } from "./apps/custom/schema.ts";
 export type {
@@ -235,9 +226,8 @@ export { memoryKeychain, type Keychain } from "./keychain/store.ts";
 export { memoryAppDrafts } from "./apps/drafts/draft.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
-export type { UsageEvent, UsageLog } from "./usage/events.ts";
-export { Activity, type PendingOrigin, activityOrigin } from "./usage/activity.ts";
-export { workUuid, workKey } from "./jobs/activity.ts";
+export type { UsageEvent } from "./usage/events.ts";
+export { workUuid } from "./jobs/work-uuid.ts";
 export {
   authorize as authorizeAction,
   authorizeRemoval,
@@ -292,7 +282,6 @@ export type {
   Conversations,
   NewConversation,
   StoredImage,
-  SubmissionLink,
   TurnState,
   WithdrawOutcome,
 } from "./chat/conversations.ts";

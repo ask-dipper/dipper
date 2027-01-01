@@ -4,7 +4,6 @@
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { DailyTotal, OPEN_COMMAND, RecentApp } from "./events.ts";
-import { SubjectRef } from "../repo/subject.ts";
 import {
   bookedAround,
   bookedFor,
@@ -20,19 +19,14 @@ import type { UsageStore } from "./store.ts";
 const DAY = "(at AT TIME ZONE 'UTC')::date";
 
 /** One array per column, so any number of events is the same statement. */
-const INSERT = `INSERT INTO usage_event (at, command, person, surface, app, ms, ok, activity)
+const INSERT = `INSERT INTO usage_event (at, command, person, surface, app, ms, ok)
   SELECT * FROM unnest($1::timestamptz[], $2::text[], $3::text[], $4::text[], $5::text[],
-    $6::int[], $7::boolean[], $8::jsonb[])`;
+    $6::int[], $7::boolean[])`;
 
-const Opening = Type.Object({
-  ...RecentApp.properties,
-  subject: Type.Union([SubjectRef, Type.Null()]),
-});
-const OPENED = `SELECT app AS id, ${instant("max(at)")} AS "openedAt", activity->'subject' AS subject
+const OPENED = `SELECT app AS id, ${instant("max(at)")} AS "openedAt"
   FROM usage_event
   WHERE person = $1 AND at >= $2 AND command = $3 AND ok AND app IS NOT NULL
-    AND activity->>'principalId' IS NOT DISTINCT FROM $4::text
-  GROUP BY app, activity->'subject'
+  GROUP BY app
   ORDER BY max(at) DESC, app COLLATE "C"`;
 
 /** The newest day the totals hold, where the next run starts (sqlUsage). */
@@ -43,24 +37,21 @@ const NEWEST = `SELECT to_char(max(day), 'YYYY-MM-DD') AS day FROM usage_daily`;
  * night that failed loses nothing, and events only go once their whole day is counted. The bounds
  * are instants, so the index on `at` finds the events.
  */
-const TOTAL = `INSERT INTO usage_daily (day, command, surface, app, calls, failures, people, requests)
+const TOTAL = `INSERT INTO usage_daily (day, command, surface, app, calls, failures, people)
   SELECT ${DAY}, command, surface, coalesce(app, ''), count(*)::int,
-    (count(*) FILTER (WHERE NOT ok))::int, count(DISTINCT person)::int,
-    CASE WHEN bool_and(activity->>'rootId' IS NOT NULL)
-      THEN count(DISTINCT activity->>'rootId')::int END
+    (count(*) FILTER (WHERE NOT ok))::int, count(DISTINCT person)::int
   FROM usage_event
   WHERE at >= $1::timestamptz AND at < $2::timestamptz
   GROUP BY 1, 2, 3, 4
   ON CONFLICT (day, command, surface, app) DO UPDATE
-    SET calls = EXCLUDED.calls, failures = EXCLUDED.failures, people = EXCLUDED.people,
-      requests = EXCLUDED.requests`;
+    SET calls = EXCLUDED.calls, failures = EXCLUDED.failures, people = EXCLUDED.people`;
 
 /** Whole days only, each already counted by this run or an earlier one. */
 const FORGET = `DELETE FROM usage_event WHERE at < $1::timestamptz`;
 
 const Newest = Type.Object({ day: Type.Union([Type.String(), Type.Null()]) });
 
-const TOTALS = `SELECT to_char(day, 'YYYY-MM-DD') AS day, command, surface, app, calls, failures, people, requests
+const TOTALS = `SELECT to_char(day, 'YYYY-MM-DD') AS day, command, surface, app, calls, failures, people
   FROM usage_daily
   WHERE day >= $1::date AND day < $2::date
   ORDER BY day, command COLLATE "C", surface COLLATE "C", app COLLATE "C"`;
@@ -96,15 +87,14 @@ export function sqlUsage(sql: Sql): UsageStore {
         events.map(({ app }) => app),
         events.map(({ ms }) => Math.round(ms)),
         events.map(({ ok }) => ok),
-        events.map(({ activity }) => (activity === undefined ? null : JSON.stringify(activity))),
       ];
       await sql.query(INSERT, columns, { timeoutMs: INSERT_MS });
     },
-    opened: async (person, since, command = OPEN_COMMAND, principalId) =>
-      rowsOf(
-        Opening,
-        (await sql.query(OPENED, [person, since, command, principalId ?? null])).rows,
-      ).map(({ subject, ...opened }) => (subject ? { ...opened, subject } : opened)),
+    opened: async (person, since, command = OPEN_COMMAND) =>
+      rowsOf(RecentApp, (await sql.query(OPENED, [person, since, command])).rows),
+    retirePerson: async (person, former) => {
+      await sql.query("UPDATE usage_event SET person = $2 WHERE person = $1", [person, former]);
+    },
     totals: async (from, before) => readTotals(sql, from, before),
     rollUp: async (today) => {
       const [newest] = rowsOf(Newest, (await sql.query(NEWEST)).rows);

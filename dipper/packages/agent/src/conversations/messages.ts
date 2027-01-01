@@ -21,26 +21,18 @@ import { nodeBlock } from "../attachments/node-message.ts";
 import { FILE_NOTE } from "../attachments/csv-files.ts";
 import { contentOf } from "../attachments/images.ts";
 import { declineQuestions } from "./questions-state.ts";
-import type { SubmissionLink, WithdrawOutcome } from "@dipper/core";
-import { linkSubmission, submissionKey, whenBusyIn } from "./activity.ts";
+import type { WithdrawOutcome } from "@dipper/core";
+import { whenBusyIn } from "./turn-entry.ts";
 import { messageEntry } from "./message-entry.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-export async function alreadySent(
-  conversation: Conversation,
-  requestId: string,
-  onSubmit?: SubmissionLink,
-): Promise<boolean> {
+export async function alreadySent(conversation: Conversation, requestId: string): Promise<boolean> {
   const earlier = await conversation.commit(
     async (tx) => tx.submissionByRequest(conversation.id, requestId),
     context,
   );
-  if (!earlier) {
-    return false;
-  }
-  await onSubmit?.(submissionKey(conversation.id, earlier.id), "retry");
-  return true;
+  return Boolean(earlier);
 }
 
 /** The page context as the AI model reads it. */
@@ -189,34 +181,31 @@ export async function sendMessage(
   email: string,
   id: string,
   message: Outgoing,
-  onSubmit?: SubmissionLink,
 ): Promise<void> {
   const conversation = await ownConversation(store, email, id);
   await commitMessage(store, email, conversation, message);
   const whenBusy = await whenBusyIn(conversation);
-  await linkSubmission(store.harness, conversation.id, message.requestId, onSubmit, async () =>
-    conversation.submit(
-      {
-        type: "input",
-        content: contentOf(
-          withNote(message.prompt ?? message.text, message),
-          message.images ?? [],
-          selectionAttachments(message),
-        ),
-        whenBusy,
-        ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
-        entry: messageEntry({
-          requestId: message.requestId,
-          text: message.text,
-          typed: message.typed,
-          files: message.shownFiles?.length === 0 ? undefined : message.shownFiles,
-          bar: message.bar,
-          node: message.node,
-          appError: message.appError,
-        }),
-      },
-      context,
-    ),
+  await conversation.submit(
+    {
+      type: "input",
+      content: contentOf(
+        withNote(message.prompt ?? message.text, message),
+        message.images ?? [],
+        selectionAttachments(message),
+      ),
+      whenBusy,
+      ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
+      entry: messageEntry({
+        requestId: message.requestId,
+        text: message.text,
+        typed: message.typed,
+        files: message.shownFiles?.length === 0 ? undefined : message.shownFiles,
+        bar: message.bar,
+        node: message.node,
+        appError: message.appError,
+      }),
+    },
+    context,
   );
 }
 

@@ -4,7 +4,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { geoCubeText, isBuiltinReference } from "../geo/geo-file.ts";
-import { withoutAddedIds } from "../model/subject-ids.ts";
 import { locationJoin } from "../cubes/location-join.ts";
 import { usLocationSql } from "../cubes/us-location.ts";
 import { hashOf } from "../drafts/text-edit.ts";
@@ -98,6 +97,19 @@ it("keeps ZIPs inside reviewed source SQL, previews coverage, and adds the same 
   const restored = await ordersIn(repo);
   expect(restored).not.toContain("metro_match");
   expect(restored).toContain("SELECT * FROM lake.marts.fct_orders WHERE active");
+});
+
+it("recognizes an installed reference whose members an older Dipper gave IDs", () => {
+  for (const name of ["geo", "geo_states", "geo_counties"] as const) {
+    const installed = geoCubeText(name).replaceAll(
+      / {6}- name: .*\n/gu,
+      (line) =>
+        `${line}        meta:\n          subject_id: 759378ab-0df2-4c61-959b-f462b72ab187\n`,
+    );
+    expect(installed).not.toBe(geoCubeText(name));
+    expect(isBuiltinReference(name, installed)).toBe(true);
+    expect(isBuiltinReference(name, installed.replace("July 1", "July 2"))).toBe(false);
+  }
 });
 
 it("only ignores member IDs, not text inside the reference SQL", () => {
@@ -215,8 +227,7 @@ it("previews and installs the reference alongside the first explicit metro join"
   }
   expect(await ordersIn(repo)).toContain("{geo}.metro_code");
   const installed = await readFile(target, "utf8");
-  expect(installed).toContain("subject_id");
-  expect(withoutAddedIds(installed)).toBe(await readFile(join("fixtures/client", file), "utf8"));
+  expect(installed).toBe(await readFile(join("fixtures/client", file), "utf8"));
 });
 
 it("protects state and county keys even on the first automatic installation", async () => {

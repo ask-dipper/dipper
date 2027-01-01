@@ -4,7 +4,6 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { CommandError } from "./errors.ts";
 import { callerStopped } from "./in-turn.ts";
-import { needsMainThread } from "./main-thread.ts";
 
 /** Runs the callback after a delay, and returns how to call it off. */
 type After = (ms: number, run: () => void) => () => void;
@@ -40,8 +39,6 @@ export interface GateLimits {
   readonly waiting: number;
   /** The longest any of it waits before it is refused. */
   readonly waitMs: number;
-  /** Whether the work is only for the main thread, whose slots are then the whole process's. */
-  readonly onMain?: true;
   /** Tests pass their own clock. */
   readonly after?: After;
 }
@@ -222,9 +219,6 @@ export function createGate(limits: GateLimits): Gate {
 
   return {
     run: async (person, signal, work) => {
-      if (limits.onMain === true) {
-        needsMainThread(name);
-      }
       stopIfAborted(signal);
       const key = person.toLowerCase();
       const owner = line.ownerOf(key);

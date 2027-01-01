@@ -2,7 +2,6 @@ import Type from "typebox";
 import type { Person } from "../access/access.ts";
 import { publishedView } from "../apps/workbook/state.ts";
 import { findApp } from "../apps/files.ts";
-import { linkOpenedApp } from "../apps/subjects.ts";
 import { appCan, withCodeFor } from "../apps/permissions.ts";
 import { AppId, AppSummary, OpenedApp, type App, type DraftInfo } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
@@ -25,7 +24,6 @@ export const appList = defineCommand({
   output: Type.Array(AppSummary),
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async ({ archived = false }, context) => ({
     result: await listWithDrafts(context, archived),
@@ -55,13 +53,11 @@ export const appGet = defineCommand({
   output: OpenedApp,
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async ({ app: id }, context) => {
     const app = await findApp(context, id).catch(async (error: unknown) => {
       throw (await onlyADraft(context, id)) ?? error;
     });
-    await linkOpenedApp(context, app, "published");
     const view = await publishedView(context, app);
     const result = opened(view.app, context.person, await draftInfo(context, app));
     return { result: view.outputs ? { ...result, outputs: view.outputs } : result };

@@ -4,8 +4,8 @@
 import { strict } from "../strict.ts";
 import { randomUUID } from "node:crypto";
 import { withWriteLock } from "../repo/lock.ts";
-import { currentViewer } from "../access/subjects.ts";
-import { restoreCommit, subjectHistory } from "../apps/subject-history.ts";
+import { currentViewer } from "../access/file.ts";
+import { restoreCommit, appVersions } from "../apps/history.ts";
 import Type from "typebox";
 import { withEntries } from "../apps/drafts/draft.ts";
 import { appDraftKind } from "./app-draft-kind.ts";
@@ -86,7 +86,6 @@ export const appHistory = defineCommand({
   output: Type.Array(PublishedVersion),
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async ({ app: id }, context) => {
     return withWriteLock(
@@ -94,7 +93,7 @@ export const appHistory = defineCommand({
       async () => {
         const viewer = await currentViewer(context);
         const app = await findApp(viewer, id);
-        return { result: await subjectHistory(viewer, app) };
+        return { result: await appVersions(viewer, app) };
       },
       { signal: context.signal },
     );

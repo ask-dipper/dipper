@@ -1,9 +1,8 @@
 // A custom component's code through a dashboard's draft, publish, history, and copy
 // (concept/custom-components.md#editing-and-publishing).
 import { expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { memoryUsage } from "../usage/memory.ts";
+import { usageLog } from "../usage/store.ts";
 import Type, { type Static, type TSchema } from "typebox";
 import { AppCheck } from "../apps/check-result.ts";
 import { ComponentBundleResult } from "../apps/components/schema.ts";
@@ -61,8 +60,6 @@ const refusal = async (refused: Promise<unknown>): Promise<string> =>
     () => "It was accepted.",
     (error: unknown) => String(error),
   );
-const saved = (repo: DraftsRepo, path: string, app = "sales") =>
-  join(repo.repoDir, "apps", app, path);
 
 it("keeps the draft when a publish of code alone stopped before its commit", async () => {
   const repo = await draftsRepo(fake.cube);
@@ -245,7 +242,6 @@ it("reserves a browser CSV once for a viewer without retaining restricted names"
         format: "csv",
         verifiedSession: true,
         part: "card",
-        subject: null,
         reportedRows: 4,
         reportedRevision: input.revision,
       },
@@ -254,7 +250,6 @@ it("reserves a browser CSV once for a viewer without retaining restricted names"
   for (const word of ["sales", "ring", "Orders"]) {
     expect(JSON.stringify(actions)).not.toContain(word);
   }
-  await repo.run("maya@acme.com", "subject.initialize", {});
   const audit = memoryAudit();
   const picker = {
     ...repo.as("sam@acme.com"),
@@ -264,26 +259,33 @@ it("reserves a browser CSV once for a viewer without retaining restricted names"
   expect(await runCommand(command, input, picker)).toMatchObject({ ok: true });
   expect(await audit.list({})).toMatchObject([
     {
-      metadata: {
-        verifiedSession: false,
-        subject: { kind: "app", id: readFileSync(saved(repo, "subject.id"), "utf8").trim() },
-      },
+      metadata: { verifiedSession: false },
     },
   ]);
 });
 
-it("permits a checked download, and records its app, beside an unreadable identity file", async () => {
+it("counts a card download without its app, card or reported revision", async () => {
   const repo = await draftsRepo(fake.cube);
   await edit(repo, [code({ "index.tsx": V1 }), card()]);
+  const store = memoryUsage();
+  const usage = usageLog(store, (error) => {
+    throw error;
+  });
+  const input = { app: "sales", component: "ring", revision: "b".repeat(64), rows: 1234 };
+  const report = async (email: string, draft = false) =>
+    runCommand("export.browser", { ...input, draft }, { ...repo.as(email), usage });
+  expect(await report(LI, true)).toMatchObject({ ok: true });
   await publish(repo);
-  await repo.run("maya@acme.com", "subject.initialize", {});
-  await mkdir(saved(repo, "subject.id", "broken"), { recursive: true });
-  await writeFile(saved(repo, "app.yaml", "broken"), "id: broken");
-  const viewer = repo.as("sam@acme.com");
-  const input = { app: "sales", component: "ring", revision: "c".repeat(64), rows: 4 };
-  expect(await runCommand("export.browser", input, viewer)).toMatchObject({ ok: true });
-  // Only the damaged app loses its reference.
-  const id = readFileSync(saved(repo, "subject.id"), "utf8").trim();
-  const subject = { kind: "app", id };
-  expect(await viewer.audit?.list({})).toMatchObject([{ metadata: { subject } }]);
+  expect(await report(LI)).toMatchObject({ ok: true });
+  expect(await report("ana@acme.com")).toMatchObject({ ok: false });
+  await usage.settled();
+  const events = store.events();
+  expect(events.map(({ app, ok }) => [app, ok])).toEqual([
+    [null, true],
+    [null, true],
+    [null, false],
+  ]);
+  for (const text of [input.app, input.component, input.revision, '"rows"', '"revision"']) {
+    expect(JSON.stringify(events)).not.toContain(text);
+  }
 });

@@ -26,14 +26,12 @@ groups:
   marketing: Ad spend and email
 `;
 
-const maskId = (text: string) => text.replace(/id: [\da-f-]{36}/, "id: UUID");
-
 describe("addGroup", () => {
   it("adds the group after the others, and puts its first people in it", () => {
-    expect(maskId(addGroup(FILE, "brand", "Campaigns", ["sam@acme.com", "li@acme.com"]))).toBe(
+    expect(addGroup(FILE, "brand", "Campaigns", ["sam@acme.com", "li@acme.com"])).toBe(
       FILE.replace("groups: [marketing] }", "groups: [marketing, brand] }")
         .replace("role: developer }", "role: developer, groups: [brand] }")
-        .replace("email\n", "email\n  brand: { about: Campaigns, id: UUID }\n"),
+        .replace("email\n", "email\n  brand: Campaigns\n"),
     );
   });
 
@@ -45,9 +43,7 @@ describe("addGroup", () => {
 
   it("makes the groups map when the file has none", () => {
     const bare = "people:\n  - { email: li@acme.com, role: viewer }\n";
-    expect(maskId(addGroup(bare, "brand", "Campaigns"))).toBe(
-      `${bare}groups:\n  brand: { about: Campaigns, id: UUID }\n`,
-    );
+    expect(addGroup(bare, "brand", "Campaigns")).toBe(`${bare}groups:\n  brand: Campaigns\n`);
   });
 
   it("refuses someone the file doesn't list", () => {
@@ -90,19 +86,13 @@ describe("addPeople and removePeople", () => {
 });
 
 describe("addPerson", () => {
-  it("lists the person last, wrapping a long entry", () => {
+  it("lists the person last", () => {
     const person = { email: "ana@acme.com", role: "editor", admin: true, groups: ["marketing"] };
-    expect(maskId(addPerson(FILE, { ...person, role: "editor" }))).toBe(
+    expect(addPerson(FILE, { ...person, role: "editor" })).toBe(
       FILE.replace(
         "role: developer }\n",
         `role: developer }
-  - {
-      email: ana@acme.com,
-      role: editor,
-      id: UUID,
-      admin: true,
-      groups: [marketing]
-    }
+  - { email: ana@acme.com, role: editor, admin: true, groups: [marketing] }
 `,
       ),
     );

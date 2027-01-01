@@ -12,7 +12,7 @@ import {
   type Context,
   type Followed,
 } from "@dipper/core";
-import { whenBusyIn } from "../conversations/activity.ts";
+import { whenBusyIn } from "../conversations/turn-entry.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { anyConversation, startTurnIn, type Store } from "../conversations/conversations.ts";

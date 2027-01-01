@@ -1,10 +1,9 @@
 // The surface a call's credential puts it on: what a CLI may do never comes from what it says.
 import { afterEach, describe, expect, it, onTestFinished } from "bun:test";
 import { request as httpRequest, type IncomingMessage } from "node:http";
-import { memoryAudit, memoryStores, startFakeCube, type UsageEvent } from "@dipper/core";
+import { memoryAudit, memoryStores, startFakeCube } from "@dipper/core";
 import { call } from "../test/http-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
-import { fakeSignIn } from "../test/sign-in-harness.ts";
 import { surfaceOf } from "./commands.ts";
 
 afterEach(closeServers);
@@ -42,33 +41,6 @@ describe("surfaceOf", () => {
       via: "picker",
     });
   });
-});
-
-it("takes who started a run from the credential, never from what the request says", async () => {
-  const stores = memoryStores(() => undefined, { testAudit: true });
-  const events: UsageEvent[] = [];
-  const usage = { ...stores.usage, record: (event: UsageEvent) => void events.push(event) };
-  const signIn = fakeSignIn({
-    emailOf: async (headers) => Promise.resolve(headers.cookie === "session" ? email : undefined),
-    tokenEmailOf: async (header) =>
-      Promise.resolve(header === "Bearer personal" ? email : undefined),
-  });
-  const { port, origin } = await startTestServer({ signIn, stores: { ...stores, usage } });
-  const claim = { trigger: "human", executor: "caller", initiator: email };
-  const send = async (headers: Record<string, string>, body: object) =>
-    call(port, "/api/commands/analysis.run", { body, headers: { origin, ...headers } });
-  const app = "refund-check";
-  await send({ cookie: "session" }, { app });
-  await send({ authorization: "Bearer personal" }, { app });
-  const claims = { "x-dipper-trigger": "human", "x-dipper-client": "web" };
-  await send({ authorization: "Bearer personal", ...claims }, { app, ...claim, activity: claim });
-  await send({ authorization: "Bearer personal", "x-dipper-client": "cli" }, { app, ...claim });
-  expect(events.map(({ activity }) => [activity?.trigger, activity?.initiator])).toEqual([
-    ["human", email],
-    ["unknown", null],
-    ["unknown", null],
-    ["unknown", null],
-  ]);
 });
 
 it("takes a file a CLI sends as a command's input, past what a page may send elsewhere", async () => {

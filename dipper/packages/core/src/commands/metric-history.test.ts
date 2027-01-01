@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { Role } from "../access/result.ts";
 import type { Context } from "../command.ts";
-import { withMemberIds } from "../model/subject-ids.ts";
 import { runCommand } from "../registry.ts";
 import { removeSummary, unreadVersion } from "./approvals.ts";
 import { git } from "../repo/git.ts";
@@ -39,12 +38,6 @@ async function edit(from: string | RegExp, to: string, message = "Edit"): Promis
   await writeFile(join(repoDir, FILE), next);
   await commitAll(repoDir, message);
   return head();
-}
-
-async function backfillIds(): Promise<void> {
-  const text = await ordersIn(repoDir);
-  await writeFile(join(repoDir, FILE), withMemberIds(FILE, text));
-  await commitAll(repoDir, "Assign IDs");
 }
 
 const history = async (context = developer(), of = metric) =>
@@ -83,8 +76,6 @@ describe("metric.history", () => {
     expect(await history()).toEqual({ ok: true, result: [] });
     await commitAll(repoDir, "Start");
     expect(await messages()).toEqual(["Added the metric"]);
-    await backfillIds();
-    expect(await messages()).toEqual(["Added the metric"]);
   });
 
   it("names who published each version", async () => {
@@ -102,33 +93,22 @@ describe("metric.history", () => {
     });
   });
 
-  it("follows the metric past its first ID, a rename, and a move to another file", async () => {
-    await backfillIds();
-    await edit("- name: count\n        title: Orders", "- name: placed\n        title: Orders");
+  it("starts again at a rename, and at a move to another file", async () => {
+    await edit("title: Orders\n", "title: Orders placed\n");
+    await edit("- name: count\n", "- name: placed\n");
+    fake.members.set("everyone", [{ name: "orders.placed", kind: "measure" }]);
+    expect(await messages("orders.placed")).toEqual(["Added the metric"]);
     await rename(join(repoDir, FILE), join(repoDir, "model", "cubes", "sales.yml"));
     await commitAll(repoDir, "Move");
-    await editIn("sales.yml", "title: Orders\n", "title: Orders placed\n");
-    fake.members.set("everyone", [{ name: "orders.placed", kind: "measure" }]);
-    expect(await messages("orders.placed")).toEqual([
-      "Changed the title",
-      "Changed the name in queries",
-      "Added the metric",
-    ]);
+    await editIn("sales.yml", "title: Orders placed\n", "title: Orders\n");
+    expect(await messages("orders.placed")).toEqual(["Changed the title", "Added the metric"]);
   });
 
-  it("stops where another metric had the name", async () => {
-    await backfillIds();
-    const text = await ordersIn(repoDir);
-    const [count = ""] = / {6}- name: count\n[\s\S]*?(?= {6}- name: cogs)/.exec(text) ?? [];
-    await edit(count, "");
-    await writeFile(
-      join(repoDir, FILE),
-      (await ordersIn(repoDir)).replace(
-        "    measures:\n",
-        `    measures:\n${count.replace(/subject_id: \S+?(?=[,\s}])/, "subject_id: 0198c0de-0000-7000-8000-000000000001")}`,
-      ),
+  it("never counts an ID an older Dipper added as a change", async () => {
+    await edit(
+      "meta: { aliases: [order count]",
+      "meta: { subject_id: 759378ab-0df2-4c61-959b-f462b72ab187, aliases: [order count]",
     );
-    await commitAll(repoDir, "Replace");
     expect(await messages()).toEqual(["Added the metric"]);
   });
 
@@ -230,22 +210,12 @@ describe("metric.restore_version", () => {
     expect(await restore(other)).toMatchObject(refused("not_found", /has no version at/));
   });
 
-  it("says which of today's words it keeps, and the name after a rename", async () => {
-    await backfillIds();
+  it("says which of today's words it keeps", async () => {
     const old = await edit(/ {8}description: >-\n.*\n.*\n/, "");
-    await edit("title: Orders\n", "title: Orders\n        description: Placed.\n");
-    await edit("- name: count\n        title: Orders", "- name: placed\n        title: Orders");
-    fake.members.set("everyone", [{ name: "orders.placed", kind: "measure" }]);
-    await edit("title: Orders\n", "title: Placed\n");
-    expect(await restore(old, { metric: "orders.placed" })).toMatchObject({
+    await edit("title: Orders\n", "title: Placed\n        description: Placed.\n");
+    expect(await restore(old)).toMatchObject({
       ok: true,
-      result: {
-        name: "orders.placed",
-        notes: [
-          "That version had no description, so the draft keeps today's.",
-          "The metric keeps the name it has now, orders.placed.",
-        ],
-      },
+      result: { notes: ["That version had no description, so the draft keeps today's."] },
     });
   });
 

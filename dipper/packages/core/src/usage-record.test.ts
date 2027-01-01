@@ -1,11 +1,11 @@
 import { expect, it } from "bun:test";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { currentViewer } from "./access/subjects.ts";
+import type { Context } from "./command.ts";
 import { contextFor } from "./context.ts";
 import { memoryJobs } from "./jobs/store.ts";
 import { runCommand } from "./registry.ts";
-import { clientRepo, SALES } from "./test/client-repo.ts";
+import { clientRepo } from "./test/client-repo.ts";
 import { fakeCube } from "./test/fake-cube.ts";
 import { memoryUsage } from "./usage/memory.ts";
 import { usageLog } from "./usage/store.ts";
@@ -21,6 +21,32 @@ async function recording() {
   const context = { ...cube.as("maya@acme.com", repo), usage, work: memoryJobs() };
   return { context, store, usage };
 }
+
+it("stores no input, and does not count rendering and poll noise", async () => {
+  const { context, store, usage } = await recording();
+  const web: Context = { ...context, surface: { name: "web", via: "session" } };
+  await runCommand("dataset.run", {}, web);
+  await runCommand("conversation.read", {}, web);
+  await runCommand("conversation.wait", {}, web);
+  await runCommand("run.get", {}, web);
+  await runCommand(
+    "app.get",
+    { app: "sales" },
+    { ...context, surface: { name: "web", via: "render" } },
+  );
+  await runCommand(
+    "app.get",
+    { app: "sensitive-guess", trigger: "human", rootId: "made-up" },
+    context,
+  );
+  await runCommand("app.list", {}, { ...context, surface: { name: "chat" } });
+  await runCommand("app.list", {}, { ...context, surface: { name: "web", via: "token" } });
+  await usage.settled();
+  const events = store.events();
+  expect(events).toHaveLength(3);
+  expect(events[0]).toMatchObject({ app: null, ok: false });
+  expect(JSON.stringify(events)).not.toMatch(/sensitive-guess|made-up/);
+});
 
 it("does not let a broken usage sink undo a read or replace a refusal", async () => {
   const { context, usage } = await recording();
@@ -40,26 +66,16 @@ it("does not let a broken usage sink undo a read or replace a refusal", async ()
   });
 });
 
-it("a recent app follows its identity through a rename, never a replacement with the old name", async () => {
-  const { context: admin, usage } = await recording();
-  const { repoDir } = admin;
-  await runCommand("subject.initialize", {}, admin);
-  const context = await currentViewer(admin);
+it("a recent app goes while it is archived, and comes back", async () => {
+  const { context, usage } = await recording();
   await runCommand("app.get", { app: "sales" }, context);
   await usage.settled();
-  const old = join(repoDir, "apps", "sales");
-  const next = join(repoDir, "apps", "orders");
-  await rename(old, next);
-  await writeFile(join(next, "app.yaml"), SALES.replace("id: sales", "id: orders"));
-  await mkdir(old);
-  await writeFile(join(old, "app.yaml"), SALES);
-  await runCommand("subject.initialize", {}, context);
   const recent = async () => runCommand("app.recent", {}, context);
-  expect(await recent()).toMatchObject({ result: [{ id: "orders" }] });
-  await runCommand("app.set", { app: "orders", archived: true }, context);
+  expect(await recent()).toMatchObject({ result: [{ id: "sales" }] });
+  await runCommand("app.set", { app: "sales", archived: true }, context);
   expect(await recent()).toMatchObject({ result: [] });
-  await runCommand("app.set", { app: "orders", archived: false }, context);
-  expect(await recent()).toMatchObject({ result: [{ id: "orders" }] });
+  await runCommand("app.set", { app: "sales", archived: false }, context);
+  expect(await recent()).toMatchObject({ result: [{ id: "sales" }] });
 });
 
 it("personal usage cannot follow a reassigned email address", async () => {
@@ -72,7 +88,6 @@ it("personal usage cannot follow a reassigned email address", async () => {
     usage,
     now: context.now,
   });
-  await runCommand("subject.initialize", {}, context);
   const first = await fresh();
   expect(await runCommand("app.get", { app: "sales" }, first)).toMatchObject({ ok: true });
   await usage.settled();
@@ -84,20 +99,5 @@ it("personal usage cannot follow a reassigned email address", async () => {
     expect(await runCommand("access.edit", { ops: [op] }, context)).toMatchObject({ ok: true });
   }
   expect(await runCommand("app.recent", {}, await fresh())).toMatchObject({ result: [] });
-  expect(await runCommand("app.recent", {}, first)).toMatchObject({
-    ok: false,
-    error: { code: "forbidden" },
-  });
-  expect(
-    store.events().find((event) => event.person === email)?.activity?.principalId,
-  ).toBeString();
-});
-
-it("correlations leave with named usage, not in a second permanent log", async () => {
-  const { context, store, usage } = await recording();
-  await runCommand("app.list", {}, context);
-  await usage.settled();
-  expect(store.events()[0]?.activity?.attemptId).toBeString();
-  await store.rollUp("2027-02-17");
-  expect(store.events()).toEqual([]);
+  expect(store.events().some(({ person, app }) => person === email && app === "sales")).toBe(false);
 });

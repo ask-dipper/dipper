@@ -23,8 +23,6 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { drawsAnswer, refuseNobody, type RequestPerson } from "./person.ts";
-import { readElsewhere } from "./read-elsewhere.ts";
-import type { ReadPool } from "./read-pool.ts";
 import { closing, sendData, sendReply } from "./replies.ts";
 import type { Services } from "./services.ts";
 import type { SignIn } from "./sign-in.ts";
@@ -36,11 +34,6 @@ export interface Kept {
   readonly services: Services;
   /** Reads which sign-in a request came from. Unset where nobody signs in. */
   readonly sessionIdOf?: SignIn["sessionIdOf"] | undefined;
-}
-
-interface CommandServices extends Kept {
-  /** The worker threads that answer reads. Without them, the main thread runs every command. */
-  readonly readers?: ReadPool | undefined;
 }
 
 /**
@@ -93,14 +86,11 @@ type PersonHandler = (
   response: Response,
 ) => Promise<void>;
 
-/** Answers the person without a context of this thread's, and says whether it did. */
-type Elsewhere = (person: RequestPerson, request: Request, response: Response) => Promise<boolean>;
-
 /** Runs commands as the person `whoIs` finds, and sends dataset downloads as they are written. */
 export function commandRoutes(
   config: Config,
   whoIs: (request: Request) => Promise<RequestPerson | undefined>,
-  { readers, ...kept }: CommandServices,
+  kept: Kept,
 ): Router {
   const router = Router();
   const contextOrRefusal = async (
@@ -118,19 +108,13 @@ export function commandRoutes(
       throw error;
     }
   };
-  /**
-   * Runs the handler with the caller's command context, or writes the refusal. `elsewhere` may
-   * answer the person first, which saves making the context here.
-   */
+  /** Runs the handler with the caller's command context, or writes the refusal. */
   const asPerson =
-    (handler: PersonHandler, elsewhere?: Elsewhere) =>
+    (handler: PersonHandler) =>
     async (request: Request, response: Response): Promise<void> => {
       const person = await whoIs(request);
       if (person === undefined) {
         refuseNobody(response, kept.signsIn);
-        return;
-      }
-      if ((await elsewhere?.(person, request, response)) === true) {
         return;
       }
       const context = await contextOrRefusal(person, request, response);
@@ -138,12 +122,7 @@ export function commandRoutes(
         await handler({ person, context }, request, response);
       }
     };
-  const onReader: Elsewhere = async (person, request, response) => {
-    const surface = askedFrom(person, request, kept.signsIn);
-    const asked = { email: person.email, surface, ...askedIn(request) };
-    return readElsewhere(readers, asked, request, response);
-  };
-  router.post("/api/commands/:name", refuseExport, asPerson(sendCommand, onReader));
+  router.post("/api/commands/:name", refuseExport, asPerson(sendCommand));
   router.post("/api/downloads/dataset", asPerson(sendCsv(downloadDataset)));
   router.post("/api/downloads/warehouse", asPerson(sendCsv(downloadWarehouse)));
   router.get("/api/custom-apps/:id/frame", asPerson(sendCustomAppFrame));

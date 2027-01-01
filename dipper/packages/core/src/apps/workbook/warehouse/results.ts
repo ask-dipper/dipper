@@ -7,7 +7,6 @@ import type {
 import { policyNamesOf } from "../../../access/access.ts";
 import type { Context } from "../../../command.ts";
 import { CommandError, invalidInput } from "../../../errors.ts";
-import { needsMainThread } from "../../../main-thread.ts";
 import { authorize, rowsFor, workspaceAccess } from "./query.ts";
 import { transition } from "./changes.ts";
 import { layout, type Table } from "./layout.ts";
@@ -170,8 +169,6 @@ export async function warehouse(
   app: string,
   sheet: WarehouseSheet,
 ): Promise<WarehouseSheet> {
-  // Refreshes run there, so only its results say whether the last one failed.
-  needsMainThread("warehouse results");
   const access = await authorize(context, sheet.source);
   const result = await latest(context, app, sheet, access);
   const cells = render(result.table, result.positions, sheet.placement);

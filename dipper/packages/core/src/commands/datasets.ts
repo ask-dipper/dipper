@@ -20,7 +20,6 @@ import { Member } from "../cube/schema.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { appToRead, FromDraft, PublishedCubes } from "../apps/drafts/draft.ts";
 import { isFrozen } from "../apps/slides-frozen.ts";
-import { linkOpenedApp } from "../apps/subjects.ts";
 import { CommandError } from "../errors.ts";
 import { contextToRead } from "./app-cube-drafts.ts";
 import { openDownload, wholeCsv, type Csv, type OpenedDownload } from "./csv-download.ts";
@@ -72,9 +71,7 @@ async function datasetApp(
   context: Context,
   { app: id, draft }: Pick<Static<typeof DatasetRequest>, "app" | "draft">,
 ) {
-  const app = await appToRead(context, id, draft);
-  await linkOpenedApp(context, app, draft === true ? "draft" : "published");
-  return app;
+  return appToRead(context, id, draft);
 }
 
 export const datasetRun = defineCommand({
@@ -87,7 +84,6 @@ export const datasetRun = defineCommand({
   output: DatasetResult,
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async (input, live) => {
     if (input.sparkline === true && input.splitBy !== undefined) {
@@ -162,7 +158,6 @@ export const datasetDimensions = defineCommand({
   ),
   output: SplitDimensionsResult,
   effects: "read",
-  thread: true,
   role: "viewer",
   mcp: false,
   agent: false,

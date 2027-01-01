@@ -1,4 +1,4 @@
-// How a command's envelope and a dataset's CSV reach the browser, whichever thread wrote them.
+// How a command's envelope and a dataset's CSV reach the browser.
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { constants, createGzip } from "node:zlib";
@@ -41,24 +41,9 @@ export async function sendReply(
   await sendData(request, response, JSON.stringify(answer));
 }
 
-/** Sends an envelope a worker wrote as JSON, as sendReply sends one from this thread. */
-export async function sendBytes(
-  request: Request,
-  response: Response,
-  { name, ok, body: bytes }: { name: string; ok: boolean; body: Uint8Array },
-): Promise<void> {
-  const body = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  response.type("application/json");
-  if (ok && COMPRESSIBLE.has(name)) {
-    await sendData(request, response, body);
-  } else {
-    response.send(body);
-  }
-}
-
 const GZIP_MIN_BYTES = 16_384;
 
-function belowGzipThreshold(data: string | Buffer): boolean {
+function belowGzipThreshold(data: string): boolean {
   // UTF-8 uses at least one byte per code unit. Avoid scanning a large string on the main thread.
   return data.length < GZIP_MIN_BYTES && Buffer.byteLength(data) < GZIP_MIN_BYTES;
 }
@@ -67,12 +52,12 @@ function belowGzipThreshold(data: string | Buffer): boolean {
 export async function sendData(
   request: Request,
   response: Response,
-  data: string | Buffer | AsyncIterable<string>,
+  data: string | AsyncIterable<string>,
 ): Promise<void> {
   response.vary("Accept-Encoding");
   response.setHeader("cache-control", "no-store");
   const gzip = request.acceptsEncodings("gzip", "identity") === "gzip";
-  const whole = typeof data === "string" || Buffer.isBuffer(data);
+  const whole = typeof data === "string";
   if (whole && (!gzip || belowGzipThreshold(data))) {
     response.send(data);
     return;
