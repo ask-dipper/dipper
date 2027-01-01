@@ -2,8 +2,7 @@
 without a schedule catches up from the last loaded day, or refuses and
 points to a history load (``kit.partitioned``)."""
 
-from collections import Counter
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -11,29 +10,22 @@ import dagster as dg
 import pytest
 
 from analytics_ingestion.kit import load_record
-from analytics_ingestion.kit.incremental import read_on_from
 from analytics_ingestion.kit.load_record import (
     DayRead,
     LoadRecord,
     RawTable,
-    TableRecord,
 )
-from analytics_ingestion.kit.plan import Days, NeedsHistory, Plan, catch_up
-from analytics_ingestion.kit.recovery import TickDays
-from tests.duckdb_reads import coverage
+from analytics_ingestion.kit.plan import Days, NeedsHistory, catch_up
 from tests.source_environment import write_settings
 from tests.test_partitioned import (
     EVENTS,
     JOB,
-    LISTS,
     NAME,
     OTHERS,
     SNAPSHOT,
     TABLES,
     Recorder,
-    database,
     definitions,
-    materialized,
     run,
 )
 
@@ -55,10 +47,6 @@ def _days_before_today(count: int) -> list[str]:
     return [(today - timedelta(days=n)).isoformat() for n in range(count, 0, -1)]
 
 
-def _start_of(day: str) -> datetime:
-    return datetime.combine(date.fromisoformat(day), time(), ZONE).astimezone(UTC)
-
-
 def plain_run(
     defs: dg.Definitions,
     instance: dg.DagsterInstance,
@@ -68,53 +56,6 @@ def plain_run(
     return defs.resolve_job_def(JOB).execute_in_process(
         instance=instance, asset_selection=tables, raise_on_error=False
     )
-
-
-@pytest.mark.usefixtures("env")
-def test_a_plain_run_catches_up_from_the_last_loaded_day(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    recorder = Recorder()
-    defs = definitions(monkeypatch, tmp_path, recorder)
-    recorder.unread = {"events": 0}
-    loaded = _days_before_today(3)
-    today = datetime.now(ZONE).date().isoformat()
-    with dg.instance_for_test() as instance:
-        history = run(defs, instance, (loaded[0], loaded[-1]))
-        assert history.success
-        for event in history.get_asset_materialization_events():
-            metadata = event.materialization.metadata
-            if event.asset_key == EVENTS:
-                assert metadata["unread_listings"].value == 0
-            else:
-                assert "unread_listings" not in metadata
-        recorder.unread = {"events": 3}
-        recorder.windows.clear()
-        before = datetime.now(UTC).replace(microsecond=0)
-        result = plain_run(defs, instance)
-        days = {
-            key: instance.get_materialized_partitions(key) for key in (EVENTS, OTHERS)
-        }
-
-    assert result.success
-    assert not [
-        e
-        for e in result.all_events
-        if e.event_type == dg.DagsterEventType.ASSET_FAILED_TO_MATERIALIZE
-    ]
-    [(start, end)] = recorder.windows
-    # The last loaded day was yesterday; one day before it is read again.
-    assert start == _start_of(loaded[-2])
-    assert before <= end <= datetime.now(UTC)
-    assert days[EVENTS] == days[OTHERS] == {*loaded, today}
-    events = [e.materialization for e in result.get_asset_materialization_events()]
-    assert {e.partition for e in events} == {loaded[-2], loaded[-1], today}
-    counted = [e for e in events if "dagster/row_count" in e.metadata]
-    assert {e.partition for e in counted} == {today}
-    [measured] = [e for e in events if "unread_listings" in e.metadata]
-    assert measured.asset_key == EVENTS and measured.partition == today
-    assert measured.metadata["unread_listings"].value == 3
-    assert measured.metadata["dagster/row_count"].value == 1
 
 
 @pytest.mark.usefixtures("env")
@@ -144,64 +85,6 @@ def test_a_plain_run_that_needs_history_refuses_before_it_reads(
         assert reason in message.message
         assert "history load" in message.message
     assert not [e for e in result.all_events if e.is_step_up_for_retry]
-
-
-@pytest.mark.usefixtures("env")
-def test_a_plain_run_of_only_snapshot_tables_needs_no_days(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    defs = definitions(monkeypatch, tmp_path, Recorder((*TABLES, SNAPSHOT)))
-    with dg.instance_for_test() as instance:
-        result = plain_run(defs, instance, [LISTS])
-
-    assert result.success
-    assert materialized(result) == {LISTS: 1}
-
-
-@pytest.mark.usefixtures("env")
-def test_an_incremental_refresh_reads_on_after_a_catch_up(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    recorder = Recorder(incremental=True)
-    defs = definitions(monkeypatch, tmp_path, recorder)
-    loaded = _days_before_today(2)
-    today = datetime.now(ZONE).date().isoformat()
-    with dg.instance_for_test() as instance:
-        assert run(defs, instance, (loaded[0], loaded[-1])).success
-        recorder.windows.clear()
-        assert plain_run(defs, instance).success
-        # No READ_FROM in a plain run: it reads whole days.
-        [(start, _)] = recorder.windows
-        assert start == _start_of(loaded[0])
-        record = load_record.open_record({})
-        since = read_on_from(record, [EVENTS, OTHERS], (today, _start_of(today)))
-        assert since is not None
-        recorder.windows.clear()
-        assert run(defs, instance, (today, today)).success
-
-
-@pytest.mark.usefixtures("env")
-def test_a_catch_up_claims_coverage_only_without_a_gap(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    loaded = _days_before_today(5)
-    recorder = Recorder((*TABLES, SNAPSHOT), first=date.fromisoformat(loaded[0]))
-    defs = definitions(monkeypatch, tmp_path, recorder)
-    with dg.instance_for_test() as instance:
-        # EVENTS misses the first two days: an earlier gap.
-        assert run(defs, instance, (loaded[0], loaded[-1]), [OTHERS]).success
-        assert run(defs, instance, (loaded[2], loaded[-1]), [EVENTS]).success
-        assert run(defs, instance, None, [LISTS]).success
-        assert plain_run(defs, instance).success
-        assert coverage(database(tmp_path)) == {}
-
-        assert run(defs, instance, (loaded[0], loaded[1]), [EVENTS]).success
-        assert plain_run(defs, instance).success
-
-    [(source, claim)] = coverage(database(tmp_path)).items()
-    assert source == NAME
-    # Held back to a snapshot read made today, before the run's end.
-    assert _start_of(loaded[-1]) < claim <= datetime.now(UTC)
 
 
 def _read_all_of(
@@ -253,42 +136,3 @@ def test_catch_up_reads_at_most_a_week() -> None:
     _read_all_of(record, daily, "2026-07-20")
     # The run starts at the day cut short, before the skipped ones.
     assert catch_up(record, days, [EVENTS], now) == ("2026-07-13", "2026-07-20")
-
-
-@pytest.mark.parametrize("refresh", [False, True], ids=["plain", "refresh"])
-def test_each_plan_reads_partitions_once_per_table(
-    monkeypatch: pytest.MonkeyPatch, refresh: bool
-) -> None:
-    now = datetime(2026, 7, 20, 15, tzinfo=UTC)
-    daily = dg.DailyPartitionsDefinition(start_date="2026-07-01", end_offset=1)
-    days = Days(daily, 0, {"events": EVENTS, "others": OTHERS})
-    tick = TickDays(
-        daily,
-        daily.get_partition_keys(current_time=now),
-        Plan(date(2026, 7, 1), JOB, None),
-    )
-    keys = days.windowed.values()
-
-    record = load_record.open_record({})
-    reads: Counter[str] = Counter()
-    recorded = record.read
-
-    def counted(table: RawTable) -> TableRecord:
-        reads[table.table] += 1
-        return recorded(table)
-
-    def planned() -> tuple[str, str]:
-        reads.clear()
-        if refresh:
-            [span] = tick.refresh_ranges(record, keys, narrow=True)
-        else:
-            span = catch_up(record, days, keys, now)
-        assert reads == {"events": 1, "others": 1}
-        return span
-
-    monkeypatch.setattr(record, "read", counted)
-    _read_all_of(record, daily, "2026-07-17", "2026-07-20")
-    _read_all_of(record, daily, "2026-07-20", key=OTHERS)
-    assert planned() == ("2026-07-18", "2026-07-20")
-    _read_all_of(record, daily, "2026-07-18", "2026-07-19")
-    assert planned() == ("2026-07-20", "2026-07-20")

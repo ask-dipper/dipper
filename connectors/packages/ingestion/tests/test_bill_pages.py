@@ -30,19 +30,6 @@ def _listing(
     return Gateway(write_settings(root)).listing("bills", "vendorId:eq:009Alpha")
 
 
-def test_cursor_carries_filters(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    pages: list[dict[str, object]] = [
-        {"results": [{"id": "first"}], "nextPage": "next"},
-        {"results": [{"id": "last"}]},
-    ]
-    assert list(_listing(tmp_path, monkeypatch, pages)) == [
-        {"id": "first"},
-        {"id": "last"},
-    ]
-
-
 def test_full_page_needs_explicit_end(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

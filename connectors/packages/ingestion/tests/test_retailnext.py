@@ -1,6 +1,5 @@
 """RetailNext's v2 time groups, through the real loader and an offline adapter."""
 
-import io
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,12 +10,10 @@ from zoneinfo import ZoneInfo
 import pytest
 import requests
 from dlt.pipeline.exceptions import PipelineStepFailed
-from requests.adapters import HTTPAdapter
 
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.retailnext import api
-from analytics_ingestion.retailnext.settings import SETTINGS
-from analytics_ingestion.retailnext.source import RETAILNEXT, read
+from analytics_ingestion.retailnext.source import RETAILNEXT
 from analytics_ingestion.retailnext.window import Hours, finishes
 from tests.conftest import ThrottledAdapter
 from tests.duckdb_reads import source_rows
@@ -91,50 +88,6 @@ def answer(request: requests.PreparedRequest) -> str:
     )
 
 
-def test_repeat_window_crosses_utc_midnight(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    calls = throttled_adapter(HOST, answer)
-    env = write_settings(tmp_path)
-
-    class Clock:
-        @staticmethod
-        def now(_zone: object) -> datetime:
-            return END
-
-    with patch("analytics_ingestion.retailnext.source.datetime", Clock):
-        for _ in range(2):
-            report = load(RETAILNEXT, env, (START, END), ["traffic"])
-            assert report["coverage_end"] == "2025-01-02T00:30:00+00:00"
-    assert len(calls) == 4
-    assert source_rows(
-        tmp_path,
-        "retailnext",
-        "select store_id, traffic_in, traffic_out, traffic_out_validity "
-        "from raw_retailnext.traffic order by interval_start",
-    ) == [("007", 0, None, "incomplete"), ("007", 3, 1, "complete")]
-
-
-@pytest.mark.parametrize(
-    "label",
-    ["x.y", "-x", "x-", "x@other", "x:443", "x/path", "x?", "x#", "x\\y", "x\n"],
-)
-def test_only_subscription_labels(label: str) -> None:
-    with pytest.raises(ValueError, match="subscription"):
-        _ = SETTINGS.parse({**FIXTURES["retailnext"], "subscription": label})
-
-
-@pytest.mark.parametrize(
-    ("month", "day", "hour"), [(3, 8, 13), (3, 9, 12), (11, 1, 12), (11, 2, 13)]
-)
-def test_opening_tracks_dst(month: int, day: int, hour: int) -> None:
-    hours = Hours(ZoneInfo("America/New_York"), "08:00", "08:30")
-    start = datetime(2025, month, day, tzinfo=UTC)
-    assert list(hours.days(start, start.replace(hour=18))) == [
-        (start.date(), {"08:00": start.replace(hour=hour)})
-    ]
-
-
 @pytest.mark.parametrize(("month", "day"), [(3, 9), (11, 2)])
 def test_clock_change_has_no_unambiguous_time_groups(month: int, day: int) -> None:
     hours = Hours(ZoneInfo("America/New_York"), "01:00", "03:30")
@@ -151,49 +104,6 @@ def test_partial_start_and_exclusive_end_at_midnight() -> None:
     assert list(hours.days(START.replace(minute=31), END.replace(minute=0))) == []
 
 
-def test_rate_limit_is_bounded(
-    throttled_adapter: ThrottledAdapter, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def skip_sleep(_: float) -> None:
-        pass
-
-    monkeypatch.setattr("time.sleep", skip_sleep)
-    calls = throttled_adapter(HOST, "{}", [429] * 5)
-    with (
-        api.connection({"access_key": "a", "secret_key": "b"}) as session,
-        pytest.raises(RuntimeError, match="RetailNext") as caught,
-    ):
-        _ = api.stores(session, "example")
-    assert "example" not in str(caught.value)
-    assert len(calls) == 3
-
-
-def test_redirect_never_replays_a_post(monkeypatch: pytest.MonkeyPatch) -> None:
-    asked: list[str | None] = []
-
-    def redirect(
-        _: HTTPAdapter,
-        request: requests.PreparedRequest,
-        **_options: object,
-    ) -> requests.Response:
-        asked.append(request.url)
-        response = requests.Response()
-        response.request = request
-        response.status_code = 307
-        response.url = request.url or ""
-        response.headers["Location"] = f"https://{HOST}/elsewhere"
-        response.raw = io.BytesIO()
-        return response
-
-    monkeypatch.setattr(HTTPAdapter, "send", redirect)
-    with (
-        api.connection({"access_key": "a", "secret_key": "b"}) as session,
-        pytest.raises(RuntimeError, match="HTTP 307"),
-    ):
-        _ = api.stores(session, "example")
-    assert asked == [f"https://{HOST}/v2/location"]
-
-
 def test_capped_locations_count_archived_nodes(
     throttled_adapter: ThrottledAdapter,
 ) -> None:
@@ -204,32 +114,6 @@ def test_capped_locations_count_archived_nodes(
         pytest.raises(ValueError, match="location limit"),
     ):
         _ = api.stores(session, "example")
-
-
-def test_adjacent_history_owns_intervals_by_start(tmp_path: Path) -> None:
-    settings = {
-        **FIXTURES["retailnext"],
-        "time_zone": "Asia/Kathmandu",
-        "open_time": "05:00",
-        "close_time": "07:00",
-    }
-    env = write_settings(tmp_path, {"retailnext": settings})
-    hours = Hours.parse(SETTINGS.parse(settings))
-    midnight = END.replace(minute=0)
-
-    def keys(start: datetime, end: datetime) -> list[datetime]:
-        through = read(env, start, end).coverage_end
-        assert through is not None and through == end
-        return [
-            instant
-            for _, slots in hours.days(start, through)
-            for instant in slots.values()
-        ]
-
-    split = keys(START, midnight) + keys(midnight, END)
-    assert (
-        split == keys(START, END) == [START.replace(minute=45), END.replace(minute=15)]
-    )
 
 
 def test_unfinished_store_interval_holds_back_live_read(

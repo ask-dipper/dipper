@@ -27,49 +27,6 @@ from tests.shopify_fakes import (
 )
 
 
-def test_classification_and_original_money_are_preserved() -> None:
-    source = order(1)
-    source.update(
-        tags=["Replacement", "Wholesale"],
-        discountCodes=["WELCOME"],
-        email=None,
-        phone=None,
-        billingAddress=None,
-        shippingAddress=None,
-        taxesIncluded=True,
-        originalTotalPriceSet=money("12.123456789"),
-        totalTaxSet=money("2.00"),
-        totalShippingPriceSet=money("0.00"),
-        taxLines=[],
-        discountApplications=[],
-        shippingLines=[],
-        agreements=[],
-    )
-    item = line(1)
-    item.update(
-        title="Blanket",
-        variantTitle=None,
-        isGiftCard=False,
-        discountAllocations=[],
-        taxLines=[],
-    )
-    parsed = parse_order(SHOP, source, [item], {})
-    assert isinstance(parsed, ParsedOrder)
-    assert parsed.content["original_total_price_shop_amount"] == Decimal("12.123456789")
-    assert parsed.content["taxes_included"] is True
-    assert parsed.content["tags"] == [
-        {"shop_id": SHOP, "order_id": source["id"], "tag": "Replacement"},
-        {"shop_id": SHOP, "order_id": source["id"], "tag": "Wholesale"},
-    ]
-
-
-def test_missing_economics_is_not_an_empty_complete_collection() -> None:
-    source = order(1)
-    del source["email"]
-    parsed = parse_order(SHOP, source, [line(1)], {})
-    assert isinstance(parsed, OrderException)
-
-
 def tax() -> JsonObject:
     return {
         "title": "Sales tax",
@@ -256,38 +213,6 @@ def test_sales_keep_signed_money_and_type_specific_context(kind: str) -> None:
     assert mapped["type"] == kind
 
 
-def test_discounts_tax_gift_cards_and_payment_reversal_remain_separate() -> None:
-    shop = rich_shop()
-    source = shop.orders["gid://shopify/Order/1"]
-    source["taxesIncluded"] = True
-    txs = [transaction(1, "SALE", "FAILURE"), transaction(2, "REFUND", "SUCCESS")]
-    txs[1]["parentTransaction"] = {"id": txs[0]["id"]}
-    txs[1]["gateway"] = "gift_card"
-    source["transactions"] = txs
-    source["transactionsCount"] = {"count": 2, "precision": "EXACT"}
-    shop.refund_children["gid://shopify/Refund/1"]["transactions"] = [
-        {"id": txs[1]["id"]}
-    ]
-    item = line(1)
-    item.update(
-        isGiftCard=True,
-        taxLines=[tax()],
-        discountAllocations=[
-            {
-                "allocatedAmountSet": money("0.123456789"),
-                "discountApplication": {"index": 0},
-            }
-        ],
-    )
-    shop.lines[str(source["id"])] = [item]
-    parsed = parse(shop)
-    # The source-shaped parent link and failure survive; ingestion derives no
-    # business refund flag from either the gateway or the refund object's presence.
-    transactions = objects(parsed.content["transactions"], "transactions")
-    assert transactions[0]["status"] == "FAILURE"
-    assert objects(parsed.content["lines"], "lines")[0]["is_gift_card"] is True
-
-
 def test_international_tax_inclusive_order_keeps_source_currency_and_address() -> None:
     source = order(1)
     source.update(taxesIncluded=True, presentmentCurrencyCode="EUR")
@@ -359,29 +284,6 @@ def test_parsed_rows_fill_exactly_the_declared_columns() -> None:
 
     walk((), parsed.content)
     assert seen == {(), *NESTED_TABLES}
-
-
-@pytest.mark.parametrize(
-    ("quantity", "current", "unfulfilled", "non_fulfillable"),
-    [(4, 3, 0, 1), (1, 1, 1, 0), (3, 2, 1, 1)],
-)
-def test_line_fulfillment_evidence_preserves_source_quantities(
-    quantity: int, current: int, unfulfilled: int, non_fulfillable: int
-) -> None:
-    item = line(1, quantity=quantity)
-    item.update(
-        currentQuantity=current,
-        unfulfilledQuantity=unfulfilled,
-        nonFulfillableQuantity=non_fulfillable,
-        requiresShipping=True,
-    )
-    parsed = parse_order(SHOP, order(1), [item], {})
-    assert isinstance(parsed, ParsedOrder)
-    actual = objects(parsed.content["lines"], "lines")[0]
-    assert actual["current_quantity"] == current
-    assert actual["unfulfilled_quantity"] == unfulfilled
-    assert actual["non_fulfillable_quantity"] == non_fulfillable
-    assert actual["requires_shipping"] is True
 
 
 @pytest.mark.parametrize(

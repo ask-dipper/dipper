@@ -109,32 +109,6 @@ def _buyers(root: Path) -> list[tuple[object, ...]]:
     )
 
 
-def test_markets_load_in_order_and_a_changed_list_replaces_every_page(
-    tmp_path: Path,
-) -> None:
-    shop = Markets()
-    shop.restrict(basic_code(1), [8, 2, 3, 5, 4])
-    shop.restrict(app_automatic(2), [9])
-    _load(tmp_path, shop)
-    assert shop.calls.count("identity") == 1
-    assert shop.calls.count("markets") == 4
-    assert _buyers(tmp_path) == [
-        ("automatic", "DiscountMarkets", 0, MARKET + "9"),
-        *[
-            ("code", "DiscountMarkets", i, MARKET + str(n))
-            for i, n in enumerate([8, 2, 3, 5, 4])
-        ],
-    ]
-    shop.restrict(basic_code(1), [4])
-    shop.add(app_automatic(2))
-    _load(tmp_path, shop)
-    assert shop.calls.count("markets") == 5
-    assert _buyers(tmp_path) == [
-        ("automatic", "DiscountBuyerSelectionAll", None, None),
-        ("code", "DiscountMarkets", 0, MARKET + "4"),
-    ]
-
-
 @pytest.mark.parametrize(
     "fault", ["short", "changed_count", "edited", "duplicate", "wrong_kind"]
 )

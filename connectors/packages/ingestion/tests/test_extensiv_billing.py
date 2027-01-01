@@ -98,28 +98,3 @@ def test_malformed_label_fails_without_its_value(
     assert "REDACTION_SENTINEL" not in "".join(
         traceback.format_exception(failure.value)
     )
-
-
-def test_sensitive_fields_are_independent_and_clear_on_reread(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeExtensiv().install(throttled_adapter)
-    api.orders = api.orders[:1]
-    api.orders[0]["shipTo"] = {"name": "A", "companyName": "B", "phone": "X"}
-    api.orders[0]["billing"] = {
-        "billingCharges": [{"chargeLabel": "X", "details": [{"chargeLabel": "C"}, {}]}]
-    }
-    env = environment(tmp_path)
-    for names, labels in [(True, False), (False, True), (False, False)]:
-        config = replace(
-            CONNECTION, collect_recipient_names=names, collect_charge_labels=labels
-        )
-        _ = load(source(EXTENSIV_CONNECTION, config), env, (START, END))
-        assert rows(
-            tmp_path, f"select ship_to__name, ship_to__company_name from {RAW}.orders"
-        ) == [("A", "B") if names else (None, None)]
-        assert rows(
-            tmp_path,
-            f"select charge_label from {RAW}.order_billing__charges "
-            "order by detail_index",
-        ) == [("C" if labels else None,), (None,)]

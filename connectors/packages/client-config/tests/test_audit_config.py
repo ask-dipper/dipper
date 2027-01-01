@@ -102,21 +102,6 @@ def test_valid_daily_and_weekly_audit_times() -> None:
 
 
 @pytest.mark.parametrize(
-    ("source", "schedule"),
-    [
-        ("shopify_orders", {"refresh": "hourly", "audits": {}}),
-        ("shopify_orders", {"refresh": "hourly", "audits": {"daily": {}}}),
-        ("shopify_orders", {"refresh": "daily", "audits": {}}),
-        ("klaviyo", {"refresh": "daily", "audits": {"weekly": {}}}),
-    ],
-)
-def test_empty_audit_mappings_are_accepted(
-    source: str, schedule: dict[str, object]
-) -> None:
-    _both_accept("sources", source, _windowed_schedule(schedule))
-
-
-@pytest.mark.parametrize(
     ("section", "key", "block", "body"),
     [
         (

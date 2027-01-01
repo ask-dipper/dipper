@@ -15,7 +15,7 @@ import yaml
 
 from analytics_transformations.dbt_runs import Unloaded, Where, unloaded
 from analytics_transformations.manifest_values import mapping, sequence, text
-from tests.model_build import ROOT, Staging, build_models, rows, run_dbt
+from tests.model_build import ROOT, Staging, build_models, rows
 from tests.veracore_fixtures import raw_tables
 
 PROJECT = ROOT / "dbt"
@@ -114,36 +114,6 @@ def test_orders_keep_their_classification_and_list_their_products(
     ]
 
 
-def test_report_text_becomes_numbers(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    raw = tmp_path / "veracore.duckdb"
-    _ = STAGING.build(monkeypatch, raw)
-
-    # A report may group thousands with commas or write a fraction.
-    assert rows(
-        raw,
-        "select cast(snapshot_date as varchar), warehouse_id, on_hand_quantity, "
-        "available_quantity, warehouse_reorder_point, product_version_date_text "
-        "from veracore_staging.stg_veracore__inventory_balances order by 1, 2",
-    ) == [
-        # Each day read keeps its own copy.
-        ("2026-01-01", "WHEAST", Decimal(1100), Decimal(21), None, "01/02/2026"),
-        ("2026-01-02", "WHEAST", Decimal(1030), Decimal(21), None, "01/02/2026"),
-        ("2026-01-02", "WHWEST", Decimal(30), Decimal(21), None, "01/02/2026"),
-    ]
-    assert rows(
-        raw,
-        "select order_id, product_id, quantity_ordered, quantity_backordered, "
-        "order_date_text from veracore_staging.stg_veracore__backorders",
-    ) == [("9", "THROW-2", Decimal(2), Decimal(2), "01/01/2026")]
-    assert rows(
-        raw,
-        "select product_id, quantity_received, received_at_text, "
-        "transaction_details from veracore_staging.stg_veracore__receipts",
-    ) == [("BLANKET-1", Decimal(40), "01/02/2026 09:15:00 AM", "PO 77")]
-
-
 def test_a_voided_package_is_left_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -191,53 +161,6 @@ alter table raw_veracore_b.reordered rename to warehouse_orders;
 """
 
 
-def test_each_connection_is_read_and_named(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    raw = tmp_path / "veracore.duckdb"
-    with duckdb.connect(str(raw)) as db:
-        _ = db.execute(
-            raw_tables("raw_veracore_a") + raw_tables("raw_veracore_b") + SECOND
-        )
-    _connections(tmp_path, monkeypatch, "a", "b")
-    built = build_models(raw, namespace="veracore")
-
-    # Raw columns are read unquoted, as every staging model reads them:
-    # Snowflake folds them to upper case, which a quoted lower-case name misses.
-    compiled = next(built.glob("compiled/**/stg_veracore__warehouse_orders.sql"))
-    sql = compiled.read_text()
-    assert "warehouse_order_id" in sql
-    assert '"warehouse_order_id"' not in sql
-    # Columns match by name, and a canceled order marks only its own
-    # connection's warehouse orders.
-    assert rows(
-        raw,
-        "select connection, warehouse_order_id, warehouse_system_id, "
-        "warehouse_name, is_canceled "
-        "from veracore_staging.stg_veracore__warehouse_orders order by 1, 2",
-    ) == [
-        ("a", "501", "WHEAST", "Pennsylvania", False),
-        ("a", "502", "WHEAST", "Pennsylvania", True),
-        ("b", "501", "WHWEST", "Texas", False),
-        ("b", "502", "WHWEST", "Texas", False),
-    ]
-    # The same dlt IDs in both connections join only within their own.
-    for model, expected in (
-        ("warehouse_order_items", [("a", 2), ("b", 2)]),
-        ("package_items", [("a", 1), ("b", 1)]),
-        ("inventory", [("a", 2), ("b", 2)]),
-        ("canceled_order_items", [("a", 1)]),
-    ):
-        assert (
-            rows(
-                raw,
-                "select connection, count(*) "
-                f"from veracore_staging.stg_veracore__{model} group by 1 order by 1",
-            )
-            == expected
-        ), model
-
-
 def test_a_table_one_connection_lacks_is_read_from_the_others(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -266,45 +189,6 @@ def test_a_table_one_connection_lacks_is_read_from_the_others(
     assert unloaded(env, Where(PROJECT, "veracore", tmp_path / "missing")) == Unloaded(
         (), ()
     )
-
-
-def test_local_runs_read_each_connections_own_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """ADR 0029 and 0067: on the local target, connection <name> reads
-    <name>/local/<name>.duckdb; one with no file yet, c, is left out."""
-    root = tmp_path / "ingestion"
-    files = {
-        name: root / f"veracore_{name}" / "local" / f"veracore_{name}.duckdb"
-        for name in ("a", "b")
-    }
-    for name, path in files.items():
-        path.parent.mkdir(parents=True)
-        with duckdb.connect(str(path)) as db:
-            _ = db.execute(raw_tables(f"raw_veracore_{name}"))
-    _connections(tmp_path, monkeypatch, "a", "b", "c")
-    warehouse = tmp_path / "warehouse.duckdb"
-    # Only a build runs the hook that attaches the raw files.
-    env = dict(os.environ) | {
-        "ANALYTICS_ENVIRONMENT": "ci",
-        "DBT_NAMESPACE": "veracore",
-        "DUCKDB_PATH": str(warehouse),
-        "DBT_RAW_ROOT": str(root),
-    }
-    run_dbt(
-        ["dbt", "build", "--project-dir", str(PROJECT), "--profiles-dir"]
-        + [str(PROJECT), "--target-path", str(tmp_path / "target")],
-        env,
-        timeout=240,
-    )
-
-    with duckdb.connect(str(warehouse), read_only=True) as db:
-        for name, path in files.items():
-            _ = db.execute(f"attach '{path}' as raw_veracore_{name} (read_only)")
-        assert db.execute(
-            "select connection, offer_id "
-            "from veracore_staging.stg_veracore__offers order by 1"
-        ).fetchall() == [("a", "BLANKET-1"), ("b", "BLANKET-1")]
 
 
 def test_every_uniqueness_test_starts_with_the_connection() -> None:

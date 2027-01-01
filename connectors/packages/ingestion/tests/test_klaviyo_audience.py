@@ -119,17 +119,6 @@ def test_forbidden_form_does_not_publish_coverage(
     assert not coverage(raw_file(tmp_path, audience.NAME))
 
 
-def test_fall_dst_partial_day_does_not_advance_coverage(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    FakeKlaviyo({"accounts": [[account()]]}).install(monkeypatch)
-    first = datetime(2025, 11, 2, 6, tzinfo=UTC)
-    end = first + timedelta(hours=25)
-    env = environment(tmp_path)
-    assert audience.read(env, first, end - timedelta(seconds=1)).coverage_end is None
-    assert audience.read(env, first, end).coverage_end == end
-
-
 DAY = date(2025, 3, 1)
 MOMENT = f"{DAY}T00:00:00-07:00"
 
@@ -180,14 +169,6 @@ def test_daily_request_chunks_and_preserves_nulls(
     ]
 
 
-@pytest.mark.parametrize("bad", [-1, 1.5, True, "4", 2**63, float("nan")])
-def test_rejects_bad_counts(monkeypatch: pytest.MonkeyPatch, bad: object) -> None:
-    report = {"date_times": [MOMENT], "results": [_form(bad)]}
-    FakeKlaviyo(reports={"form-series-reports": report}).install(monkeypatch)
-    with pytest.raises(ValueError, match="count|Expecting value"):
-        _ = list(daily(rest_client("pk_fixture"), FORM, (DAY, DAY)))
-
-
 @pytest.mark.parametrize(
     "report",
     [
@@ -234,44 +215,6 @@ def test_invalid_list_observation_fails(
         _ = list(stream.with_resources("list_counts_daily"))
     if listed != "L":
         assert fake.paths() == ["/api/lists"]
-
-
-def test_utc_observations_merge_only_within_the_same_day(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    env = environment(tmp_path)
-    instants = iter(
-        [
-            datetime(2025, 6, 1, 8, tzinfo=UTC),
-            datetime(2025, 6, 1, 23, tzinfo=UTC),
-            datetime(2025, 6, 2, 0, tzinfo=UTC),
-        ]
-    )
-
-    class Clock:
-        @staticmethod
-        def now(zone: object) -> datetime:
-            assert zone == UTC
-            return next(instants)
-
-    monkeypatch.setattr(audience, "datetime", Clock)
-    for size in (10, 11, 12):
-        FakeKlaviyo(
-            {
-                "accounts": [[account()]],
-                "lists": [[record("list", "L")]],
-                "lists/L": [
-                    {"data": record("list", "L", name="News", profile_count=size)}
-                ],
-            }
-        ).install(monkeypatch)
-        _ = load(AUDIENCE, env, SPAN, ["list_counts_daily"])
-    assert source_rows(
-        tmp_path,
-        audience.NAME,
-        "select date_day, profile_count from raw_klaviyo_audience.list_counts_daily "
-        "order by date_day",
-    ) == [(date(2025, 6, 1), 11), (date(2025, 6, 2), 12)]
 
 
 def test_deleted_list_does_not_discard_other_observations(

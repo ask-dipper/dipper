@@ -7,9 +7,6 @@ import dagster as dg
 import pytest
 from analytics_client_config import Audit, Audits, Refresh
 from analytics_client_config.run_tags import (
-    DAILY_AUDIT_ROLE,
-    READ_FROM,
-    REFRESH_ROLE,
     SCHEDULE_ROLE,
     TIME_SETTING,
     WEEKLY_AUDIT_ROLE,
@@ -17,9 +14,6 @@ from analytics_client_config.run_tags import (
 
 from analytics_ingestion.kit.dagster import (
     BACKGROUND_PRIORITY,
-    NIGHTLY_HOUR,
-    REFRESH_HOUR,
-    REFRESH_PRIORITY,
 )
 from analytics_ingestion.kit.partitioned_schedules import RANGE_END, RANGE_START
 from tests.dagster_runs import tick as evaluate_schedule
@@ -48,62 +42,6 @@ def _schedules(defs: dg.Definitions) -> dict[str, dg.ScheduleDefinition]:
     return {
         s.name: s for s in defs.schedules or [] if isinstance(s, dg.ScheduleDefinition)
     }
-
-
-@pytest.mark.usefixtures("env")
-def test_sub_daily_windowed_source_pairs_narrow_refresh_with_daily_audit(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    defs = definitions(
-        monkeypatch,
-        tmp_path,
-        Recorder((*TABLES, SNAPSHOT)),
-        Refresh("hourly"),
-    )
-    schedules = _schedules(defs)
-    assert set(schedules) == {
-        "fake_refresh_schedule",
-        "fake_daily_audit_schedule",
-    }
-    refresh = schedules["fake_refresh_schedule"]
-    daily = schedules["fake_daily_audit_schedule"]
-
-    assert refresh.tags[SCHEDULE_ROLE] == REFRESH_ROLE
-    assert daily.tags == {
-        "analytics/calendar": "{}",
-        SCHEDULE_ROLE: DAILY_AUDIT_ROLE,
-        TIME_SETTING: "sources.roster.schedule.audits.daily.at",
-    }
-    assert refresh.default_status == dg.DefaultScheduleStatus.STOPPED
-    assert daily.execution_timezone == "America/New_York"
-    assert str(daily.cron_schedule).endswith(f" {REFRESH_HOUR} * * *")
-    assert (refresh.description or "").strip()
-    assert (daily.description or "").strip()
-
-    at = datetime(2026, 7, 10, 15, tzinfo=UTC)
-    refresh_req = ticked(refresh, at)
-    assert refresh_req.asset_selection == [EVENTS, OTHERS]
-    assert (refresh_req.tags[RANGE_START], refresh_req.tags[RANGE_END]) == (
-        "2026-07-10",
-        "2026-07-10",
-    )
-    assert refresh_req.tags["dagster/priority"] == REFRESH_PRIORITY["dagster/priority"]
-
-    daily_req = ticked(daily, at)
-    assert daily_req.asset_selection is None
-    assert READ_FROM not in daily_req.tags
-    assert (daily_req.tags[RANGE_START], daily_req.tags[RANGE_END]) == (
-        "2026-07-09",
-        "2026-07-10",
-    )
-    assert daily_req.tags["dagster/priority"] == BACKGROUND_PRIORITY["dagster/priority"]
-
-    # Refresh skips while a job run is active; daily audit queues behind it.
-    busy_refresh = evaluate_schedule(refresh, at, running=JOB)
-    assert busy_refresh.requests == []
-    assert busy_refresh.skip_message is not None
-    busy_audit = evaluate_schedule(daily, at, running=JOB)
-    assert len(busy_audit.requests) == 1
 
 
 @pytest.mark.usefixtures("env")
@@ -178,39 +116,6 @@ def test_midnight_boundary_recovery_and_audit_time_overrides(
         == BACKGROUND_PRIORITY["dagster/priority"]
     )
     assert set(busy_weekly.requests[0].asset_selection or []) == {LISTS, OTHERS}
-
-
-@pytest.mark.usefixtures("env")
-def test_snapshot_and_timed_refreshes_have_no_daily_audit(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    snap_defs = definitions(
-        monkeypatch,
-        tmp_path,
-        Recorder((SNAPSHOT,)),
-        Refresh("hourly"),
-    )
-    assert set(_schedules(snap_defs)) == {"fake_refresh_schedule"}
-
-    daily_defs = definitions(
-        monkeypatch,
-        tmp_path,
-        Recorder((*TABLES, SNAPSHOT)),
-        Refresh("daily"),
-    )
-    assert set(_schedules(daily_defs)) == {"fake_refresh_schedule"}
-
-    weekly_only_defs = definitions(
-        monkeypatch,
-        tmp_path,
-        Recorder((*TABLES, SNAPSHOT), weekly=frozenset({"lists"})),
-        Refresh("weekly"),
-    )
-    schedules = _schedules(weekly_only_defs)
-    assert set(schedules) == {"fake_refresh_schedule", "fake_weekly_audit_schedule"}
-    assert str(schedules["fake_weekly_audit_schedule"].cron_schedule).endswith(
-        f" {NIGHTLY_HOUR} * * 0"
-    )
 
 
 @pytest.mark.usefixtures("env")

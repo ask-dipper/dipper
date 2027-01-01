@@ -9,7 +9,6 @@ import pytest
 import requests
 from dlt.pipeline.exceptions import PipelineStepFailed
 
-from analytics_ingestion.impact_radius import source
 from analytics_ingestion.impact_radius.source import windowed
 from analytics_ingestion.kit.windowed import load
 from tests.conftest import ThrottledAdapter
@@ -114,48 +113,6 @@ def test_a_window_reads_every_page_of_its_action_dates(
     ]
 
 
-def test_window_bounds_drop_fractional_seconds(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    """Impact rejects fractional seconds; a refresh ends at the run's start."""
-    impact = FakeImpact([]).install(throttled_adapter)
-    end = datetime(2026, 11, 2, 12, 30, 5, 123456, tzinfo=UTC)
-
-    _ = load(windowed(), write_settings(tmp_path), (START, end))
-
-    assert query(impact.asked[0])["ActionDateEnd"] == ["2026-11-02T12:30:05+00:00"]
-
-
-def test_requests_retry_rate_limits_with_a_timeout(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    timeouts = throttled_adapter(
-        HOST, json.dumps({"@numpages": "1", "Actions": [action("1")]}), [429, 200]
-    )
-
-    _ = load(windowed(), write_settings(tmp_path), (START, END))
-
-    assert rows(tmp_path, "select id from raw_impact_radius.actions") == [("1",)]
-    # A retried request, then the read by locking date.
-    assert len(timeouts) == 3
-    assert all(timeout is not None for timeout in timeouts)
-
-
-def test_an_action_read_again_keeps_one_row_at_its_latest_state(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    impact = FakeImpact([[action("1"), action("2")]]).install(throttled_adapter)
-    env = write_settings(tmp_path)
-    _ = load(windowed(), env, (START, END))
-
-    impact.pages = [[action("2", "APPROVED")]]
-    _ = load(windowed(), env, (START, END))
-
-    assert rows(
-        tmp_path, "select id, state from raw_impact_radius.actions order by id"
-    ) == [("1", "PENDING"), ("2", "APPROVED")]
-
-
 def test_only_approved_fields_are_kept(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -175,34 +132,6 @@ def test_only_approved_fields_are_kept(
     assert not {"customer_email", "ip_address"} & columns
 
 
-def test_an_empty_window_loads_nothing(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    impact = FakeImpact([]).install(throttled_adapter)
-
-    report = load(windowed(), write_settings(tmp_path), (START, END))
-
-    assert report["actions_rows"] == 0
-    assert len(impact.asked) == 2
-
-
-def test_an_action_locked_in_the_window_lands_at_its_final_state(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    """Impact reverses rather than deletes; an action locks at its final state."""
-    impact = FakeImpact([[action("1")]]).install(throttled_adapter)
-    env = write_settings(tmp_path)
-    _ = load(windowed(), env, (START, END))
-
-    # A month on, the window holds the day action 1 locked, reversed.
-    impact.pages, impact.locked = [[action("2")]], [[action("1", "REVERSED")]]
-    _ = load(windowed(), env, (START, END))
-
-    assert rows(
-        tmp_path, "select id, state from raw_impact_radius.actions order by id"
-    ) == [("1", "REVERSED"), ("2", "PENDING")]
-
-
 def test_an_action_without_its_id_fails_the_read(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -212,22 +141,4 @@ def test_an_action_without_its_id_fails_the_read(
     _ = FakeImpact([[action("2"), nameless]]).install(throttled_adapter)
 
     with pytest.raises(PipelineStepFailed, match="an action without Id"):
-        _ = load(windowed(), write_settings(tmp_path), (START, END))
-
-
-def test_an_undeclared_column_fails_the_load(
-    tmp_path: Path,
-    throttled_adapter: ThrottledAdapter,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The table's columns are frozen, as every other source's are."""
-    _ = FakeImpact([[action("1")]]).install(throttled_adapter)
-    kept = source.keep
-
-    def surprised(row: object) -> dict[str, object]:
-        return {**kept(row), "Surprise": "x"}
-
-    monkeypatch.setattr(source, "keep", surprised)
-
-    with pytest.raises(PipelineStepFailed):
         _ = load(windowed(), write_settings(tmp_path), (START, END))

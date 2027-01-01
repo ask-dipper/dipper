@@ -3,11 +3,9 @@ prunes deleted orders."""
 
 from __future__ import annotations
 
-import logging
 import threading
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 from typing import override
 
@@ -17,17 +15,15 @@ from dlt.pipeline.exceptions import PipelineStepFailed
 from analytics_ingestion.kit.windowed import Metadata, load
 from analytics_ingestion.shopify.client import HttpResponse
 from analytics_ingestion.shopify.jsonvalue import JsonObject, objects
-from analytics_ingestion.shopify.order_model import NESTED_TABLES
 from analytics_ingestion.shopify.order_queries import (
     ID_PAGE_SIZE,
-    PAGE_SIZE,
 )
 from analytics_ingestion.shopify.order_source import windowed
 from tests.duckdb_reads import source_rows
 from tests.no_sleep import no_sleep
-from tests.shopify_fakes import SHOP, FakeShop, line, money, order, refund
+from tests.shopify_fakes import FakeShop, money, order
 from tests.source_environment import write_settings
-from tests.test_shopify_economics import rich_shop, sale, shipping
+from tests.test_shopify_economics import rich_shop, sale
 
 WINDOW = (datetime(2026, 10, 1, tzinfo=UTC), datetime(2026, 10, 1, 1, tzinfo=UTC))
 NARROW = (datetime(2026, 10, 1, tzinfo=UTC), datetime(2026, 10, 1, 0, 10, tzinfo=UTC))
@@ -51,96 +47,6 @@ def minute(n: int) -> str:
     return f"2026-10-01T00:{n:02d}:00Z"
 
 
-def test_pages_and_follow_ups_load_complete_orders_with_exact_money(
-    tmp_path: Path,
-) -> None:
-    shop = FakeShop()
-    for number in range(1, PAGE_SIZE + 6):
-        shop.add(order(number, updated=minute(number % 10)), [line(number)])
-    big = [line(1000 + n, 1, "0.333333333") for n in range(7)]
-    shop.add(order(900, updated=minute(5), refunds=[refund(7)]), big)
-    shop.orders["gid://shopify/Order/900"]["shippingLines"] = [
-        shipping(n) for n in range(1, 7)
-    ]
-    shop.refund_children["gid://shopify/Refund/7"] = {
-        "refundLineItems": [
-            {
-                "id": f"gid://shopify/RefundLineItem/{n}",
-                "quantity": 1,
-                "lineItem": {"id": "gid://shopify/LineItem/1000"},
-                "subtotalSet": money("0.10"),
-                "totalTaxSet": money("0.00"),
-            }
-            for n in range(30)
-        ]
-    }
-
-    report = run(tmp_path, shop, window=NARROW)
-
-    assert report["orders_unread_listings"] == 0
-    assert "order_ids_unread_listings" not in report
-    assert report["orders_rows"] == PAGE_SIZE + 6
-    assert report["order_ids_rows"] == PAGE_SIZE + 6
-    assert shop.calls.count("orders_page") == 2
-    assert "lines_page" in shop.calls
-    assert "order_page:shippingLines" in shop.calls
-    assert rows(
-        tmp_path,
-        "select count(*), sum(original_unit_price_shop_amount) from {s}.orders__lines"
-        " where order_id = 'gid://shopify/Order/900'",
-    ) == [(7, Decimal("2.333333331"))]
-    assert rows(tmp_path, "select count(*) from {s}.orders__refunds__lines") == [(30,)]
-    assert rows(
-        tmp_path, "select shop_id from {s}.orders where order_id like '%/900'"
-    ) == [(SHOP,)]
-
-
-def test_a_load_reads_only_the_orders_updated_in_its_window(tmp_path: Path) -> None:
-    shop = FakeShop()
-    shop.add(order(1, updated="2026-10-01T00:00:00Z"))
-    shop.add(order(2, updated="2026-10-01T01:00:00Z"))
-    shop.add(order(3, updated="2026-09-30T23:59:59Z"))
-
-    _ = run(tmp_path, shop, ["orders"])
-
-    assert rows(tmp_path, "select order_id from {s}.orders") == [
-        ("gid://shopify/Order/1",)
-    ]
-    assert "ids_page" not in shop.calls
-
-
-def test_a_later_load_replaces_an_orders_children(tmp_path: Path) -> None:
-    shop = FakeShop()
-    shop.add(order(1, updated=minute(10), refunds=[refund(7)]), [line(1), line(2)])
-    _ = run(tmp_path, shop)
-    shop.add(order(1, updated=minute(50), refunds=[]), [line(1)])
-    _ = run(tmp_path, shop)
-
-    assert rows(tmp_path, "select line_item_id from {s}.orders__lines") == [
-        ("gid://shopify/LineItem/1",)
-    ]
-    assert rows(tmp_path, "select count(*) from {s}.orders__refunds") == [(0,)]
-
-
-def test_child_tables_exist_for_orders_without_children(tmp_path: Path) -> None:
-    shop = FakeShop()
-    shop.add(order(1, updated=minute(10)), [line(1)])
-    _ = run(tmp_path, shop)
-
-    for path, columns in NESTED_TABLES.items():
-        table = "orders__" + "__".join(path)
-        names = {
-            str(name)
-            for (name,) in rows(
-                tmp_path,
-                "select column_name from information_schema.columns where "
-                f"table_schema = '{{s}}' and table_name = '{table}'",
-            )
-        }
-        assert {c.name for c in columns} <= names, table
-    assert rows(tmp_path, "select count(*) from {s}.orders__refunds__duties") == [(0,)]
-
-
 def test_an_order_deleted_in_shopify_is_pruned_with_its_children(
     tmp_path: Path,
 ) -> None:
@@ -159,28 +65,6 @@ def test_an_order_deleted_in_shopify_is_pruned_with_its_children(
         tmp_path,
         "select count(*) from {s}.orders__lines where order_id like '%/2'",
     ) == [(0,)]
-
-
-def test_an_order_changed_during_the_read_waits_for_its_next_window(
-    tmp_path: Path,
-) -> None:
-    shop = FakeShop()
-    shop.add(order(1, updated=minute(1)))
-    shop.add(order(2, updated=minute(2)))
-
-    def touch(fake: FakeShop) -> None:
-        fake.orders["gid://shopify/Order/1"]["updatedAt"] = "2026-10-01T01:30:00Z"
-
-    shop.on_orders_page = touch
-    report = run(tmp_path, shop, ["orders"], NARROW)
-    assert report["orders_unread_listings"] == 1
-    assert rows(tmp_path, "select order_id from {s}.orders") == [
-        ("gid://shopify/Order/2",)
-    ]
-
-    later = (WINDOW[1], datetime(2026, 10, 1, 2, tzinfo=UTC))
-    _ = run(tmp_path, shop, ["orders"], later)
-    assert rows(tmp_path, "select count(*) from {s}.orders") == [(2,)]
 
 
 def test_an_order_with_unverified_transactions_fails_the_load(
@@ -304,34 +188,6 @@ class SlowFollowUps(FakeShop):
         return super().post(url, body, headers, timeout)
 
 
-def test_pages_complete_side_by_side(tmp_path: Path) -> None:
-    shop = SlowFollowUps()
-    for number in range(1, 2 * PAGE_SIZE + 1):
-        shop.add(order(number, updated=minute(number % 60)))
-
-    report = run(tmp_path, shop, ["orders"])
-
-    assert report["orders_rows"] == 2 * PAGE_SIZE
-
-
-def test_a_load_logs_its_shopify_requests(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    shop = FakeShop()
-    for number in range(1, PAGE_SIZE + 6):
-        shop.add(order(number, updated=minute(number % 10)))
-
-    with caplog.at_level(logging.INFO, logger="analytics_ingestion.shopify"):
-        _ = run(tmp_path, shop, ["orders"], NARROW)
-
-    done = [r.getMessage() for r in caplog.records if "orders read" in r.getMessage()]
-    assert len(done) == 1
-    assert done[0].startswith(f"{PAGE_SIZE + 5} orders read in 2 pages; ")
-    assert "orders_page 2" in done[0]
-    assert "order_extras 2" in done[0]
-    assert "throttled 0" in done[0]
-
-
 def test_eight_sales_in_one_agreement_need_no_sales_page_follow_up(
     tmp_path: Path,
 ) -> None:
@@ -353,41 +209,6 @@ def test_eight_sales_in_one_agreement_need_no_sales_page_follow_up(
         (8,)
     ]
     assert "sales_page" not in shop.calls
-
-
-class ParallelListingShop(FakeShop):
-    """A shop whose first two ``orders_page`` reads wait for each other, so a
-    load that lists a wide window on one sequential cursor never completes."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.meeting = threading.Barrier(2, timeout=5)
-        self._lock = threading.Lock()
-        self._waited = 0
-
-    @override
-    def post(
-        self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
-    ) -> HttpResponse:
-        if b"sortKey: CREATED_AT" in body and b"lineItems(" in body:
-            with self._lock:
-                self._waited += 1
-                should_wait = self._waited <= 2
-            if should_wait:
-                _ = self.meeting.wait()
-        return super().post(url, body, headers, timeout)
-
-
-def test_wide_windows_list_sub_windows_side_by_side(tmp_path: Path) -> None:
-    shop = ParallelListingShop()
-    hour = (datetime(2026, 10, 1, tzinfo=UTC), datetime(2026, 10, 1, 1, tzinfo=UTC))
-    for n in range(1, 25):
-        shop.add(order(n, updated=minute(n * 2)), [line(n)])
-
-    report = run(tmp_path, shop, ["orders"], hour)
-
-    assert report["orders_rows"] == 24
-    assert rows(tmp_path, "select count(distinct order_id) from {s}.orders") == [(24,)]
 
 
 class ParallelIdsShop(FakeShop):

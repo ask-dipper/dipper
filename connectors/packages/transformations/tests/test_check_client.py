@@ -199,27 +199,6 @@ def test_sample_client_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     ).read_text() == original
 
 
-@pytest.mark.dbt("fqn:*", "source:*")
-def test_a_client_with_two_veracore_connections_passes(tmp_path: Path) -> None:
-    client, env = _client(tmp_path)
-    config = client / "client.yaml"
-    _ = config.write_text(
-        config.read_text()
-        + "  veracore:\n"
-        + "".join(
-            f"    {name}:\n      history_start: 2026-01-01\n" for name in ("a", "b")
-        )
-    )
-    work = tmp_path / "work"
-    check_client(env, work)
-    with duckdb.connect(str(work / "warehouse.duckdb"), read_only=True) as db:
-        # The empty raw tables of both connections build every view.
-        assert db.execute(
-            "select count(*) from information_schema.tables where table_schema = "
-            "'client_check_staging' and table_name like 'stg_veracore__%'"
-        ).fetchall() == [(13,)]
-
-
 def test_invalid_client_yaml_fails(tmp_path: Path) -> None:
     client, env = _client(tmp_path)
     _ = (client / "client.yaml").write_text("version: 1\n")

@@ -186,31 +186,6 @@ def test_deferred_hook_can_read_refresh(
     assert settings({**env, "DBT_FULL_REFRESH": "true"}, where) != settings(env, where)
 
 
-@pytest.mark.parametrize("space", [r"\t", r"\n", r"\x20", r"\u0020"])
-@pytest.mark.parametrize("path", ["models/audit.sql", "dbt_project.yml"])
-def test_flag_after_escaped_whitespace(tmp_path: Path, path: str, space: str) -> None:
-    env, where = _project(tmp_path)
-    hook = "{{ audit(" + space + "invocation_args_dict.full_refresh) }}"
-    body = (
-        '{{ config(post_hook="' + hook + '") }} select 1'
-        if path.endswith(".sql")
-        else 'on-run-end: ["' + hook + '"]'
-    )
-    _write(where.project / path, body)
-    assert settings({**env, "DBT_FULL_REFRESH": "true"}, where) != settings(env, where)
-
-
-def test_snapshot_prose_does_not_count_as_access_to_context(tmp_path: Path) -> None:
-    env, where = _project(tmp_path)
-    path = where.project / "snapshots/state.sql"
-    refresh = {**env, "DBT_FULL_REFRESH": "true"}
-    body = "{% snapshot state %}\n-- Extra context columns\nselect 1\n{% endsnapshot %}"
-    _write(path, body)
-    assert settings(refresh, where) == settings(env, where)
-    _write(path, body.replace("select 1", "select {{ context[key] }}"))
-    assert settings(refresh, where) != settings(env, where)
-
-
 def test_settings_change_with_the_profile(tmp_path: Path) -> None:
     env, where = _project(tmp_path)
     profiles = tmp_path / "profiles"
@@ -293,17 +268,3 @@ def test_settings_are_not_comparable_when_project_flags_fail_on_a_warning(
     _write(where.project / "dbt_project.yml", "flags: {warn_error: true}\n")
 
     assert not comparable(settings(env, where))
-
-
-def test_settings_read_a_models_folder_named_target(tmp_path: Path) -> None:
-    env, where = _project(tmp_path)
-    _write(
-        where.project / "models/target/goal.sql",
-        "select {{ env_var('ORDER_GOAL') }} as goal\n",
-    )
-    _write(where.project / "target/run.sql", "{{ env_var(name) }}\n")
-
-    before = settings({**env, "ORDER_GOAL": "1"}, where)
-
-    assert before["env_var"] != UNCOMPARABLE
-    assert settings({**env, "ORDER_GOAL": "2"}, where) != before

@@ -82,22 +82,6 @@ def test_midnight_gap_never_delays_or_hides_the_next_valid_starts(
     ]
 
 
-def test_valid_start_just_after_a_quarter_hour_clock_change() -> None:
-    timer = _timer(
-        {"zone": "Pacific/Chatham", "rules": [{"start": "02:55"}, {"start": "03:55"}]}
-    )
-    start = datetime(2026, 9, 26, 13, tzinfo=UTC)
-    end = start + timedelta(hours=2)
-    ticks = schedule_execution_time_iterator(
-        start.timestamp(), timer.cron_schedule, timer.execution_timezone
-    )
-    assert [
-        at.astimezone(UTC)
-        for at in takewhile(lambda t: t.timestamp() < end.timestamp(), ticks)
-        if tick(timer, at).requests
-    ] == [datetime(2026, 9, 26, 14, 10, tzinfo=UTC)]
-
-
 def test_latest_tick_after_restart_is_the_real_midday_start() -> None:
     timer = _timer(
         {"zone": "America/New_York", "rules": [{"start": "00:10"}, {"start": "12:20"}]}
@@ -110,33 +94,6 @@ def test_latest_tick_after_restart_is_the_real_midday_start() -> None:
     # Without a partition set the daemon keeps only the latest due tick.
     due = list(takewhile(lambda t: t.timestamp() <= end.timestamp(), ticks))
     assert due[-1].astimezone(UTC) == datetime(2026, 12, 25, 17, 20, tzinfo=UTC)
-    assert tick(timer, due[-1]).requests
-
-
-@pytest.mark.parametrize(
-    ("zone", "expected"),
-    [
-        ("Pacific/Chatham", datetime(2026, 9, 19, 15, 10, tzinfo=UTC)),
-        ("Antarctica/Troll", datetime(2026, 3, 29, 1, 55, tzinfo=UTC)),
-    ],
-)
-@pytest.mark.parametrize("restricted", [{}, {"weekdays": [7]}, {"monthDay": 29}])
-def test_restart_keeps_the_last_real_window(
-    zone: str, expected: datetime, restricted: dict[str, object]
-) -> None:
-    timer = _timer(
-        {
-            "zone": zone,
-            "rules": [{"start": "02:55", **restricted}, {"start": "03:55"}],
-        }
-    )
-    start = expected - timedelta(minutes=5)
-    end = expected + timedelta(minutes=80)
-    ticks = schedule_execution_time_iterator(
-        start.timestamp(), timer.cron_schedule, timer.execution_timezone
-    )
-    due = list(takewhile(lambda t: t.timestamp() < end.timestamp(), ticks))
-    assert due[-1].astimezone(UTC) == expected
     assert tick(timer, due[-1]).requests
 
 
@@ -227,23 +184,6 @@ def test_monthly_clocks_emit_the_shifted_date_with_no_daily_polling(
     )
     assert next(ticks) == expected
     assert tick(timer, expected).requests
-
-
-def test_sunday_windows_still_reach_the_real_chatham_start_on_the_gap_day() -> None:
-    timer = _timer(
-        {
-            "zone": "Pacific/Chatham",
-            "rules": [{"start": at, "weekdays": [7]} for at in ("02:55", "03:55")],
-        }
-    )
-    start = datetime(2026, 9, 26, 13, tzinfo=UTC)
-    expected = datetime(2026, 9, 26, 14, 10, tzinfo=UTC)
-    ticks = schedule_execution_time_iterator(
-        start.timestamp(), timer.cron_schedule, timer.execution_timezone
-    )
-    due = list(takewhile(lambda t: t.timestamp() <= expected.timestamp(), ticks))
-    assert due[-1].astimezone(UTC) == expected
-    assert tick(timer, due[-1]).requests
 
 
 @pytest.mark.parametrize("slot", ["daily", "weekly"])

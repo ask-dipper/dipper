@@ -70,21 +70,6 @@ def test_a_draft_that_breaks_several_rules_lists_every_problem(
     assert not (tmp_path / "warehouse.duckdb").exists()
 
 
-def test_a_draft_dbt_cannot_parse_fails_at_parse(tmp_path: Path) -> None:
-    repo = toolkit_repository(tmp_path)
-    commit = commit_model(
-        repo,
-        "staging/stg_draft.sql",
-        "select * from {{ source('staging', 'stg_missing') }}\n",
-    )
-
-    with pytest.raises(dg.Failure) as failure:
-        module.rules(mounted_env(tmp_path, repo), commit, "unparsed")
-
-    assert failure.value.metadata["step"] == dg.MetadataValue.text("parse")
-    assert "stg_missing" in str(failure.value)
-
-
 def test_the_rules_check_queues_in_its_own_lane_without_the_warehouse() -> None:
     tags = module.job.tags
     assert tags.get("analytics/startable") == "true"

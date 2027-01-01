@@ -41,7 +41,6 @@ WEEKLY_YAML = """
 TOTAL = "select sum(order_count) as order_count from {{ ref('fct_orders__daily') }}\n"
 DAILY = "transform/models/marts/fct_orders__daily.sql"
 TOTAL_PATH = "transform/models/marts/fct_orders__total.sql"
-EVENTS = "model.analytics_toolkit.stg_klaviyo__events"
 
 
 def sample(tmp_path: Path) -> tuple[Path, dict[str, str]]:

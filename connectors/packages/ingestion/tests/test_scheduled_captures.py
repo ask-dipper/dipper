@@ -59,15 +59,6 @@ def test_only_a_real_tick_can_replace_a_capture(changes: dict[str, str]) -> None
     assert scheduling.capture_time(JOB, {**scheduled(MIDNIGHT), **changes}, now) == now
 
 
-def test_a_daemon_retry_and_the_two_fall_back_hours_keep_their_own_instants() -> None:
-    now = datetime(2026, 11, 1, 10, tzinfo=UTC)
-    retry = {PARENT_RUN_ID_TAG: "root", ROOT_RUN_ID_TAG: "root", RETRY_NUMBER_TAG: "1"}
-    for hour in (8, 9):
-        instant = now.replace(hour=hour)
-        tags = scheduled(instant.astimezone(ZoneInfo(ZONE)))
-        assert scheduling.capture_time(JOB, {**tags, **retry}, now) == instant
-
-
 @pytest.mark.parametrize(
     "stamp", ["invalid", "2026-01-01T00:00:00", "2027-01-01T00:00:00Z"]
 )

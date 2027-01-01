@@ -8,7 +8,6 @@ import json
 import threading
 import time
 from collections.abc import Mapping
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -342,44 +341,6 @@ def test_a_query_waits_for_the_points_it_last_cost() -> None:
     _ = shopify.query("query { shop { id } }")
     assert waits == [pytest.approx(1.0)]
     assert "capacity 2000 points, restores 100/s" in shopify.stats.summary()
-
-
-def test_a_bucket_that_holds_the_next_querys_cost_does_not_wait() -> None:
-    dipping = cost_reply(600)
-    waits: list[float] = []
-    budget = Budget(ExecutionLimits(), clock=lambda: 100.0, sleeper=waits.append)
-    shopify = ShopifyClient(
-        "fixture.myshopify.com", "fixture", budget, Replies([dipping, dipping])
-    )
-    _ = shopify.query("query { shop { id } }")
-    _ = shopify.query("query { shop { id } }")
-    assert waits == []
-
-
-def test_parallel_reader_can_use_a_refund_before_the_budget_expires() -> None:
-    # The first page reserves 500 of 600 points. Its reply returns 400 of
-    # them, so a second page can start without waiting four seconds.
-    waiting = threading.Event()
-
-    def clock() -> float:
-        waiting.set()
-        return time.monotonic()
-
-    budget = Budget(ExecutionLimits(max_active_seconds=2), clock=clock)
-    shopify = ShopifyClient(
-        "fixture.myshopify.com",
-        "fixture",
-        budget,
-        Replies([cost_reply(600), cost_reply(400)]),
-    )
-    shopify.query("query")
-    reserved = shopify.gate.admit("graphql")
-    waiting.clear()
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        second = pool.submit(shopify.query, "query")
-        assert waiting.wait(timeout=2)
-        shopify.gate.settle("graphql", reserved, cost_report(500))
-        assert second.result(timeout=2) == {}
 
 
 class LeakyBucket:

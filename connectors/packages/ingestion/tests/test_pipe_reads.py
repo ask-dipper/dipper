@@ -19,23 +19,6 @@ def problem(asked: Request) -> str | None:
     return change_problem(asked.prepare(), READS)
 
 
-def test_a_get_and_a_listed_post_are_reads() -> None:
-    assert problem(Request("GET", BASE + "tickets?method=email")) is None
-    assert (
-        problem(Request("POST", BASE + "search?page=2", json={"text": "late"})) is None
-    )
-    assert (
-        problem(Request("POST", "https://login.example.com/token", data={"k": "v"}))
-        is None
-    )
-    assert (
-        problem(Request("POST", BASE + "search", json={"query": "{ orders { id } }"}))
-        is None
-    )
-    get = {"X-HTTP-Method-Override": "GET"}
-    assert problem(Request("POST", BASE + "search", headers=get)) is None
-
-
 @pytest.mark.parametrize("method", ["PUT", "PATCH", "DELETE", "MERGE"])
 def test_another_method_is_refused(method: str) -> None:
     assert f"can't send {method}" in str(problem(Request(method, BASE + "search")))

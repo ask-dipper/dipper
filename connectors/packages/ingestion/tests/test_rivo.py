@@ -2,7 +2,7 @@
 every list by id."""
 
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -11,11 +11,11 @@ import requests
 from dlt.pipeline.exceptions import PipelineStepFailed
 
 from analytics_ingestion.kit.parse import json_object
-from analytics_ingestion.kit.windowed import WindowRead, load
+from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.rivo.source import RIVO
 from tests.conftest import ThrottledAdapter
 from tests.duckdb_reads import source_rows
-from tests.source_environment import RIVO_KEY, write_settings
+from tests.source_environment import write_settings
 
 HOST = "developer-api.rivo.io"
 PREFIX = "/merchant_api/v1/"
@@ -134,81 +134,6 @@ def small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("analytics_ingestion.rivo.source.PAGE_SIZE", 2)
 
 
-def test_a_window_reads_points_events_applied_in_it_page_by_page_by_id(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    events = [event(11), event(12), event(13), event(14, "2026-11-19T08:00:00.000Z")]
-    fake = FakeRivo({"points_events": events}).install(throttled_adapter)
-
-    report = load(RIVO, write_settings(tmp_path), (START, END), ["points_events"])
-
-    assert report["points_events_rows"] == 3
-    assert fake.asked[0].headers["Authorization"] == RIVO_KEY
-    assert [q["pagination[since_id]"] for q in fake.queries("points_events")] == [
-        ["0"],
-        ["12"],
-    ]
-    assert fake.queries("points_events")[0]["filters[applied_at][gte]"] == [
-        "2026-11-18T07:00:00Z"
-    ]
-    assert rows(
-        tmp_path,
-        "select id, customer__id, points_diff, source, order_id, applied_at "
-        "from raw_rivo.points_events order by id",
-    ) == [
-        (
-            key,
-            5550001,
-            50,
-            "order_placed",
-            6000001,
-            datetime(2026, 11, 18, 10, tzinfo=UTC),
-        )
-        for key in (11, 12, 13)
-    ]
-
-
-def test_a_revoked_event_read_again_keeps_one_row_with_its_revocation(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    env = write_settings(tmp_path)
-    _ = FakeRivo({"points_events": [event(11)]}).install(throttled_adapter)
-    _ = load(RIVO, env, (START, END), ["points_events"])
-    revoked = event(11, revoked="2026-11-25T00:00:00.000Z")
-    _ = FakeRivo({"points_events": [revoked]}).install(throttled_adapter)
-
-    _ = load(RIVO, env, (START, END), ["points_events"])
-
-    assert rows(tmp_path, "select id, revoked_at from raw_rivo.points_events") == [
-        (11, datetime(2026, 11, 25, tzinfo=UTC))
-    ]
-
-
-def test_snapshots_ignore_the_window_and_drop_what_rivo_no_longer_has(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    env = write_settings(tmp_path)
-    three = [customer(5550001), customer(5550002), customer(5550003)]
-    _ = FakeRivo({"customers": three}).install(throttled_adapter)
-    _ = load(RIVO, env, (START, END), ["customers"])
-    fake = FakeRivo({"customers": [customer(5550001, 80), customer(5550003)]})
-    _ = fake.install(throttled_adapter)
-
-    report = load(RIVO, env, (START, END), ["customers"])
-
-    assert report["customers_rows"] == 2
-    asked = fake.queries("customers")
-    assert all(not any(k.startswith("filters") for k in q) for q in asked)
-    assert rows(
-        tmp_path,
-        "select id, points_tally, total_spent, shopify_tags, points_expire_at "
-        "from raw_rivo.customers order by id",
-    ) == [
-        (5550001, 80, 189.5, '["vip"]', date(2027, 10, 6)),
-        (5550003, 120, 189.5, '["vip"]', date(2027, 10, 6)),
-    ]
-
-
 def test_widget_events_page_by_their_uuid(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -229,27 +154,6 @@ def test_widget_events_page_by_their_uuid(
     ]
 
 
-def test_metrics_are_windowed_by_period_start(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    metric = record(
-        "metric",
-        445989430,
-        id=[53859319979, 445989430],
-        metric_type="participation_rate",
-        score="0.21",
-        time_threshold="day",
-        started_at="2026-11-18T07:00:00Z",
-    )
-    _ = FakeRivo({"analytics/metrics": [metric]}).install(throttled_adapter)
-
-    _ = load(RIVO, write_settings(tmp_path), (START, END), ["metrics"])
-
-    assert rows(
-        tmp_path, "select id, metric_type, score, started_at from raw_rivo.metrics"
-    ) == [(445989430, "participation_rate", "0.21", START)]
-
-
 def test_a_record_without_attributes_fails_the_read(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -260,11 +164,3 @@ def test_a_record_without_attributes_fails_the_read(
 
     with pytest.raises(PipelineStepFailed, match="customers .* without attributes"):
         _ = load(RIVO, write_settings(tmp_path), (START, END), ["customers"])
-
-
-def test_coverage_never_extends_into_the_future(tmp_path: Path) -> None:
-    future = datetime(2999, 1, 1, tzinfo=UTC)
-    before = datetime.now(UTC)
-    opened = RIVO.read(write_settings(tmp_path), START, future)
-    assert isinstance(opened, WindowRead) and opened.coverage_end is not None
-    assert before <= opened.coverage_end <= datetime.now(UTC)

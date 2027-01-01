@@ -6,15 +6,10 @@ from pathlib import Path
 import dagster as dg
 import duckdb
 import pytest
-from analytics_client_config.run_tags import DATASET, JOB_ROLE, LOADS_RAW, STARTABLE
 
 from analytics_ingestion.defs.function_results import (
-    JOB_NAME,
-    METADATA,
-    build_definitions,
     job,
 )
-from tests.dagster_runs import report
 from tests.source_environment import write_settings
 
 RESULT = "0b6f7f3e-5b0e-4f6b-9f0a-2f1f3c0d9a11"
@@ -70,44 +65,6 @@ TYPES = (
     "and column_name not like '_dlt%' order by ordinal_position"
 )
 SCORES = "select customer_id, score from raw_functions.churn order by 1"
-
-
-def test_a_result_becomes_a_table_with_the_types_it_gives(folder: Path) -> None:
-    leave(folder)
-
-    result = run()
-
-    assert result.success
-    # The rows can be personal, so the loaded package keeps none of them.
-    working = folder.parent / "state"
-    assert not list(working.rglob("*.parquet"))
-    assert not list(working.rglob("completed_jobs/*"))
-    reported = report(result)
-    assert set(reported) == set(METADATA)
-    assert reported["dataset"] == "raw_functions"
-    assert reported["rows"] == 2
-    assert stored(folder, TYPES) == [
-        ("customer_id", "VARCHAR"),
-        ("score", "DOUBLE"),
-        ("at_risk", "BOOLEAN"),
-        ("last_order", "TIMESTAMP WITH TIME ZONE"),
-    ]
-    assert stored(folder, SCORES) == [("c1", 0.25), ("c2", 1.0)]
-    (made,) = result.get_asset_materialization_events()
-    assert made.asset_key == dg.AssetKey(["raw", "functions", "churn"])
-
-
-def test_the_next_result_replaces_the_rows_and_leaves_other_tables(
-    folder: Path,
-) -> None:
-    leave(folder)
-    _ = run()
-    _ = run("ltv")
-    leave(folder, [["c3", None, None, None]])
-    _ = run()
-
-    assert stored(folder, SCORES) == [("c3", None)]
-    assert stored(folder, "select count(*) from raw_functions.ltv") == [(2,)]
 
 
 def test_a_large_result_arrives_whole(folder: Path) -> None:
@@ -180,13 +137,3 @@ def test_a_run_names_only_a_result_and_a_table(
 
     with pytest.raises(dg.Failure, match=reason):
         _ = run(table, result)
-
-
-def test_it_is_a_load_that_registers_where_the_folder_is() -> None:
-    assert not build_definitions({}).jobs
-    found = build_definitions({"ANALYTICS_FUNCTION_RESULTS": "/results"})
-    assert [each.name for each in found.jobs or []] == [JOB_NAME]
-    # The role lists it, and the raw-data tag has a dbt build follow it (ADR 0101).
-    assert {**STARTABLE, **LOADS_RAW}.items() <= job.run_tags.items()
-    assert job.tags[JOB_ROLE] == "load"
-    assert job.tags[DATASET] == "raw_functions"

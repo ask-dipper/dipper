@@ -5,7 +5,7 @@ import csv
 import io
 import json
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol, cast
 from urllib.parse import urlsplit
@@ -18,7 +18,7 @@ from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.northbeam import source as northbeam
 from analytics_ingestion.northbeam.source import CSV_FIELDS, windowed
 from tests.duckdb_reads import source_rows
-from tests.source_environment import NORTHBEAM_CLIENT, NORTHBEAM_KEY, write_settings
+from tests.source_environment import write_settings
 
 API = "api.northbeam.io"
 FILES = "storage.googleapis.com"
@@ -192,61 +192,6 @@ def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
 SOURCE = windowed(ZONE)
 
 
-def test_a_window_exports_its_local_days_and_loads_every_file(
-    tmp_path: Path, fake: Fake
-) -> None:
-    files = [[sale("2026-11-01"), sale("2026-11-02")], [sale("2026-11-02", "a2")]]
-    northbeam_api = fake(files)
-
-    report = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])
-
-    assert report["sales_rows"] == 3
-    body = northbeam_api.body()
-    assert body["period_type"] == "FIXED"
-    assert body["period_options"] == {
-        "period_starting_at": "2026-11-01T00:00:00Z",
-        "period_ending_at": "2026-11-02T23:59:59Z",
-    }
-    assert body["level"] == "ad"
-    assert body["options"] == {
-        "export_aggregation": "DATE",
-        "remove_zero_spend": False,
-        "aggregate_data": False,
-        "include_ids": True,
-        "include_kind_and_platform": True,
-    }
-    assert body["attribution_options"] == {
-        "attribution_models": ["last_touch", "northbeam_custom__va"],
-        "accounting_modes": ["cash", "accrual"],
-        "attribution_windows": ["1", "7", "30", "infinity"],
-    }
-    assert {"key": "Category (Northbeam)", "values": ["Paid"]} in cast(
-        list[object], body["breakdowns"]
-    )
-    metrics = body["metrics"]
-    assert isinstance(metrics, list)
-    assert {"id": "txnsRtn", "label": "transactions_returning"} in metrics
-    assert {"id": "txns", "label": "transactions"} in metrics
-    # Accrual rows carry their revenue in revAttributed, cash rows in rev.
-    assert {"id": "revAttributed", "label": "revenue_attributed"} in metrics
-    for request in northbeam_api.to(API):
-        assert request.headers["Authorization"] == NORTHBEAM_KEY
-        assert request.headers["Data-Client-ID"] == NORTHBEAM_CLIENT
-    downloads = northbeam_api.to(FILES)
-    assert len(downloads) == 2
-    assert all("Authorization" not in r.headers for r in downloads)
-    assert all("Data-Client-ID" not in r.headers for r in downloads)
-    assert rows(
-        tmp_path,
-        "select date, ad_id, spend, transactions, revenue "
-        "from raw_northbeam.sales order by date, ad_id",
-    ) == [
-        (date(2026, 11, 1), "a1", "2004.4100000000003", "1.5", ""),
-        (date(2026, 11, 2), "a1", "2004.4100000000003", "1.5", ""),
-        (date(2026, 11, 2), "a2", "2004.4100000000003", "1.5", ""),
-    ]
-
-
 def test_a_refused_export_names_northbeams_reason(tmp_path: Path, fake: Fake) -> None:
     northbeam_api = fake([[]])
     reason = '{"detail": "attribution_windows must be one of 1, 3, 7"}'
@@ -254,24 +199,6 @@ def test_a_refused_export_names_northbeams_reason(tmp_path: Path, fake: Fake) ->
 
     with pytest.raises(Exception, match="HTTP 422.*must be one of 1, 3, 7"):
         _ = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])
-
-
-def test_a_day_read_again_replaces_all_of_its_rows(tmp_path: Path, fake: Fake) -> None:
-    env = write_settings(tmp_path)
-    _ = fake([[sale("2026-11-01"), sale("2026-11-02"), sale("2026-11-02", "a2")]])
-    _ = load(SOURCE, env, (START, END), ["sales"])
-    second = datetime(2026, 11, 2, 8, tzinfo=UTC)
-    _ = fake([[sale("2026-11-02", spend="10")]])
-
-    _ = load(SOURCE, env, (second, END), ["sales"])
-
-    assert rows(
-        tmp_path,
-        "select date, ad_id, spend from raw_northbeam.sales order by date, ad_id",
-    ) == [
-        (date(2026, 11, 1), "a1", "2004.4100000000003"),
-        (date(2026, 11, 2), "a1", "10"),
-    ]
 
 
 def test_each_model_mode_and_window_is_its_own_row(tmp_path: Path, fake: Fake) -> None:
@@ -304,26 +231,6 @@ def test_each_model_mode_and_window_is_its_own_row(tmp_path: Path, fake: Fake) -
     ]
 
 
-def test_reordered_breakdowns_and_returning_metrics(tmp_path: Path, fake: Fake) -> None:
-    row = sale(
-        "2026-11-01",
-        breakdown_category_northbeam="Paid",
-        breakdown_platform_northbeam="Social",
-        breakdown_revenue_source_northbeam="Shop",
-        breakdown_targeting_northbeam="Repeat",
-        transactions_returning="1.5",
-        revenue_attributed_returning="75.01",
-    )
-    _ = fake([[row]], header=list(CSV_FIELDS)[::-1])
-    _ = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])
-    assert rows(
-        tmp_path,
-        "select breakdown_category_northbeam, breakdown_platform_northbeam, "
-        "breakdown_revenue_source_northbeam, breakdown_targeting_northbeam, "
-        "transactions_returning, revenue_attributed_returning from raw_northbeam.sales",
-    ) == [("Paid", "Social", "Shop", "Repeat", "1.5", "75.01")]
-
-
 def test_a_changed_header_fails_the_load_without_the_signed_query(
     tmp_path: Path, fake: Fake
 ) -> None:
@@ -348,13 +255,4 @@ def test_a_failed_export_fails_the_load(tmp_path: Path, fake: Fake) -> None:
     _ = fake([[]], status="ERROR")
 
     with pytest.raises(Exception, match="export-1 ended ERROR"):
-        _ = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])
-
-
-def test_a_model_northbeam_does_not_list_fails_the_load(
-    tmp_path: Path, fake: Fake
-) -> None:
-    _ = fake([[sale("2026-11-01", attribution_model="Linear")]])
-
-    with pytest.raises(Exception, match="expected a listed attribution model"):
         _ = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])

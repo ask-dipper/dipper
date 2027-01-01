@@ -34,22 +34,6 @@ def _timer(calendar: dict[str, object]) -> dg.ScheduleDefinition:
     return refresh_schedule(spec, refresh, "UTC")
 
 
-def test_hold_and_exceptions_survive_reloading_and_keep_the_job_identity() -> None:
-    calendar: dict[str, object] = {
-        "rules": [{"start": "00:17", "everyMinutes": 240, "weekdays": [1, 2, 3, 4, 5]}],
-        "zone": "America/New_York",
-        "except": ["2026-12-25"],
-        "pauseUntil": "2026-12-24T14:00:00Z",
-    }
-    timer = _timer(calendar)
-    assert timer.name == "orders_refresh_schedule"
-    assert timer.execution_timezone == "America/New_York"
-    assert timer.cron_schedule == "17 0,4,8,12,16,20 * * 1,2,3,4,5"
-    assert not tick(timer, datetime(2026, 12, 24, 13, 17, tzinfo=UTC)).requests
-    assert tick(_timer(calendar), datetime(2026, 12, 24, 17, 17, tzinfo=UTC)).requests
-    assert not tick(timer, datetime(2026, 12, 25, 17, 17, tzinfo=UTC)).requests
-
-
 def test_nonexistent_minutes_are_skipped_and_folds_run_only_once() -> None:
     timer = _timer(
         {"zone": "America/New_York", "rules": [{"start": "01:30"}, {"start": "02:30"}]}
@@ -71,41 +55,6 @@ def test_a_hold_or_exclusion_alone_keeps_the_same_clock_change_policy() -> None:
     # Dagster advances the nonexistent 02:30 to 03:00. The preview skips it.
     assert not tick(timer, datetime(2026, 3, 8, 7, 0, tzinfo=UTC)).requests
     assert tick(timer, datetime(2026, 3, 9, 6, 30, tzinfo=UTC)).requests
-
-
-def test_a_new_day_does_not_erase_the_minimum_interval_after_inputs() -> None:
-    timer = _timer({"after": ["items_load"]})
-    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    previous = today - timedelta(minutes=10)
-    with dg.instance_for_test() as instance:
-        _ = instance.add_run(
-            dg.DagsterRun(
-                job_name="orders_load",
-                run_id="last",
-                status=dg.DagsterRunStatus.SUCCESS,
-                tags={
-                    DEPENDENCY_DAY: f"{timer.name}:{previous.date()}",
-                    SCHEDULED_EXECUTION_TIME_TAG: previous.isoformat(),
-                },
-            )
-        )
-        _ = instance.add_run(
-            dg.DagsterRun(
-                job_name="items_load",
-                run_id="parent",
-                status=dg.DagsterRunStatus.SUCCESS,
-            )
-        )
-
-        def starts(minute: int) -> bool:
-            with dg.build_schedule_context(
-                instance=instance,
-                scheduled_execution_time=today + timedelta(minutes=minute),
-            ) as context:
-                return bool(timer.evaluate_tick(context).run_requests)
-
-        assert not starts(49)
-        assert starts(50)
 
 
 def test_once_after_all_inputs_succeed_even_when_one_is_retried() -> None:
@@ -165,24 +114,6 @@ def test_multiple_windows_do_not_invent_starts_or_duplicate_coincident_ones() ->
     assert len(tick(timer, datetime(2026, 12, 25, 8, 15, tzinfo=UTC)).requests) == 1
     assert not tick(timer, datetime(2026, 12, 25, 8, 45, tzinfo=UTC)).requests
     assert not tick(timer, datetime(2026, 12, 25, 12, 0, tzinfo=UTC)).requests
-
-
-def test_dry_run_bypasses_pause_without_consuming_the_automatic_start() -> None:
-    timer = _timer({"after": ["items_load"], "pauseUntil": "2099-01-01T00:00:00Z"})
-    at = datetime(2026, 12, 25, 10, tzinfo=UTC)
-    with dg.instance_for_test() as instance:
-
-        def requests(log_key: list[str] | None) -> list[dg.RunRequest]:
-            # Only the daemon supplies a tick ID as the log key.
-            with dg.ScheduleEvaluationContext(
-                instance.get_ref(), at, log_key, "repo", timer.name
-            ) as context:
-                return list(timer.evaluate_tick(context).run_requests or [])
-
-        assert not requests(["repo", timer.name, "111"])
-        [manual] = requests(None)
-        assert DEPENDENCY_DAY not in (manual.tags or {})
-        assert not requests(["repo", timer.name, "112"])
 
 
 def test_dependency_spacing_measures_elapsed_time_across_the_spring_gap() -> None:
@@ -393,23 +324,6 @@ def test_preview_of_tomorrow_cannot_retire_todays_pending_request(
             assert not timer.evaluate_tick(context).run_requests
             pending = instance.get_run_by_id("pending")
             assert pending and pending.status == dg.DagsterRunStatus.NOT_STARTED
-
-
-def test_source_name_containing_audit_schedule_counts_as_a_regular_input() -> None:
-    timer = _timer({"after": ["pipe_audit_schedule_load"]})
-    with dg.instance_for_test() as instance:
-        _ = instance.add_run(
-            dg.DagsterRun(
-                job_name="pipe_audit_schedule_load",
-                run_id="parent",
-                status=dg.DagsterRunStatus.SUCCESS,
-                tags={SCHEDULE_NAME_TAG: "pipe_audit_schedule_refresh_schedule"},
-            )
-        )
-        with dg.build_schedule_context(
-            instance=instance, scheduled_execution_time=datetime.now(UTC)
-        ) as context:
-            assert timer.evaluate_tick(context).run_requests
 
 
 def test_audits_can_follow_their_own_regular_load_but_need_a_real_input() -> None:

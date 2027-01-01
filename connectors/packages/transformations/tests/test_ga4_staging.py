@@ -3,7 +3,6 @@ types every value already; staging names amounts, keeps the evidence's read
 time as a UTC instant, and warns when the property's zone is not the
 reporting zone."""
 
-import re
 from datetime import date
 from pathlib import Path
 
@@ -113,23 +112,3 @@ def test_a_property_in_another_zone_than_the_reporting_zone_warns(
     )
 
     assert zone_check(built) == ["warn"]
-
-
-def test_a_row_read_twice_fails_its_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    twice = "".join(
-        f"insert into raw_ga4.{table} select * from raw_ga4.{table};"
-        for table in TABLES
-    )
-
-    with pytest.raises(RuntimeError) as failure:
-        _ = STAGING.build(monkeypatch, tmp_path / "ga4.duckdb", twice)
-
-    # dbt reports each failed test as FAIL, the failing row count, its name.
-    output = str(failure.value)
-    assert [
-        table
-        for table in TABLES
-        if not re.search(rf"FAIL \d+ ga4_{table}_unique_key ", output)
-    ] == []

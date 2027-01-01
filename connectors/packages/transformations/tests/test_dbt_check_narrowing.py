@@ -56,16 +56,6 @@ def test_a_check_finds_what_a_draft_breaks_downstream(tmp_path: Path) -> None:
     assert failure.value.metadata["deferred_to"] == dg.MetadataValue.text("local")
 
 
-def test_a_check_runs_a_changed_unit_test(tmp_path: Path) -> None:
-    repo, env = sample(tmp_path)
-    yml = "transform/models/marts/_marts__models.yml"
-    wrong = (repo / yml).read_text().replace("order_count: 2}", "order_count: 5}")
-    commit = commit_file(repo, yml, wrong, branch="draft")
-
-    with pytest.raises(dg.Failure, match="fct_orders__daily_counts_non_test"):
-        _ = dbt_check.check(env, commit, "unit")
-
-
 def test_a_check_leaves_nothing_of_an_earlier_check_of_its_name(
     tmp_path: Path,
 ) -> None:

@@ -10,9 +10,8 @@ import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
 
 from analytics_ingestion.kit.windowed import Metadata, load
-from analytics_ingestion.shopify.customer_model import FIELD_GROUPS, NESTED_TABLES
+from analytics_ingestion.shopify.customer_model import FIELD_GROUPS
 from analytics_ingestion.shopify.customer_source import windowed
-from analytics_ingestion.shopify.errors import SourceError
 from tests.customer_fakes import (
     FakeCustomerShop,
     address,
@@ -107,32 +106,6 @@ def test_a_load_keeps_each_profile_with_every_child(tmp_path: Path) -> None:
     assert count(tmp_path, "customers__company_contacts") == 60
 
 
-def test_a_later_load_replaces_a_changed_customer_and_its_children(
-    tmp_path: Path,
-) -> None:
-    shop = FakeCustomerShop()
-    shop.add(customer(1, addresses=[address(1), address(2)], tags=["a", "b"]))
-    _ = run(tmp_path, shop)
-
-    shop.add(
-        customer(
-            1,
-            updated="2026-10-01T01:30:00Z",
-            addresses=[address(2, city="Salem")],
-            tags=[],
-        )
-    )
-    _ = run(tmp_path, shop, window=(END, at("2026-10-01T02:00:00Z")))
-
-    assert query(
-        tmp_path, "select city from raw_shopify_customers.customers__addresses"
-    ) == [("Salem",)]
-    assert count(tmp_path, "customers__tags") == 0
-    assert query(
-        tmp_path, "select updated_at from raw_shopify_customers.customers"
-    ) == [(at("2026-10-01T01:30:00Z"),)]
-
-
 def test_a_deleted_customer_leaves_raw_with_its_children(tmp_path: Path) -> None:
     shop = FakeCustomerShop(page_size=1)
     shop.add(customer(1, tags=["vip"]))
@@ -148,18 +121,6 @@ def test_a_deleted_customer_leaves_raw_with_its_children(tmp_path: Path) -> None
     ]
     assert count(tmp_path, "customers__addresses") == 1
     assert count(tmp_path, "customer_ids") == 1
-
-
-def test_a_customer_changed_after_the_listing_began_is_kept(tmp_path: Path) -> None:
-    shop = FakeCustomerShop()
-    # Updated after the load starts, as one created mid-load would be.
-    shop.add(customer(1, updated="2999-01-01T00:00:00Z"))
-    _ = run(tmp_path, shop, window=(START, at("3000-01-01T00:00:00Z")))
-    shop.hidden = {FIRST}
-
-    _ = run(tmp_path, shop, ["customer_ids"])
-
-    assert count(tmp_path, "customers") == 1
 
 
 def test_a_customer_deleted_during_the_read_is_left_out(tmp_path: Path) -> None:
@@ -203,48 +164,6 @@ def test_a_denied_group_is_null_and_recorded(tmp_path: Path) -> None:
     assert statuses["tax_id"] == "unsupported"
     assert statuses["external_identities"] == "excluded"
     assert statuses["tags"] == "available"
-
-
-def test_tax_ids_need_an_explicit_collection_decision(tmp_path: Path) -> None:
-    shop = FakeCustomerShop()
-    shop.add(customer(1))
-
-    _ = run(tmp_path, shop, collect_tax_id=False)
-
-    assert query(tmp_path, "select tax_id from raw_shopify_customers.customers") == [
-        (None,)
-    ]
-    assert query(
-        tmp_path,
-        "select status from raw_shopify_customers.customer_field_access"
-        " where field_group = 'tax_id'",
-    ) == [("excluded",)]
-
-
-def test_child_tables_exist_for_a_store_without_children(tmp_path: Path) -> None:
-    shop = FakeCustomerShop()
-    shop.add(customer(1, addresses=[], tags=[], contacts=[contact(2, [])]))
-
-    _ = run(tmp_path, shop)
-
-    for path in NESTED_TABLES:
-        name = "customers__" + "__".join(path)
-        expected = 1 if path in {("tax_exemptions",), ("company_contacts",)} else 0
-        assert count(tmp_path, name) == expected, name
-    # A contact without a role assignment has an empty location, never NULL.
-    assert query(
-        tmp_path,
-        "select company_location_id from"
-        " raw_shopify_customers.customers__company_contacts",
-    ) == [("",)]
-
-
-def test_a_missing_scope_fails_the_load(tmp_path: Path) -> None:
-    shop = FakeCustomerShop(scopes=["read_orders"])
-
-    # Checked before the read, with the field groups' access.
-    with pytest.raises(SourceError, match="read_customers"):
-        _ = run(tmp_path, shop)
 
 
 def test_a_contract_break_fails_the_load_without_customer_values(

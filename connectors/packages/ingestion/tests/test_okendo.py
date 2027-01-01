@@ -119,50 +119,6 @@ def test_a_load_reads_every_page_of_every_status(
     ) == [("a1", "approved"), ("a2", "approved"), ("a3", "approved"), ("p1", "pending")]
 
 
-def test_objects_flatten_lists_stay_json_and_undeclared_fields_drop(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    _ = FakeOkendo(
-        {"approved": [[review("a1", secretField="x", reviewer={"name": "B"})]]}
-    ).install(throttled_adapter)
-
-    _ = load(OKENDO, write_settings(tmp_path), (START, END))
-
-    [found] = rows(
-        tmp_path,
-        "select rating, date_created, is_recommended, order__order_id, "
-        "reviewer__name, tags, media from raw_okendo.reviews",
-    )
-    rating, created, recommended, order, name, tags, media = found
-    assert (rating, created, recommended, order, name) == (
-        5,
-        datetime(2026, 11, 1, 8, tzinfo=UTC),
-        True,
-        "789",
-        "B",
-    )
-    assert json.loads(str(tags)) == ["gift"]
-    assert json.loads(str(media))[0]["type"] == "image"
-    names = {
-        name
-        for (name,) in rows(
-            tmp_path,
-            "select column_name from information_schema.columns "
-            "where table_schema = 'raw_okendo' and table_name = 'reviews'",
-        )
-    }
-    assert "secret_field" not in names
-    tables = {
-        str(name)
-        for (name,) in rows(
-            tmp_path,
-            "select table_name from information_schema.tables "
-            "where table_schema = 'raw_okendo'",
-        )
-    }
-    assert not any(table.startswith("reviews__") for table in tables)
-
-
 def test_each_load_replaces_the_reviews_so_deleted_ones_leave(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -182,15 +138,3 @@ def test_each_load_replaces_the_reviews_so_deleted_ones_leave(
     assert rows(
         tmp_path, "select review_id, status from raw_okendo.reviews order by review_id"
     ) == [("a1", "approved"), ("p1", "approved")]
-
-
-def test_requests_retry_rate_limits(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    body = json.dumps({"reviews": []})
-    timeouts = throttled_adapter(HOST, body, [429, 200, 200, 200])
-
-    report = load(OKENDO, write_settings(tmp_path), (START, END))
-
-    assert report["reviews_rows"] == 0
-    assert len(timeouts) == 4

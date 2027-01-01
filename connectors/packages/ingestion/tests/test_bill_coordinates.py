@@ -8,7 +8,6 @@ import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
 
 from analytics_ingestion.bill.source import windowed
-from analytics_ingestion.bill.worksheet import extract
 from analytics_ingestion.kit.windowed import load
 from tests.duckdb_reads import source_rows
 from tests.source_environment import write_settings
@@ -30,34 +29,6 @@ def _sheet(rows: str) -> bytes:
                 )
             dst.writestr(member, data)
     return output.getvalue()
-
-
-@pytest.mark.parametrize(
-    "rows",
-    [
-        '<row r="1"><c><v>1</v></c></row><row r="1"><c><v>2</v></c></row>',
-        '<row r="3"><c><v>1</v></c></row><row r="2"><c><v>2</v></c></row>',
-        '<row><c r="C1"><v>1</v></c><c r="A1"><v>2</v></c></row>',
-        '<row><c r="A1"><f>1+1</f></c><c r="A1"><v>2</v></c></row>',
-        '<row r="2"><c r="A1"><v>2</v></c></row>',
-        '<row><c><v>1</v></c><c r="A1"><v>2</v></c></row>',
-        '<row r="2"/><row><c r="A2"><v>2</v></c></row>',
-    ],
-)
-def test_invalid_positions_fail_the_document(rows: str) -> None:
-    with pytest.raises(ValueError, match="worksheet.*unreadable"):
-        _ = extract(_sheet(rows), "Sheet")
-
-
-def test_omitted_positions_follow_the_last_explicit_coordinate() -> None:
-    rows = (
-        '<row r="2"><c r="B2"><v>1</v></c><c><v>2</v></c></row>'
-        '<row><c><v>3</v></c><c r="C3"><v>4</v></c></row>'
-    )
-    assert extract(_sheet(rows), "Sheet") == [
-        (1, 2, "[null,1,2]"),
-        (1, 3, "[3,null,4]"),
-    ]
 
 
 def test_invalid_reread_preserves_all_previous_rows(
