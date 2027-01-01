@@ -26,7 +26,6 @@ export interface RoutineTaskParts {
   readonly work: WorkStore;
   /** What runs a turn, or undefined while chat has no AI model. */
   readonly runner: () => Promise<RoutineRunner | undefined>;
-  readonly now?: () => Date;
 }
 
 /** One look at a run, and what it needs. */
@@ -124,7 +123,7 @@ async function look(turn: Turn, memo: RoutineMemo): Promise<Answer> {
 }
 
 /** Has a run look again as soon as a turn ends in its conversation. Each run is watched once. */
-function watcher(work: WorkStore, now: () => Date): (turn: Turn, conversation: string) => void {
+function watcher(work: WorkStore): (turn: Turn, conversation: string) => void {
   const watched = new Set<string>();
   return ({ runner, call: { id } }, conversation) => {
     if (watched.has(id)) {
@@ -133,7 +132,7 @@ function watcher(work: WorkStore, now: () => Date): (turn: Turn, conversation: s
     watched.add(id);
     runner
       .turnEnds(conversation)
-      .then(async () => wake(work, [id], now().toISOString()))
+      .then(async () => wake(work, [id], new Date().toISOString()))
       .catch(() => undefined) // It looks again by itself within a minute.
       .finally(() => {
         watched.delete(id);
@@ -141,13 +140,8 @@ function watcher(work: WorkStore, now: () => Date): (turn: Turn, conversation: s
   };
 }
 
-export function routineTask({
-  store,
-  work: kept,
-  runner,
-  now = () => new Date(),
-}: RoutineTaskParts): Task {
-  const watch = watcher(kept, now);
+export function routineTask({ store, work: kept, runner }: RoutineTaskParts): Task {
+  const watch = watcher(kept);
   return defineTask({
     name: ROUTINE_TASK,
     ...routineParts(store),

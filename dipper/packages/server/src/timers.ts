@@ -104,11 +104,10 @@ async function withLimit(stopping: Promise<void>): Promise<void> {
 export function startTimers(
   schedule: Pick<OpenSchedule, "onTimer" | "canMake" | "startWork">,
   client: string | undefined,
-  now: () => Date = () => new Date(),
 ): (() => Promise<void>)[] {
   const shutdown = new AbortController();
   const make = async (pass: PassName): Promise<void> => {
-    await schedule.onTimer(pass, { now, signal: shutdown.signal });
+    await schedule.onTimer(pass, { now: () => new Date(), signal: shutdown.signal });
   };
   const start = (pass: PassName): (() => Promise<void>) => {
     const { failed, alive } = EVENTS[pass];
