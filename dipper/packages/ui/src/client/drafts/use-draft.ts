@@ -1,7 +1,7 @@
 // The app's draft on its page (concept/edit-lifecycle.md#app-drafts): the view Review
 // shows, kept fresh as the agent or another editor changes it, and what the banner and Review do
 // with it. Publishing or discarding ends the draft, and the page hears how.
-import type { AppOp, DraftView, ErrorCode } from "@dipper/core/browser";
+import type { AppEditOp, DraftView, ErrorCode } from "@dipper/core/browser";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiError, type Api } from "../api.ts";
 import { useDraftChanges } from "../data/change-signal.ts";
@@ -34,7 +34,7 @@ export interface DraftActions {
    * A gesture on the page: the same op the agent calls, or a few that are kept or refused as one.
    * Settles once the page shows the result.
    */
-  readonly edit: (op: AppOp | readonly AppOp[], onSaved?: () => void) => Promise<void>;
+  readonly edit: (op: AppEditOp | readonly AppEditOp[], onSaved?: () => void) => Promise<void>;
   /**
    * Publishes, naming any saved checks the person accepted though they didn't pass, and on a custom
    * app's first publish, whether the records entered in its draft go live.

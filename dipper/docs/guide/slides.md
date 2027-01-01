@@ -75,11 +75,9 @@ Every element has an `id`, a `kind` and a place on the canvas, `at: { x, y, w, h
 | Kind | What it takes |
 |---|---|
 | `text` | `content`, `role` (`eyebrow`, `title`, `subtitle`, `heading`, `body`, `callout`, `footnote`), `fontSize`, `bold`, `italic`, `align`, `color`, `background` |
-| `chart` | `chartType` (`line`, `bar`, `stacked_bar`, `area`, `scatter`), `dataset`, `x`, `y` (a list of columns), `series`, `title`, `subtitle`, `showLegend` |
-| `number` | `label`, `dataset` and `measure`, or a fixed `value`; `delta`, `better` (`higher`, `lower`), `positive`, `footnote` |
-| `table` | `dataset`, `columns`, `maxRows`, `highlightRow`, `title` |
+| `component` | `component`: a chart, table or KPI as `component.add` takes it on a dashboard, without `id` and `at`. Its `type` is `kpi`, `line`, `bar`, `stacked_bar`, `area`, `stacked_area`, `combo`, `scatter` or `table`, and it reads one of the deck's datasets |
 | `shape` | `shape` (`rect`, `rounded`, `pill`, `divider`, `line`, `arrow`), `fill`, `stroke`, `label` |
-| `image` | `src` (an HTTPS address), `alt`, `fit` (`contain`, `cover`) |
+| `image` | `asset` (a picture added to the deck on its page) or `src` (an HTTPS address), `alt`, `fit` (`contain`, `cover`) |
 
 Name a column as the dataset returns it, with its cube: `orders.net_revenue`, not `net_revenue`. To put a live number in a sentence, write the dataset and then the column in `content`, as in `{{headline.orders.net_revenue}}`. It reads the first row.
 
@@ -97,6 +95,8 @@ Fix every error, such as a box outside the slide or a dataset that doesn't exist
 
 These are done on the page, not in chat, so tell the person where to find them:
 
-- **Export:** choose **Share**, then **PowerPoint (.pptx)**, **PDF (16:9 deck)** or **PNG (current slide)**.
-- **Freeze the numbers:** choose **View → Freeze numbers**, then publish. The deck keeps the numbers it showed at that moment until someone chooses **Unfreeze numbers**. Everyone who can open the deck sees them, so don't freeze numbers that only some people may see.
-- **Bring in a PowerPoint file:** open **Brand and layouts → Import .pptx** and pick the file. **Apply brand & save layouts** keeps its colors, fonts and layouts for later decks. The button to import its slides replaces the deck's slides with the file's. The file's charts, tables and images don't last past a reload yet, so connect them to your own data or add them again.
+- **Filter it:** a deck with `inputs` shows them above the slides, and a downloaded file uses the values picked there.
+- **Add a picture:** choose **Add image** under the slide and pick a PNG, JPEG or SVG of up to 3 MB.
+- **Export:** publish the deck, choose **Share**, then **PowerPoint (.pptx)**, **PDF (16:9 deck)** or **PNG (current slide)**.
+- **Freeze the numbers:** choose **View → Freeze numbers**, then publish. The deck keeps the numbers it showed at that moment until someone chooses **Unfreeze numbers**. Dipper keeps the rows in its database, and each person still sees only the numbers their access allows.
+- **Bring in a PowerPoint file:** open **Brand and layouts → Import .pptx** and pick the file. **Apply brand & save layouts** keeps its colors, fonts and layouts for later decks. The button to import its slides replaces the deck's slides with the file's. Its charts and tables become Dipper's own, over the numbers the file held. Those are marked as custom calculations until you connect them to your own data.

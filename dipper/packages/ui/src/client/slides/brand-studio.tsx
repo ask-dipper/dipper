@@ -14,24 +14,26 @@ import {
   SLIDE_LAYOUTS,
   themeColorOrDefault,
   validateWorkspaceTheme,
-  type ImportedPptxDeck,
   type Slide,
   type SlideLayoutName,
   type SlideTheme,
   type WorkspaceSlideLibrary,
   type WorkspaceSlideTheme,
 } from "@dipper/core/browser";
+import { Problem } from "../states/problem.tsx";
 import { PptxImportTab } from "./pptx-import-tab.tsx";
 
 interface BrandStudioPanelProps {
   readonly library: WorkspaceSlideLibrary;
+  /** Why the last change wasn't saved, such as that only admins may make one. */
+  readonly problem?: string | undefined;
   readonly activeTheme: SlideTheme | undefined;
   readonly activeSlide: Slide | undefined;
   readonly initialTab?: "themes" | "layouts" | "import" | undefined;
   readonly onApplyTheme: (theme: SlideTheme) => void;
   readonly onChangeLibrary: (next: WorkspaceSlideLibrary) => void;
   readonly onAddSlideFromLayout: (layoutId: string) => void;
-  readonly onImportDeck?: ((imported: ImportedPptxDeck) => void) | undefined;
+  readonly onImportDeck?: ((file: File) => Promise<void>) | undefined;
   readonly onClose: () => void;
 }
 
@@ -546,6 +548,7 @@ export function BrandStudioPanel(props: BrandStudioPanelProps): ReactNode {
           </button>
         ))}
       </div>
+      <Problem text={props.problem} className="px-3 pt-2 text-caption text-destructive" />
       <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3">
         {tab === "themes" ? (
           <ThemesTab
@@ -566,9 +569,7 @@ export function BrandStudioPanel(props: BrandStudioPanelProps): ReactNode {
             library={props.library}
             onApplyTheme={props.onApplyTheme}
             onChangeLibrary={props.onChangeLibrary}
-            onImportDeck={(imported) => {
-              props.onImportDeck?.(imported);
-            }}
+            onImportDeck={props.onImportDeck}
           />
         )}
       </div>

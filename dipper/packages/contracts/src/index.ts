@@ -400,6 +400,7 @@ export {
 export { checkSlideDeck, type SlideColumns } from "./apps/slides-check.ts";
 export {
   extractMetricTokens,
+  tokenDatasets,
   resolveMetricSegments,
   type SlideResults,
 } from "./apps/slides-tokens.ts";

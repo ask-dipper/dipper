@@ -3,7 +3,7 @@ import {
   AccessResult,
   AddedAnswer,
   type AnswerParts,
-  type AppOp,
+  type AppEditOp,
   AppSummary,
   App,
   HomeDesktop,
@@ -55,6 +55,7 @@ import {
   RENDER_LIMIT_MS,
   SkillSummary,
   SlideCommentThread,
+  SlideImage,
   type CommentAnchor,
   SplitDimensionsResult,
   StackInfo,
@@ -688,7 +689,7 @@ export const api = {
   undoChange: async (app: string, change?: string): Promise<DraftView> =>
     run("app.draft.undo", { app, change }, DraftView),
   /** Makes the ops' changes together in the draft as it is now. Starts the draft if there is none. */
-  editApp: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
+  editApp: async (app: string, ops: readonly AppEditOp[]): Promise<DraftView> =>
     run("app.edit", { app, ops }, EditedApp),
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
   publishDraft: async (
@@ -827,6 +828,15 @@ export const api = {
     run("app.slides.brand.get", {}, WorkspaceSlideLibrary),
   saveSlideBrand: async (library: WorkspaceSlideLibrary): Promise<WorkspaceSlideLibrary> =>
     run("app.slides.brand.save", { library }, WorkspaceSlideLibrary),
+  getSlideImage: async (app: string, id: string): Promise<SlideImage> =>
+    run("app.slides.images.get", { app, id }, SlideImage),
+  addSlideImage: async (
+    app: string,
+    picture: Pick<SlideImage, "name" | "dataUrl">,
+  ): Promise<SlideImage> => run("app.slides.images.add", { app, ...picture }, SlideImage),
+  /** Puts a PowerPoint file's slides in the draft in place of the deck's. */
+  importSlides: async (app: string, base64: string): Promise<DraftView> =>
+    (await run("app.slides.import", { app, base64 }, Type.Object({ draft: DraftView }))).draft,
   listSlideComments: async (app: string): Promise<SlideCommentThread[]> =>
     slideComments("list", { app }),
   addSlideComment: async (

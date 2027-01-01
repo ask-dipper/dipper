@@ -24,8 +24,8 @@ quality pass before presenting, or `import-a-deck` when learning a company's `.p
 4. **Build slides on the 1600×900 canvas.** Start from built-in layouts (`title`,
    `executive_summary`, `big_number`, `chart_takeaway`, `two_column`, `metric_grid`,
    `table_commentary`, `callout`, `section`, `blank`) using `slide.add` or
-   `slide.apply_layout`, then place or adjust typed elements (`text`, `chart`, `number`,
-   `table`, `shape`, `image`) freely with `slide.element.add` and `slide.element.update`.
+   `slide.apply_layout`, then place or adjust typed elements (`text`, `component`,
+   `shape`, `image`) freely with `slide.element.add` and `slide.element.update`.
 5. **Keep slides crisp and scannable.** Leave generous margins (at least 72px), keep body
    text at 18–24px, never pack more than one primary chart and three short bullets per
    slide, and write concise speaker notes for each slide.

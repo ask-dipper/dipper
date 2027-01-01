@@ -2,7 +2,7 @@
 // the layout rules, with the columns its texts read and the pictures it names looked up.
 import {
   checkSlideDeck,
-  extractMetricTokens,
+  tokenDatasets,
   type App,
   type SlideCheckIssue,
   type Slides,
@@ -11,17 +11,6 @@ import type { Context } from "../command.ts";
 import type { DrawReads } from "./draw-reads.ts";
 import { declaredColumns } from "./slides-check.ts";
 import { slideImages } from "./slides-images.ts";
-
-/** The datasets the deck's texts name. */
-const tokenDatasets = (deck: Slides): string[] => [
-  ...new Set(
-    deck.slides.flatMap(({ elements }) =>
-      elements.flatMap((each) =>
-        each.kind === "text" ? extractMetricTokens(each.content).map(({ dataset }) => dataset) : [],
-      ),
-    ),
-  ),
-];
 
 /** Each image that names a picture the deck doesn't keep. */
 async function missingPictures(

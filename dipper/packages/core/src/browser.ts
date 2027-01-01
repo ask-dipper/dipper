@@ -165,7 +165,7 @@ export {
 export { isDbtEditDraft } from "./dbt/edit-draft.ts";
 export { HubSummary, HubTab, LiveHub } from "./hubs/schema.ts";
 export { summarySources } from "./apps/dynamic-sources.ts";
-export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
+export { blocksOf, placedComponents, slideComponent, withBlocks } from "./apps/tree.ts";
 export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";

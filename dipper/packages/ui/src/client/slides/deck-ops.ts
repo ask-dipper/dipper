@@ -6,6 +6,7 @@ import {
   starterSlideElement,
   type Slide,
   type SlideElement,
+  type SlideImage,
   type Slides,
   type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
@@ -53,14 +54,22 @@ export function insertSlideAfter(
 export function insertElementOnSlide(
   deck: Slides,
   slide: Slide,
-  kind: "text" | "number" | "shape" | "image",
-  firstAssetId?: string,
+  added: "text" | "shape" | SlideImage,
 ): { next: Slides; id: string } {
   const id = nextSlideItemId(
-    `${kind}_`,
+    `${typeof added === "string" ? added : "image"}_`,
     slide.elements.map((item) => item.id),
   );
-  const element = starterSlideElement(kind, id, firstAssetId);
+  const element: SlideElement =
+    typeof added === "string"
+      ? starterSlideElement(added, id)
+      : {
+          id,
+          kind: "image",
+          asset: added.id,
+          alt: added.name,
+          at: { x: 160, y: 220, w: 640, h: 400, z: 3 },
+        };
   return {
     next: mapSlide(deck, slide.id, (s) => ({ ...s, elements: [...s.elements, element] })),
     id,

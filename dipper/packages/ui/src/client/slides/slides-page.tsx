@@ -1,6 +1,13 @@
 // Complete Slides working view: filmstrip rail, 16:9 canvas with direct editing, speaker notes,
 // grid overview, visual QA badges, internal slide links, and full-screen presentation mode.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -10,24 +17,36 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import {
-  buildSlidesPptx,
   checkSlideDeck,
   resolveWorkspaceLayouts,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
-  STARTER_BRAND_THEMES,
-  type BrandAsset,
+  EMPTY_SLIDE_LIBRARY,
+  inputsToSearch,
+  type App,
   type CommentAnchor,
-  type ImportedPptxDeck,
   type Slide,
+  type SlideCheckIssue,
   type SlideCommentThread,
   type SlideElement,
+  type SlideImage,
   type Slides,
   type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
+import type { AppApi, Inputs } from "../api.ts";
+import { FilterBar } from "../app-view/filter-bar.tsx";
+import { useAppPage } from "../app-view/app-view.tsx";
+import { DrawnProvider } from "../components/draw-in.tsx";
+import { pageAsOf } from "../data/as-of.ts";
+import { dayOf } from "../data/when.ts";
+import type { ChangeInput } from "../data/use-inputs.ts";
+import { CoverageProvider } from "../inputs/coverage.tsx";
+import { PageProvider, type Page } from "../page.ts";
+import type { Setting } from "../states/opening.tsx";
+import { useDark } from "../theme/mode.ts";
 import { Problem } from "../states/problem.tsx";
 import { TextArea } from "../components/text-area.tsx";
-import type { SlideDatasetTable } from "./slide-chart.tsx";
+import type { SlideImages } from "./slide-images.ts";
 import type { SlideRenderContext } from "./slide-elements.tsx";
 import { SlideCanvas } from "./slide-canvas.tsx";
 import { PresentMode } from "./present-mode.tsx";
@@ -49,16 +68,15 @@ import {
 
 type ExportFormat = "pdf" | "png" | "pptx";
 
-export interface SlidesPageProps {
-  readonly appId: string;
+export interface SlidesPageProps extends Setting {
+  readonly app: App & { readonly slides: Slides };
   readonly title: string;
   readonly heading?: ReactNode;
-  readonly deck: Slides;
-  readonly datasets?: Readonly<Record<string, SlideDatasetTable>> | undefined;
-  readonly datasetsByPeriod?:
-    Readonly<Record<string, Readonly<Record<string, SlideDatasetTable>>>> | undefined;
-  readonly initialPeriod?: string | undefined;
-  readonly assets?: Readonly<Record<string, BrandAsset>> | undefined;
+  /** The reads its components and inputs make, as a dashboard's. */
+  readonly api: AppApi;
+  readonly inputs: Inputs;
+  readonly onChangeInput: ChangeInput;
+  readonly images: SlideImages;
   readonly editable?: boolean | undefined;
   readonly initialSlideId?: string | undefined;
   readonly initialShowQa?: boolean | undefined;
@@ -68,12 +86,16 @@ export interface SlidesPageProps {
   readonly initialBrandOpen?: boolean | undefined;
   /** Saves hand edits. Without it they stay on the page. */
   readonly onSaveEdits?: SaveDeckEdits | undefined;
-  readonly onChangeBrandLibrary?: ((next: WorkspaceSlideLibrary) => void) | undefined;
+  /** Keeps a picture for the deck, or rejects with why it can't. */
+  readonly onAddImage?: ((file: File) => Promise<SlideImage>) | undefined;
+  /** Puts a PowerPoint file's slides in place of the deck's, and returns the first one's id. */
+  readonly onImportDeck?: ((file: File) => Promise<string | undefined>) | undefined;
+  readonly onChangeBrandLibrary?:
+    ((next: WorkspaceSlideLibrary) => Promise<WorkspaceSlideLibrary>) | undefined;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
-  /** Downloads the file, or rejects with why it couldn't. */
-  readonly onExport?:
-    ((format: ExportFormat, slideId: string, deck: Slides) => Promise<void>) | undefined;
+  /** Downloads the file, or rejects with why it couldn't. Unset where the deck has no file. */
+  readonly onExport?: ((format: ExportFormat, slideId: string) => Promise<void>) | undefined;
 }
 
 function nudgeOffset(key: string, step: number): { dx: number; dy: number } | undefined {
@@ -209,6 +231,25 @@ function FilmstripActions({
   );
 }
 
+/** A slide drawn small, to look at and not to use. */
+function SlideThumb({
+  slide,
+  index,
+  count,
+  context,
+}: {
+  readonly slide: Slide;
+  readonly index: number;
+  readonly count: number;
+  readonly context: SlideRenderContext;
+}): ReactNode {
+  return (
+    <div inert>
+      <SlideCanvas slide={slide} slideIndex={index} slideCount={count} context={context} />
+    </div>
+  );
+}
+
 interface FilmstripItemProps {
   readonly slide: Slide;
   readonly index: number;
@@ -236,19 +277,16 @@ function FilmstripThumb(props: FilmstripItemProps): ReactNode {
       : "border-border/70 hover:border-foreground/30";
   return (
     <div className="relative min-w-0 flex-1">
+      <div className={`overflow-hidden rounded-md border transition-all ${frameCls}`}>
+        <SlideThumb slide={slide} index={index} count={count} context={context} />
+      </div>
       <button
         type="button"
+        aria-label={`Slide ${String(index + 1)}`}
+        aria-current={isCurrent ? true : undefined}
         onClick={props.onSelect}
-        className={`block w-full overflow-hidden rounded-md border transition-all ${frameCls}`}
-      >
-        <SlideCanvas
-          slide={slide}
-          slideIndex={index}
-          slideCount={count}
-          context={context}
-          className="pointer-events-none"
-        />
-      </button>
+        className="absolute inset-0 rounded-md"
+      />
       {editable ? (
         <div className="absolute right-1 bottom-1 rounded-md bg-card/90 px-0.5 opacity-0 shadow-card transition-opacity group-hover:opacity-100">
           <FilmstripActions
@@ -350,25 +388,21 @@ function SlideGridOverview({
   return (
     <div className="grid flex-1 grid-cols-2 gap-4 overflow-y-auto p-6 lg:grid-cols-3">
       {slides.map((slide, index) => (
-        <button
+        <div
           key={slide.id}
-          type="button"
-          onClick={() => {
-            onPick(slide.id);
-          }}
-          className="flex flex-col gap-1.5 rounded-card border border-border bg-card p-2 text-left hover:border-ring"
+          className="relative flex flex-col gap-1.5 rounded-card border border-border bg-card p-2 hover:border-ring"
         >
-          <SlideCanvas
-            slide={slide}
-            slideIndex={index}
-            slideCount={slides.length}
-            context={context}
-            className="pointer-events-none"
-          />
-          <span className="truncate text-caption font-medium text-fg-2">
+          <SlideThumb slide={slide} index={index} count={slides.length} context={context} />
+          <button
+            type="button"
+            onClick={() => {
+              onPick(slide.id);
+            }}
+            className="truncate text-left text-caption font-medium text-fg-2 after:absolute after:inset-0"
+          >
             {String(index + 1)}. {slide.title ?? slide.id}
-          </span>
-        </button>
+          </button>
+        </div>
       ))}
     </div>
   );
@@ -382,7 +416,7 @@ interface SlideStageProps {
   readonly selectedId: string | null;
   readonly editable: boolean;
   readonly showQaBadges: boolean;
-  readonly qaIssues: ReturnType<typeof checkSlideDeck>["issues"];
+  readonly qaIssues: readonly SlideCheckIssue[];
   readonly commentMode: boolean;
   readonly comments: readonly SlideCommentThread[];
   readonly activeCommentId: string | null;
@@ -393,7 +427,8 @@ interface SlideStageProps {
   readonly onUpdateElement: (id: string, patch: Partial<SlideElement>) => void;
   readonly onDuplicateElement: () => void;
   readonly onRemoveElement: (id: string) => void;
-  readonly onAddElement: (kind: "text" | "number" | "shape" | "image") => void;
+  readonly onAddElement: (kind: "text" | "shape") => void;
+  readonly onAddImage?: ((file: File) => void) | undefined;
   readonly onAskDipper: () => void;
 }
 
@@ -438,6 +473,7 @@ function SlideStage(props: SlideStageProps): ReactNode {
         <FloatingInsertDock
           commentMode={props.commentMode}
           onAddElement={props.onAddElement}
+          onAddImage={props.onAddImage}
           onAskDipper={props.onAskDipper}
         />
       ) : null}
@@ -449,16 +485,31 @@ function SlidesHeader({
   title,
   count,
   heading,
+  problem,
 }: {
   readonly title: string;
   readonly count: number;
   readonly heading?: ReactNode;
+  readonly problem?: string | undefined;
 }): ReactNode {
-  if (heading !== undefined) {
-    return <div className="border-b border-border px-4 py-2.5">{heading}</div>;
-  }
+  const bar = heading === undefined ? <DeckTitle title={title} count={count} /> : heading;
   return (
-    <div className="flex items-center gap-2 border-b border-border bg-card px-4 py-2.5">
+    <>
+      <div className="border-b border-border px-4 py-2.5">{bar}</div>
+      <Problem text={problem} className="px-4 py-2" />
+    </>
+  );
+}
+
+function DeckTitle({
+  title,
+  count,
+}: {
+  readonly title: string;
+  readonly count: number;
+}): ReactNode {
+  return (
+    <div className="flex items-center gap-2">
       <span className="text-title font-semibold text-foreground">{title}</span>
       <span className="rounded-chip bg-muted px-2 py-0.5 text-caption text-muted-foreground">
         {String(count)} slides
@@ -550,28 +601,28 @@ function SlideFilmstrip(props: SlideFilmstripProps): ReactNode {
   );
 }
 
-const EMPTY_DATASETS: Readonly<Record<string, SlideDatasetTable>> = {};
-const EMPTY_ASSETS: Readonly<Record<string, BrandAsset>> = {};
-const DEFAULT_BRAND_LIBRARY: WorkspaceSlideLibrary = {
-  version: 1,
-  themes: [...STARTER_BRAND_THEMES],
-  layouts: [],
-};
-
 function useBrandLibrary({
   initialBrandLibrary,
   onChangeBrandLibrary,
 }: Pick<SlidesPageProps, "initialBrandLibrary" | "onChangeBrandLibrary">) {
   const [localBrand, setLocalBrand] = useState<WorkspaceSlideLibrary | undefined>(undefined);
+  const [brandProblem, setBrandProblem] = useState<string>();
   const setBrandLibrary = useCallback(
     (next: WorkspaceSlideLibrary) => {
+      const before = localBrand;
       setLocalBrand(next);
-      onChangeBrandLibrary?.(next);
+      setBrandProblem(undefined);
+      // A change the server refuses, as from someone who isn't an admin, goes back.
+      onChangeBrandLibrary?.(next).catch((error: unknown) => {
+        setLocalBrand(before);
+        setBrandProblem(errorMessage(error));
+      });
     },
-    [onChangeBrandLibrary],
+    [localBrand, onChangeBrandLibrary],
   );
   return {
-    brandLibrary: localBrand ?? initialBrandLibrary ?? DEFAULT_BRAND_LIBRARY,
+    brandLibrary: localBrand ?? initialBrandLibrary ?? EMPTY_SLIDE_LIBRARY,
+    brandProblem,
     setBrandLibrary,
   };
 }
@@ -647,9 +698,9 @@ function useElementMutations(
 }
 
 function useSlideEditor(props: SlidesPageProps) {
-  const { deck, commit } = useDeckEdits(props.deck, props.onSaveEdits);
+  const { deck, commit, send } = useDeckEdits(props.app.slides, props.onSaveEdits);
   const [activeId, setActiveId] = useState<string>(
-    () => props.initialSlideId ?? props.deck.slides[0]?.id ?? "s1",
+    () => props.initialSlideId ?? props.app.slides.slides[0]?.id ?? "s1",
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const brand = useBrandLibrary(props);
@@ -692,6 +743,7 @@ function useSlideEditor(props: SlidesPageProps) {
     setActiveId,
     setSelectedId,
     commit,
+    send,
     updateElement,
     removeElement,
   };
@@ -709,18 +761,35 @@ function duplicateSelected(state: ReturnType<typeof useSlideEditor>): void {
   }
 }
 
+function addElement(
+  state: ReturnType<typeof useSlideEditor>,
+  slide: Slide,
+  added: "text" | "shape" | SlideImage,
+): void {
+  let newId: string | null = null;
+  // The deck may have changed since a picture was picked, so the id comes from the one edited.
+  state.commit((deck) => {
+    const { next, id } = insertElementOnSlide(deck, slide, added);
+    newId = id;
+    return next;
+  });
+  state.setSelectedId(newId);
+}
+
 function SlideStageHost({
   state,
   activeSlide,
   editable,
   context,
   qaIssues,
+  onAddImage,
 }: {
+  readonly onAddImage?: ((file: File) => void) | undefined;
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly activeSlide: Slide;
   readonly editable: boolean;
   readonly context: SlideRenderContext;
-  readonly qaIssues: ReturnType<typeof checkSlideDeck>["issues"];
+  readonly qaIssues: readonly SlideCheckIssue[];
 }): ReactNode {
   return (
     <SlideStage
@@ -752,15 +821,9 @@ function SlideStageHost({
       }}
       onRemoveElement={state.removeElement}
       onAddElement={(kind) => {
-        const { next, id } = insertElementOnSlide(
-          state.deck,
-          activeSlide,
-          kind,
-          Object.keys(context.assets)[0],
-        );
-        state.commit(() => next);
-        state.setSelectedId(id);
+        addElement(state, activeSlide, kind);
       }}
+      onAddImage={onAddImage}
       onAskDipper={() => {
         state.setBrandOpen(false);
         toggleCommentOverlay(state);
@@ -774,11 +837,13 @@ function SlideMainPane({
   editable,
   context,
   qaIssues,
+  onAddImage,
 }: {
+  readonly onAddImage?: ((file: File, slide: Slide) => void) | undefined;
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly editable: boolean;
   readonly context: SlideRenderContext;
-  readonly qaIssues: ReturnType<typeof checkSlideDeck>["issues"];
+  readonly qaIssues: readonly SlideCheckIssue[];
 }): ReactNode {
   const { deck, activeSlide } = state;
   return (
@@ -799,6 +864,13 @@ function SlideMainPane({
           editable={editable}
           context={context}
           qaIssues={qaIssues}
+          onAddImage={
+            onAddImage === undefined
+              ? undefined
+              : (file) => {
+                  onAddImage(file, activeSlide);
+                }
+          }
         />
       ) : null}
       {activeSlide !== undefined && state.notesOpen ? (
@@ -888,8 +960,9 @@ interface SlidesWorkspaceProps {
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly editable: boolean;
   readonly context: SlideRenderContext;
-  readonly qaIssues: ReturnType<typeof checkSlideDeck>["issues"];
-  readonly onImportDeck: (imported: ImportedPptxDeck) => void;
+  readonly qaIssues: readonly SlideCheckIssue[];
+  readonly onImportDeck?: ((file: File) => Promise<void>) | undefined;
+  readonly onAddImage?: ((file: File, slide: Slide) => void) | undefined;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
 }
@@ -942,10 +1015,17 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
   return (
     <div className="flex min-h-0 flex-1">
       <SlideFilmstripHost state={state} editable={editable} context={context} />
-      <SlideMainPane state={state} editable={editable} context={context} qaIssues={qaIssues} />
+      <SlideMainPane
+        state={state}
+        editable={editable}
+        context={context}
+        qaIssues={qaIssues}
+        onAddImage={props.onAddImage}
+      />
       {state.brandOpen && editable ? (
         <BrandStudioPanel
           library={state.brandLibrary}
+          problem={state.brandProblem}
           activeTheme={state.deck.theme}
           activeSlide={state.activeSlide}
           onApplyTheme={(theme) => {
@@ -972,44 +1052,20 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
   );
 }
 
-function toFrozenDatasets(
-  datasets: Readonly<Record<string, SlideDatasetTable>>,
-): Record<string, { columns: string[]; rows: Record<string, string | number>[] }> {
-  const out: Record<string, { columns: string[]; rows: Record<string, string | number>[] }> = {};
-  for (const [key, table] of Object.entries(datasets)) {
-    out[key] = {
-      columns: [...table.columns],
-      rows: table.rows.map((row) => ({ ...row })),
-    };
-  }
-  return out;
+/** Freezes the numbers as they show, with the page's input values, or sets them live again. */
+function toggleFreeze(state: ReturnType<typeof useSlideEditor>, inputs: Inputs): void {
+  void state.send(
+    state.deck.frozen === undefined
+      ? [{ op: "slide.freeze", inputs: { ...inputs } }]
+      : [{ op: "slide.unfreeze" }],
+  );
 }
 
-function toggledFreeze(
-  current: Slides,
-  liveDatasets: Readonly<Record<string, SlideDatasetTable>>,
-  activePeriod: string | undefined,
-): Slides {
-  if (current.frozen !== undefined) {
-    return {
-      version: current.version,
-      ...(current.theme === undefined ? {} : { theme: current.theme }),
-      slides: current.slides,
-    };
-  }
-  return {
-    ...current,
-    frozen: {
-      at: new Date().toISOString().slice(0, 10),
-      by: "editor",
-      label: activePeriod ?? "Approved",
-      datasets: toFrozenDatasets(liveDatasets),
-    },
-  };
-}
-
-function copySlideUrl(appId: string, state: ReturnType<typeof useSlideEditor>): void {
-  const url = `${window.location.origin}/apps/${appId}?slide=${encodeURIComponent(state.activeSlide?.id ?? "s1")}`;
+/** Copies a link to the slide with the input values the page shows. */
+function copySlideUrl(app: App, inputs: Inputs, state: ReturnType<typeof useSlideEditor>): void {
+  const search = inputsToSearch(app, inputs);
+  search.set("slide", state.activeSlide?.id ?? "s1");
+  const url = `${window.location.origin}/apps/${app.id}?${search.toString()}`;
   navigator.clipboard.writeText(url).catch(() => undefined);
   state.setCopiedLink(true);
   setTimeout(() => {
@@ -1036,17 +1092,14 @@ function toggleBrandStudio(state: ReturnType<typeof useSlideEditor>): void {
 }
 
 interface SlidesToolbarHostProps {
-  readonly appId: string;
+  readonly app: App;
+  readonly inputs: Inputs;
   readonly editable: boolean;
-  readonly assets: Readonly<Record<string, BrandAsset>>;
-  readonly liveDatasets: Readonly<Record<string, SlideDatasetTable>>;
-  readonly periods: readonly string[];
-  readonly activePeriod: string | undefined;
+  readonly frozenLabel: string | undefined;
   readonly exportStatus: string | undefined;
-  readonly onSelectPeriod: (period: string) => void;
-  readonly onExport: (format: "pdf" | "png" | "pptx") => void;
+  readonly onExport?: ((format: ExportFormat) => void) | undefined;
   readonly state: ReturnType<typeof useSlideEditor>;
-  readonly qaResult: ReturnType<typeof checkSlideDeck>;
+  readonly qaIssues: readonly SlideCheckIssue[];
 }
 
 function buildToolbarActions(props: SlidesToolbarHostProps) {
@@ -1060,7 +1113,7 @@ function buildToolbarActions(props: SlidesToolbarHostProps) {
       toggleBrandStudio(state);
     },
     onToggleFreeze: () => {
-      state.commit((c) => toggledFreeze(c, props.liveDatasets, props.activePeriod));
+      toggleFreeze(state, props.inputs);
     },
     onToggleNotes: () => {
       state.setNotesOpen((prev) => !prev);
@@ -1072,7 +1125,7 @@ function buildToolbarActions(props: SlidesToolbarHostProps) {
       state.setPresenting(true);
     },
     onCopySlideLink: () => {
-      copySlideUrl(props.appId, state);
+      copySlideUrl(props.app, props.inputs, state);
     },
     onToggleQaBadges: () => {
       state.setShowQaBadges((prev) => !prev);
@@ -1096,53 +1149,19 @@ function SlidesToolbarHost(props: SlidesToolbarHostProps): ReactNode {
       editable={props.editable}
       overview={state.overview}
       notesOpen={state.notesOpen}
-      qaResult={props.qaResult}
+      qaIssues={props.qaIssues}
       showQaBadges={state.showQaBadges}
       copiedLink={state.copiedLink}
       commentMode={state.commentMode}
       openCommentCount={state.comments.filter((t) => t.status === "open").length}
       brandOpen={state.brandOpen}
       layouts={resolveWorkspaceLayouts(state.brandLibrary)}
-      frozenLabel={state.deck.frozen?.label ?? state.deck.frozen?.at}
-      periods={props.periods}
-      activePeriod={props.activePeriod}
+      frozenLabel={props.frozenLabel}
       exportStatus={props.exportStatus}
-      onSelectPeriod={props.onSelectPeriod}
       onExport={props.onExport}
       {...buildToolbarActions(props)}
     />
   );
-}
-
-function resolveLiveDatasets(
-  props: SlidesPageProps,
-  activePeriod: string | undefined,
-): Readonly<Record<string, SlideDatasetTable>> {
-  const fromPeriod =
-    activePeriod === undefined ? undefined : props.datasetsByPeriod?.[activePeriod];
-  return fromPeriod ?? props.datasets ?? EMPTY_DATASETS;
-}
-
-function downloadPptxFile(
-  appId: string,
-  deck: Slides,
-  datasets: Readonly<Record<string, SlideDatasetTable>>,
-  assets: Readonly<Record<string, BrandAsset>>,
-): void {
-  const bytes = buildSlidesPptx(deck, datasets, assets);
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const blob = new Blob([copy], {
-    type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${appId}.pptx`;
-  link.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 1000);
 }
 
 const EXPORTED: Readonly<Record<ExportFormat, string>> = {
@@ -1152,18 +1171,14 @@ const EXPORTED: Readonly<Record<ExportFormat, string>> = {
 };
 
 /** Downloads the deck in a format, and what the page says about the last one. */
-function useDeckExport(props: SlidesPageProps, deck: Slides, downloadHere: () => void) {
+function useDeckExport(onExport: SlidesPageProps["onExport"]) {
   const [status, setStatus] = useState<string>();
   const [problem, setProblem] = useState<string>();
   const run = async (format: ExportFormat, slideId: string): Promise<void> => {
     setStatus("Exporting…");
     setProblem(undefined);
     try {
-      if (props.onExport !== undefined) {
-        await props.onExport(format, slideId, deck);
-      } else if (format === "pptx") {
-        downloadHere();
-      }
+      await onExport?.(format, slideId);
       setStatus(EXPORTED[format]);
       setTimeout(() => {
         setStatus(undefined);
@@ -1176,48 +1191,80 @@ function useDeckExport(props: SlidesPageProps, deck: Slides, downloadHere: () =>
   return { status, problem, run };
 }
 
-function useSlidesData(props: SlidesPageProps, state: ReturnType<typeof useSlideEditor>) {
-  const periods = useMemo(
-    () => Object.keys(props.datasetsByPeriod ?? {}),
-    [props.datasetsByPeriod],
-  );
-  const [activePeriod, setActivePeriod] = useState<string | undefined>(
-    () => props.initialPeriod ?? periods[0],
-  );
-  const [importedDatasets, setImportedDatasets] = useState<
-    Readonly<Record<string, SlideDatasetTable>>
-  >({});
-  const [importedAssets, setImportedAssets] = useState<Readonly<Record<string, BrandAsset>>>({});
-  const liveDatasets = useMemo(
-    () => ({ ...resolveLiveDatasets(props, activePeriod), ...importedDatasets }),
-    [activePeriod, importedDatasets, props],
-  );
-  const assets = useMemo(
-    () => ({ ...(props.assets ?? EMPTY_ASSETS), ...importedAssets }),
-    [importedAssets, props.assets],
-  );
-  const effectiveDatasets = state.deck.frozen?.datasets ?? liveDatasets;
-  const frozenLabel = state.deck.frozen?.label ?? state.deck.frozen?.at;
-  const context = useMemo<SlideRenderContext>(
-    () => ({ datasets: effectiveDatasets, assets, theme: state.deck.theme, frozenLabel }),
-    [assets, effectiveDatasets, frozenLabel, state.deck.theme],
-  );
-  const qaResult = useMemo(
-    () => checkSlideDeck(state.deck, new Set(Object.keys(effectiveDatasets))),
-    [effectiveDatasets, state.deck],
-  );
-  return {
-    periods,
-    activePeriod,
-    setActivePeriod,
-    liveDatasets,
-    effectiveDatasets,
-    assets,
-    context,
-    qaResult,
-    setImportedDatasets,
-    setImportedAssets,
+/** Adds the picked picture to the slide it was picked on, once the server keeps it. */
+function useAddImage(
+  onAddImage: SlidesPageProps["onAddImage"],
+  state: ReturnType<typeof useSlideEditor>,
+) {
+  const [problem, setProblem] = useState<string>();
+  const add = (file: File, slide: Slide): void => {
+    setProblem(undefined);
+    onAddImage?.(file).then(
+      (image) => {
+        addElement(state, slide, image);
+      },
+      (error: unknown) => {
+        setProblem(errorMessage(error));
+      },
+    );
   };
+  return { problem, add: onAddImage === undefined ? undefined : add };
+}
+
+/** What the slides draw with: the page their components read, and the deck's own look. */
+function useSlidesData(
+  props: SlidesPageProps,
+  deck: Slides,
+): {
+  readonly page: Page;
+  readonly context: SlideRenderContext;
+  readonly qaIssues: readonly SlideCheckIssue[];
+} {
+  const { app, api, inputs, theme, weekStart, timezone, images } = props;
+  const drawn = useAppPage({ app, api, theme, weekStart, timezone }, inputs);
+  const page = useMemo(() => ({ ...drawn, embedded: true }), [drawn]);
+  const frozenLabel = frozenLabelOf(deck, timezone);
+  const context = useMemo<SlideRenderContext>(
+    () => ({ images, theme: deck.theme, frozenLabel }),
+    [images, deck.theme, frozenLabel],
+  );
+  const qaIssues = useMemo(() => checkSlideDeck(deck), [deck]);
+  return { page, context, qaIssues };
+}
+
+/** What the frozen numbers are called: the edition's name, and the day they were read. */
+function frozenLabelOf({ frozen }: Slides, timezone: string): string | undefined {
+  if (frozen === undefined) {
+    return undefined;
+  }
+  const day = dayOf(frozen.at, new Date(), timezone);
+  return frozen.label === undefined ? day : `${frozen.label} · ${day}`;
+}
+
+/** The deck's filters. Frozen numbers have none, since they are as they were read. */
+function DeckInputs({
+  props,
+  page,
+}: {
+  readonly props: SlidesPageProps;
+  readonly page: Page;
+}): ReactNode {
+  const asOf = useMemo(() => pageAsOf(page.datasets), [page.datasets]);
+  if (props.app.slides.frozen !== undefined || Object.keys(props.app.inputs ?? {}).length === 0) {
+    return null;
+  }
+  return (
+    <div className="border-b border-border bg-card px-4 py-2">
+      <CoverageProvider app={props.app} enabled>
+        <FilterBar
+          app={props.app}
+          onChange={props.onChangeInput}
+          asOf={asOf}
+          timezone={props.timezone}
+        />
+      </CoverageProvider>
+    </div>
+  );
 }
 
 function PresentModeHost({
@@ -1253,48 +1300,62 @@ function PresentModeHost({
 }
 
 export function SlidesPage(props: SlidesPageProps): ReactNode {
+  const { app, inputs, theme, onImportDeck } = props;
   const editable = props.editable === true;
   const state = useSlideEditor(props);
-  const data = useSlidesData(props, state);
-  const exported = useDeckExport(props, state.deck, () => {
-    downloadPptxFile(props.appId, state.deck, data.effectiveDatasets, data.assets);
-  });
-  const handleImportDeck = (imported: ImportedPptxDeck): void => {
-    data.setImportedDatasets(imported.datasets);
-    data.setImportedAssets(imported.assets);
-    state.commit(() => imported.deck);
-    state.setActiveId(imported.deck.slides[0]?.id ?? "");
+  const { page, context, qaIssues } = useSlidesData(props, state.deck);
+  const exported = useDeckExport(props.onExport);
+  const image = useAddImage(props.onAddImage, state);
+  // The series colors, which CSS can't pick by mode since theme.get sends them.
+  const colors: CSSProperties = useDark() ? theme.chart.dark : theme.chart.light;
+  const importDeck = async (file: File): Promise<void> => {
+    const first = await onImportDeck?.(file);
+    state.setActiveId(first ?? "");
     state.setSelectedId(null);
   };
   return (
-    <div className="flex h-full min-h-[680px] flex-col bg-background text-foreground">
-      <SlidesHeader title={props.title} count={state.deck.slides.length} heading={props.heading} />
-      <Problem text={exported.problem} className="px-4 py-2 text-destructive" />
-      <SlidesToolbarHost
-        appId={props.appId}
-        editable={editable}
-        assets={data.assets}
-        liveDatasets={data.liveDatasets}
-        periods={data.periods}
-        activePeriod={data.activePeriod}
-        exportStatus={exported.status}
-        onSelectPeriod={data.setActivePeriod}
-        onExport={(format) => {
-          void exported.run(format, state.activeSlide?.id ?? "s1");
-        }}
-        state={state}
-        qaResult={data.qaResult}
-      />
-      <SlidesWorkspace
-        comments={props.comments}
-        state={state}
-        editable={editable}
-        context={data.context}
-        qaIssues={data.qaResult.issues}
-        onImportDeck={handleImportDeck}
-        onSendToDipper={props.onSendToDipper}
-      />
-      <PresentModeHost state={state} context={data.context} />
-    </div>
+    <PageProvider value={page}>
+      <DrawnProvider>
+        <div
+          className="flex h-full min-h-[680px] flex-col bg-background text-foreground"
+          style={colors}
+        >
+          <SlidesHeader
+            title={props.title}
+            count={state.deck.slides.length}
+            heading={props.heading}
+            problem={exported.problem ?? image.problem}
+          />
+          <DeckInputs props={props} page={page} />
+          <SlidesToolbarHost
+            app={app}
+            inputs={inputs}
+            editable={editable}
+            frozenLabel={context.frozenLabel}
+            exportStatus={exported.status}
+            onExport={
+              props.onExport === undefined
+                ? undefined
+                : (format) => {
+                    void exported.run(format, state.activeSlide?.id ?? "s1");
+                  }
+            }
+            state={state}
+            qaIssues={qaIssues}
+          />
+          <SlidesWorkspace
+            comments={props.comments}
+            state={state}
+            editable={editable}
+            context={context}
+            qaIssues={qaIssues}
+            onAddImage={image.add}
+            onImportDeck={onImportDeck === undefined ? undefined : importDeck}
+            onSendToDipper={props.onSendToDipper}
+          />
+          <PresentModeHost state={state} context={context} />
+        </div>
+      </DrawnProvider>
+    </PageProvider>
   );
 }

@@ -21,7 +21,7 @@ Wait until they say it's done. Then read what arrived with `app.slides.brand.get
 When the person wants future Dipper decks to look like their existing company presentations:
 
 1. **Read what the import saved** with `app.slides.brand.get`.
-   - Check the theme palette (`background`, `surface`, `ink`, `muted`, `accent`), font pairing (`titleFont`, `bodyFont`, `numberFont`). Logos and other images aren't kept.
+   - Check the theme palette (`background`, `surface`, `ink`, `muted`, `accent`), font pairing (`titleFont`, `bodyFont`, `numberFont`). The theme holds no logo: add one to a slide as a picture.
    - Look at **where titles, eyebrows, footers, logos, and slide numbers actually sit** on the canvas (for example, centered vs. top-left titles, left-rail section headers, full-bleed dark covers, or custom footer bands).
    - Give recurring slide patterns clear company names (for example: *Company Cover*, *Executive Scorecard*, *Two-Column Narrative*, *Channel Performance*, *Appendix Table*).
 
@@ -38,7 +38,7 @@ When the person wants future Dipper decks to look like their existing company pr
 When the person wants to bring an existing deck into Dipper Slides and connect it to live data:
 
 1. **Read the imported slides** with `app.draft.get`.
-   - The slides, their text, and speaker notes are saved. The rows behind imported charts and tables, and the images, are not: they disappear when the page reloads. Say so before the person relies on them.
+   - The slides, text, speaker notes and pictures are saved. Each chart and table is a Dipper component over a derived dataset whose SQL holds the file's own numbers, which Dipper marks as a custom calculation until you replace it.
 2. **Audit static numbers, charts, and tables against governed metrics.**
    - List every chart, table, and headline KPI found in the imported deck.
    - Match each one to governed Cube measures and dimensions in the workspace (ask when a metric definition is ambiguous; never guess).

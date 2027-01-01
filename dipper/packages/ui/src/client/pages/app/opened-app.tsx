@@ -60,7 +60,12 @@ export type PageApi = AppApi &
     | "replyToSlideComment"
     | "resolveSlideComment"
   > &
-  Partial<Pick<Api, "getSlideBrand" | "saveSlideBrand">>;
+  Partial<
+    Pick<
+      Api,
+      "getSlideBrand" | "saveSlideBrand" | "getSlideImage" | "addSlideImage" | "importSlides"
+    >
+  >;
 
 /** Opens the app again, as after a restore or a publish, with a line to show in a toast. */
 export type Reopen = (said?: Said) => void;
@@ -184,31 +189,29 @@ interface LiveBodyProps extends LivePageProps {
 
 /** A deck under its draft's heading, whose Undo, Review, and Publish every app has. */
 function SlidesBody({
-  id,
   shown,
   title,
   heading,
-  timezone,
   draft,
   editable,
   api,
-}: {
-  readonly id: string;
-  readonly shown: Pick<App, "datasets"> & { readonly slides: NonNullable<App["slides"]> };
+  ...setting
+}: Setting & {
+  readonly shown: App & { readonly slides: NonNullable<App["slides"]> };
   readonly title: string;
   readonly heading: ReactNode;
-  readonly timezone: string;
   readonly draft: DraftOnPage;
   readonly editable: boolean;
   readonly api: PageApi;
 }): ReactNode {
   const { view, actions } = draft;
+  const { timezone } = setting;
   return (
     <>
       {/* With a draft, its heading says why a change failed. A first gesture has no draft yet. */}
       <Notice text={view === undefined ? actions.problem : undefined} />
       <LiveSlidesPage
-        appId={id}
+        {...setting}
         title={title}
         heading={<PageHeading {...{ view, title, timezone, actions, heading }} />}
         app={shown}
@@ -225,17 +228,21 @@ function LiveSlidesBody({
   settings,
   heading,
   draftState,
+  published,
+  theme,
+  weekStart,
   timezone,
   api,
 }: LiveBodyProps): ReactNode {
-  const active = draftState.view?.app ?? app;
+  const active = draftState.view?.app ?? published;
   const slides = active.slides ?? app.slides;
   return slides === undefined ? null : (
     <SlidesBody
-      id={app.id}
       shown={{ ...active, slides }}
       title={settings.title}
       heading={heading}
+      theme={theme}
+      weekStart={weekStart}
       timezone={timezone}
       draft={draftState}
       editable={settings.can.edit}
@@ -403,11 +410,10 @@ function UnpublishedBody(props: UnpublishedBodyProps): ReactNode {
   if (drawn?.slides !== undefined) {
     return (
       <SlidesBody
-        id={id}
+        {...page}
         shown={{ ...drawn, slides: drawn.slides }}
         title={title}
         heading={heading}
-        timezone={page.timezone}
         draft={draft}
         editable
         api={api}

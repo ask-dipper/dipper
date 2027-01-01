@@ -48,21 +48,12 @@ function diffSlide(prev: Slide, next: Slide): AppOp[] {
 }
 
 function diffDeckGlobals(prev: Slides, next: Slides): AppOp[] {
-  const ops: AppOp[] = [];
-  if (!sameJson(prev.theme, next.theme)) {
-    ops.push({ op: "slide.theme.set", theme: next.theme ?? {} });
-  }
-  if (!sameJson(prev.frozen, next.frozen)) {
-    ops.push(
-      next.frozen === undefined
-        ? { op: "slide.unfreeze" }
-        : { op: "slide.freeze", frozen: next.frozen },
-    );
-  }
-  return ops;
+  return sameJson(prev.theme, next.theme)
+    ? []
+    : [{ op: "slide.theme.set", theme: next.theme ?? {} }];
 }
 
-/** The ops that turn one deck into the other, for app.edit. */
+/** The ops that turn one deck into the other, for app.edit. Freezing is an op of its own. */
 export function diffSlidesToOps(prev: Slides, next: Slides): AppOp[] {
   const prevById = new Map(prev.slides.map((slide) => [slide.id, slide]));
   const order = next.slides.map((slide) => slide.id);

@@ -2,6 +2,7 @@
 // field in the dataset's first row, written in its metric's format as a KPI writes it.
 import { formatCell } from "./format.ts";
 import type { DatasetResult } from "./result.ts";
+import type { Slides } from "./slides.ts";
 
 interface MetricTokenRef {
   readonly raw: string;
@@ -31,6 +32,17 @@ const refOf = (match: RegExpExecArray): MetricTokenRef => ({
 /** Every token in the text. */
 export const extractMetricTokens = (content: string): MetricTokenRef[] =>
   [...content.matchAll(TOKEN_RE)].map(refOf);
+
+/** The datasets the deck's texts name, each once. */
+export const tokenDatasets = (deck: Slides): string[] => [
+  ...new Set(
+    deck.slides.flatMap(({ elements }) =>
+      elements.flatMap((each) =>
+        each.kind === "text" ? extractMetricTokens(each.content).map(({ dataset }) => dataset) : [],
+      ),
+    ),
+  ),
+];
 
 function tokenValue({ dataset, field }: MetricTokenRef, results: SlideResults): string | undefined {
   const result = Object.hasOwn(results, dataset) ? results[dataset] : undefined;

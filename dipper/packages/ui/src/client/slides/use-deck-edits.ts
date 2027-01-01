@@ -1,11 +1,11 @@
 // The deck as the person's hand edits leave it, before the draft holds them. A drag or typing makes
 // many edits, so they are saved together once the person pauses.
-import type { AppOp, Slides } from "@dipper/core/browser";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { AppEditOp, Slides } from "@dipper/core/browser";
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { diffSlidesToOps } from "./deck-diff.ts";
 
 /** Saves edits to the draft, and settles once the page has the result or knows it was refused. */
-export type SaveDeckEdits = (ops: readonly AppOp[]) => Promise<void>;
+export type SaveDeckEdits = (ops: readonly AppEditOp[]) => Promise<void>;
 
 /** How long after the last edit they are saved. */
 const PAUSE_MS = 350;
@@ -19,6 +19,22 @@ interface Unsaved {
   readonly timer?: ReturnType<typeof setTimeout>;
 }
 
+/** Saves the last edits as the page closes. */
+function useFlushOnClose(
+  unsaved: RefObject<Unsaved | undefined>,
+  flush: () => Promise<void>,
+): void {
+  // A layout effect, so a page that closes sends its last edits before its draft lets go.
+  useLayoutEffect(
+    () => () => {
+      if (unsaved.current?.timer !== undefined) {
+        void flush();
+      }
+    },
+    [unsaved, flush],
+  );
+}
+
 /**
  * Shows the saved deck, with the person's edits over it until their save settles. Then it shows
  * the saved one again, which holds the edits, or what was there before if they were refused.
@@ -27,7 +43,12 @@ interface Unsaved {
 export function useDeckEdits(
   saved: Slides,
   save: SaveDeckEdits | undefined,
-): { readonly deck: Slides; readonly commit: (updater: (current: Slides) => Slides) => void } {
+): {
+  readonly deck: Slides;
+  readonly commit: (updater: (current: Slides) => Slides) => void;
+  /** Saves ops the page can't draw ahead, such as a freeze, after the edits made before them. */
+  readonly send: SaveDeckEdits;
+} {
   const [ahead, setAhead] = useState<Slides>();
   const unsaved = useRef<Unsaved>(undefined);
   const latest = useRef({ saved, save });
@@ -70,14 +91,13 @@ export function useDeckEdits(
     [flush],
   );
 
-  // A layout effect, so a page that closes sends its last edits before its draft lets go.
-  useLayoutEffect(
-    () => () => {
-      if (unsaved.current?.timer !== undefined) {
-        void flush();
-      }
+  useFlushOnClose(unsaved, flush);
+  const send = useCallback<SaveDeckEdits>(
+    async (ops) => {
+      const edits = unsaved.current?.timer === undefined ? undefined : flush();
+      await Promise.all([edits, latest.current.save?.(ops)]);
     },
     [flush],
   );
-  return { deck: ahead ?? saved, commit };
+  return { deck: ahead ?? saved, commit, send };
 }
