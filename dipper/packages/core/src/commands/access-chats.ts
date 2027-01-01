@@ -141,7 +141,6 @@ async function forgetPersonState(context: Context, emails: ReadonlySet<string>):
       await Promise.all([
         context.inbox?.forgetPerson(person),
         context.homeDesks?.forgetPerson(person),
-        context.pulse?.forgetPerson(person),
         context.mcpChoices?.forgetPerson(person),
         context.functionApprovals?.forgetPerson(person),
         context.fluency?.forgetPerson(person),

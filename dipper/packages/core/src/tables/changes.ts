@@ -875,4 +875,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ["ALTER TABLE routine DROP COLUMN grants"],
   // The workspace no longer owns routines (concept/routines.md#owner-access-and-cost).
   RETURN_WORKSPACE_ROUTINES,
+  // Phones show only a notice (concept/interface.md#shared-states), so their Pulse choices are gone.
+  ["DROP TABLE pulse_choice"],
 ];

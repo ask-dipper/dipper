@@ -17,7 +17,8 @@ page works on its own.
 ## Sign in
 
 1. Open your workspace in a browser. If you don’t have the address, ask your
-   admin for it. On a phone you get [three tabs](phone.md) instead of every page.
+   admin for it. Use a laptop or
+   desktop, since Dipper doesn’t open on phones.
 2. Choose one of the options your workspace offers:
    - **Continue with Google:** choose the Google account that matches the
      email address your admin added.
@@ -47,9 +48,8 @@ The CLI then works as you, with your role and groups. It stays signed in until y
 
 ## Troubleshooting
 
-- **“… is built for bigger screens” or “Dipper works on bigger screens!”** You
-  opened a page that phones don’t show, or one you can’t open. Open the same link
-  on a laptop or desktop, or see [what works on a phone](phone.md).
+- **“Dipper works on bigger screens!”** You opened Dipper on a phone. Open the same
+  link on a laptop or desktop.
 - **“That email can’t sign in to this Dipper. Ask an admin to add you.”** You’ll
   see this when you choose **Continue with Google** with an account Dipper
   doesn’t recognize — a personal Gmail and a work account are easy to mix up.

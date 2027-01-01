@@ -141,9 +141,8 @@ describe("the registry's commands that a worker thread may run", () => {
   // Each parses SQL in DuckDB, writes the Home mirror, opens a secret, checks code, or keeps
   // something on the main thread.
   it.each([
-    ...["warehouse.query", "warehouse.catalog", "home.metric.run", "pulse.metric.run"],
-    ...["app.workbook.read", "app.custom.bundle", "app.component.bundle", "app.check"],
-    ...["ai.settings.get", "mcp.list"],
+    ...["warehouse.query", "warehouse.catalog", "home.metric.run", "app.workbook.read"],
+    ...["app.custom.bundle", "app.component.bundle", "app.check", "ai.settings.get", "mcp.list"],
   ])("leave out %s", (name) => {
     expect(commands.find((command) => command.name === name)).toMatchObject({ effects: "read" });
     expect(commands.find((command) => command.name === name)?.thread).toBeUndefined();

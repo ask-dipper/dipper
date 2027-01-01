@@ -151,7 +151,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "home.layout.edit": (fields) => !opsOf(fields.get("changes")).includes("reset"),
   "home.starter.set": JUDGE,
   "home.mirror.refresh": JUDGE,
-  "pulse.set": JUDGE,
   // Loads and sources, where nothing in the warehouse is deleted.
   "load.start": JUDGE,
   "load.schedule": JUDGE,

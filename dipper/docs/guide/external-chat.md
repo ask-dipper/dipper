@@ -22,8 +22,8 @@ handling the data you plan to ask about.
 
 You can sign in and approve the connection on a phone. Once connected, use
 Dipper there in Claude or ChatGPT. For an agent on your own computer, such as Claude
-Code, you can also [use the `dipper` command](terminal.md). Dipper has
-[its own phone version](phone.md) too.
+Code, you can also [use the `dipper` command](terminal.md). Dipper’s
+own web app needs a laptop or desktop.
 
 1. In Dipper, open **Settings → Apps and devices** and copy your Dipper address.
    It’s the address you use to sign in followed by `/mcp`, for example

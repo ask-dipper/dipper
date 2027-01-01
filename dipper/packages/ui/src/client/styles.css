@@ -37,15 +37,6 @@
   }
 }
 
-/* Padding that also clears a phone's status bar or home bar (concept/phone.md#baseline-pwa), such
-   as safe-pb-2 where a box would take pb-2. */
-@utility safe-pt-* {
-  padding-top: calc(env(safe-area-inset-top) + --spacing(--value(integer)));
-}
-@utility safe-pb-* {
-  padding-bottom: calc(env(safe-area-inset-bottom) + --spacing(--value(integer)));
-}
-
 /* A file can't scroll, so in an export a table, a note and a saved briefing set their own height.
    Let their grid rows grow too, so the next card moves down and both the app and component
    capture include the last line. */

@@ -166,7 +166,7 @@ it("ends nothing when one edit would remove a person and add the address again",
   expect(await t.text()).toBe(before);
 });
 
-it("clears Home, Pulse, MCP tool choices, and personal routines on remove and before re-add", async () => {
+it("clears Home, MCP tool choices, and personal routines on remove and before re-add", async () => {
   const t = await repo();
   const stores = memoryStores((error) => {
     throw error;
@@ -177,7 +177,6 @@ it("clears Home, Pulse, MCP tool choices, and personal routines on remove and be
     pins: [{ id: "weekly-sales", pinnedAt: now }],
     chosen: true,
   });
-  await stores.pulse.set(SAM, { mode: "custom", period: "7d", metrics: ["orders.count"] }, now);
   await stores.functionApprovals.set(SAM, {
     ...{ function: "workspace.pause", code: "c0de", limit: 25, dataWithinHours: 48 },
     at: now,
@@ -207,7 +206,6 @@ it("clears Home, Pulse, MCP tool choices, and personal routines on remove and be
 
   const extra: Partial<Context> = {
     homeDesks: stores.homeDesks,
-    pulse: stores.pulse,
     mcpChoices: stores.mcpChoices,
     functionApprovals: stores.functionApprovals,
     routines: stores.routines,
@@ -220,7 +218,6 @@ it("clears Home, Pulse, MCP tool choices, and personal routines on remove and be
   ).toMatchObject({ ok: true });
 
   expect(await stores.homeDesks.get(SAM)).toBeUndefined();
-  expect(await stores.pulse.get(SAM)).toBeUndefined();
   expect((await stores.mcpChoices.list(SAM)).size).toBe(0);
   expect(await stores.functionApprovals.list(SAM)).toEqual([]);
   expect(await stores.routines.list({ owner: SAM })).toEqual([]);
