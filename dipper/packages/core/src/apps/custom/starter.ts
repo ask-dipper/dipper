@@ -1,4 +1,4 @@
-// The files and manifest app.custom.create gives a new draft.
+// The files and manifest app.create gives a new draft.
 import { posix } from "node:path";
 import { CUSTOM_APP_RUNTIME } from "@dipper/contracts";
 import { stringify } from "yaml";

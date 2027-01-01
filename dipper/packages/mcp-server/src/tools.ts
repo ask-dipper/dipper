@@ -249,7 +249,7 @@ const RUN_DESCRIPTIONS = {
     SCRIPTS,
     "Edits a script made to drafts before an error stay.",
     'To find commands, run command.list (use {"group": "...", "includeInput": true} for schemas) and command.describe (supports {"names": [...]}) with run_read_command.',
-    "For apps: app.create makes dashboards, app.workbook.create spreadsheets, and app.custom.create custom apps. app.edit edits dashboards only: use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass app.edit the draft version that app.get, draft.get, or the last edit returned, or 0 when no draft is open. draft.publish publishes a draft of any app kind.",
+    "For apps: app.create makes one of any kind: dashboard, slides, notebook, spreadsheet or custom. app.edit edits dashboards only: use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass app.edit the draft version that app.get, draft.get, or the last edit returned, or 0 when no draft is open. draft.publish publishes a draft of any app kind.",
     "Run a single read command, or a script that only reads, with run_read_command.",
   ].join(" "),
 } as const;

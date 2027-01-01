@@ -170,7 +170,7 @@ async function create(page: Page) {
   await page.getByRole("link", { name: "New app" }).click();
   await page.getByRole("button", { name: /^Spreadsheet/ }).click();
   await page.getByLabel("Name", { exact: true }).fill(title);
-  const created = await execute(page, "app.workbook.create", async () =>
+  const created = await execute(page, "app.create", async () =>
     button(page, "Create spreadsheet").click(),
   );
   if (!Value.Check(WorkbookCreated, created)) {

@@ -112,10 +112,8 @@ describe("commands the chat follows with a step of its own", () => {
       "ai.ask": "carried",
       "app.copy": "carried",
       "app.create": "carried",
-      "app.custom.create": "carried",
       "app.custom.edit": "carried",
       "app.edit": "carried",
-      "app.workbook.create": "carried",
       "function.run": "carried",
     });
   });
@@ -129,7 +127,7 @@ describe("who runs scripts", () => {
     ];
     const [skills, described] = (await script("code.read", MCP_WRITES, steps)).replies;
     expect(JSON.stringify(skills)).toContain("build-a-dashboard");
-    expect(JSON.stringify(described)).not.toContain("missing");
+    expect(JSON.stringify(described)).not.toContain(`"missing":`);
     const readOnly = (await script("code.read", MCP_READS, steps)).replies;
     expect(JSON.stringify(readOnly[0])).not.toContain("build-a-dashboard");
     expect(JSON.stringify(readOnly[1])).toContain("missing");

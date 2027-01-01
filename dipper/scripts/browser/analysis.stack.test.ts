@@ -100,7 +100,7 @@ test("a developer keeps an answer as a notebook and runs it again from its page"
       answer,
       "Most returns end in a refund.",
       described("app.create"),
-      run("app.create", { app, title: "How do returns end?", analysis: true }),
+      run("app.create", { app, title: "How do returns end?", kind: "notebook" }),
       described("app.edit"),
       run("app.edit", { app, ops: steps }),
       described("analysis.run"),

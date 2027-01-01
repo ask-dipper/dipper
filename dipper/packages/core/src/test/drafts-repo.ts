@@ -76,7 +76,7 @@ export async function shareCustomApp(
 ): Promise<void> {
   const { app } = input;
   for (const [name, given] of [
-    ["app.custom.create", input],
+    ["app.create", { kind: "custom", ...input }],
     ["draft.publish", { kind: "app", name: app, version: 1 }],
     ["app.set", { app, visibility: "workspace" }],
   ] as const) {

@@ -134,7 +134,7 @@ function Name({ item, context, named = false }: RowProps): ReactNode {
         {title}
       </span>
       {item.kind === "hub" ? <HubMark hub={item.hub} /> : null}
-      {item.kind === "app" && item.app.customRuntime !== undefined ? (
+      {item.kind === "app" && item.app.kind === "custom" ? (
         <KindChip icon={AppWindowIcon}>Custom app</KindChip>
       ) : null}
       {isPinned(item, context) ? (

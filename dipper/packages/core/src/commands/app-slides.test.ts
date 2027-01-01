@@ -26,7 +26,7 @@ describe("slide decks", () => {
     const created = await repo.run("li@acme.com", "app.create", {
       app: "october-review",
       title: "October business review",
-      slides: true,
+      kind: "slides",
     });
     expect(created.ok).toBe(true);
 

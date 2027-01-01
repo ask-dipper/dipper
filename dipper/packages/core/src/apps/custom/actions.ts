@@ -51,6 +51,10 @@ export async function previewCustomAction(
   }
   const { app, capabilities } = await readPackage(context, input.app);
   assertAllowlisted(input.command, capabilities.actions ?? [], app.title);
+  // The dialog can't show what another app's code would do.
+  if (input.command === "app.create" && input.input["kind"] === "custom") {
+    throw new CommandError("forbidden", "An app's own code can't start another custom app.");
+  }
   const target = commands.find(input.command);
   if (target === undefined) {
     throw new CommandError("not_found", `Unknown Dipper command ${input.command}.`);

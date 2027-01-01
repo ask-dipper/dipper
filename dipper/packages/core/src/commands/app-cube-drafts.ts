@@ -1,6 +1,6 @@
 // Dashboard previews share draft.query's model and permissions. Neither the published app nor its
 // publish checks read this model. See concept/edit-lifecycle.md#app-drafts.
-import type { App } from "@dipper/contracts";
+import { kindOf, type App } from "@dipper/contracts";
 import { policyNamesOf } from "../access/access.ts";
 import { problemsOver, withCubeProblems } from "../apps/drafts/cube-problems.ts";
 import { changeAppDraft, readDraftView, type NextAppDraft } from "../apps/drafts/draft.ts";
@@ -117,9 +117,7 @@ async function preview(
 export async function overCubeDrafts(context: Context, app: App): Promise<OverCubeDrafts> {
   if (
     context.cubeDrafts === undefined ||
-    app.analysis === true ||
-    app.custom !== undefined ||
-    app.workbook !== undefined ||
+    ["notebook", "custom", "spreadsheet"].includes(kindOf(app)) ||
     !mayRun(context.person, draftQuery) ||
     !offers(context.surface, draftQuery)
   ) {

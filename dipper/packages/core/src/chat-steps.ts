@@ -20,11 +20,8 @@ export const CHAT_STEPS = {
   "function.run": "carried",
   "app.copy": "carried",
   "app.create": "carried",
-  "app.custom.create": "carried",
   "app.custom.edit": "carried",
   "app.edit": "carried",
-  // It asks first, so a script lists it and the chat opens it once the person allows it.
-  "app.workbook.create": "carried",
 } as const satisfies Readonly<Record<string, InScript>>;
 
 /** A command the chat follows with a step of its own. */
