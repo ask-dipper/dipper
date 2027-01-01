@@ -6,14 +6,12 @@ import {
   hasRole,
   identityIn,
   listGroups,
-  listHolders,
   listPeople,
   modelAccess,
   parseAccess,
   policyNamesOf,
 } from "./access.ts";
 import { CommandError } from "../errors.ts";
-import { managersIn } from "./file.ts";
 
 const ACCESS = `
 people:
@@ -59,7 +57,6 @@ describe("parseAccess", () => {
           ownScopes: [],
         },
       ],
-      routines: [],
       groups: [
         { name: "everyone", scopes: [] },
         { name: "finance", description: "Margins and COGS", scopes: [] },
@@ -271,43 +268,18 @@ describe("scopes", () => {
   });
 });
 
-describe("a routine the workspace owns", () => {
-  const id = "3f0c2a4e-7a51-4c9b-9a3e-0c5a4a6f1b2d";
-  const key = `routine:${id}`;
+describe("a routines section, left from routines the workspace owned", () => {
   const FILE = `people:
-  - { email: omar@acme.com, role: developer, groups: [finance] }
-  - { email: maya@acme.com, role: viewer, admin: true, groups: [finance] }
-  - { email: li@acme.com, role: editor, groups: [finance] }
-  - { email: help@dipper.dev, role: developer, support: true, groups: [finance] }
+  - { email: omar@acme.com, role: developer }
 routines:
-  - { id: ${id}, name: Weekly check, role: editor, groups: [finance] }
-groups:
-  finance: { scopes: [pii] }
+  - { id: 3f0c2a4e-7a51-4c9b-9a3e-0c5a4a6f1b2d, name: Weekly check, role: developer }
 `;
 
-  it("has its own access, and is no person", () => {
-    const { person, principalId } = identityIn(FILE, key);
-    expect(person).toMatchObject({ email: key, routine: "Weekly check", admin: false });
-    expect(person.scopes).toEqual(["pii"]);
-    expect(principalId).toBe(id);
-    expect(() => findPerson(FILE, key)).toThrow();
-    expect(listPeople(FILE)).not.toContain(key);
-    expect(listHolders(FILE)).toContain(key);
-    expect(() => identityIn(FILE, "routine:other")).toThrow("any more");
-  });
-
-  it("is looked after by admins and developers who hold at least as much", () => {
-    // Maya's role is lower than the routine's, Li is neither, and support looks after nothing.
-    expect(managersIn(parseAccess(FILE), key)).toEqual(["omar@acme.com"]);
-    const viewer = FILE.replace(
-      "role: editor, groups: [finance] }\ngroups",
-      "role: viewer }\ngroups",
+  it("loads, and gives nobody anything", () => {
+    expect(listPeople(FILE)).toEqual(["omar@acme.com"]);
+    expect(() => identityIn(FILE, "routine:3f0c2a4e-7a51-4c9b-9a3e-0c5a4a6f1b2d")).toThrow(
+      "isn't listed",
     );
-    expect(managersIn(parseAccess(viewer), key)).toEqual(["omar@acme.com", "maya@acme.com"]);
-  });
-
-  it("is listed once", () => {
-    const line = `  - { id: ${id}, name: Weekly check, role: editor, groups: [finance] }\n`;
-    expect(() => parseAccess(FILE.replace(line, line + line))).toThrow("more than once");
+    expect(() => parseAccess(FILE.replace("name: Weekly check, ", ""))).not.toThrow();
   });
 });

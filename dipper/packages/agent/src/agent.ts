@@ -6,7 +6,6 @@ import {
   personKey,
   readClientConfig,
   Refused,
-  saveRoutineGrant,
   type AiCatalog,
   type BeforeAccess,
   type ChatWork,
@@ -20,7 +19,6 @@ import {
   type SummaryWriter,
   type UsageAlert,
   type UsageLedger,
-  type PendingGrant,
 } from "@dipper/core";
 import { finishedReply } from "./conversations/latest.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -52,7 +50,7 @@ import {
 } from "./conversations/conversations.ts";
 import type { RoutingRecord } from "./conversations/docs.ts";
 import { unrecorded } from "./conversations/usage-marks.ts";
-import { questionSnapshot } from "./conversations/questions-state.ts";
+import { closeRoutineQuestions, questionSnapshot } from "./conversations/questions-state.ts";
 import { displayedQuestions, noteQuestionFor, noteChecks } from "./chat/note-questions.ts";
 import { watchConversation } from "./chat/events.ts";
 import { settledWithin } from "./chat/settled.ts";
@@ -76,7 +74,7 @@ import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
 import { imageOf } from "./attachments/images.ts";
 import { approvalsHere } from "./conversations/allowed-work.ts";
-import { answererOf, answerQuestions } from "./conversations/answer-questions.ts";
+import { answerQuestions } from "./conversations/answer-questions.ts";
 import {
   deliveryOf,
   finishWrite,
@@ -359,6 +357,7 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
   });
   late.spending = spending;
   const leftOver = new Set((await unrecorded(harness)).map(({ id }) => id));
+  await closeRoutineQuestions(harness, store.ids.values());
   harness.resume();
   const recorder = runRecorder({
     spending,
@@ -636,17 +635,16 @@ function answerer(
     beforeDecision,
   ) => {
     const model = await accounts.keeper.next(await ownConversation(store, email, id));
-    const as = await answererOf(store, email, id, questionsId);
-    await checkLimits(accounts.spending, as.by, model);
+    const by = personKey(email);
+    await checkLimits(accounts.spending, by, model);
     const outcome = await answerQuestions(store, email, id, {
-      as,
+      by,
       questionsId,
       answers,
       approvals,
       submit,
-      readNote: noteQuestionFor(runtime.backend, as.by),
+      readNote: noteQuestionFor(runtime.backend, by),
       beforeDecision,
-      onGrant: async (grant) => grantOn(accounts.routines, as.by, grant, store.now()),
     });
     if (outcome.ok) {
       // Its use is recorded where the turn starts, which another person's may come before.
@@ -835,18 +833,6 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
   };
 }
 
-/** Keeps the permission an "Allow always for this routine" gave, as routine.grant.add does. */
-async function grantOn(
-  routines: RoutineStore | undefined,
-  email: string,
-  { routineId, ...grant }: PendingGrant,
-  now: Date,
-): Promise<void> {
-  if (routines !== undefined) {
-    await saveRoutineGrant(routines, { id: routineId, owner: personKey(email) }, grant, now);
-  }
-}
-
 /** An image of the person's conversation, or undefined when they have no such conversation. */
 async function ownImage(
   store: Store,
@@ -909,7 +895,6 @@ async function detailOf(
   const { open = [] } = questions ?? {};
   const info = await infoFor(store, id);
   const shared = info?.shared === true ? { owner: info.owner } : undefined;
-  const looksAfter = await store.workspace.managed(personKey(email));
   const history = await historyFor(conversation, questions ?? {}, shared);
   const sharing = await sharingOf(store, { email, conversation }, info, history);
   return {
@@ -924,7 +909,6 @@ async function detailOf(
         displayedQuestions(set, {
           you: personKey(email),
           owner: shared?.owner,
-          looksAfter,
           read:
             notePreview === undefined || notePreview === set.id
               ? checkNote(email, id, set.id)

@@ -18,7 +18,6 @@ import { listed } from "../listed.ts";
 import type { RepoChange } from "../repo/files.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { originOf } from "../routines/history.ts";
-import { retireLender } from "../routines/workspace.ts";
 import { retirePersonal } from "../skills/personal.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
 import { KINDS } from "./draft.ts";
@@ -151,7 +150,6 @@ async function forgetPersonState(context: Context, emails: ReadonlySet<string>):
         context.work?.retirePerson(person, former),
         retireOwner(context.drafts, person, former),
         ...KINDS.map(async (kind) => kind.retire(context, person, former)),
-        retireLender(context, person, former),
         forgetRoutines(context, person),
       ]);
     }),

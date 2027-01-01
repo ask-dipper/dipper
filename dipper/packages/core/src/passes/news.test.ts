@@ -10,7 +10,7 @@ import { sendNews } from "./news.ts";
 
 const TEMPLATE = "start-an-app-from-a-template";
 const ADMINS = "choose-your-ai-models";
-const DEVELOPERS = "hand-a-routine-to-the-workspace";
+const DEVELOPERS = "try-a-cube-change-in-a-dashboard";
 const EDITOR = "edie@acme.com";
 const ADMIN = "ada@acme.com";
 const VIEWER = "vic@acme.com";

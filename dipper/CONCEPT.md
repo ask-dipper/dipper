@@ -29,12 +29,7 @@ So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) s
 
 ## Retooling
 
-Dipper is narrowing to the direction above: it is not an operating system for a company, or a general platform for long-running work. Each part listed here still exists, and works as its page says, until a change removes it. That change also updates the part's concept page and the [glossary](GLOSSARY.md).
-
-### Decided: to remove
-
-- [Routines the workspace owns](concept/routines.md#a-routine-the-workspace-owns), with their own role and groups, managers, and lent sign-ins.
-- AI [routines](concept/routines.md) that take actions unattended, and their [standing grants](concept/routines.md#permissions-and-grants). AI-written scheduled reports that only read stay.
+Dipper is narrowing to the direction above: it is not an operating system for a company, or a general platform for long-running work. What was decided for removal is gone.
 
 ### Decided: to keep
 

@@ -1,6 +1,6 @@
 // The conversation.* commands over a real agent on the faux AI model: sending, waiting, answering,
 // and who reaches what. The caller is on the CLI, as someone at a terminal is.
-import { runCommand, type WebReader } from "@dipper/core";
+import { runCommand } from "@dipper/core";
 import { expect, it } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import Type, { type Static } from "typebox";
@@ -176,50 +176,6 @@ it("only offers approval changes, and checks messages and ratings", async () => 
   const Ratings = Type.Array(Type.Object({ rating: Type.String() }));
   expect(await run("conversation.ratings", { conversation }, Ratings)).toMatchObject([
     { rating: "up" },
-  ]);
-});
-
-const page: WebReader = {
-  read: async (url) => Promise.resolve({ url, text: "Prices went up." }),
-};
-
-it("allows what a routine asked for, and always, from the command line", async () => {
-  const url = "https://example.com/prices";
-  const { run, context, stores } = await open({
-    web: page,
-    responses: [
-      fauxAssistantMessage(fauxToolCall("run_command", { command: "web.read", input: { url } }), {
-        stopReason: "toolUse",
-      }),
-      fauxAssistantMessage("Prices went up."),
-    ],
-  });
-  const routine = await run(
-    "routine.create",
-    { name: "Prices", prompt: "Read the prices", schedule: "0 9 * * 1" },
-    Type.Object({ id: Type.String(), conversation: Type.String() }),
-  );
-  const { conversation } = routine;
-  expect(await runCommand("routine.run", { id: routine.id }, context)).toMatchObject({ ok: true });
-  const { questions } = await run("conversation.wait", { conversation }, Waited);
-  const [permission] = questions;
-  if (!permission) {
-    throw new Error("Expected a request to read a new web host.");
-  }
-  const label = "Allow always for this routine";
-  expect(permission.questions[0]?.options.map((option) => option.label)).toContain(label);
-  const answers = [{ question: 0, picked: [label] }];
-  const input = { conversation, questionsId: permission.id, answers };
-  expect(
-    await runCommand("conversation.answer", input, { ...context, audit: undefined }),
-  ).toMatchObject({ ok: false, error: { code: "not_set_up" } });
-  expect((await stores.routines.get(routine.id))?.grants ?? []).toEqual([]);
-  await run("conversation.answer", input, Type.Object({ cursor: Type.Integer() }));
-  expect(
-    (await stores.audit?.list({}))?.filter((row) => row.command === "conversation.answer"),
-  ).toMatchObject([{ outcome: "done", person: MAYA }]);
-  expect((await stores.routines.get(routine.id))?.grants).toMatchObject([
-    { command: "web.read", target: url },
   ]);
 });
 

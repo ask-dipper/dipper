@@ -199,7 +199,6 @@ const DEVELOPER_ONLY: readonly string[] = [
   "metric.restore_version",
   "model.rename",
   "person.name.set",
-  "routine.grant.revoke",
   "run.cancel",
   "run.logs",
   "schedule.run",

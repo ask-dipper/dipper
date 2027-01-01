@@ -31,7 +31,6 @@ function routine(
     skillInputs: {},
     delivery: "always",
     conversation: null,
-    grants: [],
     state: "active",
     pausedReason: null,
     createdAt,
@@ -158,14 +157,6 @@ async function readAnswers(store: RoutineStore) {
   };
 }
 
-const EDIT_GRANT = {
-  id: "grant-1",
-  command: "web.read",
-  target: "https://docs.example.test/notes/",
-  label: "Read release notes",
-  grantedAt: DONE_AT,
-};
-
 /** A task is edited and renamed as a prompt is, and only while it is as it was read. */
 async function taskEdits(store: RoutineStore) {
   const saved = routine("plain", SAM, B_MADE, PLAIN);
@@ -224,10 +215,6 @@ async function concurrentEdits(store: RoutineStore) {
     await store.setSettings(saved.id, settings, B_MADE),
     await store.setSettings(saved.id, { ...settings, name: "Stale routine" }, B_MADE),
   ];
-  const permissions = [
-    await store.setGrants(saved.id, [EDIT_GRANT], [], DONE_AT),
-    await store.setGrants(saved.id, [], [], DONE_AT),
-  ];
   const text = { prompt: "Watch orders.cost.", skillInputs: { range: "orders.cost" } };
   const words = [
     await store.setText(saved.id, text, saved),
@@ -235,7 +222,7 @@ async function concurrentEdits(store: RoutineStore) {
   ];
   const latest = await store.get(saved.id);
   await store.remove(saved.id);
-  return { configuration, permissions, words, latest };
+  return { configuration, words, latest };
 }
 
 const WAITING: RoutineMemo = {
@@ -372,7 +359,6 @@ export const ROUTINE_ANSWERS = {
   },
   concurrentEdits: {
     configuration: [true, false],
-    permissions: [true, false],
     words: [true, false],
     latest: {
       ...routine("edited", SAM, B_MADE, {
@@ -380,8 +366,7 @@ export const ROUTINE_ANSWERS = {
         conversation: "conv-linked",
         prompt: "Watch orders.cost.",
         skillInputs: { range: "orders.cost" },
-        grants: [EDIT_GRANT],
-        updatedAt: "2026-11-19T16:00:00.001Z",
+        updatedAt: DONE_AT,
       }),
       lastRun: null,
       spendUsd: 0,

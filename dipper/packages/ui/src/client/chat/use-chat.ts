@@ -162,12 +162,8 @@ export function useChat(api: ChatApi, session: ChatSession, list: Listing): Chat
     useMemo(
       () => ({
         afterRun: session.readAgain,
-        open: (id) => {
-          refresh();
-          session.select(id);
-        },
       }),
-      [refresh, session],
+      [session],
     ),
   );
   return useMemo(() => {

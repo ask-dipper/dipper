@@ -355,7 +355,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "routine.runs": ["Read a routine's runs", "Reading a routine's runs"],
   "routine.preview": ["Ran a routine's check", "Running a routine's check"],
   "routine.from_dataset": ["Worked out a check's query", "Working out a check's query"],
-  "routine.grant.revoke": ["Revoked a routine permission", "Revoking a routine permission"],
   // Servers outside Dipper whose tools the chat can use, not Dipper's own MCP server.
   "mcp.list": ["Checked the MCP servers", "Checking the MCP servers"],
   "mcp.tool.find": ["Looked for an MCP server's tool", "Looking for an MCP server's tool"],

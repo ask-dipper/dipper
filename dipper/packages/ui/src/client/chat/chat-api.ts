@@ -72,10 +72,6 @@ export interface ChatApi extends Pick<
   | "resumeRoutine"
   | "runRoutine"
   | "removeRoutine"
-  | "revokeRoutineGrant"
-  | "transferRoutine"
-  | "takeRoutine"
-  | "lendRoutine"
   | "whoami"
   | "listMcpServers"
 > {
@@ -224,11 +220,7 @@ export const chatApi: ChatApi = {
   resumeRoutine: api.resumeRoutine,
   runRoutine: api.runRoutine,
   removeRoutine: api.removeRoutine,
-  revokeRoutineGrant: api.revokeRoutineGrant,
   status,
-  transferRoutine: api.transferRoutine,
-  takeRoutine: api.takeRoutine,
-  lendRoutine: api.lendRoutine,
   whoami: api.whoami,
   listMcpServers: api.listMcpServers,
   list: async () =>

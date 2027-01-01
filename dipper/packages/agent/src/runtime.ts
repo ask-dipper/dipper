@@ -13,7 +13,7 @@ import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/c
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { CheckedFile } from "./attachments/csv-files.ts";
-import { turnOrigin } from "./conversations/activity.ts";
+import { startedByRoutine, turnOrigin } from "./conversations/activity.ts";
 import { mayWrite, type Workspace } from "./conversations/access.ts";
 import { InfoDoc } from "./conversations/docs.ts";
 import { newestFirst } from "./content/transcript.ts";
@@ -70,7 +70,6 @@ type CallContext = Pick<
   | "chartResult"
   | "onCodeAsks"
   | "onScriptCall"
-  | "approvedBy"
   | "approvedEvidence"
   | "confirmed"
   | "lastingYes"
@@ -202,7 +201,26 @@ export async function senderContext(
   context: PiContext,
 ): Promise<AgentContext> {
   const person = await turnSender(runtime, read, conversationId, context);
-  return personIn(runtime, read, { conversationId, person }, context);
+  const as = await personIn(runtime, read, { conversationId, person }, context);
+  return as.origin !== undefined && (await isUnattended(runtime, read, conversationId, context))
+    ? { ...as, origin: { ...as.origin, unattended: true } }
+    : as;
+}
+
+/**
+ * Whether Dipper started the turn the conversation is on, so it only reads (concept/routines.md).
+ * Only for what the AI model does: a change a person allowed runs as theirs (personIn).
+ */
+export async function isUnattended(
+  runtime: Pick<Runtime, "harness">,
+  read: DocumentReader,
+  conversationId: ConversationId,
+  context: PiContext,
+): Promise<boolean> {
+  const conversation = await runtime.harness().conversation(conversationId, context);
+  const started = conversation && (await startedByRoutine(conversation));
+  // A routine's chat with no message left to tell by is taken for the routine's.
+  return started ?? (await infoOf(read, conversationId, context)).routine !== undefined;
 }
 
 /** Who sent the turn the conversation is on, as personKey has them. */
@@ -246,8 +264,7 @@ export async function personIn(
     ...as,
     // The preview reads as this person, outside the command's execution context.
     preview: async (name, input, detail, signal) => {
-      const refusal =
-        info.shared === true ? sharedChatProblem(name, as.person.routine !== undefined) : undefined;
+      const refusal = info.shared === true ? sharedChatProblem(name) : undefined;
       return refusal !== undefined
         ? { title: undefined, summary: undefined, refusal }
         : as.preview(name, input, detail, signal);

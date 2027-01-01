@@ -1,7 +1,7 @@
 ---
 title: Schedule a routine in chat
 for: everyone
-commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.preview, routine.grant.add, routine.grant.revoke, routine.remove, routine.transfer, routine.take, routine.lend, skill.list]
+commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.preview, routine.remove, skill.list]
 ---
 
 # Schedule a routine in chat
@@ -15,8 +15,7 @@ A routine can run your own wording or a saved [skill](skills.md). It can repeat,
 or run just once, such as “check this again tomorrow.”
 
 **Who can do this:** Anyone with chat can schedule routines, viewers included, in workspaces where
-routines are set up. A routine is yours alone until you
-[hand it to the workspace](#hand-a-routine-to-the-workspace). Each run uses the access you have at that
+routines are set up. A routine is yours alone. Each run uses the access you have at that
 moment and counts toward your workspace’s AI usage. You can have up to ten
 active routines that use AI, and 25 that don’t, such as alerts.
 
@@ -34,7 +33,7 @@ active routines that use AI, and 25 that don’t, such as alerts.
 3. Find the routine in your recent conversations. Each recurring routine keeps
    its own conversation, with a new dated section for every run. The bar at the
    top of that conversation shows when it runs next and gives you the play icon
-   (**Run now**), a pause toggle and **Permissions**.
+   (**Run now**) and a pause toggle.
 4. To tweak a routine, just reply in its conversation: “From now on, leave out
    wholesale orders.” Dipper proposes an update to the routine’s instructions
    for you to approve.
@@ -69,11 +68,9 @@ If you ask a routine to stay quiet when nothing has changed, a quiet run shows
 up as a collapsed line marked **Nothing new** without marking the conversation
 unread. Expand the line whenever you want to read the summary anyway.
 
-A routine that tries to do more than read — such as publishing a draft — pauses
-and asks you first. If you choose **Allow always for this routine**, it keeps
-that standing permission for that specific target on later runs. Open
-**Permissions** at the top of the conversation to review or revoke those grants
-at any time.
+A routine that uses AI only reads. It can’t change anything, save a draft or read a web
+page, and it doesn’t stop to ask you: its report says what it couldn’t do. Reply in its
+conversation to have it done. That is an ordinary chat, where Dipper asks you as usual.
 
 When the job is the same every time, such as starting a load each Monday, ask for a
 routine that just does that. It uses no AI. Dipper shows you exactly what it will do and
@@ -83,38 +80,8 @@ A saved function runs the same way for a routine as it does in chat, and can tak
 10 minutes. When several slow ones are due together, some wait for their turn. Quick ones and
 chat aren’t held up.
 
-Tools of [outside services](mcp-servers.md) follow their own settings: one set to
-**Always allow** runs without asking in a routine too, and one set to **Ask first**
-waits for you every time.
-
-## Hand a routine to the workspace
-
-Your routines stop when you leave. If the team depends on one, an admin or a developer
-can hand it over, so it goes on without them:
-
-1. Open the routine’s conversation and choose the person icon in the bar at the top — or, for
-   a routine without AI, open it from **Routines** and choose **Yours** in the header.
-2. Choose **Hand it to the workspace…**.
-3. Choose the role, groups and sensitive data it may use, up to what you have
-   yourself. Give it only what its report needs.
-4. To let it go on reading a [service you sign in to](mcp-servers.md), such as Slack,
-   tick it. Everyone who looks after the routine sees what it reports from there.
-5. Choose **Hand it over**.
-
-The routine starts a new conversation, and yours stays private. Anything you allowed it
-ahead of time ends. Admins and developers with at least the routine’s access now look
-after it: they read its conversation, change it and answer what it asks. Its reports
-still come to you.
-
-The same menu then lets them change its access, lend it a sign-in or take theirs back.
-**Make it yours…** turns it into a personal routine again.
-
-For a routine without AI, the dialog shows the exact task it runs, and handing it over
-approves that task to run with the routine’s new access.
-
-You can’t hand over a one-time routine, an [alert](alerts.md) or another routine with a
-check, or one that uses a personal skill or makes changes in another tool with a saved
-function.
+A routine that uses AI can use an [outside service’s](mcp-servers.md) tool only when the
+tool just reads and is set to **Always allow**.
 
 ## Troubleshooting
 

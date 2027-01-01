@@ -34,7 +34,6 @@ import { ChatSidebar, Recent } from "./sidebar.tsx";
 import { SIDEBAR_KEY, SIDEBAR_MIN_WIDTH } from "./width-math.ts";
 import { PendingFollowUpList } from "./pending-follow-up.tsx";
 import { ActiveRoutineHeader } from "./routine-header.tsx";
-import type { RoutineOwnerApi } from "./routine-owner.tsx";
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { historyRows, rowsOf, splitActivePlan, type ActivePlan, type Row } from "./rows.ts";
@@ -279,7 +278,7 @@ function ClosedNote({ children }: { readonly children: ReactNode }): ReactNode {
 interface ChatPanelProps {
   readonly workbook?: OpenApp["workbook"];
   readonly copyId?: boolean;
-  readonly api: TranscriptApi & RoutineOwnerApi;
+  readonly api: TranscriptApi;
   readonly chat: ChatController;
   /** Why chat takes no new message, in a panel that was open as it went off. */
   readonly off?: ChatOffReason | undefined;
@@ -521,12 +520,7 @@ function ConversationColumn(props: ColumnProps): ReactNode {
   return (
     <div className={hasPreview ? BESIDE_PREVIEW : column(expanded)}>
       {inInbox ? null : (
-        <ActiveRoutineHeader
-          api={api}
-          routines={chat.routines}
-          running={chat.view.running}
-          now={now}
-        />
+        <ActiveRoutineHeader routines={chat.routines} running={chat.view.running} now={now} />
       )}
       {empty ? (
         <Greeting {...{ workbook, chat, api, starters }} />

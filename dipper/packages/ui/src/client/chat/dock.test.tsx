@@ -44,7 +44,6 @@ const routine = (id: string, more: Partial<RoutineView> = {}): RoutineView => ({
   skill: null,
   skillInputs: {},
   conversation: id,
-  grants: [],
   ...more,
 });
 

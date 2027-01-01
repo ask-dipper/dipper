@@ -246,18 +246,6 @@ export const NEWS: readonly News[] = [
       "Three templates side by side, with a weekly review of revenue, orders and channels in front.",
   },
   {
-    id: "hand-a-routine-to-the-workspace",
-    added: "2026-12-28",
-    role: "developer",
-    title: "Hand a routine to the workspace",
-    about:
-      "It goes on if you leave, with only the access you give it. In the routine's chat, press the person icon to hand it over.",
-    label: "Open Inbox",
-    page: "/inbox",
-    picture:
-      "A routine’s header with Workspace ringed. Its menu says the workspace owns the routine, and that it may see what a viewer in finance can.",
-  },
-  {
     id: "try-a-cube-change-in-a-dashboard",
     added: "2026-12-26",
     role: "developer",

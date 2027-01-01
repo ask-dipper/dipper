@@ -9,7 +9,7 @@ export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
 export { type Command, type Context } from "./command.ts";
-export { failure, mayCall, mayRun, resultOf, type Envelope } from "./calls/command.ts";
+export { failure, mayRun, resultOf, type Envelope } from "./calls/command.ts";
 export { type McpProfile, type Surface } from "./calls/caller.ts";
 export {
   builds,
@@ -21,7 +21,7 @@ export {
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { guidePages, type GuidePage } from "./guide/pages.ts";
-export { accessLacks, accessLists, managedBy, readAccessFile, routineName } from "./access/file.ts";
+export { accessLacks, accessLists, readAccessFile } from "./access/file.ts";
 export {
   DEVICE_CLIENT,
   deviceScope,
@@ -84,7 +84,6 @@ export { chatTasks, wordsOf } from "./chat/allowed.ts";
 export { buildsOn } from "./chat/builds-on.ts";
 export {
   CommandCall,
-  PendingGrant,
   Ran,
   type AllowedWrite,
   type Approvals,
@@ -102,13 +101,10 @@ export {
   formatRoutineDivider,
   formatScheduledTime,
 } from "./schedule/words.ts";
-export { saveRoutineGrant } from "./routines/lifecycle.ts";
 export { SKIPPED_AT } from "./routines/decide.ts";
 export { type RoutineStore } from "./routines/store.ts";
 export { routineAction } from "./routines/calls.ts";
 export { callOf, TaskCall, type StoredRoutine } from "./routines/schema.ts";
-export { unflaggedWarning } from "./dbt/unflagged.ts";
-export { grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
   RoutineHeld,

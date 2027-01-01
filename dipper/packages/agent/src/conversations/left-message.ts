@@ -1,5 +1,6 @@
 // A message that a failed run never read, as it waits for a turn of its own (floor.ts).
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { whenBusyIn } from "./activity.ts";
 import type { Conversation, InboxItem } from "@earendil-works/pi-durable";
 import type { QueuedMessage } from "@dipper/core/browser";
 import { waitedMessage, type LeftInput, type WaitingMessage } from "./docs.ts";
@@ -37,7 +38,7 @@ export async function submitLeft(conversation: Conversation, left: LeftInput): P
       type: "input",
       requestId: againId(left),
       content,
-      whenBusy: "steer",
+      whenBusy: await whenBusyIn(conversation),
       ...(entry === undefined ? {} : { entry }),
     },
     BACKGROUND_CONTEXT,

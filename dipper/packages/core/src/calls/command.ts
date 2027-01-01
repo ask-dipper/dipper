@@ -187,39 +187,6 @@ export function mayRun(person: Person, command: Gate): boolean {
   );
 }
 
-/** What someone keeps for themselves: a routine the workspace owns has no use for any of it. */
-const KEPT_BY_PEOPLE = /^(conversation|discovery|home|inbox|memory|person|pin|routine|token)\./;
-
-/** Commands that make something the caller then owns, or that only a person can answer for. */
-const MADE_BY_PEOPLE = new Set([
-  "app.copy",
-  "app.create",
-  "app.custom.create",
-  "app.workbook.create",
-  "function.apply",
-  "function.approval.revoke",
-  "mcp.choice.set",
-  "skill.copy",
-  "skill.create",
-  "skill.delete",
-  "skill.edit",
-  "skill.share",
-  "skill.switch",
-]);
-
-/**
- * Whether only a person may run the command, and never a routine the workspace owns: it would keep
- * things nobody sees, or leave an app with no owner who can be asked about it.
- */
-const forPeople = ({ name, effects }: Pick<Command, "name" | "effects">): boolean =>
-  effects !== "read" && (KEPT_BY_PEOPLE.test(name) || MADE_BY_PEOPLE.has(name));
-
-/** Whether this caller may run the command: by their role, and as the person or routine they are. */
-export const mayCall = (
-  person: Person,
-  command: Gate & Pick<Command, "name" | "effects">,
-): boolean => mayRun(person, command) && !(person.routine !== undefined && forPeople(command));
-
 /** What the checks read of a command. */
 export type Checks<I extends TSchema> = Pick<
   CommandSpec<I, TSchema>,
@@ -243,12 +210,6 @@ export function whyNotTheirs(
   person: Person,
   spec: Gate & Pick<Command, "name" | "effects">,
 ): Failure | undefined {
-  if (person.routine !== undefined && forPeople(spec)) {
-    return failure(
-      "forbidden",
-      `${spec.name} is for people, and this is a routine the workspace owns.`,
-    );
-  }
   if (!hasRoleFor(person, spec)) {
     return failure(
       "forbidden",

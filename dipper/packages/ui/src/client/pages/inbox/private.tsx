@@ -1,4 +1,4 @@
-import { isRoutineKey, type Sharing } from "@dipper/core/browser";
+import type { Sharing } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { chatApi } from "../../chat/chat-api.ts";
@@ -17,9 +17,6 @@ const ALONE = "Only you and Dipper";
 /** Who reads the chat, beside Dipper. */
 function readers(sharing: Sharing | undefined): string {
   const people = sharing === undefined ? [] : peopleNow(sharing);
-  if (people.some(({ email }) => isRoutineKey(email))) {
-    return "Everyone who looks after this routine";
-  }
   return people.length > 1 ? `${String(people.length)} people and Dipper` : ALONE;
 }
 

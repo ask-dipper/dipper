@@ -12,6 +12,7 @@ import {
   type Context,
   type Followed,
 } from "@dipper/core";
+import { whenBusyIn } from "../conversations/activity.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { mayWrite } from "../conversations/access.ts";
@@ -110,7 +111,13 @@ async function tell(
     const started = await following.take(conversation, by, async () => {
       await following.beforeRun(kept.id);
       await conversation.submit(
-        { type: "input", content: note, whenBusy: "steer", requestId, entry },
+        {
+          type: "input",
+          content: note,
+          whenBusy: await whenBusyIn(conversation),
+          requestId,
+          entry,
+        },
         context,
       );
     });

@@ -270,8 +270,6 @@ export const ChatPerson = Type.Object({
   email: Type.String(),
   name: Type.Optional(Type.String()),
   owner: Type.Optional(Type.Literal(true)),
-  /** They look after the routine whose chat it is, so nobody invited them and nobody removes them. */
-  keeps: Type.Optional(Type.Literal(true)),
   /** They wrote here and are no longer in it. */
   left: Type.Optional(Type.Literal(true)),
 });
@@ -290,8 +288,6 @@ export type Coworker = Static<typeof Coworker>;
 export const Sharing = Type.Object({
   /** Who is reading, as the emails here have it. */
   you: Type.String(),
-  /** Set for someone who looks after the routine whose chat it is, so they do what its owner would. */
-  runs: Type.Optional(Type.Literal(true)),
   /** Its owner first. */
   people: Type.Array(ChatPerson),
   /** The messages waiting their turn, next first. */

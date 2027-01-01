@@ -5,7 +5,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { Held } from "../connections/schema.ts";
 import { MCP_SIGN_INS } from "../mcp/failures.ts";
-import { LENT_TO_FUNCTION, type McpServer, whereOf } from "../mcp/file.ts";
+import { type McpServer, whereOf } from "../mcp/file.ts";
 import {
   McpServerId,
   McpToolKind,
@@ -16,7 +16,8 @@ import {
 } from "../mcp/schema.ts";
 import { maskFor } from "../surface.ts";
 import { textRank, words } from "../text-rank.ts";
-import { borrows, callsMcp, liveMcp, mcpServer } from "./mcp-access.ts";
+import { callsMcp, liveMcp } from "./mcp-access.ts";
+import { refuseUnattended } from "../calls/unattended.ts";
 import { changeFromChat, dataOf, refusedBy, ToolAnswer, toolChange } from "./mcp-changes.ts";
 import {
   checkNamed,
@@ -264,7 +265,9 @@ export const mcpCall = defineCommand({
     const found = await toolsNow(context, id);
     const tool = toolNamed(found, name);
     const { server, signer } = found;
-    refuseUse(toolView(found, tool).use, server, context, confirm);
+    const { use } = toolView(found, tool);
+    refuseUnattended(context, { server, tool, use });
+    refuseUse(use, server, context, confirm);
     const call = { tool: name, arguments: input };
     if (tool.kind === "changes") {
       const { text } = await changeFromChat(context, { server, signer, call });
@@ -336,10 +339,6 @@ export const mcpRead = defineCommand({
     context,
   ): Promise<{ result: ToolAnswer | Held }> => {
     checkReader(context, id);
-    // Its code can change without ending the loan, which was for what the routine did then.
-    if (borrows(context, await mcpServer(context, id))) {
-      throw new CommandError("forbidden", LENT_TO_FUNCTION);
-    }
     const found = await toolsNow(context, id);
     const { server, signer } = found;
     const view = toolView(found, toolNamed(found, name));

@@ -7,7 +7,6 @@ import { readClientConfig } from "../client-config/file.ts";
 import { historyTrimBuildPass } from "./trim-builds.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
 import { startDue } from "../routines/due.ts";
-import { lenderGone, withManagers } from "../routines/workspace.ts";
 import { dayOf, startOf } from "../usage/rollup.ts";
 import { addDays } from "../dates/calendar.ts";
 import { nextRun, parseCron } from "../schedule/cron.ts";
@@ -83,15 +82,11 @@ function routinesPass(setting: Setting): Pass {
       const { timezone } = await readClientConfig(config.repoDir);
       const kernel = kernelOf(setting, now);
       const store = {
-        ...withManagers(stores.routines, config.repoDir),
+        ...stores.routines,
         mail: mailFor(setting),
         report,
       };
-      const from = { repoDir: config.repoDir, mcp: services.mcp };
-      const started = await startDue({
-        ...{ kernel, store, timezone, chat, report, signal },
-        lenderGone: async (routine) => lenderGone(from, routine),
-      });
+      const started = await startDue({ kernel, store, timezone, chat, report, signal });
       await Promise.all(started.map(async (id) => advance(kernel, id)));
       return started.length;
     },

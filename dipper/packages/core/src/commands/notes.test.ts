@@ -1,7 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { setRoutine } from "../access/edit.ts";
-import { routineKey } from "../access/person.ts";
 import { startFakeCube } from "../cube/fake.ts";
 import { expect, it, vi } from "bun:test";
 import { Value } from "typebox/value";
@@ -86,36 +84,21 @@ it("won't open notes using a resolver from a different workspace", async () => {
   expect(await (await openDesk(sam)).resolve(lookup)).toMatchObject({ id: next });
 });
 
-it("lets whoever looks after a routine read, change and publish what it wrote, in its name", async () => {
+it("still shows a note whose author access.yaml now lists only as a routine", async () => {
   const stores = { ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() };
   const workspace = workspaceOf(await noteRepo(), fake, { stores });
-  const [maya, sam] = ["maya@acme.com", SAM];
-  await runCommand("subject.initialize", {}, await workspace.as(maya));
-  const path = join(workspace.repoDir, "access.yaml");
-  const id = newSubjectId();
-  const entry = { id, name: "Weekly check", role: "viewer" as const, groups: [], scopes: [] };
-  await writeFile(path, setRoutine(await readFile(path, "utf8"), entry));
+  await runCommand("subject.initialize", {}, await workspace.as("maya@acme.com"));
+  const maya = await workspace.as("maya@acme.com");
+  const draft = await view(maya, "note.create", { title: "A note", text: "Returns rose." });
+  await view(maya, "note.publish", { id: draft.id, revision: draft.revision });
 
-  // The routine's own chat is marked shared so its keepers can work there. It can still
-  // draft in its own name, without exposing a keeper's personal drafts.
-  const routine = {
-    ...(await workspace.as(routineKey(id), { surface: { name: "chat" } })),
-    origin: { conversation: "weekly", shared: true as const, routine: id },
-  };
-  const draft = await view(routine, "note.create", { title: "A note", text: "Returns rose." });
-  const missing = { ok: false, error: { code: "not_found" } };
-  expect(await runCommand("note.get", { id: draft.id }, await workspace.as(sam))).toMatchObject(
-    missing,
-  );
-  const keeper = await workspace.as(maya);
-  const { revision } = await view(keeper, "note.revise", {
-    ...{ id: draft.id, revision: draft.revision },
-    title: "A note",
-    text: "Returns rose in May.",
-  });
-  await view(keeper, "note.publish", { id: draft.id, revision });
-  const read = await view(await workspace.as(sam), "note.get", { id: draft.id });
-  expect(read).toMatchObject({ text: "Returns rose in May.", author: "Weekly check" });
+  const path = join(workspace.repoDir, "access.yaml");
+  const text = (await readFile(path, "utf8")).replace(/ {2}- \{\s+email: maya@[^}]*\}\n/u, "");
+  const routine = "routines:\n  - { id: weekly, name: Weekly check, role: viewer }\n";
+  await writeFile(path, `${text}${routine}`);
+
+  const read = await view(await workspace.as(SAM), "note.get", { id: draft.id });
+  expect(read).toMatchObject({ text: "Returns rose.", author: "maya@acme.com" });
 });
 
 /** Publishes one note through a store that loses the reply, once it has or hasn't kept the save. */

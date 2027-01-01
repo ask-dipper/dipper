@@ -189,7 +189,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "inbox.mark": JUDGE,
   // A routine only ever does less after these. Making, changing, running or resuming one asks.
   "routine.pause": JUDGE,
-  "routine.grant.revoke": JUDGE,
 };
 
 /** The commands that say who gets in, or carry who sees what they publish. */
@@ -224,8 +223,8 @@ const SEEN_KINDS = new Set([
 /**
  * Whether the call can change who sees something: a command that carries it, a draft of a metric, a
  * segment, a dimension or a view, of who sees a cube, of what is known of its columns, or of a
- * cube's file, or an app setting that changes who sees or owns the app, or locks it. A routine is never granted such a call
- * (routines/grants.ts), and a run_command batch never lists one. It says nothing of Auto.
+ * cube's file, or an app setting that changes who sees or owns the app, or locks it. A routine's task never names such a call
+ * (routines/actions.ts), and a run_command batch never lists one. It says nothing of Auto.
  */
 export function changesWhoSees(name: string, input: unknown): boolean {
   const fields = fieldsOf(input);
@@ -259,7 +258,7 @@ export function mayAutoAllow(
 }
 
 /** Writes that may run unasked, but whose question is never shared when Dipper does ask. */
-const OWN_QUESTION = new Set(["dbt.project.check", "routine.grant.revoke", "routine.pause"]);
+const OWN_QUESTION = new Set(["dbt.project.check", "routine.pause"]);
 
 const mayShare = (command: Command, input: unknown): boolean =>
   !OWN_QUESTION.has(command.name) && mayAutoAllow(command, input);

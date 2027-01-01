@@ -1,14 +1,12 @@
 // People, roles, groups, and scopes from a client repo's access.yaml (concept/access.md). An app
 // or hub can be shared with a group. A person holds a scope directly or through a group that
-// carries it. Scopes govern sensitive data and never open an app. A routine the workspace owns has
-// an entry of its own, with what it may see and do.
+// carries it. Scopes govern sensitive data and never open an app.
 import Type, { type Static } from "typebox";
 import { Role, type GroupInfo } from "./result.ts";
 export type { Role } from "./result.ts";
 import { CommandError } from "../errors.ts";
 import { warehouseAccess } from "./audience-match.ts";
 import { parseYaml } from "../parse.ts";
-import { isRoutineKey, personKey, routineKey } from "./person.ts";
 import { latestParsed } from "../repo/parsed-files.ts";
 import { SubjectId, type SubjectEntry } from "../repo/subject.ts";
 
@@ -58,21 +56,8 @@ const AccessFile = Type.Object(
         { additionalProperties: false },
       ),
     ),
-    routines: Type.Optional(
-      Type.Array(
-        Type.Object(
-          {
-            /** The routine's own ID, which notes it writes keep as their author too. */
-            id: SubjectId,
-            name: Type.String({ minLength: 1 }),
-            role: Role,
-            groups: Type.Optional(Type.Array(Type.String())),
-            scopes: Type.Optional(Type.Array(Type.String())),
-          },
-          { additionalProperties: false },
-        ),
-      ),
-    ),
+    /** Left from routines the workspace owned. Ignored, so it gives nobody anything. */
+    routines: Type.Optional(Type.Unknown()),
     groups: Type.Optional(
       Type.Record(
         Type.String(),
@@ -108,8 +93,6 @@ export type Person = AccountFlags & {
   readonly scopes?: readonly string[];
   /** The scopes access.yaml gives the person directly, not through a group. None when left out. */
   readonly ownScopes?: readonly string[];
-  /** The routine's name, when this is one the workspace owns and no person. Its email is its key. */
-  readonly routine?: string;
 };
 
 /** Cube policies, events and skills can name either a group or a scope. */
@@ -224,7 +207,7 @@ function accountFlags(entry: File["people"][number]): AccountFlags {
   return { admin: false, support: true };
 }
 
-/** What an entry says its person or routine holds. */
+/** What an entry says its person holds. */
 interface Holds {
   readonly email: string;
   readonly groups?: string[];
@@ -263,8 +246,6 @@ interface DeclaredGroup extends GroupInfo {
 export interface Access {
   /** Every person, in the file's order. */
   readonly people: readonly Person[];
-  /** Every routine the workspace owns, in the file's order. No list of people has them. */
-  readonly routines: readonly Person[];
   /** `everyone`, then every group the file declares, each with its description. */
   readonly groups: readonly DeclaredGroup[];
   /** Every scope, built-in ones first, each with its description. */
@@ -276,19 +257,6 @@ const described = (name: string, description: string | undefined): GroupInfo =>
 
 function personOf(entry: File["people"][number], declared: Declared): Person {
   return { email: entry.email, role: entry.role, ...accountFlags(entry), ...held(entry, declared) };
-}
-
-/** The routines the workspace owns, which are never admins. */
-function routinesOf({ routines = [] }: File, declared: Declared): Person[] {
-  const ids = new Set(routines.map(({ id }) => id));
-  if (ids.size < routines.length) {
-    throw new Error("access.yaml lists a routine more than once.");
-  }
-  return routines.map(({ id, name, role, ...holds }) => {
-    const email = routineKey(id);
-    const flags = { admin: false, support: false } as const;
-    return { email, routine: name, role, ...flags, ...held({ email, ...holds }, declared) };
-  });
 }
 
 /** Everything the entry gives, `everyone` and what its groups carry included. */
@@ -314,7 +282,6 @@ export function checkedAccess(accessYaml: string): { file: File; access: Access 
   checkNames(file, declared);
   const access: Access = {
     people: peopleOf(file, declared),
-    routines: routinesOf(file, declared),
     groups: [
       { name: EVERYONE, scopes: [] },
       ...[...declared.groups].map(([name, { about, scopes }]) => ({
@@ -333,10 +300,7 @@ const currentFile = latestParsed(checkedAccess);
 const currentAccess = (text: string) => currentFile(text).access;
 
 /** An uninitialized workspace still has legacy recents. A collision must show no history. */
-function principalIdOf({ people, routines = [] }: File, person: Person): string | null | undefined {
-  if (person.routine !== undefined) {
-    return routines.find(({ id }) => routineKey(id) === person.email)?.id;
-  }
+function principalIdOf({ people }: File, person: Person): string | null | undefined {
   const id = people.find((entry) => entry.email === person.email)?.id;
   if (id === undefined) {
     return undefined;
@@ -403,12 +367,6 @@ export function listPeople(accessYaml: string): string[] {
   return currentAccess(accessYaml).people.map((person) => person.email);
 }
 
-/** Everyone and everything the file gives access to: each person's email, then each routine's key. */
-export function listHolders(accessYaml: string): string[] {
-  const { people, routines } = currentAccess(accessYaml);
-  return [...people, ...routines].map(({ email }) => email);
-}
-
 /**
  * Finds a person in the text of access.yaml, matching the email in any case. Throws if the file
  * is invalid, or a forbidden CommandError if it doesn't list the person: only listed people can
@@ -446,10 +404,7 @@ function accessSubjects(file: File, person: Person): SubjectEntry[] {
   return entries;
 }
 
-/**
- * Look up the person, or the routine the workspace owns, and both of their stored IDs in the same
- * version of access.yaml.
- */
+/** Look up the person and both of their stored IDs in the same version of access.yaml. */
 export function identityIn(
   text: string,
   email: string,
@@ -460,24 +415,13 @@ export function identityIn(
   readonly subjects: () => SubjectEntry[];
 } {
   const { access, file } = currentFile(text);
-  const person = isRoutineKey(personKey(email))
-    ? routineIn(access, email)
-    : personIn(access, email);
+  const person = personIn(access, email);
   return {
     person,
     principalId: principalIdOf(file, person),
     workspaceId: file.workspaceId,
     subjects: () => accessSubjects(file, person),
   };
-}
-
-/** The routine with this key. Throws forbidden once access.yaml no longer lists it. */
-export function routineIn({ routines }: Pick<Access, "routines">, key: string): Person {
-  const routine = routines.find(({ email }) => email === personKey(key));
-  if (routine === undefined) {
-    throw new CommandError("forbidden", "This routine isn't listed in access.yaml any more.");
-  }
-  return structuredClone(routine);
 }
 
 function personIn(access: Access, email: string): Person {

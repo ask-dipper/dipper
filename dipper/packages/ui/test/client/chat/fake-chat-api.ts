@@ -42,7 +42,6 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
     resumeRoutine: unexpected,
     runRoutine: unexpected,
     removeRoutine: unexpected,
-    revokeRoutineGrant: unexpected,
     ...KEEPING,
     status: async () => Promise.resolve({ available: true, images: false }),
     change: done,

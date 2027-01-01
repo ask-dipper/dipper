@@ -48,7 +48,7 @@ export interface TurnState {
 }
 
 /** Called after validating an open permission question, before changing any permissions. */
-export type BeforeDecision = (kind: "write" | "grant" | "host") => Promise<void>;
+export type BeforeDecision = (kind: "write" | "host") => Promise<void>;
 
 /**
  * Told who is about to get or lose the chat, once the call is checked and before anything changes.

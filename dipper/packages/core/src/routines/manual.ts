@@ -1,4 +1,5 @@
 // Starts a routine on demand, as the same run of the kernel's that the scheduler starts.
+import { callerOf } from "../tasks/open.ts";
 import { Value } from "typebox/value";
 import { chatOffNow } from "../ai-calls/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
@@ -27,9 +28,7 @@ import {
   type RoutineRunStarted,
   type RoutineWork,
 } from "./schema.ts";
-import type { RoutineStore } from "./store.ts";
 import { routineTask } from "./task.ts";
-import { asRoutine, callerFor, withManagers } from "./workspace.ts";
 
 /**
  * The conversation the run is in, or the refusal that says why it never started. Null while its
@@ -105,16 +104,12 @@ async function startManual(kernel: Kernel, context: Context, routine: Routine, n
   const key = named ?? `routine:${id}:manual:${input.at}`;
   await linkWork(context, runId(key));
   return refusing(
-    start(kernel, callerFor(context, routine), {
+    start(kernel, callerOf(context), {
       ...{ task: usesAi(routine) ? ROUTINE_TASK : PLAIN_TASK, input, origin: originOf(id) },
       key,
     }),
   );
 }
-
-/** The store its runs report through. */
-const noticing = (context: Context): RoutineStore =>
-  withManagers(routinesOf(context), context.repoDir);
 
 /** Runs it to its end, unless another process has it and takes long. */
 async function runPlain(
@@ -123,12 +118,12 @@ async function runPlain(
   routine: Routine,
   key?: string,
 ): Promise<RoutineRunStarted["status"]> {
-  // As the scheduler runs it: with the routine's permissions, and as nobody's chat.
-  const { origin: _origin, ...rest } = await asRoutine(context, routine);
+  // As the scheduler runs it: as nobody's chat.
+  const { origin: _origin, ...rest } = context;
   const own: Context = { ...rest, surface: { name: "schedule" } };
   const kernel = openWork(
     context,
-    plainTasks(noticing(context), commands, async () => Promise.resolve(own)),
+    plainTasks(routinesOf(context), commands, async () => Promise.resolve(own)),
   );
   const id = await startManual(kernel, context, routine, key);
   await advance(kernel, id);
@@ -147,8 +142,8 @@ async function startNow(
   runner: RoutineRunner,
   key?: string,
 ): Promise<string | null> {
-  const store = noticing(context);
-  const { origin: _origin, ...rest } = await asRoutine(context, routine);
+  const store = routinesOf(context);
+  const { origin: _origin, ...rest } = context;
   const own: Context = { ...rest, surface: { name: "schedule" } };
   const kernel = openWork(context, [
     ...(routine.task ? plainTasks(store, commands, async () => Promise.resolve(own)) : []),

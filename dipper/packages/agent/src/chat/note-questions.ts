@@ -1,6 +1,6 @@
 // A publication card keeps the command, not the draft. Read it as the current viewer
 // when the card opens, on explicit retry and before accepting an Allow.
-import { isRoutineKey, sharedChatProblem, type CommandCall } from "@dipper/core";
+import { sharedChatProblem, type CommandCall } from "@dipper/core";
 import type { OpenQuestions, Question } from "../browser.ts";
 import type { OpenSet } from "../conversations/docs.ts";
 import type { ChatBackend, WritePreview } from "../runtime.ts";
@@ -94,9 +94,9 @@ function waiting(call: CommandCall, mine: boolean): Question {
 }
 
 /** Also check a batch that was waiting for an answer at the first invitation. */
-export function privateApproval(calls: readonly CommandCall[], by: string): string | undefined {
+export function privateApproval(calls: readonly CommandCall[]): string | undefined {
   for (const call of calls) {
-    const problem = sharedChatProblem(call.command, isRoutineKey(by));
+    const problem = sharedChatProblem(call.command);
     if (problem !== undefined) {
       return problem;
     }
@@ -120,7 +120,7 @@ async function questionsFor(
   read: ReadNoteQuestion | undefined,
 ): Promise<Question[]> {
   if (sharedBy !== undefined) {
-    const reason = privateApproval(calls ?? (call ? [call] : []), sharedBy);
+    const reason = privateApproval(calls ?? (call ? [call] : []));
     if (reason !== undefined) {
       return [closedQuestion(reason)];
     }
@@ -138,19 +138,16 @@ export async function displayedQuestions(
   {
     you,
     owner,
-    looksAfter = [],
     read,
   }: {
     you: string;
     owner: string | undefined;
-    /** The routines whose questions they answer too. */
-    looksAfter?: readonly string[] | undefined;
     read?: ReadNoteQuestion | undefined;
   },
 ): Promise<OpenQuestions> {
   const { id, kind, by } = set;
   const asker = by ?? owner ?? you;
-  const mine = [you, ...looksAfter].includes(asker);
+  const mine = you === asker;
   const author = owner === undefined ? {} : { by: mine ? you : asker };
   const questions = await questionsFor(set, owner === undefined ? undefined : asker, mine, read);
   return { id, kind, questions, ...author };

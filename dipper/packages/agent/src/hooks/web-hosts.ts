@@ -2,12 +2,11 @@
 // can't quietly send data to a site inside a URL (concept/agent-runtime.md#untrusted-content). The
 // hook only refuses: a host joins the conversation's list only when the person allows it, through
 // their answer, never through anything the AI model calls.
-import { grantMatches, personKey } from "@dipper/core";
+import { personKey } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { HookApi, ToolHookCall } from "@earendil-works/pi-durable";
 import { hostAllowed, openQuestions } from "../conversations/questions-state.ts";
 import type { Question } from "../browser.ts";
-import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
 import { senderContext, type Runtime } from "../runtime.ts";
 import { ALLOW } from "../conversations/permission-choices.ts";
 import { webReadUrl } from "../content/result-label.ts";
@@ -29,7 +28,7 @@ function hostQuestion(host: string): Question {
   };
 }
 
-/** Refuses a web.read from a host or unapproved URL target, and asks the person. */
+/** Refuses a web.read from a host not yet allowed, and asks the person. */
 export async function checkHost(
   runtime: Runtime,
   call: ToolHookCall,
@@ -50,13 +49,6 @@ export async function checkHost(
   if (await hostAllowed(api, api.conversationId, { by, host }, context)) {
     return undefined;
   }
-  const routine =
-    as.origin?.fromMessage === true ? undefined : await recurringRoutineFor(as, api.conversationId);
-  if (routine !== undefined && routine.grants.some((g) => grantMatches(g, "web.read", { url }))) {
-    return undefined;
-  }
-  const offer = grantOffer(routine, "web.read", { url });
-  const once = `Read pages from ${host} during this run only.`;
   const question = hostQuestion(host);
   await runtime.harness().commit(async (tx) => {
     await openQuestions(tx, api.conversationId, {
@@ -64,8 +56,7 @@ export async function checkHost(
       by,
       kind: "host",
       host,
-      questions: [offer === undefined ? question : withGrantOption(question, offer, once)],
-      ...(offer === undefined ? {} : { routineGrant: offer.grant }),
+      questions: [question],
     });
   }, context);
   return {
