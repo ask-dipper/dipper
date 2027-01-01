@@ -20,12 +20,6 @@ export type SkillInput = Static<typeof SkillInput>;
 
 export type SkillOutput = Static<typeof OutputColumns>;
 
-/**
- * What automatic guidance can apply to. Dipper looks it up at that moment, so a task it never
- * looks up would be guidance nobody gets.
- */
-export const SkillTasks = Type.Array(Type.Enum(["edit"]), { minItems: 1, maxItems: 10 });
-
 export const SkillSummary = Type.Object({
   name: Type.String(),
   kind: Type.Union([Type.Literal("built-in"), Type.Literal("client"), Type.Literal("personal")], {
