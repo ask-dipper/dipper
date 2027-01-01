@@ -253,7 +253,7 @@ test("Only a new connector contract can offer full refreshes after history.", as
   await writeFile(join(repoDir, "dipper.config.yaml"), "week_start: monday\n");
   await writeFile(
     join(repoDir, "client.yaml"),
-    `reporting_time_zone: UTC\nwarehouse: ducklake\n${await clientYaml()}`,
+    `reporting_time_zone: UTC\nwarehouse: snowflake\n${await clientYaml()}`,
   );
   await writeFile(
     sources.contract,
@@ -282,7 +282,7 @@ test("Only a new connector contract can offer full refreshes after history.", as
 test("A client.yaml setting is loaded by Dagster, and put back when Dagster refuses it.", async () => {
   const { context, clientYaml, repoDir, loads } = await setUp();
   await writeFile(join(repoDir, "dipper.config.yaml"), "week_start: monday\n");
-  const before = `reporting_time_zone: America/New_York\nwarehouse: ducklake\n${await clientYaml()}`;
+  const before = `reporting_time_zone: America/New_York\nwarehouse: snowflake\n${await clientYaml()}`;
   await writeFile(join(repoDir, "client.yaml"), before);
   await git(repoDir, ["add", "."]);
   await git(repoDir, ["-c", "user.name=S", "-c", "user.email=s@a.com", "commit", "-qm", "Zone"]);
@@ -295,10 +295,10 @@ test("A client.yaml setting is loaded by Dagster, and put back when Dagster refu
   expect(await clientYaml()).toBe(`${before}dbt:\n  build_after_loads: true\n`);
 
   loads.reload.mockResolvedValueOnce({ ok: false, reason: "client.yaml: days must be 1 or more" });
-  expect(await set(plain, { "ducklake.time_travel_days": 14 })).toMatchObject(
-    refusal("days must be 1 or more", "upstream"),
-  );
-  expect(await clientYaml()).not.toContain("time_travel_days");
+  expect(
+    await set(plain, { "alerts.slack.dagster_url": "https://dagster.example.com" }),
+  ).toMatchObject(refusal("days must be 1 or more", "upstream"));
+  expect(await clientYaml()).not.toContain("dagster_url");
 });
 
 test("Settings that would break what is loaded can't be changed, and the refusal says why.", async () => {
@@ -311,8 +311,7 @@ test("Settings that would break what is loaded can't be changed, and the refusal
   const plain = { ...context, sources: undefined };
   const refused: [Record<string, unknown>, string][] = [
     [{ reporting_time_zone: "Europe/Paris" }, "would split those days"],
-    [{ warehouse: "motherduck" }, "another one would start empty"],
-    [{ "ducklake.time_travel_days": 3 }, "Only DuckLake and MotherDuck"],
+    [{ warehouse: "duckdb" }, "another one would start empty"],
     [{ timezone: "Europe/Paris" }, "reporting_time_zone"],
   ];
   for (const [settings, message] of refused) {
@@ -321,18 +320,6 @@ test("Settings that would break what is loaded can't be changed, and the refusal
   expect(await set(plain, { week_start: "sunday", "dbt.build_after_loads": true })).toMatchObject(
     refusal("in two files"),
   );
-});
-
-test("A MotherDuck workspace sets how many days of snapshots it keeps, as a DuckLake one does.", async () => {
-  const { context, repoDir, clientYaml } = await setUp();
-  await writeFile(join(repoDir, "dipper.config.yaml"), "week_start: monday\n");
-  await writeFile(
-    join(repoDir, "client.yaml"),
-    `reporting_time_zone: UTC\nwarehouse: motherduck\n${await clientYaml()}`,
-  );
-  const answer = await set({ ...context, sources: undefined }, { "ducklake.time_travel_days": 14 });
-  expect(answer).toMatchObject({ ok: true });
-  expect(await clientYaml()).toContain("time_travel_days: 14");
 });
 
 test("A setting only Dipper Connectors knows is listed at once, and set once Dagster can check it.", () => {

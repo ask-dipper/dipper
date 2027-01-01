@@ -1,7 +1,7 @@
 # Test a Snowflake client
 
 `pnpm e2e:snowflake` checks a generated client, Cube's read-only connection and Dipper's
-`query.run` and `warehouse.query` commands. It runs separately from `pnpm e2e` and uses paid
+`query.run` and `warehouse.query` commands. It uses paid
 Snowflake compute. Use it only with an explicitly approved development account, database and
 warehouse dedicated to tests. Never point it at a client or their compute.
 

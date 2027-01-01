@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Each test run owns its Acme lake, client repo, Compose project, and sandbox image.
+# Each test run owns its Acme warehouse, client repo, Compose project, and sandbox image.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -78,14 +78,14 @@ prepare_acme() {
   uv run --project "$root" --locked --group acme dbt build --quiet \
     --project-dir "$DIPPER_CLIENT_DIR/transform" --profiles-dir "$DIPPER_CLIENT_DIR/transform" \
     --target-path "$work/dbt" --log-path "$work/logs"
-  # Load test-only tables before Cube opens the read-only catalog.
+  # Load test-only tables before Cube opens the file read-only.
   (cd fixtures/client/generator && uv run --project "$root" --locked --group acme python -c '
 from pathlib import Path
 from sys import argv
-from acme_seed.load import open_lake
-with open_lake(Path(argv[1])) as lake:
+from acme_seed.load import open_warehouse
+with open_warehouse(Path(argv[1])) as warehouse:
     for path in argv[2:]:
-        lake.execute(Path(path).read_text())
+        warehouse.execute(Path(path).read_text())
 ' "$DIPPER_DATA_DIR" "$root/stack/cube-join-fixture.sql")
 }
 
@@ -145,7 +145,7 @@ run_stack() {
     setup=$(node scripts/checks/run-tests.ts setup "$@")
   fi
   mkdir -p "$DIPPER_DATA_DIR/cube-drafts"
-  export DIPPER_DUCKLAKE_CATALOG=$DIPPER_DATA_DIR/catalog.duckdb DIPPER_LAKE_DATA_PATH=$DIPPER_DATA_DIR/data
+  export DIPPER_ACME_WAREHOUSE=$DIPPER_DATA_DIR/warehouse.duckdb
   if [[ $setup != local ]]; then
     touch "$work/starting"
     prepare_group "$setup"

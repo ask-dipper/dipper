@@ -60,11 +60,11 @@ describe("makeAcmeRepo", () => {
   it("copies the fixture again on reset, leaving the folder above it alone", async () => {
     await makeAcmeRepo(target);
     await writeFile(join(target, "access.yaml"), "people: []\n");
-    await writeFile(join(home, "catalog.duckdb"), "the lake");
+    await writeFile(join(home, "warehouse.duckdb"), "the data");
     expect(await makeAcmeRepo(target, { reset: true })).toBe("made");
     expect(await readFile(join(target, "access.yaml"), "utf8")).toContain("maya@acme.com");
     expect(logOf()).toHaveLength(1);
-    expect(await readFile(join(home, "catalog.duckdb"), "utf8")).toBe("the lake");
+    expect(await readFile(join(home, "warehouse.duckdb"), "utf8")).toBe("the data");
   });
 
   it("writes an eval's planted files over the copy, inside its one commit", async () => {

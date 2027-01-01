@@ -97,7 +97,7 @@ Two things apply to all ten. **State** is every version of every item, which Git
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition |
 | Transform | Client's existing tables or dbt Core | dbt projects Dipper manages use plain SQL for staging and marts |
 | Ingestion | Client's loaders or Dipper Connectors | Dipper Connectors loads and stages source data and publishes coverage |
-| Warehouse | DuckLake, MotherDuck or Snowflake | Cube reads the client's warehouse; Acme uses DuckLake with DuckDB for compute |
+| Warehouse | Snowflake | Cube reads the client's warehouse; Acme uses a local DuckDB file |
 | Local compute | DuckDB (native in Node) | Derived datasets in apps; the Home mirror |
 | Rendering | Headless Chromium via Playwright | PDF and PNG exports |
 | Secrets | A `.env` file per client, and keys admins enter, encrypted in the stack's data folder; never committed | Keys for the lake, sources, AI providers, and services, kept out of conversations |

@@ -60,7 +60,6 @@ async function pinning(
     DIPPER_DAGSTER_URL: dagsterUrl,
     DIPPER_CONNECTORS_CONTRACT: contract,
     DIPPER_SOURCE_SETTINGS_DIR: folder,
-    CUBEJS_DB_DUCKDB_EXTENSIONS: "ducklake",
   });
   const context = await contextFor(config, "omar@acme.com", { name: "web", via: "session" });
   return { context: { ...context, audit: memoryAudit() }, contract };

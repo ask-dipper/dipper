@@ -1,13 +1,20 @@
 // Reads what `dipper host setup` was asked for, and checks it before anything changes.
 import { parseArgs } from "node:util";
 import { isTimeZone } from "@dipper/core";
+import type { SnowflakeNames } from "./layout.ts";
 
 export const USAGE = `Usage: sudo pnpm dipper host setup <client> --timezone <IANA zone> --admin <email> --sign-in <file>
-       [--url <https address> [--tunnel <file>]] [--copy-to <file>] [--offset <1-99>]
+       --snowflake <file> [--url <https address> [--tunnel <file>]] [--copy-to <file>] [--offset <1-99>]
        [--admin-role viewer|editor|developer] [--dry-run]
 
   --sign-in <file>  a private file with DIPPER_GOOGLE_CLIENT_ID and DIPPER_GOOGLE_CLIENT_SECRET,
                     or DIPPER_POSTMARK_TOKEN and DIPPER_EMAIL_FROM, one NAME=value on each line
+  --snowflake <file>
+                    a private file with the client's Snowflake, one NAME=value on each line:
+                    SNOWFLAKE_ACCOUNT, SNOWFLAKE_DATABASE and SNOWFLAKE_WAREHOUSE; the login that loads,
+                    SNOWFLAKE_USER, SNOWFLAKE_ROLE and SNOWFLAKE_PRIVATE_KEY_BASE64; and the one that can
+                    only read, SNOWFLAKE_READER_USER, SNOWFLAKE_READER_ROLE and
+                    SNOWFLAKE_READER_PRIVATE_KEY_BASE64. Each key is its PEM file in base64.
   --url <address>   where people sign in, when a proxy or tunnel of yours serves it. Left out, this
                     machine's Tailscale serves it to your tailnet.
   --tunnel <file>   a private file with only a Cloudflare Tunnel's token, to serve --url through it
@@ -16,7 +23,7 @@ export const USAGE = `Usage: sudo pnpm dipper host setup <client> --timezone <IA
                     Keep the password elsewhere too: nobody can open the copies without it.
   --dry-run         say what it would do, and change nothing
 
-The first run needs the time zone, admin and sign-in file. A later one needs only the client's name:
+The first run needs the time zone, admin, sign-in file and Snowflake file. A later one needs only the client's name:
 it carries on after a failure, or starts the versions the client's repo now pins.`;
 
 /** What the command line says. The rest is worked out on the machine, or kept from an earlier run. */
@@ -28,6 +35,7 @@ export interface Asked {
   readonly offset: number | undefined;
   readonly url: string | undefined;
   readonly signIn: string | undefined;
+  readonly snowflake: string | undefined;
   readonly copyTo: string | undefined;
   readonly tunnel: string | undefined;
   readonly dryRun: boolean;
@@ -56,6 +64,7 @@ function parse(args: readonly string[]) {
       offset: { type: "string" },
       url: { type: "string" },
       "sign-in": { type: "string" },
+      snowflake: { type: "string" },
       "copy-to": { type: "string" },
       tunnel: { type: "string" },
       "dry-run": { type: "boolean", default: false },
@@ -90,6 +99,7 @@ function problemWith(client: string, values: Values): string | undefined {
       "Give --url an https address with no path, such as https://beta.example.com.",
     ],
     [values["sign-in"] !== "", "Give --sign-in the file with the sign-in settings."],
+    [values.snowflake !== "", "Give --snowflake the file with the Snowflake settings."],
     [values.tunnel !== "", "Give --tunnel the file with the tunnel's token."],
     [values["copy-to"] !== "", "Give --copy-to the file that says where the copies go."],
   ];
@@ -122,6 +132,7 @@ export function askedFrom(args: readonly string[]): Asked | string {
     offset: offset === undefined ? undefined : Number(offset),
     url: url === undefined ? undefined : httpsOrigin(url),
     signIn: values["sign-in"],
+    snowflake: values.snowflake,
     copyTo: values["copy-to"],
     tunnel: values.tunnel,
     dryRun: values["dry-run"],
@@ -161,6 +172,75 @@ export function signInFrom(text: string): Lines {
   return halves.includes(1) || !halves.includes(2)
     ? "The sign-in file needs Google's client ID and secret, or Postmark's token and sender."
     : { lines };
+}
+
+const SNOWFLAKE_NAMES = [
+  "SNOWFLAKE_ACCOUNT",
+  "SNOWFLAKE_DATABASE",
+  "SNOWFLAKE_WAREHOUSE",
+  "SNOWFLAKE_USER",
+  "SNOWFLAKE_ROLE",
+  "SNOWFLAKE_READER_USER",
+  "SNOWFLAKE_READER_ROLE",
+] as const;
+const SNOWFLAKE_KEYS = [
+  "SNOWFLAKE_PRIVATE_KEY_BASE64",
+  "SNOWFLAKE_READER_PRIVATE_KEY_BASE64",
+] as const;
+
+/** The client's Snowflake: its names, and the private key of each of its two logins. */
+export interface Snowflake {
+  readonly names: SnowflakeNames;
+  /** The loading login's key file. */
+  readonly loadKey: string;
+  /** The reading login's key file in base64, as Cube's settings hold it. */
+  readonly readerKey: string;
+}
+
+const pemIn = (base64: string): string => Buffer.from(base64, "base64").toString("utf8");
+
+export function snowflakeFrom(text: string): Snowflake | string {
+  const found = linesOf(text, "Snowflake", [...SNOWFLAKE_NAMES, ...SNOWFLAKE_KEYS]);
+  if (typeof found === "string") {
+    return found;
+  }
+  const values = new Map(
+    found.lines.map((line) => [
+      line.slice(0, line.indexOf("=")),
+      line.slice(line.indexOf("=") + 1),
+    ]),
+  );
+  const of = (name: (typeof SNOWFLAKE_NAMES | typeof SNOWFLAKE_KEYS)[number]): string =>
+    values.get(name) ?? "";
+  const absent = [...SNOWFLAKE_NAMES, ...SNOWFLAKE_KEYS].filter((name) => of(name) === "");
+  if (absent.length > 0) {
+    return `The Snowflake file needs ${absent.join(" and ")}.`;
+  }
+  // They go in settings files as they are, where a space or a quote would change their meaning.
+  const odd = SNOWFLAKE_NAMES.find((name) => !/^[\w.@$-]+$/u.test(of(name)));
+  if (odd !== undefined) {
+    return `${odd} in the Snowflake file must be a plain name, with no quotes or spaces.`;
+  }
+  const unread = SNOWFLAKE_KEYS.find((name) => !pemIn(of(name)).includes("PRIVATE KEY-----"));
+  if (unread !== undefined) {
+    return `${unread} in the Snowflake file must be a private key's PEM file in base64, on one line.`;
+  }
+  if (of("SNOWFLAKE_USER") === of("SNOWFLAKE_READER_USER")) {
+    return "The Snowflake file must name two users, so Cube reads with one that can't write.";
+  }
+  return {
+    names: {
+      account: of("SNOWFLAKE_ACCOUNT"),
+      database: of("SNOWFLAKE_DATABASE"),
+      warehouse: of("SNOWFLAKE_WAREHOUSE"),
+      user: of("SNOWFLAKE_USER"),
+      role: of("SNOWFLAKE_ROLE"),
+      readerUser: of("SNOWFLAKE_READER_USER"),
+      readerRole: of("SNOWFLAKE_READER_ROLE"),
+    },
+    loadKey: pemIn(of("SNOWFLAKE_PRIVATE_KEY_BASE64")),
+    readerKey: of("SNOWFLAKE_READER_PRIVATE_KEY_BASE64"),
+  };
 }
 
 const COPY_NAMES = [

@@ -30,7 +30,7 @@ the cube owns what people count, split, filter, and see.
    grain (`unique` and `not_null` on single or composite keys) plus relationship or
    accepted-value checks where needed.
 5. Sort table-materialized fact and time-series marts by their primary date/timestamp
-   column (then any common filter column) in the final query so DuckLake Parquet row
+   column (then any common filter column) in the final query so DuckDB row
    groups skip out-of-range dates cleanly. Small dimensions and views don't need sorting.
 6. Stay within Dipper's supported Jinja subset: `{% if is_incremental() %}`, `{% else %}`,
    `{% endif %}`, `ref()`, `source()`, `this`, `config()` without SQL hooks, macros, and

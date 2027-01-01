@@ -11,10 +11,13 @@ import {
   type Secret,
 } from "./layout.ts";
 import type { Account } from "./account.ts";
-import { SIGN_IN_NAMES } from "./choices.ts";
+import { SIGN_IN_NAMES, type Snowflake } from "./choices.ts";
 import type { Machine } from "./machine.ts";
 
 const NEEDS_SIGN_IN = "Give --sign-in the file with the sign-in settings. None are kept here yet.";
+const NEEDS_SNOWFLAKE =
+  "Give --snowflake the file with the Snowflake settings. None are kept here yet.";
+const READER_KEY = "SNOWFLAKE_PRIVATE_KEY_BASE64";
 
 const random = (): string => randomBytes(32).toString("hex");
 
@@ -46,47 +49,64 @@ export async function keepGiven(
   return machine.exists(credentialPath(client, secret));
 }
 
-/** A later run's sign-in settings replace the first's. The passwords stay: databases hold them. */
-async function updateSignIn(
+/** The settings a run was given that people get elsewhere. */
+export interface Given {
+  readonly signIn?: readonly string[] | undefined;
+  readonly snowflake?: Snowflake | undefined;
+}
+
+const readerLine = ({ readerKey }: Snowflake): string => `${READER_KEY}=${readerKey}`;
+
+/** A later run's settings replace the first's. The passwords stay: databases hold them. */
+async function updateGiven(
   machine: Machine,
   client: string,
-  signIn: readonly string[],
+  { signIn = [], snowflake }: Given,
 ): Promise<void> {
   const args = ["decrypt", `--name=${client}-web`, credentialPath(client, "web"), "-"];
   const before = (await machine.run("systemd-creds", args)).trim().split("\n");
-  const own = before.filter((line) => !SIGN_IN_NAMES.includes(line.split("=")[0] ?? ""));
-  const after = [...own, ...signIn];
+  const replaced = [
+    ...(signIn.length === 0 ? [] : SIGN_IN_NAMES),
+    ...(snowflake === undefined ? [] : [READER_KEY]),
+  ];
+  const own = before.filter((line) => !replaced.includes(line.split("=")[0] ?? ""));
+  const after = [...own, ...(snowflake === undefined ? [] : [readerLine(snowflake)]), ...signIn];
   if (after.join("\n") !== before.join("\n")) {
     await keep(machine, client, "web", `${after.join("\n")}\n`);
   }
 }
 
 /**
- * The passwords and sign-in settings. The web app's credential is written last, so having it means
+ * The passwords, Snowflake keys and sign-in settings. The web app's credential is written last, so having it means
  * having them all.
  */
 export async function makePasswords(
   machine: Machine,
   { client, url }: Choices,
-  signIn: readonly string[] | undefined,
+  given: Given,
 ): Promise<void> {
+  const { signIn, snowflake } = given;
   if (machine.exists(credentialPath(client, "web"))) {
-    if (signIn !== undefined) {
-      await updateSignIn(machine, client, signIn);
+    if (snowflake !== undefined) {
+      await keep(machine, client, "warehouse-key", snowflake.loadKey);
+    }
+    if (signIn !== undefined || snowflake !== undefined) {
+      await updateGiven(machine, client, given);
     }
     return;
   }
   if (signIn === undefined) {
     throw new Error(NEEDS_SIGN_IN);
   }
+  if (snowflake === undefined) {
+    throw new Error(NEEDS_SNOWFLAKE);
+  }
   await machine.run("install", ["-d", "-m", "0700", CREDENTIALS]);
-  const reader = random();
-  await keep(machine, client, "catalog", `${random()}\n`);
-  await keep(machine, client, "reader", `${reader}\n`);
+  await keep(machine, client, "warehouse-key", snowflake.loadKey);
   await keep(machine, client, "dagster", `DAGSTER_POSTGRES_PASSWORD=${random()}\n`);
   const web = [
     `CUBEJS_API_SECRET=${random()}`,
-    `PGPASSWORD=${reader}`,
+    readerLine(snowflake),
     `DIPPER_AUTH_SECRET=${random()}`,
     `DIPPER_PUBLIC_URL=${url}`,
     ...signIn,
