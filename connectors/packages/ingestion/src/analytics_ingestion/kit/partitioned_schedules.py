@@ -30,7 +30,9 @@ from analytics_ingestion.kit.dagster import (
     tick,
 )
 from analytics_ingestion.kit.incremental import read_on_from
-from analytics_ingestion.kit.plan import Plan, table_keys, windowed_keys
+from analytics_ingestion.kit.load_record import LoadRecord
+from analytics_ingestion.kit.plan import Plan, loaded_days, table_keys, windowed_keys
+from analytics_ingestion.kit.record_loads import ready_record
 from analytics_ingestion.kit.recovery import TickDays
 from analytics_ingestion.kit.schedule_descriptions import (
     daily_audit_description,
@@ -106,7 +108,7 @@ def daily_audit_schedule(
         if not keys:
             return dg.SkipReason("Before the source's first day")
         days = TickDays(daily, keys, plan)
-        first, last = days.daily_audit_range(context.instance, audited)
+        first, last = days.daily_audit_range(ready_record(context.instance), audited)
         request = dg.RunRequest(
             run_key=f"{job}:daily_audit:{now.isoformat()}",
             asset_selection=chosen,
@@ -175,8 +177,8 @@ def weekly_audit_schedule(
             if not keys:
                 return dg.SkipReason("Before the source's first day")
             first = keys[max(0, len(keys) - 1 - days)]
-            for key in only_weekly:
-                loaded = context.instance.get_materialized_partitions(key)
+            record = ready_record(context.instance)
+            for loaded in loaded_days(record, only_weekly).values():
                 first = min(first, max(loaded, default=first))
             span = {RANGE_START: first, RANGE_END: keys[-1]}
         request = dg.RunRequest(
@@ -202,14 +204,14 @@ def weekly_audit_schedule(
 
 
 def _incremental_tags(
-    instance: dg.DagsterInstance,
+    record: LoadRecord,
     daily: dg.DailyPartitionsDefinition,
     windowed: list[dg.AssetKey],
     first: str,
 ) -> dict[str, str]:
     """Resume from the last read when every selected table has one."""
     began = daily.time_window_for_partition_key(first).start
-    since = read_on_from(instance, windowed, (first, began.astimezone(UTC)))
+    since = read_on_from(record, windowed, (first, began.astimezone(UTC)))
     return {} if since is None else {READ_FROM: since.isoformat()}
 
 
@@ -249,11 +251,12 @@ def plan_schedules(
             yield dg.SkipReason("Before the source's first day")
             return
         days = TickDays(daily, keys, plan)
-        ranges = days.refresh_ranges(context.instance, windowed, narrow=narrow)
+        record = ready_record(context.instance)
+        ranges = days.refresh_ranges(record, windowed, narrow=narrow)
         for index, (first, last) in enumerate(ranges):
             tags = {RANGE_START: first, RANGE_END: last, **REFRESH_PRIORITY}
             if narrow and plan.incremental:
-                tags.update(_incremental_tags(context.instance, daily, windowed, first))
+                tags.update(_incremental_tags(record, daily, windowed, first))
             # A repair reads only windowed tables. Snapshots travel with
             # the usual run, which is always last.
             repair = index < len(ranges) - 1

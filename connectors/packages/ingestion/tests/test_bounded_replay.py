@@ -14,7 +14,8 @@ from analytics_client_config.run_tags import READ_FROM
 from dlt.common.storages.load_storage import LoadStorage
 from dlt.pipeline.exceptions import PipelineStepFailed
 
-from analytics_ingestion.kit import incremental, partitioned, plan
+from analytics_ingestion.kit import incremental, load_record, plan
+from analytics_ingestion.kit.load_record import DayRead, RawTable
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.klaviyo.source import KLAVIYO
 from tests.duckdb_reads import coverage, raw_file
@@ -36,41 +37,38 @@ def test_daily_progress_and_a_widening_retry() -> None:
         partition_time_window=daily.time_window_for_partition_key(DAY),
         run=SimpleNamespace(tags=tags),
     )
-    with dg.instance_for_test() as instance:
+    record = load_record.open_record({})
 
-        def since() -> datetime | None:
-            return incremental.read_on_from(instance, KEYS, (DAY, START))
+    def since() -> datetime | None:
+        return incremental.read_on_from(record, KEYS, (DAY, START))
 
-        # Smaller pages within a single run are not checkpoints.
-        assert since() is None
-        for attempted in (TARGET, LATER):
-            assert plan.run_window(
-                cast(dg.AssetExecutionContext, context), attempted
-            ) == (START, attempted)
-
-        for key, blocks in zip(KEYS, (3, 3, 2), strict=True):
-            instance.report_runless_asset_event(
-                dg.AssetMaterialization(
-                    key,
-                    partition=DAY,
-                    metadata={"window_end": (START + blocks * BLOCK).isoformat()},
-                )
-            )
-            assert not incremental.complete_days(instance, daily, key, [DAY])
-        earliest = START + 2 * BLOCK
-        assert since() == earliest - incremental.OVERLAP
-        assert (
-            incremental.held_back_windowed(instance, {KEYS[-1]: False}, DAY, LATER)
-            == earliest
+    # Smaller pages within a single run are not checkpoints.
+    assert since() is None
+    for attempted in (TARGET, LATER):
+        assert plan.run_window(cast(dg.AssetExecutionContext, context), attempted) == (
+            START,
+            attempted,
         )
-        tags[READ_FROM] = (earliest - incremental.OVERLAP).isoformat()
-        assert plan.run_window(
-            cast(dg.AssetExecutionContext, context), LATER
-        ) == (earliest - incremental.OVERLAP, LATER)
-        # Even a complete read today cannot cover missing yesterday.
-        assert not partitioned.gap_free(
-            instance, daily, (DAY, DAY), dict.fromkeys(KEYS, True)
-        )
+
+    for key, blocks in zip(KEYS, (3, 3, 2), strict=True):
+        through = START + blocks * BLOCK
+        read = DayRead(START.date(), through, through, "earlier")
+        assert record.save_days(RawTable("klaviyo", key.path[-1]), [read])
+        reads = incremental.day_reads(record, key)
+        assert not incremental.complete_days(daily, reads, [DAY])
+    earliest = START + 2 * BLOCK
+    assert since() == earliest - incremental.OVERLAP
+    assert (
+        incremental.held_back_windowed(record, {KEYS[-1]: False}, DAY, LATER)
+        == earliest
+    )
+    tags[READ_FROM] = (earliest - incremental.OVERLAP).isoformat()
+    assert plan.run_window(cast(dg.AssetExecutionContext, context), LATER) == (
+        earliest - incremental.OVERLAP,
+        LATER,
+    )
+    # Even a complete read today cannot cover missing yesterday.
+    assert not plan.gap_free(record, daily, (DAY, DAY), dict.fromkeys(KEYS, True))
 
 
 def bounded(start: datetime, target: datetime) -> Iterator[tuple[datetime, datetime]]:

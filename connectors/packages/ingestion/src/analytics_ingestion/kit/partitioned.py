@@ -50,7 +50,7 @@ a source knows this module exists.
 * **Incremental refresh.** With ``incremental``, for a source whose windowed
   tables are filtered on a change time, each sub-daily refresh reads from
   ``OVERLAP`` before the end of that day's last read (``READ_FROM``) when a
-  partition has already materialized, starting at midnight for its first read
+  day has already been read, starting at midnight for its first read
   and closing the prior day across midnight in one incremental pass.
 * **Retries.** An API hold reports when to try again without retrying the step.
   Otherwise a failed read is retried by the step's ``RETRY`` policy, and only
@@ -77,7 +77,9 @@ a source knows this module exists.
   audit reads it again over those days before the current one.
 * **Record.** Once a load's rows are in the warehouse, each day it read and
   each snapshot goes into the load record (``kit.load_record``, ADR 0124),
-  then into Dagster as materializations. Planning still reads Dagster's.
+  then into Dagster as materializations, for its UI and for Dipper. Planning
+  reads only the load record, and refuses before the history is imported
+  (``record_loads.ready_record``).
 * **Evidence.** Rows on each table's materialization, and source coverage
   (``kit.coverage``) only when every table is complete through the claim, so
   a gap, in time or in tables, is never claimed as complete. A windowed run
@@ -123,6 +125,7 @@ from analytics_ingestion.kit.plan import (
     Plan,
     catch_up,
     catch_up_window,
+    gap_free,
     run_window,
     snapshot_keys,
     spec,
@@ -131,7 +134,12 @@ from analytics_ingestion.kit.plan import (
 from analytics_ingestion.kit.prune import PruneRefused
 from analytics_ingestion.kit.quota import RateLimited
 from analytics_ingestion.kit.reads import check_slots
-from analytics_ingestion.kit.record_loads import Loaded, record_days, record_snapshots
+from analytics_ingestion.kit.record_loads import (
+    Loaded,
+    ready_record,
+    record_days,
+    record_snapshots,
+)
 from analytics_ingestion.kit.runtime import resource_tag
 from analytics_ingestion.kit.windowed import (
     Explained,
@@ -237,6 +245,7 @@ def windowed_assets(
     def materialize(
         context: dg.AssetExecutionContext,
     ) -> Iterator[dg.MaterializeResult[None]]:
+        record = ready_record(context.instance)
         started = datetime.now(UTC).replace(microsecond=0)
         selected = context.selected_asset_keys
         chosen = {name: key for name, key in keys.items() if key in selected}
@@ -267,10 +276,10 @@ def windowed_assets(
             key: key in selected for key in keys.values() if key not in days.weekly
         }
         at = incremental.held_back_snapshots(
-            context.instance, snapshots, windowed.coverage_end(metadata, window[1])
+            record, snapshots, windowed.coverage_end(metadata, window[1])
         )
-        claim = incremental.held_back_windowed(context.instance, loading, span[1], at)
-        if claim is not None and gap_free(context.instance, days.daily, span, loading):
+        claim = incremental.held_back_windowed(record, loading, span[1], at)
+        if claim is not None and gap_free(record, days.daily, span, loading):
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
         loaded = Loaded(source.name, chosen, metadata, context.run_id)
         record_days(loaded, days.daily, span)
@@ -304,6 +313,7 @@ def snapshot_assets(
     def materialize(
         context: dg.AssetExecutionContext,
     ) -> Iterator[dg.MaterializeResult[None]]:
+        record = ready_record(context.instance)
         started = datetime.now(UTC)
         if days is not None and not has_days(context.run.tags):
             loaded = selected_windowed(context, days.windowed.values())
@@ -319,7 +329,7 @@ def snapshot_assets(
             end = capture_time(context.run.job_name, context.run.tags, started)
         metadata = stoppable_load(source, (start, end), chosen)
         others = [key for key in daily.values() if key not in selected]
-        claim = incremental.held_back_snapshots(context.instance, others, end)
+        claim = incremental.held_back_snapshots(record, others, end)
         if only_snapshots and claim is not None:
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
         record_snapshots(Loaded(source.name, chosen, metadata, context.run_id))
@@ -363,24 +373,6 @@ def results(
         )
 
 
-def gap_free(
-    instance: dg.DagsterInstance,
-    daily: dg.DailyPartitionsDefinition,
-    span: tuple[str, str],
-    loading: Mapping[dg.AssetKey, bool],
-) -> bool:
-    """Whether every windowed table has all prior days completely read."""
-    first, last = span
-    days = daily.get_partition_keys()
-    for key, loads in loading.items():
-        need = {d for d in days if d < (first if loads else last)}
-        if not need <= incremental.complete_days(instance, daily, key, need):
-            return False
-        if not loads and last not in incremental.latest_reads(instance, key, (last,)):
-            return False
-    return True
-
-
 def has_days(tags: Mapping[str, str]) -> bool:
     """Whether a run names its days: one partition, or a range of them."""
     return PARTITION in tags or (RANGE_START in tags and RANGE_END in tags)
@@ -405,7 +397,7 @@ def catch_up_or_refuse(
     """``catch_up``, failing for good, before reading anything, when the
     load needs a history load. Retrying would only refuse again."""
     try:
-        return catch_up(context.instance, days, keys, now)
+        return catch_up(ready_record(context.instance), days, keys, now)
     except NeedsHistory as needs:
         message = (
             f"{context.run.job_name} {needs}. A run without days reads at most "

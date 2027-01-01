@@ -224,9 +224,7 @@ def _save_days(
         )
 
 
-def _save_snapshot(
-    connection: Connection, table: RawTable, read: SnapshotRead
-) -> None:
+def _save_snapshot(connection: Connection, table: RawTable, read: SnapshotRead) -> None:
     dialect = sqlite if connection.dialect.name == "sqlite" else postgresql
     adding = dialect.insert(_SNAPSHOTS).values(
         {

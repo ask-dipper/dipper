@@ -10,7 +10,7 @@ from analytics_client_config.run_tags import CADENCES_ALLOWED, READ_FROM
 from dagster._core.storage.tags import SCHEDULE_NAME_TAG, SCHEDULED_EXECUTION_TIME_TAG
 
 from analytics_ingestion.defs.sources import build_definitions
-from analytics_ingestion.kit import incremental, partitioned
+from analytics_ingestion.kit import incremental, load_record, partitioned
 from tests.client_files import client
 from tests.conftest import ThrottledAdapter
 from tests.dagster_runs import tick
@@ -317,14 +317,16 @@ def test_a_refused_waiting_list_holds_boxes_until_the_next_complete_refresh(
         assert facts["dagster/row_count"].value == 1
         assert facts["window_end"].value == "2026-01-03T00:00:00+00:00"
         # A later load of just the other tables can't publish for orders.
+        record_of_days = load_record.open_record({})
         assert (
-            incremental.held_back_windowed(instance, {orders: False}, "2026-01-02", at)
+            incremental.held_back_windowed(
+                record_of_days, {orders: False}, "2026-01-02", at
+            )
             is None
         )
         assert refresh().success
-        assert incremental.latest_claim(instance, orders, "2026-01-02") == datetime(
-            2026, 1, 3, tzinfo=UTC
-        )
+        read = incremental.day_reads(record_of_days, orders)["2026-01-02"]
+        assert read.covers_through == datetime(2026, 1, 3, tzinfo=UTC)
         assert rows(tmp_path, query, "a") == [("902",), ("908",)]
         assert [q["request.status"] for q in api.asked(path)] == [
             "Unprocessed",

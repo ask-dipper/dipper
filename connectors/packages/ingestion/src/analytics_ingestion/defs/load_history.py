@@ -5,8 +5,9 @@
     python -m analytics_ingestion.defs.load_history compare
 
 ``import`` copies every day and snapshot read that Dagster holds, those read
-in part too, then compares. It can run again at any time, also while loads
-run. ``compare`` changes no record. Both print each difference, by table and
+in part too, then compares. Nothing loads before one finishes, and then loads
+go by the load record, so it asks for ``--again`` to run once more: only after
+an older release has run on the stack. ``compare`` changes no record. Both print each difference, by table and
 day, and exit with 1 while there is any. A load that finishes meanwhile can
 show as one; running the import again settles it.
 """
@@ -35,7 +36,7 @@ from analytics_ingestion.kit.load_record import (
     TableRecord,
     day_read,
 )
-from analytics_ingestion.kit.raw_assets import table_path
+from analytics_ingestion.kit.raw_assets import raw_table, table_path
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.registry import default_registry
 
@@ -65,14 +66,6 @@ class Difference:
         )
 
 
-def raw_table(key: dg.AssetKey) -> RawTable | None:
-    """The raw table whose loads ``key``'s materializations record."""
-    path = key.path
-    if path[0] != "raw" or len(path) not in (3, 4):
-        return None
-    return RawTable(".".join(path[1:-1]), path[-1])
-
-
 def _facts(found: dg.AssetMaterialization | None) -> dict[str, object]:
     if found is None:
         return {}
@@ -90,7 +83,7 @@ class DagsterHistory:
 
     def tables(self) -> set[RawTable]:
         keys = self.instance.get_asset_keys(prefix=["raw"])
-        return {table for key in keys if (table := raw_table(key)) is not None}
+        return {table for key in keys if (table := raw_table(key.path)) is not None}
 
     def read(self, table: RawTable) -> TableRecord:
         """``table``'s days and snapshot read, without the days that a trim
@@ -254,8 +247,19 @@ def main(arguments: Sequence[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     _ = parser.add_argument("command", choices=["import", "compare"])
-    command = cast(dict[str, object], vars(parser.parse_args(arguments)))["command"]
+    _ = parser.add_argument(
+        "--again", action="store_true", help="import although one has finished"
+    )
+    asked = cast(dict[str, object], vars(parser.parse_args(arguments)))
+    command = asked["command"]
     record = load_record.open_record(os.environ)
+    if command == "import" and record.imported_at() and not asked["again"]:
+        sys.stderr.write(
+            "The history is already imported, and loads now go by the load "
+            "record. Import again, with --again, only after an older release "
+            "has run on this stack.\n"
+        )
+        return 2
     with dg.DagsterInstance.get() as instance:
         history = dagster_history(instance, os.environ)
         work = import_history if command == "import" else compare
