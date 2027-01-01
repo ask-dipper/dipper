@@ -42,7 +42,6 @@ export type Reader = Pick<Context, "person" | "signal">;
  */
 const calculations = createGate({
   name: "workbook calculations",
-  onMain: true,
   slots: 2,
   perOwner: 1,
   waitingPerOwner: 8,

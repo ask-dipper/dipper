@@ -5,7 +5,6 @@
 import { ROW_LIMIT, SQL_ROW_LIMIT, type QueryResult } from "../cube/schema.ts";
 import type { RunSql } from "../derived/sql-turns.ts";
 import { CommandError } from "../errors.ts";
-import { needsMainThread } from "../main-thread.ts";
 import {
   prepareSql,
   sqlParameters,
@@ -95,7 +94,6 @@ type Period = "current" | "comparison";
  * upstream that is missing rows, since working from part of the data gives a wrong answer.
  */
 export async function runDerived(run: DerivedRun): Promise<Ran> {
-  needsMainThread("a calculation over rows");
   const { name, values, calculate } = run;
   const upstreams = await loadUpstreams(run);
   const compared = upstreams.some((upstream) => upstream.result.comparison !== null)

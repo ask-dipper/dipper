@@ -12,7 +12,6 @@ export const freshnessList = defineCommand({
   output: Freshness,
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async (_input, context) => ({ result: { sources: await freshnessOf(context) } }),
 });

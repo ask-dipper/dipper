@@ -45,7 +45,6 @@
     "packages/server/src/export-evidence.stack.test.ts": 42400,
     "packages/server/src/export-hosted.stack.test.ts": 36700,
     "packages/server/src/export.stack.test.ts": 54300,
-    "packages/server/src/read-worker.stack.test.ts": 43400,
     "packages/server/src/sign-in.stack.test.ts": 1900,
     "scripts/browser/analysis.stack.test.ts": 27100,
     "scripts/browser/auth.stack.test.ts": 3500,
