@@ -1,4 +1,4 @@
-"""Which days each raw table has loaded, in Postgres tables of our own (ADR 0123).
+"""Which days each raw table has loaded, in Postgres tables of our own (ADR 0124).
 
 Any scheduler can use this module: it imports no orchestrator and reads none
 of an orchestrator's tables. ``loaded_days`` has one row for each day of each

@@ -22,7 +22,7 @@ import { refuseDamagedIds } from "../repo/subject-check.ts";
 import { storedSourceIds } from "../sources/subjects.ts";
 import { NOTHING, strict } from "../strict.ts";
 
-export { ResolvedSubject, subjectResolver, subjectsFor, type SubjectResolver };
+export { ResolvedSubject, subjectsFor, type SubjectResolver };
 
 /** A stored link is always a SubjectRef. Only the initial acquisition can use a name. */
 export async function resolveSubject(

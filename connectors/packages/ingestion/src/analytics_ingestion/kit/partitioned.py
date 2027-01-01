@@ -76,7 +76,7 @@ a source knows this module exists.
   such as Northbeam's, keeps the refresh and has ``weekly_days``: the weekly
   audit reads it again over those days before the current one.
 * **Record.** Once a load's rows are in the warehouse, each day it read and
-  each snapshot goes into the load record (``kit.load_record``, ADR 0123),
+  each snapshot goes into the load record (``kit.load_record``, ADR 0124),
   then into Dagster as materializations. Planning still reads Dagster's.
 * **Evidence.** Rows on each table's materialization, and source coverage
   (``kit.coverage``) only when every table is complete through the claim, so
@@ -98,7 +98,7 @@ from zoneinfo import ZoneInfo
 
 import dagster as dg
 from analytics_client_config import raw_dataset_name, raw_target_name
-from analytics_client_config.run_tags import API_BUDGET, READ_FROM
+from analytics_client_config.run_tags import API_BUDGET
 
 from analytics_ingestion.client import ClientConfig
 from analytics_ingestion.kit import coverage, incremental, windowed
@@ -122,6 +122,8 @@ from analytics_ingestion.kit.plan import (
     NeedsHistory,
     Plan,
     catch_up,
+    catch_up_window,
+    run_window,
     snapshot_keys,
     spec,
     windowed_keys,
@@ -278,27 +280,6 @@ def windowed_assets(
             yield from results(keys, chosen, metadata)
 
     return materialize
-
-
-def run_window(
-    context: dg.AssetExecutionContext, started: datetime
-) -> tuple[datetime, datetime]:
-    """What a run of days reads: its days up to its start, from ``READ_FROM``
-    on when an incremental refresh names it."""
-    partitions = context.partition_time_window
-    start = partitions.start.astimezone(UTC)
-    if (resumed := context.run.tags.get(READ_FROM)) is not None:
-        start = max(start, datetime.fromisoformat(resumed))
-    return start, min(partitions.end.astimezone(UTC), started)
-
-
-def catch_up_window(
-    daily: dg.DailyPartitionsDefinition, span: tuple[str, str], started: datetime
-) -> tuple[datetime, datetime]:
-    """What a plain run reads: whole days from ``span``'s first to its start."""
-    first = daily.time_window_for_partition_key(span[0]).start
-    end = min(daily.time_window_for_partition_key(span[1]).end, started)
-    return first.astimezone(UTC), end.astimezone(UTC)
 
 
 def snapshot_assets(

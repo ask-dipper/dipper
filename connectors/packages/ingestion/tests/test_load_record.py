@@ -1,4 +1,4 @@
-"""Our own record of loaded days (ADR 0123): what it keeps, and what it refuses."""
+"""Our own record of loaded days (ADR 0124): what it keeps, and what it refuses."""
 
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta

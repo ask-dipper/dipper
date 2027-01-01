@@ -1,5 +1,5 @@
 """Import the days Dagster recorded into the load record, or compare the two
-(ADR 0123). Run it in a stack's ingestion container:
+(ADR 0124). Run it in a stack's ingestion container:
 
     python -m analytics_ingestion.defs.load_history import
     python -m analytics_ingestion.defs.load_history compare

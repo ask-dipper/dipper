@@ -6,7 +6,6 @@ import {
   type Slide,
   type SlideBox,
   type SlideCheckIssue,
-  type SlideCheckResult,
   type SlideElement,
   type Slides,
   type TextElement,
@@ -111,30 +110,40 @@ function checkTextElement(
   return issues;
 }
 
+/**
+ * The columns a text's tokens can name in a dataset: undefined when the deck has no such dataset,
+ * and null when nobody can say until it runs, as for a derived one.
+ */
+export type SlideColumns = (dataset: string) => readonly string[] | null | undefined;
+
 function checkTokenRefs(
   slideId: string,
   element: TextElement,
-  datasetNames: ReadonlySet<string> | undefined,
+  columnsOf: SlideColumns,
 ): SlideCheckIssue[] {
-  if (datasetNames === undefined) {
-    return [];
-  }
-  return extractMetricTokens(element.content)
-    .filter((ref) => !datasetNames.has(ref.dataset))
-    .map((ref) => ({
+  return extractMetricTokens(element.content).flatMap(({ raw, dataset, field }) => {
+    const columns = columnsOf(dataset);
+    if (columns === null || columns?.includes(field) === true) {
+      return [];
+    }
+    return {
       slideId,
       elementId: element.id,
       severity: "error" as const,
-      code: "missing_dataset" as const,
-      message: `Text "${element.id}" references unknown dataset "${ref.dataset}" in ${ref.raw}.`,
-    }));
+      code: "missing_data" as const,
+      message:
+        columns === undefined
+          ? `Text "${element.id}" reads ${raw}, but the deck has no dataset ${dataset}.`
+          : `Text "${element.id}" reads ${raw}, but dataset ${dataset} has no column ${field}. Its columns are: ${columns.join(", ")}.`,
+    };
+  });
 }
 
 function checkElement(
   slideId: string,
   element: SlideElement,
   slideBackground: string | undefined,
-  datasetNames: ReadonlySet<string> | undefined,
+  columnsOf: SlideColumns,
 ): SlideCheckIssue[] {
   const issues: SlideCheckIssue[] = [];
   if (isOutOfBounds(element.at)) {
@@ -149,21 +158,8 @@ function checkElement(
   if (element.kind === "text") {
     issues.push(
       ...checkTextElement(slideId, element, slideBackground),
-      ...checkTokenRefs(slideId, element, datasetNames),
+      ...checkTokenRefs(slideId, element, columnsOf),
     );
-  }
-  if (
-    datasetNames !== undefined &&
-    (element.kind === "chart" || element.kind === "table") &&
-    !datasetNames.has(element.dataset)
-  ) {
-    issues.push({
-      slideId,
-      elementId: element.id,
-      severity: "error",
-      code: "missing_dataset",
-      message: `Element "${element.id}" references unknown dataset "${element.dataset}".`,
-    });
   }
   if (element.kind === "image" && element.asset === undefined && element.src === undefined) {
     issues.push({
@@ -205,24 +201,23 @@ function checkOverlaps(slide: Slide): SlideCheckIssue[] {
 /** Runs static layout, overflow, overlap, contrast, and binding checks on one slide. */
 function checkSlide(
   slide: Slide,
-  defaultBackground?: string,
-  datasetNames?: ReadonlySet<string>,
+  defaultBackground: string | undefined,
+  columnsOf: SlideColumns,
 ): SlideCheckIssue[] {
   const bg = slide.background ?? defaultBackground;
   return [
-    ...slide.elements.flatMap((element) => checkElement(slide.id, element, bg, datasetNames)),
+    ...slide.elements.flatMap((element) => checkElement(slide.id, element, bg, columnsOf)),
     ...checkOverlaps(slide),
   ];
 }
 
-/** Runs automated layout and visual checks across all slides in a deck. */
-export function checkSlideDeck(deck: Slides, datasetNames?: ReadonlySet<string>): SlideCheckResult {
-  const issues = deck.slides.flatMap((slide) =>
-    checkSlide(slide, deck.theme?.background, datasetNames),
-  );
-  return {
-    ok: !issues.some((issue) => issue.severity === "error"),
-    slideCount: deck.slides.length,
-    issues,
-  };
+/**
+ * Runs the layout and visual checks across a deck. Without `columnsOf`, as in the browser, the
+ * text's tokens aren't checked. bindings.ts (core) checks its components like any app's.
+ */
+export function checkSlideDeck(
+  deck: Slides,
+  columnsOf: SlideColumns = () => null,
+): SlideCheckIssue[] {
+  return deck.slides.flatMap((slide) => checkSlide(slide, deck.theme?.background, columnsOf));
 }

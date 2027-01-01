@@ -5,6 +5,7 @@ import {
   CustomEntryPath,
   CustomFilePath,
   Dataset,
+  Instructions,
   Name,
 } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
@@ -69,6 +70,12 @@ export const EditCustomInput = Type.Object(
     entry: Type.Optional(CustomEntryPath),
     capabilities: Type.Optional(CustomCapabilities),
     datasets: Type.Optional(Type.Record(Name, Type.Union([Dataset, Type.Null()]), strict)),
+    instructions: Type.Optional(
+      Type.Union([Instructions, Type.Null()], {
+        description:
+          "How this app must be changed, replacing the whole text it had. Null removes it. Dipper follows it once it is published, and everyone who can open the app can read it.",
+      }),
+    ),
     files: Type.Optional(
       Type.Record(CustomFilePath, Type.Union([Type.String(), Type.Null()]), {
         ...strict,

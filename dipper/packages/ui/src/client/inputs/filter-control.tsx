@@ -4,7 +4,7 @@ import {
   savedOperators,
   inputLabel,
 } from "@dipper/core/browser";
-import type { Input, FilterPicker, AppOp, OptionsResult } from "@dipper/core/browser";
+import type { Input, FilterPicker, PlainOp, OptionsResult } from "@dipper/core/browser";
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
@@ -269,7 +269,7 @@ function usePanel({ input, name, value, onChange, close }: PanelProps) {
     },
     apply: () => {
       const fields = changes(input, next);
-      const op: AppOp = {
+      const op: PlainOp = {
         op: "input.configure",
         name,
         connections: mapping.connections,

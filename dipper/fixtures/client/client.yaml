@@ -2,7 +2,7 @@
 version: 1
 client: acme
 reporting_time_zone: America/New_York
-warehouse: ducklake
+warehouse: duckdb
 dbt:
   build_after_loads: true
 sources:

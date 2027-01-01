@@ -1,5 +1,12 @@
 // Structural validation for slide deck apps (concept/slides.md).
-import { checkSlideDeck, type App, type Slide } from "@dipper/contracts";
+import {
+  checkSlideDeck,
+  datasetGrouping,
+  isDerived,
+  type App,
+  type Slide,
+  type SlideColumns,
+} from "@dipper/contracts";
 
 function duplicateSlideIds(slides: readonly Slide[]): string[] {
   const seen = new Set<string>();
@@ -36,14 +43,24 @@ function appKindProblems(app: App): string[] {
   return problems;
 }
 
+/** The columns each of the app's datasets has, as far as its file says. */
+export const declaredColumns =
+  ({ datasets = {} }: App): SlideColumns =>
+  (name) => {
+    const dataset = Object.hasOwn(datasets, name) ? datasets[name] : undefined;
+    if (dataset === undefined) {
+      return undefined;
+    }
+    return isDerived(dataset) ? null : [...datasetGrouping(dataset), ...(dataset.measures ?? [])];
+  };
+
 /** Validates slide deck structure, unique IDs, bounds, and dataset references. */
 export function slidesProblems(app: App): string[] {
   if (app.slides === undefined) {
     return [];
   }
-  const datasets = new Set(Object.keys(app.datasets ?? {}));
-  const errors = checkSlideDeck(app.slides, datasets)
-    .issues.filter((issue) => issue.severity === "error")
+  const errors = checkSlideDeck(app.slides, declaredColumns(app))
+    .filter((issue) => issue.severity === "error")
     .map((issue) => issue.message);
   return [
     ...appKindProblems(app),

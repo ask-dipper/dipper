@@ -11,7 +11,7 @@ a job per table instead of its one job. Amended by
 [0099](0099-finish-interrupted-dlt-normalization.md): the shared writer
 may finish interrupted cleanup in dlt's private working directory.
 Amended by
-[0123](0123-keep-our-own-record-of-loaded-days.md): a record of our own holds
+[0124](0124-keep-our-own-record-of-loaded-days.md): a record of our own holds
 which days have loaded, beside Dagster's partition status.
 
 ## Context

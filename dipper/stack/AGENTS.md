@@ -1,6 +1,6 @@
 # stack
 
-The scripts and Docker files behind `pnpm stack`, `pnpm e2e`, and every `pnpm` command that
+The scripts and Docker files behind `pnpm stack` and every `pnpm` command that
 runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
 
 - `client.sh` picks the client (`DIPPER_CLIENT_DIR`, or Acme) and its ports, then runs the
@@ -9,7 +9,7 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   checkout with [an Acme stack of its own](#an-acme-stack-of-your-own).
 - `down.sh` is `pnpm stack:down`: it deletes a checkout's own Acme stack and its data, and refuses
   the shared one and every client's.
-- `scratch.sh` puts the temporary files of `test.sh` and `e2e.sh` where Docker on a Mac can read them.
+- `scratch.sh` puts the temporary files of `test.sh` where Docker on a Mac can read them.
 - `host.sh` refuses a client whose `dipper.env` names another machine in `DIPPER_HOST`, and warns
   when it names none. `client.sh`, `restart.sh`, and `web.sh` check it first; Acme is exempt.
 - `web-service.sh` lets `restart.sh` run a client's live web app, the systemd `--user` service
@@ -19,7 +19,7 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   `DIPPER_STACK_WAIT_SECONDS`, it first waits that long for the client's Postgres.
 - `env.sh` loads the client's `.env`, then this repo's. Only the child process sees the values:
   never print them or read `.env` yourself.
-- `up.sh` is `pnpm stack`: for Acme it brings the lake up to date and makes the repo copy first, then
+- `up.sh` is `pnpm stack`: for Acme it brings its warehouse file up to date and makes the repo copy first, then
   starts `compose.yaml` (in `dipper/`) and builds the sandbox image, which code runs and
   functions start from. `pnpm demo` builds that image in the background instead.
 - `restart.sh` is `pnpm client:restart <client>`: it restarts a client's Dipper Connectors stack, its
@@ -35,19 +35,11 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   `client.sh`.
 - `backup.sh` is `pnpm dipper host backup`: it copies a stack's database and data folder into a private
   folder outside every repo, with the steps to restore them.
-- `lake-reader.sh` is `pnpm dipper host lake-reader`: during a lake move, it compares a
-  restored volume with the lake's catalog (`lake-check.sh`), then changes a client's three lake reader
-  settings and recreates Cube.
-- `e2e.sh` is `pnpm e2e` ([docs/end-to-end-check.md](../docs/end-to-end-check.md)); `e2e/client`
-  is the scratch client repo it starts from, `e2e/motherduck.*` is for its `--motherduck` option
-  ([docs/motherduck-check.md](../docs/motherduck-check.md)), and `e2e-bucket.sh` runs its bucket-backed lake path.
 - `snowflake.sh` is the opt-in `pnpm e2e:snowflake` drill ([docs/snowflake-check.md](../docs/snowflake-check.md)),
   with `snowflake.compose.yaml`. It has no default client, connection, or database.
 - `portability.compose.yaml` runs a second Cube on the copied model in `fixtures/portability`
   for the Cube portability stack test only.
 - `cube/`, `sandbox/`, and `smokescreen/` hold each service's Docker files. `cube/` also holds Dipper's part of Cube's configuration.
-  `lake.compose.yaml` lets a client's Cube read a lake another stack loads, and
-  `lake-bucket.compose.yaml` one kept in a bucket.
 - After changing anything here, run `pnpm test:stack`. Shell scripts must pass ShellCheck
   (`pnpm check:shell`).
 

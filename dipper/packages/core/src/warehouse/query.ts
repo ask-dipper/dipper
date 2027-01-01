@@ -11,7 +11,6 @@ import { withStandaloneCube } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
 import { MOST_TEXT } from "./sample-rows.ts";
 import { checkSelect } from "./select.ts";
-import { dbtSqlOf } from "../warehouse-settings.ts";
 import { snowflakeSelect } from "./snowflake-select.ts";
 import { probeCube } from "./tables.ts";
 
@@ -33,7 +32,7 @@ export interface Queried {
  */
 export async function checkedSql(context: Context, input: string, most: number): Promise<string> {
   const kind = context.warehouse?.kind ?? context.cube.warehouse ?? "duckdb";
-  if (context.cube.warehouse !== undefined && dbtSqlOf(kind) !== context.cube.warehouse) {
+  if (context.cube.warehouse !== undefined && kind !== context.cube.warehouse) {
     throw new CommandError(
       "not_set_up",
       "The configured warehouse and Cube use different SQL dialects.",
@@ -43,10 +42,10 @@ export async function checkedSql(context: Context, input: string, most: number):
     const { select, order } = await snowflakeSelect(input);
     return `SELECT ROW_NUMBER() OVER (ORDER BY ${order}) AS dipper_n, TO_JSON(OBJECT_CONSTRUCT_KEEP_NULL(dipper_result.*)) AS dipper_row FROM (${select}) AS dipper_result ORDER BY dipper_n LIMIT ${String(most + 1)}`;
   }
-  if (dbtSqlOf(kind) !== "duckdb") {
+  if (kind !== "duckdb") {
     throw new CommandError(
       "not_set_up",
-      `Dipper can't check ${kind} SQL. warehouse.query supports DuckDB, DuckLake, MotherDuck and Snowflake.`,
+      `Dipper can't check ${kind} SQL. warehouse.query supports DuckDB and Snowflake.`,
     );
   }
   const select = await checkSelect(input);

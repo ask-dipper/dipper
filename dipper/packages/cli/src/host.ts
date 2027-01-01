@@ -125,17 +125,6 @@ const VERBS = new Map<string, Script | OnClient>([
     },
   ],
   [
-    "lake-reader",
-    {
-      usage:
-        "lake-reader --client <client> bucket <s3 prefix> <reader settings file> | disk <volume>",
-      about:
-        "During a lake cutover, point the client's Cube at the lake's new root. For disk, check the volume against the catalog first.",
-      run: ["stack/lake-reader.sh"],
-      picksClient: true,
-    },
-  ],
-  [
     "thread",
     {
       usage: "thread <id> [--client <name>] [--ssh <host> --data-dir <path>] [--full]",
@@ -176,9 +165,7 @@ export const HOST_HELP = `Usage: dipper host <verb> [...]
 
 Runs this machine's operator scripts from this checkout of Dipper. <client> is a client's folder, or its name in the clients/ folder beside this checkout, or in DIPPER_CLIENTS_DIR. A relative path starts at the checkout.
 
-${LINES.join("\n")}
-
-To move a lake, run Dipper Connectors' lake-cutover. docs/new-client.md says when to run lake-reader during it.`;
+${LINES.join("\n")}`;
 
 /** The client's folder, as stack/web.sh finds it: `clients` holds the ones given by name. */
 function clientDir(client: string, clients: string): { dir: string } | { error: string } {

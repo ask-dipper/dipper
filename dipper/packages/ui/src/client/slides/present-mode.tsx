@@ -159,21 +159,30 @@ function PresentOverview({
   return (
     <div className="grid max-h-full w-full max-w-6xl grid-cols-2 gap-4 overflow-y-auto p-6 md:grid-cols-3">
       {slides.map((slide, i) => (
-        <button
+        <div
           key={slide.id}
-          type="button"
-          onClick={() => {
-            onPick(i);
-          }}
-          className={`flex flex-col gap-1.5 rounded-card border p-2 text-left ${
+          className={`relative flex flex-col gap-1.5 rounded-card border p-2 ${
             i === activeIndex ? "border-ring bg-card/10" : "border-border/30 bg-card/5"
           }`}
         >
-          <SlideCanvas slide={slide} slideIndex={i} slideCount={slides.length} context={context} />
-          <span className="truncate text-caption text-primary-foreground/80">
+          <div inert>
+            <SlideCanvas
+              slide={slide}
+              slideIndex={i}
+              slideCount={slides.length}
+              context={context}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onPick(i);
+            }}
+            className="truncate text-left text-caption text-primary-foreground/80 after:absolute after:inset-0"
+          >
             {String(i + 1)}. {slide.title ?? slide.id}
-          </span>
-        </button>
+          </button>
+        </div>
       ))}
     </div>
   );

@@ -8,7 +8,7 @@ a file outside this folder (checked: `scripts/check-alone.sh`).
 ## Context
 
 This folder contains dlt ingestion, dbt Core transformations and Dagster orchestration. Clients
-choose DuckLake, MotherDuck or Snowflake; offline checks use DuckDB. Read `README.md` (the map),
+serve from Snowflake, through a warehouse adapter; offline checks use DuckDB. Read `README.md` (the map),
 `engineering-standards.md` and the relevant accepted ADRs in `docs/adrs/`, which define the
 direction. Verify implementation in source and configuration; an accepted decision or a README may
 describe unbuilt work.

@@ -2,7 +2,7 @@
 # summary: Drill the record of loaded days on the running CI stack's Postgres
 # targets: ci
 
-# ADR 0123. The package's tests use SQLite, so this covers what only Postgres
+# ADR 0124. The package's tests use SQLite, so this covers what only Postgres
 # and a real Dagster instance show: runs that record at once, a run killed
 # before it records, the import, and a backup and restore.
 load_record_drill=packages/ingestion/tests/load_record_drill.py

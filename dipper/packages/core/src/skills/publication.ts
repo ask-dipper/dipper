@@ -5,7 +5,6 @@ import { CommandError } from "../errors.ts";
 import { checkSkill } from "./file.ts";
 import { personalSkills } from "./personal.ts";
 import { MAX_SKILLS, readSkills, unknownGroups } from "./repo.ts";
-import { combinedLengthWarnings } from "./scoped.ts";
 
 /**
  * The skill's warnings. Throws with every problem: the file's own, groups access.yaml doesn't
@@ -34,6 +33,5 @@ export async function checkPublication(
   if (all.length > 0) {
     throw new CommandError("invalid_input", all.join(" "));
   }
-  const existing = skills.flatMap(({ checked: { skill: item } }) => (item ? [item] : []));
-  return [...warnings, ...combinedLengthWarnings(existing, read)];
+  return [...warnings];
 }

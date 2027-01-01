@@ -138,7 +138,7 @@ def _connections(folder: Path, monkeypatch: pytest.MonkeyPatch, *names: str) -> 
     client = folder / "client.yaml"
     _ = client.write_text(
         "version: 1\nclient: fixture\nreporting_time_zone: America/New_York\n"
-        "warehouse: ducklake\nsources:\n  extensiv:\n"
+        "warehouse: snowflake\nsources:\n  extensiv:\n"
         + "".join(
             f"    {name}:\n      customer_id: '12'\n      facility_id: '3'\n"
             "      time_zone: America/New_York\n      history_start: 2026-01-01\n"

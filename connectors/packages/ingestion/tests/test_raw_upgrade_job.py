@@ -131,7 +131,7 @@ def test_a_source_never_loaded_gets_nothing(
 
 def test_a_source_that_infers_its_columns_has_no_upgrade() -> None:
     config = parse(
-        "version: 1\nclient: example\nreporting_time_zone: UTC\nwarehouse: ducklake\n"
+        "version: 1\nclient: example\nreporting_time_zone: UTC\nwarehouse: snowflake\n"
         "sources:\n  google_sheets:\n    store:\n"
         "      tables: {items: {spreadsheet_id: s, tab_id: 0}}\n"
     )

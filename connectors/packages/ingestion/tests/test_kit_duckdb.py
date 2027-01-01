@@ -2,14 +2,11 @@
 
 import os
 from pathlib import Path
-from typing import cast
 
 import pytest
-from dlt.destinations.impl.duckdb.configuration import DuckDbCredentials
-from dlt.destinations.impl.ducklake.configuration import DuckLakeCredentials
 
 from analytics_ingestion.kit.runtime import cpus, target
-from tests.test_kit import ducklake, secrets
+from tests.test_kit import secrets
 
 
 @pytest.mark.parametrize(
@@ -42,65 +39,22 @@ def test_duckdb_loads_spill_and_use_only_the_container_cpus(tmp_path: Path) -> N
     assert rows == [(cpus(), False, str(local.root / "duckdb.tmp"), "768.0 MiB")]
 
 
-# What the dbt profile's DuckLake target sets too, in
-# packages/transformations/dbt/profiles.yml.
-RETRIES = {
-    "ducklake_max_retry_count": 100,
-    "ducklake_retry_wait_ms": 100,
-    "ducklake_retry_backoff": 1.05,
-}
-
-
-def _ducklake_settings(root: Path) -> tuple[Path, dict[str, object]]:
-    """The load's state directory and the DuckDB settings of its lake."""
-    remote = target(ducklake(root), "fixture")
-    destination = remote.pipeline("fixture", "raw_fixture").destination
-    credentials = cast(object, destination.config_params["credentials"])
-    assert isinstance(credentials, DuckLakeCredentials)
-    return remote.root, dict(credentials.global_config or {})
-
-
-def test_ducklake_loads_get_the_same_settings(tmp_path: Path) -> None:
-    """A DuckLake connection is in memory, so it has no spill directory of
-    its own. It retries a commit that lost the race for the next snapshot
-    to another writer of the lake, and keeps small changes in the catalog."""
-    root, settings = _ducklake_settings(tmp_path)
-    assert settings == {
-        "threads": cpus(),
-        "memory_limit": "768MiB",
-        "preserve_insertion_order": False,
-        "temp_directory": str(root / "duckdb.tmp"),
-        **RETRIES,
-        "ducklake_default_data_inlining_row_limit": 1000,
-    }
-
-
-def test_a_local_target_sets_no_ducklake_settings(tmp_path: Path) -> None:
-    local = target(secrets(tmp_path, "fixture", {}), "fixture")
-    destination = local.pipeline("fixture", "raw_fixture").destination
-    credentials = cast(object, destination.config_params["credentials"])
-    assert isinstance(credentials, DuckDbCredentials)
-    assert not any(
-        key.startswith("ducklake_") for key in credentials.global_config or {}
-    )
-
-
-def test_every_duckdb_target_loads_parquet(tmp_path: Path) -> None:
+def test_a_local_target_loads_parquet(tmp_path: Path) -> None:
     """dlt's default for a DuckDB file, INSERT statements, took eight times
     as long to load the same rows."""
-    for env in (secrets(tmp_path, "fixture", {}), ducklake(tmp_path)):
-        capabilities = target(env, "fixture").destination().capabilities()
-        assert capabilities.preferred_loader_file_format == "parquet"
+    env = secrets(tmp_path, "fixture", {})
+    capabilities = target(env, "fixture").destination().capabilities()
+    assert capabilities.preferred_loader_file_format == "parquet"
 
 
 def test_destination_creates_state_folder_for_duckdb_spill_directory(
     tmp_path: Path,
 ) -> None:
-    """Jobs such as lake_compaction call destination() without pipeline();
+    """Jobs such as raw_upgrade call destination() without pipeline();
     DuckDB fails to create duckdb.tmp if its parent folder does not exist."""
-    remote = target(ducklake(tmp_path), "lake_compaction")
-    assert not remote.root.exists()
+    local = target(secrets(tmp_path, "fixture", {}), "fixture")
+    assert not local.root.exists()
 
-    _ = remote.destination()
+    _ = local.destination()
 
-    assert remote.root.is_dir()
+    assert local.root.is_dir()

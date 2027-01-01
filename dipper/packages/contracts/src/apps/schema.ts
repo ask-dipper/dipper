@@ -9,6 +9,7 @@ import { Component } from "./kinds/index.ts";
 import { Name, Title } from "./kinds/parts.ts";
 import { Color, Icon } from "./look.ts";
 import { AppId } from "./id.ts";
+import { Instructions } from "./instructions.ts";
 import { Workbook, OutputInfo } from "./workbook.ts";
 import { CustomApp } from "./custom.ts";
 import { Slides } from "./slides.ts";
@@ -366,6 +367,7 @@ export const App = Type.Object(
     id: AppId,
     ...Settings,
     folder: Type.Optional(Folder),
+    instructions: Type.Optional(Instructions),
     access: Type.Optional(
       Type.Object(
         {

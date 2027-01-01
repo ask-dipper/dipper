@@ -29,7 +29,7 @@ CUTOFF = "2026-01-01"
 BASE = """version: 1
 client: example
 reporting_time_zone: America/Los_Angeles
-warehouse: ducklake
+warehouse: snowflake
 sources:
   shopify_orders:
     history_start: 2025-01-01

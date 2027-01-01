@@ -16,11 +16,11 @@ rules for implementing those choices.
 | 0003 | [Isolate Dagster code locations](0003-isolate-dagster-code-locations.md) | Accepted |
 | 0004 | [Launch Dagster runs in isolated containers](0004-launch-dagster-runs-in-isolated-containers.md) | Accepted |
 | 0005 | [Promote immutable release images](0005-promote-immutable-release-images.md) | Accepted; extended by 0036 |
-| 0006 | [Isolate development and production environments](0006-isolate-development-and-production-environments.md) | Local serving equivalence superseded by 0025; targets superseded by 0031, now 0038 |
+| 0006 | [Isolate development and production environments](0006-isolate-development-and-production-environments.md) | Local serving equivalence superseded by 0025; targets superseded by 0031, now 0123 |
 | 0007 | [Use a monorepo](0007-use-a-monorepo.md) | Accepted; extended by 0097 |
 | 0008 | [Isolate package dependencies](0008-isolate-package-dependencies.md) | Accepted |
 | 0009 | [Use Python for data pipelines](0009-use-python-for-data-pipelines.md) | Accepted |
-| 0010 | [Use Snowflake as the warehouse](0010-use-snowflake-as-the-warehouse.md) | Superseded by 0031, now 0038 |
+| 0010 | [Use Snowflake as the warehouse](0010-use-snowflake-as-the-warehouse.md) | Superseded by 0031, now 0123 |
 | 0011 | [Organize data in medallion layers](0011-organize-data-in-medallion-layers.md) | Accepted |
 | 0012 | [Orchestrate assets with Dagster](0012-orchestrate-assets-with-dagster.md) | Accepted |
 | 0013 | [Transform data with dbt Core](0013-transform-data-with-dbt-core.md) | Accepted |
@@ -38,7 +38,7 @@ rules for implementing those choices.
 | 0025 | [Use DuckDB for deterministic tests](0025-use-duckdb-for-deterministic-tests.md) | Serving restriction superseded by 0028 |
 | 0026 | [Scale dbt checks with the change](0026-scale-dbt-checks-with-the-change.md) | Accepted; amended in place, most recently for split test jobs (2026-12-30) |
 | 0027 | [Isolate mart publication by consistency group](0027-isolate-mart-publication-by-consistency-group.md) | Superseded by 0037 |
-| 0028 | [Develop locally before shared Snowflake release](0028-develop-locally-before-shared-snowflake-release.md) | Accepted; serving target replaced by 0031, now 0038; Cube removed by 0039 |
+| 0028 | [Develop locally before shared Snowflake release](0028-develop-locally-before-shared-snowflake-release.md) | Accepted; serving target replaced by 0031, now 0123; Cube removed by 0039 |
 | 0029 | [Load every source into local DuckDB](0029-load-every-source-into-local-duckdb.md) | Accepted; credentials rule superseded by 0032; remote choices now in 0038; missing-file rule amended in place (2026-12-23) |
 | 0030 | [Ship a toolkit with one deployment per client](0030-ship-a-toolkit-with-one-deployment-per-client.md) | Accepted; scope narrowed by 0039 |
 | 0031 | [Serve each client from MotherDuck or Snowflake](0031-serve-each-client-from-motherduck-or-snowflake.md) | Superseded by 0038 |
@@ -48,7 +48,7 @@ rules for implementing those choices.
 | 0035 | [Send data to operational tools with dlt](0035-send-data-to-operational-tools-with-dlt.md) | Superseded by 0109 |
 | 0036 | [Upgrade clients one at a time on pinned toolkit versions](0036-upgrade-clients-one-at-a-time-on-pinned-toolkit-versions.md) | Accepted; extended by 0066 and 0073; release flow amended by 0082 |
 | 0037 | [Build marts in place in the serving warehouse](0037-build-marts-in-place-in-the-serving-warehouse.md) | Accepted; scheduling amended by 0044 and 0064; amended by 0079 |
-| 0038 | [Serve each client from DuckLake or Snowflake](0038-serve-each-client-from-ducklake-or-snowflake.md) | Accepted; extended by 0078; amended by 0096 |
+| 0038 | [Serve each client from DuckLake or Snowflake](0038-serve-each-client-from-ducklake-or-snowflake.md) | Superseded by 0123 |
 | 0039 | [Focus the toolkit on source pipelines](0039-focus-the-toolkit-on-source-pipelines.md) | Accepted; narrowed by 0049 |
 | 0040 | [Schedule sources by lane](0040-schedule-sources-by-lane.md) | Accepted; extended by 0063 and 0077; amended by 0100 |
 | 0041 | [Publish source coverage from ingestion](0041-publish-source-coverage-from-ingestion.md) | Accepted; amended by 0061 |
@@ -68,13 +68,13 @@ rules for implementing those choices.
 | 0055 | [Look at a raw dataset through a job](0055-look-at-a-raw-dataset-through-a-job.md) | Accepted; amended in place for the local target (2026-12-06); amended by 0101 |
 | 0056 | [Say why a pipe's run failed](0056-say-why-a-pipes-run-failed.md) | Accepted |
 | 0057 | [Run loads of different sources together where the warehouse allows](0057-run-loads-of-different-sources-together-where-the-warehouse-allows.md) | Accepted; amended by 0059 and 0060 |
-| 0058 | [Sources are orchestrator-agnostic: a manifest and a window load](0058-sources-are-orchestrator-agnostic.md) | Accepted; amended by 0081, 0099 and 0123 |
-| 0059 | [Run DuckLake loads together](0059-run-ducklake-loads-together.md) | Accepted; amended by 0060 and 0064 |
+| 0058 | [Sources are orchestrator-agnostic: a manifest and a window load](0058-sources-are-orchestrator-agnostic.md) | Accepted; amended by 0081, 0099 and 0124 |
+| 0059 | [Run DuckLake loads together](0059-run-ducklake-loads-together.md) | Superseded by 0123 |
 | 0060 | [Check a draft's rules beside any run](0060-check-a-drafts-rules-beside-any-run.md) | Accepted |
 | 0061 | [Delete data through named jobs](0061-delete-data-through-named-jobs.md) | Accepted; amended by 0062 and extended by 0065, 0068, 0071 and 0072; one rule for jobs that write a source's data (2026-12-06) |
 | 0062 | [Read seeds and snapshots from every layer](0062-read-seeds-and-snapshots-from-every-layer.md) | Accepted |
 | 0063 | [Let a client name the time of day a daily load runs](0063-let-a-client-name-the-time-of-day-a-daily-load-runs.md) | Accepted; extended by 0077; amended by 0100 |
-| 0064 | [Retry DuckLake commits and build once per history load](0064-retry-ducklake-commits-and-build-once-per-history-load.md) | Accepted |
+| 0064 | [Retry DuckLake commits and build once per history load](0064-retry-ducklake-commits-and-build-once-per-history-load.md) | Accepted; commit retries removed by 0123 |
 | 0065 | [Trim source history without turning the source off](0065-trim-history-through-reviewed-named-jobs.md) | Accepted; exclusive resource amended in place (2026-12-06) |
 | 0066 | [Add declared raw columns after an upgrade](0066-add-declared-raw-columns-after-an-upgrade.md) | Accepted; job and sensor amended by 0074 |
 | 0067 | [Let any source have named connections](0067-let-any-source-have-named-connections.md) | Accepted; naming and uniqueness rules superseded by 0069; amended by 0081 |
@@ -88,25 +88,25 @@ rules for implementing those choices.
 | 0075 | [Rehearse raw upgrades](0075-rehearse-raw-upgrades.md) | Accepted; amended by 0106 |
 | 0076 | [Reserve major versions for shape changes](0076-reserve-major-versions-for-shape-changes.md) | Accepted; fix-only releases amended by 0082 |
 | 0077 | [Pair source refreshes with described audit schedules](0077-pair-source-refreshes-with-described-audit-schedules.md) | Accepted; starting state amended by 0088, which run reads a table by 0089; amended by 0100 |
-| 0078 | [Keep a week of DuckLake history](0078-keep-a-week-of-ducklake-history.md) | Accepted; settle period amended in place (2026-12-06); amended by 0090 |
+| 0078 | [Keep a week of DuckLake history](0078-keep-a-week-of-ducklake-history.md) | Superseded by 0123 |
 | 0079 | [Build only what changed since the last build](0079-build-only-what-changed-since-the-last-build.md) | Accepted by the owner on 2026-12-06; amended by 0086 and 0093 |
 | 0080 | [Count a run as a load by its tag](0080-count-a-run-as-a-load-by-its-tag.md) | Accepted; amended by 0101 |
 | 0081 | [Give each Google Sheets tab its own job](0081-give-each-google-sheets-tab-its-own-job.md) | Accepted |
 | 0082 | [Release every passing push to main](0082-release-every-passing-push-to-main.md) | Accepted by the owner on 2026-12-06; push releases amended by 0083; names amended by 0097 |
 | 0083 | [Ship nightly on each push, and stable each night](0083-ship-nightly-on-each-push-and-stable-each-night.md) | Accepted by the owner on 2026-12-06; names amended by 0097; lanes split in place (2026-12-30) |
-| 0084 | [Store DuckLake data in a bucket](0084-store-ducklake-data-in-a-bucket.md) | Accepted for ask-dipper/pipelines#293; amended by 0110 |
-| 0085 | [Fence DuckLake writes while backing up the warehouse](0085-fence-ducklake-writes-during-backup.md) | Accepted for ask-dipper/pipelines#294 |
+| 0084 | [Store DuckLake data in a bucket](0084-store-ducklake-data-in-a-bucket.md) | Superseded by 0123 |
+| 0085 | [Fence DuckLake writes while backing up the warehouse](0085-fence-ducklake-writes-during-backup.md) | Superseded by 0123 |
 | 0086 | [Build only the tables a load affects](0086-build-only-the-tables-a-load-affects.md) | Accepted by the owner on 2026-12-06; amended by 0093 |
-| 0087 | [Relocate DuckLake files under a writer hold](0087-relocate-ducklake-files-under-a-writer-hold.md) | Accepted for ask-dipper/pipelines#295 |
+| 0087 | [Relocate DuckLake files under a writer hold](0087-relocate-ducklake-files-under-a-writer-hold.md) | Superseded by 0123 |
 | 0088 | [Turn audit schedules on with their refresh](0088-turn-audit-schedules-on-with-their-refresh.md) | Accepted; amended by 0100 |
 | 0089 | [Let a table say which scheduled run reads it](0089-let-a-table-say-which-scheduled-run-reads-it.md) | Accepted |
-| 0090 | [Batch DuckLake expiry, vacuum the catalog, and compact sources](0090-batch-ducklake-expiry-vacuum-catalog-and-compact-sources.md) | Accepted |
+| 0090 | [Batch DuckLake expiry, vacuum the catalog, and compact sources](0090-batch-ducklake-expiry-vacuum-catalog-and-compact-sources.md) | Superseded by 0123 |
 | 0091 | [Encrypt source settings for ingestion](0091-encrypt-source-settings-for-ingestion.md) | Accepted |
 | 0092 | [Restrict system calls in Python pipe processes](0092-restrict-system-calls-in-python-pipe-processes.md) | Accepted |
 | 0093 | [Check only affected data after loads](0093-check-only-affected-data-after-loads.md) | Accepted |
 | 0094 | [Reuse DuckLake Parquet blocks between dbt runs](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md) | Superseded by 0110 |
-| 0095 | [Share DuckLake blocks between loads and builds](0095-share-ducklake-blocks-between-loads-and-builds.md) | Accepted; amended by 0110 |
-| 0096 | [Add MotherDuck as a serving warehouse](0096-add-motherduck-as-a-serving-warehouse.md) | Accepted |
+| 0095 | [Share DuckLake blocks between loads and builds](0095-share-ducklake-blocks-between-loads-and-builds.md) | Superseded by 0123 |
+| 0096 | [Add MotherDuck as a serving warehouse](0096-add-motherduck-as-a-serving-warehouse.md) | Superseded by 0123 |
 | 0097 | [Keep the toolkit in a folder of the Dipper repository](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md) | Accepted; amended by 0098 |
 | 0098 | [Name the standard library Dipper Connectors](0098-name-the-standard-library-dipper-connectors.md) | Accepted |
 | 0099 | [Finish interrupted dlt normalization](0099-finish-interrupted-dlt-normalization.md) | Accepted |
@@ -115,7 +115,7 @@ rules for implementing those choices.
 | 0102 | [Retry a run only where its job opts in](0102-retry-a-run-only-where-its-job-opts-in.md) | Accepted |
 | 0103 | [Confirm an emptied source table through a reviewed job](0103-confirm-an-emptied-source-table-through-a-reviewed-job.md) | Accepted |
 | 0104 | [Allow quarter-hourly and half-hourly refreshes](0104-allow-quarter-hourly-and-half-hourly-refreshes.md) | Accepted |
-| 0105 | [Keep a MotherDuck lake as the brand's own](0105-keep-a-motherduck-lake-as-the-brands-own.md) | Accepted by the owner's request of 2026-12-25 to support MotherDuck alongside DuckLake and Snowflake |
+| 0105 | [Keep a MotherDuck lake as the brand's own](0105-keep-a-motherduck-lake-as-the-brands-own.md) | Superseded by 0123 |
 | 0106 | [Keep no raw schema migration code](0106-keep-no-raw-schema-migration-code.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
 | 0107 | [Declare each raw column once](0107-declare-each-raw-column-once.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
 | 0108 | [Let a client's pipes only read](0108-let-a-clients-pipes-only-read.md) | Accepted |
@@ -133,7 +133,8 @@ rules for implementing those choices.
 | 0120 | [Refresh incremental models once after loading history](0120-refresh-incremental-models-once-after-loading-history.md) | Proposed |
 | 0121 | [Persist rotating OAuth tokens in ingestion state](0121-persist-rotating-oauth-tokens-in-ingestion-state.md) | Accepted by the owner on 2026-12-27 |
 | 0122 | [Load results another tool leaves in a folder](0122-load-results-another-tool-leaves-in-a-folder.md) | Proposed |
-| 0123 | [Keep our own record of loaded days](0123-keep-our-own-record-of-loaded-days.md) | Proposed |
+| 0123 | [Serve clients through warehouse adapters, with Snowflake first](0123-serve-clients-through-warehouse-adapters.md) | Accepted |
+| 0124 | [Keep our own record of loaded days](0124-keep-our-own-record-of-loaded-days.md) | Proposed |
 
 ## Convention
 

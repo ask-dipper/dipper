@@ -37,17 +37,12 @@ jobs:
         with:
           working-directory: dipper
           enable-cache: true
-      - uses: actions/cache@v6
-        with:
-          path: ~/.duckdb/extensions
-          key: duckdb-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dipper/uv.lock') }}
       # Restore only the final proxy image, not a Go toolchain or any Acme data.
       - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/smokescreen.tar
           key: smokescreen-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dipper/stack/smokescreen/**', 'dipper/compose.yaml', 'dipper/stack/acme.compose.yaml') }}
       - uses: ./dipper/scripts/actions/setup-node-pnpm
-      - run: pnpm setup:duckdb
       - run: pnpm test:stack --group ${{ matrix.group }}
         env:
           DIPPER_TEST_PROXY_CACHE: ${{ runner.temp }}/smokescreen.tar

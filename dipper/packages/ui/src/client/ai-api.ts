@@ -54,17 +54,32 @@ export interface NewConnection {
 }
 
 const SHARING = "chat.sharing";
+const INSTRUCTIONS = "instructions";
+const InstructionsSetting = Type.Object({ value: Type.Optional(Type.String()) });
 const SharingSetting = Type.Object({ value: Type.Optional(Type.Boolean()) });
 
-function buildAiCommands(run: Run) {
+/** The workspace's settings this page changes with no command of their own. */
+function settingCommands(run: Run) {
   return {
-    /** The models, providers, and where each key comes from. Never a key. */
-    getAiSettings: async (): Promise<AiSettings> => run("ai.settings.get", {}, AiSettings),
     /** Whether people can invite coworkers into their chats. */
     getChatSharing: async (): Promise<boolean> =>
       (await run("settings.get", { key: SHARING }, SharingSetting)).value ?? true,
     setChatSharing: async (on: boolean): Promise<unknown> =>
       run("settings.set", { settings: { [SHARING]: on } }, Type.Unknown()),
+    /** How every app must be changed. */
+    getWorkspaceInstructions: async (): Promise<{ readonly text: string | undefined }> => ({
+      text: (await run("settings.get", { key: INSTRUCTIONS }, InstructionsSetting)).value,
+    }),
+    setWorkspaceInstructions: async (text: string | null): Promise<unknown> =>
+      run("settings.set", { settings: { [INSTRUCTIONS]: text } }, Type.Unknown()),
+  };
+}
+
+function buildAiCommands(run: Run) {
+  return {
+    /** The models, providers, and where each key comes from. Never a key. */
+    getAiSettings: async (): Promise<AiSettings> => run("ai.settings.get", {}, AiSettings),
+    ...settingCommands(run),
     /** What a provider offers, asked with its key. */
     listAiModels: async (provider: string): Promise<AiModelList> =>
       run("ai.model.list", { provider }, AiModelList),

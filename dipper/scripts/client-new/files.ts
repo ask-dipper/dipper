@@ -28,9 +28,7 @@ export interface NewClient {
   readonly dipper: string;
   /** The short host name of the one machine that runs the client's stack, as `hostname -s` gives it. */
   readonly host: string;
-  readonly warehouse: "ducklake" | "motherduck" | "snowflake";
-  /** The MotherDuck database the client's data is in. Only a MotherDuck client has one. */
-  readonly database?: string;
+  readonly warehouse: "snowflake";
   readonly adminRole: "developer" | "editor" | "viewer";
 }
 
@@ -199,25 +197,8 @@ if (key) {
 
 `;
 
-const DUCKLAKE_DRIVER = `  // Dipper Connectors owns the catalog and files. Cube reads both without permission to write.
-  driverFactory: dipper.lakeDriver,
-`;
-
-const MOTHERDUCK_DRIVER = `  // Dipper Connectors writes the database. Cube reads it alone, with a token that can't write.
-  driverFactory: () => dipper.motherDuckDriver(process.env),
-`;
-
-/** Snowflake needs none: Cube's own driver signs in from .env. */
-const DRIVERS: Readonly<Record<NewClient["warehouse"], string>> = {
-  ducklake: DUCKLAKE_DRIVER,
-  motherduck: MOTHERDUCK_DRIVER,
-  snowflake: "",
-};
-
-const CUBE_JS = ({
-  warehouse,
-}: NewClient) => `// Cube loads this file with require(). The warehouse login comes from .env (.env.example).
-${warehouse === "snowflake" ? SNOWFLAKE_KEY : ""}
+const CUBE_JS = `// Cube loads this file with require(). The warehouse login comes from .env (.env.example).
+${SNOWFLAKE_KEY}
 // Dipper's part of the configuration. Dipper's stack mounts it at this path.
 const dipper = require("/stack/cube/dipper.js");
 
@@ -225,7 +206,7 @@ module.exports = {
   // Dipper signs each request with the caller's groups, and Cube's access policies read them.
   contextToGroups: ({ securityContext }) => securityContext.groups ?? [],
   ...dipper({ model: "/cube/conf/model" }),
-${DRIVERS[warehouse]}};
+};
 `;
 
 const CONFIG = `# Dipper settings (concept/hosting.md in Dipper's repo). The time zone lives in client.yaml.
@@ -254,62 +235,6 @@ CUBEJS_DB_SNOWFLAKE_AUTHENTICATOR=SNOWFLAKE_JWT
 SNOWFLAKE_PRIVATE_KEY_BASE64=
 `;
 
-const DUCKLAKE_ENV = (
-  name: string,
-) => `# Dipper Connectors' DuckLake stack for this client, as pnpm client:restart names it: analytics-${name}.
-# For bucket storage, replace the volume with DUCKLAKE_DATA_PATH and
-# DIPPER_LAKE_READER_SETTINGS_HOST_PATH, and set DIPPER_READY_QUERY below.
-DIPPER_LAKE_VOLUME=analytics-${name}_lake
-DIPPER_LAKE_NETWORK=analytics-${name}_network
-CUBEJS_DB_TYPE=duckdb
-CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres
-# Use Dipper Connectors' container name, not the postgres service name shared with Dipper.
-PGHOST=analytics-${name}-postgres-1
-# Use the reader password from Dipper Connectors, not the catalog owner's password.
-PGPORT=5432
-PGDATABASE=ducklake
-PGUSER=ducklake_reader
-PGPASSWORD=
-# For a bucket, query one known row stored in Parquet. Use a model and ID from this lake.
-# DIPPER_READY_QUERY={"dimensions":["orders.order_id"],"filters":[{"member":"orders.order_id","operator":"equals","values":["known-id"]}],"limit":1}
-`;
-
-const MOTHERDUCK_ENV = (
-  database: string,
-) => `# MotherDuck, read by Cube's DuckDB with a read scaling token, which can't write. Dipper Connectors
-# writes with its own token, which never goes here. The extension's name tells Dipper the
-# warehouse is MotherDuck, and the database's name is the one the cubes' tables start with.
-CUBEJS_DB_TYPE=duckdb
-CUBEJS_DB_DUCKDB_EXTENSIONS=motherduck
-CUBEJS_DB_NAME=${database}
-CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=
-`;
-
-/** The warehouse's part of .env.example. */
-function warehouseEnv({ name, warehouse, database = "" }: NewClient): string {
-  if (warehouse === "motherduck") {
-    return MOTHERDUCK_ENV(database);
-  }
-  return warehouse === "ducklake" ? DUCKLAKE_ENV(name) : SNOWFLAKE_ENV;
-}
-
-/** A note for the warehouse that needs one before Dipper starts. */
-const WAREHOUSE_NOTE: Readonly<Record<NewClient["warehouse"], string>> = {
-  ducklake:
-    "\nStart Dipper Connectors' DuckLake stack before Dipper. Match the lake volume and network in `.env` to\nthat stack and use its read-only catalog login.\n",
-  motherduck:
-    "\nThe data is in MotherDuck. Give Cube a read scaling token in `.env`, and Dipper Connectors the database and\na token that can write in its own `connectors.env`. Name each cube's table in full, starting with the\ndatabase.\n",
-  snowflake: "",
-};
-
-/** Where the coverage cube reads coverage, and in which SQL. */
-function coverageFor({ warehouse, database }: NewClient): Parameters<typeof coverageCubeText>[0] {
-  if (warehouse === "snowflake") {
-    return { warehouse };
-  }
-  return { table: `${warehouse === "ducklake" ? "lake" : (database ?? "")}.pipelines.coverage` };
-}
-
 const ENV_EXAMPLE = (
   client: NewClient,
 ) => `# Copy to .env, which git ignores, and fill it in. Cube and Dipper's stack scripts read it.
@@ -318,7 +243,7 @@ const ENV_EXAMPLE = (
 # Cube's secret, which Dipper signs requests with: \`openssl rand -hex 32\`.
 CUBEJS_API_SECRET=
 
-${warehouseEnv(client)}
+${SNOWFLAKE_ENV}
 # Added to Acme's ports, so this stack runs beside every other client's.
 DIPPER_PORT_OFFSET=${String(client.offset)}
 
@@ -333,7 +258,7 @@ DIPPER_SOURCE_SETTINGS_DIR=
 DIPPER_FUNCTION_RESULTS_DIR=
 `;
 
-const README = ({ name, warehouse }: NewClient) => `# ${name} on Dipper
+const README = ({ name }: NewClient) => `# ${name} on Dipper
 
 This is ${name}'s [Dipper](https://github.com/ask-dipper/dipper) workspace, created by \`pnpm client:new\`.
 
@@ -349,7 +274,7 @@ Dipper joins each cube with a date to it. \`model/cubes/geo.yml\` has one row pe
 with Census population estimates. \`geo_cities\` has US Census places, not metros.
 \`geo_states\` and \`geo_counties\` cover the 50 states and DC.
 A developer can ask Dipper to build reporting tables and define metrics on them.
-${WAREHOUSE_NOTE[warehouse]}
+
 Secrets stay out of git: \`.env\` here for Cube and Dipper (\`.env.example\`), and Dipper Connectors' own
 env file and source settings folder on the machine that runs the loads.
 `;
@@ -370,15 +295,15 @@ export function filesFor(client: NewClient): Readonly<Record<string, string>> {
     "transform/packages.yml": PACKAGES,
     "transform/macros/generate_schema_name.sql": SCHEMA_MACRO,
     "transform/models/marts/.gitkeep": "",
-    "cube.js": CUBE_JS(client),
-    "model/cubes/coverage.yml": coverageCubeText(coverageFor(client)),
+    "cube.js": CUBE_JS,
+    "model/cubes/coverage.yml": coverageCubeText({ warehouse: client.warehouse }),
     "model/cubes/geo.yml": geoCubeText(),
     "model/cubes/geo_cities.yml": geoCubeText("geo_cities"),
     "model/cubes/geo_states.yml": geoCubeText("geo_states"),
     "model/cubes/geo_counties.yml": geoCubeText("geo_counties"),
     "model/cubes/calendar.yml": calendarCubeText({
       timezone: client.timezone,
-      warehouse: client.warehouse === "snowflake" ? "snowflake" : "duckdb",
+      warehouse: client.warehouse,
     }),
     "dipper.config.yaml": CONFIG,
     "access.yaml": ACCESS(client),

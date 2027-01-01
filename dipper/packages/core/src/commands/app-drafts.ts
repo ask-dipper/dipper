@@ -28,10 +28,12 @@ import {
 } from "../apps/drafts/schema.ts";
 import { checkPicker, filterCatalog, type Catalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
+import { freezeDraft } from "./app-freeze.ts";
 import { copyOps, copySources, isCopy } from "../apps/recipes/copy-ops.ts";
 import {
   AppEditOp,
   type AppOp,
+  type CopyComponent,
   MAX_APP_EDIT_OPS,
   AppId,
   segmentOptions,
@@ -75,7 +77,7 @@ async function editDraft(
   ops: readonly AppEditOp[],
   version?: number,
 ): Promise<DraftView> {
-  const planned = await plannedOps(context, ops);
+  const planned = await plannedOps(context, id, ops);
   const change = async (catalog?: Catalog): Promise<DraftView> =>
     editAndPreview(
       context,
@@ -110,6 +112,27 @@ function appOf(context: Context, draft: DraftBody): App {
   return checked.app;
 }
 
+/** Works a freeze out into the op a draft keeps, which names the rows Dipper kept for it. */
+async function frozenOps(
+  context: Context,
+  id: string,
+  ops: readonly AppEditOp[],
+): Promise<(AppOp | CopyComponent)[]> {
+  const [first] = ops;
+  if (first?.op === "slide.freeze" && ops.length === 1) {
+    return [{ op: "slide.frozen.set", frozen: await freezeDraft(context, id, first) }];
+  }
+  return ops.map((op) => {
+    if (op.op === "slide.freeze") {
+      throw new CommandError(
+        "invalid_input",
+        "Send slide.freeze on its own, after the deck's other changes are saved.",
+      );
+    }
+    return op;
+  });
+}
+
 /**
  * Works each copy out into the ops a draft keeps. The apps copied from are read once, before the
  * draft is held. Each is planned on the app as the ops before it leave it, so two copies in one
@@ -117,8 +140,10 @@ function appOf(context: Context, draft: DraftBody): App {
  */
 async function plannedOps(
   context: Context,
-  ops: readonly AppEditOp[],
+  id: string,
+  sent: readonly AppEditOp[],
 ): Promise<(draft: DraftBody, code: CodeFiles) => AppOp[]> {
+  const ops = await frozenOps(context, id, sent);
   if (!ops.some(isCopy)) {
     const plain = ops.filter((op) => !isCopy(op));
     return () => plain;

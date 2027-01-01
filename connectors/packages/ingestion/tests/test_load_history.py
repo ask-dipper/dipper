@@ -1,5 +1,5 @@
 """Loads write the load record beside Dagster's materializations, and the
-import and the comparison hold the two together (ADR 0123)."""
+import and the comparison hold the two together (ADR 0124)."""
 
 import os
 from collections.abc import Iterator
@@ -221,12 +221,9 @@ def test_the_longest_read_counts_when_a_shorter_one_was_reported_last(
 )
 @pytest.mark.parametrize("short", [timedelta(), timedelta(minutes=1)])
 def test_a_day_is_complete_where_dagster_says_it_is(
-    instance: dg.DagsterInstance,
-    record: LoadRecord,
-    zone: str,
-    day: str,
-    short: timedelta,
+    instance: dg.DagsterInstance, zone: str, day: str, short: timedelta
 ) -> None:
+    record = load_record.open_record({})
     daily = dg.DailyPartitionsDefinition(start_date=day, timezone=zone, end_offset=1)
     ends = daily.time_window_for_partition_key(day).end.astimezone(UTC)
     materialize(instance, day, ends - short)
@@ -243,9 +240,9 @@ def test_the_commands_report_each_difference_and_fail(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     instance: dg.DagsterInstance,
-    record: LoadRecord,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    record = load_record.open_record({})
     defs = definitions(monkeypatch, tmp_path, Recorder())
     assert run(defs, instance, ("2026-07-01", "2026-07-03")).success
     assert client(monkeypatch, tmp_path, zone=ZONE.key)

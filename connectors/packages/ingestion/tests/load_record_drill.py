@@ -1,4 +1,4 @@
-"""The load record (ADR 0123) against a stack's own Postgres and Dagster
+"""The load record (ADR 0124) against a stack's own Postgres and Dagster
 instance, run in its ingestion container by scripts/platform.d/load-record.sh:
 
     python - load    load made-up history: stopped halfway, resumed, with a

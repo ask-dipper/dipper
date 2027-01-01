@@ -1,6 +1,5 @@
 """client.yaml's settings for the platform around the sources: where failed
-runs alert, when the client's dbt project builds, and how long a DuckLake
-keeps its history."""
+runs alert and when the client's dbt project builds."""
 
 import re
 from dataclasses import dataclass
@@ -11,7 +10,6 @@ PLATFORM_SETTINGS = {
     "alerts": ("slack",),
     "alerts.slack": ("dagster_url",),
     "dbt": ("build_after_loads", "full_refresh_after_history"),
-    "ducklake": ("time_travel_days",),
 }
 
 _URL = re.compile(r"https?://[^\s]+")
@@ -42,19 +40,6 @@ class Dbt:
     full_refresh_after_history: bool = False
 
 
-@dataclass(frozen=True)
-class DuckLakeSettings:
-    """``time_travel_days``: how many days of snapshots a DuckLake keeps for
-    time travel. Nightly maintenance expires older ones and deletes the files
-    only they read (ADR 0078)."""
-
-    time_travel_days: int
-
-
-# The user's choice: a week of time travel unless client.yaml names another.
-DEFAULT_TIME_TRAVEL_DAYS = 7
-
-
 def alerts(reader: Reader) -> Alerts:
     reader.only(*PLATFORM_SETTINGS["alerts"])
     if not reader.has("slack"):
@@ -72,19 +57,3 @@ def dbt(reader: Reader) -> Dbt:
             "full_refresh_after_history", default=False
         ),
     )
-
-
-def ducklake(parent: Reader, warehouse: str) -> DuckLakeSettings | None:
-    """The ``ducklake`` block of ``parent``: its default on a DuckLake, the
-    client's own or MotherDuck's (ADR 0105), and None on another warehouse,
-    which may not set it."""
-    reader = parent.child("ducklake")
-    reader.only(*PLATFORM_SETTINGS["ducklake"])
-    days = reader.integer("time_travel_days", DEFAULT_TIME_TRAVEL_DAYS, minimum=1)
-    if warehouse in ("ducklake", "motherduck"):
-        return DuckLakeSettings(days)
-    if parent.has("ducklake"):
-        raise parent.error(
-            "is a setting of warehouse: ducklake or motherduck only", "ducklake"
-        )
-    return None

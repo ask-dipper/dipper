@@ -21,7 +21,7 @@ type Cell = Row[string];
 /** Refuses a metrics step the person couldn't run, and returns the members it would hide from them. */
 export type CheckMetrics = (dataset: CubeDataset) => Promise<ReadonlySet<string>>;
 
-function masked({ columns, ...result }: DatasetResult, show: Show): DatasetResult {
+export function maskedResult({ columns, ...result }: DatasetResult, show: Show): DatasetResult {
   const shows = new Map(columns.map(({ name }) => [name, show(name)]));
   const row = (cells: Row): Row =>
     Object.fromEntries(
@@ -62,14 +62,14 @@ export async function shownTo(
     }
   }
   if (!isDerived(dataset)) {
-    return masked(result, (column) => displayFor(column, personal));
+    return maskedResult(result, (column) => displayFor(column, personal));
   }
   const contacts = seesContacts(person.scopes);
   if (contacts && readsWarehouse(person)) {
     return result;
   }
   const shared = new Set(dataset.shared);
-  return masked(result, (column) => (value) => {
+  return maskedResult(result, (column) => (value) => {
     if (value === null) {
       return null;
     }

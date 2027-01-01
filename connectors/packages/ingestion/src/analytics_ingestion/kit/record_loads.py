@@ -1,5 +1,5 @@
 """Record what a load of the reference Dagster consumer read, in our own record
-(``kit.load_record``, ADR 0123), beside its Dagster materializations.
+(``kit.load_record``, ADR 0124), beside its Dagster materializations.
 
 Call these once the rows are in the warehouse and before reporting the
 materializations. A crash in between leaves the day recorded here and not in

@@ -1,4 +1,4 @@
-"""Seed Acme's local DuckLake with connector staging and coverage tables."""
+"""Seed Acme's DuckDB warehouse with connector staging and coverage tables."""
 
 import json
 import sys
@@ -109,16 +109,13 @@ def _rows(now: datetime) -> list[StagedRow]:
     return rows
 
 
-def open_lake(folder: Path, *, read_only: bool = False) -> duckdb.DuckDBPyConnection:
-    """Open Acme's local DuckLake, creating its catalog and data folders on write."""
-    data = folder / "data"
+def open_warehouse(folder: Path, *, read_only: bool = False) -> duckdb.DuckDBPyConnection:
+    """Open Acme's warehouse file as the database ``lake``, creating it on write."""
     if not read_only:
         folder.mkdir(parents=True, exist_ok=True)
-        data.mkdir(parents=True, exist_ok=True)
     conn = duckdb.connect()
-    conn.sql("load ducklake")
-    mode = ", read_only" if read_only else ""
-    conn.sql(f"attach 'ducklake:{folder / 'catalog.duckdb'}' as lake (data_path '{data}'{mode})")
+    mode = " (read_only)" if read_only else ""
+    conn.sql(f"attach '{folder / 'warehouse.duckdb'}' as lake{mode}")
     conn.sql("use lake")
     return conn
 
@@ -156,10 +153,12 @@ def _replace(conn: duckdb.DuckDBPyConnection, name: str, columns: list[Column], 
 
 
 def seed(folder: Path, now: datetime) -> None:
-    """Replace the synthetic staging and coverage tables as one snapshot."""
+    """Replace the synthetic staging and coverage tables."""
     relations = _relations()
     folder.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory() as temp, open_lake(folder) as conn:
+    # A new file, so a Cube that is running keeps reading the whole old one until it restarts.
+    (folder / "warehouse.duckdb").unlink(missing_ok=True)
+    with TemporaryDirectory() as temp, open_warehouse(folder) as conn:
         scratch = Path(temp)
         _write_files(scratch, relations, now)
         _ = conn.execute(f"create schema if not exists {STAGING}")

@@ -6,6 +6,7 @@ import type { Session } from "../../../api.ts";
 import { useToast } from "../../../components/toast.tsx";
 import { isDeveloper } from "../../../data/person.ts";
 import { SettingsPanel, Section } from "../parts.tsx";
+import { AppInstructionsSection } from "./app-instructions.tsx";
 import { CannotSave } from "./cannot-save.tsx";
 import { KeysSection } from "./keys.tsx";
 import { LoadingRows } from "./loading.tsx";
@@ -47,6 +48,7 @@ export function ToolKeys({ api, session }: ToolKeysProps): ReactNode {
           builds={isDeveloper(session)}
         />
       )}
+      <AppInstructionsSection api={api} toast={toast} />
       {shown}
     </SettingsPanel>
   );

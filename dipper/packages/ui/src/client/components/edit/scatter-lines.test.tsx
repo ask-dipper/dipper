@@ -1,6 +1,6 @@
 // A scatter plot's lines and section names in the Edit menu (concept/apps.md#hand-edits).
 import { expect, it } from "bun:test";
-import type { AppOp, ScatterComponent } from "@dipper/core/browser";
+import type { PlainOp, ScatterComponent } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { RETURN_RATE, REVENUE, WEEKLY_WITH_RATE } from "../../../../stories/sample.ts";
 import { SamplePage } from "../../../../stories/sample-page.tsx";
@@ -15,8 +15,8 @@ const PLOT: ScatterComponent = {
   ],
 };
 
-function openMenu(component: ScatterComponent): AppOp[] {
-  const ops: AppOp[] = [];
+function openMenu(component: ScatterComponent): PlainOp[] {
+  const ops: PlainOp[] = [];
   render(
     <SamplePage datasets={{ weekly: { state: "loaded", value: WEEKLY_WITH_RATE } }}>
       <ComponentForm

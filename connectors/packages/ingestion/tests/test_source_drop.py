@@ -1,7 +1,7 @@
 import dataclasses
 import json
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
 
@@ -16,17 +16,13 @@ from analytics_client_config.run_tags import (
     STARTABLE,
     WORK_LANE,
 )
-from dlt.pipeline.pipeline import Pipeline
 from dulwich import porcelain
 
-from analytics_ingestion import source_data
 from analytics_ingestion.defs import source_check, staging_ownership
 from analytics_ingestion.defs.source_drop import JOB_NAME, METADATA, job, wipe
 from analytics_ingestion.defs.staging_ownership import Claim
-from analytics_ingestion.kit import load_record
 from analytics_ingestion.kit.coverage import publish
 from analytics_ingestion.kit.drop import DropFailed, drop_coverage, drop_staging
-from analytics_ingestion.kit.load_record import RawTable, day_read
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.writes import open_writes
 from analytics_ingestion.source_data import owned
@@ -34,7 +30,7 @@ from tests.dagster_runs import report
 from tests.pipe_fakes import PIPE, client_repo, commit
 from tests.source_environment import SOURCES, write_environment
 from tests.test_contract import CONNECTIONS
-from tests.test_kit_coverage import NOON, coverage, ducklake, loaded
+from tests.test_kit_coverage import NOON, coverage, loaded
 from tests.test_kit_coverage import duckdb as duckdb_pipeline
 from tests.test_source_contract import load
 
@@ -100,38 +96,6 @@ def test_a_drop_deletes_the_source_and_forgets_its_assets(
         ]
     assert not root.exists()
     assert (kept / "fairing.duckdb").is_file()
-
-
-def test_a_drop_stopped_while_it_deletes_leaves_no_day_loaded(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    env = _environment(tmp_path, monkeypatch)
-    root = _loaded(env, "klaviyo", "raw_klaviyo")
-    record = load_record.open_record(env)
-    day = [day_read((NOON, NOON + timedelta(days=1)), {}, "earlier")]
-    for source in ("klaviyo", "fairing"):
-        _ = record.save_days(RawTable(source, "events"), day)
-
-    def stopped(*_: object) -> None:
-        raise DropFailed("stopped")
-
-    with dg.instance_for_test() as instance:
-        _materialized(instance, "raw/klaviyo/events")
-        with monkeypatch.context() as patch:
-            patch.setattr(source_data, "drop_dataset", stopped)
-            with pytest.raises(dg.Failure, match="stopped"):
-                _ = job.execute_in_process(
-                    run_config=_settings("klaviyo"), instance=instance
-                )
-        assert instance.get_asset_keys() == []
-        assert record.tables() == {RawTable("fairing", "events")}
-        assert root.is_dir()
-
-        again = job.execute_in_process(
-            run_config=_settings("klaviyo"), instance=instance
-        )
-    assert report(again)["datasets"] == ["raw_klaviyo"]
-    assert not root.exists()
 
 
 def test_a_wipe_leaves_a_source_whose_name_differs_at_an_underscore(
@@ -399,11 +363,10 @@ def test_the_job_is_startable_work_that_never_retries() -> None:
     assert job.tags[EXCLUSIVE_RESOURCE] == "dbt_project"
 
 
-@pytest.mark.parametrize("warehouse", [duckdb_pipeline, ducklake])
 def test_dropped_coverage_goes_back_to_unknown_until_a_new_load(
-    tmp_path: Path, warehouse: Callable[[Path], Pipeline]
+    tmp_path: Path,
 ) -> None:
-    pipeline = loaded(warehouse(tmp_path))
+    pipeline = loaded(duckdb_pipeline(tmp_path))
     publish(pipeline, "klaviyo", NOON)
     publish(pipeline, "klaviyo", NOON + timedelta(days=1))
     publish(pipeline, "fairing", NOON)
@@ -422,11 +385,10 @@ def test_no_coverage_yet_is_nothing_to_drop(tmp_path: Path) -> None:
     assert drop_coverage(pipeline.destination, "klaviyo") == 0
 
 
-@pytest.mark.parametrize("warehouse", [duckdb_pipeline, ducklake])
 def test_only_the_source_s_own_staging_models_are_dropped(
-    tmp_path: Path, warehouse: Callable[[Path], Pipeline]
+    tmp_path: Path,
 ) -> None:
-    pipeline = loaded(warehouse(tmp_path))
+    pipeline = loaded(duckdb_pipeline(tmp_path))
     names = ("stg_klaviyo__events", "stg_klaviyo__a__b", "stg_klaviyo_flows__x")
     with pipeline.sql_client() as client:
         _ = client.execute_sql("create schema development_staging")

@@ -5,6 +5,7 @@ import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { memoryCheckRuns } from "../apps/custom/check-runs.ts";
+import { memoryCustomState } from "../apps/custom/state-store.ts";
 import type { AppDraftStore } from "../apps/drafts/schema.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, contextIn } from "./client-repo.ts";
@@ -53,10 +54,12 @@ export async function draftsRepo(
 ): Promise<DraftsRepo> {
   const repoDir = await clientRepo(true, app);
   const checkRuns = memoryCheckRuns();
+  const customState = memoryCustomState();
   const as = (email: string): Context => ({
     ...contextIn(repoDir, email, cube),
     drafts,
     checkRuns,
+    customState,
   });
   return {
     repoDir,

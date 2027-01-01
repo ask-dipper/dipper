@@ -169,7 +169,7 @@ def _connections(folder: Path, monkeypatch: pytest.MonkeyPatch, *names: str) -> 
     client = folder / "client.yaml"
     _ = client.write_text(
         "version: 1\nclient: fixture\nreporting_time_zone: America/New_York\n"
-        "warehouse: ducklake\nsources:\n  veracore:\n"
+        "warehouse: snowflake\nsources:\n  veracore:\n"
         + "".join(f"    {name}:\n      history_start: 2024-01-01\n" for name in names)
     )
     monkeypatch.setenv("ANALYTICS_CLIENT_CONFIG", str(client))

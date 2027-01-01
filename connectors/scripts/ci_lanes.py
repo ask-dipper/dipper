@@ -18,12 +18,7 @@ class Lane(NamedTuple):
     command: str
 
 
-# The stack, and the lake storage drill on disk and in a bucket.
-INTEGRATION = (
-    Lane("stack", "verify --stack-only"),
-    Lane("lake-disk", "lake-storage --mode disk"),
-    Lane("lake-bucket", "lake-storage --mode bucket"),
-)
+STACK = Lane("stack", "verify --stack-only")
 UPGRADE = Lane("upgrade", "upgrade")
 # The checks every package lane starts with, for a change that needs no lane.
 DOCS = Lane("docs", "check")
@@ -46,7 +41,7 @@ def lanes(packages: list[str], *, integration: bool, upgrade: bool) -> list[Lane
     """The jobs for the lanes the change router selected."""
     found = [lane for package in packages for lane in package_lanes(package)]
     if integration:
-        found += INTEGRATION
+        found.append(STACK)
     if upgrade:
         found.append(UPGRADE)
     return found or [DOCS]

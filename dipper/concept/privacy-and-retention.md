@@ -93,7 +93,7 @@ The words stay in the client's own database, since people wrote them: every vers
 A Developer can remove older history from the current warehouse and reports for supported Shopify
 sources. Dipper keeps the source and cutoff, who confirmed the trim, counts by table, and the job's
 outcome in Dagster. It does not copy the deleted rows into the record. A trim is not physical erasure:
-older DuckLake snapshots and backups follow their usual retention. Dipper does not restore trimmed
+older warehouse history and backups follow their usual retention. Dipper does not restore trimmed
 history or use this operation to process a shopper's deletion request.
 
 ### Deleted conversations

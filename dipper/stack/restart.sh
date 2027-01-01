@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # `pnpm client:restart <client>`: restarts all one client runs on this laptop, in order: its
-# Dipper Connectors stack (Dagster and the lake), its Dipper stack (`pnpm stack`), and then the web app
+# Dipper Connectors stack (Dagster and the loads), its Dipper stack (`pnpm stack`), and then the web app
 # with chat (`pnpm web:chat`) in the background, which logs to the client's data folder. When the
 # client's dipper.env names its live web app's systemd service in DIPPER_WEB_SERVICE, it restarts
 # that service from the release instead (stack/web-service.sh).

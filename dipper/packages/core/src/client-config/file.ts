@@ -2,6 +2,7 @@
 // client.yaml's time zone.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Instructions } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import {
   aiProvidersOf,
@@ -74,6 +75,8 @@ export const ClientConfigFile = Type.Object({
   models: Type.Optional(ModelsFile),
   // Read by skills/switch.ts; checked here so an invalid list fails like the rest of the file.
   skills: Type.Optional(SkillsSettings),
+  // Given to the agent before it first changes an app (commands/app-guidance.ts).
+  instructions: Type.Optional(Instructions),
   // Read by toolkit/connection-names.ts; checked here for the same reason.
   connection_names: Type.Optional(ConnectionNames),
   // Read by marts/layer.ts; checked here for the same reason.
@@ -152,6 +155,8 @@ export interface ClientConfig {
   readonly alertSettings: AlertSettings;
   /** Whether people can invite coworkers into their chats, from `chat.sharing` in the file. */
   readonly sharedChats: boolean;
+  /** How every app must be changed, in Markdown, from `instructions` in the file. */
+  readonly instructions: string | undefined;
 }
 
 /** How many failed runs in a row the owner hears about, and when failing pauses an alert. */
@@ -222,6 +227,7 @@ export function clientSettingsOf(text: string, clientYaml?: string): ClientConfi
     homeRefresh: homeRefreshOf(file.home?.refresh),
     alertSettings: alertSettingsOf(file.alerts),
     sharedChats: file.chat?.sharing ?? true,
+    instructions: file.instructions,
   };
 }
 

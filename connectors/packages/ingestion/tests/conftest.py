@@ -33,7 +33,7 @@ def pytest_collection_finish() -> None:
 
 @pytest.fixture(autouse=True)
 def load_record_engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[sa.Engine]:
-    """An empty load record (ADR 0123) for each test, in SQLite memory in place
+    """An empty load record (ADR 0124) for each test, in SQLite memory in place
     of the stack's Postgres."""
     memory = sa.create_engine(
         "sqlite://",
