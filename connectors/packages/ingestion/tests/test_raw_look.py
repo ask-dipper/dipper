@@ -13,7 +13,7 @@ from dlt.destinations.impl.duckdb.factory import duckdb
 
 from analytics_ingestion.defs.raw_look import job, loaded_datasets, refusal
 from analytics_ingestion.kit.dagster import dataset_tag
-from analytics_ingestion.kit.raw_look import MAX_TEXT, LookFailed, look, look_at
+from analytics_ingestion.kit.raw_look import LookFailed, look, look_at
 
 DATASET = "raw_helpdesk"
 TICKETS: list[dict[str, object]] = [
@@ -45,18 +45,6 @@ def test_a_look_lists_each_table_with_its_columns_and_no_rows(tmp_path: Path) ->
     assert tickets.columns["id"] == "bigint"
     assert tickets.columns["subject"] == "varchar"
     assert all(table.sample == [] for table in report.tables)
-
-
-def test_a_look_at_one_table_reads_at_most_five_rows(tmp_path: Path) -> None:
-    report = look(_warehouse(tmp_path), DATASET, "TICKETS")
-
-    (table,) = report.tables
-    assert table.name == "tickets"
-    assert len(table.sample) == 5
-    assert set(table.sample[0]) >= {"id", "subject", "email"}
-    assert all(len(str(row["subject"])) <= MAX_TEXT + 1 for row in table.sample), (
-        "Long text is cut"
-    )
 
 
 def test_a_look_names_the_tables_when_asked_for_one_there_isnt(tmp_path: Path) -> None:

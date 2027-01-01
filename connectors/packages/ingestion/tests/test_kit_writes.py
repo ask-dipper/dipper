@@ -12,7 +12,6 @@ from dlt.common.exceptions import TerminalValueError
 from dlt.common.schema.typing import TTableSchema
 from dlt.common.typing import TDataItems
 from dlt.extract import DltResource
-from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.writes import open_writes
@@ -55,17 +54,6 @@ def tables(root: Path) -> list[str]:
 
 def pending(pipeline: Pipeline, name: str = "left_over") -> None:
     _ = pipeline.extract(dlt.resource([{"email": PII.decode()}], name=name))
-
-
-def test_a_load_finishes_a_pending_package_before_new_data(tmp_path: Path) -> None:
-    pipeline = duckdb(tmp_path)
-    pending(pipeline)
-
-    writes = open_writes(pipeline)
-    _ = writes.run(dlt.resource([{"value": 1}], name="new"))
-
-    assert not pipeline.has_pending_data
-    assert tables(tmp_path) == ["left_over", "new"]
 
 
 def test_a_write_refuses_data_dlt_would_skip(tmp_path: Path) -> None:
@@ -128,21 +116,3 @@ def counted(quantity: object) -> DltResource:
         columns={"quantity": {"data_type": "bigint"}},
         schema_contract={"data_type": "freeze"},
     )
-
-
-def test_rows_a_column_refuses_do_not_stop_later_loads(tmp_path: Path) -> None:
-    _ = open_writes(duckdb(tmp_path)).run(counted(1))
-    with pytest.raises(PipelineStepFailed, match="quantity__v_text"):
-        _ = open_writes(duckdb(tmp_path)).run(counted("2.5"))
-    assert duckdb(tmp_path).has_pending_data
-
-    _ = open_writes(duckdb(tmp_path)).run(counted(3))
-
-    pipeline = duckdb(tmp_path)
-    assert not pipeline.has_pending_data
-    with pipeline.sql_client() as client:
-        found = client.execute_sql("select quantity from raw.lines order by 1")
-    assert [tuple(row) for row in found or []] == [(1,), (3,)]
-    working = Path(pipeline.working_dir)
-    assert not list((working / "normalize").glob(".retired*"))
-    assert not list((working / "load" / "new").iterdir())

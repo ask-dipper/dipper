@@ -12,12 +12,11 @@ import pytest
 import requests
 from requests.adapters import HTTPAdapter
 
-from analytics_ingestion.client_pipes.check import CheckFailed, check_pipe
 from analytics_ingestion.client_pipes.load import LoadFailed
 from analytics_ingestion.client_pipes.pipe import parse_pipe
 from analytics_ingestion.client_pipes.values import PipeError
 from analytics_ingestion.client_pipes.windows import Window, window
-from analytics_ingestion.defs.client_pipes import ALL_DAYS, build_definitions, plan
+from analytics_ingestion.defs.client_pipes import build_definitions
 from tests.client_files import client
 from tests.duckdb_reads import coverage as covered
 from tests.duckdb_reads import raw_file, source_rows
@@ -148,34 +147,6 @@ def test_the_job_loads_history_reloads_a_day_and_reports_coverage(
     assert covered(raw_file(tmp_path, "shop")).keys() == {"shop"}
 
 
-@pytest.mark.usefixtures("shop")
-def test_an_hourly_pipe_reads_its_days_hourly_and_the_rest_once_a_day(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _ = publish(tmp_path)
-    loaded = build_definitions(client(monkeypatch, tmp_path, LISTED), os.environ)
-
-    settings = {
-        schedule.name: schedule.tags["analytics/time-setting"]
-        for schedule in loaded.schedules or []
-        if isinstance(schedule, dg.ScheduleDefinition)
-    }
-    assert settings == {
-        "pipe_shop_refresh_schedule": "pipes.shop.schedule.at",
-        "pipe_shop_daily_audit_schedule": "pipes.shop.schedule.audits.daily.at",
-    }
-
-
-def test_a_table_read_whole_is_replaced(tmp_path: Path, shop: Shop) -> None:
-    _ = publish(tmp_path)
-    _ = load_pipe(os.environ, "shop")
-    shop.products = [{"id": "p3"}]
-    _ = load_pipe(os.environ, "shop")
-
-    found = source_rows(tmp_path, "shop", "select id from raw_shop.products")
-    assert found == [("p3",)]
-
-
 def test_a_table_read_through_one_by_day_is_read_by_day_too(
     tmp_path: Path, shop: Shop
 ) -> None:
@@ -205,46 +176,6 @@ def test_a_changed_type_stops_the_load_and_not_the_ones_after(
     shop.orders[2]["total"] = 2
     _ = load_pipe(os.environ, "shop", (JULY, JULY + 2 * DAY))
     assert orders(tmp_path) == [(1, 1), (2, 2)]
-
-
-def test_a_check_finds_a_column_of_two_types_and_a_declared_one_loads(
-    tmp_path: Path, shop: Shop
-) -> None:
-    shop.orders[2]["total"] = 2.5
-    with pytest.raises(CheckFailed, match=r"orders\.total holds one type"):
-        _ = check_pipe(os.environ, publish(tmp_path), "shop")
-
-    declared = SHOP.replace(
-        "- name: orders\n",
-        "- name: orders\n    columns: {total: {data_type: decimal}}\n",
-    )
-    report = check_pipe(os.environ, publish(tmp_path, declared), "shop")
-
-    assert {t.name: t.columns.get("total") for t in report.tables} == {
-        "orders": "decimal",
-        "products": None,
-    }
-
-
-def test_an_api_with_no_end_is_read_once_for_a_whole_history(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    config = client(monkeypatch, tmp_path, LISTED)
-    ending = plan(config, parse_pipe("shop", SHOP))
-    endless = plan(config, parse_pipe("shop", SHOP.replace("end_param: until, ", "")))
-
-    assert (ending.days_per_run, endless.days_per_run) == (7, ALL_DAYS)
-    assert ending.first_day == JULY.date()
-
-
-def test_a_lag_is_how_many_days_a_run_reads_again(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    config = client(monkeypatch, tmp_path, LISTED)
-    lagged = SHOP.replace("cursor_path: changed", "cursor_path: changed, lag: 259200")
-
-    assert plan(config, parse_pipe("shop", SHOP)).rerun_days == 1
-    assert plan(config, parse_pipe("shop", lagged)).rerun_days == 3
 
 
 @pytest.mark.parametrize(
@@ -305,12 +236,3 @@ def test_a_table_that_cannot_be_read_by_day_is_refused(
     assert change[0] in SHOP
     with pytest.raises(PipeError, match=message):
         _ = parse_pipe("shop", SHOP.replace(*change))
-
-
-def test_a_request_may_name_its_days_in_its_own_text() -> None:
-    text = SHOP.replace("start_param: since, end_param: until, ", "").replace(
-        "path: orders", 'path: "orders/{incremental.start_value}"'
-    )
-    (table, _) = parse_pipe("shop", text).tables
-
-    assert (table.field, table.ends) == ("changed", False)

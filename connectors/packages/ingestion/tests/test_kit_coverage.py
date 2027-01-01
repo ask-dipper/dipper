@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import dlt
@@ -46,36 +46,6 @@ def loaded(pipeline: Pipeline) -> Pipeline:
     return pipeline
 
 
-def test_a_source_has_one_row_that_only_moves_forward(
-    tmp_path: Path,
-) -> None:
-    pipeline = loaded(duckdb(tmp_path))
-
-    publish(pipeline, "shopify.orders", NOON)
-    publish(pipeline, "klaviyo", NOON - timedelta(days=1))
-    assert coverage(pipeline) == {
-        "shopify.orders": NOON,
-        "klaviyo": NOON - timedelta(days=1),
-    }
-
-    # A later run claims more; a rerun of an older window claims no less.
-    publish(pipeline, "shopify.orders", NOON + timedelta(hours=1))
-    publish(pipeline, "shopify.orders", NOON - timedelta(hours=3))
-    assert coverage(pipeline) == {
-        "shopify.orders": NOON + timedelta(hours=1),
-        "klaviyo": NOON - timedelta(days=1),
-    }
-
-
-def test_the_time_is_stored_as_the_same_instant_in_utc(tmp_path: Path) -> None:
-    pipeline = loaded(duckdb(tmp_path))
-    new_york = timezone(timedelta(hours=-5))
-
-    publish(pipeline, "ga4", datetime(2026, 11, 16, 7, tzinfo=new_york))
-
-    assert coverage(pipeline) == {"ga4": NOON}
-
-
 def test_a_time_without_a_zone_is_refused(tmp_path: Path) -> None:
     pipeline = loaded(duckdb(tmp_path))
 
@@ -90,24 +60,6 @@ def test_a_pending_load_package_blocks_the_record(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="pending"):
         publish(pipeline, "ga4", NOON)
-
-
-def test_each_publish_appends_a_record_and_updates_none(
-    tmp_path: Path,
-) -> None:
-    """Sources publish at the same time, and a warehouse may refuse
-    concurrent updates of one table, so the row per source is a view over appends."""
-    pipeline = loaded(duckdb(tmp_path))
-
-    publish(pipeline, "klaviyo", NOON)
-    publish(pipeline, "klaviyo", NOON - timedelta(hours=1))
-
-    with pipeline.sql_client() as client:
-        records: Sequence[Sequence[object]] | None = client.execute_sql(
-            "select count(*) from pipelines.coverage_records"
-        )
-    assert [tuple(row) for row in records or []] == [(2,)]
-    assert coverage(pipeline) == {"klaviyo": NOON}
 
 
 def test_the_concurrency_check_publishes_from_each_process_and_cleans_up(

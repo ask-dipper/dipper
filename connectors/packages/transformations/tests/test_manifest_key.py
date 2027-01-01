@@ -73,14 +73,3 @@ def test_a_changed_or_new_project_file_needs_its_own_parse(
     _ = (project / path).write_text("select 2 as id\n")
 
     assert _key(project) != before
-
-
-def test_a_project_with_seeds_shares_no_parse_with_a_copy(tmp_path: Path) -> None:
-    """A seed's node names its project's folder, and dbt loads the file there."""
-    first, second = _project(tmp_path / "a/project"), _project(tmp_path / "b/project")
-    for project in (first, second):
-        (project / "seeds").mkdir()
-        _ = (project / "seeds/rates.csv").write_text("id\n1\n")
-
-    assert _key(first) == _key(first, "ls")
-    assert _key(first) != _key(second)

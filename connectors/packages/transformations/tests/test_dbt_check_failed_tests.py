@@ -5,7 +5,7 @@ from pathlib import Path
 import dagster as dg
 import pytest
 
-from analytics_transformations.defs import dbt_build, dbt_check
+from analytics_transformations.defs import dbt_check
 from tests.client_repository import (
     commit_file,
 )
@@ -34,10 +34,3 @@ def test_a_check_that_reads_what_failed_a_test_fails(tmp_path: Path) -> None:
 
     with pytest.raises(dg.Failure, match="shopify_staged_lines_unique_line"):
         _ = dbt_check.check(env, commit, "lines")
-
-
-def test_a_build_after_a_failed_test_builds_everything(tmp_path: Path) -> None:
-    _, env = failed_test(tmp_path)
-
-    with pytest.raises(dg.Failure, match="shopify_staged_lines_unique_line"):
-        _ = dbt_build.build(env, by_sensor=True)

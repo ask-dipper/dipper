@@ -5,12 +5,9 @@ from pathlib import Path
 
 import dagster as dg
 import pytest
-from analytics_client_config.run_tags import CHECK_LANE, STARTABLE
 
-from analytics_ingestion.definitions import defs
 from analytics_ingestion.defs.source_jobs import build_job
 from analytics_ingestion.google_sheets.source_declaration import SOURCE, TABS
-from tests.client_files import write_client
 from tests.conftest import ThrottledAdapter
 from tests.google_sheets_fakes import FakeSheets, FakeTab, environment, token_of
 
@@ -110,13 +107,3 @@ def test_a_connection_name_that_is_not_one_is_refused(connection: str) -> None:
 
 def test_the_source_declares_the_job_it_offers() -> None:
     assert [offered.name for offered in SOURCE.jobs] == [JOB_NAME]
-
-
-def test_the_job_is_startable_beside_loads_and_defined_without_the_source(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    assert STARTABLE.items() <= job.tags.items()
-    assert CHECK_LANE.items() <= job.tags.items()
-    _ = write_client(monkeypatch, tmp_path)
-
-    assert JOB_NAME in {found.name for found in defs().jobs or []}

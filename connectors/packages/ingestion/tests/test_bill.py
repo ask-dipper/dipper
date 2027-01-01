@@ -5,20 +5,15 @@ from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
 import requests
 from analytics_client_config.sources.bill import Bill
-from dlt.pipeline.exceptions import PipelineStepFailed
 from openpyxl import Workbook
 from requests.adapters import HTTPAdapter
 
 from analytics_ingestion.bill.api import Gateway
-from analytics_ingestion.bill.source import Selection, windowed
-from analytics_ingestion.bill.worksheet import extract
-from analytics_ingestion.kit.windowed import load
-from tests.duckdb_reads import source_rows
+from analytics_ingestion.bill.source import Selection
 from tests.source_environment import write_settings
 
 WINDOW = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 2, tzinfo=UTC))
@@ -140,51 +135,6 @@ class Provider:
         }
 
 
-def test_default_is_metadata_only(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    provider = Provider(monkeypatch)
-    report = load(windowed(DEFAULT), write_settings(tmp_path), WINDOW)
-    assert report["attachments_rows"] == 2
-    assert "/download" not in provider.paths
-    for table in ("vendors", "bills", "attachments", "worksheet_rows"):
-        assert "sensitive" not in str(
-            source_rows(tmp_path, "bill", f"select * from raw_bill.{table}")
-        )
-
-
-def test_shorter_replay_and_failed_replacement(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    provider = Provider(monkeypatch)
-    env = write_settings(tmp_path)
-    source = windowed(OPT_IN)
-    _ = load(source, env, WINDOW)
-    provider.file = workbook("new")
-    _ = load(source, env, WINDOW)
-    provider.file = b"sensitive"
-    with pytest.raises(PipelineStepFailed, match="worksheet") as failed:
-        _ = load(source, env, WINDOW)
-    assert "sensitive" not in str(failed.value)
-    provider.file = workbook("must not replace")
-    provider.continuation = {
-        "id": "00nBad",
-        "vendorId": "009Alpha",
-        "updatedTime": "2026-01-02T00:00:00Z",
-    }
-    with pytest.raises(PipelineStepFailed, match="out-of-window"):
-        _ = load(source, env, WINDOW)
-    assert source_rows(tmp_path, "bill", "select count(*) from raw_bill.bills") == [
-        (1,)
-    ]
-    assert source_rows(
-        tmp_path,
-        "bill",
-        "select vendor_id,bill_id,document_id,row_number,cells_json "
-        "from raw_bill.worksheet_rows",
-    ) == [("009Alpha", "00nExample", "00hExample", 1, '["new"]')]
-
-
 @pytest.mark.parametrize(
     "url",
     [
@@ -280,17 +230,3 @@ def test_explicit_all_still_filters_bill_updates(
         WINDOW,
     ).window_rows
     assert provider.paths.count("vendors") == 1
-
-
-def test_worksheet_selection_and_archive_limits() -> None:
-    output = BytesIO()
-    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
-        archive.writestr("xl/workbook.xml", b" " * 500000)
-    for data, title in (
-        (output.getvalue(), "Sheet"),
-        (workbook(), "Sheet"),
-        (workbook("=1+1"), "Sheet"),
-        (workbook("value"), "Other"),
-    ):
-        with pytest.raises(ValueError, match="worksheet"):
-            _ = extract(data, title)

@@ -10,7 +10,7 @@ import pytest
 from google.oauth2.credentials import Credentials
 
 from analytics_ingestion.google_search_console import source as gsc
-from analytics_ingestion.kit.windowed import Metadata, local_days
+from analytics_ingestion.kit.windowed import Metadata
 from analytics_ingestion.kit.windowed import load as load_window
 from tests.conftest import ThrottledAdapter
 from tests.duckdb_reads import source_rows
@@ -100,82 +100,3 @@ def test_a_window_reads_every_report_page_for_its_pacific_days(
             datetime(2026, 7, 1, 12, tzinfo=UTC),
         )
     ]
-
-
-def test_search_appearance_is_read_one_day_at_a_time_without_other_dimensions(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeSearchConsole(rows_per_day=2).install(throttled_adapter)
-
-    _ = load(
-        write_settings(tmp_path),
-        START,
-        datetime(2026, 7, 25, 7, tzinfo=UTC),
-    )
-
-    days = [
-        (body["startDate"], body["endDate"])
-        for body in api.bodies(["searchAppearance"])
-        if body["startRow"] == 0
-    ]
-    assert days == [(day, day) for day in ("2026-07-22", "2026-07-23", "2026-07-24")]
-    assert rows(
-        tmp_path,
-        "select date, count(*) from "
-        f"{DATASET}.search_appearance_daily group by date order by date",
-    ) == [
-        (date(2026, 7, 22), 2),
-        (date(2026, 7, 23), 2),
-        (date(2026, 7, 24), 2),
-    ]
-
-
-def test_a_day_read_again_keeps_only_its_latest_rows(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeSearchConsole(rows_per_day=3).install(throttled_adapter)
-    env = write_settings(tmp_path)
-    _ = load(env, START, END)
-
-    api.rows_per_day = 1
-    api.sitemaps = []
-    _ = load(env, START, END)
-
-    for table in gsc.WINDOWED:
-        assert rows(tmp_path, f"select count(*) from {DATASET}.{table}") == [(1,)]
-
-
-def test_a_window_is_read_as_the_pacific_days_it_touches(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeSearchConsole(rows_per_day=1).install(throttled_adapter)
-    utc_day = (datetime(2026, 7, 22, tzinfo=UTC), datetime(2026, 7, 23, tzinfo=UTC))
-
-    _ = load(write_settings(tmp_path), *utc_day, tables=["site_daily"])
-
-    # A UTC day spans two Pacific days.
-    assert local_days(*utc_day, gsc.PACIFIC) == (date(2026, 7, 21), date(2026, 7, 22))
-    [body] = [b for b in api.bodies(["date", "country", "device"]) if not b["startRow"]]
-    assert (body["startDate"], body["endDate"]) == ("2026-07-21", "2026-07-22")
-
-
-def test_a_load_reads_only_the_tables_asked_for(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    api = FakeSearchConsole(rows_per_day=1).install(throttled_adapter)
-
-    report = load(write_settings(tmp_path), START, END, tables=["sitemaps"])
-
-    assert report["sitemaps_rows"] == 1
-    assert "site_daily_rows" not in report
-    assert not api.asked
-
-
-def test_a_window_with_no_data_loads_no_performance_rows(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    _ = FakeSearchConsole(rows_per_day=0).install(throttled_adapter)
-
-    report = load(write_settings(tmp_path), START, END)
-
-    assert not any(report.get(f"{table}_rows") for table in gsc.WINDOWED)

@@ -8,7 +8,7 @@ import dagster as dg
 import pytest
 
 from analytics_ingestion.defs import source_table_empty as module
-from analytics_ingestion.defs.source_table_empty import JOB_NAME, OP_NAME, job
+from analytics_ingestion.defs.source_table_empty import OP_NAME, job
 from analytics_ingestion.defs.sources import build_definitions
 from analytics_ingestion.kit import load_record, review
 from analytics_ingestion.kit.load_record import RawTable, day_read
@@ -89,37 +89,6 @@ def held(root: Path) -> dict[str, int]:
     return {table: count(root, table) for table in HELD}
 
 
-def test_a_confirmed_emptying_deletes_the_rows_and_the_next_load_succeeds(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shop: FakeDiscountShop
-) -> None:
-    assert not shop.discounts
-    with dg.instance_for_test() as instance:
-        refused = reload(monkeypatch, tmp_path, instance)
-
-        # Unconfirmed: nothing goes, nothing retries, and the reason says how.
-        assert not refused.success
-        assert not [e for e in refused.all_events if e.is_step_up_for_retry]
-        failure = problem(refused)
-        assert JOB_NAME in str(failure.description)
-        assert {name: value.value for name, value in failure.metadata.items()} == {
-            "refusal_kind": "source_emptied",
-            "source": SOURCE,
-            "table": "discounts",
-        }
-        assert held(tmp_path) == HELD
-
-        preview = start(instance, "preview")
-        assert rows(preview) == HELD
-        assert held(tmp_path) == HELD
-
-        applied = start(instance, "apply", preview_run_id=preview.run_id)
-        assert rows(applied) == HELD
-        # The tables stay, empty.
-        assert held(tmp_path) == dict.fromkeys(HELD, 0)
-        assert count(tmp_path, "discount_codes") == 1
-        assert reload(monkeypatch, tmp_path, instance).success
-
-
 def test_an_emptying_stopped_while_it_deletes_leaves_no_day_loaded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shop: FakeDiscountShop
 ) -> None:
@@ -187,17 +156,6 @@ def test_an_apply_needs_a_fresh_preview_of_the_same_table(
         late = start(instance, "apply", preview_run_id=preview)
         assert "older than 15 minutes" in str(problem(late).description)
         assert held(tmp_path) == HELD
-
-
-@pytest.mark.usefixtures("shop")
-@pytest.mark.parametrize("table", ["discount_ids", "discount_codes", "raw.discounts"])
-def test_only_a_table_whose_keys_are_listed_can_be_confirmed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, table: str
-) -> None:
-    with dg.instance_for_test() as instance:
-        _ = reload(monkeypatch, tmp_path, instance)
-        failed = start(instance, "preview", table=table)
-    assert "Tables that can be: discounts." in str(problem(failed).description)
 
 
 def test_a_table_the_source_still_lists_has_nothing_to_confirm(

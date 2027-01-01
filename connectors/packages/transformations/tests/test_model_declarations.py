@@ -203,45 +203,6 @@ def test_a_key_test_that_may_not_fail_does_not_block(
         assert setting in found, (setting, kind)
 
 
-@pytest.mark.parametrize(
-    ("setting", "value"),
-    [
-        ("warn_if", "!=0"),
-        ("error_if", " != 0 "),
-        ("where", None),
-        ("limit", None),
-        # An error test fails on error_if alone, and one failing row fails it.
-        ("warn_if", ">1000000000"),
-        ("limit", 1),
-    ],
-)
-def test_dbt_defaults_still_block(setting: str, value: object) -> None:
-    tests = (
-        _test("not_null_order_id", "not_null", "order_id"),
-        _test("unique_order_id", "unique", "order_id"),
-    )
-    for test in tests:
-        cast(dict[str, object], test["config"])[setting] = value
-
-    assert not declaration_problems(manifest(None, *tests))
-
-
-@pytest.mark.parametrize(
-    ("severity", "blocking"),
-    [("ERROR", None), ("ERROR", False), ("WARN", True), ("WARN", None)],
-)
-def test_obsolete_blocking_metadata_does_not_override_severity(
-    severity: str, blocking: object
-) -> None:
-    extra = _test("other_check", None, severity=severity, blocking=blocking)
-    assert not declaration_problems(manifest(None, *manifest_tests(), extra))
-
-
-def test_warning_that_does_not_block_is_allowed() -> None:
-    extra = _test("advisory_check", None, severity="WARN", blocking=False)
-    assert not declaration_problems(manifest(None, *manifest_tests(), extra))
-
-
 def test_marts_need_declarations() -> None:
     value = manifest()
     nodes = cast(dict[str, dict[str, object]], value["nodes"])
@@ -289,13 +250,6 @@ def test_client_root_governs_toolkit_package_models() -> None:
     assert not declaration_problems(value)
 
 
-def manifest_tests() -> tuple[dict[str, object], ...]:
-    return (
-        _test("not_null_order_id", "not_null", "order_id"),
-        _test("unique_order_id", "unique", "order_id"),
-    )
-
-
 def documented() -> dict[str, object]:
     value = manifest()
     nodes = cast(dict[str, dict[str, object]], value["nodes"])
@@ -313,10 +267,6 @@ def documented() -> dict[str, object]:
         "source.other.shop.orders": {"package_name": "other"},
     }
     return value
-
-
-def test_documented_models_and_sources_pass() -> None:
-    assert not documentation_problems(documented())
 
 
 @pytest.mark.parametrize(

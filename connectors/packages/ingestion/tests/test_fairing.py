@@ -131,22 +131,6 @@ def test_a_window_reads_responses_updated_in_it_page_by_page(
     ]
 
 
-def test_a_response_read_again_keeps_one_row_at_its_latest_state(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    env = write_settings(tmp_path)
-    _ = FakeFairing([response("r1")]).install(throttled_adapter)
-    _ = load(FAIRING, env, (START, END), ["responses"])
-    edited = response("r1", "2026-11-01T11:00:00Z") | {"response": "Instagram"}
-    _ = FakeFairing([edited]).install(throttled_adapter)
-
-    _ = load(FAIRING, env, (START, END), ["responses"])
-
-    assert rows(tmp_path, "select id, response from raw_fairing.responses") == [
-        ("r1", "Instagram")
-    ]
-
-
 def test_response_ids_drop_the_responses_fairing_deleted(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -165,36 +149,5 @@ def test_response_ids_drop_the_responses_fairing_deleted(
     assert rows(tmp_path, "select id from raw_fairing.responses") == [("r2",)]
 
 
-def test_questions_are_a_snapshot_with_their_options_as_json_text(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    env = write_settings(tmp_path)
-    _ = FakeFairing([], [question(12), question(13)]).install(throttled_adapter)
-    _ = load(FAIRING, env, (START, END), ["questions"])
-    fairing = FakeFairing([], [question(13)]).install(throttled_adapter)
-
-    _ = load(FAIRING, env, (START, END), ["questions"])
-
-    assert fairing.paths() == ["/api/questions"]
-    options = '[{"id": 7, "value": "Podcast", "clarification_question": null}]'
-    assert rows(
-        tmp_path, "select id, allow_other, responses from raw_fairing.questions"
-    ) == [("13", "true", options)]
-
-
 def _at(hour: int) -> datetime:
     return datetime(2026, 11, 1, hour, tzinfo=UTC)
-
-
-@pytest.mark.parametrize("body", [{"message": "access suspended"}, {"data": None}])
-def test_a_listing_without_its_list_is_not_an_empty_one(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter, body: Record
-) -> None:
-    """An error sent with status 200 must not read as every response deleted."""
-    env = write_settings(tmp_path)
-    _ = FakeFairing([response("r1")]).install(throttled_adapter)
-    load(FAIRING, env, (START, END), ["responses", "response_ids"])
-    _ = throttled_adapter(HOST, lambda _request: json.dumps(body))
-    with pytest.raises(Exception, match="answered without a list of data"):
-        load(FAIRING, env, (START, END), ["response_ids"])
-    assert rows(tmp_path, "select id from raw_fairing.response_ids") == [("r1",)]

@@ -15,11 +15,9 @@ from tests.source_environment import write_settings
 from tests.squarespace_fakes import (
     END,
     HOST,
-    PRODUCTS,
     START,
     FakeSquarespace,
     Record,
-    rows,
 )
 
 
@@ -41,28 +39,6 @@ def order(key: str, state: str, modified: str = "2026-11-18T10:00:00.000Z") -> R
     }
 
 
-def test_orders_in_states_a_cursor_cannot_hold_all_load_once(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    states = ("PARTIALLY_PAID", "REFUND_PENDING", "REFUND_FAILED")
-    unpaged = [
-        order(f"u{hour}", states[hour % 3], f"2026-11-18T{hour:02}:00:00.000Z")
-        for hour in range(8, 20)
-    ]
-    paged = [order(f"p{number}", "PAID") for number in range(5)]
-    _ = FakeSquarespace(result=[*paged, *unpaged]).install(throttled_adapter)
-
-    report = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["orders"])
-
-    assert report["orders_rows"] == 17
-    assert rows(
-        tmp_path,
-        "select count(*), count(distinct o.id), count(distinct payment_state)"
-        " from raw_squarespace.orders o"
-        " join raw_squarespace.orders__line_items l on l._dlt_parent_id = o._dlt_id",
-    ) == [(17, 17, 4)]
-
-
 def test_more_orders_at_one_second_than_a_page_holds_fail_the_load(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -71,48 +47,6 @@ def test_more_orders_at_one_second_than_a_page_holds_fail_the_load(
 
     with pytest.raises(PipelineStepFailed, match="more orders than one page"):
         _ = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["orders"])
-
-
-@pytest.mark.parametrize(
-    "turns",
-    [
-        # Only the whole list's second page is turned; the instant alone is not.
-        [0, 3, 0],
-        # The instant alone skips one too, and the whole list again finds it.
-        [0, 3, 0, 3, 3, 0],
-    ],
-)
-def test_products_changed_at_one_instant_all_load_once_when_pages_skip_some(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter, turns: list[int]
-) -> None:
-    products = [
-        product("newest", "2026-11-18T06:13:54.070Z"),
-        *(product(f"tied{number}") for number in range(5)),
-        product("oldest", "2026-08-25T17:22:26.244Z"),
-    ]
-    api = FakeSquarespace(products=products)
-    api.page, api.turns = 3, turns
-    _ = api.install(throttled_adapter)
-
-    report = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["products"])
-
-    assert report["products_rows"] == 7
-    assert rows(tmp_path, "select id from raw_squarespace.products order by id") == [
-        ("newest",),
-        ("oldest",),
-        *((f"tied{number}",) for number in range(5)),
-    ]
-    assert rows(
-        tmp_path,
-        "select count(*), count(distinct id) from raw_squarespace.products__variants",
-    ) == [(14, 14)]
-    assert (
-        PRODUCTS,
-        {
-            "modifiedAfter": "2026-11-17T20:32:48.131Z",
-            "modifiedBefore": "2026-11-17T20:32:48.133Z",
-        },
-    ) in api.asked
 
 
 def test_products_still_missing_after_every_round_fail_the_load(

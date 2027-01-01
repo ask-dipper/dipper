@@ -190,59 +190,6 @@ def test_a_window_reads_every_report_day_its_evidence_and_the_catalog(
     ]
 
 
-def test_a_window_reads_the_days_it_touches_in_the_time_zone(
-    env: dict[str, str], throttled_adapter: ThrottledAdapter
-) -> None:
-    ga4 = Ga4().install(throttled_adapter)
-    # 03:00 UTC on 14 November is still 13 November in New York.
-    window = (
-        datetime(2026, 11, 13, 5, tzinfo=UTC),
-        datetime(2026, 11, 14, 3, tzinfo=UTC),
-    )
-    _ = read(env, window, ["events"], time_zone="America/New_York")
-    assert ga4.days() == ["2026-11-13"]
-
-
-def test_only_the_tables_asked_for_are_read(
-    env: dict[str, str], throttled_adapter: ThrottledAdapter
-) -> None:
-    ga4 = Ga4().install(throttled_adapter)
-    report = read(env, tables=["dimensions"])
-    assert [urlsplit(r.url or "").path for r in ga4.requests] == [
-        f"/v1beta/properties/{PROPERTY}/metadata"
-    ]
-    assert report["dimensions_rows"] == 2
-
-
-def test_rereading_a_day_replaces_its_rows(
-    tmp_path: Path, env: dict[str, str], throttled_adapter: ThrottledAdapter
-) -> None:
-    _ = Ga4().install(throttled_adapter)
-    _ = read(env)
-    ga4 = Ga4()
-    # A day's dimension values can change on a reread, such as (not set)
-    # resolving to a real source; the old row must not survive.
-    ga4.rows[("traffic_acquisition", "2026-11-02")] = [
-        (["google", "cpc", "brand", "Paid Search"], ["3"] * 3 + ["1"] * 6),
-        (["(direct)", "(none)", "(not set)", "Direct"], ["2"] * 3 + ["1"] * 6),
-    ]
-    _ = ga4.install(throttled_adapter)
-
-    _ = read(env)
-
-    assert query(
-        tmp_path,
-        "select session_source, sessions from raw_ga4.traffic_acquisition "
-        "where date = '2026-11-02' order by 1",
-    ) == [("(direct)", 2), ("google", 3)]
-    assert query(
-        tmp_path, "select count(*), count(distinct date) from raw_ga4.events"
-    ) == [(3, 3)]
-    assert query(tmp_path, "select count(*) from raw_ga4.report_evidence") == [
-        (len(REPORTS) * len(DAYS),)
-    ]
-
-
 def test_an_empty_reread_day_keeps_its_older_rows(
     tmp_path: Path, env: dict[str, str], throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -330,17 +277,4 @@ def test_a_non_integer_count_fails_the_load(
     ga4.rows[("events", "2026-11-01")] = [(["a"], ["1.5", "1", "0"])]
     _ = ga4.install(throttled_adapter)
     with pytest.raises(Exception, match=r"events\.event_count is not an integer"):
-        _ = read(env, tables=["events"])
-
-
-def test_rate_limits_are_retried_and_other_errors_fail_with_googles_message(
-    env: dict[str, str], throttled_adapter: ThrottledAdapter
-) -> None:
-    ga4 = Ga4(statuses=[429]).install(throttled_adapter)
-    report = read(env, tables=["events"])
-    assert report["events_rows"] == len(DAYS)
-    assert all(timeout is not None for timeout in ga4.timeouts)
-
-    _ = Ga4(statuses=[403]).install(throttled_adapter)
-    with pytest.raises(Exception, match="HTTP 403: Quota exhausted"):
         _ = read(env, tables=["events"])

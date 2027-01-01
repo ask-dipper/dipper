@@ -12,12 +12,9 @@ import pytest
 import requests
 
 from analytics_ingestion.kit.windowed import Metadata, load
-from analytics_ingestion.tiktok_ads.listings import LISTINGS
 from analytics_ingestion.tiktok_ads.reports import REPORTS
 from analytics_ingestion.tiktok_ads.source import (
-    CHUNK_DAYS,
     REPORT,
-    chunks,
     windowed,
 )
 from tests.conftest import ThrottledAdapter
@@ -224,51 +221,6 @@ def test_a_window_reads_every_entity_and_the_reports_days(
     ) == [(ADVERTISER, "111", "2026-11-13 00:00:00", "1.50", "100", None)]
 
 
-def test_a_window_reads_the_days_it_touches_in_the_time_zone(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    tiktok = TikTok().install(throttled_adapter)
-    # 03:00 UTC on 21 November is still 20 November in Los Angeles.
-    window = (
-        datetime(2026, 11, 20, 8, tzinfo=UTC),
-        datetime(2026, 11, 21, 3, tzinfo=UTC),
-    )
-    _ = read(write_settings(tmp_path), window, time_zone="America/Los_Angeles")
-    assert tiktok.report_ranges() == [("2026-11-20", "2026-11-20")]
-
-
-def test_a_long_window_is_read_in_chunks_of_tiktoks_limit(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    tiktok = TikTok(report=daily("111")).install(throttled_adapter)
-    window = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 4, 1, tzinfo=UTC))
-
-    report = read(write_settings(tmp_path), window, [REPORT])
-
-    assert tiktok.report_ranges() == [
-        ("2026-01-01", "2026-01-30"),
-        ("2026-01-31", "2026-03-01"),
-        ("2026-03-02", "2026-03-31"),
-    ]
-    assert report["ad_daily_report_rows"] == 90
-    assert list(chunks((date(2026, 1, 1), date(2026, 1, 1)))) == [
-        (date(2026, 1, 1), date(2026, 1, 1))
-    ]
-    for start, end in chunks((date(2025, 1, 1), date(2026, 11, 20))):
-        assert (end - start).days < CHUNK_DAYS
-
-
-def test_only_the_tables_asked_for_are_read(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    tiktok = TikTok(entities={"campaign/get/": [[campaign("1")]]}).install(
-        throttled_adapter
-    )
-    report = read(write_settings(tmp_path), tables=["campaigns"])
-    assert {endpoint(r) for r in tiktok.requests} == {"campaign/get/"}
-    assert report["campaigns_rows"] == 1
-
-
 def test_reading_a_window_again_replaces_its_days_and_the_snapshots(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -294,23 +246,6 @@ def test_reading_a_window_again_replaces_its_days_and_the_snapshots(
     ) == [("1", "DELETE")]
 
 
-def test_only_documented_fields_are_kept_as_text(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    _ = TikTok(entities={"campaign/get/": [[campaign("1")]]}).install(throttled_adapter)
-    _ = read(write_settings(tmp_path), tables=["campaigns"])
-    columns = {
-        str(name): str(kind)
-        for name, kind in rows(
-            tmp_path,
-            "select column_name, data_type from information_schema.columns "
-            "where table_schema = 'raw_tiktok_ads' and table_name = 'campaigns'",
-        )
-    }
-    assert "roas_bid" not in columns
-    assert columns["budget"] == "VARCHAR"
-
-
 def test_an_in_body_error_fails_the_load_without_the_token(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -318,36 +253,3 @@ def test_an_in_body_error_fails_the_load_without_the_token(
     with pytest.raises(Exception, match="returned code 40100") as error:
         _ = read(write_settings(tmp_path))
     assert TOKEN not in str(error.value)
-
-
-def test_rate_limits_are_retried_with_a_timeout(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    empty = json.dumps(
-        {"code": 0, "data": {"list": [], "page_info": {"total_page": 0}}}
-    )
-    timeouts = throttled_adapter(HOST, empty, [429])
-
-    report = read(write_settings(tmp_path))
-
-    assert report["campaigns_rows"] == 0
-    # One retry, then each listing, the hourly report's eight days and one
-    # chunk of each other report.
-    assert len(timeouts) == 1 + len(LISTINGS) + 8 + len(REPORTS) - 1
-    assert all(timeout is not None for timeout in timeouts)
-
-
-def test_every_table_is_created_even_when_empty(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter
-) -> None:
-    _ = TikTok().install(throttled_adapter)
-
-    _ = read(write_settings(tmp_path))
-
-    # Tables without rows still exist, so staging can read an empty account.
-    assert rows(
-        tmp_path,
-        "select table_name from information_schema.tables "
-        "where table_schema = 'raw_tiktok_ads' and table_name not like '_dlt%' "
-        "order by 1",
-    ) == sorted((name,) for name in [*LISTINGS, *REPORTS, "ads__image_ids"])

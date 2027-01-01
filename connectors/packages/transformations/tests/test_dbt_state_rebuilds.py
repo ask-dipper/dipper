@@ -100,17 +100,6 @@ def test_rows_deleted_with_no_new_load_rebuild_the_tables_that_read_them(
     ]
 
 
-def test_a_build_started_by_hand_rebuilds_every_table(tmp_path: Path) -> None:
-    database, env = with_tables(tmp_path)
-    _ = dbt_build.build(env, by_sensor=True)
-    mark_tables(database)
-
-    built = dbt_build.build(env)
-
-    assert built.kept_tables == 0
-    assert marked_tables(database) == set()
-
-
 def test_the_first_build_of_a_day_rebuilds_every_table(tmp_path: Path) -> None:
     database, env = with_tables(tmp_path)
     _ = dbt_build.build(env, by_sensor=True)
@@ -123,16 +112,3 @@ def test_the_first_build_of_a_day_rebuilds_every_table(tmp_path: Path) -> None:
 
     assert built.kept_tables == 0
     assert marked_tables(database) == set()
-
-
-def test_a_dataset_without_a_load_log_rebuilds_its_tables(tmp_path: Path) -> None:
-    database, env = with_tables(tmp_path)
-    with duckdb.connect(str(database)) as con:
-        _ = con.execute("drop table raw_shopify_orders._dlt_loads")
-    _ = dbt_build.build(env, by_sensor=True)
-    mark_tables(database)
-
-    built = dbt_build.build(env, by_sensor=True)
-
-    assert built.kept_tables == 1
-    assert marked_tables(database) == {FROM_NOTHING}

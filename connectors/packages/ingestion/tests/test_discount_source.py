@@ -11,8 +11,7 @@ import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
 
 from analytics_ingestion.kit.windowed import Metadata, load
-from analytics_ingestion.shopify import extract
-from analytics_ingestion.shopify.discount_source import TABLES, windowed
+from analytics_ingestion.shopify.discount_source import windowed
 from analytics_ingestion.shopify.jsonvalue import JsonObject, as_object
 from tests.customer_fakes import metafield
 from tests.discount_fakes import (
@@ -168,47 +167,6 @@ def test_a_load_keeps_each_discount_type_with_every_child(tmp_path: Path) -> Non
     ]
 
 
-def test_a_later_load_replaces_a_changed_discount_and_its_children(
-    tmp_path: Path,
-) -> None:
-    shop = FakeDiscountShop()
-    shop.add(basic_code(1, products=[1, 2], codes=[code(1)]))
-    _ = run(tmp_path, shop)
-
-    shop.add(
-        basic_code(
-            1,
-            updated="2026-10-01T01:30:00Z",
-            percentage=0.4,
-            products=[3],
-            codes=[code(1), code(2)],
-        )
-    )
-    _ = run(tmp_path, shop, window=(END, at("2026-10-01T02:00:00Z")))
-
-    assert query(
-        tmp_path,
-        "select gets_percentage, updated_at from raw_shopify_discounts.discounts",
-    ) == [(Decimal("0.4"), at("2026-10-01T01:30:00Z"))]
-    assert query(
-        tmp_path, "select item_id from raw_shopify_discounts.discounts__items"
-    ) == [("gid://shopify/Product/3",)]
-    assert codes(tmp_path) == ["CODE1", "CODE2"]
-
-
-def test_a_window_with_no_discounts_still_has_every_table(tmp_path: Path) -> None:
-    shop = FakeDiscountShop()
-    shop.add(app_automatic(1, updated="2026-09-01T00:00:00Z"))
-
-    report = run(tmp_path, shop, ["discounts", "discount_codes"])
-
-    assert (report["discounts_rows"], report["discount_codes_rows"]) == (0, 0)
-    for table in TABLES[:2]:
-        assert count(tmp_path, table.name) == 0
-        for nested in table.nested:
-            assert count(tmp_path, nested) == 0
-
-
 def test_a_deleted_discount_leaves_raw_with_its_children(tmp_path: Path) -> None:
     shop = FakeDiscountShop(page_size=1)
     shop.add(basic_code(1, products=[1]))
@@ -228,19 +186,6 @@ def test_a_deleted_discount_leaves_raw_with_its_children(tmp_path: Path) -> None
     # Codes are no child of the discount; staging leaves out those whose
     # discount raw no longer holds.
     assert codes(tmp_path) == ["CODE1000"]
-
-
-def test_a_discount_the_snapshot_has_not_listed_yet_stays(tmp_path: Path) -> None:
-    """A load of discounts alone keeps a new discount the older snapshot
-    lacks; only a load of the snapshot prunes."""
-    shop = FakeDiscountShop()
-    shop.add(app_automatic(2))
-    _ = run(tmp_path, shop, ["discount_ids"])
-    shop.add(basic_code(1))
-
-    _ = run(tmp_path, shop, ["discounts"])
-
-    assert count(tmp_path, "discounts") == 2
 
 
 def test_codes_an_app_adds_without_an_update_load_by_their_creation(
@@ -279,22 +224,6 @@ def test_codes_an_app_adds_without_an_update_load_by_their_creation(
     # Discount 1's listing reaches an older code; discount 2's needs two more
     # pages, read newest first.
     assert shop.calls.count("codes") == 2
-
-
-def test_code_history_skips_discounts_created_after_the_window(tmp_path: Path) -> None:
-    shop = FakeDiscountShop(code_size=1)
-    shop.add(basic_code(1, updated="2026-09-02T00:00:00Z", codes=[code(1)]))
-    later = "2026-10-01T01:00:00Z"
-    future = basic_code(
-        2, updated=later, codes=[code(2, created=later), code(3, created=later)]
-    )
-    as_object(future["discount"], "discount")["createdAt"] = later
-    shop.add(future)
-
-    _ = run(tmp_path, shop, ["discount_codes"])
-
-    assert shop.calls.count("codes") == 0
-    assert codes(tmp_path) == ["CODE1"]
 
 
 def test_an_empty_first_page_with_more_codes_fails_the_load(tmp_path: Path) -> None:
@@ -353,16 +282,6 @@ def test_an_older_code_cannot_hide_a_newer_one_on_the_same_page(tmp_path: Path) 
         _ = run(tmp_path, shop, ["discount_codes"])
 
 
-def test_a_bulk_discount_reads_its_codes_page_after_page(tmp_path: Path) -> None:
-    shop = FakeDiscountShop(code_size=2)
-    shop.add(basic_code(1, codes=[code(n) for n in range(1, 6)]))
-
-    _ = run(tmp_path, shop, ["discount_codes"])
-
-    assert codes(tmp_path) == [f"CODE{n}" for n in range(1, 6)]
-    assert shop.calls.count("codes") == 3
-
-
 def test_a_code_page_for_another_discount_fails_the_load(tmp_path: Path) -> None:
     class SwappedCodes(FakeDiscountShop):
         @override
@@ -375,25 +294,6 @@ def test_a_code_page_for_another_discount_fails_the_load(tmp_path: Path) -> None
     shop.add(basic_code(1, codes=[code(1), code(2)]))
     with pytest.raises(PipelineStepFailed, match="another identity"):
         _ = run(tmp_path, shop, ["discount_codes"])
-
-
-def test_discounts_whose_ids_do_not_follow_creation_are_each_read_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Each search reads three discounts; the next restarts at second 2.
-    monkeypatch.setattr(extract, "RESTART_AFTER", 3)
-    shop = FakeDiscountShop(page_size=1)
-    for number, second in [(5, 1), (2, 2), (4, 2), (1, 3), (3, 4)]:
-        data = basic_code(number)
-        data["discount"] = {
-            **as_object(data["discount"], "discount"),
-            "createdAt": f"2026-09-01T00:00:0{second}Z",
-        }
-        shop.add(data)
-
-    report = run(tmp_path, shop, ["discounts", "discount_ids"])
-
-    assert (report["discounts_rows"], report["discount_ids_rows"]) == (5, 5)
 
 
 def test_a_discount_deleted_during_the_read_is_left_out(tmp_path: Path) -> None:

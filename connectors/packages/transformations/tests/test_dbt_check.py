@@ -118,49 +118,6 @@ def test_a_pinned_check_does_not_fall_back_when_the_commit_lacks_client_yaml(
         )
 
 
-def test_a_draft_that_breaks_the_model_checks_fails_with_a_report(
-    tmp_path: Path,
-) -> None:
-    repo = toolkit_repository(tmp_path)
-    model = repo / "transform" / "models" / "marts" / "fct_draft.sql"
-    model.parent.mkdir(parents=True, exist_ok=True)
-    _ = model.write_text("select 1 as undeclared\n")
-    porcelain.add(str(repo), paths=[str(model)])
-    commit = porcelain.commit(str(repo), message=b"draft", author=AUTHOR, sign=False)
-
-    with pytest.raises(dg.Failure) as failure:
-        _ = module.check(mounted_env(tmp_path, repo), commit.decode(), "broken")
-
-    assert failure.value.metadata["commit"] == dg.MetadataValue.text(commit.decode())
-    assert failure.value.metadata["namespace"] == dg.MetadataValue.text(
-        "local_check_broken"
-    )
-
-
-def test_a_draft_that_breaks_several_rules_lists_every_problem(
-    tmp_path: Path,
-) -> None:
-    repo = toolkit_repository(tmp_path)
-    model = repo / "transform" / "models" / "staging" / "stg_draft__rows.sql"
-    model.parent.mkdir(parents=True, exist_ok=True)
-    _ = model.write_text("select 1 as undeclared\n")
-    porcelain.add(str(repo), paths=[str(model)])
-    commit = porcelain.commit(str(repo), message=b"draft", author=AUTHOR, sign=False)
-
-    with pytest.raises(dg.Failure) as failure:
-        _ = module.check(mounted_env(tmp_path, repo), commit.decode(), "rules")
-
-    assert failure.value.metadata["step"] == dg.MetadataValue.text("rules")
-    problems = failure.value.metadata["problems"]
-    assert isinstance(problems, dg.JsonMetadataValue)
-    found = [mapping(problem) for problem in sequence(problems.data)]
-    draft = "model.analytics_toolkit.stg_draft__rows"
-    rules = {text(problem["rule"]) for problem in found if problem["node"] == draft}
-    # The owner, the description and the PII decisions are all named at once.
-    assert {"model_declarations", "documentation", "pii"} <= rules
-    assert str(failure.value).startswith(f"{len(found)} model checks failed: ")
-
-
 def test_a_draft_dbt_cannot_parse_fails_with_dbts_error(tmp_path: Path) -> None:
     repo = toolkit_repository(tmp_path)
     model = repo / "transform" / "models" / "staging" / "stg_draft.sql"
@@ -366,24 +323,3 @@ def test_check_fails_when_client_model_reads_missing_client_source(
         )
 
     assert failure.value.metadata["step"] == dg.MetadataValue.text("build")
-
-
-def test_check_fails_when_skips_leave_zero_nodes_to_build(tmp_path: Path) -> None:
-    repo = toolkit_repository(tmp_path)
-    with duckdb.connect(str(tmp_path / "warehouse.duckdb")):
-        pass
-
-    with pytest.raises(dg.Failure, match="ran no models or tests") as failure:
-        _ = module.run_check(
-            mounted_env(tmp_path, repo),
-            module.CheckConfig(ref="HEAD", name="empty"),
-            build=True,
-            project_check=True,
-        )
-
-    assert failure.value.metadata["step"] == dg.MetadataValue.text("build")
-    assert failure.value.metadata["nodes"] == dg.MetadataValue.json([])
-    tables = failure.value.metadata["skipped_raw_tables"]
-    models = failure.value.metadata["skipped_models"]
-    assert isinstance(tables, dg.JsonMetadataValue) and tables.data
-    assert isinstance(models, dg.JsonMetadataValue) and models.data

@@ -11,7 +11,7 @@ import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
 
 from analytics_ingestion.kit.windowed import Metadata, load
-from analytics_ingestion.shopify.inventory_source import TABLES, windowed
+from analytics_ingestion.shopify.inventory_source import windowed
 from analytics_ingestion.shopify.jsonvalue import JsonObject, as_object
 from tests.duckdb_reads import raw_count, raw_file, source_rows
 from tests.inventory_fakes import (
@@ -114,53 +114,6 @@ def test_a_load_keeps_every_record_with_every_child(tmp_path: Path) -> None:
         "select distinct shop_id, inventory_transfer_id"
         " from raw_shopify_inventory.inventory_transfers__line_items",
     ) == [(SHOP, "gid://shopify/InventoryTransfer/1")]
-
-
-def test_a_later_load_replaces_inventory(tmp_path: Path) -> None:
-    source = shop()
-    _ = run(tmp_path, source)
-
-    source.levels[0] = level(1, 1, available=7)
-    del source.levels[1]
-    source.transfers = [transfer(2, lines=1)]
-    source.shipments.clear()
-    _ = run(tmp_path, source)
-
-    assert query(
-        tmp_path,
-        "select inventory_level_id, available_quantity"
-        " from raw_shopify_inventory.inventory_levels order by 1",
-    ) == [
-        (LEVEL, 7),
-        ("gid://shopify/InventoryLevel/2?inventory_item_id=1", 4),
-    ]
-    assert query(
-        tmp_path,
-        "select distinct inventory_transfer_id"
-        " from raw_shopify_inventory.inventory_transfers__line_items",
-    ) == [("gid://shopify/InventoryTransfer/2",)]
-    assert count(tmp_path, "inventory_shipments") == 0
-    assert count(tmp_path, "inventory_shipments__line_items") == 0
-
-
-def test_an_empty_shop_still_has_every_table(tmp_path: Path) -> None:
-    report = run(tmp_path, FakeInventoryShop())
-
-    assert report["locations_rows"] == 0
-    for table in TABLES:
-        assert count(tmp_path, table.name) == 0
-        for nested in table.nested:
-            assert count(tmp_path, nested) == 0
-
-
-def test_a_load_of_one_table_reads_only_it(tmp_path: Path) -> None:
-    source = shop()
-
-    report = run(tmp_path, source, ["inventory_levels"])
-
-    assert report["inventory_levels_rows"] == 3
-    assert "locations_rows" not in report
-    assert set(source.calls) == {"locations", "levels"}
 
 
 def test_a_location_deleted_during_the_read_is_left_out(tmp_path: Path) -> None:

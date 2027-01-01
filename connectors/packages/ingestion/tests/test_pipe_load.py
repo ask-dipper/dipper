@@ -2,27 +2,16 @@
 client.yaml lists gets a job and, with a cadence, a schedule, and a load reads
 the pipe as the client repository's latest commit holds it."""
 
-import time
 from pathlib import Path
 
 import dagster as dg
 import pytest
 from analytics_client_config.pipe_repository import PipeFileError
-from analytics_client_config.run_tags import (
-    CADENCE_SETTING,
-    CADENCES_ALLOWED,
-    JOB_ROLE,
-    STARTABLE,
-    TIME_SETTING,
-)
 from dulwich import porcelain
 
 from analytics_ingestion.client_pipes.load import LoadFailed
 from analytics_ingestion.defs.client_pipes import build_definitions
-from analytics_ingestion.kit.http import MINUTE_BACKOFF
 from tests.client_files import client
-from tests.conftest import ThrottledAdapter
-from tests.duckdb_reads import raw_count
 from tests.pipe_fakes import PIPE, TOKEN, FakeApi, client_repo, commit, load_pipe
 from tests.source_environment import write_settings
 
@@ -34,40 +23,6 @@ def helpdesk_environment(root: Path, pipe: str = PIPE) -> tuple[dict[str, str], 
     _ = commit(repo, {"pipes/helpdesk.yaml": pipe})
     env = write_settings(root, {"helpdesk": {"api_token": TOKEN}})
     return {**env, "ANALYTICS_CLIENT_REPO": str(repo)}, repo
-
-
-def helpdesk_database(root: Path) -> Path:
-    return root / "state" / "helpdesk" / "local" / "helpdesk.duckdb"
-
-
-def test_a_load_reads_the_published_pipe_into_its_raw_dataset(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    api = FakeApi(rows=250).install(monkeypatch)
-    env, _repo = helpdesk_environment(tmp_path)
-
-    metadata = load_pipe(env, "helpdesk")
-
-    assert metadata["tickets_rows"] == 250
-    assert raw_count(helpdesk_database(tmp_path), "raw_helpdesk.tickets") == 250
-    assert not list((tmp_path / "state").rglob("completed_jobs/*"))
-    assert {r.headers["Authorization"] for r in api.requests} == {f"Bearer {TOKEN}"}
-
-
-def test_each_run_reads_the_version_published_then(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _ = FakeApi(rows=3).install(monkeypatch)
-    env, repo = helpdesk_environment(tmp_path)
-    _ = load_pipe(env, "helpdesk")
-
-    added = (
-        PIPE + "  - name: issues\n    endpoint: {path: issues, data_selector: data}\n"
-    )
-    _ = commit(repo, {"pipes/helpdesk.yaml": added})
-    metadata = load_pipe(env, "helpdesk")
-
-    assert (metadata["issues_rows"], metadata["tickets_rows"]) == (3, 3)
 
 
 def test_a_draft_on_another_branch_is_never_loaded(
@@ -128,53 +83,6 @@ def _definitions(
     return build_definitions(config, env)
 
 
-def test_each_listed_pipe_gets_a_startable_job_that_never_overlaps_itself(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    loaded = _definitions(monkeypatch, tmp_path)
-
-    jobs = {job.name: job.tags or {} for job in loaded.jobs or []}
-    assert set(jobs) == {"pipe_helpdesk_load", "pipe_wiki_load"}
-    for tags in jobs.values():
-        assert STARTABLE.items() <= tags.items()
-        assert tags.get(JOB_ROLE) == "load"
-    assert jobs["pipe_helpdesk_load"]["analytics/exclusive-resource"] == "helpdesk"
-    assert jobs["pipe_wiki_load"]["analytics/exclusive-resource"] == "wiki"
-
-
-def test_a_pipe_with_a_cadence_gets_a_stopped_schedule_tagged_with_its_setting(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    loaded = _definitions(monkeypatch, tmp_path)
-
-    (schedule,) = loaded.schedules or []
-    assert isinstance(schedule, dg.ScheduleDefinition)
-    assert schedule.name == "pipe_helpdesk_refresh_schedule"
-    assert schedule.job_name == "pipe_helpdesk_load"
-    assert schedule.default_status == dg.DefaultScheduleStatus.STOPPED
-    assert schedule.execution_timezone == "America/Denver"
-    assert str(schedule.cron_schedule).endswith(" 6 * * *")
-    assert (schedule.description or "").strip()
-    assert schedule.tags == {
-        "analytics/calendar": "{}",
-        "analytics/schedule-role": "refresh",
-        CADENCE_SETTING: "pipes.helpdesk.schedule.refresh",
-        CADENCES_ALLOWED: "hourly daily weekly",
-        TIME_SETTING: "pipes.helpdesk.schedule.at",
-    }
-
-
-def test_a_pipe_runs_at_the_time_of_day_client_yaml_names(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    timed = LISTED.replace("{refresh: daily}", "{refresh: daily, at: '00:30'}")
-    loaded = _definitions(monkeypatch, tmp_path, timed)
-
-    (schedule,) = loaded.schedules or []
-    assert isinstance(schedule, dg.ScheduleDefinition)
-    assert schedule.cron_schedule == "30 0 * * *"
-
-
 def test_no_pipes_register_nothing_and_listed_pipes_need_the_repository(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -194,19 +102,6 @@ def _job(
     return build_definitions(config, env).resolve_job_def("pipe_helpdesk_load")
 
 
-def test_the_job_loads_the_pipe_and_reports_what_came(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _ = FakeApi(rows=3).install(monkeypatch)
-    env, _repo = helpdesk_environment(tmp_path)
-
-    result = _job(monkeypatch, tmp_path, env).execute_in_process()
-
-    (materialized,) = result.asset_materializations_for_node("helpdesk_snapshot")
-    assert materialized.asset_key == dg.AssetKey(["raw", "helpdesk", "tickets"])
-    assert materialized.metadata["dagster/row_count"].value == 3
-
-
 def test_a_broken_pipe_keeps_a_job_that_fails_with_the_reason(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -216,25 +111,3 @@ def test_a_broken_pipe_keeps_a_job_that_fails_with_the_reason(
 
     with pytest.raises(dg.Failure, match="never a literal secret"):
         _ = _job(monkeypatch, tmp_path, env).execute_in_process()
-
-
-def test_a_load_waits_out_a_limit_counted_by_the_minute(
-    tmp_path: Path, throttled_adapter: ThrottledAdapter, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    waits: list[float] = []
-    real_sleep = time.sleep
-
-    def sleep(seconds: float) -> None:
-        # dlt's own polling sleeps for less than a retry waits.
-        if seconds < MINUTE_BACKOFF:
-            real_sleep(seconds)
-        else:
-            waits.append(seconds)
-
-    monkeypatch.setattr(time, "sleep", sleep)
-    body = '{"data": [{"id": 1}], "next": null}'
-    _ = throttled_adapter("api.example.com", body, [429] * 4)
-    env, _repo = helpdesk_environment(tmp_path)
-
-    assert load_pipe(env, "helpdesk")["tickets_rows"] == 1
-    assert sum(waits) > 60

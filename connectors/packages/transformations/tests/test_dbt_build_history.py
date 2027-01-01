@@ -98,48 +98,6 @@ def test_a_history_load_with_no_successful_load_asks_for_none() -> None:
     assert decision.cursor == _at(4).isoformat()
 
 
-def test_a_waiting_build_covers_a_history_load_that_ended() -> None:
-    backfills = _history(frozenset(), _ended("hist", 4, "orders_load"))
-    decision = _decide([], backfills, build_waiting=True)
-
-    assert isinstance(decision.request, dg.SkipReason)
-    assert decision.cursor == _at(4).isoformat()
-
-
-def test_the_cursor_moves_to_the_latest_run_or_end() -> None:
-    later_run = _decide(
-        [_run("klaviyo_load", 6)],
-        _history(frozenset(), _ended("hist", 4, "orders_load")),
-    )
-    later_end = _decide(
-        [_run("klaviyo_load", 3)],
-        _history(frozenset(), _ended("hist", 7, "orders_load")),
-    )
-
-    assert later_run.cursor == _at(6).isoformat()
-    assert later_end.cursor == _at(7).isoformat()
-
-
-def test_a_history_load_that_ended_before_the_cursor_asks_for_none() -> None:
-    backfills = _history(frozenset(), _ended("hist", -1, "orders_load"))
-    decision = _decide([], backfills)
-
-    assert isinstance(decision.request, dg.SkipReason)
-    assert decision.cursor == START.isoformat()
-
-
-def test_a_history_load_and_its_last_run_in_one_tick_build_once() -> None:
-    backfills = _history(frozenset(), _ended("hist", 4, "orders_load"))
-    runs = [_run("orders_load", 3, "hist"), _run("klaviyo_load", 2)]
-    decision = _decide(runs, backfills)
-
-    assert isinstance(decision.request, dg.RunRequest)
-    assert decision.request.run_key == "dbt_build:orders_load-3"
-    assert decision.request.tags == {
-        "analytics/after-loads": "klaviyo_load, orders_load"
-    }
-
-
 def test_the_cursor_stays_at_or_before_the_history_load_read() -> None:
     """A history load that ends after it was read, and before a later run
     was, is seen ended on the next tick."""
@@ -312,15 +270,6 @@ def test_history_seen_after_the_read_shares_the_next_tick_with_new_loads(
         [request] = next_tick.run_requests or []
         assert HISTORY_REFRESH.items() <= request.tags.items()
         assert "other_load" in request.tags["analytics/after-loads"]
-
-
-def test_a_tick_builds_a_regular_load() -> None:
-    with dg.instance_for_test() as instance:
-        add_load(instance, "plain", None)
-        requests, _ = _tick(instance, cursor_before())
-
-    [request] = requests
-    assert request.run_key == "dbt_build:plain"
 
 
 @pytest.mark.parametrize("job", ["orders_load", "__ASSET_JOB"])

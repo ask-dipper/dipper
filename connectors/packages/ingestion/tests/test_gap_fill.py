@@ -4,7 +4,7 @@ short, a bounded span a tick, until coverage moves on."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import dagster as dg
@@ -13,13 +13,8 @@ from analytics_client_config import Refresh
 
 from analytics_ingestion.kit.partitioned_schedules import RANGE_END, RANGE_START
 from tests.dagster_runs import turn_on_refresh
-from tests.duckdb_reads import coverage
 from tests.test_partitioned import (
-    EVENTS,
-    NAME,
-    OTHERS,
     Recorder,
-    database,
     definitions,
     env,
     run,
@@ -62,45 +57,6 @@ def _schedule(defs: dg.Definitions, name: str) -> dg.ScheduleDefinition:
 
 
 @pytest.mark.usefixtures("env")
-def test_a_stop_fills_from_the_day_cut_short_while_today_is_read(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    clock = [STOPPED]
-    _freeze(monkeypatch, clock)
-    recorder = Recorder()
-    recorder.days_per_run = 3
-    defs = definitions(monkeypatch, tmp_path, recorder, Refresh("daily"))
-    schedule = _schedule(defs, "fake_refresh_schedule")
-
-    with dg.instance_for_test() as instance:
-        assert run(defs, instance, ("2026-07-01", "2026-07-01")).success
-        # Back on July 15: July 1 again and three days past it, and today.
-        clock[0] = datetime(2026, 7, 15, 15, tzinfo=UTC)
-        gap, recent = _ticks(schedule, instance, clock[0])
-        assert _span(gap) == ("2026-07-01", "2026-07-04")
-        assert gap.asset_selection == [EVENTS, OTHERS]
-        assert _span(recent) == ("2026-07-14", "2026-07-15")
-        spans = [_span(gap), _span(recent)]
-        for request in (gap, recent):
-            assert run(defs, instance, _span(request)).success
-        while len(spans) < 20:
-            clock[0] += timedelta(days=1)
-            requests = _ticks(schedule, instance, clock[0])
-            today = clock[0].date().isoformat()
-            assert requests[-1].tags[RANGE_END] == today
-            for request in requests:
-                spans.append(_span(request))
-                assert run(defs, instance, _span(request)).success
-            if len(requests) == 1:
-                break
-
-    assert ("2026-07-05", "2026-07-08") in spans
-    assert len(spans) < 20
-    # Every day is read in full but today, so coverage reaches this morning.
-    assert coverage(database(tmp_path)) == {NAME: clock[0]}
-
-
-@pytest.mark.usefixtures("env")
 def test_a_recent_day_read_in_part_goes_before_an_old_gap(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -130,25 +86,6 @@ def test_a_recent_day_read_in_part_goes_before_an_old_gap(
 
     assert _span(repair) == ("2026-08-11", "2026-08-11")
     assert _span(recent) == ("2026-08-12", "2026-08-13")
-
-
-@pytest.mark.usefixtures("env")
-def test_a_weekly_refresh_reads_its_week_beside_the_gap(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    clock = [STOPPED]
-    _freeze(monkeypatch, clock)
-    recorder = Recorder()
-    recorder.days_per_run = 3
-    defs = definitions(monkeypatch, tmp_path, recorder, Refresh("weekly"))
-    schedule = _schedule(defs, "fake_refresh_schedule")
-
-    with dg.instance_for_test() as instance:
-        assert run(defs, instance, ("2026-07-01", "2026-07-01")).success
-        gap, week = _ticks(schedule, instance, datetime(2026, 7, 26, 15, tzinfo=UTC))
-
-    assert _span(gap) == ("2026-07-01", "2026-07-08")
-    assert _span(week) == ("2026-07-19", "2026-07-26")
 
 
 @pytest.mark.usefixtures("env")

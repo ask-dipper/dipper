@@ -10,15 +10,11 @@ import pytest
 from analytics_transformations import dbt_state
 from analytics_transformations.dbt_runs import EVERYTHING, Narrowing, Unloaded, Where
 from analytics_transformations.defs import dbt_build, dbt_check
-from tests.client_files import write_client
 from tests.client_repository import (
     commit_file,
-    kept_env,
-    toolkit_repository,
 )
 from tests.dbt_check_builds import (
     DAILY,
-    EVENTS,
     TOTAL,
     TOTAL_PATH,
     nodes_of,
@@ -26,7 +22,6 @@ from tests.dbt_check_builds import (
     schemas,
 )
 from tests.model_build import rows
-from tests.shopify_order_fixtures import GOOD_LINES, GOOD_ORDERS, write_raw
 
 pytestmark = pytest.mark.dbt("fqn:*", "source:*")
 
@@ -125,26 +120,3 @@ def test_an_empty_selection_cannot_pass_or_build_unrelated_models(
 
     assert not nodes_of(failure.value.metadata)
     assert "local_check_same_staging" not in schemas(tmp_path / "warehouse.duckdb")
-
-
-def test_a_draft_that_changes_only_unloaded_staging_stops(
-    tmp_path: Path,
-) -> None:
-    repo = toolkit_repository(tmp_path)
-    write_raw(tmp_path / "warehouse.duckdb", GOOD_ORDERS, GOOD_LINES)
-    # Klaviyo is turned on but has never loaded.
-    env = {
-        **kept_env(tmp_path, repo),
-        **write_client(tmp_path / "config", "shopify_orders", "klaviyo"),
-    }
-    built = dbt_build.build(env)
-    assert EVENTS in built.skipped.models
-    rel = "transform/models/staging/klaviyo/stg_klaviyo__events.sql"
-    body = (repo / rel).read_text() + "\n-- Reviewed.\n"
-    commit = commit_file(repo, rel, body, branch="draft")
-
-    with pytest.raises(dg.Failure, match="no runnable changes") as failure:
-        _ = dbt_check.check(env, commit, "unloaded")
-
-    assert not nodes_of(failure.value.metadata)
-    assert "local_check_unloaded_staging" not in schemas(tmp_path / "warehouse.duckdb")

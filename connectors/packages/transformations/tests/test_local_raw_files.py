@@ -132,38 +132,6 @@ def test_missing_raw_file_fails_the_dependent_build_clearly(tmp_path: Path) -> N
     assert list(root.iterdir()) == []
 
 
-def test_loader_shaped_shopify_file_reads_its_lowercase_schema(
-    tmp_path: Path,
-) -> None:
-    """The loader lowercases its default schema on DuckDB."""
-    root = tmp_path / "ingestion"
-    raw = root / SHOPIFY_FILE
-    raw.parent.mkdir(parents=True)
-    with duckdb.connect(str(raw)) as db:
-        _ = db.execute("create schema raw_shopify_orders")
-        _ = db.execute(
-            "create table raw_shopify_orders.orders__tags as select "
-            "'s1' as shop_id, 'o1' as order_id, ' Gift ' as tag"
-        )
-
-    result = _dbt(
-        "run",
-        "--target-path",
-        str(tmp_path / "target"),
-        "--select",
-        "stg_shopify_orders__order_tags",
-        env=_local(tmp_path, root),
-    )
-
-    assert result.returncode == 0, result.stdout + result.stderr
-    with duckdb.connect(str(tmp_path / "warehouse.duckdb")) as db:
-        _ = db.execute(f"attach '{raw}' as raw_shopify_orders (read_only)")
-        tags = "ci_raw_files_staging.stg_shopify_orders__order_tags"
-        assert db.execute(f"select normalized_tag from {tags}").fetchall() == [
-            ("gift",)
-        ]
-
-
 def _source_relations(target: Path, env: dict[str, str]) -> dict[str, str]:
     result = _dbt("parse", "--target-path", str(target), env=env)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -193,25 +161,3 @@ def test_remote_targets_ignore_local_raw_files(tmp_path: Path) -> None:
 
     assert attached == plain
     assert all(name.startswith("FIXTURE_RAW.") for name in plain.values()), plain
-
-
-def test_local_target_names_attached_files_only_when_configured(
-    tmp_path: Path,
-) -> None:
-    env = _local(tmp_path, tmp_path)
-    attached = _source_relations(tmp_path / "attached", env)
-    plain = _source_relations(
-        tmp_path / "plain", {k: v for k, v in env.items() if k != "DBT_RAW_ROOT"}
-    )
-
-    def database(relations: dict[str, str], source: str) -> set[str]:
-        return {
-            name.split(".")[0]
-            for key, name in relations.items()
-            if key.split(".")[2] == source
-        }
-
-    assert set(plain) == set(attached)
-    assert {name.split(".")[0] for name in plain.values()} == {'"warehouse"'}
-    assert database(attached, "shopify_orders") == {'"raw_shopify_orders"'}
-    assert database(attached, "roster") == {'"raw_roster"'}

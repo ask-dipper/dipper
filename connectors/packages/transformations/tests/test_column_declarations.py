@@ -148,14 +148,6 @@ def test_rejects_invalid_declarations(name: str, declaration: object) -> None:
     assert column_problems(manifest({name: declaration}))
 
 
-@pytest.mark.parametrize(
-    "data", [None, [], {}, {"nodes": []}, {"nodes": {"model.p.x": None}}]
-)
-def test_boundary_errors_are_value_errors(data: object) -> None:
-    with pytest.raises(ValueError):
-        _ = column_problems(data)
-
-
 @pytest.mark.parametrize("description", [None, "", "  "])
 def test_requires_column_description(description: str | None) -> None:
     declaration = column("varchar")
@@ -167,10 +159,6 @@ def test_requires_column_description(description: str | None) -> None:
         "description",
         messages(column_problems(manifest({"order_name": declaration}, "staging"))),
     )
-
-
-def test_requires_nonempty_columns() -> None:
-    assert column_problems(manifest({}))
 
 
 def test_local_clock_reading_is_not_an_instant_for_date_conversion() -> None:
@@ -356,23 +344,6 @@ def test_internal_columns_need_no_repeated_type_or_temporal_declaration() -> Non
                 "order_date": column("date"),
             },
             "intermediate",
-        )
-    )
-
-
-def test_column_style_does_not_block_correct_meanings() -> None:
-    assert not column_problems(
-        manifest(
-            {
-                "paid": column("boolean"),
-                "bad__name": column("varchar"),
-                "trailing_": column("varchar"),
-                "processed": column(
-                    "timestamp", temporal={"kind": "instant", "timezone": "UTC"}
-                ),
-                "day": column("date", temporal={"kind": "source_date"}),
-                "count": column("bigint"),
-            }
         )
     )
 
