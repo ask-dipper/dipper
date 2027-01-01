@@ -102,14 +102,14 @@ async function insteadInChat(
   return asksFirst(command, input) ? kept(command, input, context, asks) : undefined;
 }
 
-/**
- * Runs one call a script makes: a read or a draft edit now. A change that asks is kept for later in
- * the chat, and refused by the surface's own rules anywhere else.
- */
 /** Whether the chat follows a script's calls: one a person can be asked in. */
 const follows = ({ surface, origin }: Context): boolean =>
   surface.name === "chat" && origin?.unattended !== true;
 
+/**
+ * Runs one call a script makes: a read or a draft edit now. A change that asks is kept for later in
+ * the chat, and refused by the surface's own rules anywhere else.
+ */
 function caller(
   { run, find }: Commands,
   context: Context,
