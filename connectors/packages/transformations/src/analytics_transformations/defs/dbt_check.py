@@ -217,20 +217,19 @@ def _plan(
     if not same_macros(manifest, kept):
         raise RuntimeError("Macros changed. Check the project explicitly.")
     modified = changed(env, where, kept, skipped)
-    described = redescribed(manifest, kept, skipped) - set(modified)
-    if not modified and not described:
+    differs = {*modified, *redescribed(manifest, kept, skipped)}
+    if not differs:
         raise RuntimeError(
             "dbt found no runnable changes. Check the draft diff and unloaded sources. "
             "No models or tests ran."
         )
-    if reads_failed(manifest, kept, {*modified, *described}):
+    if reads_failed(manifest, kept, differs):
         raise RuntimeError(
             "This draft depends on data that failed tests in the last build. "
             "Resolve the failing tests before checking again: "
             + ", ".join(kept.failed_tests)
         )
-    narrowing = draft_changes(manifest, kept, skipped, modified, described)
-    return _Plan(narrowing, kept, namespace)
+    return _Plan(draft_changes(manifest, kept, skipped, modified), kept, namespace)
 
 
 def _build(

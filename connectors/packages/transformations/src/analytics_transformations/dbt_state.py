@@ -82,7 +82,8 @@ class KeptBuild:
     the nodes each node read and its tags, and each macro's SQL. ``loads``
     is the load mark that build read for each source, ``day`` the date
     in the reporting time zone when it read them, and ``unit_tests`` what
-    each of its unit tests said (ADR 0086). Only a build in the same namespace
+    each of its unit tests said (ADR 0086). ``said`` is what its YAML said of
+    each relation. Only a build in the same namespace
     compares where data tests write their failures (ADR 0093).
     ``failed_tests`` are the data tests that build failed; only a check reads
     a build with any (ADR 0111)."""
@@ -99,6 +100,9 @@ class KeptBuild:
     failed_tests: tuple[str, ...] = ()
     files: str = ""
     json_graph: bool = False
+    said: Mapping[str, tuple[object, ...]] = field(
+        default_factory=dict[str, tuple[object, ...]]
+    )
 
 
 @dataclass(frozen=True)
@@ -266,6 +270,7 @@ def last_build(
         failed_tests=tuple(map(text, sequence(built.get("failed_tests") or []))),
         files=text(built["files"]) if built.get("files") else "",
         json_graph=built.get("json_graph") is True,
+        said=said(manifest),
     )
 
 
@@ -305,6 +310,20 @@ def failure_tables(manifest: object) -> dict[str, str]:
         id_: text(mapping(node)["relation_name"])
         for id_, node in manifest_nodes(manifest).items()
         if id_.startswith("test.") and mapping(node).get("relation_name")
+    }
+
+
+def said(manifest: object) -> dict[str, tuple[object, ...]]:
+    """What the YAML says of each model, seed and snapshot: its description,
+    its meta and its columns."""
+    return {
+        id_: (
+            mapping(node).get("description"),
+            mapping(mapping(node).get("config") or {}).get("meta"),
+            mapping(node).get("columns"),
+        )
+        for id_, node in manifest_nodes(manifest).items()
+        if mapping(node)["resource_type"] in ("model", "seed", "snapshot")
     }
 
 
