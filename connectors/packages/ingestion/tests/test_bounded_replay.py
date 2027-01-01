@@ -64,9 +64,10 @@ def test_daily_progress_and_a_widening_retry() -> None:
             == earliest
         )
         tags[READ_FROM] = (earliest - incremental.OVERLAP).isoformat()
-        assert plan.run_window(
-            cast(dg.AssetExecutionContext, context), LATER
-        ) == (earliest - incremental.OVERLAP, LATER)
+        assert plan.run_window(cast(dg.AssetExecutionContext, context), LATER) == (
+            earliest - incremental.OVERLAP,
+            LATER,
+        )
         # Even a complete read today cannot cover missing yesterday.
         assert not partitioned.gap_free(
             instance, daily, (DAY, DAY), dict.fromkeys(KEYS, True)

@@ -121,7 +121,7 @@ def test_a_large_result_arrives_whole(folder: Path) -> None:
 @pytest.mark.parametrize(
     ("left", "reason"),
     [
-        (([], COLUMNS, None), "no rows"),
+        ((list[list[object]](), COLUMNS, None), "no rows"),
         ((ROWS, COLUMNS, 3), "cut off"),
         ((ROWS, COLUMNS, 1), "more rows"),
         (([["c1"]], COLUMNS, None), "a value for each column"),
