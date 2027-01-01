@@ -12,7 +12,7 @@ import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
 import { fileTexts, seedFiles, YAML } from "../marts/dbt.ts";
 import { entryNodeOf, keyTests, typedColumn, withEntry } from "./files.ts";
 import { entryRemoval } from "./remove.ts";
-import { prepareSeedCsv, type PreparedSeed } from "./csv-preview.ts";
+import { prepareSeedCsv, previewCsv, type PreparedSeed } from "./csv-preview.ts";
 import { SEED_FILE_CAP } from "./seed-csv.ts";
 import { SeedDraft } from "./seed.ts";
 import { ColumnYaml, piiOf } from "./watched.ts";
@@ -117,6 +117,30 @@ export async function publishedSeed(
 ): Promise<PublishedSeed | undefined> {
   const { project, csv } = await seedWithCsv(repoDir, name);
   return project === undefined || csv === undefined ? undefined : { csv, columns: project.columns };
+}
+
+interface SeedFacts {
+  readonly file: string;
+  readonly header: string[];
+  readonly rows: number;
+  readonly yamlFile?: string;
+  readonly yaml?: string;
+}
+
+/** A published seed's files as dbt.get shows them: the YAML's text, and the CSV without its rows. */
+export async function seedRead(repoDir: string, name: string): Promise<SeedFacts | undefined> {
+  const { project, csv } = await seedWithCsv(repoDir, name);
+  if (project?.csv === undefined || csv === undefined) {
+    return undefined;
+  }
+  const { header, rows } = previewCsv(csv);
+  return {
+    file: project.csv,
+    header,
+    rows,
+    ...(project.yaml !== undefined &&
+      project.yamlText !== undefined && { yamlFile: project.yaml, yaml: project.yamlText }),
+  };
 }
 
 const Combined = Type.Object({

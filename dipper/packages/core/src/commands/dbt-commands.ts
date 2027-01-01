@@ -12,7 +12,7 @@ import { seedRemoval } from "../dbt/seed-files.ts";
 import { snapshotRemoval } from "../dbt/snapshot-files.ts";
 import type { RepoChange } from "../repo/files.ts";
 import { editModel, ModelRead, readModel } from "./dbt-edit.ts";
-import { editSeed, SeedEdit, SeedEdited } from "./dbt-seed-edit.ts";
+import { editSeed, readSeed, SeedEdit, SeedEdited, SeedRead } from "./dbt-seed-edit.ts";
 import { draftSeed, SeedDraftOutput, SeedGiven } from "./dbt-seed.ts";
 import {
   editSnapshot,
@@ -57,19 +57,32 @@ export const dbtDraft = defineCommand({
   },
 });
 
+const Named = Type.Object(
+  {
+    kind: Type.Union([Type.Literal("dbt"), Type.Literal("dbt.snapshot"), Type.Literal("dbt.seed")]),
+    name: ModelName,
+  },
+  { additionalProperties: false },
+);
+
 export const dbtGet = defineCommand({
   name: "dbt.get",
-  description: `Reads what dbt.edit changes. ${ONLY} kind dbt returns a model's published SQL and YAML files from the client repo (where present), and its open draft when it has one: the exact text dbt.edit replaces in, plus the draft's version, author, and timestamp. kind dbt.snapshot returns a snapshot written in SQL, and its open draft's comparison columns. Read a seed or a YAML snapshot with draft.get once it is drafted.`,
-  input: Type.Object(
-    { kind: Type.Union([Type.Literal("dbt"), Type.Literal("dbt.snapshot")]), name: ModelName },
-    { additionalProperties: false },
-  ),
-  output: Type.Union([SnapshotRead, ModelRead]),
+  description: `Reads what dbt.edit changes. ${ONLY} kind dbt returns a model's published SQL and YAML files from the client repo (where present), and its open draft when it has one: the exact text dbt.edit replaces in, plus the draft's version, author, and timestamp. kind dbt.snapshot returns the published snapshot's YAML or SQL file, and its open draft's comparison columns. kind dbt.seed returns the published seed's columns, key and types from its YAML, its CSV's header, and how many rows it has, never the rows. draft.get shows the rest of an open snapshot or seed draft.`,
+  input: Named,
+  output: Type.Union([ModelRead, SnapshotRead, SeedRead]),
   effects: "read",
   ...FOR_AUTHORS,
   example: { kind: "dbt", name: "fct_orders" },
-  run: async ({ kind, name }, context) =>
-    kind === "dbt" ? readModel(name, context) : readSnapshot(name, context),
+  run: async ({ kind, name }, context) => {
+    switch (kind) {
+      case "dbt":
+        return readModel(name, context);
+      case "dbt.snapshot":
+        return readSnapshot(name, context);
+      case "dbt.seed":
+        return readSeed(name, context);
+    }
+  },
 });
 
 const MODEL_EDIT =
@@ -77,7 +90,7 @@ const MODEL_EDIT =
 
 export const dbtEdit = defineCommand({
   name: "dbt.edit",
-  description: `Changes part of an existing dbt model, SQL snapshot, or seed, or of its open draft, and saves the result as its draft. ${ONLY} Nothing is published: check, preview, and publish it with the draft.* commands, which take the same kind and name.\n\n${MODEL_EDIT}\n\nkind dbt.snapshot replaces the comparison columns of an existing SQL snapshot in its own file with a literal check_cols list, keeping its key, strategy, and query. Read it with dbt.get first. Change a YAML snapshot with dbt.draft.\n\nkind dbt.seed adds or updates one row without replacing the seed's table. Update takes exact match cells and replacement values; add takes every cell and, for a seed without a declared key, identity column names. Cell values are CSV strings. Returns a limited summary of the affected cells.`,
+  description: `Changes part of an existing dbt model, SQL snapshot, or seed, or of its open draft, and saves the result as its draft. ${ONLY} Nothing is published: check, preview, and publish it with the draft.* commands, which take the same kind and name.\n\n${MODEL_EDIT}\n\nkind dbt.snapshot replaces the comparison columns of an existing SQL snapshot in its own file with a literal check_cols list, keeping its key, strategy, and query. Read it with dbt.get first. Change a YAML snapshot with dbt.draft, from what dbt.get returns.\n\nkind dbt.seed adds or updates one row without replacing the seed's table. Update takes exact match cells and replacement values; add takes every cell and, for a seed without a declared key, identity column names. Cell values are CSV strings. Returns a limited summary of the affected cells.`,
   guidance:
     "For a seed's row, use this instead of recreating the CSV. Never switch between update and add without asking. Ask for more matching columns if several rows match.",
   input: Type.Union([DbtEdit, SnapshotEdit, SeedEdit]),
@@ -114,17 +127,7 @@ const REMOVALS = {
 export const dbtRemove = defineCommand({
   name: "dbt.remove",
   description: `Removes one of the client's own dbt models, snapshots, or seeds, with its YAML entry, committed as the person. ${ONLY} Refused, naming them, while a model reads it with ref(), a snapshot watches it, or a cube is on it. A snapshot's history exists nowhere else, so Dipper asks the person first, naming when the history starts and how many rows it holds; a snapshot the project writes in SQL is removed only in the client repo. Once it's committed, Dipper starts Dipper Connectors' dbt_model_drop, which deletes its table in the warehouse, so nothing is left that the project doesn't build: drop is its run, which run.wait waits for. Where it didn't start, dropProblem says why and the table stays. Once the problem is fixed, dbt.cleanup retries a model's table cleanup without removing it again.`,
-  input: Type.Object(
-    {
-      kind: Type.Union([
-        Type.Literal("dbt"),
-        Type.Literal("dbt.snapshot"),
-        Type.Literal("dbt.seed"),
-      ]),
-      name: ModelName,
-    },
-    { additionalProperties: false },
-  ),
+  input: Named,
   output: Type.Object({ name: Type.String(), ...Removed.properties }),
   effects: "write",
   starts: "run",

@@ -56,6 +56,13 @@ first whether an upgrade needs any step.
 - `source_drop` and `source_table_drop` forget what loaded before they delete
   it, not after. One that stops partway leaves rows that load again, never
   days that only look loaded. Upgrade step: none.
+- A dbt draft that changes only a description, a personal-data mark or other
+  YAML of a model, seed or snapshot can pass `dbt_check`. It stopped with "no
+  runnable changes", because dbt compares none of them. The check builds and
+  tests that model alone. Upgrade step: none.
+- `dbt_rules` names what to declare when a mart's date column has no
+  `temporal`, or its amount no `currency`, in place of "Expected a JSON object".
+  Upgrade step: none.
 
 ## 12.0.0
 

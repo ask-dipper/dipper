@@ -13,6 +13,8 @@ import { useCallback, type ReactNode } from "react";
 import type { Api } from "../../api.ts";
 import { useClock, type Clock } from "../../data/clock.ts";
 import { useLoad, type Load } from "../../data/load.ts";
+import { useRefreshes } from "../../data/refresh.ts";
+import { inFlight } from "../../data/run-status.ts";
 import {
   KeptDraftActions,
   KeptDraftMeta,
@@ -39,12 +41,28 @@ interface DraftPartsProps {
   readonly notify: (text: string) => void;
 }
 
-/** The draft's parts of the model's card, read again after any write, such as a change in the chat. */
+/** How often a draft whose check is queued or running is read again. */
+const CHECK_EVERY_MS = 5000;
+
+const checking = ({ check }: DbtModelPreview): boolean => inFlight(check?.run.status);
+
+/**
+ * The draft's parts of the model's card, read again after any write, such as a change in the chat,
+ * and while its check runs, so Publish comes on when the check passes.
+ */
 export function useDraftParts(props: DraftPartsProps): DraftParts {
   const { draft, api, published } = props;
   const { name } = draft;
-  const kept = useLoad(useCallback(async () => api.getModelDraft(name), [api, name]));
-  const preview = useLoad(useCallback(async () => api.previewModelDraft(name), [api, name]));
+  const ticks = useRefreshes(CHECK_EVERY_MS);
+  const preview = useLoad(
+    useCallback(async () => api.previewModelDraft(name), [api, name]),
+    { poll: { ticks, busy: checking } },
+  );
+  // Read with the preview, so the columns on screen stay those of the version a publish names.
+  const kept = useLoad(
+    useCallback(async () => api.getModelDraft(name), [api, name]),
+    { poll: { ticks, alsoBusy: preview.state === "loaded" && checking(preview.value) } },
+  );
   const clock = useClock(api);
   return {
     bar: (

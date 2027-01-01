@@ -882,7 +882,8 @@ build, everything that depends on them, the model of each changed unit test,
 each node from one that unions a source's connections to a changed one,
 toolkit staging that build left out that has loaded since, each node whose
 `ref` or `source` now resolves to another node or whose tags changed and
-what depends on it, and
+what depends on it, each node whose description, meta or columns in YAML
+changed, and
 every function, with their tests. It reads every other node from
 that build's relations in the environment's namespace (dbt's `--defer
 --favor-state --defer-state`), and its `deferred_to` metadata names that namespace. A

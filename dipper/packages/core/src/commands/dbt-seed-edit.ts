@@ -4,12 +4,48 @@ import { SEED_DRAFTS } from "../dbt/stored.ts";
 import { saveRuled } from "../dbt/draft-checks.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
 import { SeedName } from "../dbt/seed.ts";
-import { seedBase, publishedDefinition, seedFilesOf, verifySeedBase } from "../dbt/seed-files.ts";
+import {
+  seedBase,
+  publishedDefinition,
+  seedFilesOf,
+  seedRead,
+  verifySeedBase,
+} from "../dbt/seed-files.ts";
+import { TableSummary } from "../dbt/seed-change.ts";
 import { RowOp, editSeedRow } from "../dbt/seed-row.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf, isVersion, stale } from "../drafts/store.ts";
 import { seesContacts } from "../privacy/mask.ts";
-import { ofKind } from "./dbt-kind.ts";
+import { ofKind, readKind } from "./dbt-kind.ts";
+
+export const SeedRead = Type.Object({
+  name: SeedName,
+  published: Type.Optional(
+    Type.Object({
+      file: Type.String({ description: "The CSV file's path in the client repo." }),
+      ...Type.Pick(TableSummary, ["header", "rows"]).properties,
+      yamlFile: Type.Optional(
+        Type.String({ description: "The YAML file that describes it, where it has one." }),
+      ),
+      yaml: Type.Optional(
+        Type.String({ description: "The YAML file's text, with its key and column types." }),
+      ),
+    }),
+  ),
+  draft: Type.Optional(Type.Object({ version: Version })),
+});
+
+/** dbt.get for a seed: its columns and how many rows it has, never the rows themselves. */
+export async function readSeed(
+  seed: string,
+  context: Context,
+): Promise<{ result: Static<typeof SeedRead> }> {
+  return readKind(
+    { noun: "seed", name: seed },
+    [seedRead(context.repoDir, seed), storeOf(SEED_DRAFTS.store(context)).get(seed)],
+    (_draft, version) => ({ version }),
+  );
+}
 
 const Cells = Type.Record(Type.String(), Type.String());
 

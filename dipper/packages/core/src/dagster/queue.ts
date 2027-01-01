@@ -72,7 +72,7 @@ export function factsOf({
   const tag = (key: string) => tagValue(tags, key);
   const said: [string | undefined, (value: string) => string][] = [
     [tag(TAGS.pipe), (pipe) => `check of pipe ${pipe}`],
-    [tag(TAGS.model), (model) => `check of dbt model ${model}`],
+    [tag(TAGS.model), (model) => `check of dbt draft ${model}`],
     [tag(TAGS.partition), (partition) => `partition ${partition}`],
     [tag(TAGS.backfill), () => "part of a backfill"],
     [tag(TAGS.schedule), (schedule) => `started by schedule ${schedule}`],

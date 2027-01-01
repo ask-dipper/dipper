@@ -291,6 +291,35 @@ test("Two independent edits use one checked commit and one publication build", a
   }
 });
 
+test("The first model of a layer changes dbt_project.yml, so the whole project is checked and built.", async () => {
+  const { context, repoDir } = await setup();
+  const { loads } = await setUp();
+  loads.start.mockResolvedValue({ id: "build", status: "queued" });
+  const checks = passing();
+  const start = vi.fn(checks.start);
+  const developer = { ...context, loads, dbtChecks: { ...checks, start, rules: checks } };
+  await writeFile(join(repoDir, "client.yaml"), "version: 1\n");
+  const named = { kind: "dbt", name: "int_channels" };
+  const drafted = await runCommand(
+    "dbt.draft",
+    {
+      ...named,
+      folder: "intermediate",
+      description: "One row per code.",
+      sql: "select 'west' as code",
+      columns: [{ name: "code", type: "varchar", description: "Code.", pii: false }],
+    },
+    developer,
+  );
+  expect(drafted).toMatchObject({ ok: true });
+  const version = { ...named, version: 1 };
+  expect(await runCommand("draft.check", version, developer)).toMatchObject({ ok: true });
+  expect(await runCommand("draft.publish", version, developer)).toMatchObject({ ok: true });
+  const whole = { "analytics/dbt-scope": "project" };
+  expect(start.mock.lastCall?.[0].tags).toMatchObject(whole);
+  expect(loads.start.mock.lastCall?.[0].tags).toMatchObject(whole);
+});
+
 test("A macro is taken out by replacing its text with nothing.", async () => {
   const { context } = await setup();
   const file = "transform/macros/tax.sql";

@@ -148,6 +148,20 @@ def test_rejects_invalid_declarations(name: str, declaration: object) -> None:
     assert column_problems(manifest({name: declaration}))
 
 
+@pytest.mark.parametrize(
+    ("name", "data_type", "says"),
+    [
+        ("placed_at", "timestamp", "instant"),
+        ("order_date", "date", "source_date"),
+        ("total_amount", "decimal(38,2)", "currency"),
+    ],
+)
+def test_names_the_meaning_a_mart_column_leaves_out(
+    name: str, data_type: str, says: str
+) -> None:
+    assert says in messages(column_problems(manifest({name: column(data_type)})))
+
+
 @pytest.mark.parametrize("description", [None, "", "  "])
 def test_requires_column_description(description: str | None) -> None:
     declaration = column("varchar")

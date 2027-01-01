@@ -20,6 +20,7 @@ import { storeOf } from "../drafts/store.ts";
 import { hashOf, mustBeReadVersion, replaced } from "../drafts/text-edit.ts";
 import type { Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
+import { readKind } from "./dbt-kind.ts";
 import { saveModelDraft, type DbtDraftOutput } from "./dbt.ts";
 
 const ModelFileView = Type.Object({
@@ -56,25 +57,11 @@ export async function readModel(
   model: string,
   context: Context,
 ): Promise<{ result: Static<typeof ModelRead> }> {
-  const [published, { version, draft }] = await Promise.all([
-    publishedModelFiles(context.repoDir, model),
-    storeOf(DBT_DRAFTS.store(context)).get(model),
-  ]);
-  if (published === undefined && draft === undefined) {
-    throw new CommandError(
-      "not_found",
-      `No dbt model or open draft named ${model} was found in the client repo.`,
-    );
-  }
-  return {
-    result: {
-      name: model,
-      ...(published === undefined ? {} : { published }),
-      ...(draft === undefined
-        ? {}
-        : { draft: await draftView(context.repoDir, { version, ...draft }) }),
-    },
-  };
+  return readKind(
+    { noun: "model", name: model },
+    [publishedModelFiles(context.repoDir, model), storeOf(DBT_DRAFTS.store(context)).get(model)],
+    async (draft, version) => draftView(context.repoDir, { version, ...draft }),
+  );
 }
 
 /** Resolves the starting editable files and checks version conflict for dbt.edit. */

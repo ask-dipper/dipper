@@ -1,45 +1,44 @@
-// dbt.get and dbt.edit for a snapshot written in SQL, which shares the draft of a YAML one.
+// dbt.get for a snapshot, and dbt.edit for one written in SQL, which shares the draft of a YAML one.
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import { saveRuled } from "../dbt/draft-checks.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
 import { SnapshotDraft, SnapshotName } from "../dbt/snapshot.ts";
-import { snapshotFilesOf, sqlSnapshot } from "../dbt/snapshot-files.ts";
+import { publishedSnapshot, snapshotFilesOf, sqlSnapshot } from "../dbt/snapshot-files.ts";
 import { SNAPSHOT_DRAFTS } from "../dbt/stored.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
 import { mustBeReadVersion } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
-import { ofKind } from "./dbt-kind.ts";
+import { ofKind, readKind } from "./dbt-kind.ts";
 
 const checkCols = SnapshotDraft.properties.checkCols;
 
 export const SnapshotRead = Type.Object({
   name: SnapshotName,
-  file: Type.String(),
-  text: Type.String(),
+  published: Type.Optional(
+    Type.Object({
+      file: Type.String({ description: "The snapshot's YAML or SQL file in the client repo." }),
+      text: Type.String({ description: "The file's text." }),
+    }),
+  ),
   draft: Type.Optional(Type.Object({ version: Version, checkCols })),
 });
 
-/** dbt.get for a snapshot written in SQL. */
+/** dbt.get for a snapshot. */
 export async function readSnapshot(
   snapshot: string,
   context: Context,
 ): Promise<{ result: Static<typeof SnapshotRead> }> {
-  const { file, text } = await sqlSnapshot(context.repoDir, snapshot);
-  const stored = await storeOf(SNAPSHOT_DRAFTS.store(context)).get(snapshot);
-  const draft = stored.draft?.definition;
-  return {
-    result: {
-      name: snapshot,
-      file,
-      text,
-      ...(draft === undefined
-        ? {}
-        : { draft: { version: stored.version, checkCols: draft.checkCols } }),
-    },
-  };
+  return readKind(
+    { noun: "snapshot", name: snapshot },
+    [
+      publishedSnapshot(context.repoDir, snapshot),
+      storeOf(SNAPSHOT_DRAFTS.store(context)).get(snapshot),
+    ],
+    ({ definition }, version) => ({ version, checkCols: definition.checkCols }),
+  );
 }
 
 export const SnapshotEdit = ofKind("dbt.snapshot", SnapshotName, {
