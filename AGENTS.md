@@ -1,5 +1,7 @@
 # Agent instructions
 
+Dipper is the BI and analytics product in the `ask-dipper` architecture: data pipelines, dbt, metrics, dashboards, visual UI, and custom analytics apps. Read the [Dipper & Hydro architecture boundary](https://github.com/ask-dipper/.github/blob/main/ARCHITECTURE.md) before designing or planning work across repos — governed operational actions, approvals, and write-side plumbing belong in [Hydro](https://github.com/ask-dipper/hydro). *(advice)*
+
 Dipper brings your company's data together, turns it into something useful and sends it where it's needed.
 Reporting is one use of it, not the whole product: read [what Dipper is for](dipper/CONCEPT.md#what-dipper-is-for)
 before you design or plan anything. *(advice)*
