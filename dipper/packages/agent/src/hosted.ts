@@ -36,7 +36,7 @@ export function hostedBackend(
         mcpCallFirst: async (input) => mcpCallFirst(owner, input),
         run: async (name, input, call) => runCommand(name, input, { ...owner, ...call }),
         prompt: () => promptContent(owner),
-        guidance: async (app, unattended) => guidanceFor(owner, app, unattended),
+        guidance: async (app) => guidanceFor(owner, app),
         ...(owner.quickWriter === undefined
           ? {}
           : { explain: async (asked: Asked) => explainChange({ run: runCommand }, owner, asked) }),

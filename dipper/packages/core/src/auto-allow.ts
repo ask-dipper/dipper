@@ -57,6 +57,7 @@ export const REVERSIBLE_SETTINGS: ReadonlySet<string> = new Set([
   "models.router.sample_rate",
   "models.router.threshold",
   "skills.off",
+  "instructions",
   "dbt_layers.staging",
   "dbt_layers.intermediate",
   "dbt_layers.marts",

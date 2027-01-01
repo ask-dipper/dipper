@@ -261,7 +261,7 @@ export async function createCustomAppDraft(
 
 function applyManifestPatch(
   yamlText: string,
-  patch: Pick<EditCustomInput, "entry" | "capabilities" | "datasets">,
+  patch: Pick<EditCustomInput, "entry" | "capabilities" | "datasets" | "instructions">,
 ): string {
   const doc = formatted(yamlText);
   if (patch.entry !== undefined) {
@@ -277,24 +277,34 @@ function applyManifestPatch(
     }
     setValues(doc, changes);
   }
+  if (patch.instructions !== undefined) {
+    setValues(doc, new Map([["instructions", patch.instructions ?? undefined]]));
+  }
   return doc.toString();
+}
+
+/** The files an edit touched: one by its path, several by their count. */
+function touchedWords(touched: readonly string[]): string[] {
+  const [first] = touched;
+  if (first === undefined) {
+    return [];
+  }
+  return [`update ${touched.length === 1 ? first : `${String(touched.length)} files`}`];
 }
 
 function defaultEditSummary(input: EditCustomInput, touched: readonly string[]): string {
   if (input.summary !== undefined) {
     return input.summary;
   }
-  const parts: string[] = [];
-  if (touched.length === 1 && touched[0] !== undefined) {
-    parts.push(`update ${touched[0]}`);
-  } else if (touched.length > 1) {
-    parts.push(`update ${String(touched.length)} files`);
-  }
+  const parts = touchedWords(touched);
   if (input.capabilities !== undefined) {
     parts.push("update capabilities");
   }
   if (input.datasets !== undefined) {
     parts.push("update datasets");
+  }
+  if (input.instructions !== undefined) {
+    parts.push(input.instructions === null ? "remove instructions" : "update instructions");
   }
   if (input.entry !== undefined) {
     parts.push(`set entry to ${input.entry}`);
@@ -307,6 +317,7 @@ function hasEditPatch(input: EditCustomInput): boolean {
     input.entry !== undefined ||
     input.capabilities !== undefined ||
     input.datasets !== undefined ||
+    input.instructions !== undefined ||
     (input.files !== undefined && Object.keys(input.files).length > 0) ||
     (input.patches !== undefined && input.patches.length > 0)
   );
@@ -360,7 +371,7 @@ export async function editCustomAppDraft(
   if (!hasEditPatch(input)) {
     throw new CommandError(
       "invalid_input",
-      "Provide at least one change to files, patches, capabilities, datasets, or entry.",
+      "Provide at least one change to files, patches, capabilities, datasets, instructions, or entry.",
     );
   }
   const now = context.now().toISOString();

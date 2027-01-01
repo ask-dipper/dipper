@@ -232,6 +232,7 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "component.remove": "remove",
   "component.code": "change the code of",
   "app.code": "change",
+  "app.instructions": "change the instructions",
   "layout.move": "move",
   "layout.resize": "resize",
   "dataset.add": "add dataset",
@@ -273,6 +274,16 @@ function describeSlideOp(op: SlideOp): string {
   return "slide" in op ? `${WORDS[op.op]} ${op.slide}` : `${WORDS[op.op]} ${op.id}`;
 }
 
+type WholeAppOp = Extract<AppOp, { op: "app.instructions" | "app.code" }>;
+
+function describeAppOp(op: WholeAppOp): string {
+  if (op.op === "app.instructions") {
+    return op.text === null ? "remove the instructions" : WORDS[op.op];
+  }
+  const paths = [...Object.keys(op.files ?? {}), ...(op.patches ?? []).map(({ path }) => path)];
+  return `${WORDS[op.op]} ${listed([...new Set(paths)])}`;
+}
+
 function describeOp(op: AppOp, titleOf: TitleOf): string {
   if (isSlideOp(op)) {
     return describeSlideOp(op);
@@ -280,9 +291,8 @@ function describeOp(op: AppOp, titleOf: TitleOf): string {
   if (op.op === "component.add") {
     return `add ${op.component.title ?? op.component.id}`;
   }
-  if (op.op === "app.code") {
-    const paths = [...Object.keys(op.files ?? {}), ...(op.patches ?? []).map(({ path }) => path)];
-    return `${WORDS[op.op]} ${listed([...new Set(paths)])}`;
+  if (op.op === "app.instructions" || op.op === "app.code") {
+    return describeAppOp(op);
   }
   if ("component" in op) {
     return `${WORDS[op.op]} ${titleOf(op.component)}`;

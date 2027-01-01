@@ -128,6 +128,16 @@ function Code({ code = [] }: { readonly code: DraftView["code"] }): ReactNode {
   );
 }
 
+/** How the app says it must be changed, once the draft is published. */
+function Instructions({ view: { app } }: { readonly view: DraftView }): ReactNode {
+  return app?.instructions === undefined ? null : (
+    <section aria-label="Instructions" className="flex flex-col gap-2">
+      <h3 className={HEADING}>Instructions Dipper follows when it changes this app</h3>
+      <p className="text-label whitespace-pre-wrap text-foreground">{app.instructions}</p>
+    </section>
+  );
+}
+
 interface ChangesProps {
   readonly changes: readonly DraftChange[];
   readonly timezone: string;
@@ -309,6 +319,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
             onUndo={canEdit && takesUndo(view) ? actions.undo : undefined}
             busy={actions.busy}
           />
+          <Instructions view={view} />
           <Code code={view.code} />
         </div>
         <Problem text={actions.problem} className="text-body" />

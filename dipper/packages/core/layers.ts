@@ -37,7 +37,6 @@ export const LAYERS: readonly Layer[] = [
       "kept.ts",
       "listed.ts",
       "main-thread.ts",
-      "markdown.ts",
       "native/",
       "parse.ts",
       "privacy/",
