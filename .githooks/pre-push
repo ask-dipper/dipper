@@ -10,12 +10,21 @@ printf '%s\n' "$updates" | GIT_NO_REPLACE_OBJECTS=1 node dipper/scripts/checks/p
 head=$(git rev-parse HEAD)
 printf '%s\n' "$updates" | grep -q " $head " || exit 0
 
+changes() { ! git diff --quiet "origin/main...$head" -- "$@"; }
+
 # Runs a folder's hook when the branch changes it, or a path named after it.
 check() {
-  if ! git diff --quiet "origin/main...$head" -- "$@" && ! sh "$1/.githooks/pre-push" >&2; then
+  if changes "$@" && ! sh "$1/.githooks/pre-push" >&2; then
     echo "pre-push: Fix what the quick checks of $1/ found, commit it, and push again." >&2
     exit 1
   fi
 }
 check dipper .githooks .github
 check connectors
+
+# Neither folder's hook can tell whether the two fit, such as a new connector without a logo.
+if changes connectors &&
+  ! (cd dipper && node packages/core/src/test/contract.ts ../connectors/contract.json) >&2; then
+  echo "pre-push: Dipper can't use the connector library's contract. Fix what it found, commit it, and push again." >&2
+  exit 1
+fi

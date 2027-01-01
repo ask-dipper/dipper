@@ -128,6 +128,19 @@ test("refuses a push that hook fails", () => {
   expect(pushed()).toBe(false);
 });
 
+test("refuses a push whose contract Dipper can't read", () => {
+  write(
+    join(work, "bin/node"),
+    '#!/bin/sh\ncase $1 in *contract.ts) echo "no logo in $2"; exit 1 ;; esac\n',
+  );
+  branchWith(repo, "connectors/a.py");
+  const { status, stderr } = git(repo, "push", "--quiet", "origin", "change");
+  expect(status).toBe(1);
+  expect(stderr).toContain("no logo in ../connectors/contract.json");
+  expect(stderr).toContain("pre-push: Dipper can't use the connector library's contract");
+  expect(pushed()).toBe(false);
+});
+
 test("leaves a branch that isn't checked out alone, since the checks can't read it", () => {
   branchWith(repo, "dipper/a.ts");
   git(repo, "switch", "--quiet", "main");
