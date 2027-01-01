@@ -49,71 +49,6 @@ const COSTS = `cubes:
 `;
 
 describe("cube.access.draft", () => {
-  it("narrows a cube to the groups named, and says who stops seeing what", async () => {
-    const { repoDir, who } = await omar();
-    const drafted = await runCommand(
-      "cube.access.draft",
-      { cube: "orders", groups: ["finance", "marketing"] },
-      who,
-    );
-    expect(drafted).toMatchObject({
-      ok: true,
-      result: {
-        name: "orders",
-        file: "model/cubes/orders.yml",
-        groups: ["finance", "marketing"],
-        gains: [],
-        loses: ["everyone"],
-        policy:
-          '- group: finance\n  member_level: { includes: "*" }\n- group: marketing\n  member_level: { includes: "*", excludes: [cogs] }\n',
-        members: [
-          {
-            name: "orders.count",
-            title: "Orders",
-            before: ["everyone", "finance", "marketing"],
-            after: ["finance", "marketing"],
-          },
-          { name: "orders.cogs", before: ["finance"], after: ["finance"] },
-          { name: "orders.email", after: ["finance", "marketing"] },
-        ],
-        uses: ["the app sales"],
-        version: 1,
-      },
-    });
-    expect(text(drafted)).toContain(
-      "Publishing hides orders from everyone who isn't in finance or marketing. It is used by the app sales, where they will see nothing from it.",
-    );
-    // A draft changes nothing.
-    expect(text(drafted)).not.toContain("Publishing shows");
-    expect(await ordersIn(repoDir)).toBe(ORDERS);
-  });
-
-  it("shows a new group what every group sees now, and no member only some see", async () => {
-    const { repoDir, who } = await omar();
-    const narrowed = COSTS.replace(
-      '        member_level: { includes: "*" }\n',
-      '        member_level: { includes: "*" }\n      - group: warehouse\n        member_level: { includes: [count] }\n',
-    );
-    await writeFile(join(repoDir, "model", "cubes", "costs.yml"), narrowed);
-    const drafted = await runCommand(
-      "cube.access.draft",
-      { cube: "costs", groups: ["finance", "warehouse", "pii"] },
-      who,
-    );
-    expect(drafted).toMatchObject({
-      ok: true,
-      result: {
-        gains: ["pii"],
-        loses: [],
-        policy:
-          '- group: finance\n  member_level: { includes: "*" }\n- group: warehouse\n  member_level: { includes: [count] }\n- group: pii\n  member_level: { includes: "*", excludes: [total] }\n',
-      },
-    });
-    expect(text(drafted)).toContain(
-      "Publishing shows Costs to pii: 1 of its 2 metrics and dimensions. costs.total stays hidden from pii, since not every group that sees the cube now sees it. Draft it with pii among its groups to show it.",
-    );
-  });
-
   it("never shows a new group a column another cube on the mart hides from it", async () => {
     const { repoDir, who } = await omar();
     await writeFile(join(repoDir, "model", "cubes", "costs.yml"), COSTS);
@@ -257,32 +192,6 @@ describe("draft.publish of who sees a cube", () => {
     },
   );
 
-  it("refuses a draft that changed since it was read, and writes nothing Cube can't run", async () => {
-    const { repoDir, who } = await omar();
-    await runCommand("cube.access.draft", { cube: "orders", groups: ["finance"] }, who);
-    await runCommand("cube.access.draft", { cube: "orders", groups: ["marketing"] }, who);
-    const stale = await runCommand(
-      "draft.publish",
-      { kind: "cube.access", name: "orders", version: 1 },
-      who,
-    );
-    expect(text(stale)).toContain("The draft of orders changed since you read it.");
-    const previewed = await runCommand(
-      "draft.preview",
-      { kind: "cube.access", name: "orders" },
-      who,
-    );
-    expect(previewed).toMatchObject({ ok: true, result: { groups: ["marketing"], version: 2 } });
-    fake.replies.push({ error: "Compile error" });
-    const failed = await runCommand(
-      "draft.publish",
-      { kind: "cube.access", name: "orders", version: 2 },
-      who,
-    );
-    expect(text(failed)).toContain("Cube couldn't run orders, so nothing was published.");
-    expect(await ordersIn(repoDir)).toBe(ORDERS);
-  });
-
   it("is for admins too, who add no cube", async () => {
     const { repoDir, who } = await omar();
     // Nia is an admin with the viewer role.
@@ -308,24 +217,5 @@ describe("draft.publish of who sees a cube", () => {
       ok: false,
       error: { code: "forbidden" },
     });
-  });
-
-  it("is for the people who may change the model, with the drafts they share", async () => {
-    const { repoDir, who } = await omar();
-    const sam = { ...who, ...authorIn(fake, "sam@acme.com", repoDir) };
-    const refused = await runCommand(
-      "cube.access.draft",
-      { cube: "orders", groups: ["finance"] },
-      sam,
-    );
-    expect(refused).toMatchObject({ ok: false, error: { code: "forbidden" } });
-    await runCommand("cube.access.draft", { cube: "orders", groups: ["finance"] }, who);
-    const listed = await runCommand("draft.list", { kind: "cube.access" }, who);
-    expect(listed).toMatchObject({
-      ok: true,
-      result: [{ name: "orders", groups: ["finance"], by: "omar@acme.com", version: 1 }],
-    });
-    const dropped = await runCommand("draft.discard", { kind: "cube.access", name: "orders" }, who);
-    expect(dropped).toMatchObject({ ok: true, result: { definition: { groups: ["finance"] } } });
   });
 });

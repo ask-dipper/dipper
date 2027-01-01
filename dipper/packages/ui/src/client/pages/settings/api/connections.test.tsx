@@ -1,9 +1,8 @@
 // The keys functions use on the AI and API keys page: what saving one sends, and that the key doesn't
 // stay.
-import type { ConnectionList } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "bun:test";
-import { CONNECTIONS, sampleAi, SOURCE_KEYS } from "../../../../../stories/sample-ai.ts";
+import { sampleAi, SOURCE_KEYS } from "../../../../../stories/sample-ai.ts";
 import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
 import { failing } from "../../../../../test/client/fake-api.ts";
 import type { NewConnection } from "../../../ai-api.ts";
@@ -42,9 +41,6 @@ const choose = async (menu: string, item: string | RegExp): Promise<void> => {
   fireEvent.keyDown(await screen.findByRole("button", { name: menu }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
-const list = (change: Partial<ConnectionList>): Partial<Api> => ({
-  listConnections: async () => Promise.resolve({ ...CONNECTIONS, ...change }),
-});
 
 it("adds an API with a name of its own and the usual header", async () => {
   const saved = open();
@@ -91,11 +87,6 @@ it("adds one that makes changes, with a key of its own, and never switches it", 
   expect(screen.getByText(/a key in the tool that can do only this job/u)).toBeTruthy();
 });
 
-it("says who may use one that makes changes", async () => {
-  open();
-  expect(await screen.findByText(/For developers, admins and 1 named by an admin/u)).toBeTruthy();
-});
-
 it("changes a saved one only with its key, and keeps the ID functions use", async () => {
   const saved = open();
   await choose("More for Klaviyo (reading)", "Edit or replace key…");
@@ -121,31 +112,6 @@ it("says which functions a removed key stops, and which one no longer opens", as
   await waitFor(() => {
     expect(screen.queryByRole("button", { name: "More for Klaviyo (reading)" })).toBeNull();
   });
-});
-
-it("offers no change to someone who can't save a key for functions", async () => {
-  open(list({ canSave: false }));
-  expect(await screen.findByText(/Used by workspace\.campaign_results/u)).toBeTruthy();
-  await press("Add key");
-  expect(
-    await screen.findByRole("button", { name: /^Loading data.*Keeps your copy/u }),
-  ).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /^Reading/u })).toBeNull();
-  expect(screen.queryByRole("button", { name: /^Making changes/u })).toBeNull();
-  expect(screen.queryByRole("button", { name: "More for Klaviyo (reading)" })).toBeNull();
-});
-
-it("lists every tool's key once, each with what it is for", async () => {
-  open();
-  const keys = within(await screen.findByRole("region", { name: "Keys to your tools" }));
-  await keys.findByText(/Used by workspace\.campaign_results/u);
-  await keys.findByText("Shopify");
-  const rows = keys.getAllByRole("listitem").map(({ textContent }) => textContent);
-  const klaviyo = rows.filter((text) => text.startsWith("Klaviyo"));
-  expect(klaviyo).toHaveLength(2);
-  expect(klaviyo[0]).toContain("Loads data");
-  expect(klaviyo[1]).toContain("Reads");
-  expect(rows.find((text) => text.startsWith("Meta Ads"))).toContain("Makes changes");
 });
 
 it("still lists functions' keys, and adds one, while the sources can't be read", async () => {

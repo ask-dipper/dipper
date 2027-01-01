@@ -72,7 +72,7 @@ const layer = (named: string): Said => ({
 });
 
 /** What a schema can't say of each setting: who changes it, and what holds until someone does. */
-export const SAID: Readonly<Record<string, Said>> = {
+const SAID: Readonly<Record<string, Said>> = {
   timezone: {
     about: "The reporting time zone, for a workspace without Dipper Connectors.",
     by: "developer",

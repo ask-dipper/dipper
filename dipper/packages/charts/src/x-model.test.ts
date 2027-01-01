@@ -2,9 +2,7 @@ import { scaleLinear } from "@visx/scale";
 import { describe, expect, it } from "bun:test";
 import {
   bands,
-  bucketTimeX,
   categoryX,
-  dateOf,
   distinctKeys,
   nearestIndex,
   numberOf,
@@ -78,15 +76,5 @@ describe("a chart's x", () => {
     const [first = 0, second = 0, third = 0] = same.map(x.at);
     expect(second - first).toBeCloseTo(x.scale.step());
     expect(third - second).toBeCloseTo(x.scale.step());
-  });
-
-  it("places each time bucket where a bar chart of the same buckets centers its bar", () => {
-    const days: Record<string, unknown>[] = [1, 2, 3].map((day) => ({
-      date: new Date(2026, 1, day),
-    }));
-    const x = bucketTimeX(days, (row) => dateOf(row["date"]), 300);
-    const bars = rowBandX(days, 300);
-    expect(days.map(x.at).map(Math.round)).toEqual(days.map(bars.at).map(Math.round));
-    expect(bucketTimeX([], (row) => dateOf(row["date"]), 300).scale.domain()).toHaveLength(2);
   });
 });

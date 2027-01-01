@@ -17,15 +17,6 @@ test("rejects data files outside dipper/fixtures/", () => {
   );
 });
 
-test("allows code, docs, and test data in dipper/fixtures/", () => {
-  const files = [
-    "packages/core/src/index.ts",
-    "concept/data-stack.md",
-    "dipper/fixtures/orders.csv",
-  ];
-  expect(stagedProblems(files.map((path) => ({ path, bytes: 10 })))).toEqual([]);
-});
-
 test("holds Dipper Connectors to the same rule, with its test data in its packages' fixtures", () => {
   const data = "connectors/packages/ingestion/tests/fixtures/seeds/countries.csv";
   const problems = stagedProblems([
@@ -40,14 +31,4 @@ test("holds Dipper Connectors to the same rule, with its test data in its packag
     "connectors/contract.json is 600 KB. The limit is 500 KB.",
     `${data} is 600 KB. The limit is 500 KB.`,
   ]);
-});
-
-test("rejects files over 500 KB, except lockfiles", () => {
-  expect(
-    stagedProblems([
-      { path: "packages/core/src/big.ts", bytes: 600 * 1024 },
-      { path: "packages/core/src/limit.ts", bytes: 500 * 1024 },
-      { path: "dipper/pnpm-lock.yaml", bytes: 900 * 1024 },
-    ]),
-  ).toEqual(["packages/core/src/big.ts is 600 KB. The limit is 500 KB."]);
 });

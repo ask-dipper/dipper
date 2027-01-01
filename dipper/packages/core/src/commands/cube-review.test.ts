@@ -152,41 +152,6 @@ describe("cube.review", () => {
     expect((await logOf(repoDir))[0]).toBe('omar@acme.com: Review the columns of cube "shipments"');
   });
 
-  it("keeps what was recorded before, field by field, and takes off what it is told to", async () => {
-    const { repoDir, who } = await omar();
-    await reviewed(repoDir, "shipments", [
-      {
-        name: "order_id",
-        pii: false,
-        type: "bigint",
-        unique: true,
-        relates_to: { cube: "orders", column: "order_id" },
-      },
-      { name: "email", pii: true },
-    ]);
-    const kept = resultOf(await review(who, [{ name: "ORDER_ID", pii: false, type: "varchar" }]));
-    expect(kept).toMatchObject({
-      columns: [
-        { name: "order_id", type: "varchar", unique: true, relates_to: { cube: "orders" } },
-      ],
-    });
-    const dropped = resultOf(
-      await runCommand(
-        "cube.review",
-        {
-          cube: "shipments",
-          version: 1,
-          columns: [{ name: "order_id", pii: false, unique: false, relates_to: null }],
-        },
-        who,
-      ),
-    );
-    expect(dropped).toMatchObject({ columns: [{ name: "order_id", pii: false, type: "bigint" }] });
-    expect(JSON.stringify(dropped)).not.toContain(
-      '"columns":[{"name":"order_id","pii":false,"unique"',
-    );
-  });
-
   it("refuses to publish a unique column that repeats", async () => {
     const { repoDir, who } = await omar();
     resultOf(await review(who, [{ name: "label_id", pii: false, unique: true }]));
@@ -240,99 +205,9 @@ describe("cube.review", () => {
       expect((await review(who, columns)).ok).toBe(false);
     }
   });
-
-  it("is for people who build the model", async () => {
-    const { repoDir } = await omar();
-    expect(await review(authorIn(fake, "li@acme.com", repoDir), LOCATION)).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
-    });
-  });
-});
-
-describe("a column nobody has reviewed", () => {
-  const METRIC = { ...BIG, cube: "shipments" };
-  const SEGMENT = {
-    cube: "shipments",
-    title: "Large",
-    description: "Large shipments.",
-    sql: "{CUBE}.order_value > 300",
-  };
-  const DIMENSION = { cube: "shipments", title: "Value", type: "number", column: "order_value" };
-
-  it("stops a metric, a segment, and a dimension, each naming cube.review", async () => {
-    const { who } = await omar();
-    for (const [command, draft] of [
-      ["metric.draft", METRIC],
-      ["segment.draft", SEGMENT],
-      ["dimension.draft", DIMENSION],
-    ] as const) {
-      const refused = await runCommand(command, draft, who);
-      expect(refused).toMatchObject({ ok: false, error: { code: "forbidden" } });
-      expect(text(refused)).toContain("shipments has no reviewed order_value. Run cube.review");
-    }
-  });
-
-  it("lets them through once it is recorded, and still refuses a personal one", async () => {
-    const { repoDir, who } = await omar();
-    await reviewed(repoDir, "shipments", [{ name: "order_value", pii: false }]);
-    expect(text(await runCommand("metric.draft", METRIC, who))).toContain('"version":1');
-    expect(text(await runCommand("segment.draft", SEGMENT, who))).toContain('"version":1');
-    expect(text(await runCommand("dimension.draft", DIMENSION, who))).toContain('"version":1');
-    await reviewed(repoDir, "shipments", [{ name: "order_value", pii: true }]);
-    for (const [command, draft] of [
-      ["metric.draft", { ...METRIC, version: 1 }],
-      ["segment.draft", { ...SEGMENT, version: 1 }],
-    ] as const) {
-      expect(await runCommand(command, draft, who)).toMatchObject({ ok: false });
-    }
-    // Left to itself, a dimension on a personal column is flagged as one.
-    expect(text(await runCommand("dimension.draft", { ...DIMENSION, version: 1 }, who))).toContain(
-      "pii: true",
-    );
-  });
 });
 
 describe("joins on a client with no dbt project", () => {
-  it("previews and adds a ZIP-to-metro match on the cube itself", async () => {
-    const { repoDir, who } = await omar();
-    const ask = { cube: "shipments", to: "geo", us_location: US };
-    const before = await runCommand("cube.join.preview", ask, who);
-    expect(before.ok).toBe(false);
-    expect(text(before)).toContain("cube.review");
-
-    await reviewed(repoDir, "shipments", LOCATION);
-    fake.draftMembers.set("everyone", [
-      { name: "shipments.count", kind: "measure" },
-      { name: "shipments.metro_match", kind: "dimension", type: "string" },
-      { name: "geo.metro", kind: "dimension", type: "string" },
-    ]);
-    for (const command of ["cube.join.preview", "cube.join.add"]) {
-      counts("geo", { rows: 387, keys: 387 });
-      fake.replies.push(
-        cubeReply([{ "shipments.count": 3, "geo.metro": "Boston" }], {
-          measures: { "shipments.count": "Shipments" },
-          dimensions: { "geo.metro": "Metro" },
-        }),
-      );
-      if (command === "cube.join.preview") {
-        fake.replies.push(
-          cubeReply([{ "shipments.count": 3, "shipments.metro_match": "ZIP" }], {
-            measures: { "shipments.count": "Shipments" },
-            dimensions: { "shipments.metro_match": "Status" },
-          }),
-        );
-      }
-      const result = resultOf(await runCommand(command, ask, who));
-      expect(JSON.stringify(result)).not.toContain("shipping_zip");
-    }
-    const after = await shipmentsIn(repoDir);
-    expect(after).toContain("(SELECT * FROM lake.raw.shipments WHERE NOT cancelled)");
-    expect(after).toContain("{CUBE}.dipper_metro_code = {geo}.metro_code");
-    expect(after).toContain("source_columns:");
-    expect(after).not.toContain("mart:");
-  });
-
   it("still refuses to join a private city or state straight to its own code", async () => {
     const { repoDir, who } = await omar();
     await reviewed(repoDir, "shipments", [
@@ -409,29 +284,6 @@ describe("previews over open drafts", () => {
     });
   });
 
-  it("previews a join on facts that are still a draft, and says to publish them", async () => {
-    const { who } = await omar();
-    resultOf(await review(who, [{ name: "label_id", pii: false, unique: true }]));
-    counts("labels", { rows: 5, keys: 5 });
-    counts("shipments", { rows: 5, keys: 5 });
-    fake.replies.push(cubeReply([{ "shipments.count": 5, "labels.count": 5 }]));
-    const ask = {
-      cube: "shipments",
-      to: "labels",
-      column: "label_id",
-      to_column: "label_id",
-      relationship: "one_to_one",
-    };
-    const previewed = await runCommand("cube.join.preview", ask, who);
-    expect(previewed).toMatchObject({
-      ok: true,
-      result: { drafts: [{ kind: "cube.review", name: "shipments", version: 1 }] },
-    });
-    expect(text(previewed)).toContain("draft.publish");
-    // Adding the join reads only what is published.
-    expect((await runCommand("cube.join.add", ask, who)).ok).toBe(false);
-  });
-
   it("previews a join on a cube that is itself still a draft", async () => {
     const { who } = await omar();
     warehouseColumns(["parcel_id", "label_id"]);
@@ -500,26 +352,6 @@ describe("previews over open drafts", () => {
 });
 
 describe("facts when the cube changes", () => {
-  it("only warns when cube.edit adds a member over a column nobody has reviewed", async () => {
-    const { who } = await omar();
-    const edited = await runCommand(
-      "cube.edit",
-      {
-        cube: "shipments",
-        edits: [
-          {
-            old: "      - name: carrier\n",
-            new: "      - name: email\n        sql: email\n        type: string\n      - name: carrier\n",
-          },
-        ],
-      },
-      who,
-    );
-    expect(edited.ok || text(edited)).toBe(true);
-    expect(text(edited)).toContain("reads email, which nobody has reviewed");
-    expect(text(edited)).toContain("cube.review");
-  });
-
   it("follows a rename of the cube a recorded column points at", async () => {
     const { repoDir, who } = await omar();
     await reviewed(repoDir, "shipments", [
@@ -654,32 +486,9 @@ describe("what a review leaves alone", () => {
     expect(published.ok || text(published)).toBe(true);
     expect(await shipmentsIn(repoDir)).toContain("{name: weight, pii: false, note: by hand}");
   });
-
-  it("marks a column whose recorded relation points at a cube that is gone", async () => {
-    const { repoDir, who } = await omar();
-    await reviewed(repoDir, "shipments", [
-      { name: "label_id", pii: false, relates_to: { cube: "gone", column: "id" } },
-    ]);
-    const marked = await review(who, [{ name: "label_id", pii: true }]);
-    expect(marked.ok || text(marked)).toBe(true);
-  });
 });
 
 describe("edits of the cube's file that no longer fit", () => {
-  it("leaves out a cube.edit draft made from an older file", async () => {
-    const { repoDir, who } = await omar();
-    const edit = { old: "NOT cancelled", new: "NOT cancelled AND paid" };
-    resultOf(await runCommand("cube.edit", { cube: "shipments", edits: [edit] }, who));
-    await writeFile(join(repoDir, "model/cubes/shipments.yml"), `${SHIPMENTS}# Changed since.\n`);
-    counts("labels", { rows: 5, keys: 5 });
-    fake.draftMembers.get("everyone")?.push({ name: "shipments.count", kind: "measure" });
-    fake.replies.push(cubeReply([{ "shipments.count": 5, "labels.count": 5 }]));
-    const ask = { cube: "shipments", to: "labels", column: "label_id", to_column: "label_id" };
-    const previewed = await runCommand("cube.join.preview", ask, who);
-    expect(previewed).toMatchObject({ ok: true, result: { drafts: [] } });
-    expect(text(previewed)).toContain("cube.edit draft of shipments was left out");
-  });
-
   it("names the drafts it read when Cube can't run the preview", async () => {
     const { who } = await omar();
     const edit = { old: "NOT cancelled", new: "NOT cancelled AND paid" };

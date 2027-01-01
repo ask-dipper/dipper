@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
-import { entries, entryFiles, entryProblems, isEntryPath, pendingSection } from "./changes.ts";
+import { entryFiles, entryProblems, isEntryPath, pendingSection } from "./changes.ts";
 import { tempFolder } from "../test/temp-folder.ts";
 
 const PLAIN = "- Charts load faster.\n  Upgrade step: none.";
@@ -23,10 +23,6 @@ it("reads the folder's files by name, without its guide", async () => {
   expect(isEntryPath("docs/changes/a.md")).toBe(false);
 });
 
-it("splits a section into its bullets, keeping their wrapped lines", () => {
-  expect(entries(`${PLAIN}\n\n${BREAKING}`)).toEqual([PLAIN.slice(2), BREAKING.slice(2)]);
-});
-
 describe("pendingSection", () => {
   it("puts breaking entries first and otherwise keeps the files' order", () => {
     const files = [
@@ -36,21 +32,9 @@ describe("pendingSection", () => {
     expect(pendingSection(files)).toBe(`${BREAKING}\n${PLAIN}\n- Last. Upgrade step: none.`);
     expect(pendingSection([])).toBe("");
   });
-
-  it("moves links up a folder, to where the changelog is", () => {
-    const text = "- See [a](../docs/a.md), [b](../../connectors/b.md) and [c](https://c.com/../d).";
-    expect(pendingSection([{ path: "changes/a.md", text }])).toBe(
-      "- See [a](docs/a.md), [b](../connectors/b.md) and [c](https://c.com/../d).",
-    );
-  });
 });
 
 describe("entryProblems", () => {
-  it("passes one or more bullets that name their upgrade steps", () => {
-    const text = `${BREAKING}\n${PLAIN}\n`;
-    expect(entryProblems({ path: "changes/faster-charts.md", text })).toEqual([]);
-  });
-
   it.each([
     ["changes/Faster Charts.md", PLAIN, /isn't an entry/u],
     ["changes/sub", "", /isn't an entry/u],

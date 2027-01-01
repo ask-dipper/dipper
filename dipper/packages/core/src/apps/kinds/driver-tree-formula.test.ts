@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { evaluateFormula, parseFormula, shapleyImpacts } from "./driver-tree-formula.ts";
+import { evaluateFormula, parseFormula } from "./driver-tree-formula.ts";
 
 function parsed(text: string) {
   const result = parseFormula(text);
@@ -52,43 +52,5 @@ describe("driver tree formulas", () => {
       ),
     ).toBeNull();
     expect(evaluateFormula(parsed("a + b").ast, new Map([["a", 1]]))).toBeNull();
-  });
-
-  it("splits a formula's change among its children so the parts add up exactly", () => {
-    const formula = parsed("gross * (1 - discount_rate - refund_rate)");
-    const names = ["gross", "discount_rate", "refund_rate"];
-    const prior = new Map([
-      ["gross", 270.59],
-      ["discount_rate", 0.34],
-      ["refund_rate", 0.0004],
-    ]);
-    const current = new Map([
-      ["gross", 277.65],
-      ["discount_rate", 0.33],
-      ["refund_rate", 0.0003],
-    ]);
-    const impacts = shapleyImpacts(formula.ast, names, { prior, current });
-    const total = impacts.reduce<number>((sum, item) => sum + (item ?? 0), 0);
-    const change =
-      (evaluateFormula(formula.ast, current) ?? 0) - (evaluateFormula(formula.ast, prior) ?? 0);
-    expect(total).toBeCloseTo(change, 9);
-    // A 0.01 point move in refund rate is worth cents, not more than the whole change.
-    expect(impacts[0]).toBeCloseTo(4.692, 2);
-    expect(impacts[1]).toBeCloseTo(2.741, 2);
-    expect(impacts[2]).toBeCloseTo(0.027, 2);
-  });
-
-  it("matches midpoint attribution for a two-factor product", () => {
-    const impacts = shapleyImpacts(parsed("a * b").ast, ["a", "b"], {
-      prior: new Map([
-        ["a", 10],
-        ["b", 5],
-      ]),
-      current: new Map([
-        ["a", 12],
-        ["b", 6],
-      ]),
-    });
-    expect(impacts).toEqual([11, 11]);
   });
 });

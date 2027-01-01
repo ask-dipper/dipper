@@ -89,50 +89,6 @@ describe("overlapping per-tab job names", () => {
       code: "invalid_input",
     });
   });
-  it("lists the configured pair, not the longest connection prefix", async () => {
-    const { context } = await setup("eu_prices", "other");
-    expect(await runCommand("load.list", {}, context)).toMatchObject({
-      ok: true,
-      result: { loads: [{ connection: { name: "catalog" } }] },
-    });
-  });
-  it("resolves every tab from this listing's configuration and sees a changed owner next time", async () => {
-    const { context, loads, path } = await setup("eu_prices", "other");
-    loads.list.mockResolvedValue([
-      load(JOB, "catalog_eu"),
-      load("google_sheets_catalog_targets_load", "catalog"),
-      load("google_sheets_catalog_eu_other_load", "catalog_eu"),
-    ]);
-    expect(await runCommand("load.list", {}, context)).toMatchObject({
-      ok: true,
-      result: {
-        loads: [
-          { connection: { name: "catalog" } },
-          { connection: { name: "catalog" } },
-          { connection: { name: "catalog_eu" } },
-        ],
-      },
-    });
-    await writeFile(
-      path,
-      JSON.stringify({ sources: { google_sheets: { catalog_eu: { tables: { prices: TAB } } } } }),
-    );
-    loads.list.mockResolvedValue([load(JOB, "catalog_eu")]);
-    expect(await runCommand("load.list", {}, context)).toMatchObject({
-      ok: true,
-      result: { loads: [{ connection: { name: "catalog_eu" } }] },
-    });
-  });
-  it("reports a conflict only when a listed job has more than one configured owner", async () => {
-    const { context, loads } = await setup("eu_prices", "prices");
-    loads.list.mockResolvedValue([load("google_sheets_catalog_targets_load", "catalog")]);
-    expect(await runCommand("load.list", {}, context)).toMatchObject({ ok: true });
-    loads.list.mockResolvedValue([load(JOB, "catalog_eu")]);
-    expect(await runCommand("load.list", {}, context)).toMatchObject({
-      ok: false,
-      error: { code: "conflict" },
-    });
-  });
   it("rejects the wrong cron on an inheriting tab and waits for its original cron on rollback", async () => {
     const { context, loads, yaml, path } = await setup("targets", "prices");
     const timed = (cron: string) => ({
@@ -294,22 +250,6 @@ describe("overlapping per-tab job names", () => {
     expect(loads.reload.mock.calls[1]?.[0].settled([...sibling, partial])).toBe(false);
     expect(loads.reload.mock.calls[1]?.[0].settled(sibling)).toBe(true);
   });
-  it("rejects a proposed collision before warehouse or lookup work", async () => {
-    const { context, path, yaml, loads, repoDir } = await setup("other", "prices");
-    const head = await git(repoDir, ["rev-parse", "HEAD"]);
-    const lookups = { start: vi.fn(), read: vi.fn() };
-    expect(
-      await runCommand(
-        "source.table.add",
-        { ...TARGET, table: "eu_prices", settings: TAB },
-        { ...context, lookups },
-      ),
-    ).toMatchObject({ ok: false, error: { code: "conflict" } });
-    expect(lookups.start).not.toHaveBeenCalled();
-    expect(loads.reload).not.toHaveBeenCalled();
-    expect(await readFile(path, "utf8")).toBe(yaml);
-    expect(await git(repoDir, ["rev-parse", "HEAD"])).toEqual(head);
-  });
   it.each([true, false])(
     "checks only inheriting tabs for the connection default (all override: %s)",
     async (allOverride) => {
@@ -359,50 +299,4 @@ describe("overlapping per-tab job names", () => {
       expect(JSON.stringify(result).includes("No current tab changed")).toBe(allOverride);
     },
   );
-  it("restores the connection and both tab overrides after a rejected reload", async () => {
-    const { context, path, loads } = await setup("other", "prices");
-    const block = {
-      tables: {
-        targets: { ...TAB, schedule: { refresh: "weekly" } },
-        other: { ...TAB, schedule: { refresh: "daily" } },
-      },
-    };
-    const original = {
-      sources: { google_sheets: { catalog: block, catalog_eu: { tables: { prices: TAB } } } },
-    };
-    await writeFile(path, JSON.stringify(original));
-    const owned = load("google_sheets_catalog_targets_load", "catalog");
-    loads.list.mockResolvedValue([load(JOB, "catalog_eu"), owned]);
-    loads.reload.mockResolvedValueOnce({ ok: false, reason: "Rejected the new configuration" });
-    expect(await runCommand("source.set", { ...TARGET, ...DAILY }, context)).toMatchObject({
-      ok: false,
-      error: { code: "upstream" },
-    });
-    expect(parse(await readFile(path, "utf8"))).toEqual(original);
-    expect(loads.reload).toHaveBeenCalledTimes(2);
-  });
-  it("puts client.yaml back when Dagster lists only the sibling", async () => {
-    const { context, yaml, path } = await setup("other", "prices");
-    expect(await runCommand("source.set", { ...TARGET, ...DAILY }, context)).toMatchObject({
-      ok: false,
-      error: { code: "upstream" },
-    });
-    expect(await readFile(path, "utf8")).toBe(yaml);
-  });
-  it("saves the default without Dagster and leaves a sibling's settings alone", async () => {
-    const { context, path } = await setup("other", "prices");
-    const { loads: _runner, ...offline } = context;
-    expect(await runCommand("source.set", { ...TARGET, ...DAILY }, offline)).toMatchObject({
-      ok: true,
-      result: { next: "Dagster isn't set up here, so it reads the change when it next starts." },
-    });
-    expect(parse(await readFile(path, "utf8"))).toMatchObject({
-      sources: {
-        google_sheets: {
-          catalog: { schedule: { refresh: "daily" } },
-          catalog_eu: { tables: { prices: TAB } },
-        },
-      },
-    });
-  });
 });

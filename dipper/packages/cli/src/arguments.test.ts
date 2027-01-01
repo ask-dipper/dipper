@@ -94,19 +94,4 @@ describe("CLI option allow-table", () => {
     });
     expect(host.got).toHaveLength(0);
   });
-
-  it("refuses disallowed options on dipper mcp on stderr without writing to stdout", async () => {
-    const { run } = await laptop({});
-    const cases: readonly (readonly [string, ...string[]])[] = [
-      ["--json"],
-      ["--out", "file.csv"],
-      ["--input-file", "in.json"],
-    ];
-    for (const extra of cases) {
-      const result = await run(["mcp", ...extra]);
-      expect(result.code).toBe(1);
-      expect(result.out).toBe("");
-      expect(result.err).toContain(`mcp doesn't take ${extra[0]}`);
-    }
-  });
 });

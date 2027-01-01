@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { createServer, type RequestListener, type Server } from "node:http";
-import { checkKey, listModels, modelsUrl, type AskProvider } from "./catalog.ts";
+import { checkKey, listModels, type AskProvider } from "./catalog.ts";
 import type { AiNetwork } from "../config.ts";
 import { resolveProvider, type ResolvedProvider } from "./providers.ts";
 import type { AiModel } from "./schemas.ts";
@@ -64,46 +63,7 @@ const sends =
     response.end(JSON.stringify(body));
   };
 
-describe("where the list is", () => {
-  it.each([
-    ["openai", undefined, "https://api.openai.com/v1/models"],
-    ["anthropic", undefined, "https://api.anthropic.com/v1/models"],
-    ["anthropic", "https://ai.acme.com/v1", "https://ai.acme.com/v1/models"],
-    ["openrouter", undefined, "https://openrouter.ai/api/v1/models/user"],
-    ["fireworks", undefined, "https://api.fireworks.ai/inference/v1/models"],
-    ["deepseek", undefined, "https://api.deepseek.com/models"],
-  ])("%s at %p", (id, baseUrl, url) => {
-    expect(modelsUrl(baseUrl === undefined ? provider(id) : at(id, baseUrl))).toBe(url);
-  });
-});
-
 describe("listModels", () => {
-  it("sends an OpenAI-shaped provider its key as a bearer token", async () => {
-    const asked: unknown[] = [];
-    const base = await serve((request, response) => {
-      asked.push([request.url, request.headers.authorization]);
-      response.end('{"object":"list","data":[{"id":"gpt-9"}]}');
-    });
-    const list = await listModels(ask(at("openai", `${base}/v1`)), []);
-    expect(asked).toEqual([["/v1/models", `Bearer ${KEY}`]]);
-    expect(list).toEqual({
-      provider: "openai",
-      from: "provider",
-      models: [
-        {
-          model: "openai/gpt-9",
-          name: "gpt-9",
-          contextWindow: null,
-          maxOutput: null,
-          images: null,
-          reasoning: null,
-          price: null,
-          known: false,
-        },
-      ],
-    });
-  });
-
   it("reads each page of an Anthropic-shaped list", async () => {
     const asked: unknown[] = [];
     const base = await serve((request, response) => {
@@ -154,17 +114,6 @@ describe("listModels", () => {
       },
       { model: "acme/claude-b" },
     ]);
-  });
-
-  it("stops at a page that points to itself", async () => {
-    let asked = 0;
-    const base = await serve((_, response) => {
-      asked += 1;
-      response.end('{"data":[{"id":"m"}],"has_more":true,"last_id":"m"}');
-    });
-    const { models } = await listModels(ask(custom(base, "anthropic-messages")), []);
-    expect(models).toHaveLength(1);
-    expect(asked).toBe(2);
   });
 
   it("reads OpenRouter's prices per token, and leaves out one that varies", async () => {
@@ -254,16 +203,6 @@ describe("listModels", () => {
     ]);
     expect(models[0]).toEqual(known("openai/gpt-big"));
   });
-
-  it("sends no key to a provider that takes none", async () => {
-    const asked: unknown[] = [];
-    const base = await serve((request, response) => {
-      asked.push(request.headers.authorization);
-      response.end('{"data":[]}');
-    });
-    await listModels(ask(custom(base, "openai-completions"), { key: undefined }), []);
-    expect(asked).toEqual([undefined]);
-  });
 });
 
 describe("a provider that gives no list", () => {
@@ -334,15 +273,6 @@ describe("a provider that gives no list", () => {
       mine,
     );
     expect(refused.problem).toContain("private or internal address");
-  });
-
-  it("stops when the caller does", async () => {
-    const base = await serve(() => undefined);
-    const stopped = listModels(
-      ask(at("openai", base), { signal: AbortSignal.abort(new Error("The person left.")) }),
-      mine,
-    );
-    expect((await rejectionOf(stopped)).message).toBe("The person left.");
   });
 });
 

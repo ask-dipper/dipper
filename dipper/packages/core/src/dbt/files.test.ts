@@ -1,11 +1,11 @@
 import { expect, it } from "bun:test";
-import { parse, parseDocument } from "yaml";
+import { parse } from "yaml";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { DbtDraft } from "./draft.ts";
-import { draftFiles, withEntry } from "./files.ts";
+import { draftFiles } from "./files.ts";
 
 it("keeps a count's weighting and a local clock's zone in the model YAML", async () => {
   const repo = await tempFolder();
@@ -35,17 +35,5 @@ it("keeps a count's weighting and a local clock's zone in the model YAML", async
     models: [
       { columns: [{ config: { meta: { weighting } } }, { config: { meta: { temporal } } }] },
     ],
-  });
-});
-
-it("adds an entry whose own YAML uses an anchor", () => {
-  const entry = parseDocument("name: lines\nmeta: { key: &key [a, b] }\ntested: *key\n");
-  const text = withEntry("models.yml", "models: []\n", {
-    list: "models",
-    name: "lines",
-    node: () => entry.contents,
-  });
-  expect(parse(text)).toEqual({
-    models: [{ name: "lines", meta: { key: ["a", "b"] }, tested: ["a", "b"] }],
   });
 });

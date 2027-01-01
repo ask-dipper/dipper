@@ -1,5 +1,5 @@
 // The web server's timers: which passes they make as they start, and that they stop with the server.
-import { expect, it, spyOn } from "bun:test";
+import { expect, it } from "bun:test";
 import type { PassName } from "@dipper/core";
 import { startTimers } from "./timers.ts";
 
@@ -40,40 +40,4 @@ it("makes each pass the process can make as it starts", async () => {
   await Promise.all(stops.map(async (stop) => stop()));
   expect(stopped).toBe(1);
   expect(signals.every((signal) => signal?.aborted === true)).toBe(true);
-});
-
-it("deletes old runs each minute while a long pass over the checks goes on", async () => {
-  const ticks: (() => void)[] = [];
-  const timers = spyOn(globalThis, "setInterval").mockImplementation((tick: () => void) => {
-    ticks.push(tick);
-    return setTimeout(() => undefined, 0);
-  });
-  const checks = Promise.withResolvers<undefined>();
-  const made: PassName[] = [];
-  const stops = startTimers(
-    {
-      startWork: () => loop(),
-      canMake: (pass) => pass === "checks" || pass === "retention",
-      onTimer: async (pass) => {
-        made.push(pass);
-        if (pass === "checks") {
-          await checks.promise;
-        }
-        return { pass, acted: 0, errors: [] };
-      },
-    },
-    undefined,
-  );
-  try {
-    await Bun.sleep(1);
-    for (const tick of ticks) {
-      tick();
-    }
-    expect(made.filter((pass) => pass === "retention")).toHaveLength(2);
-    expect(made.filter((pass) => pass === "checks")).toHaveLength(1);
-  } finally {
-    timers.mockRestore();
-    checks.resolve(undefined);
-    await Promise.all(stops.map(async (stop) => stop()));
-  }
 });

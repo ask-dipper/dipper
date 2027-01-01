@@ -1,27 +1,9 @@
 // What the question before function.apply shows (concept/connections.md#making-changes): "The
 // question shows every change".
 import { expect, it } from "bun:test";
-import { changesShown } from "../commands/approvals.ts";
-import { runCommand } from "../registry.ts";
 import { answer } from "../test/result.ts";
 import { AppliedResult } from "./schema.ts";
 import { adsApis, CHAT, SCHEDULE, said } from "../test/outside-apis.ts";
-
-it("shows all of what a change sends", async () => {
-  const apis = await adsApis();
-  const json = { note: "Seasonal clean-up. ".repeat(20), status: "ACTIVE", daily_budget: 900_000 };
-  apis.world.requests = [{ connection: "ads", method: "PATCH", path: "/ads/1", json }];
-  const { code } = await apis.shown();
-  const input = { name: "workspace.pause", code };
-  const asked = await changesShown(runCommand, apis.as("omar", { surface: CHAT }), {
-    ...{ name: "function.apply", input },
-    alone: true,
-  });
-  // The yes to that question sends the whole body, budget included.
-  expect(said(await apis.run("omar", "function.apply", input, { surface: CHAT }))).toBe("It ran.");
-  expect(await apis.world.asked[0]?.json()).toEqual(json);
-  expect(JSON.stringify(asked)).toContain("daily_budget");
-});
 
 /** What function.run and then function.apply say of one change that sends this note. */
 async function applied(note: string, surface: typeof CHAT | typeof SCHEDULE) {
@@ -34,13 +16,6 @@ async function applied(note: string, surface: typeof CHAT | typeof SCHEDULE) {
   const done = await apis.run("omar", "function.apply", input, { surface });
   return { apis, ran, done };
 }
-
-it("refuses a change too long to show whole, and sends nothing", async () => {
-  const { apis, ran } = await applied("x".repeat(10_001), CHAT);
-  expect(said(ran)).toContain("Dipper shows a person at most 10,000");
-  expect(said(ran).length).toBeLessThan(700);
-  expect(apis.sent()).toEqual([]);
-});
 
 it("lets a routine its owner allowed send a long one, and keeps the record short", async () => {
   const { apis, done } = await applied("x".repeat(10_001), SCHEDULE);

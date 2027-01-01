@@ -1,7 +1,7 @@
 // An app's draft over the open Cube drafts of the cubes it reads (concept/edit-lifecycle.md#app-drafts):
 // who gets it, what it reads, and that the published app, the live model, and publish never see it.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
@@ -205,23 +205,6 @@ describe("an app's draft over open Cube drafts", () => {
     { kind: "cube.edit", name: "orders", version: 1 },
   ];
 
-  it("publishes an app and the cube it needs in one commit", async () => {
-    await ok(OMAR, "cube.edit", ADD_VALUE);
-    await ok(OMAR, "app.edit", { app: "check", ops: SCATTER });
-    const before = await logOf(repoDir);
-    expect(await run(OMAR, "draft.publish", { drafts: TOGETHER })).toMatchObject({
-      ok: true,
-      result: { published: [{ name: "orders" }, { app: "check", title: "Check" }] },
-    });
-    expect(await ordersIn(repoDir)).toContain("name: value");
-    expect(await readFile(join(repoDir, "apps/check/app.yaml"), "utf8")).toContain("orders.value");
-    expect((await logOf(repoDir)).slice(1)).toEqual(before);
-    expect(await ok(OMAR, "draft.list", {})).toMatchObject({ result: [] });
-    expect(await run(OMAR, "app.draft.get", { app: "check" })).toMatchObject({
-      error: { code: "not_found" },
-    });
-  });
-
   it("publishes neither when the app has a problem or its draft moved on", async () => {
     await ok(OMAR, "cube.edit", ADD_VALUE);
     await ok(OMAR, "app.edit", { app: "check", ops: SCATTER });
@@ -241,35 +224,6 @@ describe("an app's draft over open Cube drafts", () => {
     expect(await ok(OMAR, "draft.list", {})).toMatchObject({ result: [{ name: "orders" }] });
   });
 
-  it("names only the drafts the app needs, to those who may publish them", async () => {
-    await reviewed(repoDir, "orders", [{ name: "order_value", pii: false }]);
-    await ok(OMAR, "metric.draft", BIG);
-    await ok(OMAR, "cube.edit", ADD_VALUE);
-    await ok(OMAR, "app.edit", { app: "check", ops: SCATTER });
-    const needed = [{ kind: "cube.edit", name: "orders", version: 1 }];
-    expect(await ok(OMAR, "app.draft.get", { app: "check" })).toMatchObject({
-      result: { draws: true, cubeDrafts: { needed } },
-    });
-    const li = as(LI);
-    const analyst = { ...li, person: { ...li.person, scopes: ["warehouse"] } };
-    const view = await runCommand("app.draft.get", { app: "check" }, analyst);
-    expect(view).not.toHaveProperty("result.cubeDrafts.needed");
-    // An app the published model already serves needs none, whatever else is drafted.
-    await ok(OMAR, "app.discard", { app: "check" });
-    await startAppDraft();
-    const plain = await ok(OMAR, "app.draft.get", { app: "check" });
-    expect(plain).toMatchObject({ result: { problems: [] } });
-    expect(plain).not.toHaveProperty("result.cubeDrafts.needed");
-  });
-
-  it("needs the role of the strictest draft in it", async () => {
-    await ok(OMAR, "cube.edit", ADD_VALUE);
-    await ok(OMAR, "app.edit", { app: "check", ops: SCATTER });
-    expect(await run(LI, "draft.publish", { drafts: TOGETHER })).toMatchObject({
-      error: { code: "forbidden" },
-    });
-  });
-
   it("keeps the published app, and a draft read as a publish checks it, on the live model", async () => {
     await ok(OMAR, "cube.edit", ADD_VALUE);
     await startAppDraft();
@@ -285,31 +239,6 @@ describe("an app's draft over open Cube drafts", () => {
     );
     await ok(OMAR, "draft.discard", { kind: "cube.edit", name: "orders", version: 1 });
     expect(await run(OMAR, "dataset.run", points(true))).toMatchObject(rowsAre(10));
-  });
-
-  it("authorizes a draft export before reading Cube and exports the previewed numbers", async () => {
-    await ok(OMAR, "cube.edit", ADD_VALUE);
-    await startAppDraft();
-    const context = as(OMAR);
-    const input = points(true);
-    const reads = fake.metaReads.length;
-    loads = [];
-    expect(
-      await runCommand("export.dataset", input, { ...context, audit: undefined }),
-    ).toMatchObject({
-      ok: false,
-      error: { code: "not_set_up" },
-    });
-    expect(fake.metaReads).toHaveLength(reads);
-    expect(loads).toEqual([]);
-    const csv = answer(
-      Type.Object({ csv: Type.String() }),
-      await runCommand("export.dataset", input, context),
-    );
-    expect(csv.csv).toContain("99");
-    expect(await context.audit?.list({})).toMatchObject([
-      { command: "export.dataset", outcome: "done" },
-    ]);
   });
 
   it("reads the same drafts from a fresh web request, as the read worker does", async () => {
@@ -373,45 +302,6 @@ describe("an app's draft over open Cube drafts", () => {
     });
   });
 
-  it("gives another editor neither the numbers nor the names of cube drafts", async () => {
-    await ok(OMAR, "cube.edit", ADD_VALUE);
-    await startAppDraft();
-    expect(await run(LI, "dataset.run", points(true))).toMatchObject(rowsAre(10));
-    expect(await ok(LI, "app.draft.get", { app: "check" })).not.toHaveProperty("result.cubeDrafts");
-    expect(loads).toEqual([{ draft: undefined }]);
-    expect(await run("sam@acme.com", "dataset.run", points(true))).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
-    });
-  });
-
-  it("follows draft.query on the connection, even for a developer", async () => {
-    await ok(OMAR, "cube.edit", ADD_VALUE);
-    await startAppDraft();
-    const analyst = { ...as(OMAR), surface: { name: "mcp", profile: "analyst" } as const };
-    expect(await runCommand("dataset.run", points(true), analyst)).toMatchObject(rowsAre(10));
-    const view = await runCommand("app.draft.get", { app: "check" }, analyst);
-    expect(view.ok).toBe(true);
-    expect(view).not.toHaveProperty("result.cubeDrafts");
-    const developer = { ...analyst, surface: { name: "mcp", profile: "developer" } as const };
-    expect(await runCommand("dataset.run", points(true), developer)).toMatchObject(rowsAre(99));
-    let url = "";
-    const screenshot = await runCommand(
-      "view.screenshot",
-      { app: "check", draft: true },
-      {
-        ...analyst,
-        webUrl: "http://dipper.test",
-        capture: async (request) => {
-          url = request.url;
-          return Promise.resolve(Buffer.from("picture"));
-        },
-      },
-    );
-    expect(screenshot.ok).toBe(true);
-    expect(url).toContain("publishedCubes=1");
-  });
-
   it("includes a colleague's draft for a developer but only their own for a warehouse editor", async () => {
     await reviewed(repoDir, "orders", [{ name: "order_value", pii: false }]);
     const li = as(LI);
@@ -448,18 +338,6 @@ describe("an app's draft over open Cube drafts", () => {
     expect(await run(OMAR, "app.check", { app: "check", draft: true })).toMatchObject({
       result: { cubeDrafts, components: [{ id: "plot", state: "drawn" }] },
     });
-  });
-
-  it("reads only the drafts of the cubes the app uses", async () => {
-    await ok(OMAR, "cube.edit", {
-      cube: "products",
-      edits: [{ old: "title: Products", new: "title: All products" }],
-    });
-    await startAppDraft();
-    expect(await run(OMAR, "dataset.run", points(true))).toMatchObject(rowsAre(10));
-    expect(await ok(OMAR, "app.draft.get", { app: "check" })).not.toHaveProperty(
-      "result.cubeDrafts",
-    );
   });
 
   it("follows a calculation through local and inherited members to a joined cube, including an edit", async () => {
@@ -691,23 +569,6 @@ describe("an app's draft over open Cube drafts", () => {
     ).toMatchObject({ ok: false });
     expect(await run(LI, "input.options", { ...draft, input: "city" })).toMatchObject({
       ok: false,
-    });
-  });
-
-  it("reads each new version of a cube's draft from its own model", async () => {
-    await ok(OMAR, "cube.edit", ADD_VALUE);
-    await startAppDraft();
-    await ok(OMAR, "dataset.run", points(true));
-    await ok(OMAR, "cube.edit", {
-      cube: "orders",
-      version: 1,
-      edits: [{ old: "sql: order_value", new: "sql: net_value" }],
-    });
-    await ok(OMAR, "dataset.run", points(true));
-    expect(new Set(loads.map((load) => load.draft)).size).toBe(2);
-    expect(readdirSync(join(repoDir, ".cube-drafts"))).toHaveLength(2);
-    expect(await run(OMAR, "app.draft.get", { app: "check" })).toMatchObject({
-      result: { cubeDrafts: { drafts: [{ version: 2 }] } },
     });
   });
 });

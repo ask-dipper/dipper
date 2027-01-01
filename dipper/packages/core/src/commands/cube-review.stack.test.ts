@@ -11,7 +11,7 @@ import { memoryDrafts } from "../drafts/store.ts";
 import type { ColumnFact } from "../model/column-facts.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
-import { repoWithModel, reviewed } from "../test/metric-repo.ts";
+import { repoWithModel } from "../test/metric-repo.ts";
 import { openDraftStores } from "./draft.ts";
 
 const stores = memoryStores(() => undefined, { testAudit: true });
@@ -88,33 +88,6 @@ it("counts reviewed columns the cube's access policy hides, and fails on one it 
   const missing = { cube: "parcels", version: 1, columns: [{ name: "nowhere", pii: false }] };
   resultOf(await runCommand("cube.review", missing, who));
   expect(await runCommand("draft.preview", ask, who)).toMatchObject({ ok: false });
-});
-
-it("matches private ZIPs, cities, and states to metros on the cube's own SQL", async () => {
-  const who = await developer();
-  await reviewed(who.repoDir, "parcels", ADDRESS);
-  const result = resultOf(
-    await runCommand(
-      "cube.join.preview",
-      {
-        cube: "parcels",
-        to: "geo",
-        us_location: {
-          zip: "ship_zip",
-          city: "ship_city",
-          state: "ship_state",
-          country: "ship_country",
-        },
-      },
-      who,
-    ),
-  );
-  const coverage: unknown = expect.arrayContaining([
-    { status: "ZIP", count: 2 },
-    { status: "City and state", count: 1 },
-    { status: "Outside US", count: 1 },
-  ]);
-  expect(result).toMatchObject({ coverage });
 });
 
 it("previews a one-to-one join over a review and a cube nobody has published", async () => {

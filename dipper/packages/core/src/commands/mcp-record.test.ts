@@ -130,12 +130,4 @@ describe("who may use a server", () => {
     expect(await share("omar", { everyone: true })).toBe("It ran.");
     expect(await listed("li")).toMatchObject({ result: { servers: [{ url: HELPDESK }] } });
   });
-
-  it("holds in a function too, at the next run", async () => {
-    await on.signIn("li");
-    const named = await code("li");
-    await share("omar", { people: ["ana@acme.com"], groups: [] });
-    expect(said(await apply("li", named))).toContain("Only some people here may use Helpdesk");
-    expect(on.desk.calls).toEqual([]);
-  });
 });

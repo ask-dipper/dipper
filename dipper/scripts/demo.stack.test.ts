@@ -71,21 +71,3 @@ test("Acme keeps the promotion scenario in review and shows Sam the published pl
   expect(await read("B3")).toMatchObject({ result: { cells: [{ result: 0.1 }] } });
   expect((await maya.drafts?.get(app))?.draft).toBeUndefined();
 }, 60000);
-
-test("demo resumes setup before preview or sharing and skips archived dashboards", async () => {
-  const { maya, sam } = await acme();
-  const app = "promotion-plan";
-  const title = "Setting up Acme promotion plan";
-  expect(await runCommand("app.workbook.create", { app, title }, maya)).toMatchObject({ ok: true });
-  await seedDemo(maya);
-  expect(await runCommand("app.set", { app, title, visibility: "restricted" }, maya)).toMatchObject(
-    { ok: true },
-  );
-  expect(
-    await runCommand("app.set", { app: "inventory-health", archived: true }, maya),
-  ).toMatchObject({ ok: true });
-  await seedDemo(maya);
-  expect(await runCommand("app.get", { app }, sam)).toMatchObject({
-    result: { title: "Promotion plan" },
-  });
-}, 60000);

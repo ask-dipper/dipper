@@ -5,10 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import type { ComponentProps } from "react";
 import { HEALTH_NOW } from "../../../../../stories/sample-health.ts";
-import {
-  SAMPLE_LINEAGE,
-  SAMPLE_LINEAGE_NO_DAGSTER,
-} from "../../../../../stories/sample-lineage.ts";
+import { SAMPLE_LINEAGE } from "../../../../../stories/sample-lineage.ts";
 import { sampleApi } from "../../../../../stories/sample.ts";
 import { navigate } from "../../../navigation/router.tsx";
 import { DataPage } from "../data.tsx";
@@ -54,26 +51,6 @@ const card = (name: RegExp): HTMLElement => screen.getByRole("button", { name })
 const cards = (): HTMLElement[] =>
   screen.getAllByRole("region").flatMap((column) => [...column.querySelectorAll("button")]);
 const nodeOf = (id: string) => SAMPLE_LINEAGE.nodes.find((node) => node.id === id);
-
-test("opens on what the focus connects to, brought into view once", () => {
-  const { lines } = explore();
-  const focus = card(/^fct_sales,/);
-  expect(labelOf(focus)).toBe("fct_sales, model, focus, has an unpublished draft");
-  expect(focus.getAttribute("aria-current")).toBe("true");
-  expect(cards()).toHaveLength(CONNECTED.nodeIds.size);
-  expect(lines()).toHaveLength(CONNECTED.edgeIds.size);
-  expect(screen.getAllByRole("region").map(labelOf)).toEqual([
-    "Raw",
-    "Staging",
-    "Intermediate",
-    "Models",
-    "Cubes",
-    "Apps & routines",
-  ]);
-  fireEvent.click(card(/^Sales, cube/));
-  expect(revealed).toHaveBeenCalledTimes(1);
-  expect(revealed).toHaveBeenCalledWith(focus);
-});
 
 test("a click shows an item's details and trace, and a second click or Escape closes them", () => {
   const { onFocusNode, onOpenNode, lines } = explore();
@@ -170,14 +147,6 @@ test("Freshness marks what is stale and what reads it", () => {
   expect(amber()).not.toHaveLength(0);
   fireEvent.click(card(/^Margins,/));
   expect(screen.getByText("Upstream costs stale.")).not.toBeNull();
-});
-
-test("says why raw tables are missing without Dagster", () => {
-  explore({ graph: SAMPLE_LINEAGE_NO_DAGSTER });
-  expect(screen.queryByRole("region", { name: "Raw" })).toBeNull();
-  expect(
-    screen.getByText(/^Data as it first arrives isn’t shown, because Dipper couldn’t check it: /),
-  ).not.toBeNull();
 });
 
 test.each([

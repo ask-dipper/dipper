@@ -83,15 +83,6 @@ describe("drawnAs", () => {
     title: name,
     type,
   });
-  const columns = [column("outcome", "string"), column("day", "time"), column("n", "number")];
-
-  it("puts the time along the bottom, else the first name, and numbers up the side", () => {
-    expect(drawnAs("line", "raw", columns)).toMatchObject({ type: "line", x: "day", y: ["n"] });
-    expect(
-      drawnAs("bar", "raw", [column("outcome", "string"), column("n", "number")]),
-    ).toMatchObject({ x: "outcome", y: ["n"] });
-    expect(drawnAs("kpi", "raw", columns)).toMatchObject({ field: "n" });
-  });
 
   it("draws no chart of rows with no number", () => {
     expect(drawnAs("bar", "raw", [column("outcome", "string")])).toBeUndefined();

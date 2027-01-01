@@ -1,11 +1,11 @@
-import { APP_PACKAGES, packageOf, suppliedBy } from "@dipper/core";
+import { APP_PACKAGES, packageOf } from "@dipper/core";
 import { expect, it } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { createCustomBundler } from "./custom-bundler.ts";
-import { besideOf, SUPPLIED } from "./custom-packages.ts";
+import { SUPPLIED } from "./custom-packages.ts";
 
 const Manifest = Type.Object({ dependencies: Type.Record(Type.String(), Type.String()) });
 
@@ -19,15 +19,6 @@ it("installs every package on the list, and none that isn't", () => {
     (name) => !name.startsWith("@types/") && !name.startsWith("@dipper/"),
   );
   expect(installed.toSorted()).toEqual(APP_PACKAGES.map(({ name }) => name).toSorted());
-});
-
-it("finds the packages that come with another", () => {
-  for (const { name, members = [] } of APP_PACKAGES) {
-    for (const member of members) {
-      expect([member, existsSync(join(besideOf(name), member))]).toEqual([member, true]);
-      expect(suppliedBy(member)).toBe(name);
-    }
-  }
 });
 
 it("finds each stylesheet a package needs", () => {

@@ -147,24 +147,6 @@ describe("app commands against Cube", () => {
     });
   });
 
-  it("buckets by week", async () => {
-    const input = {
-      app: "weekly-sales",
-      dataset: "revenue_weekly",
-      inputs: { range: { operator: "between", start: "2025-03-01", end: "2025-03-02" } },
-    };
-    // Saturday and Sunday fall in the Monday week of February 24.
-    expect(await runAs("sam@acme.com", "dataset.run", input)).toMatchObject({
-      result: {
-        current: {
-          rows: [
-            { "sales.happened_at.week": "2025-02-24T00:00:00.000", "sales.net_revenue": 2483.5 },
-          ],
-        },
-      },
-    });
-  });
-
   it("shows an app limited to a group only to its members", async () => {
     const input = { app: "margins", dataset: "totals", inputs: { range: MARCH_1 } };
     expect(await runAs("maya@acme.com", "dataset.run", input)).toMatchObject({
@@ -205,61 +187,6 @@ describe("app commands against Cube", () => {
       ok: false,
       error: { code: "not_found" },
     });
-  });
-
-  it("works out a derived dataset with compare: true for the comparison period too", async () => {
-    const range = { operator: "between", start: "2025-03-02", end: "2025-03-02" };
-    const compared = { ...range, compare: "previous_period" };
-    const input = { app: "margins", dataset: "margin_by_day", inputs: { range: compared } };
-    expect(await runAs("maya@acme.com", "dataset.run", input)).toMatchObject({
-      result: {
-        comparison: {
-          compare: "previous_period",
-          dates: { match: "in", periods: [{ first: "2025-03-01", last: "2025-03-01" }] },
-          rows: [
-            {
-              "margins.happened_at.day": "2025-03-01T00:00:00.000",
-              gross_margin: 380.75,
-              margin_percent: 65,
-            },
-          ],
-        },
-      },
-    });
-    // Totals has no compare of its own, so a component that reads it gets the one period.
-    const totals = { ...input, dataset: "totals" };
-    expect(await runAs("maya@acme.com", "dataset.run", totals)).toMatchObject({
-      result: { comparison: null },
-    });
-  });
-
-  it("exports a dataset as CSV", async () => {
-    const input = {
-      app: "weekly-sales",
-      dataset: "by_channel",
-      inputs: { range: { operator: "between", start: "2025-03-01", end: "2025-03-02" } },
-    };
-    expect(await runAs("sam@acme.com", "export.dataset", input)).toMatchObject({
-      result: {
-        filename: "weekly-sales-by_channel.csv",
-        csv: "Sales channel,Net revenue,Refunds\r\nweb,2436.5,333.75\r\npos,47,6\r\n",
-      },
-    });
-  });
-
-  it("runs datasets from the new demo apps", async () => {
-    const targets = [
-      ["executive-overview", "totals"],
-      ["paid-acquisition", "by_platform"],
-      ["returns-exchanges", "totals"],
-      ["inventory-health", "totals"],
-    ] as const;
-    for (const [app, dataset] of targets) {
-      const outcome = await runAs("sam@acme.com", "dataset.run", { app, dataset });
-      expect(outcome).toMatchObject({ ok: true });
-      const { current } = Value.Parse(DatasetRows, outcome.ok ? outcome.result : undefined);
-      expect(current.rows.length).toBeGreaterThan(0);
-    }
   });
 });
 

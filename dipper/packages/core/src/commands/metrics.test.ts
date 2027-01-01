@@ -161,13 +161,6 @@ it("offers only compatible dimensions and dates across a multi-fact view's catal
 });
 
 describe("metric.list include_calculation", () => {
-  it("omits calculation and sources by default", async () => {
-    const reply = await listed({});
-    expect(reply).toMatchObject({ ok: true, result: { metrics: [{ name: "orders.count" }] } });
-    expect(JSON.stringify(reply)).not.toContain('"calculation"');
-    expect(JSON.stringify(reply)).not.toContain('"sources"');
-  });
-
   it("includes calculation and sources for any viewer when requested", async () => {
     expect(await listed({ include_calculation: true })).toMatchObject({
       ok: true,

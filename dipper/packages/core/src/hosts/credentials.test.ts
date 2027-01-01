@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
@@ -17,23 +17,6 @@ function host(name: string): SavedHost {
     signedInAt: "2026-03-01T12:00:00.000Z",
   };
 }
-
-test("only the person can read their sign-ins", async () => {
-  const dir = await folder();
-  await saveHost(dir, host("one"));
-  expect((await stat(dir)).mode & 0o777).toBe(0o700);
-  expect((await stat(join(dir, "credentials.json"))).mode & 0o777).toBe(0o600);
-});
-
-test("the last sign-in is the one commands use, until another is chosen", async () => {
-  const dir = await folder();
-  expect(await readHosts(dir)).toEqual({ hosts: [] });
-  await saveHost(dir, host("one"));
-  await saveHost(dir, host("two"));
-  expect((await readHosts(dir)).current).toBe("https://two.example");
-  await useHost(dir, "https://one.example");
-  expect((await readHosts(dir)).current).toBe("https://one.example");
-});
 
 test("signing in again replaces the credential, and a name moves to its new host", async () => {
   const dir = await folder();

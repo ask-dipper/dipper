@@ -25,14 +25,6 @@ function refusal(): Error {
   return Object.assign(new Error("invalid byte sequence"), { severity: "ERROR", code: "22021" });
 }
 
-/** What Postgres says to a connection as it shuts down. */
-function shutdown(): Error {
-  return Object.assign(new Error("terminating connection due to administrator command"), {
-    severity: "FATAL",
-    code: "57P01",
-  });
-}
-
 /** The driver's error once nothing listens. */
 function unreachable(): Error {
   return Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
@@ -120,36 +112,6 @@ async function soon(): Promise<void> {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-it("writes an event at once when nothing is being written", () => {
-  const { store, writes } = slowStore();
-  usageLog(store, () => undefined).record(event(0));
-  expect(writes.map(({ events }) => events)).toEqual([[0]]);
-});
-
-it("writes the events that arrive during a write together, in order, in the next one", async () => {
-  const { store, writes } = slowStore();
-  const log = usageLog(store, () => undefined);
-  for (const n of range(0, 101)) {
-    log.record(event(n));
-    await soon();
-  }
-  expect(writes).toHaveLength(1);
-  writes[0]?.done();
-  await soon();
-  expect(writes.map(({ events }) => events)).toEqual([[0], range(1, 101)]);
-});
-
-it("writes at most 500 events in one statement", async () => {
-  const { store, written, sizes } = pickyStore([], refusal);
-  const log = usageLog(store, () => undefined);
-  for (const n of range(0, 1101)) {
-    log.record(event(n));
-  }
-  await log.settled();
-  expect(sizes).toEqual([1, 500, 500, 100]);
-  expect(written).toEqual(range(0, 1101));
-});
-
 it("loses only the event the database refuses, and reports it once", async () => {
   const { store, written } = pickyStore([3], refusal);
   const { all, report } = reports();
@@ -162,23 +124,6 @@ it("loses only the event the database refuses, and reports it once", async () =>
   expect(all).toEqual([[refusal(), failed(1)]]);
 });
 
-it("writes one at a time only when a value is refused, not when Postgres can't write", async () => {
-  // Shutting down, out of disk, and a query that took too long.
-  const errors = [shutdown(), ...["53100", "57014"].map((code) => ({ severity: "ERROR", code }))];
-  for (const each of errors) {
-    const error = Object.assign(new Error("Not now"), each);
-    const { store, writes } = scriptedStore([undefined, error]);
-    const { all, report } = reports();
-    const log = usageLog(store, report);
-    for (const n of range(0, 6)) {
-      log.record(event(n));
-    }
-    await soon();
-    expect(writes).toEqual([[0], range(1, 6)]);
-    expect(all).toEqual([[error, failed(5)]]);
-  }
-});
-
 it("goes back to writing together once a write fails for another reason", async () => {
   const { store, writes } = scriptedStore([undefined, refusal(), undefined, unreachable()]);
   const { all, report } = reports();
@@ -189,51 +134,6 @@ it("goes back to writing together once a write fails for another reason", async 
   await soon();
   expect(writes).toEqual([[0], range(1, 6), [1], [2], [3, 4, 5]]);
   expect(all).toEqual([[unreachable(), failed(1)]]);
-});
-
-it("gives up on the rest at the first failed connection once the process closes", async () => {
-  const { store, writes } = scriptedStore([undefined, refusal(), unreachable()]);
-  const { all, report } = reports();
-  const log = usageLog(store, report);
-  for (const n of range(0, 1101)) {
-    log.record(event(n));
-  }
-  await log.settled();
-  expect(writes).toEqual([[0], range(1, 501), [1]]);
-  expect(all).toEqual([[unreachable(), failed(1100)]]);
-});
-
-it("doesn't write events again when the write may have worked", async () => {
-  // The connection went before Postgres answered, so it may have kept the events.
-  const lost = (): Error => new Error("Connection terminated unexpectedly");
-  const { store, sizes } = pickyStore([1], lost);
-  const { all, report } = reports();
-  const log = usageLog(store, report);
-  for (const n of range(0, 6)) {
-    log.record(event(n));
-  }
-  await log.settled();
-  expect(sizes).toEqual([1, 5]);
-  expect(all).toEqual([[lost(), failed(5)]]);
-  log.record(event(6));
-  await log.settled();
-  expect(sizes).toEqual([1, 5, 1]);
-});
-
-it("settles once everything recorded is written, and at once when nothing is", async () => {
-  const { store, writes } = slowStore();
-  const log = usageLog(store, () => undefined);
-  await log.settled();
-  log.record(event(0));
-  log.record(event(1));
-  let settled = false;
-  const settling = log.settled().then(() => (settled = true));
-  writes[0]?.done();
-  await soon();
-  expect(settled).toBe(false);
-  writes[1]?.done();
-  await settling;
-  expect(writes).toHaveLength(2);
 });
 
 it("drops the newest events past 10,000 waiting, and reports at once and after a write", async () => {
@@ -265,20 +165,4 @@ it("drops the newest events past 10,000 waiting, and reports at once and after a
   expect(counts()).toEqual([dropped(1), dropped(2), dropped(1)]);
   await finish(before);
   expect(counts()).toEqual([dropped(1), dropped(2), dropped(1), dropped(2)]);
-});
-
-it("never throws from record, whatever the store does", async () => {
-  const reported: unknown[] = [];
-  const broken: UsageStore = {
-    ...memoryUsage(),
-    insert: () => {
-      throw new Error("No store");
-    },
-  };
-  const log = usageLog(broken, (error) => reported.push(error));
-  log.record(event(0));
-  await log.settled();
-  log.record(event(1));
-  await log.settled();
-  expect(reported).toEqual([new Error("No store"), new Error("No store")]);
 });

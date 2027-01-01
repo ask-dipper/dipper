@@ -1,5 +1,6 @@
-// Renders every story in light and in dark mode, so `pnpm check` fails when a screen no longer
-// draws. Like the other tests, stories run offline in New York time.
+// Renders every story, so `pnpm check` fails when a screen no longer draws. Dark mode only swaps
+// colors in CSS, which this window does not paint, so one story shows that the mode reaches the
+// page. Like the other tests, stories run offline in New York time.
 import { globSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import {
@@ -96,14 +97,25 @@ describe.each(Object.entries(files))("%s", (_file, file) => {
     ([name, story]) => [name, composeStory(story, meta, undefined, name)] as const,
   );
 
-  describe.each(["light", "dark"])("in %s mode", (mode) => {
-    it.each(stories)("draws %s", async (_name, Story) => {
-      await Story.run({ globals: { mode } });
-      expect(document.documentElement.classList.contains("dark")).toBe(mode === "dark");
-      expect(
-        document.body.querySelectorAll("select:not([hidden], [aria-hidden='true'])"),
-      ).toHaveLength(0);
-      expect(shownNames()).toEqual([]);
-    });
+  it.each(stories)("draws %s", async (_name, Story) => {
+    await Story.run({ globals: { mode: "light" } });
+    expect(
+      document.body.querySelectorAll("select:not([hidden], [aria-hidden='true'])"),
+    ).toHaveLength(0);
+    expect(shownNames()).toEqual([]);
   });
+});
+
+it("draws a story in dark mode", async () => {
+  const [file] = Object.values(files);
+  if (file === undefined) {
+    throw new Error("Expected a story file.");
+  }
+  const { default: meta, ...exports } = file;
+  const [story] = Object.values(exports);
+  if (story === undefined) {
+    throw new Error("Expected a story.");
+  }
+  await composeStory(story, meta, undefined, "dark").run({ globals: { mode: "dark" } });
+  expect(document.documentElement.classList.contains("dark")).toBe(true);
 });

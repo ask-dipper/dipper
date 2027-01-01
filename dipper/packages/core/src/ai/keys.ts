@@ -70,7 +70,7 @@ const SavedAiKey = Type.Object(
 type SavedAiKey = Static<typeof SavedAiKey>;
 
 /** No MCP server's ID holds a colon, so removing a server never removes a provider's key. */
-export const aiKeyRow = (provider: string): KeychainRow => ({
+const aiKeyRow = (provider: string): KeychainRow => ({
   server: `ai:${provider}`,
   owner: WORKSPACE,
   kind: "ai",

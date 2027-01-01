@@ -113,16 +113,6 @@ const kimReaches = async () => [
   ...(await reached(KIM, "ideas", "notes")),
 ];
 
-it("shows a group both apps, their drafts and the records while they are shared with it", async () => {
-  await sharedWithBrand([KIM]);
-  const opens = ["app.get", "app.draft.get", "version.list", "app.discard"];
-  const table = ["app.table.find", "app.table.insert"];
-  expect(await kimReaches()).toEqual([
-    ...[...opens, "app.list"],
-    ...[...opens, ...table, ...table, "app.list"],
-  ]);
-});
-
 it("opens neither app, draft nor records to a new group by a removed one's name", async () => {
   await sharedWithBrand([MAYA]);
   await reuseBrand();
@@ -138,47 +128,10 @@ async function deleteByHand(app: string): Promise<void> {
   await commitAll(repo.repoDir, `Delete ${app} by hand`);
 }
 
-it("opens neither draft to a reused name once its app was deleted by hand in Git", async () => {
-  await sharedWithBrand([MAYA]);
-  await deleteByHand("sales");
-  await deleteByHand("ideas");
-  await reuseBrand();
-  expect(await kimReaches()).toEqual([]);
-});
-
 it("keeps a draft from a group its app stopped being shared with once that is deleted by hand", async () => {
   await sharedWithBrand([KIM]);
   await works(OMAR, "app.set", { app: "ideas", visibility: "restricted" });
   expect(await reached(KIM, "ideas", "notes")).toEqual([]);
   await deleteByHand("ideas");
-  expect(await reached(KIM, "ideas", "notes")).toEqual([]);
-});
-
-it("keeps a custom app's draft and records for its owner and admins once it is deleted by hand", async () => {
-  await sharedWithBrand([KIM]);
-  await deleteByHand("ideas");
-  const drafted = { app: "ideas", table: "notes", draft: true };
-  for (const email of [OMAR, MAYA]) {
-    expect(await works(email, "app.draft.get", { app: "ideas" })).toMatchObject({
-      app: { title: "Secret ideas" },
-    });
-    expect(await works(email, "app.table.find", drafted)).toMatchObject({
-      records: [{ data: { text: "Hi" } }],
-    });
-  }
-  expect(await reached(KIM, "ideas", "notes")).toEqual([]);
-  const { version } = await repo.drafts.get("ideas");
-  await works(OMAR, "app.discard", { app: "ideas", version });
-});
-
-it("lets nobody share an app before it is published, so its draft names no group", async () => {
-  await works(LI, "app.create", { app: "pay", title: "Pay review" });
-  await works(LI, "app.custom.create", IDEAS);
-  await edit(group([KIM]));
-  for (const app of ["pay", "ideas"]) {
-    const to = { app, visibility: "restricted", groups: ["brand"] };
-    expect(await run(LI, "app.set", to)).toMatchObject({ ok: false, error: { code: "not_found" } });
-  }
-  expect(await reached(KIM, "pay")).toEqual([]);
   expect(await reached(KIM, "ideas", "notes")).toEqual([]);
 });

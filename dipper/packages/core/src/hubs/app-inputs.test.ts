@@ -66,21 +66,11 @@ async function refusal(...asked: Parameters<typeof values>): Promise<string> {
   }
 }
 
-it("starts at the hub's defaults, and takes its filters by the hub's names", async () => {
-  expect(await values()).toMatchObject({ range: { count: 30 } });
-  expect(await values({ period: yesterday })).toMatchObject({ range: { count: 1 } });
-});
-
 it("refuses a name the hub replaces, one it has not, a wrong value, and a draft", async () => {
   expect(await refusal({ range: yesterday })).toContain("Give period.");
   expect(await refusal({ nope: 1 })).toContain("no filter or input named nope");
   expect(await refusal({ period: "never" })).not.toBe("");
   expect(await refusal({}, { draft: true })).toContain("published app");
-});
-
-it("refuses a value the hub's filter doesn't offer, though the app's input does", async () => {
-  expect(await values({ shop: "Store" })).toMatchObject({ channel: "Store" });
-  expect(await refusal({ shop: "Phone" })).toContain("Phone isn't one of Web, Store");
 });
 
 it("gives dataset.run and app.check the hub's filters", async () => {

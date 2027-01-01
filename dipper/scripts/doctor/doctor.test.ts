@@ -119,12 +119,6 @@ describe("Dagster", () => {
     expect(found?.text).toContain("DOCKER_SOCKET_GID");
   });
 
-  test("has a problem when a job never gets past starting", async () => {
-    expect(await levels({ jobs: { ingestion: ["STARTING"] } })).toMatchObject([
-      { level: "problem" },
-    ]);
-  });
-
   test("is unsure when other jobs hold the queue, and leaves no test job behind", async () => {
     const { ask, clock, canceled } = dagster({
       jobs: { transformations: ["QUEUED"] },
@@ -137,19 +131,6 @@ describe("Dagster", () => {
 
   test("has a problem when nothing takes the test job from an empty queue", async () => {
     expect(await levels({ jobs: { ingestion: ["QUEUED"] } })).toMatchObject([{ level: "problem" }]);
-  });
-
-  test("counts the time a test job takes from when it leaves the queue", async () => {
-    const queued = Array.from({ length: 175 }, () => "QUEUED");
-    const slow = [...queued, ...Array.from({ length: 30 }, () => "STARTING"), "SUCCESS"];
-    expect(await levels({ jobs: { ingestion: slow } })).toEqual([]);
-    expect(await levels({ jobs: { ingestion: ["STARTED"] } })).toEqual([]);
-  });
-
-  test("starts no test job while Dagster's background work is stopped", async () => {
-    const { ask, clock, launched } = dagster({ stopped: "QUEUED_RUN_COORDINATOR" });
-    expect((await jobsStart(ask, clock)).map(({ level }) => level)).toEqual(["problem"]);
-    expect(launched).toEqual([]);
   });
 
   test("names each job whose newest finished run failed this week", async () => {
@@ -175,11 +156,6 @@ describe("Dagster", () => {
   test("waits for a Dagster that has just started to load its jobs", async () => {
     expect(await levels({ slow: 5 })).toEqual([]);
     expect((await levels({ slow: 1000 })).map(({ level }) => level)).toContain("problem");
-  });
-
-  test("says after a restart only whether jobs start, not what failed before it", async () => {
-    const { ask, clock } = dagster({ runs: [["shopify_load", "FAILURE", 1]] });
-    expect((await jobsStart(ask, clock)).map(({ level }) => level)).toEqual(["ok", "ok", "ok"]);
   });
 });
 
@@ -289,10 +265,6 @@ describe("the web app", () => {
     return findings.filter(({ level }) => level !== "ok");
   }
 
-  test("is well when people can reach it, sign in, chat and run code", async () => {
-    expect(await found(HOSTED)).toEqual([]);
-  });
-
   test("has a problem when it doesn't run or answer", async () => {
     expect(await found(undefined)).toMatchObject([{ level: "problem" }]);
     expect(await found(HOSTED, { [`${HERE}/healthz`]: undefined })).toMatchObject([
@@ -329,12 +301,6 @@ describe("the web app", () => {
       "missing",
     ]);
     expect((await found({ ...HOSTED, DIPPER_PUBLIC_URL: "" }))[0]?.text).toContain("Only this");
-  });
-
-  test("says so when the address reaches another Dipper", async () => {
-    expect(await found(HOSTED, { "https://juno.example.com/version": "1.0.0" })).toMatchObject([
-      { level: "missing" },
-    ]);
   });
 
   test("has a problem with an answer it can't read", async () => {

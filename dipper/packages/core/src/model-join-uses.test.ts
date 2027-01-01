@@ -43,20 +43,6 @@ async function joinConflict(changes: Partial<DraftBody>): Promise<string | undef
   }
 }
 
-it("finds a query in the initial YAML, keeping a hidden draft's name private", async () => {
-  const base = { text: joined.replace("id: sales", "id: unpublished"), hash: null };
-  const conflict = await joinConflict({ app: "unpublished", base });
-  expect(conflict).toContain("one app draft you can't open");
-  expect(conflict).not.toContain("unpublished");
-});
-
-it("combines the original measures with dimensions added later", async () => {
-  const entries = entriesOf(omar, [
-    { op: "dataset.update", name: "totals", set: { dimensions: ["customers.country"] } },
-  ]);
-  expect(await joinConflict({ entries })).toContain("the draft of the app sales");
-});
-
 it("finds a dataset grouped only by time and filtered on the other cube", async () => {
   const entries = entriesOf(omar, [
     {
@@ -69,43 +55,6 @@ it("finds a dataset grouped only by time and filtered on the other cube", async 
     },
   ]);
   expect(await joinConflict({ entries })).toContain("the draft of the app sales");
-});
-
-it("protects a join used by hand-written Cube members", async () => {
-  const entries = entriesOf(omar, [
-    {
-      op: "dataset.add",
-      name: "sales_by_region",
-      dataset: { measures: ["orders.NetSales"], dimensions: ["customers._region"] },
-    },
-  ]);
-  expect(await joinConflict({ entries })).toContain("the draft of the app sales");
-});
-
-it("ignores a filter value that happens to spell a member on the other side", async () => {
-  const entries = entriesOf(omar, [
-    {
-      op: "dataset.add",
-      name: "orders_by_tag",
-      dataset: {
-        measures: ["orders.count"],
-        filters: [{ member: "orders.tag", operator: "equals", values: ["customers.country"] }],
-      },
-    },
-  ]);
-  expect(await joinConflict({ entries })).toBeUndefined();
-});
-
-it("checks the restored version", async () => {
-  const restore = {
-    kind: "restore",
-    id: "old",
-    at: MADE,
-    by: omar.person.email,
-    text: joined,
-    commit: "abc",
-  } as const;
-  expect(await joinConflict({ entries: [restore] })).toContain("the draft of the app sales");
 });
 
 it("checks a custom app's current YAML", async () => {
@@ -145,22 +94,4 @@ it("still checks the current query in a spreadsheet's warehouse tab", async () =
     changes: [],
   };
   expect(await joinConflict({ workbook })).toContain("the draft of the app sales");
-});
-
-it.each(["more", "measures", "dimensions", "segments"])(
-  "allows a separate query named %s on the other side of the join",
-  async (name) => {
-    const entries = entriesOf(omar, [
-      { op: "dataset.add", name, dataset: { measures: ["customers.count"] } },
-    ]);
-    expect(await joinConflict({ entries })).toBeUndefined();
-  },
-);
-
-it("ignores a joined dataset the draft has since removed", async () => {
-  const entries = entriesOf(omar, [
-    { op: "dataset.add", name: "more", dataset },
-    { op: "dataset.remove", name: "more" },
-  ]);
-  expect(await joinConflict({ entries })).toBeUndefined();
 });

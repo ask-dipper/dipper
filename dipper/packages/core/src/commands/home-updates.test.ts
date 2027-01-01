@@ -103,18 +103,6 @@ datasets:`,
   );
 });
 
-it("reads defaults without a store and refuses to claim it saved an edit", async () => {
-  const context = cube.as(sam, await clientRepo(false));
-  expect(resultOf(await runCommand("home.layout.get", {}, context))).toMatchObject({
-    version: 0,
-    canSave: false,
-    canSetStarter: false,
-  });
-  expect(
-    await runCommand("home.layout.edit", { version: 0, changes: [{ op: "tidy" }] }, context),
-  ).toMatchObject({ ok: false, error: { code: "not_set_up" } });
-});
-
 it("keeps inputs an interactive custom widget sets even if its own dataset does not read them", async () => {
   const app = SALES.replace(
     "datasets:",

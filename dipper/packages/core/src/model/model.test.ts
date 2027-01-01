@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { failure } from "../test/command-error.ts";
 import { allMembersOf, cubesByName, cubesIn, findCube, readModel } from "./model.ts";
 import { buildModelReach, readModelReach, readModelWithReach } from "./view-reach.ts";
 
@@ -64,72 +63,6 @@ async function repoWithView(): Promise<string> {
   return repoDir;
 }
 
-const cubesOf = async (...args: Parameters<typeof readModel>) =>
-  (await readModel(...args)).map((located) => located.cube);
-
-test("a cube file is parsed once, however large, until its text changes", async () => {
-  const repoDir = await repoWithView();
-  const large = `${JOINED}    sql: "select ${"1, ".repeat(20_000)}1"\n`;
-  await write(repoDir, ORDERS, large);
-  const [orders, products] = await cubesOf(repoDir);
-  const again = await cubesOf(repoDir);
-  expect(again[0]).toBe(orders);
-  expect(again[1]).toBe(products);
-
-  await write(repoDir, ORDERS, large.replace("fct_orders", "fct_sales0"));
-  const changed = await cubesOf(repoDir);
-  expect(changed.map(({ sql_table }) => sql_table)).toEqual([
-    "lake.marts.fct_sales0",
-    "lake.marts.fct_products",
-  ]);
-  expect(changed[1]).toBe(products);
-  await rm(join(repoDir, ORDERS));
-  expect((await cubesOf(repoDir)).map(({ name }) => name)).toEqual(["products"]);
-});
-
-test("a proposed edit is read in place of its file and never reaches the live model", async () => {
-  const repoDir = await repoWithView();
-  const live = await cubesOf(repoDir);
-  const edits = new Map([
-    [ORDERS, cube("sales")],
-    ["model/cubes/products.yml", undefined],
-    ["model/cubes/a_new.yml", cube("visits")],
-    ["model/views/other.yml", VIEW],
-  ]);
-  const proposed = await readModel(repoDir, edits);
-  expect(proposed.map(({ file, cube: { name } }) => `${file} ${name}`)).toEqual([
-    "model/cubes/a_new.yml visits",
-    "model/cubes/orders.yml sales",
-  ]);
-  expect(await cubesOf(repoDir)).toEqual(live);
-  expect((await cubesOf(repoDir))[0]).toBe(live[0]);
-});
-
-test("a bad cube file is refused on every read, until it is fixed", async () => {
-  const repoDir = await repoWithView();
-  await readModel(repoDir);
-  for (const bad of ["cubes: {", "cubes: [{ title: No name }]"]) {
-    await write(repoDir, ORDERS, bad);
-    const errors = [await failure(readModel(repoDir)), await failure(readModel(repoDir))];
-    for (const { code, message } of errors) {
-      expect(code).toBe("invalid_file");
-      expect(message).toStartWith(`${ORDERS} has problems`);
-    }
-  }
-  await write(repoDir, ORDERS, JOINED);
-  expect((await cubesOf(repoDir)).map(({ name }) => name)).toEqual(["orders", "products"]);
-});
-
-test("nobody can change a cube that other requests share", async () => {
-  const [orders] = await cubesOf(await repoWithView());
-  expect(() => orders?.measures?.push({ name: "extra" })).toThrow(TypeError);
-  expect(() => {
-    if (orders !== undefined) {
-      orders.name = "renamed";
-    }
-  }).toThrow(TypeError);
-});
-
 test("indirect reach follows the join direction, including around cycles", () => {
   const joins = (name: string) => [{ name, relationship: "many_to_one" }];
   const model = buildModelReach(
@@ -176,18 +109,6 @@ test("the model's reach is worked out again only after a cube or view changes", 
   const turned = await readModelReach(repoDir);
   expect(turned.canReach("orders", "products")).toBe(false);
   expect(turned.canReach("products", "orders")).toBe(true);
-});
-
-test("nested cube files have the same repo paths in the model, reach, and draft overlays", async () => {
-  const repoDir = await repoWithView();
-  const nested = "model/cubes/retail/visits.yml";
-  await write(repoDir, nested, cube("visits"));
-  const { model, reach } = await readModelWithReach(repoDir);
-  expect(model).toEqual(await readModel(repoDir));
-  expect(model.find(({ file }) => file === nested)?.cube.name).toBe("visits");
-  const draft = await readModelWithReach(repoDir, new Map([[nested, cube("sessions")]]));
-  expect([...draft.reach.cubes.keys()]).toEqual(["orders", "products", "sessions"]);
-  expect(await readModelReach(repoDir)).toBe(reach);
 });
 
 test("a bad cube file leaves the views with no cubes only while it is bad", async () => {

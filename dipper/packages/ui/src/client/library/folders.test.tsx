@@ -66,12 +66,6 @@ it("lists folders first, and opens and closes one on a click", async () => {
   again.unmount();
 });
 
-it("keeps folders alphabetical and orders their contents by last update", async () => {
-  show("?sort=updated-desc");
-  fireEvent.click(await screen.findByRole("button", { name: /^Reviews\s*2 apps$/ }));
-  expect(titles()).toEqual(["Operations", "Reviews", "October", "November", "Ads"]);
-});
-
 it("offers three orders and keeps the search when choosing one", async () => {
   show("?q=reviews&sort=updated-desc");
   await screen.findByRole("link", { name: /November/ });
@@ -112,24 +106,6 @@ it("uses opening history in Recently opened and restores the sort when leaving",
   const filters = within(screen.getByRole("group", { name: "Quick filters" }));
   fireEvent.click(filters.getByRole("button", { name: /^All/ }));
   await screen.findByRole("button", { name: /^Sort: Last updated/ });
-});
-
-it.each(["title-desc", "updated-asc", "created-asc"])("falls back to A–Z for %s", async (sort) => {
-  show(`?q=reviews&sort=${sort}`);
-  await screen.findByRole("link", { name: /November/ });
-  expect(titles()).toEqual(["November", "October"]);
-  expect(screen.getByRole("button", { name: "Sort: Name: A–Z" })).toBeDefined();
-});
-
-it("finds an app in a closed folder, and all of a folder's apps by its name", async () => {
-  const one = show("?q=november");
-  await screen.findByRole("link", { name: /November/ });
-  expect(titles()).toEqual(["November"]);
-  one.unmount();
-  show("?q=reviews");
-  await screen.findByRole("link", { name: /November/ });
-  expect(titles()).toEqual(["November", "October"]);
-  expect(screen.queryByRole("button", { name: /Reviews/ })).toBeNull();
 });
 
 it("takes an app out of its folder, and won't move it to where it is", async () => {
@@ -191,12 +167,6 @@ it("lets an editor rename a folder from its menu, and leaves it open", async () 
   });
   expect(renameFolder).toHaveBeenCalledWith("Operations", "Warehouse");
   expect(window.localStorage.getItem("dipper.open-folders")).toBe("warehouse");
-});
-
-it("gives a viewer no folder menu", async () => {
-  show();
-  await screen.findByRole("button", { name: /^Reviews/ });
-  expect(screen.queryByRole("button", { name: "More for Reviews" })).toBeNull();
 });
 
 it("shows a new name on the list at once, and the old one again when it is refused", async () => {

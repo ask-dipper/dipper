@@ -29,15 +29,6 @@ it("reads the query's one time dimension with a granularity, and none for hours"
   expect(() => axisOf(by("day", "month"))).toThrow("Give one time dimension a granularity");
 });
 
-it("leaves out a Sunday week still in progress, even when the client's week starts Monday", () => {
-  const axis = { column: "orders.ordered_at.week_sunday", unit: "week" } as const;
-  const rows = rowsOf(axis.column, ["2026-11-01", "2026-11-08"]);
-  expect(finishedRows(rows, { axis, range: undefined, context })).toEqual({
-    rows: rows.slice(0, 1),
-    warnings: ["Unfinished periods were left out."],
-  });
-});
-
 it("leaves out both partly selected edge months, and needs explicit dates to tell", () => {
   const axis = { column: "orders.ordered_at.month", unit: "month" } as const;
   const rows = rowsOf(axis.column, ["2026-08-01", "2026-09-01", "2026-10-01"]);

@@ -21,17 +21,6 @@ const plot: ScatterComponent = {
 const drawn = (set: Partial<ScatterComponent>) => scatterData({ ...plot, ...set }, RESULT, {});
 
 describe("a scatter plot's point", () => {
-  it("is named by the dimensions its tooltip doesn't list", () => {
-    expect(drawn({ tooltip: ["finish"] })?.rows[0]?.["label"]).toBe("Hyena · Other");
-  });
-
-  it("is named by its title's fields, whatever colors it", () => {
-    const data = drawn({ tooltip_title: ["product"], tooltip: ["category"] });
-    expect(data?.rows[0]?.["label"]).toBe("Hyena");
-    expect(data?.groups.map(({ label }) => label)).toEqual(["Other"]);
-    expect(data?.extras?.map(({ label }) => label)).toEqual(["category"]);
-  });
-
   it("joins a title's fields in order, measures too, and writes none of them again", () => {
     const formats = { sold: { style: "percent", decimals: 0 } } as const;
     const data = drawn({

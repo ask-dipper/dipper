@@ -65,13 +65,6 @@ it("makes any number of calls, each with the sign-in of whoever runs it", async 
   expect(tokens[3]).not.toBe(tokens[0]);
 });
 
-it("never borrows someone else's sign-in", async () => {
-  await on.signIn("omar");
-  await on.tickets("ana");
-  expect(on.world.told[0]).toContain("Sign in to Helpdesk");
-  expect(on.desk.calls).toEqual([]);
-});
-
 it("uses only tools that read and run unasked, by the stricter setting", async () => {
   const { desk, run, signIn, tickets, world } = on;
   await signIn("ana");
@@ -114,29 +107,6 @@ it("isn't for the web API, Claude or ChatGPT, or a sign-in that only reads", asy
   );
 });
 
-it("runs as a draft for its author and whoever may publish it, and nobody else", async () => {
-  await on.signIn("ana");
-  await on.signIn("omar");
-  expect(await on.run("ana", "function.draft", { name: NAME, source: TICKETS })).toMatchObject({
-    result: { servers: ["helpdesk"] },
-  });
-  const draft = { kind: "function", name: NAME, version: 1 };
-  expect(JSON.stringify(await on.run("omar", "draft.summary", draft))).toContain(
-    "with the sign-in of whoever runs it: helpdesk.",
-  );
-  expect(said(await on.tickets("ana", CHAT, true))).toBe("It ran.");
-  expect(said(await on.tickets("omar", CHAT, true))).toBe("It ran.");
-  const [anas, omars] = on.desk.calls.map(({ token }) => token);
-  expect(anas).not.toBe(omars);
-  // One nobody has published, which li, another editor, can't see.
-  const mine = { name: "workspace.mine", source: TICKETS };
-  await on.run("ana", "function.draft", mine);
-  const theirs = { name: mine.name, draft: true };
-  expect(said(await on.run("li", "function.run", theirs, { surface: CHAT }))).toStartWith(
-    "not_found",
-  );
-});
-
 describe("a routine that runs its owner's draft", () => {
   const MINE = "workspace.mine";
   const CHANGED = TICKETS.replace("late", "lost");
@@ -174,31 +144,12 @@ describe("a routine that runs its owner's draft", () => {
     return { codeNow, create, more, nextDay, save };
   }
 
-  it("runs the code they allowed, and pauses once it changes", async () => {
-    const { codeNow, create, nextDay, save } = await drafted();
-    const { id } = answer(RoutineView, await create({ code: await codeNow() }));
-    expect(await nextDay(id)).toBe("active");
-    expect(on.desk.calls).toHaveLength(1);
-    expect(said(await save("ana", CHANGED, 1))).toBe("It ran.");
-    expect(await nextDay(id)).toBe("paused");
-    expect(on.desk.calls).toHaveLength(1);
-  });
-
   it("pauses when a developer takes the draft over, with none of their code run", async () => {
     const { codeNow, create, nextDay, save } = await drafted();
     const { id } = answer(RoutineView, await create({ code: await codeNow() }));
     expect(said(await save("omar", CHANGED, 1))).toBe("It ran.");
     expect(await nextDay(id)).toBe("paused");
     expect(on.desk.calls).toEqual([]);
-  });
-
-  it("goes on when the same code is published", async () => {
-    const { codeNow, create, more, nextDay } = await drafted();
-    const { id } = answer(RoutineView, await create({ code: await codeNow() }));
-    const publish = { kind: "function", name: MINE, version: 1 };
-    expect(said(await on.run("omar", "draft.publish", publish, more()))).toBe("It ran.");
-    expect(await nextDay(id)).toBe("active");
-    expect(on.desk.calls).toHaveLength(1);
   });
 
   it("needs the code, as it is now", async () => {

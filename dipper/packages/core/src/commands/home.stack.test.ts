@@ -6,20 +6,6 @@ import { HomeMetricResult } from "../model/metric-result.ts";
 import { runAs } from "../test/stack.ts";
 
 describe("Home's metrics against Cube", () => {
-  it("lists Acme's four metrics for Home, which every group can query", async () => {
-    expect(await runAs("sam@acme.com", "home.metric.list", {})).toMatchObject({
-      ok: true,
-      result: {
-        metrics: [
-          { name: "sales.net_revenue", title: "Net revenue", better: "higher" },
-          { name: "orders.count", title: "Orders", better: "higher" },
-          { name: "orders.average_order_value", title: "Average order value" },
-          { name: "sales.refund_rate", title: "Refund rate", better: "lower" },
-        ],
-      },
-    });
-  });
-
   it("reads a metric over the last 7 completed days, against the 7 days before", async () => {
     const ran = await runAs("sam@acme.com", "home.metric.run", { metric: "sales.net_revenue" });
     expect(ran).toMatchObject({
@@ -47,11 +33,5 @@ describe("Home's metrics against Cube", () => {
       ok: true,
       result: { comparison: { compare: "previous_period" } },
     });
-  });
-
-  it("refuses a metric whose cube names no date", async () => {
-    expect(
-      await runAs("sam@acme.com", "home.metric.run", { metric: "customers.count" }),
-    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });

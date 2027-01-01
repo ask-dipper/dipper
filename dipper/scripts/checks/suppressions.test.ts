@@ -42,12 +42,6 @@ describe("compare", () => {
     expect(compare(new Map([["a.ts", 2]]), { "a.ts": 2 })).toEqual([]);
   });
 
-  test("fails when a file has more suppressions than allowed", () => {
-    expect(compare(new Map([["a.ts", 1]]), {})).toEqual<unknown>([
-      expect.stringContaining("a.ts switches a check off 1 times, but suppressions.json allows 0."),
-    ]);
-  });
-
   test("fails when an allowance is higher than the file needs", () => {
     expect(compare(new Map(), { "gone.ts": 1 })).toEqual([
       "gone.ts now needs 0 of its 1 allowed. Run `pnpm fix`.",

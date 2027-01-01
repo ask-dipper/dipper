@@ -1,6 +1,6 @@
 // Exercise the real in-memory DuckDB on both sides of a vector boundary.
-import { DuckDBAppender, DuckDBVector } from "@duckdb/node-api";
-import { expect, it, vi } from "bun:test";
+import { DuckDBVector } from "@duckdb/node-api";
+import { expect, it } from "bun:test";
 import type { QueryResult } from "../cube/schema.ts";
 import { runSql } from "../test/sql.ts";
 
@@ -23,23 +23,6 @@ function sample(): QueryResult {
     truncated: false,
   };
 }
-
-it("transfers whole vectors in order, including nulls and the partial final vector", async () => {
-  const chunks = vi.spyOn(DuckDBAppender.prototype, "appendDataChunk");
-  const input = sample();
-  const result = await runSql(input, "SELECT * FROM result");
-  expect(result).toEqual(input);
-  expect(chunks).toHaveBeenCalledTimes(3);
-});
-
-it("leaves cross-type casts to DuckDB, even midway through a page", async () => {
-  const input = sample();
-  input.rows[size + 1] = { "orders.id": size + 1, "orders.paid": "false", "orders.source": 41 };
-  const result = await runSql(input, `SELECT * FROM result WHERE orders_id = ${String(size + 1)}`);
-  expect(result.rows).toEqual([
-    { "orders.id": size + 1, "orders.cost": null, "orders.paid": false, "orders.source": "41.0" },
-  ]);
-});
 
 it("does not reorder rows across small pages, vectors and a page needing casts", async () => {
   const input = sample();

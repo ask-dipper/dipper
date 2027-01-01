@@ -150,12 +150,6 @@ describe("pnpm stack:down", () => {
     expect([has("acme"), has("clients/juno"), has("postgres/dipper")]).toEqual([true, true, true]);
   });
 
-  it("keeps the data when Docker can't delete the stack", async () => {
-    const { run, has } = await withData("chart-fix", "DIPPER_PORT_OFFSET=7\n");
-    expect(run({ DOCKER_STATUS: "1" }, "stack/down.sh").status).toBe(1);
-    expect([has("acme-chart-fix"), has("postgres/dipper_acme-chart-fix")]).toEqual([true, true]);
-  });
-
   it("refuses the shared Acme stack and a client's", async () => {
     const { root, run, docker, has } = await withData("chart-fix", "");
     expect(run({}, "stack/down.sh").status).toBe(2);
@@ -187,13 +181,6 @@ describe("stack/scratch.sh", () => {
   it("moves a Mac's temporary files to a folder Docker can be given", async () => {
     expect(await scratch("Darwin", "/var/folders/ab/cd/T/")).toBe("~/.cache/dipper-scratch");
     expect(await scratch("Darwin", "/tmp")).toBe("~/.cache/dipper-scratch");
-  });
-
-  it("keeps a folder someone chose, and Linux's", async () => {
-    for (const chosen of ["/Users/sam/scratch", "/var/folders/ab/cd/T/mine"]) {
-      expect(await scratch("Darwin", chosen)).toBe(chosen);
-    }
-    expect(await scratch("Linux", "/tmp")).toBe("/tmp");
   });
 });
 

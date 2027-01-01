@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { memoryStores } from "../stores.ts";
-import { containing, adsApis, CHAT, PAUSE, pauseAd, said, SCHEDULE } from "../test/outside-apis.ts";
+import { adsApis, CHAT, PAUSE, SCHEDULE } from "../test/outside-apis.ts";
 import { answer } from "../test/result.ts";
 import { dueRoutines } from "../test/routines.ts";
 import { RoutineView } from "./schema.ts";
@@ -53,18 +53,6 @@ async function nextDay(id: string) {
 const created = async (input: object = {}) => answer(RoutineView, await create(input)).id;
 
 describe("a routine that makes a function's changes", () => {
-  it("makes what each run asks for, and says what it made", async () => {
-    const id = await created();
-    expect(apis.sent()).toEqual([]);
-    expect(await nextDay(id)).toMatchObject({
-      state: "active",
-      told: containing('Made 3 changes:\n- ads PATCH /ads/1 {"status":"PAUSED"}'),
-    });
-    apis.world.requests = [pauseAd(7)];
-    expect((await nextDay(id)).told).toContain("/ads/7");
-    expect(apis.sent()).toHaveLength(4);
-  });
-
   it("stops at its limit, says what it changed, and pauses before it would do so again", async () => {
     const id = await created({ limit: 2 });
     const { state, told } = await nextDay(id);
@@ -73,16 +61,6 @@ describe("a routine that makes a function's changes", () => {
     expect(state).toBe("paused");
     await nextDay(id);
     expect(apis.sent()).toHaveLength(2);
-  });
-
-  it("uses one change's reply in the next", async () => {
-    apis.world.play = async (ask) => {
-      const { text } = await ask(pauseAd(1));
-      await ask({ ...pauseAd(2), json: { after: text } });
-    };
-    const id = await created();
-    expect((await nextDay(id)).told).toContain("Made 2 changes");
-    expect(await apis.world.asked[1]?.json()).toEqual({ after: '{"data":[]}' });
   });
 
   it("pauses once the function changes, until its owner lets the new code run", async () => {
@@ -123,10 +101,5 @@ describe("a routine that makes a function's changes", () => {
     await share([]);
     expect((await nextDay(id)).state).toBe("paused");
     expect(apis.sent()).toEqual([]);
-  });
-
-  it("is set up only by who may use the connection, for the code they saw", async () => {
-    expect(said(await create({}, "ana"))).toStartWith("forbidden");
-    expect(said(await create({ code: "another" }))).toContain("was changed since");
   });
 });

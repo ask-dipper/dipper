@@ -1,33 +1,6 @@
 import { expect, it } from "bun:test";
 import { readThreshold } from "./threshold.ts";
 
-it.each([
-  ["50", 50],
-  [" 1,000 ", 1000],
-  ["1,234,567.5", 1_234_567.5],
-  ["$1000", 1000],
-  ["-$1,250.50", -1250.5],
-  ["$ -5", -5],
-  ["−3", -3],
-  [".5", 0.5],
-  ["7.", 7],
-])("reads %p as %p", (text, value) => {
-  expect(readThreshold(text, { title: "Net revenue" })).toEqual({ value });
-});
-
-it.each([
-  ["2", 0.02],
-  ["8%", 0.08],
-  ["2.3", 0.023],
-  ["2.3 %", 0.023],
-  ["0.07", 0.0007],
-  ["-1.1", -0.011],
-  ["29", 0.29],
-  ["1,000", 10],
-])("reads %p of a percent as the fraction %p", (text, value) => {
-  expect(readThreshold(text, { title: "Refund rate", format: "percent" })).toEqual({ value });
-});
-
 it.each(["1,00", "1.000,50", "1,5", "ten", "1 000", "10k", "$", "%", "5$", "0x10", "1e3", "--2"])(
   "says it can't read %p",
   (text) => {

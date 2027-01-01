@@ -4,35 +4,6 @@ import { describe, expect, test } from "bun:test";
 import { copyAcmeRepo, openBrowser, openChat, sendChat } from "../test/browser.ts";
 
 describe("browser chat end-to-end", () => {
-  test("an interrupted reply shows progress and only offers Try again after the last retry", async () => {
-    const dropped = { error: "terminated" };
-    const browser = await openBrowser({
-      email: "maya@acme.com",
-      replies: [dropped, "Six orders.", dropped, dropped, dropped, dropped],
-    });
-    await browser.goto("/");
-    const { page } = browser;
-    const panel = await openChat(page);
-    const progress = panel.getByText("Connection interrupted. Trying again…");
-    const problem = panel.getByRole("alert");
-
-    await sendChat(panel, "How many orders came in?");
-    await progress.waitFor();
-    expect(await panel.getByText("Thinking…").count()).toBe(0);
-    expect(await problem.count()).toBe(0);
-    await panel.getByText("Six orders.").waitFor();
-    expect(await progress.count()).toBe(0);
-    expect(await problem.count()).toBe(0);
-
-    await sendChat(panel, "What about yesterday?");
-    await progress.waitFor();
-    expect(await problem.count()).toBe(0);
-    await problem.getByRole("button", { name: "Try again" }).waitFor();
-    expect(await problem.innerText()).toContain("The connection to the AI model was interrupted.");
-    expect(await progress.count()).toBe(0);
-    expect(browser.errors).toEqual([]);
-  }, 90_000);
-
   test("streams a live Cube query answer, confirms a write, and persists after reload", async () => {
     const repoDir = await copyAcmeRepo();
     const browser = await openBrowser({

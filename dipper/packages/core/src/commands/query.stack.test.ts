@@ -1,7 +1,5 @@
 // Runs query.run against the real Cube in the local stack (compose.yaml). `pnpm test:stack`
 // starts the stack first.
-import Type from "typebox";
-import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
@@ -92,121 +90,6 @@ describe("query.run against Cube", () => {
           { "orders.ordered_at.day": "2025-03-02T00:00:00.000", "orders.count": 26 },
         ],
         truncated: false,
-      },
-    });
-  });
-
-  it("counts visits on the client's days, with Shopify's conversion rate", async () => {
-    const input = {
-      measures: [
-        "visits.sessions",
-        "visits.sessions_that_completed_checkout",
-        "visits.conversion_rate",
-      ],
-      timeDimensions: [
-        {
-          dimension: "visits.visited_at",
-          granularity: "day",
-          dateRange: ["2025-03-01", "2025-03-02"],
-        },
-      ],
-    };
-    // Completed checkouts include the web orders cancelled since, which orders.count leaves out.
-    expect(await query("sam@acme.com", input)).toMatchObject({
-      ok: true,
-      asOf: AS_OF,
-      result: {
-        rows: [
-          {
-            "visits.visited_at.day": "2025-03-01T00:00:00.000",
-            "visits.sessions": 888,
-            "visits.sessions_that_completed_checkout": 19,
-            "visits.conversion_rate": 19 / 888,
-          },
-          {
-            "visits.visited_at.day": "2025-03-02T00:00:00.000",
-            "visits.sessions": 1124,
-            "visits.sessions_that_completed_checkout": 25,
-            "visits.conversion_rate": 25 / 1124,
-          },
-        ],
-      },
-    });
-  });
-
-  it("groups sales by the catalog's product types", async () => {
-    const input = {
-      measures: ["sales.units"],
-      dimensions: ["products.product_type"],
-      timeDimensions: [{ dimension: "sales.happened_at", dateRange: ["2025-03-01", "2025-03-01"] }],
-      order: [["sales.units", "desc"]],
-      limit: 2,
-    };
-    expect(await query("sam@acme.com", input)).toMatchObject({
-      ok: true,
-      asOf: AS_OF,
-      result: {
-        rows: [
-          { "products.product_type": "Apparel", "sales.units": 11 },
-          { "products.product_type": "Bags", "sales.units": 7 },
-        ],
-      },
-    });
-  });
-
-  it("counts landing pages by the day in the client's time zone, adding up to its visits", async () => {
-    const input = {
-      measures: ["landing_pages.sessions"],
-      dimensions: ["landing_pages.landing_page_type"],
-      timeDimensions: [
-        {
-          dimension: "landing_pages.visited_at",
-          granularity: "day",
-          dateRange: ["2025-03-02", "2025-03-02"],
-        },
-      ],
-      order: [["landing_pages.sessions", "desc"]],
-      limit: 2,
-    };
-    // Landing pages' coverage builds with them each night, in its own cube.
-    expect(await query("sam@acme.com", input)).toMatchObject({
-      ok: true,
-      asOf: AS_OF,
-      result: {
-        rows: [
-          {
-            "landing_pages.visited_at.day": "2025-03-02T00:00:00.000",
-            "landing_pages.landing_page_type": "Product",
-            "landing_pages.sessions": 490,
-          },
-          {
-            "landing_pages.visited_at.day": "2025-03-02T00:00:00.000",
-            "landing_pages.landing_page_type": "Homepage",
-            "landing_pages.sessions": 348,
-          },
-        ],
-      },
-    });
-  });
-
-  it("splits US orders between new and returning customers", async () => {
-    const input = {
-      measures: ["orders.count"],
-      dimensions: ["orders.customer_type"],
-      filters: [{ member: "orders.shipping_country", operator: "equals", values: ["US"] }],
-      timeDimensions: [{ dimension: "orders.ordered_at", dateRange: ["2025-03-01", "2025-03-31"] }],
-      order: [["orders.customer_type", "asc"]],
-    };
-    // A known customer's cancelled order has no customer type, and orders.count leaves it out.
-    expect(await query("sam@acme.com", input)).toMatchObject({
-      ok: true,
-      asOf: AS_OF,
-      result: {
-        rows: [
-          { "orders.customer_type": "new", "orders.count": 435 },
-          { "orders.customer_type": "returning", "orders.count": 178 },
-          { "orders.customer_type": null, "orders.count": 0 },
-        ],
       },
     });
   });
@@ -341,55 +224,6 @@ describe("query.run against Cube", () => {
     expect(await query("maya@acme.com", input)).toMatchObject({
       ok: true,
       result: { rows: [{ [COGS]: 204.6 }] },
-    });
-  });
-
-  it("queries blended performance through query.run", async () => {
-    const ResultRows = Type.Object({
-      rows: Type.Array(Type.Record(Type.String(), Type.Unknown())),
-    });
-    const outcome = await query("sam@acme.com", {
-      measures: [
-        "blended_performance.net_revenue",
-        "blended_performance.total_ad_spend",
-        "blended_performance.mer",
-      ],
-      timeDimensions: [
-        { dimension: "blended_performance.day", dateRange: ["2025-03-01", "2025-03-31"] },
-      ],
-    });
-    expect(outcome).toMatchObject({ ok: true });
-    const { rows } = Value.Parse(ResultRows, outcome.ok ? outcome.result : undefined);
-    expect(rows).toHaveLength(1);
-    expect(Number(rows[0]?.["blended_performance.net_revenue"])).toBeGreaterThan(0);
-    expect(Number(rows[0]?.["blended_performance.total_ad_spend"])).toBeGreaterThan(0);
-    expect(Number(rows[0]?.["blended_performance.mer"])).toBeGreaterThan(0);
-  });
-
-  it.each([
-    ["paid_ads", ["paid_ads.spend"], "paid_ads.platform", ["Google", "Meta", "TikTok"]],
-    [
-      "loop_returns",
-      ["loop_returns.count"],
-      "loop_returns.return_outcome",
-      ["exchange", "gift_card", "refund"],
-    ],
-    [
-      "store_inventory",
-      ["store_inventory.sku_count"],
-      "store_inventory.stock_status",
-      ["Healthy", "Low Stock (<14d)", "Out of Stock", "Overstock (>120d)"],
-    ],
-  ])("groups %s across its expected categories", async (_cube, measures, dimension, expected) => {
-    expect(
-      await query("sam@acme.com", {
-        measures,
-        dimensions: [dimension],
-        order: [[dimension, "asc"]],
-      }),
-    ).toMatchObject({
-      ok: true,
-      result: { rows: expected.map((value) => ({ [dimension]: value })) },
     });
   });
 

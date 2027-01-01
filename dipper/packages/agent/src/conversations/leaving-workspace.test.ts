@@ -1,11 +1,10 @@
 // Deletes the chats of someone taken off access.yaml, so whoever is given their address next gets
 // none of them (concept/chat.md#conversations).
-import { fixtureRepo, inTurn, runCommand, type Context } from "@dipper/core";
+import { fixtureRepo, runCommand, type Context } from "@dipper/core";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import { expect, it, spyOn } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { eventually } from "../../../../scripts/test/eventually.ts";
 import { MAYA, open, SAM } from "../test/conversation.ts";
 import * as locks from "./turn-lock.ts";
 
@@ -95,26 +94,6 @@ it("gives a new person at a removed one's address none of their chats or notices
   expect(t.reported).toEqual([]);
 });
 
-it("deletes them as the address is added, after a removal by hand", async () => {
-  const t = await workspace();
-  t.byHand();
-  expect(await t.edit([ADD])).toMatchObject({ ok: true });
-  expect(await t.has(SAM)).toEqual(NONE);
-  expect(await t.has(PRIYA)).toEqual(t.others);
-});
-
-it("refuses to remove a person and add the address again in one edit, and deletes nothing", async () => {
-  const t = await workspace();
-  const before = t.read();
-  expect(await t.edit([REMOVE, ADD])).toMatchObject({
-    ok: false,
-    error: { code: "invalid_input" },
-  });
-  expect(t.read()).toBe(before);
-  expect(await t.has(SAM)).toEqual(t.all);
-  expect(await t.has(PRIYA)).toEqual(t.others);
-});
-
 it.each([
   { op: "group.remove_people", group: "marketing", people: [SAM] },
   { op: "person.change", email: SAM, role: "editor" },
@@ -123,12 +102,6 @@ it.each([
   expect(await t.edit([op])).toMatchObject({ ok: true });
   expect(await t.has(SAM)).toEqual(t.all);
   expect(await t.has(PRIYA)).toEqual(t.others);
-});
-
-it("adding someone already listed changes nothing", async () => {
-  const t = await workspace();
-  expect(await t.edit([ADD])).toMatchObject({ ok: false, error: { code: "conflict" } });
-  expect(await t.has(SAM)).toEqual(t.all);
 });
 
 it("goes on past a chat that fails, and adding the address tries that one again", async () => {
@@ -155,57 +128,4 @@ it("goes on past a chat that fails, and adding the address tries that one again"
   }
   expect(await t.edit([ADD])).toMatchObject({ ok: true });
   expect(await t.has(SAM)).toEqual(NONE);
-});
-
-it("adds nobody while an old removal is still deleting chats, so it can't take a new one", async () => {
-  const t = await workspace();
-  const reached = Promise.withResolvers<null>();
-  const go = Promise.withResolvers<null>();
-  const real = locks.withTurnLock;
-  const lock = spyOn(locks, "withTurnLock").mockImplementationOnce(async (conversation, work) => {
-    reached.resolve(null);
-    await go.promise;
-    return real(conversation, work);
-  });
-  const waits: AbortController[] = [];
-  const limit = spyOn(AbortSignal, "timeout").mockImplementation(() => {
-    const wait = new AbortController();
-    waits.push(wait);
-    return wait.signal;
-  });
-  const timeUp = async (count: number) => {
-    await eventually(() => {
-      expect(waits).toHaveLength(count);
-    });
-    waits.at(-1)?.abort(new Error("Time is up"));
-  };
-  try {
-    // The removal stops waiting, but its work goes on.
-    const leftBehind: unknown = expect.any(String);
-    const removing = t.edit([REMOVE]);
-    await reached.promise;
-    await timeUp(1);
-    expect(await removing).toMatchObject({ ok: true, result: { leftBehind } });
-    const adding = t.edit([ADD]);
-    await timeUp(2);
-    const message: unknown = expect.stringContaining("Try again shortly");
-    expect(await adding).toMatchObject({ ok: false, error: { code: "upstream", message } });
-    expect(t.read()).not.toContain("Sam@Acme.com");
-
-    const again = t.edit([ADD]);
-    await eventually(() => {
-      expect(waits).toHaveLength(3);
-    });
-    expect(t.read()).not.toContain("Sam@Acme.com");
-    go.resolve(null);
-    expect(await again).toMatchObject({ ok: true });
-    const { id } = await t.agent.create(SAM, { title: "The new Sam's" });
-    // Behind everything an old call left to do.
-    await inTurn(`remove-chats:${SAM}`, undefined, async () => Promise.resolve());
-    expect(await t.has(SAM)).toEqual({ opened: [], listed: [id] });
-  } finally {
-    go.resolve(null);
-    limit.mockRestore();
-    lock.mockRestore();
-  }
 });

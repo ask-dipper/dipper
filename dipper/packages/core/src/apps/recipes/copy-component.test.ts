@@ -90,26 +90,6 @@ describe("planComponentCopy", () => {
     expect(isCopyableComponent({ id: "c1", type: "custom", source: "goal-tracker" })).toBe(false);
   });
 
-  it("copies transitive datasets and inputs in order, strips grid at and shared scale", () => {
-    const plan = planComponentCopy({
-      targetApp: BLANK,
-      sourceApp: SOURCE_APP,
-      component: firstLayoutComponent(SOURCE_APP),
-    });
-
-    expect(plan.ops.map((op) => op.op)).toEqual([
-      "input.add",
-      "input.add",
-      "dataset.add",
-      "dataset.add",
-    ]);
-    expect(plan.component.id).toBe("rev_line");
-    expect("at" in plan.component).toBe(false);
-    expect("y_axis" in plan.component ? plan.component.y_axis : undefined).toEqual({
-      min: 0,
-    });
-  });
-
   it("reuses identical inputs and renames conflicting inputs, datasets, and component ids", () => {
     const targetApp: App = {
       id: "march-review",

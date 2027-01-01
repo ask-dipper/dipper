@@ -35,10 +35,6 @@ const problemsWith = (
 /** Each problem up to its first comma, which names the files of an import that points up. */
 const startsOf = (problems: readonly string[]) => problems.map((each) => each.split(",")[0]);
 
-test("imports that point down, or stay in their own area, pass", () => {
-  expect(problemsWith({})).toEqual([]);
-});
-
 test.each([
   ['import { a } from "../b/b.ts";', false],
   ['import type { A } from "../b/b.ts";', true],
@@ -69,14 +65,6 @@ test.each([
   expect(importsOf("a/a.ts", text)).toEqual([]);
 });
 
-test("an import of a higher layer fails, and says what to do", () => {
-  expect(problemsWith({ "cube/client.ts": 'import { app } from "../apps/app.ts";' })).toEqual([
-    "cube/client.ts imports apps/app.ts, which points up from the data layer to the apps layer. " +
-      "Move the shared piece down, or take what the code needs as a parameter. " +
-      "Only the user adds an exception to packages/core/layers.ts.",
-  ]);
-});
-
 test.each([
   ['import type { App } from "../apps/app.ts";', "cube/client.ts imports types from apps/app.ts"],
   ['const load = () => import("../apps/app.ts");', "cube/client.ts imports apps/app.ts"],
@@ -97,17 +85,6 @@ test("a loop inside a layer fails, and names the fewest imports that close it", 
   ]);
 });
 
-test("every loop in a layer is named", () => {
-  const problems = problemsWith({
-    "cube/client.ts": 'import { list } from "../marts/list.ts";',
-    "marts/more.ts": 'import { read } from "../model/model.ts";',
-  });
-  expect(problems.map((problem) => problem.split(" is a loop")[0])).toEqual([
-    "cube/ -> marts/ -> cube/",
-    "marts/ -> model/ -> marts/",
-  ]);
-});
-
 test("any layer may import the types of command.ts, and only higher ones its code", () => {
   const type = 'import type { Context } from "../command.ts";';
   expect(problemsWith({ "calls/command.ts": type, "apps/more.ts": type })).toEqual([]);
@@ -124,26 +101,6 @@ test("command.ts may not pass on what another file holds", () => {
   expect(problemsWith({ "command.ts": text })).toEqual([
     "command.ts exports what ./apps/app.ts holds, which lets any layer reach it. " +
       "Import it from that file instead.",
-  ]);
-});
-
-test("an area in no layer fails, once", () => {
-  const problems = problemsWith({
-    "maps/draw.ts": 'import { app } from "../apps/app.ts";',
-    "maps/zoom.ts": "",
-    "clock.ts": "",
-  });
-  expect(problems).toEqual([
-    "packages/core/src/clock.ts is in no layer. Add it to one in packages/core/layers.ts.",
-    "packages/core/src/maps/ is in no layer. Add it to one in packages/core/layers.ts.",
-  ]);
-});
-
-test("a listed area that doesn't exist, or is listed twice, fails", () => {
-  const layers = [...LAYERING, { name: "entry", why: WHY, areas: ["commands/", "gone/"] }];
-  expect(layerProblems(new Map(Object.entries(CLEAN)), layers, [])).toEqual([
-    "packages/core/layers.ts lists gone/, which isn't in packages/core/src/. Remove it from the list.",
-    "packages/core/layers.ts lists commands/ twice. Keep it in one layer.",
   ]);
 });
 

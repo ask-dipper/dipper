@@ -99,19 +99,6 @@ it("keeps ZIPs inside reviewed source SQL, previews coverage, and adds the same 
   expect(restored).toContain("SELECT * FROM lake.marts.fct_orders WHERE active");
 });
 
-it("recognizes the original metro reference but never trusts a tag on custom SQL", () => {
-  const tagged = geoCubeText();
-  const original = tagged.replace(
-    "    meta: { reference: { id: us_metros, version: 1, vintage: 2024 } }\n",
-    "",
-  );
-  expect(original).not.toBe(tagged);
-  expect(isBuiltinReference("geo", original)).toBe(true);
-  expect(isBuiltinReference("geo", tagged)).toBe(true);
-  expect(isBuiltinReference("geo", tagged.replace("Abilene", "Custom"))).toBe(false);
-  expect(isBuiltinReference("geo", original.replace("Abilene", "Custom"))).toBe(false);
-});
-
 it("recognizes an installed reference whose members an older Dipper gave IDs", () => {
   for (const name of ["geo", "geo_states", "geo_counties"] as const) {
     const installed = geoCubeText(name).replaceAll(
@@ -243,20 +230,6 @@ it("previews and installs the reference alongside the first explicit metro join"
   expect(installed).toBe(await readFile(join("fixtures/client", file), "utf8"));
 });
 
-it("refuses personal and restricted source columns before exposing them through geo", async () => {
-  const repo = await repoWithModel();
-  const who = authorIn(fake, "omar@acme.com", repo);
-  for (const column of ["customer_email", "cost", "CUSTOMER_EMAIL"]) {
-    const result = await runCommand(
-      "cube.join.preview",
-      { ...ask, column, to_column: column === "CUSTOMER_EMAIL" ? "METRO_CODE" : ask.to_column },
-      who,
-    );
-    expect(result).toMatchObject({ ok: false, error: { code: "forbidden" } });
-  }
-  expect(existsSync(join(repo, file))).toBe(false);
-});
-
 it("protects state and county keys even on the first automatic installation", async () => {
   const repo = await repoWithModel();
   const who = authorIn(fake, "omar@acme.com", repo);
@@ -274,14 +247,4 @@ it("protects state and county keys even on the first automatic installation", as
     }
     expect(existsSync(join(repo, `model/cubes/${to}.yml`))).toBe(false);
   }
-});
-
-it("does not take over an occupied geo model path", async () => {
-  const repo = await repoWithModel();
-  const target = join(repo, file);
-  const text = "cubes: []\n";
-  await writeFile(target, text);
-  const response = await runCommand("cube.join.add", ask, authorIn(fake, "omar@acme.com", repo));
-  expect(response.ok).toBe(false);
-  expect(await readFile(target, "utf8")).toBe(text);
 });

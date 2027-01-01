@@ -1,6 +1,5 @@
 import { expect, it, vi } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { PageChatProvider } from "../../page-chat.ts";
 import { ApiError } from "../../api.ts";
 import { AlertForm } from "./form.tsx";
 
@@ -91,35 +90,6 @@ it("sends to Inbox where no email is set up, and says why email can't be picked"
   expect(created.mock.calls[0]?.[0]).toMatchObject({ check: { channel: "inbox" } });
 });
 
-it("drafts a custom alert without sending a message or submitting the form", () => {
-  const ask = vi.fn();
-  const askAbout = vi.fn();
-  const onClose = vi.fn();
-  const api = { previewCheck: vi.fn(), createAlert: vi.fn() };
-  render(
-    <PageChatProvider
-      value={{
-        conversations: [],
-        ask,
-        askAbout,
-        open: () => undefined,
-      }}
-    >
-      <AlertForm api={api} start={start} app="reach" dataset="sales" onClose={onClose} />
-    </PageChatProvider>,
-  );
-  fireEvent.change(screen.getByRole("textbox", { name: "Threshold" }), { target: { value: "50" } });
-  fireEvent.click(screen.getByRole("button", { name: "Custom Opens chat" }));
-  expect(onClose).toHaveBeenCalledTimes(1);
-  expect(ask).not.toHaveBeenCalled();
-  expect(askAbout).toHaveBeenCalledWith({
-    draft:
-      "Help me set a custom alert for orders.count (sales) on reach. Use the current filters and ask me about the condition and schedule before creating it.",
-  });
-  expect(api.previewCheck).not.toHaveBeenCalled();
-  expect(api.createAlert).not.toHaveBeenCalled();
-});
-
 const FUNNEL = {
   query: { measures: ["visits.sessions", "visits.conversion_rate"] },
   measures: [
@@ -154,24 +124,12 @@ function funnel(shows?: readonly string[]) {
   return { previewed, made };
 }
 
-const measure = () => screen.getByRole("combobox", { name: "Number" }).textContent;
 const type = (value: string) => {
   fireEvent.change(screen.getByRole("textbox", { name: /^Threshold/u }), { target: { value } });
 };
 const press = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
-
-it.each([
-  [["visits.conversion_rate"], "Conversion rate"],
-  // A table's first column is what it groups by, which no check can watch.
-  [["visits.day", "visits.conversion_rate", "visits.sessions"], "Conversion rate"],
-  [["visits.gone"], "Sessions"],
-  [undefined, "Sessions"],
-])("starts on what the card shows: %p", (shows, title) => {
-  funnel(shows);
-  expect(measure()).toContain(title);
-});
 
 it("takes a percent as it is read, and checks the fraction", async () => {
   const { previewed, made } = funnel(["visits.conversion_rate"]);

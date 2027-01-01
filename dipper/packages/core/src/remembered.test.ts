@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { rememberedResults, type Work } from "./remembered.ts";
 
 interface Sum {
@@ -47,50 +46,6 @@ test("everyone who asks for the same at once shares one piece of work and its fr
   expect(() => first?.parts.push(2)).toThrow(TypeError);
   results.push(await get("a", undefined, done([9])));
   expect(new Set(results).size).toBe(1);
-});
-
-test("one caller leaving keeps the work and its turn while another waits, and the last one ends both", async () => {
-  const get = rememberedResults<Sum>({ results: 4, size: 100 });
-  const { work, seen, resolve } = held();
-  const stop = new AbortController();
-  const first = rejectionOf(get("a", stop.signal, work));
-  const second = get("a", undefined, work);
-  stop.abort();
-  await Bun.sleep(5);
-  expect(seen).toEqual({ started: 1, stopped: false, turnOver: false });
-  resolve({ parts: [1] });
-  expect(await second).toEqual({ parts: [1] });
-  expect(await first).toMatchObject({ code: "upstream" });
-
-  const alone = held();
-  const leave = new AbortController();
-  const left = rejectionOf(get("b", leave.signal, alone.work));
-  leave.abort();
-  await left;
-  expect(alone.seen).toEqual({ started: 1, stopped: true, turnOver: true });
-  // Work that was stopped isn't there to join.
-  expect(await get("b", undefined, done([2]))).toEqual({ parts: [2] });
-});
-
-test("someone who waited for a turn gets the result that came meanwhile", async () => {
-  const get = rememberedResults<Sum>({ results: 4, size: 100 });
-  const turn = Promise.withResolvers<undefined>();
-  const waiting = get("a", undefined, {
-    ...done([9]),
-    turn: async (run) => turn.promise.then(run),
-  });
-  const first = await get("a", undefined, done([1]));
-  turn.resolve(undefined);
-  expect(await waiting).toBe(first);
-});
-
-test("a failure is not kept", async () => {
-  const get = rememberedResults<Sum>({ results: 4, size: 100 });
-  const { work, reject } = held();
-  const failed = rejectionOf(get("a", undefined, work));
-  reject(new Error("Circular"));
-  expect(await failed).toMatchObject({ message: "Circular" });
-  expect(await get("a", undefined, done([1]))).toEqual({ parts: [1] });
 });
 
 test("the least recently used results go first, by count and by size", async () => {

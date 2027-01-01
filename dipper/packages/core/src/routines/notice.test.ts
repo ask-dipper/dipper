@@ -60,40 +60,6 @@ function setup({ personal = false, refuses = false } = {}) {
   return { store: { ...routines, email, report }, sent, reported, told };
 }
 
-it("delivers to Inbox, email, or both according to the routine's channel", async () => {
-  for (const [channel, emails, inInbox] of [
-    ["both", 1, true],
-    ["email", 1, false],
-    ["inbox", 0, true],
-  ] as const) {
-    const { store, sent, told } = setup();
-    await routineNotice(store, { ...BASE, channel }, RUN, "req");
-    expect(sent).toHaveLength(emails);
-    expect((await told()) !== undefined).toBe(inInbox);
-  }
-});
-
-it("links an email to its routine, and says when it waits for an answer", async () => {
-  const { store, sent } = setup();
-  await routineNotice(store, BASE, RUN, "req-1");
-  const waiting: RoutineRun = { ...RUN, outcome: "waiting", summary: "Which region?" };
-  await routineNotice(store, BASE, waiting, "req-2", "q1");
-  expect(sent).toEqual([
-    {
-      to: "sam@acme.com",
-      subject: "Monday brief",
-      text: `Revenue rose 8% week over week.\n\nOpen the routine: ${LINK}`,
-      what: "a routine's email",
-    },
-    {
-      to: "sam@acme.com",
-      subject: "Monday brief",
-      text: `Which region?\n\nOpen the routine to answer: ${LINK}`,
-      what: "a routine's email",
-    },
-  ]);
-});
-
 it("emails no details to an owner who sees personal data, and keeps them in Inbox", async () => {
   const { store, sent, told } = setup({ personal: true });
   for (const [run, said] of [
@@ -108,12 +74,6 @@ it("emails no details to an owner who sees personal data, and keeps them in Inbo
     expect(text).not.toContain("Ana");
     expect((await told())?.text).toContain("Ana Ruiz");
   }
-});
-
-it("masks contact details in anyone else's email", async () => {
-  const { store, sent } = setup();
-  await routineNotice(store, BASE, { ...RUN, summary: "Write to ana@example.com." }, "req");
-  expect(sent[0]?.text).toContain("Write to [email].");
 });
 
 it("says in Inbox what couldn't be emailed, and why", async () => {

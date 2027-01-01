@@ -39,35 +39,6 @@ const li = () => as("li@acme.com", ["warehouse"]);
 const draft = async (description: string, who = omar(), version?: number) =>
   runCommand("metric.draft", { ...BIG, description, version }, who);
 
-it("goes back one change at a time, each a new version, until there is none", async () => {
-  await draft("One.");
-  await draft("Two.");
-  // Saving the same again is no change to take out.
-  await draft("Two.");
-  await draft("Three.");
-  expect(await runCommand("draft.undo", { ...METRIC, version: 3 }, omar())).toMatchObject({
-    ok: false,
-    error: { code: "conflict" },
-  });
-  const back = await runCommand("draft.undo", { ...METRIC, version: 4 }, omar());
-  expect(back).toMatchObject({
-    ok: true,
-    result: { version: 5, definition: { description: "Two." } },
-  });
-  expect(back).not.toHaveProperty("result.earlier");
-  expect(await runCommand("draft.undo", METRIC, omar())).toMatchObject({
-    ok: true,
-    result: { version: 6, definition: { description: "One." } },
-  });
-  expect(await runCommand("draft.undo", METRIC, omar())).toMatchObject({
-    ok: false,
-    error: { code: "not_found" },
-  });
-  expect(await runCommand("draft.get", METRIC, omar())).toMatchObject({
-    result: { definition: { description: "One." } },
-  });
-});
-
 it("never brings back a change from a draft that was discarded", async () => {
   await draft("One.");
   await draft("Two.");

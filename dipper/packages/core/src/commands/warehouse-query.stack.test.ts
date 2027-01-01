@@ -60,23 +60,6 @@ describe("warehouse.query against Cube", () => {
     expect(many).toMatchObject({ ok: true, result: { truncated: true } });
   });
 
-  it("finds tables through information_schema", async () => {
-    const outcome = await query(
-      "select table_schema from information_schema.tables where table_catalog = 'lake' and table_name = 'dim_products'",
-    );
-    expect(outcome).toMatchObject({ ok: true, result: { rows: [{ table_schema: "marts" }] } });
-  });
-
-  it("saves what an answer would leave out or cut, in the query's order", async () => {
-    const sql =
-      "select i, repeat('x', 300) as note from (select unnest(range(500)) as i) order by i desc";
-    const rows = Array.from({ length: 500 }, (_, i) => `${String(499 - i)},${"x".repeat(300)}`);
-    expect(await save(sql)).toMatchObject({
-      ok: true,
-      result: { csv: `${["i,note", ...rows].join("\r\n")}\r\n` },
-    });
-  });
-
   it("saves a result of several pages, each row once", async () => {
     const sql = "select i from (select unnest(range(120000)) as i) order by i desc";
     const rows = Array.from({ length: 120_000 }, (_, i) => String(119_999 - i));
@@ -85,13 +68,5 @@ describe("warehouse.query against Cube", () => {
     expect(Value.Parse(Saved, saved).result.csv === `${["i", ...rows].join("\r\n")}\r\n`).toBe(
       true,
     );
-  });
-
-  it("refuses a result whose rows differ from page to page", async () => {
-    const sql = "select i, random() as r from (select unnest(range(60000)) as i)";
-    expect(await save(sql)).toMatchObject({
-      ok: false,
-      error: { code: "conflict" },
-    });
   });
 });

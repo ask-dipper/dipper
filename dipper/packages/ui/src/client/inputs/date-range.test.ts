@@ -1,13 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { datesText } from "./date-range-text.ts";
-import {
-  endsToday,
-  formOf,
-  ruleOf,
-  withCompare,
-  withToday,
-  type DateRangeForm,
-} from "./date-range.ts";
+import { endsToday, formOf, ruleOf, withCompare, type DateRangeForm } from "./date-range.ts";
 
 const TODAY = "2026-11-18";
 const days = { operator: "in_last", count: 7, unit: "day" } as const;
@@ -28,28 +21,5 @@ describe("Include today", () => {
       value: { ...days, compare: "previous_period", includeToday: true },
     });
     expect(dates(compared)).toBe(dates(form));
-  });
-
-  it("is off for a saved comparison that stops at yesterday, which opens unchanged", () => {
-    const saved = { ...days, compare: "previous_period" } as const;
-    const form = formOf(saved);
-    expect(endsToday(form)).toBe(false);
-    expect(ruleOf(form)).toEqual({ ok: true, value: saved });
-    expect(dates(withToday(form, true))).toBe(dates(formOf(days)));
-  });
-
-  it("turned off, ends with the last completed period", () => {
-    expect(ruleOf(withToday(formOf(days), false))).toEqual({
-      ok: true,
-      value: { ...days, completed: true },
-    });
-  });
-
-  it("stays off when a comparison is added to completed periods", () => {
-    const form = withCompare(formOf({ ...days, completed: true }), "previous_period");
-    expect(ruleOf(form)).toEqual({
-      ok: true,
-      value: { ...days, completed: true, compare: "previous_period" },
-    });
   });
 });

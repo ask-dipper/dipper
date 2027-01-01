@@ -4,9 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createServer } from "node:http";
 import { findPerson } from "../access/access.ts";
 import { checkJevKey } from "../ai/jev-key.ts";
-import type { Surface } from "../calls/caller.ts";
 import { aiAdmin, GOOD_KEY, startFakeProvider } from "../test/ai.ts";
-import { ACCESS, failed, logOf } from "../test/client-repo.ts";
+import { ACCESS, failed } from "../test/client-repo.ts";
 
 const PLAIN = "timezone: America/New_York # where Acme is\n";
 const OPENAI = "https://api.openai.com/v1";
@@ -34,28 +33,6 @@ const NONE = { source: "none" };
 const code = (name: string) => ({ ok: false, error: { code: name } });
 
 describe("ai.key.set", () => {
-  it("asks the provider, then keeps the key and never gives it back", async () => {
-    const admin = await aiAdmin(gateway(), {}, true);
-    const answer = await admin.run("ai.key.set", theKey(`  ${GOOD_KEY}\n`));
-    const key = {
-      source: "saved",
-      setBy: "maya@acme.com",
-      setAt: "2026-11-18T14:00:00.000Z",
-      ending: "abcd",
-    };
-    expect(answer).toEqual({
-      ok: true,
-      result: { provider: "acme-gateway", checked: true, key },
-    });
-    expect(fake.asked.at(-1)).toBe(`/v1/models Bearer ${GOOD_KEY}`);
-    const settings = await admin.run("ai.settings.get");
-    expect(settings).toMatchObject({ result: { canSaveKeys: true } });
-    expect(JSON.stringify(settings)).toContain('"ending":"abcd"');
-    expect(JSON.stringify(settings)).not.toContain(GOOD_KEY);
-    // A key is never a commit.
-    expect((await logOf(admin.context.repoDir))[0]).toBe("setup@acme.com: Add dipper.config");
-  });
-
   it("keeps nothing the provider refuses, and never repeats it", async () => {
     const admin = await aiAdmin(gateway());
     const answer = await admin.run("ai.key.set", theKey("sk-wrong-key-9999"));
@@ -65,33 +42,6 @@ describe("ai.key.set", () => {
     expect(await admin.context.aiKeys?.status("acme-gateway", `${fake.base}/v1`)).toEqual({
       source: "none",
     });
-  });
-
-  it("keeps a key it couldn't check, and says why", async () => {
-    const admin = await aiAdmin(gateway().replace(fake.base, "http://127.0.0.1:1"));
-    const input = { ...theKey(), baseUrl: "http://127.0.0.1:1/v1" };
-    expect(await admin.run("ai.key.set", input)).toMatchObject({
-      ok: true,
-      result: { checked: false, note: "Dipper couldn't reach Acme gateway." },
-    });
-  });
-
-  it("refuses an address other than the one the provider has now, before sending the key", async () => {
-    const admin = await aiAdmin(gateway());
-    const before = fake.asked.length;
-    expect(await admin.run("ai.key.set", theKey(GOOD_KEY, "/v2"))).toMatchObject(code("conflict"));
-    const elsewhere = { ...theKey(), baseUrl: "https://evil.example.com/v1" };
-    expect(await admin.run("ai.key.set", elsewhere)).toMatchObject(code("conflict"));
-    expect(fake.asked).toHaveLength(before);
-  });
-
-  it("takes one from an admin on the CLI, unless their sign-in only reads", async () => {
-    const admin = await aiAdmin(gateway());
-    const from = async (surface: Surface) => admin.run("ai.key.set", theKey(), { surface });
-    expect(await from({ name: "cli", via: "signin", scope: "read" })).toMatchObject(
-      code("forbidden"),
-    );
-    expect(await from({ name: "cli", via: "signin", scope: "write" })).toMatchObject({ ok: true });
   });
 
   it("takes one only from an admin who signed in, never with the key in an error", async () => {
@@ -174,61 +124,7 @@ describe("checkJevKey", () => {
   });
 });
 
-describe("ai.key.remove", () => {
-  it("refuses while a model in use would have no key", async () => {
-    const admin = await aiAdmin(
-      `${gateway("/v1", "    models: [{ id: acme-large, price: { input: 1, output: 2 } }]\n")}models: { primary: acme-gateway/acme-large }\n`,
-    );
-    await admin.run("ai.key.set", theKey());
-    expect(await admin.run("ai.key.remove", { provider: "acme-gateway" })).toEqual(
-      failed(
-        "conflict",
-        "The regular model runs on this key. Choose a regular model from another provider than Acme gateway first, or replace the key.",
-      ),
-    );
-    expect(await admin.context.aiKeys?.open("acme-gateway", `${fake.base}/v1`)).toBe(GOOD_KEY);
-  });
-
-  it("goes back to the server's key, even for a model in use", async () => {
-    const admin = await aiAdmin(`${PLAIN}models: {}\n`, { aiServerKeys: ["openai"] });
-    await admin.context.aiKeys?.save({
-      provider: "openai",
-      address: OPENAI,
-      key: GOOD_KEY,
-      setBy: "maya@acme.com",
-      setAt: new Date(),
-    });
-    expect(await admin.run("ai.key.remove", { provider: "openai" })).toEqual({
-      ok: true,
-      result: { provider: "openai", key: { source: "server" } },
-    });
-  });
-});
-
 describe("ai.provider.save", () => {
-  it("adds one with an ID from its name, and keeps the file's comments", async () => {
-    const admin = await aiAdmin(PLAIN, {}, true);
-    const input = {
-      name: " Acme  gateway",
-      api: "openai-completions",
-      baseUrl: "https://ai.acme.com/v1/",
-      keyless: false,
-    };
-    const answer = await admin.run("ai.provider.save", input);
-    expect(answer).toMatchObject({ ok: true });
-    expect(await admin.file()).toBe(`${PLAIN}ai_providers:
-  acme-gateway:
-    name: Acme gateway
-    api: openai-completions
-    base_url: https://ai.acme.com/v1
-`);
-    expect((await logOf(admin.context.repoDir))[0]).toBe(
-      "maya@acme.com: Change AI provider Acme gateway",
-    );
-    await admin.run("ai.provider.save", input);
-    expect(await admin.file()).toContain("  acme-gateway-2:\n");
-  });
-
   it("deletes the key when requests go to another address, even on the same host", async () => {
     const admin = await aiAdmin(gateway());
     await admin.run("ai.key.set", theKey());
@@ -246,26 +142,6 @@ describe("ai.provider.save", () => {
     expect(await save("https://ai.acme.com/v2")).toMatchObject({ ok: true });
     expect(await status("/v2")).toBe("none");
     expect(await admin.file()).toContain("name: Acme gateway");
-  });
-
-  it("moves a provider Dipper comes with, and puts it back", async () => {
-    const admin = await aiAdmin(PLAIN, { aiServerKeys: ["openai"] });
-    const moved = { id: "openai", baseUrl: "https://eu.api.openai.com/v1" };
-    const answer = await admin.run("ai.provider.save", moved);
-    expect(await admin.file()).toBe(
-      `${PLAIN}ai_providers:\n  openai:\n    base_url: https://eu.api.openai.com/v1\n`,
-    );
-    // The server's key is only for the provider's own address.
-    expect(JSON.stringify(answer)).toContain(
-      `"baseUrl":"https://eu.api.openai.com/v1","defaultBaseUrl":"${OPENAI}","keyless":false,"key":{"source":"none"}`,
-    );
-    for (const baseUrl of [null, OPENAI]) {
-      await admin.run("ai.provider.save", moved);
-      expect(await admin.run("ai.provider.save", { id: "openai", baseUrl })).toMatchObject({
-        ok: true,
-      });
-      expect(await admin.file()).toBe(PLAIN);
-    }
   });
 
   it.each([

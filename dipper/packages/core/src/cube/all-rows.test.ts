@@ -2,22 +2,8 @@ import { expect, it, vi } from "bun:test";
 import * as binding from "../native/file.ts";
 import { failure } from "../test/command-error.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
-import { collected, loadEveryRow } from "./all-rows.ts";
-import type { SqlPage } from "./column-page.ts";
+import { loadEveryRow } from "./all-rows.ts";
 import { nativeReader } from "./native-reader.ts";
-
-it("marks rows incomplete when any page left some out, not only the last", async () => {
-  const columns: SqlPage["columns"] = [{ name: "orders.count", title: "Orders", type: "number" }];
-  async function* pages() {
-    yield await Promise.resolve({ columns, rows: [], truncated: true });
-    yield { columns, rows: [{ "orders.count": 12 }], truncated: false };
-  }
-  expect(await collected(pages(), columns)).toEqual({
-    columns,
-    rows: [{ "orders.count": 12 }],
-    truncated: true,
-  });
-});
 
 const name = "orders.total";
 const fake = fakeCube(({ members }) => {

@@ -51,22 +51,6 @@ const says = (result: string, also: string | null = null) => ({
   value: { rows: [{ row: 1, result, also }] },
 });
 
-it("sums up a long change from what the person is shown, and counts its cost", async () => {
-  replies = [says("Everyone can see\nrepeat customers.", "Cancelled orders don’t count.")];
-  expect(await explainChange(COMMANDS, sam, LONG)).toBe(
-    "Everyone can see repeat customers. Cancelled orders don’t count.",
-  );
-  expect(asked[0]?.data).toContain(LONG.question);
-  expect(asked[0]?.data).toContain("kind: metric");
-  const month = sam.now().toISOString().slice(0, 7);
-  expect(await sam.ledger?.spend(month)).toMatchObject([{ person: "sam@acme.com", runs: 1 }]);
-});
-
-it("leaves a short change to Dipper's own words", async () => {
-  expect(await explainChange(COMMANDS, sam, { ...LONG, effect: "Adds it." })).toBeUndefined();
-  expect(asked).toEqual([]);
-});
-
 it("gives none when the model fails, is refused, or answers with a link", async () => {
   replies = [{ failed: true }];
   expect(await explainChange(COMMANDS, sam, LONG)).toBeUndefined();

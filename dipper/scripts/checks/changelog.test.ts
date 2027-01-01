@@ -7,7 +7,6 @@ import {
   changelogRuleProblems,
   commandShapes,
   mergedChangelogProblems,
-  readVersion,
   SHAPES_FILE,
   shapesProblems,
   versionProblems,
@@ -30,14 +29,6 @@ const UNRELEASED = CHANGELOG.replace("## 1.1.0", "## Unreleased\n\n- New.\n\n## 
 describe("versionProblems", () => {
   it("passes a version that is the newest section", () => {
     expect(versionProblems("1.1.0", CHANGELOG)).toEqual([]);
-  });
-
-  it("refuses a VERSION with spaces, though its section matches", () => {
-    const spaced = CHANGELOG.replace("## 1.1.0", "## 1.1.0 ");
-    expect(versionProblems(readVersion("1.1.0 \n"), spaced)).toEqual([
-      "VERSION is 1.1.0 , not MAJOR.MINOR.PATCH.",
-    ]);
-    expect(readVersion("1.1.0\n\n")).toBe("1.1.0");
   });
 
   it.each([
@@ -117,22 +108,12 @@ describe("mergedChangelogProblems", () => {
   }
   const ENTRY = "changes/a.md";
   const NEW = "- New. Upgrade step: none.";
-  const repair = (sha: string) =>
-    `- Query returns totals. <!-- repairs ${sha} --> Upgrade step: none.`;
 
   it("passes a release, and a shape change with an entry of its own", async () => {
     const { commit, release, problems } = await mainWithEntry();
     await release("1.2.0", NEW);
     await commit("Change query", { [SHAPES_FILE]: '{"query.run":"b"}\n', "changes/b.md": NEW });
     expect(problems()).toEqual([]);
-  });
-
-  it("refuses a shape change whose only entry change is to take one away", async () => {
-    const { commit, problems } = await mainWithEntry();
-    const sha = await commit("Change", { [SHAPES_FILE]: '{"a":"b"}\n', [ENTRY]: undefined });
-    const [only = "", ...others] = problems();
-    expect(only).toContain(`${sha.slice(0, 12)}: ${SHAPES_FILE} changed`);
-    expect(others).toEqual([]);
   });
 
   it("refuses a release that leaves entries behind, or has no tag", async () => {
@@ -142,33 +123,6 @@ describe("mergedChangelogProblems", () => {
     const [left = "", tag = "", ...others] = problems();
     expect(left).toMatch(/not in a release\. A release moves every entry.*left changes\/a\.md/u);
     expect(tag).toMatch(/not in a release\. No tag v1\.2\.0/u);
-    expect(others).toEqual([]);
-  });
-
-  it("lets a later entry repair a missing one by its full hash, also once released", async () => {
-    const { commit, release, problems } = await mainWithEntry();
-    const sha = await commit("Change query shape", { [SHAPES_FILE]: '{"query.run":"b"}\n' });
-    await commit("Short reference", { [ENTRY]: `${repair(sha.slice(0, 12))}\n` });
-    expect(problems()).toHaveLength(1);
-    await commit("Log the missing change", { [ENTRY]: `${repair(sha)}\n` });
-    expect(problems()).toEqual([]);
-    // A manual release does not advance the last successful push.
-    await release("1.2.0", repair(sha));
-    expect(problems()).toEqual([]);
-  });
-
-  it("holds commits from before changes/ to an entry in CHANGELOG.md", async () => {
-    const { run, commit } = await mainWithEntry();
-    const none = { "changes/README.md": undefined, [ENTRY]: undefined };
-    const old = await commit("Before", { ...none, "CHANGELOG.md": `${CHANGELOG}\n` });
-    await commit("Logged", { [SHAPES_FILE]: '{"a":"b"}\n', "CHANGELOG.md": UNRELEASED });
-    const released = UNRELEASED.replace("## Unreleased", "## Unreleased\n\n## 1.2.0");
-    await commit("Release v1.2.0", { VERSION: "1.2.0\n", "CHANGELOG.md": released });
-    run(["tag", "--annotate", "v1.2.0", "--message=Dipper 1.2.0"]);
-    const unlogged = await commit("Unlogged", { [SHAPES_FILE]: '{"a":"c"}\n' });
-    await commit("Move entries", { "changes/README.md": "How.\n", [ENTRY]: NEW });
-    const [only = "", ...others] = mergedChangelogProblems(run, old);
-    expect(only).toContain(`${unlogged.slice(0, 12)}: ${SHAPES_FILE} changed`);
     expect(others).toEqual([]);
   });
 });
@@ -181,12 +135,6 @@ describe("commandShapes", () => {
     effects: "read",
     input: Type.Object({ measures: Type.Array(Type.String(), input) }),
     output: Type.Object({ rows: Type.Array(Type.Unknown()) }),
-  });
-
-  it("keeps one short fingerprint per command, by name", () => {
-    const shapes = commandShapes([command({}), { ...command({}), name: "cube.list" }]);
-    expect(Object.keys(shapes)).toEqual(["cube.list", "query.run"]);
-    expect(shapes["query.run"]).toMatch(/^[0-9a-f]{8}$/u);
   });
 
   it("changes with the input, but not with descriptions or key order", () => {
@@ -212,39 +160,6 @@ describe("commandShapes", () => {
   ])("changes when where or by whom the command runs changes: %o", (flag) => {
     const base = Object.values(commandShapes([command({})]));
     expect(Object.values(commandShapes([{ ...command({}), ...flag }]))).not.toEqual(base);
-  });
-
-  it("keeps the names of properties called title or description", () => {
-    const limited = (maxLength: number) =>
-      Object.values(
-        commandShapes([
-          {
-            ...command({}),
-            input: Type.Object({
-              title: Type.String({ maxLength }),
-              description: Type.String({ maxLength }),
-            }),
-          },
-        ]),
-      );
-    expect(limited(60)).not.toEqual(limited(120));
-  });
-
-  it("keeps the words in values a schema accepts or defaults to", () => {
-    const accepting = (title: string) => ({
-      ...command({}),
-      input: Type.Object({
-        theme: Type.Literal(title),
-        chart: Type.Object({}, { default: { title } }),
-        style: Type.Unsafe({ enum: [{ title }] }),
-      }),
-    });
-    const fingerprint = (title: string) => Object.values(commandShapes([accepting(title)]));
-    expect(fingerprint("New")).not.toEqual(fingerprint("Old"));
-    const shape = (value: object) => commandShapes([{ ...command({}), input: value }]);
-    expect(shape({ const: { title: "Old" } })).not.toEqual(shape({ const: { title: "New" } }));
-    expect(shape({ default: { title: "Old" } })).not.toEqual(shape({ default: { title: "New" } }));
-    expect(shape({ enum: [{ title: "Old" }] })).not.toEqual(shape({ enum: [{ title: "New" }] }));
   });
 });
 

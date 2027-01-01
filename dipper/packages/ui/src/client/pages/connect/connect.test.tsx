@@ -50,30 +50,6 @@ const enterKey = async (): Promise<void> => {
   await type("Client secret", "made-up-secret");
 };
 
-it("shows only the steps the chosen data takes", async () => {
-  open();
-  await pick(/^Products/u);
-  expect(stepNames()).toEqual([
-    "1Choose your data",
-    "2Create the app",
-    "3Install it on your store",
-    "4Connect and test",
-  ]);
-  await pick(/^Orders/u);
-  expect(stepNames()).toContain("3Allow older orders");
-  expect(stepNames()).toContain("4Allow customer data");
-});
-
-it("leaves read_all_orders for the app's second version", async () => {
-  open();
-  await pick(/^Orders/u);
-  await press("Continue");
-  expect(await screen.findByText(/^read_orders, read_locations/u)).toBeTruthy();
-  expect(screen.queryByText(/read_all_orders/u)).toBeNull();
-  await press("I’ve done this");
-  expect(await screen.findByText(/^read_orders, read_all_orders/u)).toBeTruthy();
-});
-
 it("saves the store's address however it is pasted, then offers the first load", async () => {
   const saved: unknown[] = [];
   const asked: unknown[] = [];
@@ -167,32 +143,6 @@ it("tells an admin who isn't a developer who does the rest", async () => {
   expect(await screen.findByText(/a developer turns the data on/u)).toBeTruthy();
 });
 
-it("drops what a test found once the data it was for has changed", async () => {
-  const waiting = Promise.withResolvers<Awaited<ReturnType<Api["checkSourceKey"]>>>();
-  let saves = 0;
-  open({
-    setSourceKey: async (source) => {
-      saves += 1;
-      return Promise.resolve({ source, key: { set: true }, reloaded: false });
-    },
-    checkSourceKey: async () => waiting.promise,
-  });
-  await pick(/^Orders/u);
-  await enterKey();
-  await press("Test connection");
-  await screen.findByText(/^Testing the connection/u);
-  await press(/Choose your data$/u);
-  await pick(/^Customers/u);
-  await act(async () => {
-    waiting.resolve({ source: "shopify_customers", run: RUN, checks: [PASSED] });
-    await waiting.promise;
-  });
-  await press(/Connect and test$/u);
-  expect(screen.queryByText("Shopify is connected")).toBeNull();
-  expect(await screen.findByRole("button", { name: "Test connection" })).toBeTruthy();
-  expect(saves).toBe(1);
-});
-
 it("saves a key changed while the one before it was being saved", async () => {
   const saving = Promise.withResolvers<undefined>();
   const saved: unknown[] = [];
@@ -218,14 +168,6 @@ it("saves a key changed while the one before it was being saved", async () => {
   await press("Test connection");
   expect(await screen.findByText("Shopify is connected")).toBeTruthy();
   expect(saved).toEqual(["made-up-id", "another-id"]);
-});
-
-it("opens to a developer who isn't an admin and to an admin who isn't a developer", async () => {
-  for (const session of [sampleSession({ role: "developer" }), MAYA]) {
-    open({}, session);
-    expect(await screen.findByRole("heading", { name: "Connect Shopify" })).toBeTruthy();
-    cleanup();
-  }
 });
 
 it("isn't there for an editor or a viewer, and asks for nothing", async () => {

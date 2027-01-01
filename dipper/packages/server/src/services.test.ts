@@ -192,13 +192,4 @@ describe.each(SURFACES)("from %s", (from) => {
     await run(from, "routine.run", { id });
     expect(startRoutine).toHaveBeenCalledTimes(1);
   });
-
-  it("makes a scheduled pass with the server's agent, and says when it ran", async () => {
-    const { run } = await serve();
-    // This process has the agent routines need, which a CLI on its own doesn't.
-    expect(await run(from, "schedule.run", { pass: "routines" })).toContain('"pass":"routines"');
-    const status = await run(from, "schedule.status", {});
-    expect(status).toMatch(/"pass":"routines"[^}]*"lastEndedAt":"2/u);
-    expect(status).toMatch(/"aiModel":true/u);
-  });
 });

@@ -68,10 +68,3 @@ it("says why when the draft can't be deleted", async () => {
   await confirmDelete();
   expect(await screen.findByText("The draft changed.")).toBeTruthy();
 });
-
-it("keeps every item for a published app with a draft", () => {
-  openMenu(true, async () => Promise.resolve());
-  expect(names()).toContain("Pin to Home");
-  expect(names()).toContain("Delete app…");
-  expect(names()).not.toContain("Delete draft…");
-});

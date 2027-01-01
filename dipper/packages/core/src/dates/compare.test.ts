@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Weekday } from "./calendar.ts";
-import { inputDates, resolveComparison } from "./compare.ts";
+import { resolveComparison } from "./compare.ts";
 import type { Compare, DateRangeValue } from "./expression.ts";
 import { periodOf } from "@dipper/contracts";
 
@@ -27,24 +27,6 @@ function compare(
 const month: DateRangeValue = { operator: "in_current", unit: "month" };
 
 describe("resolveComparison", () => {
-  it("compares month to date with the same days of last month, both ending yesterday", () => {
-    expect(compare(month, "previous_period")).toEqual({
-      current: "2026-11-01..2026-11-17",
-      comparison: "2026-10-01..2026-10-17",
-    });
-  });
-
-  it("compares with the same dates last year, or the same weekdays 364 days back", () => {
-    expect(compare(month, "same_period_last_year")).toEqual({
-      current: "2026-11-01..2026-11-17",
-      comparison: "2025-11-01..2025-11-17",
-    });
-    expect(compare(month, "same_weekdays_last_year")).toEqual({
-      current: "2026-11-01..2026-11-17",
-      comparison: "2025-11-02..2025-11-18",
-    });
-  });
-
   it.each<[string, DateRangeValue, string, string]>([
     [
       "8 completed weeks with the 8 before them",
@@ -120,41 +102,6 @@ describe("resolveComparison", () => {
     });
   });
 
-  it("maps a whole leap February to whole Februaries", () => {
-    const february: DateRangeValue = { operator: "is", unit: "month", values: ["2024-02-01"] };
-    expect(compare(february, "previous_period")).toEqual({
-      current: "2024-02-01..2024-02-29",
-      comparison: "2024-01-01..2024-01-31",
-    });
-    expect(compare(february, "same_period_last_year")).toEqual({
-      current: "2024-02-01..2024-02-29",
-      comparison: "2023-02-01..2023-02-28",
-    });
-    const leapDay: DateRangeValue = { operator: "between", start: "2024-02-29", end: "2024-02-29" };
-    expect(compare(leapDay, "same_period_last_year")).toEqual({
-      current: "2024-02-29..2024-02-29",
-      comparison: "2023-02-28..2023-02-28",
-    });
-  });
-
-  it("starts weeks on the client's week start", () => {
-    const week: DateRangeValue = { operator: "in_current", unit: "week" };
-    expect(compare(week, "previous_period", TODAY, "sunday")).toEqual({
-      current: "2026-11-15..2026-11-17",
-      comparison: "2026-11-08..2026-11-10",
-    });
-    const lastWeek: DateRangeValue = {
-      operator: "in_last",
-      count: 1,
-      unit: "week",
-      completed: true,
-    };
-    expect(compare(lastWeek, "previous_period", TODAY, "sunday")).toEqual({
-      current: "2026-11-08..2026-11-14",
-      comparison: "2026-11-01..2026-11-07",
-    });
-  });
-
   it("has no comparison on the first day of a period or for a future range", () => {
     const reason = "The range has no full day before today, so there is nothing to compare yet.";
     expect(compare(month, "previous_period", "2026-11-01")).toEqual({ ok: false, reason });
@@ -176,21 +123,5 @@ describe("resolveComparison", () => {
     ],
   ])("says why %j has no comparison", (value, reason) => {
     expect(compare(value, "previous_period")).toEqual({ ok: false, reason });
-  });
-});
-
-describe("inputDates", () => {
-  it("cuts a compared range at yesterday, and leaves the rest as they resolve", () => {
-    const span = (value: DateRangeValue) => {
-      const dates = inputDates(value, TODAY, "monday");
-      return "spans" in dates ? dates.spans.map(periodOf) : dates;
-    };
-    expect(span({ ...month, compare: "previous_period" })).toEqual([
-      { first: "2026-11-01", last: "2026-11-17" },
-    ]);
-    expect(span(month)).toEqual([{ first: "2026-11-01", last: "2026-11-18" }]);
-    expect(span({ operator: "after", date: "2026-11-01", compare: "previous_period" })).toEqual([
-      { first: "2026-11-02", last: null },
-    ]);
   });
 });

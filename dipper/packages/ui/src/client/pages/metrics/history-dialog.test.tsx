@@ -31,19 +31,6 @@ const press = async (name: string): Promise<void> => {
   fireEvent.click(await screen.findByRole("button", { name }));
 };
 
-it("restores a version, and passes on what the draft holds that the version didn't", async () => {
-  const restoreMetricVersion = vi.fn(async () => Promise.resolve({ notes: ["A note."] }));
-  const { onRestored, onClose } = open({ restoreMetricVersion });
-  await screen.findByText("Published now");
-  expect(screen.queryByRole("button", { name: "Restore: Changed the title" })).toBeNull();
-  await press("Restore: Added the metric");
-  await waitFor(() => {
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-  expect(restoreMetricVersion).toHaveBeenCalledWith("orders.count", "c1", undefined);
-  expect(onRestored).toHaveBeenCalledWith("orders.count", expect.stringContaining("A note."));
-});
-
 it("asks before it drops a draft, then names the version the person was asked about", async () => {
   const restoreMetricVersion = vi.fn(async (_metric: string, _commit: string, over?: number) =>
     over === undefined

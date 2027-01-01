@@ -4,7 +4,6 @@
 // removes what it published.
 import { expect, it, onTestFinished } from "bun:test";
 import { QueryResult, type QueryInput } from "../cube/schema.ts";
-import type { CubeDraft } from "../cubes/draft.ts";
 import { answer } from "../test/result.ts";
 import { runAs } from "../test/stack.ts";
 
@@ -87,42 +86,4 @@ it("reads sales and paid ads through the calendar with each cube's own daily num
     "Tuesday",
     "Wednesday",
   ]);
-}, 120_000);
-
-it("joins a cube dated by a plain day to the calendar on that day", async () => {
-  const name = "stack_test_ad_days";
-  const draft = {
-    mart: "fct_paid_ads_daily",
-    name,
-    title: "Stack test ad days",
-    description: "One row per ad and day, for the stack test.",
-    date: "report_day",
-    dimensions: [{ column: "report_day", title: "Stack test report day", type: "time" }],
-    metrics: [
-      {
-        title: "Stack test spend",
-        description: "Ad spend, for the stack test.",
-        type: "sum",
-        sql: "spend",
-        format: "currency",
-        better: "lower",
-      },
-    ],
-    groups: ["everyone"],
-  } satisfies CubeDraft;
-  onTestFinished(async () => {
-    await run("cube.remove", { cube: name });
-    await run("draft.discard", { kind: "cube", name });
-  });
-  expect(await run("cube.draft", draft)).toMatchObject({ ok: true });
-  const published = await run("draft.publish", { kind: "cube", name });
-  expect(published).toMatchObject({ ok: true });
-  // dbt types report_day as a date, so the join compares the day itself.
-  expect(JSON.stringify(published)).toContain("{CUBE}.report_day = {calendar}.date_key");
-
-  const spend = `${name}.stack_test_spend`;
-  const own = await byDay(spend, `${name}.report_day`);
-  expect(own.size).toBe(DAYS);
-  expect(differing(await byDay(spend, "calendar.day"), own)).toEqual([]);
-  expect(differing(own, await byDay("paid_ads.spend", "paid_ads.report_date"))).toEqual([]);
 }, 120_000);

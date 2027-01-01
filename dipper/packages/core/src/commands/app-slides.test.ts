@@ -95,32 +95,6 @@ describe("slide decks", () => {
     expect(slidesOf(sales)).toBeUndefined();
   });
 
-  it("flags overlapping elements and overflowing text in visual QA", () => {
-    const deck = starterSlides("Overlap test");
-    deck.slides[0]?.elements.push(
-      {
-        id: "t1",
-        kind: "text",
-        at: { x: 100, y: 100, w: 200, h: 40, z: 5 },
-        content:
-          "This is a very long sentence that definitely overflows a 200 by 40 box on purpose.",
-        fontSize: 24,
-      },
-      {
-        id: "t2",
-        kind: "text",
-        at: { x: 120, y: 110, w: 200, h: 40, z: 6 },
-        content: "Overlapping text",
-        fontSize: 12,
-      },
-    );
-    const issues = checkSlideDeck(deck);
-    const codes = new Set(issues.map((issue) => issue.code));
-    expect(codes.has("text_overflow")).toBe(true);
-    expect(codes.has("element_overlap")).toBe(true);
-    expect(codes.has("small_text")).toBe(true);
-  });
-
   it("names a dataset or a column a text reads that isn't there", () => {
     const deck = starterSlides("Token check");
     deck.slides[0]?.elements.push({

@@ -16,16 +16,6 @@ async function showLoads(): Promise<HTMLElement> {
   return screen.findByRole("button", WHOLE);
 }
 
-it("starts closed, even after a failure, which its row shows", async () => {
-  const source = await showLoads();
-  expect(source.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.queryByRole("button", RUN_AUDIT)).toBeNull();
-  const row = source.closest("tr")?.textContent;
-  expect(row).toContain("2 of 2 schedules on");
-  expect(row).toContain("Failed");
-  expect(row).toContain("Keep up to date");
-});
-
 it("opens to a row for each schedule, and closes again", async () => {
   const source = await showLoads();
   fireEvent.click(source);

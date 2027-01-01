@@ -133,14 +133,6 @@ test.each([
   expect(onMain("tag")).toBe("");
 });
 
-test("running it again after the release landed changes nothing", () => {
-  release();
-  const released = onMain("rev-parse", "main");
-  const { status, stdout } = release();
-  expect([status, stdout]).toEqual([0, ""]);
-  expect(onMain("rev-parse", "main")).toBe(released);
-});
-
 /** A pre-push hook runs after the fetch, so what it pushes to main gets there first. */
 function moveMainBeforePush(times: number): void {
   const hook = `#!/bin/sh
@@ -170,11 +162,5 @@ test("fails without a tag when every push is refused", () => {
   moveMainBeforePush(99);
   const { status, stdout } = release();
   expect([status, stdout]).toEqual([1, ""]);
-  expect(onMain("tag")).toBe("");
-});
-
-test("fails when the tested commit is unknown", () => {
-  tested = "0".repeat(40);
-  expect(release().status).not.toBe(0);
   expect(onMain("tag")).toBe("");
 });

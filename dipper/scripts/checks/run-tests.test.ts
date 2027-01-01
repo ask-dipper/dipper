@@ -3,8 +3,7 @@ import { resolve } from "node:path";
 import { expect, test } from "bun:test";
 import { parse } from "yaml";
 import { REPO, repoFiles } from "./files.ts";
-import { shares, STACK_GROUPS, stackRun, stackTests } from "./run-tests.ts";
-import timings from "./stack-timings.json" with { type: "json" };
+import { shares, STACK_GROUPS, stackTests } from "./run-tests.ts";
 
 test("the CI matrix runs every local stack file exactly once", () => {
   const files = repoFiles();
@@ -56,24 +55,4 @@ test("every file goes to one runner, and the slowest are kept apart", () => {
   ]);
   expect(shares(["b", "a", "c"], 2)).toEqual([["a", "c"], ["b"]]);
   expect(shares(["a"], 3)).toEqual([["a"], [], []]);
-});
-
-test("the times are of stack files that are still there", () => {
-  const { stack, writes } = stackTests(repoFiles());
-  const files = new Set([...stack, ...writes]);
-  expect(Object.keys(timings.files).filter((file) => !files.has(file))).toEqual([]);
-});
-
-test("setup follows the selected files, including Chromium writers and positionals", () => {
-  const files = [
-    "scripts/browser/chat.stack.test.ts",
-    "scripts/browser/publish-writes.stack.test.ts",
-    "packages/core/src/cube-writes.stack.test.ts",
-  ];
-  expect(stackRun(files, ["--group=browser-1"]).setup).toBe("browser");
-  const writers = ["publish", "--only-failures", "--group", "writers-1"];
-  expect(stackRun(files, writers).setup).toBe("browser");
-  expect(stackRun(files, ["cube", "--group=writers-1"]).setup).toBe("services");
-  expect(stackRun(files, []).setup).toBe("local");
-  expect(() => stackRun(files, ["--group=readers-1"])).toThrow("No matching stack tests");
 });

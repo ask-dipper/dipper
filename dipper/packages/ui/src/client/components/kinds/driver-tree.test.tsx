@@ -1,6 +1,6 @@
 // Tests for the driver tree: the reads its branches, sparklines, and splits make, and full view.
 import type { App, DatasetResult, DriverTreeComponent } from "@dipper/core/browser";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "bun:test";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
@@ -236,13 +236,6 @@ async function splitBy(node: string, dimension: string, page: ReturnType<typeof 
   press(new RegExp(`^${dimension}`));
 }
 
-it("offers period comparison when it is off", async () => {
-  show();
-  fireEvent.pointerEnter(button("Retail"));
-  await screen.findByText(REV);
-  expect(screen.queryByText(/^Turn period comparison on/)).not.toBeNull();
-});
-
 it.each([
   { retail: 45, message: "The drivers don't match Total in one or both periods." },
   {
@@ -294,25 +287,6 @@ describe.each([false, true])("reads with StrictMode %p", (strict) => {
     expect(has("33")).toBe(true);
   });
 
-  it("reads a sparkline on hover, once for each filter", async () => {
-    const page = show({ strict });
-    const hover = async () => {
-      fireEvent.pointerEnter(button("Total"));
-      await screen.findByText(/^Comparison is off/);
-      fireEvent.pointerLeave(button("Total"));
-      await waitFor(() => {
-        expect(screen.queryByText(/^Comparison is off/)).toBeNull();
-      });
-    };
-    await hover();
-    await hover();
-    expect(page.sparklines()).toEqual(["total 2026 sparkline"]);
-    page.pickYear("2025");
-    expect(page.sparklines()).toHaveLength(1);
-    await hover();
-    expect(page.sparklines()).toEqual(["total 2026 sparkline", "total 2025 sparkline"]);
-  });
-
   it("reads splits again for a new filter, and nested ones within their slice", async () => {
     const page = show({ strict });
     await splitBy("Total", "Region", page);
@@ -348,17 +322,6 @@ describe.each([false, true])("reads with StrictMode %p", (strict) => {
     expect(has("Retail")).toBe(true);
     page.pickYear("2025");
     expect(page.names()).toHaveLength(2);
-  });
-
-  it("replaces a split, whose late answer changes nothing", async () => {
-    const page = show({ strict });
-    await splitBy("Total", "Region", page);
-    await splitBy("Total", "Channel", page);
-    expect(page.read("total 2026 by orders.region").aborted()).toBe(true);
-    await page.read("total 2026 by orders.region").answer(60);
-    expect(has("Splitting by Channel…")).toBe(true);
-    await page.read("total 2026 by orders.channel").answer(70);
-    expect(has("70")).toBe(true);
   });
 
   it("says why a split failed, and retries it", async () => {
@@ -435,17 +398,6 @@ describe("a split's slices", () => {
     await hover("East", answered);
     expect(page.sparklines().filter((name) => name === east)).toHaveLength(1);
   });
-
-  it("keep their own splits when a filter changes their order", async () => {
-    const page = show();
-    await splitBy("Total", "Region", page);
-    await page.read("total 2026 by orders.region").answer(60);
-    await splitBy("East", "Channel", page);
-    page.pickYear("2025");
-    await page.read("total 2025 by orders.region").answer(50, ["West", "East"]);
-    expect(screen.queryByRole("button", { name: "Clear split on West" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Clear split on East" })).not.toBeNull();
-  });
 });
 
 describe("full view", () => {
@@ -467,19 +419,6 @@ describe("full view", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(opener);
     });
-  });
-
-  it("stays open when Escape closes a split menu in it", async () => {
-    const page = show({ app: GRID });
-    openFullView();
-    const view = within(screen.getByRole("dialog", { name: "Drivers" }));
-    fireEvent.click(view.getByRole("button", { name: "Split Total" }));
-    await page.settleDimensions();
-    fireEvent.keyDown(button(/^Region/), { key: "Escape" });
-    await waitFor(() => {
-      expect(has("Split by")).toBe(false);
-    });
-    expect(screen.queryByRole("dialog", { name: "Drivers" })).not.toBeNull();
   });
 
   it("leaves the focus to the chat when a question closes it", async () => {

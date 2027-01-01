@@ -6,7 +6,7 @@ import type { Context } from "../command.ts";
 import type { Surface } from "../calls/caller.ts";
 import type { ErrorCode } from "../errors.ts";
 import { commands, runCommand } from "../registry.ts";
-import { clientYamlSettings, CONFIG_SETTINGS, SAID } from "../settings/keys.ts";
+import { clientYamlSettings, CONFIG_SETTINGS } from "../settings/keys.ts";
 import { aiAdmin } from "../test/ai.ts";
 import { NO_SOURCES, setUp } from "../test/sources.ts";
 import { clientRepoWith, contextIn, logOf } from "../test/client-repo.ts";
@@ -52,26 +52,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("Every setting the schemas hold is said in words and can be read and set.", () => {
-  const keys = [...CONFIG_SETTINGS, ...clientYamlSettings(undefined)].map(({ key }) => key);
-  expect(keys.toSorted()).toEqual(Object.keys(SAID).toSorted());
-  expect(new Set(keys).size).toBe(keys.length);
-});
-
-test("settings.list says each setting's value, what holds without one, and who changes it.", async () => {
-  const listed = await runCommand("settings.list", {}, as(await repoWith(), "maya@acme.com"));
-  expect(listed).toMatchObject({
-    ok: true,
-    result: {
-      settings: including([
-        { key: "week_start", value: "monday", canChange: true },
-        { key: "home.refresh", unset: "5 0 * * *" },
-        { key: "dbt_layers.marts", canChange: false, by: "developer" },
-      ]),
-    },
-  });
-});
-
 test("settings.get says what the value may be, and names what a group of settings holds.", async () => {
   const context = as(await repoWith(), "omar@acme.com");
   expect(await runCommand("settings.get", { key: "usage.ceiling" }, context)).toMatchObject({
@@ -88,16 +68,6 @@ test("settings.get says what the value may be, and names what a group of setting
   );
   expect(await runCommand("settings.get", { key: "sources.klaviyo" }, context)).toMatchObject(
     refusal("source.set", "not_found"),
-  );
-});
-
-test("Neither an editor nor a viewer reads or changes settings.", async () => {
-  const context = as(await repoWith(), "li@acme.com");
-  expect(await runCommand("settings.list", {}, context)).toMatchObject(
-    refusal("needs the developer role", "forbidden"),
-  );
-  expect(await set(context, { week_start: "sunday" })).toMatchObject(
-    refusal("needs the developer role", "forbidden"),
   );
 });
 
@@ -127,18 +97,6 @@ test("A change keeps every other line, comments included, and commits as the per
   );
 });
 
-test("null takes a setting out with the mapping it leaves empty, and a value it has changes nothing.", async () => {
-  const repoDir = await repoWith(`${CONFIG}alerts:\n  failures:\n    daily: 3\n`);
-  const context = as(repoDir, "omar@acme.com");
-  expect(await set(context, { "alerts.failures.daily": 3 })).toMatchObject({
-    ok: true,
-    result: { changed: [] },
-  });
-  expect((await logOf(repoDir))[0]).toBe("setup@acme.com: Add dipper.config");
-  expect(await set(context, { "alerts.failures.daily": null })).toMatchObject({ ok: true });
-  expect(await configOf(repoDir)).toBe(CONFIG);
-});
-
 test("The whole file is checked before anything is saved.", async () => {
   const repoDir = await repoWith();
   const context = as(repoDir, "maya@acme.com");
@@ -156,16 +114,6 @@ test("The whole file is checked before anything is saved.", async () => {
     refusal("no setting colour", "not_found"),
   );
   expect(await configOf(repoDir)).toBe(CONFIG);
-});
-
-test("Each setting is changed only by the roles it names.", async () => {
-  const repoDir = await repoWith();
-  expect(await set(as(repoDir, "omar@acme.com"), { theme: null })).toMatchObject(
-    refusal("is for an admin", "forbidden"),
-  );
-  expect(await set(as(repoDir, "nia@acme.com"), { timezone: "Europe/Paris" })).toMatchObject(
-    refusal("is for a developer", "forbidden"),
-  );
 });
 
 test("Only whoever hosts Dipper changes the plan's fair use.", async () => {

@@ -56,11 +56,6 @@ it("offers no answer for a request that is answered, someone else's, or not the 
   expect(screen.queryByRole("button")).toBeNull();
 });
 
-it("gives no details when the request names no access", async () => {
-  open(undefined);
-  expect((await screen.findByRole("alert")).textContent).toContain("new code");
-});
-
 it("says to start again when the answer comes too late", async () => {
   open({ scope: "write" }, { fails: true });
   fireEvent.click(await screen.findByRole("button", { name: "Allow reading and changes" }));

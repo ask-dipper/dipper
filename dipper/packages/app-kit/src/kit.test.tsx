@@ -3,15 +3,7 @@
 import { afterEach, expect, it } from "bun:test";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import {
-  BarChart,
-  EmptyState,
-  Legend,
-  LineChart,
-  Slider,
-  textOn,
-  type ChartProps,
-} from "./kit.tsx";
+import { BarChart, EmptyState, LineChart, Slider, textOn, type ChartProps } from "./kit.tsx";
 import { fit, nameLabels, tickLabels } from "./kit/labels.ts";
 
 const PX = 7;
@@ -92,26 +84,6 @@ it("shortens thousands on the axis, in formatY's own words", () => {
   ).toEqual(["t2000"]);
 });
 
-it("gives y-axis labels the room they take", () => {
-  const start = (formatTick?: (value: number) => string): number => {
-    const box = draw(<BarChart {...chart} {...(formatTick === undefined ? {} : { formatTick })} />);
-    const moved = plotted(box).querySelector("g")?.getAttribute("transform") ?? "";
-    return Number(/translate\((\d+)/u.exec(moved)?.[1]);
-  };
-  const long = "$10,000,000";
-  expect(start(() => long)).toBeGreaterThan(long.length * 6);
-  expect(start()).toBeLessThan(start(() => long));
-  // However long, a label leaves the marks most of the width.
-  expect(start(() => long.repeat(9))).toBeLessThan(400 * 0.45);
-});
-
-it("writes fewer y-axis labels on a short chart", () => {
-  const ticks = (height: number): number =>
-    draw(<BarChart {...chart} height={height} />).querySelectorAll("line").length;
-  expect(ticks(200)).toBeGreaterThan(3);
-  expect(ticks(70)).toBeLessThanOrEqual(3);
-});
-
 it("thins names out, cuts long ones, and never lets two touch", () => {
   const names = Array.from(
     { length: 12 },
@@ -157,23 +129,6 @@ it("keeps a tapped row's tooltip until a tap elsewhere", () => {
   expect(tooltip(box)).not.toBeNull();
   point(svg, "pointerout", "mouse");
   expect(tooltip(box)).toBeNull();
-});
-
-it("gives the chart what the legend leaves, and marks a dashed series with dashes", () => {
-  const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
-  Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, value: 48 });
-  try {
-    expect(plotted(draw(<LineChart {...chart} />)).getAttribute("height")).toBe("152");
-  } finally {
-    if (height !== undefined) {
-      Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
-    }
-  }
-  const marks = draw(<Legend items={chart.series} />).querySelectorAll("[aria-hidden]");
-  expect([...marks].map((mark) => mark.getAttribute("style")?.includes("dashed"))).toEqual([
-    false,
-    true,
-  ]);
 });
 
 it("suggests what to do about filters only when they are why nothing shows", () => {

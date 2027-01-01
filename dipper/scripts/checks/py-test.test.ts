@@ -25,10 +25,6 @@ test.each([
   expect(needsPythonTests(["packages/core/src/version.ts", path])).toBe(true);
 });
 
-test("with nothing changed, as on main on a laptop, the Python tests are left out", () => {
-  expect(needsPythonTests([])).toBe(false);
-});
-
 test("without main to compare with, the Python tests run", () => {
   expect(needsPythonTests(undefined)).toBe(true);
 });

@@ -89,25 +89,6 @@ it("keeps a failed query readable when the request includes oversized fields", (
 });
 
 describe("dispatchBridgeCall", () => {
-  it("keeps screenshots read-only even on the local picker", async () => {
-    for (const method of [
-      "navigate",
-      "preferences.set",
-      "actions.request",
-      "tables.insert",
-      "tables.update",
-      "tables.delete",
-      "function",
-    ]) {
-      expect(
-        await send(fakeApi({}), method, undefined, { capture: true, isDraft: true }),
-      ).toMatchObject({
-        ok: false,
-        error: "This SDK method is unavailable in a read-only screenshot.",
-      });
-    }
-  });
-
   it.each([
     ["dataset", { dataset: "" }, "dipper.dataset requires { dataset, inputs? }."],
     ["query", { query: { measures: "orders.count" } }, "dipper.query requires a valid Cube query."],

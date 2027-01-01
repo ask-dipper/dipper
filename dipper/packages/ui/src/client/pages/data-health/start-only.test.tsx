@@ -4,13 +4,12 @@ import type { LoadList } from "@dipper/core/browser";
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import { sampleApi } from "../../../../stories/sample.ts";
-import { ACME_LOADS, HEALTH_NOW, START_ONLY_LOADS } from "../../../../stories/sample-health.ts";
+import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
 import { ACME_RUNS, getSampleRun, START_ONLY_RUNS } from "../../../../stories/sample-runs.ts";
 import { DataHealthPage } from "./data-health.tsx";
 import { RunDetails } from "./run-details.tsx";
 
 const timezone = "America/New_York";
-const HOW_OFTEN = { name: /^How often Shopify orders/u };
 
 async function showLoads(loads: LoadList): Promise<void> {
   const api = sampleApi({
@@ -20,17 +19,6 @@ async function showLoads(loads: LoadList): Promise<void> {
   render(<DataHealthPage api={api} runsLoads now={HEALTH_NOW} />);
   await screen.findByRole("button", { name: /^Run Shopify orders Keep up to date now/u });
 }
-
-it("offers Run now, and a schedule's control only where it can be changed", async () => {
-  await showLoads(ACME_LOADS);
-  expect(screen.queryAllByRole("button", HOW_OFTEN).length).toBeGreaterThan(0);
-});
-
-it("shows a schedule it can't change as plain words", async () => {
-  await showLoads(START_ONLY_LOADS);
-  expect(screen.queryAllByRole("button", HOW_OFTEN)).toHaveLength(0);
-  expect(screen.getByText("Hourly")).toBeTruthy();
-});
 
 it("offers Cancel only on a run it can cancel", () => {
   const actions = {

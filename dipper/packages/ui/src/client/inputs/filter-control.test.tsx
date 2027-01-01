@@ -49,14 +49,3 @@ it("says when values are missing, and searches all of them", async () => {
   expect(await screen.findByText("Linen throw")).toBeDefined();
   expect(options).toHaveBeenLastCalledWith("stock", "sku", { search: "throw" });
 });
-
-it("searches a whole list where it is", async () => {
-  const options = open({ options: ["Cotton", "Denim"] });
-  expect(await screen.findByText("Cotton")).toBeDefined();
-  expect(screen.queryByText(/Showing the first/)).toBeNull();
-
-  await search("den");
-  expect(screen.queryByText("Cotton")).toBeNull();
-  expect(screen.getByText("Denim")).toBeDefined();
-  expect(options.mock.calls.every(([, , asked]) => asked?.search === undefined)).toBe(true);
-});

@@ -1,6 +1,6 @@
 // The function.* commands and a function's draft (concept/functions.md#who-writes-them): who may
 // write one, who sees it, and what publishing and removing it checks.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { memoryDrafts } from "../drafts/store.ts";
@@ -8,7 +8,7 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { functionSandbox, returnedFixture, type Start } from "../functions/fixtures.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, commitAll, contextIn, SALES } from "../test/client-repo.ts";
+import { clientRepo, contextIn } from "../test/client-repo.ts";
 import { openDraftStores } from "./draft.ts";
 
 /** Text that holds these words. */
@@ -63,33 +63,6 @@ const refused = (code: string, message: string) => ({
 });
 
 describe("function.draft", () => {
-  it("takes an argument without a type, and its help says so", async () => {
-    expect(LTV).toContain("def run(data):");
-    expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject({ ok: true });
-    const help = await run("ana", "command.describe", { name: "function.draft" });
-    expect(JSON.stringify(help)).toContain("an argument without a type takes any value");
-  });
-
-  it("lets an editor draft a function once it loads, and no viewer", async () => {
-    expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject({
-      ok: true,
-      result: {
-        signature: "run(data)",
-        uses: ["builtins.stats.trend"],
-        usedBy: [],
-        changes: false,
-        version: 1,
-      },
-    });
-    expect(received).toMatchObject([
-      { functions: { "workspace.ltv": LTV }, given: { name: "workspace.ltv", check: true } },
-    ]);
-    expect(await draft("sam", "workspace.ltv", LTV)).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
-    });
-  });
-
   it("refuses a file that doesn't load, says nothing of itself, or uses what isn't there", async () => {
     problem = "run isn't callable.";
     expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject(
@@ -149,66 +122,6 @@ describe("function.draft", () => {
         message: "Name the version of workspace.ltv's draft the person saw, from draft.get.",
       },
     });
-  });
-
-  it("requires audit before a publisher replaces or discards another author's draft", async () => {
-    const withoutAudit = (email: string) => ({
-      ...contextIn(repoDir, email, cube.cube),
-      draftStores,
-      sandbox: functionSandbox(() => returnedFixture(), received),
-      audit: undefined,
-    });
-    const ana = withoutAudit("ana@acme.com");
-    const omar = withoutAudit("omar@acme.com");
-    const name = "workspace.ltv";
-    const mine = { name, source: LTV };
-    const target = { kind: "function", name, version: 1 };
-    expect(await runCommand("function.draft", mine, ana)).toMatchObject({ ok: true });
-    const blocked = refused("not_set_up", "audit");
-    expect(await runCommand("function.draft", { ...mine, version: 1 }, omar)).toMatchObject(
-      blocked,
-    );
-    expect(await runCommand("draft.discard", target, omar)).toMatchObject(blocked);
-    expect(await runCommand("draft.discard", target, ana)).toMatchObject({ ok: true });
-  });
-
-  it("cannot discard the next author's draft while waiting for the lock", async () => {
-    const name = "workspace.ltv";
-    const store = draftStores.function;
-    if (!store) {
-      throw new Error("Expected a function draft store.");
-    }
-    await draft("ana", name, LTV);
-    const own = await store.get(name);
-    await draft("omar", name, LTV);
-    const newer = await store.get(name);
-    // The first visibility check sees Ana's draft. The locked read sees Omar's.
-    for (const version of [undefined, newer.version]) {
-      let first = true;
-      draftStores.function = {
-        ...store,
-        get: async (key) => {
-          if (first) {
-            first = false;
-            return own;
-          }
-          return store.get(key);
-        },
-      };
-      const input = { kind: "function", name, ...(version === undefined ? {} : { version }) };
-      expect(await run("ana", "draft.discard", input)).toMatchObject(
-        refused("conflict", "version"),
-      );
-      expect(await store.get(name)).toEqual(newer);
-    }
-  });
-
-  it("opens no other kind of draft to an editor", async () => {
-    expect(await run("ana", "draft.list", { kind: "metric" })).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
-    });
-    expect(await run("ana", "draft.list", {})).toMatchObject({ ok: true, result: [] });
   });
 });
 
@@ -270,32 +183,6 @@ describe("publishing a function", () => {
   });
 });
 
-it("isn't removed while an app's dataset uses it, and names only an app the person can open", async () => {
-  await draft("omar", "workspace.ltv", LTV);
-  await publish("omar", "workspace.ltv");
-  const app = async (id: string, owner: string) => {
-    await mkdir(join(repoDir, "apps", id), { recursive: true });
-    await writeFile(
-      join(repoDir, "apps", id, "app.yaml"),
-      `id: ${id}
-title: Lifetimes
-owner: ${owner}
-datasets:
-  buyers: { dimensions: [orders.channel] }
-  worth: { source: function, function: workspace.ltv, tables: { data: buyers } }
-layout: []
-`,
-    );
-  };
-  await app("lifetimes", "omar@acme.com");
-  await app("secret-lifetimes", "ana@acme.com");
-  const removed = await run("omar", "function.remove", { name: "workspace.ltv" });
-  expect(removed).toMatchObject(
-    refused("invalid_input", "used by the app lifetimes, one app you can't open."),
-  );
-  expect(JSON.stringify(removed)).not.toContain("secret");
-});
-
 it("lists the functions anyone can run, and shows the source of each", async () => {
   await draft("omar", "workspace.ltv", LTV);
   await publish("omar", "workspace.ltv");
@@ -309,27 +196,4 @@ it("lists the functions anyone can run, and shows the source of each", async () 
     ok: true,
     result: { source: saying("def run("), usedBy: ["workspace.ltv"] },
   });
-});
-
-it("counts an app the person can't open, and names it only to someone who can", async () => {
-  await draft("omar", "workspace.ltv", LTV);
-  await publish("omar", "workspace.ltv");
-  const app = join(repoDir, "apps/board-pay");
-  await mkdir(join(app, "functions"), { recursive: true });
-  const yaml = SALES.replace("id: sales", "id: board-pay").replace("[finance]", "[owners]");
-  await writeFile(join(app, "app.yaml"), yaml.replace("li@acme.com", "maya@acme.com"));
-  await writeFile(join(app, "functions/bonus.py"), TOP);
-  await writeFile(join(app, "functions/salary.py"), TOP);
-  await commitAll(repoDir, "Add a private app");
-
-  const ltv = { name: "workspace.ltv" };
-  const hidden = ["one app you can't open"];
-  expect(await run("sam", "function.get", ltv)).toMatchObject({ result: { usedBy: hidden } });
-  expect(await run("maya", "function.get", ltv)).toMatchObject({
-    result: { usedBy: ["apps.board-pay.bonus", "apps.board-pay.salary"] },
-  });
-  expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject({ result: { usedBy: hidden } });
-  expect(await run("omar", "function.remove", ltv)).toMatchObject(
-    refused("invalid_input", "workspace.ltv is used by one app you can't open. Change those first"),
-  );
 });

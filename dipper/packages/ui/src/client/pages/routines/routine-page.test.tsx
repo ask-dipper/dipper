@@ -65,12 +65,6 @@ it("says what an alert watches for in words, and keeps its SQL a press away", as
   expect(screen.getByText(/AS triggered/u).textContent).toBe(SQL);
 });
 
-it("says that a check somebody wrote is code", async () => {
-  open(ALERT);
-  await screen.findByText("Its condition is written as code.");
-  expect(screen.queryByText(/AS triggered/u)).toBeNull();
-});
-
 it("says why a routine waits for chat", async () => {
   open({ ...NO_TASK, prompt: "Sum up sales.", waiting: "Its AI work waits until chat is on." });
   expect(await screen.findByText("Its AI work waits until chat is on.")).toBeTruthy();

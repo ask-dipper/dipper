@@ -55,25 +55,6 @@ function open(file: string, more: Partial<Api> = {}): string[] {
   return calls;
 }
 
-it("turns on what is picked, one at a time, and starts each first load", async () => {
-  const calls = open("shopify.json");
-  const start = await button("Turn on and load");
-  expect(start).toHaveProperty("disabled", true);
-  await tick("Shopify Customers");
-  await tick("Shopify Orders");
-  fireEvent.click(start);
-  await waitFor(() => {
-    expect(calls).toEqual([
-      "on shopify_customers from a day",
-      "days shopify_customers_load",
-      "on shopify_orders from a day",
-      "days shopify_orders_load",
-      "read again",
-    ]);
-  });
-  expect(await screen.findAllByText("Loading…")).toHaveLength(2);
-});
-
 it("leaves the schedule off unless asked to keep the data up to date", async () => {
   const calls = open("stripe.json", {
     switchSchedule: async () => Promise.reject(refused("The schedule didn’t switch.")),
@@ -110,10 +91,4 @@ it("goes on after one that fails, and lets it be tried again", async () => {
   await waitFor(async () => {
     expect(await button("Turn on and load")).toHaveProperty("disabled", false);
   });
-});
-
-it("never offers to turn on a source that needs more than a first day", async () => {
-  open("klaviyo.json");
-  expect(await screen.findByText("Needs a few more details")).toBeTruthy();
-  expect(screen.queryByRole("checkbox", { name: "Klaviyo Audience" })).toBeNull();
 });

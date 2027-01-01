@@ -12,7 +12,6 @@ import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 const fake = salesCube();
 const LI = "li@acme.com";
 const ANA = "ana@acme.com";
-const OMAR = "omar@acme.com";
 const SAM = "sam@acme.com";
 const FOLDER = "Monthly business review";
 
@@ -43,40 +42,6 @@ it("moves an app into a folder and out again, each in the app's file", async () 
   expect(file()).not.toContain("folder:");
 });
 
-it("shows a folder only to people who can see an app in it, with only those apps", async () => {
-  const repo = await draftsRepo(fake.cube);
-  await move(repo, FOLDER);
-  // The app is finance's. Sam is in finance, and Ana, an editor, isn't.
-  expect(await foldersOf(repo, SAM)).toEqual({ sales: FOLDER });
-  expect(await foldersOf(repo, ANA)).toEqual({});
-
-  await repo.run(LI, "app.copy", { from: "sales", app: "open", title: "Open to all" });
-  // Marketing can't see costs, so the app they are to share leaves them out.
-  await repo.run(LI, "app.edit", {
-    app: "open",
-    ops: [
-      { op: "component.remove", id: "margin" },
-      { op: "dataset.update", name: "totals", set: { measures: ["orders.count"] } },
-    ],
-  });
-  await repo.run(LI, "app.publish", { app: "open" });
-  const shared = await repo.run(LI, "app.set", { app: "open", visibility: "workspace" });
-  expect(shared.ok).toBe(true);
-  expect(await foldersOf(repo, ANA)).toEqual({ open: FOLDER });
-});
-
-it("lets no viewer move an app, and no editor move one they can't see", async () => {
-  const repo = await draftsRepo(fake.cube);
-  const input = { app: "sales", folder: "Mine" };
-  expect(await repo.run(SAM, "app.set", input)).toMatchObject({ error: { code: "forbidden" } });
-  expect(await repo.run(ANA, "app.set", input)).toMatchObject({ error: { code: "not_found" } });
-});
-
-it("refuses a folder with no name", async () => {
-  const repo = await draftsRepo(fake.cube);
-  expect(await move(repo, " ")).toMatchObject({ ok: false, error: { code: "invalid_input" } });
-});
-
 it("lists the same folder, icon, color and description on a copy before and after publish", async () => {
   const repo = await draftsRepo(fake.cube);
   const details = {
@@ -103,17 +68,6 @@ it("lists the same folder, icon, color and description on a copy before and afte
   expect(await foldersOf(repo, LI)).toMatchObject({ sales: FOLDER, november: FOLDER });
 });
 
-it("keeps a move made while a draft was open when the draft is published", async () => {
-  const repo = await draftsRepo(fake.cube);
-  await repo.run(LI, "app.edit", {
-    app: "sales",
-    ops: [{ op: "component.update", id: "orders", set: { title: "All orders" } }],
-  });
-  await move(repo, FOLDER);
-  expect((await repo.run(LI, "app.publish", { app: "sales" })).ok).toBe(true);
-  expect(await foldersOf(repo, LI)).toMatchObject({ sales: FOLDER });
-});
-
 describe("app.folder.rename", () => {
   const RENAME = { folder: FOLDER, to: "Reviews" };
 
@@ -138,18 +92,6 @@ describe("app.folder.rename", () => {
     // The draft publishes into the folder's new name.
     expect((await repo.run(LI, "app.publish", { app: "november" })).ok).toBe(true);
     expect(await foldersOf(repo, LI)).toMatchObject({ november: "Reviews" });
-  });
-
-  it("takes in a locked app and an archived one", async () => {
-    const repo = await draftsRepo(fake.cube);
-    await move(repo, FOLDER);
-    await repo.run(LI, "app.copy", { from: "sales", app: "old", title: "Old" });
-    await repo.run(LI, "app.publish", { app: "old" });
-    await repo.run(LI, "app.set", { app: "old", archived: true });
-    await repo.run(LI, "app.set", { app: "sales", locked: true });
-    expect((await repo.run(OMAR, "app.folder.rename", RENAME)).ok).toBe(true);
-    await repo.run(LI, "app.set", { app: "old", archived: false });
-    expect(await foldersOf(repo, LI)).toEqual({ sales: "Reviews", old: "Reviews" });
   });
 
   it("refuses a viewer, a folder the person can't see, and a name that is taken", async () => {

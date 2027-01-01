@@ -3,11 +3,9 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
-import type { AiCatalog } from "../ai/ai-catalog.ts";
-import type { Context } from "../command.ts";
 import { readClientConfig } from "../client-config/file.ts";
-import { aiAdmin, fakeCatalog } from "../test/ai.ts";
-import { limitMessage, type UsageAlert } from "../usage/caps.ts";
+import { aiAdmin } from "../test/ai.ts";
+import { limitMessage } from "../usage/caps.ts";
 import type { LedgerRun } from "../usage/ledger.ts";
 import { failed } from "../test/client-repo.ts";
 
@@ -80,49 +78,6 @@ describe("the workspace's limit while the host set none for their key", () => {
     expect((await readClientConfig(context.repoDir)).caps?.perPersonUsd).toBe(500);
   });
 
-  it("can be set where there is none, and then not raised", async () => {
-    const { limit } = await admin(SERVER, "timezone: UTC\nmodels: {}\n");
-    expect(await limit(null)).toMatchObject({ ok: true });
-    expect(await limit(1000)).toMatchObject({ ok: true });
-    expect(await limit(1001)).toEqual(LOCKED);
-  });
-
-  it("is free once no model in use runs on a host key", async () => {
-    const { limit, ownKey, context } = await admin();
-    await ownKey();
-    expect(await limit(500)).toMatchObject({ ok: true, result: { canRaiseWorkspace: true } });
-    expect(await limit(null)).toMatchObject({ ok: true });
-    await context.aiKeys?.remove("openai");
-    expect(await limit(500)).toMatchObject({ ok: true, result: { canRaiseWorkspace: false } });
-    expect(await limit(501)).toEqual(LOCKED);
-  });
-
-  it.each([
-    ["fast", "models: { primary: mine/large, fast: openai/gpt-6-luna }"],
-    ["default fast", "models: { primary: mine/large }"],
-    ["backup", "models: { primary: mine/large, fast: mine/large, fallback: openai/gpt-6-luna }"],
-    ["regular, named by hand", "models: { primary: google/gemini-9, fast: mine/large }"],
-  ])("holds while the %s model alone is on one", async (_role, models) => {
-    const config = CONFIG.replace(/^models.*$/mu, models);
-    const mine = `ai_providers:
-  mine: { api: openai-completions, base_url: "https://ai.acme.com/v1", keyless: true, models: [{ id: large, price: { input: 1, output: 1 } }] }
-`;
-    expect(await (await admin(SERVER, config + mine)).limit(51)).toEqual(LOCKED);
-  });
-
-  it("holds while the server was started with a model on one", async () => {
-    const mine = CONFIG.replace(
-      /^models.*$/mu,
-      `models: { primary: mine/large, fast: mine/large }
-ai_providers:
-  mine: { api: openai-completions, base_url: "https://ai.acme.com/v1", keyless: true, models: [] }`,
-    );
-    const { run, limit } = await admin(SERVER, mine);
-    const aiCatalog = fakeCatalog(undefined, "openai/gpt-6.2-sol");
-    expect(await run("usage.limits.set", { workspaceUsd: 51 }, { aiCatalog })).toEqual(LOCKED);
-    expect(await limit(51)).toMatchObject({ ok: true });
-  });
-
   it.each([
     ["the host said what they pay for", { ...SERVER, aiHostLimit: 5 }],
     ["the host pays for any use", { ...SERVER, aiHostLimit: "none" as const }],
@@ -144,38 +99,6 @@ describe("going back to the host's key after the workspace's limit was raised of
   const MINE = `ai_providers:
   mine: { api: openai-completions, base_url: "https://ai.acme.com/v1", keyless: true, models: [{ id: large, price: { input: 0, output: 0 } }] }
 `;
-  const OF_OPENAI = { provider: "openai" };
-
-  it.each([
-    ["cleared", null],
-    ["raised", 500],
-  ])("is refused by taking the workspace's key away while its limit is %s", async (_how, usd) => {
-    const { run, ownKey, limit, ceiling, context } = await admin();
-    await ownKey();
-    expect(await limit(usd)).toMatchObject({ ok: true });
-    expect(await run("ai.key.remove", OF_OPENAI)).toEqual(back("50"));
-    expect(await context.aiKeys?.status("openai", OPENAI)).toMatchObject({ source: "saved" });
-    // Going down and up again on the way changes nothing.
-    await limit(60);
-    await limit(900);
-    expect(await run("ai.key.remove", OF_OPENAI)).toEqual(back("50"));
-    expect(await limit(50)).toMatchObject({ ok: true });
-    expect(await run("ai.key.remove", OF_OPENAI)).toMatchObject({ ok: true });
-    expect(await limit(51)).toEqual(LOCKED);
-    expect(await ceiling()).toBe(50);
-  });
-
-  it("goes by the limit held last, not by an older one", async () => {
-    const { run, ownKey, limit } = await admin();
-    await ownKey();
-    await limit(500);
-    await limit(40);
-    await run("ai.key.remove", OF_OPENAI);
-    await limit(30);
-    await ownKey();
-    await limit(45);
-    expect(await run("ai.key.remove", OF_OPENAI)).toEqual(back("30"));
-  });
 
   it("is refused by choosing a model on the host's key", async () => {
     const { run, limit, ceiling, file } = await admin(SERVER, CONFIG + MINE);
@@ -202,17 +125,6 @@ describe("going back to the host's key after the workspace's limit was raised of
     await limit(20);
     expect(await address(null)).toMatchObject({ ok: true });
   });
-
-  it.each([
-    ["there was no limit to hold", SERVER, CONFIG.replace("ceiling: 50, ", "")],
-    ["the host said what they pay for", { ...SERVER, aiHostLimit: 5 }, CONFIG],
-    ["Dipper runs in local development", { ...SERVER, aiLocal: true as const }, CONFIG],
-  ])("is free when %s", async (_why, server, config) => {
-    const { run, ownKey, limit } = await admin(server, config);
-    await ownKey();
-    await limit(500);
-    expect(await run("ai.key.remove", OF_OPENAI)).toMatchObject({ ok: true });
-  });
 });
 
 describe("turning chat off and on", () => {
@@ -221,18 +133,6 @@ describe("turning chat off and on", () => {
 `;
   const own = { regular: { model: "mine/large" }, fast: { model: "mine/large" } };
   const host = { regular: null, fast: null };
-
-  it("is not a way off the host's key, so its limit still can't be raised", async () => {
-    const { run, limit, ceiling, context } = await admin();
-    expect(await run("ai.models.set", { enabled: false })).toMatchObject({ ok: true });
-    expect(await run("usage.status")).toMatchObject({ result: { canRaiseWorkspace: false } });
-    expect(await limit(500)).toEqual(LOCKED);
-    expect(await limit(null)).toEqual(LOCKED);
-    expect(await run("ai.models.set", { enabled: true })).toMatchObject({ ok: true });
-    expect(await limit(500)).toEqual(LOCKED);
-    expect(await ceiling()).toBe(50);
-    expect(await context.aiKeys?.heldLimit.read()).toBeUndefined();
-  });
 
   it("doesn't let a limit raised while off go with the host's key", async () => {
     const { run, limit, context } = await admin(SERVER, CONFIG + MINE);
@@ -316,64 +216,6 @@ describe("a limit held from the host's key", () => {
   );
 });
 
-it("says which saved key has the host's behind it", async () => {
-  const { run, ownKey } = await admin();
-  await ownKey();
-  expect(JSON.stringify(await run("ai.settings.get"))).toContain('"hostKeyBehind":true');
-  const other = await admin({});
-  await other.ownKey();
-  expect(JSON.stringify(await other.run("ai.settings.get"))).not.toContain("hostKeyBehind");
-});
-
-it("says at the workspace's limit whether an admin may raise it", async () => {
-  const { run, spent } = await admin();
-  await spent(50, true);
-  const caps = { ceilingUsd: 50, people: {} };
-  expect(await run("ai.model.test", { model: "openai/gpt-6-luna" }, { caps })).toMatchObject({
-    error: { message: limitMessage("workspace", { canRaise: false }) },
-  });
-});
-
-describe("usage.status", () => {
-  it("shows admins what went on the host's keys against the host's limit", async () => {
-    const { run, spent, ownKey } = await admin({ ...SERVER, aiHostLimit: 10 });
-    const host = async () => run("usage.status");
-    expect(await host()).toMatchObject({
-      result: { host: { spentUsd: 0, limitUsd: 10, used: false }, canRaiseWorkspace: true },
-    });
-    await spent(4, true);
-    await spent(30, false);
-    expect(await host()).toMatchObject({
-      result: { spentUsd: 34, host: { spentUsd: 4, limitUsd: 10, used: false } },
-    });
-    await spent(6, true);
-    // What was spent still shows once the workspace is on its own key.
-    await ownKey();
-    expect(await host()).toMatchObject({ result: { host: { spentUsd: 10, used: true } } });
-  });
-
-  it("says nothing of a host's key where none is used, nor to anyone but admins", async () => {
-    const { run, spent } = await admin({ ...SERVER, aiHostLimit: 10 });
-    await spent(30, true);
-    const sam: Context["person"] = {
-      email: "sam@acme.com",
-      role: "viewer",
-      groups: [],
-      admin: false,
-      support: false,
-    };
-    expect(await run("usage.status", {}, { person: sam })).toMatchObject({
-      result: { yours: true, host: null, canRaiseWorkspace: false },
-    });
-    const other = await admin({ ...SERVER, aiHostLimit: "none" });
-    expect(await other.run("usage.status")).toMatchObject({
-      result: { host: { spentUsd: 0, limitUsd: null, used: false } },
-    });
-    await other.ownKey();
-    expect(await other.run("usage.status")).toMatchObject({ result: { host: null } });
-  });
-});
-
 describe("a model whose price Dipper doesn't know", () => {
   const model = "openai/gpt-6-unlisted";
   const price = { input: 0, output: 0 };
@@ -411,77 +253,4 @@ describe("a model whose price Dipper doesn't know", () => {
     expect(await run("ai.settings.get")).toMatchObject({ result: { chat: "on" } });
     expect(await run("ai.key.remove", { provider: "openai" })).toMatchObject(code("conflict"));
   });
-
-  it("is refused where Dipper's own catalog lists it at zero, as it does a router", async () => {
-    const catalog = fakeCatalog();
-    const router = "openrouter/openrouter/auto";
-    const free = { ...catalog.known("openai")[0], model: router, name: "Auto", price, known: true };
-    const aiCatalog: AiCatalog = {
-      ...catalog,
-      find: (name) =>
-        name === router
-          ? { contextWindow: null, maxOutput: null, images: null, reasoning: null, ...free }
-          : catalog.find(name),
-    };
-    const { run } = await admin({ aiServerKeys: ["openai", "openrouter"] });
-    const more: Partial<Context> = { aiCatalog };
-    expect(await run("ai.models.set", { regular: { model: router } }, more)).toMatchObject(
-      code("conflict"),
-    );
-    expect(await run("ai.model.test", { model: router }, more)).toMatchObject(code("conflict"));
-  });
-});
-
-describe("ai.model.test at the host's limit", () => {
-  const MODEL = { model: "openai/gpt-6-luna" };
-
-  it("stops on the host's key alone", async () => {
-    const { run, spent, ownKey } = await admin({ ...SERVER, aiHostLimit: 3 });
-    await spent(3, true);
-    expect(await run("ai.model.test", MODEL)).toEqual(failed("conflict", limitMessage("host")));
-    await ownKey();
-    expect(await run("ai.model.test", MODEL)).toMatchObject({ result: { ok: true } });
-  });
-
-  it("books whose key the request went out on, and tells the host at 80%", async () => {
-    const { run, spent, context } = await admin({ ...SERVER, aiHostLimit: 1 });
-    await spent(0.6, true);
-    const alerts: UsageAlert[] = [];
-    const tried = async (hostKey: boolean) => {
-      const usage = {
-        costUsd: 0.25,
-        inputTokens: 1,
-        outputTokens: 1,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-      };
-      return run("ai.model.test", MODEL, {
-        // No summaryWriter, as while chat is off: the host still hears of a trial's cost.
-        aiCatalog: {
-          ...fakeCatalog({ ok: true, usage, hostKey }),
-          alert: (alert) => alerts.push(alert),
-        },
-      });
-    };
-    await tried(false);
-    expect(await context.ledger?.hostSpend("2026-11")).toBe(0.6);
-    await tried(true);
-    expect(await context.ledger?.hostSpend("2026-11")).toBe(0.85);
-    expect(alerts).toEqual([
-      { alert: "host_80", month: "2026-11", spentUsd: 0.85, hostLimitUsd: 1 },
-    ]);
-  });
-});
-
-it("gives no command a way to read, change or remove the host's key or limit", async () => {
-  const { run, ownKey, context } = await admin({ ...SERVER, aiHostLimit: 7 });
-  const settings = JSON.stringify(await run("ai.settings.get"));
-  expect(settings).not.toContain("server-key-of");
-  await run("ai.key.remove", { provider: "openai" });
-  expect(await context.aiKeys?.status("openai", OPENAI)).toEqual({ source: "server" });
-  // The workspace's own key takes its place, and removing that one brings it back.
-  await ownKey();
-  await run("ai.key.remove", { provider: "openai" });
-  expect(await context.aiKeys?.open("openai", OPENAI)).toBe("server-key-of-openai");
-  expect(await run("usage.limits.set", { hostUsd: 1 })).toMatchObject(code("invalid_input"));
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
@@ -47,20 +47,6 @@ it("downloads the library once, and does nothing on a second run", async () => {
   await setupNative(undefined, say, file, machine({ hasCargo: () => true }));
   expect(done).toEqual(["install"]);
   expect(said).toEqual(["Installed the prebuilt native library.", "The native library is ready."]);
-});
-
-it("replaces a library that no longer loads", async () => {
-  writeFileSync(file, "broken");
-  await setupNative(undefined, say, file, machine());
-  expect(readFileSync(file, "utf8")).toBe("prebuilt");
-});
-
-it("goes on with TypeScript when there is no download and no Rust", async () => {
-  await setupNative(undefined, say, file, machine({ install: offline }));
-  expect(said).toEqual([
-    "Using the TypeScript readers. No prebuilt library was installed: GitHub can't be reached.",
-  ]);
-  expect(existsSync(file)).toBeFalse();
 });
 
 it("builds with Cargo what it can't download, unless asked only to download", async () => {

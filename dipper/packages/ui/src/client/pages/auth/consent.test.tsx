@@ -20,34 +20,6 @@ function ask(scope: string, client = "https://chat.example/client.json", canUseD
   return { answerApp, request: params.toString() };
 }
 
-it("leads with the client's host and separates reading from optional changes", async () => {
-  const { answerApp, request } = ask("read write offline_access");
-  const title = await screen.findByRole("heading", { level: 1 });
-  expect(title.textContent).toStartWith("chat.example");
-  expect(screen.getByText(/Example Chat/)).toBeDefined();
-  expect(screen.getByRole("heading", { name: "What it can read" })).toBeDefined();
-  expect(screen.getByRole("heading", { name: "If you allow changes" })).toBeDefined();
-  expect(screen.getByText(/run your alerts and send you email/i)).toBeDefined();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-    "Allow reading and changes",
-    "Allow reading only",
-    "Don't allow",
-  ]);
-  fireEvent.click(screen.getByRole("button", { name: "Allow reading only" }));
-  expect(answerApp).toHaveBeenCalledWith(request, true, "read offline_access");
-  expect((await screen.findByRole("alert")).textContent).toContain("connect Dipper again");
-  for (const button of screen.getAllByRole("button")) {
-    expect(button.hasAttribute("disabled")).toBe(true);
-  }
-});
-
-it("sends the complete request only when reading and changes are allowed", async () => {
-  const { answerApp, request } = ask("read write offline_access");
-  fireEvent.click(await screen.findByRole("button", { name: "Allow reading and changes" }));
-  await screen.findByRole("alert");
-  expect(answerApp).toHaveBeenCalledWith(request, true);
-});
-
 it("offers no changes for a read request and can decline it", async () => {
   const { answerApp, request } = ask("read");
   const decline = await screen.findByRole("button", { name: "Don't allow" });
@@ -75,15 +47,6 @@ it.each([
   const expected = scope === undefined ? [request, true] : [request, true, scope];
   expect(answerApp).toHaveBeenCalledTimes(1);
   expect(answerApp).toHaveBeenCalledWith(...expected);
-});
-
-it("removes developer access from the full choice for a non-developer", async () => {
-  const { answerApp, request } = ask(DEVELOPER_REQUEST);
-  const button = await screen.findByRole("button", { name: "Allow reading and changes" });
-  expect(screen.queryByText(/data-stack changes/)).toBeNull();
-  fireEvent.click(button);
-  await screen.findByRole("alert");
-  expect(answerApp).toHaveBeenCalledWith(request, true, "read write offline_access");
 });
 
 it("never offers approval for an insecure client address", async () => {

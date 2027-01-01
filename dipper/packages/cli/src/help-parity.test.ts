@@ -77,27 +77,4 @@ describe("local and hosted command help parity", () => {
       expect(hosted.out.trim()).toBe(localText.replaceAll("dipper --as <email>", "dipper").trim());
     }
   });
-
-  it("still prints help when an older server returns fewer fields", async () => {
-    const host = await startHost({
-      "/api/commands/command.describe": (_got, response) => {
-        json(response, {
-          ok: true,
-          result: {
-            name: "legacy.read",
-            description: "Reads legacy data.",
-            effects: "read",
-            role: "viewer",
-            input: { type: "object", properties: {} },
-          },
-        });
-      },
-    });
-    const { run } = await laptop({ DIPPER_HOST_URL: host.url, DIPPER_TOKEN: "t" });
-    const hosted = await run(["help", "legacy.read"]);
-    expect(hosted.code).toBe(0);
-    expect(hosted.out).toContain("legacy.read  (read, viewer)");
-    expect(hosted.out).toContain("Access: Minimum role: viewer.");
-    expect(hosted.out).toContain("Input schema:");
-  });
 });

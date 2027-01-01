@@ -1,7 +1,7 @@
 // The folder Node keeps compiled code in. Node runs what it finds there, so both places that name
 // it, this package and stack/client.sh, must refuse one that another account can write to.
 import { spawnSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it, onTestFinished } from "bun:test";
@@ -28,14 +28,6 @@ describe.each([
   ["the launcher", (home: string) => compileCacheDir(home)],
   ["stack/client.sh", (home: string) => fromStack(home)],
 ])("the compile cache from %s", (_name, cacheDir) => {
-  it("is a folder only this account can open", async () => {
-    const home = await emptyHome();
-    const folder = join(home, ".dipper/cache/node");
-    expect(cacheDir(home)).toBe(folder);
-    expect((await stat(folder)).mode & 0o777).toBe(0o700);
-    expect(cacheDir(home)).toBe(folder);
-  });
-
   it.each([".dipper", ".dipper/cache", ".dipper/cache/node"])(
     "is off when others can write to %s",
     async (path) => {

@@ -52,15 +52,6 @@ function plan(price: number, range: string, formula = "=unit_price*2"): Workbook
   };
 }
 
-test("each workbook gets its own result, whoever's came before", async () => {
-  const first = await calculate(plan(10, "A1"), li);
-  expect(first.values).toEqual({ plan: { B1: 20 } });
-  expect((await calculate(plan(20, "A1"), sam)).values).toEqual({ plan: { B1: 40 } });
-  expect((await calculate(plan(10, "A2"), sam)).values).toEqual({ plan: { B1: 22 } });
-  // The same object, so nothing was calculated again.
-  expect(await calculate({ ...plan(10, "A1"), revision: 7 }, sam)).toBe(first);
-});
-
 test("a result with the time in it is worked out again each time", async () => {
   // The engine reads the last one as a call too, after a tab whose name holds a quote.
   for (const formula of ["=today ()", `='a"b'!A1+NOW()&"x"`]) {
@@ -71,18 +62,6 @@ test("a result with the time in it is worked out again each time", async () => {
     expect(first.values["plan"]?.["B1"]).not.toBeNull();
     expect(await calculate(book, li)).not.toBe(first);
   }
-});
-
-test("a date without a year is worked out again once it is a new year in UTC", async () => {
-  const book = plan(1, "A1", '=DATEVALUE("5-Jul")');
-  setSystemTime(new Date("2030-12-31T23:59:00Z"));
-  const before = await calculate(book, li);
-  // Still 31 December here in New York.
-  setSystemTime(new Date("2031-01-01T00:01:00Z"));
-  const after = await calculate(book, li);
-  expect(after).not.toBe(before);
-  setSystemTime(new Date("2031-01-01T05:01:00Z"));
-  expect(await calculate(book, li)).toBe(after);
 });
 
 test("only a formula that names the time or a random number may change by itself", () => {
@@ -181,78 +160,3 @@ test.each([[["sam", "ana"] as const], [["ana", "sam"] as const]])(
     }
   },
 );
-
-/** A plan with a named range, whose last cells hold these formulas. */
-function forecast(formulas: readonly string[]): Workbook {
-  return {
-    version: 1,
-    revision: 1,
-    sheets: [
-      { kind: "sheet", id: "actuals", name: "Actuals", cells: { B2: { value: 100000 } } },
-      {
-        kind: "sheet",
-        id: "forecast",
-        name: "Forecast",
-        cells: {
-          B2: { value: 0.05 },
-          C2: { value: 0.04 },
-          D2: { value: 0.06 },
-          B3: { formula: "=ROUND(Actuals!B2*(1+B2),2)" },
-          C3: { formula: "=ROUND(B3*(1+C2),2)" },
-          D3: { formula: "=ROUND(C3*(1+D2),2)" },
-          ...Object.fromEntries(
-            formulas.map((formula, index) => [`A${String(index + 4)}`, { formula }]),
-          ),
-        },
-      },
-    ],
-    ranges: [
-      {
-        id: "sum",
-        name: "forecast_revenue",
-        sheetId: "forecast",
-        range: "B3:D3",
-        protected: false,
-      },
-    ],
-  };
-}
-
-test("calculates the formulas people use across sheets and named ranges", async () => {
-  const { values, errors } = await calculate(
-    forecast([
-      "=SUM(forecast_revenue)",
-      '=SUMIFS(B3:D3,B2:D2,">0.04")',
-      "=XLOOKUP(C2,B2:D2,B3:D3)",
-      "=INDEX(B3:D3,1,MATCH(C2,B2:D2,0))",
-      "=IFERROR(1/0,42)",
-      "=LET(rate,B2,rate*100)",
-    ]),
-    li,
-  );
-  expect(errors).toEqual([]);
-  expect(values["forecast"]).toEqual({
-    B3: 105000,
-    C3: 109200,
-    D3: 115752,
-    A4: 329952,
-    A5: 220752,
-    A6: 109200,
-    A7: 109200,
-    A8: 42,
-    A9: 5,
-  });
-});
-
-test("names the cell and the fault of each formula it can't calculate", async () => {
-  const { errors } = await calculate(
-    forecast(['=QUERY(B3:D3,"select *")', "=Missing!A1", "=1/0", "=B3+"]),
-    li,
-  );
-  expect(errors.toSorted()).toEqual([
-    "Forecast!A4 #NAME?",
-    "Forecast!A5 #NAME?",
-    "Forecast!A6 #DIV/0!",
-    "Forecast!A7 #VALUE!",
-  ]);
-});

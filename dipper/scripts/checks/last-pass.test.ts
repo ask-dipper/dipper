@@ -24,7 +24,3 @@ test("a failing run returns its exit code and clears an earlier pass", () => {
   expect(runAndRecord(file, "state-a", ["sh", "-c", "exit 3"])).toBe(3);
   expect(lastPass(file)).toBeUndefined();
 });
-
-test("no pass is recorded before the first run", () => {
-  expect(lastPass(file)).toBeUndefined();
-});

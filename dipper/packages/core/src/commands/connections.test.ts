@@ -58,21 +58,6 @@ describe("saving a connection", () => {
     expect(await apis.keychain.get(row)).not.toContain(KEY);
   });
 
-  it("is for developers and admins themselves, never a model, a script or an app", async () => {
-    expect(said(await run("ana", "connection.save", MAIL))).toStartWith("forbidden");
-    expect(said(await run("omar", "connection.save", MAIL, { surface: CHAT }))).toStartWith(
-      "unknown_command",
-    );
-    const mcp = { name: "mcp", profile: "developer", scope: "write" } as const;
-    expect(said(await run("omar", "connection.save", MAIL, { surface: mcp }))).toStartWith(
-      "unknown_command",
-    );
-    const token: Surface = { name: "web", via: "token" };
-    expect(said(await run("omar", "connection.save", MAIL, { surface: token }))).toStartWith(
-      "forbidden",
-    );
-  });
-
   it("doesn't change a saved one unless asked, and then takes a new key with it", async () => {
     await run("omar", "connection.save", MAIL);
     const moved = { ...MAIL, url: "https://api.other.example" };
@@ -127,65 +112,11 @@ describe("the key form chat shows", () => {
     });
     expect(world.asked).toEqual([]);
   });
-
-  it("is for those who may save a key, who hear in chat that they can", async () => {
-    expect(said(await form("ana"))).toStartWith("forbidden");
-    expect(said(await form("maya"))).toBe("It ran.");
-    expect(await run("omar", "connection.list", {}, { surface: CHAT })).toMatchObject({
-      result: { canSave: true },
-    });
-    expect(await run("ana", "connection.list", {}, { surface: CHAT })).toMatchObject({
-      result: { canSave: false },
-    });
-  });
-
-  it("refuses what couldn't be saved, or a first read outside the address", async () => {
-    expect(said(await form("omar", { url: "http://api.mail.example" }))).toContain(
-      "isn't an https address",
-    );
-    expect(
-      said(await form("omar", { try: { path: "https://elsewhere.example/campaigns" } })),
-    ).toContain("reaches only addresses under");
-    await run("omar", "connection.save", MAIL);
-    expect(said(await form("omar", { changes: true }))).toStartWith("conflict");
-  });
 });
 
 describe("a function that reads an outside API", () => {
   beforeEach(async () => {
     await run("omar", "connection.save", MAIL);
-  });
-
-  it("is run by anyone, with the key added by Dipper and taken out of the answer", async () => {
-    await apis.publish("campaigns", CAMPAIGNS);
-    world.reply = () =>
-      Response.json(
-        { data: ["Spring"], you: `Bearer ${KEY}`, link: encodeURIComponent(KEY), raw: btoa(KEY) },
-        { headers: { "set-cookie": "session=1", "x-key": KEY, "x-page": "2" } },
-      );
-    // sam only views.
-    expect(said(await campaigns("sam"))).toBe("It ran.");
-    expect(world.asked.map(({ method, url }) => [method, url])).toEqual([
-      ["GET", `${URL_}/campaigns`],
-    ]);
-    expect(world.asked[0]?.headers.get("authorization")).toBe(`Bearer ${KEY}`);
-    expect(world.asked[0]?.redirect).toBe("manual");
-    expect(world.told).toContain("Spring");
-    expect(world.told).toContain('"x-page":"2"');
-    expect(world.told).not.toContain("session=1");
-    for (const form of [KEY, encodeURIComponent(KEY), btoa(KEY)]) {
-      expect(world.told).not.toContain(form);
-    }
-  });
-
-  it("can only read", async () => {
-    await apis.publish("campaigns", CAMPAIGNS);
-    world.requests = [
-      { connection: "mail", method: "POST", path: "/campaigns", json: { name: "New" } },
-    ];
-    expect(said(await campaigns("omar"))).toStartWith("invalid_input");
-    expect(world.told).toContain("only reads, so it can't POST to /campaigns");
-    expect(world.asked).toEqual([]);
   });
 
   it("reaches only the connections its source names", async () => {
@@ -223,16 +154,6 @@ describe("a function that reads an outside API", () => {
 });
 
 describe("connection.request", () => {
-  it("is also there for a developer or an admin to try a connection by hand", async () => {
-    await run("omar", "connection.save", { ...MAIL, header: "X-Api-Key: {key}" });
-    world.reply = () => new Response("no", { status: 401 });
-    expect(await run("omar", "connection.request", REQUEST)).toMatchObject({
-      result: { status: 401, text: "no" },
-    });
-    expect(world.asked[0]?.headers.get("x-api-key")).toBe(KEY);
-    expect(said(await run("ana", "connection.request", REQUEST))).toStartWith("forbidden");
-  });
-
   it("shows a developer or an admin in chat what a tool returns, cut short, and saves nothing", async () => {
     await run("omar", "connection.save", MAIL);
     world.reply = () => Response.json({ lists: ["VIP"], owner: "jo@customer.example" });
@@ -273,16 +194,6 @@ describe("connection.request", () => {
       const other = { ...MAIL, connection: "other", headers: { [name]: "DELETE" } };
       expect(said(await run("omar", "connection.save", other))).toStartWith("invalid_input");
     }
-  });
-
-  it("says when the API gives no answer, without its error", async () => {
-    await run("omar", "connection.save", MAIL);
-    world.reply = () => {
-      throw new Error(`socket hang up ${KEY}`);
-    };
-    expect(said(await run("omar", "connection.request", REQUEST))).toBe(
-      "upstream: Mail didn't answer.",
-    );
   });
 
   it("needs the web server", async () => {

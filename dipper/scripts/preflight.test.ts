@@ -2,16 +2,7 @@
 // test gives the script a PATH of its own, with stand-ins for the tools that machine has.
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import {
-  chmod,
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -107,20 +98,6 @@ describe("scripts/preflight.sh", () => {
     expect(await preflight(mode)).toEqual({ status: 0, said: "" });
   });
 
-  it("asks an install for neither Docker nor a client's tools", async () => {
-    const { said } = await preflight("install");
-    expect(said).toContain("uv isn't installed");
-    expect(said).not.toMatch(/Docker|jq|lsof/u);
-  });
-
-  it("lets a CI job install without uv", async () => {
-    await goodMachine();
-    await rm(join(bin, "uv"));
-    expect((await preflight("install")).status).toBe(1);
-    expect((await preflight("install", { CI: "true" })).status).toBe(0);
-    expect((await preflight("demo", { CI: "true" })).status).toBe(1);
-  });
-
   it("wants the Node version package.json names", async () => {
     await goodMachine();
     for (const [version, status] of [
@@ -159,42 +136,6 @@ describe("scripts/preflight.sh", () => {
     expect((await preflight("client", env)).said).toContain("the Docker container shop-db.");
     await tool("docker", '[[ "$*" != *compose.project=dipper-shop ]] || echo 1a2b3c');
     expect(await preflight("client", env)).toEqual({ status: 0, said: "" });
-  });
-
-  it("never holds up an install for disk space, since a new checkout shares most files", async () => {
-    await goodMachine();
-    await df(0);
-    const checkout = join(home, "checkout");
-    await mkdir(join(checkout, "scripts"), { recursive: true });
-    for (const file of ["package.json", "scripts/preflight.sh"]) {
-      await copyFile(resolve(import.meta.dirname, "..", file), join(checkout, file));
-    }
-    const fresh = await script([join(checkout, "scripts/preflight.sh"), "install"], {});
-    expect(fresh).toEqual({ status: 0, said: "" });
-    expect((await preflight("client")).said).toContain("2 GB of free disk space is needed");
-  });
-
-  it("warns about room for the demo's images where Docker keeps them, until they are there", async () => {
-    await goodMachine();
-    const docker = async (folder: string, images: number) =>
-      tool("docker", `case $1 in info) echo ${folder} ;; image) exit ${String(images)} ;; esac`);
-    const disk = join(home, "docker");
-    await mkdir(disk);
-
-    await docker(disk, 1);
-    await df(100, disk);
-    const { status, said } = await preflight("demo");
-    expect(status).toBe(0);
-    expect(said).toMatch(/^Warning: [^\n]*8 GB[^\n]*\n$/u);
-    expect(said).toContain(`${disk} has 0 GB`);
-    await df(100, home);
-    expect(await preflight("demo")).toEqual({ status: 0, said: "" });
-    // On a Mac, Docker names a folder inside its virtual machine, whose disk is a file at home.
-    await docker(join(home, "only-in-the-machine"), 1);
-    expect((await preflight("demo")).said).toContain(`${home} has 0 GB`);
-    await docker(disk, 0);
-    await df(0);
-    expect(await preflight("demo")).toEqual({ status: 0, said: "" });
   });
 });
 

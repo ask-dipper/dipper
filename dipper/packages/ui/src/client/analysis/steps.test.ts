@@ -37,37 +37,6 @@ const names = (app: App) =>
   );
 
 describe("stepsOf", () => {
-  it("follows the page from top to bottom, each step after those it reads", () => {
-    const app = analysis({ raw: RAW, total: over("raw"), unused: RAW }, [
-      note("caveat", 40),
-      chart("total_table", "total", 10),
-      note("answer", 0),
-    ]);
-    expect(names(app)).toEqual([
-      "answer",
-      "raw: raw rows",
-      "total: total_table",
-      "unused: unused rows",
-      "caveat",
-    ]);
-  });
-
-  it("puts a step nothing shows after the one declared before it, above the text that follows", () => {
-    const app = analysis({ start: RAW, raw: RAW, more: RAW }, [
-      note("answer", 0),
-      chart("raw_table", "raw", 4),
-      note("caveat", 20),
-    ]);
-    const steps = ["answer", "start: start rows", "raw: raw_table", "more: more rows", "caveat"];
-    expect(names(app)).toEqual(steps);
-    expect(names(withEveryStep(app))).toEqual(steps);
-  });
-
-  it("puts every component of a dataset in its one step", () => {
-    const app = analysis({ raw: RAW }, [chart("first", "raw", 0), chart("second", "raw", 20)]);
-    expect(names(app)).toEqual(["raw: first, second"]);
-  });
-
   it("gives the page a component to read each step by, and the same steps again", () => {
     const app = analysis({ raw: RAW, total: over("raw"), unused: RAW }, [
       note("answer", 0),

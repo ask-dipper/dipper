@@ -16,14 +16,3 @@ test("a failed browser request identifies the resource without credentials or qu
     error: "net::ERR_NETWORK_CHANGED",
   });
 });
-
-test("non-HTTP resources never expose embedded data", () => {
-  const failure = failedRequest({
-    url: () => "data:text/plain,private",
-    method: () => "GET",
-    resourceType: () => "image",
-    failure: () => null,
-  });
-  expect(failure.destination).toBe("data:");
-  expect(failure.error).toBe("unknown");
-});

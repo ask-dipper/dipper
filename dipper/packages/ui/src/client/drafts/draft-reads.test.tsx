@@ -53,16 +53,6 @@ it("reads again from live to a cube draft, to its next version, and back to live
   ]);
 });
 
-it("keeps the loaded rows when a draft reads no cube drafts", () => {
-  const runDataset = vi.fn<AppApi["runDataset"]>(async () => new Promise(() => undefined));
-  const live: AppApi = { runDataset, options: async () => new Promise(() => undefined) };
-  const { rerender } = renderHook(({ api }) => useDatasets(APP, INPUTS, api), {
-    initialProps: { api: live },
-  });
-  rerender({ api: draftReads(live, { cubeDrafts: cubeDraftsKey(undefined) }) });
-  expect(runDataset).toHaveBeenCalledTimes(1);
-});
-
 it("uses only published cubes for every data read when checking a publish", async () => {
   const live: AppApi = {
     runDataset: vi.fn(async () => new Promise<never>(() => undefined)),

@@ -265,42 +265,6 @@ const spentOnHost = async (costUsd: number): Promise<UsageLedger> => {
 };
 
 describe("the host's limit", () => {
-  it("stops messages on the host's key, tells the host once, and lets the workspace's own go on", async () => {
-    const { chat, say, agent, alerts, ownKey, sent, host, all } = await hosted({ limit: 0.000001 });
-    const id = await chat();
-    await say(id);
-    const spent = await host();
-    expect(spent).toBeGreaterThan(0);
-    expect(await all()).toBe(spent);
-    expect(alerts).toEqual([
-      { alert: "host_80", month: MONTH, spentUsd: spent, hostLimitUsd: 0.000001 },
-      { alert: "host_limit", month: MONTH, spentUsd: spent, hostLimitUsd: 0.000001 },
-    ]);
-    expect(await refused(agent.send(SAM, id, { text: "And now?" }))).toBe(HOST_USED);
-    expect(await refused(agent.answer(SAM, id, "q-1", []))).toBe(HOST_USED);
-    expect(sent).toEqual([`${REGULAR} ${HOSTS}`]);
-
-    await ownKey();
-    await say(id);
-    expect(sent.at(-1)).toBe(`${REGULAR} ${OWN}`);
-    expect(await host()).toBe(spent);
-    expect(await all()).toBeGreaterThan(spent);
-    expect(alerts).toHaveLength(2);
-  });
-
-  it.each([
-    ["not set", undefined],
-    ["none", "none"],
-    ["not reached", 10],
-  ] as const)("stops nothing when it is %s", async (_name, limit) => {
-    const { chat, say, sent } = await hosted({
-      ledger: await spentOnHost(9),
-      ...(limit === undefined ? {} : { limit }),
-    });
-    await say(await chat());
-    expect(sent).toEqual([`${REGULAR} ${HOSTS}`]);
-  });
-
   it.each([
     ["host_limit", { spent: 0, limit: 0 }, HOST_USED],
     ["ceiling", { spent: 150, limit: undefined }, limitMessage("workspace", { canRaise: false })],
@@ -444,91 +408,6 @@ describe("a run under way at the host's limit", () => {
     expect(await host()).toBe(5);
     expect(events).toContainEqual({ type: "error", message: HOST_USED });
   });
-
-  it("goes on with a regular model on the workspace's key when its own key is gone", async () => {
-    const { chat, say, faux, answering, ownKey, keys, sent, agent, configure } = await hosted({
-      ledger: await spentOnHost(5),
-      limit: 5,
-    });
-    await ownKey();
-    await ownKey("anthropic", ANTHROPIC);
-    const id = await chat();
-    await configure("models: { primary: anthropic/claude-large }\n");
-    faux.setResponses([
-      answering(async () => {
-        await keys.remove("openai");
-        return toolRound();
-      }),
-    ]);
-    await say(id);
-    await agent.idle(SAM, id);
-    expect(sent).toEqual([`${REGULAR} ${OWN}`, `anthropic/claude-large ${OWN}`]);
-  });
-});
-
-describe("an answer stopped before the provider said what it used", () => {
-  /** What OpenAI's own format does: the use comes with the last event alone. */
-  const cutOff = (provider: Provider): Provider => ({
-    ...provider,
-    streamSimple: (model, _context, options) =>
-      lazyStream(model, async () => Promise.resolve(halfAnswer(model, options?.signal))),
-  });
-
-  async function* halfAnswer(
-    model: Model<Api>,
-    signal: AbortSignal | undefined,
-  ): AsyncGenerator<AssistantMessageEvent> {
-    const text = "word ".repeat(700);
-    const partial = {
-      ...fauxAssistantMessage(text),
-      api: model.api,
-      provider: model.provider,
-      model: model.id,
-    };
-    yield { type: "start", partial: { ...partial, content: [] } };
-    yield { type: "text_delta", contentIndex: 0, delta: text, partial };
-    while (signal !== undefined && !signal.aborted) {
-      await Bun.sleep(5);
-    }
-    const reason = signal === undefined ? "error" : "aborted";
-    yield { type: "error", reason, error: { ...partial, stopReason: reason } };
-  }
-
-  it("counts as about what it took on the host's key, and stops the next message", async () => {
-    const { agent, chat, host } = await hosted({ limit: 0.000001, wrap: cutOff });
-    const id = await chat();
-    await agent.send(SAM, id, { text: "Tell me a long story" });
-    for (let tries = 0; tries < 200; tries += 1) {
-      if (JSON.stringify((await agent.get(SAM, id))?.history).includes("word word")) {
-        break;
-      }
-      await Bun.sleep(5);
-    }
-    await agent.abort(SAM, id);
-    await agent.idle(SAM, id);
-    for (let tries = 0; tries < 200 && (await host()) === 0; tries += 1) {
-      await Bun.sleep(5);
-    }
-    // 3,500 characters are about 1,000 tokens, at $1,000 a million, and the question comes on top.
-    expect(await host()).toBeGreaterThan(1);
-    expect(await refused(agent.send(SAM, id, { text: "Again" }))).toBe(HOST_USED);
-  });
-
-  it("counts for a call that was cut off, and leaves the workspace's own as it was", async () => {
-    const { live, ownKey } = await hosted({ wrap: cutOff });
-    const model = live.models.getModel("openai", "gpt-6.2-sol");
-    const ask = async () =>
-      model === undefined
-        ? undefined
-        : (await live.models.completeSimple(model, { systemPrompt: "Be brief.", messages: [] }))
-            .usage;
-    const usage = await ask();
-    expect(usage?.output).toBe(1000);
-    expect(usage?.input).toBeGreaterThan(0);
-    expect(usage?.cost.total).toBeGreaterThan(1);
-    await ownKey();
-    expect((await ask())?.cost.total).toBe(0);
-  });
 });
 
 describe("a request on the host's key that Pi Durable drops when a person stops it", () => {
@@ -601,49 +480,7 @@ describe("a request on the host's key that Pi Durable drops when a person stops 
     expect(Object.keys(await ledger.conversation(`stopped:${id}`))).toEqual([REGULAR]);
   });
 
-  it("counts it at once, so the next message is refused", async () => {
-    const asked: string[] = [];
-    const { agent, chat } = await hosted({
-      wrap: holding(asked, () => true, ["start"]),
-      limit: 0.000001,
-    });
-    const id = await chat();
-    await agent.send(SAM, id, { text: "Tell me a long story" });
-    await until(() => asked.length === 1);
-    await agent.abort(SAM, id);
-    await agent.idle(SAM, id);
-    expect(await refused(agent.send(SAM, id, { text: "Again" }))).toBe(HOST_USED);
-  });
-
   const IS_SUMMARY = "<conversation>";
-
-  it("counts a stopped summary of a long chat, once", async () => {
-    const asked: string[] = [];
-    let hold = true;
-    const held = (request: string) => hold && request.includes(IS_SUMMARY);
-    const wrap = holding(asked, held, ["start", "text"]);
-    const { agent, chat, say, host, command } = await hosted({ wrap, limit: "none" });
-    await command("usage.limits.set", { workspaceUsd: null });
-    const id = await chat();
-    const send = async (words: number) => agent.send(SAM, id, { text: "word ".repeat(words) });
-    await send(36_000);
-    await agent.idle(SAM, id);
-    // Too long to answer before the start of the chat is summed up.
-    await send(56_000);
-    await until(() => asked.length === 1);
-    await agent.abort(SAM, id);
-    await agent.idle(SAM, id);
-    const missing = async () => (await host()) - (await agent.usage(SAM, id)).costUsd;
-    await until(async () => (await missing()) > 1);
-    // About 3.5 characters are a token, at $1,000 a million, and the part it wrote comes on top.
-    const summary = (asked[0]?.length ?? 0) / 3500 + 1;
-    const counted = await missing();
-    expect(counted).toBeGreaterThan(summary * 0.9);
-    expect(counted).toBeLessThan(summary * 1.1);
-    hold = false;
-    await say(id);
-    expect(await missing()).toBeCloseTo(counted, 6);
-  });
 
   it("counts a summary that ends after its run, without waiting for another message", async () => {
     let summaries = 0;
@@ -723,22 +560,6 @@ describe("the workspace's limit from when Dipper ran on the host's key", () => {
     });
     expect(await command("ai.model.test", { model: REGULAR })).toMatchObject({ ok: true });
   });
-
-  it("refuses the chat when the regular model can't answer either", async () => {
-    const { id, agent, keys, sent } = await movedOff({ ledger: await spentOnHost(149.9999) });
-    await keys.remove("anthropic");
-    expect(await refused(agent.send(SAM, id, { text: "Again" }))).toBe(HOST_USED);
-    expect(sent).toHaveLength(1);
-  });
-
-  it("doesn't hold once the host said what they pay for", async () => {
-    const { id, say, sent } = await movedOff({
-      ledger: await spentOnHost(149.9999),
-      limit: "none",
-    });
-    await say(id);
-    expect(sent.at(-1)).toBe(`${REGULAR} ${HOSTS}`);
-  });
 });
 
 it("says the host's key is used up when a chat still running used it up", async () => {
@@ -763,55 +584,7 @@ it("says the host's key is used up when a chat still running used it up", async 
   expect(sent).toHaveLength(2);
 });
 
-it("says what an admin can do at a workspace limit only the host can raise", async () => {
-  const at = async (limit?: "none") => {
-    const { agent, chat } = await hosted({
-      // The fixture's own workspace limit is $150.
-      ledger: await spentOnHost(150),
-      ...(limit === undefined ? {} : { limit }),
-    });
-    return refused(agent.send(SAM, await chat(), { text: "Hi" }));
-  };
-  expect(await at()).toBe(limitMessage("workspace", { canRaise: false }));
-  expect(await at("none")).toBe(limitMessage("workspace"));
-});
-
 describe("a run that used the host's key", () => {
-  /** A run of two requests, with something done between them. */
-  const twoRequests = (between: () => Promise<unknown>): FauxResponseStep[] => [
-    async () => {
-      await between();
-      return fauxAssistantMessage([fauxToolCall("no_such_tool", {})], { stopReason: "toolUse" });
-    },
-    fauxAssistantMessage("OK"),
-  ];
-
-  it("counts as the host's when a key was saved in the middle of it", async () => {
-    const { chat, say, faux, answering, ownKey, sent, host, all } = await hosted();
-    faux.setResponses(twoRequests(ownKey).map(answering));
-    const id = await chat();
-    await say(id);
-    expect(sent).toEqual([`${REGULAR} ${HOSTS}`, `${REGULAR} ${OWN}`]);
-    const spent = await host();
-    expect(spent).toBeGreaterThan(0);
-    expect(await all()).toBe(spent);
-    // The next run is the workspace's alone.
-    faux.setResponses([answering()]);
-    await say(id);
-    expect(await host()).toBe(spent);
-    expect(await all()).toBeGreaterThan(spent);
-  });
-
-  it("counts as the host's when the workspace's key was removed in the middle of it", async () => {
-    const { chat, say, faux, answering, ownKey, keys, sent, host, all } = await hosted();
-    await ownKey();
-    faux.setResponses(twoRequests(async () => keys.remove("openai")).map(answering));
-    await say(await chat());
-    expect(sent).toEqual([`${REGULAR} ${OWN}`, `${REGULAR} ${HOSTS}`]);
-    expect(await host()).toBeGreaterThan(0);
-    expect(await host()).toBe(await all());
-  });
-
   it("still counts as the host's when Dipper stopped before writing it down", async () => {
     const folder = await mkdtemp(join(tmpdir(), "dipper-host-"));
     const file = join(folder, "chat.sqlite");

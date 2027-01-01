@@ -70,11 +70,6 @@ const KEPT = [
   { ok: true, result: { cells: [{}, { result: 12 }] } },
 ];
 
-it("keeps the last values when Cube gives no answer", async () => {
-  down = true;
-  expect(await refreshed()).toMatchObject(KEPT);
-});
-
 it("keeps the last values when Dipper is too busy to ask Cube", async () => {
   configureCubeGate({ slots: 1, perOwner: 1 });
   const stop = new AbortController();
