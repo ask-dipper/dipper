@@ -247,7 +247,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   /** Reads a saved table by name, only from the conversation this call came from. */
   readonly chartResult?: (ref: string) => Promise<ChartResult | undefined>;
   /**
-   * The CSV files people attached to chat messages, which dbt.seed.draft reads by ID. Unset where
+   * The CSV files people attached to chat messages, which dbt.draft reads by ID. Unset where
    * there is nowhere to keep them, and a message can't hold files.
    */
   readonly attachedFiles?: AttachedFiles;

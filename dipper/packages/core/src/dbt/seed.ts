@@ -1,4 +1,4 @@
-// What dbt.seed.draft takes (concept/data-stack.md#seeds): one of the client's dbt seeds, a small
+// What dbt.draft takes (concept/data-stack.md#seeds): one of the client's dbt seeds, a small
 // table someone hands Dipper as CSV to keep as given. It is the CSV, header row first, pasted or
 // from a file attached in the chat, and a type, a description, and a pii decision for each of its
 // columns.
@@ -80,7 +80,7 @@ export const SeedDraft = Type.Object(
 export type SeedDraft = Static<typeof SeedDraft>;
 
 /**
- * What dbt.seed.draft takes: the seed with its table as csv, pasted text, or as file, an attached
+ * What dbt.draft takes: the seed with its table as csv, pasted text, or as file, an attached
  * file's ID. A draft keeps the table's text either way, with the file's ID when it came from one.
  */
 export const SeedDrafted = Type.Object(

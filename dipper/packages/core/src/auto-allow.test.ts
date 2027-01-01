@@ -29,10 +29,8 @@ const asks = (command: (typeof commands)[number]): boolean =>
 const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   // Deletes data, a secret, or the only copy of something, for good.
   "app.remove": "deletes the rows the app stored",
-  "dbt.remove": "deletes the model's table",
+  "dbt.remove": "deletes its table, and a snapshot's history is kept nowhere else",
   "dbt.cleanup": "deletes the model's table",
-  "dbt.snapshot.remove": "deletes history kept nowhere else",
-  "dbt.seed.remove": "deletes the seed's table",
   "source.data.remove": "deletes what the source loaded",
   "source.table.data.remove": "deletes what the table loaded",
   "source.table.empty.apply": "deletes the table's rows",

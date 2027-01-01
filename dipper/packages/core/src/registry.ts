@@ -119,14 +119,9 @@ import { versionCommands } from "./commands/versions.ts";
 import { draftKeptCommands } from "./commands/draft.ts";
 import { martCommands } from "./commands/marts.ts";
 import { lineageGet } from "./commands/lineage.ts";
-import { dbtDraft, dbtRemove } from "./commands/dbt.ts";
-import { dbtEdit, dbtGet } from "./commands/dbt-edit.ts";
+import { dbtDraft, dbtEdit, dbtGet, dbtRemove } from "./commands/dbt-commands.ts";
 import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
 import { dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
-import { dbtSnapshotGet, dbtSnapshotEdit } from "./commands/dbt-snapshot-edit.ts";
-import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts";
-import { dbtSeedEdit } from "./commands/dbt-seed-edit.ts";
-import { dbtSeedDraft, dbtSeedRemove } from "./commands/dbt-seed.ts";
 import { cubeDraft } from "./commands/cubes.ts";
 import { cubeViewEdit, cubeViewGet } from "./commands/cube-view-edit.ts";
 import { cubeViewCommands } from "./commands/cube-views.ts";
@@ -296,15 +291,8 @@ export const commands: readonly Command[] = [
   dbtRemove,
   dbtCleanup,
   dbtCleanupList,
-  dbtSnapshotDraft,
-  dbtSnapshotGet,
-  dbtSnapshotEdit,
-  dbtSnapshotRemove,
   dbtProjectGet,
   dbtProjectEdit,
-  dbtSeedDraft,
-  dbtSeedEdit,
-  dbtSeedRemove,
   workspaceValidate,
   skillList,
   skillGet,
