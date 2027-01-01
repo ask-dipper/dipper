@@ -5,7 +5,6 @@ import type { AgentContext } from "../runtime.ts";
 export async function runAs(name: string, input: unknown, as: AgentContext): Promise<Envelope> {
   const { origin, signal, chartResult, onCodeAsks, onScriptCall, confirmed } = as;
   return as.run(name, input, {
-    activity: as.activity,
     operationId: as.operationId,
     partOf: as.partOf,
     ...(as.lastingYes === undefined ? {} : { lastingYes: as.lastingYes }),

@@ -80,7 +80,6 @@ const ANALYST: readonly string[] = [
   "run.wait",
   "skill.get",
   "skill.list",
-  "subject.resolve",
   "theme.get",
   "usage.status",
   "view.open",
@@ -265,7 +264,6 @@ const NEVER: readonly string[] = [
   "home.set",
   "source.key.set",
   "source.raw.look",
-  "subject.initialize",
   "usage.audit",
   "web.read",
 ];

@@ -7,7 +7,7 @@ import {
   type TrimBuilds,
   type TrimBuildPass,
 } from "../loads/history-trim-reconcile.ts";
-import { workUuid } from "../jobs/activity.ts";
+import { workUuid } from "../jobs/work-uuid.ts";
 import { runCommand } from "../registry.ts";
 import { ownerContext } from "./owner.ts";
 import type { CommandStores } from "../store-types.ts";

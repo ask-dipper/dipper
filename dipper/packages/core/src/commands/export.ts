@@ -1,6 +1,5 @@
 import Type from "typebox";
 import { openApp } from "../apps/files.ts";
-import { linkOpenedApp } from "../apps/subjects.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import {
   ExportedFile,
@@ -57,7 +56,6 @@ export const exportApp = defineCommand({
     const { format, component, slide } = input;
     checkComponent(app, format, component);
     checkSlideTarget(app, format, slide);
-    await linkOpenedApp(context, app, "published");
     if (format === "pptx") {
       if (app.slides === undefined) {
         throw new CommandError(

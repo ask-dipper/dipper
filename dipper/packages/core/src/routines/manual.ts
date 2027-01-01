@@ -5,10 +5,9 @@ import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept, needsWebServer } from "../kept.ts";
-import { linkWork } from "../jobs/activity.ts";
 import { callerOf, openJobs, refusing } from "../jobs/open.ts";
 import { advance, start, type Jobs } from "../jobs/run.ts";
-import { isOver, jobId, type Job } from "../jobs/schema.ts";
+import { isOver, type Job } from "../jobs/schema.ts";
 import { quickRoom } from "../sandbox/turns.ts";
 import { taskParts, wantOf, workOf } from "./begin.ts";
 import { routinesOf } from "./lifecycle.ts";
@@ -109,7 +108,6 @@ async function startManual(jobs: Jobs, context: Context, routine: Routine, named
   const { id } = routine;
   const input: RoutineWork = { ...workOf(routine, context.now()), manual: true };
   const key = named ?? `routine:${id}:manual:${input.at}`;
-  await linkWork(context, jobId(key));
   return refusing(start(jobs, callerOf(context), { ...wantOf(routine, input), key }));
 }
 

@@ -4,7 +4,7 @@ import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/c
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { CheckedFile } from "./attachments/csv-files.ts";
-import { startedByRoutine, turnOrigin } from "./conversations/activity.ts";
+import { startedByRoutine } from "./conversations/turn-entry.ts";
 import { InfoDoc } from "./conversations/docs.ts";
 import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
@@ -44,7 +44,6 @@ export interface PromptContent {
 /** Only these fields can change between looking up the owner and running a command. */
 type CallContext = Pick<
   Context,
-  | "activity"
   | "operationId"
   | "partOf"
   | "origin"
@@ -162,7 +161,6 @@ export async function callContext(
   const signal = context.abortSignal;
   return {
     ...as,
-    activity: await turnOrigin(runtime.harness(), api.conversationId, context),
     ...(signal === undefined ? {} : { signal }),
   };
 }

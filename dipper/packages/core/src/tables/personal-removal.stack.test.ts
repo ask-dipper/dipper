@@ -1,8 +1,8 @@
 // What the update that removes personal preferences and suggestions erases on this run's Postgres,
 // and what it leaves (concept/privacy-and-retention.md).
+import { randomUUID } from "node:crypto";
 import { expect, it } from "bun:test";
 import { sqlInbox } from "../inbox/sql.ts";
-import { newSubjectId } from "../repo/subject.ts";
 import { testDatabases } from "../test/databases.ts";
 import { changesThrough, releaseTables } from "../test/release-database.ts";
 
@@ -33,7 +33,7 @@ const TABLES = [
 it("erases preferences, choices and findings for everyone, and nothing of another feature", async () => {
   const sql = connect(NAME);
   await releaseTables(sql);
-  const [workspace, person, other] = [newSubjectId(), newSubjectId(), newSubjectId()];
+  const [workspace, person, other] = [randomUUID(), randomUUID(), randomUUID()];
   for (const each of [person, other]) {
     for (const text of [
       `INSERT INTO personal_preference (workspace, person, category, value, revision, updated_at)

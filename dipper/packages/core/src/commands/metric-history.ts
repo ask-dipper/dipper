@@ -66,7 +66,7 @@ const versionsOf = async (
 export const metricHistory = defineCommand({
   name: "metric.history",
   description:
-    "Lists each published version of a metric, newest first: its commit, who published it, when, and which parts of the metric it changed, such as the calculation. Commits that changed only other metrics of its cube are left out. It follows the metric through a rename, and stops where the metric was removed or replaced. Who can see a metric is part of its cube, so a change to that isn't a version. Empty where the client repo keeps no history.",
+    "Lists each published version of a metric, newest first: its commit, who published it, when, and which parts of the metric it changed, such as the calculation. Commits that changed only other metrics of its cube are left out. It stops where the metric was added, renamed or moved to another file. Who can see a metric is part of its cube, so a change to that isn't a version. Empty where the client repo keeps no history.",
   input: Type.Object({ metric: Metric }, strict),
   output: Type.Array(PublishedVersion),
   effects: "read",
@@ -169,7 +169,7 @@ const openDraft = (metric: string): CommandError =>
 export const metricRestoreVersion = defineCommand({
   name: "metric.restore_version",
   description:
-    "Puts an earlier published version of a metric, from metric.history, into the metric's draft, to preview and publish like any other. It changes only that metric, under the name it has now, and who can see it stays as it is now, or fewer where the old calculation reads more. A version that no longer fits the model is refused with why, such as one that reads a metric that is gone or a column now marked as personal data. If the metric already has a draft, it is refused unless replace is true, which discards that draft. With version, a draft that changed since that version is refused too. For the people who may draft a metric with metric.draft: only developers and Dipper's support account publish it.",
+    "Puts an earlier published version of a metric, from metric.history, into the metric's draft, to preview and publish like any other. It changes only that metric, and who can see it stays as it is now, or fewer where the old calculation reads more. A version that no longer fits the model is refused with why, such as one that reads a metric that is gone or a column now marked as personal data. If the metric already has a draft, it is refused unless replace is true, which discards that draft. With version, a draft that changed since that version is refused too. For the people who may draft a metric with metric.draft: only developers and Dipper's support account publish it.",
   input: Type.Object(
     {
       metric: Metric,

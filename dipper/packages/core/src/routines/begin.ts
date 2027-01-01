@@ -9,7 +9,7 @@ import {
   type CommandParts,
   type Finished,
 } from "../functions/background.ts";
-import { effectId, forWork } from "../jobs/activity.ts";
+import { effectId } from "../jobs/work-uuid.ts";
 import {
   inputOf,
   Refused,
@@ -106,11 +106,10 @@ export function taskParts(
 ): CommandParts {
   return {
     ...{ commands, quickMs, report: reportOf },
-    contextOf: async (person, id) => {
-      const context = await contextOf(person);
-      const activity = await forWork(context, id);
-      return { ...context, activity, operationId: effectId(id), partOf: id };
-    },
+    contextOf: async (person, id) => ({
+      ...(await contextOf(person)),
+      ...{ operationId: effectId(id), partOf: id },
+    }),
   };
 }
 

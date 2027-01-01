@@ -4,8 +4,6 @@
 // comes back where it was (concept/apps.md#archive).
 import Type from "typebox";
 import { listApps } from "../apps/files.ts";
-import { appSubjects } from "../apps/subjects.ts";
-import { subjectIndex, type SubjectIndex } from "../repo/subject.ts";
 import { AppId } from "@dipper/contracts";
 import { addDays } from "../dates/calendar.ts";
 import { defineCommand, type Command, type Context } from "../command.ts";
@@ -19,9 +17,9 @@ import { arrange, nextId } from "../home/arrange.ts";
 import { pinId, shortcuts } from "../home/references.ts";
 import { HUB_PIN, PinnedApp } from "../home/pins.ts";
 import { NOTHING, strict } from "../strict.ts";
-import { NAMED_DAYS, RecentApp, type Opening } from "../usage/events.ts";
+import { NAMED_DAYS, RecentApp } from "../usage/events.ts";
 import { personOf } from "../access/person.ts";
-import { currentViewer } from "../access/subjects.ts";
+import { currentViewer } from "../access/file.ts";
 import { dayOf } from "../usage/rollup.ts";
 
 /** Only the entries whose app the person would see in app.list. */
@@ -168,40 +166,6 @@ export const pinList = defineCommand({
   run: async (_input, context) => ({ result: await pinsShown(context) }),
 });
 
-function currentName(find: SubjectIndex, legacy: ReadonlySet<string>, { subject, id }: Opening) {
-  if (!subject) {
-    return legacy.has(id) ? id : undefined;
-  }
-  const app = find(subject);
-  return app?.archived === true ? undefined : app?.name;
-}
-
-/** A recorded reference follows its definition even when a new app takes its old name.
- * Unlinked opens are only for legacy apps, before either side has a stable identity. */
-async function recentApps(context: Context, opened: readonly Opening[]): Promise<RecentApp[]> {
-  if (!opened.length) {
-    return [];
-  }
-  const entries = await appSubjects(context);
-  const find = subjectIndex(entries);
-  const legacy = new Set(
-    entries
-      .filter(
-        ({ visible, archived, id, damaged }) =>
-          visible && archived !== true && id === undefined && damaged !== true,
-      )
-      .map((entry) => entry.name),
-  );
-  const recent = new Map<string, RecentApp>();
-  for (const opening of opened) {
-    const name = currentName(find, legacy, opening);
-    if (name !== undefined && !recent.has(name)) {
-      recent.set(name, { id: name, openedAt: opening.openedAt });
-    }
-  }
-  return [...recent.values()];
-}
-
 export const appRecent = defineCommand({
   name: "app.recent",
   description:
@@ -212,22 +176,15 @@ export const appRecent = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async ({ hubs }, caller) => {
-    if (caller.principalId === null) {
-      return { result: [] };
-    }
     const context = await currentViewer(caller);
     const usage = kept(context.usage, "Opened apps are");
     // The days whose events still name people (usage/rollup.ts).
     const since = `${addDays(dayOf(context.now()), -NAMED_DAYS)}T00:00:00.000Z`;
-    const { principalId } = context;
-    const apps = await recentApps(
-      context,
-      await usage.opened(personOf(context), since, "app.get", principalId),
-    );
+    const apps = await shown(await usage.opened(personOf(context), since, "app.get"), context);
     if (hubs !== true) {
       return { result: apps };
     }
-    const opened = await usage.opened(personOf(context), since, "hub.get", principalId);
+    const opened = await usage.opened(personOf(context), since, "hub.get");
     const allowed = await listedHubs(context, new Set(opened.map(({ id }) => id)));
     const recent = opened
       .filter(({ id }) => allowed.has(id))

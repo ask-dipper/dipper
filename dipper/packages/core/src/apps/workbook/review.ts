@@ -8,7 +8,6 @@ import type { PublishedApp } from "../drafts/draft.ts";
 import type { DraftBody, DraftView } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";
 import { appFile, openApp } from "../files.ts";
-import { linkOpenedApp } from "../subjects.ts";
 import { appCan, mustEdit } from "../permissions.ts";
 import { workbookProblems } from "../workbook.ts";
 import { assess, evaluate } from "./dependencies.ts";
@@ -112,9 +111,6 @@ export async function publishWorkbook(
       return { text, message, result: { app: published, message } };
     },
     async () => {
-      if (published !== undefined) {
-        await linkOpenedApp(context, published, "published");
-      }
       try {
         await update(context, id, marked, null);
       } catch (error) {

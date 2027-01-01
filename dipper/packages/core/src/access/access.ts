@@ -8,7 +8,6 @@ import { CommandError } from "../errors.ts";
 import { warehouseAccess } from "./warehouse-access.ts";
 import { parseYaml } from "../parse.ts";
 import { latestParsed } from "../repo/parsed-files.ts";
-import { SubjectId, type SubjectEntry } from "../repo/subject.ts";
 
 const ROLE_RANK: Readonly<Record<Role, number>> = { viewer: 0, editor: 1, developer: 2 };
 
@@ -41,11 +40,12 @@ export function builtInKind(name: string): "group" | "scope" | undefined {
 
 const AccessFile = Type.Object(
   {
-    workspaceId: Type.Optional(SubjectId),
+    /** Left from when people, groups and the workspace had permanent IDs, as is each `id`. Ignored. */
+    workspaceId: Type.Optional(Type.Unknown()),
     people: Type.Array(
       Type.Object(
         {
-          id: Type.Optional(SubjectId),
+          id: Type.Optional(Type.Unknown()),
           email: Type.String({ minLength: 3 }),
           role: Role,
           admin: Type.Optional(Type.Boolean()),
@@ -65,7 +65,7 @@ const AccessFile = Type.Object(
           Type.String(),
           Type.Object(
             {
-              id: Type.Optional(SubjectId),
+              id: Type.Optional(Type.Unknown()),
               about: Type.Optional(Type.String()),
               scopes: Type.Optional(Type.Array(Type.String())),
             },
@@ -272,15 +272,10 @@ function held(entry: Holds, declared: Declared) {
 
 /** Parses and checks the text of access.yaml once. Throws if the file is invalid. */
 export function parseAccess(accessYaml: string): Access {
-  return checkedAccess(accessYaml).access;
-}
-
-/** Keep stored identities separate from the people and groups returned to callers. */
-export function checkedAccess(accessYaml: string): { file: File; access: Access } {
   const file = parseYaml(AccessFile, accessYaml, "access.yaml");
   const declared = declaredIn(file);
   checkNames(file, declared);
-  const access: Access = {
+  return {
     people: peopleOf(file, declared),
     groups: [
       { name: EVERYONE, scopes: [] },
@@ -291,22 +286,11 @@ export function checkedAccess(accessYaml: string): { file: File; access: Access 
     ],
     scopes: [...declared.scopes].map(([name, about]) => described(name, about)),
   };
-  return { file, access };
 }
 
 // Only lookups reuse the parsed file. Edits call parseAccess directly. The permission checks
 // run for the person and the exact text read for this request.
-const currentFile = latestParsed(checkedAccess);
-const currentAccess = (text: string) => currentFile(text).access;
-
-/** An uninitialized workspace still has legacy recents. A collision must show no history. */
-function principalIdOf({ people }: File, person: Person): string | null | undefined {
-  const id = people.find((entry) => entry.email === person.email)?.id;
-  if (id === undefined) {
-    return undefined;
-  }
-  return people.filter((entry) => entry.id === id).length === 1 ? id : null;
-}
+const currentAccess = latestParsed(parseAccess);
 
 /** For whole-model reads only. Dipper sees every group and scope, including its own group. */
 export function modelAccess(accessYaml: string): Required<Pick<Person, "groups" | "scopes">> {
@@ -374,54 +358,6 @@ export function listPeople(accessYaml: string): string[] {
  */
 export function findPerson(accessYaml: string, email: string): Person {
   return personIn(currentAccess(accessYaml), email);
-}
-
-/** Keep hidden records for ambiguity checks. Only a subject lookup needs this list. */
-function accessSubjects(file: File, person: Person): SubjectEntry[] {
-  const entries: SubjectEntry[] = [
-    { kind: "workspace", name: "workspace", id: file.workspaceId, visible: true },
-    { kind: "group", name: EVERYONE, id: file.workspaceId, visible: true },
-  ];
-  for (const [name, group] of Object.entries(file.groups ?? {})) {
-    if (name !== EVERYONE) {
-      entries.push({
-        kind: "group",
-        name,
-        id: typeof group === "string" ? undefined : group.id,
-        visible: person.admin || person.groups.includes(name),
-      });
-    }
-  }
-  for (const { id, email, support } of file.people) {
-    entries.push({
-      kind: "person",
-      name: email,
-      id,
-      visible:
-        support !== true && (person.admin || person.email.toLowerCase() === email.toLowerCase()),
-    });
-  }
-  return entries;
-}
-
-/** Look up the person and both of their stored IDs in the same version of access.yaml. */
-export function identityIn(
-  text: string,
-  email: string,
-): {
-  readonly person: Person;
-  readonly principalId: string | null | undefined;
-  readonly workspaceId: string | undefined;
-  readonly subjects: () => SubjectEntry[];
-} {
-  const { access, file } = currentFile(text);
-  const person = personIn(access, email);
-  return {
-    person,
-    principalId: principalIdOf(file, person),
-    workspaceId: file.workspaceId,
-    subjects: () => accessSubjects(file, person),
-  };
 }
 
 function personIn(access: Access, email: string): Person {

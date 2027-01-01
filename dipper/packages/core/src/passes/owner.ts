@@ -1,6 +1,5 @@
 // The context scheduled work runs in when nobody is signed in (concept/alerts.md#access): its
 // owner's, with their role and groups as access.yaml has them now.
-import { activityOrigin } from "../usage/activity.ts";
 import { accessLists } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
@@ -18,9 +17,5 @@ export async function ownerContext(
   if (!(await accessLists(config.repoDir, owner))) {
     return undefined;
   }
-  const context = await contextFor(config, owner, { name: "schedule" }, options);
-  return {
-    ...context,
-    activity: activityOrigin({ trigger: "schedule", executor: "scheduler", initiator: null }),
-  };
+  return contextFor(config, owner, { name: "schedule" }, options);
 }

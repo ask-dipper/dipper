@@ -82,11 +82,7 @@ it("runs what the person allowed once, tells the chat, and audits the decision a
   const { answer, told, pins, events, context } = await asked();
   expect(await answer("Allow")).toMatchObject({ ok: true });
   expect([await pins(), await told()]).toEqual([1, ["Allow", "Noted."]]);
-  const origin = events.find(({ command }) => command === "conversation.send")?.activity;
-  expect(origin?.rootId).toBeDefined();
-  expect(events.find(({ command }) => command === "pin.add")?.activity?.rootId).toBe(
-    origin?.rootId,
-  );
+  expect(events.filter(({ command }) => command === "pin.add")).toHaveLength(1);
   expect((await context.audit?.list({}))?.map(({ command }) => command)).toContain(
     "conversation.answer",
   );

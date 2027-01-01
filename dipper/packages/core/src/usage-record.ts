@@ -1,14 +1,10 @@
 // Records each command call as a usage event (concept/measurement.md#usage-events). The registry
 // runs every call on every surface through here, so no surface keeps a list of events.
-import { randomUUID } from "node:crypto";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { AppId } from "@dipper/contracts";
 import { HubId } from "./hubs/schema.ts";
 import type { Context } from "./command.ts";
-import { CommandError, type ErrorCode } from "./errors.ts";
-import { resolveOrigin } from "./jobs/activity.ts";
-import { activityOrigin, type ActivityOrigin, type ActivityTarget } from "./usage/activity.ts";
 
 /**
  * The commands a page runs to draw an app once it has opened it: each dataset, each input's
@@ -82,7 +78,7 @@ const NamesApp = Type.Object({ app: AppId });
  * text in the daily totals for the contract term.
  */
 function touchedApp(command: string, input: unknown, ok: boolean): string | null {
-  // Browser CSVs link only checked identities. Never carry restricted names into totals.
+  // A CSV download names its app to the audit log alone. Totals never carry a restricted name.
   if (command === "export.browser") {
     return null;
   }
@@ -99,99 +95,33 @@ interface Call {
   readonly context: Context;
 }
 
-/**
- * What a signed-in person starts themselves: a message, and the runs the web app starts only when
- * they press a button. Add a command only while no page calls it on a timer, on load or to draw.
- */
-const PRESSED: ReadonlySet<string> = new Set([
-  "conversation.send",
-  "analysis.run",
-  "app.workbook.refresh",
-  "dbt.cleanup",
-  "load.history.adopt.apply",
-  "load.history.adopt.preview",
-  "load.history.start",
-  "load.history.trim.apply",
-  "load.history.trim.preview",
-  "load.history.trim.rebuild",
-  "load.start",
-  "routine.run",
-  "source.table.empty.apply",
-  "source.table.empty.preview",
-]);
-
-/** A call that carries an origin keeps it, so nothing an agent, script, custom app or schedule
- * runs can start a human request of its own. Otherwise the server's own reading of the
- * credential decides. A token, CLI call or any other web request proves nothing about its trigger. */
-async function originFor({ context, command }: Call): Promise<ActivityOrigin> {
-  const { activity, person, surface } = context;
-  if (activity !== undefined) {
-    return resolveOrigin(
-      context,
-      surface.name === "sandbox" ? { ...activity, executor: "sandbox" } : activity,
-    );
-  }
-  if (PRESSED.has(command) && surface.name === "web" && surface.via === "session") {
-    return activityOrigin({
-      trigger: "human",
-      executor: "caller",
-      initiator: person.email.toLowerCase(),
-    });
-  }
-  const executor = surface.name === "chat" ? "agent" : "caller";
-  return activityOrigin({
-    trigger: "unknown",
-    initiator: null,
-    executor: surface.name === "sandbox" ? "sandbox" : executor,
-  });
-}
-
-/** Project only owner-validated fields, even if a richer object reaches this function. */
-function targetOf({ subject, revision, variant }: ActivityTarget) {
-  return {
-    ...(subject && { subject: { kind: subject.kind, id: subject.id } }),
-    ...(subject && revision !== undefined && { revision }),
-    ...(variant && { variant }),
-  };
-}
-
 interface Result {
   readonly ok: boolean;
-  readonly error?: { readonly code: ErrorCode };
 }
 
-/** Each attempt gets a fresh ID. A nested call sees the same root and its immediate
- * parent; concurrent or later calls using the original context cannot inherit either. */
+/** Runs the call, and records it once it ends, however it ends. */
 export async function recorded<T extends Result>(
-  call: Call,
+  { command, input, context }: Call,
   run: (current: Context) => Promise<T>,
 ): Promise<T> {
-  const { context, input, command } = call;
   const { usage, now, person, surface } = context;
   if (usage === undefined || !isRecorded(command, surface)) {
-    return run({ ...context, activityTarget: undefined, activityRetry: undefined });
+    return run(context);
   }
-  let origin = await originFor(call);
-  const attemptId = randomUUID();
   const started = now();
-  let target: ActivityTarget = {};
-  let log: typeof usage | undefined = usage;
+  let apart = false;
   const current: Context = {
     ...context,
-    activityMoved: () => {
-      log = undefined;
-    },
-    activity: { ...origin, parentId: attemptId },
-    activityRetry: ({ rootId, trigger, initiator }) => {
-      origin = { ...origin, rootId, trigger, initiator };
-    },
-    activityTarget: (checked) => {
-      target = checked;
+    runsApart: () => {
+      apart = true;
     },
   };
-  const record = (ok: boolean, reason?: ErrorCode | "unexpected"): void => {
+  const record = (ok: boolean): void => {
+    if (apart) {
+      return;
+    }
     try {
-      log?.record({
+      usage.record({
         at: started.toISOString(),
         command,
         person: person.email.toLowerCase(),
@@ -199,17 +129,10 @@ export async function recorded<T extends Result>(
         app: touchedApp(command, input, ok),
         ms: Math.max(0, now().getTime() - started.getTime()),
         ok,
-        activity: {
-          ...origin,
-          attemptId,
-          ...(typeof context.principalId === "string" && { principalId: context.principalId }),
-          ...(ok && targetOf(target)),
-          ...(reason && { reason }),
-        },
       });
     } catch {
       // The normal log reports lost writes itself. If a surface's sink throws synchronously,
-      // drop the attempt rather than retrying an effect or changing its answer.
+      // drop the event rather than retrying an effect or changing its answer.
       return;
     }
   };
@@ -217,9 +140,9 @@ export async function recorded<T extends Result>(
   try {
     answer = await run(current);
   } catch (error) {
-    record(false, error instanceof CommandError ? error.code : "unexpected");
+    record(false);
     throw error;
   }
-  record(answer.ok, answer.error?.code);
+  record(answer.ok);
   return answer;
 }

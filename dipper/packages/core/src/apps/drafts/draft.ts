@@ -34,7 +34,6 @@ import { readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { rowsToPublish } from "../analysis/kept.ts";
 import { appFile, folderProblems, openApp, openAppFile } from "../files.ts";
-import { firstPublication, linkOpenedApp } from "../subjects.ts";
 import { requireDashboard } from "../workbook.ts";
 import {
   driverTree,
@@ -708,10 +707,7 @@ export async function prepareAppPublish(
   if (undrawn.length > 0) {
     throw unpublishable(undrawn);
   }
-  const changes = [
-    ...(await firstPublication(context, id, checked.text)),
-    ...publishChanges(id, text, files, checked),
-  ];
+  const changes = publishChanges(id, text, files, checked);
   const sending: DraftBody = {
     ...draft,
     sent: {
@@ -774,7 +770,6 @@ export async function publishAppDraft(
         await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
       await publishRows?.();
-      await linkOpenedApp(context, app, "published");
       return { app, message, ...(await publication.release()) };
     },
     { signal: context.signal },
