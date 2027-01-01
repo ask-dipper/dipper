@@ -56,7 +56,6 @@ export const dbtGet: Command = defineCommand({
     ),
   }),
   effects: "read",
-  thread: true,
   ...FOR_AUTHORS,
   example: { name: "fct_orders" },
   run: async ({ name: model }, context) => {

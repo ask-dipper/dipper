@@ -45,7 +45,6 @@ export const homeMetricList = defineCommand({
   output: HomeMetrics,
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async (_input, context) => ({ result: await homeOf(context) }),
 });

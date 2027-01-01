@@ -87,7 +87,6 @@ export const datasetRun = defineCommand({
   output: DatasetResult,
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async (input, live) => {
     if (input.sparkline === true && input.splitBy !== undefined) {
@@ -162,7 +161,6 @@ export const datasetDimensions = defineCommand({
   ),
   output: SplitDimensionsResult,
   effects: "read",
-  thread: true,
   role: "viewer",
   mcp: false,
   agent: false,

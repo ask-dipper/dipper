@@ -71,7 +71,6 @@ export const metricHistory = defineCommand({
   output: Type.Array(PublishedVersion),
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   example: { metric: "orders.count" },
   run: async ({ metric }, context) => {

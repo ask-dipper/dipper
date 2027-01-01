@@ -86,7 +86,6 @@ export const appHistory = defineCommand({
   output: Type.Array(PublishedVersion),
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async ({ app: id }, context) => {
     return withWriteLock(

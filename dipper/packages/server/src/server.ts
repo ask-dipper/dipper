@@ -23,7 +23,6 @@ import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
 import { heldAnswerRoutes } from "./held-answers.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
-import type { ReadPool } from "./read-pool.ts";
 import { requestBoundary } from "./request-boundary.ts";
 import { servicesFor, type Services } from "./services.ts";
 import type { SignIn } from "./sign-in.ts";
@@ -54,8 +53,6 @@ export interface ServerOptions {
   readonly mcp?: McpServers;
   /** The in-app agent, which main.ts opens. Without it, or a model chosen for it, chat is off. */
   readonly agent?: Agent | undefined;
-  /** The worker threads that answer reads, which main.ts starts. Without them, none does. */
-  readonly readers?: ReadPool | undefined;
   /** What this server does for commands, which main.ts shares with the agent. */
   readonly services?: Services | undefined;
   /** Closes chat event streams when the process stops. */
@@ -156,7 +153,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));
   app.use(heldAnswerRoutes(whoIs));
   const kept = { signsIn: signIn !== undefined, services, sessionIdOf: signIn?.sessionIdOf };
-  app.use(commandRoutes(config, whoIs, { ...kept, readers: options.readers }));
+  app.use(commandRoutes(config, whoIs, kept));
   app.use(
     chatRoutes({
       agent,
