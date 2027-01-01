@@ -354,6 +354,11 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
   `pnpm client:restart` points `current` at the pinned toolkit, so `pnpm dipper` and the web app
   read the same contract. The file is there after the first restart.
 - `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Dipper Connectors mounts.
+- `DIPPER_FUNCTION_RESULTS_DIR` is where `function.write` leaves [a function's result](../concept/functions.md#writing-a-result)
+  for Dipper Connectors to load. Use a folder of its own beside the source settings, such as
+  `function-results`, and set `FUNCTION_RESULTS_HOST_DIR` in `connectors.env` to the same path. On
+  Linux, give it to Dipper's account, the Dagster group and mode `2750`, as for
+  [source settings](#share-source-credentials-with-dagster). Unset, `function.write` isn't offered.
 - For DuckLake, `PGPASSWORD` is the reader password, from the reader password file.
 
 ### Check the settings Cube reads

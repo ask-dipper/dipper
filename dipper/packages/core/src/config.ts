@@ -159,6 +159,11 @@ export interface Config {
    */
   readonly sources?: SourceSetup;
   /**
+   * The folder function.write leaves a result in for Dipper Connectors to load
+   * (concept/functions.md#writing-a-result). Unset, function.write isn't offered.
+   */
+  readonly resultsDir?: string;
+  /**
    * Dipper Connectors' CHANGELOG.md, with a section for each released toolkit version, newer than the
    * pinned one included. Unset, toolkit.get gives no release notes.
    */
@@ -349,6 +354,7 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     ...decisionSettings(env),
     ...aiSettings(env, local),
     ...sourceSettings(env, repoDir),
+    ...optional(env, "DIPPER_FUNCTION_RESULTS_DIR", "resultsDir"),
     ...optional(env, "DIPPER_CONNECTORS_CHANGELOG", "connectorsChangelog"),
     ...sandboxSettings(env, local),
     warehouse,
