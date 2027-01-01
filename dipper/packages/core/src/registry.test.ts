@@ -82,13 +82,7 @@ describe("the registry's command lines", () => {
 /** Where a command's result names a run in Dagster it started (following.ts). */
 const RUN_KEYS = ["run", "drop", "historyLoad", "projectCheck", "build"];
 /** Commands that return details about a preexisting run. */
-const EXISTING_RUN = new Set([
-  "run.cancel",
-  "run.logs",
-  "load.history.cancel",
-  "load.history.adopt.status",
-  "source.table.empty.status",
-]);
+const EXISTING_RUN = new Set(["run.cancel", "run.logs", "load.history.cancel"]);
 
 /** The keys a result can carry: the schema's own, or those of any shape a union allows. */
 const propertiesOf = (schema: unknown): string[] => {

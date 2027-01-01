@@ -204,9 +204,9 @@ describe("load.history.adopt.preview", () => {
   });
 });
 
-describe("load.history.adopt.status", () => {
+describe("the outcome of load.history.adopt's runs", () => {
   const status = async (parts: Parts) =>
-    runCommand("load.history.adopt.status", { run: "preview-1" }, (await harness(parts)).context);
+    runCommand("run.get", { run: "preview-1" }, (await harness(parts)).context);
 
   const without = (label: string): AdoptOutput => ({
     details: Object.fromEntries(Object.entries(DETAILS).filter(([key]) => key !== label)),
@@ -229,8 +229,11 @@ describe("load.history.adopt.status", () => {
     ["an apply with no count of days", { details: { ...DETAILS, mode: "apply" } }],
   ])("shows a problem in place of a report with %s", async (_, output) => {
     const reply = await status({ output });
-    expect(reply).toMatchObject({ ok: true, result: { problem: matching(/whole report/u) } });
-    expect(reply).not.toHaveProperty("result.report");
+    expect(reply).toMatchObject({
+      ok: true,
+      result: { outcome: { problem: matching(/whole report/u) } },
+    });
+    expect(reply).not.toHaveProperty("result.outcome.report");
   });
 
   it.each([
@@ -255,7 +258,9 @@ describe("load.history.adopt.status", () => {
     );
     expect(await status({ output: { details: only } })).toMatchObject({
       ok: true,
-      result: { mode: "apply", report: { total: 3_000_000_000, recorded: { [table]: 8 } } },
+      result: {
+        outcome: { mode: "apply", report: { total: 3_000_000_000, recorded: { [table]: 8 } } },
+      },
     });
   });
 
@@ -263,9 +268,11 @@ describe("load.history.adopt.status", () => {
     const reply = await status({ output: { mode: "apply" } });
     expect(reply).toMatchObject({
       ok: true,
-      result: { mode: "apply", note: matching(/days are recorded: don't record them again/u) },
+      result: {
+        outcome: { mode: "apply", note: matching(/days are recorded: don't record them again/u) },
+      },
     });
-    expect(reply).not.toHaveProperty("result.problem");
+    expect(reply).not.toHaveProperty("result.outcome.problem");
   });
 });
 
