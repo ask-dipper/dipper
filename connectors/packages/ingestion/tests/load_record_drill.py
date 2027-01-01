@@ -122,9 +122,10 @@ def start(work: Callable[[], None]) -> int:
     try:
         work()
         code = 0
-    except BaseException:  # noqa: BLE001  # The parent reads only the exit code.
-        traceback.print_exc()
     finally:
+        # The parent reads only the exit code, so say what went wrong here.
+        if code:
+            traceback.print_exc()
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(code)
