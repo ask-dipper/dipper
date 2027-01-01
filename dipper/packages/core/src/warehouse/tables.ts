@@ -134,6 +134,14 @@ export async function readTablesNamed(
   return readTables(context, { table, catalog });
 }
 
+/** A dataset a dbt check built a draft in, which holds models by the same names as the real ones. */
+const SCRATCH = /_check_/iu;
+
+/** The tables outside the datasets dbt checks build in. */
+export function withoutScratch(found: readonly FoundTable[]): FoundTable[] {
+  return found.filter(({ schema }) => !SCRATCH.test(schema));
+}
+
 // The live model schemas Dipper Connectors' dbt_model_drop checks, not scratch or raw datasets.
 const MODEL_SCHEMAS = ["local", "ci", "development", "production"].flatMap((environment) =>
   ["staging", "intermediate", "marts", "seeds", "snapshots"].map(

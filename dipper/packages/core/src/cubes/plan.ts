@@ -21,7 +21,8 @@ import { findMart, membersOf, type Key } from "./members.ts";
 import { planLookups, type LookupCount } from "./lookup-plan.ts";
 import { keyMeasures, type KeyCheck } from "./key-count.ts";
 import { printCube, type Printed } from "./print.ts";
-import { tableOf, type KnownTables } from "../marts/table.ts";
+import { prefixesOf, tableOf, type KnownTables } from "../marts/table.ts";
+import { readTablesNamed, withoutScratch } from "../warehouse/tables.ts";
 import { peersOf, tablesOf, withLookups } from "../model/reads.ts";
 import { isModelName } from "../model/names.ts";
 import { planJoinIn, type JoinPlan } from "./join-plan.ts";
@@ -146,6 +147,23 @@ async function linkedOf(
   };
 }
 
+/**
+ * The places the warehouse itself has the mart, for a cube no other cube settles the table of, as
+ * the first in a workspace is.
+ */
+async function builtTables(
+  context: Context,
+  known: KnownTables,
+  { mart, table, warehouse }: CubeDraft,
+): Promise<string[]> {
+  const settled = table !== undefined || warehouse !== undefined;
+  if (settled || context.cubeDrafts === undefined || prefixesOf(known, mart).length > 0) {
+    return [];
+  }
+  const found = withoutScratch(await readTablesNamed(context, mart));
+  return found.map(({ catalog, schema }) => `${catalog}.${schema}.${mart}`);
+}
+
 async function cubeSource(context: Context, draft: CubeDraft) {
   const [model, { marts: dbt, schemas }] = await Promise.all([
     readModel(context.repoDir),
@@ -162,7 +180,10 @@ async function cubeSource(context: Context, draft: CubeDraft) {
   if (source !== undefined) {
     checkSources(marts, source.marts, model);
   }
-  const known = { tables: model.flatMap(({ cube }) => tablesOf(cube)), marts, schemas };
+  findMart(marts, draft.mart);
+  const cubes = { tables: model.flatMap(({ cube }) => tablesOf(cube)), marts, schemas };
+  const built = await builtTables(context, cubes, draft);
+  const known = { ...cubes, tables: [...cubes.tables, ...built] };
   const { table, looked, mart } = readingOf(context, known, draft);
   return { model, name, file, source, marts, table, looked, mart };
 }

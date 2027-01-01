@@ -179,7 +179,8 @@ function checkDeclarations(
 ): { readonly problems: string[]; readonly preserved: string[] } {
   const declaredTables = new Set(capabilities.tables ?? []);
   const problems = [...declaredTables]
-    .filter((table) => !Object.hasOwn(tables, table))
+    // A file that is there but wrong already has its own problem.
+    .filter((table) => !Object.hasOwn(files, `tables/${table}.yaml`))
     .map((table) => `Declared table ${table} is missing tables/${table}.yaml.`);
   const preserved = Object.keys(tables).filter((name) => !declaredTables.has(name));
   problems.push(...checkFunctionDeclarations(capabilities, files));

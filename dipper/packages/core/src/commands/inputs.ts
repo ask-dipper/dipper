@@ -71,7 +71,14 @@ export const inputOptions = defineCommand({
     const { search } = request;
     const app = await appToRead(live, request.app, request.draft);
     const input = app.inputs?.[request.input];
-    if (input?.type !== "select") {
+    if (input === undefined) {
+      const names = Object.keys(app.inputs ?? {});
+      throw new CommandError(
+        "not_found",
+        `App ${app.id} has no input ${request.input}. ${names.length === 0 ? "It has no inputs." : `Its inputs are ${names.join(", ")}.`}`,
+      );
+    }
+    if (input.type !== "select") {
       throw new CommandError(
         "invalid_input",
         `Input ${request.input} of app ${app.id} isn't a select.`,

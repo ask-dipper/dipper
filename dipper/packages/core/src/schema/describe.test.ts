@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import Type from "typebox";
 import { AppOp } from "@dipper/contracts";
 import { describeErrors } from "./describe.ts";
 
@@ -31,4 +32,11 @@ describe("a date default of the wrong shape", () => {
       "/input/default must have required properties end",
     );
   });
+});
+
+it("names the values a list takes, and only some of a long one", () => {
+  const among = (values: string[]) =>
+    describeErrors(Type.Object({ page: Type.Enum(values) }), { page: "nope" });
+  expect(among(["home", "models"])).toBe("/page must be one of home, models");
+  expect(among(Array.from({ length: 32 }, (_, n) => `i${String(n)}`))).toEndWith("i29, and 2 more");
 });

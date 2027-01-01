@@ -90,5 +90,6 @@ columns:
     expect(joined).toContain("wrong_name");
     expect(joined).toContain("updated_at");
     expect(joined).toContain("body");
+    expect(joined).not.toContain("is missing");
   });
 });

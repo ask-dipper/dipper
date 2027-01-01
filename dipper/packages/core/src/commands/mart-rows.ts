@@ -12,10 +12,7 @@ import { readModel } from "../model/model.ts";
 import { MODEL_NAME } from "../model/names.ts";
 import { ModelRows } from "../warehouse/mart-rows-result.ts";
 import { charactersAsked, FEW_ROWS, MOST_ROWS, MOST_TEXT } from "../warehouse/sample-rows.ts";
-import { readRows, readTablesNamed, type FoundTable } from "../warehouse/tables.ts";
-
-/** A dataset a dbt check built a draft in, which holds models by the same names as the real ones. */
-const SCRATCH = /_check_/iu;
+import { readRows, readTablesNamed, withoutScratch, type FoundTable } from "../warehouse/tables.ts";
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
@@ -56,7 +53,7 @@ function modelTable(
     cubes,
   }: { mart: string; dataset?: string | undefined; cubes: readonly string[] },
 ): FoundTable {
-  const built = found.filter(({ schema }) => !SCRATCH.test(schema));
+  const built = withoutScratch(found);
   const wanted = dataset === undefined ? cubes : [dataset];
   const chosen = built.filter(({ schema }) => wanted.some((each) => same(each, schema)));
   const [only, ...more] = chosen.length > 0 || dataset !== undefined ? chosen : built;

@@ -157,10 +157,7 @@ function resultOf({ done, calls, ms }: Finished, { asks, shown }: Kept): CodeRes
     const worked = calls.filter(({ ok }) => ok).map(({ command }) => command);
     // Draft edits stay, so the next script has to know which were made.
     const ran = worked.length === 0 ? "" : `\nCalls that worked before that: ${worked.join(", ")}.`;
-    throw new CommandError(
-      "invalid_input",
-      `The script stopped with an error:\n${done.error}${before}${ran}${none}`,
-    );
+    throw new CommandError("invalid_input", `${done.error}${before}${ran}${none}`);
   }
   const { printed, answer, table } = done;
   return {

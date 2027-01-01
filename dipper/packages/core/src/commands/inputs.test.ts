@@ -71,3 +71,10 @@ it("searches a list written in the app without asking Cube", async () => {
   });
   expect(fake.queries).toHaveLength(0);
 });
+
+it("names the app's inputs when it has none by the name", async () => {
+  expect(await options({ input: "store" })).toMatchObject({
+    ok: false,
+    error: { message: "App sales has no input store. Its inputs are sku, size, shop." },
+  });
+});

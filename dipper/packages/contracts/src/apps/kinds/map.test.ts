@@ -125,3 +125,10 @@ it("refuses repeat metros, truncated benchmarks and unusable rates", () => {
     expect(prepareMap(chart, input)).toHaveProperty("problem");
   }
 });
+
+it("names the map in a problem with its geography", () => {
+  const { metro: _metro, ...unbound } = chart;
+  expect(mapChart.bind(unbound).fieldProblems.join(" ")).toContain(
+    "markets must set exactly one of geography and metro",
+  );
+});

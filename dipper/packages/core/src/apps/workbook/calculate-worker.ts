@@ -76,6 +76,20 @@ async function dependencies(api: FUniver) {
   }));
 }
 
+/** The most cells of a circular reference to name. */
+const MOST_CELLS = 5;
+
+function circularProblem(
+  workbook: Workbook,
+  found: readonly { readonly sheetId: string; readonly row: number; readonly column: number }[],
+): string {
+  const cells = found.slice(0, MOST_CELLS).map(({ sheetId, row, column }) => {
+    const sheet = workbook.sheets.find(({ id }) => id === sheetId);
+    return `${sheet?.name ?? sheetId}!${addressOf(row, column)}`;
+  });
+  return `Circular reference in ${cells.join(", ")}. Check the formulas before calculating again.`;
+}
+
 async function evaluate(workbook: Workbook) {
   const engine = new Univer({ locale: LocaleType.EN_US, locales: { [LocaleType.EN_US]: {} } });
   try {
@@ -97,8 +111,9 @@ async function evaluate(workbook: Workbook) {
       }
     }
     await recalculate(api);
-    if (book.getCircularReferences().length > 0) {
-      return { problem: "Circular reference. Check the formulas before calculating again." };
+    const circular = book.getCircularReferences();
+    if (circular.length > 0) {
+      return { problem: circularProblem(workbook, circular) };
     }
     const values = workbook.sheets.map(({ id, cells }): [string, Record<string, unknown>] => {
       const sheet = book.getSheetBySheetId(id);

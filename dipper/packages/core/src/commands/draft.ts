@@ -227,7 +227,7 @@ function checkOf(kind: CheckedKind): DraftCheck {
   if (kind.check === undefined) {
     throw new CommandError(
       "invalid_input",
-      `A ${kind.noun} draft has no check: Cube runs it when it is previewed or published.`,
+      `The ${kind.noun} draft has no check: Cube runs it when it is previewed or published.`,
     );
   }
   return kind.check;
@@ -278,7 +278,7 @@ function stepOf(kind: KeptKind, step: "preview" | "publish"): DraftStep {
   const found = kind[step];
   if (found === undefined) {
     const instead = kind.unpreviewed ?? "draft.get shows it";
-    throw new CommandError("invalid_input", `A ${kind.noun} draft has no ${step}: ${instead}.`);
+    throw new CommandError("invalid_input", `The ${kind.noun} draft has no ${step}: ${instead}.`);
   }
   return found;
 }
