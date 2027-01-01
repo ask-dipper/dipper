@@ -77,7 +77,6 @@ export const warehouseGet = defineCommand({
     ),
   }),
   effects: "read",
-  thread: true,
   role: "viewer",
   mcp: "developer",
   run: async (_input, { person, repoDir, cube }) => {

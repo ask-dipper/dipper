@@ -38,8 +38,6 @@ export {
   pickerIsOn,
   clientsFolder,
   readConfig,
-  readWorkerCount,
-  readWorkerEnv,
   aiNetworkOf,
   jevModel,
   pagesUrlOf,
@@ -117,11 +115,6 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError, ifRefused } from "./errors.ts";
-export { createGate } from "./gate.ts";
-export { markReadWorker, NeedsMain } from "./main-thread.ts";
-export { onRepoWrite } from "./repo/writes.ts";
-export { newSharedReads } from "./cube/shared-reads.ts";
-export { configureCubeGate, cubeShare } from "./cube/turns.ts";
 export { sandboxHeaders, sandboxPage } from "./apps/custom/bundle.ts";
 export { CustomBundleResult } from "./apps/custom/schema.ts";
 export type {
@@ -233,7 +226,7 @@ export { memoryKeychain, type Keychain } from "./keychain/store.ts";
 export { memoryAppDrafts } from "./apps/drafts/draft.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
-export type { UsageEvent, UsageLog } from "./usage/events.ts";
+export type { UsageEvent } from "./usage/events.ts";
 export { workUuid } from "./jobs/work-uuid.ts";
 export {
   authorize as authorizeAction,

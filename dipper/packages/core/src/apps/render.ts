@@ -37,7 +37,6 @@ const COMPONENT_FRAMES = "/api/app-components/";
  */
 const browsers = createGate({
   name: "browsers",
-  onMain: true,
   slots: 2,
   perOwner: 1,
   waitingPerOwner: 10,

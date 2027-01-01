@@ -24,7 +24,6 @@ export const appList = defineCommand({
   output: Type.Array(AppSummary),
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async ({ archived = false }, context) => ({
     result: await listWithDrafts(context, archived),
@@ -54,7 +53,6 @@ export const appGet = defineCommand({
   output: OpenedApp,
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "viewer",
   run: async ({ app: id }, context) => {
     const app = await findApp(context, id).catch(async (error: unknown) => {
