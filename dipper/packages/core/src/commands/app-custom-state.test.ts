@@ -326,7 +326,7 @@ describe("app.table.*", () => {
     expect(ownerAllowed.ok).toBe(true);
   });
 
-  it("isolates draft scratch records from live records and keeps them aside on app.discard", async () => {
+  it("isolates draft scratch records from live records and deletes them on app.discard", async () => {
     await call("omar@acme.com", "app.table.insert", {
       table: "winback_notes",
       record: { customer_key: "cust_live", note: "Live note" },

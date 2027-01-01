@@ -9,7 +9,7 @@ import {
 } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { CommandCall } from "@dipper/core";
+import { CommandCall } from "./allowed-work.ts";
 import {
   ApprovalMode,
   Attachment,
@@ -280,11 +280,18 @@ const Answering = Type.Object({
   /** Web hosts the person allowed in this conversation, for their own turns. */
   hosts: Type.Array(Type.String()),
   /**
-   * Writes the person allowed that the kernel is seeing through (allowed-work.ts), by their set's
-   * ID. The answers wait for their results. Optional, since conversations from before it
-   * lack it.
+   * Writes the person allowed that Dipper is making now (allowed-work.ts). The answers wait for
+   * their results. One still here as the agent opens was cut off (cut-off.ts). Optional, since
+   * conversations from before it lack it, and older ones kept only the set's ID.
    */
-  running: Type.Optional(Type.Array(Type.String())),
+  running: Type.Optional(
+    Type.Array(
+      Type.Union([
+        Type.String(),
+        Type.Object({ set: Type.String(), question: Type.Optional(Type.String()) }),
+      ]),
+    ),
+  ),
   /** The sets behind `pending`, with their answers. Optional, as `running` is. */
   settled: Type.Optional(Type.Array(Answered)),
 });

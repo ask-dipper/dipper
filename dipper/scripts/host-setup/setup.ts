@@ -25,7 +25,7 @@ import {
 } from "./layout.ts";
 import type { Machine } from "./machine.ts";
 import { offsiteScript, offsiteUnit } from "./offsite.ts";
-import { keepGiven, makePasswords, makeSourceKey } from "./secrets.ts";
+import { keepGiven, makePasswords, makeResultsFolder, makeSourceKey } from "./secrets.ts";
 
 const ORIGIN = "https://github.com/ask-dipper/dipper.git";
 const CLIENT_TOOLS = "docker git node pnpm uv jq lsof curl python3 flock";
@@ -451,6 +451,7 @@ export async function setUp(
   step("Credentials");
   await makePasswords(machine, choices, signIn);
   await makeSourceKey(machine, client, account);
+  await makeResultsFolder(client, account);
   const copied = await keepGiven(machine, { client, secret: "offsite" }, copyTo);
   await keepGiven(machine, { client, secret: "tunnel" }, tunnel);
   step("Services");

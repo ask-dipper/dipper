@@ -36,10 +36,9 @@ export interface DraftActions {
    */
   readonly edit: (op: AppOp | readonly AppOp[], onSaved?: () => void) => Promise<void>;
   /**
-   * Publishes, naming any saved checks the person accepted though they didn't pass, and on a custom
-   * app's first publish, whether the records entered in its draft go live.
+   * Publishes, naming any saved checks the person accepted though they didn't pass.
    */
-  readonly publish: (acknowledge?: readonly string[], records?: "copy" | "keep") => void;
+  readonly publish: (acknowledge?: readonly string[]) => void;
   /** Runs a custom app's saved checks on the draft shown. */
   readonly runChecks?: (() => void) | undefined;
   readonly discard: () => void;
@@ -380,12 +379,12 @@ export function useDraft(options: DraftOptions): DraftOnPage {
         void changed(async () => testDraft(app, version), "once");
       }
     },
-    publish: (acknowledge, records) => {
+    publish: (acknowledge) => {
       void run(async () => {
         const { needed = [] } = view?.cubeDrafts ?? {};
         const { warning } = await atSeen(seen, "publish", async (version) =>
           needed.length === 0
-            ? api.publishDraft(app, version, acknowledge, records)
+            ? api.publishDraft(app, version, acknowledge)
             : api.publishWithDrafts(app, version, needed),
         );
         finish({ how: "published", warning });

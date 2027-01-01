@@ -2,11 +2,12 @@
 // job `shopify_orders_dlt_load`; the Data health page and the agent say "Shopify orders". The name
 // stays what commands take.
 
-import { NON_LOAD_JOBS } from "../toolkit/connector-jobs.ts";
+import { NON_LOAD_JOBS, RESULTS_JOB } from "../toolkit/connector-jobs.ts";
 
 /** Jobs whose names say how they are built, not what they do. */
 const NAMED: Readonly<Record<string, string>> = {
   dbt_build: "Build models",
+  [RESULTS_JOB]: "Function results",
   ...NON_LOAD_JOBS,
 };
 
@@ -96,6 +97,7 @@ export function sensorTitle(sensor: string, job: string): string {
 /** What a job does, where its name alone says it better than Dagster's description. */
 const ABOUT: Readonly<Record<string, string>> = {
   dbt_build: "Turns loaded data into the tables your numbers read.",
+  [RESULTS_JOB]: "Saves a table a function worked out. function.write starts it.",
 };
 
 /** Whether a Dagster opening line such as "Load google_sheets" only repeats the job's name. */

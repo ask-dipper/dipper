@@ -47,14 +47,23 @@ export interface RoutineRunFilter {
   readonly workOnly?: boolean | undefined;
 }
 
+/** How routines' emails go out, and what they may say. */
+export interface RoutineEmail {
+  readonly send: SendMail;
+  /** Where people open Dipper's pages. Unset, the email has no link. */
+  readonly pagesUrl?: string | undefined;
+  /** Whether the owner sees personal data, so a report of theirs may hold some. */
+  readonly seesPersonal: (owner: string) => Promise<boolean>;
+}
+
 /**
  * Routines, with what their runs say of them (withRuns). Owners are emails in lowercase, and times
  * are ISO 8601 instants.
  */
 export interface RoutineStore {
   readonly inbox?: InboxStore;
-  /** Sends routine emails when a routine's channel includes email. */
-  readonly mail?: SendMail | undefined;
+  /** What sends routines' emails. Without it, what would go by email goes to Inbox. */
+  readonly email?: RoutineEmail | undefined;
   /** Told when a delivery channel fails so the other channel can still succeed. */
   readonly report?: ((error: unknown) => void) | undefined;
   readonly create: (routine: StoredRoutine) => Promise<void>;

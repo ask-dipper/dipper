@@ -234,6 +234,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly issues?: IssueFiler;
   /** The connector library and settings folder for source.*. Unset where they aren't set up. */
   readonly sources?: SourceSetup | undefined;
+  /** The folder function.write leaves a result in for Dipper Connectors. Unset, it isn't offered. */
+  readonly resultsDir?: string | undefined;
   /**
    * The warehouse by kind and name, for warehouse.get, never anything that signs in to it. Unset,
    * it is DuckDB.

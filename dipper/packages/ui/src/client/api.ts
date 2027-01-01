@@ -702,7 +702,6 @@ export const api = {
     version: number,
     /** The saved checks the person accepted, though they failed on live data or couldn't run. */
     acknowledge: readonly string[] = [],
-    records?: "copy" | "keep",
   ): Promise<Published> =>
     run(
       "app.publish",
@@ -710,7 +709,6 @@ export const api = {
         app,
         version,
         ...(acknowledge.length === 0 ? {} : { acknowledge }),
-        ...(records === undefined ? {} : { records }),
       },
       Published,
     ),

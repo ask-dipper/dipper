@@ -148,7 +148,7 @@ export function CustomPreviewPane({
       className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
     >
       <PreviewHeader preview={preview} onClose={onClose} onOpenFullPage={onOpenFullPage} />
-      {preview.keepsRecords === true ? <DraftDataNote published={preview.published} /> : null}
+      {preview.keepsRecords === true ? <DraftDataNote /> : null}
       <SandboxFrame
         appId={preview.app}
         title={preview.title}

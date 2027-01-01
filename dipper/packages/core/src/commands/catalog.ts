@@ -239,6 +239,7 @@ export type CatalogContext = Pick<
   | "drops"
   | "webUrl"
   | "sandboxUnavailable"
+  | "resultsDir"
 >;
 
 /** A part of the workspace's setup that commands are offered with. */
@@ -268,9 +269,22 @@ const browser: Need = {
     new CommandError("not_set_up", `${command} needs Dipper's web server (DIPPER_WEB_URL).`),
 };
 
+/** Without a sandbox nothing can be worked out, and without the folder and Dagster nothing saved. */
+const results: Need = {
+  ready: ({ sandbox: runs, loads, resultsDir }) =>
+    runs !== undefined && loads !== undefined && resultsDir !== undefined,
+  missing: (command, context) =>
+    context.sandbox === undefined
+      ? sandbox.missing(command, context)
+      : context.loads === undefined
+        ? histories.missing(command, context)
+        : new CommandError("not_set_up", said("noResults")),
+};
+
 /** What a command, or every command of a group, needs the workspace to have configured. */
 const NEEDS: ReadonlyMap<string, Need> = new Map([
   ["function.run", sandbox],
+  ["function.write", results],
   ["function.draft", sandbox],
   ["code.run", sandbox],
   ["code.read", sandbox],

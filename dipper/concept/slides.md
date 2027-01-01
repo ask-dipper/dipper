@@ -97,7 +97,7 @@ In keeping with Dipper's core/template split, general presentation craft ships i
 
 - **Built-in skills (in `dipper/`):**
   - `build-a-deck` — the core workflow: clarify audience and goal, query governed data, outline action titles, pick layouts, assemble slides, run automated visual checks, and inspect rendered slides before presenting the draft.
-  - Universal presentation methods that apply to any company, such as `pyramid-principle` (answer-first structure, SCQA opening, action titles that state the takeaway, MECE supporting slides) and `review-a-deck` (full slide quality review: title-only story flow, chart-to-claim alignment, typos and copy polish, layout/overflow/overlap checks via `app.slides.check`, and number validation).
+  - Universal presentation methods that apply to any company, such as `pyramid-principle` (answer-first structure, SCQA opening, action titles that state the takeaway, MECE supporting slides) and `review-a-deck` (full slide quality review: title-only story flow, chart-to-claim alignment, typos and copy polish, layout/overflow/overlap checks via `app.check`, and number validation).
 - **Templates (in `templates/`):** business-specific starting points on the **New app** page — such as Monthly business review, Investor update, Board deck, and Promotion recap — each with its own `SKILL.md` and preview images.
 - **Workspace skills (in the client repo):** a team can save its own recurring deck method (for example, "Monday leadership deck") as a [skill](skills.md) so anyone can run it and get the same structure every time.
 
@@ -189,7 +189,7 @@ Imported files are treated as untrusted content under Dipper's [agent runtime ru
 Everything a person does on the page goes through typed commands, reachable from the CLI, chat, and web UI:
 
 - `app.edit` — typed ops on slides and elements (add, move, resize, restyle, reorder, set notes, apply layout, freeze/unfreeze) in the shared draft.
-- `app.slides.check` — runs layout, overflow, overlap, and contrast checks on a draft.
+- `app.check` — on a deck, adds `slides`: the layout, overflow, overlap, and contrast problems it finds, each with its slide and element.
 - `app.slides.import` — reads a theme, layouts and slides from a `.pptx`.
 - `app.slides.brand.get`, `app.slides.brand.save` — the workspace's deck themes and layouts.
 - `export.app` — extended with `format: pptx` and `format: google_slides` alongside `pdf` (one page per slide for decks) and `png` (single slide).
@@ -248,8 +248,8 @@ Each PR is scoped to one reviewable, self-contained slice that passes `pnpm chec
    - Host-owned keyboard navigation (`→`/`↓`/`Space`/`PageDown`, `←`/`↑`/`PageUp`, `Home`/`End`, number + `Enter`, `G`, `Esc`) that never gets trapped by focused charts or custom elements.
    - Keep live chart tooltips and metric definitions interactive while presenting.
 
-7. **PR 7 — Automated visual QA (`app.slides.check`) and `build-a-deck` skill** (`packages/core`, `packages/server`, `packages/cli`)
-   - Add `app.slides.check`: renders changed slides in headless Chromium, checks text/table overflow, unintended overlaps, minimum font size, contrast, and empty/errored datasets, and returns structured diagnostics plus slide screenshots.
+7. **PR 7 — Automated visual QA (`app.check`) and `build-a-deck` skill** (`packages/core`, `packages/server`, `packages/cli`)
+   - Extend `app.check`: renders changed slides in headless Chromium, checks text/table overflow, unintended overlaps, minimum font size, contrast, and empty/errored datasets, and returns structured diagnostics plus slide screenshots.
    - Ship the built-in `build-a-deck` skill guiding the agent from audience and governed queries through action titles, layouts, and visual QA.
 
 ### Stage 2: PDF export, inline metric tokens, and frozen numbers

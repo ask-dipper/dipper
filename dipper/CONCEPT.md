@@ -21,11 +21,11 @@ A sales dashboard is one use: orders come in, become models and metrics, and go 
 | Step | Built | Not built |
 |---|---|---|
 | Bring in | [Connectors](concept/connectors.md), a client's own pipes, [tables a client already has](concept/data-stack.md#who-runs-the-stack), and a function that reads an [outside API](concept/connections.md) | Files from chat as data, and pushed data |
-| Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
+| Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python, whose results can be [written to the warehouse](concept/functions.md#writing-a-result), such as a score for each customer | |
 | Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
 | Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes) in one or several of them, up to 50 a run, each able to use the last one's reply, on a schedule too | Sending a large table's rows, such as every customer's score. There is no table sync |
 
-So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
+So the churn example works from end to end for up to 50 changes a run. The [roadmap](#roadmap) says what a larger table still needs.
 
 ## Retooling
 
@@ -159,9 +159,8 @@ The [public roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1) hold
 
 #### Finish the send-out step
 
-Two gaps stop a use like churn scores from working from end to end. Neither is designed or scheduled yet.
+A function's result can be [kept in the warehouse](concept/functions.md#writing-a-result) on a schedule, so a churn score is a table like any other. One gap is left, and it isn't designed or scheduled yet.
 
-- **Keep a function's result in the warehouse,** on a schedule, so a score is a table like any other ([functions](concept/functions.md#later)).
 - **Send a table's rows to another tool:** segments and scores to Klaviyo, conversions to Meta, and tags to Shopify. A [function](concept/connections.md#making-changes) does it today for up to 50 changes a run. A tool that takes many rows in one request, as Klaviyo and Meta do, fits in that. What is missing is sending only the rows that changed since the last run.
 
 #### Work with an existing stack

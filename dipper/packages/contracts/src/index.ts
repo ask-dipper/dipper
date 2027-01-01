@@ -234,8 +234,6 @@ export {
   CardCapabilities,
   CustomCapabilities,
   CustomCheckItem,
-  CustomDraftRecords,
-  TableCount,
   CustomEntryPath,
   CustomFilePath,
   CustomInteractionPath,

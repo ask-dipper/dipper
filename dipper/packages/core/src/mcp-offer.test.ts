@@ -25,11 +25,9 @@ const ANALYST: readonly string[] = [
   "app.set",
   "app.slides.brand.get",
   "app.slides.brand.save",
-  "app.slides.check",
   "app.slides.import",
   "app.summary.get",
   "app.table.find",
-  "app.table.restore",
   "app.workbook.create",
   "app.workbook.edit",
   "app.workbook.preview",
@@ -92,7 +90,6 @@ const ANALYST: readonly string[] = [
 
 /** What only the developer profile adds. */
 const DEVELOPER_ONLY: readonly string[] = [
-  "skill.upgrade.preview",
   "access.edit",
   "access.list",
   "access.person.invite",
@@ -195,6 +192,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "settings.set",
   "function.draft",
   "function.remove",
+  "function.write",
   "analysis.run",
   "skill.preview",
   "skill.publish",

@@ -130,10 +130,12 @@ them: names and labels in `content/`, and what a conversation keeps in `conversa
   `conversations/usage-marks.ts` keeps track of runs that still need a ledger record.
   `usage/` writes the record and routines read model usage through it.
 - **Hooks ask and conversations settle answers.** `conversations/permission-choices.ts` keeps the
-  labels with the choices they represent. `conversations/write-answer.ts` defines the call runner
-  the conversation needs and formats the result. `hooks/allowed.ts` provides that runner.
-- **Prompt sections share a reader per render.** `prompt-content.ts` reads the
-  skills. The next render starts with a fresh reader.
+  labels with the choices they represent. `conversations/allowed-work.ts` defines the call
+  runner the conversation needs, and `hooks/allowed.ts` provides it. `conversations/write-answer.ts`
+  formats the result. `conversations/cut-off.ts` says, as the agent opens, which changes may have
+  happened when Dipper stopped.
+- **Prompt sections share a reader per render.** `prompt-content.ts` reads the skills.
+  The next render starts with a fresh reader.
 - **Preview data comes from the workspace.** `write-preview.ts` reads the visible app
   and sheet names and the changes in a specific draft version. `hooks/wordings.ts` turns it into the question the person sees.
 - **Names and labels sit at the bottom.** `content/command-names.ts` names the tools and reads a

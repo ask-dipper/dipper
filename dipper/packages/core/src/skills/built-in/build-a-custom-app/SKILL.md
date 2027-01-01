@@ -36,12 +36,9 @@ For allowed npm packages, call `docs.get` with `{ "name": "custom-code-packages"
 7. **Check before publishing.** Run `app.custom.check` with `draft: true` (if
    `notCompiled`, say the code is unchecked). Summarize new capabilities, table schema
    changes, and test/check results; publish with `app.publish` and the reviewed version
-   only when asked. If the check returns `review.records`, tell the person how many
-   records the draft holds. On a first publish, ask whether to copy them to the live app
-   and pass `records: "copy"` or `"keep"`. Later publishes always leave them out. Records
-   left out stay for 30 days: read them with `app.table.find` and `kept: true`, and add
-   them to the live app with `app.table.restore`. A discarded draft's records stay as long.
-   Before `app.discard`, tell the person what `app.draft.get` returns under `discard`.
+   only when asked. Publishing or discarding a draft deletes the records and preferences
+   saved in its previews, for good. When the app has tables, say so before either, and
+   suggest entering real records only once the app is published.
 
 ## Testing calculations and interactions
 
