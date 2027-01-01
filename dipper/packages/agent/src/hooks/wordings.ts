@@ -31,7 +31,6 @@ import type { Question } from "../browser.ts";
 import { HOME_WORDINGS } from "./home-wording.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
 import {
-  createWorkbookWording,
   refreshWorkbookWording,
   editWorkbookWording,
   warehouseRequests,
@@ -224,7 +223,6 @@ const WORDINGS = new Map<string, Worded>([
   ...Object.entries(OUTSIDE_WORDINGS),
   ["usage.limits.set", limitsWording],
   ["ai.models.set", modelsWording],
-  ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
   ["routine.create", createWording],

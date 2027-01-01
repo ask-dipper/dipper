@@ -73,8 +73,9 @@ type Opens = (blocks: readonly string[]) => Opened | undefined;
 /** The commands whose result the chat opens. */
 const OPENS: Readonly<Partial<Record<ChatStep, Opens>>> = {
   "view.open": viewIn,
-  "app.workbook.create": viewIn,
-  "app.create": createdIn,
+  // A new custom app shows as a preview beside the chat, which stays where it is.
+  "app.create": (blocks) =>
+    newCustomIn(blocks) === undefined ? (viewIn(blocks) ?? createdIn(blocks)) : undefined,
   "app.copy": createdIn,
 };
 const opens = new Map<string, Opens>(Object.entries(OPENS));
@@ -100,6 +101,12 @@ const CustomDraftResult = Type.Object({
     Type.Null(),
   ]),
 });
+
+/** The draft a new custom app starts as, to preview the same way. Nothing for another kind. */
+export const newCustomIn = (blocks: readonly string[]): CustomAppPreview | undefined =>
+  resultIn(blocks, fits(CustomDraftResult))?.result.app?.custom === undefined
+    ? undefined
+    : customPreviewIn(blocks);
 
 /** The custom app draft a write to one returned, to preview beside the chat. */
 export function customPreviewIn(blocks: readonly string[]): CustomAppPreview | undefined {
@@ -136,7 +143,7 @@ export function scriptBlock(calls: readonly ScriptCall[]): string | undefined {
   for (const { command, result } of calls) {
     const blocks = [JSON.stringify({ result })];
     opened = openedBy(command, blocks) ?? opened;
-    const preview = writesCustomDraft(command) ? customPreviewIn(blocks) : undefined;
+    const preview = writesCustomDraft(command, result) ? customPreviewIn(blocks) : undefined;
     if (preview !== undefined) {
       previews.set(preview.app, preview);
     }

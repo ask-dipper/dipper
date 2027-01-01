@@ -81,7 +81,9 @@ it.each(["src/main.js", "src/pages/main.ts", "src/pages/main.jsx", "src/main.tsx
     );
     const app = "new-app";
     const title = 'Sales < 30 days {region} "East"';
-    expect(await runCommand("app.custom.create", { app, title, entry }, context)).toMatchObject({
+    expect(
+      await runCommand("app.create", { kind: "custom", app, title, entry }, context),
+    ).toMatchObject({
       ok: true,
       result: { app: { custom: { entry } } },
     });

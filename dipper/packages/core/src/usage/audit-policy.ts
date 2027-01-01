@@ -42,9 +42,7 @@ const DEFERRED = new Set([
 const PRIVATE = new Set([
   // Creating a private draft, offline checks and sandbox calls (children pass through
   // the registry). The command's draft flag alone does not guarantee privacy.
-  "app.create",
   "app.copy",
-  "app.custom.create",
   "source.pipe.test",
   "code.run",
   // Personal state and conversations. Changes to approval settings still need audit.
@@ -88,6 +86,10 @@ function needsAudit({ name, effects }: Effect, input: unknown): boolean {
   }
   if (name === "analysis.run") {
     return !analysisDraft(input);
+  }
+  if (name === "app.create") {
+    // A new spreadsheet is saved at once. Every other kind starts as a private draft.
+    return fieldsOf(input).get("kind") === "spreadsheet";
   }
   if (name === "skill.save") {
     return !newSkill(input);

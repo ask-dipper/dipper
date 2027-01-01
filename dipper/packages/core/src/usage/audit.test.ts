@@ -100,9 +100,11 @@ it("only the owner can discard an unpublished app without audit", async () => {
   const drafts = memoryAppDrafts();
   const owner = { ...cube.as("li@acme.com", repo), drafts, audit: undefined };
   const admin = { ...cube.as("maya@acme.com", repo), drafts, audit: undefined };
-  for (const create of ["app.create", "app.custom.create"]) {
+  for (const kind of ["dashboard", "custom"]) {
     const app = "unpublished";
-    expect(await runCommand(create, { app, title: "Mine" }, owner)).toMatchObject({ ok: true });
+    expect(await runCommand("app.create", { app, title: "Mine", kind }, owner)).toMatchObject({
+      ok: true,
+    });
     expect(await runCommand("draft.discard", { kind: "app", name: app }, admin)).toMatchObject({
       ok: false,
       error: { code: "not_set_up" },

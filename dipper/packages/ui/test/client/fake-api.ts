@@ -34,6 +34,7 @@ export function appSummary(id: string, title: string, more: Partial<AppSummary> 
   return {
     id,
     title,
+    kind: "dashboard",
     visibility: "workspace",
     groups: [],
     locked: false,

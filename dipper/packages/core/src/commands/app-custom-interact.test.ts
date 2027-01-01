@@ -13,7 +13,8 @@ it("keeps a check with the app across publish and distinguishes drafts, missing 
   const repo = await draftsRepo(fake.cube);
   const run = async (input: object) => repo.run(owner, command, { app, ...input });
   expect(
-    await repo.run(owner, "app.custom.create", {
+    await repo.run(owner, "app.create", {
+      kind: "custom",
       app,
       title: "Count",
       files: {
@@ -83,7 +84,7 @@ it("rejects scripts, host selectors, unbounded steps and ambiguous requests befo
 
 it("rejects malformed and assertion-free saved checks without executing package code", async () => {
   const repo = await draftsRepo(fake.cube);
-  await repo.run(owner, "app.custom.create", { app, title: "Count" });
+  await repo.run(owner, "app.create", { kind: "custom", app, title: "Count" });
   for (const body of ["{", '{"steps":[{"click":"Count"}]}', '{"steps":[{"run":"anything"}]}']) {
     await repo.run(owner, "app.custom.edit", { app, files: { [test]: body } });
     const check = await repo.run(owner, "app.custom.check", { app, draft: true });

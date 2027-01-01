@@ -59,7 +59,8 @@ export default function App() {
 `;
 
 async function createAndPublishCrm(): Promise<void> {
-  const created = await repo.run("omar@acme.com", "app.custom.create", {
+  const created = await repo.run("omar@acme.com", "app.create", {
+    kind: "custom",
     app: "retention-crm",
     title: "Retention CRM",
     datasets: { directory: { measures: ["orders.count"] } },
@@ -83,7 +84,7 @@ async function createAndPublishCrm(): Promise<void> {
   expect(published.ok).toBe(true);
 }
 
-describe("app.custom.create, edit, get, and check", () => {
+describe("app.create, edit, get, and check", () => {
   it("finds @dipper/app-sdk and dipper.query in docs.search and reads custom-app-sdk", async () => {
     const byPkg = await repo.run("sam@acme.com", "docs.search", { query: "@dipper/app-sdk" });
     expect(JSON.stringify(byPkg)).toContain('"name":"custom-app-sdk"');
@@ -109,7 +110,11 @@ describe("app.custom.create, edit, get, and check", () => {
         metadata: { part: "app", variant: "published", reportedRows: 3 },
       },
     ]);
-    await repo.run("ana@acme.com", "app.custom.create", { app: "margin-lab", title: "Margin" });
+    await repo.run("ana@acme.com", "app.create", {
+      kind: "custom",
+      app: "margin-lab",
+      title: "Margin",
+    });
     expect(await file("ana@acme.com", { app: "margin-lab", draft: true })).toMatchObject({
       ok: true,
     });
@@ -128,7 +133,8 @@ describe("app.custom.create, edit, get, and check", () => {
     const app = "sales-mix";
     const count = { measures: ["orders.count"] };
     const costs = { measures: ["orders.cogs"] };
-    await repo.run("omar@acme.com", "app.custom.create", {
+    await repo.run("omar@acme.com", "app.create", {
+      kind: "custom",
       app,
       title: "Sales mix",
       datasets: { total: count, detail: { ...count, limit: 10 }, retired: costs },
@@ -169,7 +175,12 @@ describe("app.custom.create, edit, get, and check", () => {
     const app = "patch-lab";
     const path = "src/App.tsx";
     const files = { [path]: "export default function App() { return <div>foo foo bar</div>; }" };
-    await repo.run("omar@acme.com", "app.custom.create", { app, title: "Patch Lab", files });
+    await repo.run("omar@acme.com", "app.create", {
+      kind: "custom",
+      app,
+      title: "Patch Lab",
+      files,
+    });
     const patch = { path, find: "bar", replace: "baz" };
     const edit = async (input: Record<string, unknown>) =>
       repo.run("omar@acme.com", "app.custom.edit", { app, ...input });

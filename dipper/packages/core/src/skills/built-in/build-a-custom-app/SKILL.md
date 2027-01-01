@@ -23,7 +23,7 @@ For allowed npm packages, call `docs.get` with `{ "name": "custom-code-packages"
    presets.
 4. **Organize into focused files.** Keep `src/App.tsx` thin and split charts, KPIs,
    tables, and controls under `src/`. Wrap independent data panels in error boundaries.
-5. **Create/edit and inspect screenshots.** Use `app.custom.create` for a new private
+5. **Create/edit and inspect screenshots.** Use `app.create` with `kind: custom` for a new private
    draft and `app.custom.edit` to iterate (prefer `patches` for targeted edits on large
    files, and `app.custom.get` with `paths` to read specific files). For fixed/rolling
    windows without a date picker, set `timeDimension.dateRange` directly (e.g.

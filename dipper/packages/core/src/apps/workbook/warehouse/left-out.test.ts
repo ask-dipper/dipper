@@ -42,7 +42,7 @@ beforeEach(async () => {
     { name: "orders.count", kind: "measure" },
     { name: "orders.status", kind: "dimension", type: "string" },
   ]);
-  await run("app.workbook.create", { title: "Plan" });
+  await run("app.create", { kind: "spreadsheet", title: "Plan" });
 });
 
 afterEach(() => {

@@ -100,7 +100,7 @@ Dipper writes down each change before it sends it, as one that may or may not ha
 
 ## Saving one
 
-- **Developers and admins** save, change, and remove connections: in the form chat shows ([below](#from-chat)), in Settings → Keys to your tools (part of AI and API keys for an admin) ([settings](settings.md#workspace)), or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. The agent itself never saves one, nor does MCP, a script, or an API token.
+- **Developers and admins** save, change, and remove connections: in the form chat shows ([below](#from-chat)), in Settings → Keys to your tools (part of AI and API keys for an admin) ([settings](settings.md#workspace)), or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. The agent itself never saves one, nor does MCP, a script, or an API token. It can remove one, and asks first.
 - **What is saved:** what the key is for, a name, an https address, the header that carries the key (`Authorization: Bearer {key}` unless the API wants another), other headers every request carries, such as the API's version, the paths where a `POST` only reads, and the key.
 - **A change needs the key again,** so nobody can point a saved key at another address.
 - **Removing one** makes the functions that use it fail from then on. It doesn't end the key in the tool.
@@ -128,10 +128,11 @@ Connections, [AI providers' keys](models-and-usage.md#providers-and-keys), and w
 
 | Command | Who | What it does |
 |---|---|---|
-| `connection.list` | Editors and admins | Each connection's address, what it is for, who may use it, who saved it, and the functions that use it |
+| `connection.list` | Everyone | For editors and admins, each outside API's address, what it is for, who may use it, who saved it, and the functions that use it. For everyone, the [MCP servers](mcp-servers.md) they may use |
 | `connection.key.form` | Developers and admins, in chat | Shows the form for a key, filled in |
-| `connection.save`, `connection.remove` | Developers and admins, in person | Saves or forgets one |
-| `connection.share` | Admins | Names the people and groups who may use one that makes changes |
+| `connection.save` | Developers and admins, in person | Saves one |
+| `connection.remove` | Developers and admins | Forgets one: `kind: api` or `kind: mcp` |
+| `connection.share` | Admins, and developers for an MCP server | Names the people and groups who may use an API that makes changes, or an MCP server |
 | `connection.request` | A published function's run, and developers and admins, in chat too | One request that reads, or a change for a function that `function.apply` runs |
 | `connection.changes` | Developers and admins | What Dipper changed in other tools, through a connection or an MCP server |
 | `function.apply` | Whoever may use the connection or the MCP server | Runs a function and makes its changes as it goes |

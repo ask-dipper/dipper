@@ -1,9 +1,13 @@
-// connection.* (concept/connections.md): the outside APIs functions can reach, whose keys developers
-// and admins save. A key is typed in Settings, in the form chat shows, or at a terminal, so it never passes through a model,
+// connection.* (concept/connections.md): the other tools Dipper reaches. Functions reach an outside
+// API, whose key developers and admins save, and the chat an MCP server (mcp-servers.ts). A key is typed in Settings, in the form chat shows, or at a terminal, so it never passes through a model,
 // and no command gives it back.
 import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
+import { hasRole } from "../access/access.ts";
 import { mayRun } from "../calls/command.ts";
+import { shareMcpServer } from "../mcp/edit.ts";
+import { NOTHING } from "../strict.ts";
+import { removeServer, serversFor } from "./mcp-servers.ts";
 import { NamedUsers } from "../access/named-users.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { apiChange } from "../connections/api-change.ts";
@@ -19,7 +23,9 @@ import {
   OUTSIDE_ID,
   ConnectionKeyAsk,
   ConnectionKeyForm,
-  ConnectionList,
+  type ConnectionList,
+  Connected,
+  OfKind,
   Held,
   type Connection,
 } from "../connections/schema.ts";
@@ -53,37 +59,44 @@ function savedInPerson(context: Context): Connections {
   return live(context);
 }
 
+/** The outside APIs, for who may see them. Nothing where this process reaches none. */
+async function apisFor(context: Context): Promise<Partial<ConnectionList>> {
+  const { connections: kept, person, repoDir, surface } = context;
+  if (kept === undefined || !(hasRole(person, "editor") || person.admin)) {
+    return {};
+  }
+  const { connections, unreadable } = await kept.list();
+  const functions = await workspaceFunctions(repoDir);
+  return {
+    connections: connections.map((connection) => ({
+      ...connection,
+      usedBy: functions
+        .filter(({ source }) => connectionsIn(source).includes(connection.id))
+        .map(({ name }) => name),
+    })),
+    unreadable: [...unreadable],
+    // From chat a person saves one in the form the agent shows.
+    canSave: mayRun(person, SAVERS) && (surface.name === "chat" || signedIn(surface)),
+  };
+}
+
 const connectionList = defineCommand({
   name: "connection.list",
   description:
-    "Lists the outside APIs that functions can reach: each one's address, whether it can make changes and who may use it then, the paths where a POST only reads, who saved it, and the functions that use it. Never its key.",
+    "Lists the other tools Dipper reaches. connections are the outside APIs functions use, for editors and admins: each one's address, whether it can make changes and who may use it then, the paths where a POST only reads, who saved it, and the functions that use it. They are left out where this Dipper reaches none. servers are the MCP servers whose tools the chat uses, such as a helpdesk or a mailbox: whether you are signed in to each, and what the workspace and you allow its tools to do. They are left out over Dipper's own MCP server. Never a key.",
   guidance:
-    "Read this before you write a function that reads from another tool or changes something there. When the tool isn't listed, show a developer or an admin its key form with connection.key.form. Never take a key in a message.",
-  input: Type.Object({}, { additionalProperties: false }),
-  output: ConnectionList,
+    "Read this before you write a function that reads from another tool or changes something there, and to see which outside tools this person can use now. When an API isn't listed, show a developer or an admin its key form with connection.key.form. Never take a key in a message. A server whose status is sign_in needs them to sign in as themselves in Settings, MCP sign-ins: say so and link to /settings/mcp.",
+  input: NOTHING,
+  output: Connected,
   effects: "read",
-  role: "editor",
-  orAdmin: true,
+  role: "viewer",
   mcp: "developer",
-  run: async (_input, context) => {
-    const { connections, unreadable } = await live(context).list();
-    const functions = await workspaceFunctions(context.repoDir);
-    return {
-      result: {
-        connections: connections.map((connection) => ({
-          ...connection,
-          usedBy: functions
-            .filter(({ source }) => connectionsIn(source).includes(connection.id))
-            .map(({ name }) => name),
-        })),
-        unreadable: [...unreadable],
-        // From chat a person saves one in the form the agent shows.
-        canSave:
-          mayRun(context.person, SAVERS) &&
-          (context.surface.name === "chat" || signedIn(context.surface)),
-      },
-    };
-  },
+  run: async (_input, context) => ({
+    result: {
+      ...(await apisFor(context)),
+      ...(context.surface.name === "mcp" ? {} : await serversFor(context)),
+    },
+  }),
 });
 
 /** A key saved for reading never comes to make changes, nor the other way round. */
@@ -216,14 +229,14 @@ const connectionSave = defineCommand({
 const connectionRemove = defineCommand({
   name: "connection.remove",
   description:
-    "Forgets a connection and its key at once. Functions that read through it fail from then on. To end the key itself, revoke it in the tool too.",
-  input: Type.Object({ connection: ConnectionId }, { additionalProperties: false }),
+    "Forgets a connection and its key at once. Functions that read through an outside API fail from then on. An MCP server goes with its limits and everyone's sign-ins to it. To end the key itself, revoke it in the tool too, where nothing changes.",
+  input: Type.Object(OfKind, { additionalProperties: false }),
   output: ConnectionChanged,
   effects: "write",
   ...SAVERS,
-  ...IN_PERSON,
-  run: async ({ connection: id }, context) => {
-    await savedInPerson(context).remove(id);
+  mcp: false,
+  run: async ({ kind, connection: id }, context) => {
+    await (kind === "mcp" ? removeServer(context, id) : live(context).remove(id));
     return { result: { connection: id } };
   },
 });
@@ -300,29 +313,51 @@ const connectionRequest = defineCommand({
   },
 });
 
+/** Names who may run the functions that change things through an API. Only an admin says so. */
+async function shareApi(context: Context, id: string, users: NamedUsers | null): Promise<void> {
+  if (!context.person.admin) {
+    throw new CommandError("forbidden", "Only an admin says who may make changes through an API.");
+  }
+  const connections = live(context);
+  if ((await connections.get(id))?.changes !== true) {
+    throw new CommandError(
+      "invalid_input",
+      `${id} isn't a connection that makes changes. Anyone who can run a function may read through one.`,
+    );
+  }
+  if (users === null) {
+    throw new CommandError("invalid_input", "Name who may make changes. It can't be everyone.");
+  }
+  await connections.share(id, users);
+}
+
 const connectionShare = defineCommand({
   name: "connection.share",
   description:
-    "Sets which people and groups may run the functions that make changes through a connection, beside developers and admins, who always may. For admins. Replaces whoever was named before, and holds from the next run, so a routine of someone left out stops making changes.",
-  input: Type.Object(
-    { connection: ConnectionId, ...NamedUsers.properties },
-    { additionalProperties: false },
-  ),
+    "Sets which people and groups may use a connection, beside developers and admins, who always may. Replaces whoever was named before, and holds from the next call, in routines too. For an outside API that makes changes, it is who may run the functions that do, and only an admin sets it. For an MCP server, it is who may use its tools, and everyone: true opens it to the whole workspace, as for a new server.",
+  guidance:
+    "Use when a service should be for one team, such as a helpdesk for support. Read connection.list first for who may use it now.",
+  example: { kind: "mcp", connection: "helpdesk", people: [], groups: ["support"] },
+  input: Type.Union([
+    Type.Object({ ...OfKind, ...NamedUsers.properties }, { additionalProperties: false }),
+    Type.Object({ ...OfKind, everyone: Type.Literal(true) }, { additionalProperties: false }),
+  ]),
   output: ConnectionChanged,
   effects: "write",
-  role: "viewer",
-  admin: true,
+  ...SAVERS,
   mcp: false,
-  run: async ({ connection: id, people, groups }, context) => {
-    const connections = live(context);
-    if ((await connections.get(id))?.changes !== true) {
-      throw new CommandError(
-        "invalid_input",
-        `${id} isn't a connection that makes changes. Anyone who can run a function may read through one.`,
-      );
-    }
-    const checked = await checkAudience(context, { people, groups, workspace: false });
-    await connections.share(id, { people: checked.people, groups: checked.groups });
+  run: async (input, context) => {
+    const { kind, connection: id } = input;
+    const named =
+      "everyone" in input
+        ? null
+        : await checkAudience(context, {
+            people: input.people,
+            groups: input.groups,
+            workspace: false,
+          });
+    const users = named && { people: named.people, groups: named.groups };
+    await (kind === "mcp" ? shareMcpServer : shareApi)(context, id, users);
     return { result: { connection: id } };
   },
 });

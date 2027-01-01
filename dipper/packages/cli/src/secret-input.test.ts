@@ -199,7 +199,7 @@ const server = (id: string, signIn: string, setup: object = {}) => ({
 
 test("asks for an MCP server's key, or its client's secret, and says where each goes", async () => {
   const { host, type } = await person({
-    "mcp.list": {
+    "connection.list": {
       servers: [server("wiki", "key"), server("mail", "person", { clientId: "c1" })],
     },
     "mcp.provider.get": { host: "accounts.example" },

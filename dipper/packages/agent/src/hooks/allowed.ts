@@ -3,8 +3,6 @@
 // the person saw: the AI model doesn't send the call again, and can't change it on the way.
 import { APPLY, CommandError, unreadVersion, type Envelope } from "@dipper/core";
 import type { AllowedAs, CommandCall, Ran, RunAllowed } from "../conversations/allowed-work.ts";
-import { WorkbookCreated } from "@dipper/core/browser";
-import { Value } from "typebox/value";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { ownerContext, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
@@ -92,26 +90,12 @@ async function ran(
       ? await startCreatedTestRun(as, envelope.result)
       : undefined;
   return {
-    ...openedPage(call.command, envelope),
     ok: envelope.ok,
     result: labeledText(call.command, text),
     ...(testRun === undefined
       ? {}
       : { openedConversation: testRun.conversation, testRunNote: testRun.note }),
   };
-}
-
-/** An approved write finishes outside the model's tool event stream. Keep only the page to open. */
-function openedPage(command: string, envelope: Envelope): Pick<Ran, "openedApp"> {
-  if (
-    command !== "app.workbook.create" ||
-    !envelope.ok ||
-    !Value.Check(WorkbookCreated, envelope.result)
-  ) {
-    return {};
-  }
-  const { app, title, path } = envelope.result;
-  return { openedApp: { app, title, path } };
 }
 
 /** What runs allowed calls. One that breaks instead of answering is reported, then rejects. */

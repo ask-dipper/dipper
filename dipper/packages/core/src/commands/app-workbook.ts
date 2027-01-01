@@ -1,5 +1,4 @@
 import Type from "typebox";
-import { stringify } from "yaml";
 import {
   addresses,
   AppId,
@@ -9,62 +8,19 @@ import {
   WarehousePreview,
   WarehouseRefresh,
   WorkbookRange,
-  WorkbookCreated,
   WorkbookOps,
   WorkbookSaved,
-  type App,
 } from "@dipper/contracts";
 import { saveWorkbook } from "../apps/workbook/save.ts";
-import { appFile, openApp } from "../apps/files.ts";
+import { openApp } from "../apps/files.ts";
 import { refresh } from "../apps/workbook/warehouse/refresh.ts";
 import { previewOf } from "../apps/workbook/warehouse/results.ts";
 import { stateOf, editState } from "../apps/workbook/state.ts";
 import { materialize, warningsFor } from "../apps/workbook/materialize.ts";
 import { calculate, valueAt } from "../apps/workbook/calculate.ts";
-import { changeRepoFile } from "../model/change-repo.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
-import { pathOf } from "../web/view.ts";
-import { AppTitle } from "../apps/drafts/schema.ts";
-
-export const appWorkbookCreate = defineCommand({
-  name: "app.workbook.create",
-  description:
-    "Creates a private spreadsheet in Apps with one blank tab named Sheet1. Its owner and admins see it until it is shared with app.set. The workbook is saved immediately.",
-  input: Type.Object({ app: AppId, title: AppTitle }, strict),
-  output: WorkbookCreated,
-  effects: "write",
-  mcp: "analyst",
-  role: "editor",
-  example: { app: "revenue-plan", title: "Revenue plan" },
-  run: async ({ app: id, title }, context) => {
-    const sheetId = "sheet-1";
-    const app: App = {
-      id,
-      title,
-      owner: context.person.email,
-      icon: "table",
-      layout: [],
-      workbook: {
-        version: 1,
-        revision: 1,
-        sheets: [{ id: sheetId, name: "Sheet1", kind: "sheet", cells: {} }],
-      },
-    };
-    const result = await changeRepoFile(context, appFile(id), async (before) => {
-      if (before !== undefined || (await context.drafts?.get(id))?.draft !== undefined) {
-        throw new CommandError("conflict", `There is already an app ${id}. Pick another id.`);
-      }
-      return {
-        text: stringify(app),
-        message: `Create spreadsheet "${title}"`,
-        result: { app: id, title, revision: 1, sheetId, path: pathOf({ page: "app", app: id }) },
-      };
-    });
-    return { result };
-  },
-});
 
 export const appWorkbookRead = defineCommand({
   name: "app.workbook.read",

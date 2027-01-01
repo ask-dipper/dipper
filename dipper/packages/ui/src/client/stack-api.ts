@@ -544,7 +544,7 @@ function mcpCommands(run: Run) {
   };
   return {
     /** The workspace's MCP servers, with this person's status and settings for each. */
-    listMcpServers: async (): Promise<McpServerList> => run("mcp.list", {}, McpServerList),
+    listMcpServers: async (): Promise<McpServerList> => run("connection.list", {}, McpServerList),
     listMcpTools: async (server: string): Promise<McpToolList> =>
       run("mcp.tool.list", { server }, McpToolList),
     addMcpServer: async (server: string, fields: McpServerFields): Promise<void> =>
@@ -552,10 +552,10 @@ function mcpCommands(run: Run) {
     editMcpServer: async (server: string, fields: McpServerFields): Promise<void> =>
       change("mcp.server.edit", { server, ...fields }),
     removeMcpServer: async (server: string): Promise<void> =>
-      change("mcp.server.remove", { server }),
+      change("connection.remove", { kind: "mcp", connection: server }),
     /** Sets what the server's tools may do for everyone. */
     setMcpLimit: async (server: string, uses: McpChoiceChange): Promise<void> =>
-      change("mcp.limit.set", { server, ...uses }),
+      change("mcp.server.edit", { server, limits: uses }),
     /** Sets what the server's tools may do for this person, within the workspace's limits. */
     setMcpChoice: async (server: string, uses: McpChoiceChange): Promise<void> =>
       change("mcp.choice.set", { server, ...uses }),

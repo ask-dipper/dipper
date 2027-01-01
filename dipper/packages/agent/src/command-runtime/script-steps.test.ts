@@ -105,8 +105,8 @@ async function chatScript(steps: readonly ScriptStep[], options: Options = {}) {
 
 const CREATE = { command: "app.create", input: { app: "scripted", title: "Scripted" } };
 const custom = (app: string) => ({
-  command: "app.custom.create",
-  input: { app, title: `Lab ${app}` },
+  command: "app.create",
+  input: { kind: "custom", app, title: `Lab ${app}` },
 });
 
 it.each([true, false])("keeps the script beside its result (code_run tool: %p)", async (typed) => {

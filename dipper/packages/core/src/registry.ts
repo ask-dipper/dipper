@@ -55,7 +55,6 @@ import { appSet } from "./commands/app-settings.ts";
 import {
   appCustomBundle,
   appCustomCheck,
-  appCustomCreate,
   appCustomDataset,
   appCustomEdit,
   appCustomGet,
@@ -74,13 +73,12 @@ import {
   appTableUpdate,
 } from "./commands/app-custom-state.ts";
 import {
-  appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
 } from "./commands/app-workbook.ts";
-import { appCopy, appCreate, appEdit } from "./commands/app-drafts.ts";
+import { appCopy, appEdit } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
 import {
   appSlidesBrandGet,
@@ -163,6 +161,7 @@ import {
   skillSwitch,
 } from "./commands/skill-writes.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
+import { appCreate } from "./commands/app-create.ts";
 import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
 import { personFluencySet, personNameSet, whoami } from "./commands/people.ts";
@@ -171,15 +170,7 @@ import { sourceConnectionNameSet } from "./commands/source-connection-name.ts";
 import { sourceSet, sourceTableSet } from "./commands/source-settings.ts";
 import { settingsGet, settingsList, settingsSet } from "./commands/settings.ts";
 import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
-import {
-  mcpChoiceSet,
-  mcpLimitSet,
-  mcpServerShare,
-  mcpList,
-  mcpServerAdd,
-  mcpServerEdit,
-  mcpServerRemove,
-} from "./commands/mcp-servers.ts";
+import { mcpChoiceSet, mcpServerAdd, mcpServerEdit } from "./commands/mcp-servers.ts";
 import {
   mcpSecretRemove,
   mcpProviderGet,
@@ -188,7 +179,7 @@ import {
   mcpSignInStart,
   mcpSignOut,
 } from "./commands/mcp-sign-in.ts";
-import { mcpCall, mcpRead, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
+import { mcpCall, mcpRead, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
 import { usageAudit } from "./commands/usage-audit.ts";
@@ -329,12 +320,10 @@ export const commands: readonly Command[] = [
   appSummaryGet,
   appSet,
   appFolderRename,
-  appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
-  appCustomCreate,
   appCustomEdit,
   appCustomGet,
   appCustomCheck,
@@ -437,15 +426,10 @@ export const commands: readonly Command[] = [
   sessionList,
   sessionRevoke,
   ...connectionCommands,
-  mcpList,
   mcpServerAdd,
   mcpServerEdit,
-  mcpServerRemove,
-  mcpLimitSet,
-  mcpServerShare,
   mcpChoiceSet,
   mcpToolList,
-  mcpToolFind,
   mcpToolGet,
   mcpCall,
   mcpRead,
