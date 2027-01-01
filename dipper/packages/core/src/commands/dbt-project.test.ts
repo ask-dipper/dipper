@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { expect, test, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import type { DbtCheck, DbtChecks } from "../loads/dbt-checks.ts";
-import type { ErrorCode } from "../errors.ts";
+import type { Drops } from "../loads/drop-runner.ts";
+import { CommandError, type ErrorCode } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { setUp } from "../test/sources.ts";
@@ -41,6 +42,11 @@ function passing(): DbtChecks {
     },
   };
 }
+
+const fakeDrops = () => ({
+  start: vi.fn<Drops["start"]>(async () => Promise.resolve({ id: "drop", status: "queued" })),
+  startEmpty: vi.fn<Drops["startEmpty"]>(),
+});
 
 async function setup(email = "omar@acme.com"): Promise<{ context: Context; repoDir: string }> {
   const repoDir = await clientRepo(true);
@@ -270,10 +276,11 @@ test("Two independent edits use one checked commit and one publication build", a
   });
   const named = { kind: "dbt", name: model, version: 2 };
   const latest: DbtChecks["latest"] = async (name) => {
-    const report = await checks.latest(name);
+    const report = name === model ? await checks.latest(name) : undefined;
     return report === undefined ? undefined : { ...report, version: 2 };
   };
-  const withGroup = { ...developer, dbtChecks: { ...checks, start, latest } };
+  const drops = fakeDrops();
+  const withGroup = { ...developer, drops, dbtChecks: { ...checks, start, latest } };
   expect(await runCommand("draft.check", named, withGroup)).toMatchObject({ ok: true });
   expect(start).toHaveBeenCalledTimes(1);
   expect(start.mock.calls[0]?.[0].tags["analytics/dbt-scope"]).toBe("changes");
@@ -284,11 +291,30 @@ test("Two independent edits use one checked commit and one publication build", a
   expect(await runCommand("draft.publish", named, withGroup)).toMatchObject({ ok: true });
   expect(loads.start).toHaveBeenCalledTimes(1);
   expect((await logOf(repoDir))[0]).toContain("dim_channels, dim_regions");
+  // The check built both in the scratch of the one it was of.
+  expect(drops.start.mock.calls.map(([, name]) => name)).toEqual([model]);
   for (const table of ["dim_channels", "dim_regions"]) {
     expect(
       await readFile(join(repoDir, "transform/models/marts", `${table}.sql`), "utf8"),
     ).toContain("select 'west'");
   }
+});
+
+test("A discard deletes the scratch build unless no check ever made one.", async () => {
+  const { context } = await setup();
+  const macro = { file: "transform/macros/tax.sql", edits: [{ old: "1.2", new: "1.25" }] };
+  const discard = async (version: number, latest: DbtChecks["latest"]) => {
+    expect(await edit(context, macro)).toMatchObject({ ok: true, result: { version } });
+    const drops = fakeDrops();
+    const discarding = { ...context, drops, dbtChecks: { ...passing(), latest } };
+    expect(await runCommand("draft.discard", { ...NAMED, version }, discarding)).toMatchObject({
+      ok: true,
+    });
+    return drops.start.mock.calls.length;
+  };
+  expect(await discard(1, async () => Promise.resolve(undefined))).toBe(0);
+  const silent = new CommandError("upstream", "Dagster didn't answer.");
+  expect(await discard(3, async () => Promise.reject(silent))).toBe(1);
 });
 
 test("The first model of a layer changes dbt_project.yml, so the whole project is checked and built.", async () => {

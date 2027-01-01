@@ -939,8 +939,8 @@ scratch namespace holds a copy of the client's models, so its schemas need the s
 as the real ones. `dbt_check_drop` removes one
 ([ADR 0061](../../docs/adrs/0061-delete-data-through-named-jobs.md)): it takes
 the check's `name` and drops every schema of `<environment>_check_<name>`,
-working the schemas out from the toolkit's naming on the client project's
-latest commit, and refuses while a `dbt_check` of that name is queued or
+working the schemas out from the toolkit's naming, without the client's
+project, and refuses while a `dbt_check` of that name is queued or
 running. Its metadata names the namespace and each schema it `dropped`; run
 again, it drops nothing and succeeds. It queues in the `check` lane, never
 retries, and `contract.json` lists it under `drop_jobs`.

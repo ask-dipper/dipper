@@ -21,6 +21,9 @@ first whether an upgrade needs any step.
 - `dbt_rules` names what to declare when a mart's date column has no
   `temporal`, or its amount no `currency`, in place of "Expected a JSON object".
   Upgrade step: none.
+- `dbt_check_drop` no longer reads the client's project, so deleting a draft's
+  scratch build takes seconds and a check queued behind it starts sooner.
+  Upgrade step: none.
 
 ## 13.0.0
 

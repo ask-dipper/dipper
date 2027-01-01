@@ -6,7 +6,7 @@ import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "../loads/dbt-checks.ts";
 import { mustBeVersion, readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
-import { required } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { ProjectFile } from "./project.ts";
@@ -22,10 +22,26 @@ import {
 import { hashOf } from "../drafts/text-edit.ts";
 import type { RepoFile } from "../repo/files.ts";
 
+/**
+ * Whether Dagster has a check of the draft, queued or ended. One published with a draft that reads
+ * it was built under that draft's name, so it has none. Dagster not answering counts as yes: the
+ * drop then starts, or says why it didn't.
+ */
+async function hasCheck({ dbtChecks, signal }: Context, name: string): Promise<boolean> {
+  try {
+    return dbtChecks === undefined || (await dbtChecks.latest(name, signal)) !== undefined;
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return true;
+    }
+    throw error;
+  }
+}
+
 /** Where a model draft's checks commit, and the scratch build dbt_check leaves, by its name. */
 export const DBT_CHECKING = {
   branch: checkBranch,
-  scratch: { drop: DROPS.dbtScratch, name: scratchName },
+  scratch: { drop: DROPS.dbtScratch, name: scratchName, built: hasCheck },
 } satisfies Pick<Checking, "branch" | "scratch">;
 
 /** How a model's or a snapshot's draft is checked, by its name, which no two share. */
