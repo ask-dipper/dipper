@@ -8,7 +8,6 @@ import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryNewsSent, sqlNewsSent, type NewsSent } from "./home/news-sent.ts";
-import { memoryPulseStore, sqlPulseStore } from "./home/pulse-store.ts";
 import { memoryApprovals, sqlApprovals } from "./connections/approvals.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { noteHome, oldBrandContextFile } from "./brand-context.ts";
@@ -85,7 +84,6 @@ export function memoryStores(
       origins: memoryOrigins(),
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
-      pulse: memoryPulseStore(),
       events: memoryEvents(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
@@ -163,7 +161,6 @@ async function sqlStores(
       notes: sqlNotes(sql),
       events: sqlEvents(sql),
       homeDesks: sqlHomeDesks(sql),
-      pulse: sqlPulseStore(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
       inbox: sqlInbox(sql),

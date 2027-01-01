@@ -146,7 +146,6 @@ function homeMirrorPass({ config, stores, services }: Setting): Pass {
         weekStart: client.weekStart,
         homeMetrics: client.homeMetrics,
         homeDesks: stores.homeDesks,
-        pulse: stores.pulse,
         homeMirror,
         now,
       });

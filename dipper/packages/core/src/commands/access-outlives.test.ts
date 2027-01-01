@@ -28,7 +28,7 @@ const Made = Type.Object({ id: Type.String() });
 /** One workspace whose stores every call shares, as on one stack. */
 async function workspace() {
   const dir = await clientRepo(true);
-  const { work, inbox, routines, homeDesks, pulse, mcpChoices } = memoryStores((error) => {
+  const { work, inbox, routines, homeDesks, mcpChoices } = memoryStores((error) => {
     throw error;
   });
   const connections = connectionsOver(
@@ -36,7 +36,7 @@ async function workspace() {
     undefined,
   );
   const shared: Partial<Context> = {
-    ...{ work, inbox, routines, homeDesks, pulse, mcpChoices, connections },
+    ...{ work, inbox, routines, homeDesks, mcpChoices, connections },
     libraryDir: await tempFolder(),
   };
   // The person as access.yaml has them now, as each request reads them.

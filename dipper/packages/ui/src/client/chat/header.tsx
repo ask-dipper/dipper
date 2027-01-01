@@ -188,7 +188,7 @@ interface ChatHeaderProps {
   readonly expanded: boolean;
   /** Expands or docks the panel. Left out in a window too narrow to dock in. */
   readonly onExpand: (() => void) | undefined;
-  readonly onClose?: (() => void) | undefined;
+  readonly onClose: () => void;
   readonly onRemove: (id: string) => void;
   readonly recent: ReactNode;
   /** Whether the panel currently has room for the conversation sidebar. */
@@ -223,11 +223,9 @@ function HeaderActions({
           {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
         </Button>
       )}
-      {onClose === undefined ? null : (
-        <Button variant="ghost" size="icon-sm" aria-label="Close chat" onClick={onClose}>
-          <XIcon />
-        </Button>
-      )}
+      <Button variant="ghost" size="icon-sm" aria-label="Close chat" onClick={onClose}>
+        <XIcon />
+      </Button>
     </div>
   );
 }

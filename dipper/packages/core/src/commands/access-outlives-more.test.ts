@@ -68,16 +68,17 @@ const shareCrm = async (): Promise<void> =>
 
 beforeEach(async () => {
   repo = await draftsRepo(fake.cube);
-  const { work, inbox, routines, homeDesks, pulse, mcpChoices, fluency, customState } =
-    memoryStores((error) => {
+  const { work, inbox, routines, homeDesks, mcpChoices, fluency, customState } = memoryStores(
+    (error) => {
       throw error;
-    });
+    },
+  );
   connections = connectionsOver(
     sealedRecords(memoryKeychain(), sealWith("a secret that is 32 characters!!")),
     undefined,
   );
   shared = {
-    ...{ work, inbox, routines, homeDesks, pulse, mcpChoices, fluency, customState, connections },
+    ...{ work, inbox, routines, homeDesks, mcpChoices, fluency, customState, connections },
     events: memoryEvents(),
     draftStores: openDraftStores(memoryDrafts),
     libraryDir: await tempFolder(),

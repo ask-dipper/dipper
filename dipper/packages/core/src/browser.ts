@@ -172,7 +172,6 @@ export { parseInput } from "./apps/inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export { describeDates, inputDates } from "./dates/compare.ts";
 export { homePeriod } from "./home/range.ts";
-export { PulseMode, PulsePeriod, PulseResult } from "./home/pulse-schema.ts";
 export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./model/match-names.ts";
 export {
   canBeOnHome,
@@ -344,7 +343,6 @@ export {
   mentionName,
   mentionNamed,
   mentionPath,
-  type Mention,
   mentionTag,
   type MentionKind,
 } from "./chat/mentions.ts";
