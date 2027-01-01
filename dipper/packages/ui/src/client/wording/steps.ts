@@ -26,8 +26,10 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "answer.from_app": ["Showed the answer from an app", "Showing the answer from an app"],
   "dataset.run": ["Read an app's data", "Reading an app's data"],
   "input.options": ["Read a filter's choices", "Reading a filter's choices"],
-  // Removed, but conversations saved before then still show it.
+  // Removed, but conversations saved before then still show them.
   "inbox.request": ["Requested approval", "Requesting approval"],
+  "pulse.get": ["Read your Pulse metrics", "Reading your Pulse metrics"],
+  "pulse.set": ["Changed your Pulse settings", "Changing your Pulse settings"],
   "ai.ask": ["Filled in columns with AI", "Filling in columns with AI"],
   "function.run": ["Ran a function", "Running a function"],
   "function.list": ["Read the functions", "Reading the functions"],
@@ -67,8 +69,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "home.widget.list": ["Listed available Home widgets", "Listing available Home widgets"],
   "home.attention.list": ["Checked what needs you", "Checking what needs you"],
   "home.metric.list": ["Read your Home metrics", "Reading your Home metrics"],
-  "pulse.get": ["Read your Pulse metrics", "Reading your Pulse metrics"],
-  "pulse.set": ["Changed your Pulse settings", "Changing your Pulse settings"],
   "home.mirror.refresh": ["Refreshed the numbers on Home", "Refreshing the numbers on Home"],
   "home.set": ["Changed your Home", "Changing your Home"],
   "home.steps.get": ["Read your next steps", "Reading your next steps"],

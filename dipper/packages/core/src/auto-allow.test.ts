@@ -48,8 +48,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "app.slides.comments.add": "posts where everyone who can open the deck reads it",
   "app.slides.comments.reply": "as app.slides.comments.add",
   "app.slides.comments.resolve": "as app.slides.comments.add",
-  "note.supersede": "can't be undone",
-  "note.withdraw": "can't be undone",
   "skill.upgrade": "rewrites many files at once, so a person looks at its preview first",
   "stack.migrate": "has no way back to the old tables",
   // Sends something outside Dipper or to someone.
@@ -59,7 +57,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "mcp.call": "has its own setting",
   "schedule.run": "runs what is due, sending what that sends",
   // The question carries a choice, a cost, or a warning.
-  "note.publish": "its Allow is tied to the evidence shown, and withdrawing is final",
   "load.history.adopt.apply": "shows the days and tables the copy lacks",
   "source.table.key.check": "the tool bills the read",
   "dbt.project.publish": "makes the reviewed project live and starts a build",

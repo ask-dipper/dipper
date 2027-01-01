@@ -7,7 +7,6 @@ import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { HomeDeskStore } from "./home/desk-store.ts";
 import type { HomeMirror } from "./home/mirror/store.ts";
-import type { PulseStore } from "./home/pulse-store.ts";
 import type { FunctionApprovalStore } from "./connections/approvals.ts";
 import type { McpChoiceStore } from "./mcp/choices.ts";
 import type { Keychain } from "./keychain/store.ts";
@@ -27,8 +26,6 @@ export interface CommandStores {
   readonly origins: OriginStore;
   /** A person's Home layout, including their pins, metrics and date choices. */
   readonly homeDesks: HomeDeskStore;
-  /** Each person's phone Pulse choices (concept/phone.md#pulse). */
-  readonly pulse: PulseStore;
   /** Home's number tiles as Cube last answered them. Unset where the process keeps none. */
   readonly homeMirror?: HomeMirror | undefined;
   /** Each agent run's AI model use and cost (concept/models-and-usage.md#measuring-use). */

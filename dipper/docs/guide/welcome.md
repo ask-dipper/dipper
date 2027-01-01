@@ -25,8 +25,8 @@ to keep it that way.
 ## Where to start
 
 If your workspace admin has added you, [sign in](sign-in.md) on a laptop or
-desktop. You can also [use Dipper on your phone](phone.md) to check numbers, read your
-Inbox and chat.
+desktop. Dipper doesn’t open on phones, but you can
+[use it from Claude or ChatGPT](external-chat.md) there.
 
 What you can do depends on your [role and access](access.md):
 

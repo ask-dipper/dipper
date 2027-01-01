@@ -32,10 +32,7 @@ import {
   FunctionResult,
   HomeMetrics,
   HomeSteps,
-  PulseResult,
   type HomeRange,
-  type PulseMode,
-  type PulsePeriod,
   HubSummary,
   LiveHub,
   type Metric,
@@ -307,11 +304,6 @@ async function listMetrics(options?: { readonly include_unlisted?: boolean }): P
 /** A Home tile's values and the time its data is complete up to. */
 async function runHomeMetric(metric: string): Promise<HomeMetricAnswer> {
   return homeMetricAnswer(successful(await post("home.metric.run", { metric })));
-}
-
-/** A Pulse metric's values over 7 or 30 completed days and its coverage cutoff. */
-async function runPulseMetric(metric: string, period: PulsePeriod): Promise<HomeMetricAnswer> {
-  return homeMetricAnswer(successful(await post("pulse.metric.run", { metric, period })));
 }
 
 /**
@@ -774,14 +766,6 @@ export const api = {
   listHomeMetrics: async (): Promise<HomeMetrics> => run("home.metric.list", {}, HomeMetrics),
   /** One metric's number as its tile on Home shows it. */
   runHomeMetric,
-  pulseGet: async (signal?: AbortSignal): Promise<PulseResult> =>
-    run("pulse.get", {}, PulseResult, signal),
-  pulseSet: async (input: {
-    readonly mode?: PulseMode;
-    readonly period?: PulsePeriod;
-    readonly metrics?: readonly string[];
-  }): Promise<PulseResult> => run("pulse.set", input, PulseResult),
-  runPulseMetric,
   /** Reads every tile some person's Home shows into the Home mirror now. */
   refreshHome: async (): Promise<unknown> => run("home.mirror.refresh", {}, Type.Unknown()),
   /** Changes the metrics or the dates on the person's own Home. */

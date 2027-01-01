@@ -169,7 +169,6 @@ import {
 } from "./commands/home-layout.ts";
 import { homeAttentionList } from "./commands/home-updates.ts";
 import { homeMetricList, homeMetricRun, homeSet } from "./commands/home.ts";
-import { pulseGet, pulseMetricRun, pulseSet } from "./commands/pulse.ts";
 import { homeMirrorRefresh } from "./commands/home-mirror.ts";
 import { homeStepsGet } from "./commands/home-steps.ts";
 import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
@@ -470,9 +469,6 @@ export const commands: readonly Command[] = [
   homeMetricList,
   homeMetricRun,
   homeSet,
-  pulseGet,
-  pulseMetricRun,
-  pulseSet,
   homeMirrorRefresh,
   homeStepsGet,
   whoami,

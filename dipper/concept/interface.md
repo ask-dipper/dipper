@@ -4,7 +4,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 
 ## Principles
 
-- **Designed for laptops and desktops, with a companion for phones.** Tablets and narrow desktop windows keep the regular app. Phones use the three-tab companion ([Phone and PWA](phone.md)) for Pulse, Inbox, and Chat, and show a handoff notice for desktop-only pages. Layouts respond to the space available. Opening [chat](chat.md) leaves the [app](apps.md#layout) at its full width.
+- **Designed for laptops and desktops.** Phones show a [notice](#shared-states), not a version of the workspace. Tablets and narrow desktop windows keep the regular app. Layouts respond to the space available. Opening [chat](chat.md) leaves the [app](apps.md#layout) at its full width.
 - **Dipper's frame is fixed.** Each person picks the accent color from tested presets ([settings](settings.md)) and clients pick the chart palette ([themes](themes.md)), but the top bar, layout, and bird mark don't change.
 - **Color only as accents.** The top bar is white. Brand red never appears in charts or number tiles, and "bad" uses a clearer red with an arrow or sign.
 - **Warm words in greetings, empty states, and loading lines.** Answers about numbers stay plain.
@@ -197,7 +197,7 @@ The shared drafts of the model and the data stack ([edit lifecycle](edit-lifecyc
 
 ## Shared states
 
-- **Phones:** Pulse, Inbox, and Chat open in the three-tab companion ([Phone and PWA](phone.md)). Desktop-only links (apps, hubs, Metrics, Data, Data health, Routines, Settings) keep the link intact and show the bird above a handoff notice with **Ask Dipper about \<name\>** and **Open Pulse**. Sign-in and permission pages for [external MCP](external-mcp.md) stay available.
+- **Phones:** before sign-in or opening any workspace link, show the bird at its pond above “Dipper works on bigger screens!” and “Open this link on a laptop or desktop to continue.” Keep the link intact. Turning the phone sideways doesn't open the workspace. Only the sign-in and permission pages for [external MCP](external-mcp.md) stay available.
 - **Loading:** While the whole page is loading, center the dipping bird and a short message below the top bar, clear of any open chat. The message can name the page, such as "Opening Metrics…". Apps and hubs say "Dipping into the numbers…". Once the page opens, each tile loads on its own, with a skeleton in its final shape that water rises through.
 - **Errors:** an inline error on the tile with Retry. One failing tile never blanks the page.
 - **Empty:** "No data matches these filters." An app with no components shows the bird at its pond and "Ask Dipper to add a chart" to an editor, with a button that opens the [chat](chat.md), and tells anyone else it has nothing yet.

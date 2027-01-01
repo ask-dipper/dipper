@@ -59,7 +59,6 @@ function pagePolicy(index: string): string {
     "form-action 'self'",
     scripts.join(" "),
     "connect-src 'self'",
-    "manifest-src 'self'",
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     // Tables may load HTTPS product images. Chat embeds images and the tab icon uses a data URL.

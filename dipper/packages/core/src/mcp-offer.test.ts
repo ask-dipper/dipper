@@ -256,7 +256,6 @@ const NEVER_GROUPS: readonly string[] = [
   "mcp.",
   "pin.add",
   "pin.remove",
-  "pulse.",
   "session.",
   "token.",
 ];

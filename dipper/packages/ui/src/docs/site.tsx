@@ -9,7 +9,7 @@ import { DiagramFigure, diagramIdOf } from "./diagrams/index.tsx";
 export const navigation = [
   {
     title: "Get started",
-    names: ["welcome", "sign-in", "ask-a-question", "home", "phone", "chat-settings"],
+    names: ["welcome", "sign-in", "ask-a-question", "home", "chat-settings"],
   },
   {
     title: "Explore your data",

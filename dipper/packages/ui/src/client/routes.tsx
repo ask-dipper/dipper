@@ -173,14 +173,6 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
   return undefined;
 }
 
-export function phoneInboxPage(session: Session, itemId?: string): ReactElement {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col [&>main]:h-full [&>main]:flex-1">
-      <InboxPage me={session.current ?? ""} open={itemId} />
-    </div>
-  );
-}
-
 export function appRoutes(
   session: Session,
   chat?: Pick<ChatApi, "bundleShared" | "getAnswer" | "look">,

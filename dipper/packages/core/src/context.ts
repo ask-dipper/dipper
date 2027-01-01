@@ -124,7 +124,7 @@ function availableStores(
   if (!readOnlyHome) {
     return commands;
   }
-  const { homeDesks: _homeDesks, pulse: _pulse, ...others } = commands;
+  const { homeDesks: _homeDesks, ...others } = commands;
   return others;
 }
 
