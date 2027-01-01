@@ -2,7 +2,7 @@
 (ADR 0115).
 
 A person who moves from another pipeline can copy its raw tables into the
-source's dataset, but a load knows only the days Dagster recorded, so it
+source's dataset, but a load knows only the days in the load record, so it
 would read all of that history again. A person, or a tool such as Dipper,
 starts ``source_history_adopt`` with the source and the days the copy holds in
 full. A preview checks the tables. An apply names the preview, checks them
@@ -35,11 +35,13 @@ from analytics_ingestion.defs.sources import (
     first_day,
     source_options,
 )
-from analytics_ingestion.kit import load_record, windowed
+from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.adopt import Checked, check
 from analytics_ingestion.kit.dagster import hold, run_setting
+from analytics_ingestion.kit.incremental import day_reads
 from analytics_ingestion.kit.load_record import DayRead, RawTable
 from analytics_ingestion.kit.raw_assets import table_path
+from analytics_ingestion.kit.record_loads import ready_record
 from analytics_ingestion.kit.review import reviewed_output, successful_run
 from analytics_ingestion.kit.runtime import resource_tag, target
 from analytics_ingestion.kit.tables import Table
@@ -237,20 +239,14 @@ def _record(
     """Record each day of each table as loaded, but a day a load or an earlier
     apply already recorded; the days recorded, by table."""
     recorded: dict[str, int] = {}
+    record = ready_record(context.instance)
     for table in copied.tables:
         key = dg.AssetKey(table_path(copied.source, table.name))
-        known = context.instance.get_materialized_partitions(key)
+        known = day_reads(record, key)
         days = [day for day in copied.days if day not in known]
         # Dagster indexes only the last asset in a batch. Never mix tables.
         batch = generate_event_batch_id()
         windows = [copied.daily.time_window_for_partition_key(day) for day in days]
-        _ = load_record.open_record(os.environ).save_days(
-            RawTable(copied.source, table.name),
-            [
-                DayRead(window.start.date(), window.end, window.end, context.run_id)
-                for window in windows
-            ],
-        )
         for index, (day, window) in enumerate(zip(days, windows, strict=True), 1):
             yield dg.DagsterEvent.asset_materialization(
                 context.get_step_execution_context(),
@@ -267,6 +263,14 @@ def _record(
                     batch, is_end=index == len(days)
                 ),
             )
+        # Last, so an apply stopped before here reports the days again.
+        _ = record.save_days(
+            RawTable(copied.source, table.name),
+            [
+                DayRead(window.start.date(), window.end, window.end, context.run_id)
+                for window in windows
+            ],
+        )
         recorded[table.name] = len(days)
     return recorded
 
@@ -279,6 +283,7 @@ def _operate(
         hold(context, resource_tag(copied.source), copied.source)
         found = _check(env, copied)
         if ask.mode == "apply":
+            _ = ready_record(context.instance)
             _confirmed(context.instance, ask, found)
     except (
         dg.Failure,

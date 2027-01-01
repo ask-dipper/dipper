@@ -4,18 +4,13 @@ read after a table's first loaded day, however old (``plan.gap_start``), and
 how a tick splits them into runs."""
 
 from collections.abc import Iterable, Sequence
-from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
 import dagster as dg
 
-from analytics_ingestion.kit.incremental import complete_days
-from analytics_ingestion.kit.plan import (
-    Materialized,
-    Plan,
-    gap_start,
-    materialized_days,
-)
+from analytics_ingestion.kit.incremental import Reads, complete_days
+from analytics_ingestion.kit.load_record import LoadRecord
+from analytics_ingestion.kit.plan import Loaded, Plan, gap_start, loaded_days
 from analytics_ingestion.kit.reads import WEEKLY_RERUN_DAYS
 
 
@@ -39,13 +34,13 @@ class TickDays:
         return self.keys[max(0, len(self.keys) - 1 - rerun_days)]
 
     def daily_audit_range(
-        self, instance: dg.DagsterInstance, windowed: Iterable[dg.AssetKey]
+        self, record: LoadRecord, windowed: Iterable[dg.AssetKey]
     ) -> tuple[str, str]:
         """One bounded reread. Older gaps are the refresh's responsibility."""
         first = self._first(self.plan.rerun_days)
         if len(self.keys) == 1:
             return first, first
-        _, recovery = _lookback(instance, self, materialized_days(instance, windowed))
+        _, recovery = _lookback(self, loaded_days(record, windowed))
         if recovery is not None:
             first = min(first, recovery)
         before = max(self.plan.days_per_run, self.plan.rerun_days)
@@ -54,7 +49,7 @@ class TickDays:
 
     def refresh_ranges(
         self,
-        instance: dg.DagsterInstance,
+        record: LoadRecord,
         windowed: Iterable[dg.AssetKey],
         *,
         narrow: bool,
@@ -65,18 +60,18 @@ class TickDays:
         rerun = 0 if narrow else self.plan.refresh_rerun_days
         first = self._first(rerun)
         before = max(self.plan.days_per_run, rerun)
-        loaded = materialized_days(instance, windowed)
-        short, recent = _lookback(instance, self, loaded)
+        loaded = loaded_days(record, windowed)
+        short, recent = _lookback(self, loaded)
         if short is not None and short < first:
             if len(self.keys) - 1 - self.keys.index(short) > before:
                 return _spans(self.keys, first, short, before)
             first = short
-        gap = gap_start(instance, self.daily, loaded, self.keys)
+        gap = gap_start(self.daily, loaded, self.keys)
         repair = min((day for day in (gap, recent) if day is not None), default=None)
         return _spans(self.keys, first, repair, before)
 
 
-def _lookback_days(days: TickDays, partitions: AbstractSet[str]) -> Sequence[str]:
+def _lookback_days(days: TickDays, partitions: Reads) -> Sequence[str]:
     """Days before today to check for a table that has started loading.
     A read just before the look-back starts recovery at its beginning.
     Otherwise the table needs a read in the window, even if only today.
@@ -97,16 +92,14 @@ def _lookback_days(days: TickDays, partitions: AbstractSet[str]) -> Sequence[str
     return [day for day in recent if day >= first]
 
 
-def _lookback(
-    instance: dg.DagsterInstance, days: TickDays, loaded: Materialized
-) -> tuple[str | None, str | None]:
+def _lookback(days: TickDays, loaded: Loaded) -> tuple[str | None, str | None]:
     """The first partial day and the first day needing any recovery in the
-    look-back. One check of the latest reads finds both, excluding today."""
+    look-back. One check of the recorded reads finds both, excluding today."""
     partial: list[str] = []
     needed: list[str] = []
-    for key, partitions in loaded.items():
+    for partitions in loaded.values():
         candidates = _lookback_days(days, partitions)
-        complete = complete_days(instance, days.daily, key, candidates)
+        complete = complete_days(days.daily, partitions, candidates)
         missing = [day for day in candidates if day not in complete]
         needed.extend(missing)
         partial.extend(day for day in missing if day in partitions)

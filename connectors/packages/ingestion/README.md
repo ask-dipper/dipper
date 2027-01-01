@@ -117,16 +117,19 @@ concurrent updates of one table; appends never conflict. Read the view, not the 
 For windowed tables, `kit.partitioned` checks that all earlier days through
 the window end have loaded. For daily snapshots, coverage cannot pass the
 start of the oldest required snapshot read. Weekly tables and snapshots
-used only to prune deleted rows do not hold back this claim. Consult their
-own materializations to see when they last loaded.
+used only to prune deleted rows do not hold back this claim. Consult the
+load record to see when they last loaded.
 
-Each load also writes the load record, `kit.load_record`: which days each table
+Each load writes the load record, `kit.load_record`: which days each table
 has loaded and how far into the day it read, in the `load_record` schema of the
 stack's Postgres
 ([ADR 0124](../../docs/adrs/0124-keep-our-own-record-of-loaded-days.md)).
-Planning still reads Dagster's materializations. In a stack's ingestion
-container, `python -m analytics_ingestion.defs.load_history import` copies
-them into the record, and `compare` in its place lists what differs.
+Planning, gap recovery, incremental reads, schedules and adoption read only
+this record. Loads also report materializations, for Dagster's UI and for
+Dipper, but nothing here plans by them. On a stack with loads from before the
+record, nothing loads until `python -m analytics_ingestion.defs.load_history
+import` has run in the ingestion container; `compare` in its place lists what
+differs from Dagster.
 
 On the local target each source loads its own DuckDB file, and each file holds
 its own `pipelines.coverage` with that source's rows.

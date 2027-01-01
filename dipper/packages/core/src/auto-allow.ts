@@ -107,8 +107,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "model.rename": JUDGE,
   "cube.view.remove": JUDGE,
   "dbt.project.edit": JUDGE,
-  // Builds in scratch schemas. dbt.project.publish asks.
-  "dbt.project.check": JUDGE,
   // Skills. A personal one keeps no earlier text, so skill.edit and skill.delete ask.
   "skill.publish": JUDGE,
   "skill.remove": JUDGE,
@@ -244,7 +242,7 @@ export function mayAutoAllow(
 }
 
 /** Writes that may run unasked, but whose question is never shared when Dipper does ask. */
-const OWN_QUESTION = new Set(["dbt.project.check", "routine.pause"]);
+const OWN_QUESTION = new Set(["routine.pause"]);
 
 const mayShare = (command: Command, input: unknown): boolean =>
   !OWN_QUESTION.has(command.name) && mayAutoAllow(command, input);

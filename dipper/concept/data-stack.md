@@ -213,7 +213,6 @@ The client's macros, tests, `dbt_project.yml`, and `packages.yml` change the way
 - **A macro returns SQL text only.** dbt runs macros with the warehouse's write login, in a check's build as well. One that runs its own SQL, reads an environment variable, uses dbt's internals, or replaces a macro dbt looks up by name, such as `generate_schema_name`, is refused with the reason. So is a second statement.
 - **What stays.** The project's name, profile, databases, and hooks. A package is added by its name and version on dbt's hub, and one from a folder or git, such as Dipper Connectors' own, stays as it is.
 - **Checked whole.** `dbt_check` builds the whole project with the draft in a scratch namespace, with every test, and only a version that passed can be published. A model that needs a new macro is drafted once the macro is published.
-- **A project prepared outside Dipper,** such as an import, is one commit rather than a draft. `dbt.project.check` checks the exact commit a developer names, and `dbt.project.publish` makes it live once that check passed and they confirmed, then starts Build models. If the commit or `main` moved, it is refused ([how to prepare one](../docs/dagster-conventions.md)).
 
 ### Reading a snapshot or seed
 

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 import dagster as dg
 import pytest
+from analytics_client_config import Refresh
 
 from analytics_ingestion.defs import load_history
 from analytics_ingestion.defs.load_history import (
@@ -18,13 +19,17 @@ from analytics_ingestion.defs.load_history import (
     main,
 )
 from analytics_ingestion.kit import load_record, partitioned
-from analytics_ingestion.kit.incremental import complete_days
+from analytics_ingestion.kit.incremental import complete_days, day_reads
 from analytics_ingestion.kit.load_record import LoadRecord, RawTable
+from analytics_ingestion.kit.record_loads import ready_record
 from tests.client_files import client
+from tests.dagster_runs import turn_on_refresh
 from tests.duckdb_reads import raw_rows
 from tests.source_environment import write_settings
 from tests.test_partitioned import (
     EVENTS,
+    FIRST,
+    JOB,
     NAME,
     SNAPSHOT,
     TABLES,
@@ -36,6 +41,7 @@ from tests.test_partitioned import (
 
 ZONE = ZoneInfo("America/New_York")
 EVENT_DAYS = RawTable(NAME, "events")
+NOON = datetime(2026, 7, 1, 16, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -210,7 +216,7 @@ def test_a_day_is_complete_where_dagster_says_it_is(
 
     [(recorded, read)] = record.read(EVENT_DAYS).days.items()
     assert recorded.isoformat() == day
-    whole = complete_days(instance, daily, EVENTS, [day]) == {day}
+    whole = complete_days(daily, day_reads(record, EVENTS), [day]) == {day}
     assert (read.read_through >= ends) == whole == (not short)
 
 
@@ -236,5 +242,69 @@ def test_the_commands_report_each_difference_and_fail(
     assert said[1:] == ["2 tables recorded, 1 differences"]
     assert loaded_days(record) == ["2026-07-02", "2026-07-03"]
 
-    assert main(["import"]) == 0
+    # A finished import runs again only when asked to.
+    assert main(["import"]) == 2
+    assert main(["import", "--again"]) == 0
     assert main(["compare"]) == 0
+
+
+@pytest.mark.parametrize("snapshot", [False, True])
+def test_nothing_loads_before_the_history_is_imported(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    instance: dg.DagsterInstance,
+    snapshot: bool,
+) -> None:
+    """An earlier release loaded this stack. Its history is not "nothing"."""
+    record = load_record.open_record({})
+    if snapshot:
+        facts = {"window_end": "2026-07-02T04:00:00+00:00"}
+        lists = dg.AssetMaterialization(["raw", NAME, "lists"], metadata=facts)
+        instance.report_runless_asset_event(lists)
+    else:
+        materialize(instance, "2026-07-01", datetime(2026, 7, 2, 4, tzinfo=UTC))
+    recorder = Recorder()
+    defs = definitions(monkeypatch, tmp_path, recorder, Refresh("daily"))
+    days = ("2026-07-02", "2026-07-02")
+
+    for _ in range(2):
+        with pytest.raises(dg.Failure, match="load_history import"):
+            _ = run(defs, instance, days)
+    with pytest.raises(dg.Failure, match="load_history import"):
+        _ = defs.resolve_job_def(JOB).execute_in_process(instance=instance)
+    schedule = defs.resolve_schedule_def("fake_refresh_schedule")
+    assert isinstance(schedule, dg.ScheduleDefinition)
+    at = datetime(2026, 7, 3, 15, tzinfo=UTC)
+    with dg.build_schedule_context(
+        instance=instance, scheduled_execution_time=at
+    ) as context:
+        turn_on_refresh(instance, schedule)
+        with pytest.raises(dg.Failure, match="load_history import"):
+            _ = schedule.evaluate_tick(context)
+    assert recorder.windows == []
+    assert record.imported_at() is None
+
+    assert import_history(history(instance), record) == []
+    assert run(defs, instance, days).success
+
+
+def test_an_unfinished_import_still_refuses(
+    instance: dg.DagsterInstance, record: LoadRecord
+) -> None:
+    """Stopped halfway, an import leaves a record that lacks some history."""
+    _ = record.save_days(
+        EVENT_DAYS, [load_record.DayRead(FIRST, NOON, NOON, "earlier")]
+    )
+    with pytest.raises(dg.Failure, match="lacks this stack's history"):
+        _ = ready_record(instance)
+
+
+def test_a_new_stack_has_nothing_to_import(
+    instance: dg.DagsterInstance, record: LoadRecord
+) -> None:
+    # Another tool's results have no days to record.
+    instance.report_runless_asset_event(
+        dg.AssetMaterialization(["raw", "functions", "scores"])
+    )
+    assert ready_record(instance).imported_at() is not None
+    assert record.tables() == set()

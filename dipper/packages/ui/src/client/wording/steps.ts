@@ -173,8 +173,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "dbt.snapshot.get": ["Read a SQL snapshot", "Reading a SQL snapshot"],
   "dbt.snapshot.edit": ["Changed a SQL snapshot draft", "Changing a SQL snapshot draft"],
   "dbt.snapshot.remove": ["Removed a dbt snapshot", "Removing a dbt snapshot"],
-  "dbt.project.check": ["Requested a project check", "Requesting a project check"],
-  "dbt.project.publish": ["Published the checked project", "Publishing the checked project"],
   "dbt.project.get": ["Read the dbt project's files", "Reading the dbt project's files"],
   "dbt.project.edit": ["Changed the dbt project's draft", "Changing the dbt project's draft"],
   "dbt.seed.edit": ["Edited a seed row in draft", "Editing a seed row in draft"],
@@ -429,14 +427,6 @@ const PLAIN: Readonly<Record<string, Words>> = {
   "dbt.snapshot.remove": [
     "Stopped keeping a table's change history",
     "Stopping a table's change history",
-  ],
-  "dbt.project.check": [
-    "Asked for a check of the tables' setup",
-    "Asking for a check of the tables' setup",
-  ],
-  "dbt.project.publish": [
-    "Published the tables' checked setup",
-    "Publishing the tables' checked setup",
   ],
   "dbt.project.get": ["Read the tables' setup", "Reading the tables' setup"],
   "dbt.project.edit": [

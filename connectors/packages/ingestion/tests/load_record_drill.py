@@ -165,8 +165,7 @@ def check_gap() -> None:
     )
     days = TickDays(daily, daily.get_partition_keys(), plan("drill_one"))
     keys = windowed_keys(source("drill_one")).values()
-    with dg.DagsterInstance.get() as instance:
-        ranges = days.refresh_ranges(instance, keys, narrow=True)
+    ranges = days.refresh_ranges(open_record(os.environ), keys, narrow=True)
     assert ranges[0][0] == day(20), ranges
 
 

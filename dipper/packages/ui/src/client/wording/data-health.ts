@@ -1,14 +1,6 @@
 // What the Data health page says, at each level.
 import { wording } from "@dipper/wording";
 
-const GOES_LIVE =
-  "This makes the checked setup live and starts making the tables again. Later updates use it too, even if this one fails.";
-const GOES_LIVE_TECHNICAL =
-  "This makes the checked project live and starts Build models. Future builds use it even if this build fails.";
-const TRIES =
-  "This tries the setup on a separate copy, with the settings your sources have now. It uses computing time, which you may pay for, and publishes nothing.";
-const TRIES_TECHNICAL =
-  "Build and test this project in scratch schemas using the current source settings. This uses warehouse compute and publishes nothing.";
 const NO_BACKFILL = "Saving an earlier date doesn’t load the older data by itself.";
 const NO_BACKFILL_TECHNICAL = "Saving an earlier date does not start a backfill.";
 
@@ -18,42 +10,6 @@ const SENDS_TECHNICAL =
   "The pipe sends its key to {hosts}{code, select, yes { and runs its own Python} other {}}.";
 
 export const DATA_HEALTH = wording({
-  // Checking and publishing how the tables are made.
-  checkProject: { text: { plain: "Check the new setup", technical: "Check project" } },
-  publishProject: { text: { plain: "Publish the new setup", technical: "Publish project" } },
-  checkCommit: { text: { plain: "Check version", technical: "Check commit" } },
-  publishCommit: { text: { plain: "Publish version", technical: "Publish commit" } },
-  publishAction: { text: { plain: "Publish and update", technical: "Publish and build" } },
-  publishAbout: {
-    critical: true,
-    text: {
-      plain: GOES_LIVE,
-      data: GOES_LIVE,
-      technical: GOES_LIVE_TECHNICAL,
-      engineer: GOES_LIVE_TECHNICAL,
-    },
-  },
-  checkAbout: {
-    critical: true,
-    text: { plain: TRIES, data: TRIES, technical: TRIES_TECHNICAL, engineer: TRIES_TECHNICAL },
-  },
-  checkRequested: {
-    vars: { commit: "string" },
-    text: {
-      plain: "Checking the new setup. Follow it in Runs.",
-      technical: "Project check requested for {commit}. Follow it in Runs.",
-    },
-  },
-  projectLive: {
-    vars: { commit: "string" },
-    text: { plain: "The new setup is live.", technical: "Project {commit} is live." },
-  },
-  buildRequested: {
-    text: {
-      plain: "The tables are being updated. Follow it in Runs.",
-      technical: "Build requested. Follow it in Runs.",
-    },
-  },
   // How far back data goes.
   checkingStart: {
     text: {
