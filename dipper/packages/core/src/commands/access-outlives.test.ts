@@ -3,8 +3,6 @@
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { expect, it } from "bun:test";
-import Type from "typebox";
-import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { parseAccess } from "../access/access.ts";
 import type { Context } from "../command.ts";
@@ -23,7 +21,6 @@ const fake = fakeCube();
 const MAYA = "maya@acme.com";
 const LI = "li@acme.com";
 const SAM = "sam@acme.com";
-const Made = Type.Object({ id: Type.String() });
 
 /** One workspace whose stores every call shares, as on one stack. */
 async function workspace() {
@@ -62,24 +59,17 @@ async function workspace() {
 
 type Workspace = Awaited<ReturnType<typeof workspace>>;
 
-async function made(answer: ReturnType<Workspace["run"]>): Promise<string> {
-  const reply = await answer;
-  expect(reply).toMatchObject({ ok: true });
-  return Value.Parse(Made, reply.ok ? reply.result : undefined).id;
-}
-
 /** Takes Sam off, then gives the address to someone new. */
 async function reuseSamsAddress({ edit }: Workspace): Promise<void> {
   await edit({ op: "person.remove", email: SAM });
   await edit({ op: "person.add", email: SAM, role: "viewer" });
 }
 
-const skill = (title: string) => ({
-  title,
-  description: "How the pay review runs.",
-  instructions: "1. Start from the list of planned raises.",
-  intendedAudience: "Only me",
-});
+const NAMED = { name: "pay-review" };
+const SKILL = {
+  ...NAMED,
+  text: "---\nname: pay-review\ndescription: How the pay review runs.\n---\n\n1. Start from the planned raises.\n",
+};
 
 it("doesn't give a reused address the last person's work", async () => {
   const t = await workspace();
@@ -101,10 +91,10 @@ it("doesn't give a reused address the last person's work", async () => {
 
 it("doesn't give a reused address the last person's private skills", async () => {
   const t = await workspace();
-  const id = await made(t.run(SAM, "skill.create", skill("Pay review")));
+  expect(await t.run(SAM, "skill.save", SKILL)).toMatchObject({ ok: true });
   await reuseSamsAddress(t);
 
-  expect(await t.run(SAM, "skill.inspect", { id })).toMatchObject({
+  expect(await t.run(SAM, "skill.get", NAMED)).toMatchObject({
     ok: false,
     error: { code: "not_found" },
   });
@@ -112,12 +102,12 @@ it("doesn't give a reused address the last person's private skills", async () =>
 
 it("doesn't give a reused address a skill someone shared with the last person", async () => {
   const t = await workspace();
-  const id = await made(t.run(LI, "skill.create", skill("Pay review")));
+  expect(await t.run(LI, "skill.save", SKILL)).toMatchObject({ ok: true });
   const audience = { people: [SAM], groups: [], workspace: false };
-  await made(t.run(LI, "skill.share", { id, version: 1, audience }));
+  expect(await t.run(LI, "skill.share", { ...NAMED, audience })).toMatchObject({ ok: true });
   await reuseSamsAddress(t);
 
-  expect(await t.run(SAM, "skill.inspect", { id })).toMatchObject({
+  expect(await t.run(SAM, "skill.get", NAMED)).toMatchObject({
     ok: false,
     error: { code: "not_found" },
   });
@@ -163,13 +153,13 @@ it("doesn't let a new group by an old name change things in other tools", async 
 
 it("doesn't show a new group by an old name a skill shared with the old one", async () => {
   const t = await workspace();
-  const id = await made(t.run(LI, "skill.create", skill("Pay review")));
+  expect(await t.run(LI, "skill.save", SKILL)).toMatchObject({ ok: true });
   const audience = { people: [], groups: ["finance"], workspace: false };
-  await made(t.run(LI, "skill.share", { id, version: 1, audience }));
-  expect(await t.run("ana@acme.com", "skill.inspect", { id })).toMatchObject({ ok: false });
+  expect(await t.run(LI, "skill.share", { ...NAMED, audience })).toMatchObject({ ok: true });
+  expect(await t.run("ana@acme.com", "skill.get", NAMED)).toMatchObject({ ok: false });
   await reuseFinance(t);
 
-  expect(await t.run("ana@acme.com", "skill.inspect", { id })).toMatchObject({
+  expect(await t.run("ana@acme.com", "skill.get", NAMED)).toMatchObject({
     ok: false,
     error: { code: "not_found" },
   });

@@ -43,7 +43,7 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
   ),
   "skill.switch": always(
     (fields) =>
-      `Turn the skill ${of(fields, "id")} ${fields.get("enabled") === true ? "on" : "off"}?`,
+      `Turn the skill ${of(fields, "name")} ${fields.get("enabled") === true ? "on" : "off"}?`,
     "It changes for everyone with access to it.",
   ),
   "theme.series.set": always(

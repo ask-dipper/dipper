@@ -5,11 +5,11 @@ import { personalMethods } from "../skills/personal.ts";
 import { NOTHING } from "../strict.ts";
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
-import { mayRun } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { skillHandoff, skillWorkHere } from "../skills/built-in.ts";
 import { canRun, readSkills, skillsFor } from "../skills/repo.ts";
 import type { Skill } from "../skills/file.ts";
+import { managesSkills, savedSkill, SavedSkill } from "../skills/saved.ts";
 import { templateSkill } from "../templates/library.ts";
 import { stepsOf } from "../skills/steps.ts";
 import { SkillName, SkillSummary } from "../skills/summary.ts";
@@ -32,19 +32,32 @@ export const skillGet = defineCommand({
   name: "skill.get",
   description:
     "Loads a skill's file, inputs, output, and steps. Before following any steps, use what the person said to check each required input. Ask for missing or unclear answers and wait; don't guess. The description only helps choose the skill.",
-  input: Type.Object({ name: SkillName }, { additionalProperties: false }),
+  input: Type.Object(
+    {
+      name: SkillName,
+      saved: Type.Optional(
+        Type.Literal(true, {
+          description:
+            "Also gives the whole file, its version and who can run it, for changing, copying or sharing the skill. Reads one that's switched off too.",
+        }),
+      ),
+    },
+    { additionalProperties: false },
+  ),
   output: Type.Object({
     ...SkillSummary.properties,
     file: Type.String(),
     instructions: Type.String(),
+    saved: Type.Optional(SavedSkill),
   }),
   effects: "read",
   mcp: "analyst",
   role: "viewer",
-  run: async ({ name }, context) => {
-    const skill = await findSkill(name, context);
+  run: async ({ name, saved }, context) => {
+    const { skill, ...kept } =
+      saved === true ? await savedSkill(context, name) : { skill: await findSkill(name, context) };
     const instructions = stepsOf(skill, context.surface);
-    return { result: { ...summaryOf(skill), file: skill.file, instructions } };
+    return { result: { ...summaryOf(skill), file: skill.file, instructions, ...kept } };
   },
 });
 
@@ -68,12 +81,6 @@ function summaryOf({
     ...(builds === undefined ? {} : { builds }),
   };
 }
-
-/**
- * Who writes skills: developers, and admins whatever their role, since skills shape everyone's
- * answers (concept/skills.md).
- */
-const SKILL_WRITERS = { role: "developer", orAdmin: true } as const;
 
 /** What finding a skill reads. */
 type SkillContext = Parameters<typeof skillsFor>[0];
@@ -111,7 +118,7 @@ export async function findSkill(name: string, context: SkillContext): Promise<Sk
     throw new CommandError("not_found", `There is no skill named ${name}.`);
   }
   const { skill, problems } = found.checked;
-  if (skill === undefined && mayRun(context.person, SKILL_WRITERS)) {
+  if (skill === undefined && managesSkills(context)) {
     throw new CommandError(
       "invalid_file",
       `skills/${name}/SKILL.md has problems: ${problems.join(" ")} Run workspace.validate.`,

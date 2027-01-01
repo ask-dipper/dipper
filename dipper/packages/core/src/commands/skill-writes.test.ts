@@ -48,7 +48,7 @@ async function saved(text: string): Promise<readonly string[]> {
 }
 
 it("lets a developer publish a shared skill, and no editor", async () => {
-  const input = { skill: "six-cards", text: skillText() };
+  const input = { name: "six-cards", text: skillText() };
   expect(await run("priya@acme.com", "skill.publish", input)).toMatchObject({
     ok: false,
     error: { code: "forbidden" },
@@ -57,7 +57,7 @@ it("lets a developer publish a shared skill, and no editor", async () => {
 });
 
 it("refuses to publish a skill that would apply by itself", async () => {
-  const input = { skill: "six-cards", text: skillText(AUTOMATIC) };
+  const input = { name: "six-cards", text: skillText(AUTOMATIC) };
   expect(await run("dev@acme.com", "skill.publish", input)).toMatchObject({
     ok: false,
     error: { code: "invalid_input", message: matching(/no longer apply/u) },
