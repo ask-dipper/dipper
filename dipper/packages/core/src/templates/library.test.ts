@@ -9,7 +9,6 @@ import {
   previewOf,
   readTemplates,
   templateFor,
-  templateSkill,
   templatesFor,
   TEMPLATES_FOLDER,
 } from "./library.ts";
@@ -53,13 +52,6 @@ it("keeps the commands to people who make apps", () => {
     "app.template.list editor",
     "app.template.preview editor",
   ]);
-});
-
-it("runs a template's skill for people who can use it", async () => {
-  const name = "template-why-change";
-  expect((await templateSkill(person("developer"), name))?.name).toBe(name);
-  expect(await templateSkill(person("editor"), name)).toBeUndefined();
-  expect(await templateSkill(person("viewer"), "template-weekly-review")).toBeUndefined();
 });
 
 it("loads one through skill.get's lookup, and lists none", async () => {

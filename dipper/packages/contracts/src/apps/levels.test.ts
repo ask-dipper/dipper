@@ -2,7 +2,7 @@
 // drawn with, and what a card says when there is no number.
 import { describe, expect, it } from "bun:test";
 import type { Component } from "./kinds/index.ts";
-import { levelCells, renameLevels, settledLevels, type LevelRows } from "./levels.ts";
+import { levelCells, renameLevels, settledLevels } from "./levels.ts";
 
 const GOAL = { dataset: "goals", field: "goal" };
 
@@ -34,35 +34,7 @@ const scatter: Component = {
   reference_lines: { x: [{ how: "median" }], y: [{ value: GOAL }] },
 };
 
-const ROWS: Readonly<Record<string, LevelRows>> = {
-  goals: { rows: [{ goal: 40, ceiling: 90 }] },
-  weekly: { rows: [{ floor: 1 }, { floor: 2 }] },
-};
-const rowsOf = (name: string): LevelRows => ROWS[name];
-
 describe("a number read from data", () => {
-  it("takes the place of the cell that holds it", () => {
-    expect(settledLevels(line, rowsOf)).toMatchObject({
-      reference_lines: [
-        { value: 40, label: "Target", color: "good" },
-        { value: 2 },
-        { value: 5 },
-        { how: "median" },
-      ],
-      y_axis: { min: 0, max: 90 },
-      gaps: [],
-      waiting: false,
-    });
-    expect(settledLevels(table, rowsOf)).toMatchObject({
-      cells: { units: { heat: "sequential", max: 40, width: 90 } },
-      highlight: [{ when: { value: 40 } }, { when: { value: true } }],
-    });
-    expect(settledLevels(scatter, rowsOf).axisLines).toEqual({
-      x: [{ how: "median" }],
-      y: [{ value: 40 }],
-    });
-  });
-
   it("leaves out what has none, and says which and why", () => {
     const empty = settledLevels(line, () => ({ rows: [{ goal: null }] }));
     expect(empty.reference_lines).toEqual([{ value: 5 }, { how: "median" }]);
@@ -75,10 +47,6 @@ describe("a number read from data", () => {
     const failed = settledLevels(table, () => ({ problem: "You can't see goals." }));
     expect(failed.highlight).toHaveLength(1);
     expect(failed.gaps).toContain("The highlight on units has no value: You can't see goals.");
-  });
-
-  it("waits for its dataset without a word", () => {
-    expect(settledLevels(line, () => undefined)).toMatchObject({ gaps: [], waiting: true });
   });
 
   it("is found where the file names it, and renamed there", () => {

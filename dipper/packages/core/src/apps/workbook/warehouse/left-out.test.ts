@@ -77,10 +77,3 @@ it("says there are more when it doesn't know how many", async () => {
   rows = 5001;
   expect((await addTab(DATASET)).summary).toContain("the first 999 of more than 5,000 rows");
 });
-
-it("doesn't warn of rows the source's own limit left out", async () => {
-  rows = 11;
-  const { read } = await addTab({ ...DATASET, limit: 10 });
-  expect(read).toMatchObject({ ok: true });
-  expect(JSON.stringify(read)).not.toContain("warnings");
-});

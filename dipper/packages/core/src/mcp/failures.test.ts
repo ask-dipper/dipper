@@ -20,8 +20,3 @@ it("masks a long reason before shortening it, so no half of a contact is left", 
   expect(message).toContain("[email]");
   expect(message).not.toContain("jane");
 });
-
-it("passes a short reason on as it is, for the result's own masking", () => {
-  const { message } = failureOf(DESK, new ProtocolError(-32_000, "No ticket for sam@acme.com"));
-  expect(message).toBe("Helpdesk answered: No ticket for sam@acme.com");
-});

@@ -50,7 +50,7 @@ const Page = Type.Union([
 const fieldsOf = (value: unknown): Listed => (Value.Check(Fields, value) ? value : {});
 
 /** Where the list is. A base URL that already ends in the version isn't given it twice. */
-export function modelsUrl({ baseUrl, list }: Pick<ResolvedProvider, "baseUrl" | "list">): string {
+function modelsUrl({ baseUrl, list }: Pick<ResolvedProvider, "baseUrl" | "list">): string {
   return baseUrl + (baseUrl.endsWith("/v1") ? list.path.replace(/^\/v1\//u, "/") : list.path);
 }
 

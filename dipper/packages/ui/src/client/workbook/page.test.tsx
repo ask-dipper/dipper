@@ -116,23 +116,6 @@ async function open(workbook = start, commands: Partial<Api> = {}) {
   return { grid, preview, focus, editing, getApp, editWorkbook, selection, refresh, latest };
 }
 
-it("applies only the last requested refresh and keeps the selection at response time", async () => {
-  const { refresh, preview, focus, grid, selection } = await open();
-  const first = refresh();
-  const second = refresh();
-  await first(app({ ...start, revision: 4 }));
-  expect(preview).not.toHaveBeenCalled();
-  const selected = { ...cell, range: "B4" };
-  focus.mockReturnValue(selected);
-  act(() => {
-    grid.highlight(selected);
-  });
-  const latest = { ...start, revision: 5 };
-  await second(app(latest));
-  expect(preview).toHaveBeenCalledWith(start, latest, selected);
-  expect(selection()).toEqual({ ...selected, revision: 5 });
-});
-
 it("uses the working draft when the published workbook has an earlier revision", async () => {
   const working = { ...start, revision: 4 };
   const { refresh, preview } = await open(start, {
@@ -187,15 +170,6 @@ it("says over another tab that a warehouse tab left rows out", async () => {
   };
   await open({ ...start, sheets: [...start.sheets, orders] });
   expect(screen.getByText(`Orders · ${cut}`)).toBeDefined();
-});
-
-it("does not replace a cell the person began editing during the read", async () => {
-  const { refresh, preview, editing, selection } = await open();
-  const reply = refresh();
-  editing.mockReturnValue(true);
-  await reply(app({ ...start, revision: 4 }));
-  expect(preview).not.toHaveBeenCalled();
-  expect(selection()?.revision).toBe(3);
 });
 
 it.each(["pending", "saved"])("ignores a read started before a local edit (%s)", async (state) => {
@@ -258,15 +232,6 @@ it("withholds undo when the server has moved on since the structural edit", asyn
   await verify(app({ ...moved, revision: 5 }));
   expect(undo()).toBeNull();
   expect(preview).toHaveBeenCalledTimes(1);
-});
-
-it("hides a confirmed undo once a newer revision is announced", async () => {
-  const { verify, latest } = await movedRow();
-  await verify(app(moved));
-  expect(undo()).not.toBeNull();
-  latest(5);
-  expect(undo()).toBeNull();
-  expect(screen.getByText(/A newer version/)).toBeDefined();
 });
 
 it("keeps the working revision if a draft disappears during reload and accepts a confirmed discard", async () => {

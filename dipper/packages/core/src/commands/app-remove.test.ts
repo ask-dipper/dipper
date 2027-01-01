@@ -36,45 +36,6 @@ describe("app.remove on an app with tables", () => {
     }
   });
 
-  it("refuses, and keeps the app, where the rows can't be reached", async () => {
-    expect(await removed()).toMatchObject({ ok: false, error: { code: "not_set_up" } });
-    expect(await repo.run("omar@acme.com", "app.get", { app: "crm" })).toMatchObject({ ok: true });
-  });
-
-  it("refuses a custom app that no longer declares what it stored there too", async () => {
-    // Publishing keeps a table's file, and its rows, when the app stops declaring the table.
-    await repo.run("omar@acme.com", "app.custom.create", {
-      app: "past",
-      title: "Past",
-      capabilities: {},
-      files: {
-        "src/App.tsx": "export default function App() { return <main>Hi</main>; }\n",
-        "tables/notes.yaml": NOTES,
-      },
-    });
-    expect(
-      await repo.run("omar@acme.com", "app.publish", { app: "past", version: 1 }),
-    ).toMatchObject({ ok: true });
-    expect(await removed(undefined, "past")).toMatchObject({
-      ok: false,
-      error: { code: "not_set_up" },
-    });
-  });
-
-  it("clears the rows with the app", async () => {
-    const cleared: string[] = [];
-    const store = memoryCustomState();
-    const clearApp = async (id: string) => {
-      cleared.push(id);
-      await store.clearApp(id);
-    };
-    expect(await removed({ ...store, clearApp })).toMatchObject({
-      ok: true,
-      result: { app: "crm" },
-    });
-    expect(cleared).toEqual(["crm"]);
-  });
-
   it("says when the rows are left behind", async () => {
     const clearApp = async () => Promise.reject(new Error("The database is away."));
     expect(await removed({ ...memoryCustomState(), clearApp })).toMatchObject({

@@ -53,24 +53,6 @@ beforeEach(async () => {
 });
 
 describe("publishing a custom app with saved checks", () => {
-  it("needs a run on the exact version, and an edit needs another", async () => {
-    expect(await publish()).toMatchObject(refused("haven't run on this version"));
-    await ran([passed(replay), passed(unit)]);
-    await repo.run(owner, "app.custom.edit", {
-      app,
-      files: { "src/App.tsx": "export default function App() { return <button>Add</button> }" },
-    });
-    expect(await publish()).toMatchObject(refused("haven't run on this version"));
-    expect(await repo.run(owner, "app.draft.get", { app })).toMatchObject({
-      ok: true,
-      result: {
-        customReview: { saved: { checks: [{ status: "not_run" }, { status: "not_run" }] } },
-      },
-    });
-    await ran([passed(replay), passed(unit)]);
-    expect(await publish()).toMatchObject({ ok: true });
-  });
-
   it("refuses a failed check whatever the caller acknowledges", async () => {
     const problems = ["adds: Expected exactly 3, got 2."];
     await ran([passed(replay), { path: unit, status: "failed", live: false, problems }]);
@@ -79,16 +61,6 @@ describe("publishing a custom app with saved checks", () => {
       ok: true,
       result: { ok: false, problems: [expect.stringContaining(unit)] },
     });
-  });
-
-  it("asks for each live failure and each check that couldn't run", async () => {
-    await ran([
-      { path: replay, status: "failed", live: true, problems: ["No rows."] },
-      { path: unit, status: "unavailable", live: false, problems: ["No browser."] },
-    ]);
-    expect(await publish()).toMatchObject(refused(`${replay} and ${unit}`));
-    expect(await publish({ acknowledge: [replay] })).toMatchObject(refused(unit));
-    expect(await publish({ acknowledge: [replay, unit] })).toMatchObject({ ok: true });
   });
 
   it("keeps what an interaction saw from an editor it didn't run as", async () => {

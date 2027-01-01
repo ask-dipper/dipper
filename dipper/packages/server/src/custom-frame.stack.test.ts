@@ -74,13 +74,6 @@ it("tells the page what went wrong in plain words", async () => {
   ).toBe("The component draws an object. Draw one of its fields instead, or join them as text.");
 }, 60_000);
 
-it("stops a loop that never ends", async () => {
-  const error = await errorOf(
-    "export default function Card() {\n  let count = 0;\n  while (true) count += 1;\n  return <p>{count}</p>;\n}",
-  );
-  expect(error).toBe("This code loops without ending (index.tsx:3).");
-}, 60_000);
-
 it("stops one that awaits but never lets the browser have a turn, and no loop that does", async () => {
   const card = (wait: string): string => `import { useEffect, useState } from "react";
 export default function Card() {

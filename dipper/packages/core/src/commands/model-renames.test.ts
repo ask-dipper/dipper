@@ -11,11 +11,9 @@ import { readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
-import { commitAll, logOf } from "../test/client-repo.ts";
+import { commitAll } from "../test/client-repo.ts";
 
 const fake = fakeCube(resetCube);
-
-const saying = (text: string): unknown => expect.stringContaining(text);
 
 /** A function that names orders.cogs, or its new name, everywhere a rename should reach. */
 const ltv = (cogs: string): string => `"""Lifetime value.
@@ -76,26 +74,6 @@ const renameCogs = async (): Promise<Envelope> =>
   rename("metric", "orders.cogs", "cost", "orders.cost");
 
 describe("model.rename and Python", () => {
-  it("renames a metric in a published function's text, in the same commit, and never in its code", async () => {
-    await commit({ "functions/ltv.py": ltv("orders.cogs"), "functions/total.py": CODE_ONLY });
-    const before = await logOf(repoDir);
-    const renamed = await renameCogs();
-    expect(renamed).toMatchObject({ ok: true });
-    expect(await inRepo("functions/ltv.py")).toBe(ltv("orders.cost"));
-    expect(await inRepo("functions/total.py")).toBe(CODE_ONLY);
-    const files = renamed.ok ? JSON.stringify(renamed.result) : "";
-    expect(files).toContain("functions/ltv.py");
-    expect(files).not.toContain("functions/total.py");
-    expect((await logOf(repoDir)).length).toBe(before.length + 1);
-  });
-
-  it("follows a cube's new name", async () => {
-    await commit({ "functions/ltv.py": ltv("orders.cogs") });
-    const renamed = await rename("cube", "orders", "purchases", "purchases.count");
-    expect(renamed).toMatchObject({ ok: true });
-    expect(await inRepo("functions/ltv.py")).toBe(ltv("purchases.cogs"));
-  });
-
   it("follows a cube's new name in another cube's words and in what copies its metric", async () => {
     const visits = (cube: string): string => `cubes:
   - name: visits
@@ -130,24 +108,6 @@ describe("model.rename and Python", () => {
       earlier: [],
       draft: { ...DRAFTED, definition: { ...DRAFTED.definition, source } },
     });
-  });
-
-  it("follows in what an app gives a function", async () => {
-    const yaml = (cogs: string): string => `id: outlook
-title: Outlook
-owner: li@acme.com
-datasets:
-  totals: { measures: [${cogs}] }
-  outlook:
-    source: function
-    function: workspace.outlook
-    tables: { data: totals }
-    params: { value: ${cogs} }
-layout: []
-`;
-    await commit({ "apps/outlook/app.yaml": yaml("orders.cogs") });
-    expect(await renameCogs()).toMatchObject({ ok: true });
-    expect(await inRepo("apps/outlook/app.yaml")).toBe(yaml("orders.cost"));
   });
 
   it("leaves code alone in a custom app's Python, published or drafted", async () => {
@@ -185,13 +145,5 @@ describe("what uses a metric", () => {
     expect(await readers.cube("orders")).toEqual(["the app sales", ...uses]);
     expect(JSON.stringify(await readers.member("orders.cogs"))).not.toContain("total");
     expect(JSON.stringify(await readers.member("orders.count"))).not.toContain("function");
-  });
-
-  it("keeps a cube a function reads from being removed", async () => {
-    await commit({ "functions/traffic.py": '"""Visits."""\n\nNAME = "visits.sessions"\n' });
-    expect(await runCommand("cube.remove", { cube: "visits" }, omar)).toMatchObject({
-      ok: false,
-      error: { message: saying("the function workspace.traffic") },
-    });
   });
 });

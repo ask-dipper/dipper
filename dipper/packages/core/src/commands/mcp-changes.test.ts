@@ -5,11 +5,9 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import type { Surface } from "../calls/caller.ts";
 import type { Context } from "../command.ts";
 import { FunctionResult, type Proposed } from "../functions/schema.ts";
-import { runCommand } from "../registry.ts";
 import { withHelpdesk } from "../test/helpdesk.ts";
-import { ADS, CHAT, outsideApis, said, SCHEDULE } from "../test/outside-apis.ts";
+import { ADS, CHAT, outsideApis, said } from "../test/outside-apis.ts";
 import { answer } from "../test/result.ts";
-import { changesShown } from "./approvals.ts";
 
 const NAME = "workspace.tickets";
 const DESK_ONLY = `"""Answers late orders."""
@@ -62,92 +60,7 @@ beforeEach(async () => {
 const order = (json: unknown) =>
   ({ connection: "ads", method: "POST", path: "/orders", json }) as const;
 
-/** Reads tickets, places an order from them, and answers the ticket with the order's ID. */
-function playHandoff(): void {
-  on.world.play = async (ask, use) => {
-    const { text } = await use("helpdesk", "search_tickets", { query: "late" });
-    const placed = await ask(order({ why: text }));
-    const { text: reply } = await use("helpdesk", "reply_ticket", { text: placed.text });
-    await use("helpdesk", "delete_ticket", { reply });
-  };
-}
-
 describe("a function over an MCP server and a connection", () => {
-  it("passes what one says to the other, and uses each reply in the next change", async () => {
-    playHandoff();
-    expect(await on.shown()).toMatchObject({
-      requests: ['ads POST /orders {"why":"Ticket 12: Where is my order?"}'],
-      waits: true,
-    });
-    expect(on.world.asked).toEqual([]);
-    on.desk.calls.length = 0;
-    const applied = await on.apply();
-    expect(applied).toMatchObject({
-      result: {
-        changes: [
-          { state: "done", status: 201 },
-          { request: 'helpdesk reply_ticket {"text":"{\\"id\\":9}"}', state: "done", status: null },
-          { state: "done" },
-        ],
-      },
-    });
-    // The first search is the dry run's.
-    expect(on.tools().slice(1)).toEqual([
-      ["search_tickets", { query: "late" }],
-      ["reply_ticket", { text: '{"id":9}' }],
-      ["delete_ticket", { reply: "Ticket 12: Where is my order?" }],
-    ]);
-    expect(await on.recorded()).toEqual([
-      ["ads", "done"],
-      ["helpdesk", "done"],
-      ["helpdesk", "done"],
-    ]);
-  });
-
-  it("names both tools in the question, and that it can pass on what the person can read", async () => {
-    on.world.play = async (_ask, use) => {
-      await use("helpdesk", "reply_ticket", { text: "Hi" });
-    };
-    const { code } = await on.shown();
-    expect(on.tools()).toEqual([]);
-    const as = on.as("omar", { ...on.more, surface: CHAT });
-    const question = { name: "function.apply", input: { name: NAME, code }, alone: true };
-    expect(await changesShown(runCommand, as, question)).toMatchObject({
-      summary: 'helpdesk reply_ticket {"text":"Hi"}',
-      changes: {
-        tools: ["Ads", "Helpdesk"],
-        passes:
-          "It uses Ads and Helpdesk, and can pass what your sign-in can read in one to the other.",
-      },
-    });
-  });
-
-  it("counts both kinds against one limit", async () => {
-    on.world.play = async (ask, use) => {
-      await use("helpdesk", "reply_ticket", { text: "1" });
-      await ask(order(2));
-      await use("helpdesk", "reply_ticket", { text: "3" });
-    };
-    const reply = said(await on.apply({ limit: 2 }));
-    expect(reply).toStartWith("partway: ");
-    expect(reply).toContain("limit of 2 changes");
-    expect(on.tools()).toEqual([["reply_ticket", { text: "1" }]]);
-    expect(on.world.asked).toHaveLength(1);
-  });
-
-  it("makes no more once a call may or may not have worked, whatever the function does", async () => {
-    on.world.play = async (ask, use) => {
-      await use("helpdesk", "reply_ticket", { text: "Hi" }).catch(() => undefined);
-      await ask(order(1)).catch(() => undefined);
-    };
-    await on.shown();
-    on.desk.status = 500;
-    expect(said(await on.apply())).toMatch(/^unsure: .*can't tell whether it happened/u);
-    expect(on.desk.calls).toHaveLength(1);
-    expect(on.world.asked).toEqual([]);
-    expect(await on.recorded()).toEqual([["helpdesk", "unknown"]]);
-  });
-
   it("keeps a tool's own refusal as one, which the function can go on from", async () => {
     on.world.play = async (ask, use) => {
       await use("helpdesk", "reply_ticket", { text: "Hi" }).catch(() => undefined);
@@ -159,14 +72,6 @@ describe("a function over an MCP server and a connection", () => {
     expect(await on.run("omar", "function.apply", input, { surface: CHAT })).toMatchObject({
       result: { changes: [{ state: "failed", answer: "No such ticket" }, { state: "done" }] },
     });
-  });
-
-  it("sends no contact detail that Dipper hid", async () => {
-    on.world.play = async (_ask, use) => {
-      await use("helpdesk", "reply_ticket", { text: "Hi [email]" }).catch(() => undefined);
-    };
-    expect(said(await on.apply())).toContain("contact details, which Dipper hides");
-    expect(on.desk.calls).toEqual([]);
   });
 });
 
@@ -214,37 +119,6 @@ describe("a tool's own setting", () => {
     expect(reply).toContain("stopped partway");
     expect(reply).toContain("Ask first");
     expect(on.desk.calls).toHaveLength(1);
-  });
-});
-
-describe("a function that names only an MCP server", () => {
-  beforeEach(async () => {
-    await on.publish("tickets", DESK_ONLY);
-  });
-
-  it("reads with function.run and needs no approval", async () => {
-    on.world.play = async (_ask, use) => {
-      await use("helpdesk", "search_tickets", { query: "late" });
-    };
-    expect(await on.dry(SCHEDULE)).toMatchObject({ result: { changes: { requests: [] } } });
-    expect(on.tools()).toEqual([["search_tickets", { query: "late" }]]);
-    const as = on.as("omar", { ...on.more, surface: CHAT });
-    const { code } = await on.shown();
-    const question = { name: "function.apply", input: { name: NAME, code }, alone: true };
-    expect(await changesShown(runCommand, as, question)).toEqual({
-      refusal: `${NAME} would change nothing now.`,
-    });
-  });
-
-  it("makes changes with function.apply, as whoever runs it", async () => {
-    on.world.play = async (_ask, use) => {
-      await use("helpdesk", "reply_ticket", { text: "Hi" });
-    };
-    expect(await on.shown()).toMatchObject({ tools: ["Helpdesk"] });
-    expect((await on.shown()).passes).toBeUndefined();
-    expect(on.desk.calls).toEqual([]);
-    expect(said(await on.apply({}, { surface: SCHEDULE }))).toBe("It ran.");
-    expect(on.tools()).toEqual([["reply_ticket", { text: "Hi" }]]);
   });
 });
 

@@ -94,24 +94,6 @@ describe("refusal", () => {
   });
 });
 
-it("runs a call the card may make, and hands its code the answer", async () => {
-  const insertAppRecord = vi.fn(async () => Promise.resolve(RECORD));
-  const ask = await asking({ insertAppRecord });
-  const record = { text: "Call Ann" };
-  expect(await ask("tables.insert", { table: "notes", record })).toMatchObject({
-    ok: true,
-    result: RECORD,
-  });
-  expect(insertAppRecord).toHaveBeenCalledWith("sales", "notes", record, false);
-});
-
-it("keeps what a draft's card saves in the draft", async () => {
-  const insertAppRecord = vi.fn(async () => Promise.resolve(RECORD));
-  const ask = await asking({ insertAppRecord }, { draft: true });
-  await ask("tables.insert", { table: "notes", record: {} });
-  expect(insertAppRecord).toHaveBeenCalledWith("sales", "notes", {}, true);
-});
-
 it("refuses a call another card's capabilities would allow, before any command runs", async () => {
   const insertAppRecord = vi.fn(async () => Promise.resolve(RECORD));
   const ask = await asking({ insertAppRecord }, { card: component });

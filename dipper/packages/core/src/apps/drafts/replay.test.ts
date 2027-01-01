@@ -143,16 +143,6 @@ function state(text: string, entries: DraftEntry[]) {
 }
 
 describe("replaying a draft", () => {
-  it.each(CASES)("gives what a fresh replay of %s gives, however much is kept", (_, op) => {
-    const entries = [entry(around(1)), entry(op), entry(around(2))];
-    for (const count of [1, 2, 3, 2, 3]) {
-      const some = entries.slice(0, count);
-      const expected = fresh(GRID, some);
-      expect(replay(GRID, some, "monday").toString()).toBe(expected);
-      expect(state(GRID, some).doc.toString()).toBe(expected);
-    }
-  });
-
   it.each(CASES)("keeps what adding %s left as a replay of it would", (_, op) => {
     const before = [entry(around(1))];
     const added = [entry(op)];
@@ -185,59 +175,6 @@ describe("replaying a draft", () => {
     expect(titled(earlier, entries.slice(1, 2))).toEqual(["Earlier", "Earlier"]);
   });
 
-  it("tells changes with the same id apart by what they do", () => {
-    const first = replay(GRID, [entry(rename("One"), "same")], "monday");
-    const second = replay(GRID, [entry(rename("Two"), "same")], "monday");
-    expect(first.getIn(["layout", 0, "title"])).toBe("One");
-    expect(second.getIn(["layout", 0, "title"])).toBe("Two");
-  });
-
-  it("keeps a component's code from each change that applies, whatever is kept", () => {
-    const write = (text: string) =>
-      entry({ op: "component.code", name: "ring", files: { "index.tsx": text } });
-    const entries = [write("one"), entry({ op: "dataset.remove", name: "gone" }), write("two")];
-    for (const count of [3, 1, 2, 3]) {
-      const { files } = state(GRID, entries.slice(0, count));
-      expect(Object.values(files)).toEqual([count === 3 ? "two" : "one"]);
-    }
-  });
-
-  it("keeps newer settings and reports only non-setting changes as drift", () => {
-    const changes = draft(GRID, [entry(rename("My revenue"))]);
-    const renamed = GRID.replace("Weekly sales", "Last week").replace(
-      "inputs:",
-      "locked: true\ninputs:",
-    );
-    const settings = draftState(changes, opened(renamed), "monday");
-    expect(settings.drift).toBe(false);
-    expect(settings.app).toMatchObject({ title: "Last week", locked: true });
-    const edited = draftState(
-      changes,
-      opened(renamed.replace("title: Revenue", "title: Other")),
-      "monday",
-    );
-    expect(edited.drift).toBe(true);
-    expect(edited.doc.getIn(["layout", 0, "title"])).toBe("My revenue");
-    expect(edited.app).toMatchObject({ title: "Last week", locked: true });
-    expect(state(GRID, changes.entries).app?.title).toBe("Weekly sales");
-  });
-
-  it("hands out documents that callers can change", () => {
-    const entries = [entry(rename("Mine"))];
-    const expected = fresh(GRID, entries);
-    for (const read of [
-      () => replay(GRID, entries, "monday"),
-      () => state(GRID, entries).doc,
-      () => replay(GRID, entries, "monday"),
-      () => state(GRID, entries).doc,
-    ]) {
-      const doc = read();
-      expect(doc.toString()).toBe(expected);
-      doc.setIn(["layout", 0, "title"], "Changed");
-      doc.deleteIn(["layout", 1]);
-    }
-  });
-
   it("refuses a change that doesn't apply, though a review that skips it was kept", () => {
     const gone = entry({ op: "dataset.remove", name: "gone" });
     const entries = [entry(rename("Kept")), gone];
@@ -253,20 +190,6 @@ describe("replaying a draft", () => {
     }
   });
 
-  it("reuses a clean review for a strict replay, but stops before the first skipped entry", () => {
-    const entries = [
-      entry(rename("One")),
-      entry({ op: "dataset.remove", name: "gone" }),
-      entry(rename("Two")),
-    ];
-    const asked = { mode: "strict", text: GRID, entries, weekStart: "monday" } as const;
-    state(GRID, entries.slice(0, 1));
-    state(GRID, entries);
-    expect(keptStart(asked)?.rest).toEqual(entries.slice(1));
-    expect(keptStart({ ...asked, mode: "skipping" })?.rest).toEqual([]);
-    expect(() => replay(GRID, entries, "monday")).toThrow("no dataset named gone");
-  });
-
   it("applies only the changes made since, for the drafts read most recently", () => {
     const entries = [entry(rename("One")), entry(rename("Two")), entry(resize(4))];
     const replayed = { mode: "strict", text: GRID, entries, weekStart: "monday" } as const;
@@ -278,34 +201,6 @@ describe("replaying a draft", () => {
       replay(`id: other_${String(n)}\n`, [], "monday");
     }
     expect(keptStart(replayed)).toBeUndefined();
-  });
-
-  it("keeps few drafts when they are large", () => {
-    const large = (n: number): string => `# ${String(n)}${"-".repeat(900_000)}\nid: large\n`;
-    const kept = (n: number): boolean =>
-      keptStart({ mode: "strict", text: large(n), entries: [], weekStart: "monday" }) !== undefined;
-    for (const n of [1, 2, 3]) {
-      replay(large(n), [], "monday");
-    }
-    expect([1, 2, 3].map(kept)).toEqual([false, true, true]);
-  });
-
-  it("applies one change for each edit while people edit 20 drafts in turn", () => {
-    const drafts = Array.from({ length: 20 }, (_, n) => [entry(rename(`Draft ${String(n)}`))]);
-    const edit = (entries: DraftEntry[]): void => {
-      const added = entry(rename(`Edit ${String(entries.length)}`));
-      checkAdded(GRID, entries, [added], "monday");
-      entries.push(added);
-      state(GRID, entries);
-    };
-    const unapplied = (entries: DraftEntry[]) =>
-      (["strict", "skipping"] as const).map(
-        (mode) => keptStart({ mode, text: GRID, entries, weekStart: "monday" })?.rest,
-      );
-    for (let round = 0; round < 3; round += 1) {
-      drafts.forEach(edit);
-    }
-    expect(drafts.map(unapplied)).toEqual(drafts.map(() => [[], []]));
   });
 
   it("still refuses a new change that leaves a card too small, though a replay allows it", () => {

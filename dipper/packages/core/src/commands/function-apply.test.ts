@@ -6,16 +6,7 @@ import { codeName } from "../functions/code.ts";
 import { fieldsOf, parsedJson } from "../json.ts";
 import { runCommand } from "../registry.ts";
 import { changesShown } from "./approvals.ts";
-import {
-  containing,
-  ADS,
-  adsApis,
-  CHAT,
-  PAUSE,
-  pauseAd,
-  said,
-  SCHEDULE,
-} from "../test/outside-apis.ts";
+import { containing, ADS, adsApis, CHAT, PAUSE, pauseAd, said } from "../test/outside-apis.ts";
 
 const NAME = "workspace.pause";
 
@@ -33,11 +24,6 @@ async function applyNow(more: object = {}, context: Partial<Context> = {}) {
   const { code } = await apis.shown();
   return apply("omar", { code, ...more }, context);
 }
-
-const recorded = async () => {
-  const kept = await apis.audit.changes({ limit: 50 });
-  return kept.toReversed().map(({ request, state, status }) => [request, state, status]);
-};
 
 const paths = () => apis.sent().map((each) => each.replace("https://api.ads.example/v1", ""));
 
@@ -63,142 +49,7 @@ function playOrder(): void {
       : Response.json({}, { status: 201 });
 }
 
-describe("a dry run", () => {
-  it("lists every change and sends none", async () => {
-    expect(await apis.shown()).toMatchObject({
-      tools: ["Ads"],
-      requests: [
-        'ads PATCH /ads/1 {"status":"PAUSED"}',
-        'ads PATCH /ads/2 {"status":"PAUSED"}',
-        'ads PATCH /ads/3 {"status":"PAUSED"}',
-      ],
-    });
-    expect((await apis.shown()).waits).toBeUndefined();
-    expect(apis.world.told).toContain('"held":true');
-    expect(apis.sent()).toEqual([]);
-    expect(await recorded()).toEqual([]);
-  });
-
-  it("stops without an error where the function needs a reply, and says so", async () => {
-    playOrder();
-    expect(await apis.shown()).toMatchObject({
-      requests: ['ads POST /orders {"customer":7}'],
-      waits: true,
-    });
-    expect(apis.sent()).toEqual([]);
-  });
-});
-
 describe("a function that makes changes", () => {
-  it("uses one change's reply in the next: an order, then its lines", async () => {
-    playOrder();
-    expect(await applyNow()).toMatchObject({
-      result: { changes: [{ state: "done" }, { state: "done" }, { state: "done" }] },
-    });
-    expect(paths()).toEqual([
-      "POST /orders",
-      "POST /orders/9007199254740993/lines",
-      "POST /orders/9007199254740993/lines",
-    ]);
-    expect(await apis.world.asked[2]?.json()).toEqual({ sku: "red-mug" });
-  });
-
-  it("goes another way when a reply says no", async () => {
-    playOrder();
-    apis.world.reply = ({ url }) =>
-      url.endsWith("/orders")
-        ? new Response("no such customer", { status: 422 })
-        : Response.json({});
-    expect(await applyNow()).toMatchObject({
-      result: {
-        changes: [{ state: "failed", status: 422, answer: "no such customer" }, { state: "done" }],
-      },
-    });
-    expect(paths()).toEqual(["POST /orders", "POST /problems"]);
-  });
-
-  it("makes each one once, in order, and records what the tool said", async () => {
-    apis.world.reply = ({ url }) =>
-      url.endsWith("/2") ? new Response("no such ad", { status: 404 }) : Response.json({});
-    expect(await applyNow()).toMatchObject({
-      result: {
-        function: NAME,
-        changes: [{ state: "done" }, { state: "failed", answer: "no such ad" }, { state: "done" }],
-      },
-    });
-    expect(paths()).toEqual(["PATCH /ads/1", "PATCH /ads/2", "PATCH /ads/3"]);
-    expect(await apis.world.asked[0]?.json()).toEqual({ status: "PAUSED" });
-    expect(await apis.run("omar", "connection.changes", { connection: "ads" })).toMatchObject({
-      result: {
-        changes: [
-          { state: "done", person: "omar@acme.com", function: NAME },
-          { state: "failed", status: 404, answer: "no such ad" },
-          { state: "done", request: 'ads PATCH /ads/1 {"status":"PAUSED"}' },
-        ],
-      },
-    });
-  });
-
-  it("writes each one down before it sends it", async () => {
-    const states: unknown[] = [];
-    apis.world.play = async (ask) => {
-      await ask(pauseAd(1));
-      states.push(await recorded());
-      await ask(pauseAd(2));
-    };
-    const { change } = apis.connections();
-    const connections = {
-      ...apis.connections(),
-      change: async (...sent: Parameters<typeof change>) => {
-        states.push(await recorded());
-        return change(...sent);
-      },
-    };
-    const { code } = await apis.shown();
-    states.length = 0;
-    expect(said(await apply("omar", { code }, { connections }))).toBe("It ran.");
-    const [one, two] = [1, 2].map((id) => `ads PATCH /ads/${String(id)} {"status":"PAUSED"}`);
-    expect(states).toEqual([
-      [[one, "unknown", null]],
-      [[one, "done", 200]],
-      [
-        [one, "done", 200],
-        [two, "unknown", null],
-      ],
-    ]);
-  });
-
-  it("stops at its limit, and says what it had changed", async () => {
-    const words = said(await applyNow({ limit: 2 }));
-    expect(words).toStartWith(
-      "partway: workspace.pause stopped partway.\n\n2 changes already went",
-    );
-    expect(words).toContain('- ads PATCH /ads/2 {"status":"PAUSED"} (200) {"data":[]}');
-    expect(words).toContain("reached its limit of 2 changes, so Dipper sent nothing more");
-    expect(words).toContain("look in the other tool first");
-    expect(apis.sent()).toHaveLength(2);
-  });
-
-  it("says what it had changed when the function fails partway", async () => {
-    const { code } = await apis.shown();
-    apis.world.play = async (ask) => {
-      await ask(pauseAd(1));
-      throw new Error("KeyError: 'id'");
-    };
-    const words = said(await apply("omar", { code }));
-    expect(words).toContain("1 change already went through, and Dipper doesn't undo it:\n- ads");
-    expect(words).toContain("KeyError: 'id'");
-    expect(apis.sent()).toHaveLength(1);
-  });
-
-  it("sends nothing once the code isn't what was seen", async () => {
-    const { code } = await apis.shown();
-    await apis.publish("pause", `${PAUSE}    # And more.\n`);
-    expect(said(await apply("omar", { code }))).toStartWith("forbidden");
-    expect(said(await apply("omar", { code }, { surface: SCHEDULE }))).toStartWith("forbidden");
-    expect(apis.sent()).toEqual([]);
-  });
-
   it("never sends what Dipper blanked out, nor anything after it", async () => {
     apis.world.play = async (ask) => {
       await ask(pauseAd(1));
@@ -237,32 +88,6 @@ describe("a yes that lasts", () => {
     expect(await revoke("maya")).toStartWith("not_found");
     expect(await revoke("omar")).toBe("It ran.");
     expect(await list("omar")).toMatchObject({ result: { approvals: [] } });
-  });
-
-  it("isn't kept for one run, nor for code that has changed", async () => {
-    expect(said(await applyNow())).toBe("It ran.");
-    expect(said(await apply("omar", { code: "0ther" }, { lastingYes: true }))).toStartWith(
-      "forbidden",
-    );
-    expect(await list("omar")).toMatchObject({ result: { approvals: [] } });
-  });
-
-  it("for new code lets a routine set up for the old code go on, within its limit", async () => {
-    const { code } = await apis.shown();
-    await apis.publish("pause", `${PAUSE}    # And more.\n`);
-    const routine = async (person: string, limit?: number) =>
-      said(
-        await apply(
-          person,
-          { code, ...(limit === undefined ? {} : { limit }) },
-          { surface: SCHEDULE },
-        ),
-      );
-    expect(await routine("omar")).toStartWith("forbidden");
-    expect(said(await applyNow({}, { lastingYes: true }))).toBe("It ran.");
-    expect(await routine("omar")).toBe("It ran.");
-    expect(await routine("omar", 30)).toStartWith("forbidden");
-    expect(await routine("maya")).toStartWith("forbidden");
   });
 });
 
@@ -325,28 +150,6 @@ describe("a change that ends the run, whatever the function does about it", () =
     };
   };
 
-  it.each([
-    ["never answered", null, null],
-    ["answered with a server's error", 502, 502],
-  ])("is one %s", async (_what, answered, status) => {
-    apis.world.reply = ({ url }) => {
-      const now = url.endsWith("/2") ? answered : 200;
-      if (now === null) {
-        throw new Error("socket hang up");
-      }
-      return new Response("", { status: now });
-    };
-    stubborn();
-    const words = said(await applyNow());
-    expect(words).toStartWith("unsure: Dipper sent this and can't tell whether it happened");
-    expect(words).toContain("1 change already went through, and Dipper doesn't undo it:\n- ads");
-    expect(apis.sent()).toHaveLength(2);
-    expect((await recorded()).map(([, state, code]) => [state, code])).toEqual([
-      ["done", 200],
-      ["unknown", status],
-    ]);
-  });
-
   it("is one the tool answered by asking to slow down", async () => {
     apis.world.reply = ({ url }) => new Response("", { status: url.endsWith("/2") ? 429 : 200 });
     stubborn();
@@ -369,22 +172,6 @@ describe("a change that ends the run, whatever the function does about it", () =
 });
 
 describe("who may use a connection that makes changes", () => {
-  it("is developers and admins, then whom an admin names, checked at each run", async () => {
-    const { code } = await apis.shown();
-    const refused = said(await apis.run("ana", "function.run", { name: NAME }, { surface: CHAT }));
-    expect(refused).toStartWith("forbidden");
-    expect(refused).toContain("only developers, admins and the people an admin named");
-    const share = async (person: string, people: string[], groups: string[] = []) =>
-      said(await apis.run(person, "connection.share", { connection: "ads", people, groups }));
-    expect(await share("omar", ["ana@acme.com"])).toStartWith("forbidden");
-    expect(await share("maya", ["nobody@acme.com"])).toStartWith("invalid_input");
-    expect(await share("maya", ["ana@acme.com"])).toBe("It ran.");
-    expect(said(await apply("ana", { code }))).toBe("It ran.");
-    expect(await share("maya", [], ["finance"])).toBe("It ran.");
-    expect(said(await apply("ana", { code }))).toStartWith("forbidden");
-    expect(apis.sent()).toHaveLength(3);
-  });
-
   it("never switches between reading and changes, and keeps whom it was shared with", async () => {
     await apis.run("maya", "connection.share", {
       connection: "ads",

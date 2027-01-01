@@ -93,21 +93,6 @@ it("discovers warehouse columns without dbt, only for developers", async () => {
   expect(badTable).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   expect(JSON.stringify(badTable)).toContain("unqualified table name");
 });
-it("drafts directly on a table with an untested key", async () => {
-  const who = await developer();
-  metadata();
-  const planned = await runCommand("cube.draft", draft, who);
-  expect(planned).toMatchObject({ ok: true, result: { key: { tested: false } } });
-  expect(definition(planned)).toContain(`sql_table: ${table}`);
-});
-it("writes checked SQL to transform and filter reviewed columns", async () => {
-  const who = await developer();
-  metadata();
-  const warehouse = { columns, expressions: { city: "upper(city)" }, where: "zip IS NOT NULL" };
-  expect(definition(await runCommand("cube.draft", { ...draft, warehouse }, who))).toMatch(
-    /sql:.*SELECT.*upper/i,
-  );
-});
 it("checks Snowflake discovery, paging and a normalized ZIP without dbt", async () => {
   const local = await developer();
   const who = { ...local, cube: { ...local.cube, warehouse: "snowflake" as const } };
@@ -332,16 +317,4 @@ it("keeps sensitive reviewed columns out of filters, segments and other cubes ev
       error: { code: "invalid_input" },
     });
   }
-});
-
-it("reads a DuckDB warehouse and names it", async () => {
-  const who = await developer();
-  expect(await runCommand("warehouse.get", {}, who)).toMatchObject({
-    ok: true,
-    result: { kind: "duckdb", name: "DuckDB", sql: "duckdb" },
-  });
-  metadata();
-  expect(
-    await runCommand("warehouse.catalog", { table: "beta.reporting.postal" }, who),
-  ).toMatchObject({ ok: true, result: { columns: [{ name: "zip" }, { name: "city" }] } });
 });

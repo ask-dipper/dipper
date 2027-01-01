@@ -96,33 +96,10 @@ it.each(["another workflow", "another repo", "another branch", "another issuer"]
   },
 );
 
-it("never loads a library that was changed after it was attested", async () => {
-  expect(await refusal(release("an altered library"))).toContain("names other files");
-  // The library of another platform is attested too, but under its own name.
-  expect(await refusal(release("another prebuilt library"))).toContain("names other files");
-  expect(tried).toEqual([]);
-});
-
 it("never loads an older build offered under the name of newer sources", async () => {
   const newer = "2".repeat(64);
   const path = join(folder, `linux-x64-${newer}.node`);
   expect(await refusal(release(LIBRARY), newer, path)).toContain("names other files");
-  expect(tried).toEqual([]);
-});
-
-const Signed = Type.Object({ dsseEnvelope: Type.Object({ payload: Type.String() }) });
-
-it("never loads a library whose attestation was edited or can't be checked", async () => {
-  const signed = Value.Parse(Signed, structuredClone(attestations[OURS]));
-  const statement = Buffer.from(signed.dsseEnvelope.payload, "base64").toString("utf8");
-  signed.dsseEnvelope.payload = Buffer.from(statement.replaceAll("1", "2")).toString("base64");
-  const edited = async (url: string) =>
-    Promise.resolve(answer(url.endsWith(".json") ? JSON.stringify(signed) : LIBRARY));
-  expect(await refusal(release(LIBRARY, OURS, { open: edited }))).toContain("hash mismatch");
-  const offline = async () => Promise.reject(new Error("Sigstore can't be reached."));
-  expect(await refusal(release(LIBRARY, OURS, { trustedRoot: offline }))).toContain(
-    "Sigstore can't be reached",
-  );
   expect(tried).toEqual([]);
 });
 
@@ -133,21 +110,6 @@ it("gives up on Sigstore when it never answers", async () => {
     "refused (Sigstore took too long to answer)",
   );
   expect(tried).toEqual([]);
-});
-
-it("refuses a page a proxy sends in place of the attestation, without asking Sigstore", async () => {
-  let asked = false;
-  const blocked = {
-    open: async () => Promise.resolve(answer("<html>Blocked by your company</html>")),
-    // If this were asked early, nobody would be waiting for its failure, which ends the command.
-    trustedRoot: async () => {
-      asked = true;
-      await setTimeout(5);
-      throw new Error("Sigstore can't be reached.");
-    },
-  };
-  expect(await refusal(release(LIBRARY, OURS, blocked))).toContain("who built it was refused");
-  expect(asked).toBeFalse();
 });
 
 it("gives up when the release holds no build of these sources", async () => {

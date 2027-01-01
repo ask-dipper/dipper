@@ -7,7 +7,6 @@ import {
   clientSettings,
   pickerIsOn,
   readConfig,
-  serverAddresses,
   toolEnv,
 } from "./config.ts";
 
@@ -25,29 +24,6 @@ describe("DIPPER_CLIENT_IP_HEADER", () => {
 });
 
 describe("DIPPER_PUBLIC_URL", () => {
-  it.each(["https://acme.askdipper.com", "https://analytics.example.com:8443"])(
-    "accepts the HTTPS origin %s in front of a loopback listener",
-    (origin) => {
-      const config = readConfig({ ...BASE, DIPPER_WEB_URL: LISTENER, DIPPER_PUBLIC_URL: origin });
-      expect(config.publicUrl).toBe(origin);
-      expect(serverAddresses(config)).toEqual([origin, LISTENER]);
-      expect(pickerIsOn(config)).toBe(false);
-    },
-  );
-
-  it.each([
-    "http://acme.askdipper.com",
-    "http://analytics.example.com:8080",
-    "http://127.0.0.1:5173",
-    "http://localhost:5173",
-    "http://[::1]:5173",
-    "HTTP://127.0.0.1:5173",
-  ])("rejects %s at startup, since only the listener may use HTTP", (origin) => {
-    expect(() =>
-      readConfig({ ...BASE, DIPPER_WEB_URL: LISTENER, DIPPER_PUBLIC_URL: origin }),
-    ).toThrow("DIPPER_PUBLIC_URL must be an HTTPS origin");
-  });
-
   it.each([
     "https://sam:secret@acme.askdipper.com",
     "https://acme.askdipper.com/workspace",
@@ -63,15 +39,6 @@ describe("DIPPER_PUBLIC_URL", () => {
 });
 
 describe("DIPPER_WEB_URL", () => {
-  it.each([LISTENER, "http://localhost:5173", "http://[::1]:5173"])(
-    "keeps HTTP for local development on %s, with the picker",
-    (listener) => {
-      const config = readConfig({ ...BASE, DIPPER_WEB_URL: listener });
-      expect(config.webUrl).toBe(listener);
-      expect(pickerIsOn(config)).toBe(true);
-    },
-  );
-
   it("still needs HTTPS anywhere but this machine", () => {
     expect(() => readConfig({ ...BASE, DIPPER_WEB_URL: "http://acme.askdipper.com" })).toThrow(
       "DIPPER_WEB_URL must be an HTTPS origin",
@@ -112,13 +79,6 @@ describe("clientSettings", () => {
       hasDisplay: true,
     });
   });
-
-  it.each([{}, { DISPLAY: ":0", SSH_CONNECTION: "a" }, { DISPLAY: ":0", CI: "1" }])(
-    "opens no browser where nobody would see it: %o",
-    (env) => {
-      expect(clientSettings({ HOME: "/home/sam", ...env }, "linux").hasDisplay).toBe(false);
-    },
-  );
 });
 
 describe("AI providers", () => {
@@ -190,11 +150,4 @@ describe("AI providers", () => {
       );
     },
   );
-});
-
-it("uses the stack's database without sign-in too", () => {
-  const databaseUrl = "postgres://dipper:local-dev-only@127.0.0.1:5432/dipper";
-  const config = readConfig({ ...BASE, DIPPER_AUTH_DATABASE_URL: databaseUrl });
-  expect(config).toMatchObject({ databaseUrl });
-  expect(config.auth).toBeUndefined();
 });

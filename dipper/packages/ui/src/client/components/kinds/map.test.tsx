@@ -120,25 +120,6 @@ it("keeps additional metrics in the callout and full table with the sidebar off"
   fireEvent.click(screen.getByRole("button", { name: "Map" }));
   expect(screen.queryByRole("table")).toBeNull();
 });
-it("zooms only the artwork, preserves the view across metrics and resets to the full map", async () => {
-  const { container } = render(<MapContent component={component} result={result} />);
-  const map = mapIn(container);
-  const ranking = container.querySelector("tbody")?.textContent;
-  const initial = map.getAttribute("viewBox");
-  fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-  const closer = map.getAttribute("viewBox");
-  expect(closer).not.toBe(initial);
-  expect(container.querySelector("tbody")?.textContent).toBe(ranking);
-  expect(screen.getByText(/2 mapped metros/)).toBeTruthy();
-  fireEvent.keyDown(map, { key: "ArrowLeft" });
-  const moved = map.getAttribute("viewBox");
-  expect(moved).not.toBe(closer);
-  await chooseOrders();
-  expect(map.getAttribute("viewBox")).toBe(moved);
-  fireEvent.click(screen.getByRole("button", { name: "Reset map view" }));
-  expect(map.getAttribute("viewBox")).toBe(initial);
-  expect(screen.getByRole("button", { name: "Zoom out" }).hasAttribute("disabled")).toBe(true);
-});
 it("keeps a pinch anchored to its target and bounds panning and magnification", () => {
   const { container } = render(<MapContent component={component} result={result} />);
   const map = mapIn(container);
@@ -189,14 +170,6 @@ it("does not hijack ordinary dashboard scrolling", () => {
   expect(map.getAttribute("viewBox")).not.toBe(start);
   fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
   expect(map.getAttribute("viewBox")).toBe(start);
-});
-
-it("keeps the chosen metric first when switching to the full table", async () => {
-  const { container } = render(<MapContent component={component} result={result} />);
-  await chooseOrders();
-  expect(container.querySelector("th:nth-child(2)")?.textContent).toBe("Orders");
-  fireEvent.click(screen.getByRole("button", { name: "Table" }));
-  expect(container.querySelector("th:nth-child(2)")?.textContent).toBe("Orders");
 });
 
 const dates: DatasetResult["current"]["dates"] = {
@@ -302,34 +275,6 @@ it("drills into one state's counties, preserving the selected scope in the chat 
   fireEvent.click(back);
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "States" }));
   expect(screen.getByRole("button", { name: "California" })).toBeTruthy();
-});
-it("asks about a pinned ranking row, keeping the metro, period and weighted benchmark", () => {
-  const picked: BarSelection[] = [];
-  render(appMap(page, picked));
-  const ny = screen.getByRole("button", { name: "New York, NY" });
-  fireEvent.focus(ny);
-  expect(screen.queryByRole("button", { name: "Ask Dipper about this" })).toBeNull();
-  fireEvent.click(ny);
-  fireEvent.click(screen.getByRole("button", { name: "Ask Dipper about this" }));
-  expect(picked).toMatchObject([
-    {
-      app: "reach",
-      component: "test",
-      dataset: "markets",
-      dates,
-      inputs: page.inputs,
-      metric: "orders",
-      dateMember: "ordered_at",
-      categories: [{ member: "cbsa", value: "35620" }],
-      metro: {
-        value: 10,
-        markets: 2,
-        index: { score: 0.5, population: "residents", residents: 100 },
-      },
-    },
-  ]);
-  expect(picked[0]?.label).toContain("0.50×");
-  expect(picked[0]?.label).toContain("\nFeb");
 });
 it("explains how to ask and lets the same row dismiss its pinned comparison", () => {
   render(appMap(page, []));

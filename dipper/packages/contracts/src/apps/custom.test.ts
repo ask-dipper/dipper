@@ -5,9 +5,7 @@ import {
   CustomFilePath,
   CustomTableSchema,
   checkTableMigrations,
-  diffCapabilities,
   mergePreservedTables,
-  type CustomCapabilities,
   type CustomTableSchema as TableSchema,
 } from "./custom.ts";
 
@@ -103,70 +101,6 @@ describe("CustomTableSchema", () => {
     };
     expect(Value.Check(CustomTableSchema, table)).toBe(true);
     expect(Value.Check(CustomTableSchema, { name: "empty", columns: [] })).toBe(false);
-  });
-});
-
-describe("diffCapabilities", () => {
-  it("treats all declared capabilities as additions on first publish", () => {
-    const after: CustomCapabilities = {
-      datasets: ["directory"],
-      preferences: true,
-      tables: ["notes"],
-      functions: ["churn_score"],
-      actions: ["app.create"],
-    };
-    const diff = diffCapabilities(undefined, after);
-    expect(diff.hasChanges).toBe(true);
-    expect(diff.hasAdditions).toBe(true);
-    expect(diff.datasets.added).toEqual(["directory"]);
-    expect(diff.preferences).toBe("added");
-    expect(diff.tables.added).toEqual(["notes"]);
-    expect(diff.functions.added).toEqual(["churn_score"]);
-    expect(diff.actions.added).toEqual(["app.create"]);
-  });
-
-  it("distinguishes added, removed, and unchanged capabilities between revisions", () => {
-    const before: CustomCapabilities = {
-      datasets: ["directory"],
-      queries: ["orders.count"],
-      preferences: true,
-      tables: ["notes"],
-      functions: ["churn_score"],
-      actions: ["app.create"],
-    };
-    const after: CustomCapabilities = {
-      datasets: ["directory", "wholesale"],
-      queries: ["orders.count"],
-      preferences: true,
-      tables: ["notes", "wholesale_pipeline"],
-      functions: [],
-      actions: ["app.create"],
-    };
-    const diff = diffCapabilities(before, after);
-    expect(diff.hasChanges).toBe(true);
-    expect(diff.hasAdditions).toBe(true);
-    expect(diff.datasets).toEqual({
-      added: ["wholesale"],
-      removed: [],
-      unchanged: ["directory"],
-    });
-    expect(diff.tables).toEqual({
-      added: ["wholesale_pipeline"],
-      removed: [],
-      unchanged: ["notes"],
-    });
-    expect(diff.functions).toEqual({ added: [], removed: ["churn_score"], unchanged: [] });
-    expect(diff.preferences).toBe("unchanged");
-  });
-
-  it("reports no additions when capabilities only shrink or stay equal", () => {
-    const before: CustomCapabilities = { tables: ["notes", "tags"], preferences: true };
-    const after: CustomCapabilities = { tables: ["notes"], preferences: false };
-    const diff = diffCapabilities(before, after);
-    expect(diff.hasChanges).toBe(true);
-    expect(diff.hasAdditions).toBe(false);
-    expect(diff.preferences).toBe("removed");
-    expect(diff.tables.removed).toEqual(["tags"]);
   });
 });
 

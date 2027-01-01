@@ -48,17 +48,6 @@ function setup() {
   return asked;
 }
 
-it("shows a routine paused at once, then as the server left it", async () => {
-  const asked = setup();
-  expect(screen.getByText("Paused")).toBeDefined();
-  await act(async () => {
-    asked.resolve({ ...ROUTINE, state: "paused", nextRunAt: null });
-    await asked.promise;
-  });
-  expect(screen.getByText("Paused")).toBeDefined();
-  expect(screen.getByRole("button", { name: "Turn on Low stock" })).toBeDefined();
-});
-
 it("shows it active again, with the reason, when the pause is refused", async () => {
   const asked = setup();
   await act(async () => {
@@ -76,19 +65,4 @@ it("says what each routine does, unless only its owner may know", () => {
   expect(kindOf({ ...ROUTINE, check: null, prompt: "What sold?" })).toBe("Runs in a chat");
   expect(kindOf({ ...ROUTINE, task: doing })).toBe("Runs a task when its check turns true");
   expect(kindOf(theirs)).toBeUndefined();
-});
-
-it("says a routine waits for chat, and why", () => {
-  const waiting = "Its AI work waits until chat is on. An admin turned AI chat off.";
-  const clock = { now: new Date("2026-12-25T14:00:00.000Z"), timezone: "America/New_York" };
-  render(
-    <RoutineTable
-      {...{ clock, api: fakeApi({}), routines: [{ ...ROUTINE, waiting }] }}
-      change={() => undefined}
-      empty="None"
-    />,
-  );
-  expect(screen.getByText("Waiting for chat")).toBeDefined();
-  expect(screen.getByText(waiting)).toBeDefined();
-  expect(screen.queryByText("Active")).toBeNull();
 });

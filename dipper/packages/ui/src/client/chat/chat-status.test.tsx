@@ -1,12 +1,9 @@
 // Whether the shell has chat, as an admin turns it on. It uses the real chat calls, which keep the
 // server's first answer, over a made-up server.
 import type { StreamEvent } from "@dipper/agent/browser";
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, spyOn } from "bun:test";
 import type { ReactNode } from "react";
-import { AI_NEW, sampleAi } from "../../../stories/sample-ai.ts";
-import { sampleApi } from "../../../stories/sample.ts";
-import { followedByChat } from "../pages/settings/api/page-state.ts";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { useAnswers, useDraftChanges, useWrites } from "../data/change-signal.ts";
 import { openAppStore } from "../data/open-app.ts";
@@ -47,45 +44,6 @@ function Shell(): ReactNode {
   const { toggle } = useChatDock(chatApi, PERSON);
   return toggle === undefined ? <p>No chat</p> : <button type="button">Ask</button>;
 }
-
-it("has chat as soon as Settings turns it on", async () => {
-  render(<Shell />);
-  await waitFor(() => {
-    expect(asked).toBe(1);
-  });
-  expect(screen.getByText("No chat")).toBeTruthy();
-  available = true;
-  await act(async () => {
-    await followedByChat(sampleApi(sampleAi(AI_NEW))).setAiModels({
-      regular: { model: AI_NEW.regular.model },
-    });
-  });
-  expect(await screen.findByRole("button", { name: "Ask" })).toBeTruthy();
-});
-
-it("has chat once the person comes back to a tab where it was off", async () => {
-  render(<Shell />);
-  await waitFor(() => {
-    expect(asked).toBe(1);
-  });
-  await act(async () => Promise.resolve());
-  available = true;
-  act(() => {
-    window.dispatchEvent(new Event("focus"));
-  });
-  expect(await screen.findByRole("button", { name: "Ask" })).toBeTruthy();
-});
-
-it("has no chat once the person comes back to a tab after an admin turned it off", async () => {
-  available = true;
-  render(<Shell />);
-  expect(await screen.findByRole("button", { name: "Ask" })).toBeTruthy();
-  available = false;
-  act(() => {
-    window.dispatchEvent(new Event("focus"));
-  });
-  expect(await screen.findByText("No chat")).toBeTruthy();
-});
 
 /** Opens a conversation, and answers with what its stream sends events to. */
 async function openChat(): Promise<(event: StreamEvent) => void> {

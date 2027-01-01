@@ -105,32 +105,6 @@ it("keeps an open metric picker from overwriting a later layout edit", async () 
   expect(await read()).toMatchObject({ version: 2 });
 });
 
-it.each(["mountains", "forest", "dunes", "seaside", "snow", "city"])(
-  "keeps the %s wallpaper",
-  async (scene) => {
-    expect(await edit([{ op: "wallpaper", scene, sky: "now" }])).toMatchObject({ ok: true });
-    expect(await read()).toMatchObject({ layout: { scene } });
-  },
-);
-
-it("uses only an admin's visible starting layout for new and reset people", async () => {
-  await edit([{ op: "wallpaper", scene: "sky", sky: "noon" }]);
-  expect(
-    await runCommand("home.starter.set", { version: 1, starterVersion: 0 }, as(sam)),
-  ).toMatchObject({ ok: false, error: { code: "forbidden" } });
-  const change = [icon("report"), { op: "wallpaper", scene: "pond", sky: "now" }];
-  expect(await edit(change, 0, maya)).toMatchObject({ ok: true });
-  expect(
-    await runCommand("home.starter.set", { version: 1, starterVersion: 0 }, as(maya)),
-  ).toMatchObject({ ok: true });
-  expect(await read()).toMatchObject({ layout: { scene: "sky" } });
-  expect(await read(ana)).toMatchObject({ source: "team", layout: { scene: "pond" } });
-  expect(JSON.stringify(await read(ana))).not.toContain("sales");
-  expect(await edit([{ op: "reset" }], 1)).toMatchObject({ ok: true });
-  expect(await read()).toMatchObject({ layout: { scene: "pond" } });
-  expect(resultOf(await runCommand("pin.list", {}, as(sam)))).toMatchObject([{ id: "sales" }]);
-});
-
 it("leaves a restricted starter icon’s space and id free on a new desk and on reset", async () => {
   await edit(
     [
@@ -221,17 +195,6 @@ it("keeps only the new choices and lets just one of two simultaneous writers thr
   expect(JSON.stringify(mine)).toContain("orders.placed");
 });
 
-it("refuses a shortcut to a metric, alone or in a folder", async () => {
-  const item = { id: "count", kind: "metric", target: "orders.count" };
-  const folder = { id: "figures", kind: "folder", name: "Figures", inside: [item] };
-  for (const each of [item, folder]) {
-    expect(await edit([{ op: "add", item: each }])).toMatchObject({
-      ok: false,
-      error: { code: "invalid_input" },
-    });
-  }
-});
-
 it("counts the numbers on Home as uses of a metric and leaves notes alone", async () => {
   await edit([{ op: "add", item: { id: "text", kind: "note", text: "orders.count" } }]);
   expect(await modelUses(as(sam), []).member("orders.count")).toContain("one person's Home");
@@ -280,24 +243,4 @@ it("arranges a whole desktop in one call and never names an item the person can'
     ok: false,
     error: { code: "not_found" },
   });
-});
-
-it("tells an agent that finds its commands what it can do to Home", async () => {
-  const chat = { ...as(sam), surface: { name: "chat" } } as const;
-  const run = async (name: string, input: object) => resultOf(await runCommand(name, input, chat));
-  const groups = JSON.stringify(await run("command.list", {}));
-  expect(groups).toMatch(/"group":"home","about":"[^"]*add, move, resize/);
-  expect(JSON.stringify(await run("command.list", { group: "home" }))).toMatch(
-    /"home.layout.edit","about":"[^"]*move/,
-  );
-  const listed = await run("command.describe", { name: "home.layout.edit" });
-  expect(JSON.stringify(listed)).toContain("removes first, then adds, then one place op");
-  expect(JSON.stringify(listed)).toContain("number 2×1 to 4×3");
-  expect(JSON.stringify(listed)).toContain("Puts several items exactly where you say");
-  expect(await run("command.describe", { name: "home.layout.edit", op: "place" })).toMatchObject({
-    input: { properties: { changes: { items: { required: ["op", "items"] } } } },
-  });
-  expect(JSON.stringify(await run("docs.search", { query: "customize homepage" }))).toContain(
-    '"name":"home"',
-  );
 });

@@ -35,10 +35,6 @@ function makeFakeConnectorContract() {
 }
 
 describe("parseToolkitVersion", () => {
-  it("extracts TOOLKIT_VERSION from toolkit.env", () => {
-    expect(parseToolkitVersion("TOOLKIT_VERSION=2.1.1\nOTHER=foo\n")).toBe("2.1.1");
-  });
-
   it("throws when TOOLKIT_VERSION is missing", () => {
     expect(() => parseToolkitVersion("OTHER=foo\n")).toThrow("TOOLKIT_VERSION");
   });

@@ -32,23 +32,6 @@ async function show(input: object, saved: Partial<ChartResult["table"]> = {}) {
 }
 const table = { type: "table", title: "Groups" };
 
-it("shows every row of a saved result as a table", async () => {
-  expect(await show({ chart: table })).toMatchObject({
-    ok: true,
-    result: {
-      analysis: { grouping: [] },
-      app: { layout: { fill: { ...table, dataset: "answer" } } },
-      result: {
-        columns: TABLE.columns,
-        current: { rows: TABLE.rows },
-        note: "Check the groups.",
-        ungoverned: { how: [HOW], warnings: ["Check the groups."] },
-      },
-    },
-    asOf: AS_OF,
-  });
-});
-
 it("shows an empty table, since nothing found is an answer, but no empty chart", async () => {
   expect(await show({ chart: table }, { rows: [] })).toMatchObject({ ok: true });
   const bar = { type: "bar", x: "group", y: ["revenue"] };

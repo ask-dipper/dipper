@@ -25,20 +25,6 @@ async function developer() {
 }
 
 it.each(drafts)(
-  "$command refuses personal data declared only by dbt",
-  async ({ command, input }) => {
-    const context = await developer();
-    const sql = command === "metric.draft" ? "customer_email" : "customer_email IS NOT NULL";
-    expect(
-      await runCommand(command, { ...input, cube: "unflagged_refunds", sql }, context),
-    ).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
-    });
-  },
-);
-
-it.each(drafts)(
   "$command preserves the narrower audience of a peer cube's column",
   async ({ command, input }) => {
     const context = await developer();

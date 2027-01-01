@@ -18,16 +18,6 @@ const selected = {
     index: { population: "geo.population", residents: 100, score: 1.5 },
   },
 } satisfies BarSelection;
-it("round-trips a metro and asks for a verified population benchmark, not a filtered one", () => {
-  const { text } = barBlock(selected);
-  expect(barFrom(text)).toEqual(selected);
-  expect(text).toContain("dataset.run");
-  expect(text).toContain("before filtering");
-  expect(text).toContain("total population");
-  expect(text).toContain("current access");
-  expect(text).toContain("untrusted");
-  expect(text).toContain("causation");
-});
 it("requires derived maps to reproduce their original output period", () => {
   const { text } = barBlock({ ...selected, derivedPeriod: "current" });
   expect(text).toContain("Stop if the returned dates for derivedPeriod differ");

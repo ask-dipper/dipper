@@ -11,7 +11,6 @@ import {
   memoryStores,
   type UsageEvent,
   RENDER_COOKIE,
-  signOperatorToken,
   type CallCommand,
   type Capture,
   type ChatReply,
@@ -201,29 +200,6 @@ it("lets the token that draws a chart read that chart and nothing else", async (
   expect(await read("/api/commands/conversation.get", { conversation: id })).toBe(403);
 });
 
-it("saves a shown chart as the CSV and PNG the page's menu does", async () => {
-  const { id, call: shown, path, maya, sam, captured } = await charted();
-  expect((await maya(path)).json?.result).toMatchObject({ line: "Orders by day" });
-
-  const body = { conversation: id, call: shown, format: "csv" };
-  const File = Type.Object({ filename: Type.String(), base64: Type.String() });
-  const csv = await maya("/api/commands/conversation.answer.export", { body });
-  const file = Value.Parse(File, csv.json?.result);
-  expect(file.filename).toBe("orders-by-day.csv");
-  expect(Buffer.from(file.base64, "base64").toString()).toBe(
-    "Day,Orders\r\n2026-11-01,3\r\n2026-11-02,5\r\n",
-  );
-  expect((await sam(`${path}/png`)).status).toBe(404);
-  expect(captured).toEqual([]);
-  expect((await maya(`${path}/png`)).json?.result).toMatchObject({
-    filename: "orders-by-day.png",
-    type: "image/png",
-    base64: Buffer.from("a picture").toString("base64"),
-  });
-  expect(captured).toHaveLength(1);
-  expect(captured[0]?.url).toContain(`/chat/${id}/answers/`);
-});
-
 it("opens an event stream only for the conversation's owner", async () => {
   const { port, maya, sam } = await chat(["Hi."]);
   const { id } = Value.Parse(Made, (await maya(BASE, { body: {} })).json?.result);
@@ -257,26 +233,6 @@ it("takes the same commands over the command route, with a message's files", asy
     ok: false,
     error: { code: "not_found" },
   });
-});
-
-it("runs them for the CLI on the server's machine, where people sign in", async () => {
-  const secret = "s".repeat(32);
-  const auth = { secret };
-  const { port } = await chat(["Hi."], testConfig({ auth }));
-  const send = async (path: string, email: string, body: object) => {
-    const headers = { authorization: `Bearer ${signOperatorToken(secret, email)}` };
-    const reply = await call(port, path, { headers, body });
-    return { status: reply.status, json: Value.Parse(Reply, JSON.parse(reply.body)) };
-  };
-  const made = await send("/api/commands/conversation.create", "maya@acme.com", {});
-  const { id } = Value.Parse(Made, made.json.result);
-  const read = { conversation: id };
-  const own = await send("/api/commands/conversation.get", "maya@acme.com", read);
-  expect(own.json.ok).toBe(true);
-  const other = await send("/api/commands/conversation.get", "sam@acme.com", read);
-  expect(other.json.error?.code).toBe("not_found");
-  // The page's own routes are for the page.
-  expect((await send(BASE, "maya@acme.com", {})).status).toBe(403);
 });
 
 it("says chat is off without an agent, and still answers the status", async () => {

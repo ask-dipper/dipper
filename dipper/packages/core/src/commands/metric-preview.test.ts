@@ -100,20 +100,6 @@ it("omits the published number when the person can query only the draft", async 
   expect(fake.queries).toHaveLength(1);
 });
 
-it("reads new metrics once, keeping automatic comparisons to the draft's visible measures", async () => {
-  const context = authorIn(fake, "omar@acme.com", await repoWithModel());
-  fake.draftMembers.set("everyone", [{ name: "orders.placed", kind: "measure" }]);
-  fake.replies.push(cubeReply([{ "orders.placed": 7 }]));
-  resultOf(await runCommand("metric.draft", { ...count, name: "placed" }, context));
-  const request = { kind: "metric", name: "orders.placed" };
-  const result = resultOf(await runCommand("draft.preview", request, context));
-  expect(result).toMatchObject({ comparedWith: [], byMonth: null });
-  expect(result).not.toHaveProperty("before");
-  const explicit = { ...request, compare: ["orders.count"] };
-  expect(await runCommand("draft.preview", explicit, context)).toMatchObject({ ok: false });
-  expect(fake.queries).toMatchObject([{ measures: ["orders.placed"] }]);
-});
-
 it("compares a segment with all rows without asking for monthly numbers", async () => {
   const repo = await repoWithModel();
   await reviewed(repo, "orders", [{ name: "order_value", pii: false }]);

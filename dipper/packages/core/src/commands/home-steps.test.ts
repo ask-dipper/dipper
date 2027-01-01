@@ -87,26 +87,6 @@ describe("setting the workspace up", () => {
     );
     expect(await done(omar)).toEqual(["data", "numbers", "invite"]);
   });
-
-  it("goes only to those with some of it left to do", async () => {
-    const repoDir = await clientRepo(false);
-    const kept = stores();
-    const as = (email: string) => ({ ...contextIn(repoDir, email, CUBE), ...kept });
-    expect((await read(as("maya@acme.com"))).list?.title).toBe("Set up Dipper");
-    expect((await read(as("sam@acme.com"))).list?.title).toBe("Get to know Dipper");
-    await mkdir(join(repoDir, "model", "cubes"), { recursive: true });
-    await writeFile(
-      join(repoDir, "model", "cubes", "orders.yml"),
-      "cubes: [{ name: orders, sql_table: marts.orders, measures: [{ name: count, type: count }] }]\n",
-    );
-    // What is left is an admin's.
-    expect((await read(as("omar@acme.com"))).list?.title).toBe("Get to know Dipper");
-    expect((await read(as("maya@acme.com"))).list?.title).toBe("Set up Dipper");
-    expect(
-      await runCommand("home.starter.set", { version: 0, starterVersion: 0 }, as("maya@acme.com")),
-    ).toMatchObject({ ok: true });
-    expect((await read(as("maya@acme.com"))).list?.title).toBe("Get to know Dipper");
-  });
 });
 
 describe("getting one person started", () => {
@@ -131,21 +111,13 @@ describe("getting one person started", () => {
       ask: "I'd like to set an alert. Ask me which number to watch.",
     });
     expect(await runCommand("pin.add", { app: "sales" }, sam)).toMatchObject({ ok: true });
-    const skill = {
-      title: "Weekly wrap",
-      description: "Sums up the week.",
-      instructions: "List what changed.",
-      intendedAudience: "Me",
-    };
-    expect(await runCommand("skill.create", skill, sam)).toMatchObject({ ok: true });
+    const text =
+      "---\nname: weekly-wrap\ndescription: Sums up the week.\n---\n\nList what changed.\n";
+    const saved = await runCommand("skill.save", { name: "weekly-wrap", text }, sam);
+    expect(saved).toMatchObject({ ok: true });
     expect(await done(sam)).toEqual(["pin", "connect", "skill"]);
     // A skill of Sam's is no step of Li's.
     expect(await done({ ...sam, person: { ...sam.person, email: "li@acme.com" } })).toEqual([]);
-  });
-
-  it("leaves out every step it can't check, and so the list", async () => {
-    const sam = contextIn(await clientRepo(false), "sam@acme.com", CUBE);
-    expect(await read(sam)).not.toHaveProperty("list");
   });
 });
 

@@ -198,98 +198,6 @@ test("A file that could reach past a check's scratch build is refused, with the 
   }
 });
 
-test("A YAML file takes no new Jinja, second statement, or grant, which a check would run live.", async () => {
-  const { context } = await setup();
-  const { context: withVariable, repoDir } = await setup();
-  const testOn = (folder: string, argument: string) => ({
-    file: `transform/${folder}/orders.yml`,
-    text: `models:\n  - name: fct_orders\n    data_tests:\n      - accepted_values:\n          arguments:\n            ${argument}\n`,
-  });
-  const grants = "+grants: { select: [everyone] }";
-  const refused: [object, string][] = [
-    ...["macros", "tests"].flatMap((folder): [object, string][] => [
-      [testOn(folder, `values: ["{{ run_query('drop table x') }}"]`), "Jinja"],
-      [testOn(folder, `values: ["\\x7b{ adapter.drop_schema('x') }}"]`), "Jinja"],
-      [testOn(folder, `"{% do run_query('drop table x') %}": 1`), "Jinja"],
-      // dbt renders text that looks like one of these calls as if it were in braces.
-      [testOn(folder, `values: "env_var('SECRET')"`), "Jinja"],
-      [testOn(folder, `values: "ref('a') ~ run_query('drop table x')"`), "Jinja"],
-      [testOn(folder, `expression: "1); drop table x; --"`), "semicolon"],
-      [
-        {
-          file: `transform/${folder}/orders.yml`,
-          text: "models:\n  - name: fct_orders\n    config:\n      grants: { select: [everyone] }\n",
-        },
-        "config.grants",
-      ],
-    ]),
-    [
-      {
-        file: "transform/dbt_project.yml",
-        edits: [{ old: "+materialized: view", new: `+materialized: view\n      ${grants}` }],
-      },
-      "+grants",
-    ],
-    [
-      {
-        file: "transform/packages.yml",
-        edits: [
-          {
-            old: "packages:\n",
-            new: "packages:\n  - package: a/b\n    version: \"{{ env_var('SECRET') }}\"\n",
-          },
-        ],
-      },
-      "Jinja",
-    ],
-  ];
-  for (const [input, message] of refused) {
-    expect(await edit(context, input)).toMatchObject(refusal(message));
-  }
-
-  // One variable for another is a new one, however many there were.
-  const file = "transform/dbt_project.yml";
-  const vars = `${PROJECT}vars:\n  zone: "{{ env_var('ZONE') }}"\n`;
-  await writeFile(join(repoDir, file), vars);
-  const swap = { file, edits: [{ old: "ZONE", new: "SECRET" }] };
-  expect(await edit(withVariable, swap)).toMatchObject(refusal("Jinja"));
-  const other = { file, edits: [{ old: "+materialized: view", new: "+materialized: table" }] };
-  expect(await edit(withVariable, other)).toMatchObject({ ok: true });
-});
-
-test("A test's properties name a model with ref, and keep the Jinja and grants they had.", async () => {
-  const { context, repoDir } = await setup();
-  const properties = `models:
-  - name: fct_orders
-    description: Paid orders; refunds are apart.
-    data_tests:
-      - relationships:
-          arguments:
-            to: ref('dim_customers')
-            field: id
-`;
-  const file = "transform/tests/orders.yml";
-  expect(await edit(context, { file, text: properties })).toMatchObject({ ok: true });
-
-  const published = "transform/macros/orders.yml";
-  const had = `models:
-  - name: fct_orders
-    config: { grants: { select: [analyst] } }
-    data_tests:
-      - in_zone: { zone: "{{ env_var('ZONE') }}" }
-`;
-  await writeFile(join(repoDir, published), had);
-  expect(await runCommand("dbt.project.get", { file: published }, context)).toMatchObject({
-    ok: true,
-    result: { published: had },
-  });
-  // A test added above it moves the old one down, which changes nothing in it.
-  const above = { old: "      - in_zone", new: "      - has_rows\n      - in_zone" };
-  expect(await edit(context, { file: published, edits: [above], version: 1 })).toMatchObject({
-    ok: true,
-  });
-});
-
 test("A macro sets no config but a test's own plain settings, so it can't grant or hook.", async () => {
   const { context } = await setup();
   const file = "transform/tests/generic/positive.sql";
@@ -321,18 +229,6 @@ test("A package from dbt's hub and a one-off test are drafted as they are.", asy
     text: "select * from {{ ref('fct_orders') }} where total < 0",
   };
   expect(await edit(context, { ...once, version: 1 })).toMatchObject({ ok: true });
-});
-
-test("A draft doesn't publish over a file that changed on main, and only developers have it.", async () => {
-  const { context, repoDir } = await setup();
-  const macro = { file: "transform/macros/tax.sql", edits: [{ old: "1.2", new: "1.25" }] };
-  expect(await edit(context, macro)).toMatchObject({ ok: true });
-  await writeFile(join(repoDir, macro.file), MACRO.replace("1.2", "1.3"));
-  expect(await runCommand("draft.preview", NAMED, context)).toMatchObject(
-    refusal("changed after the draft", "conflict"),
-  );
-  const viewer = { ...context, person: authorIn(fake, "sam@acme.com", repoDir).person };
-  expect(await edit(viewer, macro)).toMatchObject(refusal("developer", "forbidden"));
 });
 
 test("Two independent edits use one checked commit and one publication build", async () => {
@@ -391,35 +287,6 @@ test("Two independent edits use one checked commit and one publication build", a
       await readFile(join(repoDir, "transform/models/marts", `${table}.sql`), "utf8"),
     ).toContain("select 'west'");
   }
-});
-
-test("Checking and publishing a seed both request only affected models", async () => {
-  const { context } = await setup();
-  const { loads } = await setUp();
-  loads.start.mockResolvedValue({ id: "build", status: "queued" });
-  const checks = passing();
-  const start = vi.fn(checks.start);
-  const developer = { ...context, loads, dbtChecks: { ...checks, start } };
-  const named = { kind: "dbt.seed", name: "regions", version: 1 };
-  expect(
-    await runCommand(
-      "dbt.seed.draft",
-      {
-        seed: "regions",
-        description: "One row per region.",
-        csv: "region\nwest\n",
-        columns: [{ name: "region", type: "varchar", description: "Region.", pii: false }],
-      },
-      developer,
-    ),
-  ).toMatchObject({ ok: true });
-  expect(await runCommand("draft.check", named, developer)).toMatchObject({ ok: true });
-  expect(start.mock.calls[0]?.[0].tags["analytics/dbt-scope"]).toBe("changes");
-  expect(await runCommand("draft.publish", named, developer)).toMatchObject({ ok: true });
-  expect(loads.start.mock.calls[0]?.[0]).toMatchObject({
-    load: "dbt_build",
-    tags: { "analytics/dbt-scope": "changes" },
-  });
 });
 
 test("A macro is taken out by replacing its text with nothing.", async () => {

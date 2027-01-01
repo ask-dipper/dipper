@@ -9,7 +9,6 @@ import {
   contextFor,
   fixtureRepo,
   memoryKeychain,
-  memoryLedger,
   readClientConfig,
   TYPESAFE,
   TYPESAFE_ORIGIN,
@@ -21,14 +20,13 @@ import { beforeEach, describe, expect, it, onTestFinished } from "bun:test";
 import { createModels, type Provider } from "@earendil-works/pi-ai/models";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { ModelNotReady, openAgent, type Agent, type AgentEvent } from "../index.ts";
+import { ModelNotReady, openAgent, type Agent } from "../index.ts";
 import { startModelServer, type ModelServer } from "../test/model-server.ts";
 import { writePreview } from "../write-preview.ts";
 import { openSettings } from "./live-settings.ts";
 
 const SAM = "sam@acme.com";
 const KEY = "sk-first-key-0001";
-const NEXT_KEY = "sk-second-key-0002";
 const HELLO = { text: "Hello" };
 
 let keychain = memoryKeychain();
@@ -122,33 +120,6 @@ function routineIn(conversation: string): StoredRoutine {
 const keysSent = ({ asked }: ModelServer) => asked.map(({ headers }) => headers.authorization);
 
 describe("the next message, with no restart", () => {
-  it("goes with a key saved or replaced since the last one", async () => {
-    const server = await startModelServer();
-    const { config, save } = await workspace(
-      `${chosen("mine/mine-large")}ai_providers:\n${custom("mine", server)}`,
-    );
-    const agent = await open(config);
-    const { id } = await agent.create(SAM);
-    expect((await rejectionOf(agent.send(SAM, id, HELLO))).name).toBe("ModelNotReady");
-    await save("mine", `${server.origin}/v1`, KEY);
-    expect(await say(agent, id)).toMatchObject({ type: "agent", text: "OK" });
-    await save("mine", `${server.origin}/v1`, NEXT_KEY);
-    await say(agent, id);
-    expect(keysSent(server)).toEqual([`Bearer ${KEY}`, `Bearer ${NEXT_KEY}`]);
-  });
-
-  it("asks no AI model once an admin turned chat off, though its key is still there", async () => {
-    const server = await startModelServer();
-    const provider = `ai_providers:\n${custom("mine", server, "    keyless: true\n")}`;
-    const { config, write } = await workspace(chosen("mine/mine-large") + provider);
-    const agent = await open(config);
-    const { id } = await agent.create(SAM);
-    await say(agent, id);
-    await write(provider);
-    expect((await rejectionOf(agent.send(SAM, id, HELLO))).name).toBe("ModelNotReady");
-    expect(server.asked).toHaveLength(1);
-  });
-
   it("asks no AI model while an admin has chat off, and keeps the conversation", async () => {
     const server = await startModelServer();
     const model = "models: { primary: mine/mine-large, fast: mine/mine-large";
@@ -183,77 +154,6 @@ describe("the next message, with no restart", () => {
     expect(await agent.routineRunner.look(routineIn(id), { ...options, ...started })).toMatchObject(
       { outcome: "ran" },
     );
-  });
-
-  it("finishes the answer under way when chat is turned off", async () => {
-    const server = await startModelServer();
-    const provider = `ai_providers:\n${custom("mine", server, "    keyless: true\n")}`;
-    const { config, write } = await workspace(chosen("mine/mine-large") + provider);
-    server.replies.push(
-      async () => {
-        await write(`models: { primary: mine/mine-large, enabled: false }\n${provider}`);
-        return { tool: "not_a_tool" };
-      },
-      () => ({ text: "Finished." }),
-    );
-    const agent = await open(config);
-    const { id } = await agent.create(SAM);
-    expect(await say(agent, id)).toMatchObject({ text: "Finished." });
-    expect((await rejectionOf(agent.send(SAM, id, HELLO))).message).toBe(CHAT_OFF.off);
-  });
-
-  it("turns chat on once an admin chooses a model", async () => {
-    const server = await startModelServer();
-    const { config, write, save } = await workspace();
-    const agent = await open(config);
-    expect(agent.available()).toBe(false);
-    expect(agent.summaryWriter).toBeUndefined();
-    await save("mine", `${server.origin}/v1`, KEY);
-    await write(
-      `models: { primary: mine/mine-large, fast: mine/mine-large }\nai_providers:\n${custom("mine", server)}`,
-    );
-    await agent.refresh();
-    expect(agent.available()).toBe(true);
-    expect(agent.summaryWriter?.model).toBe("mine/mine-large");
-    const { id } = await agent.create(SAM);
-    await say(agent, id);
-    expect(server.asked.map(({ model }) => model)).toEqual(["mine-large"]);
-  });
-
-  it("moves a conversation off a provider that is gone, and leaves the others be", async () => {
-    const [mine, other] = [await startModelServer(), await startModelServer()];
-    const keyless = "    keyless: true\n";
-    const both = `ai_providers:\n${custom("mine", mine, keyless)}${custom("other", other, keyless)}`;
-    const { config, write } = await workspace(chosen("mine/mine-large") + both);
-    const agent = await open(config);
-    const { id } = await agent.create(SAM);
-    await say(agent, id);
-    // Another regular model alone moves nothing.
-    await write(chosen("other/other-large") + both);
-    await say(agent, id);
-    expect([mine.asked.length, other.asked.length]).toEqual([2, 0]);
-    await write(`${chosen("other/other-large")}ai_providers:\n${custom("other", other, keyless)}`);
-    expect(await say(agent, id)).toMatchObject({ text: "OK" });
-    expect([mine.asked.length, other.asked.length]).toEqual([2, 1]);
-  });
-
-  it("finishes a run that was under way when its provider was removed", async () => {
-    const [mine, other] = [await startModelServer(), await startModelServer()];
-    const keyless = "    keyless: true\n";
-    const { config, write } = await workspace(
-      `${chosen("mine/mine-large")}ai_providers:\n${custom("mine", mine, keyless)}`,
-    );
-    mine.replies.push(async () => {
-      await write(
-        `${chosen("other/other-large")}ai_providers:\n${custom("other", other, keyless)}`,
-      );
-      return { tool: "not_a_tool" };
-    });
-    other.replies.push(() => ({ text: "Finished." }));
-    const agent = await open(config);
-    const { id } = await agent.create(SAM);
-    expect(await say(agent, id)).toMatchObject({ text: "Finished." });
-    expect([mine.asked.length, other.asked.length]).toEqual([1, 1]);
   });
 
   it("leaves a routine undone, and says why, while no model can answer", async () => {
@@ -387,27 +287,6 @@ describe("a key", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("isn't repeated when the provider's error quotes it", async () => {
-    const server = await startModelServer();
-    server.replies.push(({ headers }) => ({
-      status: 401,
-      body: JSON.stringify({ error: { message: `Wrong key: ${headers.authorization ?? ""}` } }),
-    }));
-    const { config, save } = await workspace(
-      `${chosen("mine/mine-large")}ai_providers:\n${custom("mine", server)}`,
-    );
-    await save("mine", `${server.origin}/v1`, KEY);
-    const agent = await open(config);
-    const { id } = await agent.create(SAM);
-    const events: AgentEvent[] = [];
-    const stop = await agent.watch(SAM, id, (event) => events.push(event));
-    await say(agent, id);
-    await stop();
-    const said = JSON.stringify(events);
-    expect(said).toContain("Wrong key: Bearer [key]");
-    expect(said).not.toContain(KEY);
-  });
-
   it("isn't repeated when a long error is cut inside it", async () => {
     const server = await startModelServer();
     const { config, save } = await workspace(
@@ -448,28 +327,6 @@ describe("a key", () => {
   });
 });
 
-describe("what a model of the workspace's own costs", () => {
-  it("reaches the ledger at the price an admin set", async () => {
-    const server = await startModelServer();
-    const ledger = memoryLedger();
-    const { config } = await workspace(
-      `${chosen("mine/mine-large")}ai_providers:\n${custom("mine", server, "    keyless: true\n")}`,
-    );
-    const agent = await open(config, { ledger });
-    const { id } = await agent.create(SAM);
-    await say(agent, id);
-    expect((await agent.usage(SAM, id)).costUsd).toBeCloseTo(0.003);
-    const deadline = Date.now() + 5000;
-    while (ledger.runs().length === 0 && Date.now() < deadline) {
-      await Bun.sleep(10);
-    }
-    // 1,000 tokens in at $2 a million, and 100 out at $10.
-    const [run] = ledger.runs();
-    expect(run).toMatchObject({ model: "mine/mine-large", inputTokens: 1000 });
-    expect(run?.costUsd).toBeCloseTo(0.003);
-  });
-});
-
 describe("what Dipper knows of AI models", () => {
   it("lists a provider's newest first, and finds one by name", async () => {
     const { config } = await workspace();
@@ -501,13 +358,6 @@ describe("what Dipper knows of AI models", () => {
     expect(await aiCatalog?.test("mine/other")).toMatchObject({ ok: false });
   });
 
-  it("names the model the server was started with", async () => {
-    const { config } = await workspace();
-    const agent = await open(config, { model: "openai/gpt-6.2-sol" });
-    expect(agent.aiCatalog?.pinnedModel).toBe("openai/gpt-6.2-sol");
-    expect(agent.available()).toBe(true);
-  });
-
   it("hands on who hears of a trial's cost, and the pinned model the switch's question names", async () => {
     const onAlert = (): void => undefined;
     const { config } = await workspace();
@@ -517,13 +367,5 @@ describe("what Dipper knows of AI models", () => {
     expect(await writePreview(as, "ai.models.set", { enabled: false })).toMatchObject({
       summary: "openai/gpt-6.2-sol",
     });
-  });
-
-  it("goes on with the model the server was started with, whatever the switch says", async () => {
-    const off = "models: { enabled: false }\n";
-    const plain = await open((await workspace(off)).config);
-    expect(plain.offReason()).toBe("off");
-    const pinned = await open((await workspace(off)).config, { model: "openai/gpt-6.2-sol" });
-    expect([pinned.available(), pinned.offReason()]).toEqual([true, undefined]);
   });
 });

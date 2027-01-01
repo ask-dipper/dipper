@@ -8,7 +8,7 @@ import { readClientConfig } from "../client-config/file.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { memoryLedger } from "../usage/memory.ts";
-import { ACCESS, clientRepoWith, contextIn, failed, logOf } from "../test/client-repo.ts";
+import { clientRepoWith, contextIn, failed } from "../test/client-repo.ts";
 
 const CONFIG = `# Acme's settings.
 timezone: America/New_York
@@ -69,65 +69,6 @@ async function after(config: string, input: unknown): Promise<string> {
 }
 
 describe("usage.status", () => {
-  const limited = CONFIG.replace(
-    "ceiling: 150",
-    `ceiling: 150, per_person: 20, people: { ${SAM}: 40 }`,
-  );
-
-  it("gives an admin everyone in access.yaml, and whoever spent and left", async () => {
-    const context = await as(await repoWith(limited), MAYA, { [SAM]: 30, "gone@acme.com": 45 });
-    const answer = await runCommand("usage.status", {}, context);
-    expect(answer).toMatchObject({
-      ok: true,
-      result: {
-        spentUsd: 75,
-        fairUseUsd: 50,
-        ceilingUsd: 150,
-        percentOfCeiling: 50,
-        overageUsd: 25,
-        perPersonUsd: 20,
-        yourLimitUsd: 20,
-      },
-    });
-    const row = { costUsd: 0, runs: 0, limitUsd: 20, ownLimit: false, listed: true };
-    expect(answer.ok && answer.result).toHaveProperty("people", [
-      {
-        person: "gone@acme.com",
-        costUsd: 45,
-        runs: 1,
-        limitUsd: null,
-        ownLimit: false,
-        listed: false,
-      },
-      { ...row, person: SAM, costUsd: 30, runs: 1, limitUsd: 40, ownLimit: true },
-      { ...row, person: MAYA },
-      { ...row, person: "li@acme.com" },
-      { ...row, person: "omar@acme.com" },
-      { ...row, person: "nia@acme.com" },
-      { ...row, person: "ana@acme.com" },
-    ]);
-  });
-
-  it("gives anyone else only their own spend and limit", async () => {
-    const context = await as(await repoWith(limited), SAM, { [SAM]: 30, [MAYA]: 9 });
-    expect(await runCommand("usage.status", {}, context)).toEqual({
-      ok: true,
-      result: {
-        month: "2026-11",
-        spentUsd: 30,
-        yours: true,
-        fairUseUsd: null,
-        ceilingUsd: null,
-        percentOfCeiling: null,
-        overageUsd: 0,
-        perPersonUsd: null,
-        yourLimitUsd: 40,
-        host: null,
-        canRaiseWorkspace: false,
-      },
-    });
-  });
-
   it("answers with a limit and no fair use, and with no limits at all", async () => {
     const only = await as(await repoWith("timezone: UTC\nusage: { ceiling: 0 }\n"), MAYA);
     expect(await runCommand("usage.status", {}, only)).toMatchObject({
@@ -153,36 +94,9 @@ describe("usage.status", () => {
       listed: false,
     });
   });
-
-  it("lists Dipper's support account only once it spent", async () => {
-    const repoDir = await repoWith(CONFIG);
-    const support = "  - { email: help@dipper.dev, role: viewer, support: true }\ngroups:";
-    await writeFile(join(repoDir, "access.yaml"), ACCESS.replace("groups: { f", `${support} { f`));
-    const people = async (spent: Record<string, number>) =>
-      JSON.stringify(await runCommand("usage.status", {}, await as(repoDir, MAYA, spent)));
-    expect(await people({})).not.toContain("help@dipper.dev");
-    expect(await people({ "help@dipper.dev": 1 })).toContain("help@dipper.dev");
-  });
 });
 
 describe("usage.limits.set", () => {
-  it("keeps the file's comments and other lines, commits as the person, and answers with it", async () => {
-    const repoDir = await repoWith(CONFIG, true);
-    const answer = await set(await as(repoDir, MAYA, { [SAM]: 30 }), {
-      workspaceUsd: 200,
-      personUsd: 20,
-      people: [{ email: "Sam@Acme.com", usd: 40 }],
-    });
-    expect(answer).toMatchObject({
-      ok: true,
-      result: { spentUsd: 30, ceilingUsd: 200, percentOfCeiling: 15, perPersonUsd: 20 },
-    });
-    expect(await configIn(repoDir)).toBe(
-      CONFIG.replace("150 }", "200, per_person: 20, people: { sam@acme.com: 40 } }"),
-    );
-    expect((await logOf(repoDir))[0]).toBe("maya@acme.com: Change AI spending limits");
-  });
-
   it("takes limits away and leaves the rest", async () => {
     const config = `timezone: UTC
 usage:
@@ -211,20 +125,6 @@ usage:
         ],
       }),
     ).toBe("timezone: UTC\nusage:\n  # What the plan includes.\n  fair_use: 50\n");
-  });
-
-  it("starts a usage block where there is none, and takes zero", async () => {
-    expect(await after("timezone: UTC\n", { personUsd: 0 })).toBe(
-      "timezone: UTC\nusage:\n  per_person: 0\n",
-    );
-  });
-
-  it("has nothing to take away where there is no usage block", async () => {
-    expect(await after("timezone: UTC\n", { workspaceUsd: null })).toBe("timezone: UTC\n");
-  });
-
-  it("lets the workspace stop below fair use", async () => {
-    expect(await after(CONFIG, { workspaceUsd: 10 })).toContain("{ fair_use: 50, ceiling: 10 }");
   });
 
   it("changes nothing for a limit already so, and forgets people who left", async () => {

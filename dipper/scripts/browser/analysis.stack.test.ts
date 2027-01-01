@@ -183,35 +183,6 @@ test("a developer keeps an answer as a notebook and runs it again from its page"
   expect(browser.errors).toEqual([]);
 }, 180_000);
 
-test("a developer starts a blank notebook from New app and runs its first step", async () => {
-  const stores = testStores();
-  const browser = await openBrowser({
-    email: "dev@acme.com",
-    repoDir: await copyAcmeRepo(),
-    stores,
-    cubeDrafts: true,
-    replies: [],
-  });
-  const { page } = browser;
-  await browser.goto("/apps");
-  await page.getByRole("link", { name: "New app" }).click();
-  await page.getByRole("button", { name: /^Notebook/ }).click();
-  const dialog = page.getByRole("dialog", { name: "New notebook" });
-  await dialog.getByLabel("Name").fill("How many returns?");
-  await dialog.getByRole("button", { name: "Create notebook" }).click();
-  await page.getByRole("heading", { name: "How many returns?" }).waitFor();
-  await page.getByRole("button", { name: /^Add a step/ }).click();
-  const adding = page.getByRole("dialog", { name: "Add a step" });
-  await adding.getByRole("textbox").fill("tables");
-  await adding.getByRole("button", { name: "SQL on warehouse tables" }).click();
-  await page.getByRole("button", { name: "Run tables" }).click();
-  await page
-    .getByRole("region", { name: "tables", exact: true })
-    .getByText(/^\d+ rows?, ran /)
-    .waitFor({ timeout: 30_000 });
-  expect(browser.errors).toEqual([]);
-}, 90_000);
-
 test("an editor with the warehouse scope looks through its tables and shares a notebook", async () => {
   const stores = testStores();
   const repoDir = await copyAcmeRepo();

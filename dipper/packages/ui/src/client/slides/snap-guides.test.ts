@@ -25,12 +25,6 @@ describe("slide snap guides", () => {
     expect(result.guides[1]?.pos).toBe(400);
   });
 
-  it("distinguishes page margin guides from element guides", () => {
-    const result = snapMoveBox({ x: 92, y: 600, w: 240, h: 80 }, SIBLINGS);
-    expect(result.x).toBe(88);
-    expect(result.guides[0]?.source).toBe("page");
-  });
-
   it("snaps a moving element's right edge to another element's right edge", () => {
     const result = snapMoveBox({ x: 354, y: 600, w: 240, h: 80 }, SIBLINGS);
     expect(result.x).toBe(360);

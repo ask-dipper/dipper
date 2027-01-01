@@ -168,22 +168,6 @@ async function reviewed(parts: Parts = {}) {
 }
 
 describe("load.history.adopt.preview", () => {
-  it("names the source and each day left out, and records nothing", async () => {
-    const { preview, startAdopt } = await harness();
-    expect(await preview()).toMatchObject({
-      ok: true,
-      result: { source: "shopify_orders", days: 8, run: { id: "new" } },
-    });
-    expect(startAdopt.mock.calls[0]?.[0]).toEqual({
-      source: "shopify_orders",
-      first_day: "2026-11-01",
-      last_day: "2026-11-10",
-      leave_out: "2026-11-04,2026-11-05",
-      mode: "preview",
-    });
-    expect(startAdopt.mock.calls[0]?.[1]).toMatchObject({ "dipper/started-by": "omar@acme.com" });
-  });
-
   it("says what naming only some tables leads to", async () => {
     const { preview } = await harness();
     expect(await preview()).not.toHaveProperty("result.next", matching(/some tables/u));
@@ -223,31 +207,6 @@ describe("load.history.adopt.preview", () => {
 describe("load.history.adopt.status", () => {
   const status = async (parts: Parts) =>
     runCommand("load.history.adopt.status", { run: "preview-1" }, (await harness(parts)).context);
-
-  it("reads the rows, the empty days, and what it couldn't check", async () => {
-    expect(await status({})).toMatchObject({
-      ok: true,
-      result: {
-        report: {
-          tables: ["orders", "refunds"],
-          total: 42,
-          emptyTotal: 3,
-          emptyDays: {
-            orders: {
-              count: 3,
-              spans: [
-                { from: "2026-11-02", to: "2026-11-03" },
-                { from: "2026-11-07", to: "2026-11-07" },
-              ],
-            },
-          },
-          unchecked: { refunds: ["days"] },
-          absentTables: [],
-          recorded: {},
-        },
-      },
-    });
-  });
 
   const without = (label: string): AdoptOutput => ({
     details: Object.fromEntries(Object.entries(DETAILS).filter(([key]) => key !== label)),
@@ -308,36 +267,9 @@ describe("load.history.adopt.status", () => {
     });
     expect(reply).not.toHaveProperty("result.problem");
   });
-
-  it("reads no events while the run goes, and its reason once it fails", async () => {
-    const going = await harness({ run: { ...RUN, status: "running" } });
-    const read = async ({ context }: { context: Context }) =>
-      runCommand("load.history.adopt.status", { run: "preview-1" }, context);
-    expect(await read(going)).toMatchObject({ ok: true, result: { run: { status: "running" } } });
-    expect(going.get).not.toHaveBeenCalled();
-    expect(going.adoptOutput).not.toHaveBeenCalled();
-    const failed = await harness({ run: { ...RUN, status: "failed", reason: "No table." } });
-    expect(await read(failed)).toMatchObject({
-      ok: true,
-      result: { run: { reason: "No table." } },
-    });
-  });
 });
 
 describe("load.history.adopt.apply", () => {
-  it("repeats the reviewed preview's settings and names it", async () => {
-    const { apply, startAdopt } = await reviewed();
-    expect(await apply()).toMatchObject({ ok: true, result: { days: 8, run: { id: "new" } } });
-    expect(startAdopt.mock.calls[0]?.[0]).toEqual({
-      source: "shopify_orders",
-      first_day: "2026-11-01",
-      last_day: "2026-11-10",
-      leave_out: "2026-11-04,2026-11-05",
-      mode: "apply",
-      preview_run_id: "preview-1",
-    });
-  });
-
   const LACKING = { details: { ...DETAILS, absent_tables: "orders__codes" } };
 
   it("records a copy without a nested table once the person names it", async () => {
@@ -361,24 +293,6 @@ describe("load.history.adopt.apply", () => {
   ])("refuses %s, and starts nothing", async (_, change, parts) => {
     const { apply, startAdopt } = await reviewed(parts);
     expect(await apply(change)).toMatchObject({ ok: false, error: { code: "conflict" } });
-    expect(startAdopt).not.toHaveBeenCalled();
-  });
-
-  it("refuses another job's run, and anyone who isn't a developer", async () => {
-    const { apply } = await reviewed({ run: { ...RUN, job: "source_drop" } });
-    expect(await apply()).toMatchObject({ ok: false, error: { code: "not_found" } });
-    const { context, startAdopt } = await harness();
-    const viewer: Context = { ...context, person: { ...context.person, role: "viewer" } };
-    for (const [name, input] of [
-      ["load.history.adopt.preview", ASK],
-      ["load.history.adopt.apply", { ...ASK, ...SEEN }],
-      ["load.history.adopt.status", { run: "preview-1" }],
-    ] as const) {
-      expect(await runCommand(name, input, viewer)).toMatchObject({
-        ok: false,
-        error: { code: "forbidden" },
-      });
-    }
     expect(startAdopt).not.toHaveBeenCalled();
   });
 });

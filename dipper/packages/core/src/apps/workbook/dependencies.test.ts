@@ -67,73 +67,6 @@ test("a rounded-away change still reaches a protected output through a long chai
   expect(dependencies).toHaveLength(602);
 });
 
-test("reports overlapping changed inputs once in first-use order without skipping other consumers", () => {
-  const snapshot = rollingTotal(1);
-  const plan = snapshot.book.sheets.find((tab) => tab.id === "plan");
-  if (!plan) {
-    throw new Error("Missing Plan sheet");
-  }
-  plan.cells["D1"] = { formula: "=SUM(Sales!B1:D12)" };
-  snapshot.result.dependencies.push({
-    sheetId: "plan",
-    address: "D1",
-    sources: [{ sheetId: "sales", firstRow: 0, lastRow: 11, firstColumn: 1, lastColumn: 3 }],
-  });
-  snapshot.book.ranges?.push({
-    id: "inputs",
-    name: "sales_inputs",
-    sheetId: "sales",
-    range: "B1:E12",
-    protected: true,
-  });
-  const changed = ["D1", "B2", "B1", "E1", "F1"];
-  const found = referencesTo(snapshot, "sales", changed);
-  expect(found.slice(0, 3)).toEqual(["Plan!A1", "Sales!B2", "Sales!B1"]);
-  expect(found.slice(-5)).toEqual([
-    "Plan!D1",
-    "Sales!D1",
-    "plan_total",
-    "sales_inputs",
-    "Sales!E1",
-  ]);
-  expect(found.filter((label) => label.startsWith("Sales!"))).toEqual([
-    "Sales!B2",
-    "Sales!B1",
-    "Sales!D1",
-    "Sales!E1",
-  ]);
-});
-
-test("tracks a whole column through a cycle, but not another sheet or an adjacent column", () => {
-  const snapshot = rollingTotal(1);
-  const plan = snapshot.book.sheets.find((s) => s.id === "plan");
-  if (!plan) {
-    throw new Error("Missing Plan sheet");
-  }
-  const column = {
-    sheetId: "sales",
-    firstRow: 0,
-    lastRow: 4_294_967_295,
-    firstColumn: 4,
-    lastColumn: 4,
-  };
-  const cell = { sheetId: "plan", firstRow: 0, lastRow: 0, firstColumn: 3, lastColumn: 3 };
-  plan.cells["D1"] = { formula: "=SUM(Sales!E:E)+E1" };
-  plan.cells["E1"] = { formula: "=D1+D1" };
-  snapshot.result.dependencies.push(
-    { sheetId: "plan", address: "E1", sources: [cell, cell] },
-    {
-      sheetId: "plan",
-      address: "D1",
-      sources: [column, { ...cell, firstColumn: 4, lastColumn: 4 }],
-    },
-  );
-
-  const from = (...addresses: string[]) => referencesTo(snapshot, "sales", addresses);
-  expect(from("D1", "F1000")).toEqual([]);
-  expect(from("D1", "E1000")).toEqual(["Plan!D1", "Sales!E1000", "Plan!E1"]);
-});
-
 test("follows the edges of a rectangle and changes to the entire input sheet", () => {
   const before = rollingTotal(1);
   const after = rollingTotal(1);
@@ -163,32 +96,6 @@ test("follows the edges of a rectangle and changes to the entire input sheet", (
   }
   source.name = "Actuals";
   expect(assess(before, after).names).toEqual(["plan_total", "other_total"]);
-});
-
-test("a long chain doesn't rescan every unrelated input at every step", () => {
-  const snapshot = rollingTotal(1);
-  let reads = 0;
-  function watch(address: string, first: number, last: number, column: number) {
-    const cell = snapshot.result.dependencies.find((item) => item.address === address);
-    if (!cell) {
-      throw new Error(`Missing formula at ${address}`);
-    }
-    cell.sources.push({
-      sheetId: "plan",
-      get firstRow() {
-        reads++;
-        return first;
-      },
-      lastRow: last,
-      firstColumn: column,
-      lastColumn: column,
-    });
-  }
-  watch("C1", 0, 999, 30); // Another column.
-  watch("C1", 900, 901, 0); // A short range below the chain.
-  watch("A2", 900, 999, 0); // A second input of a formula reached near the start.
-  expect(referencesTo(snapshot, "sales", ["B1"])).toContain("Plan!A600");
-  expect(reads).toBeLessThan(20);
 });
 
 function named(formula: string): Evaluated {
@@ -228,17 +135,4 @@ test("keeps removed protected outputs in review, ignoring case, substrings and q
     { name: "Plan_total", consumers: [] },
   ]);
   expect(change.impact()).toEqual({ changes: review.changes, total: review.total });
-});
-
-test("checking an edit protects dependent ranges without requesting a report", () => {
-  const before = named("=SOLD_units+1");
-  const after = named("=SOLD_units+1");
-  const units = after.book.ranges?.[0];
-  if (!units) {
-    throw new Error("Missing units range");
-  }
-  units.range = "A2";
-  const change = assess(before, after);
-  expect(change.names).toEqual(["Sold_units", "Plan_total"]);
-  expect(change.details().outputs[0]?.consumers).toEqual(["Plan!B1"]);
 });

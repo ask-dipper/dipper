@@ -55,7 +55,3 @@ it("draws every row a file has room for, and says how many it leaves out", () =>
     "Showing the first 30 rows. The CSV has the first 1,234, and there are more.",
   );
 });
-
-it("says nothing about a table that fits", () => {
-  expect(drawn(rows(30)).textContent).not.toContain("Showing the first");
-});

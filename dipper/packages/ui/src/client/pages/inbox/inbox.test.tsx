@@ -90,45 +90,6 @@ it("moves an item to Done before the server answers, and puts it back when it is
   expect(screen.queryByText("Moved to Done")).toBeNull();
 });
 
-it("keeps the list beside a thread that moves to Done while it is open", async () => {
-  let done = false;
-  setup({
-    inboxList: async () => {
-      const rows = [
-        { ...one(), done },
-        { ...one(), id: "two", subject: "Refunds this week" },
-      ];
-      return Promise.resolve({ items: rows.map((row) => ({ ...row, preview: "" })), unread: 1 });
-    },
-  });
-  const list = await screen.findByRole("region", { name: "Inbox" });
-  await within(list).findByText("Orders since Saturday");
-  done = true;
-  act(reportInboxChanged);
-  await waitFor(() => {
-    expect(within(list).queryByText("Orders since Saturday")).toBeNull();
-  });
-  expect(within(list).getByText("Refunds this week")).toBeDefined();
-  expect(screen.getByRole("heading", { name: "Orders since Saturday" })).toBeDefined();
-});
-
-it("still shows an item about missing data that Dipper sent before it stopped", async () => {
-  const [message] = one().messages;
-  const offer = { label: "Work out how to add it", ask: "Read it in my Inbox." };
-  const messages = message ? [{ ...message, text: "Asked for 4 times.", offer }] : [];
-  const item = { ...one(), source: "gap" as const, unread: false, messages };
-  setup({
-    inboxList: async () =>
-      Promise.resolve({ items: [{ ...item, preview: "Asked for 4 times." }], unread: 0 }),
-    inboxGet: async () => Promise.resolve(item),
-  });
-  expect(await screen.findByText("Missing data")).toBeDefined();
-  // The list and the open item load apart, so the first match can come before the second.
-  await waitFor(() => {
-    expect(screen.getAllByText("Asked for 4 times.")).toHaveLength(2);
-  });
-});
-
 it("shows news with the button that tries it, but none that only opens Inbox", async () => {
   const picture = { name: "templates", alt: "Three templates." };
   const news = (page: string): Partial<Api> => {

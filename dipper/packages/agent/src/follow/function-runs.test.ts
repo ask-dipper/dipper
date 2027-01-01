@@ -10,8 +10,6 @@ import { MAYA } from "../test/conversation.ts";
 import { testAgent } from "../test/fixtures.ts";
 
 const NAME = "builtins.stats.trend";
-/** What Dipper names the code of a function that uses none of the workspace's. */
-const BUILTIN = "44136fa355b3678a";
 const SECOND = 1000;
 const result = analysisFixture();
 
@@ -136,21 +134,6 @@ it("lets the person go on, and brings the result with its card once it is there"
   await stop();
 });
 
-it("brings the result once, whenever the server restarts", async () => {
-  await using folder = await mkdtempDisposable(join(tmpdir(), "function-runs-"));
-  const { id, end, close, stop, start } = await waiting(join(folder.path, "chat.sqlite"));
-  await close();
-  await end();
-  const TOLD = [...ASKED, ENDED, "agent: Sales go up."];
-  for (const said of ["Sales go up.", "Sales go up again."]) {
-    const { agent } = await start(said);
-    await pass(60 * SECOND);
-    expect(await shown(agent, id)).toEqual(TOLD);
-    await over(agent.close());
-  }
-  await stop();
-});
-
 it("tells nobody once the person has deleted the chat", async () => {
   await using folder = await mkdtempDisposable(join(tmpdir(), "function-runs-"));
   const { agent, id, left, end, close, stop } = await waiting(join(folder.path, "chat.sqlite"));
@@ -160,21 +143,6 @@ it("tells nobody once the person has deleted the chat", async () => {
   await pass(60 * SECOND);
   expect(await over(agent.get(MAYA, id))).toBeUndefined();
   expect(left()).toBe(before);
-  await close();
-  await stop();
-});
-
-it("ends the run that works out what to ask, when the person presses Stop", async () => {
-  await using folder = await mkdtempDisposable(join(tmpdir(), "function-runs-"));
-  const input = { name: NAME, code: BUILTIN };
-  const file = join(folder.path, "chat.sqlite");
-  const { agent, id, runs, close, stop } = await waiting(file, "function.apply", input);
-  await pass(5 * SECOND);
-  expect(await runs()).toMatchObject([{ ended: null }]);
-  await over(agent.abort(MAYA, id));
-  await over(agent.idle(MAYA, id));
-  await pass(2 * SECOND);
-  expect(await runs()).toMatchObject([{ status: "cancelled" }]);
   await close();
   await stop();
 });

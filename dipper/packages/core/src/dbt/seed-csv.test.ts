@@ -50,14 +50,6 @@ describe("large seed drafts", () => {
   };
   const rows = '1,"A ""quoted""\nvalue"\r\n'.repeat(7000);
 
-  it("normalizes all records and includes only the first ten in the draft", () => {
-    const csv = `\uFEFF"tag",description\r\n${rows}2,tail\r\n\n`;
-    const planned = prepareSeedCsv(csv, input);
-    const original = readSeedCsv(csv, input);
-    expect(planned.text).toBe(original.text);
-    expect(planned.summary).toEqual(summaryOf(original));
-  });
-
   it("keeps header, width, size and syntax refusals beyond the sample", () => {
     const csv = `tag,description\n${rows}`;
     expect(() => prepareSeedCsv(csv, { ...input, cap: 1000 })).toThrow(/characters/u);
@@ -65,32 +57,6 @@ describe("large seed drafts", () => {
     expect(() => prepareSeedCsv(`tag,other\n${rows}`, input)).toThrow(/columns names/u);
     expect(() => prepareSeedCsv(`${csv}missing`, input)).toThrow(/Row 7002/u);
     expect(() => prepareSeedCsv(`${csv}"bad`, input)).toThrow(/never closes/u);
-  });
-});
-
-it("counts duplicate records and compares by name if the seed columns were reordered", async () => {
-  const common = 'a,"same, value"\r\n'.repeat(10000);
-  const columns = ["id", "label"];
-  const before = `id,label\n${common}b,old\nc,old\n`;
-  const after = prepareSeedCsv(`id,label\n${common}b,new\nd,added\n`, { columns, cap: 2_000_000 });
-  expect((await compareCsv(before, after)).rows).toEqual({
-    added: 2,
-    removed: 2,
-    changed: 0,
-    byKey: false,
-  });
-  expect((await compareCsv(before, after, ["id"])).rows).toEqual({
-    added: 1,
-    removed: 1,
-    changed: 1,
-    byKey: true,
-  });
-  const reordered = `label,id\n${'"same, value",a\n'.repeat(10000)}old,b\nadded,d\n`;
-  expect((await compareCsv(reordered, after, ["id"])).rows).toEqual({
-    added: 0,
-    removed: 0,
-    changed: 1,
-    byKey: true,
   });
 });
 

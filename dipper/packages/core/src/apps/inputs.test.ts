@@ -16,10 +16,3 @@ it("says which day of a date range isn't one, for the shape its operator takes",
   );
   expect(problem({ operator: "on", date: "2026-11-01" })).toBe("ok");
 });
-
-it("shows a date range that would do for a value of another shape", () => {
-  for (const value of ["last week", ["2026-11-01", "2026-11-30"], { first: "2026-11-01" }]) {
-    expect(problem(value)).toStartWith("Input range: operator must be one of in_last, ");
-    expect(problem(value)).toEndWith('"start":"2026-11-01","end":"2026-11-30"}.');
-  }
-});

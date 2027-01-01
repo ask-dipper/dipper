@@ -107,11 +107,9 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "model.rename": JUDGE,
   "cube.view.remove": JUDGE,
   "dbt.project.edit": JUDGE,
-  // Skills. A personal one keeps no earlier text, so skill.edit and skill.delete ask.
+  // Skills. A personal one keeps no earlier text, so changing or removing it asks.
   "skill.publish": JUDGE,
-  "skill.remove": JUDGE,
-  "skill.create": JUDGE,
-  "skill.copy": JUDGE,
+  "skill.save": (fields) => !fields.has("version"),
   "skill.share": JUDGE,
   "skill.switch": JUDGE,
   "function.remove": JUDGE,

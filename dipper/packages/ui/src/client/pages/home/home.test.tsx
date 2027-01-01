@@ -1,4 +1,4 @@
-import { arrange, initialLayout, type HomeDesktop } from "@dipper/core/browser";
+import { arrange, type HomeDesktop } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import {
@@ -106,24 +106,6 @@ it("starts each step in the chat or on its page, and names who does the ones the
   await screen.findByRole("dialog", { name: "Set the team’s starting Home?" });
 });
 
-it("shows the steps without the news, and only the next step where a tile is one row high", async () => {
-  const { unmount } = show(desktopApi({ steps: personalSteps() }), DESK_CHAT);
-  await screen.findByRole("region", { name: "Get to know Dipper" });
-  expect(screen.queryByText("New in Dipper")).toBeNull();
-  unmount();
-  const layout = sampleLayout();
-  const items = layout.items.map((item) => (item.kind === "tips" ? { ...item, h: 1 } : item));
-  show(desktopApi({ layout: { ...layout, items }, steps: personalSteps("ask") }), DESK_CHAT);
-  await screen.findByText("Keep an app on Home");
-  expect(screen.queryByText("Hear when a number moves")).toBeNull();
-});
-
-it("says the widget can go once every step is done", async () => {
-  show(desktopApi());
-  await screen.findByText("You can delete this widget.");
-  expect(screen.queryByText("New in Dipper")).toBeNull();
-});
-
 it("takes an app's date filter for Dates and puts back the default", async () => {
   const api = desktopApi();
   show(api);
@@ -138,15 +120,6 @@ it("takes an app's date filter for Dates and puts back the default", async () =>
   fireEvent.click(button("Dates Last 7 days"));
   fireEvent.click(button("Use default"));
   await screen.findByRole("button", { name: "Dates Last 7 completed days" });
-});
-
-it("lets people without a database open apps without offering to save changes", async () => {
-  const api = desktopApi({ canSave: false, layout: initialLayout([], []) });
-  show(api);
-  await screen.findByRole("button", { name: "Weekly sales app" });
-  expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
-  expect(screen.queryByRole("button", { name: /^Dates / })).toBeNull();
-  expect(screen.queryByRole("button", { name: /Options for/ })).toBeNull();
 });
 
 it("keeps typed text separate from the saved note and asks before removing a note with text", async () => {

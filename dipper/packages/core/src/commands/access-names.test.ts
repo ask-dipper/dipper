@@ -3,8 +3,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "bun:test";
-import Type from "typebox";
-import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { findPerson } from "../access/access.ts";
 import type { Context } from "../command.ts";
@@ -27,7 +25,6 @@ const ANA = "ana@acme.com";
 let dir: string;
 let shared: Partial<Context>;
 let connections: Connections;
-let skill: string;
 
 async function run(email: string, name: string, input: unknown) {
   const person = findPerson(await access(), email);
@@ -54,7 +51,7 @@ async function reach(email: string): Promise<string[]> {
   const person = findPerson(await access(), email);
   return [
     ...(mail !== undefined && mayUse(mail, person) ? ["connection"] : []),
-    ...((await run(email, "skill.inspect", { id: skill })).ok ? ["skill"] : []),
+    ...((await run(email, "skill.get", { name: "launch-list" })).ok ? ["skill"] : []),
   ];
 }
 const ALL = ["connection", "skill"];
@@ -77,13 +74,12 @@ beforeEach(async () => {
     "made-up-key",
   );
   await works(MAYA, "connection.share", { connection: "mail", people: [], groups: ["brand"] });
-  const made = await works(LI, "skill.create", {
-    ...{ title: "Launch list", description: "How a launch runs." },
-    ...{ instructions: "1. Start from the brief.", intendedAudience: "Brand" },
+  await works(LI, "skill.save", {
+    name: "launch-list",
+    text: "---\nname: launch-list\ndescription: How a launch runs.\n---\n\n1. Start from the brief.\n",
   });
-  skill = Value.Parse(Type.Object({ id: Type.String() }), made).id;
   const audience = { people: [], groups: ["brand"], workspace: false };
-  await works(LI, "skill.share", { id: skill, version: 1, audience });
+  await works(LI, "skill.share", { name: "launch-list", audience });
 });
 
 it("moves a rename everywhere, and leaves the old name to nobody", async () => {

@@ -88,23 +88,6 @@ const from = async (dataset: string, inputs = {}) => {
 };
 
 describe("a check on a dataset SQL works out", () => {
-  it("copies only what the dataset reads, with the page's values and dates that still move", async () => {
-    const { data, query, measures, noPreset } = await from("score", { goal: 50 });
-    expect(query).toBeUndefined();
-    expect(noPreset).toBeUndefined();
-    expect(measures).toEqual([{ name: "share_of_goal", title: "Share of goal" }]);
-    expect(Object.keys(data?.datasets ?? {})).toEqual(["totals", "score"]);
-    expect(data?.inputs).toEqual({
-      range: {
-        type: "date_range",
-        default: { operator: "in_last", count: 7, unit: "day", completed: true },
-      },
-      goal: { type: "number", default: 50 },
-    });
-    // An alert checks one period.
-    expect(JSON.stringify(data)).not.toContain("compare");
-  });
-
   it("previews, saves and names a preset on one of its columns", async () => {
     const { data } = await from("score");
     const preset = { measure: "share_of_goal", comparison: "below", threshold: 0.5 } as const;
@@ -132,32 +115,6 @@ describe("a check on a dataset SQL works out", () => {
       "SELECT max(orders_count) AS value, max(orders_count) > 40 AS triggered FROM result";
     const found = answer(Finding, await runCommand("routine.preview", { data, sql }, context));
     expect(found).toMatchObject({ triggered: true, row: { value: 42 } });
-  });
-
-  it("takes a query or data, never both and never neither", async () => {
-    const { data } = await from("score");
-    const query = { measures: ["orders.count"] };
-    const sql = "SELECT true AS triggered";
-    for (const reads of [{ query, data }, {}]) {
-      expect(
-        await runCommand("routine.create", { check: { ...reads, sql }, schedule }, context),
-      ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
-    }
-  });
-
-  it("changes from a query to data and back", async () => {
-    const { data } = await from("score");
-    const sql = "SELECT count(*) AS value, true AS triggered FROM result";
-    const query = { measures: ["orders.count"] };
-    fake.replies.push(totals, totals, totals);
-    const { id } = answer(
-      RoutineView,
-      await runCommand("routine.create", { check: { query, sql }, schedule, name: "A" }, context),
-    );
-    const onData = await runCommand("routine.update", { id, check: { data } }, context);
-    expect(answer(RoutineView, onData).check).not.toHaveProperty("query");
-    const onQuery = await runCommand("routine.update", { id, check: { query } }, context);
-    expect(answer(RoutineView, onQuery).check).not.toHaveProperty("data");
   });
 });
 

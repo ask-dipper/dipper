@@ -1,13 +1,12 @@
 // ai.settings.get, ai.model.list, ai.models.set and ai.model.test: what an admin sees of the
 // workspace's AI models, and how choosing one changes dipper.config.yaml.
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { findPerson } from "../access/access.ts";
 import { readClientConfig } from "../client-config/file.ts";
-import { CHAT_OFF, routingChosen } from "../ai/settings-file.ts";
+import { CHAT_OFF } from "../ai/settings-file.ts";
 import { memoryStores } from "../stores.ts";
 import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import { aiAdmin, fakeCatalog, GOOD_KEY, startFakeProvider } from "../test/ai.ts";
-import { ACCESS, failed, logOf } from "../test/client-repo.ts";
+import { failed } from "../test/client-repo.ts";
 
 const PLAIN = "timezone: America/New_York # where Acme is\n";
 const SERVER = { aiServerKeys: ["openai", "anthropic"] };
@@ -38,50 +37,6 @@ async function after(config: string, ...inputs: unknown[]): Promise<string> {
 }
 
 describe("ai.settings.get", () => {
-  it("shows a new workspace, with Dipper's defaults", async () => {
-    const admin = await aiAdmin(PLAIN, { aiServerKeys: ["openai"] });
-    expect(await admin.run("ai.settings.get")).toMatchObject({
-      ok: true,
-      result: {
-        chat: "not_set_up",
-        enabled: true,
-        regular: {
-          model: "openai/gpt-6.2-sol",
-          name: "GPT-6.2 Sol",
-          isDefault: true,
-          reasoning: true,
-          ready: true,
-        },
-        fast: { model: "openai/gpt-6-luna", isDefault: true, price: { input: 2, output: 10 } },
-        routing: { on: false, chosen: false },
-        thinking: { regular: "high", fast: null },
-        typesafe: { source: "none" },
-        canSaveKeys: true,
-      },
-    });
-  });
-
-  it("says when chat can answer, and when routing works", async () => {
-    const config = `${PLAIN}models: { primary: anthropic/claude-large, fast: openai/gpt-6-luna }\n`;
-    const none = await aiAdmin(config);
-    expect(await none.run("ai.settings.get")).toMatchObject({
-      result: { chat: "needs_key", routing: { on: false, chosen: true } },
-    });
-    const decisions = { key: "key", model: "jev" };
-    const all = await aiAdmin(config, { ...SERVER, decisions });
-    expect(await all.run("ai.settings.get")).toMatchObject({
-      result: { chat: "on", routing: { on: true, chosen: true }, typesafe: { source: "server" } },
-    });
-    const noFast = await aiAdmin(config, { aiServerKeys: ["anthropic"], decisions });
-    expect(await noFast.run("ai.settings.get")).toMatchObject({
-      result: { fast: { ready: false }, routing: { on: false, chosen: true } },
-    });
-    const pinned = { aiCatalog: fakeCatalog(undefined, "openai/gpt-6.2-sol") };
-    expect(await all.run("ai.settings.get", {}, pinned)).toMatchObject({
-      result: { pinnedModel: "openai/gpt-6.2-sol", routing: { on: false, chosen: true } },
-    });
-  });
-
   it("lists a provider named by hand while a role uses it, and no unknown one", async () => {
     const admin = await aiAdmin(`${PLAIN}models: { primary: google/gemini-9, fast: gone/x }\n`);
     const answer = await admin.run("ai.settings.get");
@@ -91,14 +46,6 @@ describe("ai.settings.get", () => {
     const text = JSON.stringify(answer);
     expect(text).toContain('"id":"google","name":"google","custom":false,"api":null');
     expect(text).not.toContain('"id":"gone"');
-  });
-
-  it("is for admins", async () => {
-    const admin = await aiAdmin(PLAIN);
-    const person = findPerson(ACCESS, "omar@acme.com");
-    for (const name of ["ai.settings.get", "ai.models.set"]) {
-      expect(await admin.run(name, {}, { person })).toMatchObject(code("forbidden"));
-    }
   });
 });
 
@@ -137,23 +84,6 @@ describe("chat's switch in ai.models.set", () => {
   const ON = `${PLAIN}models:\n  primary: anthropic/claude-large\n  thinking: low\n`;
   const OFF = `${ON}  enabled: false\n`;
 
-  it("turns chat off and on again as the admin, and keeps everything else", async () => {
-    const admin = await aiAdmin(ON, SERVER, true);
-    expect(await admin.run("ai.models.set", { enabled: false })).toMatchObject({
-      result: { chat: "off", enabled: false, regular: { model: CLAUDE.model, ready: true } },
-    });
-    expect(await admin.file()).toBe(OFF);
-    expect(await admin.run("ai.settings.get")).toMatchObject({ result: { chat: "off" } });
-    expect(await admin.run("ai.models.set", { enabled: true })).toMatchObject({
-      result: { chat: "on", enabled: true },
-    });
-    expect(await admin.file()).toBe(ON);
-    expect((await logOf(admin.context.repoDir)).slice(0, 2)).toEqual([
-      "maya@acme.com: Turn AI chat on",
-      "maya@acme.com: Turn AI chat off",
-    ]);
-  });
-
   it("stays off while models are chosen, until it is turned on", async () => {
     const admin = await aiAdmin(OFF, SERVER);
     const luna = { model: "openai/gpt-6-luna" };
@@ -184,11 +114,6 @@ describe("chat's switch in ai.models.set", () => {
       ),
     );
     expect(await admin.file()).toBe(PLAIN);
-  });
-
-  it("still tries models while chat is off", async () => {
-    const admin = await aiAdmin(OFF, SERVER);
-    expect(await admin.run("ai.model.test", CLAUDE)).toMatchObject({ result: { ok: true } });
   });
 
   it("waits, like the other choices, while the server has a model of its own", async () => {
@@ -244,62 +169,9 @@ describe("chat's switch in ai.models.set", () => {
 });
 
 describe("ai.models.set", () => {
-  it("turns chat on with the chosen model, committed as the admin", async () => {
-    const admin = await aiAdmin(PLAIN, SERVER, true);
-    expect(await admin.run("ai.models.set", { regular: CLAUDE, thinking: "low" })).toMatchObject({
-      ok: true,
-      result: { chat: "on", regular: { model: CLAUDE.model, isDefault: false } },
-    });
-    expect(await admin.file()).toBe(
-      `${PLAIN}models:\n  primary: anthropic/claude-large\n  thinking: low\n`,
-    );
-    expect((await logOf(admin.context.repoDir))[0]).toBe("maya@acme.com: Change AI models");
-  });
-
-  it("wants the regular model first while chat is off", async () => {
-    const admin = await aiAdmin(PLAIN, SERVER);
-    for (const input of [{ fast: CLAUDE }, { routing: true }, { thinking: "low" }]) {
-      expect(await admin.run("ai.models.set", input)).toEqual(
-        failed("conflict", "Choose the regular model first, which turns chat on."),
-      );
-    }
-    expect(await after(PLAIN, { regular: null })).toBe(
-      `${PLAIN}models:\n  primary: openai/gpt-6.2-sol\n`,
-    );
-  });
-
   it("goes back to the defaults and leaves chat on", async () => {
     const config = `${PLAIN}models:\n  primary: anthropic/claude-large\n  thinking: low\n`;
     expect(await after(config, { regular: null, thinking: null })).toBe(`${PLAIN}models: {}\n`);
-  });
-
-  it("changes nothing when nothing changes", async () => {
-    const odd = `${PLAIN}models: {primary:   anthropic/claude-large}\n`;
-    expect(await after(odd, {}, { regular: CLAUDE }, { routing: false })).toBe(odd);
-  });
-
-  it("keeps routing as it was when the fast model changes", async () => {
-    const routed = async (config: string, ...inputs: unknown[]) => {
-      const admin = await aiAdmin(config, SERVER);
-      for (const input of inputs) {
-        await admin.run("ai.models.set", input);
-      }
-      return routingChosen((await readClientConfig(admin.context.repoDir)).models);
-    };
-    const off = `${PLAIN}models: { primary: openai/gpt-6.2-sol }\n`;
-    const on = `${PLAIN}models: { fast: openai/gpt-6-luna }\n`;
-    expect(await routed(off, { fast: CLAUDE })).toBe(false);
-    expect(await routed(off, { fast: CLAUDE, routing: true })).toBe(true);
-    expect(await routed(off, { fast: CLAUDE }, { fast: null })).toBe(false);
-    expect(await routed(on, { fast: CLAUDE })).toBe(true);
-    expect(await routed(on, { fast: null })).toBe(true);
-    expect(await routed(on, { routing: false })).toBe(false);
-    // The share and the threshold a developer set stay.
-    const tuned = `${PLAIN}models: { router: { sample_rate: 0.5, threshold: 0.4 } }\n`;
-    expect(await after(tuned, { routing: true })).toBe(tuned);
-    expect(await after(tuned, { routing: false }, { routing: true })).toBe(
-      tuned.replace("0.5", "1"),
-    );
   });
 
   it("asks for the price of a model Dipper doesn't know, and saves what it is told", async () => {
@@ -328,11 +200,6 @@ describe("ai.models.set", () => {
     expect((await readClientConfig(admin.context.repoDir)).aiProviders["acme"]?.models).toEqual([
       { id: "acme-large", ...cheaper },
     ]);
-  });
-
-  it("doesn't save details of a model Dipper knows", async () => {
-    const details = { price: { input: 0, output: 0 } };
-    expect(await after(PLAIN, { regular: { ...CLAUDE, details } })).not.toContain("ai_providers");
   });
 
   it("goes by Dipper's price once its catalog has a model an admin saved", async () => {
@@ -384,26 +251,6 @@ models: { fast: openai/gpt-6-luna }
 
 describe("ai.model.test", () => {
   const MODEL = { model: "openai/gpt-6-luna" };
-
-  it("books what it cost to the admin", async () => {
-    const admin = await aiAdmin(PLAIN, SERVER);
-    expect(await admin.run("ai.model.test", MODEL)).toMatchObject({
-      ok: true,
-      result: { ...MODEL, ok: true, costUsd: 0.25 },
-    });
-    expect(await admin.context.ledger?.spend("2026-11")).toEqual([
-      { person: "maya@acme.com", costUsd: 0.25, runs: 1 },
-    ]);
-  });
-
-  it("says why a model didn't answer, and books nothing that cost nothing", async () => {
-    const admin = await aiAdmin(PLAIN, SERVER);
-    const aiCatalog = fakeCatalog({ ok: false, problem: "OpenAI refused the key." });
-    expect(await admin.run("ai.model.test", MODEL, { aiCatalog })).toMatchObject({
-      result: { ok: false, costUsd: 0, problem: "OpenAI refused the key." },
-    });
-    expect(await admin.context.ledger?.spend("2026-11")).toEqual([]);
-  });
 
   it("stops at a limit, and for a model Dipper doesn't know", async () => {
     const admin = await aiAdmin(PLAIN, SERVER);

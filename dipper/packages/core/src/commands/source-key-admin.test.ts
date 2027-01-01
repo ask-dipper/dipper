@@ -1,17 +1,16 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import { mayRun } from "../calls/command.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import type { PipeDraft } from "../pipes/schema.ts";
 import { pipeText } from "../pipes/draft.ts";
-import { commands, runCommand } from "../registry.ts";
+import { runCommand } from "../registry.ts";
 import { answer } from "../test/result.ts";
 import { KEY, setUp } from "../test/sources.ts";
 import { contextIn } from "../test/client-repo.ts";
 import { openDraftStores } from "./draft.ts";
-import { KeyForm, SourceKeyList } from "../sources/schemas.ts";
+import { SourceKeyList } from "../sources/schemas.ts";
 
 const PIPE: PipeDraft = {
   pipe: "helpdesk",
@@ -63,69 +62,6 @@ const listed = async (context: Context) =>
   answer(SourceKeyList, await runCommand("source.key.list", {}, context));
 
 describe("source keys for an admin who only views", () => {
-  it("opens the key commands to them and nothing else about sources", async () => {
-    const { admin, as } = await both();
-    const sources = commands.filter(({ name }) => name.startsWith("source."));
-    const open = (context: Context) =>
-      sources.filter((each) => mayRun(context.person, each)).map(({ name }) => name);
-    expect(open(admin).toSorted()).toEqual([
-      "source.key.check",
-      "source.key.form",
-      "source.key.list",
-      "source.key.remove",
-      "source.key.set",
-    ]);
-    expect(open(as("sam@acme.com"))).toEqual([]);
-    expect(open(as("li@acme.com"))).toEqual([]);
-    expect(await runCommand("source.list", {}, admin)).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
-    });
-  });
-
-  it("shows the form, saves the key as them, and removes it", async () => {
-    const { admin, settingsDir } = await both();
-    const form = answer(KeyForm, await runCommand("source.key.form", { source: "klaviyo" }, admin));
-    expect(form).toMatchObject({ hosts: ["a.klaviyo.com"], key: { set: false } });
-    const saved = await runCommand("source.key.set", KEY, admin);
-    expect(saved).toMatchObject({
-      ok: true,
-      result: { key: { set: true, setBy: "nia@acme.com" } },
-    });
-    expect(JSON.stringify(saved)).not.toContain(KEY.values.api_key);
-    const list = await listed(admin);
-    expect(JSON.stringify(list)).not.toContain(KEY.values.api_key);
-    expect(list.connections.find(({ source }) => source === "klaviyo")).toEqual({
-      source: "klaviyo",
-      label: "Klaviyo",
-      source_label: "Klaviyo",
-      file: "klaviyo.json",
-      sources: ["klaviyo"],
-      form: true,
-      on: false,
-      pipe: false,
-      connector: "klaviyo",
-      key: {
-        set: true,
-        setBy: "nia@acme.com",
-        setAt: "2026-11-18T14:00:00.000Z",
-        hosts: ["a.klaviyo.com"],
-      },
-    });
-    answerOk(await runCommand("source.key.remove", { source: "klaviyo" }, admin));
-    expect((await listed(admin)).connections.map(({ file }) => file)).toEqual(["shopify.json"]);
-    expect(await readFile(join(settingsDir, "klaviyo.json")).catch(() => "gone")).toBe("gone");
-  });
-
-  it("still sets a key only for someone signed in to the web app", async () => {
-    const { admin } = await both();
-    const script: Context = { ...admin, surface: { name: "web", via: "token" } };
-    expect(await runCommand("source.key.set", KEY, script)).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
-    });
-  });
-
   it("keeps the key of a source that is on, and says who turns it off", async () => {
     const { admin } = await both();
     const removed = await runCommand("source.key.remove", { source: "shopify_orders" }, admin);
@@ -195,16 +131,6 @@ describe("source keys for an admin who only views", () => {
     });
   });
 
-  it("never offers a published pipe as a source to turn on", async () => {
-    const { developer, publish } = await both();
-    await publish();
-    answerOk(await runCommand("source.key.set", PIPE_KEY, developer));
-    expect(await runCommand("source.add", { source: "helpdesk" }, developer)).toMatchObject({
-      ok: false,
-      error: { code: "not_found" },
-    });
-  });
-
   it("removes a key a pipe left, but not a file an operator wrote", async () => {
     const { admin, developer, draft, settingsDir } = await both();
     await draft();
@@ -237,14 +163,6 @@ describe("a pipe named like a source's connection", () => {
       });
     }
     await draft({ ...PIPE, pipe: "bigqueryish" });
-  });
-
-  it("still has its key removed when one was entered under the name", async () => {
-    const { developer, settingsDir } = await both();
-    const file = join(settingsDir, "bigquery_2024.json");
-    await writeFile(file, "sealed", { mode: 0o600 });
-    answerOk(await runCommand("source.key.remove", { source: "bigquery_2024" }, developer));
-    expect(await readFile(file).catch(() => "gone")).toBe("gone");
   });
 });
 

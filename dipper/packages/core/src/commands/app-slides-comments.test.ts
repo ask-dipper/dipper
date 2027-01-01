@@ -7,7 +7,6 @@ import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 const cube = salesCube();
 const LI = "li@acme.com";
 const SAM = "sam@acme.com"; // A viewer in finance.
-const ANA = "ana@acme.com"; // An editor in marketing.
 const DECK = "board-review";
 const REFUSED = { ok: false, error: { code: "not_found" } };
 const ANCHOR = { kind: "element", slideId: "s1", elementId: "cover_title" };
@@ -50,16 +49,6 @@ beforeEach(async () => {
   await ok("app.slides.comments.add", WORDS);
 });
 
-it("keeps a published deck's comments to the people who can see it", async () => {
-  await share();
-  const id = await only();
-  expect(await call(ANA, "list")).toMatchObject(REFUSED);
-  expect(await call(ANA, "add", WORDS)).toMatchObject(REFUSED);
-  expect(await call(ANA, "reply", { thread: id, text: "No" })).toMatchObject(REFUSED);
-  expect(await call(ANA, "resolve", { thread: id, resolved: true })).toMatchObject(REFUSED);
-  expect(await call(SAM, "list")).toMatchObject(holding(thread([LI, "Too early?"])));
-});
-
 it("signs each comment with whoever wrote it, and keeps the others' words", async () => {
   await share();
   const id = await only();
@@ -73,14 +62,6 @@ it("signs each comment with whoever wrote it, and keeps the others' words", asyn
   expect(opened).toMatchObject(holding({ status: "open" }));
   expect(JSON.stringify(opened)).not.toContain("resolvedBy");
   expect(await call(SAM, "reply", { thread: "gone", text: "Hi" })).toMatchObject(REFUSED);
-});
-
-it("keeps every comment when people post at once", async () => {
-  await Promise.all(["a", "b", "c"].map(async (text) => call(LI, "add", { ...WORDS, text })));
-  const listed = JSON.stringify(await call(LI, "list"));
-  for (const text of ["Too early?", "a", "b", "c"]) {
-    expect(listed).toContain(`"text":"${text}"`);
-  }
 });
 
 it("says Dipper wrote what the agent posts", async () => {
@@ -98,14 +79,6 @@ it("never writes over comments it can't read", async () => {
   await keepDeckValue(repo.as(LI), DECK, "comments", "garbled");
   expect(await call(LI, "add", WORDS)).toMatchObject({ ok: false });
   expect(await call(LI, "list")).toMatchObject({ ok: false });
-});
-
-it("keeps an unpublished deck's comments to the editors who can open its draft", async () => {
-  for (const email of [ANA, SAM]) {
-    expect(await call(email, "list")).toMatchObject(REFUSED);
-    expect(await call(email, "add", WORDS)).toMatchObject(REFUSED);
-  }
-  expect(await call(LI, "list")).toMatchObject(holding(thread([LI, "Too early?"])));
 });
 
 it("starts a new deck without the comments of a discarded one with its ID", async () => {

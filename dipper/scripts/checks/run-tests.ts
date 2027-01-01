@@ -115,7 +115,7 @@ interface StackRun {
 
 // The shell asks for prerequisites before starting Docker. Use the same parser
 // and file selection when it comes back with the running stack's addresses.
-export function stackRun(files: readonly string[], args: string[]): StackRun {
+function stackRun(files: readonly string[], args: string[]): StackRun {
   const { positionals, values } = parseArgs({
     args,
     allowPositionals: true,

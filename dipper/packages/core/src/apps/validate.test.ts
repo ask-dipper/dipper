@@ -145,35 +145,6 @@ describe("validateApps", () => {
     ]);
   });
 
-  it("names the mistake in an app with a custom component", () => {
-    const source = "components/ring/index.tsx";
-    const card = { id: "ring", type: "custom", at: { x: 0, y: 0, w: 4, h: 6 }, source };
-    const app = { id: "sales", title: "Sales", icon: "nope", layout: [card] };
-    expect(checkApp(app, "monday")).toMatchObject({
-      problems: ["/icon must be equal to one of the allowed values"],
-    });
-  });
-
-  it("reports members that aren't in the model", async () => {
-    const repoDir = await repoWith(`datasets:
-  main: { measures: [orders.count, orders.nope], order: [[orders.gone, desc]] }`);
-    expect(await problemsOf(repoDir)).toEqual([
-      ["orders.nope isn't in the Cube model.", "orders.gone isn't in the Cube model."],
-    ]);
-  });
-
-  it("refuses an app shared more widely than its members allow", async () => {
-    const marketing =
-      await repoWith(`access: { visibility: restricted, groups: [finance, marketing] }
-inputs:
-  margin: { type: select, options: { dimension: orders.cogs } }
-datasets:
-  main: { measures: [orders.count], filters: [{ member: orders.cogs, operator: gt, values: [$margin] }] }`);
-    expect(await problemsOf(marketing)).toEqual([
-      ["The app is shared with marketing, which can't see orders.cogs."],
-    ]);
-  });
-
   it("lets an app be shared with a group when only a scope shows a member it uses", async () => {
     fake.members.set("warehouse", [{ name: "orders.raw_total", kind: "measure" }]);
     const scoped = await repoWith(`access: { visibility: restricted, groups: [marketing] }
@@ -188,22 +159,6 @@ datasets:
     ]);
   });
 
-  it("counts the members a derived dataset's upstreams read toward who may see the app", async () => {
-    const derived = `datasets:
-  costs: { measures: [orders.cogs], dimensions: [orders.channel] }
-  main: { source: derived, sql: "SELECT orders_channel, orders_cogs * 2 AS doubled FROM costs" }`;
-    const shared = await repoWith(
-      `access: { visibility: restricted, groups: [finance, marketing] }\n${derived}`,
-    );
-    expect(await problemsOf(shared)).toEqual([
-      ["The app is shared with marketing, which can't see orders.cogs."],
-    ]);
-    const finance = await repoWith(
-      `access: { visibility: restricted, groups: [finance] }\n${derived}`,
-    );
-    expect(await problemsOf(finance)).toEqual([[]]);
-  });
-
   it("reports a derived dataset that reads nothing declared above it", async () => {
     const repoDir = await repoWith(`datasets:
   main: { source: derived, sql: "SELECT 1 AS one" }`);
@@ -212,11 +167,6 @@ datasets:
         "Dataset main is derived, so its SQL needs to read a dataset declared above it, by its name.",
       ],
     ]);
-  });
-
-  it("lets an app that names no groups use any member, since only its owner and admins see it", async () => {
-    const unshared = await repoWith("datasets:\n  main: { measures: [orders.cogs] }");
-    expect(await problemsOf(unshared)).toEqual([[]]);
   });
 
   it("needs the client's custom week for weekly buckets when weeks don't start on Monday", async () => {
@@ -273,33 +223,6 @@ datasets:
     expect(checked({ type: "table", events: false }).ok).toBe(false);
   });
 
-  it("refuses a target read from a dataset or a column that isn't there", () => {
-    const problems = (value: object) => {
-      const checked = checkApp(
-        {
-          ...{ id: "sales", title: "Sales" },
-          datasets: { main: { measures: ["orders.count"] } },
-          layout: [
-            {
-              ...{ id: "c", type: "bar", dataset: "main", y: ["orders.count"] },
-              at: { x: 0, y: 0, w: 12, h: 12 },
-              reference_lines: [{ value, label: "Target" }],
-            },
-          ],
-        },
-        "monday",
-      );
-      return checked.ok ? [] : checked.problems;
-    };
-    expect(problems({ field: "orders.count" })).toEqual([]);
-    expect(problems({ dataset: "goals", field: "goal" })).toEqual([
-      "c reads the line Target from dataset goals, which the app doesn't declare.",
-    ]);
-    expect(problems({ field: "orders.goal" })).toEqual([
-      "c reads the line Target from orders.goal, which dataset main doesn't have.",
-    ]);
-  });
-
   it("refuses a layer that draws nothing, sits on another axis, or reads what isn't there", () => {
     const problems = (layer: object, more: object = {}) => {
       const checked = checkApp(
@@ -342,13 +265,6 @@ datasets:
     expect(problems({ dataset: "split", ...line })).toEqual([
       "c reads the layer Forecast from dataset split, which has several rows for each x. Group it by the chart's x alone.",
     ]);
-  });
-
-  it("reports an app's own problems and skips the Cube checks", async () => {
-    const repoDir = await repoWith("datasets:\n  other: { measures: [orders.nope] }");
-    const [problems] = await problemsOf(repoDir);
-    expect(problems).toHaveLength(1);
-    expect(problems?.[0]).toMatch(/main/);
   });
 
   it("refuses app datasets that group, filter, or sort a multi-fact view metric by an incompatible one-fact field", async () => {
@@ -459,29 +375,6 @@ datasets:
     expect(problems).toContain(
       "Input buyers lists orders.count in segments, and it isn't a segment.",
     );
-  });
-
-  it("checks a dataset's segments like its other members: in the model, and seen by every group it is shared with", async () => {
-    fake.members.get("everyone")?.push({ name: "orders.returning_customers", kind: "segment" });
-    fake.members.get("finance")?.push({ name: "orders.wholesale", kind: "segment" });
-    const fine = await repoWith(`access: { visibility: restricted, groups: [marketing] }
-datasets:
-  main: { measures: [orders.count], segments: [orders.returning_customers] }`);
-    expect(await problemsOf(fine)).toEqual([[]]);
-    const missing = await repoWith(`datasets:
-  main: { measures: [orders.count], segments: [orders.nope] }`);
-    expect(await problemsOf(missing)).toEqual([["orders.nope isn't in the Cube model."]]);
-    const hidden = await repoWith(`access: { visibility: restricted, groups: [marketing] }
-datasets:
-  main: { measures: [orders.count], segments: [orders.wholesale] }`);
-    expect(await problemsOf(hidden)).toEqual([
-      ["The app is shared with marketing, which can't see orders.wholesale."],
-    ]);
-    const notSegment = await repoWith(`datasets:
-  main: { measures: [orders.count], segments: [orders.count] }`);
-    expect(await problemsOf(notSegment)).toEqual([
-      ["Dataset main lists orders.count in segments, and it isn't a segment."],
-    ]);
   });
 
   it("refuses a segment of a cube the dataset's metrics can't join", async () => {

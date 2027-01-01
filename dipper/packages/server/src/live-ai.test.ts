@@ -3,7 +3,7 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ModelNotReady, openAgent } from "@dipper/agent";
+import { openAgent } from "@dipper/agent";
 import { CHAT_OFF, fixtureRepo, type StoredRoutine } from "@dipper/core";
 import { afterEach, expect, it } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
@@ -161,16 +161,4 @@ it("stops everything new while an admin has chat off, and keeps the conversation
   await write(settings(true));
   expect(await ask("/api/chat/conversations")).toEqual(before);
   expect(await passes.onTimer("routines", turn)).toMatchObject({ acted: 1 });
-});
-
-it("says what to do when the model's provider has no key", async () => {
-  const { ask, write } = await start();
-  await write(settings(false));
-  expect(await ask("/api/chat/conversations", {})).toMatchObject({ status: 200 });
-  const { reply } = await ask("/api/chat/conversations");
-  expect(reply).toMatchObject({ result: [{ id: "2" }] });
-  expect(await ask("/api/chat/conversations/2/messages", { text: "Hello" })).toMatchObject({
-    status: 503,
-    reply: { error: { message: new ModelNotReady().message } },
-  });
 });

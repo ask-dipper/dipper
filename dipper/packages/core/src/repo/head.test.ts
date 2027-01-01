@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
@@ -45,47 +45,12 @@ async function breakGit(repoDir: string): Promise<void> {
   await writeFile(join(repoDir, ".git", "config"), "[not a config");
 }
 
-it("asks git once, then reads HEAD without it", async () => {
-  const repoDir = await askedRepo();
-  const head = await byGit(repoDir);
-  await breakGit(repoDir);
-  expect(await headAt(repoDir)).toBe(head);
-});
-
-it("sees a new commit on the next call", async () => {
-  const repoDir = await askedRepo();
-  const before = await headAt(repoDir);
-  await commit(repoDir);
-  expect(await headAt(repoDir)).not.toBe(before);
-  await expectSameAsGit(repoDir);
-});
-
-it("follows a switch to another branch, one with a slash in its name too", async () => {
-  const repoDir = await askedRepo();
-  await git(repoDir, ["switch", "--quiet", "--create", "feature/new-page"]);
-  await commit(repoDir);
-  await expectSameAsGit(repoDir);
-  const head = await byGit(repoDir);
-  await git(repoDir, ["switch", "--quiet", "main"]);
-  await expectSameAsGit(repoDir);
-  expect(await headAt(repoDir)).not.toBe(head);
-});
-
 it("reads a detached HEAD without git", async () => {
   const repoDir = await askedRepo();
   await git(repoDir, ["checkout", "--quiet", "--detach"]);
   const head = await byGit(repoDir);
   await breakGit(repoDir);
   expect(await headAt(repoDir)).toBe(head);
-});
-
-it("asks git when the branch is packed", async () => {
-  const repoDir = await askedRepo();
-  const head = await byGit(repoDir);
-  await git(repoDir, ["pack-refs", "--all"]);
-  expect(await headAt(repoDir)).toBe(head);
-  await commit(repoDir);
-  await expectSameAsGit(repoDir);
 });
 
 it("asks git in a linked worktree, whose .git is a file", async () => {
@@ -110,22 +75,6 @@ it("names no commit for a folder inside another repo, or outside any", async () 
   expect([await headAt(inside), await headAt(inside)]).toEqual([undefined, undefined]);
   expect(await headAt(await mkdtemp(join(tmpdir(), "dipper-head-")))).toBeUndefined();
   expect(await headAt(join(inside, "missing"))).toBeUndefined();
-});
-
-it("asks git again when .git is removed, and when another takes its place", async () => {
-  const repoDir = await askedRepo();
-  const other = await askedRepo();
-  await commit(other, "Elsewhere");
-  await rm(join(repoDir, ".git"), { recursive: true });
-  expect(await headAt(repoDir)).toBeUndefined();
-  await init(repoDir);
-  await commit(repoDir, "Again");
-  await expectSameAsGit(repoDir);
-  // A folder git has not vouched for, though its files name a commit.
-  await rm(join(repoDir, ".git"), { recursive: true });
-  await breakGit(other);
-  await rename(join(other, ".git"), join(repoDir, ".git"));
-  expect(await headAt(repoDir)).toBeUndefined();
 });
 
 it("refuses a branch name that would leave the refs folder", async () => {

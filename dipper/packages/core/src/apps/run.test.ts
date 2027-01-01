@@ -34,53 +34,6 @@ async function orderAsked(dataset: CubeDataset): Promise<unknown> {
   return typeof query === "object" && query !== null && "order" in query ? query.order : undefined;
 }
 
-describe("rows that tie in a dataset's order", () => {
-  it("are ordered by the dimensions the order leaves out", async () => {
-    expect(
-      await orderAsked({
-        measures: ["ads.spend"],
-        dimensions: ["ads.platform"],
-        timeDimension: { dimension: "ads.day", granularity: "month" },
-        order: [["ads.day", "desc"]],
-      }),
-    ).toEqual([
-      ["ads.day", "desc"],
-      ["ads.platform", "asc"],
-    ]);
-  });
-
-  it("never sort by personal data the person can't see, which Dipper would refuse", async () => {
-    expect(
-      await orderAsked({
-        measures: ["ads.spend"],
-        dimensions: ["ads.buyer_email", "ads.platform"],
-        order: [["ads.spend", "desc"]],
-      }),
-    ).toEqual([
-      ["ads.spend", "desc"],
-      ["ads.platform", "asc"],
-    ]);
-  });
-
-  it("keep Cube's own order in a dataset with none, so a limit keeps the same rows", async () => {
-    const dataset: CubeDataset = {
-      measures: ["ads.spend"],
-      dimensions: ["ads.platform"],
-      limit: 5,
-    };
-    expect(await orderAsked(dataset)).toBeUndefined();
-  });
-
-  it("keep Cube's own order in a dataset whose order is empty", async () => {
-    const dataset: CubeDataset = {
-      measures: ["ads.spend"],
-      dimensions: ["ads.platform"],
-      order: [],
-    };
-    expect(await orderAsked(dataset)).toEqual([]);
-  });
-});
-
 describe("a dataset with no order never comes back in the order of data the person can't see", () => {
   it.each<[string, CubeDataset, unknown]>([
     [

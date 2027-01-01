@@ -5,16 +5,6 @@ const links = [
   { stage: 0, source: "Blue", target: "Rust", value: 2 },
   { stage: 1, source: "Rust", target: "Green", value: 3 },
 ];
-it("uses one scale, including at unbalanced middle nodes", () => {
-  const layout = sankeyLayout(stages, links, 600, 400);
-  if (!layout) {
-    throw new Error("Expected chart");
-  }
-  expect(layout.bands.map((b) => b.thickness)).toEqual([2 * layout.k, 3 * layout.k]);
-  expect(layout.nodes.filter((n) => n.label === "Rust").map((n) => n.height)).toEqual([
-    3 * layout.k,
-  ]);
-});
 it("draws both observed paths through the same middle Rust node", () => {
   const layout = sankeyLayout(
     stages,

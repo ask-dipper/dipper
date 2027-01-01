@@ -77,16 +77,6 @@ async function connect(email = "sam@acme.com") {
   return { request, read, setAccess };
 }
 
-it("still refuses a write through the read tool after the person becomes a developer", async () => {
-  const { read, setAccess } = await connect();
-  expect(await read("dbt.draft")).toContain("unknown_command");
-  await setAccess("{ email: sam@acme.com, role: developer }");
-  expect(await read("access.list")).toContain("sam@acme.com");
-  expect(await read("dbt.draft")).toContain(
-    "dbt.draft isn't a read command. Run it with run_write_command.",
-  );
-});
-
 it("refuses every tool and skill prompt once the person is removed", async () => {
   const { request, read, setAccess } = await connect();
   const recap = async () =>

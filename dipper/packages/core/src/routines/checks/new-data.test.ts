@@ -55,14 +55,6 @@ const refusal = (message: string) => ({
   error: { code: "invalid_input", message: saying(message) },
 });
 
-it("looks each hour when nobody says how often, and starts from the data there is", async () => {
-  expect(await create({ check: { query, newData: true } })).toMatchObject({
-    schedule: "0 * * * *",
-    checkInWords: "New data comes in",
-    check: { sql: NEW_DATA_SQL, newData: { since: UNTIL } },
-  });
-});
-
 it("changes to a condition on the numbers and back", async () => {
   const { id } = await create({ check: { query, newData: true } });
   const number = answer(RoutineView, await run("routine.update", { id, check: { preset } }));

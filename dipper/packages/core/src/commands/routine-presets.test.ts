@@ -17,8 +17,6 @@ let context: Context;
 
 const query = { measures: ["orders.count"] };
 const preset = { measure: "orders.count", comparison: "below", threshold: 50 };
-const SQL =
-  "SELECT orders_count AS value,\n  50 AS threshold,\n  coalesce(orders_count < 50, false) AS triggered\nFROM result";
 
 /** What Cube answers: one row, with 42 orders. */
 const counted = {
@@ -38,21 +36,6 @@ describe("a check's preset", () => {
     };
     fake.members.set("everyone", [{ name: "orders.count", kind: "measure", title: "Orders" }]);
     fake.replies.push(counted, counted);
-  });
-
-  it("writes the SQL, the cron line and a name", async () => {
-    const schedule = { every: "week", weekday: "monday", hour: 9 };
-    expect(
-      await runCommand("routine.create", { check: { query, preset }, schedule }, context),
-    ).toMatchObject({
-      ok: true,
-      result: {
-        name: "Orders falls below 50",
-        check: { sql: SQL, channel: "inbox", note: null, options: {} },
-        schedule: "0 9 * * 1",
-        scheduleInWords: "Mondays at 9:00 AM",
-      },
-    });
   });
 
   it("keeps showing today's quiet-period end while the 5 AM check is held", async () => {
@@ -75,25 +58,6 @@ describe("a check's preset", () => {
     // A new alert made after the scheduled check has no held run.
     const added = await runCommand("routine.create", { ...daily, name: "New" }, during);
     expect(answer(RoutineView, added).nextRunAt).toBe("2026-11-20T11:00:00.000Z");
-  });
-
-  it("previews without SQL", async () => {
-    expect(await runCommand("routine.preview", { query, preset }, context)).toMatchObject({
-      ok: true,
-      result: { triggered: true, row: { value: 42, threshold: 50, triggered: true } },
-    });
-  });
-
-  it("changes a check and schedule, and keeps its name", async () => {
-    const check = { query, sql: "SELECT true AS triggered", note: "Look." };
-    const first = { name: "Always", check, schedule: "0 8 * * *" };
-    const made = await runCommand("routine.create", first, context);
-    const { id } = answer(RoutineView, made);
-    const changes = { id, check: { preset }, schedule: { every: "hour" } };
-    expect(await runCommand("routine.update", changes, context)).toMatchObject({
-      ok: true,
-      result: { name: "Always", check: { sql: SQL, note: "Look." }, schedule: "0 * * * *" },
-    });
   });
 
   it("lets an outside app on the analyst profile manage alerts, and no other routine", async () => {

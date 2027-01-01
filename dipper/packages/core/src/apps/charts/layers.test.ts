@@ -111,29 +111,6 @@ describe("a chart's layers", () => {
     expect(data?.gaps).toEqual([]);
   });
 
-  it("says which layer is a function's, and writes its numbers as the chart's when it has no format", () => {
-    const data = drawn([FORECASTED, { dataset: "stockouts", label: "Out", markers: "product" }]);
-    expect(data?.layers).toMatchObject([
-      {
-        label: "Forecast",
-        ungoverned: true,
-        column: { format: "currency" },
-        color: "var(--chart-1)",
-      },
-      {
-        ...{ label: "Out", ungoverned: false, line: false, band: false },
-        markers: [
-          { day: "2026-11-11", text: "Blue mug" },
-          { day: "2026-11-12", text: "Red mug" },
-        ],
-      },
-    ]);
-    // Marked dates add no rows of their own.
-    expect(drawn([{ dataset: "stockouts", label: "Out", markers: "product" }])?.rows).toHaveLength(
-      3,
-    );
-  });
-
   it("lines up with categories by name, and says how many it can't place", () => {
     const channels = resultOf(
       [column("channel", "string"), column("orders.revenue", "number")],

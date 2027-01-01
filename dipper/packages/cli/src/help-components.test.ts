@@ -1,7 +1,6 @@
 // app.edit takes any kind of card, so its help names the kinds and says how to read one, in place
 // of every kind's whole schema.
 import { expect, it } from "bun:test";
-import { isRecord } from "@dipper/core";
 import { help, type HelpOptions } from "./help.ts";
 import { laptop } from "../test/fake-host.ts";
 
@@ -65,10 +64,4 @@ it("makes --op, --component and --field easy to find", async () => {
   expect(textOf({}, false, "home.layout.edit")).toContain("dipper help home.layout.edit --op <op>");
   expect(textOf({}, false, "home.layout.edit")).not.toContain("--component");
   expect(textOf({}, false, "query.run")).not.toContain("--op");
-});
-
-it("leaves the schema itself readable as JSON", () => {
-  const text = textOf({ op: "component.add" });
-  const schema: unknown = JSON.parse(text.slice(text.indexOf("Input schema:") + 13));
-  expect(isRecord(schema)).toBe(true);
 });

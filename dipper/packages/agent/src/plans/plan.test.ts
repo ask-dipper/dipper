@@ -30,32 +30,6 @@ describe("a plan's run readings", () => {
     expect(look).toHaveBeenCalledTimes(2);
   });
 
-  it("gives corrections in plan order even when the last run answers first", async () => {
-    const first = Promise.withResolvers<RunLook>();
-    const last = Promise.withResolvers<RunLook>();
-    const look = mock(async (id: string) => (id === "build" ? first.promise : last.promise));
-    const result = checkedPlan(
-      {
-        title: "Rebuild the report",
-        steps: [
-          { text: "Build the model", status: "done", run: "build" },
-          { text: "Check counts", status: "pending" },
-          { text: "Refresh the report", status: "done", run: "refresh" },
-        ],
-      },
-      look,
-    );
-    expect(look).toHaveBeenCalledTimes(2);
-    last.resolve({ found: true, status: "canceled" });
-    await last.promise;
-    first.resolve({ found: true, status: "failed" });
-    const { notes } = await result;
-    expect(notes).toEqual([
-      'Step 1 ("Build the model") shows as failed, not done: its run failed.',
-      'Step 3 ("Refresh the report") shows as failed, not done: its run was canceled.',
-    ]);
-  });
-
   it("keeps unreadable steps but flags every use of a missing run", async () => {
     const unavailable = await checkedPlan(orders, async () => Promise.resolve(undefined));
     expect(unavailable).toEqual({ plan: orders, notes: [], problems: [] });

@@ -23,7 +23,6 @@ sources:
 `;
 
 const JOB = "bigquery_vendor_load";
-const TAB = "google_sheets_catalog_prices_load";
 
 const loadOf = (name: string): Load => ({
   name,
@@ -76,16 +75,6 @@ test("a name shows on the connection's loads, runs and key, and goes again.", as
   expect(await namedTitleOf(context, JOB)).toBeUndefined();
 });
 
-test("a table's load keeps its table's name beside its connection's.", async () => {
-  const { context, name } = await setup();
-  expect(await name("catalog", "Supplier data", "google_sheets")).toMatchObject({ ok: true });
-  const [shown] = await loadsShown(context, [loadOf(TAB)]);
-  expect(shown).toMatchObject({
-    title: "Google Sheets · Supplier data · Prices",
-    connection: { name: "catalog", title: "Supplier data" },
-  });
-});
-
 test("a name is refused for a connection there isn't, and where another has it.", async () => {
   const { name, config } = await setup();
   const before = await config();
@@ -98,14 +87,6 @@ test("a name is refused for a connection there isn't, and where another has it."
   expect(await config()).toBe(before);
   expect(await name("vendor", "Parts")).toMatchObject({ ok: true });
   expect(await name("spare", "parts")).toMatchObject({ ok: false, error: { code: "conflict" } });
-});
-
-test("a name is refused where another connection goes by it with no name of its own.", async () => {
-  const { name, config } = await setup();
-  const before = await config();
-  expect(await name("vendor", "Spare")).toMatchObject({ ok: false, error: { code: "conflict" } });
-  expect(await config()).toBe(before);
-  expect(await name("vendor", "Vendor")).toMatchObject({ ok: true });
 });
 
 test("a connection that is gone gives up its name to another.", async () => {

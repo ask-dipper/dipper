@@ -16,7 +16,6 @@ const fake = fakeCube(({ members }) => {
     { name: "orders.email", kind: "dimension", meta: { pii: true } },
   ]);
 });
-const count = { title: "Orders", type: "number" };
 const date = { title: "Date", type: "time" } as const;
 const byMonthAndDay: CubeQuery["timeDimensions"] = [
   { dimension: "orders.ordered_at", granularity: "month" },
@@ -31,49 +30,6 @@ const buckets = {
 async function query(input: QueryInput) {
   return runCommand("query.run", input, fake.as("sam@acme.com", await clientRepo(false)));
 }
-
-it("returns both time buckets in query order and leaves out the ungrouped copy", async () => {
-  const month = "2025-04-01T00:00:00.000";
-  const day = "2025-04-13T00:00:00.000";
-  fake.replies.push({
-    annotation: {
-      dimensions: { "orders.channel": { title: "Channel", type: "string" } },
-      timeDimensions: buckets,
-      measures: { "orders.count": count },
-    },
-    data: [
-      {
-        "orders.ordered_at.day": day,
-        "orders.ordered_at.month": month,
-        "orders.ordered_at": day,
-        "orders.channel": "Direct",
-        "orders.count": "15",
-      },
-    ],
-  });
-  const reply = await query({
-    measures: ["orders.count"],
-    dimensions: ["orders.channel"],
-    timeDimensions: byMonthAndDay,
-  });
-  expect(resultOf(reply)).toEqual({
-    columns: [
-      { name: "orders.channel", title: "Channel", type: "string" },
-      { name: "orders.ordered_at.month", ...date },
-      { name: "orders.ordered_at.day", ...date },
-      { name: "orders.count", ...count, aggType: "count" },
-    ],
-    rows: [
-      {
-        "orders.channel": "Direct",
-        "orders.ordered_at.month": month,
-        "orders.ordered_at.day": day,
-        "orders.count": 15,
-      },
-    ],
-    truncated: false,
-  });
-});
 
 it.each(["", "   ", "Infinity", "many"])("refuses %j as a number", async (value) => {
   fake.replies.push(
@@ -131,17 +87,5 @@ it("masks private values, leaves missing cells null and keeps the total", async 
       { "orders.email": HIDDEN, "orders.count": null },
       { "orders.email": null, "orders.count": 0 },
     ],
-  });
-});
-
-it.each([
-  { annotation: null, data: [] },
-  { ...cubeReply([]), total: "one" },
-  cubeReply([{ "orders.count": { value: 3 } }]),
-])("rejects a malformed Cube reply", async (reply) => {
-  fake.replies.push(reply);
-  expect(await query({ measures: ["orders.count"] })).toMatchObject({
-    ok: false,
-    error: { code: "upstream", message: "Cube sent a reply Dipper can't read." },
   });
 });

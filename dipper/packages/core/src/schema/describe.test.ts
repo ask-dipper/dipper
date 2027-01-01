@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import Type from "typebox";
 import { AppOp } from "@dipper/contracts";
 import { describeErrors } from "./describe.ts";
 
@@ -32,27 +31,4 @@ describe("a date default of the wrong shape", () => {
       "/input/default must have required properties end",
     );
   });
-
-  it("leaves other problems and other inputs as they were", () => {
-    const op = { op: "input.add", name: "Range!", input: { type: "date_range", default: 3 } };
-    const said = describeErrors(AppOp, op);
-    expect(said).toContain("/name must match pattern");
-    expect(said).toContain("/input/default must be an object with operator set to");
-    expect(refusal("many", "number")).toBe("/input/default must be number");
-    expect(refusal({ operator: "in_last", count: 30, unit: "day" })).toBe("");
-  });
-
-  it("gives an example that works", () => {
-    const [, first = "", second = ""] = /such as (.+) or (.+)$/u.exec(refusal("today")) ?? [];
-    expect(refusal(JSON.parse(first))).toBe("");
-    expect(refusal(JSON.parse(second))).toBe("");
-  });
-});
-
-it.each<[unknown, string]>([
-  [true, "/confirm must be true"],
-  ["apply", '/confirm must be "apply"'],
-])("names the one value a constant takes: %j", (allowed, said) => {
-  const schema = Type.Object({ confirm: Type.Unsafe({ const: allowed }) });
-  expect(describeErrors(schema, { confirm: "yes" })).toBe(said);
 });

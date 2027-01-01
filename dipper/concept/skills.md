@@ -2,9 +2,10 @@
 
 A skill is a written method for a job the brand repeats: a weekly business review, a promotion recap, a look at why returns rose. Run a skill and the agent does the job the way the team wrote it down, every time, for anyone who runs it.
 
-There are two kinds:
+A skill is the same file whoever it is for, and has one name across the workspace. Who keeps it differs:
 
-- **Client skills** are files in the client repo, so they can be read, reviewed, and undone. The brand writes them, and they may name its own metrics.
+- **Personal skills** belong to one person, who can share them with people and groups.
+- **Workspace skills** are files in the client repo, so they can be read, reviewed, and undone. The brand writes them, and they may name its own metrics.
 - **Built-in skills** ship with Dipper, so every client has them without copying anything ([built-in skills](#built-in-skills)).
 
 ## The skill file
@@ -68,16 +69,15 @@ output:
 - Up to twelve columns, each `string`, `number`, `time`, or `boolean`, with what it holds. A string column may list its `choices`, and `optional: true` lets a cell be empty.
 - The agent works the table out in a script and shows it as the skill's. Dipper refuses it when a column is missing or a value is the wrong kind, naming the row, and draws only the declared columns, in order.
 - Dipper checks the columns, not the method. The agent can still leave the table out. In Claude and ChatGPT the agent is told the columns and nothing checks them.
-- A personal skill has no output yet.
 
 ## Who writes them
 
-Anyone can write a personal skill in chat. Admins and developers manage published workspace skills.
+Anyone can write a personal skill in chat. Admins and developers manage workspace skills.
 
-- Admins and developers write, change, and remove workspace skills from the chat or the CLI, and publish with no approval (`skill.list`, `skill.get`, `skill.preview`, `skill.publish`, `skill.remove`). Each change commits like a publish.
-- Every published skill is shared with everyone its `access` allows.
-- A personal skill starts private. Its owner can share the live method with people and groups. They run it with their own access. A private copy starts without the original’s audience, files or future changes.
-- A personal skill reaches the whole workspace the way any skill does: as a file under a name of its own, which someone who may publish it publishes. The personal one stays with its owner, who can delete it.
+- `skill.save` adds a personal skill, or changes one with the version last read. It starts private. `skill.share` lets people and groups run it, with their own access, and they always get the latest version. Only its owner can change, share, switch off or remove it.
+- `skill.publish` writes a workspace skill, which everyone its `access` allows can run. Only admins and developers publish, with no approval, and each change commits. Publishing their own personal skill under its name moves it into the workspace. Someone else asks them to publish it, under a name of its own.
+- `skill.switch` and `skill.remove` work on either kind, for whoever may change it.
+- `skill.get` with `saved: true` shows the whole file, its version and who can run it, even when it's switched off. Saving that text under another name makes a private copy.
 - An answer doesn't announce the skill it used. Reading a skill's steps is a step under "View activity," so an answer that doesn't match an app can be traced to the skill.
 - After a conversation that went well, an admin or developer can ask the agent to "save this as a skill." The agent drafts the file from the steps it took, and they review and publish it.
 - The repo agent and I write skills directly, then run `dipper validate`.
@@ -129,9 +129,9 @@ Dipper ships built-in skills for common onboarding, investigation, and building 
   ```
 
 - **Admins and developers** can also switch built-in skills for the brand with `skill.switch`, which updates the same list. A personal skill’s switch is separate and affects everyone with access to that skill.
-- **The client's version wins.** A skill in the client repo with a built-in skill's name replaces the built-in one for that client, with nothing to switch off. `skill.preview` on a built-in name checks the client's own version, beside the built-in one it would replace. Removing that version brings the built-in one back.
+- **The client's version wins.** A skill in the client repo with a built-in skill's name replaces the built-in one for that client, with nothing to switch off. Removing that version brings the built-in one back.
 - **Built-in skills are read-only.** `skill.remove` on a built-in skill the client has no version of says to switch it off in the config instead.
-- **One source for the lists.** `skill.list`, `skill.get`, the agent's skills prompt section, the `/` menu, search, and MCP prompts all read the same catalog of built-in and client skills. Each surface lists the skills the person can run there. `skill.list` gives each skill's `kind`, `built-in` or `client`.
+- **One source for the lists.** `skill.list`, `skill.get`, the agent's skills prompt section, the `/` menu, search, and MCP prompts all read the same catalog of built-in and client skills. Each surface lists the skills the person can run there. `skill.list` gives each skill's `kind`: `built-in`, `client` or `personal`.
 
 A weekly review isn't built in, since one worth running names the brand's own metrics. Acme's `weekly-review`, `promotion-recap`, and `returns-check` are the worked example of client skills ([client zero](client-zero.md#starter-kit)).
 

@@ -1,32 +1,23 @@
 import { parseDocument } from "yaml";
-import { withRepoChange } from "../model/change-repo.ts";
 import type { Context } from "../command.ts";
-import { checkPublication } from "./publication.ts";
 import { CommandError } from "../errors.ts";
+import { withRepoChange } from "../model/change-repo.ts";
 import { MARKDOWN_PARTS } from "../parse.ts";
 import { skillFile } from "./file.ts";
+import { patchPersonal } from "./personal-writes.ts";
 import { MAX_SKILLS, readSkills } from "./repo.ts";
-import { inspectSkill, selectedSkill, unavailable } from "./inspect.ts";
-import { checkedMethod, revisePersonal } from "./personal-writes.ts";
+import { managesSkills, unavailable, workspaceSkill } from "./saved.ts";
 import { switchedOff } from "./switch.ts";
-import type { EditSkill, SwitchSkill, SkillDetail } from "./personal-schema.ts";
 
-function updateFile(before: string | undefined, input: EditSkill | SwitchSkill) {
-  const parts = before === undefined ? null : MARKDOWN_PARTS.exec(before);
+/** The skill's file, marked on or off in its front matter. */
+function switchedFile(before: string | undefined, name: string, enabled: boolean): string {
+  const parts = MARKDOWN_PARTS.exec(before ?? "");
   if (!parts) {
-    throw unavailable();
+    throw unavailable(name);
   }
   const doc = parseDocument(parts[1] ?? "");
-  let steps = parts[2] ?? "";
-  if ("enabled" in input) {
-    doc.set("dipperEnabled", input.enabled);
-  } else {
-    const method = checkedMethod(input);
-    doc.set("dipperTitle", method.title);
-    doc.set("description", method.description);
-    steps = `\n${method.instructions}\n`;
-  }
-  return `---\n${doc.toString()}---\n${steps}`;
+  doc.set("dipperEnabled", enabled);
+  return `---\n${doc.toString()}---\n${parts[2] ?? ""}`;
 }
 
 async function presetConfig(
@@ -50,40 +41,27 @@ async function presetConfig(
   return doc.toString();
 }
 
-function permissions(s: SkillDetail, input: EditSkill | SwitchSkill) {
-  if (!("enabled" in input)) {
-    return s.canEdit;
-  }
-  return s.canSwitch && input.enabled !== s.enabled;
-}
-export async function updateSkill(
-  ctx: Context,
-  input: EditSkill | SwitchSkill,
-): Promise<SkillDetail> {
-  return withRepoChange(ctx, async (change) => {
-    const s = await selectedSkill(ctx, input);
-    if (!permissions(s, input)) {
-      throw unavailable();
+/** Switches a skill on or off for everyone who can run it: its owner's own, or the workspace's. */
+export async function switchSkill(context: Context, name: string, enabled: boolean): Promise<void> {
+  await withRepoChange(context, async (change) => {
+    const found = await workspaceSkill(context, name);
+    if (found === undefined) {
+      patchPersonal(context, name, { enabled });
+      return;
     }
-    if (s.kind === "personal") {
-      if ("enabled" in input) {
-        revisePersonal(ctx, input, { enabled: input.enabled });
-      } else {
-        revisePersonal(ctx, input, { ...checkedMethod(input) });
-      }
-    } else if (s.kind === "built-in" && "enabled" in input) {
-      await change("dipper.config.yaml", async (before) => ({
-        text: await presetConfig(ctx, before, s.name, input.enabled),
-        message: `${input.enabled ? "Enable" : "Disable"} preset ${s.name}`,
-        result: undefined,
-      }));
-    } else {
-      await change(skillFile(s.name), async (before) => {
-        const text = updateFile(before, input);
-        await checkPublication(ctx, s.name, text, false);
-        return { text, message: `Update skill ${s.name}`, result: undefined };
-      });
+    if (!managesSkills(context)) {
+      throw unavailable(name);
     }
-    return inspectSkill(ctx, s.id);
+    if (found.enabled === enabled) {
+      return;
+    }
+    const builtIn = found.skill.kind === "built-in";
+    await change(builtIn ? "dipper.config.yaml" : skillFile(name), async (before) => ({
+      text: builtIn
+        ? await presetConfig(context, before, name, enabled)
+        : switchedFile(before, name, enabled),
+      message: `${enabled ? "Enable" : "Disable"} skill ${name}`,
+      result: undefined,
+    }));
   });
 }

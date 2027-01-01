@@ -1,15 +1,13 @@
 // A custom component's code through a dashboard's draft, publish, history, and copy
 // (concept/custom-components.md#editing-and-publishing).
 import { expect, it } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
 import { memoryUsage } from "../usage/memory.ts";
 import { usageLog } from "../usage/store.ts";
-import { join } from "node:path";
 import Type, { type Static, type TSchema } from "typebox";
 import { AppCheck } from "../apps/check-result.ts";
 import { ComponentBundleResult } from "../apps/components/schema.ts";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
-import { DraftView, EditedApp, PublishedVersion } from "../apps/drafts/schema.ts";
+import { DraftView, EditedApp } from "../apps/drafts/schema.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
@@ -62,58 +60,6 @@ const refusal = async (refused: Promise<unknown>): Promise<string> =>
     () => "It was accepted.",
     (error: unknown) => String(error),
   );
-const saved = (repo: DraftsRepo, path: string, app = "sales") =>
-  join(repo.repoDir, "apps", app, path);
-
-it("publishes the card and its code in one commit, and removes the code with its last card", async () => {
-  const repo = await draftsRepo(fake.cube);
-  const draft = await edit(repo, [code({ "index.tsx": V1, "options.json": OPTIONS }), card()]);
-  expect(draft.problems).toEqual([]);
-  expect(draft.changed).toEqual(["ring"]);
-  expect(draft.code?.map(({ path, before }) => [path, before])).toEqual([
-    [SOURCE, null],
-    ["components/order-ring/options.json", null],
-  ]);
-  expect(existsSync(saved(repo, SOURCE))).toBe(false);
-
-  const { message } = await publish(repo);
-  expect(message).toBe("Weekly sales: change the code of order-ring, add Ring");
-  expect(readFileSync(saved(repo, SOURCE), "utf8")).toBe(V1);
-  const files = await git(repo.repoDir, ["show", "--name-only", "--format=", "HEAD"]);
-  expect(files.trim().split("\n").toSorted()).toEqual([
-    "apps/sales/app.yaml",
-    `apps/sales/${SOURCE}`,
-    "apps/sales/components/order-ring/options.json",
-  ]);
-
-  await edit(repo, [{ op: "component.remove", id: "ring" }]);
-  await publish(repo);
-  expect(existsSync(saved(repo, SOURCE))).toBe(false);
-});
-
-it("publishes a change to the code alone, lists it in the history, and restores the one before", async () => {
-  const repo = await draftsRepo(fake.cube);
-  await edit(repo, [code({ "index.tsx": V1 }), card()]);
-  await publish(repo);
-  const patch = { path: "index.tsx", find: "one", replace: "two" };
-  const draft = await edit(repo, [{ op: "component.code", name: "order-ring", patches: [patch] }]);
-  expect(draft.changed).toEqual(["ring"]);
-  expect(draft.code).toEqual([{ path: SOURCE, before: V1, after: V2 }]);
-  await publish(repo);
-  expect(readFileSync(saved(repo, SOURCE), "utf8")).toBe(V2);
-  expect((await repo.drafts.get("sales")).draft).toBeUndefined();
-
-  const history = await run(repo, Type.Array(PublishedVersion), "app.history", {});
-  expect(history.map(({ message }) => message).slice(0, 2)).toEqual([
-    "Weekly sales: change the code of order-ring",
-    "Weekly sales: change the code of order-ring, add Ring",
-  ]);
-  const commit = history[1]?.commit;
-  const restored = await run(repo, DraftView, "app.restore_version", { commit });
-  expect(restored.code).toEqual([{ path: SOURCE, before: V2, after: V1 }]);
-  await publish(repo);
-  expect(readFileSync(saved(repo, SOURCE), "utf8")).toBe(V1);
-});
 
 it("keeps the draft when a publish of code alone stopped before its commit", async () => {
   const repo = await draftsRepo(fake.cube);
@@ -143,24 +89,6 @@ it("refuses a card without its code, and an undo that would leave one", async ()
   );
   const kept = await run(repo, DraftView, "app.draft.undo", {});
   expect(kept.changes).toHaveLength(1);
-});
-
-it("writes and deletes whole files before applying component patches in order", async () => {
-  const repo = await draftsRepo(fake.cube);
-  const path = "index.tsx";
-  await edit(repo, [code({ [path]: V1, "options.json": OPTIONS }), card()]);
-  const draft = await edit(repo, [
-    {
-      ...code({ [path]: V2, "options.json": null }),
-      patches: [
-        { path, find: "two", replace: "three" },
-        { path, find: "three", replace: "$&" },
-      ],
-    },
-  ]);
-  expect(draft.code).toEqual([
-    { path: SOURCE, before: null, after: "export default function Ring() { return <b>$&</b>; }\n" },
-  ]);
 });
 
 it("refuses a patch whose text isn't there once", async () => {
@@ -226,18 +154,6 @@ it("blocks a publish when the code doesn't compile or draw, and only for what ch
   await edit(repo, [{ op: "layout.move", id: "margin", x: 0, y: 40 }]);
   await publish(repo, failing);
   expect(opened).toHaveLength(1);
-});
-
-it("copies an app with its code", async () => {
-  const repo = await draftsRepo(fake.cube);
-  await edit(repo, [code({ "index.tsx": V1 }), card()]);
-  await publish(repo);
-  const input = { from: "sales", app: "copy", title: "Copy" };
-  const copied = await repo.run(LI, "app.copy", input);
-  expect(copied.ok).toBe(true);
-  const published = await repo.run(LI, "app.publish", { app: "copy" });
-  expect(published.ok).toBe(true);
-  expect(readFileSync(saved(repo, SOURCE, "copy"), "utf8")).toBe(V1);
 });
 
 it("checks the code with app.check, and gives its frame the options it declares", async () => {

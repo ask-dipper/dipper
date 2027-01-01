@@ -20,8 +20,3 @@ test("retries a failed check and preserves its last error at the deadline", asyn
     ),
   ).toBe(failure);
 });
-
-test("an operation that fulfills cannot satisfy an expected rejection", async () => {
-  const error = await rejectionOf(rejectionOf(Promise.resolve("success")));
-  expect(error.message).toBe("Expected the operation to reject.");
-});

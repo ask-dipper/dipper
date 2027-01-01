@@ -25,7 +25,7 @@ async function asking() {
   const publish = fauxToolCall("run_command", {
     command: "skill.publish",
     input: {
-      skill: "about-acme",
+      name: "about-acme",
       text: `---\nname: about-acme\ndescription: Describe Acme.\n---\n\n${TEXT}`,
     },
   });

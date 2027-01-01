@@ -11,7 +11,7 @@ import { canRead } from "./library/audience.ts";
 import { repoText } from "./repo/files.ts";
 import type { StoredRoutine } from "./routines/schema.ts";
 import { skillFile } from "./skills/file.ts";
-import type { PersonalSkill } from "./skills/personal-schema.ts";
+import type { PersonalSkill } from "./skills/personal.ts";
 import { isFor, readSkills } from "./skills/repo.ts";
 
 type FolderNoun = "app" | "hub" | "skill";

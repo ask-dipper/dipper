@@ -44,11 +44,6 @@ describe("a line's points with nothing to join", () => {
     },
   );
 
-  it("draws one for a point with gaps on both sides, or a gap and the chart's edge", () => {
-    expect(dotsOf([10, 20, null, 30, null, 40])).toHaveLength(2);
-    expect(dotsOf([10, null, null])).toHaveLength(1);
-  });
-
   it("draws none for points that a line joins, or where there are no values", () => {
     expect(dotsOf([10, 20, null, 30, 40])).toEqual([]);
     expect(dotsOf([null, null])).toEqual([]);

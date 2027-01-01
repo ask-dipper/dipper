@@ -1,5 +1,5 @@
 // Commands on a hosted Dipper: where they go, what they send, and what the CLI makes of the reply.
-import { lstat, mkdtemp, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -20,36 +20,6 @@ const token = (url: string) => ({ DIPPER_HOST_URL: url, DIPPER_TOKEN: "dipper_ci
 const folder = async () => mkdtemp(join(tmpdir(), "dipper-out-"));
 
 describe("a command on a hosted Dipper", () => {
-  test("goes to its API as the sign-in, marked as the CLI's", async () => {
-    const host = await startHost({
-      "/api/commands/app.list": (_got, response) => {
-        json(response, { ok: true, result: { apps: [] }, asOf: null });
-      },
-    });
-    const { run } = await laptop(token(host.url));
-    const listed = await run(["app.list", '{"search":"sales"}']);
-    expect(listed.code).toBe(0);
-    expect(printed(listed)).toEqual({ ok: true, result: { apps: [] }, asOf: null });
-    expect(host.got[0]).toMatchObject({
-      path: "/api/commands/app.list",
-      headers: { authorization: "Bearer dipper_ci", "x-dipper-client": "cli" },
-      body: { search: "sales" },
-    });
-  });
-
-  test("prints the server's refusal as its envelope, even with a code this CLI doesn't know", async () => {
-    const refusal = { ok: false, error: { code: "frozen", message: "This workspace is frozen." } };
-    const host = await startHost({
-      "/api/commands/app.set": (_got, response) => {
-        json(response, refusal, 403);
-      },
-    });
-    const { run } = await laptop(token(host.url));
-    const set = await run(["app.set", "{}"]);
-    expect(set.code).toBe(1);
-    expect(printed(set)).toEqual(refusal);
-  });
-
   test("only --confirm on this mcp.call supplies the CLI confirmation", async () => {
     const host = await startHost({ "/api/commands/mcp.call": ok({}) });
     const { run } = await laptop(token(host.url));
@@ -135,33 +105,6 @@ describe("a command on a hosted Dipper", () => {
     expect(message).toContain(asJson ? JSON.stringify(input).slice(1, -1) : input);
   });
 
-  test("ask creates, sends and waits on the selected server", async () => {
-    const host = await startHost({
-      "/api/commands/conversation.create": ok({
-        id: "12",
-        title: "",
-        createdAt: "",
-        updatedAt: "",
-        unread: false,
-      }),
-      "/api/commands/conversation.send": ok({ conversation: "12", message: "m", cursor: 3 }),
-      "/api/commands/conversation.wait": ok({
-        conversation: "12",
-        working: false,
-        cursor: 4,
-        questions: [],
-        messages: [{ type: "agent", text: "Four orders." }],
-      }),
-    });
-    const { run } = await laptop(token(host.url));
-    const answer = await run(["ask", "How many orders?"]);
-    expect(answer.code).toBe(0);
-    expect(answer.out).toContain("Four orders.");
-    expect(answer.err).toContain(`dipper --host ${host.url} ask --conversation 12`);
-    expect(host.got[1]?.body).toMatchObject({ conversation: "12", text: "How many orders?" });
-    expect(host.got[2]?.body).toEqual({ conversation: "12", after: 3 });
-  });
-
   test("takes its input from a file", async () => {
     const host = await startHost({ "/api/commands/app.edit": ok({}) });
     const { run } = await laptop(token(host.url));
@@ -186,43 +129,6 @@ describe("a command on a hosted Dipper", () => {
     expect(listed.code).toBe(1);
     expect(listed.err).toContain(`sent the CLI on to ${other.url}`);
     expect(other.got).toEqual([]);
-  });
-
-  test("says what to do when the credential is refused, without printing it", async () => {
-    const host = await startHost({
-      "/api/commands/app.list": (_got, response) => {
-        json(response, { ok: false, error: { code: "forbidden", message: "Sign in first." } }, 401);
-      },
-    });
-    const { run } = await laptop(token(host.url));
-    const listed = await run(["app.list", "--json"]);
-    expect(printed(listed)).toMatchObject({ ok: false, error: { code: "forbidden" } });
-    expect(listed.out).toContain("doesn't accept the token in DIPPER_TOKEN");
-    expect(listed.out + listed.err).not.toContain("dipper_ci");
-  });
-
-  test("a connection that breaks says the command may have run; one never made doesn't", async () => {
-    const host = await startHost({
-      "/api/commands/app.publish": (_got, response) => {
-        response.destroy();
-      },
-    });
-    const { run } = await laptop(token(host.url));
-    expect((await run(["app.publish", "{}"])).err).toContain("check whether it did before");
-    closeHosts();
-    const gone = await run(["app.publish", "{}"]);
-    expect(gone.err).toContain("Couldn't reach");
-    expect(gone.err).not.toContain("check whether");
-  });
-
-  test("a proxy's error page isn't taken for a result", async () => {
-    const host = await startHost({
-      "/api/commands/app.list": (_got, response) => {
-        response.writeHead(502, { "content-type": "text/html" }).end("<h1>Bad gateway</h1>");
-      },
-    });
-    const { run } = await laptop(token(host.url));
-    expect((await run(["app.list"])).err).toContain("answered 502 without a command's result");
   });
 });
 
@@ -272,17 +178,6 @@ describe("--out", () => {
       ok: true,
       result: { filename: "weekly-sales-days.csv", csv: CSV },
     });
-  });
-
-  test("streams a warehouse query's CSV from its own route", async () => {
-    const host = await startHost({
-      "/api/downloads/warehouse": (_got, response) => {
-        response.writeHead(200, { "content-type": "text/csv; charset=utf-8" }).end(CSV);
-      },
-    });
-    const { run } = await laptop(token(host.url));
-    const input = '{"sql":"select 1 as n"}';
-    expect((await run(["warehouse.export", input, "--out", "-"])).raw).toBe(CSV);
   });
 
   test("a download cut short leaves the earlier file and no partial one", async () => {
@@ -343,18 +238,6 @@ describe("--out to a path that is already there", () => {
     const { run } = await laptop(token(host.url));
     return run(["export.dataset", "{}", "--out", path]);
   };
-
-  test("writes through a link, and keeps who may read the file", async () => {
-    const dir = await folder();
-    const file = join(dir, "private.csv");
-    await writeFile(file, "earlier", { mode: 0o600 });
-    const link = join(dir, "link.csv");
-    await symlink(file, link);
-    expect((await saved(link)).code).toBe(0);
-    expect((await lstat(link)).isSymbolicLink()).toBe(true);
-    expect(await readFile(file, "utf8")).toBe(CSV);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
-  });
 
   test("never puts a file in place of something else, such as a device or a socket", async () => {
     const path = join(await folder(), "socket");

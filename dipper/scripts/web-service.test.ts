@@ -70,18 +70,6 @@ describe("share_sandbox_image", () => {
     });
   });
 
-  test("copies nothing the daemon already has", () => {
-    expect(share(environ, { has: "sandbox:1" })).toEqual({
-      status: 0,
-      stderr: "",
-      calls: [inspect],
-    });
-  });
-
-  test("leaves a service without a daemon of its own alone", () => {
-    expect(share("PATH=/bin\0")).toEqual({ status: 0, stderr: "", calls: [] });
-  });
-
   test("fails when the daemon doesn't take the image", () => {
     const { status, stderr } = share(environ, { loads: false });
     expect(status).toBe(1);

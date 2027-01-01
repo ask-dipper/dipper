@@ -39,8 +39,7 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "source.key.remove": "deletes a key",
   "source.remove": "loses the source's old links",
   "mcp.server.remove": "deletes the server's key and sign-ins",
-  "skill.delete": "keeps no copy",
-  "skill.edit": "a personal skill keeps no earlier text",
+  "skill.remove": "a personal skill keeps no copy",
   "app.slides.brand.save": "replaces the brand library, with no earlier version kept",
   "app.slides.comments.add": "posts where everyone who can open the deck reads it",
   "app.slides.comments.reply": "as app.slides.comments.add",
@@ -138,7 +137,7 @@ describe("mayAutoAllow", () => {
     ["app.set", { app: "weekly-sales", groups: ["finance"] }],
     ["app.set", { app: "weekly-sales", owner: "sam@acme.com" }],
     ["app.set", { app: "weekly-sales", locked: true }],
-    ["skill.publish", { skill: "pricing", text: "" }],
+    ["skill.publish", { name: "pricing", text: "" }],
     ["access.edit", ops("person.add", "group.add_people", "scope.give")],
     ["app.workbook.edit", ops("setCells", "deleteSheet", "deleteLines")],
     ["app.workbook.edit", ops("setCells", "addWarehouse")],
@@ -215,7 +214,7 @@ describe("changesWhoSees", () => {
     ["draft.publish", { kind: "cube.review", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],
     ["app.set", { app: "weekly-sales", visibility: "everyone" }],
-    ["skill.publish", { skill: "pricing", text: "" }],
+    ["skill.publish", { name: "pricing", text: "" }],
     ["access.edit", ops("group.add_people")],
   ])("keeps %s %j from a routine's task and a shared question", (name, input) => {
     expect(changesWhoSees(name, input)).toBe(true);

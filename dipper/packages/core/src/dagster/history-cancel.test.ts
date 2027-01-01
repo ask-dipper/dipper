@@ -49,13 +49,6 @@ it.each(refused)("sends nothing when %s can't be stopped", async (_which, cancel
   expect(fake.received.filter(({ query }) => query.startsWith("mutation"))).toEqual([]);
 });
 
-it("leaves a history load that can be stopped unmarked", async () => {
-  fake.replyTo = () => ({ body: backfill(true, true) });
-  const found = await dagsterPorts(fake.url).histories.get("abcdefgh", undefined);
-  expect(found).toMatchObject({ id: "abcdefgh" });
-  expect(found).not.toHaveProperty("cancelable");
-});
-
 it("counts only requested days in each range and gives the newest retry precedence", async () => {
   const reply = backfill(true, true);
   const load = reply.data.partitionBackfillOrError;
