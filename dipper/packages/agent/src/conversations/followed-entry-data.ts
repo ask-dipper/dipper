@@ -13,8 +13,6 @@ export const FollowedEntryData = Type.Object({
   line: Type.String(),
   /** What a function's run worked out, for its card. */
   analysis: Type.Optional(FunctionResult),
-  /** Who started the run, whose access the turn after it has. Older entries lack it: the owner. */
-  by: Type.Optional(Type.String()),
   /** Whether the agent carried on. */
   carried: Type.Boolean(),
   /** Whether the owner was at a spending limit, so writing "go on" wouldn't help. */

@@ -51,7 +51,6 @@ export { RemoteCommand, RemoteCommands, RemoteGroups } from "./hosts/catalog.ts"
 export { AiKeyOwners, McpSecretOwners } from "./hosts/secrets.ts";
 export { fits, type Static, type TSchema } from "./schema/fits.ts";
 export { DeviceCode, DeviceError, DeviceToken, Whose } from "./hosts/device.ts";
-export { isRoutineKey } from "./access/person.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
 export { parsedJson } from "./json.ts";
@@ -356,11 +355,9 @@ export {
   type AnsweredSet,
   ApprovalMode,
   Attachment,
-  ChatPerson,
   ChatStatus,
   ConversationDetail,
   ConversationSummary,
-  Coworker,
   CsvFile,
   CustomAppPreview,
   FileRef,
@@ -382,8 +379,6 @@ export {
   Script,
   ToolDisplay,
   strictQuestions,
-  QueuedMessage,
-  Sharing,
 } from "./chat/conversation-schema.ts";
 export { ShownAnswer } from "./apps/answer.ts";
 export {

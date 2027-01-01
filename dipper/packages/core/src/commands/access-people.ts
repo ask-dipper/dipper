@@ -99,7 +99,7 @@ export const personOps: readonly AccessOp[] = [
   editOp({
     name: "person.remove",
     about:
-      "Takes a person off access.yaml, so they can't sign in and their API tokens stop working. Apps they own keep them as owner until an admin picks another. They leave the shared chats others invited them to. A new account at the same address won't inherit those chats or the person's stable links. Nobody removes themselves, and only an admin removes an admin.",
+      "Takes a person off access.yaml, so they can't sign in and their API tokens stop working. Apps they own keep them as owner until an admin picks another. Their chats are deleted. A new account at the same address won't inherit the person's stable links. Nobody removes themselves, and only an admin removes an admin.",
     fields: { email: Email },
     edit:
       (context, { email }) =>

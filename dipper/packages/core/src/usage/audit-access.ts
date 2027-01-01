@@ -7,16 +7,9 @@ import { personKey } from "../access/person.ts";
 import { strict } from "../strict.ts";
 import { AccountChange, type AuditMetadata } from "./audit.ts";
 
-const REVOKES = new Set([
-  "token.revoke",
-  "connected_app.revoke",
-  "session.revoke",
-  "conversation.person.remove",
-  "conversation.leave",
-  "conversation.remove",
-]);
+const REVOKES = new Set(["token.revoke", "connected_app.revoke", "session.revoke"]);
 
-/** Whether the call only ends a credential or a part in a chat, so an audit outage must not stop it. */
+/** Whether the call only ends a credential, so an audit outage must not stop it. */
 export const revokes = (command: string): boolean => REVOKES.has(command);
 
 const Text = Type.Optional(Type.String());

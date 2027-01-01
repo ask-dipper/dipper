@@ -1,16 +1,11 @@
-import { randomUUID } from "node:crypto";
-import { personKey, type SubmissionLink } from "@dipper/core";
+import type { SubmissionLink } from "@dipper/core";
 import type { Models } from "@earendil-works/pi-ai";
 import type { Conversation, ModelRef } from "@earendil-works/pi-durable";
 import { checkFiles, type CheckedFile } from "../attachments/csv-files.ts";
 import { checkImages } from "../attachments/images.ts";
-import {
-  ownConversation,
-  writableConversation,
-  type Store,
-} from "../conversations/conversations.ts";
-import { waitedMessage, type RoutingRecord, type WaitingMessage } from "../conversations/docs.ts";
-import { waitingIn, type Floor } from "../conversations/floor.ts";
+import { ownConversation, startTurnIn, type Store } from "../conversations/conversations.ts";
+import type { RoutingRecord } from "../conversations/docs.ts";
+import { ConversationNotFound } from "../errors.ts";
 import {
   alreadySent,
   sendMessage,
@@ -48,9 +43,6 @@ export interface Sender {
   readonly accounts: ChatModels;
   readonly beforeRun: (id: string) => Promise<void>;
   readonly afterRun: (email: string, id: string) => Promise<void>;
-  readonly floor: Pick<Floor, "takeOrWait">;
-  /** By the ID of a message that waits, what it was sent with. */
-  readonly links: Map<string, Link>;
 }
 
 interface Incoming {
@@ -101,7 +93,7 @@ async function prepareTurn(
   }
   const person = await runtime.backend.contextOf(email);
   const hasImages = (message.images?.length ?? 0) > 0;
-  const hasAttachments = hasImages || (message.files ?? message.shownFiles ?? []).length > 0;
+  const hasAttachments = hasImages || (message.files ?? []).length > 0;
   const record = await applyTurnOneRouting(
     store.harness,
     conversation,
@@ -162,51 +154,12 @@ function shareRetries(send: Send): Send {
   };
 }
 
-/** A message that waited its turn, once it comes: everything is checked again as things are now. */
-export function waitedSender(sender: Sender) {
-  return async (conversation: Conversation, waiting: WaitingMessage): Promise<void> => {
-    const { by } = waiting;
-    const message = waitedMessage(waiting);
-    if (message === undefined || (await alreadySent(conversation, message.requestId))) {
-      return;
-    }
-    const { store, accounts } = sender;
-    const { model, onlyFast } = await modelForMessage(sender, conversation, message);
-    checkImages(message.images ?? [], readsImages(accounts.models, model ?? store.model));
-    await checkLimits(accounts.spending, by, model);
-    const link = sender.links.get(message.requestId);
-    sender.links.delete(message.requestId);
-    await startTurn(sender, { email: by, id: String(conversation.id), message }, onlyFast, link);
-  };
-}
-
-/** What a message was sent with that can't be stored: lost on a restart, and only a trace. */
-interface Link {
-  readonly onSubmit?: SubmissionLink | undefined;
-}
-
-async function startTurn(
-  sender: Sender,
-  incoming: Incoming & { readonly message: Outgoing },
-  onlyFast: boolean,
-  { onSubmit }: Link = {},
-): Promise<void> {
-  const { email, id, message } = incoming;
-  await sender.beforeRun(id);
-  await prepareTurn(sender, incoming, onlyFast);
-  await sendMessage(sender.store, email, id, message, onSubmit);
-  await sender.afterRun(email, id);
-}
-
 export function chatSender(sender: Sender): Send {
-  const { store, accounts, floor, links } = sender;
+  const { store, accounts } = sender;
   return shareRetries(async (email, id, message, onSubmit) => {
-    const conversation = await writableConversation(store, email, id);
-    const { requestId = randomUUID() } = message;
-    if (
-      (await waitingIn(store, conversation)).some((each) => each.id === requestId) ||
-      (await alreadySent(conversation, requestId, onSubmit))
-    ) {
+    const conversation = await ownConversation(store, email, id);
+    const { requestId } = message;
+    if (requestId !== undefined && (await alreadySent(conversation, requestId, onSubmit))) {
       return;
     }
     const { model, onlyFast } = await modelForMessage(sender, conversation, message);
@@ -214,16 +167,14 @@ export function chatSender(sender: Sender): Send {
     const checked = checkFiles(message.files ?? []);
     await checkLimits(accounts.spending, email, model);
     const sending = await outgoing(sender, { email, id, message }, checked);
-    const waiting = {
-      id: requestId,
-      by: personKey(email),
-      at: store.now().toISOString(),
-      message: JSON.stringify({ ...sending, files: undefined, requestId }),
-    };
-    links.set(requestId, { onSubmit });
-    await floor.takeOrWait(conversation, waiting, async () => {
-      links.delete(requestId);
-      await startTurn(sender, { email, id, message: sending }, onlyFast, { onSubmit });
+    const started = await startTurnIn(store, email, conversation, async () => {
+      await sender.beforeRun(id);
+      await prepareTurn(sender, { email, id, message: sending }, onlyFast);
+      await sendMessage(store, email, id, sending, onSubmit);
+      await sender.afterRun(email, id);
     });
+    if (!started) {
+      throw new ConversationNotFound(id);
+    }
   });
 }

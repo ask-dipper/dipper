@@ -49,12 +49,6 @@ export interface TurnState {
 /** Called after validating an open permission question, before changing any permissions. */
 export type BeforeDecision = () => Promise<void>;
 
-/**
- * Told who is about to get or lose the chat, once the call is checked and before anything changes.
- * An invitation goes no further when it throws.
- */
-export type BeforeAccess = (people: readonly string[]) => Promise<void>;
-
 /** The agent identifies the admitted message. Retries can consult, never replace, its link. */
 export type SubmissionLink = (key: string, mode: "new" | "retry") => Promise<void>;
 
@@ -108,37 +102,10 @@ export interface Conversations {
   readonly abort: (email: string, id: string) => Promise<void>;
   /** Marks the replies as read. False when the person has none with this ID. */
   readonly read: (email: string, id: string) => Promise<boolean>;
-  /**
-   * Deletes the conversation. False when the person has none with this ID. `before` is called only
-   * for one that was ever shared, and again afterwards with whoever was in it at the end.
-   */
-  readonly remove: (email: string, id: string, before: BeforeAccess) => Promise<boolean>;
-  /**
-   * Adds people to the person's own conversation, and gives those who weren't in it yet. With
-   * nobody to add, `before` isn't called.
-   */
-  readonly invite: (
-    email: string,
-    id: string,
-    people: readonly string[],
-    before: BeforeAccess,
-  ) => Promise<string[]>;
-  /** Takes someone out of the conversation: its owner anyone else, and anyone themselves. */
-  readonly removeMember: (
-    email: string,
-    id: string,
-    person: string,
-    before: BeforeAccess,
-  ) => Promise<void>;
-  /**
-   * Takes someone who left the workspace out of every chat they were invited to, whether or not
-   * shared chats are on. Their own chats stay.
-   */
-  readonly leaveAll: (email: string) => Promise<void>;
-  /** Whether the workspace allows inviting people. */
-  readonly sharing: () => Promise<boolean>;
-  /** Acts on the workspace turning shared chats on or off. */
-  readonly sharingChanged: () => Promise<void>;
+  /** Deletes the conversation. False when the person has none with this ID. */
+  readonly remove: (email: string, id: string) => Promise<boolean>;
+  /** Deletes every conversation of someone who left the workspace. */
+  readonly removeAll: (email: string) => Promise<void>;
   readonly setApproval: (email: string, id: string, mode: ApprovalMode) => Promise<void>;
   /** An image by its reference in the history, or undefined when the conversation has none. */
   readonly image: (email: string, id: string, ref: string) => Promise<StoredImage | undefined>;

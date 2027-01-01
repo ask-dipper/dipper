@@ -6,7 +6,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import { regroupPersonal } from "../skills/personal.ts";
-import { sharedConnections } from "./access-chats.ts";
+import { sharedConnections } from "./access-leavers.ts";
 import type { Move } from "./access-change.ts";
 
 /** The names in place of the old one, or undefined when the list doesn't have it. */

@@ -24,15 +24,12 @@ const list = defineCommand({
   ),
   output: InboxList,
   run: async ({ view = "inbox", countOnly }, context) => {
-    if (countOnly === true && !context.origin?.shared) {
+    if (countOnly === true) {
       return { result: { items: [], unread: await inboxOf(context).count(personOf(context)) } };
     }
     const rows = await inboxOf(context).list(personOf(context));
     const unread = rows.filter((row) => !row.done && row.unread).length;
-    const items =
-      countOnly === true
-        ? []
-        : rows.filter((row) => view === "all" || row.done === (view === "done"));
+    const items = rows.filter((row) => view === "all" || row.done === (view === "done"));
     return { result: { items: await listedFor(context, items), unread } };
   },
 });
@@ -59,9 +56,6 @@ const mark = defineCommand({
   run: async (input, context) => {
     if (input.done === undefined && input.unread === undefined) {
       throw new CommandError("invalid_input", "Give done or unread.");
-    }
-    if (context.origin?.shared) {
-      await mine(context, input.id);
     }
     const marked = await inboxOf(context).mark(personOf(context), input);
     const item = await mine(context, input.id);

@@ -53,19 +53,12 @@ export interface NewConnection {
   readonly replace: boolean;
 }
 
-const SHARING = "chat.sharing";
 const INSTRUCTIONS = "instructions";
 const InstructionsSetting = Type.Object({ value: Type.Optional(Type.String()) });
-const SharingSetting = Type.Object({ value: Type.Optional(Type.Boolean()) });
 
 /** The workspace's settings this page changes with no command of their own. */
 function settingCommands(run: Run) {
   return {
-    /** Whether people can invite coworkers into their chats. */
-    getChatSharing: async (): Promise<boolean> =>
-      (await run("settings.get", { key: SHARING }, SharingSetting)).value ?? true,
-    setChatSharing: async (on: boolean): Promise<unknown> =>
-      run("settings.set", { settings: { [SHARING]: on } }, Type.Unknown()),
     /** How every app must be changed. */
     getWorkspaceInstructions: async (): Promise<{ readonly text: string | undefined }> => ({
       text: (await run("settings.get", { key: INSTRUCTIONS }, InstructionsSetting)).value,

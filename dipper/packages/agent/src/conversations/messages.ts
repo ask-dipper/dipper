@@ -4,13 +4,7 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { escapeClosingTag, personKey } from "@dipper/core";
-import {
-  infoFor,
-  ownConversation,
-  touch,
-  writableConversation,
-  type Store,
-} from "./conversations.ts";
+import { ownConversation, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type {
   Attachment,
@@ -29,9 +23,6 @@ import { contentOf } from "../attachments/images.ts";
 import { declineQuestions } from "./questions-state.ts";
 import type { SubmissionLink, WithdrawOutcome } from "@dipper/core";
 import { linkSubmission, submissionKey, whenBusyIn } from "./activity.ts";
-import { dipperNote } from "../content/notes.ts";
-import { sentBy } from "../sections/people.ts";
-import { holderOf } from "./floor.ts";
 import { messageEntry } from "./message-entry.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -173,7 +164,6 @@ async function commitMessage(
     const page = await tx.doc(PageDoc, conversation.id);
     if (message.page !== undefined) {
       delete page.workbook;
-      page.by = personKey(email);
       Object.assign(page, pageState(message.page));
     }
     await declineQuestions(tx, conversation.id, personKey(email));
@@ -201,23 +191,21 @@ export async function sendMessage(
   message: Outgoing,
   onSubmit?: SubmissionLink,
 ): Promise<void> {
-  const conversation = await writableConversation(store, email, id);
+  const conversation = await ownConversation(store, email, id);
   await commitMessage(store, email, conversation, message);
-  const notes = (await infoFor(store, id))?.shared === true ? dipperNote(sentBy(email)) : "";
   const whenBusy = await whenBusyIn(conversation);
   await linkSubmission(store.harness, conversation.id, message.requestId, onSubmit, async () =>
     conversation.submit(
       {
         type: "input",
         content: contentOf(
-          `${withNote(message.prompt ?? message.text, message)}${notes}`,
+          withNote(message.prompt ?? message.text, message),
           message.images ?? [],
           selectionAttachments(message),
         ),
         whenBusy,
         ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
         entry: messageEntry({
-          by: personKey(email),
           requestId: message.requestId,
           text: message.text,
           typed: message.typed,
@@ -263,13 +251,6 @@ export async function withdrawMessage(
   );
   if (sent === undefined) {
     return "missing";
-  }
-  // What is queued is all of one person's (floor.ts), so nobody else can take it back.
-  if (
-    (await infoFor(store, id))?.shared === true &&
-    (await holderOf(store, conversation))?.by !== personKey(email)
-  ) {
-    return sent.status === "queued" ? "missing" : "read";
   }
   const outcome = await store.harness.abortSubmission(sent.id, context, conversation.id);
   if (outcome === "not_found") {

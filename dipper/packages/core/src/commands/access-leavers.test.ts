@@ -1,5 +1,5 @@
-// What access.edit does about shared chats when they can't be reached: a removal always goes ahead
-// and says so, and nobody is added (concept/chat.md#shared-chats).
+// What access.edit does about a leaver's chats when they can't be reached: a removal always goes ahead
+// and says so, and nobody is added (concept/chat.md#conversations).
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -34,10 +34,10 @@ const DETAIL: ConversationDetail = {
   questions: [],
 };
 
-const chats = (leaveAll: (email: string) => Promise<void>) => holding(DETAIL, { leaveAll });
+const chats = (removeAll: (email: string) => Promise<void>) => holding(DETAIL, { removeAll });
 const reject = async () => Promise.reject(new Error("private cause"));
 const LEFT: unknown = expect.stringContaining(
-  `couldn't clear everything ${SAM} left, such as their part in shared chats`,
+  `couldn't clear everything ${SAM} left, such as their chats`,
 );
 
 async function repo() {
@@ -60,11 +60,11 @@ async function chatFile(made: boolean): Promise<string> {
   return file;
 }
 
-describe("when ending someone's part in shared chats fails", () => {
+describe("when deleting someone's chats fails", () => {
   it("the removal goes ahead and says so", async () => {
     const t = await repo();
     const answer = await t.edit([REMOVE], { conversations: chats(reject) });
-    expect(answer).toMatchObject({ ok: true, result: { sharedChats: LEFT } });
+    expect(answer).toMatchObject({ ok: true, result: { leftBehind: LEFT } });
     expect(JSON.stringify(answer)).not.toContain("private cause");
     expect(await t.text()).not.toContain(SAM);
   });
@@ -99,7 +99,7 @@ describe("when ending someone's part in shared chats fails", () => {
       expect(await t.edit([ADD], { conversations })).toMatchObject({ ok: false });
       expect(await t.edit([REMOVE], { conversations })).toMatchObject({
         ok: true,
-        result: { sharedChats: LEFT },
+        result: { leftBehind: LEFT },
       });
     } finally {
       timeUp.mockRestore();
@@ -129,7 +129,7 @@ describe("without the web server", () => {
     const more = "chatFile" in parts ? { chatFile: await chatFile(false) } : {};
     const answer = await t.edit([ADD, REMOVE], more);
     expect(answer).toMatchObject({ ok: true });
-    expect(answer.ok && answer.result).not.toHaveProperty("sharedChats");
+    expect(answer.ok && answer.result).not.toHaveProperty("leftBehind");
   });
 
   it("nobody is added where there are chats, and a removal says what it left", async () => {
@@ -141,7 +141,7 @@ describe("without the web server", () => {
       error: { code: "not_set_up", message },
     });
     expect(await t.text()).not.toContain(ZOE);
-    expect(await t.edit([REMOVE], more)).toMatchObject({ ok: true, result: { sharedChats: LEFT } });
+    expect(await t.edit([REMOVE], more)).toMatchObject({ ok: true, result: { leftBehind: LEFT } });
   });
 });
 

@@ -163,10 +163,10 @@ export type SignInsEnded = Static<typeof SignInsEnded>;
 
 export const AccessEdited = Type.Object({
   signIns: Type.Optional(SignInsEnded),
-  sharedChats: Type.Optional(
+  leftBehind: Type.Optional(
     Type.String({
       description:
-        "Given only when someone was removed but Dipper couldn't clear all they left, such as their part in others' shared chats: what that leaves.",
+        "Given only when someone was removed but Dipper couldn't clear all they left, such as their chats: what that leaves.",
     }),
   ),
   oldName: Type.Optional(

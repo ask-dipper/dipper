@@ -1,14 +1,7 @@
 // Native batching for run_command: handles both general write batches (formerly ask_together) and
 // model draft / cube join batches (formerly publish_cube_drafts) under one approval, or unasked in
 // Auto when the person already asked for each change (run-together.ts).
-import {
-  CommandError,
-  DRAFT_KINDS,
-  JoinInput,
-  exactCall,
-  personKey,
-  type RunAsk,
-} from "@dipper/core";
+import { CommandError, DRAFT_KINDS, JoinInput, exactCall, type RunAsk } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type {
   ConversationId,
@@ -253,9 +246,7 @@ export async function runBatch(
   if (model !== undefined) {
     return runModelBatch(runtime, as, model, api, context);
   }
-  const problem =
-    batchProblem(as, asks) ??
-    (await selectionProblem(asks, api, personKey(as.person.email), context));
+  const problem = batchProblem(as, asks) ?? (await selectionProblem(asks, api, context));
   if (problem !== undefined) {
     return failed(problem);
   }

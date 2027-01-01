@@ -3,7 +3,7 @@
 import { workUuid, type AnswerOutcome, type BeforeDecision } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { ownConversation, writableConversation, touch, type Store } from "./conversations.ts";
+import { ownConversation, touch, type Store } from "./conversations.ts";
 import { runEach, type AllowedWrite, type Ended, type RunAllowed } from "./allowed-work.ts";
 import {
   closeWrite,
@@ -71,7 +71,7 @@ interface Decision {
 
 /** Makes what the person allowed, for the request that led to the question. */
 async function made(
-  { store, by, conversation }: Asked,
+  { store, conversation }: Asked,
   run: RunAllowed,
   { write, said }: Decision,
 ): Promise<Ended[]> {
@@ -84,7 +84,6 @@ async function made(
     run(
       {
         conversationId: id,
-        person: by,
         operationId: workUuid("allowed", String(id), write.set, String(index)),
         activity,
         testRun: write.testRun === true,
@@ -122,9 +121,9 @@ async function answerWrite(
     return { ok: true };
   }
   const ended = await made(asked, answering.run, decision);
-  // They may have lost the chat while the change ran.
+  // It may have been deleted while the change ran.
   await ownConversation(store, by, String(conversation.id));
-  await answering.submit(conversation, await finishWrite(conversation, by, write, ended));
+  await answering.submit(conversation, await finishWrite(conversation, write, ended));
   return { ok: true };
 }
 
@@ -139,13 +138,12 @@ export async function answerQuestions(
   id: string,
   answering: Answering,
 ): Promise<AnswerOutcome> {
-  const conversation = await writableConversation(store, email, id);
+  const conversation = await ownConversation(store, email, id);
   const asked = { store, conversation, by: answering.by };
   const { questionsId, answers } = answering;
   const write = await writeAnswered(store.harness, conversation.id, {
     set: questionsId,
     answers,
-    by: answering.by,
   });
   if (write === undefined) {
     return answerOther(asked, answering);

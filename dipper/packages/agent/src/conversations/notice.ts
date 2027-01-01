@@ -1,7 +1,6 @@
 // An alert is a stored entry, never a message from the person or a request for a model turn.
 import Type from "typebox";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { Conversation } from "@earendil-works/pi-durable";
 import { maskContacts, type Conversations } from "@dipper/core";
 import { labeledText } from "../content/result-label.ts";
 import {
@@ -17,14 +16,6 @@ export const ThreadNotice = Type.Object({
   inbox: Type.String(),
   message: Type.Optional(Type.String()),
 });
-
-/** Adds Dipper's own line to the chat, which the AI model isn't sent. */
-export async function noteLine(conversation: Conversation, text: string): Promise<void> {
-  await conversation.submit(
-    { type: "write", entry: { kind: NOTICE, data: text } },
-    BACKGROUND_CONTEXT,
-  );
-}
 
 export function notices(store: Store): NonNullable<Conversations["notice"]> {
   return async (email, { conversation, title, text, requestId }) => {

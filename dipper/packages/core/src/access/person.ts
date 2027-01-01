@@ -6,8 +6,8 @@ export function personKey(email: string): string {
 }
 
 /**
- * Whether the stored owner is a routine the workspace once owned and no person. Its old chats and
- * model use stay under that key.
+ * Whether the stored owner is a routine the workspace once owned and no person. Its old model use
+ * stays under that key.
  */
 export const isRoutineKey = (owner: string): boolean => owner.startsWith("routine:");
 

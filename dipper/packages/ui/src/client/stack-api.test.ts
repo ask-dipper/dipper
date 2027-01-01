@@ -22,7 +22,7 @@ it("tells an admin what a removal couldn't end, though the person is gone", asyn
       Promise.resolve(Value.Parse(output, { results: [], ...left })),
     ).removePerson("sam@acme.com");
   await remove({});
-  const said = remove({ sharedChats: "Chats remain." });
+  const said = remove({ leftBehind: "Chats remain." });
   expect(await said.catch((error: unknown) => String(error))).toBe(
     "ApiError: sam@acme.com was removed. Chats remain.",
   );

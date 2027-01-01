@@ -15,7 +15,6 @@ import {
   asksFirst,
   canonical,
   mayRun,
-  personKey,
   unreadVersion,
   worthExplaining,
   type Command,
@@ -37,8 +36,7 @@ import { detailsOf } from "./approval.ts";
 import { checkSetRules } from "./set-rules.ts";
 import { batchProblem, chatWrite, selectionProblem } from "./write-checks.ts";
 import {
-  senderContext,
-  turnSender,
+  turnContext,
   type AgentContext,
   type McpCallFirst,
   type Runtime,
@@ -74,7 +72,7 @@ async function writeOf(
   if (!Value.Check(command.input, input)) {
     return undefined;
   }
-  const as = await senderContext(runtime, api, api.conversationId, context);
+  const as = await turnContext(runtime, api, api.conversationId, context);
   return mayRun(as.person, command) ? { command, input, as } : undefined;
 }
 
@@ -205,9 +203,8 @@ async function askFirst(
   context: PiContext,
 ): Promise<{ readonly block: string } | undefined> {
   const ask = { command: write.command.name, input: write.input };
-  const sender = await turnSender(runtime, api, api.conversationId, context);
   const problem =
-    unreadVersion(ask.command, ask.input) ?? (await selectionProblem([ask], api, sender, context));
+    unreadVersion(ask.command, ask.input) ?? (await selectionProblem([ask], api, context));
   if (problem !== undefined) {
     return { block: problem };
   }
@@ -259,7 +256,6 @@ async function openWrite(
     await openQuestions(tx, conversationId, {
       ...set,
       id,
-      by: personKey(as.person.email),
       ...(said !== undefined && { said }),
       kind: "write",
       questions: [explain === undefined ? question : { ...question, summary: null }],
@@ -288,7 +284,7 @@ export async function keepBatch(
   { asks, question }: { readonly asks: readonly RunAsk[]; readonly question: Question },
   context: PiContext,
 ): Promise<void> {
-  const as = await senderContext(runtime, runtime.harness(), from.conversationId, context);
+  const as = await turnContext(runtime, runtime.harness(), from.conversationId, context);
   const calls = await Promise.all(asks.map(async (ask) => keptCall(as, ask)));
   const { conversationId, callId } = from;
   await openWrite(runtime, { conversationId, callId, as }, { calls, question }, context);
@@ -333,10 +329,8 @@ async function askScript(
   if (rules !== undefined) {
     return `No changes listed under asks were queued for approval. ${rules.block}`;
   }
-  const as = await senderContext(runtime, api, api.conversationId, context);
-  const problem =
-    batchProblem(as, asks) ??
-    (await selectionProblem(asks, api, personKey(as.person.email), context));
+  const as = await turnContext(runtime, api, api.conversationId, context);
+  const problem = batchProblem(as, asks) ?? (await selectionProblem(asks, api, context));
   if (problem !== undefined) {
     return `No changes listed under asks were queued for approval. ${problem}`;
   }

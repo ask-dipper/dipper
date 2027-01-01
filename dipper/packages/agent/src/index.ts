@@ -1,16 +1,12 @@
 // Dipper's in-app agent on Pi Durable (concept/agent-runtime.md). Pi is experimental, so every Pi
 // import stays inside this package, and nothing it exports names a Pi type.
 import {
-  accessLacks,
-  accessLists,
-  type AccountStore,
   aiHostOf,
   aiKeysOf,
   aiNetworkOf,
   contextFor,
   heldLimitUsd,
   hostLimitUsd,
-  isRoutineKey,
   jevModel,
   readClientConfig,
   type Config,
@@ -18,7 +14,6 @@ import {
   type ThinkingLevel,
 } from "@dipper/core";
 import type { Agent, AgentSetup } from "./agent.ts";
-import type { Workspace } from "./conversations/access.ts";
 import agentPackage from "../package.json" with { type: "json" };
 
 export type { Agent } from "./agent.ts";
@@ -49,8 +44,6 @@ export interface AgentOptions extends Partial<
    * Left out, the client's primary model from dipper.config.yaml, as it is at each message.
    */
   readonly model?: string;
-  /** People's accounts, for the names in shared chats. Unset where nobody signs in. */
-  readonly accounts?: (() => Promise<Pick<AccountStore, "profile"> | undefined>) | undefined;
   /** Where admins' saved AI keys are. Unset where nobody signs in. */
   readonly keychain?: Keychain | undefined;
   /**
@@ -66,22 +59,6 @@ export interface AgentOptions extends Partial<
 
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
 const asksInstead = (): void => undefined;
-
-/** What access.yaml and the settings say of who may be in which chat. */
-const workspaceOf = (
-  { repoDir }: Config,
-  { accounts }: Pick<AgentOptions, "accounts">,
-): Workspace => ({
-  // Settings nobody can read allow nothing.
-  sharing: async () =>
-    (await readClientConfig(repoDir).catch(() => undefined))?.sharedChats ?? false,
-  lists: async (email) => accessLists(repoDir, email),
-  lacks: async (emails) => accessLacks(repoDir, emails),
-  nameOf: async (email) =>
-    isRoutineKey(email)
-      ? "A routine"
-      : (await accounts?.())?.profile(email).then((profile) => profile?.name),
-});
 
 /**
  * Opens the agent: its conversations in DIPPER_DATA_DIR, or in memory without it, and the AI
@@ -138,7 +115,6 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
         aiKeys: keys,
       })),
     clientOf,
-    workspace: workspaceOf(config, options),
     ...(options.onError === undefined ? {} : { onError: options.onError }),
     ...rest,
   });
