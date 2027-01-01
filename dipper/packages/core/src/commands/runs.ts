@@ -62,7 +62,7 @@ const runList = defineCommand({
   summary: "Lists active Dagster runs, or Dipper's own active and recent work runs.",
   example: {},
   description:
-    "With no arguments (or kind: 'dagster'), lists every run Dagster has in flight: loads, history backfills, dbt builds, and draft checks, with why queued runs wait. With kind: 'work' (or state/task/query/limit), lists Dipper's own r_ runs, most recently updated first: functions, routines, checks, Inbox requests, and changes approved in chat.",
+    "With no arguments (or kind: 'dagster'), lists every run Dagster has in flight: loads, history backfills, dbt builds, and draft checks, with why queued runs wait. With kind: 'work' (or state/task/query/limit), lists Dipper's own r_ runs, most recently updated first: functions, routines, and checks. A change allowed in chat is not one.",
   guidance:
     "Use with {} for 'what is running', 'is anything ahead of it', or 'why is it queued' in Dagster. Use with kind: 'work' (and optional query/state) to see what Dipper itself is running or has run, such as a function or a routine.",
   input: RunListInput,

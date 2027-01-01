@@ -11,9 +11,8 @@ Built: making a deck in chat, editing it by hand, layouts and company themes, pr
 Not built:
 
 - **Starting one from New app,** and deck templates. Today a person asks in chat.
-- **Changing a deck's dates on its page.** It reads its inputs' defaults.
-- **Numbers in their metric's format,** and metric hover cards.
-- **Uploaded images and logos.** An image shows only from a web address.
+- **Metric hover cards** on numbers inside a sentence.
+- **Workspace logos.** A picture is added to one deck at a time.
 - **`custom` elements,** and pictures of the slides for the agent to look at. The check works from sizes and positions alone.
 - **Dipper answering inside a comment's thread,** and mentioning coworkers there. Sending comments to Dipper asks in the chat.
 - **Presenter view, exporting to Google Slides, and bringing in a PDF.**
@@ -71,9 +70,7 @@ Every item on a slide is a typed element. Typing elements — rather than genera
 | Element | What it shows | PowerPoint export |
 |---|---|---|
 | `text` | Headings, body copy, bullets, callouts, footnotes, and inline live metric tokens | Native editable text box |
-| `chart` | Dipper's governed charts (line, bar, stacked bar, combo, scatter) bound to a dataset | Native editable chart where supported; 3× PNG fallback for complex overlays |
-| `number` | A single governed figure with optional comparison delta, sparkline, and `better: higher/lower` color | Native grouped text/shape |
-| `table` | A governed data table with formatted columns and optional row highlights | Native editable table |
+| `component` | One of Dipper's own [components](apps.md), a chart, table, or KPI, bound to a dataset and drawn as on a dashboard | Native editable chart or table where supported; 3× PNG fallback for complex overlays |
 | `shape` | Rectangles, rounded cards, lines, arrows, dividers, pills, and callout containers | Native shape or line |
 | `image` | Workspace brand assets (logos) or uploaded images, with `contain` or `cover` fit | Embedded image |
 | `custom` | An isolated [custom component](custom-components.md) for bespoke diagrams or visuals | High-DPI PNG |
