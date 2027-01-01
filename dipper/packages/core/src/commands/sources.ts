@@ -20,8 +20,6 @@ import { placementOf, type Placement } from "../toolkit/placement.ts";
 import { AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
 import { addSource } from "../sources/turn-on.ts";
 import { sourcesOf } from "../sources/setup.ts";
-import { sourceSubjects } from "../pipes/subjects.ts";
-import { subjectIndex } from "../repo/subject.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
 /** A source, or one of its connections. */
@@ -206,12 +204,8 @@ export const sourceAdd = defineCommand({
   effects: "write",
   ...FOR_DEVELOPERS,
   run: async (input, context) => {
-    const { placement, all } = await placementFor(context, input.source, input.connection);
-    const result = await addSource(context, placement, input, async (text) => {
-      const entries = await sourceSubjects(context, { text, presets: all });
-      const find = subjectIndex(entries);
-      return find({ kind: "source", name: placement.label })?.id;
-    });
+    const { placement } = await placementFor(context, input.source, input.connection);
+    const result = await addSource(context, placement, input);
     return { result };
   },
 });

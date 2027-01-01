@@ -1,4 +1,3 @@
-import type { SubmissionLink } from "@dipper/core";
 import type { Models } from "@earendil-works/pi-ai";
 import type { Conversation, ModelRef } from "@earendil-works/pi-durable";
 import { checkFiles, type CheckedFile } from "../attachments/csv-files.ts";
@@ -21,12 +20,7 @@ import { applyTurnOneRouting, awaitsRouting } from "../models/router.ts";
 import type { Runtime } from "../runtime.ts";
 import { checkLimits, hostUsedUp, type Spending } from "../usage/spending.ts";
 
-export type Send = (
-  email: string,
-  id: string,
-  message: Message,
-  onSubmit?: SubmissionLink,
-) => Promise<void>;
+export type Send = (email: string, id: string, message: Message) => Promise<void>;
 
 export interface ChatModels {
   readonly spending: Spending | undefined;
@@ -126,25 +120,17 @@ async function outgoing(
 
 /** Share an in-flight send until Pi can recognize its request ID durably. */
 function shareRetries(send: Send): Send {
-  const sending = new Map<string, Promise<string | undefined>>();
-  return async (email, id, message, onSubmit) => {
+  const sending = new Map<string, Promise<void>>();
+  return async (email, id, message) => {
     if (message.requestId === undefined) {
-      return send(email, id, message, onSubmit);
+      return send(email, id, message);
     }
     const key = JSON.stringify([email, id, message.requestId]);
     const pending = sending.get(key);
     if (pending !== undefined) {
-      const earlier = await pending;
-      if (earlier !== undefined) {
-        await onSubmit?.(earlier, "retry");
-      }
-      return;
+      return pending;
     }
-    let admitted: string | undefined;
-    const sent = send(email, id, message, async (submission, mode) => {
-      admitted = submission;
-      await onSubmit?.(submission, mode);
-    }).then(() => admitted);
+    const sent = send(email, id, message);
     sending.set(key, sent);
     try {
       await sent;
@@ -156,10 +142,10 @@ function shareRetries(send: Send): Send {
 
 export function chatSender(sender: Sender): Send {
   const { store, accounts } = sender;
-  return shareRetries(async (email, id, message, onSubmit) => {
+  return shareRetries(async (email, id, message) => {
     const conversation = await ownConversation(store, email, id);
     const { requestId } = message;
-    if (requestId !== undefined && (await alreadySent(conversation, requestId, onSubmit))) {
+    if (requestId !== undefined && (await alreadySent(conversation, requestId))) {
       return;
     }
     const { model, onlyFast } = await modelForMessage(sender, conversation, message);
@@ -170,7 +156,7 @@ export function chatSender(sender: Sender): Send {
     const started = await startTurnIn(store, email, conversation, async () => {
       await sender.beforeRun(id);
       await prepareTurn(sender, { email, id, message: sending }, onlyFast);
-      await sendMessage(store, email, id, sending, onSubmit);
+      await sendMessage(store, email, id, sending);
       await sender.afterRun(email, id);
     });
     if (!started) {

@@ -25,7 +25,7 @@ import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { textBlocks, withText } from "../content/blocks.ts";
 import { labeledOutput } from "../content/result-label.ts";
-import { turnEntry } from "../conversations/activity.ts";
+import { turnEntry } from "../conversations/turn-entry.ts";
 import type { CommandCall } from "../conversations/allowed-work.ts";
 import { keepStarted } from "../conversations/followed-runs.ts";
 import { whatOf } from "../conversations/write-answer.ts";

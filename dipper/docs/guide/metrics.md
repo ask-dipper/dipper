@@ -68,9 +68,8 @@ can’t see everything the old version uses, that group is left out.
 
 Some versions can’t be restored, and Dipper says why. The old version may use a metric that is
 gone or a column now marked as personal data, or have a setting that only a developer can
-change in the model. History follows a metric when its name in queries changes. It
-stops where the metric was removed or replaced, or where Dipper can’t tell it is the
-same one.
+change in the model. History starts again when a metric’s name in queries changes, or when
+it moves to another file.
 
 ## Troubleshooting
 

@@ -4,23 +4,10 @@ import { dirname } from "node:path";
 import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { currentViewer } from "../access/subjects.ts";
+import { currentViewer } from "../access/file.ts";
 import { canSee, mustEdit } from "./permissions.ts";
-import { fileAt, git, revParseAtRoot, type FileCommit } from "../repo/git.ts";
+import { git, revParseAtRoot, type FileCommit } from "../repo/git.ts";
 import { appFile } from "./files.ts";
-import { linkOpenedApp, openedId, storedId, subjectFile } from "./subjects.ts";
-
-/** A missing sidecar is legacy only if Git agrees. A present one must be valid and unique. */
-async function matchesHead(repoDir: string, name: string, head: string): Promise<boolean> {
-  const [live, committed] = await Promise.all([
-    storedId(repoDir, name),
-    fileAt(repoDir, head, subjectFile(name)),
-  ]);
-  if (live === undefined) {
-    return committed === undefined;
-  }
-  return live === committed?.trim() && (await openedId(repoDir, name)) !== undefined;
-}
 
 /** Git quotes unusual paths in --name-status, so each change occupies one line. */
 function parseVersion(record: string) {
@@ -44,17 +31,11 @@ function lifetime(name: string, log: string): FileCommit[] {
   for (const record of log.split("\0").slice(1)) {
     const { entry, changes } = parseVersion(record);
     const manifest = changes.get(appFile(name));
-    const identity = changes.get(subjectFile(name));
-    if (manifest === "D" || identity === "D") {
+    if (manifest === "D") {
       break;
     }
-    // A pure ID addition backfills an existing app without changing its contents. Never
-    // cross a replacement, or infer continuity if the app changed alongside its first ID.
-    if (identity === "A" && changes.size === 1) {
-      continue;
-    }
     versions.push(entry);
-    if (manifest === "A" || manifest === "T" || identity !== undefined) {
+    if (manifest === "A" || manifest === "T") {
       break;
     }
   }
@@ -63,12 +44,11 @@ function lifetime(name: string, log: string): FileCommit[] {
 
 /** Called under the repo lock after opening the app. One Git walk, including code-only edits.
  * Compare merges to their first parent: a merged branch may have had another app at this path. */
-export async function subjectHistory(context: Context, app: App): Promise<FileCommit[]> {
+export async function appVersions(context: Context, app: App): Promise<FileCommit[]> {
   const { repoDir } = context;
-  await linkOpenedApp(context, app, "published");
   // An untracked app cannot inherit commits for leftover files in the same folder.
   const [head] = (await revParseAtRoot(repoDir, ["HEAD", `HEAD:${appFile(app.id)}`])) ?? [];
-  if (head === undefined || !(await matchesHead(repoDir, app.id, head))) {
+  if (head === undefined) {
     return [];
   }
   const log = await git(repoDir, [
@@ -99,7 +79,7 @@ export async function restoreCommit(
     throw new CommandError("not_found", `There is no app ${app.id}.`);
   }
   mustEdit(app, viewer.person);
-  const versions = await subjectHistory(viewer, app);
+  const versions = await appVersions(viewer, app);
   const matches = versions.filter(({ commit }) => commit.startsWith(requested));
   const [version] = matches;
   if (matches.length !== 1 || version === undefined) {

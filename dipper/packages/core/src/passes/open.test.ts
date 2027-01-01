@@ -265,13 +265,6 @@ describe("a timer's pass", () => {
         surface: "schedule",
         app: null,
         ok: true,
-        activity: {
-          trigger: "schedule",
-          executor: "scheduler",
-          initiator: null,
-          attemptId: opaque,
-          rootId: opaque,
-        },
       },
     ]);
   });

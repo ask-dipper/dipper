@@ -4,9 +4,8 @@ import { refuseSharedValues } from "../access/edit.ts";
 import type { Context } from "../command.ts";
 import { compileAhead } from "../cube/compile-ahead.ts";
 import type { CommandError } from "../errors.ts";
-import { isCubeFile, withMemberIds } from "./subject-ids.ts";
 import { refuseBrokenViews } from "./view-check.ts";
-import { applyRepoChanges, type FileChange } from "../repo/change.ts";
+import { applyRepoChanges } from "../repo/change.ts";
 import { repoText, type RepoChange } from "../repo/files.ts";
 import { withWriteLock, type Held } from "../repo/lock.ts";
 
@@ -20,8 +19,6 @@ export interface Edited<T> {
   readonly result: T;
   /** Reject pending edits to the affected files, including edits staged during planning. */
   readonly requireClean?: boolean;
-  /** Only model.rename and explicit subject initialization supply their own identity mapping. */
-  readonly preserveMemberIds?: boolean;
   /**
    * Other files the change writes in the same commit, each with its new text, or undefined to
    * remove it, such as an app's other files.
@@ -55,14 +52,6 @@ export type ChangeFile = <T>(
   edit: (before: string | undefined) => Edited<T> | Promise<Edited<T>>,
 ) => Promise<T>;
 
-function identifyAdditions(change: FileChange): FileChange {
-  const { file, text, before } = change;
-  if (text === undefined || text === before || !isCubeFile(file)) {
-    return change;
-  }
-  return { ...change, text: withMemberIds(file, text, before ?? "") };
-}
-
 /** Holds the write lock while the caller discovers the files to edit and commits the change. */
 export async function withRepoChange<T>(
   context: Context,
@@ -77,24 +66,16 @@ export async function withRepoChange<T>(
         if (file === "access.yaml" && before !== undefined) {
           refuseSharedValues(before);
         }
-        const {
-          text,
-          message,
-          result,
-          also = [],
-          requireClean = false,
-          preserveMemberIds,
-        } = await edit(before);
+        const { text, message, result, also = [], requireClean = false } = await edit(before);
         const others = await Promise.all(
           also.map(async (other) => ({
             ...other,
             before: await repoText(context.repoDir, other.file),
           })),
         );
-        // Allocate once, after the checked and locked plans agree, including batch and companion files.
-        const changes = [{ file, before, text }, ...others]
-          .map((change) => (preserveMemberIds === true ? change : identifyAdditions(change)))
-          .filter((change) => change.text !== change.before);
+        const changes = [{ file, before, text }, ...others].filter(
+          (change) => change.text !== change.before,
+        );
         if (changes.length === 0) {
           return result;
         }

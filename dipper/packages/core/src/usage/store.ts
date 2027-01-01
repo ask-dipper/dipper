@@ -8,6 +8,8 @@ export interface UsageStore {
   readonly insert: (events: readonly UsageEvent[]) => Promise<void>;
   /** The apps the person opened since the instant, most recently opened first. */
   readonly opened: UsageLog["opened"];
+  /** Puts what the person did under another name. */
+  readonly retirePerson: UsageLog["retirePerson"];
   /** The daily totals from one UTC day up to, but not including, another. */
   readonly totals: (from: string, before: string) => Promise<DailyTotal[]>;
   /**
@@ -130,6 +132,7 @@ export function usageLog(
     },
     opened: store.opened,
     totals: store.totals,
+    retirePerson: store.retirePerson,
     settled: async () => {
       closing = true;
       await writing;

@@ -24,8 +24,7 @@ import {
 } from "../drafts/publication.ts";
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, checkedFile, openApp } from "../files.ts";
-import { restoreCommit } from "../subject-history.ts";
-import { firstPublication, linkOpenedApp } from "../subjects.ts";
+import { restoreCommit } from "../history.ts";
 import { appCan, mustRestore, ownsPrivateDraft } from "../permissions.ts";
 import { packageChecks } from "./package-checks.ts";
 import { reviewCustomApp } from "./check.ts";
@@ -614,14 +613,16 @@ async function commitCustomPublish(
       if (marked === undefined) {
         throw publishConflict(id);
       }
-      const changes = [
-        ...(await firstPublication(context, id, opened.publishedText)),
-        ...fileChangesForPublish(id, appYaml, opened.publishedText, files, opened.publishedFiles),
-      ];
+      const changes = fileChangesForPublish(
+        id,
+        appYaml,
+        opened.publishedText,
+        files,
+        opened.publishedFiles,
+      );
       if (changes.length > 0) {
         await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
-      await linkOpenedApp(context, app, "published");
       return { app, message, ...(await releaseDraft(context, draft, marked)) };
     },
     { signal: context.signal },

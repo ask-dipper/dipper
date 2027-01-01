@@ -1,18 +1,14 @@
 import { expect, it, spyOn } from "bun:test";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Context } from "./command.ts";
-import { currentViewer } from "./access/subjects.ts";
 import { contextFor } from "./context.ts";
 import { memoryJobs } from "./jobs/store.ts";
 import { runCommand } from "./registry.ts";
-import { clientRepo, SALES } from "./test/client-repo.ts";
+import { clientRepo } from "./test/client-repo.ts";
 import { fakeCube } from "./test/fake-cube.ts";
-import { memoryOrigins } from "./jobs/activity.ts";
-import { activityOrigin } from "./usage/activity.ts";
 import { memoryUsage } from "./usage/memory.ts";
 import { usageLog } from "./usage/store.ts";
-import { recorded } from "./usage-record.ts";
 
 const cube = fakeCube();
 
@@ -39,51 +35,7 @@ it("records ordinary reads as usage without starting work", async () => {
   expect(added).not.toHaveBeenCalled();
 });
 
-it("one user request with retries differs from a schedule under the same principal", async () => {
-  const { context, store, usage } = await recording();
-  const human = activityOrigin({
-    trigger: "human",
-    initiator: "li@acme.com",
-    executor: "worker",
-    workId: "r_1",
-  });
-  const schedule = activityOrigin({
-    trigger: "schedule",
-    initiator: null,
-    executor: "worker",
-    workId: "r_2",
-  });
-  for (const activity of [human, human, schedule]) {
-    await runCommand("app.list", {}, { ...context, activity });
-  }
-  await usage.settled();
-  const events = store.events();
-  expect(events).toHaveLength(3);
-  expect(new Set(events.map((e) => e.activity?.attemptId)).size).toBe(3);
-  expect(events.map((e) => e.activity?.rootId)).toEqual([
-    human.rootId,
-    human.rootId,
-    schedule.rootId,
-  ]);
-  expect(events[0]).toMatchObject({ person: "maya@acme.com", activity: human });
-  expect(events[2]).toMatchObject({ person: "maya@acme.com", activity: schedule });
-});
-
-it("links child attempts to the immediate parent without mutating reusable context", async () => {
-  const { context, store, usage } = await recording();
-  const outer = { command: "app.list", input: {}, context };
-  await recorded(outer, async (child: Context) => runCommand("app.list", {}, child));
-  await runCommand("app.list", {}, context);
-  await usage.settled();
-  const [child, parent, next] = store.events().map((e) => e.activity);
-  expect(parent?.attemptId).toBeString();
-  expect(child?.rootId).toBe(parent?.rootId);
-  expect(child?.parentId).toBe(parent?.attemptId);
-  expect(next?.rootId).not.toBe(parent?.rootId);
-  expect(next?.parentId).toBeUndefined();
-});
-
-it("does not infer intent from surfaces, store input, or count rendering and poll noise", async () => {
+it("stores no input, and does not count rendering and poll noise", async () => {
   const { context, store, usage } = await recording();
   const web: Context = { ...context, surface: { name: "web", via: "session" } };
   await runCommand("dataset.run", {}, web);
@@ -97,7 +49,7 @@ it("does not infer intent from surfaces, store input, or count rendering and pol
   );
   await runCommand(
     "app.get",
-    { app: "sensitive-guess", trigger: "human", rootId: "fake-id" },
+    { app: "sensitive-guess", trigger: "human", rootId: "made-up" },
     context,
   );
   await runCommand("app.list", {}, { ...context, surface: { name: "chat" } });
@@ -105,116 +57,8 @@ it("does not infer intent from surfaces, store input, or count rendering and pol
   await usage.settled();
   const events = store.events();
   expect(events).toHaveLength(3);
-  for (const event of events) {
-    expect(event.activity).toMatchObject({ trigger: "unknown", initiator: null });
-  }
-  expect(events[0]).toMatchObject({ app: null, ok: false, activity: { reason: "invalid_input" } });
-  expect(JSON.stringify(events)).not.toMatch(/sensitive-guess|fake-id/);
-});
-
-const RUNS = [
-  "analysis.run",
-  "app.workbook.refresh",
-  "dbt.cleanup",
-  "load.history.adopt.apply",
-  "load.history.adopt.preview",
-  "load.history.start",
-  "load.start",
-  "routine.run",
-  "source.table.empty.apply",
-  "source.table.empty.preview",
-];
-
-it("records a run a signed-in person starts as theirs, and one from anywhere else as unknown", async () => {
-  const { context, store, usage } = await recording();
-  const session: Context["surface"] = { name: "web", via: "session" };
-  const surfaces: Context["surface"][] = [
-    session,
-    { name: "web", via: "token" },
-    { name: "web", via: "picker" },
-    { name: "cli", via: "signin", scope: "write" },
-    { name: "mcp", profile: "developer", scope: "write" },
-    { name: "chat" },
-    { name: "schedule" },
-  ];
-  const calls = RUNS.flatMap((command) => surfaces.map((surface) => ({ command, surface })));
-  for (const { command, surface } of calls) {
-    await runCommand(command, {}, { ...context, surface });
-  }
-  await usage.settled();
-  const events = store.events();
-  // In the order they were called, since an event doesn't say how a web caller signed in.
-  const seen = events.map(({ command, activity }, index) => ({
-    command,
-    surface: calls[index]?.surface,
-    trigger: activity?.trigger,
-    initiator: activity?.initiator,
-    executor: activity?.executor,
-    parentId: activity?.parentId,
-  }));
-  expect(seen).toEqual(
-    calls.map(({ command, surface }) => ({
-      command,
-      surface,
-      trigger: surface === session ? "human" : "unknown",
-      initiator: surface === session ? "maya@acme.com" : null,
-      executor: surface.name === "chat" ? "agent" : "caller",
-      parentId: undefined,
-    })),
-  );
-  expect(new Set(events.map((event) => event.activity?.rootId)).size).toBe(calls.length);
-});
-
-it("never makes a run human because of where it ran, once something else started it", async () => {
-  const { context, store, usage } = await recording();
-  const web: Context = { ...context, surface: { name: "web", via: "session" } };
-  const custom = { command: "app.custom.action.run", input: {}, context: web };
-  await recorded(custom, async (child: Context) => runCommand("analysis.run", {}, child));
-  const activity = activityOrigin({ trigger: "schedule", executor: "scheduler", initiator: null });
-  await runCommand("analysis.run", {}, { ...web, activity });
-  await usage.settled();
-  const [nested, , scheduled] = store.events().map((event) => event.activity);
-  expect(nested).toMatchObject({ trigger: "unknown", initiator: null });
-  expect(nested?.parentId).toBeString();
-  expect(scheduled).toMatchObject({ trigger: "schedule", initiator: null });
-});
-
-it("keeps an origin it can't resolve unknown, even on a signed-in person's own surface", async () => {
-  const { context, store, usage } = await recording();
-  const origins = memoryOrigins();
-  const expired = "11111111-1111-8111-8111-111111111111";
-  const missing = "22222222-2222-8222-8222-222222222222";
-  const human = activityOrigin({ trigger: "human", executor: "caller", initiator: "li@acme.com" });
-  const longAgo = new Date(context.now().getTime() - 200 * 24 * 3_600_000);
-  await origins.save(expired, human, longAgo);
-  expect(await origins.get(expired, longAgo)).toEqual(human);
-  const lost = activityOrigin({ trigger: "unknown", executor: "worker", initiator: null });
-  const web: Context = { ...context, origins, surface: { name: "web", via: "session" } };
-  for (const linkKey of [expired, missing]) {
-    await runCommand("analysis.run", {}, { ...web, activity: { ...lost, linkKey } });
-  }
-  await usage.settled();
-  expect(store.events()).toHaveLength(2);
-  for (const { activity } of store.events()) {
-    expect(activity).toMatchObject({ trigger: "unknown", initiator: null, executor: "worker" });
-  }
-});
-
-it("still names the agent as what ran a call whose link to the message is missing", async () => {
-  const { context, store, usage } = await recording();
-  const chat: Context = { ...context, surface: { name: "chat" } };
-  const activity = activityOrigin({
-    trigger: "human",
-    executor: "agent",
-    initiator: "maya@acme.com",
-  });
-  await runCommand("analysis.run", {}, { ...chat, activity });
-  await runCommand("analysis.run", {}, chat);
-  await usage.settled();
-  const [unparented, unlinked] = store.events().map((event) => event.activity);
-  expect(unparented).toMatchObject({ trigger: "human", executor: "agent" });
-  expect(unparented).not.toHaveProperty("parentId");
-  expect(unlinked).toMatchObject({ trigger: "unknown", initiator: null, executor: "agent" });
+  expect(events[0]).toMatchObject({ app: null, ok: false });
+  expect(JSON.stringify(events)).not.toMatch(/sensitive-guess|made-up/);
 });
 
 it("does not let a broken usage sink undo a read or replace a refusal", async () => {
@@ -235,43 +79,16 @@ it("does not let a broken usage sink undo a read or replace a refusal", async ()
   });
 });
 
-it("links only an authorized target to the same ID returned by the resolver", async () => {
-  const { context, store, usage } = await recording();
-  await runCommand("subject.initialize", {}, context);
-  const answer = await runCommand("subject.resolve", { kind: "app", name: "sales" }, context);
-  expect(answer.ok).toBe(true);
-  await runCommand("app.get", { app: "sales" }, context);
-  const other = { ...cube.as("ana@acme.com", context.repoDir), usage };
-  await runCommand("app.get", { app: "sales" }, other);
-  await usage.settled();
-  const [, resolve, open, denied] = store.events();
-  expect(resolve?.activity?.subject?.kind).toBe("app");
-  expect(open?.activity?.subject).toEqual(resolve?.activity?.subject);
-  expect(denied).toMatchObject({ app: null, ok: false });
-  expect(denied?.activity).not.toHaveProperty("subject");
-  expect(JSON.stringify(store.events())).not.toContain("Weekly sales");
-});
-
-it("a recent app follows its identity through a rename, never a replacement with the old name", async () => {
-  const { context: admin, usage } = await recording();
-  const { repoDir } = admin;
-  await runCommand("subject.initialize", {}, admin);
-  const context = await currentViewer(admin);
+it("a recent app goes while it is archived, and comes back", async () => {
+  const { context, usage } = await recording();
   await runCommand("app.get", { app: "sales" }, context);
   await usage.settled();
-  const old = join(repoDir, "apps", "sales");
-  const next = join(repoDir, "apps", "orders");
-  await rename(old, next);
-  await writeFile(join(next, "app.yaml"), SALES.replace("id: sales", "id: orders"));
-  await mkdir(old);
-  await writeFile(join(old, "app.yaml"), SALES);
-  await runCommand("subject.initialize", {}, context);
   const recent = async () => runCommand("app.recent", {}, context);
-  expect(await recent()).toMatchObject({ result: [{ id: "orders" }] });
-  await runCommand("app.set", { app: "orders", archived: true }, context);
+  expect(await recent()).toMatchObject({ result: [{ id: "sales" }] });
+  await runCommand("app.set", { app: "sales", archived: true }, context);
   expect(await recent()).toMatchObject({ result: [] });
-  await runCommand("app.set", { app: "orders", archived: false }, context);
-  expect(await recent()).toMatchObject({ result: [{ id: "orders" }] });
+  await runCommand("app.set", { app: "sales", archived: false }, context);
+  expect(await recent()).toMatchObject({ result: [{ id: "sales" }] });
 });
 
 it("personal usage cannot follow a reassigned email address", async () => {
@@ -284,7 +101,6 @@ it("personal usage cannot follow a reassigned email address", async () => {
     usage,
     now: context.now,
   });
-  await runCommand("subject.initialize", {}, context);
   const first = await fresh();
   expect(await runCommand("app.get", { app: "sales" }, first)).toMatchObject({ ok: true });
   await usage.settled();
@@ -296,20 +112,5 @@ it("personal usage cannot follow a reassigned email address", async () => {
     expect(await runCommand("access.edit", { ops: [op] }, context)).toMatchObject({ ok: true });
   }
   expect(await runCommand("app.recent", {}, await fresh())).toMatchObject({ result: [] });
-  expect(await runCommand("app.recent", {}, first)).toMatchObject({
-    ok: false,
-    error: { code: "forbidden" },
-  });
-  expect(
-    store.events().find((event) => event.person === email)?.activity?.principalId,
-  ).toBeString();
-});
-
-it("correlations leave with named usage, not in a second permanent log", async () => {
-  const { context, store, usage } = await recording();
-  await runCommand("app.list", {}, context);
-  await usage.settled();
-  expect(store.events()[0]?.activity?.attemptId).toBeString();
-  await store.rollUp("2027-02-17");
-  expect(store.events()).toEqual([]);
+  expect(store.events().some(({ person, app }) => person === email && app === "sales")).toBe(false);
 });

@@ -4,7 +4,6 @@ import {
   describeGroups,
   findPerson,
   hasRole,
-  identityIn,
   listGroups,
   listPeople,
   modelAccess,
@@ -277,7 +276,7 @@ routines:
 
   it("loads, and gives nobody anything", () => {
     expect(listPeople(FILE)).toEqual(["omar@acme.com"]);
-    expect(() => identityIn(FILE, "routine:3f0c2a4e-7a51-4c9b-9a3e-0c5a4a6f1b2d")).toThrow(
+    expect(() => findPerson(FILE, "routine:3f0c2a4e-7a51-4c9b-9a3e-0c5a4a6f1b2d")).toThrow(
       "isn't listed",
     );
     expect(() => parseAccess(FILE.replace("name: Weekly check, ", ""))).not.toThrow();

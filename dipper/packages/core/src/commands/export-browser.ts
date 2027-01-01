@@ -1,10 +1,9 @@
 // The page already has the rows. Verify its reference, not its description of the file.
-import { AppId, Name, ROW_LIMIT, type App } from "@dipper/contracts";
+import { AppId, Name, ROW_LIMIT } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { customCards } from "../apps/components/code.ts";
 import { readCustomPackage } from "../apps/custom/draft.ts";
 import { appToRead } from "../apps/drafts/draft.ts";
-import { openedId } from "../apps/subjects.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError, required } from "../errors.ts";
 import { strict } from "../strict.ts";
@@ -51,29 +50,16 @@ function reported(rows: number, { surface }: Context) {
 
 type AppFile = Exclude<Static<typeof Report>, { conversation: string }>;
 
-/** The app the file came from, once the person may open what made the file. */
-async function opened(input: AppFile, context: Context): Promise<App> {
+/** Refuses unless the person may open what made the file. */
+async function opened(input: AppFile, context: Context): Promise<void> {
   if (!("component" in input)) {
-    return (await readCustomPackage(context, input.app, input.draft, [])).app;
+    await readCustomPackage(context, input.app, input.draft, []);
+    return;
   }
   const app = await appToRead(context, input.app, input.draft);
   if (!customCards(app).some(({ card }) => card.id === input.component)) {
     throw new CommandError("not_found", "There is no such custom card.");
   }
-  return app;
-}
-
-/** The app and which copy of it the file came from. */
-async function source(input: AppFile, context: Context) {
-  const app = await opened(input, context);
-  // A draft need not have a published identity. Never substitute a restricted slug or card name.
-  const id =
-    input.draft === true
-      ? undefined
-      : await openedId(context.repoDir, app.id).catch(() => undefined);
-  const kind: "app" | "analysis" = app.analysis === true ? "analysis" : "app";
-  const variant: "draft" | "published" = input.draft === true ? "draft" : "published";
-  return { subject: id === undefined ? undefined : { kind, id }, variant };
 }
 
 async function checked(input: Static<typeof Report>, context: Context): Promise<AuditMetadata> {
@@ -87,9 +73,9 @@ async function checked(input: Static<typeof Report>, context: Context): Promise<
       call: input.call,
     };
   }
-  const { subject, variant } = await source(input, context);
-  context.activityTarget?.({ subject, variant });
-  const file = { ...report, variant, subject: subject ?? null };
+  await opened(input, context);
+  // Never which app or card, since a name could reveal restricted work.
+  const file = { ...report, variant: input.draft === true ? "draft" : "published" } as const;
   return "component" in input
     ? { ...file, part: "card", reportedRevision: input.revision }
     : { ...file, part: "app" };

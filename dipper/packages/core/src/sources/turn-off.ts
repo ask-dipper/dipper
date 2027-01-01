@@ -8,7 +8,6 @@
 // the client without them.
 import { hasShopifySales, shopifySalesReads } from "./shopify-sales.ts";
 import type { Context } from "../command.ts";
-import { withInstallation } from "./subjects.ts";
 import { CommandError } from "../errors.ts";
 import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
@@ -23,6 +22,7 @@ import {
   blockText,
   clientBlocks,
   withoutSource,
+  withSource,
   type ClientBlocks,
 } from "../toolkit/client-yaml.ts";
 import { activeRunReasons } from "./active-runs.ts";
@@ -244,7 +244,7 @@ export async function turnOff(
       message,
       also: files.map(({ file }) => ({ file, text: undefined })),
       result: {
-        undo: (now) => withInstallation(now, path, block, { before }),
+        undo: (now) => withSource(now, path, block),
         message: `Put ${label} back: Dagster couldn't load the client without it`,
         reload: async (runner) =>
           reloadEach(runner, {
