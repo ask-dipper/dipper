@@ -132,7 +132,8 @@ export interface AppAccount {
   readonly iat?: number | undefined;
 }
 
-const When = Type.Refine(Type.Unsafe<Date>({}), (value) => value instanceof Date);
+/** A date from the database, which Better Auth returns as a Date. */
+export const When = Type.Refine(Type.Unsafe<Date>({}), (value) => value instanceof Date);
 const Consent = Type.Object({
   id: Type.String(),
   createdAt: When,

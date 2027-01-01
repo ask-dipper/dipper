@@ -71,6 +71,12 @@ def candidates(times: pd.Series) -> list[int]:
     return [4] if QUARTER <= days < SHORTEST_YEAR else []
 
 
+def slope_of(values: Vector, season: int) -> float:
+    """The middle of the slopes between every two periods a whole number of seasons apart."""
+    lags = range(season, len(values), season)
+    return float(np.median(np.concatenate([(values[lag:] - values[:-lag]) / lag for lag in lags])))
+
+
 def detrended(values: Vector) -> Vector:
     """What is left after one straight line."""
     at = np.arange(len(values), dtype=np.float64)
