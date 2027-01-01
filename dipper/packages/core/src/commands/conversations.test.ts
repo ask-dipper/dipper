@@ -32,7 +32,7 @@ const errorOf = async (name: string, input: unknown, context: Context) => {
 };
 
 it("offers no AI model a command that chats, or answers, on any surface", () => {
-  expect(chatting.length).toBe(21);
+  expect(chatting.length).toBe(17);
   const models: Surface[] = [
     { name: "chat" },
     { name: "sandbox" },

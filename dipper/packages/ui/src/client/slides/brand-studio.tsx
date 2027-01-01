@@ -20,6 +20,7 @@ import {
   type WorkspaceSlideTheme,
 } from "@dipper/core/browser";
 import { Problem } from "../states/problem.tsx";
+import type { BrandChange } from "./brand-change.ts";
 import { PptxImportTab } from "./pptx-import-tab.tsx";
 
 interface BrandStudioPanelProps {
@@ -30,7 +31,7 @@ interface BrandStudioPanelProps {
   readonly activeSlide: Slide | undefined;
   readonly initialTab?: "themes" | "layouts" | "import" | undefined;
   readonly onApplyTheme: (theme: SlideTheme) => void;
-  readonly onChangeLibrary: (next: WorkspaceSlideLibrary) => void;
+  readonly onChangeLibrary: (change: BrandChange) => void;
   readonly onAddSlideFromLayout: (layoutId: string) => void;
   readonly onImportDeck?: ((file: File) => Promise<void>) | undefined;
   readonly onClose: () => void;
@@ -408,7 +409,7 @@ function LayoutsTab({
 }: {
   readonly library: WorkspaceSlideLibrary;
   readonly activeSlide: Slide | undefined;
-  readonly onChangeLibrary: (next: WorkspaceSlideLibrary) => void;
+  readonly onChangeLibrary: (change: BrandChange) => void;
   readonly onAddSlideFromLayout: (layoutId: string) => void;
 }): ReactNode {
   const layouts = resolveWorkspaceLayouts(library);
@@ -420,18 +421,20 @@ function LayoutsTab({
     if (activeSlide === undefined) {
       return;
     }
-    const id = overrides ?? slugId(label, `layout_${String(library.layouts.length + 1)}`);
-    const saved = captureSlideAsLayout(activeSlide, { id, label, description, overrides });
-    const filtered = library.layouts.filter(
-      (item) => item.id !== id && (overrides === undefined || item.overrides !== overrides),
-    );
-    onChangeLibrary({ ...library, layouts: [...filtered, saved] });
+    onChangeLibrary((now) => {
+      const id = overrides ?? slugId(label, `layout_${String(now.layouts.length + 1)}`);
+      const saved = captureSlideAsLayout(activeSlide, { id, label, description, overrides });
+      const filtered = now.layouts.filter(
+        (item) => item.id !== id && (overrides === undefined || item.overrides !== overrides),
+      );
+      return { ...now, layouts: [...filtered, saved] };
+    });
   };
   const removeLayout = (id: string): void => {
-    onChangeLibrary({
-      ...library,
-      layouts: library.layouts.filter((item) => item.id !== id && item.overrides !== id),
-    });
+    onChangeLibrary((now) => ({
+      ...now,
+      layouts: now.layouts.filter((item) => item.id !== id && item.overrides !== id),
+    }));
   };
   return (
     <div className="flex flex-col gap-2.5">
@@ -463,7 +466,7 @@ function ThemesTab({
   readonly library: WorkspaceSlideLibrary;
   readonly currentTheme: SlideTheme;
   readonly onApplyTheme: (theme: SlideTheme) => void;
-  readonly onChangeLibrary: (next: WorkspaceSlideLibrary) => void;
+  readonly onChangeLibrary: (change: BrandChange) => void;
 }): ReactNode {
   return (
     <>
@@ -484,16 +487,15 @@ function ThemesTab({
         theme={currentTheme}
         onChange={onApplyTheme}
         onSaveAsTheme={(name) => {
-          const id = slugId(name, `theme_${String(library.themes.length + 1)}`);
-          const saved: WorkspaceSlideTheme = {
-            id,
-            name,
-            description: "Custom workspace brand theme",
-            theme: currentTheme,
-          };
-          onChangeLibrary({
-            ...library,
-            themes: [...library.themes.filter((t) => t.id !== id), saved],
+          onChangeLibrary((now) => {
+            const id = slugId(name, `theme_${String(now.themes.length + 1)}`);
+            const saved: WorkspaceSlideTheme = {
+              id,
+              name,
+              description: "Custom workspace brand theme",
+              theme: currentTheme,
+            };
+            return { ...now, themes: [...now.themes.filter((t) => t.id !== id), saved] };
           });
         }}
       />
@@ -565,7 +567,6 @@ export function BrandStudioPanel(props: BrandStudioPanelProps): ReactNode {
           />
         ) : (
           <PptxImportTab
-            library={props.library}
             onApplyTheme={props.onApplyTheme}
             onChangeLibrary={props.onChangeLibrary}
             onImportDeck={props.onImportDeck}

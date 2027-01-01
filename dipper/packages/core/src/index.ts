@@ -21,7 +21,7 @@ export {
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { guidePages, type GuidePage } from "./guide/pages.ts";
-export { accessLacks, accessLists, readAccessFile } from "./access/file.ts";
+export { accessLists, readAccessFile } from "./access/file.ts";
 export {
   DEVICE_CLIENT,
   deviceScope,
@@ -289,7 +289,6 @@ export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export type {
   AnswerOutcome,
-  BeforeAccess,
   BeforeDecision,
   Conversations,
   NewConversation,

@@ -22,7 +22,7 @@ import { groupOps } from "./access-groups.ts";
 import { personOps } from "./access-people.ts";
 import { scopeMoves } from "./access-scope-moves.ts";
 import { scopeOps } from "./access-scopes.ts";
-import { clearAppOwners, endChatsOf, freeAddresses } from "./access-chats.ts";
+import { clearAppOwners, clearLeavers, freeAddresses } from "./access-leavers.ts";
 import { freeNames } from "./access-names.ts";
 import { noteMoves, revokeTokensOf, type Moves } from "./access-tokens.ts";
 import { clearMcpUsers } from "../mcp/clear-users.ts";
@@ -127,13 +127,13 @@ export const accessEdit = defineCommand({
         ];
       },
     );
-    const sharedChats = await endChatsOf(context, moves.left);
-    const signIns = await revokeTokensOf(context, moves, sharedChats);
+    const leftBehind = await clearLeavers(context, moves.left);
+    const signIns = await revokeTokensOf(context, moves, leftBehind);
     return {
       result: {
         ...result,
         ...(signIns === undefined ? {} : { signIns }),
-        ...(sharedChats === undefined ? {} : { sharedChats }),
+        ...(leftBehind === undefined ? {} : { leftBehind }),
       },
     };
   },

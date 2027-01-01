@@ -7,9 +7,10 @@ import {
   type Conversation,
   type EntryRecord,
 } from "@earendil-works/pi-durable";
-import { commandsOn, personKey } from "@dipper/core";
+import { commandsOn } from "@dipper/core";
+import type { Store } from "../conversations/conversations.ts";
 import { closedForChat, watchQuestions } from "../conversations/questions-state.ts";
-import type { QuestionsState } from "../conversations/docs.ts";
+import { InfoDoc, type QuestionsState } from "../conversations/docs.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
 import { followedOf } from "../follow/followed-entry.ts";
 import { routineInfoOf } from "../routines/routine-entry.ts";
@@ -19,8 +20,6 @@ import { textBlocks } from "../content/blocks.ts";
 import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
 import { shownAfter, type Called, type Ended } from "../conversations/shown.ts";
 import { displayedQuestions } from "./open-questions.ts";
-import { infoFor, type Store } from "../conversations/conversations.ts";
-import { sharedWatch } from "./shared-events.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
 import type { AgentEvent } from "../types.ts";
 import { runsSeveral } from "../content/command-names.ts";
@@ -171,14 +170,7 @@ async function runEnd(conversation: Conversation): Promise<AgentEvent> {
 }
 
 /** The questions events a change of the questions document makes. */
-function questionEvents(
-  before: QuestionsState | null,
-  after: QuestionsState,
-  viewer: {
-    readonly you: string;
-    readonly owner: string | undefined;
-  },
-): AgentEvent[] {
+function questionEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
   const previous = before === null ? {} : closedForChat(before);
   const closed = Object.entries(closedForChat(after))
     .filter(([id]) => previous[id] === undefined)
@@ -188,13 +180,13 @@ function questionEvents(
     .filter(({ id }) => !shown.has(id))
     .map((set): AgentEvent => ({
       type: "questions",
-      ...displayedQuestions(set, viewer.owner),
+      ...displayedQuestions(set),
     }));
   return [
     ...closed,
     ...opened,
     ...summaryEvents(before, after),
-    ...ranEvents(before, after, viewer.you),
+    ...ranEvents(before, after),
     ...unaskedEvents(before, after),
   ];
 }
@@ -224,14 +216,10 @@ function unaskedEvents(before: QuestionsState | null, after: QuestionsState): Ag
  * The end of each write Dipper ran since `before`, once the person allowed it, so the page reads
  * again what it changed. It has no start: the chat shows the person's choice, not a step.
  */
-function ranEvents(
-  before: QuestionsState | null,
-  after: QuestionsState,
-  you: string,
-): AgentEvent[] {
+function ranEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
   return Object.entries(after.ran ?? {})
     .filter(([id]) => before?.ran?.[id] === undefined)
-    .flatMap(([id, { command, ok, conversation, openedApp, by = you }]): AgentEvent[] => [
+    .flatMap(([id, { command, ok, conversation, openedApp }]): AgentEvent[] => [
       {
         type: "tool_end",
         callId: id,
@@ -239,58 +227,56 @@ function ranEvents(
         ok,
         ...(WRITES.has(command) ? { wrote: true } : {}),
       },
-      ...(conversation === undefined || by !== you
-        ? []
-        : [{ type: "open_conversation" as const, conversation }]),
-      ...(openedApp === undefined || by !== you ? [] : [{ type: "open" as const, ...openedApp }]),
+      ...(conversation === undefined ? [] : [{ type: "open_conversation" as const, conversation }]),
+      ...(openedApp === undefined ? [] : [{ type: "open" as const, ...openedApp }]),
     ]);
-}
-
-export interface Watching {
-  /** Checks now that the person may still read the conversation. */
-  readonly check: () => Promise<void>;
-  readonly stop: () => Promise<void>;
 }
 
 /**
  * Sends the conversation's events to the listener from now on, in order, starting with the
- * questions waiting for an answer, if any. Returns a function that stops it.
+ * questions waiting for an answer, if any. Ends with `closed` once the conversation is deleted, as
+ * from another window. Returns a function that stops it.
  */
 export async function watchConversation(
-  store: Store,
-  { email, conversation }: { readonly email: string; readonly conversation: Conversation },
-  toPerson: Listener,
-): Promise<Watching> {
-  const { harness } = store;
-  const shared = await sharedWatch(store, { email, conversation }, toPerson);
+  { harness }: Pick<Store, "harness">,
+  conversation: Conversation,
+  listener: Listener,
+): Promise<() => Promise<void>> {
+  const info = await harness.watchDoc(InfoDoc, conversation.id, context);
   const stream = await watchEvents(harness, conversation.id, context);
   const questions = await watchQuestions(harness, conversation.id, context);
+  const closing = { closed: false };
+  const pass = (events: readonly AgentEvent[]): void => {
+    if (!closing.closed) {
+      events.forEach(listener);
+    }
+  };
+  info?.start(async (now) => {
+    if (now === null) {
+      pass([{ type: "closed" }]);
+      closing.closed = true;
+    }
+    return Promise.resolve();
+  });
   const initial = questions?.value ?? null;
   // Questions settled before the watch began aren't news; open ones are.
   let seen: QuestionsState | null = initial === null ? null : { ...initial, open: [] };
-  const sendQuestions = async (value: Readonly<QuestionsState> | null): Promise<void> => {
+  const sendQuestions = (value: Readonly<QuestionsState> | null): void => {
     if (value === null) {
       return;
     }
     const now = { ...value };
-    await shared.pass(
-      questionEvents(seen, now, {
-        you: personKey(email),
-        owner: await owner(),
-      }),
-    );
+    pass(questionEvents(seen, now));
     seen = now;
   };
-  /** Whose question it is when the set doesn't say, in a chat that was shared. */
-  const owner = async (): Promise<string | undefined> => {
-    const info = await infoFor(store, String(conversation.id));
-    return info?.shared === true ? info.owner : undefined;
-  };
-  await sendQuestions(initial);
-  questions?.start(sendQuestions);
+  sendQuestions(initial);
+  questions?.start(async (value) => {
+    sendQuestions(value);
+    return Promise.resolve();
+  });
   const streamed: Streamed = { blocks: [], sent: "" };
   // A watch that begins mid-answer starts from the text so far.
-  await shared.pass(fromSnapshot(stream.snapshot, streamed));
+  pass(fromSnapshot(stream.snapshot, streamed));
   const sources = new Map<string, Called>();
   stream.start(async (events) => {
     const out: AgentEvent[] = [];
@@ -300,13 +286,9 @@ export async function watchConversation(
         out.push(...modelFailure(event, events), await runEnd(conversation));
       }
     }
-    await shared.also(events);
-    await shared.passTurn(out);
+    pass(out);
   });
-  return {
-    check: shared.check,
-    stop: async () => {
-      await Promise.all([stream.stop(), questions?.stop(), shared.stop()]);
-    },
+  return async () => {
+    await Promise.all([info?.stop(), stream.stop(), questions?.stop()]);
   };
 }

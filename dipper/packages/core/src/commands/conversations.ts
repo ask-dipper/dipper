@@ -17,7 +17,7 @@ import {
   Waited,
 } from "../chat/conversation-schema.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
-import type { BeforeAccess, Conversations, SubmissionLink } from "../chat/conversations.ts";
+import type { Conversations, SubmissionLink } from "../chat/conversations.ts";
 import { withQuotedRows } from "../chat/quoted-rows.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -32,9 +32,9 @@ const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
 const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
 
 /** What no AI model is offered, in Dipper's chat, a code run, or over MCP. */
-export const peopleOnly = { agent: false, mcp: false } as const;
+const peopleOnly = { agent: false, mcp: false } as const;
 
-export const conversationId = Type.String({
+const conversationId = Type.String({
   minLength: 1,
   maxLength: 200,
   description: "The conversation's ID, from conversation.list.",
@@ -58,7 +58,7 @@ function checkCaller(surface: Context["surface"], render: boolean): void {
  * surface sends one. `render` lets in the token minted to draw one answer, whose scope the web
  * server has checked.
  */
-export function conversationsOf(
+function conversationsOf(
   context: Context,
   { render = false, evenOff = false } = {},
 ): Conversations {
@@ -111,10 +111,9 @@ export const conversationOptions = defineCommand({
             available: true,
             images: chat.seesImages(),
             approvals: chat.approvals(),
-            sharing: await chat.sharing(),
           }
         : { available: false, images: false, reason };
-    return { result };
+    return Promise.resolve({ result });
   },
 });
 
@@ -208,7 +207,7 @@ function submissionLink({
 export const conversationSend = defineCommand({
   name: "conversation.send",
   description:
-    "Sends a message to one of your conversations, with up to four images and two CSV files as base64. Dipper works on it in the background: read the reply with conversation.wait, giving it the cursor this returns. A new message closes any question still open for you. In a shared chat it waits its turn while Dipper answers someone else.",
+    "Sends a message to one of your conversations, with up to four images and two CSV files as base64. Dipper works on it in the background: read the reply with conversation.wait, giving it the cursor this returns. A new message closes any question still open.",
   example: { conversation: "12", text: "What was net revenue last week?" },
   input: Type.Object(
     { conversation: conversationId, text: Type.Optional(text), ...attached },
@@ -410,15 +409,6 @@ export const conversationRead = defineCommand({
   },
 });
 
-/** Has the audit keep who loses the chat, which goes ahead even when it can't. */
-export const auditLosing =
-  (context: Context, conversation: string): BeforeAccess =>
-  async (people) => {
-    const details = { grant: "chat" as const, conversation, people: [...people] };
-    await context.beforeEffect?.(details);
-    context.auditDetails?.(details);
-  };
-
 export const conversationRemove = defineCommand({
   name: "conversation.remove",
   description:
@@ -429,11 +419,7 @@ export const conversationRemove = defineCommand({
   role: "viewer",
   ...peopleOnly,
   run: async ({ conversation }, context) => {
-    const removed = await conversationsOf(context).remove(
-      context.person.email,
-      conversation,
-      auditLosing(context, conversation),
-    );
+    const removed = await conversationsOf(context).remove(context.person.email, conversation);
     if (!removed) {
       throw missing(conversation);
     }

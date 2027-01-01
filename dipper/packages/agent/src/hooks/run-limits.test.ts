@@ -11,7 +11,6 @@ import {
 import { expect, it, onTestFinished } from "bun:test";
 import { createConversation, ownConversation, type Store } from "../conversations/conversations.ts";
 import { carriesOn } from "../conversations/followed-runs.ts";
-import { openWorkspace } from "../test/fixtures.ts";
 import { stoppedAtLimit } from "./run-limits.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -53,7 +52,6 @@ async function stopped(entries: readonly Entry[]): Promise<boolean> {
     model: { provider: "faux", modelId: "faux-1" },
     thinking: "high",
     now: () => new Date("2026-11-18T14:00:00.000Z"),
-    workspace: openWorkspace,
   };
   const { id } = await createConversation(store, "maya@acme.com", {});
   const conversation = await ownConversation(store, "maya@acme.com", id);

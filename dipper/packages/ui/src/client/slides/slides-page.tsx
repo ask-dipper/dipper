@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -52,6 +53,7 @@ import { SlideCanvas } from "./slide-canvas.tsx";
 import { PresentMode } from "./present-mode.tsx";
 import { ElementFormatBar, FloatingInsertDock, SlidesToolbar } from "./slides-toolbar.tsx";
 import { CommentsPanel } from "./comments-panel.tsx";
+import type { BrandChange } from "./brand-change.ts";
 import { BrandStudioPanel } from "./brand-studio.tsx";
 import type { DeckComments } from "./deck-comments.ts";
 import { useDeckEdits, type SaveDeckEdits } from "./use-deck-edits.ts";
@@ -90,8 +92,9 @@ export interface SlidesPageProps extends Setting {
   readonly onAddImage?: ((file: File) => Promise<SlideImage>) | undefined;
   /** Puts a PowerPoint file's slides in place of the deck's, and returns the first one's id. */
   readonly onImportDeck?: ((file: File) => Promise<string | undefined>) | undefined;
+  /** Makes the change to the newest library and returns it, or rejects with why it can't. */
   readonly onChangeBrandLibrary?:
-    ((next: WorkspaceSlideLibrary) => Promise<WorkspaceSlideLibrary>) | undefined;
+    ((change: BrandChange) => Promise<WorkspaceSlideLibrary>) | undefined;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
   /** Downloads the file, or rejects with why it couldn't. Unset where the deck has no file. */
@@ -605,25 +608,36 @@ function useBrandLibrary({
   initialBrandLibrary,
   onChangeBrandLibrary,
 }: Pick<SlidesPageProps, "initialBrandLibrary" | "onChangeBrandLibrary">) {
-  const [localBrand, setLocalBrand] = useState<WorkspaceSlideLibrary | undefined>(undefined);
+  const [saved, setSaved] = useState<WorkspaceSlideLibrary>();
+  const [waiting, setWaiting] = useState<readonly BrandChange[]>([]);
   const [brandProblem, setBrandProblem] = useState<string>();
-  const setBrandLibrary = useCallback(
-    (next: WorkspaceSlideLibrary) => {
-      const before = localBrand;
-      setLocalBrand(next);
+  const last = useRef<Promise<void>>(Promise.resolve());
+  const changeBrandLibrary = useCallback(
+    (change: BrandChange) => {
+      setWaiting((now) => [...now, change]);
       setBrandProblem(undefined);
-      // A change the server refuses, as from someone who isn't an admin, goes back.
-      onChangeBrandLibrary?.(next).catch((error: unknown) => {
-        setLocalBrand(before);
-        setBrandProblem(errorMessage(error));
-      });
+      if (onChangeBrandLibrary === undefined) {
+        return;
+      }
+      // One at a time, so each change starts from what the one before it saved.
+      last.current = last.current
+        .then(async () => onChangeBrandLibrary(change))
+        .then(setSaved)
+        // A change the server refuses, as from someone who isn't an admin, goes back.
+        .catch((error: unknown) => {
+          setBrandProblem(errorMessage(error));
+        })
+        .finally(() => {
+          setWaiting((now) => now.filter((each) => each !== change));
+        });
     },
-    [localBrand, onChangeBrandLibrary],
+    [onChangeBrandLibrary],
   );
+  const read = saved ?? initialBrandLibrary ?? EMPTY_SLIDE_LIBRARY;
   return {
-    brandLibrary: localBrand ?? initialBrandLibrary ?? EMPTY_SLIDE_LIBRARY,
+    brandLibrary: waiting.reduce((library, change) => change(library), read),
     brandProblem,
-    setBrandLibrary,
+    changeBrandLibrary,
   };
 }
 
@@ -1031,7 +1045,7 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
           onApplyTheme={(theme) => {
             state.commit((d) => ({ ...d, theme }));
           }}
-          onChangeLibrary={state.setBrandLibrary}
+          onChangeLibrary={state.changeBrandLibrary}
           onAddSlideFromLayout={(layoutId) => {
             addSlideWithLayout(state, layoutId);
           }}

@@ -136,7 +136,7 @@ Policies are written by developers in the Cube model and by editors in app files
 
 ## Where people use Dipper
 
-- **The agent** always acts as the person who asked, with that person's groups and scopes. So the agent sees customer names and emails only for people with the `pii` scope. In a [shared chat](chat.md#shared-chats) that is the sender of each message, and everyone in the chat reads the answer.
+- **The agent** always acts as the person who asked, with that person's groups and scopes. So the agent sees customer names and emails only for people with the `pii` scope.
 - **External MCP** signs in as the person, so Claude and ChatGPT get that person's groups and scopes.
 - **API tokens** act as the person who created them, with their groups and scopes, and only read: a leaked long-lived token can't change anything, so writes go through a sign-in, from an app, where the host confirms the change ([external MCP](external-mcp.md)), or from the CLI. Removing a person revokes their tokens.
 - **Outside MCP servers** are added by developers and admins, who also set the limits on what their tools may do for everyone. Each person can tighten those limits for themselves, and signs in to a server as themselves. Everyone can use every server, until a developer or an admin [keeps one to some people and groups](mcp-servers.md#who-may-use-one).

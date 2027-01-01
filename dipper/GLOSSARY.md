@@ -56,7 +56,7 @@ _Not_: Home, which is each person's own page
 _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 
 **Conversation**:
-Where people and Dipper talk, start runs, and approve them. A **chat** is private to its owner until they invite coworkers, which makes it a **shared chat**.
+Where people and Dipper talk, start runs, and approve them. A **chat** is private to its owner.
 _Not_: a run, though one can start or wait there
 _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items

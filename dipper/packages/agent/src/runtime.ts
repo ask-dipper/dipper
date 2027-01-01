@@ -1,15 +1,11 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import { CommandError } from "@dipper/core";
 import type { Asked, Context, Envelope, Fluency, Proposed, StartedFunction } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { CheckedFile } from "./attachments/csv-files.ts";
 import { startedByRoutine, turnOrigin } from "./conversations/activity.ts";
-import { mayWrite, type Workspace } from "./conversations/access.ts";
 import { InfoDoc } from "./conversations/docs.ts";
-import { newestFirst } from "./content/transcript.ts";
-import { senderIn } from "./conversations/sender.ts";
 import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
 
@@ -99,7 +95,6 @@ export interface ChatBackend {
 }
 
 export interface Runtime {
-  readonly workspace: Workspace;
   readonly backend: ChatBackend;
   readonly experimentInstructions?: string | undefined;
   /** The open Harness. Throws before it opens. */
@@ -154,7 +149,7 @@ export function runStopper(
 }
 
 /**
- * The context a tool call runs its command in: the turn's sender's, with the conversation the call
+ * The context a tool call runs its command in: the turn's (turnContext), with the conversation the call
  * came from, and the call's abort signal, so stopping a run stops its commands too, such as a Cube
  * query.
  */
@@ -163,7 +158,7 @@ export async function callContext(
   api: DocumentReader & { readonly conversationId: ConversationId },
   context: PiContext,
 ): Promise<AgentContext> {
-  const as = await senderContext(runtime, api, api.conversationId, context);
+  const as = await turnContext(runtime, api, api.conversationId, context);
   const signal = context.abortSignal;
   return {
     ...as,
@@ -173,17 +168,16 @@ export async function callContext(
 }
 
 /**
- * The command context of whoever sent the turn the conversation is on (conversations/sender.ts).
- * Throws for a conversation Dipper didn't make.
+ * The owner's command context for the turn the conversation is on, which only reads when Dipper
+ * started it. Throws for a conversation Dipper didn't make.
  */
-export async function senderContext(
+export async function turnContext(
   runtime: Runtime,
   read: DocumentReader,
   conversationId: ConversationId,
   context: PiContext,
 ): Promise<AgentContext> {
-  const person = await turnSender(runtime, read, conversationId, context);
-  const as = await personIn(runtime, read, { conversationId, person }, context);
+  const as = await ownerContext(runtime, read, conversationId, context);
   return as.origin !== undefined && (await isUnattended(runtime, read, conversationId, context))
     ? { ...as, origin: { ...as.origin, unattended: true } }
     : as;
@@ -191,7 +185,7 @@ export async function senderContext(
 
 /**
  * Whether Dipper started the turn the conversation is on, so it only reads (concept/routines.md).
- * Only for what the AI model does: a change a person allowed runs as theirs (personIn).
+ * Only for what the AI model does: a change the person allowed runs as theirs (ownerContext).
  */
 export async function isUnattended(
   runtime: Pick<Runtime, "harness">,
@@ -205,18 +199,6 @@ export async function isUnattended(
   return started ?? (await infoOf(read, conversationId, context)).routine !== undefined;
 }
 
-/** Who sent the turn the conversation is on, as personKey has them. */
-export async function turnSender(
-  runtime: Pick<Runtime, "harness">,
-  read: DocumentReader,
-  conversationId: ConversationId,
-  context: PiContext,
-): Promise<string> {
-  const { owner } = await infoOf(read, conversationId, context);
-  const conversation = await runtime.harness().conversation(conversationId, context);
-  return conversation === undefined ? owner : senderIn(newestFirst(conversation), owner);
-}
-
 async function infoOf(read: DocumentReader, id: ConversationId, context: PiContext) {
   const info = await read.snapshot(InfoDoc, id, context);
   if (info === undefined || info.owner === "") {
@@ -225,29 +207,23 @@ async function infoOf(read: DocumentReader, id: ConversationId, context: PiConte
   return info;
 }
 
-/** One person's command context in the conversation, as for a change they allowed there. */
-export async function personIn(
+/** The owner's command context in the conversation, as for a change they allowed there. */
+export async function ownerContext(
   runtime: Runtime,
   read: DocumentReader,
-  { conversationId, person }: { readonly conversationId: ConversationId; readonly person: string },
+  conversationId: ConversationId,
   context: PiContext,
 ): Promise<AgentContext> {
   const info = await infoOf(read, conversationId, context);
-  // Someone who lost the chat meanwhile runs nothing more in it, whatever was under way.
-  if (!(await mayWrite(runtime.workspace, info, person))) {
-    throw new CommandError("forbidden", `${person} can no longer write in this chat.`);
-  }
   const conversation = String(conversationId);
-  const as = await runtime.backend.contextOf(person, conversation);
   const source = info.routine
     ? { routine: info.routine.id, fromMessage: info.routine.fromMessage }
     : {};
   return {
-    ...as,
+    ...(await runtime.backend.contextOf(info.owner, conversation)),
     origin: {
       conversation,
       ...source,
-      ...(info.shared === true && { shared: true as const }),
       ...(info.investigation ? { fromMessage: true } : {}),
     },
   };

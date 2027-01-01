@@ -9,11 +9,11 @@ import {
   type WorkspaceSlideTheme,
 } from "@dipper/core/browser";
 import { errorMessage } from "../data/load.ts";
+import type { BrandChange } from "./brand-change.ts";
 
 interface PptxImportTabProps {
-  readonly library: WorkspaceSlideLibrary;
   readonly onApplyTheme: (theme: SlideTheme) => void;
-  readonly onChangeLibrary: (next: WorkspaceSlideLibrary) => void;
+  readonly onChangeLibrary: (change: BrandChange) => void;
   /** Puts the file's slides in the draft, or rejects with why it can't. */
   readonly onImportDeck?: ((file: File) => Promise<void>) | undefined;
 }
@@ -135,7 +135,7 @@ function ExtractedPreview({
 function mergeImportedBrand(
   library: WorkspaceSlideLibrary,
   imported: ImportedPptxDeck,
-): { next: WorkspaceSlideLibrary; addedLayouts: number } {
+): WorkspaceSlideLibrary {
   const id = slugId(imported.title, `imported_${String(library.themes.length + 1)}`);
   const themeEntry: WorkspaceSlideTheme = {
     id,
@@ -146,12 +146,9 @@ function mergeImportedBrand(
   const existingIds = new Set(library.layouts.map((l) => l.id));
   const newLayouts = imported.layouts.filter((l) => !existingIds.has(l.id));
   return {
-    next: {
-      ...library,
-      themes: [...library.themes.filter((t) => t.id !== id), themeEntry],
-      layouts: [...library.layouts, ...newLayouts],
-    },
-    addedLayouts: newLayouts.length,
+    ...library,
+    themes: [...library.themes.filter((t) => t.id !== id), themeEntry],
+    layouts: [...library.layouts, ...newLayouts],
   };
 }
 
@@ -217,7 +214,6 @@ function usePickedDeck(onImportDeck: PptxImportTabProps["onImportDeck"]) {
 }
 
 export function PptxImportTab({
-  library,
   onApplyTheme,
   onChangeLibrary,
   onImportDeck,
@@ -241,10 +237,9 @@ export function PptxImportTab({
           imported={imported}
           status={status}
           onSaveBrand={() => {
-            const { next, addedLayouts } = mergeImportedBrand(library, imported);
-            onChangeLibrary(next);
+            onChangeLibrary((now) => mergeImportedBrand(now, imported));
             onApplyTheme(imported.theme);
-            setStatus(`Applied the theme and ${String(addedLayouts)} layouts`);
+            setStatus("Applied the theme and layouts");
           }}
           onLoadSlides={
             onImportDeck === undefined

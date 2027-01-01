@@ -65,12 +65,6 @@ interface PersonBubbleProps {
   readonly bar?: BarSelection | undefined;
   readonly node?: DriverNodeSelection | undefined;
   readonly appError?: CustomAppError | undefined;
-  /** Who wrote it, in a shared chat. */
-  readonly author?: ReactNode;
-  /** Whether someone else wrote it. */
-  readonly theirs?: boolean;
-  /** When the agent gets to a message that waits, unless it reads it after this step. */
-  readonly waits?: string | undefined;
   /**
    * Takes back a message sent while the agent works. A message with one waits for the agent to
    * read it, and is drawn faded with a note that says so.
@@ -137,14 +131,13 @@ export function AgentScreenshot({ src }: { readonly src: string }): ReactNode {
 
 interface WordsProps {
   readonly children: string;
-  readonly theirs: boolean;
 }
 
-type BubbleParts = Omit<PersonBubbleProps, "author" | "waits" | "onRemove">;
+type BubbleParts = Omit<PersonBubbleProps, "onRemove">;
 
 /** What the message holds, over its words. */
 function BubbleParts(props: BubbleParts): ReactNode {
-  const { children, images = [], files = [], bar, node, appError, theirs = false } = props;
+  const { children, images = [], files = [], bar, node, appError } = props;
   return (
     <>
       {images.length === 0 ? null : <SentImages images={images} />}
@@ -152,47 +145,41 @@ function BubbleParts(props: BubbleParts): ReactNode {
       {bar === undefined ? null : <BarChip bar={bar} />}
       {node === undefined ? null : <NodeChip node={node} />}
       {appError === undefined ? null : <ErrorChip error={appError} />}
-      {children === "" ? null : <PersonWords theirs={theirs}>{children}</PersonWords>}
+      {children === "" ? null : <PersonWords>{children}</PersonWords>}
     </>
   );
 }
 
 export function PersonBubble(props: PersonBubbleProps): ReactNode {
-  const { author, waits, onRemove, ...parts } = props;
-  const waiting = onRemove !== undefined || waits !== undefined;
+  const { onRemove, ...parts } = props;
   return (
     <div className="flex min-w-0 flex-col items-end gap-1.5">
-      {author}
       <div
-        className={cn("flex w-full min-w-0 flex-col items-end gap-1.5", waiting && "opacity-60")}
+        className={cn(
+          "flex w-full min-w-0 flex-col items-end gap-1.5",
+          onRemove !== undefined && "opacity-60",
+        )}
       >
         <BubbleParts {...parts} />
       </div>
-      {waiting ? <WaitingNote waits={waits} onRemove={onRemove} /> : null}
+      {onRemove === undefined ? null : <WaitingNote onRemove={onRemove} />}
     </div>
   );
 }
 
 /** Under a message the agent hasn't read yet: when it will, and a way to take it back. */
-function WaitingNote({
-  waits = "Reads after this step",
-  onRemove,
-}: Pick<PersonBubbleProps, "waits" | "onRemove">): ReactNode {
+function WaitingNote({ onRemove }: { readonly onRemove: () => void }): ReactNode {
   return (
     <p className="flex items-center gap-1.5 text-caption text-fg-3">
-      <span>{waits}</span>
-      {onRemove === undefined ? null : (
-        <>
-          <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            onClick={onRemove}
-            className="rounded-chip text-fg-2 underline-offset-2 hover:text-foreground hover:underline"
-          >
-            Remove
-          </button>
-        </>
-      )}
+      <span>Reads after this step</span>
+      <span aria-hidden="true">·</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="rounded-chip text-fg-2 underline-offset-2 hover:text-foreground hover:underline"
+      >
+        Remove
+      </button>
     </p>
   );
 }
@@ -201,40 +188,32 @@ function WaitingNote({
  * A message that runs a skill shows the skill by its title, with the answers under it. The /name
  * stays in the message, which is what runs it.
  */
-function PersonWords({ children, theirs }: WordsProps): ReactNode {
+function PersonWords({ children }: WordsProps): ReactNode {
   const run = skillRun(children, useChatCatalog().skills);
   if (run === undefined) {
-    return <PersonText theirs={theirs}>{children}</PersonText>;
+    return <PersonText>{children}</PersonText>;
   }
   return (
     <div className="flex w-full min-w-0 flex-col items-end gap-1.5">
       <span
         title={`/${run.name}`}
-        className={cn(
-          "flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-label font-medium text-foreground",
-          theirs ? "bg-selected" : "bg-bubble",
-        )}
+        className="flex max-w-full items-center gap-1.5 rounded-full bg-bubble px-3 py-1.5 text-label font-medium text-foreground"
       >
         <SparklesIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
         <span className="min-w-0 wrap-anywhere">{skillTitle(run.name)}</span>
       </span>
-      {run.rest === "" ? null : <PersonText theirs={theirs}>{run.rest}</PersonText>}
+      {run.rest === "" ? null : <PersonText>{run.rest}</PersonText>}
     </div>
   );
 }
 
-function PersonText({ children, theirs }: WordsProps): ReactNode {
+function PersonText({ children }: WordsProps): ReactNode {
   // split puts each tag's words, kind, and what it names between the text around it.
   const parts = children.split(MENTION_TAGS);
   // The bubble sits straight in PersonBubble's column: its widest is a share of the chat's width.
   // Inside a wrapper as wide as its own words, that share would wrap every message's last words.
   return (
-    <p
-      className={cn(
-        "max-w-[min(85%,36rem)] rounded-card rounded-br-md px-4 py-2.5 text-body wrap-anywhere whitespace-pre-wrap text-foreground",
-        theirs ? "bg-selected" : "bg-bubble",
-      )}
-    >
+    <p className="max-w-[min(85%,36rem)] rounded-card rounded-br-md bg-bubble px-4 py-2.5 text-body wrap-anywhere whitespace-pre-wrap text-foreground">
       {parts.map((part, index) => {
         const key = `${String(index)} ${part}`;
         if (index % 4 === 0) {

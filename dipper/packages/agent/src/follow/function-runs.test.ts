@@ -155,7 +155,7 @@ it("tells nobody once the person has deleted the chat", async () => {
   await using folder = await mkdtempDisposable(join(tmpdir(), "function-runs-"));
   const { agent, id, left, end, close, stop } = await waiting(join(folder.path, "chat.sqlite"));
   const before = left();
-  await over(agent.remove(MAYA, id, async () => Promise.resolve()));
+  await over(agent.remove(MAYA, id));
   await end();
   await pass(60 * SECOND);
   expect(await over(agent.get(MAYA, id))).toBeUndefined();

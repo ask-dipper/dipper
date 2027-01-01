@@ -52,10 +52,7 @@ function logFailure(error: unknown): void {
 }
 
 type ChatAgentOptions = Required<
-  Pick<
-    AgentOptions,
-    "accounts" | "contextOf" | "keychain" | "ledger" | "onAlert" | "onError" | "routines"
-  >
+  Pick<AgentOptions, "contextOf" | "keychain" | "ledger" | "onAlert" | "onError" | "routines">
 >;
 
 /**
@@ -75,7 +72,6 @@ export function chatAgentOptions(
     contextFor(config, email, { name: "chat" }, await services());
   return {
     contextOf,
-    accounts: async () => (await services()).accounts,
     keychain: stores.keychain,
     ledger: stores.ledger,
     routines: stores.routines,

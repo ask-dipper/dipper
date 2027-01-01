@@ -81,19 +81,6 @@ export const ClientConfigFile = Type.Object({
   connection_names: Type.Optional(ConnectionNames),
   // Read by marts/layer.ts; checked here for the same reason.
   dbt_layers: Type.Optional(DbtLayersSettings),
-  chat: Type.Optional(
-    Type.Object(
-      {
-        sharing: Type.Optional(
-          Type.Boolean({
-            description:
-              "Whether people can invite coworkers into their chats with Dipper. While it is off, only a chat's owner can open it.",
-          }),
-        ),
-      },
-      { additionalProperties: false },
-    ),
-  ),
   alerts: Type.Optional(
     Type.Object(
       {
@@ -153,8 +140,6 @@ export interface ClientConfig {
   readonly homeRefresh: string;
   /** When alerts' checks don't run, and what failed runs do, from `alerts` in the file. */
   readonly alertSettings: AlertSettings;
-  /** Whether people can invite coworkers into their chats, from `chat.sharing` in the file. */
-  readonly sharedChats: boolean;
   /** How every app must be changed, in Markdown, from `instructions` in the file. */
   readonly instructions: string | undefined;
 }
@@ -226,7 +211,6 @@ export function clientSettingsOf(text: string, clientYaml?: string): ClientConfi
     homeMetrics: file.home?.metrics ?? [],
     homeRefresh: homeRefreshOf(file.home?.refresh),
     alertSettings: alertSettingsOf(file.alerts),
-    sharedChats: file.chat?.sharing ?? true,
     instructions: file.instructions,
   };
 }

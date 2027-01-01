@@ -9,6 +9,7 @@ import {
   CommentAnchor,
   createSlideFromWorkspaceLayout,
   importSlidesPptx,
+  UnreadableFile,
   intersectingElementIds,
   resolveWorkspaceLayouts,
   Slide,
@@ -326,7 +327,12 @@ export const appSlidesImport = defineCommand({
   draft: true,
   role: "editor",
   run: async ({ app, base64 }, context) => {
-    const imported = await importSlidesPptx(new Uint8Array(Buffer.from(base64, "base64")));
+    const file = new Uint8Array(Buffer.from(base64, "base64"));
+    const imported = await importSlidesPptx(file).catch((error: unknown) => {
+      throw error instanceof UnreadableFile
+        ? new CommandError("invalid_input", error.message)
+        : error;
+    });
     const draft = await importDeck(context, app, imported);
     return {
       result: {

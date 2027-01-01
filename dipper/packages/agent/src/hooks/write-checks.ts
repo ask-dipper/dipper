@@ -17,7 +17,7 @@ import type { DocumentReader, ConversationId } from "@earendil-works/pi-durable"
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { AgentContext } from "../runtime.ts";
-import { pageOf } from "../conversations/page.ts";
+import { PageDoc } from "../conversations/docs.ts";
 
 const CHAT: Surface = { name: "chat" };
 
@@ -95,7 +95,6 @@ export function batchProblem(
 export async function selectionProblem(
   asks: readonly RunAsk[],
   api: DocumentReader & { readonly conversationId: ConversationId },
-  person: string,
   context: PiContext,
 ): Promise<string | undefined> {
   const edits = asks.filter(
@@ -104,7 +103,7 @@ export async function selectionProblem(
   if (edits.length === 0) {
     return undefined;
   }
-  const selection = (await pageOf(api, api.conversationId, person, context))?.workbook;
+  const selection = (await api.snapshot(PageDoc, api.conversationId, context))?.workbook;
   if (selection === undefined) {
     return undefined;
   }

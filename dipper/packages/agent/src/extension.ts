@@ -21,7 +21,7 @@ import { runCommandTool, typedTools } from "./tools/commands.ts";
 export function dipperExtension(runtime: Runtime): Extension {
   return defineExtension({
     name: "dipper",
-    tools: [...typedTools(runtime), runCommandTool(runtime), askTool(runtime), planTool(runtime)],
+    tools: [...typedTools(runtime), runCommandTool(runtime), askTool(), planTool(runtime)],
     sections: sections(runtime),
     hooks: [
       hook(ToolTask, {

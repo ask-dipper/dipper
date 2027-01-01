@@ -2,7 +2,6 @@
 // and a conversation's events through the browser's EventSource, which reconnects by itself.
 import type { ExportedFile } from "@dipper/core/browser";
 import {
-  Coworker,
   parsedJson,
   Rated,
   type AnswerParts,
@@ -88,12 +87,6 @@ export interface ChatApi extends Pick<
   readonly abort: (id: string) => Promise<void>;
   /** Takes back a message the agent hasn't read yet, by the ID it was sent with. */
   readonly withdraw: (id: string, requestId: string) => Promise<void>;
-  /** The people of the workspace, to invite them. */
-  readonly people: () => Promise<Coworker[]>;
-  readonly invite: (id: string, people: readonly string[]) => Promise<void>;
-  readonly removePerson: (id: string, person: string) => Promise<void>;
-  /** Leaves a conversation someone else shared. */
-  readonly leave: (id: string) => Promise<void>;
   /** Marks the conversation's replies as read. */
   readonly read: (id: string) => Promise<void>;
   /** Sends the conversation's events to the watcher until the returned function is called. */
@@ -239,16 +232,6 @@ export const chatApi: ChatApi = {
   },
   withdraw: async (id, requestId) => {
     await callChat(path(id, `/messages/${encodeURIComponent(requestId)}/withdraw`), "POST", {});
-  },
-  people: async () => parsed(Type.Array(Coworker), await callChat("/api/chat/people", "GET")),
-  invite: async (id, people) => {
-    await callChat(path(id, "/people"), "POST", { people });
-  },
-  removePerson: async (id, person) => {
-    await callChat(path(id, `/people/${encodeURIComponent(person)}`), "DELETE");
-  },
-  leave: async (id) => {
-    await callChat(path(id, "/leave"), "POST", {});
   },
   read: async (id) => {
     await callChat(path(id, "/read"), "POST", {});

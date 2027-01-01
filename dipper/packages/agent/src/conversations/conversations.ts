@@ -1,13 +1,7 @@
 // A person's conversations: making, listing, finding, and deleting them. A conversation is its
-// owner's and the people's they invited (concept/chat.md#conversations), so every call names the
-// person, and one they aren't in answers as if it didn't exist.
-import {
-  personKey,
-  withoutTags,
-  type BeforeAccess,
-  type NewConversation,
-  type ThinkingLevel,
-} from "@dipper/core";
+// owner's alone (concept/chat.md#conversations), so every call names the person, and someone else's
+// answers as if it didn't exist.
+import { personKey, withoutTags, type NewConversation, type ThinkingLevel } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type {
   Conversation,
@@ -23,25 +17,14 @@ import {
   InfoDoc,
   OwnerIndexDoc,
   PageDoc,
-  WaitingDoc,
   without,
 } from "./docs.ts";
-import { withFloor } from "./floor-lock.ts";
+import { withTurnLock } from "./turn-lock.ts";
 import { initializeQuestions, retireQuestions } from "./questions-state.ts";
 import type { ApprovalMode, ConversationDetail, ConversationSummary } from "../browser.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "./followed-runs.ts";
 import { clearMark, markUnrecorded, unrecorded } from "./usage-marks.ts";
 import { ConversationNotFound } from "../errors.ts";
-import {
-  isMember,
-  mayRead,
-  mayWrite,
-  OwnerOnly,
-  peopleIn,
-  ReadOnly,
-  runsChat,
-  type Workspace,
-} from "./access.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -55,7 +38,6 @@ export interface Store {
   /** The approval mode a new conversation starts in. Left out, none is saved with it. */
   readonly approval?: ApprovalMode | undefined;
   readonly now: () => Date;
-  readonly workspace: Workspace;
 }
 
 /**
@@ -131,7 +113,6 @@ export async function createConversation(
         await indexConversation(tx, id, info);
         // Made now, so a watch of the questions has a document to attach to.
         await initializeQuestions(tx, id);
-        await tx.doc(WaitingDoc, id);
       },
     },
     context,
@@ -153,9 +134,7 @@ export async function listConversations(
   const index = await store.harness.snapshot(OwnerIndexDoc, personKey(email), context);
   const listed = new Map(Object.entries(index?.conversations ?? {}));
   const waiting = new Set((await followedIn(store.harness)).map(({ id }) => id));
-  const sharing = await store.workspace.sharing();
   return [...listed]
-    .filter(([, { owner }]) => owner === undefined || sharing)
     .map(([id, { unread = false, ...summary }]) => ({
       id,
       ...summary,
@@ -165,14 +144,14 @@ export async function listConversations(
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
 }
 
-/** The conversation, whoever is in it, for Dipper's own work. */
+/** The conversation, whoever owns it, for Dipper's own work. */
 export async function anyConversation(store: Store, id: string): Promise<Conversation | undefined> {
   const known = store.ids.get(id);
   return known === undefined ? undefined : store.harness.conversation(known, context);
 }
 
 /** What Dipper keeps of a conversation, or undefined for one it doesn't have. */
-export async function infoFor(
+async function infoFor(
   store: Pick<Store, "harness" | "ids">,
   id: string,
 ): Promise<Readonly<ConversationInfo> | undefined> {
@@ -180,17 +159,20 @@ export async function infoFor(
   return known === undefined ? undefined : store.harness.snapshot(InfoDoc, known, context);
 }
 
-/** The conversation with this ID, or undefined when there is none or the person isn't in it. */
+/** Whether the conversation is this person's. One that was deleted is nobody's. */
+const ownedBy = (info: Pick<ConversationInfo, "owner"> | undefined, email: string): boolean =>
+  info !== undefined && info.owner !== "" && info.owner === personKey(email);
+
+/** The conversation with this ID, or undefined when there is none or it isn't the person's. */
 export async function findConversation(
   store: Store,
   email: string,
   id: string,
 ): Promise<Conversation | undefined> {
-  const info = await infoFor(store, id);
-  return (await mayRead(store.workspace, info, email)) ? anyConversation(store, id) : undefined;
+  return ownedBy(await infoFor(store, id), email) ? anyConversation(store, id) : undefined;
 }
 
-/** A conversation the person is in, or ConversationNotFound. */
+/** The person's conversation, or ConversationNotFound. */
 export async function ownConversation(
   store: Store,
   email: string,
@@ -203,20 +185,26 @@ export async function ownConversation(
   return conversation;
 }
 
-/** A conversation the person may write in. */
-export async function writableConversation(
+/**
+ * Starts a turn in the person's conversation while nothing else can start one there or delete it.
+ * False, with nothing started, when it isn't theirs any more, as once it is deleted.
+ */
+export async function startTurnIn(
   store: Store,
   email: string,
-  id: string,
-): Promise<Conversation> {
-  const conversation = await ownConversation(store, email, id);
-  if (!(await mayWrite(store.workspace, await infoFor(store, id), email))) {
-    throw new ReadOnly();
-  }
-  return conversation;
+  conversation: Conversation,
+  start: () => Promise<void>,
+): Promise<boolean> {
+  return withTurnLock(conversation, async () => {
+    if (!ownedBy(await infoFor(store, String(conversation.id)), email)) {
+      return false;
+    }
+    await start();
+    return true;
+  });
 }
 
-/** Changes what is kept of a conversation, checking in the commit that it is the person's to run. */
+/** Changes what is kept of a conversation, checking in the commit that it is the person's. */
 export async function changeOwn(
   conversation: Conversation,
   email: string,
@@ -224,67 +212,46 @@ export async function changeOwn(
 ): Promise<void> {
   await conversation.commit(async (tx) => {
     const info = await tx.doc(InfoDoc, conversation.id);
-    if (!runsChat(info, email)) {
-      throw isMember(info, personKey(email))
-        ? new OwnerOnly("do this")
-        : new ConversationNotFound(String(conversation.id));
+    if (!ownedBy(info, email)) {
+      throw new ConversationNotFound(String(conversation.id));
     }
     await change(info, tx);
   }, context);
 }
 
-const sharedMark = ({ owner, members = {} }: ConversationInfo, person: string) =>
-  owner === person
-    ? { ...(Object.keys(members).length === 0 ? {} : { shared: true as const }) }
-    : { owner };
-
-const unreadBy = (info: ConversationInfo, person: string): boolean | undefined =>
-  info.owner === person ? info.unread : info.members?.[person]?.unread;
-
 /** Read the waiting mark and the runs it describes together, even if a run ends mid-request. */
 export async function summaryWithRuns(
   store: Store,
   conversation: Conversation,
-  email: string,
 ): Promise<(ConversationSummary & Pick<ConversationDetail, "following">) | undefined> {
   const info = await store.harness.snapshot(InfoDoc, conversation.id, context);
   if (info === undefined) {
     return undefined;
   }
-  const { title, createdAt, updatedAt } = info;
-  const person = personKey(email);
-  const unread = unreadBy(info, person) ?? false;
+  const { title, createdAt, updatedAt, unread = false } = info;
   const id = String(conversation.id);
   const following = await followedFor(store.harness, id);
-  const summary = { id, title, createdAt, updatedAt, unread, ...sharedMark(info, person) };
+  const summary = { id, title, createdAt, updatedAt, unread };
   return following.length === 0
     ? summary
     : { ...summary, waiting: true, following: [...following] };
 }
 
-/**
- * Keeps everyone's listing in the same commit as the conversation itself. A reply someone hasn't
- * read keeps its preview, whoever wrote since.
- */
-export async function indexConversation(
+/** Keeps the owner's listing in the same commit as the conversation itself. */
+async function indexConversation(
   tx: Tx,
   id: ConversationId,
-  info: ConversationInfo,
+  { owner, title, createdAt, updatedAt, unread }: ConversationInfo,
 ): Promise<void> {
-  const { title, createdAt, updatedAt } = info;
-  for (const person of peopleIn(info)) {
-    const { conversations } = await tx.doc(OwnerIndexDoc, person, null);
-    const unread = unreadBy(info, person);
-    const preview = unread === true ? conversations[String(id)]?.preview : undefined;
-    conversations[String(id)] = {
-      title,
-      createdAt,
-      updatedAt,
-      ...(unread === undefined ? {} : { unread }),
-      ...(preview === undefined ? {} : { preview }),
-      ...sharedMark(info, person),
-    };
-  }
+  const { conversations } = await tx.doc(OwnerIndexDoc, owner, null);
+  const preview = unread === true ? conversations[String(id)]?.preview : undefined;
+  conversations[String(id)] = {
+    title,
+    createdAt,
+    updatedAt,
+    ...(unread === undefined ? {} : { unread }),
+    ...(preview === undefined ? {} : { preview }),
+  };
 }
 
 /** Takes the conversation out of the person's list. */
@@ -293,30 +260,19 @@ export async function unlist(tx: Tx, id: ConversationId, person: string): Promis
   index.conversations = without(index.conversations, String(id));
 }
 
-/** Sets one person's unread mark. */
-function setUnread(info: ConversationInfo, person: string, unread: boolean): void {
-  const member = info.members?.[person];
-  if (info.owner === person) {
-    info.unread = unread;
-  } else if (member !== undefined) {
-    member.unread = unread;
-  }
-}
-
 type Turn = { readonly id: ConversationId; readonly person: string } & (
   { readonly message: string; readonly now: Store["now"] } | { readonly scheduledAt: Date }
 );
 
 /**
  * A message or scheduled turn advances the conversation, the model clock and the usage mark
- * together. Recheck that the person is still in it here, so losing it while the turn is on its way
- * rolls back the commit.
+ * together. Recheck here that it is the person's, so deleting it while the turn is on its way rolls
+ * back the commit.
  */
 export async function touch(tx: Tx, turn: Turn): Promise<void> {
   const { id, person } = turn;
   const info = await tx.doc(InfoDoc, id);
-  const inIt = (info.owner === person && info.ownerLeft !== true) || isMember(info, person);
-  if (info.owner === "" || !inIt) {
+  if (!ownedBy(info, person)) {
     throw new ConversationNotFound(String(id));
   }
   const byPerson = "message" in turn;
@@ -325,7 +281,7 @@ export async function touch(tx: Tx, turn: Turn): Promise<void> {
   await markUnrecorded(tx, { id: String(id), owner: person, at: info.updatedAt });
   if (byPerson) {
     // Only the person's own reply means they have read what came before.
-    setUnread(info, person, false);
+    info.unread = false;
     if (info.title === "") {
       info.title = titleFrom(turn.message);
     }
@@ -334,46 +290,44 @@ export async function touch(tx: Tx, turn: Turn): Promise<void> {
   await indexConversation(tx, id, info);
 }
 
-/** Marks a finished reply for everyone in the conversation. One deleted meanwhile stays gone. */
+/** Marks a finished reply as unread. A conversation deleted meanwhile stays gone. */
 export async function markUnread(store: Store, id: ConversationId, reply?: string): Promise<void> {
   if (store.ids.has(String(id))) {
     await store.harness.commit(async (tx) => markUnreadIn(tx, id, reply), context);
   }
 }
 
-/** Update the conversation and its listings in the same commit as a routine outcome. */
+/** Update the conversation and its listing in the same commit as a routine outcome. */
 export async function markUnreadIn(tx: Tx, id: ConversationId, reply?: string): Promise<void> {
   const info = await tx.doc(InfoDoc, id);
   if (info.owner !== "") {
     const words = reply === undefined ? "" : withoutTags(reply).replace(/\s+/g, " ").trim();
-    for (const person of peopleIn(info)) {
-      await markFor(tx, { id, info, person }, true, words);
-    }
+    await mark(tx, { id, info }, true, words);
   }
 }
 
-/** Clears one person's mark, once they open the conversation. */
-export async function markReadBy(store: Store, id: ConversationId, email: string): Promise<void> {
+/** Clears the mark, once the owner opens the conversation. */
+export async function markRead(store: Store, id: ConversationId): Promise<void> {
   if (store.ids.has(String(id))) {
     await store.harness.commit(async (tx) => {
       const info = await tx.doc(InfoDoc, id);
-      await markFor(tx, { id, info, person: personKey(email) }, false, "");
+      await mark(tx, { id, info }, false, "");
     }, context);
   }
 }
 
-async function markFor(
+async function mark(
   tx: Tx,
-  at: { readonly id: ConversationId; readonly info: ConversationInfo; readonly person: string },
+  { id, info }: { readonly id: ConversationId; readonly info: ConversationInfo },
   unread: boolean,
   words: string,
 ): Promise<void> {
-  const index = await tx.doc(OwnerIndexDoc, at.person, null);
-  const listed = index.conversations[String(at.id)];
+  const index = await tx.doc(OwnerIndexDoc, info.owner, null);
+  const listed = index.conversations[String(id)];
   if (listed === undefined) {
     return;
   }
-  setUnread(at.info, at.person, unread);
+  info.unread = unread;
   listed.unread = unread;
   if (words === "") {
     delete listed.preview;
@@ -388,73 +342,62 @@ function titleFrom(text: string): string {
   return line.length <= 60 ? line : `${line.slice(0, 59).trimEnd()}…`;
 }
 
-/** Whom the owner invited who is still in it, or undefined for a chat that was never shared. */
-const invitedIn = ({ shared, members = {} }: ConversationInfo): string[] | undefined =>
-  shared === true ? Object.keys(members) : undefined;
-
 /**
- * Deletes the person's conversation, as far as Pi Durable allows (#75). Its run stops, and it
- * leaves the person's list and every lookup, and Dipper's own documents about it are retired, which
- * in SQLite storage deletes their contents. Pi Durable keeps transcript entries for good: its
- * storage has no way to remove a conversation or an entry, so the messages stay in the file.
- * `before` hears who loses a chat that was ever shared, and again at the end, since someone can be
- * invited or leave meanwhile.
+ * Deletes a conversation, as far as Pi Durable allows (#75). Its run stops, and it leaves its
+ * owner's list and every lookup, and Dipper's own documents about it are retired, which in SQLite
+ * storage deletes their contents. Pi Durable keeps transcript entries for good: its storage has no
+ * way to remove a conversation or an entry, so the messages stay in the file. False when another
+ * call deleted it first.
  */
-/** Retires a conversation under its floor lock, unlisting everyone in it. */
 export async function retireConversation(
-  store: Store,
+  store: Pick<Store, "harness" | "ids">,
   conversation: Conversation,
-): Promise<{ readonly removed: boolean; readonly losing: string[] | undefined }> {
+): Promise<boolean> {
   const id = String(conversation.id);
-  let losing: string[] | undefined;
-  const removed = await withFloor(conversation, async () => {
-    // Another call can delete it first, while this one waits.
+  return withTurnLock(conversation, async () => {
     if (!store.ids.has(id)) {
       return false;
     }
     await conversation.abort(context);
     await store.harness.commit(async (tx) => {
-      const now = await tx.doc(InfoDoc, conversation.id);
-      losing = invitedIn(now);
-      for (const person of peopleIn(now)) {
-        await unlist(tx, conversation.id, person);
-      }
+      await unlist(tx, conversation.id, (await tx.doc(InfoDoc, conversation.id)).owner);
       await clearMark(tx, { id });
       await forgetFollowed(tx, id);
       await tx.retireDoc(InfoDoc, conversation.id);
       await tx.retireDoc(PageDoc, conversation.id);
       await tx.retireDoc(ClockDoc, conversation.id);
-      await tx.retireDoc(WaitingDoc, conversation.id);
       await retireQuestions(tx, conversation.id);
     }, context);
     store.ids.delete(id);
     return true;
   });
-  return { removed, losing };
 }
 
+/** Deletes the person's conversation. False when they have none with this ID. */
 export async function deleteConversation(
   store: Store,
   email: string,
   id: string,
-  before: BeforeAccess,
 ): Promise<boolean> {
   const conversation = await findConversation(store, email, id);
-  if (conversation === undefined) {
-    return false;
+  return conversation !== undefined && retireConversation(store, conversation);
+}
+
+/**
+ * Deletes every conversation of someone who left the workspace, so whoever gets their address next
+ * has none of them. One that fails doesn't hold up the rest.
+ */
+export async function deleteAllOf(store: Store, email: string): Promise<void> {
+  const index = await store.harness.snapshot(OwnerIndexDoc, personKey(email), context);
+  const failures: unknown[] = [];
+  for (const id of Object.keys(index?.conversations ?? {})) {
+    try {
+      await deleteConversation(store, email, id);
+    } catch (error) {
+      failures.push(error);
+    }
   }
-  const info = await infoFor(store, id);
-  if (info === undefined || !runsChat(info, email)) {
-    throw new OwnerOnly("remove it. You can leave it instead");
+  if (failures.length > 0) {
+    throw new AggregateError(failures, "Could not delete all of someone's conversations.");
   }
-  const invited = invitedIn(info);
-  if (invited !== undefined) {
-    await before(invited);
-  }
-  // With the floor held, or stopping the run would start the next person's (floor.ts).
-  const { removed, losing } = await retireConversation(store, conversation);
-  if (removed && losing !== undefined) {
-    await before(losing);
-  }
-  return removed;
 }

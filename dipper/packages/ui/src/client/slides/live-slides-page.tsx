@@ -141,7 +141,7 @@ function editorActions(
   Parameters<typeof SlidesPage>[0],
   "onSaveEdits" | "onAddImage" | "onImportDeck" | "onChangeBrandLibrary"
 > {
-  const { addSlideImage, importSlides, saveSlideBrand } = api;
+  const { addSlideImage, importSlides, getSlideBrand, saveSlideBrand } = api;
   return {
     onSaveEdits: draft.actions.edit,
     ...(addSlideImage === undefined
@@ -162,7 +162,12 @@ function editorActions(
             return view.app?.slides?.slides[0]?.id;
           },
         }),
-    ...(saveSlideBrand === undefined ? {} : { onChangeBrandLibrary: saveSlideBrand }),
+    // Saving replaces the whole library, so a change starts from the newest one, never the page's.
+    ...(getSlideBrand === undefined || saveSlideBrand === undefined
+      ? {}
+      : {
+          onChangeBrandLibrary: async (change) => saveSlideBrand(change(await getSlideBrand())),
+        }),
   };
 }
 

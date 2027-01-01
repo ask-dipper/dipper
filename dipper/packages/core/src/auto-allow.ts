@@ -26,7 +26,7 @@ const onlyThese = (changed: readonly string[], allowed: ReadonlySet<string>): bo
 
 /**
  * The access.edit ops another op puts back. Removing a person ends their sign-ins, tokens, and
- * shared chats, and a group or scope removed and made again doesn't get its old links back.
+ * chats, and a group or scope removed and made again doesn't get its old links back.
  */
 const ACCESS_OPS = new Set([
   "person.add",
@@ -61,7 +61,6 @@ export const REVERSIBLE_SETTINGS: ReadonlySet<string> = new Set([
   "dbt_layers.staging",
   "dbt_layers.intermediate",
   "dbt_layers.marts",
-  "chat.sharing",
   "alerts.quiet.start",
   "alerts.quiet.end",
   "alerts.failures.intraday",

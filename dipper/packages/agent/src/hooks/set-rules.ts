@@ -10,7 +10,7 @@ import { Value } from "typebox/value";
 import { CodeResult, mayRun, type RunAsk, fieldsOf } from "@dipper/core";
 import { fits, resultIn, withText } from "../content/blocks.ts";
 import { SetRulesDoc } from "../conversations/docs.ts";
-import { senderContext, type Runtime } from "../runtime.ts";
+import { turnContext, type Runtime } from "../runtime.ts";
 import { scriptSteps } from "../conversations/script-steps.ts";
 import { setOf, setRules } from "../sections/sets.ts";
 import { CODE_RUN, RUN_COMMAND, inputOf, sourceOf, type Call } from "../content/command-names.ts";
@@ -111,10 +111,7 @@ async function scriptGuidance(
   const edited = scriptSteps(texts)?.edited ?? [];
   return edited.length === 0
     ? []
-    : guidanceBlocks(
-        await senderContext(runtime, api, api.conversationId, context),
-        new Set(edited),
-      );
+    : guidanceBlocks(await turnContext(runtime, api, api.conversationId, context), new Set(edited));
 }
 
 /**
@@ -183,7 +180,7 @@ async function written(
   if (writes.length === 0) {
     return NOTHING_WRITTEN;
   }
-  const as = await senderContext(runtime, api, api.conversationId, context);
+  const as = await turnContext(runtime, api, api.conversationId, context);
   const allowed = writes.filter(({ command }) => mayRun(as.person, command));
   return {
     rules: rulesOf(allowed.map(({ set }) => set)),

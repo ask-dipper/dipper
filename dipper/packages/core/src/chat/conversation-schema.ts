@@ -185,8 +185,6 @@ export const ChatStatus = Type.Object({
   available: Type.Boolean(),
   reason: Type.Optional(ChatOffReason),
   images: Type.Boolean(),
-  /** Whether the workspace allows inviting people into a chat. */
-  sharing: Type.Optional(Type.Boolean()),
   /** The approval modes a new conversation can have, with the one it starts in. */
   approvals: Type.Optional(
     Type.Object({ default: ApprovalMode, modes: Type.Array(ApprovalMode, { minItems: 1 }) }),
@@ -199,8 +197,6 @@ export const HistoryItem = Type.Union([
   Type.Object({
     type: Type.Literal("person"),
     text: Type.String(),
-    /** Who wrote it, in a chat that was shared. */
-    by: Type.Optional(Type.String()),
     /** Matches a saved message to its send. Older messages may not have one. */
     requestId: Type.Optional(Type.String()),
     /** The message's images, by reference. */
@@ -235,7 +231,6 @@ export const HistoryItem = Type.Union([
   Type.Object({
     type: Type.Literal("answers"),
     sets: Type.Array(AnsweredSet),
-    by: Type.Optional(Type.String()),
   }),
   /** Dipper's own line, such as when a run the agent started ended or a scheduled routine ran. */
   Type.Object({
@@ -250,52 +245,6 @@ export const HistoryItem = Type.Union([
 ]);
 export type HistoryItem = Static<typeof HistoryItem>;
 
-/** A message that waits while Dipper answers someone else (concept/chat.md#shared-chats). */
-export const QueuedMessage = Type.Object({
-  /** The message's ID, for conversation.withdraw. */
-  message: Type.String(),
-  by: Type.String(),
-  at: Type.String(),
-  text: Type.String(),
-  images: Type.Integer({ minimum: 0 }),
-  files: Type.Array(FileRef),
-});
-export type QueuedMessage = Static<typeof QueuedMessage>;
-
-/** Someone in a shared chat, or who was. */
-export const ChatPerson = Type.Object({
-  email: Type.String(),
-  name: Type.Optional(Type.String()),
-  owner: Type.Optional(Type.Literal(true)),
-  /** They wrote here and are no longer in it. */
-  left: Type.Optional(Type.Literal(true)),
-});
-export type ChatPerson = Static<typeof ChatPerson>;
-
-/** A coworker as anyone in the workspace may know them: no role and no scopes. */
-export const Coworker = Type.Object({
-  email: Type.String(),
-  name: Type.Optional(Type.String()),
-  teams: Type.Array(Type.String(), { description: "The groups in access.yaml they are in." }),
-  you: Type.Optional(Type.Literal(true, { description: "Set on the person asking." })),
-});
-export type Coworker = Static<typeof Coworker>;
-
-/** What a chat that was ever shared has beside its history. */
-export const Sharing = Type.Object({
-  /** Who is reading, as the emails here have it. */
-  you: Type.String(),
-  /** Its owner first. */
-  people: Type.Array(ChatPerson),
-  /** The messages waiting their turn, next first. */
-  queue: Type.Array(QueuedMessage),
-  /** Whose turn Dipper is on, while it works. */
-  answering: Type.Optional(Type.String()),
-  /** Set once the owner left the workspace, so nobody can write in it. */
-  readOnly: Type.Optional(Type.Literal(true)),
-});
-export type Sharing = Static<typeof Sharing>;
-
 /** A conversation with its history and the sets of questions waiting for an answer. */
 export const ConversationDetail = Type.Object({
   ...ConversationSummary.properties,
@@ -305,8 +254,6 @@ export const ConversationDetail = Type.Object({
   approvals: Type.Optional(Type.Array(ApprovalMode, { minItems: 1 })),
   /** The runs Dipper follows for it, while any haven't ended (concept/chat.md#a-followed-run). */
   following: Type.Optional(Type.Array(FollowedRun)),
-  /** Left out for a chat that was never shared. */
-  sharing: Type.Optional(Sharing),
   history: Type.Array(HistoryItem),
   /** The sets of questions waiting for an answer, each answered on its own. */
   questions: Type.Array(OpenQuestions),

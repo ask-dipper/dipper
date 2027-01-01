@@ -430,25 +430,3 @@ it("has no switch until chat is set up", async () => {
   await button(/^Regular model:/u);
   expect(screen.queryByRole("switch", { name: "AI chat" })).toBeNull();
 });
-
-it("asks before it takes shared chats from the people invited to them", async () => {
-  const changes: boolean[] = [];
-  open(AI_SETTINGS, {
-    setChatSharing: async (on) => {
-      changes.push(on);
-      return Promise.resolve();
-    },
-  });
-  const toggle = await screen.findByRole("switch", { name: "Shared chats" });
-  await waitFor(() => {
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-  });
-  fireEvent.click(toggle);
-  expect(changes).toEqual([]);
-  const dialog = within(await screen.findByRole("dialog", { name: "Turn shared chats off?" }));
-  fireEvent.click(dialog.getByRole("button", { name: "Turn off" }));
-  await waitFor(() => {
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-  });
-  expect(changes).toEqual([false]);
-});

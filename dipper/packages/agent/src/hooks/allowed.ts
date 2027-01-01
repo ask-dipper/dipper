@@ -6,7 +6,7 @@ import type { AllowedAs, CommandCall, Ran, RunAllowed } from "../conversations/a
 import { WorkbookCreated } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { personIn, type AgentContext, type Runtime } from "../runtime.ts";
+import { ownerContext, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/test-run.ts";
 import { ranCommand } from "../command-runtime/run.ts";
@@ -55,7 +55,7 @@ const answeredWith = ({ lasting, server }: CommandCall) => ({
  */
 async function ran(
   runtime: Runtime,
-  { conversationId, person, operationId, activity, testRun: wantsTestRun }: AllowedAs,
+  { conversationId, operationId, activity, testRun: wantsTestRun }: AllowedAs,
   call: CommandCall,
 ): Promise<Ran> {
   const input: unknown = JSON.parse(call.input);
@@ -64,10 +64,10 @@ async function ran(
   if (missingVersion !== undefined) {
     return { ok: false, result: labeledText(call.command, `invalid_input: ${missingVersion}`) };
   }
-  const allower = await personIn(
+  const allower = await ownerContext(
     runtime,
     runtime.harness(),
-    { conversationId, person },
+    conversationId,
     BACKGROUND_CONTEXT,
   );
   const changed = await changedSince(allower, call, input);

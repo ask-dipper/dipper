@@ -1,7 +1,7 @@
 ---
 title: Ask your first question
 for: everyone
-commands: [discover, query.run, answer.show, answer.chart, metric.list, freshness.list, conversation.list, conversation.get, conversation.create, conversation.send, conversation.wait, conversation.answer, conversation.answer.export, answer.export, conversation.invite, conversation.people, conversation.person.remove, conversation.leave, person.list]
+commands: [discover, query.run, answer.show, answer.chart, metric.list, freshness.list, conversation.list, conversation.get, conversation.create, conversation.send, conversation.wait, conversation.answer, conversation.answer.export, answer.export]
 ---
 
 # Ask your first question
@@ -60,35 +60,13 @@ your question. For example, “Why did online sales drop in March?”
 
 ## Keeping or sharing an answer
 
-Chat answers stay private to you unless you
-[invite coworkers into the chat](#ask-together), so you can explore freely. When
-an answer turns out to be worth keeping, you can [try another chart](charts.md),
+Chats are private to you, so you can explore freely. When an answer turns out to
+be worth keeping or sharing, you can [try another chart](charts.md),
 [add it to a dashboard](build-an-app.md) or [write a skill](skills.md) so your
 team can repeat the work on fresh data.
 
 Ask Dipper to [alert you](alerts.md) when a number changes, [run the work on a
 schedule](routines.md) or keep the answer as a [notebook you can rerun](notebooks.md).
-
-## Ask together
-
-You can invite coworkers into a chat, so you can work on a question together.
-Choose the person icon at the top of the chat, then pick people or a whole team.
-Each person gets an invitation in their [Inbox](inbox.md).
-
-- **They see everything in it**, past and future, including numbers and personal
-  data they can’t normally see. You’re responsible for what you share.
-- **Dipper answers each person with their own access**, not yours.
-- **Dipper answers one person at a time.** Other people’s messages wait in line,
-  and the chat shows whose turn it is.
-- **Only the person who asked for a change can allow it.** Dipper always asks
-  first in a shared chat.
-
-Choose the faces at the top to see who is in the chat, remove someone or leave. A
-chat holds up to 20 people. If you don’t see the icon, an admin turned shared
-chats off.
-
-Someone removed from Dipper loses the chats others invited them to. If they, or
-someone new with their email address, are added later, invite them again.
 
 ## Ask from a terminal
 

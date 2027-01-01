@@ -49,6 +49,8 @@ const COGS = {
   },
   data: [{ "orders.cogs": "98765.4" }],
 };
+/** The reply a dataset's query is for, since a deck's datasets are read at once, in either order. */
+const numbers = (query: unknown) => (JSON.stringify(query).includes("orders.cogs") ? COGS : COUNT);
 
 let repo: DraftsRepo;
 
@@ -74,7 +76,7 @@ const publish = async () => {
 };
 
 const freeze = async () => {
-  cube.replies.push(COUNT, COGS);
+  cube.replies.push(numbers, numbers);
   await edit({ op: "slide.freeze", label: "Q3 board" });
   await publish();
 };
@@ -263,7 +265,9 @@ it("brings a PowerPoint's charts, tables and pictures in to stay", async () => {
     measures: { "orders.count": "Orders" },
     dimensions: { "orders.channel": "Channel" },
   };
-  cube.replies.push(COUNT, COGS, cubeReply(rows, titled));
+  const weeklyOr = (query: unknown) =>
+    JSON.stringify(query).includes("orders.channel") ? cubeReply(rows, titled) : numbers(query);
+  cube.replies.push(weeklyOr, weeklyOr, weeklyOr);
   const file = await powerPoint(LI);
 
   await ok(ANY, repo.run(LI, "app.create", { app: "theirs", title: "Theirs", slides: true }));
@@ -284,4 +288,32 @@ it("brings a PowerPoint's charts, tables and pictures in to stay", async () => {
   });
   expect(JSON.stringify(checked)).toContain("-5");
   expect(JSON.stringify(checked)).not.toContain("missing_image");
+});
+
+it("replaces a full deck's slides with a file's", async () => {
+  const blank = (id: string) => ({ op: "slide.add", slide: { id, elements: [] } });
+  await edit(...Array.from({ length: 99 }, (_, index) => blank(`more_${String(index)}`)));
+  await publish();
+  cube.replies.push(numbers, numbers);
+  const file = await powerPoint(LI);
+  const Draft = Type.Object({
+    draft: Type.Object({
+      app: Type.Object({ slides: Type.Object({ slides: Type.Array(Type.Unknown()) }) }),
+    }),
+  });
+  const { draft } = await ok(Draft, call(LI, "app.slides.import", { base64: file }));
+  expect(draft.app.slides.slides).toHaveLength(100);
+  expect(JSON.stringify(draft.app.slides)).not.toContain("more_");
+});
+
+it("refuses a file that isn't a PowerPoint, or is damaged", async () => {
+  const word = Buffer.from("not a zip").toString("base64");
+  const refused = { ok: false, error: { code: "invalid_input" } };
+  expect(await call(LI, "app.slides.import", { base64: word })).toMatchObject(refused);
+  cube.replies.push(numbers, numbers);
+  const damaged = Buffer.from(await powerPoint(LI), "base64");
+  // The directory says the first part is deflated, and what it holds doesn't inflate.
+  damaged.writeUInt16LE(8, damaged.indexOf(Buffer.from([0x50, 0x4b, 1, 2])) + 10);
+  const base64 = damaged.toString("base64");
+  expect(await call(LI, "app.slides.import", { base64 })).toMatchObject(refused);
 });

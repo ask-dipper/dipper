@@ -89,8 +89,6 @@ export const OpenQuestions = Type.Object({
   id: Type.String(),
   kind: Kind,
   questions: Type.Array(Question),
-  /** In a shared chat, the email of the one person who can answer. */
-  by: Type.Optional(Type.String()),
 });
 export type OpenQuestions = Static<typeof OpenQuestions>;
 
@@ -106,7 +104,7 @@ export const AnsweredSet = Type.Object({
 });
 export type AnsweredSet = Static<typeof AnsweredSet>;
 
-/** A conversation as the list of someone in it shows it. */
+/** A conversation as its owner's list shows it. */
 export const ConversationSummary = Type.Object({
   id: Type.String(),
   title: Type.String(),
@@ -118,10 +116,6 @@ export const ConversationSummary = Type.Object({
   preview: Type.Optional(Type.String({ maxLength: 160 })),
   /** Set while Dipper follows a run the agent started in it (concept/chat.md#a-followed-run). */
   waiting: Type.Optional(Type.Literal(true)),
-  /** The owner's email, for someone they invited (concept/chat.md#shared-chats). */
-  owner: Type.Optional(Type.String()),
-  /** Set for the owner while anyone else is in it. */
-  shared: Type.Optional(Type.Literal(true)),
 });
 export type ConversationSummary = Static<typeof ConversationSummary>;
 

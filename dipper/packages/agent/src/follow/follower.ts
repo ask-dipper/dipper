@@ -1,5 +1,5 @@
 // Dipper follows the runs the in-app agent started (concept/data-stack.md#runs, "Followed runs"):
-// every 15 seconds it reads each one as whoever started it, and once one ends it adds a line
+// every 15 seconds it reads each one as its conversation's owner, and once one ends it adds a line
 // to the conversation, marked as Dipper's, and the agent carries on from there. Five turns in a
 // row with no message from the person, that person at a spending limit, or no AI model that can answer,
 // and Dipper adds the line alone. A person access.yaml no longer lists pauses following: the runs
@@ -15,16 +15,13 @@ import {
 import { whenBusyIn } from "../conversations/activity.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { mayWrite } from "../conversations/access.ts";
-import type { Floor } from "../conversations/floor.ts";
-import { anyConversation, infoFor, type Store } from "../conversations/conversations.ts";
+import { anyConversation, startTurnIn, type Store } from "../conversations/conversations.ts";
 import {
   carriesOn,
   ended,
   followedIn,
   forgetFollowed,
   saidFor,
-  starterOf,
   stillFollowed,
   type FollowedIn,
 } from "../conversations/followed-runs.ts";
@@ -42,8 +39,6 @@ const FOLLOW_EVERY_MS = 15_000;
 /** What the follower needs from the open agent. */
 export interface Following {
   readonly store: Store;
-  /** Starts a turn unless the agent works for someone else, who is let finish first. */
-  readonly take: Floor["take"];
   readonly contextOf: (email: string) => Promise<Context>;
   /** Whether the workspace or the person is at a spending limit, so the AI model isn't called. */
   readonly capped: (owner: string, conversation: Conversation) => Promise<boolean>;
@@ -92,8 +87,8 @@ async function tell(
   if (!(await stillFollowed(store.harness, kept.id, told.run))) {
     return false;
   }
-  const by = starterOf(kept, told.run);
-  const capped = await following.capped(by, conversation);
+  const { owner } = kept;
+  const capped = await following.capped(owner, conversation);
   const carries = carriesOn(kept.quiet, capped) && (await following.canAnswer(conversation));
   const requestId = `followed:${told.run.kind}:${told.run.id}`;
   const note = followedNote(told, carries);
@@ -101,14 +96,13 @@ async function tell(
   const data: FollowedData = {
     line: told.line,
     ...analysisOf(told.report),
-    by,
     carried: carries,
     ...(capped ? { capped } : {}),
     ...(instruction === undefined ? {} : { said: instruction }),
   };
   if (carries) {
     const entry = { kind: FOLLOWED_ENTRY, data: objectOf(data) };
-    const started = await following.take(conversation, by, async () => {
+    const started = await startTurnIn(store, owner, conversation, async () => {
       await following.beforeRun(kept.id);
       await conversation.submit(
         {
@@ -121,7 +115,7 @@ async function tell(
         context,
       );
     });
-    // It is still followed, so the next tick tells it.
+    // It was deleted meanwhile.
     if (!started) {
       return false;
     }
@@ -130,14 +124,14 @@ async function tell(
     const entry = { kind: FOLLOWED_ENTRY, model: [said], data: objectOf(data) };
     await conversation.submit({ type: "write", entry, requestId }, context);
   }
-  const at = { id: kept.id, owner: by, at: store.now().toISOString() };
+  const at = { id: kept.id, owner, at: store.now().toISOString() };
   await store.harness.commit(async (tx) => {
     if ((await ended(tx, { id: kept.id, run: told.run, carries })) && carries) {
       await markUnrecorded(tx, at);
     }
   }, context);
   // Even a note without a model turn can close the last wait of a routine.
-  await following.afterRun(by, kept.id, carries);
+  await following.afterRun(owner, kept.id, carries);
   return carries;
 }
 
@@ -152,9 +146,7 @@ async function followOne(following: Following, kept: FollowedIn): Promise<void> 
   }
   let quiet = kept.quiet;
   for (const run of kept.runs) {
-    const starter = starterOf(kept, run);
-    const may = await mayWrite(store.workspace, await infoFor(store, kept.id), starter);
-    const as = may ? await personContext(following, starter) : undefined;
+    const as = await personContext(following, kept.owner);
     const told = as === undefined ? undefined : await whatToTell(run, as);
     if (told !== undefined) {
       const carried = await tell(following, { kept: { ...kept, quiet }, conversation }, told);
