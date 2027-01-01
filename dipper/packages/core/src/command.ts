@@ -290,8 +290,6 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    * since it takes settings and services that a read worker leaves on the main thread.
    */
   readonly features?: () => readonly Feature[];
-  /** True when DIPPER_SIM_CLOCK_FILE is active, so query.run resolves relative dateRange phrases. */
-  readonly simulatedClock?: true;
 }
 
 /** A command as the registry holds it, whatever part of the context it reaches. */

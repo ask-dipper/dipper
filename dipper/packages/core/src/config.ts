@@ -23,7 +23,6 @@
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
 // DIPPER_READ_WORKERS is optional: without it the web server answers every read on its main thread.
 // DIPPER_HOST_URL and DIPPER_TOKEN are the CLI's own, for a Dipper on another machine.
-import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { AI_PRESETS, aiPreset } from "./ai-presets.ts";
@@ -169,33 +168,6 @@ export interface Config {
    * from Cube's own settings, and nothing that signs in to it (warehouse-settings.ts).
    */
   readonly warehouse?: WarehouseFacts;
-  /**
-   * File holding an ISO-8601 timestamp for a local simulation's current time
-   * (DIPPER_SIM_CLOCK_FILE). Only allowed on a local stack without DIPPER_PUBLIC_URL.
-   */
-  readonly simClockFile?: string;
-}
-
-const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T/;
-
-function readSimClock(file: string): Date {
-  const text = readFileSync(file, "utf8").trim();
-  const parsed = new Date(text);
-  if (!ISO_TIMESTAMP.test(text) || Number.isNaN(parsed.getTime())) {
-    throw new Error(`DIPPER_SIM_CLOCK_FILE (${file}) must contain an ISO-8601 timestamp.`);
-  }
-  return parsed;
-}
-
-/** Returns a clock reading `simClockFile`, or undefined when using the real wall clock. */
-export function simClock(config: Pick<Config, "simClockFile">): (() => Date) | undefined {
-  const file = config.simClockFile;
-  return file === undefined ? undefined : () => readSimClock(file);
-}
-
-/** The workspace's current-time clock: simulated when DIPPER_SIM_CLOCK_FILE is set, else wall clock. */
-export function clockOf(config: Pick<Config, "simClockFile">): () => Date {
-  return simClock(config) ?? (() => new Date());
 }
 
 /**
@@ -351,8 +323,7 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     ...optional(env, "DIPPER_PUBLIC_URL", "publicUrl", publicOrigin),
     ...optional(env, "DIPPER_CLIENT_IP_HEADER", "clientIpHeader", headerName),
   };
-  const localOrigin = localOrigins(origins);
-  const local = development && localOrigin;
+  const local = development && localOrigins(origins);
   const warehouse = warehouseSettings(env);
   const dagster = optional(env, "DIPPER_DAGSTER_URL", "dagsterUrl", httpUrl);
   const sampleDataHealth =
@@ -380,7 +351,6 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     ...sourceSettings(env, repoDir),
     ...optional(env, "DIPPER_CONNECTORS_CHANGELOG", "connectorsChangelog"),
     ...sandboxSettings(env, local),
-    ...simClockSettings(env, localOrigin),
     warehouse,
   };
 }
@@ -440,23 +410,6 @@ function localOrigins({ webUrl, publicUrl }: Pick<Config, "webUrl" | "publicUrl"
   return (
     publicUrl === undefined && (webUrl === undefined || LOCAL_HOSTS.has(new URL(webUrl).hostname))
   );
-}
-
-/** Optional simulated clock file, only permitted on a local stack without DIPPER_PUBLIC_URL. */
-function simClockSettings(env: Env, localOrigin: boolean): Pick<Config, "simClockFile"> {
-  const file = (env["DIPPER_SIM_CLOCK_FILE"] ?? "").trim();
-  if (file === "") {
-    return {};
-  }
-  if (!localOrigin) {
-    throw new Error(
-      "DIPPER_SIM_CLOCK_FILE is only allowed on a local stack without DIPPER_PUBLIC_URL.",
-    );
-  }
-  if (!isAbsolute(file)) {
-    throw new Error("DIPPER_SIM_CLOCK_FILE must be an absolute path.");
-  }
-  return { simClockFile: file };
 }
 
 /** The in-app agent's settings, each left out when unset. */

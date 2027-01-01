@@ -37,8 +37,6 @@ export { withMemberIds } from "./model/subject-ids.ts";
 export { newSubjectId } from "./repo/subject.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
-  clockOf,
-  simClock,
   toolEnv,
   pickerIsOn,
   clientsFolder,

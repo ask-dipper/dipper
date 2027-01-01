@@ -165,7 +165,7 @@ const INSERT_OLD_REVISION = `INSERT INTO business_event_revision
 const INSERT_REVISION = `INSERT INTO business_event_revision
   (event, revision, slug, removed, body, reporter_person, reporter_email, reported_at,
    actor_person, actor_email, at, operation, document)
-  VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, COALESCE($13::timestamptz, clock_timestamp()), $11, $12)
+  VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, clock_timestamp(), $11, $12)
   RETURNING ${instant("at")} AS at`;
 const AtRow = Type.Object({ at: Type.String() });
 
@@ -211,9 +211,7 @@ async function insertRevision(
   id: string,
   revision: string,
   save: Pick<EventSave, "slug" | "body" | "reporter" | "actor" | "operation">,
-  now?: () => Date,
 ): Promise<string> {
-  const at = now?.().toISOString() ?? null;
   const inserted = await tx.query(INSERT_REVISION, [
     id,
     revision,
@@ -227,16 +225,11 @@ async function insertRevision(
     save.actor.email,
     save.operation,
     eventToSave(save.body),
-    at,
   ]);
-  return rowsOf(AtRow, inserted.rows)[0]?.at ?? at ?? new Date().toISOString();
+  return rowsOf(AtRow, inserted.rows)[0]?.at ?? new Date().toISOString();
 }
 
-async function saveEvent(
-  sql: Sql,
-  save: EventSave,
-  now?: () => Date,
-): Promise<EventRecord | undefined> {
+async function saveEvent(sql: Sql, save: EventSave): Promise<EventRecord | undefined> {
   return sql.transaction(async (tx) => {
     const revision = newSubjectId();
     if (save.id === undefined) {
@@ -245,7 +238,7 @@ async function saveEvent(
       }
       const id = newSubjectId();
       await tx.query(INSERT_EVENT, [id, save.slug]);
-      const at = await insertRevision(tx, id, revision, save, now);
+      const at = await insertRevision(tx, id, revision, save);
       return {
         id,
         slug: save.slug,
@@ -268,7 +261,7 @@ async function saveEvent(
     if (bumped.rows.length === 0) {
       return undefined;
     }
-    const at = await insertRevision(tx, save.id, revision, save, now);
+    const at = await insertRevision(tx, save.id, revision, save);
     return {
       id: save.id,
       slug: save.slug,
@@ -282,11 +275,7 @@ async function saveEvent(
   });
 }
 
-async function removeEvent(
-  sql: Sql,
-  save: EventRemoveSave,
-  now?: () => Date,
-): Promise<EventRecord | undefined> {
+async function removeEvent(sql: Sql, save: EventRemoveSave): Promise<EventRecord | undefined> {
   return sql.transaction(async (tx) => {
     const bumped = await tx.query(
       `UPDATE business_event SET version = version + 1, removed = true
@@ -300,7 +289,6 @@ async function removeEvent(
       return undefined;
     }
     const revision = newSubjectId();
-    const stamped = now?.().toISOString() ?? null;
     const inserted = await tx.query(INSERT_REVISION, [
       save.id,
       revision,
@@ -314,9 +302,8 @@ async function removeEvent(
       save.actor.email,
       save.operation,
       null,
-      stamped,
     ]);
-    const at = rowsOf(AtRow, inserted.rows)[0]?.at ?? stamped ?? new Date().toISOString();
+    const at = rowsOf(AtRow, inserted.rows)[0]?.at ?? new Date().toISOString();
     return {
       id: save.id,
       slug: save.slug,
@@ -330,7 +317,7 @@ async function removeEvent(
   });
 }
 
-export function sqlEvents(sql: Sql, now?: () => Date): EventStore {
+export function sqlEvents(sql: Sql): EventStore {
   return {
     list: async (which) => {
       if (which?.history === true) {
@@ -343,7 +330,7 @@ export function sqlEvents(sql: Sql, now?: () => Date): EventStore {
       const records = rowsOf(EventRow, rows).map(toRecord);
       return which ? records.filter((record) => inCalendar(record, which.window)) : records;
     },
-    save: async (save) => saveEvent(sql, save, now),
-    remove: async (save) => removeEvent(sql, save, now),
+    save: async (save) => saveEvent(sql, save),
+    remove: async (save) => removeEvent(sql, save),
   };
 }
