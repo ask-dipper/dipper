@@ -1,1 +1,0 @@
-- The question before removing a dbt model, snapshot or seed no longer repeats its kind as `dbt.seed`. Upgrade step: none.

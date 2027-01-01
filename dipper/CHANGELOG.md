@@ -7,6 +7,202 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.19.0
+
+- Breaking: An app's draft is now read, undone, discarded and published with the same commands as every other draft: `draft.get`, `draft.undo`, `draft.discard` and `draft.publish`, with `kind: app` and the app's id as `name`. They replace `app.draft.get`, `app.draft.undo`, `app.discard` and `app.publish`. `draft.list` now lists app drafts too. Upgrade step: none for your drafts. Change any script, and any routine without AI that publishes an app, to use the new commands.
+- Breaking: how an app must be changed is now written on the app, under **Instructions…** in its "⋯"
+  menu, or for every app in Settings. Dipper reads both before it first changes an app in a chat,
+  and the app's win where they disagree. Skills that applied by themselves are gone: every skill is
+  one you ask for, only admins and developers publish shared ones, and the command `skill.resolve`
+  is removed. Upgrade step: old automatic skills stop applying when you upgrade. Straight after, run
+  `dipper validate`, which names each one. Copy its text to the app it was for or to the workspace's
+  `instructions` setting, or make it a skill people ask for by removing `type`, `activation` and `applies`.
+  Everyone who can open an app can read its instructions, so check a skill that was limited to some
+  groups before you move its words.
+- Breaking: slides take a `component` element in place of `chart`, `number` and `table`, and a deck's
+  `frozen` no longer holds rows. Upgrade step: ask Dipper to rebuild those elements in each deck as
+  components, and freeze the deck again.
+- Breaking: frozen numbers and slide pictures are kept in Dipper's database, so freezing and adding a
+  picture need one. Each person sees only the frozen numbers their access allows. Upgrade step: set up
+  Dipper's database if you haven't.
+- Breaking: Dipper no longer trims a source's older history, and **Trim older data** is gone from
+  History. It never worked on Snowflake. `load.history.trim.preview`, `.apply`, `.status` and
+  `.rebuild` are gone, and so are the `trim_builds` pass and the trim's fields in `load.history`.
+  History still shows, loads, extends and keeps copied days. Upgrade step: upgrade Dipper
+  Connectors with Dipper, and delete any `retain_from` line from `client.yaml`.
+- Breaking: A spreadsheet can no longer show another spreadsheet's named range as a linked tab, and a
+  named range no longer waits for review because another spreadsheet reads it. Formulas between tabs
+  of one workbook, named ranges and protected ranges work as before. Upgrade step: before updating,
+  search the client repo's `apps/` folder and open spreadsheet drafts for tabs with `kind: output`.
+  Delete each one, or replace it with a warehouse tab or typed values, and publish. A spreadsheet
+  that still has one won't open.
+- Breaking: Dipper no longer gives apps, metrics, sources, people and groups permanent IDs, and no longer records what set off each command. `subject.initialize` and `subject.resolve` are gone, and `usage.totals` no longer gives `requests`. A metric's history starts again when it is renamed or moved to another file, and a renamed app leaves your recent apps until you open it again. Upgrade step: none. IDs already in your files do nothing, and you can leave them or take them out.
+- Breaking: a deck no longer takes in a PowerPoint file. `app.slides.import`, the Import .pptx tab and
+  the `import-a-deck` skill are gone. Ask the chat to build the deck instead, and set your colors,
+  fonts and layouts under Brand and layouts. Decks already brought in stay, and exporting to
+  PowerPoint works as before. Upgrade step: take `app.slides.import` out of any script that runs it.
+- Breaking: Dipper no longer checks or publishes a dbt project prepared on the `dipper/project-check`
+  branch. `dbt.project.check` and `dbt.project.publish` are gone, with their buttons on Data health and
+  `projectCommit` and `projectCheck` in `load.list`. Drafts of models, snapshots, seeds and the
+  project's own files work as before. Upgrade step: none. Merge a large import in git, then start
+  Build models.
+- Breaking: the `DIPPER_READ_WORKERS` setting is gone, and the web server answers every read itself.
+  It was off by default, and made queries slower and memory use higher. Upgrade step: remove
+  `DIPPER_READ_WORKERS` from your settings if you set it. Left in, it does nothing.
+- Breaking: custom components are no longer shared across apps. Ask Dipper to copy one into another app
+  instead. `app.component.share`, `.unshare`, `.list`, `.shared` and `.shared.bundle` are gone, and a
+  chat answer is always drawn by a built-in chart or table. An app with a card whose `source` starts
+  with `workspace.` doesn't open. Upgrade step: before updating, in the client repo, find such cards
+  with `grep -rn "source: workspace\." apps`. For each, copy `components/<name>/` to
+  `apps/<app>/components/<name>/`, with hyphens in place of underscores in the folder's name, and set
+  `source` to `components/<name>/index.tsx`. Publish or discard drafts that have such a card.
+- Breaking: Dipper updates a database only from 0.18.0 or later, and refuses an older one without
+  changing it. It no longer converts old Home layouts, AI keys kept in files, or company
+  descriptions, events and business terms kept in the client repo. The commands `context.upgrade`
+  and `context.upgrade.preview` are gone, and `stack.migrate` no longer takes `checkContext`.
+  Upgrade step: from a version before 0.18.0, move to 0.18.0 and run `stack.migrate` and
+  `context.upgrade` there first ([guide](docs/context-upgrade.md)). From 0.18.0, update
+  and run `stack.migrate`.
+- Breaking: the command `app.slides.check` is gone. `app.check` now lists a slide deck's problems, such
+  as text that overflows or overlaps, under `slides`, and Dipper sees them after every change it makes
+  to a deck. Upgrade step: call `app.check` in scripts and in your own skills, with `draft: true` for a
+  deck's draft.
+- Breaking: The outside APIs functions use and the MCP servers the chat uses are now one thing, a connection. `connection.list` shows both, and `connection.remove` and `connection.share` take `kind: api` or `kind: mcp`. They replace `mcp.list`, `mcp.server.remove` and `mcp.server.share`. `mcp.server.edit` also sets what a server's tools may do, under `limits`, in place of `mcp.limit.set`, and `mcp.tool.list` takes words to search by, in place of `mcp.tool.find`. Chat can now remove an outside API's key, and always asks first. Upgrade step: none for your keys, servers and sign-ins. Change any script that uses the old commands.
+- Breaking: `usage.audit` with `outside: true` lists what Dipper changed in other tools, and takes `connection` and `limit`. `connection.changes` is gone. Chat and other AI models still can't read the rest of the action log. Upgrade step: change any script or skill that calls `connection.changes` to call `usage.audit` with `outside: true`.
+- Breaking: `run.get` and `run.wait` now return what a run found, in `outcome`, for developers: a check of copied history, a count of an emptied table, or a check of a published connector. `load.history.adopt.status`, `source.table.empty.status` and `source.pipe.diagnose.get` are gone. Upgrade step: change any script or skill that calls one of them to call `run.get` with the run's ID and read `outcome`.
+- Breaking: dbt models, snapshots and seeds share one set of commands: `dbt.draft`, `dbt.get`, `dbt.edit` and `dbt.remove` take `kind` (`dbt`, `dbt.snapshot` or `dbt.seed`) and `name`, as `draft.*` does. The seven `dbt.snapshot.*` and `dbt.seed.*` commands are gone. Upgrade step: change any custom app, skill or script that calls `dbt.draft`, `dbt.edit` or `dbt.remove` with `model`, or `dbt.snapshot.*` or `dbt.seed.*`, to pass `kind` and `name`.
+- Breaking: Personal and workspace skills are now the same file with one set of commands. `skill.save` replaces `skill.create`, `skill.edit` and `skill.copy`, `skill.get` with `saved: true` replaces `skill.inspect`, and `skill.remove` replaces `skill.delete`. `skill.preview` is gone, since `skill.publish` refuses a file with problems. Every skill command takes the skill's `name`. Personal skills can now ask questions and promise a table, and an admin or developer who publishes their own moves it into the workspace. Upgrade step: none for saved skills, which keep working. Change any script that calls the old commands.
+- Breaking: the command `toolkit.get` is gone. `stack.get` already gave the same versions and release
+  notes, for Dipper and Dipper Connectors together. Upgrade step: use `stack.get` in scripts.
+- Breaking: `pnpm client:new` no longer takes `--warehouse`, since every workspace is on Snowflake, and
+  Dipper refuses to start when `CUBEJS_DB_TYPE` names a warehouse other than Snowflake. Upgrade step:
+  leave the option out of any script that runs `pnpm client:new`.
+- Breaking: Snowflake is the only warehouse a workspace can use. DuckLake and MotherDuck are gone, with
+  `dipper host lake-reader`, the `ducklake.time_travel_days` setting, and the `ducklake` and
+  `motherduck` choices of `pnpm client:new`. Upgrade step: none on Snowflake. Keep a workspace on
+  DuckLake or MotherDuck on the release it has, or set up a new one on Snowflake and load its
+  history again. Nothing moves the data for you.
+- Breaking: `dipper host setup` takes the workspace's two Snowflake logins from a private file, with
+  `--snowflake`. Upgrade step: add it when you [set up a new client](docs/new-client.md#set-up-the-client).
+- Breaking: `app.create` now makes every kind of app, named by `kind`: dashboard, slides, notebook, spreadsheet or custom. It replaces `app.custom.create`, `app.workbook.create`, and its own `analysis` and `slides` inputs. `app.list` gives each app's `kind`, in place of `customRuntime`. Chat no longer asks before it starts a blank spreadsheet, which only its owner and admins see. Upgrade step: none for your apps. Change any script that uses the old commands.
+- Breaking: Earlier versions of apps, metrics and hubs are now read with `version.list` and brought back with `version.restore`, which take a `kind` and a `name`. They replace `app.history`, `app.restore_version`, `metric.history`, `metric.restore_version`, `hub.history` and `hub.restore`. Upgrade step: none for your apps and metrics. Change any script that calls the old commands.
+- Breaking: Dipper no longer opens on phones. Every page shows “Dipper works on bigger screens!”
+  instead of Pulse, Inbox and Chat, and Dipper can't be installed as an app. Signing in to connect
+  Claude or ChatGPT still works on a phone. The commands `pulse.get`, `pulse.set` and
+  `pulse.metric.run` are gone, and upgrading erases everyone's saved Pulse choices. Upgrade step:
+  restart the web server, or run `dipper stack.migrate`, and remove calls to these commands from
+  scripts.
+- Breaking: Dipper no longer has notes, events or a description of the company. The `note.*`,
+  `event.*` and `context.*` commands, the What Dipper knows page, event markers on charts and the
+  Set up Dipper skill are gone, and chat, Claude and ChatGPT no longer read any of them. Metrics,
+  their definitions and skills stay as they were, and a chart layer can still mark dates from a
+  dataset. The update permanently deletes every
+  note and event people wrote, so back up the database first if you want them. An `events` option in
+  an app file does nothing. Upgrade step: take `note.`,
+  `event.` and `context.` commands out of scripts, skills, functions and routines, take
+  `set-up-dipper` out of `skills.off` in `dipper.config.yaml`, and delete `events.yaml`,
+  `context.md`, `terms.yml` and `terms/` from the client repo.
+- Breaking: Inbox requests are removed. You can no longer ask a colleague to approve exact commands:
+  `inbox.request`, `inbox.answer` and `inbox.discuss` are gone, with request emails and receipts. Ask
+  someone who can make the change to make it. On upgrade, unanswered requests are closed and never
+  run. One that may have been cut off partway is marked unknown, for its approver or an admin to
+  check. Old request items are kept but no longer shown. Upgrade step: answer any request you still
+  want carried out before upgrading, and change any script that calls these commands.
+- Breaking: long-running work is gone. The commands `run.start`, `run.update` and `run.note` are
+  removed, as are Home's **In progress** bar and widget, and a chat plan no longer carries across
+  conversations. Long-running work still open is stopped, and `dipper.note()` in a saved function now
+  does nothing. Upgrade step: restart the web server, or run `dipper stack.migrate`, and stop calling
+  the three commands from your own scripts.
+- Breaking: Dipper no longer learns personal preferences or suggests routines and skills for repeated
+  work, and **upgrading permanently erases everyone's saved preferences and memory and suggestion
+  choices**. The commands `memory.list`, `memory.learn`, `memory.edit`, `memory.undo`,
+  `memory.forget`, `memory.receipt`, `memory.block.remove`, `discovery.consent.get`,
+  `discovery.consent.set`, `discovery.suggestions` and `discovery.dismiss` are gone, with **About
+  you** on **What Dipper knows**. Old conversations keep their words, and so do database backups.
+  Upgrade step: back up the database first if you need to keep anything, run `stack.migrate`, and
+  remove calls to these commands from scripts.
+- Breaking: shared chats are gone, so each chat has one owner and always runs with their access. As
+  Dipper starts, chats people shared go back to their owners. Coworkers lose them, and whatever a
+  coworker had asked for there stops. Coworkers' old messages stay, and Auto stays off in those
+  chats. A chat whose owner has left is removed. Someone taken off `access.yaml` through Dipper has
+  their chats deleted. `conversation.invite`, `conversation.people`, `conversation.person.remove`,
+  `conversation.leave`, `person.list` and the `chat.sharing` setting no longer exist, and
+  `access.edit` returns `leftBehind` in place of `sharedChats`. Share a dashboard or a notebook
+  instead. Upgrade step: remove those commands from your scripts. A `chat` section left in
+  `dipper.config.yaml` is ignored.
+- Breaking: records saved while previewing the draft of a custom app, or of a dashboard with custom
+  cards, are now throwaway. Publishing or discarding the draft deletes them, on a first publish too.
+  They are no longer copied to the live app or kept for 30 days. The command `app.table.restore` is
+  gone, as are `records` on `app.publish` and `kept` on `app.table.find`. Live records don't change.
+  **Upgrading permanently deletes the records kept from earlier drafts.** Upgrade step: before
+  upgrading, restore any kept records you need with `app.table.restore`, and publish a new app whose
+  draft records should go live. Then restart the web server, or run `dipper stack.migrate`, and
+  remove these from scripts.
+- Breaking: a routine that uses AI now only reads when it runs by itself. It can't change anything,
+  save a draft, read a web page or use an outside tool that changes things, and its report says
+  what it couldn't do. Standing permissions are gone, with `routine.grant.add`,
+  `routine.grant.revoke`, _Allow always for this routine_ and the Permissions button. Existing AI
+  routines keep running, read-only: saved permissions are erased, and questions still waiting from
+  a run are closed without running anything. Replying in a routine's chat works as any chat.
+  Routines without AI are unchanged. Upgrade step: for a change that must still happen on a
+  schedule, make a routine with a task and no AI.
+- Breaking: the workspace no longer owns routines. `routine.transfer`, `routine.take`,
+  `routine.lend`, managers and lent sign-ins are gone, and a `routines` section in `access.yaml` is
+  ignored and grants nothing. Each routine the workspace owned goes back to whoever handed it over,
+  paused, with lent sign-ins ended, waiting work stopped and a new chat for its next run. Its old
+  chat is removed. One whose owner has left stays paused until an admin removes it. Upgrade step: ask each owner to turn their routine back on or remove it, and delete
+  the `routines` section from `access.yaml`.
+- Dipper now describes itself as your business's data, acted on, in the guide and when it explains a change you're asked to allow. Upgrade step: none.
+- Bars whose names round to the same text, such as two prices shown as $130, no longer draw on top of
+  each other, and the dots on hover sit on narrow grouped bars. Upgrade step: none.
+- Copying a component whose SQL reads several tables separated by commas now reads the copy's own
+  data for all of them. Before, all but the first could still read the original app's data.
+  Upgrade step: check the data of components copied before this if their SQL lists tables that way.
+- A missing date in a table that Dipper's Python returns is now empty, not the text "NaT".
+  Upgrade step: none.
+- Type errors in a custom app that are too long to check no longer appear in part, which could quote
+  a file outside the app. Upgrade step: none.
+- The question before removing a dbt model, snapshot or seed no longer repeats its kind as `dbt.seed`. Upgrade step: none.
+- Saving a slide theme or layout for the company no longer drops the ones saved since the page opened.
+  Upgrade step: none.
+- Slide decks: a draft with a chart, table or KPI opens again instead of saying the page isn't
+  available, and freezing its numbers keeps its charts. A PDF has one page for each slide and nothing
+  else, a picture shows the whole slide, and Dipper sees the draft when it checks a deck's look. You can
+  double-click text to edit it, dragging a picture no longer sticks to the mouse, a KPI without a title
+  shows its metric's name, and the footer can be read on dark themes. Upgrade step: none.
+- `dipper help` no longer lists notes, events, company context and the toolkit, which were removed.
+  Upgrade step: none.
+- Charts, tables and KPIs on a slide are now Dipper's own, drawn as on a dashboard, with its colors,
+  number formats, comparisons and events, on the page and in PDF, PNG and PowerPoint files.
+  Upgrade step: none.
+- A slide deck shows its filters above the slides, and a downloaded file uses the values picked there.
+  Upgrade step: none.
+- **Add image** on a slide now picks a picture from your computer. Upgrade step: none.
+- Only admins change a workspace's slide themes and layouts, and new workspaces start with one neutral
+  theme. Upgrade step: none.
+- Dipper can use your company's own slide layouts when it builds a deck. Upgrade step: none.
+- On the Models page, a draft's check shows its result as soon as it ends, and Publish turns on without a reload. A failed check lists each rule, model and test that failed on a line of its own, once. Upgrade step: none.
+- A workspace's first staging or intermediate dbt model can be checked and published. Its check always stopped with "no compatible build", because the draft also adds the layer to `dbt_project.yml`. That draft now checks and builds the whole project. Upgrade step: none.
+- Developers can save a function's result as a table in the warehouse with `function.write`, such as a
+  churn score for each customer, and a routine can keep it current. Upgrade step: needs Dipper
+  Connectors 12.1.0. Make one folder both can read, and set `DIPPER_FUNCTION_RESULTS_DIR` in the
+  client's `.env` and `FUNCTION_RESULTS_HOST_DIR` in `connectors.env` to it, as in
+  [the setup guide](docs/new-client.md). Without it, `function.write` isn't offered.
+- A table or column name typed in a question, such as `fct_orders__daily`, reaches Dipper as typed. Before, a metric's name inside it became a tag and broke the name. Upgrade step: none.
+- **Breaking:** one small table of jobs replaces the workflow engine behind routines, alerts and saved functions. `run.needing`, `run.answer`, `run.retry` and `run.settle` are gone, and so is the Inbox notice to admins about work that needs someone. To try something again, run it again. In `run.get` and `run.list`, the states `ready` and `waiting` are now `queued`, and `stopped` is `cancelled`. A job whose person lost access now fails and says so, where it used to wait for an admin. Upgrade step: none for a deployment that `stack.migrate` or the web server updates. Work that changed nothing starts again, a run waiting in a chat goes on waiting, and work cut off during a change is marked unknown. Scripts that call the removed commands or read the old states need changing.
+- The made-up Acme workspace keeps its data in one DuckDB file. Upgrade step: none. `pnpm stack` makes
+  the file the next time it runs.
+- `dbt.get` reads published snapshots and seeds too, so the chat can change one from what it says now instead of asking for it again. Upgrade step: none.
+- A routine's email now links to the routine, and one that can't be sent goes to your Inbox with the
+  reason. If you can see customers' personal data, the email says only that your report, question or
+  problem is there, without the details. Running a routine without AI by hand now emails its result
+  too, when it is set to. Upgrade step: none.
+- A change you allow in chat now runs while Dipper takes your answer. If Dipper stops partway, it no
+  longer finishes the change after a restart: the chat says it may have happened, so check before you
+  try again. These changes no longer show in `run.list` or `run.needing`. Your decision and the change
+  are still in the audit log, no longer linked to each other. Upgrade step: restart the web server
+  when no one is waiting on a change they allowed.
+
 ## 0.18.0
 
 - Breaking: Dipper searches company knowledge by the words you use and opens the exact version behind an answer. Every entry needs a title, and you can give it topics and other names. Upgrade step: [check and convert your workspace](docs/context-upgrade.md) before restarting. Replace `recall` in scripts, skills and routines with `context.search` and `context.get`, supply a title to `note.create`, `note.revise`, `brand.publish`, `memory.learn` and `memory.edit`, and check callers of `discover` that used its note and event hints.

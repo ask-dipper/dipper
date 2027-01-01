@@ -1,1 +1,0 @@
-- A table or column name typed in a question, such as `fct_orders__daily`, reaches Dipper as typed. Before, a metric's name inside it became a tag and broke the name. Upgrade step: none.

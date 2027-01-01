@@ -1,1 +1,0 @@
-- `dbt.get` reads published snapshots and seeds too, so the chat can change one from what it says now instead of asking for it again. Upgrade step: none.
