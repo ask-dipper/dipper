@@ -1,6 +1,6 @@
 // Running and editing a notebook's steps from its page. A run keeps its rows in core, so the page
 // then reads every step again, as it does when the agent runs one from the chat.
-import type { AppOp } from "@dipper/core/browser";
+import type { PlainOp } from "@dipper/core/browser";
 import { createContext, use, useCallback, useMemo, useRef, useState } from "react";
 import type { AppApi } from "../api.ts";
 import { useWrites } from "../data/change-signal.ts";
@@ -10,7 +10,7 @@ import type { DraftOnPage } from "../drafts/use-draft.ts";
 type RunAnalysis = (app: string, step?: string, draft?: boolean) => Promise<unknown>;
 
 /** Sends a hand edit, whose ops are kept or refused as one. Returns whether they were kept. */
-export type AnalysisEdit = (ops: AppOp | readonly AppOp[]) => Promise<boolean>;
+export type AnalysisEdit = (ops: PlainOp | readonly PlainOp[]) => Promise<boolean>;
 
 export interface Runs {
   /** The step asked for, or null for all of them. Undefined while nothing runs. */

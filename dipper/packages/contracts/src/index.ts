@@ -169,6 +169,7 @@ export {
   AppEditOp,
   type FreezeSlides,
   AppOp,
+  type PlainOp,
   ComponentCode,
   MAX_APP_EDIT_OPS,
 } from "./apps/ops/schema.ts";

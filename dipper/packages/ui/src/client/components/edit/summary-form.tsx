@@ -1,7 +1,7 @@
 import {
   dynamicSummary,
   LONGEST_TITLE,
-  type AppOp,
+  type PlainOp,
   type DynamicSummary,
   type Input,
   inputLabel,
@@ -166,7 +166,7 @@ function summaryOperation(
   props: Props,
   value: DynamicSummary,
   changes: Partial<DynamicSummary>,
-): AppOp {
+): PlainOp {
   const title = changes.title?.trim();
   if ("component" in props) {
     return update(props.component.id, {

@@ -352,6 +352,8 @@ const PlainOp = Type.Union([
 /** What a draft keeps: the ops as sent, and the snapshot slide.freeze turned into. */
 export const AppOp = Type.Union([...PlainOp.anyOf, KeepFrozenSlides]);
 export type AppOp = Static<typeof AppOp>;
+/** An op both app.edit and a draft take as it is, which is every one a page sends but a freeze. */
+export type PlainOp = Static<typeof PlainOp>;
 
 const CopyComponent = Type.Object(
   {
