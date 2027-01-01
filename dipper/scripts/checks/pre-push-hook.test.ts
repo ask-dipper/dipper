@@ -12,7 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { REPO } from "./files.ts";
+import { REPO, ROOT } from "./files.ts";
+
+const THEIR_HOOK = "connectors/.githooks/pre-push";
 
 let work: string;
 let repo: string;
@@ -45,10 +47,6 @@ function recorded(name: string): string {
   return existsSync(path) ? readFileSync(path, "utf8") : "";
 }
 
-/** Shell that writes down one of Dipper Connectors' checks, and fails when `fails` names it. */
-const stub = (name: string, args = ""): string =>
-  `echo "${name}${args}" >> "$HOME/connectors"; ! grep -qsx ${name} "$HOME/fails"`;
-
 const pushed = (): boolean =>
   git(join(work, "remote"), "rev-parse", "--verify", "--quiet", "refs/heads/change").status === 0;
 
@@ -57,12 +55,8 @@ beforeEach(() => {
   work = realpathSync(mkdtempSync(join(tmpdir(), "dipper-push-hook-")));
   repo = join(work, "repo");
   write(join(work, ".gitconfig"), "[user]\nname = Dipper Test\nemail = test@example.com\n");
-  // Stands in for pre-push.ts, which has its own test, and for the contract's reader.
-  write(
-    join(work, "bin/node"),
-    `#!/bin/sh\ncase "$1" in *contract.ts) ${stub("contract.ts")} ;; *) cat >> "$HOME/scanned" ;; esac\n`,
-  );
-  write(join(work, "bin/python3"), `#!/bin/sh\n${stub("ci_docs.py", " $2")}\n`);
+  // Stands in for pre-push.ts, which has its own test.
+  write(join(work, "bin/node"), '#!/bin/sh\ncat >> "$HOME/scanned"\n');
   write(
     join(work, "bin/pnpm"),
     '#!/bin/sh\necho "$* in $(git rev-parse --show-toplevel)" >> "$HOME/checked"\n',
@@ -71,8 +65,10 @@ beforeEach(() => {
   git(work, "init", "--quiet", "--bare", "remote");
   git(repo, "init", "--quiet", "--initial-branch=main");
   cpSync(resolve(REPO, ".githooks/pre-push"), join(repo, ".githooks/pre-push"));
+  cpSync(resolve(ROOT, ".githooks/pre-push"), join(repo, "dipper/.githooks/pre-push"));
+  // Dipper Connectors tests its own hook, and the jobs that run this leave its folder out.
+  write(join(repo, THEIR_HOOK), '#!/bin/sh\necho theirs >> "$HOME/checked"\n');
   write(join(repo, "dipper/a.ts"), "start\n");
-  write(join(repo, "connectors/scripts/check-host.sh"), `${stub("check-host.sh")}\n`);
   git(repo, "add", ".");
   git(repo, "commit", "--quiet", "--message", "Start");
   git(repo, "remote", "add", "origin", join(work, "remote"));
@@ -103,7 +99,7 @@ test("refuses a push whose files fail them", () => {
   const { status, stderr } = git(repo, "push", "--quiet", "origin", "change");
   expect(status).toBe(1);
   expect(stderr).toContain("Unused exports (3)");
-  expect(stderr).toContain("pre-push: Fix what `pnpm check-fast` found");
+  expect(stderr).toContain("pre-push: Fix what the quick checks of dipper/ found");
   expect(pushed()).toBe(false);
 });
 
@@ -115,20 +111,19 @@ test("refuses a push the scan stops before any check runs", () => {
   expect(pushed()).toBe(false);
 });
 
-test("runs Dipper Connectors' own quick checks on its files, and has Dipper read the contract", () => {
+test("runs Dipper Connectors' own hook on its files, and only that", () => {
   branchWith(repo, "connectors/a.py");
   expect(git(repo, "push", "--quiet", "origin", "change").status).toBe(0);
-  expect(recorded("checked")).toBe("");
-  const base = git(repo, "rev-parse", "main").stdout.trim();
-  expect(recorded("connectors")).toBe(`check-host.sh\nci_docs.py ${base}\ncontract.ts\n`);
+  expect(recorded("checked")).toBe("theirs\n");
   expect(pushed()).toBe(true);
 });
 
-test.each(["check-host.sh", "ci_docs.py", "contract.ts"])("refuses a push %s fails", (name) => {
-  write(join(work, "fails"), name);
+test("refuses a push that hook fails", () => {
   branchWith(repo, "connectors/a.py");
+  write(join(repo, THEIR_HOOK), "#!/bin/sh\necho '3 excess lines'\nexit 1\n");
   const { status, stderr } = git(repo, "push", "--quiet", "origin", "change");
   expect(status).toBe(1);
+  expect(stderr).toContain("3 excess lines");
   expect(stderr).toContain("pre-push: Fix what the quick checks of connectors/ found");
   expect(pushed()).toBe(false);
 });

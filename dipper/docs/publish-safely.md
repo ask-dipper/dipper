@@ -40,9 +40,9 @@ privately. Never post it, the name or the location of the finding.
 After that scan, a push of the checked-out branch that changes `dipper/`, `.githooks/` or `.github/`
 runs `pnpm check-fast`, and stops if it fails. That includes two quick tests, `pnpm check:command-words`:
 every command and tool in chat has a plain-words label, and the consent page describes every write
-command an outside app can use. A push that changes `connectors/` runs its checks that need no container
-([`check-host.sh`](../../connectors/scripts/check-host.sh)) and its link check, and has Dipper read
-`contract.json`. A pull request has no CI, so nothing else runs these checks before a merge.
+command an outside app can use. A push that changes `connectors/` runs [its checks that need no
+container](../../connectors/scripts/check-host.sh) and its link check. A pull request has no CI, so
+nothing else runs these checks before a merge.
 
 ## Set up GitHub before relying on it
 

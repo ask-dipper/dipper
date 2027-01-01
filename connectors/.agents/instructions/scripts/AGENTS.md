@@ -31,7 +31,7 @@ local, CI, and deployment operations; `scripts/platform help` lists commands.
 ## Other scripts
 
 - `check-host.sh` runs the checks that need no container. `platform ci check` and
-  the repository's push hook run it, so add a quick check there.
+  the `.githooks/pre-push` hook run it, so add a quick check there.
 - `release-names.env` holds the release tag's prefix, the nightly tag and the
   workflow's file name. `release_ref.py` resolves original tags and trees
   across the rename. `release-push.sh` puts a stable

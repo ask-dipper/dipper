@@ -1,6 +1,6 @@
 #!/bin/sh
 # The checks that need no container and finish in seconds. Every check lane runs them before its
-# package, so one failure here stops them all. The repository's push hook runs them too.
+# package, so one failure here stops them all. The push hook runs them too.
 # Run from the root of this tree.
 set -eu
 
