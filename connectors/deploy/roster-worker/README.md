@@ -45,6 +45,15 @@ Postgres, real DBOS, and synthetic source, destination and build calls.
    build separately. A reserved launch with no matching run needs investigation;
    do not automatically resubmit. Repair gaps older than three days with history.
 
+## What the downstream build rebuilds
+
+The worker tags its dbt_build with analytics/after-loads, as the shared sensor
+does. On Snowflake the build then compares each raw table's own change time and
+leaves unaffected tables in place. This works only after a successful build on
+the same reporting day: the first build of each day rebuilds every model,
+because a new date can change what a model writes. A daily refresh that is the
+day's first build is therefore a full build.
+
 ## Maintenance and rollback
 
 Turn the schedule off, remove active, drain all work including dbt and confirm
