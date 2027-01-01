@@ -231,7 +231,6 @@ const DEVELOPER_ONLY: readonly string[] = [
   "stack.migrate",
   "theme.palette.set",
   "theme.series.set",
-  "toolkit.get",
   "usage.limits.set",
   "usage.totals",
   "warehouse.catalog",

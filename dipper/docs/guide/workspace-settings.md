@@ -220,6 +220,9 @@ is now, asks you to confirm and saves the change under your name:
 - **Admins and developers:** the first day of the week, Home’s default numbers
   and when they refresh, the hours alerts stay quiet and which built-in skills are
   offered.
+- **Admins and developers** can also say how every app must be changed, such as which colors to
+  use. Ask in chat, or choose **Edit instructions…** under **Instructions for apps**, on the page
+  where you add keys. One app can have [instructions of its own](build-an-app.md#say-how-an-app-must-be-changed).
 - **Admins:** the colors every chart uses, the
   [AI models](#choose-ai-models-and-enter-keys) and the
   [spending limits](#set-spending-limits).

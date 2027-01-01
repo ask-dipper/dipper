@@ -27,6 +27,7 @@ import {
 import type { McpPerson } from "@dipper/mcp-server";
 import { Router, type Request, type Response } from "express";
 import { Value } from "typebox/value";
+import { bearerOf } from "./bearer.ts";
 import type { CliSignIn } from "./device-sign-in.ts";
 import type { SignIn } from "./sign-in.ts";
 
@@ -105,7 +106,7 @@ export function isInteractive(person: RequestPerson | undefined): person is Inte
 
 /** The person an operator credential in this Authorization header names. */
 function operatorOf(config: Config, authorization: string | undefined): string | undefined {
-  const token = /^Bearer (\S+)$/i.exec(authorization ?? "")?.[1];
+  const token = bearerOf(authorization);
   return config.auth === undefined || token === undefined
     ? undefined
     : verifyOperatorToken(config.auth.secret, token)?.email;

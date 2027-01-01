@@ -18,8 +18,8 @@
 // DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 only applies in local development.
 // The DIPPER_CONNECTORS_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR pair is optional as well: without it
 // source.* says sources aren't set up. DIPPER_CONNECTORS_CHANGELOG is optional too: without it
-// toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE and CUBEJS_DB_NAME, Cube's own,
-// say whose SQL Dipper writes and what warehouse.get calls the database (warehouse-settings.ts).
+// stack.get gives no release notes. CUBEJS_DB_TYPE and CUBEJS_DB_NAME, Cube's own, say whose SQL
+// Dipper writes and what warehouse.get calls the database (warehouse-settings.ts).
 // DIPPER_READ_WORKERS is optional: without it the web server answers every read on its main thread.
 // DIPPER_HOST_URL and DIPPER_TOKEN are the CLI's own, for a Dipper on another machine.
 import { homedir } from "node:os";
@@ -162,7 +162,7 @@ export interface Config {
   readonly resultsDir?: string;
   /**
    * Dipper Connectors' CHANGELOG.md, with a section for each released toolkit version, newer than the
-   * pinned one included. Unset, toolkit.get gives no release notes.
+   * pinned one included. Unset, stack.get has only the notes on GitHub.
    */
   readonly connectorsChangelog?: string;
 }

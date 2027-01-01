@@ -163,7 +163,7 @@ export function useChartInteraction(params: UseChartInteractionParams): ChartInt
     }),
     [handleLeave, handlePointer],
   );
-  const interactionStyle = { cursor: canInteract ? "crosshair" : "default", touchAction: "none" };
+  const interactionStyle = { cursor: canInteract ? "crosshair" : "default" };
   const inspection = timeSeries
     ? inspectionProps("Line", params.data.length, { tooltipData, setTooltipData }, (index) => {
         const row = params.data[index];
