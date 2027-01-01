@@ -1,14 +1,15 @@
-// PowerPoint (.pptx) importer: extracts brand theme, fonts, layouts, slides, datasets, and embedded assets.
+// PowerPoint (.pptx) importer: extracts brand theme, fonts, layouts, slides, datasets, and pictures.
+import { MAX_IMAGE_CHARS } from "./slides.ts";
 import type {
-  BrandAsset,
   ImageElement,
   Slide,
   SlideElement,
+  SlideImage,
   SlideTheme,
   Slides,
 } from "./slides.ts";
 import type { WorkspaceSlideLayout } from "./slides-brand.ts";
-import type { PptxDataset } from "./slides-pptx-charts.ts";
+import type { SqlDataset } from "./schema.ts";
 import {
   attrOf,
   extractParagraphText,
@@ -19,6 +20,7 @@ import {
   parseTableFrame,
   parseThemeXml,
   resolveRelPath,
+  type ImportedComponent,
   type SlideScale,
 } from "./slides-pptx-import-xml.ts";
 import { readZipText, unzipArchive } from "./slides-unzip.ts";
@@ -29,6 +31,8 @@ interface ImportedPptxSummary {
   readonly chartCount: number;
   readonly tableCount: number;
   readonly imageCount: number;
+  /** Charts, tables and pictures left out, since they can't be read or are too large to keep. */
+  readonly skippedCount: number;
   readonly fonts: readonly string[];
 }
 
@@ -37,8 +41,9 @@ export interface ImportedPptxDeck {
   readonly theme: SlideTheme;
   readonly layouts: readonly WorkspaceSlideLayout[];
   readonly deck: Slides;
-  readonly datasets: Readonly<Record<string, PptxDataset>>;
-  readonly assets: Readonly<Record<string, BrandAsset>>;
+  readonly datasets: Readonly<Record<string, SqlDataset>>;
+  /** Each picture, by the id its elements name it with. */
+  readonly images: Readonly<Record<string, SlideImage>>;
   readonly summary: ImportedPptxSummary;
 }
 
@@ -53,7 +58,7 @@ function encodeBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-function mimeForPath(path: string): BrandAsset["mimeType"] | undefined {
+function mimeForPath(path: string): string | undefined {
   const lower = path.toLowerCase();
   if (lower.endsWith(".png")) {
     return "image/png";
@@ -175,9 +180,9 @@ function extractLayouts(
 interface SlideImportContext {
   readonly entries: ReadonlyMap<string, Uint8Array>;
   readonly scale: SlideScale;
-  readonly datasets: Record<string, PptxDataset>;
-  readonly assets: Record<string, BrandAsset>;
-  readonly counts: { charts: number; tables: number; images: number };
+  readonly datasets: Record<string, SqlDataset>;
+  readonly images: Record<string, SlideImage>;
+  readonly counts: { charts: number; tables: number; images: number; skipped: number };
 }
 
 function resolveImageMedia(
@@ -185,9 +190,7 @@ function resolveImageMedia(
   slidePath: string,
   rels: ReadonlyMap<string, string>,
   entries: ReadonlyMap<string, Uint8Array>,
-):
-  | { readonly path: string; readonly raw: Uint8Array; readonly mime: BrandAsset["mimeType"] }
-  | undefined {
+): { readonly path: string; readonly raw: Uint8Array; readonly mime: string } | undefined {
   const rid =
     /<asvg:svgBlip\b[^>]*\br:embed="([^"]+)"/.exec(picXml)?.[1] ??
     /<a:blip\b[^>]*\br:embed="([^"]+)"/.exec(picXml)?.[1];
@@ -215,16 +218,22 @@ function parsePicture(
   if (at === undefined || media === undefined) {
     return undefined;
   }
+  const dataUrl = `data:${media.mime};base64,${encodeBase64(media.raw)}`;
+  if (dataUrl.length > MAX_IMAGE_CHARS) {
+    ctx.counts.skipped += 1;
+    return undefined;
+  }
   ctx.counts.images += 1;
   const assetId = `pptx_img_${String(ctx.counts.images)}`;
-  ctx.assets[assetId] = {
+  ctx.images[assetId] = {
     id: assetId,
-    name: media.path.split("/").pop() ?? assetId,
-    mimeType: media.mime,
-    dataUrl: `data:${media.mime};base64,${encodeBase64(media.raw)}`,
+    name: media.path.split("/").pop()?.slice(0, 160) ?? assetId,
+    dataUrl,
   };
   const cNvPr = /<p:cNvPr\b[^>]*>/.exec(picXml)?.[0];
-  const alt = (cNvPr === undefined ? undefined : attrOf(cNvPr, "descr")) ?? "Imported image";
+  const alt = (
+    (cNvPr === undefined ? undefined : attrOf(cNvPr, "descr")) ?? "Imported image"
+  ).slice(0, 200);
   return { id, kind: "image", at, asset: assetId, alt, fit: "contain" };
 }
 
@@ -253,14 +262,9 @@ function parseGraphicFrame(
   ctx: SlideImportContext,
 ): SlideElement | undefined {
   if (/<a:tbl\b/.test(frame)) {
-    ctx.counts.tables += 1;
-    const dsId = `imported_table_${String(ctx.counts.tables)}`;
+    const dsId = `imported_table_${String(ctx.counts.tables + 1)}`;
     const parsed = parseTableFrame(frame, `${prefix}_tbl${String(seq)}`, dsId, ctx.scale, seq);
-    if (parsed !== undefined) {
-      ctx.datasets[dsId] = parsed.dataset;
-      return parsed.element;
-    }
-    return undefined;
+    return keptComponent(parsed, dsId, "tables", ctx);
   }
   if (!/<c:chart\b/.test(frame)) {
     return undefined;
@@ -272,8 +276,7 @@ function parseGraphicFrame(
   if (chartXml === undefined) {
     return undefined;
   }
-  ctx.counts.charts += 1;
-  const dsId = `imported_chart_${String(ctx.counts.charts)}`;
+  const dsId = `imported_chart_${String(ctx.counts.charts + 1)}`;
   const parsed = parseChartPart(
     frame,
     chartXml,
@@ -282,11 +285,23 @@ function parseGraphicFrame(
     ctx.scale,
     seq,
   );
-  if (parsed !== undefined) {
-    ctx.datasets[dsId] = parsed.dataset;
-    return parsed.element;
+  return keptComponent(parsed, dsId, "charts", ctx);
+}
+
+/** The component's element, with its rows among the deck's datasets, or a count of one left out. */
+function keptComponent(
+  parsed: ImportedComponent | undefined,
+  dataset: string,
+  kind: "charts" | "tables",
+  { counts, datasets }: SlideImportContext,
+): SlideElement | undefined {
+  if (parsed === undefined) {
+    counts.skipped += 1;
+    return undefined;
   }
-  return undefined;
+  counts[kind] += 1;
+  datasets[dataset] = parsed.dataset;
+  return parsed.element;
 }
 
 function collectSlideElements(
@@ -347,7 +362,7 @@ function parseOneSlide(
   };
 }
 
-/** Imports a PowerPoint (.pptx) archive into Dipper's theme, layouts, slides, datasets, and assets. */
+/** Imports a PowerPoint (.pptx) archive into Dipper's theme, layouts, slides, datasets, and pictures. */
 export async function importSlidesPptx(bytes: Uint8Array): Promise<ImportedPptxDeck> {
   const entries = await unzipArchive(bytes);
   const presXml = readZipText(entries, "ppt/presentation.xml");
@@ -361,8 +376,8 @@ export async function importSlidesPptx(bytes: Uint8Array): Promise<ImportedPptxD
     entries,
     scale,
     datasets: {},
-    assets: {},
-    counts: { charts: 0, tables: 0, images: 0 },
+    images: {},
+    counts: { charts: 0, tables: 0, images: 0, skipped: 0 },
   };
   const slides = orderedSlidePaths(entries)
     .map((path, index) => parseOneSlide(path, index, ctx))
@@ -374,13 +389,14 @@ export async function importSlidesPptx(bytes: Uint8Array): Promise<ImportedPptxD
     layouts,
     deck: { version: 1, theme, slides },
     datasets: ctx.datasets,
-    assets: ctx.assets,
+    images: ctx.images,
     summary: {
       slideCount: slides.length,
       layoutCount: layouts.length,
       chartCount: ctx.counts.charts,
       tableCount: ctx.counts.tables,
       imageCount: ctx.counts.images,
+      skippedCount: ctx.counts.skipped,
       fonts: [...new Set(fonts)],
     },
   };

@@ -1,6 +1,7 @@
 // OOXML package scaffold, Office theme, masters, layouts, and docProps for PowerPoint (.pptx) export.
-import { SLIDE_HEIGHT, SLIDE_WIDTH, type SlideTheme } from "./slides.ts";
-import { textZipEntry, type ZipEntry } from "./slides-zip.ts";
+import { SLIDE_HEIGHT, SLIDE_WIDTH, type SlideTheme } from "@dipper/contracts";
+import { DEFAULT_PALETTE, OTHER, type Palette } from "../../theme/palette.ts";
+import { textZipEntry, type ZipEntry } from "./zip.ts";
 
 export const NS_REL = "http://schemas.openxmlformats.org/package/2006/relationships";
 export const NS_OD = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -22,6 +23,9 @@ export interface PptxPalette {
   readonly grid: string;
   readonly highlight: string;
   readonly isDark: boolean;
+  /** The workspace's 8 chart colors, and the gray past them, as six hex digits. */
+  readonly series: readonly string[];
+  readonly other: string;
   readonly titleFont: string;
   readonly bodyFont: string;
 }
@@ -64,12 +68,15 @@ function isDarkHex(hex: string): boolean {
 }
 
 const LIGHT_DEFAULTS = { surface: "F3F6FA", ink: "1F2430", muted: "545B69", accent: "D9574F" };
+const FONT = "Helvetica Neue";
 const DARK_DEFAULTS = { surface: "1E293B", ink: "F8FAFC", muted: "CBD5E1", accent: "38BDF8" };
 
-export function paletteOf(theme: SlideTheme = {}): PptxPalette {
+export function paletteOf(theme: SlideTheme = {}, charts: Palette = DEFAULT_PALETTE): PptxPalette {
   const bg = hexOf(theme.background, "FFFFFF");
   const isDark = isDarkHex(bg);
+  const mode = isDark ? "dark" : "light";
   const defs = isDark ? DARK_DEFAULTS : LIGHT_DEFAULTS;
+  const { titleFont = FONT, bodyFont = FONT } = theme;
   const surface = hexOf(theme.surface, defs.surface);
   const ink = hexOf(theme.ink, defs.ink);
   const muted = hexOf(theme.muted, defs.muted);
@@ -84,8 +91,10 @@ export function paletteOf(theme: SlideTheme = {}): PptxPalette {
     grid: blendHex(bg, muted, isDark ? 0.28 : 0.18),
     highlight: blendHex(bg, accent, isDark ? 0.22 : 0.12),
     isDark,
-    titleFont: theme.titleFont ?? "Helvetica Neue",
-    bodyFont: theme.bodyFont ?? "Helvetica Neue",
+    series: charts[mode].map((color) => color.slice(1).toUpperCase()),
+    other: OTHER[mode].slice(1).toUpperCase(),
+    titleFont,
+    bodyFont,
   };
 }
 
@@ -96,9 +105,12 @@ function buildThemeXml(pal: PptxPalette): string {
     `${XML_DECL}<a:theme xmlns:a="${NS_A}" name="Dipper Theme"><a:themeElements>`,
     `<a:clrScheme name="Dipper"><a:dk1><a:srgbClr val="${dk1}"/></a:dk1><a:lt1><a:srgbClr val="${lt1}"/></a:lt1>`,
     `<a:dk2><a:srgbClr val="${pal.muted}"/></a:dk2><a:lt2><a:srgbClr val="${pal.surface}"/></a:lt2>`,
-    `<a:accent1><a:srgbClr val="${pal.accent}"/></a:accent1><a:accent2><a:srgbClr val="337AD4"/></a:accent2>`,
-    `<a:accent3><a:srgbClr val="0C736A"/></a:accent3><a:accent4><a:srgbClr val="DB640E"/></a:accent4>`,
-    `<a:accent5><a:srgbClr val="7B5BCD"/></a:accent5><a:accent6><a:srgbClr val="545B69"/></a:accent6>`,
+    ...pal.series
+      .slice(0, 6)
+      .map(
+        (hex, at) =>
+          `<a:accent${String(at + 1)}><a:srgbClr val="${hex}"/></a:accent${String(at + 1)}>`,
+      ),
     `<a:hlink><a:srgbClr val="2563EB"/></a:hlink><a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink></a:clrScheme>`,
     `<a:fontScheme name="Dipper"><a:majorFont><a:latin typeface="${xmlEscape(pal.titleFont)}"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>`,
     `<a:minorFont><a:latin typeface="${xmlEscape(pal.bodyFont)}"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>`,

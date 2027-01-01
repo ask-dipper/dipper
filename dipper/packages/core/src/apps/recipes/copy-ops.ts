@@ -10,12 +10,12 @@ import { requireDashboard } from "../workbook.ts";
 import { isCopyableComponent, planComponentCopy } from "./copy-component.ts";
 
 /** Whether the op is a copy, which a draft never holds. */
-export const isCopy = (op: AppEditOp): op is CopyComponent => op.op === "component.copy";
+export const isCopy = (op: AppEditOp | AppOp): op is CopyComponent => op.op === "component.copy";
 
 /** Reads each app the ops copy from. One the person can't see answers not_found, as everywhere. */
 export async function copySources(
   context: Context,
-  ops: readonly AppEditOp[],
+  ops: readonly (AppEditOp | AppOp)[],
 ): Promise<ReadonlyMap<string, App>> {
   const apps = new Map<string, App>();
   for (const { from } of ops.filter(isCopy)) {

@@ -1,7 +1,9 @@
-// Pure inline metric token parser and resolver for slide text elements (concept/slides.md#elements).
-// Syntax: {{dataset.field}} — resolves against the first row of the named dataset.
+// Inline metric tokens in a slide's text (concept/slides.md#elements): {{dataset.field}} is the
+// field in the dataset's first row, written in its metric's format as a KPI writes it.
+import { formatCell } from "./format.ts";
+import type { DatasetResult } from "./result.ts";
 
-export interface MetricTokenRef {
+interface MetricTokenRef {
   readonly raw: string;
   readonly dataset: string;
   readonly field: string;
@@ -9,60 +11,50 @@ export interface MetricTokenRef {
 
 export type ResolvedTextSegment =
   | { readonly kind: "text"; readonly text: string }
-  | {
+  | (MetricTokenRef & {
       readonly kind: "metric";
-      readonly raw: string;
-      readonly dataset: string;
-      readonly field: string;
+      /** As it is written, or undefined while its dataset has no such column or no rows. */
       readonly value: string | undefined;
-      readonly missing: boolean;
-    };
+    });
 
-export interface TokenDatasetLookup {
-  readonly rows: readonly Readonly<Record<string, string | number>>[];
-}
+/** What a deck draws from: each dataset it could read, as the person may see it. */
+export type SlideResults = Readonly<Record<string, DatasetResult>>;
 
 const TOKEN_RE = /\{\{\s*([a-z][a-z0-9_]*)\.([A-Za-z0-9_ .-]+?)\s*\}\}/g;
 
-/** Extracts all {{dataset.field}} token references from a text string. */
-export function extractMetricTokens(content: string): MetricTokenRef[] {
-  const refs: MetricTokenRef[] = [];
-  for (const match of content.matchAll(TOKEN_RE)) {
-    const dataset = match[1];
-    const field = match[2]?.trim();
-    if (dataset !== undefined && field !== undefined && field !== "") {
-      refs.push({ raw: match[0], dataset, field });
-    }
-  }
-  return refs;
+const refOf = (match: RegExpExecArray): MetricTokenRef => ({
+  raw: match[0],
+  dataset: match[1] ?? "",
+  field: match[2] ?? "",
+});
+
+/** Every token in the text. */
+export const extractMetricTokens = (content: string): MetricTokenRef[] =>
+  [...content.matchAll(TOKEN_RE)].map(refOf);
+
+function tokenValue({ dataset, field }: MetricTokenRef, results: SlideResults): string | undefined {
+  const result = Object.hasOwn(results, dataset) ? results[dataset] : undefined;
+  const column = result?.columns.find(({ name }) => name === field);
+  const row = result?.current.rows[0];
+  return column === undefined || row === undefined
+    ? undefined
+    : formatCell(row[field] ?? null, column);
 }
 
-/** Splits text into plain spans and resolved inline metric tokens. */
+/** Splits text into plain spans and its tokens with their values. */
 export function resolveMetricSegments(
   content: string,
-  datasets: Readonly<Record<string, TokenDatasetLookup>>,
+  results: SlideResults,
 ): ResolvedTextSegment[] {
   const segments: ResolvedTextSegment[] = [];
   let cursor = 0;
   for (const match of content.matchAll(TOKEN_RE)) {
-    const index = match.index;
-    if (index > cursor) {
-      segments.push({ kind: "text", text: content.slice(cursor, index) });
+    if (match.index > cursor) {
+      segments.push({ kind: "text", text: content.slice(cursor, match.index) });
     }
-    const dataset = match[1] ?? "";
-    const field = (match[2] ?? "").trim();
-    const firstRow = datasets[dataset]?.rows[0];
-    const rawValue = firstRow === undefined ? undefined : firstRow[field];
-    const value = rawValue === undefined ? undefined : String(rawValue);
-    segments.push({
-      kind: "metric",
-      raw: match[0],
-      dataset,
-      field,
-      value,
-      missing: value === undefined,
-    });
-    cursor = index + match[0].length;
+    const ref = refOf(match);
+    segments.push({ kind: "metric", ...ref, value: tokenValue(ref, results) });
+    cursor = match.index + ref.raw.length;
   }
   if (cursor < content.length) {
     segments.push({ kind: "text", text: content.slice(cursor) });

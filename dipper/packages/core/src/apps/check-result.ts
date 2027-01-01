@@ -4,6 +4,7 @@ import {
   Ungoverned,
   Change,
   DatasetResult,
+  SlideCheckIssue,
   Name,
   COMPONENT_TYPES,
   THEME_COLORS,
@@ -308,6 +309,12 @@ export type Drawn = Static<typeof Drawn>;
 export const AppCheck = Type.Object(
   {
     components: Type.Array(Drawn),
+    slides: Type.Optional(
+      Type.Array(SlideCheckIssue, {
+        description:
+          "On a slide deck, what is wrong with its slides: text that overflows or is hard to read, elements that overlap or leave the slide, and numbers or pictures that aren't there. Empty when nothing is.",
+      }),
+    ),
     cubeDrafts: Type.Optional(CubeDraftsRead),
     inputs: Type.Optional({
       ...InputValues,

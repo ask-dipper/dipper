@@ -286,3 +286,24 @@ export function formatSingle(
     ? formatStamp(value)
     : formatCell(value, column, set);
 }
+
+/** Values a KPI shows large at or above this are shortened, such as $2.3M. */
+const AUTO_COMPACT_FROM = 1_000_000;
+
+/**
+ * The format a KPI writes its value in: the component's, shortened from a million up unless it sets
+ * `compact` itself or the value is a percent.
+ */
+export function singleFormat(
+  value: FormatCell | undefined,
+  columnFormat: string | undefined,
+  set?: NumberFormat,
+): NumberFormat | undefined {
+  const style = set?.style ?? columnFormat;
+  return typeof value !== "number" ||
+    set?.compact !== undefined ||
+    style === "percent" ||
+    Math.abs(value) < AUTO_COMPACT_FROM
+    ? set
+    : { ...(set?.style === undefined ? {} : { style: set.style }), compact: true };
+}

@@ -96,6 +96,9 @@ function accessProblems({ access }: App): string[] {
 }
 
 function layoutProblems(app: App): string[] {
+  if (app.slides !== undefined) {
+    return []; // slides-check.ts checks a deck's ids.
+  }
   const problems = placeProblems(app);
   const seen = new Set<string>();
   for (const { component } of placedComponents(app)) {

@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import type { Capture } from "../apps/render.ts";
@@ -80,8 +82,9 @@ it("puts the deck's own numbers in a PowerPoint", async () => {
     cubeReply([{ "orders.count": "1234" }], { measures: { "orders.count": "Orders" } }),
   );
   const repo = await draftsRepo(fake.cube, DECK);
+  await writeFile(join(repo.repoDir, "dipper.config.yaml"), "timezone: UTC\n");
   const result = await repo.run("li@acme.com", "export.app", { app: "sales", format: "pptx" });
   expect(result).toMatchObject({ ok: true });
   const base64 = /"base64":"([^"]+)"/u.exec(JSON.stringify(result))?.[1] ?? "";
-  expect(Buffer.from(base64, "base64").toString()).toContain("Sold 1234 orders");
+  expect(Buffer.from(base64, "base64").toString()).toContain("Sold 1,234 orders");
 });

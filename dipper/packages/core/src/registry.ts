@@ -101,11 +101,12 @@ import { appCheck } from "./commands/app-check.ts";
 import {
   appSlidesBrandGet,
   appSlidesBrandSave,
-  appSlidesCheck,
   appSlidesCommentsAdd,
   appSlidesCommentsList,
   appSlidesCommentsReply,
   appSlidesCommentsResolve,
+  appSlidesImagesAdd,
+  appSlidesImagesGet,
   appSlidesImport,
 } from "./commands/app-slides.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
@@ -421,11 +422,12 @@ export const commands: readonly Command[] = [
   appCheck,
   appSlidesBrandGet,
   appSlidesBrandSave,
-  appSlidesCheck,
   appSlidesCommentsAdd,
   appSlidesCommentsList,
   appSlidesCommentsReply,
   appSlidesCommentsResolve,
+  appSlidesImagesAdd,
+  appSlidesImagesGet,
   appSlidesImport,
   appDraftUndo,
   appDiscard,
