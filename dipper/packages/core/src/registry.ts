@@ -1,5 +1,4 @@
 import { appComponentBundle, appComponentGet } from "./commands/app-component.ts";
-import { componentCommands } from "./commands/component.ts";
 import type { Command, Commands, Context } from "./command.ts";
 import type { Envelope, Failure } from "./calls/command.ts";
 import type { Surface } from "./calls/caller.ts";
@@ -292,7 +291,6 @@ export const commands: readonly Command[] = [
   aiAsk,
   answerChart,
   appAddAnswer,
-  ...componentCommands,
   ...functionCommands(everyCommand),
   metricList,
   ...draftKeptCommands,

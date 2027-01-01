@@ -365,8 +365,6 @@ export {
   optionProblem,
   optionValues,
   OptionValue,
-  SHARED_ENTRY,
-  SharedComponentName,
 } from "./apps/kinds/custom.ts";
 export type { CustomComponent } from "./apps/kinds/custom.ts";
 export {

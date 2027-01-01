@@ -15,10 +15,6 @@ const joined = (input: unknown): [cube: string, to: string] => {
 };
 
 export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
-  "app.component.unshare": always(
-    (fields) => `Remove the shared component ${of(fields, "name")}?`,
-    `No app can use it any more. ${NOW}`,
-  ),
   "function.remove": always(
     (fields) => `Remove the function ${of(fields, "name")}?`,
     `Nobody can run it any more. ${NOW}`,

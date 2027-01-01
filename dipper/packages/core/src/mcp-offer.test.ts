@@ -8,7 +8,6 @@ import { offers } from "./surface.ts";
 /** What Claude and ChatGPT are offered, and so the developer profile too. */
 const ANALYST: readonly string[] = [
   "app.check",
-  "app.component.list",
   "app.create",
   "app.discard",
   "app.draft.get",
@@ -96,9 +95,6 @@ const DEVELOPER_ONLY: readonly string[] = [
   "ai.models.set",
   "ai.settings.get",
   "app.component.get",
-  "app.component.share",
-  "app.component.shared",
-  "app.component.unshare",
   "app.copy",
   "app.custom.check",
   "app.custom.create",

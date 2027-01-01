@@ -1,15 +1,14 @@
 ---
 name: build-a-custom-component
-description: Write a dashboard card in React code with the app's data, filters, settings, and downloads. Use when no built-in or shared card type draws what is needed.
+description: Write a dashboard card in React code with the app's data, filters, settings, and downloads. Use when no built-in card type draws what is needed.
 ---
 
-A custom component is one card on a dashboard, drawn by React code in that app or shared
-across the workspace. Dipper runs its datasets and hands the code the results, so filters,
-access, dates, card chrome, loading, and error states work like every other card.
+A custom component is one card on a dashboard, drawn by React code in that app. Dipper runs
+its datasets and hands the code the results, so filters, access, dates, card chrome, loading,
+and error states work like every other card.
 
-Try built-in chart types first, then shared components via `app.component.list` (use its
-name as `source`, e.g. `workspace.channel_bars`). When the whole screen needs custom code,
-load `build-a-custom-app` with `skill.get` instead.
+Try built-in chart types first. When the whole screen needs custom code, load
+`build-a-custom-app` with `skill.get` instead.
 
 For the full `@dipper/component-sdk` and `@dipper/kit` TypeScript signatures and complete
 TSX examples, call `docs.get` with `{ "name": "custom-component-sdk" }`. For allowed
@@ -117,7 +116,7 @@ A card only draws unless its `capabilities` say more. Send the files and the car
 - Pick the table's `write` with the person: `editors` (the default), `viewers` or `owner`.
 - After a publish a table can gain columns, but never lose one or be removed.
 - Data for charts still comes from `dataset` and `also`.
-- A shared component or a notebook's card can't have capabilities.
+- A notebook's card can't have capabilities.
 
 ## Settings (`options.json`)
 
@@ -136,19 +135,17 @@ Declare editable card settings without code:
 Options without `default` are `null` until set. Define `Options` as a `type` (not an
 `interface`). Keep options minimal—only what editors will actually change.
 
-## Share across apps
+## Use it in another app
 
-Share instead of copying when another app needs the same component:
+Each app keeps its own code, so copy the component:
 
-1. Draft from the app with `app.component.share` (`name: "workspace.<name>"`, `from`, and
-   `patches`/`files` for generalization).
-2. Open `index.tsx` with a short comment explaining what it draws and when to use it.
-3. Remove hardcoded column names—declare each as a `type: "field"` option (`required: true`
-   when essential) and read `row[options.<key>]`.
-4. Test on a draft card with `source: "workspace.<name>"`.
-5. A developer or admin publishes with `draft.publish` (`kind: "component"`). Update the
-   original card's `source` and `options` so one copy exists. Give new options defaults so
-   published cards never break.
+1. Read it with `app.component.get` on the first app.
+2. Write its files into the other app with `component.code`, and add the card with
+   `component.add`, in one `app.edit`. Point `dataset`, `also`, `sets` and field options at
+   that app's own datasets and inputs, adding the datasets it needs.
+3. If the card has `capabilities`, write its `tables/` and `functions/` files with `app.code`
+   too. Saved records don't come along. Say what is missing when you can't bring something.
+4. Say that the two copies change separately from now on.
 
 ## Visual design and `@dipper/kit`
 

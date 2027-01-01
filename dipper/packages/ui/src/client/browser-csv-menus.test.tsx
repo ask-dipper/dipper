@@ -32,13 +32,7 @@ function Answer({ row }: { row: Record<string, number> }) {
     <AnswerToolsProvider
       value={{ conversation: "21", look: { state: "loaded", value: PLAIN_LOOK } }}
     >
-      <AnswerMenu
-        answer={answer}
-        callId="call/2"
-        file={file}
-        custom={false}
-        onTable={() => undefined}
-      />
+      <AnswerMenu answer={answer} callId="call/2" file={file} onTable={() => undefined} />
       <DownloadStatus file={file} />
     </AnswerToolsProvider>
   );

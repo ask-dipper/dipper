@@ -1,7 +1,7 @@
 ---
 title: Custom component SDK
 for: everyone
-commands: [app.edit, app.component.get, app.component.list, app.component.share, dataset.run, theme.series.set, app.create, routine.create, dbt.draft, metric.draft]
+commands: [app.edit, app.component.get, dataset.run, theme.series.set, app.create, routine.create, dbt.draft, metric.draft]
 ---
 
 # Custom component SDK
@@ -154,7 +154,7 @@ const dipper: Dipper;
 - **`actions.request`** shows Dipper's own question first, and rejects when the person says no.
 - **No `<form>`.** The frame can't submit one, so its `onSubmit` never runs. Save from a button's `onClick`.
 - **Data** still comes from the card's `dataset` and `also`, never from a call.
-- Only the app's own components can have capabilities, not one everyone here shares, and not in a notebook.
+- A component in a notebook can't have capabilities.
 
 ## Components and helpers
 

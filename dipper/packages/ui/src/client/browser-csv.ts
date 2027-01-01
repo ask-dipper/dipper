@@ -5,7 +5,7 @@ import { run } from "./api.ts";
 import { download } from "./download.ts";
 
 type Source =
-  | { conversation: string; call: string; revision?: string }
+  | { conversation: string; call: string }
   | { app: string; component: string; draft: boolean; revision: string }
   | { app: string; draft: boolean };
 
