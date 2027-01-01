@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 13.0.0
+
 - Breaking: Snowflake is the only serving warehouse
   ([ADR 0123](docs/adrs/0123-serve-clients-through-warehouse-adapters.md)).
   `client.yaml` refuses `warehouse: ducklake`, `warehouse: motherduck` and the
