@@ -49,8 +49,8 @@ function checkInput(
 }
 
 /**
- * What the components show after the write, to send with its result: app.check's components, or
- * why the check didn't run. Nothing for a result that isn't a change to an app's draft.
+ * What the app shows after the write, to send with its result: app.check's components, with a
+ * deck's slide problems, or why the check didn't run. Nothing for a result that isn't a change to an app's draft.
  */
 export async function checkAfter(
   name: string,
@@ -67,7 +67,9 @@ export async function checkAfter(
     return `The components couldn't be checked. ${checked.error.code}: ${checked.error.message}`;
   }
   const { result } = checked;
-  return typeof result === "object" && result !== null && "components" in result
-    ? result.components
-    : result;
+  if (typeof result !== "object" || result === null || !("components" in result)) {
+    return result;
+  }
+  const { components } = result;
+  return "slides" in result ? { components, slides: result.slides } : components;
 }

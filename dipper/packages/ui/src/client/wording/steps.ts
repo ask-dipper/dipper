@@ -36,6 +36,10 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "connection.list": ["Read the outside APIs", "Reading the outside APIs"],
   "connection.key.form": ["Showed a key form", "Showing a key form"],
   "connection.request": ["Looked in an outside tool", "Looking in an outside tool"],
+  "function.write": [
+    "Saved a function's result as a table",
+    "Saving a function's result as a table",
+  ],
   "function.apply": ["Made changes in another tool", "Making changes in another tool"],
   "function.approval.list": [
     "Read which functions run without asking",
@@ -82,7 +86,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "app.custom.check": ["Checked a custom app", "Checking a custom app"],
   "app.custom.interact": ["Tried a custom app", "Trying a custom app"],
   "app.custom.test": ["Ran a custom app's checks", "Running a custom app's checks"],
-  "app.slides.check": ["Checked a slide deck", "Checking a slide deck"],
   "app.slides.brand.get": ["Read the slide themes", "Reading the slide themes"],
   "app.slides.brand.save": ["Saved the slide themes", "Saving the slide themes"],
   "app.slides.comments.list": ["Read a deck's comments", "Reading a deck's comments"],

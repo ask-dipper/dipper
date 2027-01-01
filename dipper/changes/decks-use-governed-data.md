@@ -1,6 +1,6 @@
 - Charts, tables and KPIs on a slide are now Dipper's own, drawn as on a dashboard, with its colors,
-  number formats, comparisons and events, on the page and in PDF, PNG and PowerPoint files. Upgrade
-  step: none.
+  number formats, comparisons and events, on the page and in PDF, PNG and PowerPoint files.
+  Upgrade step: none.
 - A slide deck shows its filters above the slides, and a downloaded file uses the values picked there.
   Upgrade step: none.
 - Breaking: slides take a `component` element in place of `chart`, `number` and `table`, and a deck's

@@ -4,7 +4,6 @@ import type { Config } from "../config.ts";
 import type { SendMail } from "../email.ts";
 import type { NewsSent } from "../home/news-sent.ts";
 import type { HomeMirror } from "../home/mirror/store.ts";
-import type { ChatWork } from "../chat/approvals.ts";
 import type { Connections } from "../connections/service.ts";
 import type { McpServers } from "../mcp/service.ts";
 import type { PassName } from "../schedule/passes.ts";
@@ -30,8 +29,6 @@ export interface ScheduleServices {
   readonly agent?: () => Promise<
     Pick<Context, "routineRunner" | "summaryWriter" | "aiCatalog" | "conversations">
   >;
-  /** What the chat does of the writes people allow in it, once it is open. */
-  readonly chat?: (() => ChatWork | undefined) | undefined;
   /** The outside APIs a routine's function can reach. Unset outside the web server. */
   readonly connections?: Connections | undefined;
   /** The MCP servers, which say who is signed in to each. Unset outside the web server. */

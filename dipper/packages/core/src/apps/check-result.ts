@@ -4,8 +4,8 @@ import {
   Ungoverned,
   Change,
   DatasetResult,
-  SlideCheckIssue,
   Name,
+  SlideCheckIssue,
   COMPONENT_TYPES,
   THEME_COLORS,
 } from "@dipper/contracts";

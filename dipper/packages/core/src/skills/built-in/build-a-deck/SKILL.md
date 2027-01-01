@@ -29,6 +29,7 @@ quality pass before presenting, or `import-a-deck` when learning a company's `.p
 5. **Keep slides crisp and scannable.** Leave generous margins (at least 72px), keep body
    text at 18–24px, never pack more than one primary chart and three short bullets per
    slide, and write concise speaker notes for each slide.
-6. **Run visual QA before finishing.** Call `app.slides.check` on the draft and fix every
-   error (out of bounds, missing dataset/image) and warning (text overflow, element overlap,
-   small text, low contrast) before presenting the draft link to the person.
+6. **Fix what the check finds.** Each draft edit returns the deck's problems as `slides`; or
+   call `app.check` with `draft: true`. Fix every error (out of bounds, missing dataset/image)
+   and warning (text overflow, element overlap, small text, low contrast) before presenting
+   the draft link to the person.

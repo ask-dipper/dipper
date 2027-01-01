@@ -21,7 +21,6 @@ import {
   type Command,
   type RunAsk,
   fieldsOf,
-  type CommandCall,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import { noteCard } from "../note-cards.ts";
@@ -29,6 +28,7 @@ import type { Question } from "../browser.ts";
 import { textBlocks, withText } from "../content/blocks.ts";
 import { labeledOutput } from "../content/result-label.ts";
 import { turnEntry } from "../conversations/activity.ts";
+import type { CommandCall } from "../conversations/allowed-work.ts";
 import { keepStarted } from "../conversations/followed-runs.ts";
 import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions, summarizeQuestion } from "../conversations/questions-state.ts";

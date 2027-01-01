@@ -44,5 +44,5 @@ When the person wants to bring an existing deck into Dipper Slides and connect i
    - Match each one to governed Cube measures and dimensions in the workspace (ask when a metric definition is ambiguous; never guess).
    - Replace hardcoded numbers in narrative text with inline metric tokens (`{{dataset.field}}`, where the field is the full column name) where appropriate, and bind charts/tables to live datasets.
 3. **Run visual QA before handing over.**
-   - Run `app.slides.check` to catch text overflow, element overlap, or contrast issues introduced by font substitution.
+   - Run `app.check` with `draft: true` and read `slides` to catch text overflow, element overlap, or contrast issues introduced by font substitution.
    - Fix spacing/wrapping issues so every slide looks intentional both in Dipper and when exported back to `.pptx` or PDF.

@@ -46,7 +46,7 @@ async function readsDraft(context: Context, id: string): Promise<boolean> {
 export const appCheck = defineCommand({
   name: "app.check",
   description:
-    "Says what each component of an app shows, without opening the page: whether it drew, came back empty, or failed and why, with its first rows and a KPI's change written as the page writes them. Run it with draft: true after changing an app. Check cubeDrafts for unpublished changes it used or skipped. To verify KPI or driver tree numbers, pass expected totals from an independent calculation and the same inputs. Drawing a component does not verify its numbers.",
+    "Says what each component of an app shows, without opening the page: whether it drew, came back empty, or failed and why, with its first rows and a KPI's change written as the page writes them. On a slide deck it lists the layout problems on its slides. Run it with draft: true after changing an app. Check cubeDrafts for unpublished changes it used or skipped. To verify KPI or driver tree numbers, pass expected totals from an independent calculation and the same inputs. Drawing a component does not verify its numbers.",
   input: Type.Object(
     {
       app: AppId,

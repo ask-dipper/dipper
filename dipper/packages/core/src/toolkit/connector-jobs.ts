@@ -18,6 +18,12 @@ export const LISTED_ROLES = ["load", "build"] as const;
 /** Dipper Connectors' build of the client's dbt project. */
 export const DBT_BUILD_JOB = "dbt_build";
 
+/** Dipper Connectors' load of a table a function returned (concept/functions.md#writing-a-result). */
+export const RESULTS_JOB = "function_results_load";
+
+/** The dataset that load writes, one table a result. */
+export const RESULTS_DATASET = "raw_functions";
+
 /** Each Dipper Connectors non-load job and its plain-English title. */
 export const NON_LOAD_JOBS = {
   dbt_check: "Model check",

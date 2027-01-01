@@ -71,6 +71,12 @@ const FEATURES: readonly Known[] = [
     isSet: ({ sources }) => sources !== undefined,
   },
   {
+    name: "function_results",
+    about: "A table a function returns is saved in the warehouse.",
+    settings: ["DIPPER_FUNCTION_RESULTS_DIR", "DIPPER_DAGSTER_URL"],
+    isSet: ({ resultsDir, dagsterUrl }) => resultsDir !== undefined && dagsterUrl !== undefined,
+  },
+  {
     name: "release_notes",
     about: "Dipper shows what newer Dipper Connectors releases change.",
     settings: ["DIPPER_CONNECTORS_CHANGELOG"],

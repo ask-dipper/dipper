@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
+import { Value } from "typebox/value";
 import {
   captureSlideAsLayout,
   checkSlideDeck,
@@ -13,6 +14,7 @@ import {
   type WorkspaceSlideLibrary,
 } from "@dipper/contracts";
 import { logOf } from "../test/client-repo.ts";
+import { AppCheck } from "../apps/check-result.ts";
 import { draftsRepo, salesCube } from "../test/drafts-repo.ts";
 
 describe("slide decks", () => {
@@ -65,7 +67,32 @@ describe("slide decks", () => {
       app: "october-review",
       draft: true,
     });
-    expect(checked).toMatchObject({ ok: true, result: { components: [], slides: [] } });
+    const slidesOf = (reply: typeof checked) =>
+      reply.ok ? Value.Parse(AppCheck, reply.result).slides : undefined;
+    expect(slidesOf(checked)).toEqual([]);
+
+    await repo.run("li@acme.com", "app.edit", {
+      app: "october-review",
+      ops: [
+        {
+          op: "slide.element.add",
+          slide: "s2",
+          element: {
+            id: "aside",
+            kind: "text",
+            at: { x: 4, y: 4, w: 40, h: 20, z: 9 },
+            content: "Far too many words for a box this small",
+          },
+        },
+      ],
+    });
+    const input = { app: "october-review", draft: true };
+    expect(slidesOf(await repo.run("li@acme.com", "app.check", input))).toMatchObject([
+      { slideId: "s2", elementId: "aside", code: "text_overflow", severity: "warning" },
+    ]);
+    const sales = await repo.run("li@acme.com", "app.check", { app: "sales" });
+    expect(sales.ok).toBe(true);
+    expect(slidesOf(sales)).toBeUndefined();
   });
 
   it("flags overlapping elements and overflowing text in visual QA", () => {

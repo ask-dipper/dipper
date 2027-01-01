@@ -124,3 +124,10 @@ export async function makeSourceKey(
   const options = { input: publicKey, group };
   await account.run("/", folder.join("; "), [settings, group], options);
 }
+
+/** The folder Dipper leaves a function's result in, where new files take ingestion's group too. */
+export async function makeResultsFolder(client: string, account: Account): Promise<void> {
+  const group = String(CONTAINER_USER);
+  const script = 'mkdir -p "$1"; chgrp "$2" "$1"; chmod 2750 "$1"';
+  await account.run("/", script, [placesOf(client).results, group], { group });
+}

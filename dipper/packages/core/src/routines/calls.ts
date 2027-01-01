@@ -9,7 +9,7 @@ import { checkedCall } from "../calls/command.ts";
 import { APPLY, ApplyInput, applyWords } from "../connections/apply.ts";
 import { checkApply } from "../connections/reach.ts";
 import { checkCode } from "../functions/code.ts";
-import { FunctionRunInput } from "../functions/schema.ts";
+import { FunctionRunInput, FunctionWriteInput, WRITE } from "../functions/schema.ts";
 import { offers, unknownCommand } from "../surface.ts";
 import { actionWords } from "./actions.ts";
 import { callOf, usesAi, type StoredRoutine, type TaskCall } from "./schema.ts";
@@ -123,6 +123,9 @@ async function checkFunctionTask(
   input: Record<string, unknown>,
 ): Promise<void> {
   if (name === "function.run" && Value.Check(FunctionRunInput, input)) {
+    await checkFunctionRun(context, input);
+  }
+  if (name === WRITE && Value.Check(FunctionWriteInput, input)) {
     await checkFunctionRun(context, input);
   }
   if (name === APPLY && Value.Check(ApplyInput, input)) {
