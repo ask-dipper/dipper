@@ -35,7 +35,7 @@ For allowed npm packages, call `docs.get` with `{ "name": "custom-code-packages"
    (publishing requires a run on that exact version).
 7. **Check before publishing.** Run `app.custom.check` with `draft: true` (if
    `notCompiled`, say the code is unchecked). Summarize new capabilities, table schema
-   changes, and test/check results; publish with `app.publish` and the reviewed version
+   changes, and test/check results; publish with `draft.publish` and the reviewed version
    only when asked. Publishing or discarding a draft deletes the records and preferences
    saved in its previews, for good. When the app has tables, say so before either, and
    suggest entering real records only once the app is published.

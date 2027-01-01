@@ -1,7 +1,7 @@
 ---
 title: Work with a spreadsheet
 for: everyone
-commands: [app.workbook.create, app.workbook.read, app.workbook.preview, app.workbook.edit, app.workbook.refresh, app.draft.get, app.publish, app.discard]
+commands: [app.workbook.create, app.workbook.read, app.workbook.preview, app.workbook.edit, app.workbook.refresh, draft.get, draft.publish, draft.discard]
 ---
 
 # Work with a spreadsheet

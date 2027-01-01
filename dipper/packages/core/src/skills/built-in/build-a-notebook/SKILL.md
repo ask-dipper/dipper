@@ -43,7 +43,7 @@ A step without a component renders as a table; add a component only for a chart 
 
 ## Make a step a metric or a function
 
-Read the step and upstream steps with `app.draft.get` (or `app.get` once published).
+Read the step and upstream steps with `draft.get` (or `app.get` once published).
 Only a developer publishes a metric or adds a cube; an editor with the `warehouse` scope
 drafts and previews the metric, then tells the person a developer publishes it from the
 Metrics page. An editor can draft a function too, and a developer or admin publishes it.
@@ -64,7 +64,7 @@ and `shared` with `null`), and rerun.
 
 ## Share and report
 
-Publish with `app.publish` once every step has run, and set audience with `app.set`
+Publish with `draft.publish` once every step has run, and set audience with `app.set`
 only when asked. Readers see the last run's rows, not code, and cannot run it. Non-metric
 columns appear as `[hidden]` until listed in `shared` via `dataset.update`—share only
 columns used by the text and charts, never personal details, and tell the person which

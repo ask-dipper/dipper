@@ -68,14 +68,6 @@ function appSetWords(fields: Fields): string | undefined {
     : `Update settings for app ${app}`;
 }
 
-/** A task never accepts failed checks: a person does that each time. */
-function appPublishWords(fields: Fields): string | undefined {
-  const app = nonEmpty(fields, "app");
-  return app === undefined || fields["acknowledge"] !== undefined
-    ? undefined
-    : `Publish app ${app}`;
-}
-
 function pinAddWords(fields: Fields): string | undefined {
   const app = nonEmpty(fields, "app");
   if (app !== undefined) {
@@ -123,11 +115,14 @@ function presetWords(fields: Fields): string | undefined {
 
 const ACTIONS: Readonly<Record<string, Words>> = {
   "web.read": webReadWords,
-  "draft.publish": onFields(["kind", "name"], (kind, name) => `Publish ${kind} ${name}`),
+  // A task never accepts failed checks: a person does that each time.
+  "draft.publish": (fields) =>
+    fields["acknowledge"] === undefined
+      ? onFields(["kind", "name"], (kind, name) => `Publish ${kind} ${name}`)(fields)
+      : undefined,
   "cube.join.add": onFields(["cube", "to"], (cube, to) => `Add join from ${cube} to ${to}`),
   "cube.change": onField("cube", "Change cube"),
   "app.set": appSetWords,
-  "app.publish": appPublishWords,
   "hub.save": onField("id", "Save hub"),
   "pin.add": pinAddWords,
   "home.set": () => "Update your Home",

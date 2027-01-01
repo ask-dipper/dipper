@@ -201,7 +201,7 @@ async function changeCustomDraft(
     async (held) => {
       const opened = await openCustom(context, id, { change: true, held });
       const { stored } = opened;
-      mustBeAt(id, stored, expected, { action, readWith: "app.draft.get" });
+      mustBeAt(id, stored, expected, { action, readWith: "draft.get" });
       const body = await next(opened);
       if (opened.publishedText !== undefined || !ownsPrivateDraft(opened.app, context.person)) {
         await context.beforeEffect?.();
@@ -553,7 +553,7 @@ export async function publishCustomDraft(
   { acknowledge = [] }: PublishChoices = {},
 ): Promise<PublishedApp> {
   const checked = await openCustom(context, id, { change: true });
-  mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
+  mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "draft.get" });
   const { draft, custom } = customDraftIn(checked);
   const evaluated = evaluateDraft(context, checked, draft, custom);
   if (evaluated.drift) {

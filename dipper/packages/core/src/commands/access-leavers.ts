@@ -5,7 +5,7 @@ import { stat } from "node:fs/promises";
 import { accessLacks } from "../access/file.ts";
 import { groupFiles } from "../access/group-files.ts";
 import { formerKey, personKey } from "../access/person.ts";
-import { ownerOf, retireOwner } from "../apps/drafts/retire.ts";
+import { ownerOf } from "../apps/drafts/retire.ts";
 import { editYaml } from "../apps/edit.ts";
 import type { Context } from "../command.ts";
 import type { Connections } from "../connections/service.ts";
@@ -147,7 +147,6 @@ async function forgetPersonState(context: Context, emails: ReadonlySet<string>):
         context.usage?.retirePerson(person, former),
         context.ledger?.retirePerson(person, former),
         context.work?.retirePerson(person, former),
-        retireOwner(context.drafts, person, former),
         ...KINDS.map(async (kind) => kind.retire(context, person, former)),
         forgetRoutines(context, person),
       ]);

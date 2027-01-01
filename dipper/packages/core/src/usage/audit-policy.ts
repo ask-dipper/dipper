@@ -1,3 +1,4 @@
+import { fieldsOf } from "../json.ts";
 import type { Command, Envelope } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { accessDetails, mayOnlyRemove, revokes } from "./audit-access.ts";
@@ -36,9 +37,7 @@ const DEFERRED = new Set([
   "function.write",
   "app.edit",
   "app.custom.edit",
-  "app.draft.undo",
   "app.add_answer",
-  "app.discard",
 ]);
 const PRIVATE = new Set([
   // Creating a private draft, offline checks and sandbox calls (children pass through
@@ -96,13 +95,14 @@ function needsAudit({ name, effects }: Effect, input: unknown): boolean {
   return !PRIVATE.has(name);
 }
 
-// Discarding other kinds may stop external checks before touching the draft itself.
+// An app's and a function's are reserved once the draft is open. Discarding another kind may stop
+// external checks before it touches the draft.
 function deferredFor(name: string, input: unknown): boolean {
-  if (name !== "draft.discard") {
-    return DEFERRED.has(name);
-  }
+  const kind = fieldsOf(input).get("kind");
   return (
-    typeof input === "object" && input !== null && "kind" in input && input.kind === "function"
+    DEFERRED.has(name) ||
+    (name === "draft.discard" && (kind === "function" || kind === "app")) ||
+    (name === "draft.undo" && kind === "app")
   );
 }
 

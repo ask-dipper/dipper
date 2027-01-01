@@ -36,7 +36,7 @@ export async function readVersion(
   if (expected !== undefined && version !== expected) {
     throw new CommandError(
       "conflict",
-      "The draft changed. Read app.draft.get and test the new version.",
+      "The draft changed. Read draft.get and test the new version.",
     );
   }
   return { pkg, version, packageHash: packageHashOf(pkg.app, pkg.files) };

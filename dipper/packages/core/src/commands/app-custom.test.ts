@@ -75,8 +75,9 @@ async function createAndPublishCrm(): Promise<void> {
     },
   });
   expect(created.ok).toBe(true);
-  const published = await repo.run("omar@acme.com", "app.publish", {
-    app: "retention-crm",
+  const published = await repo.run("omar@acme.com", "draft.publish", {
+    kind: "app",
+    name: "retention-crm",
     version: 1,
   });
   expect(published.ok).toBe(true);
@@ -195,11 +196,11 @@ describe("app.custom.create, edit, get, and check", () => {
     });
   });
 
-  it("reports not_found from app.draft.get after publish and distinguishes closed, open, and stale draft versions", async () => {
+  it("reports not_found from draft.get after publish and distinguishes closed, open, and stale draft versions", async () => {
     await createAndPublishCrm();
-    expect(await repo.run("omar@acme.com", "app.draft.get", { app: "retention-crm" })).toEqual(
-      failed("not_found", "Retention CRM has no draft."),
-    );
+    expect(
+      await repo.run("omar@acme.com", "draft.get", { kind: "app", name: "retention-crm" }),
+    ).toEqual(failed("not_found", "Retention CRM has no draft."));
     const closed = await repo.run("omar@acme.com", "app.custom.edit", {
       app: "retention-crm",
       version: 1,
@@ -268,7 +269,7 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
       files: { "src/App.tsx": APP_V2_TSX },
     });
     expect(liEdit.ok).toBe(true);
-    await repo.run("li@acme.com", "app.discard", { app: "retention-crm" });
+    await repo.run("li@acme.com", "draft.discard", { kind: "app", name: "retention-crm" });
 
     // Lock the app: non-owner editor Li can no longer edit, owner Omar and admin Maya still can.
     await repo.run("omar@acme.com", "app.set", { app: "retention-crm", locked: true });
@@ -311,8 +312,9 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
     const context = { ...repo.as("omar@acme.com"), drafts };
     const restored = await restoreCustomVersion(context, app, commit, false);
     expect(restored).toMatchObject({ app: { locked: true }, problems: [] });
-    const result = await repo.run("omar@acme.com", "app.publish", {
-      app,
+    const result = await repo.run("omar@acme.com", "draft.publish", {
+      kind: "app",
+      name: app,
       version: restored.version,
     });
     expect(result.ok).toBe(true);
@@ -362,7 +364,10 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
       message: "External custom app edit",
     });
 
-    const res = await repo.run("omar@acme.com", "app.publish", { app: "retention-crm" });
+    const res = await repo.run("omar@acme.com", "draft.publish", {
+      kind: "app",
+      name: "retention-crm",
+    });
     expect(res).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(res).toHaveProperty("error.message", expect.stringContaining("changed outside"));
   });

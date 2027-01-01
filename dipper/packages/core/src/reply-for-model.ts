@@ -50,7 +50,7 @@ function changedLines(envelope: Extract<Envelope, { ok: true }>): Envelope {
 
 /**
  * The reply without what the model just wrote or can read again: each change keeps its summary and
- * each file of code its path. app.draft.get returns the rest, and app.component.get the code.
+ * each file of code its path. draft.get returns the rest, and app.component.get the code.
  */
 export function replyForModel(name: string, envelope: Envelope): Envelope {
   if (envelope.ok && name === "draft.preview") {

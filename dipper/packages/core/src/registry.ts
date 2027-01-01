@@ -80,14 +80,7 @@ import {
   appWorkbookPreview,
   appWorkbookRefresh,
 } from "./commands/app-workbook.ts";
-import {
-  appCopy,
-  appCreate,
-  appDiscard,
-  appDraftGet,
-  appDraftUndo,
-  appEdit,
-} from "./commands/app-drafts.ts";
+import { appCopy, appCreate, appEdit } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
 import {
   appSlidesBrandGet,
@@ -100,7 +93,6 @@ import {
   appSlidesImagesAdd,
   appSlidesImagesGet,
 } from "./commands/app-slides.ts";
-import { appPublish } from "./commands/app-publish.ts";
 import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
@@ -365,7 +357,6 @@ export const commands: readonly Command[] = [
   appCopy,
   appCreate,
   appEdit,
-  appDraftGet,
   appCheck,
   appSlidesBrandGet,
   appSlidesLayouts,
@@ -376,9 +367,6 @@ export const commands: readonly Command[] = [
   appSlidesCommentsResolve,
   appSlidesImagesAdd,
   appSlidesImagesGet,
-  appDraftUndo,
-  appDiscard,
-  appPublish,
   hubList,
   hubGet,
   hubSave,

@@ -38,7 +38,7 @@ async function edit(text: string | null): Promise<void> {
 }
 
 async function publish(): Promise<void> {
-  await ok("app.publish", { app: "sales", version });
+  await ok("draft.publish", { kind: "app", name: "sales", version });
   // The next change starts a new draft.
   version = 0;
 }
@@ -75,7 +75,7 @@ it("drafts and publishes a custom app's instructions", async () => {
   await ok("app.custom.create", { app: "crm", title: "CRM" });
   await ok("app.custom.edit", { app: "crm", version: 1, instructions: SIX });
   expect(await given("crm")).toEqual([expect.stringContaining(SIX)]);
-  await ok("app.publish", { app: "crm", version: 2 });
+  await ok("draft.publish", { kind: "app", name: "crm", version: 2 });
   expect(await ok("app.get", { app: "crm" })).toMatchObject({ instructions: SIX });
 });
 

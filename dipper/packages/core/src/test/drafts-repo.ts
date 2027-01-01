@@ -77,7 +77,7 @@ export async function shareCustomApp(
   const { app } = input;
   for (const [name, given] of [
     ["app.custom.create", input],
-    ["app.publish", { app, version: 1 }],
+    ["draft.publish", { kind: "app", name: app, version: 1 }],
     ["app.set", { app, visibility: "workspace" }],
   ] as const) {
     const outcome = await repo.run("omar@acme.com", name, given);

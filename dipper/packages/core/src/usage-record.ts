@@ -5,6 +5,7 @@ import { Value } from "typebox/value";
 import { AppId } from "@dipper/contracts";
 import { HubId } from "./hubs/schema.ts";
 import type { Context } from "./command.ts";
+import { appNamed } from "./json.ts";
 
 /**
  * The commands a page runs to draw an app once it has opened it: each dataset, each input's
@@ -18,7 +19,6 @@ import type { Context } from "./command.ts";
  */
 const DRAW_COMMANDS: ReadonlySet<string> = new Set([
   "home.widget.get",
-  "app.draft.get",
   "app.summary",
   "app.summary.get",
   "dataset.run",
@@ -53,8 +53,12 @@ const PAGE_POLLS = new Set([
   "source.pipe.diagnose.get",
 ]);
 
+/** A page draws an app's draft again and again while it is reviewed. */
+const readsAppDraft = (command: string, input: unknown): boolean =>
+  command === "draft.get" && appNamed(input) !== undefined;
+
 /** Whether a call of the command from the surface gets a usage event of its own. */
-function isRecorded(command: string, surface: Context["surface"]): boolean {
+function isRecorded(command: string, input: unknown, surface: Context["surface"]): boolean {
   if (surface.name === "web" && surface.via === "render") {
     return false;
   }
@@ -63,11 +67,13 @@ function isRecorded(command: string, surface: Context["surface"]): boolean {
     return false;
   }
   const draws = surface.name === "mcp" || page;
-  return !draws || !(DRAW_COMMANDS.has(command) || CHAT_READS.has(command));
+  return (
+    !draws ||
+    !(DRAW_COMMANDS.has(command) || readsAppDraft(command, input) || CHAT_READS.has(command))
+  );
 }
 
 const NamesHub = Type.Object({ hub: HubId });
-const NamesApp = Type.Object({ app: AppId });
 
 /**
  * The app a call touched: its input's `app`, as every command names one, when it has the form of
@@ -84,7 +90,8 @@ function touchedApp(command: string, input: unknown, ok: boolean): string | null
   if (command === "hub.get") {
     return ok && Value.Check(NamesHub, input) ? input.hub : null;
   }
-  return ok && Value.Check(NamesApp, input) ? input.app : null;
+  const app = appNamed(input);
+  return ok && Value.Check(AppId, app) ? app : null;
 }
 
 /** A call the registry is about to run. */
@@ -104,7 +111,7 @@ export async function recorded<T extends Result>(
   run: (current: Context) => Promise<T>,
 ): Promise<T> {
   const { usage, now, person, surface } = context;
-  if (usage === undefined || !isRecorded(command, surface)) {
+  if (usage === undefined || !isRecorded(command, input, surface)) {
     return run(context);
   }
   const started = now();

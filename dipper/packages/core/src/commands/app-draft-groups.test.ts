@@ -56,9 +56,9 @@ beforeEach(async () => {
 async function reached(email: string, app: string, table?: string): Promise<string[]> {
   const calls: [string, object][] = [
     ["app.get", { app }],
-    ["app.draft.get", { app }],
+    ["draft.get", { kind: "app", name: app }],
     ["version.list", { kind: "app", name: app }],
-    ["app.discard", { app, version: 99 }],
+    ["draft.discard", { kind: "app", name: app, version: 99 }],
     ...(table === undefined
       ? []
       : [true, false].flatMap((draft): [string, object][] => [
@@ -93,7 +93,7 @@ async function sharedWithBrand(people: string[]): Promise<void> {
   await works(LI, "app.set", { app: "sales", ...restricted });
   await works(LI, "app.edit", { app: "sales", ops: [{ op: "component.remove", id: "margin" }] });
   await works(OMAR, "app.custom.create", IDEAS);
-  await works(OMAR, "app.publish", { app: "ideas" });
+  await works(OMAR, "draft.publish", { kind: "app", name: "ideas" });
   await works(OMAR, "app.set", { app: "ideas", ...restricted });
   await works(OMAR, "app.custom.edit", patch);
   for (const draft of [true, false]) {
@@ -118,8 +118,8 @@ it("opens neither app, draft nor records to a new group by a removed one's name"
   await reuseBrand();
   expect(await kimReaches()).toEqual([]);
   // Nor does publishing the draft share the app with that name again.
-  await works(LI, "app.publish", { app: "sales" });
-  await works(OMAR, "app.publish", { app: "ideas" });
+  await works(LI, "draft.publish", { kind: "app", name: "sales" });
+  await works(OMAR, "draft.publish", { kind: "app", name: "ideas" });
   expect(await kimReaches()).toEqual([]);
 });
 

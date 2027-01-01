@@ -98,7 +98,7 @@ export const appCustomTest = defineCommand({
   summary: "Runs every check saved with a custom app's draft, which publishing needs.",
   example: { app: "count-lab", version: 3 },
   description:
-    "Runs all checks saved under tests/ in a custom app's draft, as the caller, and keeps the result for that exact version. Small tests (*.test.ts) run in an isolated browser page with no data or network. Interaction files (*.interaction.json) replay in the app's read-only sandbox. Any later change to the app needs a new run. A failed check blocks app.publish. One that failed while the app read live data (live: true), or that couldn't run (unavailable), needs the person's acknowledgement instead. Needs Dipper's web server.",
+    "Runs all checks saved under tests/ in a custom app's draft, as the caller, and keeps the result for that exact version. Small tests (*.test.ts) run in an isolated browser page with no data or network. Interaction files (*.interaction.json) replay in the app's read-only sandbox. Any later change to the app needs a new run. A failed check blocks draft.publish. One that failed while the app read live data (live: true), or that couldn't run (unavailable), needs the person's acknowledgement instead. Needs Dipper's web server.",
   input: Type.Object({ app: AppId, version: Version }, strict),
   output: Type.Object(
     {

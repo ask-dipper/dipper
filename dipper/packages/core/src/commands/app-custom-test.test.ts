@@ -40,7 +40,8 @@ async function ran(checks: CustomSavedCheck[], by = owner): Promise<void> {
   });
 }
 
-const publish = async (input: object = {}) => repo.run(owner, "app.publish", { app, ...input });
+const publish = async (input: object = {}) =>
+  repo.run(owner, "draft.publish", { kind: "app", name: app, ...input });
 const containing = (text: string): unknown => expect.stringContaining(text);
 const refused = (message: string) => ({
   ok: false,
@@ -69,7 +70,7 @@ describe("publishing a custom app with saved checks", () => {
       [{ path: replay, status: "failed", live: true, problems }, passed(unit)],
       "li@acme.com",
     );
-    const draft = JSON.stringify(await repo.run(owner, "app.draft.get", { app }));
+    const draft = JSON.stringify(await repo.run(owner, "draft.get", { kind: "app", name: app }));
     expect(draft).toContain("li@acme.com");
     expect(draft).not.toContain("jo@example.com");
   });
@@ -78,7 +79,7 @@ describe("publishing a custom app with saved checks", () => {
     await ran([passed(replay), passed(unit)]);
     expect(await publish()).toMatchObject({ ok: true });
     await repo.run(owner, "app.custom.edit", { app, files: { [unit]: null, [replay]: "{}" } });
-    const draft = await repo.run(owner, "app.draft.get", { app });
+    const draft = await repo.run(owner, "draft.get", { kind: "app", name: app });
     expect(JSON.stringify(draft)).toContain(`Removed ${unit}. Edited ${replay}.`);
   });
 });

@@ -6,7 +6,7 @@ import { beforeEach, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { runCommand } from "../registry.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { namingApp, draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { cubeReply } from "../test/fake-cube.ts";
 
 const cube = salesCube();
@@ -56,7 +56,7 @@ let repo: DraftsRepo;
 
 type Outcome = Awaited<ReturnType<typeof runCommand>>;
 const call = async (email: string, name: string, input: object = {}): Promise<Outcome> =>
-  repo.run(email, name, { app: DECK, ...input });
+  repo.run(email, name, { ...namingApp(name, DECK), ...input });
 /** What the command returns, or an error saying why it was refused. */
 async function ok<T extends Type.TSchema>(result: T, outcome: Promise<Outcome>) {
   const settled = await outcome;
@@ -71,7 +71,7 @@ const edit = async (...ops: object[]) => ok(ANY, call(LI, "app.edit", { ops }));
 /** Publishes while marketing may still see what orders cost, which its access then stops allowing. */
 const publish = async () => {
   cube.members.set("marketing", [{ name: "orders.cogs", kind: "measure" }]);
-  await ok(ANY, call(LI, "app.publish"));
+  await ok(ANY, call(LI, "draft.publish"));
   cube.members.delete("marketing");
 };
 
@@ -196,8 +196,8 @@ it("keeps a deck's pictures for the people who can open it, and copies them with
   expect(await repo.run(LI, "app.slides.images.get", { app: "copy", id })).toMatchObject({
     ok: true,
   });
-  expect(JSON.stringify(await repo.run(LI, "app.draft.get", { app: "copy" }))).not.toContain(
-    "snapshot",
-  );
+  expect(
+    JSON.stringify(await repo.run(LI, "draft.get", { kind: "app", name: "copy" })),
+  ).not.toContain("snapshot");
   expect(textOf(await powerPoint(LI))).toContain("ppt/media/");
 });

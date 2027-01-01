@@ -54,7 +54,7 @@ async function run<S extends TSchema>(
 
 const edit = async (repo: DraftsRepo, ops: unknown[]) => run(repo, EditedApp, "app.edit", { ops });
 const publish = async (repo: DraftsRepo, more: Partial<Context> = {}) =>
-  run(repo, Type.Object({ message: Type.String() }), "app.publish", {}, more);
+  run(repo, Type.Object({ message: Type.String() }), "draft.publish", {}, more);
 const refusal = async (refused: Promise<unknown>): Promise<string> =>
   refused.then(
     () => "It was accepted.",
@@ -74,7 +74,7 @@ it("keeps the draft when a publish of code alone stopped before its commit", asy
   }
   const sent = { hash, entries: draft.entries.map(({ id }) => id), code: "what it would write" };
   await repo.drafts.update("sales", version, { ...draft, sent });
-  expect((await run(repo, DraftView, "app.draft.get", {})).changes).toHaveLength(1);
+  expect((await run(repo, DraftView, "draft.get", {})).changes).toHaveLength(1);
 });
 
 it("refuses a card without its code, and an undo that would leave one", async () => {
@@ -83,11 +83,11 @@ it("refuses a card without its code, and an undo that would leave one", async ()
   expect(JSON.stringify(alone)).toContain("Write it with component.code first");
   const draft = await edit(repo, [code({ "index.tsx": V1 }), card()]);
   const change = draft.changes[0]?.id;
-  const undone = await repo.run(LI, "app.draft.undo", { app: "sales", change });
+  const undone = await repo.run(LI, "draft.undo", { kind: "app", name: "sales", change });
   expect(JSON.stringify(undone)).toContain(
     "Ring is drawn by this code. Delete that card first, or discard the draft.",
   );
-  const kept = await run(repo, DraftView, "app.draft.undo", {});
+  const kept = await run(repo, DraftView, "draft.undo", {});
   expect(kept.changes).toHaveLength(1);
 });
 

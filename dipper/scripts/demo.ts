@@ -80,10 +80,10 @@ async function fillPlan(context: Context, revision: number) {
   if (!saved.draft) {
     throw new Error("Expected a review for the protected staffing estimate.");
   }
-  await command(context, "app.publish", { app, version: saved.draft.version });
+  await command(context, "draft.publish", { kind: "app", name: app, version: saved.draft.version });
 }
 
-// acme:reset has already replaced the repo, so app.discard cannot open the old
+// acme:reset has already replaced the repo, so draft.discard cannot open the old
 // workbook. Clear just its orphaned draft, using the version we actually read.
 async function clearPlanDraft(context: Context) {
   const store = context.drafts;

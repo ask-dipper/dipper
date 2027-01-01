@@ -245,7 +245,7 @@ it("keeps the working revision if a draft disappears during reload and accepts a
   const first = deferred<OpenedApp>();
   getApp.mockReturnValueOnce(first.promise);
   fireEvent.click(screen.getByRole("button", { name: "Reload" }));
-  // The draft is already gone by the time app.draft.get looks for it.
+  // The draft is already gone by the time draft.get looks for it.
   await first.answer({ ...app(published), draft });
   expect(selection()?.revision).toBe(3);
   expect(preview).not.toHaveBeenCalled();

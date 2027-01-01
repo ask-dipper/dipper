@@ -29,7 +29,9 @@ it("unavailable audit leaves reads and private drafts alone, but prevents change
     ok: true,
   });
   const refused = { ok: false, error: { code: "upstream" } };
-  expect(await runCommand("app.publish", { app: "new" }, context)).toMatchObject(refused);
+  expect(await runCommand("draft.publish", { kind: "app", name: "new" }, context)).toMatchObject(
+    refused,
+  );
   expect(await runCommand("token.create", token, context)).toMatchObject(refused);
   expect(tokens.days).toEqual([]);
   expect(
@@ -71,7 +73,7 @@ it("protects shared drafts and live checks without blocking a private draft in t
   const context = { ...cube.as("li@acme.com", repo), drafts, audit: undefined };
   const run = async (name: string, input: unknown) => runCommand(name, input, context);
   expect(await run("app.create", { app: "mine", title: "Only mine" })).toMatchObject({ ok: true });
-  expect(await run("app.discard", { app: "mine" })).toMatchObject({ ok: true });
+  expect(await run("draft.discard", { kind: "app", name: "mine" })).toMatchObject({ ok: true });
   const ops = [{ op: "component.update", id: "orders", set: { title: "New title" } }];
   const message: unknown = expect.stringContaining("audit");
   const refused = { ok: false, error: { code: "not_set_up", message } };
@@ -82,7 +84,7 @@ it("protects shared drafts and live checks without blocking a private draft in t
     ok: true,
   });
   expect(await audit.list({})).toMatchObject([{ command: "app.edit", outcome: "done" }]);
-  expect(await run("app.discard", { app: "sales" })).toMatchObject(refused);
+  expect(await run("draft.discard", { kind: "app", name: "sales" })).toMatchObject(refused);
   expect((await drafts.get("sales")).draft).toBeDefined();
   const developer = { ...cube.as("omar@acme.com", repo), audit: undefined };
   expect(
@@ -101,11 +103,13 @@ it("only the owner can discard an unpublished app without audit", async () => {
   for (const create of ["app.create", "app.custom.create"]) {
     const app = "unpublished";
     expect(await runCommand(create, { app, title: "Mine" }, owner)).toMatchObject({ ok: true });
-    expect(await runCommand("app.discard", { app }, admin)).toMatchObject({
+    expect(await runCommand("draft.discard", { kind: "app", name: app }, admin)).toMatchObject({
       ok: false,
       error: { code: "not_set_up" },
     });
-    expect(await runCommand("app.discard", { app }, owner)).toMatchObject({ ok: true });
+    expect(await runCommand("draft.discard", { kind: "app", name: app }, owner)).toMatchObject({
+      ok: true,
+    });
   }
 });
 

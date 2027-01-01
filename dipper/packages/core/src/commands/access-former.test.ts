@@ -66,11 +66,13 @@ it("keeps their work and unpublished app, and only admins open the app", async (
 
   expect(await stores.work.read(work.id)).toMatchObject({ person: FORMER });
   expect(await stores.work.lines(work.id)).not.toHaveLength(0);
-  expect(await works(MAYA, "app.draft.get", { app: "pay-review" })).toMatchObject({
+  expect(await works(MAYA, "draft.get", { kind: "app", name: "pay-review" })).toMatchObject({
     createdBy: FORMER,
     app: { title: "Pay review" },
   });
-  expect(await run(OMAR, "app.draft.get", { app: "pay-review" })).toMatchObject({ ok: false });
+  expect(await run(OMAR, "draft.get", { kind: "app", name: "pay-review" })).toMatchObject({
+    ok: false,
+  });
   // Nobody can take its place by making another of the same name.
   expect(await run(LI, "app.create", { app: "pay-review", title: "Mine" })).toMatchObject({
     ok: false,

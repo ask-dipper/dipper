@@ -30,7 +30,11 @@ describe("app.remove on an app with tables", () => {
         "tables/notes.yaml": NOTES,
       },
     });
-    const published = await repo.run("omar@acme.com", "app.publish", { app: "crm", version: 1 });
+    const published = await repo.run("omar@acme.com", "draft.publish", {
+      kind: "app",
+      name: "crm",
+      version: 1,
+    });
     if (!made.ok || !published.ok) {
       throw new Error("Setup publish failed");
     }
@@ -57,12 +61,18 @@ describe("app.remove on an app that was never published", () => {
     }
   });
 
-  it("points to app.discard, which takes it off the list", async () => {
+  it("points to draft.discard, which takes it off the list", async () => {
     expect(await removed(undefined, "the-map")).toMatchObject({
       ok: false,
-      error: { code: "not_found", message: matching(/never published.*app\.discard/u) },
+      error: {
+        code: "not_found",
+        message: matching(/never published.*draft\.discard.*"kind":"app"/u),
+      },
     });
-    const discarded = await repo.run("omar@acme.com", "app.discard", { app: "the-map" });
+    const discarded = await repo.run("omar@acme.com", "draft.discard", {
+      kind: "app",
+      name: "the-map",
+    });
     expect(discarded).toMatchObject({ ok: true });
     const listed = await repo.run("omar@acme.com", "app.list", {});
     expect(JSON.stringify(listed)).not.toContain("the-map");

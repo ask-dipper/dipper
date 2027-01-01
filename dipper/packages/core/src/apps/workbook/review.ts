@@ -88,7 +88,7 @@ export async function publishWorkbook(
     async (before) => {
       const state = await editState(context, id);
       const current = { version: state.version, draft: state.draft?.workbook };
-      mustBeAt(id, current, expected, { action: "publish", readWith: "app.draft.get" });
+      mustBeAt(id, current, expected, { action: "publish", readWith: "draft.get" });
       if (before === undefined || !state.draft?.workbook) {
         throw new CommandError("not_found", `${state.app.title} has no draft.`);
       }
@@ -135,7 +135,7 @@ function assertDiscardable(
   }
   const version = stored?.version ?? 0;
   const draft = stored?.draft?.workbook;
-  mustBeAt(id, { version, draft }, expected, { action: "discard", readWith: "app.draft.get" });
+  mustBeAt(id, { version, draft }, expected, { action: "discard", readWith: "draft.get" });
   if (draft === undefined) {
     throw new CommandError("not_found", `${app.title} has no draft.`);
   }

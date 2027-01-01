@@ -131,10 +131,10 @@ it("refuses to publish a published app's draft with no changes left, but not a n
   const run = async (name: string, input: object) => repo.run("li@acme.com", name, input);
   const renamed = { op: "component.update", id: "orders", set: { title: "Orders" } };
   expect(await run("app.edit", edit(renamed))).toMatchObject({ ok: true });
-  expect(await run("app.draft.undo", { app: "sales" })).toMatchObject({
+  expect(await run("draft.undo", { kind: "app", name: "sales" })).toMatchObject({
     result: { changes: [], version: 2 },
   });
-  expect(await run("app.publish", { app: "sales", version: 2 })).toMatchObject({
+  expect(await run("draft.publish", { kind: "app", name: "sales", version: 2 })).toMatchObject({
     ok: false,
     error: {
       code: "invalid_input",
@@ -143,9 +143,11 @@ it("refuses to publish a published app's draft with no changes left, but not a n
     },
   });
   expect((await repo.drafts.get("sales")).draft).toBeDefined();
-  expect(await run("app.discard", { app: "sales", version: 2 })).toMatchObject({ ok: true });
+  expect(await run("draft.discard", { kind: "app", name: "sales", version: 2 })).toMatchObject({
+    ok: true,
+  });
   expect(await run("app.create", { app: "blank", title: "Blank" })).toMatchObject({ ok: true });
-  expect(await run("app.publish", { app: "blank" })).toMatchObject({
+  expect(await run("draft.publish", { kind: "app", name: "blank" })).toMatchObject({
     result: { message: "Blank: create the app" },
   });
 });
