@@ -96,6 +96,13 @@ export const CHANGES: readonly (readonly string[])[] = [
   DROP_KEPT_RECORDS,
   // One table of jobs replaces the workflow engine.
   ONE_JOB_TABLE,
+  // Nothing reads any of these (concept/privacy-and-retention.md): the notes and events an older
+  // Dipper kept, what chat said the model lacked, and routines' runs from before jobs held them.
+  [
+    `DROP TABLE note, note_subject, note_revision, note_action, note_supersession, note_withdrawal,
+      note_erasure, business_event, business_event_revision, chat_gap, routine_run`,
+    "DROP FUNCTION note_keeps",
+  ],
 ];
 
 /** The change this code needs. */

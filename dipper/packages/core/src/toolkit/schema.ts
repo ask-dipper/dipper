@@ -1,4 +1,4 @@
-// Schemas for toolkit.get and stack.get, kept Node-free so browser code can import them.
+// Schemas for stack.get, kept Node-free so browser code can import them.
 import Type, { type Static } from "typebox";
 
 export const ToolkitRelease = Type.Object({
