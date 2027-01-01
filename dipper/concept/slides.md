@@ -6,11 +6,11 @@ A team can ask Dipper for a presentation built on its governed data, refine indi
 
 Dipper is built for recurring, data-backed decks — weekly reviews, monthly business reviews, board updates, campaign recaps, and strategy memos — where the same deck can refresh for the next period and every figure traces back to a [metric](metrics.md). It is not trying to replace a general design tool for one-off keynotes.
 
-Built: making a deck in chat, editing it by hand, layouts and company themes, presenting full screen, live numbers, freezing them, comments on a spot, checking the layout, and exporting to PowerPoint, PDF and PNG.
+Built: making a deck in chat, or from New app, which opens the chat, editing it by hand, layouts and company themes, presenting full screen, live numbers, freezing them, comments on a spot, checking the layout, and exporting to PowerPoint, PDF and PNG.
 
 Not built:
 
-- **Starting one from New app,** and deck templates. Today a person asks in chat.
+- **Deck templates** on the New app page.
 - **Metric hover cards** on numbers inside a sentence.
 - **Workspace logos.** A picture is added to one deck at a time.
 - **`custom` elements,** and pictures of the slides for the agent to look at. The check works from sizes and positions alone.
