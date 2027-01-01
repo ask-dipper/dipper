@@ -6,15 +6,15 @@ The spec describes Dipper as it is built today. New work is one self-contained f
 
 ## What Dipper is for
 
-Dipper brings your company's data together, turns it into something useful and sends it where it's needed.
+Dipper is your business's data, acted on. It is business intelligence (BI) and custom BI tooling: it brings a business's data together, shapes it into numbers people can trust, shows them, and lets people act on them.
 
 Every use of Dipper is that one job, in three steps:
 
-1. **Bring in.** Load data from the tools a company uses, or connect tables it already has.
+1. **Bring in.** Load data from the tools a business uses, or connect tables it already has.
 2. **Shape.** Turn it into tables, metrics, forecasts, and scores that mean the same thing everywhere.
-3. **Send out.** Put the result where someone, or something, acts on it: a dashboard, a spreadsheet, an alert, an answer in chat, or another tool.
+3. **Send out.** Show the result and act on it: in a dashboard, a spreadsheet, a custom app, an alert, or an answer in chat, or by sending it back to another tool (reverse ETL).
 
-Business intelligence is one use: orders come in, become models and metrics, and go out as charts. Another is churn: customer history comes in, becomes a score for each customer, and goes out to the email tool. The two differ only in what they shape and where it goes. They share the loads, definitions, schedules, access rules, approvals, and history. That makes Dipper closer to an operating system for a company than to a BI tool, and those shared parts are the product.
+A sales dashboard is one use: orders come in, become models and metrics, and go out as charts. Another is churn: customer history comes in, becomes a score for each customer, and goes out to the email tool. The two differ only in what they shape and where it goes. They share the loads, definitions, schedules, access rules, approvals, and history.
 
 ### Where each step stands
 
@@ -23,17 +23,45 @@ Business intelligence is one use: orders come in, become models and metrics, and
 | Bring in | [Connectors](concept/connectors.md), a client's own pipes, [tables a client already has](concept/data-stack.md#who-runs-the-stack), and a function that reads an [outside API](concept/connections.md) | Files from chat as data, and pushed data |
 | Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
 | Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
-| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes) in one or several of them, up to 50 a run, each able to use the last one's reply, on a schedule too | Sending a large table's rows, such as every customer's score |
+| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes) in one or several of them, up to 50 a run, each able to use the last one's reply, on a schedule too | Sending a large table's rows, such as every customer's score. There is no table sync |
 
 So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
 
+## Retooling
+
+Dipper is narrowing to the direction above: it is not an operating system for a company, or a general platform for long-running work. **Nothing listed for removal is gone yet.** Each part exists, and works as its page says, until a change removes it. That change also updates the part's concept page and the [glossary](GLOSSARY.md).
+
+### Decided: to remove
+
+- Long-running interactive work: `run.start`, `run.update`, and `run.note`, and their steps, artifacts, and session handoffs ([work](concept/work.md#long-running-work)).
+- [Inbox requests](concept/inbox.md#requests) that ask a colleague to approve exact commands.
+- [Suggestions about repeated work](concept/business-context.md#repeated-work) and learned [personal preferences](concept/business-context.md#personal-preferences).
+- [Routines the workspace owns](concept/routines.md#a-routine-the-workspace-owns), with their own role and groups, managers, and lent sign-ins.
+- AI [routines](concept/routines.md) that take actions unattended, and their [standing grants](concept/routines.md#permissions-and-grants). AI-written scheduled reports that only read stay.
+- The [`sim/` company simulator](../sim/README.md).
+
+### Decided: to keep
+
+- Data transformation: dbt, Cube, and Python [functions](concept/functions.md).
+- Reverse ETL: [connections](concept/connections.md) and `function.apply`.
+- Dashboards, [notebooks](concept/notebooks.md), [spreadsheets](concept/spreadsheets.md), and [custom apps](concept/custom-apps.md).
+- [Alerts](concept/alerts.md) and scheduled reports.
+- [Chat](concept/chat.md).
+- [Operational templates](../templates/README.md).
+- Outside [MCP servers](concept/mcp-servers.md), in chat and in functions.
+- The Auto [approval mode](concept/commands.md), using Jev.
+
+### Direction, not yet designed
+
+A small record of job runs, for scheduled reports, alerts, transformations, and reverse ETL, is to replace the general [work](concept/work.md) kernel. One rule holds: a change to another tool whose outcome is unknown is never resent automatically.
+
 ## Overview
 
-Dipper is a text-native, agent-first data platform. Its first clients are small Shopify brands. Each client owns its data models, metric definitions, and apps. Dipper reads through Cube. Dipper includes [Dipper Connectors](../connectors/README.md), a standard library for loading and staging data. Clients with existing reporting tables don’t have to use it.
+Dipper is text-native, agent-first BI and custom BI tooling. Its first clients are small Shopify brands. Each client owns its data models, metric definitions, and apps. Dipper reads through Cube. Dipper includes [Dipper Connectors](../connectors/README.md), a standard library for loading and staging data. Clients with existing reporting tables don’t have to use it.
 
 People work with it in two ways:
 
-- **Chat:** asking questions and getting work done in a panel available on every page, plus Claude, ChatGPT, or any other MCP client. An answer about data produces a dataset and a visual.
+- **Chat:** asking questions and acting on the answers in a panel available on every page, plus Claude, ChatGPT, or any other MCP client. An answer about data produces a dataset and a visual.
 - **Apps:** dashboards and any other interface connected to the warehouse, laid out on a 12-column grid. Apps can optionally be grouped into **hubs**, shown as tabs with shared filters.
 
 Expected usage: client staff open Dipper on a laptop or desktop for regular dashboards and often ask questions from Claude or similar chat apps with Dipper connected.
