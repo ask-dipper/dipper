@@ -1,7 +1,7 @@
 ---
 title: Custom app SDK
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.publish, app.table.insert, app.table.insert_many, app.table.update, app.table.delete, view.screenshot]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.publish, app.discard, app.table.insert, app.table.insert_many, app.table.update, app.table.delete, view.screenshot]
 ---
 
 # Custom app SDK
