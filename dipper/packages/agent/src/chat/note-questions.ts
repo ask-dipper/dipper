@@ -1,6 +1,7 @@
 // A publication card keeps the command, not the draft. Read it as the current viewer
 // when the card opens, on explicit retry and before accepting an Allow.
-import { sharedChatProblem, type CommandCall } from "@dipper/core";
+import { sharedChatProblem } from "@dipper/core";
+import type { CommandCall } from "../conversations/allowed-work.ts";
 import type { OpenQuestions, Question } from "../browser.ts";
 import type { OpenSet } from "../conversations/docs.ts";
 import type { ChatBackend, WritePreview } from "../runtime.ts";

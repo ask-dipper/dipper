@@ -79,6 +79,8 @@ export interface Places {
   readonly checkout: string;
   readonly repo: string;
   readonly settings: string;
+  /** Where Dipper leaves a function's result for ingestion to load. */
+  readonly results: string;
   /** Where the credentials are while the machine runs, in memory alone. */
   readonly secrets: string;
   readonly registry: string;
@@ -104,6 +106,7 @@ export function placesOf(client: string): Places {
     checkout: `${home}/projects/dipper`,
     repo: `${home}/projects/clients/${client}`,
     settings: `${loads}/source-settings`,
+    results: `${loads}/function-results`,
     secrets: `/run/${client}`,
     registry: `${REGISTRY}/${client}.json`,
     firewall: `${REGISTRY}/${client}.nft`,
@@ -415,10 +418,11 @@ ExecStartPost=-/usr/bin/setfacl -m u:${client}:rw ${SANDBOX_SOCKET}
 `;
 
 const connectorsEnv = ({ client, offset }: Choices): string => {
-  const { settings, repo, secrets } = placesOf(client);
+  const { settings, results, repo, secrets } = placesOf(client);
   const { dagster, docs } = portsAt(offset);
   return `SOURCE_SETTINGS_HOST_DIR=${settings}
 SOURCE_SETTINGS_KEY_HOST_PATH=${secrets}/key.pem
+FUNCTION_RESULTS_HOST_DIR=${results}
 CLIENT_REPO_HOST_DIR=${repo}
 DUCKLAKE_CATALOG_PASSWORD_HOST_PATH=${secrets}/catalog
 DUCKLAKE_READER_PASSWORD_HOST_PATH=${secrets}/reader
@@ -467,11 +471,12 @@ export function filesOf(
 
 /** The client's .env, from the example its generator wrote. Its secrets stay out of the file. */
 export function clientEnv(example: string, { client, offset }: Choices): string {
-  const { data, settings } = placesOf(client);
+  const { data, settings, results } = placesOf(client);
   const values: Readonly<Record<string, string | undefined>> = {
     DIPPER_DAGSTER_URL: `http://127.0.0.1:${String(portsAt(offset).dagster)}`,
     DIPPER_CONNECTORS_CONTRACT: `${data}/toolkit/current/contract.json`,
     DIPPER_SOURCE_SETTINGS_DIR: settings,
+    DIPPER_FUNCTION_RESULTS_DIR: results,
   };
   const lines = example.split("\n").flatMap((line) => {
     const name = /^([A-Z][A-Z0-9_]*)=/u.exec(line)?.[1];

@@ -10,7 +10,6 @@ import type {
 import { join } from "node:path";
 import type { Static } from "typebox";
 import type { ChatOffReason } from "../ai/schemas.ts";
-import type { Approvals, ChatWork } from "./approvals.ts";
 
 /** Where the web server keeps people's chats, in the stack's data folder. */
 export const chatFileIn = (dataDir: string): string => join(dataDir, "agent", "pi.sqlite");
@@ -48,7 +47,7 @@ export interface TurnState {
 }
 
 /** Called after validating an open permission question, before changing any permissions. */
-export type BeforeDecision = (kind: "write" | "host") => Promise<void>;
+export type BeforeDecision = () => Promise<void>;
 
 /**
  * Told who is about to get or lose the chat, once the call is checked and before anything changes.
@@ -88,7 +87,6 @@ export interface Conversations {
     email: string,
     id: string,
     message: Static<typeof NewMessage>,
-    approvals?: Approvals,
     onSubmit?: SubmissionLink,
   ) => Promise<void>;
   /**
@@ -106,12 +104,8 @@ export interface Conversations {
     id: string,
     questionsId: string,
     answers: unknown,
-    /** What keeps an answer about a write. Left out, the chat's own process does. */
-    approvals?: Approvals,
     beforeDecision?: BeforeDecision,
   ) => Promise<AnswerOutcome>;
-  /** What the kernel has the chat do of a write that the person allowed. */
-  readonly work?: ChatWork | undefined;
   /** Takes back a message the agent hasn't read yet, by the ID it was sent with. */
   readonly withdraw: (email: string, id: string, requestId: string) => Promise<WithdrawOutcome>;
   /** Stops the agent's current run, and takes back the messages it hasn't read. */

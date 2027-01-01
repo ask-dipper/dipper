@@ -16,6 +16,7 @@ import { functionUserNames } from "../model-use-names.ts";
 import { functionApply } from "./function-apply.ts";
 import { functionApprovalList, functionApprovalRevoke } from "./function-approvals.ts";
 import { functionDraft, functionRemove } from "./function-drafts.ts";
+import { functionWrite } from "./function-write.ts";
 import { runDry } from "./function-run.ts";
 
 const Problems = Type.Optional(
@@ -147,6 +148,7 @@ export function functionCommands(commands: Commands): Command[] {
       },
     }),
     functionApply(commands),
+    functionWrite(commands),
     functionApprovalList,
     functionApprovalRevoke,
     functionDraft,

@@ -14,10 +14,12 @@ import { advance } from "../kernel/steps.ts";
 import type { Kernel } from "../kernel/types.ts";
 import { workOf } from "./begin.ts";
 import { routinesOf } from "./lifecycle.ts";
+import { routineEmail } from "./mailing.ts";
 import { memoOf, originOf } from "./history.ts";
 import { settleEarlier } from "./look-again.ts";
 import { plainTasks } from "./plain.ts";
 import type { RoutineRunner } from "./runner.ts";
+import type { RoutineStore } from "./store.ts";
 import {
   hasRunOnce,
   PLAIN_TASK,
@@ -48,6 +50,15 @@ function startedIn(run: Run | undefined, going: boolean): string | null {
   }
   throw new CommandError("upstream", "The routine couldn't start. Try again in a minute.");
 }
+
+/** The routines, sending by email too, as the scheduler's do. */
+const mailedRoutines = (context: Context): RoutineStore => ({
+  ...routinesOf(context),
+  email: routineEmail(context.inboxMail, {
+    repoDir: context.repoDir,
+    pagesUrl: context.pagesUrl,
+  }),
+});
 
 /** What runs a routine, or the refusal that says why nothing does. */
 async function runnerOf(context: Context): Promise<RoutineRunner> {
@@ -123,7 +134,7 @@ async function runPlain(
   const own: Context = { ...rest, surface: { name: "schedule" } };
   const kernel = openWork(
     context,
-    plainTasks(routinesOf(context), commands, async () => Promise.resolve(own)),
+    plainTasks(mailedRoutines(context), commands, async () => Promise.resolve(own)),
   );
   const id = await startManual(kernel, context, routine, key);
   await advance(kernel, id);
@@ -142,7 +153,7 @@ async function startNow(
   runner: RoutineRunner,
   key?: string,
 ): Promise<string | null> {
-  const store = routinesOf(context);
+  const store = mailedRoutines(context);
   const { origin: _origin, ...rest } = context;
   const own: Context = { ...rest, surface: { name: "schedule" } };
   const kernel = openWork(context, [

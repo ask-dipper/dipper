@@ -1,4 +1,4 @@
-// Slide deck commands: visual QA, workspace brand library persistence, spatial comments, and PPTX import.
+// Slide deck commands: workspace brand library persistence, spatial comments, and PPTX import.
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,14 +9,12 @@ import {
   AppId,
   BrandAsset,
   captureSlideAsLayout,
-  checkSlideDeck,
   CommentAnchor,
   createSlideFromWorkspaceLayout,
   importSlidesPptx,
   intersectingElementIds,
   resolveWorkspaceLayouts,
   SLIDE_LAYOUTS,
-  SlideCheckResult,
   SlideCommentThread,
   SlideId,
   SlideLayoutName,
@@ -37,7 +35,6 @@ import {
   readSlideComments,
 } from "../apps/slides-comments.ts";
 import { feedsModel } from "../surface.ts";
-import { readPreviewedDraft } from "./app-cube-drafts.ts";
 
 const BRAND_FILE = "slides-brand.yaml";
 const COMMENTS_RESULT = Type.Object({ threads: Type.Array(SlideCommentThread) }, strict);
@@ -82,29 +79,6 @@ async function openSlides(context: Context, id: string): Promise<Slides> {
   }
   return app.slides;
 }
-
-export const appSlidesCheck = defineCommand({
-  name: "app.slides.check",
-  description:
-    "Checks a slide deck's draft (or published deck when no draft is open) for out-of-bounds elements, overflowing text, unintended overlaps, small text, low contrast, and broken dataset or image references.",
-  guidance:
-    "Run app.slides.check after drafting or editing slides and fix every error and layout warning before presenting the deck to the person.",
-  input: Type.Object({ app: AppId }, strict),
-  output: SlideCheckResult,
-  effects: "read",
-  mcp: "analyst",
-  role: "editor",
-  example: { app: "monthly-review" },
-  run: async ({ app: id }, context) => {
-    const draft = await readPreviewedDraft(context, id).catch(() => undefined);
-    const app = draft?.app ?? (await findApp(context, id));
-    if (app.slides === undefined) {
-      throw notADeck(id);
-    }
-    const datasets = new Set(Object.keys(app.datasets ?? {}));
-    return { result: checkSlideDeck(app.slides, datasets) };
-  },
-});
 
 export const appSlidesBrandGet = defineCommand({
   name: "app.slides.brand.get",

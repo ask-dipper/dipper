@@ -15,7 +15,11 @@ from typing import cast, get_args
 
 import dagster as dg
 import pytest
-from analytics_client_config import HISTORY_TRIM_SOURCES, raw_dataset_name
+from analytics_client_config import (
+    HISTORY_TRIM_SOURCES,
+    RESULTS_SOURCE,
+    raw_dataset_name,
+)
 from analytics_client_config.lanes import PIPE_LANE, in_lane
 from analytics_client_config.pipe_repository import (
     DEFAULT_FOLDER,
@@ -42,8 +46,8 @@ from analytics_ingestion.client_pipes import load as pipe_load
 from analytics_ingestion.client_pipes.code_rules import ALLOWED_IMPORTS
 from analytics_ingestion.client_pipes.code_run import Limits
 from analytics_ingestion.defs import client_pipes as pipe_defs
-from analytics_ingestion.defs import raw_look as raw_look_defs
 from analytics_ingestion.defs import (
+    function_results,
     source_check,
     source_check_drop,
     source_drop,
@@ -52,8 +56,10 @@ from analytics_ingestion.defs import (
     source_table_drop,
     source_table_empty,
 )
+from analytics_ingestion.defs import raw_look as raw_look_defs
 from analytics_ingestion.defs.source_jobs import build_job
 from analytics_ingestion.kit import coverage, raw_look
+from analytics_ingestion.kit import function_results as results
 from analytics_ingestion.kit.dagster import cadence_tags
 from analytics_ingestion.kit.runtime import SECRETS_ROOT, SECRETS_ROOT_VARIABLE
 from analytics_ingestion.kit.source_encryption import encryption_contract
@@ -216,6 +222,22 @@ def raw_look_job() -> dict[str, object]:
         "sample_rows": raw_look.SAMPLE_ROWS,
         "max_seconds": raw_look_defs.MAX_SECONDS,
         "metadata": ["dataset", "tables"],
+    }
+
+
+def function_results_job() -> dict[str, object]:
+    """The job that loads a table another tool worked out, and the file it reads."""
+    loaded = function_results.build_definitions({results.FOLDER_VARIABLE: "/results"})
+    name = function_results.JOB_NAME
+    return {
+        "name": name,
+        "tag": STARTABLE,
+        "folder_variable": results.FOLDER_VARIABLE,
+        "file": "<result>.jsonl",
+        "types": dict(results.TYPES),
+        "dataset": raw_dataset_name(RESULTS_SOURCE),
+        "settings": typed(describe(loaded, name)["settings"]),
+        "metadata": list(function_results.METADATA),
     }
 
 
@@ -382,6 +404,7 @@ def fragment(monkeypatch: pytest.MonkeyPatch, root: Path) -> dict[str, object]:
         },
         "client_pipes": client_pipes(),
         "raw_look": raw_look_job(),
+        "function_results": function_results_job(),
         "source_jobs": source_jobs(),
         "history_adoption": history_adoption(),
         "drop_jobs": drop_jobs(),

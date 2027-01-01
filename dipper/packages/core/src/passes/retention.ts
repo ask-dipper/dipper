@@ -1,5 +1,6 @@
 // Deletes what Dipper keeps for a set time (concept/privacy-and-retention.md). It needs neither an
 // AI model nor a schedule of its own, so it runs wherever checks do.
+import { forgetResults } from "../functions/results-folder.ts";
 import { FUNCTION_TASK } from "../functions/background.ts";
 import { CHECK_TASK } from "../routines/schema.ts";
 import { KEPT_RECORD_DAYS } from "../apps/custom/draft-records.ts";
@@ -22,6 +23,8 @@ export async function forgetOldRuns(
     readonly routines: Pick<RoutineTable, "forgetCopied">;
     readonly work: Pick<WorkStore, "forget">;
     readonly audit?: Pick<AuditStore, "clearChanges"> | undefined;
+    /** Where function.write leaves results for a load. */
+    readonly resultsDir?: string | undefined;
     readonly customState?: Pick<CustomAppStateStore, "forgetKept"> | undefined;
   },
   now: Date,
@@ -33,5 +36,6 @@ export async function forgetOldRuns(
   const work = await stores.work.forget(before(WORK_DAYS));
   const changes = (await stores.audit?.clearChanges(before(WORK_DAYS))) ?? 0;
   const records = (await stores.customState?.forgetKept(before(KEPT_RECORD_DAYS))) ?? 0;
-  return checks + functions + routines + work + changes + records;
+  const results = stores.resultsDir === undefined ? 0 : await forgetResults(stores.resultsDir, now);
+  return results + checks + functions + routines + work + changes + records;
 }

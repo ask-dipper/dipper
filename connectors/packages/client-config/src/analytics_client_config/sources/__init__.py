@@ -13,6 +13,7 @@ from analytics_client_config.options import (
     parse_refreshed,
     parse_windowed,
 )
+from analytics_client_config.raw_names import RESULTS_SOURCE
 from analytics_client_config.reader import Reader
 from analytics_client_config.schedules import Rules, allowed_audit_slots
 from analytics_client_config.schema import (
@@ -158,10 +159,11 @@ class SourceRegistry:
         """Whether a pipe named ``name`` would share a source's raw dataset,
         settings file or state: a source's or connector's name, or one that
         starts like a connection's, ``<source>_`` or ``<connector>_``, even
-        while that connection is off."""
+        while that connection is off. ``RESULTS_SOURCE`` is taken too."""
         owners = (*self.connection_sources, *self.connection_connectors)
         return (
-            name in self.source_names
+            name == RESULTS_SOURCE
+            or name in self.source_names
             or name in self.connectors.values()
             or name.startswith(tuple(f"{owner}_" for owner in owners))
         )

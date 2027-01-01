@@ -328,6 +328,9 @@ DIPPER_PORT_OFFSET=${String(client.offset)}
 DIPPER_DAGSTER_URL=http://localhost:3000
 DIPPER_CONNECTORS_CONTRACT=
 DIPPER_SOURCE_SETTINGS_DIR=
+# The folder Dipper leaves a function's result in, which Dipper Connectors loads as a table: the same
+# one as FUNCTION_RESULTS_HOST_DIR in its connectors.env.
+DIPPER_FUNCTION_RESULTS_DIR=
 `;
 
 const README = ({ name, warehouse }: NewClient) => `# ${name} on Dipper

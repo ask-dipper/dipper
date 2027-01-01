@@ -156,6 +156,13 @@ export const FAILURES = wording({
       technical: `Loads aren't set up here. ${SET_DAGSTER}`,
     },
   },
+  noResults: {
+    text: {
+      plain: `Dipper isn't set up to save a function's result here. ${ASK_HOST}`,
+      technical:
+        "Nothing here loads a function's result. Set DIPPER_FUNCTION_RESULTS_DIR, and FUNCTION_RESULTS_HOST_DIR for Dipper Connectors, to one folder.",
+    },
+  },
   noRuns: {
     text: {
       plain: `Dipper isn't set up to bring data in here, so there is no history to show. ${ASK_HOST}`,

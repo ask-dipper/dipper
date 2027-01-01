@@ -43,14 +43,7 @@ An id that starts `r_` names a piece of this work, so it can't be mixed up with 
 | `run.retry` | Tries it again from where it stopped. A change asks again | The person it runs as |
 | `run.settle` | Says whether a change that was cut off happened | The person it runs as, or an admin. Never an AI model |
 
-Today this holds the runs of [saved functions](functions.md#where-it-runs), the runs of [routines](routines.md) and their [checks](alerts.md), and the changes a person [answers about in chat](#changes-in-a-chat).
-
-## Changes in a chat
-
-- A question waits in its chat until the person answers. From the answer on, this keeps it: who said yes or no, to what, and how each change went.
-- Changes asked about together are made in order. When one is cut off, the rest don't run.
-- When Dipper stops partway, it goes on by itself and the chat hears how it ended, once. A message the person sends meanwhile stops nothing.
-- A chat's changes run with its owner's access, so nobody else can carry them on.
+Today this holds the runs of [saved functions](functions.md#where-it-runs), and the runs of [routines](routines.md) and their [checks](alerts.md). A change a person allows in chat isn't kept here: [Dipper makes it as they answer](commands.md).
 
 ## The log
 

@@ -1,6 +1,5 @@
 // The allowed writes this process is seeing through now, so that whoever waits for a conversation
-// to settle waits for them too: the AI model is idle while one runs, and its reply follows. The
-// kernel, and not this, says what became of a write (allowed-work.ts).
+// to settle waits for them too: the AI model is idle while one runs, and its reply follows.
 import type { ConversationId, Harness } from "@earendil-works/pi-durable";
 
 const live = new WeakMap<Harness, Map<ConversationId, Set<Promise<unknown>>>>();
