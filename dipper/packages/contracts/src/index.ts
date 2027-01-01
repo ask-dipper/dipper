@@ -394,16 +394,10 @@ export {
   SLIDE_LAYOUTS,
   buildLayoutElements,
   createSlideFromLayout,
-  starterSlideElement,
   starterSlides,
 } from "./apps/slides-layouts.ts";
 export { checkSlideDeck, type SlideColumns } from "./apps/slides-check.ts";
-export {
-  extractMetricTokens,
-  tokenDatasets,
-  resolveMetricSegments,
-  type SlideResults,
-} from "./apps/slides-tokens.ts";
+export { tokenDatasets, resolveMetricSegments, type SlideResults } from "./apps/slides-tokens.ts";
 export {
   CommentRegion,
   CommentAnchor,

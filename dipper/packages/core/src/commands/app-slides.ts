@@ -7,8 +7,11 @@ import {
   AssetId,
   captureSlideAsLayout,
   CommentAnchor,
+  createSlideFromWorkspaceLayout,
   importSlidesPptx,
   intersectingElementIds,
+  resolveWorkspaceLayouts,
+  Slide,
   SlideCommentThread,
   SlideId,
   SlideImage,
@@ -64,6 +67,38 @@ export const appSlidesBrandGet = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => ({ result: await readBrandLibrary(context.repoDir) }),
+});
+
+const LayoutShown = Type.Object(
+  {
+    id: SlideId,
+    label: Type.String(),
+    description: Type.String(),
+    elements: Slide.properties.elements,
+  },
+  strict,
+);
+
+export const appSlidesLayouts = defineCommand({
+  name: "app.slides.layouts",
+  description:
+    "Lists every slide layout here, Dipper's own and the company's, with the elements each places. To use a company layout, add a slide with its elements through app.edit's slide.add.",
+  input: Type.Object({}, strict),
+  output: Type.Object({ layouts: Type.Array(LayoutShown) }, strict),
+  effects: "read",
+  mcp: "analyst",
+  role: "viewer",
+  run: async (_input, context) => {
+    const library = await readBrandLibrary(context.repoDir);
+    return {
+      result: {
+        layouts: resolveWorkspaceLayouts(library).map(({ id, label, description }) => ({
+          ...{ id, label, description },
+          elements: createSlideFromWorkspaceLayout("new", id, library).elements,
+        })),
+      },
+    };
+  },
 });
 
 const CAPTURE_LAYOUT = Type.Object(

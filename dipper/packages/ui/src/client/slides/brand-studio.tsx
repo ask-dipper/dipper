@@ -11,7 +11,6 @@ import {
 import {
   captureSlideAsLayout,
   resolveWorkspaceLayouts,
-  SLIDE_LAYOUTS,
   themeColorOrDefault,
   validateWorkspaceTheme,
   type Slide,
@@ -311,7 +310,7 @@ function SaveLayoutForm({
   if (activeSlide === undefined) {
     return null;
   }
-  const builtIn = SLIDE_LAYOUTS.find((l) => l.name === target)?.name;
+  const builtIn = resolveWorkspaceLayouts().find(({ id }) => id === target)?.builtIn;
   return (
     <div className="flex flex-col gap-2 rounded-card border border-border bg-background p-3">
       <span className="text-caption font-semibold text-foreground">

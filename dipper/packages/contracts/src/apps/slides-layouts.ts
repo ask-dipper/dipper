@@ -424,26 +424,6 @@ export function createSlideFromLayout(
   };
 }
 
-/** What the page's add buttons place. Dipper adds charts, tables and KPIs, which need a dataset. */
-export function starterSlideElement(kind: "text" | "shape", elementId: string): SlideElement {
-  return kind === "text"
-    ? {
-        id: elementId,
-        kind: "text",
-        role: "body",
-        at: { x: 160, y: 260, w: 620, h: 140, z: 10 },
-        content: "Double-click to edit text",
-        fontSize: 24,
-      }
-    : {
-        id: elementId,
-        kind: "shape",
-        shape: "rounded",
-        at: { x: 200, y: 240, w: 460, h: 240, z: 2 },
-        radius: 16,
-      };
-}
-
 /** Default starter deck when creating a new Slides app. */
 export function starterSlides(title: string): Slides {
   return {

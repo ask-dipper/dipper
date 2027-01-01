@@ -219,4 +219,30 @@ describe("slide decks", () => {
     }
     expect(await readFile(path, "utf8")).toBe("version: 1\nthemes: oops\n");
   });
+
+  it("lists the company's layouts beside Dipper's, with their elements", async () => {
+    const repo = await draftsRepo(cube.cube);
+    await writeFile(
+      join(repo.repoDir, "slides-brand.yaml"),
+      JSON.stringify({
+        version: 1,
+        themes: [],
+        layouts: [
+          {
+            id: "scorecard",
+            label: "Scorecard",
+            description: "One line",
+            elements: [
+              { id: "a", kind: "text", at: { x: 80, y: 80, w: 600, h: 80 }, content: "Score" },
+            ],
+          },
+        ],
+      }),
+    );
+    const listed = await repo.run("li@acme.com", "app.slides.layouts", {});
+    const shown = JSON.stringify(listed);
+    expect(shown).toContain('"id":"title"');
+    expect(shown).toContain('"id":"scorecard"');
+    expect(shown).toContain('"content":"Score"');
+  });
 });

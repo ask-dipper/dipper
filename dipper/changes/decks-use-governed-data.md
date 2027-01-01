@@ -13,3 +13,4 @@
   tables and pictures stay after a reload. Upgrade step: none.
 - Only admins change a workspace's slide themes and layouts, and new workspaces start with one neutral
   theme. Upgrade step: none.
+- Dipper can use your company's own slide layouts when it builds a deck. Upgrade step: none.

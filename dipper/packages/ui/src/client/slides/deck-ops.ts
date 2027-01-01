@@ -3,13 +3,32 @@ import {
   createSlideFromWorkspaceLayout,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
-  starterSlideElement,
   type Slide,
   type SlideElement,
   type SlideImage,
   type Slides,
   type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
+
+/** What the page's add buttons place. Dipper adds charts, tables and KPIs, which need a dataset. */
+function starterSlideElement(kind: "text" | "shape", elementId: string): SlideElement {
+  return kind === "text"
+    ? {
+        id: elementId,
+        kind: "text",
+        role: "body",
+        at: { x: 160, y: 260, w: 620, h: 140, z: 10 },
+        content: "Double-click to edit text",
+        fontSize: 24,
+      }
+    : {
+        id: elementId,
+        kind: "shape",
+        shape: "rounded",
+        at: { x: 200, y: 240, w: 460, h: 240, z: 2 },
+        radius: 16,
+      };
+}
 
 function nextSlideItemId(prefix: string, existing: readonly string[]): string {
   const taken = new Set(existing);
