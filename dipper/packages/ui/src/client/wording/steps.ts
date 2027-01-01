@@ -211,7 +211,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
     "Checked what people changed or added",
     "Checking what people changed or added",
   ],
-  "subject.resolve": ["Looked up what a name refers to", "Looking up what a name refers to"],
   "note.create": ["Drafted a note", "Drafting a note"],
   "note.revise": ["Revised a note's draft", "Revising a note's draft"],
   "note.publish": ["Published a note", "Publishing a note"],

@@ -12,15 +12,11 @@ import { tablesOf } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";
 import { SampleRows } from "../warehouse/sample-rows.ts";
 import { MOST_ROWS, queryWarehouse } from "../warehouse/query.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { FOR_WAREHOUSE_READERS } from "./roles.ts";
 
-/** How people write each kind. Any other kind is named as Cube names it. */
-const NAMES: Readonly<Record<string, string>> = {
-  bigquery: "BigQuery",
-  duckdb: "DuckDB",
-  postgres: "Postgres",
-  snowflake: "Snowflake",
-};
+/** How people write each kind. */
+const NAMES: Readonly<Record<Warehouse, string>> = { duckdb: "DuckDB", snowflake: "Snowflake" };
 
 const Reads = Type.Object({
   database: Type.Optional(Type.String()),
@@ -64,7 +60,7 @@ export const warehouseGet = defineCommand({
   input: NOTHING,
   output: Type.Object({
     kind: Type.String({
-      description: "The warehouse as Cube names it: snowflake, duckdb, or another.",
+      description: "The warehouse as Cube names it: snowflake, or duckdb for the demo.",
     }),
     name: Type.String({ description: "The warehouse's name as people write it." }),
     sql: Type.String({
@@ -81,12 +77,11 @@ export const warehouseGet = defineCommand({
     ),
   }),
   effects: "read",
-  thread: true,
   role: "viewer",
   mcp: "developer",
-  run: async (_input, { person, repoDir, warehouse }) => {
-    const { kind, database } = warehouse ?? { kind: "duckdb" };
-    const about = { kind, name: NAMES[kind] ?? kind, sql: kind };
+  run: async (_input, { person, repoDir, cube }) => {
+    const { warehouse: kind = "duckdb", database } = cube;
+    const about = { kind, name: NAMES[kind], sql: kind };
     if (!mayRun(person, FOR_WAREHOUSE_READERS)) {
       return { result: about };
     }

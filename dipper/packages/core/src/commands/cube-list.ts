@@ -30,7 +30,6 @@ export const cubeList = defineCommand({
   output: CubeList,
   effects: "read",
   mcp: "analyst",
-  thread: true,
   role: "developer",
   orAdmin: true,
   orWarehouse: true,

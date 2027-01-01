@@ -2,8 +2,6 @@
 // email, the in-app agent, and the Home mirror. The web server's timers and the schedule commands
 // make the same passes here. Each pass runs under a lease, so a person can ask for one while a
 // timer is going, and keeps when it ran, which schedule.status reads.
-import { randomUUID } from "node:crypto";
-import { activityOrigin } from "../usage/activity.ts";
 import { runCheckNow } from "../routines/checks/task.ts";
 import type { Checking } from "../routines/schema.ts";
 import type { CheckedNow, CheckRunner } from "../routines/runner.ts";
@@ -178,10 +176,6 @@ async function onTimer(
       at: started.toISOString(),
       command: "schedule.run",
       person: DIPPER,
-      activity: {
-        ...activityOrigin({ trigger: "schedule", executor: "scheduler", initiator: null }),
-        attemptId: randomUUID(),
-      },
       surface: "schedule",
       app: null,
       ms: Math.max(0, turn.now().getTime() - started.getTime()),

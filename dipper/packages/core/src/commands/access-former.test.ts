@@ -6,7 +6,7 @@ import { beforeEach, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
-import { identityIn } from "../access/access.ts";
+import { findPerson } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { lineOf, newJob } from "../jobs/schema.ts";
 import { runCommand } from "../registry.ts";
@@ -31,8 +31,8 @@ let shared: Partial<Context>;
 const inRepo = async (file: string) => readFile(join(repo.repoDir, file), "utf8");
 
 async function run(email: string, name: string, input: unknown) {
-  const { person, principalId } = identityIn(await inRepo("access.yaml"), email);
-  return runCommand(name, input, { ...repo.as(email), ...shared, person, principalId });
+  const person = findPerson(await inRepo("access.yaml"), email);
+  return runCommand(name, input, { ...repo.as(email), ...shared, person });
 }
 
 async function works(email: string, name: string, input: unknown): Promise<unknown> {

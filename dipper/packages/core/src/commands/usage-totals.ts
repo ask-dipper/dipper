@@ -42,7 +42,7 @@ async function visibleToCaller(
 export const usageTotals = defineCommand({
   name: "usage.totals",
   description:
-    "Shows how Dipper has been used, for developers and admins: each day's calls, distinct requests, failures, and number of people by command, surface, and app. Requests are counted within a row, including retries only once. The count is null for rows with older calls that lack a request ID. It names nobody. A day is added after it ends, in UTC. Without dates it covers the last 30 finished days. For AI model spend, use usage.status.",
+    "Shows how Dipper has been used, for developers and admins: each day's calls, failures, and number of people by command, surface, and app. It names nobody. A day is added after it ends, in UTC. Without dates it covers the last 30 finished days. For AI model spend, use usage.status.",
   example: { from: "2026-11-01", to: "2026-11-30", command: "query.run" },
   input: Type.Object(
     {

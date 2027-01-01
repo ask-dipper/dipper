@@ -207,7 +207,7 @@ _Avoid_: Not governed (in what people read), calling a function's results govern
 **Notebook**:
 An app for deeper work than cubes allow: text, and steps that each run a query or some Python over the steps above.
 _Avoid_: analysis, document, report
-_Today_: files and commands still say analysis: `analysis: true` in the app's file, the command `analysis.run`, and the kind `analysis` in a stable reference
+_Today_: files and commands still say analysis: `analysis: true` in the app's file and the command `analysis.run`
 
 **Function**:
 A task written in Python: it takes data and returns data in a known shape. One Dipper ships, one the workspace shares, or one app's own.

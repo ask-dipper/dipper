@@ -144,6 +144,7 @@ async function forgetPersonState(context: Context, emails: ReadonlySet<string>):
         context.functionApprovals?.forgetPerson(person),
         context.fluency?.forgetPerson(person),
         context.customState?.retirePerson(person, former),
+        context.usage?.retirePerson(person, former),
         context.ledger?.retirePerson(person, former),
         context.work?.retirePerson(person, former),
         retireOwner(context.drafts, person, former),

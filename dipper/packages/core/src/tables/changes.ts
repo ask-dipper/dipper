@@ -103,6 +103,12 @@ export const CHANGES: readonly (readonly string[])[] = [
       note_erasure, business_event, business_event_revision, chat_gap, routine_run`,
     "DROP FUNCTION note_keeps",
   ],
+  // Usage events say what ran and who ran it, and no longer what set it off.
+  [
+    "DROP TABLE usage_origin",
+    "ALTER TABLE usage_event DROP COLUMN activity",
+    "ALTER TABLE usage_daily DROP COLUMN requests",
+  ],
 ];
 
 /** The change this code needs. */

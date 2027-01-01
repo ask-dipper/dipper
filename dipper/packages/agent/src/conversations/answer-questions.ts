@@ -13,7 +13,6 @@ import {
   type ReadyAnswers,
 } from "./questions-state.ts";
 import { whileRunning } from "./running.ts";
-import { originOfEntry } from "./activity.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -71,21 +70,16 @@ interface Decision {
 
 /** Makes what the person allowed, for the request that led to the question. */
 async function made(
-  { store, conversation }: Asked,
+  { conversation }: Asked,
   run: RunAllowed,
-  { write, said }: Decision,
+  { write }: Decision,
 ): Promise<Ended[]> {
   const { id } = conversation;
-  const activity =
-    said === undefined
-      ? undefined
-      : await originOfEntry(store.harness, conversation, said, context);
   return runEach(write.calls, async (call, index) =>
     run(
       {
         conversationId: id,
         operationId: workUuid("allowed", String(id), write.set, String(index)),
-        activity,
         testRun: write.testRun === true,
       },
       call,

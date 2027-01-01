@@ -16,7 +16,6 @@ import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import type { RoutineRunOptions } from "./runner.ts";
 import { RoutineView } from "./schema.ts";
 
-const opaque: unknown = expect.any(String);
 const START = new Date("2026-11-18T13:30:00.000Z").getTime(); // 8:30 in New York, a Wednesday.
 const DAY = 24 * 3_600_000;
 const MONDAYS = "0 9 * * 1";
@@ -110,18 +109,8 @@ describe("a routine that runs a function", () => {
     expect({ conversation, state }).toEqual({ conversation: null, state: "active" });
     expect(await after(1)).toBe(0);
     expect([await after(4.1), await after(0.1), await after(7)]).toEqual([1, 0, 1]);
-    const calls = events
-      .filter((event) => event.command === "function.run")
-      .map((event) => event.activity);
-    expect(calls).toMatchObject(
-      [0, 1].map(() => ({
-        executor: "worker",
-        trigger: "schedule",
-        initiator: null,
-        workId: opaque,
-      })),
-    );
-    expect(calls[0]?.rootId).not.toBe(calls[1]?.rootId);
+    const calls = events.filter((event) => event.command === "function.run");
+    expect(calls).toMatchObject([{ surface: "schedule" }, { surface: "schedule" }]);
     expect((await runs(id)).map(({ outcome, costUsd }) => [outcome, costUsd])).toEqual([
       ["ran", 0],
       ["ran", 0],
@@ -163,33 +152,7 @@ describe("a routine that runs a function", () => {
       result: { id, conversation: null, status: "finished" },
     });
     expect(await told(id)).toContain("Orders grew");
-    const manual = events.find((event) => event.command === "routine.run")?.activity;
-    expect(events.find((event) => event.command === "function.run")?.activity).toMatchObject({
-      rootId: manual?.rootId,
-      parentId: manual?.attemptId,
-      executor: "worker",
-      trigger: manual?.trigger,
-    });
-  });
-
-  it("counts only the owner's press as human, never the next scheduled run", async () => {
-    const { after, create, press, events } = await setup();
-    const { id } = await create(WEEKLY);
-    expect(await press("routine.run", { id })).toMatchObject({ ok: true });
-    expect(await after(6)).toBe(1);
-    const pressed = events.find((event) => event.command === "routine.run")?.activity;
-    expect(pressed).toMatchObject({ trigger: "human", executor: "caller" });
-    const [asked, scheduled] = events
-      .filter((event) => event.command === "function.run")
-      .map((event) => event.activity);
-    expect(asked).toMatchObject({
-      trigger: "human",
-      initiator: "sam@acme.com",
-      executor: "worker",
-      parentId: pressed?.attemptId,
-    });
-    expect(scheduled).toMatchObject({ trigger: "schedule", initiator: null, executor: "worker" });
-    expect(scheduled?.rootId).not.toBe(pressed?.rootId);
+    expect(events.filter((event) => event.command === "function.run")).toHaveLength(1);
   });
 
   it("completes a one-off", async () => {

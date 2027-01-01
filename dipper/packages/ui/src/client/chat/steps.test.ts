@@ -13,12 +13,6 @@ it("names the MCP server's tool a step called, and counts each tool by itself", 
   ]);
 });
 
-it("says a name lookup in plain words", () => {
-  const step = { tool: "subject.resolve", ok: true };
-  expect(activityLines([step], "technical")).toEqual(["Looked up what a name refers to"]);
-  expect(workingText(step, "technical")).toBe("Looking up what a name refers to…");
-});
-
 it("tells a search of what people wrote from opening one, and still names old recall steps", () => {
   const line = (tool: string) => activityLines([{ tool, ok: true }], "plain")[0];
   expect(line("context.search")).toBe("Searched what people wrote");

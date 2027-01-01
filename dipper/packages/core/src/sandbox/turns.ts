@@ -42,7 +42,6 @@ export const longRoom = placesFor(longSlots());
 const containers = (name: string, waitingPerOwner: number) =>
   createGate({
     name,
-    onMain: true,
     slots: containerSlots(),
     perOwner: 1,
     waitingPerOwner,

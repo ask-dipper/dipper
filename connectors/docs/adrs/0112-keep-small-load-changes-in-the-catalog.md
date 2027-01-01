@@ -4,6 +4,7 @@ Date: 2026-12-26
 
 ## Status
 
+Superseded by [0123](0123-serve-clients-through-warehouse-adapters.md).
 Accepted by the owner on 2026-12-26. Extends
 [0090](0090-batch-ducklake-expiry-vacuum-catalog-and-compact-sources.md), whose
 nightly compaction writes these rows out.

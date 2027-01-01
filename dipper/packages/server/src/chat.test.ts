@@ -294,7 +294,6 @@ function checkAnswerUsage(events: UsageEvent[]) {
   expect(attempts.map((event) => event.ok)).toEqual([false, false, false, true]);
   for (const event of attempts) {
     expect(event.app).toBeNull();
-    expect(event.activity?.subject).toBeUndefined();
   }
   for (const text of [
     '"rows"',

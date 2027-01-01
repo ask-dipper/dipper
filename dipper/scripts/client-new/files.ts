@@ -4,13 +4,7 @@
 // them. The repo starts with no source or mart, and six cubes: the coverage cube, which reads how
 // far Dipper Connectors has loaded each source, so freshness shows once a load has run, and the calendar
 // cube, one row per day, and US geography references shared with Acme.
-import {
-  calendarCubeText,
-  coverageCubeText,
-  geoCubeText,
-  newSubjectId,
-  withMemberIds,
-} from "@dipper/core";
+import { calendarCubeText, coverageCubeText, geoCubeText } from "@dipper/core";
 
 /** What the person chose for the new client. */
 export interface NewClient {
@@ -28,19 +22,17 @@ export interface NewClient {
   readonly dipper: string;
   /** The short host name of the one machine that runs the client's stack, as `hostname -s` gives it. */
   readonly host: string;
-  readonly warehouse: "snowflake";
   readonly adminRole: "developer" | "editor" | "viewer";
 }
 
 const CLIENT_YAML = ({
   name,
   timezone,
-  warehouse,
 }: NewClient) => `# ${name}'s settings, read by Dipper and its connector library.
 version: 1
 client: ${name}
 reporting_time_zone: ${timezone}
-warehouse: ${warehouse}
+warehouse: snowflake
 # Build the dbt project in transform/ after loads change raw data.
 dbt:
   build_after_loads: true
@@ -217,9 +209,8 @@ const ACCESS = ({
   admin,
   adminRole,
 }: NewClient) => `# People and groups (concept/access.md in Dipper's repo).
-workspaceId: ${newSubjectId()}
 people:
-  - { id: ${newSubjectId()}, email: ${admin}, role: ${adminRole}, admin: true, groups: [] }
+  - { email: ${admin}, role: ${adminRole}, admin: true, groups: [] }
 groups: {}
 `;
 
@@ -296,23 +287,18 @@ export function filesFor(client: NewClient): Readonly<Record<string, string>> {
     "transform/macros/generate_schema_name.sql": SCHEMA_MACRO,
     "transform/models/marts/.gitkeep": "",
     "cube.js": CUBE_JS,
-    "model/cubes/coverage.yml": coverageCubeText({ warehouse: client.warehouse }),
+    "model/cubes/coverage.yml": coverageCubeText({ warehouse: "snowflake" }),
     "model/cubes/geo.yml": geoCubeText(),
     "model/cubes/geo_cities.yml": geoCubeText("geo_cities"),
     "model/cubes/geo_states.yml": geoCubeText("geo_states"),
     "model/cubes/geo_counties.yml": geoCubeText("geo_counties"),
     "model/cubes/calendar.yml": calendarCubeText({
       timezone: client.timezone,
-      warehouse: client.warehouse,
+      warehouse: "snowflake",
     }),
     "dipper.config.yaml": CONFIG,
     "access.yaml": ACCESS(client),
     "README.md": README(client),
   };
-  for (const [file, text] of Object.entries(files)) {
-    if (file.startsWith("model/cubes/")) {
-      files[file] = withMemberIds(file, text);
-    }
-  }
   return files;
 }

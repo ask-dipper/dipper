@@ -9,7 +9,6 @@ import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
 import { isKnown, peersAround } from "../model/reads.ts";
 import { peersFlag, peersShow, readersOf } from "../model/visibility.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
-import { withoutAddedIds } from "../model/subject-ids.ts";
 import { repoText } from "../repo/files.ts";
 
 type Geography = keyof typeof GEOGRAPHIES;
@@ -44,9 +43,14 @@ export function geoCubeText(name: Geography = "geo"): string {
 // The original untagged 2024 release remains usable without rewriting client files.
 // Check the actual content, never just the metadata a client can edit.
 const ORIGINAL_METROS = "a8af63930bea453f5aba5f0ef8b80ab74b986a4856813d65de20efe7823fdeb4";
-/** Whether the file is the shipped reference. Installing it adds member IDs, which don't count. */
+/** What older installs added to each member, a permanent ID of its own. */
+const ADDED_IDS = /^ +meta:\n +subject_id: [0-9a-f-]{36}\n/gmu;
+
+/** Whether the file is the shipped reference, whatever IDs an older install added. */
 export function isBuiltinReference(name: Geography, text: string): boolean {
-  const shipped = withoutAddedIds(text);
+  // The SQL, which comes before the members, can hold anything.
+  const members = text.search(/^ {4}dimensions:/mu);
+  const shipped = text.slice(0, members) + text.slice(members).replaceAll(ADDED_IDS, "");
   return shipped === geoCubeText(name) || (name === "geo" && hashOf(shipped) === ORIGINAL_METROS);
 }
 

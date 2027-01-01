@@ -9,10 +9,9 @@ import type { Outcome } from "../calls/command.ts";
 import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { canonical } from "../json.ts";
-import { linkWork } from "../jobs/activity.ts";
 import { callerOf, openJobs } from "../jobs/open.ts";
 import { advance, attended, cancel, start, type Jobs } from "../jobs/run.ts";
-import { FUNCTION_KIND, isOver, jobId, type Job } from "../jobs/schema.ts";
+import { FUNCTION_KIND, isOver, type Job } from "../jobs/schema.ts";
 import { quickRoom } from "../sandbox/turns.ts";
 import type { OneRun } from "../loads/run-reader.ts";
 import { pause, runEnded } from "../loads/waiting.ts";
@@ -187,7 +186,6 @@ async function started(
 ): Promise<Ran> {
   const k = jobsFor(context, commands);
   const key = randomUUID();
-  await linkWork(context, jobId(key));
   const { surface, origin: chat } = context;
   const id = await start(k, callerOf(context), {
     ...{ kind: FUNCTION_KIND, slow: true, key, origin },
@@ -195,7 +193,7 @@ async function started(
     // A change was allowed before its command ran.
     because: "They ran it.",
   });
-  context.activityMoved?.();
+  context.runsApart?.();
   return awaited(k, context, id);
 }
 

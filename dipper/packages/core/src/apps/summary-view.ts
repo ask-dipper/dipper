@@ -11,7 +11,7 @@ import {
   type DataComponent,
   type DynamicSummary,
 } from "@dipper/contracts";
-import { identityIn, policyNamesOf } from "../access/access.ts";
+import { findPerson, policyNamesOf } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { canonical } from "../json.ts";
 import type { Context } from "../command.ts";
@@ -116,7 +116,7 @@ export async function checkSummaryView(
   target: SummaryTarget,
   view: SummaryView,
 ): Promise<void> {
-  const { person } = identityIn(await readAccessFile(ctx.repoDir), ctx.person.email);
+  const person = findPerson(await readAccessFile(ctx.repoDir), ctx.person.email);
   const current = await summaryView({ ...ctx, person, cube: cubeForRequest(ctx.cube) }, target);
   if (current.key !== view.key || current.slot !== view.slot) {
     throw new CommandError("conflict", "The app or your access changed. Reopen the app.");
