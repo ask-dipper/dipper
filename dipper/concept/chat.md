@@ -210,7 +210,7 @@ A person can paste or drop an image into the message box, such as a screenshot o
 
 - The box takes PNG, JPEG, WebP, and GIF images, up to four per message. It says when an image is being prepared and waits before sending so it goes with the right message. Each ready image shows above the text with a button to remove it. A message can be images alone.
 - The browser shrinks an image before sending it: at most 2000 pixels on its longer side, and a JPEG when it is still large as a PNG. A GIF goes as a still of its first frame. The server refuses an image over 1.5 MB or one whose bytes aren't the type it claims.
-- The AI model is sent the images after the message's text. They are something the agent looks at, not a data source: nothing is loaded from them into the lake.
+- The AI model is sent the images after the message's text. They are something the agent looks at, not a data source: nothing is loaded from them into the warehouse.
 - If the client's AI model can't read images, the box says so and takes none, and the server refuses them too. An image is never dropped silently.
 - The person's bubble shows the images. The conversation's history names them by reference, and the server sends each only to the conversation's owner.
 - The agent trusts an image as it trusts the person's message, but a screenshot can show text someone else wrote ([untrusted content](agent-runtime.md#untrusted-content)).
