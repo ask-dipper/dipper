@@ -38,7 +38,6 @@ Dipper is narrowing to the direction above: it is not an operating system for a 
 - [Suggestions about repeated work](concept/business-context.md#repeated-work) and learned [personal preferences](concept/business-context.md#personal-preferences).
 - [Routines the workspace owns](concept/routines.md#a-routine-the-workspace-owns), with their own role and groups, managers, and lent sign-ins.
 - AI [routines](concept/routines.md) that take actions unattended, and their [standing grants](concept/routines.md#permissions-and-grants). AI-written scheduled reports that only read stay.
-- The [`sim/` company simulator](../sim/README.md).
 
 ### Decided: to keep
 

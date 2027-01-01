@@ -50,7 +50,6 @@ export function kernelOf(
             store: routines,
             work: stores.work,
             runner: async () => (await agent()).routineRunner,
-            now,
           }),
         ]),
   ]);

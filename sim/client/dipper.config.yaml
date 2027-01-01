@@ -1,4 +1,0 @@
-week_start: monday
-usage: { fair_use: 100, ceiling: 300 }
-home:
-  metrics: [orders.net_sales, orders.count, returns.refund_amount, klaviyo.attributed_revenue]
