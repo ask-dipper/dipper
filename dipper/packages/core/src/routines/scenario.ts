@@ -1,12 +1,12 @@
 // One scenario for the routine store, which the stack test plays against Postgres.
 import type { CheckRun, RoutineCheck, SavedStanding } from "./checks/schema.ts";
 import type { RoutineRun } from "./schema.ts";
-import { memoOf, originOf, withRuns } from "./history.ts";
-import { CHECK_TASK, ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
+import { turnIn, originOf, withRuns } from "./history.ts";
+import { CHECK_JOB, ROUTINE_JOB, type RoutineMemo, type StoredRoutine } from "./schema.ts";
 import type { RoutineStore, RoutineTable } from "./store.ts";
-import { newRun, over, waiting } from "../kernel/moves.ts";
-import { runId, wake } from "../kernel/runs.ts";
-import type { WorkStore } from "../kernel/store.ts";
+import { wake } from "../jobs/run.ts";
+import { jobId, lineOf, newJob, over, queued } from "../jobs/schema.ts";
+import type { JobStore } from "../jobs/store.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
@@ -59,13 +59,12 @@ const FAILED_CHECK: CheckRun = {
   ...{ error: "Cube failed (500)", sent: false },
 };
 
-/** Keeps a run of the routine's check as the kernel does once it is over. */
-export async function addCheckRun(work: WorkStore, id: string, run: CheckRun): Promise<void> {
-  const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
-  const about = { id: runId(`check:${id}:${run.at}`), task: CHECK_TASK, origin: originOf(id) };
-  const started = newRun({ ...about, ...by, input: { routine: id, at: run.at } }, run.at);
+/** Keeps a run of the routine's check as it is once it is over. */
+export async function addCheckRun(work: JobStore, id: string, run: CheckRun): Promise<void> {
+  const about = { id: jobId(`check:${id}:${run.at}`), kind: CHECK_JOB, origin: originOf(id) };
+  const started = newJob({ ...about, person: SAM, input: { routine: id, at: run.at } }, run.at);
   const result = { run, stopped: null, message: run.sent };
-  await work.add(over(started, "done", run.at, { result }), []);
+  await work.add(over(started, "done", run.at, { result }), lineOf(started, "done", run.at));
 }
 
 /** One that runs a task, with no prompt. */
@@ -100,17 +99,16 @@ const run2: RoutineRun = {
   costUsd: 0.5,
 };
 
-/** A run of the kernel's that ended as this one did. */
-async function addRun(work: WorkStore, id: string, run: RoutineRun): Promise<void> {
+/** A job that ended as this one did. */
+async function addRun(work: JobStore, id: string, run: RoutineRun): Promise<void> {
   const { at } = run;
   const input = { routine: id, at };
-  const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
-  const key = runId(`routine:${id}:${at}`);
-  const started = newRun({ id: key, task: ROUTINE_TASK, input, ...by, origin: originOf(id) }, at);
-  await work.add(over(started, "done", at, { result: run }), []);
+  const about = { id: jobId(`routine:${id}:${at}`), kind: ROUTINE_JOB, origin: originOf(id) };
+  const started = newJob({ ...about, person: SAM, input }, at);
+  await work.add(over(started, "done", at, { result: run }), lineOf(started, "done", at));
 }
 
-async function seedRoutines(store: RoutineStore, work: WorkStore): Promise<void> {
+async function seedRoutines(store: RoutineStore, work: JobStore): Promise<void> {
   await store.create(routine("b", SAM, B_MADE));
   await store.create(aCreated);
   await store.create(routine("c", MAYA, "2026-11-18T12:00:02.000Z", PLAIN));
@@ -176,7 +174,7 @@ async function taskEdits(store: RoutineStore) {
 }
 
 /** A routine's check: as it was made, changed by an edit, and with its metric renamed. */
-async function checkEdits(store: RoutineStore, work: WorkStore) {
+async function checkEdits(store: RoutineStore, work: JobStore) {
   const saved = alertRoutine("watching", SAM, B_MADE);
   const { check } = saved;
   await store.create(saved);
@@ -234,17 +232,17 @@ const WAITING: RoutineMemo = {
 };
 
 /** A run that waits, is woken by a turn in its conversation, and ends. */
-async function resumeRun(store: RoutineStore, work: WorkStore) {
-  const about = { id: "r_wait", task: ROUTINE_TASK, input: { routine: "b", at: DONE_AT } };
-  const by = { person: SAM, askedBy: SAM, via: "clock", origin: originOf("b") } as const;
-  const run = waiting(newRun({ ...about, ...by }, DONE_AT), { memo: WAITING });
-  await work.add(run, []);
+async function resumeRun(store: RoutineStore, work: JobStore) {
+  const about = { id: "r_wait", kind: ROUTINE_JOB, input: { routine: "b", at: DONE_AT } };
+  const job = newJob({ ...about, person: SAM, origin: originOf("b") }, DONE_AT);
+  const run = queued(job, { due: "2100-01-01T00:00:00.000Z", progress: WAITING });
+  await work.add(run, lineOf(run, "started", DONE_AT));
   const waits = await store.runs("b", { limit: 10 });
   const spent = (await store.get("b"))?.spendUsd;
   const inChats = [await store.waiting("conv-1"), await store.waiting("conv-b")];
-  await wake(work, [run.id], DONE_AT);
+  await wake(work, run.id, DONE_AT);
   const woken = await work.read(run.id);
-  return { waits, spent, inChats, due: woken?.due, memo: woken && memoOf(woken) };
+  return { waits, spent, inChats, due: woken?.due, memo: woken && turnIn(woken) };
 }
 
 const STANDING: SavedStanding = {
@@ -270,7 +268,7 @@ async function standings(store: RoutineStore) {
 }
 
 /** Creates, updates, runs, searches, and removes routines, returning the observed results. */
-export async function playRoutines(table: RoutineTable, work: WorkStore): Promise<unknown> {
+export async function playRoutines(table: RoutineTable, work: JobStore): Promise<unknown> {
   const store = withRuns(table, work);
   await seedRoutines(store, work);
   await editRoutines(store);

@@ -3,41 +3,34 @@
 import { expect, it } from "bun:test";
 import { sqlHomeDesks } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
-import { newRun, over, waiting } from "../kernel/moves.ts";
-import type { Run } from "../kernel/schema.ts";
-import { sqlWork } from "../kernel/sql.ts";
 import { testDatabases } from "../test/databases.ts";
-import { releaseTables } from "../test/release-database.ts";
-import { updateSchema } from "./update.ts";
+import { changesThrough, releaseTables } from "../test/release-database.ts";
 
 const { connect } = testDatabases("long_running_removal");
 const AT = "2026-11-01T10:00:00.000Z";
 
-const run = (id: string, task: string): Run =>
-  newRun(
-    { id, task, input: {}, person: "maya@acme.com", askedBy: "maya@acme.com", via: "person" },
-    AT,
-  );
-const parked = (id: string, task: string): Run => waiting(run(id, task), { passed: true });
+interface Row {
+  readonly id: string;
+  readonly task: string;
+  readonly state: string;
+}
+const row = (id: string, task: string, state = "waiting"): Row => ({ id, task, state });
 
 /** What run.start made, which alone had a title. */
 const STARTED = [
-  parked("r_open", "command:work"),
-  parked("r_skill", "skill:rebuild-a-tool"),
-  over(run("r_done", "command:work"), "done", AT),
-  over(run("r_cancelled", "skill:rebuild-a-tool"), "stopped", AT),
+  row("r_open", "command:work"),
+  row("r_skill", "skill:rebuild-a-tool"),
+  row("r_done", "command:work", "done"),
+  row("r_cancelled", "skill:rebuild-a-tool", "stopped"),
 ];
 /** Dipper's own work, each open or waiting to be settled. */
 const OTHERS = [
-  waiting(run("r_chat", "command:chat.call"), {
-    question: { words: "Change it?", target: "v1", seen: "s1" },
-  }),
-  parked("r_function", "command:function.run"),
-  parked("r_routine", "command:routine.run"),
-  parked("r_check", "command:alert.run"),
-  parked("r_inbox", "command:inbox.request"),
-  run("r_ready", "command:load.start"),
-  over(run("r_unknown", "command:function.apply"), "unknown", AT),
+  row("r_chat", "command:chat.call"),
+  row("r_function", "command:function.run"),
+  row("r_routine", "command:routine.run"),
+  row("r_check", "command:alert.run"),
+  row("r_ready", "command:load.start", "ready"),
+  row("r_unknown", "command:function.apply", "unknown"),
 ];
 
 const HOME = (items: readonly unknown[]) => ({
@@ -52,10 +45,21 @@ const NOTE = { id: "note", kind: "note", text: "Mine", x: 8, y: 0, w: 2, h: 2 };
 it("stops what run.start left open, and takes its widget off Home, and nothing else", async () => {
   const sql = connect("long_running_removal");
   await releaseTables(sql);
-  const work = sqlWork(sql);
-  for (const row of [...STARTED, ...OTHERS]) {
-    await work.add(row, []);
+  for (const { id, task, state } of [...STARTED, ...OTHERS]) {
+    const over = ["done", "stopped", "unknown"].includes(state);
+    await sql.query(
+      `INSERT INTO run (id, task, input, person, asked_by, via, state, due, change, passed, began,
+         stuck, poked, tries, created, updated, ended)
+       VALUES ($1, $2, '{}', 'maya@acme.com', 'maya@acme.com', 'person', $3, $4, false, true,
+         false, false, false, 0, $5, $5, $6)`,
+      [id, task, state, over ? null : AT, AT, over ? AT : null],
+    );
   }
+  const rowsNow = async (ids: readonly string[]) =>
+    (await sql.query("SELECT * FROM run WHERE id = ANY($1) ORDER BY seq", [ids])).rows;
+  const others = OTHERS.map(({ id }) => id);
+  const linesOf = async (id: string) =>
+    (await sql.query("SELECT what, body FROM action_log WHERE run = $1 ORDER BY seq", [id])).rows;
   await sql.query("UPDATE run SET title = 'Rebuild Motion' WHERE id = ANY($1)", [
     STARTED.map(({ id }) => id),
   ]);
@@ -70,29 +74,26 @@ it("stops what run.start left open, and takes its widget off Home, and nothing e
   await sql.query("INSERT INTO home_desk (person, version, data) VALUES ('sam', 1, $1)", [
     HOME([ASK, NOTE]),
   ]);
-  const before = await Promise.all(OTHERS.map(async ({ id }) => work.read(id)));
+  const before = await rowsNow(others);
 
-  await updateSchema(sql);
+  await changesThrough(sql, 72);
 
-  expect(await Promise.all(OTHERS.map(async ({ id }) => work.read(id)))).toEqual(before);
-  for (const id of ["r_open", "r_skill"]) {
-    const row = await work.read(id);
-    expect(row).toMatchObject({ state: "stopped", task: "command:work", due: null });
-    expect(row?.ended).not.toBeNull();
-  }
-  expect((await work.lines("r_open")).map(({ what, body }) => [what, body])).toEqual([
-    ["noted", "Legal signs off."],
-    ["stopped", null],
+  expect(await rowsNow(others)).toEqual(before);
+  const opened = await rowsNow(["r_open", "r_skill"]);
+  const stopped = { state: "stopped", task: "command:work", due: null };
+  expect(opened).toMatchObject([stopped, stopped]);
+  expect(opened).not.toContainEqual(expect.objectContaining({ ended: null }));
+  expect(await linesOf("r_open")).toEqual([
+    { what: "noted", body: "Legal signs off." },
+    { what: "stopped", body: null },
   ]);
-  expect((await work.read("r_done"))?.state).toBe("done");
-  expect(await work.lines("r_done")).toEqual([]);
-  expect(await work.read("r_cancelled")).toMatchObject({ task: "command:work", ended: AT });
+  expect(await rowsNow(["r_done"])).toMatchObject([{ state: "done" }]);
+  expect(await linesOf("r_done")).toEqual([]);
+  expect(await rowsNow(["r_cancelled"])).toMatchObject([
+    { task: "command:work", ended: new Date(AT) },
+  ]);
 
   const homes = sqlHomeDesks(sql);
   expect(await homes.get("maya")).toMatchObject({ version: 2, data: HOME([ASK, NOTE]) });
   expect((await homes.get("sam"))?.version).toBe(1);
-
-  await work.forget("2100-01-01T00:00:00.000Z");
-  expect(await work.read("r_open")).toBeUndefined();
-  expect((await work.lines("r_open")).map(({ body }) => body)).toEqual([null, null]);
 });

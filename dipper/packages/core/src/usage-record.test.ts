@@ -4,11 +4,11 @@ import { join } from "node:path";
 import type { Context } from "./command.ts";
 import { currentViewer } from "./access/subjects.ts";
 import { contextFor } from "./context.ts";
-import { memoryWork } from "./kernel/store.ts";
+import { memoryJobs } from "./jobs/store.ts";
 import { runCommand } from "./registry.ts";
 import { clientRepo, SALES } from "./test/client-repo.ts";
 import { fakeCube } from "./test/fake-cube.ts";
-import { memoryOrigins } from "./tasks/activity.ts";
+import { memoryOrigins } from "./jobs/activity.ts";
 import { activityOrigin } from "./usage/activity.ts";
 import { memoryUsage } from "./usage/memory.ts";
 import { usageLog } from "./usage/store.ts";
@@ -22,7 +22,7 @@ async function recording() {
   const usage = usageLog(store, (error) => {
     throw error;
   });
-  const context = { ...cube.as("maya@acme.com", repo), usage, work: memoryWork() };
+  const context = { ...cube.as("maya@acme.com", repo), usage, work: memoryJobs() };
   return { context, store, usage };
 }
 

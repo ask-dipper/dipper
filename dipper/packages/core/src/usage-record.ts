@@ -7,7 +7,7 @@ import { AppId } from "@dipper/contracts";
 import { HubId } from "./hubs/schema.ts";
 import type { Context } from "./command.ts";
 import { CommandError, type ErrorCode } from "./errors.ts";
-import { resolveOrigin } from "./tasks/activity.ts";
+import { resolveOrigin } from "./jobs/activity.ts";
 import { activityOrigin, type ActivityOrigin, type ActivityTarget } from "./usage/activity.ts";
 
 /**

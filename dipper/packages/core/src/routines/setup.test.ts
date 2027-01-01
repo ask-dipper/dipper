@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import Type from "typebox";
 import type { Context } from "../command.ts";
-import { memoryWork } from "../kernel/store.ts";
+import { memoryJobs } from "../jobs/store.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo } from "../test/client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -27,7 +27,7 @@ let context: Context;
 beforeEach(async () => {
   context = {
     ...fake.as("ana@acme.com", await clientRepo(false)),
-    routines: withRuns(memoryRoutines(), memoryWork()),
+    routines: withRuns(memoryRoutines(), memoryJobs()),
   };
 });
 

@@ -2,6 +2,7 @@
 // or when a check on data turns true.
 // Kept free of Node built-ins so browser code can share its schemas later.
 import Type, { type Static } from "typebox";
+import type { JobKind } from "../jobs/schema.ts";
 import { PlainSchedule } from "../schedule/plain.ts";
 import {
   CheckChanges,
@@ -167,12 +168,12 @@ export const RoutineRun = Type.Object({
 export type RoutineRun = Static<typeof RoutineRun>;
 
 /**
- * The kernel's tasks that run a routine: its check, its chat, which only a process with an AI model
- * can, or its own task without one.
+ * The jobs that run a routine: its check, its chat, which only a process with an AI model can, or
+ * its own task without one.
  */
-export const CHECK_TASK = "command:routine.check";
-export const ROUTINE_TASK = "command:routine.run";
-export const PLAIN_TASK = "command:routine.task";
+export const CHECK_JOB: JobKind = "command:routine.check";
+export const ROUTINE_JOB: JobKind = "command:routine.run";
+export const PLAIN_JOB: JobKind = "command:routine.task";
 /** What each takes. */
 export const RoutineWork = Type.Object({
   routine: Type.String(),

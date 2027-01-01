@@ -14,13 +14,13 @@ import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
-import { sqlWork } from "./kernel/sql.ts";
-import { memoryWork } from "./kernel/store.ts";
+import { memoryOrigins, sqlOrigins, type OriginTable } from "./jobs/activity.ts";
+import { sqlJobs } from "./jobs/sql.ts";
+import { memoryJobs } from "./jobs/store.ts";
 import { memoryPasses } from "./schedule/pass-store.ts";
 import { sqlPasses } from "./schedule/pass-sql.ts";
 import { memoryAudit } from "./usage/audit.ts";
 import { sqlAudit } from "./usage/audit-sql.ts";
-import { memoryOrigins, sqlOrigins, type OriginTable } from "./tasks/activity.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
 import { sqlLedger, sqlUsage } from "./usage/sql.ts";
 import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
@@ -80,7 +80,7 @@ export function memoryStores(
       routines: memoryRoutines(),
       passes: memoryPasses(),
       news: memoryNewsSent(),
-      work: memoryWork(),
+      work: memoryJobs(),
       fluency: memoryFluency(),
       mcpChoices: memoryMcpChoices(),
       functionApprovals: memoryApprovals(),
@@ -130,7 +130,7 @@ async function sqlStores(
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),
       news: sqlNewsSent(sql),
-      work: sqlWork(sql),
+      work: sqlJobs(sql),
       fluency: sqlFluency(sql),
       mcpChoices: sqlMcpChoices(sql),
       functionApprovals: sqlApprovals(sql),

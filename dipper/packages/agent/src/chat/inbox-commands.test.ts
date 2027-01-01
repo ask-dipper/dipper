@@ -22,7 +22,7 @@ function serving({ agent, stores }: Pick<Session, "stores"> & { agent: Runs }) {
   return { ...passes, stop };
 }
 
-/** Waits for the kernel's loop, which looks each second. */
+/** Waits for the worker, which looks each second. */
 async function until(done: () => Promise<boolean>): Promise<void> {
   for (let tries = 0; !(await done()); tries++) {
     if (tries > 100) {

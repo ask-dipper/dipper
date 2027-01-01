@@ -12,10 +12,10 @@ rules apply here too.
   differ by surface, such as which commands each external MCP profile offers.
   `src/mcp-offer.test.ts` pins those, so a new command goes in one of its lists or on neither
   profile.
-- `src/kernel/` keeps work that waits, repeats or changes something: who asked, who agreed, and how
-  it ended ([concept/work.md](../../concept/work.md)). It is given its tasks and names none, and
-  imports only `db/`. `src/tasks/open.ts` opens it over a client's people. *(check:
-  `src/kernel/imports.test.ts`)*
+- `src/jobs/` keeps the jobs Dipper does by itself ([concept/work.md](../../concept/work.md)): one
+  row each, run by one plain function per kind, which `passes/jobs.ts` lists. A job calls `change()`
+  before it sends anything outside, so one cut off is never repeated. Keep it small: no child jobs,
+  questions or hooks. *(advice)*
 - `src/` imports one way, in the layers `layers.ts` lists. Put a new area in its layer there, and
   take the command machinery from `calls/`. Only the user adds an exception. *(check:
   `scripts/checks/layers.ts`)*

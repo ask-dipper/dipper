@@ -43,7 +43,7 @@ Nothing outside Dipper wakes it, so the app server makes a pass over each kind o
 | `trim_builds` | Each minute | Starts the reporting build a finished [history trim](privacy-and-retention.md#trimmed-source-history) needs |
 | `usage_rollup` | Hourly, with work once a UTC day | Totals the day's [usage](measurement.md#usage-events) and deletes named events past 90 days |
 | `retention` | Each minute | Deletes finished work, such as routine runs and checks, past their [time](privacy-and-retention.md#retention), with or without an AI model |
-| `work` | Each minute | Does [work](work.md) that is due and that the app server, which looks each second, has missed |
+| `work` | Each minute | Does [work](work.md) that is due and that the app server, which looks all the time, has missed |
 | `news` | Hourly | Sends what a release added to the [Inbox](inbox.md#reading-and-answering) of each person who can use it, once |
 
 - **Every pass is a command.** `schedule.run` makes one now, and `schedule.status` says when each last started, ended, did something, and failed, when it is next due, and whether it is late. Both are for developers and admins. An error shows by its kind, since its words may hold a person's data.

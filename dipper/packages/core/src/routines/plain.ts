@@ -1,130 +1,64 @@
-// The kernel's task that runs a routine without a chat or an AI model (concept/routines.md
-// #a-routine-without-ai). The command is a run of its own, so a change that is cut off is never
-// made again, and this says how it went.
-import Type from "typebox";
-import { Value } from "typebox/value";
+// The job of a routine without a chat or an AI model (concept/routines.md#a-routine-without-ai): it
+// runs one command and says how that went.
 import type { Commands, Context } from "../command.ts";
-import { FUNCTION_TASK, FUNCTIONS, functionTask, QUICK_MS } from "../functions/background.ts";
-import { effectId, forWork } from "../tasks/activity.ts";
-import { oneTask, ONE_TASK, OneResult } from "../tasks/one.ts";
-import { isOver } from "../kernel/schema.ts";
-import {
-  defineTask,
-  Refused,
-  type Answer,
-  type Call,
-  type Start,
-  type Task,
-} from "../kernel/types.ts";
-import { over, routineParts, tooLate, type Turn } from "./begin.ts";
-import { routineAction } from "./calls.ts";
+import { functionWork, type Finished } from "../functions/background.ts";
+import { Refused, type JobWork } from "../jobs/run.ts";
+import { runTask, over, taskParts, tooLate, turnOf, type Turn } from "./begin.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
-import { reportOf } from "./report.ts";
 import type { PlainEnd } from "./runner.ts";
-import { callOf, PLAIN_TASK, type TaskCall } from "./schema.ts";
+import { PLAIN_JOB, type RoutineResult } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
-
-/** Its settings as the run began, so an edit made since isn't taken for this run's. */
-const Kept = Type.Object({ updatedAt: Type.String() });
-
-type Child = Call["runs"][number];
 
 const failed = (error: string, fatal: boolean): PlainEnd => ({
   ...{ outcome: "failed", conversation: null, error, fatal },
 });
 
 /** How its command went. */
-async function endOf({ store, routine }: Turn, child: Child): Promise<PlainEnd> {
-  const { result, state, error } = child;
-  if (!Value.Check(OneResult, result)) {
-    // A change that may have happened isn't made again until a person has looked.
-    return failed(error ?? "It was stopped.", state === "unknown");
-  }
-  if ("error" in result) {
-    return failed(result.error, result.fatal);
+async function endOf({ store, routine }: Turn, ran: Finished): Promise<PlainEnd> {
+  if ("error" in ran) {
+    return failed(ran.error, ran.fatal);
   }
   const same =
     routine.delivery === "quiet_when_unchanged" &&
-    (await lastSummaryOf(store, routine))?.summary === result.text.trim();
+    (await lastSummaryOf(store, routine))?.summary === ran.text.trim();
   const outcome = same ? "quiet" : "ran";
-  return { outcome, summary: result.text, error: null, conversation: null, costUsd: 0 };
+  return { outcome, summary: ran.text, error: null, conversation: null, costUsd: 0 };
 }
 
-async function finish(turn: Turn, requestId: string, end: PlainEnd): Promise<Answer> {
-  const at = new Date(turn.work.at);
-  return over(await finishRun(turn.store, turn.routine, { requestId, at, work: turn.work, end }));
-}
-
-/** The run of its own that does the routine's task. */
-export function taskStep(task: TaskCall): Start {
-  const input = callOf(task);
-  const action = routineAction(task);
-  return {
-    step: "task",
-    task: FUNCTIONS.has(input.command) ? FUNCTION_TASK : ONE_TASK,
-    input,
-    // Setting the routine up was its owner's yes to exactly this call, each time it runs.
-    allowed: action === undefined ? undefined : `Its owner set it up to do this: ${action}.`,
-  };
-}
-
-function begin(turn: Turn, task: TaskCall): Answer {
-  const late = tooLate(turn);
-  if (late !== undefined) {
-    return late;
-  }
-  return {
-    wait: { runs: true },
-    start: [taskStep(task)],
-    memo: { updatedAt: turn.routine.updatedAt },
-  };
-}
-
-function plainTask(store: RoutineStore): Task {
-  return defineTask({
-    name: PLAIN_TASK,
-    ...routineParts(store),
-    run: async (work, { id, memo, runs: [child] }) => {
-      const routine = await store.get(work.routine);
-      if (!routine?.task) {
-        throw new Refused("The routine was removed.");
-      }
-      if (child === undefined) {
-        return begin({ store, routine, work }, routine.task);
-      }
-      if (!isOver(child)) {
-        return { wait: { runs: true } };
-      }
-      const updatedAt = Value.Check(Kept, memo) ? memo.updatedAt : routine.updatedAt;
-      const turn = { store, routine: { ...routine, updatedAt }, work };
-      return finish(turn, id, await endOf(turn, child));
-    },
+const finish = async (turn: Turn, requestId: string, end: PlainEnd): Promise<RoutineResult> =>
+  finishRun(turn.store, turn.routine, {
+    ...{ requestId, at: new Date(turn.work.at), work: turn.work, end },
   });
-}
 
 /**
- * What it takes to run a routine's task: the routine's own run, and the one that does the task. Only
- * tests set how long a function may keep a quick place.
+ * What runs a routine's command, and a saved function that someone runs by itself. Only tests set
+ * how long a function may keep a quick place.
  */
-export function plainTasks(
+export function plainWorks(
   store: RoutineStore,
   commands: Commands,
   contextOf: (person: string) => Promise<Context>,
-  quickMs = QUICK_MS,
-): Task[] {
-  const asWork = async (person: string, id: string): Promise<Context> => {
-    const context = await contextOf(person);
-    return {
-      ...context,
-      activity: await forWork(context, id),
-      operationId: await effectId(context.work, id),
-      partOf: id,
-    };
+  quickMs?: number,
+): JobWork[] {
+  const parts = taskParts(commands, contextOf, quickMs);
+  const plain: JobWork = {
+    kind: PLAIN_JOB,
+    run: async (input, call) => {
+      const turn = await turnOf(store, input, call);
+      const { task } = turn.routine;
+      if (!task) {
+        throw new Refused("The routine was removed.");
+      }
+      const late = tooLate(turn);
+      if (late !== undefined) {
+        return late;
+      }
+      const ran = await runTask(parts, task, call);
+      return "again" in ran ? ran : over(await finish(turn, call.id, await endOf(turn, ran)));
+    },
+    // It isn't made again until its owner has looked, so the routine pauses.
+    cutOff: async (input, call, why) =>
+      finish(await turnOf(store, input, call), call.id, failed(why, true)),
   };
-  const parts = { commands, report: reportOf };
-  return [
-    plainTask(store),
-    oneTask({ ...parts, contextOf: asWork }),
-    functionTask({ ...parts, contextOf: asWork, quickMs }),
-  ];
+  return [plain, functionWork(parts)];
 }

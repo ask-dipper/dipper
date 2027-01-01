@@ -7,22 +7,20 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "bun:test
 import { setTimeout as pause } from "node:timers/promises";
 import type { Context } from "../command.ts";
 import { readTestStack } from "../config.ts";
-import { runId, start } from "../kernel/runs.ts";
-import type { Run } from "../kernel/schema.ts";
-import type { Kernel } from "../kernel/types.ts";
-import { startWorker, type Worker } from "../kernel/worker.ts";
+import { start, type Jobs } from "../jobs/run.ts";
+import { FUNCTION_KIND, jobId, type Job } from "../jobs/schema.ts";
+import { startWorker, type Worker } from "../jobs/worker.ts";
 import { everyCommand } from "../registry.ts";
 import { OneRun } from "../loads/run-reader.ts";
-import { plainTasks } from "../routines/plain.ts";
+import { plainWorks } from "../routines/plain.ts";
 import { dockerSandbox } from "../sandbox/docker.ts";
-import { longRoom, longSlots } from "../sandbox/turns.ts";
+import { longRoom, longSlots, quickRoom } from "../sandbox/turns.ts";
 import { postgresStores } from "../stores.ts";
-import { openWork } from "../tasks/open.ts";
+import { openJobs } from "../jobs/open.ts";
 import { eventually } from "../../../../scripts/test/eventually.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { ADS, CHAT, containing, outsideApis, type Apis } from "../test/outside-apis.ts";
 import { answer } from "../test/result.ts";
-import { FUNCTION_TASK } from "./background.ts";
 import { FunctionResult, StartedFunction } from "./schema.ts";
 
 const DATABASE = "dipper_functions_test";
@@ -48,7 +46,7 @@ def run():
 
 let stores: Awaited<ReturnType<typeof postgresStores>>;
 let apis: Apis;
-let kernel: Kernel;
+let jobs: Jobs;
 let worker: Worker;
 /** Whether the tool has the function go on. */
 let goesOn: boolean;
@@ -64,11 +62,12 @@ const asked = (method: string): number =>
 function serve(): void {
   const contextOf = async (who: string): Promise<Context> =>
     Promise.resolve(apis.as(who.replace("@acme.com", ""), more()));
-  kernel = openWork(
+  jobs = openJobs(
     apis.as("omar", more()),
-    plainTasks(stores.routines, everyCommand, contextOf, QUICK_MS),
+    plainWorks(stores.routines, everyCommand, contextOf, QUICK_MS),
+    quickRoom,
   );
-  worker = startWorker(kernel, { report: fail });
+  worker = startWorker(jobs, { report: fail });
 }
 
 beforeAll(async () => {
@@ -107,7 +106,7 @@ async function outstayed(id: string): Promise<string> {
     },
     { timeout: 20 * SECOND },
   );
-  expect(await stores.work.read(id)).toMatchObject({ state: "running" });
+  expect(await stores.work.read(id)).toMatchObject({ status: "running" });
   return id;
 }
 
@@ -119,17 +118,17 @@ async function longRun(command: string, input: object): Promise<string> {
   goesOn = true;
   const key = randomUUID();
   await start(
-    kernel,
+    jobs,
     { person: "omar@acme.com", via: "person" },
     {
-      ...{ task: FUNCTION_TASK, key, input: { command, input, surface: CHAT } },
-      allowed: "They ran it.",
+      ...{ kind: FUNCTION_KIND, slow: true, key, input: { command, input, surface: CHAT } },
+      because: "They ran it.",
     },
   );
-  return outstayed(runId(key));
+  return outstayed(jobId(key));
 }
 
-async function ended(id: string): Promise<Run | undefined> {
+async function ended(id: string): Promise<Job | undefined> {
   await run("run.wait", { run: id, seconds: 60 });
   return stores.work.read(id);
 }
@@ -144,7 +143,7 @@ it("goes on past its time in a quick place to its end, in one go", async () => {
   await outstayed(id);
   goesOn = false;
   expect(await ended(id)).toMatchObject({
-    state: "done",
+    status: "done",
     result: { result: { summary: "Done." } },
   });
   const { returned } = answer(OneRun, await run("run.get", { run: id }));
@@ -162,7 +161,7 @@ it("ends in the sandbox too when its person stops it", async () => {
   const looks = asked("GET");
   await pause(5 * SECOND);
   expect(asked("GET")).toBe(looks);
-  expect(await stores.work.read(id)).toMatchObject({ state: "stopped" });
+  expect(await stores.work.read(id)).toMatchObject({ status: "cancelled" });
 }, 90_000);
 
 it("starts again after a restart when it had changed nothing", async () => {
@@ -174,7 +173,7 @@ it("starts again after a restart when it had changed nothing", async () => {
   goesOn = false;
   serve();
   expect(await ended(id)).toMatchObject({
-    state: "done",
+    status: "done",
     result: { result: { values: { looks: 0 } } },
   });
 }, 90_000);
@@ -197,7 +196,7 @@ it("is never made twice after a restart when it had changed something", async ()
   serve();
   await pause(5 * SECOND);
   expect(await stores.work.read(id)).toMatchObject({
-    state: "done",
+    status: "done",
     result: { code: "partway", error: containing("1 change already went through") },
   });
   expect(asked("POST")).toBe(1);

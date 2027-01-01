@@ -5,6 +5,7 @@
 // Never edit a change once it has shipped: a database that already has it won't run it again. To
 // add, rename, or retype a table, column, or index, add a change at the end.
 
+import { ONE_JOB_TABLE } from "./job-table.ts";
 import { ERASE_PERSONAL } from "./personal-removal.ts";
 import { CLOSE_REQUEST_RUNS } from "./request-removal.ts";
 
@@ -93,6 +94,8 @@ export const CHANGES: readonly (readonly string[])[] = [
   // Phones show only a notice (concept/interface.md#shared-states), so their Pulse choices are gone.
   ["DROP TABLE pulse_choice"],
   DROP_KEPT_RECORDS,
+  // One table of jobs replaces the workflow engine.
+  ONE_JOB_TABLE,
 ];
 
 /** The change this code needs. */

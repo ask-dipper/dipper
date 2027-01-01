@@ -15,11 +15,10 @@ import { ownerContext } from "./owner.ts";
 import type { Setting } from "./setting.ts";
 import type { PassRecord } from "../schedule/pass-store.ts";
 import type { PassName } from "../schedule/passes.ts";
-import { kernelOf } from "./kernel.ts";
-import { tellAdmins } from "./needing.ts";
+import { jobsOf } from "./jobs.ts";
 import { sendNews } from "./news.ts";
 import { forgetOldRuns } from "./retention.ts";
-import { advance, drain } from "../kernel/steps.ts";
+import { advance, attended, drain } from "../jobs/run.ts";
 
 /** One pass being made. */
 interface PassTurn {
@@ -80,14 +79,16 @@ function routinesPass(setting: Setting): Pass {
       // While chat is off, a routine that needs it stays due and nothing is recorded.
       const chat = runner !== undefined && (await runner.off()) === undefined;
       const { timezone } = await readClientConfig(config.repoDir);
-      const kernel = kernelOf(setting, now);
+      const jobs = jobsOf(setting, now);
       const store = {
         ...stores.routines,
         mail: mailFor(setting),
         report,
       };
-      const started = await startDue({ kernel, store, timezone, chat, report, signal });
-      await Promise.all(started.map(async (id) => advance(kernel, id)));
+      const started = await startDue({ jobs, store, timezone, chat, report, signal });
+      if (!attended.has(stores.work)) {
+        await Promise.all(started.map(async (id) => advance(jobs, id)));
+      }
       return started.length;
     },
   };
@@ -214,15 +215,15 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
       about: "Runs each routine's check that is due, as its owner, and tells them when it is true.",
       everyMinutes: 1,
       run: async ({ now, report, signal }) => {
-        const kernel = kernelOf(setting, now, report);
+        const jobs = jobsOf(setting, now, report);
         const started = await startDueChecks({
-          kernel,
+          jobs,
           parts: checkParts(setting, report),
           signal,
         });
         // One at a time, so many checks due at once don't all query the warehouse together.
         for (const id of started) {
-          await advance(kernel, id);
+          await advance(jobs, id);
         }
         return started.length;
       },
@@ -240,15 +241,9 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
         forgetOldRuns({ ...setting.stores, resultsDir: setting.config.resultsDir }, now()),
     },
     work: {
-      about:
-        "Does work that is due and that the web server, which looks each second, has missed, and tells admins of work that needs someone.",
+      about: "Does work that is due and that the web server, which looks all the time, has missed.",
       everyMinutes: 1,
-      run: async ({ now }) => {
-        const kernel = kernelOf(setting, now);
-        const moved = await drain(kernel);
-        await tellAdmins(kernel, setting.stores.inbox, setting.config.repoDir);
-        return moved;
-      },
+      run: async ({ now }) => drain(jobsOf(setting, now)),
     },
     news: {
       about: "Sends what a release added to the Inbox of each person who can use it, once.",

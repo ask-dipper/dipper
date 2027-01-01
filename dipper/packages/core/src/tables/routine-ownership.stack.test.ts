@@ -2,8 +2,7 @@
 import { expect, it } from "bun:test";
 import { testDatabases } from "../test/databases.ts";
 import { sqlRoutines } from "../routines/sql.ts";
-import { releaseTables } from "../test/release-database.ts";
-import { updateSchema } from "./update.ts";
+import { changesThrough, releaseTables } from "../test/release-database.ts";
 
 const { connect } = testDatabases("schema_routine_owners");
 
@@ -41,7 +40,7 @@ it("returns each paused to its giver, stops its work and keeps nothing its chat 
        needs_answer) VALUES ('routine-shared-ab', 'li@acme.com', 1, now(), '{}', true, false, true)`,
   );
 
-  await updateSchema(sql);
+  await changesThrough(sql, 72);
 
   const notice = await sql.query(
     `SELECT t.body, m.needs_answer FROM inbox_thread t JOIN inbox_member m ON m.thread = t.id`,

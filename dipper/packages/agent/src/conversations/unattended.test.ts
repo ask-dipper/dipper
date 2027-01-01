@@ -2,7 +2,7 @@
 import {
   chatSandbox,
   fixtureRepo,
-  memoryWork,
+  memoryJobs,
   runCommand,
   type ScriptStep,
   type WebReader,
@@ -38,7 +38,7 @@ async function routine(responses: FauxResponseStep[], steps: readonly ScriptStep
     responses,
     web: page,
     repoDir: await fixtureRepo(),
-    ports: { work: memoryWork(), sandbox: chatSandbox(steps) },
+    ports: { work: memoryJobs(), sandbox: chatSandbox(steps) },
     onCommand: (run) => {
       ran.push(run);
     },
@@ -111,7 +111,7 @@ it("closes a permission question an earlier run left waiting, and runs nothing",
   const questions = [{ header: "H", question: "Which?", options }];
   const ask = fauxAssistantMessage(fauxToolCall("ask", { questions }), { stopReason: "toolUse" });
   const repoDir = await fixtureRepo();
-  const work = memoryWork();
+  const work = memoryJobs();
   const first = await open({ responses: [ask], file, repoDir, ports: { work } });
   const input = { name: "Weekly", schedule: "0 9 * * 1", prompt: "Check sales." };
   const made = await first.run("routine.create", input, Made);
