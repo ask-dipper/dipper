@@ -54,7 +54,6 @@ describe("clientFrom", () => {
       toolkit: TOOLKIT,
       dipper: DIPPER,
       host: HOST,
-      warehouse: "snowflake",
       adminRole: "developer",
     });
   });
@@ -64,9 +63,6 @@ describe("clientFrom", () => {
     [{ timezone: "Mars/Phobos" }, /--timezone/u],
     [{ admin: "dev" }, /--admin/u],
     [{ offset: "0" }, /--offset/u],
-    [{ warehouse: "duckdb" }, /--warehouse/u],
-    [{ warehouse: "ducklake" }, /--warehouse/u],
-    [{ warehouse: "motherduck" }, /--warehouse/u],
     [{ adminRole: "owner" }, /--admin-role/u],
   ])("refuses %o", (change, problem) => {
     expect(clientFrom({ folder: target, ...ASKED, ...change }, TOOLKIT)).toMatch(problem);

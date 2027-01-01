@@ -30,6 +30,9 @@ first whether an upgrade needs any step.
   lists the jobs. Upgrade step: delete any `retain_from` line from
   `client.yaml`. To keep less history, turn the source off, run `source_drop`,
   and turn it on with a later `history_start`.
+- dbt builds local files on DuckDB 1.5.6 again, the version loads use
+  ([ADR 0126](docs/adrs/0126-run-loads-and-builds-on-one-duckdb-version.md)).
+  Snowflake builds are unchanged. Upgrade step: none.
 - A warehouse is one adapter in each package, so another can be added without
   editing the loads or jobs. Upgrade step: none.
 - New job `function_results_load` loads a table another tool worked out, such as

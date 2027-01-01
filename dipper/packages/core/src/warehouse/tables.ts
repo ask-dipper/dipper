@@ -150,7 +150,7 @@ export async function existingDbtModels(
     return [];
   }
   const literals = (names: readonly string[]) => names.map(textLiteral).join(", ");
-  const database = context.warehouse?.database;
+  const database = context.cube.database;
   const catalog = database === undefined ? "" : `${quoted(database)}.`;
   const sql = `select distinct lower(table_name) as table_name from ${catalog}information_schema.tables where lower(table_schema) in (${literals(MODEL_SCHEMAS)}) and lower(table_name) in (${literals(candidates)})`;
   const member = `${CUBE}.table_name`;

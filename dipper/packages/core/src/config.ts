@@ -18,16 +18,15 @@
 // DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 only applies in local development.
 // The DIPPER_CONNECTORS_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR pair is optional as well: without it
 // source.* says sources aren't set up. DIPPER_CONNECTORS_CHANGELOG is optional too: without it
-// stack.get gives no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
-// Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME,
-// also Cube's own, it is what warehouse.get says of the warehouse.
+// stack.get gives no release notes. CUBEJS_DB_TYPE and CUBEJS_DB_NAME, Cube's own, say whose SQL
+// Dipper writes and what warehouse.get calls the database (warehouse-settings.ts).
 // DIPPER_READ_WORKERS is optional: without it the web server answers every read on its main thread.
 // DIPPER_HOST_URL and DIPPER_TOKEN are the CLI's own, for a Dipper on another machine.
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { AI_PRESETS, aiPreset } from "./ai-presets.ts";
 import { databaseConnection } from "./stack-database.ts";
-import { warehouseSettings, type Warehouse, type WarehouseFacts } from "./warehouse-settings.ts";
+import { warehouseSettings, type WarehouseSettings } from "./warehouse-settings.ts";
 
 /** What the host lets AI requests reach beside the public internet. */
 export interface AiNetwork {
@@ -48,13 +47,11 @@ export interface SourceSetup {
 }
 
 /** How to reach Cube, which cube/client.ts makes a request's connection from. */
-interface CubeSettings {
+interface CubeSettings extends WarehouseSettings {
   /** Cube's REST API, such as http://localhost:4000/cubejs-api/v1. */
   readonly apiUrl: string;
   /** Cube's API secret, which signs each request's security context. */
   readonly secret: string;
-  /** The warehouse Cube reads, whose SQL a member Dipper writes is in. Unset, it is DuckDB. */
-  readonly warehouse?: Warehouse;
 }
 
 /** Where code runs: the image with Python and Dipper's module, and the runtime to run it under. */
@@ -168,11 +165,6 @@ export interface Config {
    * pinned one included. Unset, stack.get has only the notes on GitHub.
    */
   readonly connectorsChangelog?: string;
-  /**
-   * What warehouse.get may say of the warehouse: its kind and the name of the database Cube reads,
-   * from Cube's own settings, and nothing that signs in to it (warehouse-settings.ts).
-   */
-  readonly warehouse?: WarehouseFacts;
 }
 
 /**
@@ -329,17 +321,15 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     ...optional(env, "DIPPER_CLIENT_IP_HEADER", "clientIpHeader", headerName),
   };
   const local = development && localOrigins(origins);
-  const warehouse = warehouseSettings(env);
   const dagster = optional(env, "DIPPER_DAGSTER_URL", "dagsterUrl", httpUrl);
   const sampleDataHealth =
     env["DIPPER_SAMPLE_DATA_HEALTH"] === "1" && dagster.dagsterUrl === undefined;
-  const cubeSql: Warehouse | undefined = warehouse.kind === "snowflake" ? "snowflake" : undefined;
   return {
     repoDir,
     cube: {
       apiUrl: httpUrl("DIPPER_CUBE_URL", apiUrl),
       secret,
-      ...(cubeSql === undefined ? {} : { warehouse: cubeSql }),
+      ...warehouseSettings(env),
     },
     ...origins,
     ...databaseSettings(env),
@@ -357,7 +347,6 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     ...optional(env, "DIPPER_FUNCTION_RESULTS_DIR", "resultsDir"),
     ...optional(env, "DIPPER_CONNECTORS_CHANGELOG", "connectorsChangelog"),
     ...sandboxSettings(env, local),
-    warehouse,
   };
 }
 
