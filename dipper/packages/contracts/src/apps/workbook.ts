@@ -2,7 +2,6 @@
 // permission resources and selection state, none of which belong in an app file.
 import Type, { type Static } from "typebox";
 import { WarehouseSource, WarehousePlacement, WarehouseStatus, PreviewId } from "./warehouse.ts";
-import { AppId } from "./id.ts";
 import { strict } from "../strict.ts";
 
 export const SHEET_ROWS = 1000;
@@ -68,7 +67,6 @@ export const WorkbookCell = Type.Object(
 );
 export type WorkbookCell = Static<typeof WorkbookCell>;
 
-const OutputSource = Type.Object({ app: AppId, id: SheetId }, strict);
 const CommonSheet = {
   id: SheetId,
   name: SheetName,
@@ -98,27 +96,12 @@ const Sheet = Type.Union([
     },
     strict,
   ),
-  Type.Object(
-    {
-      ...CommonSheet,
-      kind: Type.Literal("output"),
-      source: OutputSource,
-      label: Type.Optional(Type.String()),
-      stale: Type.Optional(Type.String()),
-    },
-    strict,
-  ),
 ]);
 export type WorkbookSheet = Static<typeof Sheet>;
 
 /** What a tab says is wrong with its values: they are out of date, or rows didn't fit. */
 export function troubleWith(sheet: WorkbookSheet): string[] {
-  const said =
-    sheet.kind === "warehouse"
-      ? [sheet.status?.stale, sheet.status?.cut]
-      : sheet.kind === "output"
-        ? [sheet.stale]
-        : [];
+  const said = sheet.kind === "warehouse" ? [sheet.status?.stale, sheet.status?.cut] : [];
   return said.filter((message) => message !== undefined);
 }
 
@@ -202,14 +185,6 @@ export const WorkbookOp = Type.Union([
     },
   ),
   Type.Object({ op: Type.Literal("removeRange"), sheetId: SheetId, id: SheetId }, strict),
-  Type.Object(
-    { op: Type.Literal("addOutput"), sheetId: SheetId, name: SheetName, source: OutputSource },
-    {
-      ...strict,
-      description:
-        "Read another spreadsheet's published named range in a new tab. Source access is required every time.",
-    },
-  ),
   Type.Object({ op: Type.Literal("addSheet"), sheetId: SheetId, name: SheetName }, strict),
   Type.Object(
     {

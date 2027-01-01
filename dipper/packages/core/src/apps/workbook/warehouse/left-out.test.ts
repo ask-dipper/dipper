@@ -73,39 +73,6 @@ it("says how many rows it left out, on the tabs whose formulas read it too", asy
   expect(read).toMatchObject({ ok: true, result: { warnings: [`Rows · ${said}`] } });
 });
 
-it("passes the warning on to a spreadsheet linked to it, without naming the source's tabs", async () => {
-  rows = 1200;
-  await addTab(DATASET);
-  const total = {
-    op: "setCells",
-    sheetId: "sheet-1",
-    cells: { A1: { formula: "=SUM(Rows!B:B)" } },
-  };
-  const range = {
-    op: "defineRange",
-    id: "total",
-    name: "Total",
-    sheetId: "sheet-1",
-    range: "A1",
-    protected: false,
-  };
-  const named = await run("app.workbook.edit", { revision: 2, ops: [total, range] });
-  expect(named).toMatchObject({ ok: true });
-  await run("app.workbook.create", { app: "board", title: "Board" });
-  const source = { app: "plan", id: "total" };
-  const link = { op: "addOutput", sheetId: "linked", name: "Linked", source };
-  const linked = await run("app.workbook.edit", { app: "board", revision: 1, ops: [link] });
-  expect(linked).toMatchObject({ ok: true });
-  const cells = { app: "board", sheetId: "linked", revision: 2, range: "A1:A1" };
-  expect(await run("app.workbook.read", cells)).toMatchObject({
-    result: {
-      warnings: [
-        "Linked · A linked source has no room for some of its rows, so these values may miss them.",
-      ],
-    },
-  });
-});
-
 it("says there are more when it doesn't know how many", async () => {
   rows = 5001;
   expect((await addTab(DATASET)).summary).toContain("the first 999 of more than 5,000 rows");

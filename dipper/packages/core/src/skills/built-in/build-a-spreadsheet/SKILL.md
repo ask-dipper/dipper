@@ -27,8 +27,9 @@ creating a duplicate. Inspect each command with `command.describe` before first 
   across columns. Give dates separately from grouping. Use separate tabs if metrics
   are incompatible. Show the sample, dates, filters, and any limit before `addWarehouse`
   with the exact source and preview ID.
-- To reuse another workbook's published output, use `addOutput`, not copied numbers.
-  Use `defineRange` for a named output to share. Warehouse and linked tabs are read-only.
+- A workbook can't read another workbook. To reuse its numbers, add the same warehouse data
+  here, or build the calculation as a tab in that workbook. Warehouse tabs are read-only.
+- Use `defineRange` to name cells for formulas, and to protect a result people rely on.
 - For a refresh, call `app.workbook.refresh` without `confirm` first. If it requests review,
   explain missing values and affected references. Confirm only after the person accepts.
   Mention stale data when explaining results.

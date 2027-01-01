@@ -145,22 +145,28 @@ it("uses the working draft when the published workbook has an earlier revision",
 
 it("updates changed source data even at the same revision and skips an unchanged read", async () => {
   const source: WorkbookSheet = {
-    id: "linked",
-    kind: "output",
-    name: "Linked",
-    source: { app: "orders", id: "total" },
+    id: "orders",
+    kind: "warehouse",
+    name: "Orders",
+    source: { layout: "flat", dataset: { measures: ["orders.count"] } },
+    placement: {
+      preview: "0".repeat(64),
+      refreshedAt: "2026-01-04T00:00:00Z",
+      rows: [],
+      columns: [],
+    },
     cells: { A1: { value: 100 } },
   };
-  const linked = { ...start, sheets: [...start.sheets, source] };
+  const loaded = { ...start, sheets: [...start.sheets, source] };
   const updated = {
     ...start,
     sheets: [...start.sheets, { ...source, cells: { A1: { value: 120 } } }],
   };
-  const { refresh, preview } = await open(linked);
-  await refresh()(app(linked));
+  const { refresh, preview } = await open(loaded);
+  await refresh()(app(loaded));
   expect(preview).not.toHaveBeenCalled();
   await refresh()(app(updated));
-  expect(preview).toHaveBeenCalledWith(linked, updated, cell);
+  expect(preview).toHaveBeenCalledWith(loaded, updated, cell);
 });
 
 it("says over another tab that a warehouse tab left rows out", async () => {
