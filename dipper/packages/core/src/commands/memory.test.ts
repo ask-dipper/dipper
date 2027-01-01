@@ -53,8 +53,6 @@ const copy = (id: string, person: string, secretPref: string): Run => ({
   id,
   task: "command:chat.call",
   input: { text: secretPref },
-  title: null,
-  work: null,
   person,
   askedBy: person,
   via: "person",

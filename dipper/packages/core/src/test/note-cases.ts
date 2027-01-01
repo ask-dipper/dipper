@@ -1876,8 +1876,6 @@ async function seedNoteWorkCopy(stores: Stores, noteId: string, phrase: string):
       id: "run-note-copy",
       task: "command:chat.call",
       input: { call: { command: "note.publish", input: JSON.stringify({ id: noteId }) } },
-      title: null,
-      work: null,
       person: SAM,
       askedBy: SAM,
       via: "person",

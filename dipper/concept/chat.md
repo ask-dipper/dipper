@@ -170,7 +170,7 @@ plan({
 - **Not a step.** A `plan` call isn't listed under [View activity](#a-run-in-progress), since the plan itself shows it.
 - The tool belongs to the in-app agent, not the command registry, as `ask` does: it changes only what the conversation shows. External MCP doesn't expose it.
 - A [skill](skills.md) with ordered steps, such as building a pipeline, shows them with a plan.
-- **Across conversations.** For work that spans more than one conversation, a plan can back onto a [long-running run](work.md#long-running-work): the run holds the steps, linked artifacts, and appended markdown notes, so a new chat can pick up the same plan with `run.list` and `run.get` instead of starting over.
+- **One conversation.** A plan belongs to its chat and doesn't carry to another.
 
 ## Metric names while typing
 

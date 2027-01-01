@@ -112,15 +112,7 @@ def mcp(server: str) -> Server:
 
 
 def note(body: str, *, run: str | None = None) -> None:
-    """Append a short markdown note (at most 8 KB) to a run's log.
-
-    Inside a Dipper run (such as a routine task), omit `run` to attach the note to that run.
-    Pass a run ID (`r_...`) to append to a specific long-running run.
-    """
-    payload: dict[str, JsonValue] = {"body": body}
-    if run is not None:
-        payload["run"] = run
-    _send(Call(call="run.note", input=payload))
+    """Do nothing. Saved functions from before may still call this, so it stays."""
 
 
 def _send(message: Call) -> JsonValue:

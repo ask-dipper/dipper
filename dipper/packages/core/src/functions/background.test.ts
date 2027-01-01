@@ -1,12 +1,12 @@
 // The one way to run a saved function (concept/functions.md#where-it-runs): the same work, limits and
 // places for a chat, the CLI and a routine. Whoever asks waits a little, and it goes on without them.
 import { afterEach, beforeEach, describe, expect, it, jest, spyOn } from "bun:test";
-import Type from "typebox";
 import { Value } from "typebox/value";
 import { join } from "node:path";
 import { changesShown } from "../commands/approvals.ts";
 import type { Context } from "../command.ts";
 import { runId, start } from "../kernel/runs.ts";
+import { newRun, waiting } from "../kernel/moves.ts";
 import type { Run } from "../kernel/schema.ts";
 import { startWorker, type Worker } from "../kernel/worker.ts";
 import { OneRun } from "../loads/run-reader.ts";
@@ -371,8 +371,13 @@ describe("stopping one", () => {
       error: { code: "forbidden" },
     });
     expect(await run("run.cancel", { run: id }, {}, "ana")).toMatchObject({ ok: true });
-    const other = await run("run.start", { title: "Look into sales" }, {}, "ana");
-    const { id: started } = answer(Type.Object({ id: Type.String() }), other);
+    const by = { person: "ana@acme.com", askedBy: "ana@acme.com", via: "person" } as const;
+    const started = "r_other";
+    const other = newRun(
+      { id: started, task: "command:chat.call", input: {}, ...by },
+      new Date().toISOString(),
+    );
+    await stores.work.add(waiting(other, {}), []);
     expect(await run("run.cancel", { run: started }, {}, "ana")).toMatchObject({
       error: { code: "forbidden" },
     });
