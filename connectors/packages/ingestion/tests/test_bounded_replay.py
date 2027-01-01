@@ -14,7 +14,7 @@ from analytics_client_config.run_tags import READ_FROM
 from dlt.common.storages.load_storage import LoadStorage
 from dlt.pipeline.exceptions import PipelineStepFailed
 
-from analytics_ingestion.kit import incremental, partitioned
+from analytics_ingestion.kit import incremental, partitioned, plan
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.klaviyo.source import KLAVIYO
 from tests.duckdb_reads import coverage, raw_file
@@ -44,7 +44,7 @@ def test_daily_progress_and_a_widening_retry() -> None:
         # Smaller pages within a single run are not checkpoints.
         assert since() is None
         for attempted in (TARGET, LATER):
-            assert partitioned.run_window(
+            assert plan.run_window(
                 cast(dg.AssetExecutionContext, context), attempted
             ) == (START, attempted)
 
@@ -64,7 +64,7 @@ def test_daily_progress_and_a_widening_retry() -> None:
             == earliest
         )
         tags[READ_FROM] = (earliest - incremental.OVERLAP).isoformat()
-        assert partitioned.run_window(
+        assert plan.run_window(
             cast(dg.AssetExecutionContext, context), LATER
         ) == (earliest - incremental.OVERLAP, LATER)
         # Even a complete read today cannot cover missing yesterday.

@@ -3,18 +3,20 @@
 import gc
 import hashlib
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlsplit
 
 import pytest
 import requests
+import sqlalchemy as sa
 from analytics_client_config import config_path
 from requests.adapters import HTTPAdapter
 from requests.hooks import dispatch_hook
 
 from analytics_ingestion.defs.staging_ownership import Claim, Ownership
+from analytics_ingestion.kit import load_record
 
 # dlt reads this when it resolves its runtime configuration, so set it before any
 # test module builds a pipeline. Fakes then see only source traffic.
@@ -27,6 +29,27 @@ def pytest_collection_finish() -> None:
     _ = gc.collect()
     gc.freeze()
     gc.set_threshold(50_000, 20, 20)
+
+
+@pytest.fixture(autouse=True)
+def load_record_engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[sa.Engine]:
+    """An empty load record (ADR 0124) for each test, in SQLite memory in place
+    of the stack's Postgres."""
+    memory = sa.create_engine(
+        "sqlite://",
+        poolclass=sa.StaticPool,
+        connect_args={"check_same_thread": False},
+    )
+    engine = memory.execution_options(
+        schema_translate_map={load_record.SCHEMA: None}
+    )
+
+    def opened(_: object) -> sa.Engine:
+        return engine
+
+    monkeypatch.setattr(load_record, "postgres", opened)
+    yield engine
+    memory.dispose()
 
 
 @pytest.fixture

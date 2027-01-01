@@ -1,6 +1,7 @@
 """The Dagster job must bind a destructive trim to two reviewed runs."""
 
-from datetime import date
+import os
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -11,7 +12,9 @@ from analytics_client_config.run_tags import EXCLUSIVE_RESOURCE
 
 from analytics_ingestion.defs import source_history_trim as module
 from analytics_ingestion.defs.history_trim_revision import checked_config
-from analytics_ingestion.kit.history_trim import Trim
+from analytics_ingestion.kit import load_record
+from analytics_ingestion.kit.history_trim import Receipt, Trim
+from analytics_ingestion.kit.load_record import RawTable, day_read
 from analytics_ingestion.kit.runtime import resource_tag
 from analytics_ingestion.shopify import report_source
 from analytics_ingestion.shopify.client import HttpResponse, UrllibTransport
@@ -114,6 +117,22 @@ def test_only_matching_confirmation_can_delete(
             instance.report_runless_asset_event(
                 dg.AssetMaterialization(orders, partition=partition)
             )
+        recorded = RawTable(SOURCE, "orders")
+        _ = load_record.open_record(os.environ).save_days(
+            recorded,
+            [
+                day_read((noon, noon + timedelta(days=1)), {}, "earlier")
+                for noon in (
+                    datetime(2025, 12, 31, 12, tzinfo=UTC),
+                    datetime(2026, 1, 1, 12, tzinfo=UTC),
+                )
+            ],
+        )
+
+        def left() -> list[str]:
+            days = load_record.open_record(os.environ).read(recorded).days
+            return sorted(day.isoformat() for day in days)
+
         # Started without the source's tag, a run takes it.
         untagged = module.job.execute_in_process(
             instance=instance, run_config=settings("preview")
@@ -161,9 +180,24 @@ def test_only_matching_confirmation_can_delete(
                     project_check_run_id=preview.run_id,
                 ),
             )
+        assert left() == ["2025-12-31", CUTOFF]
+
+        # Stopped after forgetting the days, the trim has deleted no row yet.
+        def stopped(*_: object) -> Receipt:
+            raise RuntimeError("stopped")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(module, "apply_trim", stopped)
+            with pytest.raises(dg.Failure, match="stopped"):
+                _ = module.job.execute_in_process(
+                    instance=instance, tags=TAGS, run_config=apply
+                )
+        assert left() == [CUTOFF]
+        assert rows(root, "select count(*) from {s}.orders") == [(2,)]
         done = module.job.execute_in_process(
             instance=instance, tags=TAGS, run_config=apply
         )
+        assert left() == [CUTOFF]
         assert instance.get_materialized_partitions(orders) == original_partitions
         assert instance.get_run_by_id(preview.run_id) is not None
 
