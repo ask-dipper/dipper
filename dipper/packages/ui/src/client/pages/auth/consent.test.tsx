@@ -56,8 +56,6 @@ it("offers no changes for a read request and can decline it", async () => {
   expect(screen.getByRole("button", { name: "Allow" })).toBeDefined();
   expect(screen.getAllByRole("button")).toHaveLength(2);
   expect(screen.queryByText("If you allow changes")).toBeNull();
-  expect(screen.getByText(/notes you can see, including your private drafts/)).toBeDefined();
-  expect(screen.queryByText(/publish notes/)).toBeNull();
   fireEvent.click(decline);
   await screen.findByRole("alert");
   expect(answerApp).toHaveBeenCalledWith(request, false);

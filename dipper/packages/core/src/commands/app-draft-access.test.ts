@@ -20,7 +20,7 @@ function calls(commit: string): [string, Record<string, unknown>][] {
     ["app.draft.undo", { app, change: "c1" }],
     ["app.discard", { app }],
     ["app.publish", { app }],
-    ["app.restore_version", { app, commit }],
+    ["version.restore", { kind: "app", name: app, commit }],
   ];
 }
 

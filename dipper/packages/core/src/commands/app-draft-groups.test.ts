@@ -57,7 +57,7 @@ async function reached(email: string, app: string, table?: string): Promise<stri
   const calls: [string, object][] = [
     ["app.get", { app }],
     ["app.draft.get", { app }],
-    ["app.history", { app }],
+    ["version.list", { kind: "app", name: app }],
     ["app.discard", { app, version: 99 }],
     ...(table === undefined
       ? []
@@ -115,7 +115,7 @@ const kimReaches = async () => [
 
 it("shows a group both apps, their drafts and the records while they are shared with it", async () => {
   await sharedWithBrand([KIM]);
-  const opens = ["app.get", "app.draft.get", "app.history", "app.discard"];
+  const opens = ["app.get", "app.draft.get", "version.list", "app.discard"];
   const table = ["app.table.find", "app.table.insert"];
   expect(await kimReaches()).toEqual([
     ...[...opens, "app.list"],

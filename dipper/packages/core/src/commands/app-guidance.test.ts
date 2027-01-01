@@ -72,7 +72,7 @@ describe("a dashboard's instructions", () => {
     await edit(null);
     await publish();
     expect(await given("sales")).toEqual([]);
-    await ok("app.restore_version", { app: "sales", commit, version });
+    await ok("version.restore", { kind: "app", name: "sales", commit, version });
     ({ version } = await repo.drafts.get("sales"));
     await publish();
     expect(await given("sales")).toEqual([expect.stringContaining(SIX)]);

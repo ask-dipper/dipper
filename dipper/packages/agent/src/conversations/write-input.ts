@@ -35,7 +35,7 @@ export function writeTarget(
     const noun = fieldsOf(input).has("hub") ? "hub" : "app";
     return { label: noun, key: noun };
   }
-  if (name.startsWith("draft.")) {
+  if (name.startsWith("draft.") || name === "version.restore") {
     return { label: "draft", key: "name" };
   }
   if (name === "model.rename") {

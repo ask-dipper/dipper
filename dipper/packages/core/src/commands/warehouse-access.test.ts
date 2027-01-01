@@ -71,7 +71,6 @@ it("opens only commands that read, notebooks, and a metric's draft to an editor 
     "mart.rows",
     "mart.sql",
     "metric.draft",
-    "metric.restore_version",
     "source.raw.look",
     "source.tables",
     "warehouse.catalog",
@@ -79,11 +78,7 @@ it("opens only commands that read, notebooks, and a metric's draft to an editor 
     "warehouse.query",
   ]);
   const writes = opened.filter(({ effects }) => effects !== "read");
-  expect(writes.map(({ name }) => name).toSorted()).toEqual([
-    "analysis.run",
-    "metric.draft",
-    "metric.restore_version",
-  ]);
+  expect(writes.map(({ name }) => name).toSorted()).toEqual(["analysis.run", "metric.draft"]);
 });
 
 it("runs a query for whoever holds it, and names it to an editor who doesn't", async () => {

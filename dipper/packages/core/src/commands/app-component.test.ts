@@ -15,7 +15,7 @@ import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { memoryAudit } from "../usage/audit.ts";
 import { git } from "../repo/git.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { draftsRepo, salesCube, namingApp, type DraftsRepo } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
 
 const fake = salesCube();
@@ -51,7 +51,7 @@ async function run<S extends TSchema>(
   more: Partial<Context> = {},
 ): Promise<Static<S>> {
   const context = { ...repo.as(LI), bundleCustomApp: compiles, ...more };
-  return answer(schema, await runCommand(name, { app: "sales", ...input }, context));
+  return answer(schema, await runCommand(name, { ...namingApp(name, "sales"), ...input }, context));
 }
 
 const edit = async (repo: DraftsRepo, ops: unknown[]) => run(repo, EditedApp, "app.edit", { ops });
@@ -103,13 +103,13 @@ it("publishes a change to the code alone, lists it in the history, and restores 
   expect(readFileSync(saved(repo, SOURCE), "utf8")).toBe(V2);
   expect((await repo.drafts.get("sales")).draft).toBeUndefined();
 
-  const history = await run(repo, Type.Array(PublishedVersion), "app.history", {});
+  const history = await run(repo, Type.Array(PublishedVersion), "version.list", {});
   expect(history.map(({ message }) => message).slice(0, 2)).toEqual([
     "Weekly sales: change the code of order-ring",
     "Weekly sales: change the code of order-ring, add Ring",
   ]);
   const commit = history[1]?.commit;
-  const restored = await run(repo, DraftView, "app.restore_version", { commit });
+  const restored = await run(repo, DraftView, "version.restore", { commit });
   expect(restored.code).toEqual([{ path: SOURCE, before: V2, after: V1 }]);
   await publish(repo);
   expect(readFileSync(saved(repo, SOURCE), "utf8")).toBe(V1);

@@ -498,7 +498,7 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
       }
       const commit = (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
       await writeTable(which === "earlier" ? NOTES_V2 : "name: notes\ncolumns: [\n");
-      const restored = await repo.run(owner, "app.restore_version", { app, commit });
+      const restored = await repo.run(owner, "version.restore", { kind: "app", name: app, commit });
       expect(restored).toMatchObject({ ok: false, error: { code: "invalid_input" } });
       expect(restored).toHaveProperty(
         "error.message",
@@ -541,10 +541,13 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
     expect(v2Published.ok).toBe(true);
 
     // History lists both v2 and v1 commits.
-    const history = await repo.run("omar@acme.com", "app.history", { app: "retention-crm" });
+    const history = await repo.run("omar@acme.com", "version.list", {
+      kind: "app",
+      name: "retention-crm",
+    });
     expect(history.ok).toBe(true);
     if (!history.ok || !Value.Check(Commits, history.result)) {
-      throw new Error("Expected commits from app.history");
+      throw new Error("Expected commits from version.list");
     }
     expect(history.result.length).toBe(2);
     const v1Commit = history.result[1]?.commit;
@@ -554,8 +557,9 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
 
     // Restore code to v1: src/App.tsx reverts to v1, wholesale is removed from capabilities.tables,
     // AND tables/wholesale.yaml + notes.stage column are preserved!
-    const restored = await repo.run("omar@acme.com", "app.restore_version", {
-      app: "retention-crm",
+    const restored = await repo.run("omar@acme.com", "version.restore", {
+      kind: "app",
+      name: "retention-crm",
       commit: v1Commit,
     });
     expect(restored).toMatchObject({

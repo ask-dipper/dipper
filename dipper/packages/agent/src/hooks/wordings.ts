@@ -332,7 +332,7 @@ function actionOf(name: string): string {
 const VERBS: Readonly<Record<string, string>> = {
   "pin.add": "Pin",
   "pin.remove": "Unpin",
-  restore_version: "Discard the draft's changes and restore an earlier version of",
+  "version.restore": "Discard the draft's changes and restore an earlier version of",
   discard: "Discard the draft of",
   "draft.discard": "Discard the draft of",
   "access.publish": "Change who sees",
@@ -366,6 +366,9 @@ function verbOf(name: string): string {
  * model.rename, the kind of thing, and its name.
  */
 function kindAsking(name: string, kind: string, target: string): string {
+  if (name === "version.restore" && kind === "hub") {
+    return `Bring back the hub ${target}?`;
+  }
   if (name === "model.rename") {
     return `${verbOf(name)} the ${kind} ${target}?`;
   }
@@ -390,7 +393,7 @@ function asking(name: string, input: unknown, title: string | undefined): string
   const fields = fieldsOf(input);
   const target = fields.get(key);
   const kind = fields.get("kind");
-  const kinded = name.startsWith("draft.") || name === "model.rename";
+  const kinded = /^(?:draft|version)\./.test(name) || name === "model.rename";
   if (kinded && typeof kind === "string" && typeof target === "string") {
     return kindAsking(name, kind, target);
   }
@@ -402,8 +405,7 @@ function asking(name: string, input: unknown, title: string | undefined): string
  * own words already state.
  */
 const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
-  "app.restore_version": ["replace"],
-  "metric.restore_version": ["replace"],
+  "version.restore": ["replace", "kind"],
   "draft.discard": ["kind"],
   "draft.publish": ["kind"],
   "model.rename": ["kind"],
