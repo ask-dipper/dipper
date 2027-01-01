@@ -6,7 +6,6 @@
   "tests/test_bill.py": 3,
   "tests/test_bill_windows.py": 15,
   "tests/test_bounded_replay.py": 9,
-  "tests/test_bucket_errors.py": 2,
   "tests/test_connection_drop.py": 3,
   "tests/test_contract.py": 15,
   "tests/test_copied_columns.py": 44,
