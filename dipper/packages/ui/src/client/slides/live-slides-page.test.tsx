@@ -5,6 +5,7 @@ import type {
   DraftView,
   SlideCommentThread,
   Slides,
+  WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "bun:test";
@@ -18,7 +19,7 @@ import {
   THEME,
 } from "../../../test/client/fake-api.ts";
 import { ApiError } from "../api.ts";
-import { useDraft } from "../drafts/use-draft.ts";
+import { useDraft, type DraftActions } from "../drafts/use-draft.ts";
 import { AppPage } from "../pages/app/app-page.tsx";
 import { LiveSlidesPage } from "./live-slides-page.tsx";
 
@@ -257,7 +258,7 @@ it("says a number is restricted in its place, and draws the rest of the deck", a
 });
 
 it("adds a picked picture to the slide by the id the server kept it under", async () => {
-  const edit = vi.fn<typeof DRAFT_ACTIONS.edit>(async () => Promise.resolve());
+  const edit = vi.fn<DraftActions["edit"]>(async () => Promise.resolve());
   const addSlideImage = vi.fn(async () =>
     Promise.resolve({ id: "img-1", name: "logo.png", dataUrl: "data:image/png;base64,AAAA" }),
   );
@@ -276,11 +277,58 @@ it("adds a picked picture to the slide by the id the server kept it under", asyn
   await waitFor(() => {
     expect(edit).toHaveBeenCalled();
   });
-  expect(edit.mock.calls[0]?.[0]).toMatchObject([
-    {
-      op: "slide.element.add",
-      slide: "s1",
-      element: { kind: "image", asset: "img-1", alt: "logo.png" },
-    },
-  ]);
+  expect([edit.mock.calls[0]?.[0]].flat()[0]).toMatchObject({
+    op: "slide.element.add",
+    slide: "s1",
+    element: { kind: "image", asset: "img-1", alt: "logo.png" },
+  });
+});
+
+/** Opens the brand studio and saves the deck's theme under this name. */
+const saveTheme = (name: string) => {
+  fireEvent.change(screen.getByPlaceholderText("Save as company theme..."), {
+    target: { value: name },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+};
+const theme = (id: string) => ({ id, name: id, theme: {} });
+const brandPage = (api: Parameters<typeof fakeApi>[0]) => {
+  render(
+    <LiveSlidesPage
+      {...SETTING}
+      title="Review"
+      app={app(slide("s1", ""))}
+      draft={{ view: undefined, show: () => undefined, actions: DRAFT_ACTIONS }}
+      editable
+      api={fakeApi({ ...READS, ...api })}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /^Brand/ }));
+};
+
+it("saves company themes one after another, each over the newest library", async () => {
+  let kept: WorkspaceSlideLibrary = { version: 1, themes: [], layouts: [] };
+  const saveSlideBrand = vi.fn(async (library: WorkspaceSlideLibrary) => {
+    await Promise.resolve();
+    kept = library;
+    return kept;
+  });
+  brandPage({ getSlideBrand: async () => Promise.resolve(kept), saveSlideBrand });
+  // Someone else's, saved after this page read the library.
+  kept = { ...kept, themes: [theme("theirs")] };
+  saveTheme("First");
+  saveTheme("Second");
+  await waitFor(() => {
+    expect(kept.themes.map(({ id }) => id)).toEqual(["theirs", "first", "second"]);
+  });
+  expect(await screen.findByText("theirs")).toBeDefined();
+});
+
+it("saves no theme while the company's own can't be read", async () => {
+  const saveSlideBrand = vi.fn(async (library: WorkspaceSlideLibrary) => Promise.resolve(library));
+  const getSlideBrand = async () => Promise.reject(new ApiError("Can't read the themes."));
+  brandPage({ getSlideBrand, saveSlideBrand });
+  saveTheme("First");
+  await screen.findByText("Can't read the themes.");
+  expect(saveSlideBrand).not.toHaveBeenCalled();
 });

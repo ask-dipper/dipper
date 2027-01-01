@@ -12,6 +12,14 @@ function readU32(view: DataView, offset: number): number {
   return view.getUint32(offset, true);
 }
 
+/** The file can't be brought in, for a reason of its own rather than a fault in Dipper. */
+export class UnreadableFile extends Error {}
+
+const notPowerPoint = (): UnreadableFile =>
+  new UnreadableFile(
+    "This isn't a PowerPoint (.pptx) file, or it is damaged. Save it again as .pptx and try again.",
+  );
+
 function findEocd(bytes: Uint8Array, view: DataView): number {
   const minOffset = Math.max(0, bytes.length - 65557);
   for (let i = bytes.length - 22; i >= minOffset; i -= 1) {
@@ -19,14 +27,14 @@ function findEocd(bytes: Uint8Array, view: DataView): number {
       return i;
     }
   }
-  throw new Error("Invalid ZIP archive: end of central directory not found.");
+  throw notPowerPoint();
 }
 
 /** The most an archive may hold unpacked. A small file can unpack to more than the server has. */
 const MOST_BYTES = 200_000_000;
 
-function tooLarge(most: number): Error {
-  return new Error(
+function tooLarge(most: number): UnreadableFile {
+  return new UnreadableFile(
     `This PowerPoint file unpacks to more than ${String(Math.round(most / 1_000_000))} MB, so Dipper can't bring it in. Save it with smaller pictures and try again.`,
   );
 }
@@ -41,7 +49,9 @@ async function inflateRaw(compressed: Uint8Array, most: number): Promise<Uint8Ar
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await reader.read().catch(() => {
+      throw notPowerPoint();
+    });
     if (done) {
       break;
     }

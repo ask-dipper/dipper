@@ -69,6 +69,11 @@ export async function importDeck(
       id: freeName(slide.id, ids),
       elements: slide.elements.map((each) => renamed(each, { datasets: names, images: added })),
     }));
+    const add = slides.map((slide) => ({ op: "slide.add" as const, slide }));
+    const remove = (before?.slides ?? []).map((slide) => ({
+      op: "slide.remove" as const,
+      id: slide.id,
+    }));
     const ops: AppOp[] = [
       ...(before?.frozen === undefined ? [] : [{ op: "slide.unfreeze" as const }]),
       ...(deck.theme === undefined ? [] : [{ op: "slide.theme.set" as const, theme: deck.theme }]),
@@ -77,8 +82,11 @@ export async function importDeck(
         name: names.get(name) ?? name,
         dataset,
       })),
-      ...slides.map((slide) => ({ op: "slide.add" as const, slide })),
-      ...(before?.slides ?? []).map((slide) => ({ op: "slide.remove" as const, id: slide.id })),
+      // A deck always holds 1 to 100 slides, so one old slide stays until the first new one is in.
+      ...remove.slice(1),
+      ...add.slice(0, 1),
+      ...remove.slice(0, 1),
+      ...add.slice(1),
     ];
     return withEntries(context, draft, entriesOf(context, ops), code);
   });
