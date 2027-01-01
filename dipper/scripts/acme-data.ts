@@ -99,6 +99,8 @@ export async function refreshAcme(refresh: Refresh): Promise<number> {
     }
     const status = await run(step);
     if (status !== 0) {
+      // Another run may have called the data current before this one left it half loaded.
+      await rm(file, { force: true });
       return status;
     }
   }
