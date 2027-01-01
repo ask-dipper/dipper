@@ -189,6 +189,15 @@ cmp -s "$nested_root/deploy/compose/.env.local" \
     "$nested_work/worktree/connectors/deploy/compose/.env.local" || nested_fail 'no env file copied'
 nested_traced "packages/ingestion --locked in $nested_work/worktree/connectors/packages/ingestion/.venv"
 
+# The push hook checks what this folder's branch changed since origin/main.
+nested_git restore "$nested_root"
+nested_git update-ref refs/remotes/origin/main HEAD
+nested_run sh .githooks/pre-push || nested_fail 'the push hook refused an unchanged tree'
+echo '[gone](gone.md)' >> "$nested_root/README.md"
+nested_commit 'A broken link'
+! nested_run sh .githooks/pre-push || nested_fail 'the push hook accepted a broken link'
+nested_said 'README.md: missing link target gone.md'
+
 # The commit hook reads this folder's staged files, in a linked worktree too,
 # where Git names its folder to the hook.
 printf '#!/bin/sh\nexit 0\n' > "$nested_work/bin/gitleaks"
@@ -202,13 +211,4 @@ if PATH="$nested_path" git -C "$nested_work/worktree" commit --message data > "$
 fi
 nested_said '^staged files: data.csv is a data file'
 [ "$(grep -c 'is a data file' "$nested_work/out")" -eq 1 ] || nested_fail 'the hook read files outside this folder'
-
-# The push hook checks what this folder's branch changed since origin/main.
-nested_git restore "$nested_root"
-nested_git update-ref refs/remotes/origin/main HEAD
-nested_run sh .githooks/pre-push || nested_fail 'the push hook refused an unchanged tree'
-echo '[gone](gone.md)' >> "$nested_root/README.md"
-nested_commit 'A broken link'
-! nested_run sh .githooks/pre-push || nested_fail 'the push hook accepted a broken link'
-nested_said 'README.md: missing link target gone.md'
 echo 'The scripts work in a folder of another repository.'
