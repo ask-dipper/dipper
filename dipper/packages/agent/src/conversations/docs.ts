@@ -9,7 +9,7 @@ import {
 } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { CommandCall, PendingGrant } from "@dipper/core";
+import { CommandCall } from "@dipper/core";
 import {
   ApprovalMode,
   Attachment,
@@ -252,8 +252,6 @@ const Open = Type.Object({
   call: Type.Optional(CommandCall),
   /** The writes a "write" set asks about together, as for a code run's changes, in order. */
   calls: Type.Optional(Type.Array(CommandCall)),
-  /** The target-scoped routine grant promoted if the owner picks Allow always for this routine. */
-  routineGrant: Type.Optional(PendingGrant),
   /** True when answering Create & test now on a recurring routine.create should run it right away. */
   testRun: Type.Optional(Type.Boolean()),
 });

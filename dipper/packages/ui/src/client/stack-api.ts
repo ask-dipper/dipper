@@ -540,8 +540,6 @@ function routineCommands(run: Run) {
     removeRoutine: async (id: string): Promise<void> => {
       await run("routine.remove", { id }, RemovedRoutine);
     },
-    revokeRoutineGrant: async (id: string, grantId: string): Promise<RoutineView> =>
-      run("routine.grant.revoke", { id, grantId }, RoutineView),
     /** Hands the person's routine to the workspace, or changes what one it has may see and do. */
     transferRoutine: async (transfer: RoutineTransferInput): Promise<RoutineView> =>
       run("routine.transfer", transfer, RoutineView),

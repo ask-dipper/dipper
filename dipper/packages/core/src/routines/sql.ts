@@ -8,13 +8,13 @@ import type { RoutineTable } from "./store.ts";
 
 const COLUMNS = `rt.id, rt.owner, rt.workspace, rt.name, rt.kind, rt.schedule, rt.condition AS "check",
   ${instant("rt.run_at")} AS "runAt", rt.prompt, rt.skill,
-  rt.skill_inputs AS "skillInputs", rt.task, rt.delivery, rt.channel, rt.conversation, rt.grants,
+  rt.skill_inputs AS "skillInputs", rt.task, rt.delivery, rt.channel, rt.conversation,
   rt.state, rt.paused_reason AS "pausedReason",
   ${instant("rt.created_at")} AS "createdAt", ${instant("rt.updated_at")} AS "updatedAt"`;
 
 const CREATE = `INSERT INTO routine (id, owner, name, kind, schedule, run_at, prompt, skill,
-    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, task, condition, channel)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb, $18::jsonb, $19)`;
+    skill_inputs, delivery, conversation, state, paused_reason, created_at, updated_at, task, condition, channel)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15, $16::jsonb, $17::jsonb, $18)`;
 
 const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
     prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9,
@@ -22,12 +22,8 @@ const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
   WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
 
 const SET_HOLDING = `UPDATE routine SET owner = $2, workspace = $3::jsonb, conversation = $4,
-    grants = $5::jsonb, updated_at = $6
-  WHERE id = $1 AND updated_at = $7::timestamptz RETURNING id`;
-
-const SET_GRANTS = `UPDATE routine SET grants = $2::jsonb,
-    updated_at = greatest(updated_at + interval '1 millisecond', $4::timestamptz)
-  WHERE id = $1 AND grants = $3::jsonb RETURNING id`;
+    updated_at = $5
+  WHERE id = $1 AND updated_at = $6::timestamptz RETURNING id`;
 
 const SET_STATE = `UPDATE routine SET state = $2, paused_reason = $3, updated_at = $4
   WHERE id = $1 AND updated_at = $5::timestamptz RETURNING id`;
@@ -71,7 +67,6 @@ function paramsOf(routine: StoredRoutine): unknown[] {
     JSON.stringify(routine.skillInputs),
     routine.delivery,
     routine.conversation,
-    JSON.stringify(routine.grants),
     routine.state,
     routine.pausedReason,
     routine.createdAt,
@@ -136,9 +131,9 @@ export function sqlRoutines(sql: Sql): RoutineTable {
       ]);
       return rows.length > 0;
     },
-    setHolding: async (id, { owner, workspace, conversation, grants, updatedAt }, prev) => {
+    setHolding: async (id, { owner, workspace, conversation, updatedAt }, prev) => {
       const { rows } = await sql.query(SET_HOLDING, [
-        ...[id, owner, asJson(workspace), conversation, JSON.stringify(grants), updatedAt, prev],
+        ...[id, owner, asJson(workspace), conversation, updatedAt, prev],
       ]);
       return rows.length > 0;
     },
@@ -152,19 +147,8 @@ export function sqlRoutines(sql: Sql): RoutineTable {
   };
 }
 
-function sqlRoutineEdits(
-  sql: Sql,
-): Pick<RoutineTable, "setGrants" | "setText" | "setConversation"> {
+function sqlRoutineEdits(sql: Sql): Pick<RoutineTable, "setText" | "setConversation"> {
   return {
-    setGrants: async (id, grants, previous, at) => {
-      const { rows } = await sql.query(SET_GRANTS, [
-        id,
-        JSON.stringify(grants),
-        JSON.stringify(previous),
-        at,
-      ]);
-      return rows.length > 0;
-    },
     setText: async (id, { prompt, skillInputs, task, check }, previous) => {
       const { rows } = await sql.query(SET_TEXT, [
         id,

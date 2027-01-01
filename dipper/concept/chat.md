@@ -265,7 +265,7 @@ An owner can invite coworkers into a conversation with Dipper. Everyone in it re
 - Routine reports, questions and failures arrive in [Inbox](inbox.md#reading-and-answering). Open one to resume its original chat. Each reader of an approval can discuss it privately with Dipper.
 - Leaving a page doesn't stop a chat. A dot marks a reply the person hasn't read, on the chat button, in Recent, and on Home's recent conversations, until they open that conversation or write in it.
 - An hourglass marks a conversation where Dipper is [waiting on a run](#a-followed-run), in Recent and on Home's recent conversations, until the run ends.
-- A recurring [routine](routines.md) keeps one conversation in Recent with a recurring mark, date dividers between runs, collapsed quiet runs that leave the unread dot off, and a header strip for its schedule, pause or resume, Run now, and routine grants; an ordinary conversation with a scheduled one-off shows a pending follow-up bar.
+- A recurring [routine](routines.md) keeps one conversation in Recent with a recurring mark, date dividers between runs, collapsed quiet runs that leave the unread dot off, and a header strip for its schedule, pause or resume, and Run now; an ordinary conversation with a scheduled one-off shows a pending follow-up bar.
 - ⌘J (Ctrl J) opens and closes the chat from any page. ⌘⇧J (Ctrl Shift J) starts a new conversation from any page, opening the chat if it is closed, with the keyboard in the ask box.
 
 ### From the command line

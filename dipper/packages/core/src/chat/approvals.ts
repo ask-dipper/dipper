@@ -21,19 +21,6 @@ export const CommandCall = Type.Object({
 /** One command call: its name and its input as canonical JSON. */
 export type CommandCall = Static<typeof CommandCall>;
 
-/** A standing permission option attached to an open confirmation question in a routine. */
-export const PendingGrant = Type.Object(
-  {
-    routineId: Type.String(),
-    command: Type.String(),
-    target: Type.String(),
-    label: Type.String(),
-  },
-  { additionalProperties: false },
-);
-
-export type PendingGrant = Static<typeof PendingGrant>;
-
 /** A write the person answered, as the kernel keeps it to carry it out and tell the chat. */
 export const AllowedWrite = Type.Object({
   conversation: Type.String(),
@@ -48,8 +35,6 @@ export const AllowedWrite = Type.Object({
   calls: Type.Array(CommandCall, { minItems: 1 }),
   answers: Type.Array(QuestionAnswer),
   testRun: Type.Optional(Type.Boolean()),
-  /** The standing permission saved with the answer, if the person chose one. */
-  grant: Type.Optional(PendingGrant),
 });
 export type AllowedWrite = Static<typeof AllowedWrite>;
 

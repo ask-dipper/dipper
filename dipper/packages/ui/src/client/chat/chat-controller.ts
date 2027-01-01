@@ -15,8 +15,7 @@ export interface ApprovalControl {
 
 export interface RoutineBusy {
   readonly id: string;
-  readonly action: "pause" | "resume" | "run" | "remove" | "revoke";
-  readonly grantId?: string | undefined;
+  readonly action: "pause" | "resume" | "run" | "remove";
 }
 
 export interface RoutineController {
@@ -32,7 +31,6 @@ export interface RoutineController {
   readonly resume: (id: string) => void;
   readonly runNow: (id: string) => void;
   readonly remove: (id: string) => void;
-  readonly revokeGrant: (id: string, grantId: string) => void;
   /** Hands it to the workspace and opens its new chat, or changes the access of one it has. */
   readonly transfer: (transfer: RoutineTransferInput) => Promise<void>;
   /** Makes the workspace's routine the person's own, and opens its new chat. */

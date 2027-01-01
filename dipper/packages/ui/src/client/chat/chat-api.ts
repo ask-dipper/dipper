@@ -72,7 +72,6 @@ export interface ChatApi extends Pick<
   | "resumeRoutine"
   | "runRoutine"
   | "removeRoutine"
-  | "revokeRoutineGrant"
   | "transferRoutine"
   | "takeRoutine"
   | "lendRoutine"
@@ -238,7 +237,6 @@ export const chatApi: ChatApi = {
   resumeRoutine: api.resumeRoutine,
   runRoutine: api.runRoutine,
   removeRoutine: api.removeRoutine,
-  revokeRoutineGrant: api.revokeRoutineGrant,
   status,
   transferRoutine: api.transferRoutine,
   takeRoutine: api.takeRoutine,

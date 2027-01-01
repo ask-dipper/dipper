@@ -804,4 +804,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   NOTE_ERASURE_AUDIENCES,
   // Each term in the client repo becomes a note. Its file stays, and nothing reads it again.
   TERM_NOTES,
+  // An AI routine only reads (concept/routines.md), so no routine holds a standing permission.
+  ["ALTER TABLE routine DROP COLUMN grants"],
 ];

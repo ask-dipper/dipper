@@ -23,7 +23,6 @@ const ROUTINE: RoutineView = {
   scheduleInWords: "Mondays at 9:00 AM",
   nextRunAt: null,
   conversation: "c1",
-  grants: [],
 };
 
 const WORKSPACE: RoutineView = {
@@ -65,7 +64,6 @@ function open(routine: RoutineView, me: Whoami = KEEPER) {
     resume: none,
     runNow: none,
     remove: none,
-    revokeGrant: none,
     transfer: note("transfer"),
     take: note("take"),
     lend: note("lend"),

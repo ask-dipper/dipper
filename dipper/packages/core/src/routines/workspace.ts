@@ -227,14 +227,14 @@ export async function transferRoutine(
   const mine = Object.fromEntries(lend.map((server) => [server, me]));
   await giveEntry(context, entry);
   if (routine.workspace) {
-    const { conversation, grants, owner } = routine;
+    const { conversation, owner } = routine;
     const workspace = { ...routine.workspace, lent: { ...routine.workspace.lent, ...mine } };
-    return hold(context, routine, { owner, workspace, conversation, grants });
+    return hold(context, routine, { owner, workspace, conversation });
   }
   const owner = routineKey(routine.id);
   try {
     const moved = await hold(context, routine, {
-      ...{ owner, workspace: { by: me, lent: mine }, grants: [] },
+      ...{ owner, workspace: { by: me, lent: mine } },
       conversation: await newChat(context, owner, routine),
     });
     await forgetRuns(context, routine);
@@ -258,7 +258,7 @@ export async function takeRoutine(context: Context, routine: Routine): Promise<R
     await checkActiveLimit(context, owner, routine);
   }
   const taken = await hold(context, routine, {
-    ...{ owner, workspace: null, grants: [] },
+    ...{ owner, workspace: null },
     conversation: await newChat(context, owner, routine),
   });
   await dropEntry(context, routine);
@@ -272,7 +272,7 @@ export async function lendRoutine(
   routine: Routine,
   { server, lend }: { readonly server: string; readonly lend: boolean },
 ): Promise<Routine> {
-  const { workspace, owner, conversation, grants } = routine;
+  const { workspace, owner, conversation } = routine;
   if (!workspace) {
     throw new CommandError(
       "invalid_input",
@@ -286,7 +286,7 @@ export async function lendRoutine(
   }
   const { [server]: _mine, ...others } = workspace.lent;
   const lent = lend ? { ...others, [server]: personOf(context) } : others;
-  return hold(context, routine, { owner, conversation, grants, workspace: { ...workspace, lent } });
+  return hold(context, routine, { owner, conversation, workspace: { ...workspace, lent } });
 }
 
 /**
@@ -301,7 +301,7 @@ export async function retireLender(
 ): Promise<void> {
   const nameOf = (name: string): string => (name === person ? former : name);
   for (const routine of (await context.routines?.list()) ?? []) {
-    const { workspace, owner, conversation, grants } = routine;
+    const { workspace, owner, conversation } = routine;
     if (!workspace || ![workspace.by, ...Object.values(workspace.lent)].includes(person)) {
       continue;
     }
@@ -309,7 +309,7 @@ export async function retireLender(
       Object.entries(workspace.lent).map(([server, by]) => [server, nameOf(by)]),
     );
     await hold(context, routine, {
-      ...{ owner, conversation, grants },
+      ...{ owner, conversation },
       workspace: { by: nameOf(workspace.by), lent },
     });
   }
@@ -320,13 +320,13 @@ export async function retireLender(
  * being used, since they agreed to what it did before.
  */
 export async function onlyOwnSignIns(context: Context, routine: Routine): Promise<Routine> {
-  const { workspace, owner, conversation, grants } = routine;
+  const { workspace, owner, conversation } = routine;
   const me = context.approvedBy ?? personOf(context);
   const lent = Object.entries(workspace?.lent ?? {});
   const mine = lent.filter(([, by]) => by === me);
   return workspace && mine.length < lent.length
     ? hold(context, routine, {
-        ...{ owner, conversation, grants },
+        ...{ owner, conversation },
         workspace: { ...workspace, lent: Object.fromEntries(mine) },
       })
     : routine;

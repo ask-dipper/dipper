@@ -132,11 +132,6 @@ export function useRoutines(
           change((routines) => routines.filter((each) => each.id !== id));
         });
       },
-      revokeGrant: (id: string, grantId: string) => {
-        act({ id, action: "revoke", grantId }, async () => {
-          replace(await api.revokeRoutineGrant(id, grantId));
-        });
-      },
     };
   }, [api, current, afterRun, run, change]);
   const owning = useOwning(api, change, open);

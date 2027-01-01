@@ -8,6 +8,7 @@ import { readAccessFile } from "./access/file.ts";
 import { fluencyOf } from "./access/fluency.ts";
 import { atLeast } from "@dipper/wording";
 import { asksFirst } from "./asks.ts";
+import { unattendedProblem } from "./calls/unattended.ts";
 import { ifMissing } from "./errors.ts";
 import { hasContactMask, maskContacts, seesContacts } from "./privacy/mask.ts";
 
@@ -183,6 +184,16 @@ export function sharedChatProblem(name: string, routine: boolean): string | unde
   return undefined;
 }
 
+/** Why the chat's turn can't run the command: one Dipper started, or one in a shared chat. */
+function turnProblem(
+  command: Command,
+  origin: Context["origin"],
+  routine: boolean,
+): string | undefined {
+  const unattended = origin?.unattended === true ? unattendedProblem(command) : undefined;
+  return unattended ?? (origin?.shared ? sharedChatProblem(command.name, routine) : undefined);
+}
+
 /** Why the surface won't run the command for this person, if it won't. */
 export function refusal(
   command: Command,
@@ -192,7 +203,7 @@ export function refusal(
   if (!offers(surface, command)) {
     return unknownCommand(command.name, surface);
   }
-  const problem = origin?.shared && sharedChatProblem(command.name, person.routine !== undefined);
+  const problem = turnProblem(command, origin, person.routine !== undefined);
   if (problem !== undefined) {
     return failure("forbidden", problem);
   }

@@ -6,12 +6,10 @@ import { CommandError } from "../errors.ts";
 import {
   createRoutine,
   foundRoutine,
-  grantRoutine,
   ownedRoutine,
   pauseRoutine,
   removeRoutine,
   resumeRoutine,
-  revokeRoutineGrant,
   routinesOf,
   updateRoutine,
 } from "../routines/lifecycle.ts";
@@ -163,58 +161,6 @@ export const routineRuns = defineCommand({
       result: await routinesOf(context).runs(id, { limit, query, from: fromIso, to: toIso }),
     };
   },
-});
-
-export const routineGrantAdd = defineCommand({
-  name: "routine.grant.add",
-  description:
-    "Lets one of your recurring routines make a change on its later runs without asking you, as Allow always for this routine does in chat. It covers that command on the one thing the input names, such as publishing one app. Changes to access or keys, removals, and most others can't be allowed ahead.",
-  example: {
-    id: "3f0c2a4e",
-    command: "app.publish",
-    input: { app: "weekly-sales" },
-  },
-  input: Type.Object(
-    {
-      id: Type.String({ minLength: 1 }),
-      command: Type.String({
-        minLength: 1,
-        description: "The command to allow, such as app.publish.",
-      }),
-      input: Type.Record(Type.String(), Type.Unknown(), {
-        description: "The input the routine would give it, which names what it may change.",
-      }),
-    },
-    { additionalProperties: false },
-  ),
-  output: RoutineView,
-  effects: "write",
-  // Lasting permission to act unattended is a person's to give, never an AI model's.
-  agent: false,
-  mcp: false,
-  role: "viewer",
-  run: async (input, context) => ({
-    result: await viewed(context, await grantRoutine(context, input)),
-  }),
-});
-
-export const routineGrantRevoke = defineCommand({
-  name: "routine.grant.revoke",
-  description: "Revokes a saved permission grant from one of your routines.",
-  input: Type.Object(
-    {
-      id: Type.String({ minLength: 1 }),
-      grantId: Type.String({ minLength: 1 }),
-    },
-    { additionalProperties: false },
-  ),
-  output: RoutineView,
-  effects: "write",
-  mcp: "developer",
-  role: "viewer",
-  run: async ({ id, grantId }, context) => ({
-    result: await viewed(context, await revokeRoutineGrant(context, id, grantId)),
-  }),
 });
 
 /** Who hands routines over, by themselves: an AI model gives nothing lasting access. */

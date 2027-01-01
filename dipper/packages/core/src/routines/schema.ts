@@ -62,19 +62,6 @@ export function callOf({ name, input }: TaskCall): {
     : { command: name.slice("command:".length), input };
 }
 
-/** One target-scoped permission grant attached to a routine. */
-const RoutineGrant = Type.Object(
-  {
-    id: Type.String(),
-    command: Type.String(),
-    target: Type.String(),
-    label: Type.String(),
-    grantedAt: Type.String(),
-  },
-  { additionalProperties: false },
-);
-export type RoutineGrant = Static<typeof RoutineGrant>;
-
 const RoutineLastRun = Type.Object({
   at: Type.String(),
   outcome: RoutineRunOutcome,
@@ -110,7 +97,6 @@ export const StoredRoutine = Type.Object({
   /** Where reports and notices go: Inbox, email, or both. Defaults to both for alerts where email is set up, and inbox otherwise. */
   channel: Type.Optional(Type.Union([RoutineChannel, Type.Null()])),
   conversation: Type.Union([Type.String(), Type.Null()]),
-  grants: Type.Array(RoutineGrant),
   state: RoutineState,
   pausedReason: Type.Union([Type.String(), Type.Null()]),
   createdAt: Type.String(),
@@ -162,18 +148,11 @@ export const WorkspaceView = Type.Object({
 export type WorkspaceView = Static<typeof WorkspaceView>;
 
 /** What only a routine's owner reads, or who looks after one the workspace owns. */
-const OwnerFields = Type.Pick(Routine, [
-  "prompt",
-  "skill",
-  "skillInputs",
-  "task",
-  "conversation",
-  "grants",
-]);
+const OwnerFields = Type.Pick(Routine, ["prompt", "skill", "skillInputs", "task", "conversation"]);
 
 /**
  * A routine as the commands return it, with its schedule in plain words and its next run time.
- * Owner-only fields (prompt, skill, skillInputs, task, conversation, grants) are omitted when an admin
+ * Owner-only fields (prompt, skill, skillInputs, task, conversation) are omitted when an admin
  * inspects another person's routine.
  */
 export const RoutineView = Type.Object({

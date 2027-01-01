@@ -352,9 +352,9 @@ _Avoid_: auto-approve, YOLO mode, trust level
 An admin or a developer who holds at least the routine's role, groups and scopes, so they may read, change and answer for it.
 _Avoid_: owner, maintainer
 
-**Routine grant**:
-A person's standing permission allowing one specific routine to run an eligible command against a specific target without asking again.
-_Avoid_: allow always (as a global setting), permission override
+**Unattended turn**:
+A turn Dipper starts by itself for a routine. It only reads: writes, drafts and anything that needs approval are refused.
+_Avoid_: background agent, autonomous run
 
 **Quiet run**:
 A recurring routine run that found nothing noteworthy to report, recorded with its summary under a collapsed divider and without marking the conversation unread.

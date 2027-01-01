@@ -33,7 +33,6 @@ const ALERT: RoutineView = {
   prompt: null,
   skill: null,
   skillInputs: {},
-  grants: [],
   checkInWords: "Conversion rate falls below 2%",
   check: {
     query: { measures: ["visits.conversion_rate"] },

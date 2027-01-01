@@ -86,22 +86,14 @@ const refused = (code: string, words: string) => {
 };
 
 describe("handing a routine to the workspace", () => {
-  it("lists its access in access.yaml and starts a new chat with nothing allowed ahead", async () => {
-    const { access, handOver, id, made, stores } = await setup();
-    const grant = { id: "g", command: "app.publish", target: "app:sales", label: "Publish app" };
-    await stores.routines.setGrants(
-      id,
-      [{ ...grant, grantedAt: made.createdAt }],
-      [],
-      made.createdAt,
-    );
+  it("lists its access in access.yaml and starts a new chat", async () => {
+    const { access, handOver, id, made } = await setup();
     const moved = await handOver();
     expect(moved.workspace).toEqual({
       ...{ role: "viewer", groups: ["finance"], scopes: [], by: OMAR, lent: [] },
     });
     expect(moved.owner).toBe(`routine:${id}`);
     expect(moved.conversation).not.toBe(made.conversation);
-    expect(moved.grants).toEqual([]);
     expect(await access()).toContain(
       `routines:\n  - id: ${id}\n    name: Weekly check\n    role: viewer\n    groups:\n      - finance\n`,
     );

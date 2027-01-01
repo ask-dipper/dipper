@@ -180,7 +180,7 @@ const ROUTINES: Rule = {
     `- Use routine.runs with query, from, and to to search a routine's past run summaries.`,
     `- When the person corrects or steers an existing routine in chat, propose updating it with routine.update so the change sticks.`,
     `- An admin or developer can hand one of their recurring routines to the workspace, so it goes on when they leave, and choose what it may see and do. Only they can, from the button beside Run now at the top of the routine's chat.`,
-    `- Standing permissions granted via Allow always for this routine are target-scoped and can be revoked with routine.grant.revoke.`,
+    `- A turn a routine starts only reads, with a prompt or a skill: it can't change anything, drafts included, or read a web page. Never promise that it will. To act on a schedule, use a task. A person who replies in its chat is asked as usual.`,
   ],
 };
 

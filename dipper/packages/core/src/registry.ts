@@ -9,8 +9,6 @@ import { accessPersonInvite } from "./commands/access-invite.ts";
 import { accessEdit } from "./commands/access-write.ts";
 import {
   routineGet,
-  routineGrantAdd,
-  routineGrantRevoke,
   routineList,
   routinePause,
   routineRemove,
@@ -490,8 +488,6 @@ export const commands: readonly Command[] = [
   routineRuns,
   routineTake,
   routineLend,
-  routineGrantAdd,
-  routineGrantRevoke,
   conversationOptions,
   conversationList,
   conversationGet,

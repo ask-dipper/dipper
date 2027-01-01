@@ -37,7 +37,6 @@ Dipper is narrowing to the direction above: it is not an operating system for a 
 - [Inbox requests](concept/inbox.md#requests) that ask a colleague to approve exact commands.
 - [Suggestions about repeated work](concept/business-context.md#repeated-work) and learned [personal preferences](concept/business-context.md#personal-preferences).
 - [Routines the workspace owns](concept/routines.md#a-routine-the-workspace-owns), with their own role and groups, managers, and lent sign-ins.
-- AI [routines](concept/routines.md) that take actions unattended, and their [standing grants](concept/routines.md#permissions-and-grants). AI-written scheduled reports that only read stay.
 
 ### Decided: to keep
 

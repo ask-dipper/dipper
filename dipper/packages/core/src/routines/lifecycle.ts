@@ -10,7 +10,6 @@ import { isRoutineKey, personKey } from "../access/person.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
 import { forgetFrom } from "../kernel/runs.ts";
 import { refuseMoreThanAlerts, refuseOutside } from "./calls.ts";
-import { addRoutineGrant, grantTargetOf } from "./grants.ts";
 import { nameFrom, validCheck } from "./checks/settings.ts";
 import { originOf } from "./history.ts";
 import {
@@ -18,7 +17,6 @@ import {
   usesAi,
   type Routine,
   type RoutineCreateInput,
-  type RoutineGrant,
   type RoutineUpdateInput,
   type StoredRoutine,
 } from "./schema.ts";
@@ -363,7 +361,6 @@ export async function createRoutine(
     channel,
     ...(check && { check }),
     conversation,
-    grants: [],
     state: "active",
     pausedReason: null,
     createdAt: at,
@@ -422,94 +419,4 @@ export async function removeRoutine(context: Context, id: string): Promise<{ id:
   await forgetFrom(openWork(context, []), callerOf(context), originOf(id));
   await routinesOf(context).remove(id);
   return { id };
-}
-
-/** What a standing permission covers: a command, and the one thing it may be run on. */
-type NewGrant = Pick<RoutineGrant, "command" | "target" | "label">;
-
-/**
- * Saves a standing permission on the owner's recurring routine. One it already has changes nothing,
- * and neither does a routine that is gone or isn't theirs.
- */
-export async function saveRoutineGrant(
-  store: RoutineStore,
-  { id, owner }: { readonly id: string; readonly owner: string },
-  { command, target, label }: NewGrant,
-  now: Date,
-): Promise<void> {
-  const grant = { id: randomUUID(), command, target, label, grantedAt: now.toISOString() };
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const routine = await store.get(id);
-    if (routine === undefined || routine.owner !== owner || routine.kind !== "recurring") {
-      return;
-    }
-    const grants = addRoutineGrant(routine.grants, grant);
-    if (grants.length === routine.grants.length) {
-      return;
-    }
-    if (await store.setGrants(id, grants, routine.grants, grant.grantedAt)) {
-      return;
-    }
-  }
-  throw changedRoutine();
-}
-
-/** The caller's own routine whose permissions they change, which only one that asks in a chat has. */
-async function permittedRoutine(context: Context, id: string, doing: string): Promise<Routine> {
-  const routine = await ownedRoutine(context, id, doing);
-  if (!usesAi(routine)) {
-    throw new CommandError(
-      "invalid_input",
-      "This routine does only what it was set up to do. Pause or remove it to stop that.",
-    );
-  }
-  return routine;
-}
-
-/** Lets the caller's own recurring routine make one kind of call on one target without asking. */
-export async function grantRoutine(
-  context: Context,
-  {
-    id,
-    command,
-    input,
-  }: { readonly id: string; readonly command: string; readonly input: unknown },
-): Promise<Routine> {
-  const existing = await permittedRoutine(context, id, "add permissions to it");
-  if (existing.kind !== "recurring") {
-    throw new CommandError("invalid_input", "Only a recurring routine holds permissions.");
-  }
-  const target = grantTargetOf(command, input);
-  if (target === undefined) {
-    throw new CommandError(
-      "invalid_input",
-      `A routine can't have standing permission for this ${command} call. It asks each time, or the input doesn't name what it changes.`,
-    );
-  }
-  const store = routinesOf(context);
-  await saveRoutineGrant(store, existing, { command, ...target }, context.now());
-  return (await store.get(id)) ?? existing;
-}
-
-export async function revokeRoutineGrant(
-  context: Context,
-  id: string,
-  grantId: string,
-): Promise<Routine> {
-  const existing = await permittedRoutine(context, id, "revoke its permissions");
-  if (!existing.grants.some((grant) => grant.id === grantId)) {
-    throw new CommandError(
-      "not_found",
-      `There is no permission grant ${grantId} on routine ${id}.`,
-    );
-  }
-  const grants = existing.grants.filter((grant) => grant.id !== grantId);
-  const store = routinesOf(context);
-  const at = context.now();
-  const written = await store.setGrants(id, grants, existing.grants, at.toISOString());
-  return reread(store, written, {
-    ...existing,
-    grants,
-    updatedAt: nextRoutineRevision(existing.updatedAt, at),
-  });
 }

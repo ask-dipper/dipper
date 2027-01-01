@@ -12,7 +12,7 @@ import { checkCode } from "../functions/code.ts";
 import { FunctionRunInput } from "../functions/schema.ts";
 import { LENT_TO_FUNCTION, readMcpServers } from "../mcp/file.ts";
 import { offers, unknownCommand } from "../surface.ts";
-import { grantTargetOf } from "./grants.ts";
+import { actionWords } from "./actions.ts";
 import { callOf, usesAi, type StoredRoutine, type TaskCall } from "./schema.ts";
 
 /** What the task does beyond reading, such as "Pin app sales", or undefined when it only reads. */
@@ -20,7 +20,7 @@ export function routineAction(task: TaskCall): string | undefined {
   const { command, input } = callOf(task);
   return command === APPLY && Value.Check(ApplyInput, input)
     ? applyWords(input)
-    : grantTargetOf(command, input)?.label;
+    : actionWords(command, input);
 }
 
 /**

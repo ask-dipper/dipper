@@ -359,7 +359,6 @@ const VERBS: Readonly<Record<string, string>> = {
   "view.remove": "Remove",
   "snapshot.remove": "Remove",
   "seed.remove": "Remove",
-  "routine.grant.revoke": "Revoke a permission from",
 };
 
 /** What a question calls the thing a kind of draft is of, such as Cube view. */
@@ -535,7 +534,7 @@ export function routineCreateQuestion(name: string, input: unknown): Question {
       {
         label: CREATE_AND_TEST,
         description:
-          "Runs it once now, so you can check it and choose what it may do without asking.",
+          "Runs it once now, so you can see what it reports. Like every run, it only reads.",
       },
       { label: CREATE_ONLY, description: "Waits for its first scheduled time." },
       { label: "Don't allow", description: "" },

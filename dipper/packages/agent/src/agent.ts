@@ -6,7 +6,6 @@ import {
   personKey,
   readClientConfig,
   Refused,
-  saveRoutineGrant,
   type AiCatalog,
   type BeforeAccess,
   type ChatWork,
@@ -20,7 +19,6 @@ import {
   type SummaryWriter,
   type UsageAlert,
   type UsageLedger,
-  type PendingGrant,
 } from "@dipper/core";
 import { finishedReply } from "./conversations/latest.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -52,7 +50,7 @@ import {
 } from "./conversations/conversations.ts";
 import type { RoutingRecord } from "./conversations/docs.ts";
 import { unrecorded } from "./conversations/usage-marks.ts";
-import { questionSnapshot } from "./conversations/questions-state.ts";
+import { closeRoutineQuestions, questionSnapshot } from "./conversations/questions-state.ts";
 import { displayedQuestions, noteQuestionFor, noteChecks } from "./chat/note-questions.ts";
 import { watchConversation } from "./chat/events.ts";
 import { settledWithin } from "./chat/settled.ts";
@@ -359,6 +357,7 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
   });
   late.spending = spending;
   const leftOver = new Set((await unrecorded(harness)).map(({ id }) => id));
+  await closeRoutineQuestions(harness, store.ids.values());
   harness.resume();
   const recorder = runRecorder({
     spending,
@@ -646,7 +645,6 @@ function answerer(
       submit,
       readNote: noteQuestionFor(runtime.backend, as.by),
       beforeDecision,
-      onGrant: async (grant) => grantOn(accounts.routines, as.by, grant, store.now()),
     });
     if (outcome.ok) {
       // Its use is recorded where the turn starts, which another person's may come before.
@@ -833,18 +831,6 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       await store.harness.close(context);
     },
   };
-}
-
-/** Keeps the permission an "Allow always for this routine" gave, as routine.grant.add does. */
-async function grantOn(
-  routines: RoutineStore | undefined,
-  email: string,
-  { routineId, ...grant }: PendingGrant,
-  now: Date,
-): Promise<void> {
-  if (routines !== undefined) {
-    await saveRoutineGrant(routines, { id: routineId, owner: personKey(email) }, grant, now);
-  }
 }
 
 /** An image of the person's conversation, or undefined when they have no such conversation. */

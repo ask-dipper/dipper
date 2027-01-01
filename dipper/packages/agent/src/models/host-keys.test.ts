@@ -327,7 +327,6 @@ describe("the host's limit", () => {
       pausedReason: null,
       createdAt: "2026-11-17T14:00:00.000Z",
       updatedAt: "2026-11-17T14:00:00.000Z",
-      grants: [],
     };
     const started = await agent.routineRunner.start(routine, {
       requestId: "routine:r-1",

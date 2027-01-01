@@ -188,7 +188,7 @@ function Fact({ label, children }: { readonly label: string; readonly children: 
 
 /** Whether the viewer can hand this routine to the workspace or manage its workspace access. */
 const canMove = (routine: RoutineView): boolean =>
-  routine.grants !== undefined &&
+  routine.prompt !== undefined &&
   routine.kind === "recurring" &&
   !routine.check &&
   !(routine.task && callOf(routine.task).command === "function.apply");

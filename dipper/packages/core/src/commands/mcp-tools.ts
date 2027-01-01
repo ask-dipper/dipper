@@ -17,6 +17,7 @@ import {
 import { maskFor } from "../surface.ts";
 import { textRank, words } from "../text-rank.ts";
 import { borrows, callsMcp, liveMcp, mcpServer } from "./mcp-access.ts";
+import { refuseUnattended } from "../calls/unattended.ts";
 import { changeFromChat, dataOf, refusedBy, ToolAnswer, toolChange } from "./mcp-changes.ts";
 import {
   checkNamed,
@@ -264,7 +265,9 @@ export const mcpCall = defineCommand({
     const found = await toolsNow(context, id);
     const tool = toolNamed(found, name);
     const { server, signer } = found;
-    refuseUse(toolView(found, tool).use, server, context, confirm);
+    const { use } = toolView(found, tool);
+    refuseUnattended(context, { server, tool, use });
+    refuseUse(use, server, context, confirm);
     const call = { tool: name, arguments: input };
     if (tool.kind === "changes") {
       const { text } = await changeFromChat(context, { server, signer, call });

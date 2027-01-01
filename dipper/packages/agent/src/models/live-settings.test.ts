@@ -116,7 +116,6 @@ function routineIn(conversation: string): StoredRoutine {
     pausedReason: null,
     createdAt: at,
     updatedAt: at,
-    grants: [],
   };
 }
 

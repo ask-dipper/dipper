@@ -15,7 +15,6 @@ const ROUTINE: StoredRoutine = {
   task: { name: "function:workspace.weekly", input: { params: { weeks: 6 } } },
   delivery: "always",
   conversation: "c1",
-  grants: [],
   state: "active",
   pausedReason: null,
   createdAt: "2026-11-18T13:30:00.000Z",

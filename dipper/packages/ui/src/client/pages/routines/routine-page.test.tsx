@@ -26,7 +26,6 @@ const TASK_ROUTINE: RoutineView = {
   skill: null,
   skillInputs: {},
   task: { name: "command:load.start", input: { load: "shopify" } },
-  grants: [],
 };
 
 const click = async (name: string): Promise<void> => {

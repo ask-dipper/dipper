@@ -278,7 +278,6 @@ export {
   RoutineRunStarted,
   RoutineView,
   type TaskCall,
-  type RoutineGrant,
   type RoutineTransferInput,
 } from "./routines/schema.ts";
 export { COMPARISONS, presetName, type Comparison, Preset } from "./routines/checks/preset.ts";

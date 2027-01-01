@@ -1,7 +1,7 @@
 ---
 title: Schedule a routine in chat
 for: everyone
-commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.preview, routine.grant.add, routine.grant.revoke, routine.remove, routine.transfer, routine.take, routine.lend, skill.list]
+commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.preview, routine.remove, routine.transfer, routine.take, routine.lend, skill.list]
 ---
 
 # Schedule a routine in chat
@@ -34,7 +34,7 @@ active routines that use AI, and 25 that don’t, such as alerts.
 3. Find the routine in your recent conversations. Each recurring routine keeps
    its own conversation, with a new dated section for every run. The bar at the
    top of that conversation shows when it runs next and gives you the play icon
-   (**Run now**), a pause toggle and **Permissions**.
+   (**Run now**) and a pause toggle.
 4. To tweak a routine, just reply in its conversation: “From now on, leave out
    wholesale orders.” Dipper proposes an update to the routine’s instructions
    for you to approve.
@@ -69,11 +69,9 @@ If you ask a routine to stay quiet when nothing has changed, a quiet run shows
 up as a collapsed line marked **Nothing new** without marking the conversation
 unread. Expand the line whenever you want to read the summary anyway.
 
-A routine that tries to do more than read — such as publishing a draft — pauses
-and asks you first. If you choose **Allow always for this routine**, it keeps
-that standing permission for that specific target on later runs. Open
-**Permissions** at the top of the conversation to review or revoke those grants
-at any time.
+A routine that uses AI only reads. It can’t change anything, save a draft or read a web
+page, and it doesn’t stop to ask you: its report says what it couldn’t do. Reply in its
+conversation to have it done. That is an ordinary chat, where Dipper asks you as usual.
 
 When the job is the same every time, such as starting a load each Monday, ask for a
 routine that just does that. It uses no AI. Dipper shows you exactly what it will do and
@@ -83,9 +81,8 @@ A saved function runs the same way for a routine as it does in chat, and can tak
 10 minutes. When several slow ones are due together, some wait for their turn. Quick ones and
 chat aren’t held up.
 
-Tools of [outside services](mcp-servers.md) follow their own settings: one set to
-**Always allow** runs without asking in a routine too, and one set to **Ask first**
-waits for you every time.
+A routine that uses AI can use an [outside service’s](mcp-servers.md) tool only when the
+tool just reads and is set to **Always allow**.
 
 ## Hand a routine to the workspace
 
@@ -101,8 +98,7 @@ can hand it over, so it goes on without them:
    tick it. Everyone who looks after the routine sees what it reports from there.
 5. Choose **Hand it over**.
 
-The routine starts a new conversation, and yours stays private. Anything you allowed it
-ahead of time ends. Admins and developers with at least the routine’s access now look
+The routine starts a new conversation, and yours stays private. Admins and developers with at least the routine’s access now look
 after it: they read its conversation, change it and answer what it asks. Its reports
 still come to you.
 

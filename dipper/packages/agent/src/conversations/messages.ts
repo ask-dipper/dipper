@@ -28,7 +28,7 @@ import { FILE_NOTE } from "../attachments/csv-files.ts";
 import { contentOf } from "../attachments/images.ts";
 import { declineQuestions, lostWrites } from "./questions-state.ts";
 import type { SubmissionLink, WithdrawOutcome } from "@dipper/core";
-import { linkSubmission, submissionKey } from "./activity.ts";
+import { linkSubmission, submissionKey, whenBusyIn } from "./activity.ts";
 import { dipperNote } from "../content/notes.ts";
 import { sentBy } from "../sections/people.ts";
 import { holderOf } from "./floor.ts";
@@ -209,6 +209,7 @@ export async function sendMessage(
   const cutOff = await commitMessage(store, email, conversation, message, approvals);
   const by = (await infoFor(store, id))?.shared === true ? dipperNote(sentBy(email)) : "";
   const notes = `${cutOff}${by}`;
+  const whenBusy = await whenBusyIn(conversation);
   await linkSubmission(store.harness, conversation.id, message.requestId, onSubmit, async () =>
     conversation.submit(
       {
@@ -218,7 +219,7 @@ export async function sendMessage(
           message.images ?? [],
           selectionAttachments(message),
         ),
-        whenBusy: "steer",
+        whenBusy,
         ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
         entry: messageEntry({
           by: personKey(email),

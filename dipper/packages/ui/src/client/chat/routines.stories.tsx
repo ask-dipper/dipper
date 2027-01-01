@@ -1,8 +1,8 @@
 // Production Storybook stories for Routines in chat (concept/routines.md): recurring routine
-// header strip, Permissions popover, collapsed quiet runs, history pagination, Paused approval
-// state, Recent dropdown marks, and Pending one-off follow-up bar. Made-up Acme data.
-import type { ConversationSummary, HistoryItem, OpenQuestions } from "@dipper/agent/browser";
-import type { RoutineGrant, RoutineView } from "@dipper/core/browser";
+// header strip, collapsed quiet runs, history pagination,
+// Recent dropdown marks, and Pending one-off follow-up bar. Made-up Acme data.
+import type { ConversationSummary, HistoryItem } from "@dipper/agent/browser";
+import type { RoutineView } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { userEvent, within } from "storybook/test";
@@ -26,30 +26,6 @@ const API = fakeChatApi({
     }),
 });
 const NOOP = (): void => undefined;
-
-const SAMPLE_GRANTS: readonly RoutineGrant[] = [
-  {
-    id: "g-1",
-    command: "web.read",
-    target: "docs.example.com/releases",
-    label: "Read docs.example.com/releases",
-    grantedAt: "2026-11-24T14:00:00.000Z",
-  },
-  {
-    id: "g-2",
-    command: "app.publish",
-    target: "weekly-sales",
-    label: "Publish app weekly-sales",
-    grantedAt: "2026-11-28T14:00:00.000Z",
-  },
-  {
-    id: "g-3",
-    command: "home.mirror.refresh",
-    target: "workspace",
-    label: "Refresh Home numbers",
-    grantedAt: "2026-12-01T14:00:00.000Z",
-  },
-];
 
 const CONVERSATIONS: readonly ConversationSummary[] = [
   {
@@ -111,7 +87,6 @@ function makeRoutine(overrides: Partial<RoutineView>): RoutineView {
     skill: null,
     skillInputs: {},
     conversation: "conv-releases",
-    grants: [...SAMPLE_GRANTS],
     ...overrides,
   };
 }
@@ -165,29 +140,6 @@ const RECURRING_HISTORY: readonly HistoryItem[] = [
   { type: "person", text: "Did average order value hold up during the restock?" },
   { type: "agent", text: "Yes — AOV finished at **$118**, up **$4** from the week before." },
 ];
-
-const APPROVAL_QUESTION: OpenQuestions = {
-  id: "q-routine-grant",
-  kind: "write",
-  questions: [
-    {
-      header: "Permission",
-      question: "Publish Weekly sales?",
-      effect:
-        "Everyone who can open Weekly sales sees the new version. Takes effect straight away.",
-      details: "app.publish\n  app: weekly-sales\n  version: 4",
-      options: [
-        { label: "Allow once", description: "" },
-        {
-          label: "Allow always for this routine",
-          description:
-            "Publish app weekly-sales on future runs of Monday sales briefing without asking.",
-        },
-        { label: "Don't allow", description: "" },
-      ],
-    },
-  ],
-};
 
 interface StoryHarnessProps {
   readonly current: string;
@@ -260,12 +212,6 @@ function deriveController(
       setRoutines((prev) => prev.filter((each) => each.id !== id));
     },
     ...owning(update),
-    revokeGrant: (id, grantId) => {
-      update(id, (each) => ({
-        ...each,
-        grants: (each.grants ?? []).filter((grant) => grant.id !== grantId),
-      }));
-    },
   };
 }
 
@@ -289,7 +235,6 @@ const DEFAULT_ROUTINES: readonly RoutineView[] = [
     scheduleInWords: "Mondays at 9:00 AM",
     delivery: "always",
     conversation: "conv-sales",
-    grants: [],
   }),
   makeRoutine({}),
   makeRoutine({
@@ -301,7 +246,6 @@ const DEFAULT_ROUTINES: readonly RoutineView[] = [
     pausedReason: "Failed 2 times in a row: Cube query timed out.",
     nextRunAt: null,
     conversation: "conv-margin",
-    grants: SAMPLE_GRANTS.slice(0, 1),
   }),
 ];
 
@@ -333,23 +277,9 @@ export const RecurringRoutine: Story = {
   },
 };
 
-export const ExpandedPermissionsOpen: Story = {
-  args: RecurringRoutine.args,
-  play: async ({ canvasElement }) => {
-    const expand = within(canvasElement).queryByRole("button", { name: "Expand chat" });
-    if (expand !== null) {
-      await userEvent.click(expand);
-    }
-    await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "Routine permissions (3)" }),
-    );
-  },
-};
-
 const WORKSPACE_ROUTINES: readonly RoutineView[] = [
   makeRoutine({
     owner: "routine:r-releases",
-    grants: [],
     workspace: {
       role: "editor",
       groups: ["finance"],
@@ -375,24 +305,6 @@ export const HandingItOver: Story = {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Owned by you" }));
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(await page.findByRole("button", { name: "Hand it to the workspace…" }));
-  },
-};
-
-export const PausedWithApprovalCard: Story = {
-  args: {
-    current: "conv-margin",
-    initialRoutines: DEFAULT_ROUTINES,
-    view: {
-      history: [
-        { type: "dipper", text: "Thursday, Dec 3 · 8:00 AM", at: "2026-12-03T13:00:00.000Z" },
-        { type: "agent", text: "Gross margin dropped 1.8 pts in Outerwear." },
-        {
-          type: "dipper",
-          text: "Friday, Dec 4 · 8:00 AM — paused: Needs confirmation to publish Weekly sales.",
-        },
-      ],
-      questions: [APPROVAL_QUESTION],
-    },
   },
 };
 
@@ -425,7 +337,6 @@ export const PendingOneOffFollowUp: Story = {
         delivery: "always",
         conversation: "conv-returns",
         prompt: "Check whether returns normalized after the overnight sync finished.",
-        grants: [],
       }),
     ],
     view: {

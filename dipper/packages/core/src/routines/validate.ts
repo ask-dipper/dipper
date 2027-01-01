@@ -10,7 +10,6 @@ import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
 import { personKey } from "../access/person.ts";
 import { checkTask } from "./calls.ts";
-import { isGrantable } from "./grants.ts";
 import {
   MAX_ACTIVE_PLAIN,
   MAX_ACTIVE_ROUTINES,
@@ -378,7 +377,6 @@ const ownerFieldsOf = (routine: Routine): Partial<RoutineView> => ({
   skill: routine.skill,
   skillInputs: routine.skillInputs,
   conversation: routine.conversation,
-  grants: routine.grants.filter(isGrantable),
 });
 
 const knownOf = (

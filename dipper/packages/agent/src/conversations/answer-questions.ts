@@ -9,7 +9,6 @@ import {
   type AnswerOutcome,
   type Approvals,
   type BeforeDecision,
-  type PendingGrant,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
@@ -19,7 +18,6 @@ import {
   askerOf,
   closeWrite,
   lostWrites,
-  saveGrant,
   settleQuestions,
   writeAnswered,
   type ReadyAnswers,
@@ -40,7 +38,6 @@ interface Answering {
   /** Sends the answers to the AI model once they are ready, in their turn. */
   readonly submit: (conversation: Conversation, draft: ReadyAnswers | undefined) => Promise<void>;
   readonly beforeDecision?: BeforeDecision | undefined;
-  readonly onGrant?: ((grant: PendingGrant) => Promise<void>) | undefined;
 }
 
 /** Whose answer it is: the person's own, or the routine's, given by someone who looks after it. */
@@ -79,7 +76,7 @@ export async function answererOf(
 
 async function answerOther(
   { store, by, approver, conversation }: Asked,
-  { questionsId, answers, approvals, onGrant, beforeDecision, submit }: Answering,
+  { questionsId, answers, approvals, beforeDecision, submit }: Answering,
 ): Promise<AnswerOutcome> {
   const at = { harness: store.harness, conversation: conversation.id };
   const lost = await lostWrites(store.harness, conversation.id, approvals);
@@ -92,7 +89,6 @@ async function answerOther(
         questionsId,
         answers,
         lost,
-        onGrant,
         beforeDecision,
       },
     );
@@ -122,11 +118,8 @@ async function answerWrite(
     said,
   }: { readonly write: AllowedWrite; readonly allowed: boolean; readonly said: number | undefined },
 ): Promise<AnswerOutcome> {
-  const { approvals, onGrant, beforeDecision } = answering;
-  await beforeDecision?.(write.grant ? "grant" : "write");
-  if (write.grant !== undefined && onGrant !== undefined) {
-    await saveGrant(write.grant, onGrant);
-  }
+  const { approvals, beforeDecision } = answering;
+  await beforeDecision?.("write");
   const request =
     said === undefined
       ? undefined

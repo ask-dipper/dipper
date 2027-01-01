@@ -49,7 +49,6 @@ const ROUTINE: StoredRoutine = {
   skillInputs: { metric: "orders.count" },
   delivery: "always",
   conversation: null,
-  grants: [],
   state: "active",
   pausedReason: null,
   createdAt: MADE,

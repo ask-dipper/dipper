@@ -18,7 +18,7 @@ export async function guidanceBlocks(
   as: Pick<AgentContext, "guidance" | "origin">,
   apps: ReadonlySet<string | undefined>,
 ): Promise<GuidanceBlock[]> {
-  const unattended = as.origin?.routine !== undefined;
+  const unattended = as.origin?.unattended === true;
   const found = await Promise.all([...apps].map(async (app) => as.guidance(app, unattended)));
   const blocks = found.flatMap((guidance) =>
     guidance === undefined

@@ -99,7 +99,6 @@ const ROUTINE: RoutineView = {
   skill: null,
   skillInputs: {},
   conversation: "conv-briefing",
-  grants: [],
   workspace: { role: "viewer", groups: ["finance"], scopes: [], by: KEEPER.email, lent: [] },
 };
 const CONTROLLER: RoutineController = {
@@ -108,7 +107,7 @@ const CONTROLLER: RoutineController = {
   pendingFollowUps: [],
   busy: undefined,
   error: undefined,
-  ...{ pause: nothing, resume: nothing, runNow: nothing, remove: nothing, revokeGrant: nothing },
+  ...{ pause: nothing, resume: nothing, runNow: nothing, remove: nothing },
   ...{ transfer: never, take: never, lend: never },
 };
 const CHAT_API = fakeChatApi({

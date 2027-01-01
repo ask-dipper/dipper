@@ -73,7 +73,7 @@ A new server starts with reads on Always allow and changes on Ask first.
 
 - **The workspace's settings are the limits.** Developers and admins set them, for everyone.
 - **Each person can tighten them for themselves, never loosen them.** The stricter of the two applies to each call, so a limit the workspace tightens later holds at once. They can put any of their own settings back to follow the workspace. A person's own settings live in the stack's Postgres, not the client repo.
-- **A setting holds everywhere,** unattended [routines](routines.md#permissions-and-grants) included. A tool on Always allow runs unasked there, and one on Ask first opens a card and waits, each time.
+- **A setting holds everywhere.** An [unattended routine](routines.md#an-ai-routine-only-reads) is held further: it runs only a tool that reads and is on Always allow, and refuses every other one without waiting.
 - **Approval modes never skip the question.** Auto ([commands](commands.md)) never covers a tool on Ask first, and its question never offers to allow it always.
 - **The command enforces it.** `mcp.call` works out the setting again as it runs, so a tool on Never allow is refused whatever the agent does, and one on Ask first runs only with the person's yes to that exact call.
 - **The question is in Dipper's own words.** It names the tool, the server, and its address, says whether the tool can make changes and whether the call uses the person's own sign-in or the shared key, then shows everything that would be sent, one value to a line and outside the buttons. A long one is cut on the page, with a button that says how much there is. The server's own description of the tool isn't shown there.

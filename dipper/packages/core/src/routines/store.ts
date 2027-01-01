@@ -4,7 +4,7 @@ import type { SendMail } from "../email.ts";
 import type { InboxStore } from "../inbox/store.ts";
 import { isoInstant, memoryItemStore } from "../schedule/store.ts";
 import type { SavedStanding } from "./checks/schema.ts";
-import type { Routine, RoutineGrant, RoutineRun, StoredRoutine } from "./schema.ts";
+import type { Routine, RoutineRun, StoredRoutine } from "./schema.ts";
 
 /** A routine's new state, and when it changed. */
 type RoutineStateChange = Pick<StoredRoutine, "state" | "pausedReason" | "updatedAt">;
@@ -28,7 +28,7 @@ export type RoutineSettings = Pick<
 /** Who has the routine, and what goes with that. */
 export type RoutineHolding = Pick<
   StoredRoutine,
-  "owner" | "workspace" | "conversation" | "grants" | "updatedAt"
+  "owner" | "workspace" | "conversation" | "updatedAt"
 >;
 
 /** What of a routine can name a metric. */
@@ -78,13 +78,6 @@ export interface RoutineStore {
    * `updatedAt` alone, since a run due before it would never start.
    */
   readonly setText: (id: string, text: RoutineText, previous: RoutineText) => Promise<boolean>;
-  /** Replaces the grant list only if the previous list still matches. */
-  readonly setGrants: (
-    id: string,
-    grants: StoredRoutine["grants"],
-    previous: readonly RoutineGrant[],
-    at: string,
-  ) => Promise<boolean>;
   /**
    * Sets only the routine's state when `updatedAt` still matches `prev`, preserving concurrent
    * edits made by its owner. Resolves with whether it updated.
@@ -124,7 +117,6 @@ function copyRoutine(routine: StoredRoutine): StoredRoutine {
     ...routine,
     runAt: routine.runAt === null ? null : isoInstant(routine.runAt),
     skillInputs: { ...routine.skillInputs },
-    grants: routine.grants.map((grant) => ({ ...grant })),
     createdAt: isoInstant(routine.createdAt),
     updatedAt: isoInstant(routine.updatedAt),
   };
@@ -167,25 +159,10 @@ export function memoryRoutines(): RoutineTable {
   };
 }
 
-type EditMethods = Pick<RoutineTable, "setGrants" | "setText" | "setConversation">;
+type EditMethods = Pick<RoutineTable, "setText" | "setConversation">;
 
 function memoryRoutineEdits(routines: Map<string, StoredRoutine>): EditMethods {
   return {
-    setGrants: async (id, grants, previous, at) => {
-      const existing = routines.get(id);
-      if (existing === undefined || JSON.stringify(existing.grants) !== JSON.stringify(previous)) {
-        return Promise.resolve(false);
-      }
-      routines.set(
-        id,
-        copyRoutine({
-          ...existing,
-          grants,
-          updatedAt: nextRoutineRevision(existing.updatedAt, new Date(at)),
-        }),
-      );
-      return Promise.resolve(true);
-    },
     setText: async (id, { prompt, skillInputs, task, check }, previous) => {
       const existing = routines.get(id);
       if (existing === undefined || wordsOf(existing) !== wordsOf(previous)) {

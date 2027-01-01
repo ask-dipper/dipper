@@ -32,7 +32,6 @@ const DUE: StoredRoutine = {
   conversation: null,
   state: "active",
   pausedReason: null,
-  grants: [],
   createdAt: new Date(Date.now() - 7_200_000).toISOString(),
   updatedAt: new Date(Date.now() - 7_200_000).toISOString(),
 };
