@@ -1,4 +1,4 @@
-// Loads the CSV and YAML dbt.seed.draft writes with real dbt, runs the seed's tests, and has a mart
+// Loads the CSV and YAML dbt.draft writes with real dbt, runs the seed's tests, and has a mart
 // read it with ref() (concept/data-stack.md#seeds). It runs in a dbt project and a DuckDB file of
 // its own, so Acme's lake, which Cube holds open, doesn't change. `pnpm test:stack` runs it.
 import { describe, expect, it } from "bun:test";
