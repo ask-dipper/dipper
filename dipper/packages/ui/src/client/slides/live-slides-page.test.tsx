@@ -20,7 +20,6 @@ import {
 import { ApiError } from "../api.ts";
 import { useDraft } from "../drafts/use-draft.ts";
 import { AppPage } from "../pages/app/app-page.tsx";
-import type { SaveDeckEdits } from "./use-deck-edits.ts";
 import { LiveSlidesPage } from "./live-slides-page.tsx";
 
 afterEach(cleanup);
@@ -258,7 +257,7 @@ it("says a number is restricted in its place, and draws the rest of the deck", a
 });
 
 it("adds a picked picture to the slide by the id the server kept it under", async () => {
-  const edit = vi.fn<SaveDeckEdits>(async () => Promise.resolve());
+  const edit = vi.fn<typeof DRAFT_ACTIONS.edit>(async () => Promise.resolve());
   const addSlideImage = vi.fn(async () =>
     Promise.resolve({ id: "img-1", name: "logo.png", dataUrl: "data:image/png;base64,AAAA" }),
   );
@@ -277,10 +276,11 @@ it("adds a picked picture to the slide by the id the server kept it under", asyn
   await waitFor(() => {
     expect(edit).toHaveBeenCalled();
   });
-  const [op] = edit.mock.calls[0]?.[0] ?? [];
-  expect(op).toMatchObject({
-    op: "slide.element.add",
-    slide: "s1",
-    element: { kind: "image", asset: "img-1", alt: "logo.png" },
-  });
+  expect(edit.mock.calls[0]?.[0]).toMatchObject([
+    {
+      op: "slide.element.add",
+      slide: "s1",
+      element: { kind: "image", asset: "img-1", alt: "logo.png" },
+    },
+  ]);
 });

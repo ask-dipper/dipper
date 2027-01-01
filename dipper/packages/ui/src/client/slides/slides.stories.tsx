@@ -79,7 +79,6 @@ const STORY_API: AppApi = fakeApi({
       ? Promise.reject(new ApiError(`The deck has no dataset ${dataset}.`))
       : Promise.resolve(result);
   },
-  listEvents: async () => Promise.resolve([]),
   options: async () => Promise.resolve({ options: [] }),
 });
 
