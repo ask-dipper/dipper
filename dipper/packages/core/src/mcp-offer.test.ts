@@ -208,6 +208,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "settings.set",
   "function.draft",
   "function.remove",
+  "function.write",
   "analysis.run",
   "skill.preview",
   "skill.publish",
