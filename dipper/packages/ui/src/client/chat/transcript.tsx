@@ -24,7 +24,7 @@ import {
   ProblemLine,
   ProgressLine,
 } from "./messages.tsx";
-import { QuestionCard } from "./note-question.tsx";
+import { QuestionsForm } from "./questions.tsx";
 import { keyedRows, ratedRows, replyPlaces, type Row, type TranscriptEntry } from "./rows.ts";
 import { WaitingLine } from "./waiting.tsx";
 
@@ -285,10 +285,9 @@ function useLatestFirst(entries: readonly TranscriptEntry[]): readonly Transcrip
 /** The questions waiting for the person's answer. */
 function OpenQuestionsList({ chat }: Pick<TranscriptProps, "chat">): ReactNode {
   return chat.view.questions.map((open) => (
-    <QuestionCard
+    <QuestionsForm
       key={open.id}
       open={open}
-      conversation={chat.view.conversation}
       onAnswer={async (answers) => chat.answer(open.id, answers)}
     />
   ));

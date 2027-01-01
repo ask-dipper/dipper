@@ -171,20 +171,6 @@ def main(arguments: list[str]) -> int:
                 run(job, {})
             case ["run", job, day]:
                 run(job, {"dagster/partition": day})
-            case ["check", ref]:
-                # The drill checks the commit it just built, which changes
-                # nothing, so only a check of the whole project can run.
-                run(
-                    "dbt_check",
-                    {"analytics/dbt-scope": "project"},
-                    {
-                        "ops": {
-                            "check_dbt_draft": {
-                                "config": {"ref": ref, "name": "storage_drill"}
-                            }
-                        }
-                    },
-                )
             case ["settle"]:
                 settle()
             case ["names", candidate]:

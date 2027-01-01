@@ -1,7 +1,7 @@
 ---
 title: Investigate a change in sales
 for: everyone
-commands: [function.list, function.run, function.draft, event.list, query.run, answer.chart]
+commands: [function.list, function.run, function.draft, query.run, answer.chart]
 ---
 
 # Investigate a change in sales
@@ -43,10 +43,9 @@ workspaces where the code sandbox is set up.
      spend over the last year.”
 
 3. Check what else was happening at the same time. Ask “Which dates and filters
-   did you use, and did any events overlap?” Dipper lists
-   [events your team has recorded](events.md), such as a flash sale or a site
-   outage. A sale on the same day is a strong clue, though it isn’t proof on
-   its own.
+   did you use?”, then compare them with what your team did on those days, such
+   as a flash sale or a site outage. A sale on the same day is a strong clue, though it
+   isn’t proof on its own.
 
 ## Check that two sets of data agree
 

@@ -1,4 +1,4 @@
-// An app drawn: its filter bar and its layout, with its datasets and events loading. The app's
+// An app drawn: its filter bar and its layout, with its datasets loading. The app's
 // page draws it with the input values in the URL, a view in a chat keeps them in memory, and a
 // hub's tab hands it the values its shared filters set (pages/hub/hub-tab.tsx).
 import type { App, DraftView, ThemeResult, Weekday } from "@dipper/core/browser";
@@ -10,7 +10,6 @@ import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
 import { DrawnProvider } from "../components/draw-in.tsx";
 import { awaitedIds, ReadyProvider, useReady } from "../data/ready.tsx";
 import { useDatasets } from "../data/use-datasets.ts";
-import { useEvents } from "../data/use-events.ts";
 import { useInputs, type ChangeInput } from "../data/use-inputs.ts";
 import { CoverageProvider } from "../inputs/coverage.tsx";
 import { CustomCardsProvider } from "../components/kinds/custom/context.ts";
@@ -70,7 +69,7 @@ function useFileRows(): number | undefined {
   return rows !== null && /^\d{1,4}$/.test(rows) ? Number(rows) : undefined;
 }
 
-/** What the app's components and inputs share (page.ts), with its datasets and events loading. */
+/** What the app's components and inputs share (page.ts), with its datasets loading. */
 export function useAppPage(
   props: AppViewProps & { readonly inWindow?: boolean },
   inputs: Inputs,
@@ -79,7 +78,6 @@ export function useAppPage(
   const app = useMemo(() => withStandardSections(props.app), [props.app]);
   const saved = props.saved ?? app;
   const datasets = useDatasets(saved, inputs, api, { handsOver: props.inWindow === true });
-  const events = useEvents(saved, datasets, api);
   const slotMap = theme.colors;
   const fileRows = useFileRows();
   return useMemo<Page>(
@@ -91,12 +89,11 @@ export function useAppPage(
       datasets,
       weekStart,
       timezone,
-      events,
       changed,
       canEdit,
       fileRows,
     }),
-    [app, inputs, api, slotMap, datasets, weekStart, timezone, events, changed, canEdit, fileRows],
+    [app, inputs, api, slotMap, datasets, weekStart, timezone, changed, canEdit, fileRows],
   );
 }
 

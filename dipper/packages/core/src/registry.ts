@@ -92,11 +92,14 @@ import {
 import { appCheck } from "./commands/app-check.ts";
 import {
   appSlidesBrandGet,
+  appSlidesLayouts,
   appSlidesBrandSave,
   appSlidesCommentsAdd,
   appSlidesCommentsList,
   appSlidesCommentsReply,
   appSlidesCommentsResolve,
+  appSlidesImagesAdd,
+  appSlidesImagesGet,
   appSlidesImport,
 } from "./commands/app-slides.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
@@ -110,16 +113,6 @@ import {
   mustBeTheirs,
 } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
-import { contextAlways } from "./commands/context.ts";
-import { ContextAlways } from "./chat/context-documents.ts";
-import { Value } from "typebox/value";
-import {
-  contextOpen,
-  contextSearch,
-  contextVersions,
-  contextChanges,
-} from "./commands/context-search.ts";
-import { contextUpgrade, contextUpgradePreview } from "./commands/context-upgrade.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
   datasetDimensions,
@@ -129,7 +122,6 @@ import {
 } from "./commands/datasets.ts";
 import { personalSkillCommands } from "./commands/personal-skills.ts";
 import { discover } from "./commands/discover.ts";
-import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
 import { exportBrowser } from "./commands/export-browser.ts";
 import { exportApp } from "./commands/export.ts";
 import { hubGet, hubHistory, hubList, hubRemove, hubRestore, hubSave } from "./commands/hubs.ts";
@@ -176,7 +168,6 @@ import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
 import { functionCommands } from "./commands/function.ts";
 import { queryRun } from "./commands/query.ts";
 import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
-import { skillResolve } from "./commands/skill-scoped.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
@@ -275,17 +266,6 @@ import { docsCommands } from "./commands/docs.ts";
 import { templateList, templatePreview } from "./commands/templates.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
-import {
-  noteCreate,
-  noteGet,
-  noteHistory,
-  noteList,
-  notePublish,
-  noteRevise,
-} from "./commands/notes.ts";
-import { noteErase } from "./commands/note-erase.ts";
-import { noteSupersede } from "./commands/note-supersede.ts";
-import { noteWithdraw } from "./commands/note-withdraw.ts";
 import { subjectInitialize, subjectResolve } from "./commands/subjects.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
 import { workCommands } from "./commands/work.ts";
@@ -354,24 +334,12 @@ export const commands: readonly Command[] = [
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
-  eventList,
-  eventPreview,
-  eventPublish,
-  eventRemove,
-  contextOpen,
-  contextSearch,
-  contextVersions,
-  contextChanges,
-  contextUpgradePreview,
-  contextUpgrade,
-  contextAlways,
   workspaceValidate,
   skillList,
   skillGet,
   skillPreview,
   skillPublish,
   skillRemove,
-  skillResolve,
   appList,
   appGet,
   appFilters,
@@ -410,11 +378,14 @@ export const commands: readonly Command[] = [
   appDraftGet,
   appCheck,
   appSlidesBrandGet,
+  appSlidesLayouts,
   appSlidesBrandSave,
   appSlidesCommentsAdd,
   appSlidesCommentsList,
   appSlidesCommentsReply,
   appSlidesCommentsResolve,
+  appSlidesImagesAdd,
+  appSlidesImagesGet,
   appSlidesImport,
   appDraftUndo,
   appDiscard,
@@ -587,15 +558,6 @@ export const commands: readonly Command[] = [
   sourcePipeRemove,
   subjectInitialize,
   subjectResolve,
-  noteCreate,
-  noteGet,
-  noteHistory,
-  noteList,
-  notePublish,
-  noteSupersede,
-  noteWithdraw,
-  noteErase,
-  noteRevise,
   usageStatus,
   usageTotals,
   usageAudit,
@@ -614,25 +576,6 @@ export const commands: readonly Command[] = [
   ...codeCommands({ run: runCommand, find: (name) => byName.get(name) }),
   ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),
 ];
-
-/** The starting documents are a normal read on the caller's own surface. */
-export async function alwaysContextForModel(
-  context: Context,
-  options: { maskContacts?: boolean | undefined } = {},
-): Promise<string | undefined> {
-  const result = await runCommand(
-    "context.always",
-    {
-      full: true,
-      ...(options.maskContacts === true && { maskContacts: true }),
-    },
-    context,
-  );
-  if (!result.ok || !Value.Check(ContextAlways, result.result)) {
-    return undefined;
-  }
-  return result.result.markdown === "" ? undefined : result.result.markdown;
-}
 
 /** Index commands once, so a name always describes the command that runs. */
 export function commandIndex(registered: readonly Command[]): ReadonlyMap<string, Command> {

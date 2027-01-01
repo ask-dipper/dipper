@@ -67,8 +67,8 @@ Admins control who can sign in and what they can see under **Workspace**:
   removed.
 - **Rename or remove safely:** Open the **…** menu beside any custom group or
   scope and choose **Rename…** or **Remove…**. Renaming updates every file that
-  references it in one step. Dipper blocks removing a group if it would leave an
-  event, skill or data policy with no group at all, and blocks removing a scope
+  references it in one step. Dipper blocks removing a group if it would leave a
+  skill or data policy with no group at all, and blocks removing a scope
   while any data policy still names it — telling you which file to update first.
 
 ## Choose AI models and enter keys
@@ -231,7 +231,7 @@ Ask “show me the workspace settings” to see them all, with who can change ea
 ## Troubleshooting
 
 - **You can’t remove a group or scope.** Dipper names the file that still relies
-  on it — usually a Cube access policy, event or skill. Ask a developer to
+  on it — usually a Cube access policy or skill. Ask a developer to
   update that rule first, then try again.
 - **In-app chat stopped answering mid-month.** The message says whether the
   workspace, your host’s keys or only you reached a limit. An admin can raise the

@@ -1,11 +1,9 @@
-from collections.abc import Callable
 from pathlib import Path
 
 import dagster as dg
 import duckdb
 import pytest
 from analytics_client_config.run_tags import CHECK_LANE, STARTABLE
-from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.client_pipes.check import check_pipe
 from analytics_ingestion.defs import source_check
@@ -22,7 +20,7 @@ from tests.pipe_fakes import PIPE as HELPDESK
 from tests.pipe_fakes import TOKEN, FakeApi, client_repo, commit
 from tests.source_environment import write_settings
 from tests.test_kit_coverage import duckdb as duckdb_pipeline
-from tests.test_kit_coverage import ducklake, loaded
+from tests.test_kit_coverage import loaded
 
 FILE = Path("state") / "helpdesk" / "local" / "helpdesk.duckdb"
 
@@ -139,11 +137,10 @@ def test_the_job_is_a_startable_check_that_registers_with_the_repository() -> No
     assert [j.name for j in found.jobs or []] == [JOB_NAME]
 
 
-@pytest.mark.parametrize("warehouse", [duckdb_pipeline, ducklake])
-def test_a_dataset_is_dropped_on_each_warehouse(
-    tmp_path: Path, warehouse: Callable[[Path], Pipeline]
+def test_a_dataset_is_dropped(
+    tmp_path: Path,
 ) -> None:
-    pipeline = loaded(warehouse(tmp_path))
+    pipeline = loaded(duckdb_pipeline(tmp_path))
 
     assert drop_dataset(pipeline.destination, "raw")
     with pipeline.sql_client() as client:

@@ -1,162 +1,168 @@
 // Realistic 6-slide Acme October Business Review sample deck for Storybook and visual review.
-import type { BrandAsset, SlideCommentThread, Slides } from "@dipper/core/browser";
-import type { SlideDatasetTable } from "../src/client/slides/slide-chart.tsx";
+import type {
+  App,
+  Column,
+  DatasetResult,
+  SlideCommentThread,
+  SlideImage,
+  Slides,
+} from "@dipper/core/browser";
 
-const ACME_MARK_SVG = encodeURIComponent(
+const ACME_MARK_SVG =
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 32' fill='none'>" +
-    "<rect x='2' y='4' width='24' height='24' rx='6' fill='currentColor'/>" +
-    "<path d='M9 20L14 10L19 20H9Z' fill='white'/>" +
-    "<text x='34' y='22' font-family='system-ui, sans-serif' font-size='16' font-weight='700' fill='currentColor'>ACME</text>" +
-    "</svg>",
-);
+  "<rect x='2' y='4' width='24' height='24' rx='6' fill='currentColor'/>" +
+  "<path d='M9 20L14 10L19 20H9Z' fill='white'/>" +
+  "<text x='34' y='22' font-family='system-ui, sans-serif' font-size='16' font-weight='700' fill='currentColor'>ACME</text>" +
+  "</svg>";
 
-export const SAMPLE_ASSETS: Readonly<Record<string, BrandAsset>> = {
-  acme_logo: {
-    id: "acme_logo",
-    name: "Acme Co",
-    mimeType: "image/svg+xml",
-    dataUrl: `data:image/svg+xml;utf8,${ACME_MARK_SVG}`,
-  },
-};
-
-const TOP_SKUS: SlideDatasetTable = {
-  columns: ["SKU", "Units", "Net revenue", "Gross margin", "MoM"],
-  rows: [
+export const SAMPLE_IMAGES: ReadonlyMap<string, SlideImage> = new Map([
+  [
+    "acme-logo",
     {
-      SKU: "Trail Runner Pro",
-      Units: "2,840",
-      "Net revenue": "$412,600",
-      "Gross margin": "64.2%",
-      MoM: "+24.1%",
-    },
-    {
-      SKU: "Merino Base Layer",
-      Units: "3,410",
-      "Net revenue": "$298,400",
-      "Gross margin": "68.5%",
-      MoM: "+18.6%",
-    },
-    {
-      SKU: "All-Weather Shell",
-      Units: "1,190",
-      "Net revenue": "$261,800",
-      "Gross margin": "61.0%",
-      MoM: "+11.4%",
-    },
-    {
-      SKU: "Everyday Tote 22L",
-      Units: "2,120",
-      "Net revenue": "$184,900",
-      "Gross margin": "59.4%",
-      MoM: "+4.2%",
-    },
-    {
-      SKU: "Camp Mug (2-Pack)",
-      Units: "2,980",
-      "Net revenue": "$119,200",
-      "Gross margin": "71.8%",
-      MoM: "-2.8%",
+      id: "acme-logo",
+      name: "Acme logo",
+      dataUrl: `data:image/svg+xml;base64,${btoa(ACME_MARK_SVG)}`,
     },
   ],
+]);
+
+const measure = (
+  name: string,
+  title: string,
+  format?: string,
+  better: "higher" | "lower" = "higher",
+): Column => ({
+  name,
+  title,
+  type: "number",
+  better,
+  ...(format === undefined ? {} : { format }),
+});
+const text = (name: string, title: string): Column => ({ name, title, type: "string" });
+
+/** Rows in the columns' order, as a dataset returns them, over October and the month before it. */
+function sampleResult(
+  columns: Column[],
+  rows: readonly (readonly (string | number)[])[],
+  previous?: readonly (string | number)[],
+): DatasetResult {
+  const rowOf = (values: readonly (string | number)[]) =>
+    Object.fromEntries(columns.map(({ name }, index) => [name, values[index] ?? null]));
+  const dates = (first: string, last: string) => ({
+    match: "in" as const,
+    periods: [{ first, last }],
+  });
+  return {
+    columns,
+    current: { dates: dates("2026-10-01", "2026-10-31"), rows: rows.map(rowOf), truncated: false },
+    comparison:
+      previous === undefined
+        ? null
+        : {
+            compare: "previous_period",
+            dates: dates("2026-09-01", "2026-09-30"),
+            rows: [rowOf(previous)],
+            truncated: false,
+          },
+    note: null,
+  };
+}
+
+export const SAMPLE_DATASETS: Readonly<Record<string, DatasetResult>> = {
+  headline: sampleResult(
+    [
+      measure("orders.net_revenue", "Net revenue", "currency"),
+      measure("marketing.blended_cac", "Blended CAC", "currency", "lower"),
+      measure("orders.contribution_margin", "Contribution margin", "percent"),
+      measure("orders.paid_social_lift", "Paid social's share of the lift", "percent"),
+    ],
+    [[1_422_000, 38.4, 0.346, 0.68]],
+    [1_245_000, 42.6, 0.322, 0.41],
+  ),
+  monthly_revenue: sampleResult(
+    [
+      text("month", "Month"),
+      measure("net_revenue", "Net revenue", "currency"),
+      measure("target", "Target", "currency"),
+    ],
+    [
+      ["May", 1_120_000, 1_100_000],
+      ["Jun", 1_185_000, 1_150_000],
+      ["Jul", 1_210_000, 1_200_000],
+      ["Aug", 1_260_000, 1_240_000],
+      ["Sep", 1_245_000, 1_280_000],
+      ["Oct", 1_422_000, 1_320_000],
+    ],
+  ),
+  channel_mix: sampleResult(
+    [
+      text("month", "Month"),
+      measure("paid_social", "Paid social", "currency"),
+      measure("email", "Email", "currency"),
+      measure("organic", "Organic", "currency"),
+    ],
+    [
+      ["Jul", 410_000, 340_000, 460_000],
+      ["Aug", 445_000, 355_000, 460_000],
+      ["Sep", 430_000, 365_000, 450_000],
+      ["Oct", 552_000, 402_000, 468_000],
+    ],
+  ),
+  top_skus: sampleResult(
+    [
+      text("product", "Product"),
+      measure("units", "Units"),
+      measure("net_revenue", "Net revenue", "currency"),
+      measure("gross_margin", "Gross margin", "percent"),
+      measure("change", "Change", "percent"),
+    ],
+    [
+      ["Trail Runner Pro", 2840, 412_600, 0.642, 0.241],
+      ["Merino Base Layer", 3410, 298_400, 0.685, 0.186],
+      ["All-Weather Shell", 1190, 261_800, 0.61, 0.114],
+      ["Everyday Tote 22L", 2120, 184_900, 0.594, 0.042],
+      ["Camp Mug (2-Pack)", 2980, 119_200, 0.718, -0.028],
+    ],
+  ),
 };
 
-export const SAMPLE_DATASETS: Readonly<Record<string, SlideDatasetTable>> = {
-  headline: {
-    columns: [
-      "period",
-      "net_revenue",
-      "plan_delta",
-      "blended_cac",
-      "contribution_margin",
-      "paid_social_lift",
-    ],
-    rows: [
-      {
-        period: "Oct 2026",
-        net_revenue: "$1.42M",
-        plan_delta: "+7.7%",
-        blended_cac: "$38.40",
-        contribution_margin: "34.6%",
-        paid_social_lift: "68%",
-      },
-    ],
+/** A deck app over the sample's datasets, whose rows a story returns for them. */
+export const sampleDeckApp = (
+  id: string,
+  title: string,
+  slides: Slides,
+): App & { readonly slides: Slides } => ({
+  id,
+  title,
+  owner: "maya.chen@acme.com",
+  layout: [],
+  inputs: {
+    dates: {
+      type: "date_range",
+      label: "Dates",
+      default: { operator: "in_last", count: 1, unit: "month" },
+    },
   },
-  monthly_revenue: {
-    columns: ["month", "Net revenue", "Target"],
-    rows: [
-      { month: "May", "Net revenue": 1120000, Target: 1100000 },
-      { month: "Jun", "Net revenue": 1185000, Target: 1150000 },
-      { month: "Jul", "Net revenue": 1210000, Target: 1200000 },
-      { month: "Aug", "Net revenue": 1260000, Target: 1240000 },
-      { month: "Sep", "Net revenue": 1245000, Target: 1280000 },
-      { month: "Oct", "Net revenue": 1422000, Target: 1320000 },
-    ],
-  },
-  channel_mix: {
-    columns: ["channel", "Paid social", "Email", "Organic"],
-    rows: [
-      { channel: "Jul", "Paid social": 410000, Email: 340000, Organic: 460000 },
-      { channel: "Aug", "Paid social": 445000, Email: 355000, Organic: 460000 },
-      { channel: "Sep", "Paid social": 430000, Email: 365000, Organic: 450000 },
-      { channel: "Oct", "Paid social": 552000, Email: 402000, Organic: 468000 },
-    ],
-  },
-  top_skus: TOP_SKUS,
-};
-
-export const SAMPLE_DATASETS_BY_PERIOD: Readonly<
-  Record<string, Readonly<Record<string, SlideDatasetTable>>>
-> = {
-  "Oct 2026": SAMPLE_DATASETS,
-  "Sep 2026": {
+  datasets: {
     headline: {
-      columns: [
-        "period",
-        "net_revenue",
-        "plan_delta",
-        "blended_cac",
-        "contribution_margin",
-        "paid_social_lift",
+      measures: [
+        "orders.net_revenue",
+        "marketing.blended_cac",
+        "orders.contribution_margin",
+        "orders.paid_social_lift",
       ],
-      rows: [
-        {
-          period: "Sep 2026",
-          net_revenue: "$1.25M",
-          plan_delta: "-2.7%",
-          blended_cac: "$42.60",
-          contribution_margin: "32.2%",
-          paid_social_lift: "41%",
-        },
-      ],
+      timeDimension: { dimension: "orders.ordered_at", dateRange: "$dates" },
     },
-    monthly_revenue: {
-      columns: ["month", "Net revenue", "Target"],
-      rows: [
-        { month: "Apr", "Net revenue": 1060000, Target: 1050000 },
-        { month: "May", "Net revenue": 1120000, Target: 1100000 },
-        { month: "Jun", "Net revenue": 1185000, Target: 1150000 },
-        { month: "Jul", "Net revenue": 1210000, Target: 1200000 },
-        { month: "Aug", "Net revenue": 1260000, Target: 1240000 },
-        { month: "Sep", "Net revenue": 1245000, Target: 1280000 },
-      ],
-    },
-    channel_mix: {
-      columns: ["channel", "Paid social", "Email", "Organic"],
-      rows: [
-        { channel: "Jun", "Paid social": 395000, Email: 330000, Organic: 460000 },
-        { channel: "Jul", "Paid social": 410000, Email: 340000, Organic: 460000 },
-        { channel: "Aug", "Paid social": 445000, Email: 355000, Organic: 460000 },
-        { channel: "Sep", "Paid social": 430000, Email: 365000, Organic: 450000 },
-      ],
-    },
-    top_skus: TOP_SKUS,
+    monthly_revenue: { source: "derived", sql: "SELECT * FROM headline" },
+    channel_mix: { source: "derived", sql: "SELECT * FROM headline" },
+    top_skus: { source: "derived", sql: "SELECT * FROM headline" },
   },
-};
+  slides,
+});
 
 export const ACME_REVIEW_DECK: Slides = {
   version: 1,
   theme: {
-    logoAsset: "acme_logo",
     footer: "Acme Co · October Business Review · Governed by Cube",
     showSlideNumbers: true,
   },
@@ -169,6 +175,13 @@ export const ACME_REVIEW_DECK: Slides = {
         "Welcome everyone. October beat plan by $102K (+7.7%), led by Paid Social creative refreshes and stronger repeat orders on Trail Runner Pro.",
       elements: [
         {
+          id: "logo",
+          kind: "image",
+          asset: "acme-logo",
+          alt: "Acme logo",
+          at: { x: 96, y: 96, w: 180, h: 48, z: 2 },
+        },
+        {
           id: "accent_bar",
           kind: "shape",
           shape: "pill",
@@ -180,8 +193,7 @@ export const ACME_REVIEW_DECK: Slides = {
           kind: "text",
           role: "title",
           at: { x: 96, y: 248, w: 1240, h: 176, z: 2 },
-          content:
-            "{{headline.period}} net revenue hit {{headline.net_revenue}},\n{{headline.plan_delta}} vs plan",
+          content: "October net revenue hit {{headline.orders.net_revenue}},\n7.7% over plan",
           fontSize: 64,
           bold: true,
         },
@@ -237,54 +249,48 @@ export const ACME_REVIEW_DECK: Slides = {
         },
         {
           id: "s2_kpi1",
-          kind: "number",
+          kind: "component",
           at: { x: 88, y: 196, w: 452, h: 192, z: 2 },
-          label: "Net revenue",
-          dataset: "headline",
-          measure: "net_revenue",
-          value: "$1.42M",
-          delta: "+14.2% vs prior",
-          better: "higher",
-          positive: true,
-          footnote: "orders.net_revenue",
+          component: {
+            type: "kpi",
+            title: "Net revenue",
+            dataset: "headline",
+            field: "orders.net_revenue",
+          },
         },
         {
           id: "s2_kpi2",
-          kind: "number",
+          kind: "component",
           at: { x: 574, y: 196, w: 452, h: 192, z: 2 },
-          label: "Blended CAC",
-          dataset: "headline",
-          measure: "blended_cac",
-          value: "$38.40",
-          delta: "-9.8% vs prior",
-          better: "lower",
-          positive: false,
-          footnote: "marketing.blended_cac",
+          component: {
+            type: "kpi",
+            title: "Blended CAC",
+            dataset: "headline",
+            field: "marketing.blended_cac",
+          },
         },
         {
           id: "s2_kpi3",
-          kind: "number",
+          kind: "component",
           at: { x: 1060, y: 196, w: 452, h: 192, z: 2 },
-          label: "Contribution margin",
-          dataset: "headline",
-          measure: "contribution_margin",
-          value: "34.6%",
-          delta: "+2.4 pts vs prior",
-          better: "higher",
-          positive: true,
-          footnote: "orders.contribution_margin",
+          component: {
+            type: "kpi",
+            title: "Contribution margin",
+            dataset: "headline",
+            field: "orders.contribution_margin",
+          },
         },
         {
           id: "s2_chart",
-          kind: "chart",
+          kind: "component",
           at: { x: 88, y: 416, w: 1424, h: 404, z: 2 },
-          title: "Monthly net revenue vs plan",
-          subtitle: "May – Oct 2026 · USD",
-          chartType: "area",
-          dataset: "monthly_revenue",
-          x: "month",
-          y: ["Net revenue", "Target"],
-          showLegend: true,
+          component: {
+            type: "area",
+            title: "Monthly net revenue vs plan",
+            dataset: "monthly_revenue",
+            x: "month",
+            y: ["net_revenue", "target"],
+          },
         },
       ],
     },
@@ -310,21 +316,21 @@ export const ACME_REVIEW_DECK: Slides = {
           role: "title",
           at: { x: 88, y: 94, w: 1424, h: 84, z: 2 },
           content:
-            "Paid social drove {{headline.paid_social_lift}} of the {{headline.period}} revenue lift",
+            "Paid social drove {{headline.orders.paid_social_lift}} of the October revenue lift",
           fontSize: 38,
           bold: true,
         },
         {
           id: "s3_chart",
-          kind: "chart",
+          kind: "component",
           at: { x: 88, y: 212, w: 940, h: 590, z: 2 },
-          title: "Net revenue by marketing channel",
-          subtitle: "Stacked monthly revenue · Jul – Oct 2026",
-          chartType: "stacked_bar",
-          dataset: "channel_mix",
-          x: "channel",
-          y: ["Paid social", "Email", "Organic"],
-          showLegend: true,
+          component: {
+            type: "stacked_bar",
+            title: "Net revenue by marketing channel",
+            dataset: "channel_mix",
+            x: "month",
+            y: ["paid_social", "email", "organic"],
+          },
         },
         {
           id: "s3_card",
@@ -380,12 +386,13 @@ export const ACME_REVIEW_DECK: Slides = {
         },
         {
           id: "s4_table",
-          kind: "table",
+          kind: "component",
           at: { x: 88, y: 212, w: 940, h: 560, z: 2 },
-          title: "Top 5 SKUs by net revenue",
-          dataset: "top_skus",
-          maxRows: 5,
-          highlightRow: 0,
+          component: {
+            type: "table",
+            title: "Top 5 products by net revenue",
+            dataset: "top_skus",
+          },
         },
         {
           id: "s4_notes",

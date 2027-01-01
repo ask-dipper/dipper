@@ -232,6 +232,7 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "component.remove": "remove",
   "component.code": "change the code of",
   "app.code": "change",
+  "app.instructions": "change the instructions",
   "layout.move": "move",
   "layout.resize": "resize",
   "dataset.add": "add dataset",
@@ -254,7 +255,7 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "slide.element.add": "add element to slide",
   "slide.element.update": "change element on slide",
   "slide.element.remove": "remove element from slide",
-  "slide.freeze": "freeze deck numbers",
+  "slide.frozen.set": "freeze deck numbers",
   "slide.unfreeze": "unfreeze deck numbers",
 };
 
@@ -265,12 +266,22 @@ function describeSlideOp(op: SlideOp): string {
   if (
     op.op === "slide.reorder" ||
     op.op === "slide.theme.set" ||
-    op.op === "slide.freeze" ||
+    op.op === "slide.frozen.set" ||
     op.op === "slide.unfreeze"
   ) {
     return WORDS[op.op];
   }
   return "slide" in op ? `${WORDS[op.op]} ${op.slide}` : `${WORDS[op.op]} ${op.id}`;
+}
+
+type WholeAppOp = Extract<AppOp, { op: "app.instructions" | "app.code" }>;
+
+function describeAppOp(op: WholeAppOp): string {
+  if (op.op === "app.instructions") {
+    return op.text === null ? "remove the instructions" : WORDS[op.op];
+  }
+  const paths = [...Object.keys(op.files ?? {}), ...(op.patches ?? []).map(({ path }) => path)];
+  return `${WORDS[op.op]} ${listed([...new Set(paths)])}`;
 }
 
 function describeOp(op: AppOp, titleOf: TitleOf): string {
@@ -280,9 +291,8 @@ function describeOp(op: AppOp, titleOf: TitleOf): string {
   if (op.op === "component.add") {
     return `add ${op.component.title ?? op.component.id}`;
   }
-  if (op.op === "app.code") {
-    const paths = [...Object.keys(op.files ?? {}), ...(op.patches ?? []).map(({ path }) => path)];
-    return `${WORDS[op.op]} ${listed([...new Set(paths)])}`;
+  if (op.op === "app.instructions" || op.op === "app.code") {
+    return describeAppOp(op);
   }
   if ("component" in op) {
     return `${WORDS[op.op]} ${titleOf(op.component)}`;

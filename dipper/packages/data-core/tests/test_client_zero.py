@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from acme_seed.load import FIRST_DAY, open_lake, seed
+from acme_seed.load import FIRST_DAY, open_warehouse, seed
 from acme_seed.orders import order_rows
 from acme_seed.plans import black_friday, day_plans, orders_on
 from acme_seed.sessions import acme_sessions
@@ -43,7 +43,7 @@ def test_each_seed_replaces_staging_and_updates_coverage(tmp_path: Path) -> None
     seed(tmp_path, first)
     seed(tmp_path, next_day)
     placed = [plan for plan in plans_from(FIRST_DAY, next_day.date()) if plan.created <= next_day]
-    with open_lake(tmp_path, read_only=True) as conn:
+    with open_warehouse(tmp_path, read_only=True) as conn:
         stored = conn.execute(
             "select count(*), count(distinct order_id)"
             " from lake.acme_staging.stg_shopify_orders__orders"

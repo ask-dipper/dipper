@@ -19,6 +19,7 @@ import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { Member } from "../cube/schema.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { appToRead, FromDraft, PublishedCubes } from "../apps/drafts/draft.ts";
+import { isFrozen } from "../apps/slides-frozen.ts";
 import { linkOpenedApp } from "../apps/subjects.ts";
 import { CommandError } from "../errors.ts";
 import { contextToRead } from "./app-cube-drafts.ts";
@@ -79,7 +80,7 @@ async function datasetApp(
 export const datasetRun = defineCommand({
   name: "dataset.run",
   description:
-    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true. Rows a Python function worked out come with ungoverned: say they aren't governed. In a notebook it runs nothing and gives the rows the last analysis.run returned, with when that was, and [hidden] in the columns the person may not see.",
+    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true. Rows a Python function worked out come with ungoverned: say they aren't governed. A slide deck whose numbers are frozen gives the rows kept then. In a notebook it runs nothing and gives the rows the last analysis.run returned, with when that was, and [hidden] in the columns the person may not see.",
   guidance:
     "Use it to read the numbers behind a component of an app, with the input values on the page, such as when the person asks about what they are looking at.",
   input: RunInput,
@@ -95,6 +96,9 @@ export const datasetRun = defineCommand({
     const app = await datasetApp(live, input);
     if (app.analysis === true) {
       return { result: await stepResult(live, app, input), asOf: null };
+    }
+    if (isFrozen(app)) {
+      return { result: await frozenRun(live, app, input), asOf: null };
     }
     const extraMembers = [
       ...(input.splitBy === undefined ? [] : [input.splitBy]),
@@ -119,6 +123,19 @@ export const datasetRun = defineCommand({
     return { result, asOf: read.asOf };
   },
 });
+
+/** What the deck's numbers were when they were frozen, whatever Cube has now. */
+async function frozenRun(
+  context: Context,
+  app: App,
+  { dataset, sparkline, splitBy, slice }: Static<typeof RunInput>,
+): Promise<DatasetResult> {
+  const request = { app, dataset, inputs: {} };
+  if (splitBy !== undefined || slice !== undefined) {
+    throw new CommandError("invalid_input", "This deck's numbers are frozen, so they can't split.");
+  }
+  return sparkline === true ? runSparkline(context, request) : runDataset(context, request);
+}
 
 /** What the step's last run returned. Its rows are as old as that run, whatever Cube has now. */
 async function stepResult(
@@ -193,7 +210,10 @@ export async function openDatasetDownload(
 async function openExport(input: Static<typeof DatasetRequest>, live: Context): Promise<Csv> {
   const app = await datasetApp(live, input);
   const context = await contextToRead(live, app, input);
-  const asOf = app.analysis === true ? null : await datasetCoverage(context, app, input.dataset);
+  const asOf =
+    app.analysis === true || isFrozen(app)
+      ? null
+      : await datasetCoverage(context, app, input.dataset);
   const inputs = await inputsIn(context, app, input);
   const { dataset, draft } = input;
   const request = { app, dataset, inputs, draft };

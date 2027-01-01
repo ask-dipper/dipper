@@ -96,7 +96,10 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
     "Replying to a comment on a deck",
   ],
   "app.slides.comments.resolve": ["Changed a comment on a deck", "Changing a comment on a deck"],
-  "app.slides.import": ["Read a PowerPoint file", "Reading a PowerPoint file"],
+  "app.slides.images.add": ["Added a picture to a deck", "Adding a picture to a deck"],
+  "app.slides.images.get": ["Read a deck's picture", "Reading a deck's picture"],
+  "app.slides.import": ["Brought in a PowerPoint file", "Bringing in a PowerPoint file"],
+  "app.slides.layouts": ["Read the slide layouts", "Reading the slide layouts"],
   "app.component.get": ["Read a component's code", "Reading a component's code"],
   "app.component.list": ["Read the shared components", "Reading the shared components"],
   "app.component.shared": ["Read a shared component", "Reading a shared component"],
@@ -205,11 +208,6 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
     "Checking what Dipper reads before every answer",
   ],
   "context.search": ["Searched what people wrote", "Searching what people wrote"],
-  "context.upgrade.preview": [
-    "Checked which files need the new format",
-    "Checking which files need the new format",
-  ],
-  "context.upgrade": ["Moved files to the new format", "Moving files to the new format"],
   "context.get": ["Opened something people wrote", "Opening something people wrote"],
   "context.publish": ["Saved the brand context", "Saving the brand context"],
   "context.history": [

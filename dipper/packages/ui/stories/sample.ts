@@ -5,7 +5,6 @@ import type {
   AppSummary,
   Column,
   DatasetResult,
-  Event,
   PinnedApp,
   RecentApp,
 } from "@dipper/core/browser";
@@ -179,40 +178,6 @@ export const PARETO = resultOf(
   ],
 );
 
-/** Acme's events in the weeks REVENUE_WEEKLY shows: a range, two on one day, and a launch. */
-export const SAMPLE_EVENTS: Event[] = [
-  {
-    id: "spring-launch",
-    type: "launch",
-    title: "Spring collection launch",
-    dates: { start: "2026-03-05" },
-    link: "https://example.com/spring",
-    added: { by: "maya@acme.com", at: "2026-02-10" },
-  },
-  {
-    id: "spring-sale",
-    type: "promotion",
-    title: "Spring sale, sitewide",
-    dates: { start: "2026-03-20", end: "2026-03-23" },
-    scope: { sales_channel: ["web"] },
-    added: { by: "maya@acme.com", at: "2026-03-01" },
-  },
-  {
-    id: "checkout-outage",
-    type: "outage",
-    title: "Checkout down for an afternoon",
-    dates: { start: "2026-03-20" },
-    added: { by: "maya@acme.com", at: "2026-03-21" },
-  },
-  {
-    id: "gear-guide",
-    type: "press",
-    title: "Featured in a spring gear guide",
-    dates: { start: "2026-04-08" },
-    added: { by: "sam@acme.com", at: "2026-04-09" },
-  },
-];
-
 export const NOTES = `# Notes
 
 Net revenue counts each sale on the day of its order and each return on the day it was processed.
@@ -318,7 +283,6 @@ export function sampleApi(commands: Partial<Api> = {}): Api {
         ? Promise.reject(new Error(`The sample data has no dataset ${dataset}.`))
         : Promise.resolve(result);
     },
-    listEvents: async () => Promise.resolve(SAMPLE_EVENTS),
     listMetrics: async () => Promise.resolve(ACME_METRICS),
     ...sampleHome(),
     listSkills: async () => Promise.resolve([...ACME_SKILLS]),

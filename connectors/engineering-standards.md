@@ -300,27 +300,27 @@ that deferred gate.
 - Incremental models are introduced only on measured need, with keys, deletion
   behavior, and full-refresh recovery defined.
 
-## DuckDB, DuckLake, MotherDuck and Snowflake
+## DuckDB and the serving warehouse
 
 [ADR 0028](docs/adrs/0028-develop-locally-before-shared-snowflake-release.md),
-[ADR 0038](docs/adrs/0038-serve-each-client-from-ducklake-or-snowflake.md),
-[ADR 0096](docs/adrs/0096-add-motherduck-as-a-serving-warehouse.md).
+[ADR 0123](docs/adrs/0123-serve-clients-through-warehouse-adapters.md).
 
 - Single-user development uses local DuckDB files. Deterministic CI fixtures
   remain separate from private real-data experiments.
 - Each worktree owns its writable database and ingestion state. Stop all handles,
   checkpoint and close before making an independent copy. No hot filesystem copy,
   shared writable file, or shared source checkpoint across branches.
-- Keep one set of transformation models across backends. DuckLake runs on the
-  DuckDB adapter, so database-specific SQL remains in adapter-dispatched macros
-  with implementations for DuckDB and Snowflake. Ordinary executed checks use DuckDB; compilation does not
+- Keep one set of transformation models across backends. Database-specific SQL
+  remains in adapter-dispatched macros with implementations for DuckDB and
+  Snowflake. Reach a serving warehouse only through its adapter, in
+  `analytics_ingestion.kit.warehouses` and `analytics_transformations.warehouses`.
+  Ordinary executed checks use DuckDB; compilation does not
   prove Snowflake compatibility.
 - Before shared Snowflake activation, execute representative type/value parity
   and privacy checks in explicit development targets with an approved compute
   budget. These checks are deferred, not waived or passed by local results.
 - Warehouse credentials never appear in connection strings that a database can
-  repeat in an error. DuckLake catalog passwords reach libpq through
-  `PGPASSWORD`.
+  repeat in an error.
 - Local-only work must not make a shared deployment reference mart columns that
   its serving schema does not have yet. Remote inspection/changes need approval.
 

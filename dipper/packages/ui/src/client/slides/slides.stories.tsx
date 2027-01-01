@@ -3,19 +3,25 @@ import {
   createSlideFromLayout,
   SLIDE_LAYOUTS,
   type SlideCommentThread,
+  type Slides,
+  type ThemeResult,
 } from "@dipper/core/browser";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { SlidesPage, type SlidesPageProps } from "./slides-page.tsx";
 import type { DeckComments } from "./deck-comments.ts";
 import { SlideCanvas } from "./slide-canvas.tsx";
 import {
   ACME_REVIEW_DECK,
   QA_ISSUES_DECK,
-  SAMPLE_ASSETS,
   SAMPLE_COMMENTS,
   SAMPLE_DATASETS,
-  SAMPLE_DATASETS_BY_PERIOD,
+  SAMPLE_IMAGES,
+  sampleDeckApp,
 } from "../../../stories/sample-deck.ts";
+import { storyTheme } from "../../../stories/theme.ts";
+import { fakeApi } from "../../../test/client/fake-api.ts";
+import { ApiError, type AppApi } from "../api.ts";
+import { useInputs } from "../data/use-inputs.ts";
 
 const meta: Meta<typeof SlidesPage> = {
   title: "Slides/Deck",
@@ -65,136 +71,129 @@ function useStoryComments(initial: readonly SlideCommentThread[]): DeckComments 
   };
 }
 
-function StoryDeck({
-  threads = [],
-  ...props
-}: Omit<SlidesPageProps, "comments"> & {
+/** Returns the sample's rows, as the server would for these datasets. */
+const STORY_API: AppApi = fakeApi({
+  runDataset: async (_app, dataset) => {
+    const result = SAMPLE_DATASETS[dataset];
+    return result === undefined
+      ? Promise.reject(new ApiError(`The deck has no dataset ${dataset}.`))
+      : Promise.resolve(result);
+  },
+  listEvents: async () => Promise.resolve([]),
+  options: async () => Promise.resolve({ options: [] }),
+});
+
+interface StoryDeckProps extends Pick<
+  SlidesPageProps,
+  "editable" | "initialSlideId" | "initialCommentsOpen" | "initialBrandOpen" | "initialShowQa"
+> {
+  readonly deck: Slides;
+  readonly title: string;
+  readonly look: ThemeResult;
   readonly threads?: readonly SlideCommentThread[];
-}): ReactNode {
-  const comments = useStoryComments(threads);
-  return <SlidesPage {...props} comments={comments} onSendToDipper={() => undefined} />;
 }
+
+function StoryDeck({ deck, title, look, threads = [], ...props }: StoryDeckProps): ReactNode {
+  const comments = useStoryComments(threads);
+  const app = useMemo(() => sampleDeckApp("october-review", title, deck), [deck, title]);
+  const { inputs, change } = useInputs(app, "monday", {});
+  return (
+    <div className="h-screen">
+      <SlidesPage
+        {...props}
+        app={app}
+        title={title}
+        api={STORY_API}
+        inputs={inputs}
+        onChangeInput={change}
+        images={SAMPLE_IMAGES}
+        theme={look}
+        weekStart="monday"
+        timezone="America/New_York"
+        comments={comments}
+        onSendToDipper={() => undefined}
+      />
+    </div>
+  );
+}
+
+const TITLE = "October business review";
 
 export const MonthlyBusinessReview: Story = {
   name: "Monthly business review (Editor)",
-  render: () => (
-    <div className="h-screen">
-      <StoryDeck
-        appId="october-review"
-        title="October business review"
-        deck={ACME_REVIEW_DECK}
-        datasets={SAMPLE_DATASETS}
-        datasetsByPeriod={SAMPLE_DATASETS_BY_PERIOD}
-        initialPeriod="Oct 2026"
-        assets={SAMPLE_ASSETS}
-        threads={SAMPLE_COMMENTS}
-        editable
-      />
-    </div>
+  render: (_args, { globals }) => (
+    <StoryDeck
+      title={TITLE}
+      deck={ACME_REVIEW_DECK}
+      look={storyTheme(globals)}
+      threads={SAMPLE_COMMENTS}
+      editable
+    />
   ),
 };
 
 export const SpatialCommentsReview: Story = {
   name: "Spatial comments & Dipper review",
-  render: () => (
-    <div className="h-screen">
-      <StoryDeck
-        appId="october-review"
-        title="October business review"
-        deck={ACME_REVIEW_DECK}
-        datasets={SAMPLE_DATASETS}
-        datasetsByPeriod={SAMPLE_DATASETS_BY_PERIOD}
-        initialPeriod="Oct 2026"
-        initialSlideId="s3"
-        assets={SAMPLE_ASSETS}
-        threads={SAMPLE_COMMENTS}
-        initialCommentsOpen
-        editable
-      />
-    </div>
+  render: (_args, { globals }) => (
+    <StoryDeck
+      title={TITLE}
+      deck={ACME_REVIEW_DECK}
+      look={storyTheme(globals)}
+      threads={SAMPLE_COMMENTS}
+      initialSlideId="s3"
+      initialCommentsOpen
+      editable
+    />
   ),
 };
 
 export const BrandThemesAndLayouts: Story = {
   name: "Workspace brand themes & company layouts",
-  render: () => (
-    <div className="h-screen">
-      <StoryDeck
-        appId="october-review"
-        title="October business review"
-        deck={ACME_REVIEW_DECK}
-        datasets={SAMPLE_DATASETS}
-        datasetsByPeriod={SAMPLE_DATASETS_BY_PERIOD}
-        initialPeriod="Oct 2026"
-        assets={SAMPLE_ASSETS}
-        initialBrandOpen
-        editable
-      />
-    </div>
+  render: (_args, { globals }) => (
+    <StoryDeck
+      title={TITLE}
+      deck={ACME_REVIEW_DECK}
+      look={storyTheme(globals)}
+      initialBrandOpen
+      editable
+    />
   ),
+};
+
+const FROZEN_DECK: Slides = {
+  ...ACME_REVIEW_DECK,
+  frozen: {
+    snapshot: "0b2f6c1e-5d57-4c1f-9a55-3f1f7f0f2a10",
+    at: "2026-10-31T17:00:00.000Z",
+    by: "maya.chen@acme.com",
+    label: "Approved",
+  },
 };
 
 export const FrozenBoardDeck: Story = {
   name: "Frozen board deck (Approved snapshot)",
-  render: () => (
-    <div className="h-screen">
-      <StoryDeck
-        appId="q3-board-deck"
-        title="Q3 Board Deck"
-        deck={{
-          ...ACME_REVIEW_DECK,
-          frozen: {
-            at: "2026-10-31",
-            by: "maya@acme.com",
-            label: "Approved Oct 31",
-            datasets: Object.fromEntries(
-              Object.entries(SAMPLE_DATASETS).map(([k, v]) => [
-                k,
-                { columns: [...v.columns], rows: v.rows.map((r) => ({ ...r })) },
-              ]),
-            ),
-          },
-        }}
-        datasets={SAMPLE_DATASETS}
-        datasetsByPeriod={SAMPLE_DATASETS_BY_PERIOD}
-        initialPeriod="Sep 2026"
-        assets={SAMPLE_ASSETS}
-        editable={false}
-      />
-    </div>
+  render: (_args, { globals }) => (
+    <StoryDeck title="Q3 board deck" deck={FROZEN_DECK} look={storyTheme(globals)} />
   ),
 };
 
 export const ViewerPresentMode: Story = {
   name: "Viewer & present mode",
-  render: () => (
-    <div className="h-screen">
-      <StoryDeck
-        appId="october-review"
-        title="October business review"
-        deck={ACME_REVIEW_DECK}
-        datasets={SAMPLE_DATASETS}
-        assets={SAMPLE_ASSETS}
-        editable={false}
-      />
-    </div>
+  render: (_args, { globals }) => (
+    <StoryDeck title={TITLE} deck={ACME_REVIEW_DECK} look={storyTheme(globals)} />
   ),
 };
 
 export const VisualQaIssues: Story = {
   name: "Visual QA diagnostics",
-  render: () => (
-    <div className="h-screen">
-      <StoryDeck
-        appId="qa-demo"
-        title="Visual QA check demo"
-        deck={QA_ISSUES_DECK}
-        datasets={SAMPLE_DATASETS}
-        assets={SAMPLE_ASSETS}
-        editable
-        initialShowQa
-      />
-    </div>
+  render: (_args, { globals }) => (
+    <StoryDeck
+      title="Visual QA check demo"
+      deck={QA_ISSUES_DECK}
+      look={storyTheme(globals)}
+      editable
+      initialShowQa
+    />
   ),
 };
 
@@ -215,7 +214,7 @@ export const LayoutPresets: Story = {
             slide={createSlideFromLayout(`preset_${String(index)}`, layout.name)}
             slideIndex={index}
             slideCount={SLIDE_LAYOUTS.length}
-            context={{ datasets: SAMPLE_DATASETS, assets: SAMPLE_ASSETS }}
+            context={{ images: SAMPLE_IMAGES }}
           />
         </div>
       ))}

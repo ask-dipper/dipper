@@ -180,19 +180,25 @@ test("keeps a later independent gesture separate from a mixed paste and retains 
 });
 
 test("source cells are never part of an editable grid delta even after the next keystroke", async () => {
-  const linked: WorkbookSheet = {
+  const orders: WorkbookSheet = {
     ...first,
-    kind: "output",
-    source: { app: "forecast", id: "total" },
+    kind: "warehouse",
+    source: { layout: "flat", dataset: { measures: ["orders.count"] } },
+    placement: {
+      preview: "0".repeat(64),
+      refreshedAt: "2026-01-04T00:00:00Z",
+      rows: [],
+      columns: [],
+    },
   };
   const send = vi.fn(async () => Promise.resolve({ revision: 6, undo: [] }));
-  const writer = workbookWriter({ ...start, sheets: [linked, second] }, send, vi.fn());
+  const writer = workbookWriter({ ...start, sheets: [orders, second] }, send, vi.fn());
   writer.change([{ ...first, cells: { A1: { value: 999 } } }, second]);
   await writer.flush();
   writer.change([{ ...first, cells: { A1: { value: 1000 } } }, second]);
   await writer.flush();
   expect(send).not.toHaveBeenCalled();
-  expect(writer.snapshot().sheets[0]).toEqual(linked);
+  expect(writer.snapshot().sheets[0]).toEqual(orders);
 });
 
 test("a grid snapshot cannot overwrite a locked tab or strip its lock when another tab saves", async () => {

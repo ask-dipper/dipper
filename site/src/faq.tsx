@@ -37,11 +37,11 @@ const QUESTIONS: readonly { readonly ask: string; readonly answer: ReactNode }[]
   {
     ask: "What if Dipper gets something wrong?",
     answer:
-      "Tell it in chat. Dipper suggests a note, like what a word means at your company, and uses it once someone on your team approves it. It also records who changed a number’s meaning or a dashboard, so you can go back to any earlier version.",
+      "Tell it in chat. Dipper suggests a fix, like a change to what a number counts, and makes it once someone on your team approves it. It also records who changed a number’s meaning or a dashboard, so you can go back to any earlier version.",
   },
   {
     ask: "What happens to our work if we leave?",
-    answer: "Your definitions, dashboards and notes belong to you, and they go with you.",
+    answer: "Your definitions and dashboards belong to you, and they go with you.",
   },
   {
     ask: "Can we read the code?",

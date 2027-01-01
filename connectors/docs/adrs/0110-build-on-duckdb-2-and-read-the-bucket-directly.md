@@ -41,7 +41,7 @@ more threads.
 ## Consequences
 
 - Loads and builds use different DuckDB versions on one lake. The
-  [storage rehearsal](../../scripts/platform.d/lake-storage.sh) has each read
+  [storage rehearsal](https://github.com/ask-dipper/dipper/blob/connectors-v12.0.0/connectors/scripts/platform.d/lake-storage.sh) has each read
   what the other wrote. Do not migrate the catalog to DuckLake 1.1 until every
   reader has DuckDB 2.
 - dbt writes the `local` target's DuckDB file in the 1.5 format, because removing a

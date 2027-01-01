@@ -15,12 +15,12 @@ import {
   TRENDED_KPI,
   withBlocks,
   type App,
-  type AppOp,
+  type PlainOp,
   type Block,
 } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 
-type Op<Name extends AppOp["op"]> = Extract<AppOp, { op: Name }>;
+type Op<Name extends PlainOp["op"]> = Extract<PlainOp, { op: Name }>;
 
 /** The app with its sections at their one height, as the page draws it and the ops place on it. */
 export function withStandardSections(app: App): App {
@@ -115,7 +115,7 @@ function removed(app: App, id: string): App {
   return withPlaces({ ...app, layout }, floatUp(blocksOf(layout)));
 }
 
-function changed(app: App, op: AppOp): App | undefined {
+function changed(app: App, op: PlainOp): App | undefined {
   if (op.op === "component.add") {
     return added(app, op);
   }
@@ -136,7 +136,7 @@ function changed(app: App, op: AppOp): App | undefined {
  * the server can say. Over an app that already has the change it changes nothing, so the page can
  * draw it until the server's answer has come.
  */
-export function previewOp(app: App, op: AppOp): App | undefined {
+export function previewOp(app: App, op: PlainOp): App | undefined {
   // The ops place components among sections at their one height, whatever the file says.
   const drawn = withStandardSections(app);
   const next = changed(drawn, op);

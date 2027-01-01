@@ -35,8 +35,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
   },
   { name: "apps", groups: ["app", "hub", "input", "analysis", "theme", "pin"] },
   { name: "routines", groups: ["routine", "schedule", "inbox"] },
-  { name: "knowledge", groups: ["event", "subject", "note", "context"] },
-  { name: "skills", groups: ["skill"] },
+  { name: "skills", groups: ["skill", "subject"] },
   { name: "loads", groups: ["load", "run", "source", "dagster", "toolkit"] },
   { name: "mcp", groups: ["mcp"] },
   { name: "code", groups: ["code"] },
@@ -46,7 +45,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
 ];
 
 /** Commands every conversation lists, though their group is in a set: reads most answers use. */
-const ALWAYS = new Set(["metric.list", "cube.list", "event.list"]);
+const ALWAYS = new Set(["metric.list", "cube.list"]);
 
 /** The set a command is listed under, or undefined for one every conversation lists. */
 export function setOf(command: string): string | undefined {

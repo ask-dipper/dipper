@@ -125,7 +125,6 @@ function OptionButton({
 }
 
 interface QuestionProps {
-  readonly note: boolean;
   readonly question: Question;
   readonly choice: Choice;
   readonly onChange: (choice: Choice) => void;
@@ -139,7 +138,7 @@ const isDecision = ({ effect, multiSelect, options }: Question): boolean =>
   multiSelect !== true &&
   options.every(({ description }) => description === "");
 
-interface ChoicesProps extends Pick<QuestionProps, "question" | "choice" | "onChange" | "note"> {
+interface ChoicesProps extends Pick<QuestionProps, "question" | "choice" | "onChange"> {
   /** Until a preview of the change is ready, it can't be allowed. */
   readonly blocked: boolean;
 }
@@ -151,15 +150,11 @@ const toggleOther = (multi: boolean, choice: Choice): Choice => ({
 });
 
 /** Allow, Don't allow and Other, as the buttons they are: a click on either of the first answers. */
-function Decision({ question, choice, onChange, blocked, note }: ChoicesProps): ReactNode {
+function Decision({ question, choice, onChange, blocked }: ChoicesProps): ReactNode {
   const ownWords = choice.other !== undefined;
-  // Reserve Allow's position while checking and on retry. A click aimed at
-  // Don't allow must never land on Allow as the preview arrives.
-  const checking = note && !question.options.some((option) => option.label === "Allow");
-  const options = checking ? [{ label: "Allow" }, ...question.options] : question.options;
   return (
     <div className="flex min-w-0 flex-wrap gap-2 pt-1">
-      {options.map(({ label }, index) => (
+      {question.options.map(({ label }, index) => (
         <Button
           key={label}
           type="button"
@@ -167,7 +162,7 @@ function Decision({ question, choice, onChange, blocked, note }: ChoicesProps): 
           data-choice={label}
           // Submit is the filled button while the person types their own answer.
           variant={index === 0 && !ownWords ? "default" : "outline"}
-          disabled={(checking || blocked) && label === "Allow"}
+          disabled={blocked && label === "Allow"}
           onClick={() => {
             onChange(pick(question, choice, label));
           }}
@@ -227,22 +222,15 @@ const TALL = 12;
  * All that a call to an outside service would send. It stays out of the options, so reading or
  * selecting it answers nothing, and says so when there is more than it shows.
  */
-function Sends({
-  text,
-  note = false,
-}: {
-  readonly text: string;
-  readonly note?: boolean;
-}): ReactNode {
+function Sends({ text }: { readonly text: string }): ReactNode {
   const [all, setAll] = useState(false);
   const cut = !all && (text.length > LONG || text.split("\n").length > TALL);
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
-      <p className="text-caption font-medium">{note ? "Note preview" : "What it sends"}</p>
+      <p className="text-caption font-medium">What it sends</p>
       <pre
         className={cn(
-          "w-full rounded-control bg-sunken px-3 py-2 wrap-anywhere whitespace-pre-wrap text-foreground",
-          note ? "font-sans text-body" : "font-mono text-caption",
+          "w-full rounded-control bg-sunken px-3 py-2 font-mono text-caption wrap-anywhere whitespace-pre-wrap text-foreground",
           cut && "max-h-40 overflow-hidden",
         )}
       >
@@ -257,7 +245,7 @@ function Sends({
             setAll(true);
           }}
         >
-          Show all {text.length.toLocaleString("en-US")} characters{note ? "" : " it sends"}
+          Show all {text.length.toLocaleString("en-US")} characters it sends
         </Button>
       ) : null}
     </div>
@@ -289,14 +277,7 @@ function QuestionFields(props: QuestionProps): ReactNode {
       {preview.card}
       <Allowing question={question} />
       {question.sends === undefined ? null : <Sends text={question.sends} />}
-      {question.notePreview === undefined ? null : <Sends text={question.notePreview} note />}
-      <Choices
-        note={props.note}
-        question={question}
-        choice={choice}
-        onChange={onChange}
-        blocked={preview.blocked}
-      />
+      <Choices question={question} choice={choice} onChange={onChange} blocked={preview.blocked} />
       {choice.other === undefined ? null : (
         <Input
           aria-label={`Other answer to: ${question.question}`}
@@ -351,9 +332,7 @@ function HeaderTabs({ questions, shown, answered, onShow }: TabsProps): ReactNod
 }
 
 interface QuestionsFormProps {
-  readonly note?: boolean;
   readonly open: OpenQuestions;
-  readonly onRetryNote?: (() => void) | undefined;
   /** Rejects when the answer didn't reach the server. */
   readonly onAnswer: (answers: Answer[]) => Promise<void>;
 }
@@ -370,17 +349,14 @@ function typing(): boolean {
 }
 
 /** A ref for the form, whose first option takes focus when the form appears, or comes back. */
-function useFocusFirstOption(sent: boolean, note: boolean): RefObject<HTMLFormElement | null> {
+function useFocusFirstOption(sent: boolean): RefObject<HTMLFormElement | null> {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!typing()) {
-      // Never focus Allow automatically, even after an unsuccessful submission.
-      const selector = note
-        ? `[data-choice="Don't allow"]`
-        : '[role="radio"], [role="checkbox"], [data-choice]';
+      const selector = '[role="radio"], [role="checkbox"], [data-choice]';
       form.current?.querySelector<HTMLElement>(selector)?.focus();
     }
-  }, [sent, note]);
+  }, [sent]);
   return form;
 }
 
@@ -452,32 +428,12 @@ function Sent({
   );
 }
 
-// Keep retry and failure messages above the note. In a bottom-following chat
-// a disappearing control below the row would put Allow under a second press.
-function QuestionBody({
-  problem,
-  retry,
-  ...fields
-}: QuestionProps & {
-  readonly problem: string | undefined;
-  readonly retry: (() => void) | undefined;
-}) {
-  return (
-    <>
-      {retryButton(fields.question, retry)}
-      {fields.note ? <ChoiceProblem problem={problem} /> : null}
-      <QuestionFields {...fields} />
-      {fields.note ? null : <ChoiceProblem problem={problem} />}
-    </>
-  );
-}
-
-export function QuestionsForm({ open, onAnswer, ...props }: QuestionsFormProps): ReactNode {
+export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode {
   const { questions } = open;
   const [choices, setChoices] = useState<Choice[]>(() => questions.map(() => NONE));
   const [shown, setShown] = useState(0);
   const { busy: sent, problem, run } = useAction();
-  const form = useFocusFirstOption(sent, props.note === true);
+  const form = useFocusFirstOption(sent);
   const question = questions[shown];
   if (question === undefined) {
     return null;
@@ -518,26 +474,16 @@ export function QuestionsForm({ open, onAnswer, ...props }: QuestionsFormProps):
           onShow={setShown}
         />
       ) : null}
-      <QuestionBody
-        note={props.note === true}
+      <QuestionFields
         question={question}
         choice={choices[shown] ?? NONE}
         onChange={change}
         onNext={next}
-        problem={problem}
-        retry={props.onRetryNote}
       />
+      <ChoiceProblem problem={problem} />
       {oneClick && choices[shown]?.other === undefined ? null : (
         <StepButton onNext={next} disabled={next === undefined && answers.length === 0} />
       )}
     </form>
   );
-}
-
-function retryButton(question: Question, retry: (() => void) | undefined): ReactNode {
-  return question.retryNote === true && retry ? (
-    <Button type="button" onClick={retry}>
-      Try again
-    </Button>
-  ) : null;
 }

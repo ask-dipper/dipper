@@ -1,9 +1,9 @@
 """Proof that sources can publish coverage at the same time.
 
 Several processes publish to one warehouse at once, as scheduled sources do.
-On a DuckLake with a Postgres catalog, a writer that updated rows in place
-failed here with a transaction conflict; ``kit.coverage`` appends instead.
-The offline suite cannot show this, since a file catalog admits one process.
+A writer that updated rows in place can lose to another with a transaction
+conflict; ``kit.coverage`` appends instead. The offline suite cannot show
+this, since a DuckDB file admits one process.
 
 Run it in the ingestion container of a development target::
 

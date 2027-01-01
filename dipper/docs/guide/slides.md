@@ -1,7 +1,7 @@
 ---
 title: Build a slide deck
 for: everyone
-commands: [app.create, app.edit, app.check, app.publish]
+commands: [app.create, app.edit, app.slides.layouts, app.check, app.publish]
 ---
 
 # Build a slide deck
@@ -66,7 +66,7 @@ Datasets and slides go in the same `app.edit` batch. Add Cube datasets with `dat
 ```
 
 - **Slides:** `slide.add` takes the whole slide, with its `elements`, and can take `at` for its position. `slide.update` changes what `set` names: `title`, `notes`, `hidden` or `background`. `slide.reorder` takes every slide ID in `order`, and `slide.remove` takes an `id`.
-- **Layouts:** `slide.apply_layout` replaces everything on a slide with a layout's starting elements, so use it before you place your own. The built-in layouts are `title`, `section`, `executive_summary`, `big_number`, `chart_takeaway`, `two_column`, `metric_grid`, `table_commentary`, `callout` and `blank`.
+- **Layouts:** `slide.apply_layout` replaces everything on a slide with a layout's starting elements, so use it before you place your own. The built-in layouts are `title`, `section`, `executive_summary`, `big_number`, `chart_takeaway`, `two_column`, `metric_grid`, `table_commentary`, `callout` and `blank`. `app.slides.layouts` lists these and the company's own, with their elements. To use one of the company's, pass its elements to `slide.add`.
 - **Elements:** `slide.element.add`, `slide.element.update` and `slide.element.remove` name the slide in `slide`. The last two name the element in `id`.
 - **Style:** `slide.theme.set` sets the whole deck's colors (`background`, `surface`, `ink`, `muted`, `accent`), fonts (`titleFont`, `bodyFont`, `numberFont`), `footer` and `showSlideNumbers`.
 
@@ -75,11 +75,9 @@ Every element has an `id`, a `kind` and a place on the canvas, `at: { x, y, w, h
 | Kind | What it takes |
 |---|---|
 | `text` | `content`, `role` (`eyebrow`, `title`, `subtitle`, `heading`, `body`, `callout`, `footnote`), `fontSize`, `bold`, `italic`, `align`, `color`, `background` |
-| `chart` | `chartType` (`line`, `bar`, `stacked_bar`, `area`, `scatter`), `dataset`, `x`, `y` (a list of columns), `series`, `title`, `subtitle`, `showLegend` |
-| `number` | `label`, `dataset` and `measure`, or a fixed `value`; `delta`, `better` (`higher`, `lower`), `positive`, `footnote` |
-| `table` | `dataset`, `columns`, `maxRows`, `highlightRow`, `title` |
+| `component` | `component`: a chart, table or KPI as `component.add` takes it on a dashboard, without `id` and `at`. Its `type` is `kpi`, `line`, `bar`, `stacked_bar`, `area`, `stacked_area`, `combo`, `scatter` or `table`, and it reads one of the deck's datasets |
 | `shape` | `shape` (`rect`, `rounded`, `pill`, `divider`, `line`, `arrow`), `fill`, `stroke`, `label` |
-| `image` | `src` (an HTTPS address), `alt`, `fit` (`contain`, `cover`) |
+| `image` | `asset` (a picture added to the deck on its page) or `src` (an HTTPS address), `alt`, `fit` (`contain`, `cover`) |
 
 Name a column as the dataset returns it, with its cube: `orders.net_revenue`, not `net_revenue`. To put a live number in a sentence, write the dataset and then the column in `content`, as in `{{headline.orders.net_revenue}}`. It reads the first row.
 
@@ -97,6 +95,8 @@ Fix every error, such as a box outside the slide or a dataset that doesn't exist
 
 These are done on the page, not in chat, so tell the person where to find them:
 
-- **Export:** choose **Share**, then **PowerPoint (.pptx)**, **PDF (16:9 deck)** or **PNG (current slide)**.
-- **Freeze the numbers:** choose **View → Freeze numbers**, then publish. The deck keeps the numbers it showed at that moment until someone chooses **Unfreeze numbers**. Everyone who can open the deck sees them, so don't freeze numbers that only some people may see.
-- **Bring in a PowerPoint file:** open **Brand and layouts → Import .pptx** and pick the file. **Apply brand & save layouts** keeps its colors, fonts and layouts for later decks. The button to import its slides replaces the deck's slides with the file's. The file's charts, tables and images don't last past a reload yet, so connect them to your own data or add them again.
+- **Filter it:** a deck with `inputs` shows them above the slides, and a downloaded file uses the values picked there.
+- **Add a picture:** choose **Add image** under the slide and pick a PNG, JPEG or SVG of up to 3 MB.
+- **Export:** publish the deck, choose **Share**, then **PowerPoint (.pptx)**, **PDF (16:9 deck)** or **PNG (current slide)**.
+- **Freeze the numbers:** choose **View → Freeze numbers**, then publish. The deck keeps the numbers it showed at that moment until someone chooses **Unfreeze numbers**. Dipper keeps the rows in its database, and each person still sees only the numbers their access allows.
+- **Bring in a PowerPoint file:** open **Brand and layouts → Import .pptx** and pick the file. **Apply brand & save layouts** keeps its colors, fonts and layouts for later decks. The button to import its slides replaces the deck's slides with the file's. Its charts and tables become Dipper's own, over the numbers the file held. Those are marked as custom calculations until you connect them to your own data.

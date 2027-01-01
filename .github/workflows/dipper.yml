@@ -177,11 +177,6 @@ jobs:
         with:
           working-directory: dipper
           enable-cache: true
-      - &duckdb-extensions
-        uses: actions/cache@v6
-        with:
-          path: ~/.duckdb/extensions
-          key: duckdb-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dipper/uv.lock') }}
       - run: bash scripts/cloud-setup.sh
       # Prefer the same lockfile. After a dependency change, Prettier still checks file
       # contents, options and both Node and Prettier versions. We use no Prettier plugins.
@@ -235,9 +230,7 @@ jobs:
             /.github/
       - *node-only
       - *setup-uv
-      - *duckdb-extensions
-      # The package script uses uv. This job needs no JavaScript dependencies.
-      - run: node --run setup:duckdb
+      # The script uses uv. This job needs no JavaScript dependencies.
       - name: Run every Python test
         run: node scripts/checks/py-test.ts --all
 

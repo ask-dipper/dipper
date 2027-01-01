@@ -41,7 +41,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 |---|---|---|
 | Inbox notices, approval items, receipts and each person's read and Done state | The contract term | Marking Done changes only the reader's view |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
-| [Notes](business-context.md#notes), including private drafts, every published version, corrections and evidence links | The contract term | An author or admin with access can withdraw a published note from current answers while keeping its permitted history. An admin can irreversibly erase a note's title, topics, aliases, text, effective days, evidence links and stored work copies across every version, leaving a content-free record ([below](#note-erasure)). Removing a subject the note describes hides the note, its corrections and their histories; removing evidence hides just that link. Neither deletes the record |
+| [Notes and events from an older Dipper](#notes-and-events-from-an-older-dipper) | The contract term | Nothing in Dipper reads, shows or deletes them. I delete them by hand when a client asks |
 | Each person's [Home](interface.md#home) layout, with its pins, metrics, Home notes, links, and filter values | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
 | Records and preferences saved in the preview of a [custom app's](custom-apps.md) draft | Until the draft is published or discarded | Deleted with the draft. They can't be restored |
 | A routine's checks, with the row each one read | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
@@ -82,24 +82,18 @@ It leaves these, which can still hold a preference's words:
 
 Suggestion items already sent to an Inbox stay in the database and are never shown. They hold the words "A suggestion for you" and "Open this to see it.", the recipient's address and whether they read it or marked it done, and nothing about the work.
 
-### Note erasure
+### Notes and events from an older Dipper
 
-An admin can run `note.erase` from the CLI or a signed-in web session (never from chat, MCP or a
-routine) with `confirm: true` to irreversibly erase a note's title, topics, aliases, text, effective days,
-evidence links and stored chat-work copies across every version, including private drafts. The database keeps a
-content-free record of the note's IDs, timestamps, attribution and erasure action so history stays
-auditable without the sensitive words. Direct edits or deletes on note history remain blocked by
-the database trigger.
+An older Dipper kept notes, events, and a description of the company, which it read to answer questions. Dipper no longer has any of them, and no command, page or AI model can read what was kept.
 
-Erasure does not rewrite append-only chat transcripts, routine run summaries, Inbox messages,
-other notes that quoted the text, database backups or outside AI providers' retention windows.
+The words stay in the client's own database, since people wrote them: every version of each note and event, private drafts included, with who wrote it and when. Updating the database neither changes nor deletes them, and a database trigger still blocks direct edits to a note's history. Earlier conversations also keep what an answer quoted.
 
 ### Trimmed source history
 
 A Developer can remove older history from the current warehouse and reports for supported Shopify
 sources. Dipper keeps the source and cutoff, who confirmed the trim, counts by table, and the job's
 outcome in Dagster. It does not copy the deleted rows into the record. A trim is not physical erasure:
-older DuckLake snapshots and backups follow their usual retention. Dipper does not restore trimmed
+older warehouse history and backups follow their usual retention. Dipper does not restore trimmed
 history or use this operation to process a shopper's deletion request.
 
 ### Deleted conversations

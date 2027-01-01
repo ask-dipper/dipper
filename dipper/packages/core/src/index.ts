@@ -249,7 +249,6 @@ export {
   type FinishAudit,
 } from "./usage/audit.ts";
 export { accessOf, knownScopes, type GrantDetails } from "./access/grants.ts";
-export { alwaysContextForModel } from "./registry.ts";
 // For other packages' tests: a copy of fixtures/client, a small Cube model, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { commitAll, fixtureRepo, logOf } from "./test/client-repo.ts";
@@ -279,7 +278,7 @@ export {
 } from "./usage/caps.ts";
 export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
 export { fluencyOf } from "./access/fluency.ts";
-export { guidanceFor, type Guidance } from "./commands/skill-guidance.ts";
+export { guidanceFor } from "./commands/app-guidance.ts";
 export { inTurn } from "./in-turn.ts";
 export { isRoutineKey, personKey } from "./access/person.ts";
 export { memoryLedger } from "./usage/memory.ts";

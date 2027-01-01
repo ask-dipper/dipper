@@ -1,4 +1,4 @@
-// Prints a YAML Document that a command changed, such as an app file, events.yaml, or a skill's front matter,
+// Prints a YAML Document that a command changed, such as an app file or a skill's front matter,
 // the way the client repo's files are written, so lines the change didn't touch stay as they were.
 import { visit, YAMLSeq, type Document } from "yaml";
 

@@ -11,6 +11,7 @@ import {
   sqlParameters,
   upstreamTables,
   type DatasetResult,
+  holdsValues,
   isDerived,
   type App,
   type SqlDataset,
@@ -109,8 +110,7 @@ export async function runDerived(run: DerivedRun): Promise<Ran> {
   ]);
   const said = [...upstreams, main, ...(prior === undefined ? [] : [prior])];
   const warnings = [...new Set(said.flatMap((each) => each.warnings ?? []))];
-  const ungoverned =
-    run.ungoverned === true || upstreams.some(({ result }) => result.ungoverned !== undefined);
+  const ungoverned = isUngovernedRun(run, upstreams);
   const period = periodOf(upstreams);
   return {
     result: {
@@ -128,6 +128,12 @@ export async function runDerived(run: DerivedRun): Promise<Ran> {
   };
 }
 
+/** Whether a function, or values written into the SQL, gave any of the rows. */
+const isUngovernedRun = (run: DerivedRun, upstreams: readonly Upstream[]): boolean =>
+  run.ungoverned === true ||
+  holdsValues(run.app.datasets ?? {}, run.name) ||
+  upstreams.some(({ result }) => result.ungoverned !== undefined);
+
 /** The calculation's own sentence, or else those of the datasets it reads. */
 function howOf({ how }: Worked, upstreams: readonly Upstream[]): Pick<Ungoverned, "how"> {
   const said =
@@ -138,7 +144,8 @@ function howOf({ how }: Worked, upstreams: readonly Upstream[]): Pick<Ungoverned
 async function loadUpstreams({ app, name, upstream }: DerivedRun): Promise<Upstream[]> {
   const datasets = app.datasets ?? {};
   const names = upstreamTables(datasets, name);
-  if (names.length === 0) {
+  // A deck keeps an imported chart's numbers in its SQL, which then reads no dataset.
+  if (names.length === 0 && app.slides === undefined) {
     throw new CommandError(
       "invalid_input",
       `Dataset ${name} is derived, so it needs to read a dataset declared above it.`,

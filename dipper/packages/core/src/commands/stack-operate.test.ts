@@ -63,30 +63,6 @@ it("updates the tables before any store could be opened, for developers and admi
   expect(await as(DEVELOPER)).toMatchObject({ ok: false, error: { code: "not_set_up" } });
 });
 
-it("checks written context only on the operator's machine, never falling through to migrate", async () => {
-  const config = await configWithEmail();
-  const invoked: unknown[] = [];
-  const operations = {
-    migrateStores: async (check?: "context") => {
-      invoked.push(check);
-      return Promise.resolve({ from: 42, to: 42, context: { checked: 3, issues: [] } });
-    },
-  };
-  const as = async (email: string, via: "process" | "signin") =>
-    runCommand(
-      "stack.migrate",
-      { checkContext: true },
-      await contextFor(config, email, { name: "cli", via, scope: "write" }, operations),
-    );
-  expect(await as("li@acme.com", "process")).toMatchObject({ ok: false });
-  expect(await as(DEVELOPER, "signin")).toMatchObject({ ok: false });
-  expect(await as(DEVELOPER, "process")).toMatchObject({
-    ok: true,
-    result: { from: 42, to: 42, context: { checked: 3, issues: [] } },
-  });
-  expect(invoked).toEqual(["context"]);
-});
-
 const total = (day: string, rest: Partial<DailyTotal> = {}): DailyTotal => ({
   day,
   command: "app.get",

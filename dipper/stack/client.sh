@@ -58,39 +58,6 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
   export DIPPER_DATA_DIR=${DIPPER_DATA_DIR:-$HOME/.dipper/clients/$(basename "$DIPPER_CLIENT_DIR")}
   export DIPPER_CUBE_SECRET=${DIPPER_CUBE_SECRET:-$CUBEJS_API_SECRET}
   export COMPOSE_FILE=$root/compose.yaml
-  # A lake that another stack loads, such as Dipper Connectors' with DuckLake: its data files' volume and
-  # the network its catalog answers on (stack/lake.compose.yaml).
-  if [[ -n ${DIPPER_LAKE_READER_SETTINGS_HOST_PATH:-} || ${DUCKLAKE_DATA_PATH:-} == s3:* ]]; then
-    if [[ ${CUBEJS_DB_TYPE:-duckdb} != duckdb || -n ${DIPPER_LAKE_VOLUME:-} ]]; then
-      echo "Bucket storage requires DuckDB and an unset DIPPER_LAKE_VOLUME." >&2
-      exit 2
-    fi
-    if [[ -z ${DIPPER_LAKE_NETWORK:-} || -z ${DIPPER_READY_QUERY:-} ]]; then
-      echo "Set DIPPER_LAKE_NETWORK and DIPPER_READY_QUERY for the bucket reader." >&2
-      exit 2
-    fi
-    if [[ ! ${DUCKLAKE_DATA_PATH:-} =~ ^s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]/([A-Za-z0-9_-][A-Za-z0-9._-]*/)+$ ]]; then
-      echo "Set DUCKLAKE_DATA_PATH to a canonical s3://bucket/prefix/." >&2
-      exit 2
-    fi
-    reader=${DIPPER_LAKE_READER_SETTINGS_HOST_PATH:-}
-    if ! check_bucket_reader "$reader" "$DIPPER_CLIENT_DIR"; then
-      echo "Set DIPPER_LAKE_READER_SETTINGS_HOST_PATH to an absolute path outside the client repo. Use a regular file with one link, writable only by its owner and readable only by its owner and the Cube group." >&2
-      exit 2
-    fi
-    export CUBEJS_DB_TYPE=duckdb CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres,httpfs
-    export COMPOSE_FILE=$COMPOSE_FILE:$root/stack/lake-bucket.compose.yaml
-  elif [[ -n ${DIPPER_LAKE_VOLUME:-}${DIPPER_LAKE_NETWORK:-} ]]; then
-    if [[ ${CUBEJS_DB_TYPE:-duckdb} != duckdb ]]; then
-      echo "DIPPER_LAKE_VOLUME requires a DuckDB client." >&2
-      exit 2
-    fi
-    if [[ -z ${DIPPER_LAKE_VOLUME:-} || -z ${DIPPER_LAKE_NETWORK:-} ]]; then
-      echo "Set both DIPPER_LAKE_VOLUME and DIPPER_LAKE_NETWORK in $DIPPER_CLIENT_DIR/.env, or neither." >&2
-      exit 2
-    fi
-    export COMPOSE_FILE=$COMPOSE_FILE:$root/stack/lake.compose.yaml
-  fi
   offset=$DIPPER_PORT_OFFSET
 else
   offset=${DIPPER_PORT_OFFSET:-0} acme=acme
@@ -106,10 +73,10 @@ else
   if [[ $acme != acme ]]; then COMPOSE_PROJECT_NAME=dipper_$acme; fi
   export DIPPER_REPO=$HOME/.dipper/$acme/repo DIPPER_DATA_DIR=$HOME/.dipper/$acme
   export DIPPER_CUBE_SECRET=local-dev-only
-  # Acme's warehouse settings and lake (stack/acme.compose.yaml).
+  # Acme's warehouse settings and file (stack/acme.compose.yaml).
   export COMPOSE_FILE=$root/compose.yaml:$root/stack/acme.compose.yaml
-  # What warehouse.get says of Acme's lake, as stack/acme.compose.yaml sets it for Cube.
-  export CUBEJS_DB_TYPE=duckdb CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake
+  # What warehouse.get says of Acme's warehouse, as stack/acme.compose.yaml sets it for Cube.
+  export CUBEJS_DB_TYPE=duckdb
 fi
 # The ports compose.yaml publishes the stack on, and the addresses Dipper reaches it at.
 export DIPPER_CUBE_PORT=$((4000 + offset)) DIPPER_POSTGRES_PORT=$((5432 + offset))

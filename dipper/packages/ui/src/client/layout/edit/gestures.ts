@@ -11,7 +11,7 @@ import {
   place,
   ROW_PX,
   snapHeight,
-  type AppOp,
+  type PlainOp,
   type Block,
   type Size,
 } from "@dipper/core/browser";
@@ -101,7 +101,7 @@ export const samePlace = (a: Block, b: Block): boolean =>
  * Send the requested move only when its landing changes. A resize sends just the dimensions
  * that changed, so it preserves another editor's work on the other edge of the card.
  */
-export function gestureOp({ kind, start, aim, target }: Placement): AppOp | undefined {
+export function gestureOp({ kind, start, aim, target }: Placement): PlainOp | undefined {
   if (samePlace(start, target)) {
     return undefined;
   }

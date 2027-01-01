@@ -3,7 +3,6 @@
 import { workUuid, type AnswerOutcome, type BeforeDecision } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { noteCard } from "../note-cards.ts";
 import { ownConversation, touch, type Store } from "./conversations.ts";
 import { runEach, type AllowedWrite, type Ended, type RunAllowed } from "./allowed-work.ts";
 import {
@@ -14,7 +13,6 @@ import {
   type ReadyAnswers,
 } from "./questions-state.ts";
 import { whileRunning } from "./running.ts";
-import type { ReadNoteQuestion } from "../chat/note-questions.ts";
 import { originOfEntry } from "./activity.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -25,7 +23,6 @@ interface Answering {
   readonly questionsId: string;
   readonly answers: unknown;
   readonly run: RunAllowed;
-  readonly readNote: ReadNoteQuestion;
   /** Sends the answers to the AI model once they are ready, in their turn. */
   readonly submit: (conversation: Conversation, draft: ReadyAnswers | undefined) => Promise<void>;
   readonly beforeDecision?: BeforeDecision | undefined;
@@ -130,20 +127,6 @@ async function answerWrite(
   return { ok: true };
 }
 
-async function approvalProblem(
-  answering: Answering,
-  { calls }: AllowedWrite,
-): Promise<string | undefined> {
-  const call = calls.find((item) => noteCard(item.command) !== undefined);
-  if (call !== undefined) {
-    const question = await answering.readNote(call);
-    if (question.notePreview === undefined) {
-      return question.effect ?? question.question;
-    }
-  }
-  return undefined;
-}
-
 /**
  * Answers one set of the agent's open questions. The first valid answer wins, and a later one is
  * refused. Once no set is left open and no allowed write is running, the answers reach the agent
@@ -167,12 +150,6 @@ export async function answerQuestions(
   }
   if ("problem" in write) {
     return { ok: false, message: write.problem };
-  }
-  if (write.allowed) {
-    const message = await approvalProblem(answering, write.write);
-    if (message !== undefined) {
-      return { ok: false, message };
-    }
   }
   const at = { harness: store.harness, conversation: conversation.id };
   return whileRunning(at, async () => answerWrite(asked, answering, write));

@@ -1,5 +1,5 @@
 // Deleting an app from its menu, when its stored rows couldn't be cleared.
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "bun:test";
 import { appSummary, CALENDAR, draftView, fakeApi } from "../../../test/client/fake-api.ts";
 import { ApiError, type Api } from "../api.ts";
@@ -79,4 +79,45 @@ it("asks before a restore drops an app draft's changes, naming the draft it aske
   fireEvent.click(screen.getByRole("button", { name: "Discard them and restore" }));
   await screen.findByText("The draft changed since you looked.");
   expect(restoreVersion).toHaveBeenLastCalledWith("crm", "c1", 4);
+});
+
+it("keeps an app's instructions in its draft, at the version it read", async () => {
+  const view = draftView({ id: "crm", title: "CRM", layout: [], instructions: "Six cards." });
+  const draftInstructions = vi.fn<Api["draftInstructions"]>(async () => Promise.resolve(view));
+  const ignore = (): void => undefined;
+  const onDraft = vi.fn();
+  render(
+    <MenuDialog
+      dialog={{
+        kind: "instructions",
+        app: appSummary("crm", "CRM"),
+        callbacks: {
+          onSet: async () => Promise.resolve(),
+          onChanged: ignore,
+          onPinned: ignore,
+          onArchived: ignore,
+          onDraft,
+        },
+      }}
+      api={fakeApi({
+        getDraft: async () => Promise.resolve({ ...view, version: 4 }),
+        draftInstructions,
+      })}
+      notify={ignore}
+      onClose={ignore}
+      returnFocusTo={{ current: null }}
+    />,
+  );
+  const box = await screen.findByDisplayValue("Six cards.");
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
+  expect(save.disabled).toBe(true);
+  fireEvent.change(box, { target: { value: "x".repeat(4001) } });
+  expect(screen.getByText(/^Shorten this by 1 /u)).toBeTruthy();
+  expect(save.disabled).toBe(true);
+  fireEvent.change(box, { target: { value: " " } });
+  fireEvent.click(save);
+  await waitFor(() => {
+    expect(onDraft).toHaveBeenCalledTimes(1);
+  });
+  expect(draftInstructions).toHaveBeenCalledWith("crm", null, { custom: false, version: 4 });
 });

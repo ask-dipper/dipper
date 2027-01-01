@@ -48,7 +48,6 @@ In every mode, Dipper still asks before:
   [outside service](mcp-servers.md) set to **Always allow**
 - letting an outside service’s tools make changes without asking
 - creating, changing, running, resuming or removing a routine
-- publishing, replacing or withdrawing a [note](notes.md)
 - publishing an app whose checks failed
 - publishing a dbt draft, a pipe, a function or a component that someone else
   last changed

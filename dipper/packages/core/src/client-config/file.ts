@@ -2,6 +2,7 @@
 // client.yaml's time zone.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Instructions } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import {
   aiProvidersOf,
@@ -33,7 +34,7 @@ export const SkillsSettings = Type.Object(
   {
     off: Type.Array(Type.String(), {
       uniqueItems: true,
-      description: "The built-in skills this client doesn't want, such as set-up-dipper.",
+      description: "The built-in skills this client doesn't want, such as pyramid-principle.",
     }),
   },
   { additionalProperties: false },
@@ -74,6 +75,8 @@ export const ClientConfigFile = Type.Object({
   models: Type.Optional(ModelsFile),
   // Read by skills/switch.ts; checked here so an invalid list fails like the rest of the file.
   skills: Type.Optional(SkillsSettings),
+  // Given to the agent before it first changes an app (commands/app-guidance.ts).
+  instructions: Type.Optional(Instructions),
   // Read by toolkit/connection-names.ts; checked here for the same reason.
   connection_names: Type.Optional(ConnectionNames),
   // Read by marts/layer.ts; checked here for the same reason.
@@ -137,6 +140,8 @@ export interface ClientConfig {
   readonly homeRefresh: string;
   /** When alerts' checks don't run, and what failed runs do, from `alerts` in the file. */
   readonly alertSettings: AlertSettings;
+  /** How every app must be changed, in Markdown, from `instructions` in the file. */
+  readonly instructions: string | undefined;
 }
 
 /** How many failed runs in a row the owner hears about, and when failing pauses an alert. */
@@ -206,6 +211,7 @@ export function clientSettingsOf(text: string, clientYaml?: string): ClientConfi
     homeMetrics: file.home?.metrics ?? [],
     homeRefresh: homeRefreshOf(file.home?.refresh),
     alertSettings: alertSettingsOf(file.alerts),
+    instructions: file.instructions,
   };
 }
 

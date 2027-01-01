@@ -196,7 +196,6 @@ export function mainOnly(): Required<Omit<ContextOptions, Elsewhere>> {
     schedule: { status: schedule, run: schedule, checkNow: schedule },
     migrateStores: onMain("database updates"),
     // No note command runs on a worker. One that did would hand back to the main thread to log.
-    reportNoteAccess: onMain("the note access log"),
     reportAuditLoss: onMain("the audit loss log"),
   };
 }

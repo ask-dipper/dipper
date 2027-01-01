@@ -28,7 +28,7 @@ def _wrap(section: str, key: str, body: dict[str, object]) -> str:
             "version": 1,
             "client": "sample-brand",
             "reporting_time_zone": "America/New_York",
-            "warehouse": "ducklake",
+            "warehouse": "snowflake",
             section: {key: body},
         },
         sort_keys=False,

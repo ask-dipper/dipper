@@ -1,6 +1,6 @@
 // Minimal top toolbar (View, Add slide, Present, Brand, Comments, Share), floating bottom insert dock,
 // and contextual selected-element formatting bar for Dipper Slides.
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangleIcon,
   AlignCenterIcon,
@@ -13,7 +13,6 @@ import {
   CopyIcon,
   DownloadIcon,
   Grid2x2Icon,
-  HashIcon,
   ImageIcon,
   ItalicIcon,
   LayersIcon,
@@ -33,7 +32,7 @@ import {
 } from "lucide-react";
 import type {
   ResolvedSlideLayout,
-  SlideCheckResult,
+  SlideCheckIssue,
   SlideElement,
   TextElement,
 } from "@dipper/core/browser";
@@ -42,7 +41,7 @@ interface SlidesToolbarProps {
   readonly editable: boolean;
   readonly overview: boolean;
   readonly notesOpen: boolean;
-  readonly qaResult: SlideCheckResult;
+  readonly qaIssues: readonly SlideCheckIssue[];
   readonly showQaBadges: boolean;
   readonly copiedLink: boolean;
   readonly commentMode?: boolean | undefined;
@@ -52,10 +51,7 @@ interface SlidesToolbarProps {
   readonly onToggleBrand?: (() => void) | undefined;
   readonly layouts: readonly ResolvedSlideLayout[];
   readonly frozenLabel?: string | undefined;
-  readonly periods?: readonly string[] | undefined;
-  readonly activePeriod?: string | undefined;
   readonly exportStatus?: string | undefined;
-  readonly onSelectPeriod?: ((period: string) => void) | undefined;
   readonly onToggleFreeze?: (() => void) | undefined;
   readonly onToggleNotes: () => void;
   readonly onExport?: ((format: "pdf" | "png" | "pptx") => void) | undefined;
@@ -161,39 +157,6 @@ function AddSlideMenu({
   );
 }
 
-function PeriodPickerRows({
-  periods,
-  activePeriod,
-  disabled,
-  onSelect,
-}: {
-  readonly periods: readonly string[];
-  readonly activePeriod?: string | undefined;
-  readonly disabled: boolean;
-  readonly onSelect: (period: string) => void;
-}): ReactNode {
-  return (
-    <div className="px-2.5 py-1.5">
-      <div className="mb-1 text-caption text-muted-foreground">Data period</div>
-      <div className="flex flex-wrap gap-1">
-        {periods.map((period) => (
-          <button
-            key={period}
-            type="button"
-            disabled={disabled}
-            onClick={() => {
-              onSelect(period);
-            }}
-            className={`rounded-md px-2 py-0.5 text-caption font-medium ${activePeriod === period ? "bg-muted text-foreground" : "text-fg-2 hover:bg-muted/60"} disabled:opacity-40`}
-          >
-            {period}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function FreezeMenuRow({
   frozenLabel,
   onClick,
@@ -224,37 +187,21 @@ function FreezeMenuRow({
 function ViewMenuDataSection(props: {
   readonly editable: boolean;
   readonly frozenLabel?: string | undefined;
-  readonly periods?: readonly string[] | undefined;
-  readonly activePeriod?: string | undefined;
-  readonly onSelectPeriod?: ((period: string) => void) | undefined;
   readonly onToggleFreeze?: (() => void) | undefined;
   readonly onClose: () => void;
 }): ReactNode {
-  const periods = props.periods ?? [];
-  const showPeriods = periods.length > 1 && props.onSelectPeriod !== undefined;
-  const canFreeze = props.editable && props.onToggleFreeze !== undefined;
-  if (!showPeriods && !canFreeze) {
+  if (!props.editable || props.onToggleFreeze === undefined) {
     return null;
   }
   return (
     <div className="mt-1 border-t border-border/60 pt-1">
-      {showPeriods ? (
-        <PeriodPickerRows
-          periods={periods}
-          activePeriod={props.activePeriod}
-          disabled={props.frozenLabel !== undefined}
-          onSelect={props.onSelectPeriod}
-        />
-      ) : null}
-      {canFreeze ? (
-        <FreezeMenuRow
-          frozenLabel={props.frozenLabel}
-          onClick={() => {
-            props.onToggleFreeze?.();
-            props.onClose();
-          }}
-        />
-      ) : null}
+      <FreezeMenuRow
+        frozenLabel={props.frozenLabel}
+        onClick={() => {
+          props.onToggleFreeze?.();
+          props.onClose();
+        }}
+      />
     </div>
   );
 }
@@ -264,17 +211,14 @@ interface ViewMenuProps {
   readonly overview: boolean;
   readonly notesOpen: boolean;
   readonly showQaBadges: boolean;
-  readonly qaResult: SlideCheckResult;
+  readonly qaIssues: readonly SlideCheckIssue[];
   readonly editable: boolean;
   readonly frozenLabel?: string | undefined;
-  readonly periods?: readonly string[] | undefined;
-  readonly activePeriod?: string | undefined;
   readonly onToggle: () => void;
   readonly onClose: () => void;
   readonly onToggleOverview: () => void;
   readonly onToggleNotes: () => void;
   readonly onToggleQaBadges: () => void;
-  readonly onSelectPeriod?: ((period: string) => void) | undefined;
   readonly onToggleFreeze?: (() => void) | undefined;
   readonly onJumpToIssue: (slideId: string, elementId?: string) => void;
 }
@@ -309,7 +253,7 @@ function ViewQaIssues({
   issues,
   onJump,
 }: {
-  readonly issues: SlideCheckResult["issues"];
+  readonly issues: readonly SlideCheckIssue[];
   readonly onJump: (slideId: string, elementId?: string) => void;
 }): ReactNode {
   return (
@@ -334,7 +278,7 @@ function ViewQaIssues({
 }
 
 function ViewMenuDropdown(props: ViewMenuProps): ReactNode {
-  const count = props.qaResult.issues.length;
+  const count = props.qaIssues.length;
   const qaIcon =
     count === 0 ? (
       <CheckCircle2Icon className="size-3.5" style={{ color: "var(--theme-good)" }} />
@@ -369,7 +313,7 @@ function ViewMenuDropdown(props: ViewMenuProps): ReactNode {
       />
       {props.showQaBadges && count > 0 ? (
         <ViewQaIssues
-          issues={props.qaResult.issues}
+          issues={props.qaIssues}
           onJump={(sid, eid) => {
             props.onJumpToIssue(sid, eid);
             props.onClose();
@@ -379,9 +323,6 @@ function ViewMenuDropdown(props: ViewMenuProps): ReactNode {
       <ViewMenuDataSection
         editable={props.editable}
         frozenLabel={props.frozenLabel}
-        periods={props.periods}
-        activePeriod={props.activePeriod}
-        onSelectPeriod={props.onSelectPeriod}
         onToggleFreeze={props.onToggleFreeze}
         onClose={props.onClose}
       />
@@ -424,7 +365,8 @@ function ShareMenu({
   readonly exportStatus?: string | undefined;
   readonly onToggle: () => void;
   readonly onCopyLink: () => void;
-  readonly onExport: (format: "pdf" | "png" | "pptx") => void;
+  /** Unset while the deck has a draft, since a file is made of the published deck. */
+  readonly onExport?: ((format: "pdf" | "png" | "pptx") => void) | undefined;
 }): ReactNode {
   return (
     <div className="relative">
@@ -444,12 +386,17 @@ function ShareMenu({
           </button>
           <div className="my-1 border-t border-border/60" />
           <div className="px-2.5 py-1 text-caption text-muted-foreground">Export</div>
-          {EXPORT_FORMATS.map((item) => (
+          {onExport === undefined ? (
+            <p className="px-2.5 pb-1.5 text-caption text-fg-2">
+              Publish the deck to download it as a file.
+            </p>
+          ) : null}
+          {(onExport === undefined ? [] : EXPORT_FORMATS).map((item) => (
             <button
               key={item.format}
               type="button"
               onClick={() => {
-                onExport(item.format);
+                onExport?.(item.format);
               }}
               className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-label text-foreground hover:bg-muted"
             >
@@ -528,10 +475,14 @@ function ToolbarRightActions({
           props.onCopySlideLink();
           onCloseShare();
         }}
-        onExport={(f) => {
-          props.onExport?.(f);
-          onCloseShare();
-        }}
+        onExport={
+          props.onExport === undefined
+            ? undefined
+            : (format) => {
+                props.onExport?.(format);
+                onCloseShare();
+              }
+        }
       />
     </div>
   );
@@ -555,11 +506,9 @@ function ToolbarLeftActions({
         overview={props.overview}
         notesOpen={props.notesOpen}
         showQaBadges={props.showQaBadges}
-        qaResult={props.qaResult}
+        qaIssues={props.qaIssues}
         editable={props.editable}
         frozenLabel={props.frozenLabel}
-        periods={props.periods}
-        activePeriod={props.activePeriod}
         onToggle={() => {
           toggle("view");
         }}
@@ -567,7 +516,6 @@ function ToolbarLeftActions({
         onToggleOverview={props.onToggleOverview}
         onToggleNotes={props.onToggleNotes}
         onToggleQaBadges={props.onToggleQaBadges}
-        onSelectPeriod={props.onSelectPeriod}
         onToggleFreeze={props.onToggleFreeze}
         onJumpToIssue={props.onJumpToIssue}
       />
@@ -619,19 +567,51 @@ export function SlidesToolbar(props: SlidesToolbarProps): ReactNode {
 
 const DOCK_ITEMS = [
   { kind: "text", label: "Add text", icon: <TypeIcon className="size-4" /> },
-  { kind: "image", label: "Add image", icon: <ImageIcon className="size-4" /> },
-  { kind: "number", label: "Add KPI metric", icon: <HashIcon className="size-4" /> },
   { kind: "shape", label: "Add shape", icon: <SquareIcon className="size-4" /> },
 ] as const;
 
-/** Floating bottom insert dock inspired by Claude Slides (Text, Image, KPI, Shape, Ask Dipper). */
+/** Picks a picture from the person's computer. */
+function AddImageButton({ onPick }: { readonly onPick: (file: File) => void }): ReactNode {
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        accept="image/png,image/jpeg,image/svg+xml"
+        aria-label="Choose a picture"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file !== undefined) {
+            onPick(file);
+          }
+        }}
+      />
+      <button
+        type="button"
+        title="Add image"
+        aria-label="Add image"
+        onClick={() => picker.current?.click()}
+        className={ICON_BTN}
+      >
+        <ImageIcon className="size-4" />
+      </button>
+    </>
+  );
+}
+
+/** What a hand adds to a slide. Dipper adds charts, tables and KPIs, which need a dataset. */
 export function FloatingInsertDock({
   commentMode,
   onAddElement,
+  onAddImage,
   onAskDipper,
 }: {
+  readonly onAddImage?: ((file: File) => void) | undefined;
   readonly commentMode: boolean;
-  readonly onAddElement: (kind: "text" | "number" | "shape" | "image") => void;
+  readonly onAddElement: (kind: "text" | "shape") => void;
   readonly onAskDipper: () => void;
 }): ReactNode {
   return (
@@ -650,6 +630,7 @@ export function FloatingInsertDock({
           {item.icon}
         </button>
       ))}
+      {onAddImage === undefined ? null : <AddImageButton onPick={onAddImage} />}
       <div className="mx-1 h-4 w-px bg-border" />
       <button
         type="button"

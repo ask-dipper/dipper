@@ -81,11 +81,6 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly operationId?: string | undefined;
   /** The run that carries this call out (concept/work.md), which the log links it to. */
   readonly partOf?: string | undefined;
-  /**
-   * Told that a note was left out because access to it couldn't be checked. It takes nothing, so no
-   * log can name the note, and one context passes it on only once.
-   */
-  readonly reportNoteAccess?: (() => void) | undefined;
   readonly cube: CubeConnection;
   /**
    * The folder Dipper writes Cube drafts to, which the stack's Cube mounts (model/cube-draft.ts).
@@ -234,10 +229,6 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    * (whereOf in mcp/file.ts). Only the chat sets it, from their answer, and mcp.call checks it.
    */
   readonly confirmed?: string;
-  /** Internal note.get for the author's publication card. No command argument can set either field. */
-  readonly previewEvidence?: (digest: string, published: boolean) => void;
-  /** Evidence and correction preview the author approved, from the card's stored call. */
-  readonly approvedEvidence?: string;
   readonly inboxMail?: SendMail | undefined;
   /** Files issues for feedback.file. Unset where it isn't set up, and feedback.file says so. */
   readonly issues?: IssueFiler;
@@ -279,7 +270,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   /** The scheduled passes, for schedule.* and routine.run. Unset where nothing keeps routines. */
   readonly schedule?: (Schedule & CheckRunner) | undefined;
   /** Brings the stack's database up to this release, for stack.migrate. Unset without one. */
-  readonly migrateStores?: ((check?: "context") => Promise<SchemaUpdate>) | undefined;
+  readonly migrateStores?: (() => Promise<SchemaUpdate>) | undefined;
   /**
    * Which of Dipper's optional features are set up, for stack.config. Worked out when asked for,
    * since it takes settings and services that a read worker leaves on the main thread.

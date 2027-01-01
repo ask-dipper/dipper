@@ -1,5 +1,5 @@
 """Start the stack that the memory measurement runs: the shipped Compose files,
-with DuckLake on disk, a made-up client and a fixture for its sources."""
+with local DuckDB files, a made-up client and a fixture for its sources."""
 
 import json
 import os
@@ -19,7 +19,7 @@ IMAGES = {
     "analytics-transformations": "packages/transformations",
     "analytics-control-plane": "deploy/dagster",
 }
-OVERLAYS = "compose host development ducklake release rehearsal lake-rehearsal"
+OVERLAYS = "compose host local release rehearsal"
 FILES = [f"deploy/compose/{name}.yaml" for name in OVERLAYS.split()]
 FILES.append("scripts/memory/memory.yaml")
 SETTINGS = [
@@ -85,7 +85,7 @@ class Stack:
         self.project = f"analytics-memory-{secrets.token_hex(3)}"
         folder = str(work / "client")
         self.env = os.environ | {
-            "ANALYTICS_ENVIRONMENT": "development",
+            "ANALYTICS_ENVIRONMENT": "local",
             "ANALYTICS_PROJECT": self.project,
             "CLIENT_DIR": folder,
             "CLIENT_REPO_HOST_DIR": folder,
@@ -99,9 +99,6 @@ class Stack:
             "INGESTION_IMAGE": f"analytics-ingestion:{TAG}",
             "TRANSFORMATIONS_IMAGE": f"analytics-memory-client:{TAG}",
             "REHEARSAL_FIXTURE_IMAGE": f"analytics-ingestion:{TAG}",
-            "DUCKLAKE_CATALOG_PASSWORD_HOST_PATH": str(work / "catalog"),
-            "DUCKLAKE_READER_PASSWORD_HOST_PATH": str(work / "reader"),
-            "DUCKLAKE_DATA_PATH": "/var/lib/analytics/lake",
             "DAGSTER_PORT": PORT,
             "DOCS_PORT": "0",
             "DOCKER_SOCKET_GID": str(Path("/var/run/docker.sock").stat().st_gid),
@@ -113,8 +110,6 @@ class Stack:
     def _files(self) -> None:
         for name in ("sources", "tls"):
             (self.work / name).mkdir()
-        for name in ("catalog", "reader"):
-            _ = (self.work / name).write_text(secrets.token_hex(24))
         tls = self.work / "tls"
         run(
             *["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2"],
@@ -151,12 +146,6 @@ class Stack:
         )
 
     def up(self) -> None:
-        tls = self.work / "tls"
-        system = ["docker", "run", "--rm", "--entrypoint", "cat"]
-        system += [self.env["INGESTION_IMAGE"], "/etc/ssl/certs/ca-certificates.crt"]
-        trusted = subprocess.run(system, check=True, stdout=subprocess.PIPE).stdout
-        own = (tls / "server.crt").read_bytes()
-        _ = (tls / "client-ca.crt").write_bytes(own + trusted)
         run("chmod", "-R", "a+rX", str(self.work))
         # Containers may reach each other but never the internet, so made-up
         # settings can never reach a real service.

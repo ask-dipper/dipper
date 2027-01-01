@@ -97,7 +97,8 @@ def test_shared_modules_do_not_name_sources_or_connectors() -> None:
     found: dict[str, list[str]] = {}
     for path in sorted(root.rglob("*.py")):
         rel = path.relative_to(root)
-        if rel.parts[0] in connector_dirs:
+        # A serving warehouse may share a source's name, as Snowflake does.
+        if rel.parts[0] in connector_dirs or rel.parts[:2] == ("kit", "warehouses"):
             continue
         tree = ast.parse(path.read_text(), filename=str(path))
         hits = {

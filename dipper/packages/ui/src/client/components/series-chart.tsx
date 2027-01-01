@@ -1,7 +1,7 @@
 // Series charts on Bklit, each type drawn as kinds/series-types.tsx says. A dataset with a
 // comparison also draws the comparison period in the same color, faded (and dashed on a line or
 // an area), lined up by bucket order. A stack draws the current period only, with both periods' totals in
-// its tooltip. A chart over time can mark the brand's events above their buckets. Horizontal bars
+// its tooltip. A chart over time can mark a layer's dates above their buckets (layer-markers.tsx). Horizontal bars
 // take another frame around the same marks (series-frame.tsx). A chart in an app can draw
 // reference lines across its plot, and layers from other data (layer-marks.tsx). A line chart can read some of its measures off a second axis
 // on the right (right-axis.tsx). Its legend leaves series out of the chart and puts them back
@@ -11,7 +11,6 @@ import {
   percentStackProblem,
   type AxisAt,
   type DatasetResult,
-  type Event,
   type LineAt,
   type SeriesType,
   referenceMarks,
@@ -37,7 +36,7 @@ import { percentRows, TOP } from "../data/stack.ts";
 import { ChartNote } from "./chart-note.tsx";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { useDrawIn } from "./draw-in.tsx";
-import { MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
+import { MARKER_ROOM, useLayerMarks } from "./layer-markers.tsx";
 import {
   layerBands,
   layerDomains,
@@ -63,11 +62,9 @@ export interface SeriesChartProps {
   readonly data: ChartData;
   /** The comparison period's dates, such as "Jan 5 – Feb 1, 2026", when there is one. */
   readonly comparisonLabel?: string | undefined;
-  /** Events to mark, on a chart over time. The chart marks those in its own dates. */
-  readonly events?: readonly Event[] | undefined;
-  /** The days the chart's dataset shows, which bound the events it marks. */
+  /** The days the chart's dataset shows, which bound the dates it marks. */
   readonly dates?: DatasetResult["current"]["dates"] | undefined;
-  /** Bars only: categories down the left side, with bars running right. It marks no events. */
+  /** Bars only: categories down the left side, with bars running right. It marks no dates. */
   readonly horizontal?: boolean | undefined;
   /** Stacked charts only: normalizes each bucket to 100% on a 0%–100% value axis. */
   readonly percent?: boolean | undefined;
@@ -86,7 +83,7 @@ export interface SeriesChartProps {
  * margin also fits half of the lowest y label ("$0") above the dates.
  */
 const MARGIN = { top: 8, right: 8, bottom: 40, left: 56 };
-/** With events, the top margin also fits a marker above the plot. */
+/** With marked dates, the top margin also fits a marker above the plot. */
 const MARKED_MARGIN = { ...MARGIN, top: MARKER_ROOM };
 
 /** With a right axis, the right margin fits its labels. */
@@ -161,9 +158,9 @@ const xKindOf = (data: ChartData): XKind => (data.time ? "time" : "category");
 export const NO_DATA = <p className="text-body text-fg-2">No data for these dates.</p>;
 
 export function SeriesChart(props: SeriesChartProps): ReactNode {
-  const { kind, data, events, dates = null } = props;
+  const { kind, data, dates = null } = props;
   const horizontal = isHorizontal(kind, props.horizontal);
-  const marked = useEventMarks(events, data, dates, horizontal);
+  const marked = useLayerMarks(data, dates, horizontal);
   const { drawing, baseRows, rows: drawn, percent, note } = useSeriesDrawing(props);
   const reveal = useDrawIn(props.id);
   const twoAxes = useTwoAxes(kind === "line", data, props.yAxis, props.rightAxis);
@@ -231,9 +228,9 @@ function useSeriesDrawing({ kind, data, percent }: SeriesChartProps): ResolvedDr
   return useMemo(() => drawingOf(kind, data, percent === true), [kind, data, percent]);
 }
 
-/** What draws over the marks: the tooltip, the events' markers, and the reference lines' labels. */
+/** What draws over the marks: the tooltip, the dates' markers, and the reference lines' labels. */
 function overlays(
-  marked: ReturnType<typeof useEventMarks>,
+  marked: ReturnType<typeof useLayerMarks>,
   reference: ReturnType<typeof useReference>,
   tooltip: {
     showCrosshair: boolean;

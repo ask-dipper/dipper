@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, [What Dipper knows](#what-dipper-knows), Data health, Routines, Settings, [Help](#help), Light/Dark/System, and Sign out.
+Data, Metrics, Data health, Routines, Settings, [Help](#help), Light/Dark/System, and Sign out.
 
 ## Home
 
@@ -121,7 +121,7 @@ For finding and opening any app or hub, not for bulk changes.
 - **Hubs** show their apps as gray rounded buttons on the page, with the current app filled dark. Many apps wrap onto more lines instead of hiding in a "More" menu. An app opened on its own has no buttons.
 - **Heading:** an app opened on its own names itself at the top left of the page: its [icon and color](apps.md#icon-and-color) as a tile, its name, and its "⋯" menu, with its description underneath. A PNG of the app keeps the tile and name and leaves out the menu. For an editor, Edit sits at the end of the same line, and becomes Done while editing. When the app has a [draft](edit-lifecycle.md#app-drafts), a Draft mark follows the name, and Undo, Review, Done, and Publish end the line. Publish says how many changes it sends and is the page's one filled button, so Done beside it is an outline. No bar sits above the app, and the heading and the filter bar are the only rows above it.
 - **Filter bar:** straight on the page with no card behind it. While the page scrolls, it stays pinned under the top bar, across the page's width, with the card color behind it and a rule under it once content passes beneath. If the bar would cover more than half the space below the top bar, it scrolls away with the page. Each filter's name sits above its pill, and the filters wrap within the left side. "As of 6:00 AM" and the page's buttons stay together in their own toolbar on the right, so a long filter can't push them to another row. If there's too little room for both columns, the toolbar wraps below the filters.
-- **"⋯" menu:** one section for the app and one for the hub. The app's has Pin to Home, Copy link, Rename, Icon and color, Move to folder, Visibility, Owner, Lock, History, and Archive (in red), and viewers see only Pin to Home and Copy link. The hub's has Pin to Home and Copy link, and for editors Edit hub, which opens the chat with a prompt, since the agent changes hubs ([hubs](apps.md#hubs)). Visibility and History are for editors, Lock for the owner and admins, and Owner for admins ([access](access.md), [apps](apps.md#app-file), [edit lifecycle](edit-lifecycle.md#history-and-restore)). Rename, Icon and color, Move to folder, Visibility, Owner, Lock, and Archive each commit to the client repo like a publish.
+- **"⋯" menu:** one section for the app and one for the hub. The app's has Pin to Home, Copy link, Rename, Icon and color, [Instructions](apps.md#instructions), Move to folder, Visibility, Owner, Lock, History, and Archive (in red), and viewers see only Pin to Home and Copy link. The hub's has Pin to Home and Copy link, and for editors Edit hub, which opens the chat with a prompt, since the agent changes hubs ([hubs](apps.md#hubs)). Instructions, Visibility, and History are for editors, Lock for the owner and admins, and Owner for admins ([access](access.md), [apps](apps.md#app-file), [edit lifecycle](edit-lifecycle.md#history-and-restore)). Rename, Icon and color, Move to folder, Visibility, Owner, Lock, and Archive each commit to the client repo like a publish.
 - Open an app filter to see its coverage and adjust its rule. Choose cards shows coverage in place; editors can change connections. Open a card’s filter icon to see its connected filters. Settings in edit mode control the shared label, multiple choice where available, default, required selection and lock. A filter lists a dimension's first 1,000 values. When there are more it says so, and its search looks through all of them. Reset removes the URL override and uses the displayed draft or published default; Clear explicitly requests no value. Stale overrides that conflict with a lock or required choice fall back to the saved default.
 - **Copy link** keeps the input values, hub filters, and the open tab.
 - **Back** undoes a change to the inputs or hub filters, whether the person made it or the agent did ([chat](chat.md#three-kinds-of-agent-action)), since each one changes the URL. Typing in a search box changes the URL in place, so it adds no step for each key.
@@ -182,17 +182,6 @@ A page for anyone signed in, at `/help`, opened from the avatar menu and from th
 - **Read the docs** opens [the docs site](guide.md) this server ships, in a new tab.
 - **Your AI use this month** is what the person has spent against their own limit, and what stops when they reach it ([models and usage](models-and-usage.md#caps)). An admin sees their own here, and everyone's in Settings.
 - **Your access** says what the person's role lets them do, and which admins can change it.
-
-## What Dipper knows
-
-One page for anyone signed in, at `/knowledge`, where people read and fix what Dipper goes by. It opens from the avatar menu and search.
-
-- **The page** groups the entries by topic or what they're about. Search a few words, choose a topic or narrow the list by kind. Dipper checks access before it looks for matches. Show more to continue the same search. If some results are unavailable, say so.
-- **Opening a title** shows the words, who wrote them, when, what they're about and when Dipper uses them. **In every answer** shows what Dipper starts with and the approximate token count. Admins can preview it for another person, within their own access. On a note they can set who can read it separately from who always gets it. Dipper follows [instructions](skills.md#scoped-skills) when they apply. **What changed** compares the versions this person may read. A link from chat opens the very version the agent read.
-- **Private drafts.** Under **Notes**, the person's own drafts are separate from the results. Saving changes to a draft leaves it private. Sharing it publishes that version.
-- **Fixing.** An author changes their own note there, and anyone else publishes a [correction](business-context.md#notes) beside it. Authors and admins remove a note. Editors remove an event. For anything else, start a message and finish it in chat, which has the checks and previews for each. **Add a note** writes one about the company or an app. On an event, read or add notes about that event.
-- **Developers and admins** can also filter by subject, author, source, when an entry is used and when it was recorded. **Changes** compares what people wrote across the company. Open a date change to see what moved and look for notes about it. These are [document changes](business-context.md#finding-context), separate from the [action log](measurement.md#the-action-log). The same access rules hold.
-- **Turning it on.** In a workspace from before [stable references](access.md#stable-references), the page still shows events. It says notes can't be kept yet, and gives an admin a button that runs `subject.initialize`.
 
 ## Drafts in the app
 

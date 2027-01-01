@@ -1,7 +1,7 @@
 """dlt column hints from a source's field declarations.
 
 Every decimal column keeps the same exact precision, so money and other
-decimals load identically on DuckDB, DuckLake and Snowflake.
+decimals load identically on DuckDB and Snowflake.
 """
 
 from collections.abc import Callable, Collection, Iterator, Mapping

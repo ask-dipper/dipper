@@ -149,12 +149,6 @@ fi
 nested_said 'no longer lists raw schemas'
 nested_git restore "$nested_names"
 
-# The storage drill runs the sample client from an export of this commit.
-if nested_run env PATH="$nested_path" ./scripts/platform local lake-storage; then
-    nested_fail 'the storage drill passed its stopping point'
-fi
-nested_traced '^client files [1-9]'
-
 # A release made here passes the release check, from the last one's tag.
 awk '{ print } /^## Unreleased$/ { print "\n- Fix: made up. Upgrade step: none." }' \
     "$nested_root/CHANGELOG.md" > "$nested_work/changelog"

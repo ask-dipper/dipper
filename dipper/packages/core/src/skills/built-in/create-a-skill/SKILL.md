@@ -1,6 +1,6 @@
 ---
 name: create-a-skill
-description: Turn a repeatable workflow or edit guideline into a personal, workspace, or automatic scoped skill. Use when someone asks to save a conversation or rule as a skill.
+description: Turn a repeatable workflow into a personal or workspace skill. Use when someone asks to save a conversation or method as a skill.
 ---
 
 A skill captures a repeatable **method**—metrics, commands, and steps—never the
@@ -25,21 +25,17 @@ Confirm which kind fits before drafting:
    - When promoting a personal skill to the workspace, publish it under
      its own skill file name; once published, offer to delete the private copy with
      `skill.delete`.
-3. **Scoped automatic edit guidance**: workspace guidance that Dipper automatically
-   hands to the agent before editing a specific app or analysis (e.g. "keep this
-   dashboard to six cards").
-   - An editor who can edit that app or analysis can publish or remove guidance
-     scoped solely to that subject's permanent ID (`subject.resolve`) and
-     `tasks: [edit]`. Broader scopes require an admin or developer.
-   - Set front matter: `type: instruction`, a one-line `title` in plain words (e.g.
-     "Small dashboards"), `activation: automatic`, `applies: { subjects: [{ kind, id }], tasks: [edit] }`,
-     and a concise `summary` (≤400 characters) carrying the full rule.
-     `topics` and `aliases` are optional lists of other words people find it by. Leave
-     `type: instruction` off any skill that isn't automatic.
+
+A rule for how an app must be changed, such as "keep this dashboard to six cards",
+isn't a skill. Put it in that app's instructions, which Dipper reads before it
+changes the app: the `app.instructions` op in `app.edit`, or `instructions` in
+`app.custom.edit` for a custom app and in `app.set` for a spreadsheet. Anyone who
+can edit the app can do this. For every app, an admin or developer sets
+`instructions` with `settings.set`.
 
 ## 2. Write a clean `SKILL.md`
 
-When drafting a workspace or scoped skill file:
+When drafting a workspace skill file:
 
 - **Front matter between `---` lines:**
   - `name`: lowercase letters, digits, and single hyphens (matches folder name).
@@ -58,7 +54,7 @@ When drafting a workspace or scoped skill file:
 
 ## 3. Preview and publish
 
-- For workspace and scoped skills, always run `skill.preview` first and fix any
+- For workspace skills, always run `skill.preview` first and fix any
   problems or stale-value warnings.
 - Show the person the complete drafted skill text, then call `skill.publish`
   in the same turn so Dipper's confirmation card acts as their yes.

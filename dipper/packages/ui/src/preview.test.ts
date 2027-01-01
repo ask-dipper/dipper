@@ -1,7 +1,7 @@
 // What the page draws ahead of the server's answer is what the server then answers with.
 import { expect, it } from "bun:test";
 import { editedApp } from "@dipper/core";
-import type { AppOp } from "@dipper/core/browser";
+import type { PlainOp } from "@dipper/core/browser";
 import { previewOp, withStandardSections } from "./client/layout/edit/preview.ts";
 
 const FILE = `id: sales
@@ -19,7 +19,7 @@ layout:
 
 const NOTE = { id: "note", type: "markdown", text: "" } as const;
 
-const OPS: readonly AppOp[] = [
+const OPS: readonly PlainOp[] = [
   { op: "component.update", id: "rev", set: { title: "Total" } },
   { op: "component.update", id: "rev", set: { title: null } },
   { op: "component.update", id: "rev", set: { sparkline: true } },
@@ -32,7 +32,7 @@ const OPS: readonly AppOp[] = [
   { op: "layout.resize", id: "rev", w: 6, h: 10 },
 ];
 
-it.each(OPS.map((op): [string, AppOp] => [JSON.stringify(op), op]))(
+it.each(OPS.map((op): [string, PlainOp] => [JSON.stringify(op), op]))(
   "draws %s as the server leaves it, and changes nothing over it",
   (_, op) => {
     const before = editedApp(FILE);

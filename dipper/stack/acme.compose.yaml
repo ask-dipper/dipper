@@ -11,10 +11,9 @@ services:
   cube:
     environment:
       CUBEJS_DB_TYPE: duckdb
-      CUBEJS_DB_DUCKDB_EXTENSIONS: ducklake
       CUBEJS_API_SECRET: local-dev-only
-      # Cube's DuckDB driver skips a failed ATTACH, so readiness asks for a count from a lake
-      # table (concept/data-stack.md#warehouse).
+      # Cube's DuckDB driver skips a failed ATTACH, so readiness asks for a count from one
+      # of its tables (concept/data-stack.md#warehouse).
       # Acme's model is read from its own repo, which `pnpm acme:repo` copies from fixtures/client
       # and where Dipper commits changes, so a metric added from Dipper reaches Cube. It sits in
       # the folder mounted below, which outlives `pnpm acme:reset` deleting and copying the repo.
@@ -22,5 +21,5 @@ services:
       CUBEJS_SCHEMA_PATH: ../../lake/repo/model
       DIPPER_READY_QUERY: '{"measures":["orders.count"]}'
     volumes:
-      # The lake that `pnpm acme` fills, as it was when Cube started.
+      # The warehouse file that `pnpm acme` fills, as it was when Cube started.
       - ${DIPPER_DATA_DIR:?stack/client.sh sets it}:/lake:ro

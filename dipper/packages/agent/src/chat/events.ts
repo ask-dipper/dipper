@@ -8,7 +8,6 @@ import {
   type EntryRecord,
 } from "@earendil-works/pi-durable";
 import { commandsOn } from "@dipper/core";
-import { noteCard } from "../note-cards.ts";
 import type { Store } from "../conversations/conversations.ts";
 import { closedForChat, watchQuestions } from "../conversations/questions-state.ts";
 import { InfoDoc, type QuestionsState } from "../conversations/docs.ts";
@@ -20,7 +19,7 @@ import { calledOf, namesOf } from "./called.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
 import { shownAfter, type Called, type Ended } from "../conversations/shown.ts";
-import { displayedQuestions } from "./note-questions.ts";
+import { displayedQuestions } from "./open-questions.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
 import type { AgentEvent } from "../types.ts";
 import { runsSeveral } from "../content/command-names.ts";
@@ -171,10 +170,7 @@ async function runEnd(conversation: Conversation): Promise<AgentEvent> {
 }
 
 /** The questions events a change of the questions document makes. */
-async function questionEvents(
-  before: QuestionsState | null,
-  after: QuestionsState,
-): Promise<AgentEvent[]> {
+function questionEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
   const previous = before === null ? {} : closedForChat(before);
   const closed = Object.entries(closedForChat(after))
     .filter(([id]) => previous[id] === undefined)
@@ -182,13 +178,13 @@ async function questionEvents(
   const shown = new Set(before?.open.map(({ id }) => id));
   const opened = after.open
     .filter(({ id }) => !shown.has(id))
-    .map(async (set): Promise<AgentEvent> => ({
+    .map((set): AgentEvent => ({
       type: "questions",
-      ...(await displayedQuestions(set)),
+      ...displayedQuestions(set),
     }));
   return [
     ...closed,
-    ...(await Promise.all(opened)),
+    ...opened,
     ...summaryEvents(before, after),
     ...ranEvents(before, after),
     ...unaskedEvents(before, after),
@@ -200,10 +196,7 @@ function summaryEvents(before: QuestionsState | null, after: QuestionsState): Ag
   const waiting = new Set(
     before?.open.flatMap(({ id, questions }) => (questions[0]?.summary === null ? [id] : [])),
   );
-  return after.open.flatMap(({ id, questions, call }): AgentEvent[] => {
-    if (noteCard(call?.command) !== undefined) {
-      return [];
-    }
+  return after.open.flatMap(({ id, questions }): AgentEvent[] => {
     const summary = questions[0]?.summary;
     return waiting.has(id) && summary !== null
       ? [{ type: "question_summary", id, ...(summary === undefined ? {} : { summary }) }]
@@ -268,16 +261,19 @@ export async function watchConversation(
   const initial = questions?.value ?? null;
   // Questions settled before the watch began aren't news; open ones are.
   let seen: QuestionsState | null = initial === null ? null : { ...initial, open: [] };
-  const sendQuestions = async (value: Readonly<QuestionsState> | null): Promise<void> => {
+  const sendQuestions = (value: Readonly<QuestionsState> | null): void => {
     if (value === null) {
       return;
     }
     const now = { ...value };
-    pass(await questionEvents(seen, now));
+    pass(questionEvents(seen, now));
     seen = now;
   };
-  await sendQuestions(initial);
-  questions?.start(sendQuestions);
+  sendQuestions(initial);
+  questions?.start(async (value) => {
+    sendQuestions(value);
+    return Promise.resolve();
+  });
   const streamed: Streamed = { blocks: [], sent: "" };
   // A watch that begins mid-answer starts from the text so far.
   pass(fromSnapshot(stream.snapshot, streamed));

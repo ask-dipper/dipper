@@ -1,10 +1,11 @@
 // The steps of `dipper host setup`, in order. Each looks for what it would make and leaves it alone
 // when it is there, so running the command again carries on where it stopped.
 import { dirname } from "node:path";
-import Type from "typebox";
+import { isDeepStrictEqual } from "node:util";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { accountOf, PATH, type Account } from "./account.ts";
-import type { Asked } from "./choices.ts";
+import type { Asked, Snowflake } from "./choices.ts";
 import {
   clientEnv,
   credentialPath,
@@ -25,7 +26,13 @@ import {
 } from "./layout.ts";
 import type { Machine } from "./machine.ts";
 import { offsiteScript, offsiteUnit } from "./offsite.ts";
-import { keepGiven, makePasswords, makeResultsFolder, makeSourceKey } from "./secrets.ts";
+import {
+  keepGiven,
+  makePasswords,
+  makeResultsFolder,
+  makeSourceKey,
+  type Given,
+} from "./secrets.ts";
 
 const ORIGIN = "https://github.com/ask-dipper/dipper.git";
 const CLIENT_TOOLS = "docker git node pnpm uv jq lsof curl python3 flock";
@@ -80,10 +87,22 @@ const Saved = Type.Object({
   offset: Type.Number(),
   url: Type.String(),
   tailscale: Type.Boolean(),
+  // Left out by the releases that kept a client's data in DuckLake.
+  snowflake: Type.Optional(
+    Type.Object({
+      account: Type.String(),
+      database: Type.String(),
+      warehouse: Type.String(),
+      user: Type.String(),
+      role: Type.String(),
+      readerUser: Type.String(),
+      readerRole: Type.String(),
+    }),
+  ),
 });
 
 /** What setup settled for a client, from the file that keeps it. */
-export const readSaved = async (machine: Machine, path: string): Promise<Choices> =>
+export const readSaved = async (machine: Machine, path: string): Promise<Static<typeof Saved>> =>
   Value.Parse(Saved, JSON.parse(await machine.read(path)));
 
 async function takenOffsets(machine: Machine): Promise<ReadonlySet<number>> {
@@ -149,40 +168,71 @@ async function offsetFor(machine: Machine, wanted: number | undefined): Promise<
   return offset;
 }
 
-async function newChoices(machine: Machine, asked: Asked): Promise<Choices> {
+async function newChoices(
+  machine: Machine,
+  asked: Asked,
+  snowflake: Snowflake | undefined,
+): Promise<Choices> {
   const { client, timezone, admin, adminRole = "developer", url, signIn } = asked;
-  if (timezone === undefined || admin === undefined || signIn === undefined) {
+  if (
+    timezone === undefined ||
+    admin === undefined ||
+    signIn === undefined ||
+    snowflake === undefined
+  ) {
     throw new Error(
-      `${client} isn't set up on this machine. Its first run needs --timezone, --admin and --sign-in.`,
+      `${client} isn't set up on this machine. Its first run needs --timezone, --admin, --sign-in and --snowflake.`,
     );
   }
   await refuseTaken(machine, client);
   const offset = await offsetFor(machine, asked.offset);
   const address = url ?? `https://${await tailscaleName(machine)}:${String(tailscalePort(offset))}`;
-  return { client, timezone, admin, adminRole, offset, url: address, tailscale: url === undefined };
+  return {
+    ...{ client, timezone, admin, adminRole, offset },
+    url: address,
+    tailscale: url === undefined,
+    snowflake: snowflake.names,
+  };
 }
 
 /** What an earlier run settled. A later one may leave each out, or repeat it. */
 const KEPT = ["timezone", "admin", "adminRole", "offset", "url"] as const;
 
 /** The choices of an earlier run, which this one must agree with, or new ones. */
-async function choicesFor(machine: Machine, asked: Asked): Promise<Choices> {
+async function choicesFor(
+  machine: Machine,
+  asked: Asked,
+  given: Snowflake | undefined,
+): Promise<Choices> {
   const { registry } = placesOf(asked.client);
   if (!machine.exists(registry)) {
-    return newChoices(machine, asked);
+    return newChoices(machine, asked, given);
   }
   const saved = await readSaved(machine, registry);
-  if (KEPT.some((name) => asked[name] !== undefined && asked[name] !== saved[name])) {
+  const { snowflake } = saved;
+  if (snowflake === undefined) {
+    throw new Error(
+      `${asked.client} was set up with its data in DuckLake, which this release doesn't support. Keep it on the release it has, or set up a new client on Snowflake and load its history again.`,
+    );
+  }
+  if (
+    KEPT.some((name) => asked[name] !== undefined && asked[name] !== saved[name]) ||
+    (given !== undefined && !isDeepStrictEqual(given.names, snowflake))
+  ) {
     throw new Error(
       `${asked.client} was already set up with other choices, in ${registry}. Setup carries on an earlier run and doesn't change one.`,
     );
   }
-  return saved;
+  return { ...saved, snowflake };
 }
 
 /** This run's choices. A tunnel can't serve a client only the Tailscale network reaches. */
-async function settled(machine: Machine, asked: Asked): Promise<Choices> {
-  const choices = await choicesFor(machine, asked);
+async function settled(
+  machine: Machine,
+  asked: Asked,
+  snowflake: Snowflake | undefined,
+): Promise<Choices> {
+  const choices = await choicesFor(machine, asked, snowflake);
   if (asked.tunnel !== undefined && choices.tailscale) {
     throw new Error("--tunnel serves a public address. Give --url on a client's first run too.");
   }
@@ -275,7 +325,7 @@ async function makeRepo(
     await account.run(dirname(repo), 'rm -rf -- "$1"', [folder]);
     await account.run(
       `${checkout}/dipper`,
-      'pnpm client:new "$1" --warehouse ducklake --timezone "$2" --admin "$3" --admin-role "$4" --offset "$5"',
+      'pnpm client:new "$1" --warehouse snowflake --timezone "$2" --admin "$3" --admin-role "$4" --offset "$5"',
       [folder, timezone, admin, adminRole, String(offset)],
       { show: true },
     );
@@ -373,13 +423,16 @@ export async function runDoctor(account: Account, client: string): Promise<void>
   await account.run(`${checkout}/dipper`, doctor, [repo], { group: "docker", show: true });
 }
 
-const summary = ({ client, offset, url, tailscale }: Choices, tunneled: boolean): string =>
+const summary = (
+  { client, offset, url, tailscale, snowflake }: Choices,
+  tunneled: boolean,
+): string =>
   `  Account   ${client}, in ${placesOf(client).home}
   Ports     ${Object.entries(portsAt(offset))
     .map(([name, port]) => `${name} ${String(port)}`)
     .join(", ")}
   Address   ${url}${tailscale ? " (this machine's Tailscale)" : tunneled ? " (Cloudflare Tunnel)" : " (your own proxy)"}
-  Warehouse DuckLake, on this machine's disk`;
+  Warehouse Snowflake, database ${snowflake.database} in ${snowflake.account}`;
 
 /** What only a person can do, for what this client has. */
 function next(
@@ -395,7 +448,7 @@ function next(
     ...(copied
       ? []
       : [
-          "Without --copy-to, the nightly backup stays on this machine and leaves out the lake,\n     the client's repo and its passwords. Run setup again with it to send a copy elsewhere.",
+          "Without --copy-to, the nightly backup stays on this machine and leaves out\n     the client's repo and its passwords. Run setup again with it to send a copy elsewhere.",
         ]),
   ];
   const list = steps.map((text, index) => `  ${String(index + 1)}. ${text}`).join("\n");
@@ -403,8 +456,7 @@ function next(
 }
 
 /** The lines of the private files this run was given. */
-export interface Secrets {
-  readonly signIn?: readonly string[] | undefined;
+export interface Secrets extends Given {
   readonly copyTo?: readonly string[] | undefined;
   readonly tunnel?: readonly string[] | undefined;
 }
@@ -413,14 +465,14 @@ export interface Secrets {
 export async function setUp(
   machine: Machine,
   asked: Asked,
-  { signIn, copyTo, tunnel }: Secrets,
+  { signIn, snowflake, copyTo, tunnel }: Secrets,
   { commit, admins }: Context,
 ): Promise<void> {
   const gaps = await missing(machine, asked);
   if (gaps.length > 0) {
     throw new Error(`This machine needs a few things first:\n  - ${gaps.join("\n  - ")}`);
   }
-  const choices = await settled(machine, asked);
+  const choices = await settled(machine, asked, snowflake);
   const { client } = choices;
   const { registry, checkout } = placesOf(client);
   const tunneled = tunnel !== undefined || machine.exists(credentialPath(client, "tunnel"));
@@ -449,7 +501,7 @@ export async function setUp(
   const build = './scripts/platform local release "$1"';
   await account.run(connectorsIn(checkout), build, [tag], { group: "docker", show: true });
   step("Credentials");
-  await makePasswords(machine, choices, signIn);
+  await makePasswords(machine, choices, { signIn, snowflake });
   await makeSourceKey(machine, client, account);
   await makeResultsFolder(client, account);
   const copied = await keepGiven(machine, { client, secret: "offsite" }, copyTo);

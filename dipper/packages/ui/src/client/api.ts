@@ -3,7 +3,7 @@ import {
   AccessResult,
   AddedAnswer,
   type AnswerParts,
-  type AppOp,
+  type AppEditOp,
   AppSummary,
   App,
   HomeDesktop,
@@ -28,7 +28,6 @@ import {
   DraftView,
   DynamicSummaryResult,
   EditedApp,
-  Event,
   ExportedFile,
   FunctionResult,
   HomeMetrics,
@@ -55,6 +54,7 @@ import {
   RENDER_LIMIT_MS,
   SkillSummary,
   SlideCommentThread,
+  SlideImage,
   type CommentAnchor,
   SplitDimensionsResult,
   StackInfo,
@@ -83,7 +83,6 @@ import {
   type QueryAnswer,
 } from "./data-reads.ts";
 import { inboxCommands } from "./inbox-api.ts";
-import { knowledgeCommands } from "./knowledge-api.ts";
 import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
 import { reportSignedOut } from "./states/sign-in-ended.ts";
 
@@ -351,12 +350,6 @@ export interface HomeChange {
 interface DatasetCsv {
   readonly filename: string;
   readonly csv: Blob;
-}
-
-/** Days to list events between, as YYYY-MM-DD. A side left out is open. */
-export interface EventRange {
-  readonly from?: string;
-  readonly to?: string;
 }
 
 interface AppExport {
@@ -662,6 +655,20 @@ export const api = {
       ...("description" in details ? { description: details.description ?? null } : {}),
       ...("color" in details ? { color: details.color ?? null } : {}),
     }),
+  /** A spreadsheet saves its instructions at once. Null removes them. */
+  setSpreadsheetInstructions: async (
+    app: string,
+    instructions: string | null,
+  ): Promise<AppSummary> => setApp(app, { instructions }),
+  /** Changes the instructions in the app's draft at the version read, or starts one at 0. */
+  draftInstructions: async (
+    app: string,
+    text: string | null,
+    { custom, version }: { readonly custom: boolean; readonly version: number },
+  ): Promise<DraftView> =>
+    custom
+      ? run("app.custom.edit", { app, version, instructions: text }, EditedApp)
+      : run("app.edit", { app, version, ops: [{ op: "app.instructions", text }] }, EditedApp),
   setAppFolder: async (app: string, folder: string | null): Promise<AppSummary> =>
     setApp(app, { folder }),
   /** Renames a folder for everyone, with every app in it. */
@@ -688,7 +695,7 @@ export const api = {
   undoChange: async (app: string, change?: string): Promise<DraftView> =>
     run("app.draft.undo", { app, change }, DraftView),
   /** Makes the ops' changes together in the draft as it is now. Starts the draft if there is none. */
-  editApp: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
+  editApp: async (app: string, ops: readonly AppEditOp[]): Promise<DraftView> =>
     run("app.edit", { app, ops }, EditedApp),
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
   publishDraft: async (
@@ -782,9 +789,6 @@ export const api = {
     run("home.set", { ...change, ...(expected ? { expected } : {}) }, HomeMetrics),
   /** The skills the person can run, by name, for the chat's / menu and search. */
   listSkills: async (): Promise<SkillSummary[]> => run("skill.list", {}, Type.Array(SkillSummary)),
-  /** The events the person's groups allow that have a day in the range, by start day. */
-  listEvents: async (range: EventRange): Promise<Event[]> =>
-    run("event.list", range, Type.Array(Event)),
   theme: async (): Promise<ThemeResult> => run("theme.get", {}, ThemeResult),
   /** This month's AI model spend against the client's caps, by person for an admin. */
   usageStatus: async (): Promise<UsageStatus> => run("usage.status", {}, UsageStatus),
@@ -825,6 +829,15 @@ export const api = {
     run("app.slides.brand.get", {}, WorkspaceSlideLibrary),
   saveSlideBrand: async (library: WorkspaceSlideLibrary): Promise<WorkspaceSlideLibrary> =>
     run("app.slides.brand.save", { library }, WorkspaceSlideLibrary),
+  getSlideImage: async (app: string, id: string): Promise<SlideImage> =>
+    run("app.slides.images.get", { app, id }, SlideImage),
+  addSlideImage: async (
+    app: string,
+    picture: Pick<SlideImage, "name" | "dataUrl">,
+  ): Promise<SlideImage> => run("app.slides.images.add", { app, ...picture }, SlideImage),
+  /** Puts a PowerPoint file's slides in the draft in place of the deck's. */
+  importSlides: async (app: string, base64: string): Promise<DraftView> =>
+    (await run("app.slides.import", { app, base64 }, Type.Object({ draft: DraftView }))).draft,
   listSlideComments: async (app: string): Promise<SlideCommentThread[]> =>
     slideComments("list", { app }),
   addSlideComment: async (
@@ -848,7 +861,6 @@ export const api = {
   ...stackCommands(run),
   ...inboxCommands(run),
   ...aiCommands(run),
-  ...knowledgeCommands(run),
 };
 
 export type Api = Readonly<typeof api>;
@@ -871,8 +883,7 @@ export type BridgeApi = Pick<
 >;
 
 /**
- * The commands an app draws with. A view in a chat has no exports, so it shows no buttons. Without
- * listEvents, charts mark no events.
+ * The commands an app draws with. A view in a chat has no exports, so it shows no buttons.
  */
 export type AppApi = Pick<Api, "runDataset" | "options"> &
   Partial<
@@ -886,7 +897,6 @@ export type AppApi = Pick<Api, "runDataset" | "options"> &
       | "listApps"
       | "getApp"
       | "listMetrics"
-      | "listEvents"
       | "listSplitDimensions"
       | "bundleComponent"
     > &

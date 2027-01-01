@@ -37,14 +37,12 @@ import { memoryNewsSent, sqlNewsSent } from "../home/news-sent.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
 import { sqlPasses } from "../schedule/pass-sql.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
-import { CHANGES } from "../tables/changes.ts";
-import { updateSchema } from "../tables/update.ts";
+import { NEWEST_VERSION } from "../tables/changes.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 
 const DATABASE = "dipper_usage_test";
-const UPGRADED = "dipper_ledger_upgrade_test";
 const MIGRATED = "dipper_migrate_test";
-const databases = testDatabases(DATABASE, UPGRADED, MIGRATED);
+const databases = testDatabases(DATABASE, MIGRATED);
 const DATABASE_URL = databases.urlOf(DATABASE);
 const connect = () => databases.connect(DATABASE);
 
@@ -61,7 +59,7 @@ it("doesn't make tables for a command, and won't open where nothing made them", 
 it("makes its tables for stack.migrate before any server started, and only once", async () => {
   const databaseUrl = databases.urlOf(MIGRATED);
   const migrate = storeMigration({ databaseUrl }, fail);
-  const newest = CHANGES.length;
+  const newest = NEWEST_VERSION;
   expect(await migrate?.()).toEqual({ from: 0, to: newest });
   expect(await migrate?.()).toEqual({ from: newest, to: newest });
   await (await postgresStores(databaseUrl, fail)).close();
@@ -317,23 +315,6 @@ it("books records from two processes one after another, so each crossing is seen
   expect((await rejectionOf(one.book([row(1), { ...row(1), month: "2026-10" }]))).message).toMatch(
     /one month/,
   );
-});
-
-it("counts earlier use as the host's when it updates a ledger from before the column", async () => {
-  const sql = databases.connect(UPGRADED);
-  const before = CHANGES.findIndex((change) => change.join(" ").includes("host_key"));
-  await updateSchema(sql, CHANGES.slice(0, before));
-  await sql.query(
-    `INSERT INTO usage_ledger (at, month, person, surface, conversation, model,
-       input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd)
-     VALUES ('2026-11-02T10:00:00Z', '2026-11', 'sam@acme.com', 'chat', 'c-1', 'test/model', 1, 1, 0, 0, 7)`,
-  );
-  await updateSchema(sql);
-  // The change made again counts nothing twice, even on a database that lost count of its changes.
-  await sql.query(`UPDATE schema_version SET version = ${String(before)}`);
-  await updateSchema(sql, CHANGES.slice(0, before + 1));
-  expect(await sqlLedger(sql).hostSpend("2026-11")).toBe(7);
-  expect(await sqlLedger(sql).conversation("c-1")).toMatchObject({ "test/model": { costUsd: 7 } });
 });
 
 /** Two people rate answers, and one changes their mind. Returns what each then reads back. */

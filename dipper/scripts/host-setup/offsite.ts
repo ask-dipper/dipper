@@ -5,9 +5,8 @@ import { placesOf } from "./layout.ts";
 const BACKUPS = (client: string): string => `/srv/${client}/.dipper/backups/daily`;
 
 /**
- * Root runs it at the end of each backup, from a file only root can change. The lake's catalog is
- * copied before its files: files are only added under a new name, and one that the newest snapshot
- * uses is deleted days later at the earliest, so the catalog never names a file that isn't there.
+ * Root runs it at the end of each backup, from a file only root can change. The
+ * client's data is in Snowflake, which keeps its own history, so no copy of it is here.
  */
 export const offsiteScript = (client: string): string => `#!/bin/bash
 # Written by dipper host setup, for ${client}. Copies the client off this machine with restic.
@@ -19,16 +18,14 @@ work=$CACHE_DIRECTORY/dumps
 rm -rf "$work" && mkdir "$work"
 trap 'rm -rf "$work"' EXIT
 
-for database in ducklake dagster; do
-  docker exec analytics-${client}-postgres-1 pg_dump --username=dagster --dbname=$database \\
-    --format=custom >"$work/$database.dump"
-  docker exec -i analytics-${client}-postgres-1 pg_restore --list <"$work/$database.dump" >/dev/null
-done
+docker exec analytics-${client}-postgres-1 pg_dump --username=dagster --dbname=dagster \\
+  --format=custom >"$work/dagster.dump"
+docker exec -i analytics-${client}-postgres-1 pg_restore --list <"$work/dagster.dump" >/dev/null
 newest=$(find ${BACKUPS(client)} -mindepth 1 -maxdepth 1 -type d -name '20*Z' | sort | tail -n 1)
 [[ -n $newest ]]
 volume() { docker volume inspect --format '{{.Mountpoint}}' "analytics-${client}_$1"; }
 paths=("$work" "$newest" ${placesOf(client).repo} ${placesOf(client).secrets}
-  "$(volume lake)" "$(volume ingestion-state)")
+  "$(volume ingestion-state)")
 
 restic cat config >/dev/null 2>&1 || restic init
 restic unlock --quiet

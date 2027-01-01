@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from acme_seed.load import SOURCES, open_lake
+from acme_seed.load import SOURCES, open_warehouse
 from dbt_build import acme_lake
 
 
@@ -19,7 +19,7 @@ def lake(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def cells(lake: Path, sql: str) -> list[str]:
     """Every value the query returns, row by row, as text."""
-    with open_lake(lake, read_only=True) as conn:
+    with open_warehouse(lake, read_only=True) as conn:
         return [str(value) for row in conn.execute(sql).fetchall() for value in row]
 
 
@@ -28,7 +28,7 @@ def numbers(lake: Path, sql: str) -> list[Decimal]:
     return [Decimal(value) for value in cells(lake, sql)]
 
 
-def test_staging_contract_and_ducklake_alignment(lake: Path) -> None:
+def test_staging_contract_and_warehouse_alignment(lake: Path) -> None:
     """The pinned toolkit's staging tables are all seeded and staged, and every source covered."""
     client = Path(__file__).resolve().parents[3] / "fixtures/client"
     contract = json.loads((client / "generator/staging-contract.json").read_text(encoding="utf8"))
@@ -37,7 +37,7 @@ def test_staging_contract_and_ducklake_alignment(lake: Path) -> None:
     tables = set(contract["staging"])
     views = {path.stem for path in (client / "transform/models/staging").rglob("*.sql")}
     assert views == tables
-    with open_lake(lake, read_only=True) as conn:
+    with open_warehouse(lake, read_only=True) as conn:
         staged = {
             str(row[0])
             for row in conn.execute(

@@ -3,7 +3,7 @@
 version: 1
 client: check-client
 reporting_time_zone: America/New_York
-warehouse: ducklake
+warehouse: snowflake
 sources:
   shopify_orders:
     history_start: 2024-01-01

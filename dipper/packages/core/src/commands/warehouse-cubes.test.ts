@@ -334,11 +334,11 @@ it("keeps sensitive reviewed columns out of filters, segments and other cubes ev
   }
 });
 
-it("reads a MotherDuck warehouse in DuckDB's SQL and names it", async () => {
-  const who = { ...(await developer()), warehouse: { kind: "motherduck", database: "beta" } };
+it("reads a DuckDB warehouse and names it", async () => {
+  const who = { ...(await developer()), warehouse: { kind: "duckdb", database: "beta" } };
   expect(await runCommand("warehouse.get", {}, who)).toMatchObject({
     ok: true,
-    result: { kind: "motherduck", name: "MotherDuck", sql: "duckdb", database: "beta" },
+    result: { kind: "duckdb", name: "DuckDB", sql: "duckdb", database: "beta" },
   });
   metadata();
   expect(

@@ -187,13 +187,8 @@ function touches(reached: Set<Reference>, area: Reference) {
 }
 
 /** Follow the same formula graph for a warehouse refresh even if a change currently
- * rounds away. Report cell locations, named ranges and authorized consumer titles only. */
-export function referencesTo(
-  snapshot: Evaluated,
-  source: string,
-  locations: string[],
-  links: Links,
-): string[] {
+ * rounds away. Report cell locations and named ranges only. */
+export function referencesTo(snapshot: Evaluated, source: string, locations: string[]): string[] {
   const changes = locations.map((address) => ({ ...point(source, address), address }));
   const cells = formulas(snapshot);
   const reached = affected(cells, changes, []);
@@ -225,18 +220,13 @@ export function referencesTo(
     if (touches(reached, area)) {
       found.add(item.name);
       report(area);
-      for (const consumer of links.get(item.id) ?? []) {
-        found.add(consumer);
-      }
     }
   }
   return [...found];
 }
 
-export type Links = ReadonlyMap<string, readonly string[]>;
-
 /** Save needs only the guarded names. Describe consumers when showing a workbook or its review. */
-function analysis(snapshot: Evaluated, links: Links) {
+function analysis(snapshot: Evaluated) {
   const cells = formulas(snapshot);
   const outputs = (snapshot.book.ranges ?? []).map((range) => {
     const area = bounds(range);
@@ -248,7 +238,7 @@ function analysis(snapshot: Evaluated, links: Links) {
         );
         info = {
           ...range,
-          consumers: [...used.map((cell) => cell.name), ...(links.get(range.id) ?? [])],
+          consumers: used.map((cell) => cell.name),
         };
       }
       return info;
@@ -258,20 +248,13 @@ function analysis(snapshot: Evaluated, links: Links) {
   return { cells, outputs };
 }
 
-export function outputsOf(snapshot: Evaluated, links: Links): OutputInfo[] {
-  return analysis(snapshot, links).outputs.map((output) => output.describe());
+export function outputsOf(snapshot: Evaluated): OutputInfo[] {
+  return analysis(snapshot).outputs.map((output) => output.describe());
 }
 
-function checkRemoved(first: Workbook, last: Workbook, cells: Formulas, links: Links) {
+function checkRemoved(first: Workbook, last: Workbook, cells: Formulas) {
   for (const old of first.ranges ?? []) {
     const current = last.ranges?.find((r) => r.id === old.id);
-    const used = links.has(old.id);
-    if (used && (!current || !sameShape(old, current))) {
-      throw new CommandError(
-        "invalid_input",
-        `Another app uses ${old.name}. Keep its size or remove the link in that app first.`,
-      );
-    }
     if (current?.name !== old.name && cells.some((cell) => cell.refers(old.name))) {
       throw new CommandError(
         "invalid_input",
@@ -281,15 +264,6 @@ function checkRemoved(first: Workbook, last: Workbook, cells: Formulas, links: L
   }
 }
 
-function sameShape(a: NamedRange, b: NamedRange) {
-  const x = bounds(a),
-    y = bounds(b);
-  return (
-    x.lastRow - x.firstRow === y.lastRow - y.firstRow &&
-    x.lastColumn - x.firstColumn === y.lastColumn - y.firstColumn
-  );
-}
-
 interface Assessment {
   readonly names: string[];
   readonly impact: () => WorkbookImpact;
@@ -297,14 +271,14 @@ interface Assessment {
 }
 
 /** Check both versions even for a quick save. Only build the report the caller needs. */
-export function assess(before: Evaluated, after: Evaluated, links: Links): Assessment {
-  const current = analysis(after, links);
-  checkRemoved(before.book, after.book, current.cells, links);
+export function assess(before: Evaluated, after: Evaluated): Assessment {
+  const current = analysis(after);
+  checkRemoved(before.book, after.book, current.cells);
   const changed = edits(before.book, after.book);
   const names = changedNames(before.book, after.book);
   const guarded = new Map<string, (typeof current.outputs)[number]>();
-  for (const { cells, outputs } of [analysis(before, links), current]) {
-    const protectedOutputs = outputs.filter(({ range }) => range.protected || links.has(range.id));
+  for (const { cells, outputs } of [analysis(before), current]) {
+    const protectedOutputs = outputs.filter(({ range }) => range.protected);
     if (protectedOutputs.length === 0) {
       continue;
     }

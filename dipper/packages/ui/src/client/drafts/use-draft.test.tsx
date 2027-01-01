@@ -1,5 +1,5 @@
 // Tests for how a draft's edits report a refusal to the page that made them.
-import type { AppOp } from "@dipper/core/browser";
+import type { PlainOp } from "@dipper/core/browser";
 import { act, render, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "bun:test";
 import { useLayoutEffect, type ReactNode } from "react";
@@ -7,7 +7,7 @@ import { ApiError } from "../api.ts";
 import { draftView } from "../../../test/client/fake-api.ts";
 import { useDraft, type DraftCalls } from "./use-draft.ts";
 
-const OP: AppOp = { op: "component.remove", id: "b1" };
+const OP: PlainOp = { op: "component.remove", id: "b1" };
 
 it("lets a slow draft read finish before refreshing again", async () => {
   const next = draftView({ id: "notes", title: "Notes", layout: [] });

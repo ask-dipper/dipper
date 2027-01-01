@@ -1,7 +1,7 @@
 // A custom component's settings in the Edit menu
 // (concept/custom-components.md#taking-part-in-the-app): what each change saves, and what it refuses.
 import { expect, it } from "bun:test";
-import type { AppOp, ComponentOption, CustomComponent } from "@dipper/core/browser";
+import type { PlainOp, ComponentOption, CustomComponent } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { app, component, LOADED, result } from "../../../../test/client/custom-card.tsx";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
@@ -27,7 +27,7 @@ const PAGE = pageWith({
 });
 
 it("sets an option from the Edit menu, refuses one that doesn't fit, and puts back the default", async () => {
-  const ops: AppOp[] = [];
+  const ops: PlainOp[] = [];
   const page = pageWith({
     target: { type: "number", title: "Target", default: 10, max: 100 },
     shape: { type: "choice", title: "Shape", choices: ["ring", "bar"], default: "ring" },
@@ -69,7 +69,7 @@ it("sets an option from the Edit menu, refuses one that doesn't fit, and puts ba
 });
 
 async function settings(options: NonNullable<CustomComponent["options"]>) {
-  const ops: AppOp[] = [];
+  const ops: PlainOp[] = [];
   render(
     <PageProvider value={PAGE}>
       <ComponentSettings
@@ -89,7 +89,7 @@ async function settings(options: NonNullable<CustomComponent["options"]>) {
   };
   return { ops, type };
 }
-const saved = (options: NonNullable<CustomComponent["options"]>): AppOp[] => [
+const saved = (options: NonNullable<CustomComponent["options"]>): PlainOp[] => [
   { op: "component.update", id: "ring", set: { options } },
 ];
 

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import dbt_build
 import pytest
-from acme_seed.load import open_lake
+from acme_seed.load import open_warehouse
 from dbt.cli.exceptions import ResultExit
 
 if TYPE_CHECKING:
@@ -28,7 +28,7 @@ def test_only_a_full_success_publishes_captured_inputs(
     model = marts / "orders.sql"
     sql = "select sum(amount) as total from lake.main.raw_orders"
     model.write_text(sql)
-    with open_lake(lake) as conn:
+    with open_warehouse(lake) as conn:
         conn.execute("create schema pipelines")
         conn.execute(
             "create table pipelines.coverage as select * from (values "
@@ -38,7 +38,7 @@ def test_only_a_full_success_publishes_captured_inputs(
         conn.execute("create table raw_orders as select 12 as amount")
 
     def published() -> tuple[object, ...] | None:
-        with open_lake(lake) as conn:
+        with open_warehouse(lake) as conn:
             return conn.execute(
                 "select total, strftime(timezone('UTC',min(complete_until)),'%H:%M') "
                 "from marts.orders cross join main.report_coverage group by total"
@@ -46,7 +46,7 @@ def test_only_a_full_success_publishes_captured_inputs(
 
     dbt_build.build_models(lake, target)
     assert published() == (12, "08:40")
-    with open_lake(lake) as conn:
+    with open_warehouse(lake) as conn:
         conn.execute("insert into raw_orders values (9)")
         conn.execute(
             "update pipelines.coverage set complete_until=case when source='orders' then "
@@ -59,7 +59,7 @@ def test_only_a_full_success_publishes_captured_inputs(
         model.write_text("{{ config(schema='local_check_draft_marts') }} " + sql)
         dbt_build.build_models(lake, target)
     assert published() == (12, "08:40")
-    with open_lake(lake) as conn:
+    with open_warehouse(lake) as conn:
         assert conn.execute("select total from local_check_draft_marts.orders").fetchone() == (21,)
         assert conn.execute(
             "select min(strftime(timezone('UTC',complete_until),'%H:%M')) from main.build_inputs"

@@ -180,14 +180,11 @@ function bigNumberPreset(prefix: string): SlideElement[] {
     },
     {
       id: id(prefix, "hero_kpi"),
-      kind: "number",
+      kind: "text",
+      role: "heading",
       at: { x: 128, y: 300, w: 620, h: 380, z: 2 },
-      label: "Net revenue",
-      value: "$1.42M",
-      delta: "+14.2% vs prior period",
-      better: "higher",
-      positive: true,
-      footnote: "Governed Cube measure",
+      content: "Put the headline KPI here",
+      fontSize: 32,
     },
     {
       id: id(prefix, "narrative"),
@@ -294,20 +291,26 @@ function twoColumnPreset(prefix: string): SlideElement[] {
 }
 
 function metricGridPreset(prefix: string): SlideElement[] {
-  const kpis = [
-    { name: "kpi_1", label: "Metric 1", value: "$482K", delta: "+12.4%" },
-    { name: "kpi_2", label: "Metric 2", value: "3,840", delta: "+6.8%" },
-    { name: "kpi_3", label: "Metric 3", value: "$125.50", delta: "+5.2%" },
-  ].map((item, index): SlideElement => ({
-    id: id(prefix, item.name),
-    kind: "number",
-    at: { x: 88 + index * 484, y: 220, w: 452, h: 210, z: 2 },
-    label: item.label,
-    value: item.value,
-    delta: item.delta,
-    better: "higher",
-    positive: true,
-  }));
+  const kpis = [1, 2, 3].flatMap((n, index): SlideElement[] => {
+    const x = 88 + index * 484;
+    return [
+      {
+        id: id(prefix, `kpi_${String(n)}_card`),
+        kind: "shape",
+        shape: "rounded",
+        at: { x, y: 220, w: 452, h: 210, z: 1 },
+        radius: 16,
+      },
+      {
+        id: id(prefix, `kpi_${String(n)}`),
+        kind: "text",
+        role: "heading",
+        at: { x: x + 28, y: 248, w: 396, h: 154, z: 2 },
+        content: `Put KPI ${String(n)} here`,
+        fontSize: 24,
+      },
+    ];
+  });
   return [
     ...headerElements(prefix, "SCORECARD", "Three headline metrics with supporting trend"),
     ...kpis,
@@ -418,53 +421,6 @@ export function createSlideFromLayout(
     layout,
     ...(title === undefined ? {} : { title }),
     elements,
-  };
-}
-
-/** Creates a starter element for inserting onto a slide canvas. */
-export function starterSlideElement(
-  kind: "text" | "number" | "shape" | "image",
-  elementId: string,
-  firstAssetId?: string,
-): SlideElement {
-  if (kind === "text") {
-    return {
-      id: elementId,
-      kind: "text",
-      role: "body",
-      at: { x: 160, y: 260, w: 620, h: 140, z: 10 },
-      content: "Double-click to edit text",
-      fontSize: 24,
-    };
-  }
-  if (kind === "number") {
-    return {
-      id: elementId,
-      kind: "number",
-      at: { x: 180, y: 240, w: 420, h: 220, z: 10 },
-      label: "New metric",
-      value: "$128K",
-      delta: "+8.4% vs prior",
-      better: "higher",
-      positive: true,
-    };
-  }
-  if (kind === "image") {
-    return {
-      id: elementId,
-      kind: "image",
-      at: { x: 1280, y: 56, w: 220, h: 72, z: 10 },
-      ...(firstAssetId === undefined ? {} : { asset: firstAssetId }),
-      alt: "Brand logo",
-      fit: "contain",
-    };
-  }
-  return {
-    id: elementId,
-    kind: "shape",
-    shape: "rounded",
-    at: { x: 200, y: 240, w: 460, h: 240, z: 2 },
-    radius: 16,
   };
 }
 

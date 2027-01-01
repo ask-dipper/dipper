@@ -82,10 +82,6 @@ Until reopening, protect scratch as raw data. A committed write can predate
 its coverage record: replay the unconfirmed interval, not just the next one.
 The interruption tests exercise DuckDB, not a serving warehouse.
 
-For a bucket-backed DuckLake, merges reuse immutable Parquet blocks from
-earlier loads. New files and writes still go to the bucket.
-See [cache storage and recovery](../../deploy/compose/README.md#ducklake-read-cache).
-
 ## Published coverage
 
 Every source records how far its raw data is complete in `pipelines.coverage`,
@@ -111,12 +107,12 @@ window changes nothing. That includes a release that adds a windowed table
 to a source: the source's row keeps its claim, though the new table holds no
 history until a history load fills it, and the row moves on only once it
 does. The record is written after the load, not inside it, because a dlt
-load is not one transaction on DuckLake or Snowflake.
+load is not one transaction on Snowflake.
 
 `pipelines.coverage` is a view. Each publish appends one row to
 `pipelines.coverage_records`, and the view shows the furthest claim per
-source. Sources publish at the same time, and DuckLake refuses concurrent
-updates of one table; appends never conflict. Read the view, not the records.
+source. Sources publish at the same time, and a warehouse may refuse
+concurrent updates of one table; appends never conflict. Read the view, not the records.
 
 For windowed tables, `kit.partitioned` checks that all earlier days through
 the window end have loaded. For daily snapshots, coverage cannot pass the
@@ -127,11 +123,9 @@ own materializations to see when they last loaded.
 On the local target each source loads its own DuckDB file, and each file holds
 its own `pipelines.coverage` with that source's rows.
 
-Coverage has not run on Snowflake. The tests cover local DuckDB and a DuckLake
-with a file catalog. A file catalog admits one process, so they cannot show
-sources publishing together. For that, run the concurrency check in the
-ingestion container of a development target, whose DuckLake has a Postgres
-catalog:
+Coverage has not run on Snowflake. The tests cover local DuckDB, whose file
+admits one process, so they cannot show sources publishing together. For that,
+run the concurrency check in the ingestion container of a development target:
 
 ```sh
 python -m analytics_ingestion.kit.coverage_check
@@ -177,8 +171,8 @@ registers no job. The toolkit's `contract.json` records each source's jobs, and
 
 ## Trimming a source's older history
 
-`source_history_trim` reviews and applies one source's cutoff on DuckLake or
-DuckDB. A source supports it by its declaration's `history_trim`, which names
+`source_history_trim` reviews and applies one source's cutoff in a local
+DuckDB file; no serving warehouse supports it ([ADR 0123](../../docs/adrs/0123-serve-clients-through-warehouse-adapters.md)). A source supports it by its declaration's `history_trim`, which names
 the rows before a cutoff (`kit.history_trim.HistoryTrim`); today those are
 Shopify orders and the sessions, landing pages and inventory history reports.
 The job, the load guard and the receipts read nothing else about the source. Its dbt check refuses projects that do not

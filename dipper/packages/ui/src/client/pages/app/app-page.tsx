@@ -1,11 +1,11 @@
 // Start the app, theme and calendar reads with the renderer. Opening the app counts as
 // a visit, so read it once here, only after navigating to its page.
 import { inputsFromSearch } from "@dipper/core/browser";
-import { useCallback, useState, type ReactNode } from "react";
+import type { SlidesExportView } from "../../slides/slides-export-view.tsx";
+import { useCallback, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { api as dipperApi } from "../../api.ts";
 import { useToast } from "../../components/toast.tsx";
 import { SandboxFrame } from "../../custom-app/sandbox-frame.tsx";
-import { hasCode } from "../../data/load.ts";
 import { draftReads } from "../../drafts/draft-reads.ts";
 import { useSearch } from "../../navigation/location.tsx";
 import { openWithDraft } from "../../drafts/open.ts";
@@ -62,42 +62,47 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
   );
 }
 
-/** The deck for a file: drawn once its numbers are read, so none is missing from it. */
+/** The deck for a file, drawn as the published app is, with the input values in the URL. */
 function SlidesExportCapture({
   id,
   api,
   address,
 }: Required<AppPageProps> & { readonly address: string }): ReactNode {
   const open = useCallback(async () => {
-    const [app, { weekStart }, { SlidesExportView }, { readSlideTables }] = await Promise.all([
+    const [app, view] = await Promise.all([
       api.getApp(id),
-      api.calendar(),
       import("../../slides/slides-export-view.tsx"),
-      import("../../slides/slide-tables.ts"),
     ]);
     if (!("layout" in app) || app.slides === undefined) {
       return undefined;
     }
-    const { slides } = app;
-    const inputs = inputsFromSearch(app, new URLSearchParams(address), weekStart);
-    const names = slides.frozen === undefined ? Object.keys(app.datasets ?? {}) : [];
-    const datasets = await readSlideTables(
-      names,
-      async (name) => api.runDataset(id, name, inputs),
-      (error) => hasCode(error, "restricted"),
-    );
-    return { slides, datasets, SlidesExportView };
-  }, [address, api, id]);
-  const slideId = new URLSearchParams(address).get("slide") ?? undefined;
+    return { app: { ...app, slides: app.slides }, SlidesExportView: view.SlidesExportView };
+  }, [api, id]);
   return (
     <Opening api={api} open={open}>
-      {(deck) =>
+      {(deck, setting) =>
         deck === undefined ? null : (
-          <deck.SlidesExportView deck={deck.slides} datasets={deck.datasets} slideId={slideId} />
+          <ExportedDeck {...deck} {...setting} api={api} address={address} />
         )
       }
     </Opening>
   );
+}
+
+type ExportView = typeof SlidesExportView;
+
+function ExportedDeck({
+  SlidesExportView: View,
+  address,
+  ...deck
+}: Omit<ComponentProps<ExportView>, "inputs" | "slideId"> & {
+  readonly SlidesExportView: ExportView;
+  readonly address: string;
+}): ReactNode {
+  const { app, weekStart } = deck;
+  const params = useMemo(() => new URLSearchParams(address), [address]);
+  const inputs = useMemo(() => inputsFromSearch(app, params, weekStart), [app, params, weekStart]);
+  return <View {...deck} inputs={inputs} slideId={params.get("slide") ?? undefined} />;
 }
 
 /** Headless reads must use the requested version, never an unrelated draft the editor sees. */

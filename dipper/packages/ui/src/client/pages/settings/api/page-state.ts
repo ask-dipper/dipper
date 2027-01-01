@@ -13,6 +13,7 @@ export type ToolKeysApi = Pick<
   | "calendar"
   | "getRun"
   | "getSourceKeyForm"
+  | "getWorkspaceInstructions"
   | "listConnections"
   | "listSourceKeys"
   | "listSources"
@@ -24,6 +25,7 @@ export type ToolKeysApi = Pick<
   | "removeSourceKey"
   | "saveConnection"
   | "setSourceKey"
+  | "setWorkspaceInstructions"
   | "switchSchedule"
   | "turnOnSource"
 >;

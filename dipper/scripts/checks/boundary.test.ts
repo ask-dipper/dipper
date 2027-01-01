@@ -40,12 +40,12 @@ test.each([
 test.each([
   "env_file=$HOME/.dipper/clients/$name/connectors/connectors.env",
   "# Settings are in ~/.dipper/clients/<client>/connectors.",
-  "https://github.com/ask-dipper/dipper/blob/main/connectors/docs/lake-move.md",
+  "https://github.com/ask-dipper/dipper/blob/main/connectors/docs/development.md",
   "[Dipper Connectors](https://github.com/ask-dipper/dipper/tree/main/connectors)",
   'staged -- ":!:connectors/**"',
   '- "!connectors/**"',
   "git diff --quiet A B -- . ':!connectors'",
-  '-f "$root/stack/e2e/connectors.compose.yaml"',
+  '-f "$root/stack/example/connectors.compose.yaml"',
   '"connectors": [{ "name": "load" }]',
   'schema = "connectors" if name == "coverage" else STAGING',
   'mode: "connectors" | "bucket" = "connectors"',
@@ -53,7 +53,6 @@ test.each([
   "COPY packages /src/connectors-client",
   'if (side === "connectors") {',
   "Unreleased beyond ${connectors.latest}",
-  "DIPPER_LAKE_VOLUME=analytics-connectors-development_lake",
   "The Dipper Connectors checkout has no nightly tag.",
 ])("%s does not", (text) => {
   expect(countReaches(text, "any-file")).toBe(0);
@@ -64,7 +63,7 @@ test.each([
   ["!/connectors/packages", 1],
   ["!**/connectors/**", 1],
   ["**\nconnectors/\nconnectors/packages", 0],
-  ["!stack/e2e/connectors.compose.yaml", 0],
+  ["!stack/example/connectors.compose.yaml", 0],
 ])("a .dockerignore with %j lets in %i Dipper Connectors paths", (text, count) => {
   expect(countReaches(text, "stack/sandbox/Dockerfile.dockerignore")).toBe(count);
   expect(countReaches(text, ".dockerignore")).toBe(count);
@@ -77,7 +76,7 @@ test("prose, fixture data, and the check itself are not scanned", () => {
     "scripts/checks/boundary.ts",
     "scripts/checks/boundary.test.ts",
     "fixtures/client/generator/acme_seed/load.py",
-    "stack/e2e.sh",
+    "stack/restart.sh",
   ];
   expect(files.filter(scanned)).toEqual(files.slice(4));
 });

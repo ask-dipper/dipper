@@ -4,7 +4,7 @@ Loaders write separate raw files under the ingestion state root. With
 ``DBT_RAW_ROOT`` set on the local target, each enabled source that reads a
 ``raw_<name>`` database reads ``<name>/local/<name>.duckdb`` through a
 read-only attachment. Remote
-targets (DuckLake, also DuckDB, and Snowflake) and fixture builds without the
+targets (Snowflake) and fixture builds without the
 setting keep reading the target database.
 """
 
@@ -174,32 +174,17 @@ def _source_relations(target: Path, env: dict[str, str]) -> dict[str, str]:
     return {key: node["relation_name"] for key, node in manifest["sources"].items()}
 
 
-# client_dbt's unit tests cover both remote environments mapping to each
-# warehouse target. Here test each target's real source rendering once.
-@pytest.mark.parametrize(
-    ("warehouse", "database"),
-    [("snowflake", "FIXTURE_RAW."), ("ducklake", '"lake".')],
-)
-def test_remote_targets_ignore_local_raw_files(
-    tmp_path: Path, warehouse: str, database: str
-) -> None:
+# client_dbt's unit tests cover both remote environments. Here test the real
+# source rendering once.
+def test_remote_targets_ignore_local_raw_files(tmp_path: Path) -> None:
     # Parsing opens no warehouse connection, so fixture credentials suffice.
-    client = tmp_path / "client.yaml"
-    _ = client.write_text(
-        ALL_SOURCES.read_text().replace(
-            "warehouse: ducklake", f"warehouse: {warehouse}"
-        )
-    )
-    password = tmp_path / "catalog_password"
-    _ = password.write_text("fixture")
     env = {
         "ANALYTICS_ENVIRONMENT": "development",
         "DBT_NAMESPACE": "candidate",
         "SNOWFLAKE_ACCOUNT": "fixture",
         "SNOWFLAKE_USER": "fixture",
         "SNOWFLAKE_DATABASE": "FIXTURE_RAW",
-        "DUCKLAKE_CATALOG_PASSWORD_PATH": str(password),
-        "ANALYTICS_CLIENT_CONFIG": str(client),
+        "ANALYTICS_CLIENT_CONFIG": str(ALL_SOURCES),
     }
     plain = _source_relations(tmp_path / "plain", env)
     attached = _source_relations(
@@ -207,7 +192,7 @@ def test_remote_targets_ignore_local_raw_files(
     )
 
     assert attached == plain
-    assert all(name.startswith(database) for name in plain.values()), plain
+    assert all(name.startswith("FIXTURE_RAW.") for name in plain.values()), plain
 
 
 def test_local_target_names_attached_files_only_when_configured(
