@@ -30,8 +30,6 @@ const STATIC_TITLES: Readonly<Record<string, string>> = {
   "/metrics": "Metrics",
   "/data-health": "Data health",
   "/routines": "Routines",
-  "/knowledge": "What Dipper knows",
-  "/knowledge/you": "What Dipper knows",
   "/help": "Help",
 };
 

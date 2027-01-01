@@ -54,9 +54,6 @@ const PRIVATE = new Set([
   "skill.create",
   "skill.copy",
   "code.run",
-  // Drafts only their author reads. Publishing one is audited.
-  "note.create",
-  "note.revise",
   // Personal state and conversations. Inviting, removing people, leaving and deleting a
   // shared chat are audited. Changes to approval settings still need audit.
   "app.custom.pref.set",

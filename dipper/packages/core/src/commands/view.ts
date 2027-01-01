@@ -22,7 +22,7 @@ const ViewOpen = Type.Object(
   {
     page: Type.Enum(PAGE_NAMES, {
       description:
-        "app opens one app, hub a hub on one of its apps' tabs, apps the Apps page, metrics the Metrics page, inbox your reports, alerts and approvals, home Home, settings Settings, data-health the Data health page, which shows the state of the data and its loads, routines the Routines page, which lists the person's routines and alerts, knowledge the page What Dipper knows, where they read and fix what Dipper knows about the company and about them, and help the Help page, with their next steps, what's new, the docs, and their own AI use.",
+        "app opens one app, hub a hub on one of its apps' tabs, apps the Apps page, metrics the Metrics page, inbox your reports, alerts and approvals, home Home, settings Settings, data-health the Data health page, which shows the state of the data and its loads, routines the Routines page, which lists the person's routines and alerts, and help the Help page, with their next steps, what's new, the docs, and their own AI use.",
     }),
     app: Type.Optional(AppId),
     hub: Type.Optional(HubId),

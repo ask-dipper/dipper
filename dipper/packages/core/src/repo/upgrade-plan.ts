@@ -1,5 +1,5 @@
 // What converting a client repo's old files would do. Each kind of file plans its own part, and
-// commands/context-upgrade.ts writes them together.
+// commands/skill-upgrade.ts writes them together.
 import type { FileChange } from "./change.ts";
 
 export interface UpgradePlan {

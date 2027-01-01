@@ -11,13 +11,8 @@ import { memoryNewsSent, sqlNewsSent, type NewsSent } from "./home/news-sent.ts"
 import { memoryPulseStore, sqlPulseStore } from "./home/pulse-store.ts";
 import { memoryApprovals, sqlApprovals } from "./connections/approvals.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
-import { noteHome, oldBrandContextFile } from "./brand-context.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
-import { oldEventsFile } from "./events/file.ts";
-import { sqlEvents } from "./events/sql.ts";
-import { memoryEvents } from "./events/store.ts";
-import { sqlNotes } from "./notes/sql.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
@@ -31,11 +26,8 @@ import { memoryOrigins, sqlOrigins, type OriginTable } from "./tasks/activity.ts
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
 import { sqlLedger, sqlUsage } from "./usage/sql.ts";
 import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
-import { readAccessFile } from "./access/file.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
-import { checkContext } from "./tables/check-context.ts";
-import { legacyTerms } from "./terms/history.ts";
 import { checkSchema, updateSchema, type SchemaUpdate } from "./tables/update.ts";
 import type { Config } from "./config.ts";
 import { readClientConfig } from "./client-config/file.ts";
@@ -86,7 +78,6 @@ export function memoryStores(
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
       pulse: memoryPulseStore(),
-      events: memoryEvents(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       inbox,
@@ -129,13 +120,7 @@ async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<Sche
   return updateSchema(sql, undefined, {
     ...(repoDir === undefined
       ? {}
-      : {
-          homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics,
-          brandContext: async () => oldBrandContextFile(repoDir),
-          noteHome: async () => noteHome(await readAccessFile(repoDir)),
-          events: async () => oldEventsFile(repoDir),
-          terms: async () => legacyTerms(repoDir),
-        }),
+      : { homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics }),
     aiKeys: async () => savedAiKeys(files),
   });
 }
@@ -160,8 +145,6 @@ async function sqlStores(
       usage: sqlUsage(sql),
       origins: sqlOrigins(sql, report),
       audit: sqlAudit(sql),
-      notes: sqlNotes(sql),
-      events: sqlEvents(sql),
       homeDesks: sqlHomeDesks(sql),
       pulse: sqlPulseStore(sql),
       ledger: sqlLedger(sql),
@@ -198,25 +181,16 @@ export async function postgresStores(
 export function storeMigration(
   workspace: Workspace,
   report: Report,
-): ((check?: "context") => Promise<SchemaUpdate>) | undefined {
+): (() => Promise<SchemaUpdate>) | undefined {
   const { databaseUrl } = workspace;
   if (databaseUrl === undefined) {
     return undefined;
   }
-  return async (check) => {
+  return async () => {
     const sql = postgres(databaseUrl, report);
     try {
-      if (check === "context") {
-        return await checkContext(sql, workspace.repoDir);
-      }
       return await upgrade(sql, workspace);
     } catch (error) {
-      if (check === "context") {
-        throw new CommandError(
-          "upstream",
-          "Dipper couldn't check stored context. Check the database version and workspace access file before upgrading.",
-        );
-      }
       const why = error instanceof Error ? error.message : "";
       throw new CommandError("upstream", `The database couldn't be updated. ${why}`.trim());
     } finally {

@@ -24,8 +24,6 @@ export const PHONE = /iPhone|iPod|Windows Phone|Android.*Mobile/i;
 
 const CALENDAR = ["calendar.get", {}] as const;
 const THEME = ["theme.get", {}] as const;
-/** Whether the workspace can keep notes, which What Dipper knows asks before it reads any. */
-const KEEPS_NOTES = ["subject.resolve", { kind: "workspace", name: "workspace" }] as const;
 
 export const PAGE_STARTS: readonly PageStart[] = [
   {
@@ -97,11 +95,6 @@ export const PAGE_STARTS: readonly PageStart[] = [
     paths: ["/routines/:id"],
     code: ["routines/routine-page.tsx"],
     reads: [["routine.get", { id: ":id" }], ["routine.runs", { id: ":id" }], CALENDAR],
-  },
-  {
-    paths: ["/knowledge", "/knowledge/you"],
-    code: ["knowledge/knowledge.tsx"],
-    reads: [KEEPS_NOTES, ["context.search", {}], ["context.always", {}], CALENDAR],
   },
   { paths: ["/help"], code: ["help/help.tsx"], reads: [["home.steps.get", {}]] },
   { paths: ["/settings", "/settings/:section"], code: ["settings/settings.tsx"], reads: [] },

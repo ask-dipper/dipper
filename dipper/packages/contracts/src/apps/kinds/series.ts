@@ -89,12 +89,6 @@ const schema = Type.Object(
     type,
     dataset: Name,
     ...drawn(Field),
-    events: Type.Optional(
-      Type.Boolean({
-        description:
-          "Whether the chart marks events in range. On by default when x is a time dimension, and only then.",
-      }),
-    ),
     format,
     formats,
     labels,

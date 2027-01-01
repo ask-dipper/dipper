@@ -58,10 +58,10 @@ async function saved(approval?: ApprovalMode) {
     });
   }, context);
   const judge = vi.fn<Judge>(async () => Promise.resolve({ allow: true, probabilities: YES }));
-  const runs = async (hasJudge: boolean, asks?: true) =>
+  const runs = async (hasJudge: boolean) =>
     runsUnasked(
       { harness: () => harness, ...(hasJudge ? { judge } : {}) },
-      asks ? { ...RENAME, shown: { summary: undefined, asks } } : RENAME,
+      RENAME,
       { conversationId: conversation.id },
       context,
     );
@@ -357,12 +357,4 @@ it("still reads a record kept before modes, which has no mode", async () => {
   const t = await saved("manual");
   await t.harness.commit(async (tx) => recordUnasked(tx, t.conversation.id, before), context);
   expect(await t.kept()).toEqual([before]);
-});
-
-it("asks in Auto when the preview says so, without asking the judge", async () => {
-  const { runs, judge, kept } = await saved("auto");
-  expect(await runs(true, true)).toBe(false);
-  expect(judge).not.toHaveBeenCalled();
-  expect(await kept()).toEqual([]);
-  expect(await runs(true)).toBe(true);
 });

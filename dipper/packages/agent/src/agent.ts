@@ -51,7 +51,7 @@ import {
 import type { RoutingRecord } from "./conversations/docs.ts";
 import { unrecorded } from "./conversations/usage-marks.ts";
 import { closeRoutineQuestions, questionSnapshot } from "./conversations/questions-state.ts";
-import { displayedQuestions, noteQuestionFor, noteChecks } from "./chat/note-questions.ts";
+import { displayedQuestions } from "./chat/open-questions.ts";
 import { watchConversation } from "./chat/events.ts";
 import { settledWithin } from "./chat/settled.ts";
 import {
@@ -643,7 +643,6 @@ function answerer(
       answers,
       approvals,
       submit,
-      readNote: noteQuestionFor(runtime.backend, by),
       beforeDecision,
     });
     if (outcome.ok) {
@@ -847,26 +846,7 @@ function detailReader(
   runtime: Runtime,
   approvalSetting: ApprovalConversations["setting"],
 ): Agent["get"] {
-  const checkNote = noteChecks(runtime.backend);
-  return async (email, id, notePreview) => {
-    const detail = await detailOf(store, email, id, {
-      runtime,
-      approvalSetting,
-      checkNote,
-      notePreview,
-    });
-    if (!detail || typeof notePreview !== "string") {
-      return detail;
-    }
-    // The person may have dismissed the card in another tab during the check.
-    const conversation = await findConversation(store, email, id);
-    if (!conversation) {
-      return undefined;
-    }
-    const latest = await questionSnapshot(store.harness, conversation.id, context);
-    const ids = new Set(latest?.open.map((set) => set.id));
-    return { ...detail, questions: detail.questions.filter((set) => ids.has(set.id)) };
-  };
+  return async (email, id) => detailOf(store, email, id, { runtime, approvalSetting });
 }
 
 async function detailOf(
@@ -876,11 +856,7 @@ async function detailOf(
   {
     approvalSetting,
     runtime,
-    checkNote,
-    notePreview,
   }: {
-    readonly checkNote: ReturnType<typeof noteChecks>;
-    readonly notePreview: false | string | undefined;
     readonly approvalSetting: ApprovalConversations["setting"];
     readonly runtime: Runtime;
   },
@@ -904,18 +880,7 @@ async function detailOf(
     history: await refreshKeyForms(history, async (name, input) =>
       runAs(name, input, await runtime.backend.contextOf(email)),
     ),
-    questions: await Promise.all(
-      open.map(async (set) =>
-        displayedQuestions(set, {
-          you: personKey(email),
-          owner: shared?.owner,
-          read:
-            notePreview === undefined || notePreview === set.id
-              ? checkNote(email, id, set.id)
-              : undefined,
-        }),
-      ),
-    ),
+    questions: open.map((set) => displayedQuestions(set, shared?.owner)),
   };
 }
 

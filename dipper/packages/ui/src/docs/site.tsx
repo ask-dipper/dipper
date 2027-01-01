@@ -36,12 +36,14 @@ export const navigation = [
     names: ["inbox", "alerts", "routines", "skills", "mcp-servers", "external-chat", "terminal"],
   },
   {
-    title: "Notes and lineage",
-    names: ["what-dipper-knows", "events", "notes", "sources"],
-  },
-  {
     title: "Your workspace",
-    names: ["access", "workspace-settings", "how-dipper-builds-a-pipeline", "runs-and-the-queue"],
+    names: [
+      "access",
+      "workspace-settings",
+      "how-dipper-builds-a-pipeline",
+      "runs-and-the-queue",
+      "sources",
+    ],
   },
   {
     title: "For developers",

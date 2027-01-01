@@ -94,10 +94,7 @@ function conversationRoutes(router: Router, run: Run): void {
   );
   router.get(
     "/api/chat/conversations/:id",
-    run((request) => [
-      "conversation.get",
-      { ...one(request), quoted_rows: true, note_preview: request.query["note_preview"] ?? false },
-    ]),
+    run((request) => ["conversation.get", { ...one(request), quoted_rows: true }]),
   );
   router.patch(
     "/api/chat/conversations/:id",

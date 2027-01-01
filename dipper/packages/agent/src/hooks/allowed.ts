@@ -15,7 +15,6 @@ import { WorkbookCreated } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId } from "@earendil-works/pi-durable";
-import { noteCard } from "../note-cards.ts";
 import { personIn, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/test-run.ts";
@@ -32,10 +31,6 @@ async function changedSince(
   call: CommandCall,
   input: unknown,
 ): Promise<string | undefined> {
-  const card = noteCard(call.command);
-  if (card !== undefined && call.noteEvidence === undefined) {
-    return card.unchecked;
-  }
   if (call.command === "feedback.file") {
     const { summary } = await as.preview(call.command, input);
     return matchesFeedback(call, summary)
@@ -57,8 +52,7 @@ function requireKnownOutcome({ command }: CommandCall, envelope: Envelope): void
 }
 
 /** What the person's answer adds to the call, for the command to hold to. */
-const answeredWith = ({ noteEvidence, lasting, server }: CommandCall) => ({
-  ...(noteEvidence === undefined ? {} : { approvedEvidence: noteEvidence }),
+const answeredWith = ({ lasting, server }: CommandCall) => ({
   ...(lasting === undefined ? {} : { lastingYes: lasting }),
   // mcp.call sends nothing when the server isn't what the person saw any more.
   ...(server === undefined ? {} : { confirmed: server }),

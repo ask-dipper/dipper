@@ -50,7 +50,7 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "app.slides.comments.resolve": "as app.slides.comments.add",
   "note.supersede": "can't be undone",
   "note.withdraw": "can't be undone",
-  "context.upgrade": "rewrites many files at once, so a person looks at its preview first",
+  "skill.upgrade": "rewrites many files at once, so a person looks at its preview first",
   "stack.migrate": "has no way back to the old tables",
   // Sends something outside Dipper or to someone.
   "access.person.invite": "emails the person",
@@ -108,7 +108,6 @@ describe("AUTO_ALLOW_POLICY", () => {
     "ai.provider.save",
     "ai.provider.remove",
     "ai.model.test",
-    "note.erase",
   ])("never judges %s", (name) => {
     expect(mayAutoAllow(named(name), {})).toBe(false);
   });
@@ -153,8 +152,6 @@ describe("mayAutoAllow", () => {
     ["app.set", { app: "weekly-sales", groups: ["finance"] }],
     ["app.set", { app: "weekly-sales", owner: "sam@acme.com" }],
     ["app.set", { app: "weekly-sales", locked: true }],
-    ["event.publish", { id: "spring-sale", access: { groups: ["finance"] } }],
-    ["event.publish", { id: "spring-sale", type: "promotion", title: "Spring sale" }],
     ["skill.publish", { skill: "pricing", text: "" }],
     ["access.edit", ops("person.add", "group.add_people", "scope.give")],
     ["app.workbook.edit", ops("setCells", "deleteSheet", "deleteLines")],
@@ -182,11 +179,6 @@ describe("mayAutoAllow", () => {
 
   it.each([
     ["app.publish", { app: "margin-lab", acknowledge: ["tests/a.json"] }],
-    ["event.publish", { id: "spring", audience: { groups: ["finance"] } }],
-    ["event.publish", { id: "spring", audience: null }],
-    ["event.publish", { id: "spring", activation: "always" }],
-    ["event.publish", { id: "spring", activation: "on_demand" }],
-    ["event.publish", { id: "spring", alwaysFor: { admins: true } }],
     ["access.edit", ops("person.add", "person.remove")],
     ["access.edit", ops("group.remove")],
     ["access.edit", ops("scope.remove")],
@@ -229,10 +221,6 @@ describe("batchRefusal", () => {
 });
 
 describe("changesWhoSees", () => {
-  it("never lets the decision model publish a note, whose input doesn't say who may read it", () => {
-    expect(mayAutoAllow(named("note.publish"), { id: "note", revision: "draft" })).toBe(false);
-  });
-
   it.each([
     ["draft.publish", { kind: "metric", name: "orders.aov", version: 1 }],
     ["draft.publish", { kind: "segment", name: "orders.big", version: 1 }],
@@ -243,10 +231,6 @@ describe("changesWhoSees", () => {
     ["draft.publish", { kind: "cube.review", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],
     ["app.set", { app: "weekly-sales", visibility: "everyone" }],
-    ["event.publish", { id: "spring-sale" }],
-    ["event.publish", { id: "spring-sale", audience: { groups: ["finance"] } }],
-    ["event.publish", { id: "spring-sale", activation: "always", alwaysFor: { admins: true } }],
-    ["note.publish", { id: "note", revision: "draft" }],
     ["skill.publish", { skill: "pricing", text: "" }],
     ["access.edit", ops("group.add_people")],
   ])("keeps %s %j from a routine's task and a shared question", (name, input) => {

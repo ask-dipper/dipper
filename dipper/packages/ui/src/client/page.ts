@@ -1,7 +1,7 @@
 // What every component and input on an app page shares: the app, the input values, the API, the
 // theme's mapped colors, the day the client's weeks start on, the client's time zone, and the
 // events its charts mark.
-import type { App, DatasetResult, Event, ThemeResult, Weekday } from "@dipper/core/browser";
+import type { App, DatasetResult, ThemeResult, Weekday } from "@dipper/core/browser";
 import { createContext, use } from "react";
 import type { AppApi, Inputs } from "./api.ts";
 import type { Load } from "./data/load.ts";
@@ -26,8 +26,6 @@ export interface Page {
   readonly weekStart: Weekday;
   /** The client's time zone, which sets today, as in dataset.run. */
   readonly timezone: string;
-  /** The events the page's charts over time mark. Unset while they load, or where there are none. */
-  readonly events?: readonly Event[] | undefined;
   /** Whether the person can edit this app. */
   readonly canEdit?: boolean | undefined;
   /** The components a draft changed, which the page marks. Unset on a published app. */

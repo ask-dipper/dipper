@@ -126,19 +126,6 @@ function bucketSize(xColumn: Column | undefined): { granularity?: string } {
   return granularity === undefined ? {} : { granularity };
 }
 
-/** Whether a chart of the result would have time on its x axis. */
-export function hasTimeAxis(
-  spec: Spec,
-  result: DatasetResult,
-  grouping?: readonly string[],
-): boolean {
-  return xOf(spec, result, grouping)?.type === "time";
-}
-
-function xOf(spec: Spec, result: DatasetResult, grouping?: readonly string[]): Column | undefined {
-  return findX(spec.x, result.columns, dimensionsOf(result, grouping));
-}
-
 function dimensionsOf(result: DatasetResult, grouping?: readonly string[]): Column[] {
   if (grouping === undefined) {
     return result.columns.filter((column) => column.type !== "number");

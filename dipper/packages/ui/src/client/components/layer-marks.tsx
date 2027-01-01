@@ -1,6 +1,6 @@
 // A chart's layers (concept/apps.md#chart-layers): each one's shaded band under the chart's own
 // marks and its dashed line over them, its place in the legend, and its values in the tooltip. The
-// dates a layer marks draw with the chart's events (event-markers.tsx).
+// dates a layer marks are in layer-markers.tsx.
 import { CUSTOM_CALCULATION, HIGH, LOW, type ChartLayer } from "@dipper/core/browser";
 import { Area, BandLine, Line, type LineConfig, type TooltipRow } from "@dipper/charts";
 import { curveMonotoneX } from "@visx/curve";

@@ -6,21 +6,10 @@
 // add, rename, or retype a table, column, or index, add a change at the end.
 
 import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.ts";
-import {
-  BRAND_DOCUMENTS,
-  BRAND_TABLES,
-  copyOldBrandContext,
-  moveBrandToNote,
-  type NoteHome,
-} from "../brand-context.ts";
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
-import type { LegacyTerm } from "../terms/history.ts";
-import { TERM_NOTES } from "./term-notes.ts";
 import { CLOSE_REQUEST_RUNS } from "./request-removal.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
-import type { Event } from "../events/event.ts";
-import { copyOldEvents, EVENT_DOCUMENTS, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
 import {
   DELIVERED_SUGGESTIONS,
   DISCOVERY_TABLES,
@@ -30,6 +19,10 @@ import {
   PATTERN_SUGGESTION_TABLES,
 } from "./personal.ts";
 import {
+  BRAND_DOCUMENTS,
+  BRAND_TABLES,
+  EVENT_DOCUMENTS,
+  EVENT_TABLES,
   NOTE_BRIEF,
   NOTE_ERASURE_AUDIENCES,
   NOTE_ERASURES,
@@ -37,21 +30,14 @@ import {
   NOTE_SUPERSESSIONS,
   NOTE_TABLES,
   NOTE_WITHDRAWALS,
-} from "../notes/sql.ts";
+  SINGLE_EVENT_HOME,
+} from "./business-context.ts";
 
 /** What an update brings into the tables from the workspace's files. */
 export interface Moved {
   readonly homeMetrics: HomeDefaults;
   /** AI keys an earlier Dipper kept in files, sealed for the keychain (ai/saved-files.ts). */
   readonly aiKeys: () => Promise<readonly SealedRow[]>;
-  /** The text of the client repo's context.md, where an earlier Dipper kept the brand context. */
-  readonly brandContext: () => Promise<string | undefined>;
-  /** Who the workspace and its people are, for the notes the brand context and terms become. */
-  readonly noteHome: () => Promise<NoteHome>;
-  /** The events in the client repo's events.yaml, where an earlier Dipper kept them. */
-  readonly events: () => Promise<readonly Event[] | undefined>;
-  /** The terms in the client repo, where an earlier Dipper kept them, each with its versions. */
-  readonly terms: () => Promise<readonly LegacyTerm[]>;
 }
 
 type Step = string | ((tx: Queries, moved: Moved) => Promise<void>);
@@ -571,7 +557,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
     )`,
     "CREATE INDEX IF NOT EXISTS audit_newest ON audit_action(at,operation)",
   ],
-  // Durable notes and their history (concept/business-context.md#notes).
+  // Durable notes and their history.
   NOTE_TABLES,
   // Which audit operation published each note.
   NOTE_OPERATIONS,
@@ -600,7 +586,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
        REFERENCES note_revision (workspace,note,id)`,
     `CREATE INDEX IF NOT EXISTS note_corrections ON note (workspace,corrects_id,corrects_revision) WHERE corrects_id IS NOT NULL`,
   ],
-  // Which note replaced another (concept/business-context.md#notes).
+  // Which note replaced another.
   NOTE_SUPERSESSIONS,
   // Notes withdrawn from current answers while keeping permitted history.
   NOTE_WITHDRAWALS,
@@ -649,7 +635,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   // One home for the brand context, which was the file context.md. No release pinned notes to it.
   [
     ...BRAND_TABLES,
-    async (tx, { brandContext }) => copyOldBrandContext(tx, await brandContext()),
     "DROP TABLE IF EXISTS brief_entry",
     "DELETE FROM content_authority WHERE kind = 'brief'",
   ],
@@ -784,11 +769,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
     )`,
   ],
   // One home for business events, which were in events.yaml or imported via content_authority.
-  [
-    ...SINGLE_EVENT_HOME,
-    async (tx, { events }) => copyOldEvents(tx, await events()),
-    "DROP TABLE IF EXISTS content_authority",
-  ],
+  [...SINGLE_EVENT_HOME, "DROP TABLE IF EXISTS content_authority"],
   // Mark taken repeated-work offers separately from declined ones so the agent can still read them.
   ["ALTER TABLE pattern_suggestion ADD COLUMN IF NOT EXISTS taken_at timestamptz"],
   // When a publish set a custom app's draft record aside. Only records in the kept scope have one.
@@ -839,12 +820,13 @@ export const CHANGES: readonly (readonly Step[])[] = [
       PRIMARY KEY (person, function)
     )`,
   ],
-  // The brand context becomes a note that every conversation starts with, and has no other copy.
-  [async (tx, { noteHome }) => moveBrandToNote(tx, noteHome), "DROP TABLE brand_context"],
+  // Moved the brand context into a note and dropped its table. Dipper has no notes now, so a
+  // database that still has the table keeps it as it is.
+  [],
   // Who an erased note was for, since erasing it clears the header that said so.
   NOTE_ERASURE_AUDIENCES,
-  // Each term in the client repo becomes a note. Its file stays, and nothing reads it again.
-  TERM_NOTES,
+  // Copied each term in the client repo into a note. Its file stays, and nothing reads it.
+  [],
   // Long-running work is removed. Only run.start ever titled a run, and it alone used command:work,
   // so nothing else matches. What is still open would wait for good, so it stops, and retention
   // then clears it. command:work is also what run.retry refuses.

@@ -1,5 +1,5 @@
 // Gives each automatic skill from before those were documents a type and a title. Its steps and
-// summary, which people approved, stay as they are. It only plans: commands/context-upgrade.ts
+// summary, which people approved, stay as they are. It only plans: commands/skill-upgrade.ts
 // writes.
 import { parseDocument, stringify } from "yaml";
 import { MARKDOWN_PARTS } from "../parse.ts";

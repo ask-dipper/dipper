@@ -89,8 +89,8 @@ const Instruction = Type.Object(
 /** Where a skill comes from: Dipper's code, or the client repo (concept/skills.md). */
 type SkillKind = "built-in" | "client" | "personal";
 
-/** Who may run a built-in skill: everyone, editors, analysts, developers, or admins. */
-export type Audience = "everyone" | "editors" | "analysts" | "developers" | "admins";
+/** Who may run a built-in skill: everyone, editors, analysts, or developers. */
+export type Audience = "everyone" | "editors" | "analysts" | "developers";
 
 /** A skill as commands and the agent read it. */
 export interface Skill {
@@ -120,7 +120,7 @@ export interface Skill {
   readonly builds?: true;
   /**
    * Its path in the client repo, such as skills/weekly-review/SKILL.md, or in Dipper's code for a
-   * built-in skill, such as dipper:skills/set-up-dipper/SKILL.md.
+   * built-in skill, such as dipper:skills/build-a-cube/SKILL.md.
    */
   readonly file: string;
   /** The whole file. */
@@ -136,7 +136,7 @@ export interface CheckedSkill {
   readonly warnings: readonly string[];
   /**
    * An automatic skill from before those had a type and title, when that is all it lacks. It isn't
-   * followed until context.upgrade converts it.
+   * followed until skill.upgrade converts it.
    */
   readonly legacy?: Skill;
 }
@@ -192,7 +192,7 @@ export function checkSkill(folder: string, text: string): CheckedSkill {
 }
 
 const NEEDS_TYPE =
-  "An automatic skill needs type: instruction and a one-line title in its front matter. context.upgrade adds them to one written before that.";
+  "An automatic skill needs type: instruction and a one-line title in its front matter. skill.upgrade adds them to one written before that.";
 
 /** Holds an automatic skill to its document's fields, and leaves any other as it is. */
 function asDocument(

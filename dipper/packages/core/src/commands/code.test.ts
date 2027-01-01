@@ -179,9 +179,6 @@ describe("commands the chat follows with a step of its own", () => {
     expect(CHAT_STEPS).toEqual({
       "answer.show": "alone",
       "connection.key.form": "alone",
-      "context.search": "alone",
-      "context.get": "alone",
-      "context.history": "alone",
       "draft.preview": "alone",
       "source.key.form": "alone",
       "view.open": "alone",
@@ -252,7 +249,7 @@ describe("who runs scripts", () => {
     const [skills] = (await script("code.run", MCP_WRITES, [{ command: "skill.list" }])).replies;
     expect(JSON.stringify(skills)).toContain("build-a-dashboard");
     expect(JSON.stringify(skills)).not.toContain("build-a-custom-app");
-    const setUp = { command: "skill.get", input: { name: "set-up-dipper" } };
+    const setUp = { command: "skill.get", input: { name: "build-a-pipeline" } };
     const [skill] = (await script("code.read", MCP_READS, [setUp])).replies;
     expect(skill).toMatchObject({ envelope: { ok: false, error: { code: "forbidden" } } });
   });

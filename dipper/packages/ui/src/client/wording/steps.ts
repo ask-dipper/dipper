@@ -202,11 +202,11 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
     "Checking what Dipper reads before every answer",
   ],
   "context.search": ["Searched what people wrote", "Searching what people wrote"],
-  "context.upgrade.preview": [
+  "skill.upgrade.preview": [
     "Checked which files need the new format",
     "Checking which files need the new format",
   ],
-  "context.upgrade": ["Moved files to the new format", "Moving files to the new format"],
+  "skill.upgrade": ["Moved files to the new format", "Moving files to the new format"],
   "context.get": ["Opened something people wrote", "Opening something people wrote"],
   "context.publish": ["Saved the brand context", "Saving the brand context"],
   "context.history": [

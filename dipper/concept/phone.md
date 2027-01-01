@@ -21,7 +21,7 @@ On phone viewports (below desktop/tablet widths, in portrait or landscape), sign
   - `/inbox` and `/inbox/:id` open **Inbox** (and drill straight into the named item).
   - Chat links open **Chat**.
   - Sign-in and [external MCP](external-mcp.md) consent pages work as on desktop.
-  - Any other workspace link (apps, hubs, Metrics, Data, Data health, Routines, What Dipper knows, Settings) shows the [bigger-screen handoff](#desktop-links).
+  - Any other workspace link (apps, hubs, Metrics, Data, Data health, Routines, Settings) shows the [bigger-screen handoff](#desktop-links).
 
 ## Pulse
 
@@ -65,7 +65,7 @@ The **Chat** tab is full-screen [Chat](chat.md), using the same conversations, m
 
 ## Desktop links
 
-Opening a desktop-only workspace link on a phone — such as an app, hub, Metrics, Data, Data health, Routines, What Dipper knows, or Settings — does not try to render the desktop layout and does not rewrite the address, so the link stays intact if opened later on a laptop:
+Opening a desktop-only workspace link on a phone — such as an app, hub, Metrics, Data, Data health, Routines, or Settings — does not try to render the desktop layout and does not rewrite the address, so the link stays intact if opened later on a laptop:
 
 - Show the bird above a warm notice naming the page when the person may open it (for example, `"Weekly sales is built for bigger screens"`). When the person lacks access or the page does not exist, show the generic notice without revealing its title ([Unavailable](interface.md#shared-states)).
 - Offer two actions:

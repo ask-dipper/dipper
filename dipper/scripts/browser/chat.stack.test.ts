@@ -1,14 +1,6 @@
 // Browser E2E: real chat panel -> SSE stream -> real server -> scripted agent -> live Acme Cube
 // query and write-confirmation flow, plus conversation persistence across reloads.
-import {
-  contextFor,
-  fieldsOf,
-  memoryStores,
-  postgresStores,
-  readTestStack,
-  runCommand,
-} from "@dipper/core";
-import { describe, expect, onTestFinished, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { copyAcmeRepo, openBrowser, openChat, sendChat } from "../test/browser.ts";
 
 describe("browser chat end-to-end", () => {
@@ -195,74 +187,3 @@ describe("browser chat end-to-end", () => {
     expect(browser.errors).toEqual([]);
   }, 120_000);
 });
-
-test("shows the evidence and the exact original before publishing a correction from chat", async () => {
-  const repoDir = await copyAcmeRepo();
-  const stack = readTestStack();
-  const auth = { secret: "s".repeat(32) };
-  const fail = (error: unknown) => {
-    throw error;
-  };
-  const db = await postgresStores(stack.databaseUrl, fail, { makeTables: true });
-  onTestFinished(db.close);
-  const stores = { ...memoryStores(fail, { testAudit: true }), notes: db.notes };
-  const email = "maya@acme.com";
-  const context = await contextFor(
-    { ...stack, repoDir, auth },
-    email,
-    { name: "cli", via: "process", scope: "write" },
-    { stores },
-  );
-  const run = async (name: string, input: object) => {
-    const reply = await runCommand(name, input, context);
-    if (!reply.ok) {
-      throw new Error(reply.error.message);
-    }
-    return fieldsOf(reply.result);
-  };
-  await run("subject.initialize", {});
-  const app = await run("subject.resolve", { kind: "app", name: "weekly-sales" });
-  const evidence = [{ kind: "app", id: app.get("id"), relation: "supports" }];
-  const original = await run("note.create", {
-    title: "Why sales is small",
-    text: "Kept small for tablets.",
-  });
-  const corrects = { id: original.get("id"), revision: original.get("revision") };
-  await run("note.publish", corrects);
-  const draft = await run("note.create", {
-    title: "Phones, not tablets",
-    text: "Kept small for phones.",
-    evidence,
-    corrects,
-  });
-  const input = { id: String(draft.get("id")), revision: String(draft.get("revision")) };
-  const browser = await openBrowser({
-    email,
-    repoDir,
-    auth,
-    stores,
-    replies: [
-      {
-        tool: "run_command",
-        args: { command: "command.describe", input: { name: "note.publish" } },
-      },
-      { tool: "run_command", args: { command: "note.publish", input } },
-      "Published the note.",
-    ],
-  });
-  await browser.goto("/");
-  const panel = await openChat(browser.page);
-  await sendChat(panel, "Publish my note.");
-  const questions = panel.getByRole("form", { name: "The agent's questions" });
-  await questions
-    .getByText(`Evidence (supports): weekly-sales (app) ${String(app.get("id"))}`, { exact: false })
-    .waitFor({ timeout: 30_000 });
-  await questions
-    .getByText('Original excerpt: "Kept small for tablets."', { exact: false })
-    .waitFor();
-  await questions.getByText(String(corrects.revision), { exact: false }).waitFor();
-  await questions.getByRole("button", { name: "Allow", exact: true }).click();
-  await panel.getByText("Published the note.").waitFor({ timeout: 30_000 });
-  expect((await run("note.get", input)).get("state")).toBe("published");
-  expect(browser.errors).toEqual([]);
-}, 90_000);

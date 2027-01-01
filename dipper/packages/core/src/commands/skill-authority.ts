@@ -189,7 +189,7 @@ const NEEDS_UPGRADE: ResolvedSkills = {
   applied: [],
   conflicts: [],
   totalWords: 0,
-  note: "Matched instructions are still in an older format. Pausing until a developer converts them with context.upgrade.",
+  note: "Matched instructions are still in an older format. Pausing until a developer converts them with skill.upgrade.",
 };
 
 export async function resolveScopedSkills(

@@ -61,11 +61,6 @@ _Not_: a run, though one can start or wait there
 _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
-**Context**:
-What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event or automatic instruction.
-_Not_: a permission or the amount an AI model can hold at once, its "context window"
-_Avoid_: memory, knowledge base, profile
-
 ## Customers and people
 
 **Brand**:
@@ -136,35 +131,9 @@ _Avoid_: calling it a metric
 A filter saved in the Cube model under a name, such as orders from returning customers.
 _Avoid_: using "segment" for a group
 
-**Note**:
-A titled, attributed account of what someone saw or decided and why, about the workspace or things in it such as an app or a metric. It can also say what a word means here, whether or not Dipper has data for it. A draft is its author's alone until they publish it.
-_Not_: a **Home note**
-_Avoid_: comment, memory; "term" or "glossary entry" for one that explains a word
-
-**Topic**:
-A name people give related context documents so they can find them together. A subject identifies the particular thing a document is about and can limit who reads it. A topic does neither.
-_Not_: an alias, another name for one entry
-
 **Home note**:
-Text a person places on their own [Home](concept/interface.md#home). Only they see it, and the `note.*` commands never read it.
-_Avoid_: note alone, sticky note
-
-**Correction**:
-A separate note pointing to the exact published version it corrects. It keeps its own author and date and leaves the original words alone.
-_Not_: a link to contradicting evidence, or a change to a definition
-
-**Event**:
-Something that happened or will happen to the brand on given dates, such as a sale or a launch.
-A sale event is a "promotion event".
-_Avoid_: annotation, campaign
-
-**Document audience**:
-The people who can read a document, provided they also have access to what it describes.
-_Not_: the people Dipper automatically reads it for, who can be a smaller group
-
-**Always included**:
-A document Dipper reads at the start of a conversation without anyone having to search for it. A note about the company can be included for everyone, or a calendar convention just for Finance.
-_Avoid_: brand context, system prompt
+Text a person places on their own [Home](concept/interface.md#home). Only they see it.
+_Avoid_: sticky note
 
 **Cube model**:
 The client's governed definitions and calculations in Cube.
