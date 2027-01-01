@@ -4,7 +4,7 @@ Date: 2026-11-30
 
 ## Status
 
-Accepted for the first Shopify history trims. Extends [0061](0061-delete-data-through-named-jobs.md).
+Superseded by [0125](0125-remove-the-history-trim.md). Extended [0061](0061-delete-data-through-named-jobs.md).
 
 ## Decision
 

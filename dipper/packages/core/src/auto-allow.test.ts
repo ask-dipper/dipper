@@ -36,8 +36,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "source.data.remove": "deletes what the source loaded",
   "source.table.data.remove": "deletes what the table loaded",
   "source.table.empty.apply": "deletes the table's rows",
-  "load.history.trim.apply": "deletes older rows",
-  "load.history.trim.rebuild": "rebuilds models without the trimmed rows",
   "source.key.remove": "deletes a key",
   "source.remove": "loses the source's old links",
   "mcp.server.remove": "deletes the server's key and sign-ins",

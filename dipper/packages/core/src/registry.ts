@@ -217,12 +217,6 @@ import {
   loadHistoryAdoptStatus,
 } from "./commands/load-history-adopt.ts";
 import {
-  loadHistoryTrimApply,
-  loadHistoryTrimPreview,
-  loadHistoryTrimRebuild,
-  loadHistoryTrimStatus,
-} from "./commands/load-history-trim.ts";
-import {
   loadHistory,
   loadHistoryCancel,
   loadHistoryPreview,
@@ -506,10 +500,6 @@ export const commands: readonly Command[] = [
   loadHistoryAdoptPreview,
   loadHistoryAdoptApply,
   loadHistoryAdoptStatus,
-  loadHistoryTrimPreview,
-  loadHistoryTrimApply,
-  loadHistoryTrimStatus,
-  loadHistoryTrimRebuild,
   loadHistoryPreview,
   loadHistoryStart,
   loadHistoryCancel,

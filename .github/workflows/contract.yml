@@ -33,7 +33,6 @@ on:
       - dipper/packages/core/src/loads/cadence.ts
       - dipper/packages/core/src/loads/calendar.ts
       - dipper/packages/core/src/loads/drop-runner.ts
-      - dipper/packages/core/src/loads/history-trim-report.ts
       - dipper/packages/core/src/toolkit/connector-jobs.ts
       - dipper/packages/core/src/loads/runner.ts
       - dipper/packages/core/src/loads/pipe-checks.ts

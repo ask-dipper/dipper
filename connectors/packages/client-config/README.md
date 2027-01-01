@@ -37,11 +37,6 @@ schedules and audit times. Dipper uses the index to discover sources.
 | `environments.py` | The `ANALYTICS_ENVIRONMENT` values, listed once for every package |
 | `run_tags.py` | The run and job tags every code location spells the same way |
 
-For Shopify Orders, inventory history, sessions, and landing pages, `retain_from` is the date set by a
-confirmed history trim. `history_start` is the first day the loader can request. It can be later
-than `retain_from`, but cannot be earlier. An unset `retain_from` leaves the existing behavior
-unchanged.
-
 Check one file:
 
 ```sh

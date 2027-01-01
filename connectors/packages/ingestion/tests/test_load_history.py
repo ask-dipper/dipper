@@ -38,10 +38,6 @@ ZONE = ZoneInfo("America/New_York")
 EVENT_DAYS = RawTable(NAME, "events")
 
 
-def no_floor(_: str) -> date | None:
-    return None
-
-
 @pytest.fixture(autouse=True)
 def one_look(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(load_history, "LOOKS", 1)
@@ -63,7 +59,7 @@ def instance(
 
 
 def history(instance: dg.DagsterInstance, zone: ZoneInfo = ZONE) -> DagsterHistory:
-    return DagsterHistory(instance, zone, no_floor)
+    return DagsterHistory(instance, zone)
 
 
 def loaded_days(record: LoadRecord, table: RawTable = EVENT_DAYS) -> list[str]:
@@ -169,24 +165,6 @@ def test_an_import_forgets_a_day_that_dagster_lacks(
     assert import_history(history(instance), record) == []
     assert loaded_days(record) == []
     assert record.tables() == {RawTable(NAME, "others")}
-
-
-def test_neither_command_counts_a_day_that_a_trim_deleted(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    instance: dg.DagsterInstance,
-    record: LoadRecord,
-) -> None:
-    defs = definitions(monkeypatch, tmp_path, Recorder())
-    assert run(defs, instance, ("2026-07-01", "2026-07-03")).success
-    record.clear(NAME)
-
-    def floor(_: str) -> date | None:
-        return date(2026, 7, 2)
-
-    kept = DagsterHistory(instance, ZONE, floor)
-    assert import_history(kept, record) == []
-    assert loaded_days(record) == ["2026-07-02", "2026-07-03"]
 
 
 def materialize(instance: dg.DagsterInstance, day: str, ends: datetime) -> None:

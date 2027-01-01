@@ -381,7 +381,7 @@ it("says nothing about the rows that the deletion's run doesn't show", async () 
   expect(screen.queryByRole("button", { name: "Count the rows to delete" })).toBeNull();
 });
 
-it("offers load, extension and trim controls but leaves copied history to chat and the CLI", async () => {
+it("offers load and extension controls but leaves copied history to chat and the CLI", async () => {
   const { loadHistory } = sampleHistory("gaps");
   const api = sampleApi({
     listLoads: async () => Promise.resolve(ACME_LOADS),
@@ -389,13 +389,11 @@ it("offers load, extension and trim controls but leaves copied history to chat a
       ...(await loadHistory(load)),
       canAdopt: true,
       canExtend: true,
-      canTrim: true,
     }),
   });
   render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
   fireEvent.click(await screen.findByRole("button", { name: "History of Shopify orders" }));
   await screen.findByRole("button", { name: "Extend history…" });
-  expect(button("Preview trim")).toBeTruthy();
   expect(button("Load 38 days")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Record copied history" })).toBeNull();
 });

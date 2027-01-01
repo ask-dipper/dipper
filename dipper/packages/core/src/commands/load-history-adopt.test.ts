@@ -365,7 +365,7 @@ describe("load.history.adopt.apply", () => {
   });
 
   it("refuses another job's run, and anyone who isn't a developer", async () => {
-    const { apply } = await reviewed({ run: { ...RUN, job: "source_history_trim" } });
+    const { apply } = await reviewed({ run: { ...RUN, job: "source_drop" } });
     expect(await apply()).toMatchObject({ ok: false, error: { code: "not_found" } });
     const { context, startAdopt } = await harness();
     const viewer: Context = { ...context, person: { ...context.person, role: "viewer" } };
@@ -423,7 +423,6 @@ describe("load.history", () => {
       result: {
         canAdopt: true,
         canExtend: true,
-        trimBlocked: matching(/supports history trimming/u),
       },
     });
     // One for load visibility, one for all history options after Dagster's reply.
@@ -436,7 +435,7 @@ describe("load.history", () => {
     const next = await read();
     expect(next).toMatchObject({
       ok: true,
-      result: { canExtend: true, trimBlocked: matching(/no date-cutoff rule/u) },
+      result: { canExtend: true },
     });
     expect(next).not.toHaveProperty("result.canAdopt");
     expect(reads).toBe(4);
@@ -448,7 +447,7 @@ describe("load.history", () => {
     const result = await runCommand("load.history", { load: LOAD }, context);
     expect(result).toMatchObject({
       ok: true,
-      result: { days: HISTORY.days, canAdopt: true, trimBlocked: matching(/client.yaml/u) },
+      result: { days: HISTORY.days, canAdopt: true },
     });
     expect(result).not.toHaveProperty("result.canExtend");
   });

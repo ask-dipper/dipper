@@ -10,11 +10,9 @@ longer reports for them go, and a day with no rows is left empty. Reading a
 window twice is harmless. Shopify can still revise a day after it ends, so a
 caller rereads recent days. Coverage stops at the end of the last shop day
 that had finished when it was read (``kit.windowed.WindowRead``), so a window
-that ends inside a shop day does not claim that day. A retention floor
-excludes earlier shop days from both the read and the write. ``day`` stays
-the shop's calendar date; each row
-also carries the shop's time zone, the day's bounds as UTC instants, and
-whether the day had ended when it was read.
+that ends inside a shop day does not claim that day. ``day`` stays the shop's
+calendar date; each row also carries the shop's time zone, the day's bounds as
+UTC instants, and whether the day had ended when it was read.
 
 The readers are in ``reports`` and ``finance_reports``; the columns are in
 ``report_model`` and ``finance_model``.
@@ -31,7 +29,6 @@ from zoneinfo import ZoneInfo
 import dlt
 from dlt.extract.source import DltSource
 
-from analytics_ingestion.kit.history_trim import TrimTimeZoneMismatch
 from analytics_ingestion.kit.windowed import (
     Table,
     WindowedSource,
@@ -92,8 +89,6 @@ def windowed(
     kind: ReportKind,
     transport: Transport | None = None,
     sleeper: Callable[[float], None] = time.sleep,
-    *,
-    retain_from: date | None = None,
 ) -> WindowedSource:
     """One report behind the ``kit.windowed`` interface; tests pass a fake
     ``transport``."""
@@ -117,8 +112,6 @@ def windowed(
         # A shop day still open when read is partial, so coverage stops at
         # the end of the last one that has finished.
         ceiling = complete_day_end(first, last, zone.key, min(end, datetime.now(UTC)))
-        if retain_from is not None:
-            first = max(first, retain_from)
 
         def rows() -> Iterator[object]:
             day = first
@@ -153,17 +146,6 @@ def windowed(
         return WindowRead(DltSource(dlt.Schema(source), source, [resource]), ceiling)
 
     return WindowedSource(source, (table(kind),), read)
-
-
-def verify_shop_zone(env: Mapping[str, str], source: str, expected: ZoneInfo) -> None:
-    """Verify the report calendar even when the warehouse has no report rows."""
-    credentials = credentials_from_env(env, source)
-    shop = Shop(credentials, REQUIRED_SCOPES, LIMITS, None, time.sleep)
-    _, found = report_shop(shop.client)
-    if found.key != expected.key:
-        raise TrimTimeZoneMismatch(
-            f"The report's shop time zone does not match {expected.key}"
-        )
 
 
 def midnight(day: date, zone: ZoneInfo) -> datetime:

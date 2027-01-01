@@ -4,7 +4,6 @@ import type { Context } from "../command.ts";
 import { preparedProject, projectCheck } from "./prepared-project.ts";
 import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { CommandError, required } from "../errors.ts";
-import type { HistoryTrims } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
 import { listableLoads } from "./listable.ts";
 import { loadsShown } from "./shown.ts";
@@ -26,13 +25,6 @@ export function loadsOf(context: Context): LoadRunner {
 /** The loads' history loads, or not_set_up where there is no Dagster. */
 export function historiesOf(context: Context): LoadHistories {
   return required(context.histories, NO_LOADS);
-}
-
-export const NO_TRIMS = "Connect to a Dipper Connectors stack that supports history trimming.";
-
-/** A command that needs these jobs refuses with the same reason the history view shows. */
-export function trimJobsOf({ trims }: Context): HistoryTrims {
-  return required(trims, NO_TRIMS);
 }
 
 /** Read healthy loads and any failed locations in the same Dagster snapshot. */

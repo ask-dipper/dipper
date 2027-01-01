@@ -9,7 +9,6 @@ export const PASS_NAMES = [
   "routines",
   "summaries",
   "home_mirror",
-  "trim_builds",
   "usage_rollup",
   "retention",
   "work",

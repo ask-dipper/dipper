@@ -15,18 +15,16 @@ import argparse
 import os
 import sys
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import cast
 from zoneinfo import ZoneInfo
 
 import dagster as dg
-from analytics_client_config import ClientConfig, load, raw_target_name
+from analytics_client_config import load
 
-from analytics_ingestion.defs.retention import options_for
-from analytics_ingestion.kit import load_record, windowed
-from analytics_ingestion.kit.history_trim import applied_floor
+from analytics_ingestion.kit import load_record
 from analytics_ingestion.kit.load_record import (
     DayRead,
     LoadRecord,
@@ -36,8 +34,6 @@ from analytics_ingestion.kit.load_record import (
     day_read,
 )
 from analytics_ingestion.kit.raw_assets import table_path
-from analytics_ingestion.kit.runtime import target
-from analytics_ingestion.registry import default_registry
 
 # Events fetched at once; SQLite binds at most 999 values in one query.
 PAGE = 500
@@ -85,23 +81,15 @@ class DagsterHistory:
 
     instance: dg.DagsterInstance
     zone: ZoneInfo
-    # The first day a source keeps, when its history was trimmed.
-    kept_from: Callable[[str], date | None]
 
     def tables(self) -> set[RawTable]:
         keys = self.instance.get_asset_keys(prefix=["raw"])
         return {table for key in keys if (table := raw_table(key)) is not None}
 
     def read(self, table: RawTable) -> TableRecord:
-        """``table``'s days and snapshot read, without the days that a trim
-        deleted: Dagster can't forget single days."""
+        """``table``'s days and snapshot read."""
         key = dg.AssetKey(table_path(table.source, table.table))
-        floor = self.kept_from(table.source)
-        days = sorted(
-            day
-            for day in self.instance.get_materialized_partitions(key)
-            if floor is None or date.fromisoformat(day) >= floor
-        )
+        days = sorted(self.instance.get_materialized_partitions(key))
         reads = {read.day: read for read in self._days(key, days)}
         return TableRecord(reads, self._snapshot(key))
 
@@ -162,33 +150,10 @@ class DagsterHistory:
             cursor = page.cursor
 
 
-def trimmed(env: Mapping[str, str], config: ClientConfig, source: str) -> date | None:
-    """The first day ``source`` keeps: what client.yaml says while it is on,
-    else what the warehouse says a trim applied before it was turned off."""
-    declaration = default_registry().declarations.get(source.partition(".")[0])
-    if declaration is None or declaration.history_trim is None:
-        return None
-    options = options_for(config, source)
-    if options is not None:
-        return options.retain_from
-    if target(env, raw_target_name(source)).existing() is None:
-        return None
-    return applied_floor(windowed.pipeline(source, env), source)
-
-
 def dagster_history(
     instance: dg.DagsterInstance, env: Mapping[str, str]
 ) -> DagsterHistory:
-    config = load(env)
-    zone = ZoneInfo(config.reporting_time_zone)
-    floors: dict[str, date | None] = {}
-
-    def kept_from(source: str) -> date | None:
-        if source not in floors:
-            floors[source] = trimmed(env, config, source)
-        return floors[source]
-
-    return DagsterHistory(instance, zone, kept_from)
+    return DagsterHistory(instance, ZoneInfo(load(env).reporting_time_zone))
 
 
 def _told(read: DayRead | None) -> str:

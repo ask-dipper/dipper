@@ -181,17 +181,10 @@ def refreshed_schema(rules: Rules) -> Schema:
 
 def windowed_schema(rules: Rules, first_day: str) -> Schema:
     """A source set by its first day and a schedule without a start."""
-    extra: dict[str, Schema] = {}
-    if rules.history_trim:
-        extra["retain_from"] = day_schema(
-            "The earliest date retained by a confirmed history trim, in the "
-            "reporting time zone. The history start cannot be earlier than this date."
-        )
     return object_schema(
         {
             "history_start": day_schema(first_day),
             "schedule": schedule_schema(rules),
-            **extra,
         },
         ("history_start",),
         empty=False,

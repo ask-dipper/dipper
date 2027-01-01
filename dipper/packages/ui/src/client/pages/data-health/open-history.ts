@@ -10,7 +10,6 @@ import { useLoad, type Load } from "../../data/load.ts";
 import type { HealthCommands } from "../../stack-api.ts";
 import { isChecking, useChecks } from "./dagster-checks.ts";
 import { extendedDays } from "./history-days.ts";
-import { inFlight } from "../../data/run-status.ts";
 
 /** What anyone who sees loads reads of their history. */
 export interface HistoryReads {
@@ -64,8 +63,7 @@ export function useOpenHistory(
     again: changed,
     poll: {
       ticks,
-      busy: ({ historyLoads, trimRun }) =>
-        historyGoing(historyLoads[0]) || inFlight(trimRun?.status),
+      busy: ({ historyLoads }) => historyGoing(historyLoads[0]),
     },
   });
   const { load: history, send } = useLoadSaves(held);

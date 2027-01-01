@@ -131,7 +131,6 @@ def _wait_all(futures: Sequence[Future[None]]) -> None:
 def stream_orders(
     client: ShopifyClient,
     windows: Sequence[str],
-    retained: Callable[[JsonObject], bool],
     complete: Callable[[Sequence[JsonObject]], Iterator[Row]],
 ) -> Iterator[list[Row]]:
     """List ``windows`` concurrently and complete each page in a bounded pool."""
@@ -152,7 +151,7 @@ def stream_orders(
 
     def list_window(window: str, completers: ThreadPoolExecutor) -> None:
         found = listing(client, orders_page_query(), "orders", window)
-        for page in batched(filter(retained, found), PAGE_SIZE):
+        for page in batched(found, PAGE_SIZE):
             if not handoff.acquire():
                 return
             future = completers.submit(complete_page, page)
@@ -189,11 +188,11 @@ def stream_orders(
     )
 
 
-def _newest_created(client: ShopifyClient, base: str) -> datetime:
-    """When the newest order matching ``base`` was created. The caller has
+def _newest_created(client: ShopifyClient) -> datetime:
+    """When the newest order was created. The caller has
     read a page of them with more to come, so an answer of none fails the
     read: a snapshot that ended there would prune every order after it."""
-    data = client.query(ids_newest_query(), {"search": base}, path="ids_bounds")
+    data = client.query(ids_newest_query(), {"search": ""}, path="ids_bounds")
     nodes = objects(as_object(data.get("orders"), "orders").get("nodes"), "orders")
     if not nodes:
         raise SourceError("Shopify listed orders but named no newest order")
@@ -202,28 +201,26 @@ def _newest_created(client: ShopifyClient, base: str) -> datetime:
 
 def _continue_ids(
     client: ShopifyClient,
-    base: str,
     after: str,
-    retained: Callable[[JsonObject], bool],
 ) -> Iterator[str]:
     """Follow remaining ``order_ids`` pages sequentially from ``after``."""
 
     def page(cursor: str | None) -> JsonObject:
         data = client.query(
-            ids_page_query(), {"search": base, "after": cursor}, path="orders_page"
+            ids_page_query(), {"search": "", "after": cursor}, path="orders_page"
         )
         return as_object(data.get("orders"), "orders")
 
-    for node in filter(retained, nodes(page, "orders", after)):
+    for node in nodes(page, "orders", after):
         yield gid(node.get("id"), "Order", "id")
 
 
-def _id_searches(base: str, t0: datetime, t_end: datetime) -> list[str]:
+def _id_searches(t0: datetime, t_end: datetime) -> list[str]:
     searches = [
-        f"{base} {search_window('created_at', s, e)}".strip()
+        search_window("created_at", s, e)
         for s, e in slices(t0, t_end, MIN_ID_SLICE_SECONDS, MAX_ID_SLICES)
     ]
-    searches.append(f'{base} created_at:>="{format_instant(t_end)}"'.strip())
+    searches.append(f'created_at:>="{format_instant(t_end)}"')
     return searches
 
 
@@ -237,38 +234,32 @@ def _ids_at_second(nodes: Sequence[JsonObject], second: datetime) -> frozenset[s
 
 def _remaining_ids(
     client: ShopifyClient,
-    base: str,
     first_page: tuple[str, Sequence[JsonObject]],
-    retained: Callable[[JsonObject], bool],
 ) -> Iterator[str]:
     after, first_nodes = first_page
     t0 = required_instant(first_nodes[-1], "createdAt").replace(microsecond=0)
-    newest = _newest_created(client, base)
+    newest = _newest_created(client)
     t_end = newest.replace(microsecond=0) + timedelta(seconds=1)
     if (t_end - t0).total_seconds() < MIN_ID_SLICE_SECONDS:
-        yield from _continue_ids(client, base, after, retained)
+        yield from _continue_ids(client, after)
         return
     seen_at_t0 = _ids_at_second(first_nodes, t0)
-    for batch in _parallel_id_batches(
-        client, _id_searches(base, t0, t_end), retained, seen_at_t0
-    ):
+    for batch in _parallel_id_batches(client, _id_searches(t0, t_end), seen_at_t0):
         yield from batch
 
 
 def stream_ids(
     client: ShopifyClient,
     shop_id: str,
-    base: str,
-    retained: Callable[[JsonObject], bool],
 ) -> Iterator[tuple[str, str]]:
-    """Every retained ``(shop_id, order_id)``, parallelized across ``created_at``."""
+    """Every ``(shop_id, order_id)``, parallelized across ``created_at``."""
     data = client.query(
-        ids_page_query(), {"search": base, "after": None}, path="orders_page"
+        ids_page_query(), {"search": "", "after": None}, path="orders_page"
     )
     page = as_object(data.get("orders"), "orders")
     first_nodes = objects(page.get("nodes"), "orders")
     total = 0
-    for node in filter(retained, first_nodes):
+    for node in first_nodes:
         total += 1
         yield shop_id, gid(node.get("id"), "Order", "id")
     after = next_cursor(page, set(), "orders")
@@ -277,7 +268,7 @@ def stream_ids(
     if not first_nodes:
         # An empty listing can be confirmed as an emptied shop (ADR 0103).
         raise SourceError("A page of orders was empty but not the last")
-    for order_id in _remaining_ids(client, base, (after, first_nodes), retained):
+    for order_id in _remaining_ids(client, (after, first_nodes)):
         total += 1
         yield shop_id, order_id
     LOG.info("%d order IDs read; Shopify %s", total, client.stats.summary())
@@ -286,7 +277,6 @@ def stream_ids(
 def _parallel_id_batches(
     client: ShopifyClient,
     searches: Sequence[str],
-    retained: Callable[[JsonObject], bool],
     seen_at_t0: frozenset[str],
 ) -> Iterator[list[str]]:
     handoff: _SlotQueue[list[str]] = _SlotQueue(MAX_INFLIGHT_ID_BATCHES)
@@ -294,7 +284,7 @@ def _parallel_id_batches(
     def read_slice(index: int, search: str) -> None:
         skip = seen_at_t0 if index == 0 else frozenset[str]()
         found = listing(client, ids_page_query(), "orders", search)
-        for chunk in batched(filter(retained, found), ID_PAGE_SIZE):
+        for chunk in batched(found, ID_PAGE_SIZE):
             ids = [
                 oid
                 for node in chunk

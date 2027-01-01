@@ -167,7 +167,7 @@ startable job with the `load` role names it.
 | `load` | `function_results_load`, where `ANALYTICS_FUNCTION_RESULTS` names the folder another tool leaves tables in ([ADR 0122](../../docs/adrs/0122-load-results-another-tool-leaves-in-a-folder.md)), a client's published pipes and every source's load: `shopify_orders_load`, `loop_returns_load`, `roster_load`, `bigquery_<connection>_<table>_load`, `snowflake_<connection>_load`, and each kit source's job, such as `klaviyo_load` |
 | `lookup` | `raw_look`, and each job a source declares beside its loads (`defs/source_jobs.py`), such as `google_sheets_tabs` and `bigquery_key_check`. They only read ([ADR 0055](../../docs/adrs/0055-look-at-a-raw-dataset-through-a-job.md), [ADR 0068](../../docs/adrs/0068-name-a-google-sheets-tab-by-its-id.md)) |
 | `check` | `source_check`, which loads a draft pipe's sample into its own `check_<name>` dataset when `ANALYTICS_CLIENT_REPO` is set ([pipes](docs/pipes.md)) |
-| `maintenance` | `source_drop`, below, `source_table_drop` for one table a connection no longer lists ([ADR 0071](../../docs/adrs/0071-list-and-drop-a-connections-tables-one-way.md)), `source_history_adopt` for [days copied from another pipeline](docs/adopt-copied-history.md), `source_history_trim` for a confirmed date cutoff ([ADR 0065](../../docs/adrs/0065-trim-history-through-reviewed-named-jobs.md)), `source_table_empty` for a table [confirmed as empty at the source](docs/confirm-an-empty-table.md), and `source_check_drop` for a pipe check's scratch dataset ([pipes](docs/pipes.md)) |
+| `maintenance` | `source_drop`, below, `source_table_drop` for one table a connection no longer lists ([ADR 0071](../../docs/adrs/0071-list-and-drop-a-connections-tables-one-way.md)), `source_history_adopt` for [days copied from another pipeline](docs/adopt-copied-history.md), `source_table_empty` for a table [confirmed as empty at the source](docs/confirm-an-empty-table.md), and `source_check_drop` for a pipe check's scratch dataset ([pipes](docs/pipes.md)) |
 | Not startable | `scaffold_check`, `raw_upgrade` |
 
 A tagged job is a load that is safe to repeat, a lookup that only reads, a
@@ -176,20 +176,6 @@ while what it deletes is in use. Every tagged job has a description, and each
 of its run settings has one. A source that `client.yaml` does not list
 registers no job. The toolkit's `contract.json` records each source's jobs, and
 `tests/test_contract.py` lists the jobs that no source brings.
-
-## Trimming a source's older history
-
-`source_history_trim` reviews and applies one source's cutoff in a local
-DuckDB file; no serving warehouse supports it ([ADR 0123](../../docs/adrs/0123-serve-clients-through-warehouse-adapters.md)). A source supports it by its declaration's `history_trim`, which names
-the rows before a cutoff (`kit.history_trim.HistoryTrim`); today those are
-Shopify orders and the sessions, landing pages and inventory history reports.
-The job, the load guard and the receipts read nothing else about the source. Its dbt check refuses projects that do not
-declare the source or that keep its history in an incremental model or snapshot.
-If a cutoff is saved but the deletion is not verified, loads pause for that
-source. Once its apply run ends, review the saved cutoff again before retrying.
-A committed warehouse receipt prevents a later configuration from lowering or
-removing the cutoff. Keep a Dipper Connectors version that understands `retain_from`
-after the setting is saved; older versions can refuse to load the configuration.
 
 ## Deleting a source turned off
 

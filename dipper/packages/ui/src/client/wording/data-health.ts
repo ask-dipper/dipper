@@ -11,8 +11,6 @@ const TRIES_TECHNICAL =
   "Build and test this project in scratch schemas using the current source settings. This uses warehouse compute and publishes nothing.";
 const NO_BACKFILL = "Saving an earlier date doesn’t load the older data by itself.";
 const NO_BACKFILL_TECHNICAL = "Saving an earlier date does not start a backfill.";
-const REMOVED = "The data was removed, but the reports couldn’t be updated.";
-const REMOVED_TECHNICAL = "The data was removed, but the reporting build did not finish.";
 
 const SENDS =
   "The connector sends its key to {hosts}{code, select, yes { and runs code written for it} other {}}.";
@@ -81,33 +79,6 @@ export const DATA_HEALTH = wording({
         "Started. It loads in {runs}, and {one, select, yes {it waits} other {each waits}} its turn.",
       technical:
         "Started. Dagster makes {runs}, and {one, select, yes {it waits} other {each waits}} its turn.",
-    },
-  },
-  // Removing old data, and the reports made from it.
-  reportingBuild: { text: { plain: "Reports update", technical: "Reporting build" } },
-  trimBuildFailed: {
-    critical: true,
-    text: {
-      plain: REMOVED,
-      data: REMOVED,
-      technical: REMOVED_TECHNICAL,
-      engineer: REMOVED_TECHNICAL,
-    },
-  },
-  retryBuild: {
-    text: { plain: "Try updating the reports again", technical: "Retry reporting build" },
-  },
-  startBuild: { text: { plain: "Update the reports", technical: "Start reporting build" } },
-  trimDone: {
-    text: {
-      plain: "Data removed and reports updated.",
-      technical: "Data removed and reports rebuilt.",
-    },
-  },
-  trimWaiting: {
-    text: {
-      plain: "Data removed. The reports haven’t been updated to match yet.",
-      technical: "Data removed. The reports are waiting for a verified build.",
     },
   },
   // A connector's draft.

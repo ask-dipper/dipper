@@ -40,15 +40,13 @@ function modeOf(yaml: string | null | undefined): AdoptOutput["mode"] {
   return Value.Check(Config, config) ? config.ops[ADOPT_REPORT_STEP].config.mode : undefined;
 }
 
-const STEPS = new Map([[ADOPT_JOB, ADOPT_REPORT_STEP]]);
-
 /** The whole report, where run.get cuts long values and drops empty ones. */
 async function detailsOf(
   ask: Ask,
   id: string,
   signal: AbortSignal | undefined,
 ): Promise<AdoptOutput["details"]> {
-  const { output } = (await stepOutput(ask, { id, steps: STEPS }, signal)) ?? {};
+  const output = await stepOutput(ask, { id, job: ADOPT_JOB, step: ADOPT_REPORT_STEP }, signal);
   if (output === undefined) {
     return undefined;
   }
