@@ -202,11 +202,10 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
     "Checking what Dipper reads before every answer",
   ],
   "context.search": ["Searched what people wrote", "Searching what people wrote"],
-  "context.upgrade.preview": [
-    "Checked which files need the new format",
-    "Checking which files need the new format",
+  "skill.upgrade.preview": [
+    "Checked which skills need a look after the upgrade",
+    "Checking which skills need a look after the upgrade",
   ],
-  "context.upgrade": ["Moved files to the new format", "Moving files to the new format"],
   "context.get": ["Opened something people wrote", "Opening something people wrote"],
   "context.publish": ["Saved the brand context", "Saving the brand context"],
   "context.history": [
@@ -236,6 +235,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "skill.preview": ["Checked a skill", "Checking a skill"],
   "skill.publish": ["Saved a skill", "Saving a skill"],
   "skill.remove": ["Removed a skill", "Removing a skill"],
+  "skill.resolve": ["Checked scoped skills", "Checking scoped skills"],
   "web.read": ["Read a web page", "Reading a web page"],
   "inbox.list": ["Checked your inbox", "Checking your inbox"],
   "inbox.get": ["Read an Inbox item", "Reading an Inbox item"],
@@ -462,6 +462,7 @@ const PLAIN: Readonly<Record<string, Words>> = {
     "Saving the draft of a list kept in Dipper",
   ],
   "dbt.seed.remove": ["Removed a list kept in Dipper", "Removing a list kept in Dipper"],
+  "skill.resolve": ["Checked which skills apply", "Checking which skills apply"],
   "warehouse.catalog": ["Looked at which data there is", "Looking at which data there is"],
   "warehouse.get": ["Checked where the data is kept", "Checking where the data is kept"],
   "warehouse.query": ["Looked up company data", "Looking up company data"],

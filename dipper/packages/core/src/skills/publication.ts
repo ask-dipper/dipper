@@ -3,7 +3,6 @@ import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkSkill } from "./file.ts";
-import { asLeftover } from "./leftover.ts";
 import { personalSkills } from "./personal.ts";
 import { MAX_SKILLS, readSkills, unknownGroups } from "./repo.ts";
 
@@ -21,7 +20,7 @@ export async function checkPublication(
   if (added && personalSkills.find(context, `skill:${skill}`)) {
     throw new CommandError("conflict", "Use another name for this workspace skill.");
   }
-  const { skill: read, problems, warnings } = asLeftover(checkSkill(skill, text));
+  const { skill: read, problems, warnings } = checkSkill(skill, text);
   const access = await readAccessFile(context.repoDir);
   const all = [...problems, ...unknownGroups(read, listGroups(access))];
   const { skills } = await readSkills(context.repoDir);

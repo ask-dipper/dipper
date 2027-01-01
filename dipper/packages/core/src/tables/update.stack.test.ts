@@ -1,12 +1,10 @@
 // The numbered schema changes on this run's Postgres: a new database, one at an older version, and
 // one made before the changes were numbered all end with the same tables, columns, and indexes.
 import { describe, expect, it, onTestFinished } from "bun:test";
-import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { fixtureRepo } from "../test/client-repo.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { aiKeysOf } from "../ai/keys.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
@@ -26,8 +24,6 @@ const STARTED = "schema_alert_started";
 const GOING = "schema_alert_going";
 const AI_KEYS = "schema_ai_keys";
 const PROPOSALS = "schema_proposals";
-const EVENTS = "schema_events";
-const EXPORTED = "schema_events_exported";
 const { connect, urlOf } = testDatabases(
   ...STARTS,
   TWO_SERVERS,
@@ -37,8 +33,6 @@ const { connect, urlOf } = testDatabases(
   GOING,
   AI_KEYS,
   PROPOSALS,
-  EVENTS,
-  EXPORTED,
   "schema_inbox",
 );
 
@@ -339,59 +333,4 @@ it("copies the AI keys an earlier Dipper kept in files, once", async () => {
   } finally {
     await stores.close();
   }
-});
-
-it("copies the events an older Dipper kept in events.yaml, once", async () => {
-  const repoDir = await fixtureRepo();
-  const before = CHANGES.findIndex((change) =>
-    change.some((one) => String(one).includes("DROP TABLE IF EXISTS content_authority")),
-  );
-  const migrated = async () => {
-    const databaseUrl = urlOf(EVENTS);
-    await storeMigration({ databaseUrl, repoDir }, fail)?.();
-    const stores = await postgresStores(databaseUrl, fail);
-    onTestFinished(async () => stores.close());
-    return stores.events;
-  };
-  await updateSchema(connect(EVENTS), CHANGES.slice(0, before));
-  const store = await migrated();
-  const listed = (await store?.list()) ?? [];
-  expect(listed.map(({ slug }) => slug)).toContain("bfcm-2025");
-  // Running the migration again while events.yaml is still there never duplicates them.
-  expect(((await (await migrated())?.list()) ?? []).length).toBe(listed.length);
-});
-
-it("copies events.yaml over the rows an event.export left in the database", async () => {
-  const repoDir = await fixtureRepo();
-  const databaseUrl = urlOf(EXPORTED);
-  const sql = connect(EXPORTED);
-  const before = CHANGES.findIndex((change) =>
-    change.some((one) => String(one).includes("DROP TABLE IF EXISTS content_authority")),
-  );
-  await updateSchema(sql, CHANGES.slice(0, before));
-  // After an export the file held the events again: it went on changing, and these rows did not.
-  const workspace = randomUUID();
-  for (const slug of ["bfcm-2025", "removed-since"]) {
-    const id = randomUUID();
-    await sql.query(
-      "INSERT INTO business_event (workspace, id, slug, version, removed) VALUES ($1, $2, $3, 1, false)",
-      [workspace, id, slug],
-    );
-    await sql.query(
-      `INSERT INTO business_event_revision
-         (workspace, event, revision, slug, removed, body, reporter_email, reported_at, actor_email, at)
-       VALUES ($1, $2, $3, $4, false, $5::jsonb, 'maya@acme.com', '2025-01-01', 'maya@acme.com', now())`,
-      [
-        ...[workspace, id, randomUUID(), slug],
-        JSON.stringify({ type: "launch", title: "Old words", dates: { start: "2025-01-01" } }),
-      ],
-    );
-  }
-  await storeMigration({ databaseUrl, repoDir }, fail)?.();
-  const stores = await postgresStores(databaseUrl, fail);
-  onTestFinished(async () => stores.close());
-  const listed = (await stores.events?.list()) ?? [];
-  expect(listed.map(({ slug }) => slug)).toContain("bfcm-2025");
-  expect(listed.map(({ slug }) => slug)).not.toContain("removed-since");
-  expect(listed.map(({ body }) => body?.title)).not.toContain("Old words");
 });

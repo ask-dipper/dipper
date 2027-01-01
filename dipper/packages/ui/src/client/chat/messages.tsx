@@ -33,7 +33,6 @@ import { BarChip, ErrorChip, NodeChip } from "./selection-chip.tsx";
 import { FileChip } from "./attachments.tsx";
 import type {
   BarSelection,
-  ContextRead,
   CustomAppError,
   DriverNodeSelection,
   FileRef,
@@ -42,9 +41,6 @@ import type {
 
 const FunctionCard = lazy(async () => ({
   default: (await import("./function-card.tsx")).FunctionCard,
-}));
-const ContextCard = lazy(async () => ({
-  default: (await import("./context-card.tsx")).ContextCard,
 }));
 const ScriptCard = lazy(async () => ({ default: (await import("./script.tsx")).ScriptCard }));
 
@@ -412,24 +408,16 @@ interface ActivityProps {
   readonly analysesLeftOut?: number;
   /** The code runs among the steps, with their scripts. */
   readonly scripts?: readonly Script[];
-  /** What people wrote that the agent read. */
-  readonly contexts?: readonly ContextRead[];
 }
 
-/** What the steps read and found, each on a card: what people wrote, functions, then code runs. */
+/** What the steps read and found, each on a card: functions, then code runs. */
 function ActivityCards({
   analyses,
   analysesLeftOut,
   scripts,
-  contexts,
 }: Required<Omit<ActivityProps, "steps">>): ReactNode {
   return (
     <>
-      {contexts.map((context, index) => (
-        <Suspense key={`${String(index)} ${context.text}`} fallback={null}>
-          <ContextCard context={context} />
-        </Suspense>
-      ))}
       {analyses.map((analysis, index) => (
         <Suspense
           key={`${String(index)} ${analysis.function} ${String(analysis.ms)}`}
@@ -470,7 +458,6 @@ export function ActivityLine({
   analyses = [],
   analysesLeftOut = 0,
   scripts = [],
-  contexts = [],
 }: ActivityProps): ReactNode {
   const [open, setOpen] = useState(false);
   const level = useLevel();
@@ -479,7 +466,7 @@ export function ActivityLine({
     <div
       className={cn(
         "flex min-w-0 max-w-full flex-col gap-1",
-        open && analyses.length + scripts.length + contexts.length > 0 ? "" : "self-start",
+        open && analyses.length + scripts.length > 0 ? "" : "self-start",
       )}
     >
       <button
@@ -509,12 +496,7 @@ export function ActivityLine({
               </li>
             ))}
           </ul>
-          <ActivityCards
-            analyses={analyses}
-            analysesLeftOut={analysesLeftOut}
-            scripts={scripts}
-            contexts={contexts}
-          />
+          <ActivityCards analyses={analyses} analysesLeftOut={analysesLeftOut} scripts={scripts} />
         </>
       ) : null}
     </div>

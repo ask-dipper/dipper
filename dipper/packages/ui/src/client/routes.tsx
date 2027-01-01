@@ -60,9 +60,6 @@ const { View: ModelsPage } = pageView(
 const { View: RawPage } = pageView(async () => (await import("./pages/data/data-raw.tsx")).RawPage);
 const { View: DataPage } = pageView(async () => (await import("./pages/data/data.tsx")).DataPage);
 const { View: HelpPage } = pageView(async () => (await import("./pages/help/help.tsx")).HelpPage);
-const { View: KnowledgePage } = pageView(
-  async () => (await import("./pages/knowledge/knowledge.tsx")).KnowledgePage,
-);
 const { View: MetricsPage } = pageView(
   async () => (await import("./pages/metrics/metrics.tsx")).MetricsPage,
 );
@@ -204,7 +201,6 @@ export function appRoutes(
       ),
     ),
     page("/routines", () => <RoutinesPage />),
-    page("/knowledge", () => <KnowledgePage session={session} />),
     page("/help", () => <HelpPage session={session} />),
     page("/routines/:id", ({ id = "" }) => <RoutinePage id={id} me={session.current} />),
     // One answer from a conversation, which the server opens to draw the answer's PNG.
@@ -223,7 +219,6 @@ export function appRoutes(
       <SettingsPage section={section} session={session} />
     )),
     // Personal preferences were removed. Their old address opens the page they were on.
-    page("/knowledge/you", () => <Redirect to="/knowledge" />),
     // Alerts are routines now. Links in messages sent before still work.
     page("/alerts", () => <Redirect to="/routines" />),
     page("/alerts/:id", ({ id = "" }) => (

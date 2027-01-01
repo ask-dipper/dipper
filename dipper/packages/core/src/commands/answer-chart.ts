@@ -283,7 +283,7 @@ function chartComponent(
   measures: readonly Column[],
   cohorts: Cohorts | undefined,
 ): SeriesComponent {
-  const component = { ...chart, id: ANSWER, dataset: ANSWER, events: false };
+  const component = { ...chart, id: ANSWER, dataset: ANSWER };
   if (cohorts === undefined) {
     return component;
   }

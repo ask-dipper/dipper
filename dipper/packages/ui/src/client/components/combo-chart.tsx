@@ -1,15 +1,8 @@
 // A combo chart on Bklit's bar chart: bars on the left axis, side by side, and lines over them on
 // the right axis, each axis written as its first measure is, in steps that share one grid
-// (data/combo-axes.ts). Over time a line curves; between categories it runs straight, dot to dot. It draws the current period only. A
-// chart over time can mark the brand's events above their buckets, as a series chart does. Its
-// legend leaves measures out of the chart and puts them back (legend-toggle.ts).
-import {
-  type AxisAt,
-  type DatasetResult,
-  type Event,
-  seriesLegendId,
-  type ChartSeries,
-} from "@dipper/core/browser";
+// (data/combo-axes.ts). Over time a line curves; between categories it runs straight, dot to dot. It draws the current period only.
+// Its legend leaves measures out of the chart and puts them back (legend-toggle.ts).
+import { type AxisAt, seriesLegendId, type ChartSeries } from "@dipper/core/browser";
 import { curveMonotoneX } from "@visx/curve";
 import { useMemo, type ReactElement, type ReactNode } from "react";
 import {
@@ -28,7 +21,6 @@ import type { ComboData } from "../data/combo.ts";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { revealMotion, tween, useDrawIn } from "./draw-in.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
-import { MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
 import { dashArray } from "./series-types.tsx";
 import { NO_DATA } from "./series-chart.tsx";
 import { valueRow } from "./series-tooltip.ts";
@@ -38,10 +30,6 @@ export interface ComboChartProps {
   /** The chart's name on its page, by which the page remembers it has drawn in (draw-in.tsx). */
   readonly id?: string | undefined;
   readonly data: ComboData;
-  /** Events to mark, on a chart over time. The chart marks those in its own dates. */
-  readonly events?: readonly Event[] | undefined;
-  /** The days the chart's dataset shows, which bound the events it marks. */
-  readonly dates?: DatasetResult["current"]["dates"] | undefined;
   /** Fixed ends for the left (bars) axis. */
   readonly yAxis?: AxisAt<number> | undefined;
   /** Fixed ends for the right (lines) axis. */
@@ -50,8 +38,6 @@ export interface ComboChartProps {
 
 /** As a series chart's margin, with room on the right for the lines' axis. */
 const MARGIN = { top: 8, right: RIGHT_ROOM, bottom: 40, left: 56 };
-/** With events, the top margin also fits a marker above the plot. */
-const MARKED_MARGIN = { ...MARGIN, top: MARKER_ROOM };
 
 /** Tells Bklit which scale a series is measured on. It builds one scale for each axis named. */
 const onAxis = (series: readonly ChartSeries[], yAxisId: string) =>
@@ -107,16 +93,8 @@ function lineOf({ key, color, stroke }: ChartSeries, time: boolean, reveal: numb
   );
 }
 
-export function ComboChart({
-  id,
-  data,
-  events,
-  dates = null,
-  yAxis,
-  rightAxis,
-}: ComboChartProps): ReactNode {
+export function ComboChart({ id, data, yAxis, rightAxis }: ComboChartProps): ReactNode {
   const reveal = useDrawIn(id);
-  const marked = useEventMarks(events, data, dates);
   const scales = useMemo(() => [...onAxis(data.bars, LEFT), ...onAxis(data.lines, RIGHT)], [data]);
   const { axes, domains } = useAxes(data, yAxis, rightAxis);
   const items = useMemo(() => legendOf(data), [data]);
@@ -134,7 +112,7 @@ export function ComboChart({
           <FadedSeries value={fadedKeys(legend, items)}>
             <BarChart
               data={data.rows}
-              margin={marked === undefined ? MARGIN : MARKED_MARGIN}
+              margin={MARGIN}
               domainLines={scales}
               {...revealMotion(reveal, true)}
               xDataKey="label"
@@ -154,10 +132,7 @@ export function ComboChart({
                 rows={(point) =>
                   data.series.filter(shown).map((s) => valueRow(s.label, s.color, point[s.key], s))
                 }
-              >
-                {marked?.tooltip}
-              </ChartTooltip>
-              {marked?.icons}
+              />
             </BarChart>
           </FadedSeries>
         </FixedDomains>

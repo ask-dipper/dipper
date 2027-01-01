@@ -4,7 +4,7 @@ A skill is a written method for a job the brand repeats: a weekly business revie
 
 There are two kinds:
 
-- **Client skills** are files in the client repo, so like [business context](business-context.md) they can be read, reviewed, and undone. The brand writes them, and they may name its own metrics.
+- **Client skills** are files in the client repo, so they can be read, reviewed, and undone. The brand writes them, and they may name its own metrics.
 - **Built-in skills** ship with Dipper, so every client has them without copying anything ([built-in skills](#built-in-skills)).
 
 ## The skill file
@@ -15,16 +15,16 @@ Skills use the [Agent Skills](https://agentskills.io) format, so the same file w
 <!-- acme-dipper/skills/promotion-recap/SKILL.md -->
 ---
 name: promotion-recap
-description: Recap a finished promotion event against the same event last year and the weeks before it. Use after a sale ends, or when someone asks how a promotion event did.
+description: Recap a finished promotion against the same one last year and the weeks before it. Use after a sale ends, or when someone asks how a promotion did.
 access: { groups: [marketing, finance] }
 ---
 
-1. Find the promotion event in events. If several match, ask which one.
-2. Compare net revenue, orders, AOV, and new customers during the event with the
-   same event last year (from its dates in events) and with the four weeks before it.
-3. Check returns for orders placed during the event, as far as returns are complete.
+1. Ask for the promotion's dates, and the dates it ran last year.
+2. Compare net revenue, orders, AOV, and new customers during the promotion with last
+   year's and with the four weeks before it.
+3. Check returns for orders placed during it, as far as returns are complete.
 4. Lead with one sentence: did it beat last year, and by how much.
-5. Close with a chart of daily net revenue across both promotion events, with events marked.
+5. Close with a chart of daily net revenue across both promotions.
 ```
 
 - **Where:** `skills/<name>/SKILL.md` in the client repo.
@@ -34,7 +34,7 @@ access: { groups: [marketing, finance] }
 - **Size:** the body stays under about 2,000 words, and a client has at most 50 skills, built-in ones included, since a line about each goes into each conversation.
 - **`inputs`** (optional) lists what the skill needs to know before it runs, up to five, each with a `name` and the `prompt` the person sees. Each is required unless it says `required: false`. See [inputs](#inputs).
 - **`output`** (optional) lists the columns of the table the skill closes with. See [output](#output).
-- **No numbers Dipper can calculate**, as for a [note about the company](business-context.md#who-reads-a-document): a skill names metrics and steps, never values that go stale. Validation warns about percentages and amounts.
+- **No numbers Dipper can calculate**: a skill names metrics and steps, never values that go stale. Validation warns about percentages and amounts.
 
 ## Inputs
 
@@ -86,7 +86,7 @@ Anyone can write a personal skill in chat. Admins and developers manage publishe
 
 - **In Pi Durable,** a prompt section lists the skills the person can run: built-in skills by name on one line, and client skills by name with the first sentence of their description (so that sentence says what the skill does). The lines are for choosing a skill, not instructions. The agent loads the inputs and steps with `skill.get` when one fits the question, so a long skill costs nothing until it's used.
 - **In the chat,** typing `/` opens a menu of skills, and picking one runs it. When a typed slash command names a skill Dipper can't run, it loads no steps and tells the agent to say it didn't run rather than guess why. In the chat panel the menu also lists `/new` ([chat](chat.md#starters)). [Search](interface.md#search) lists skills as actions that start a new conversation.
-- **In Claude and ChatGPT,** skills available on the connection are also MCP prompts, so hosts that show prompts list them as commands. `skill.get` is reachable through `run_read_command` for hosts that don't ([external MCP](external-mcp.md)). Set up Dipper needs a connection that permits changes. Set up Dipper can draft a description there; use Dipper chat to save it as a note or draft events. If the person asks for an unavailable built-in by name, `skill.get` tells them where to continue.
+- **In Claude and ChatGPT,** skills available on the connection are also MCP prompts, so hosts that show prompts list them as commands. `skill.get` is reachable through `run_read_command` for hosts that don't ([external MCP](external-mcp.md)). If the person asks for an unavailable built-in by name, `skill.get` tells them where to continue.
 
 ## Trust
 
@@ -99,11 +99,10 @@ Dipper ships built-in skills for common onboarding, investigation, and building 
 | Skill | Who can run it | What it does |
 |---|---|---|
 | `get-started` | Everyone | Introduces Dipper or shows what data the person can ask about. |
-| `investigate-a-change` | Everyone | Aligns periods and explains a change by checking events, contributions, and mix. |
+| `investigate-a-change` | Everyone | Aligns periods and explains a change by checking contributions and mix. |
 | `verify-a-number` | Everyone | Reconciles conflicting figures or checks a dashboard value. |
 | `automate-a-workflow` | Everyone | Sets up a scheduled check (alert), recurring report, one-off follow-up, or no-AI scheduled task. |
 | `create-a-skill` | Everyone (developer profile on MCP) | Turns a repeatable workflow into a personal or workspace skill. |
-| `set-up-dipper` | Admins | Interviews the admin about the brand and drafts an always-included note about the company. It also drafts notes for the words the brand uses. Drafting key events in the same interview needs the editor role. |
 | `build-a-dashboard` | Editors | Designs, drafts, and verifies a dashboard, report, or chart app, including filter and segment wiring. |
 | `build-a-driver-tree` | Editors | Decomposes a metric into a driver tree, chooses relations, and verifies contributions. |
 | `build-a-spreadsheet` | Editors | Builds or restructures a spreadsheet, links live data, and verifies formulas. |
@@ -120,13 +119,13 @@ Dipper ships built-in skills for common onboarding, investigation, and building 
 - **Each names no cube, metric, or dimension.** It describes the method and tells the agent to find the members with `discover` and the client's own config, so it works on any brand's model. A test checks each one against Acme's model and a made-up one.
 - **It is the same file format** as a client skill and passes the same validation.
 - **It never widens access.** It runs with the person's role and groups, like any skill. Instead of `access`, Dipper's code limits each one to the people who may run the commands it needs: everyone, people who may draft apps (editors, since an admin gets no role for free: [access](access.md#roles)), people who make analyses (developers and editors with the `warehouse` scope), people who build (developers and the support account), or admins. A person outside that is never shown it, and `skill.get` answers it as missing.
-- **Build skills mark `builds`.** `skill.list` and `skill.get` mark `set-up-dipper` and the `build-*` skills with `builds`, so Home doesn't suggest them as everyday report skills. Client skills don't get that mark.
+- **Build skills mark `builds`.** `skill.list` and `skill.get` mark the `build-*` skills with `builds`, so Home doesn't suggest them as everyday report skills. Client skills don't get that mark.
 - **Former skill names.** Existing routines and `skills.off` entries using `dipper-101` or `my-data` resolve to `get-started`, `why-did-this-change` resolves to `investigate-a-change` (with its original question), and `build-app` resolves to `build-a-dashboard`.
 - **App templates are skills too.** Each one on the [New app page](interface.md) has a skill, such as `template-weekly-review`, that says what to ask and build. `/name` and `skill.get` run it like any other. No list, menu or prompt names them, since they are picked on that page, and they don’t count toward the limit. Notebook templates need the same access as `build-a-notebook`.
 - **Switch one off** with `skill.switch`, which lists it in `dipper.config.yaml`. A switched-off skill is not listed, not in the prompt, and not an MCP prompt. An unknown name in the list is a validation problem.
 
   ```yaml
-  skills: { off: [set-up-dipper] }
+  skills: { off: [get-started] }
   ```
 
 - **Admins and developers** can also switch built-in skills for the brand with `skill.switch`, which updates the same list. A personal skill’s switch is separate and affects everyone with access to that skill.

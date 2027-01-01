@@ -94,8 +94,7 @@ Both reach you in your [Inbox](inbox.md).
 ## Reuse and explain your work
 
 Check **Apps** for dashboards your team already uses. Type `/` in chat to
-find [skills](skills.md) that repeat a familiar job. When a number needs
-extra explanation, like a flash sale, [record an event](events.md).
+find [skills](skills.md) that repeat a familiar job.
 
 ## See where your data comes from
 

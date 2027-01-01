@@ -104,7 +104,7 @@ home:
 alerts: { quiet: { start: "22:00", end: "06:00" } } # hours when no alert's check runs, and optionally failures (concept/alerts.md)
 connection_names: { veracore.east: East Warehouse }  # what people call a source's connections (concept/connectors.md#naming-a-connection)
 instructions: Use the brand's colors in every app.   # how every app must be changed (concept/apps.md#instructions)
-skills: { off: [set-up-dipper] }  # built-in skills this client doesn't want (concept/skills.md)
+skills: { off: [get-started] }  # built-in skills this client doesn't want (concept/skills.md)
 dbt_layers:                     # folders under the dbt model path for each layer; a layer left out keeps its own name (concept/interface.md#data-page)
   staging: [staging]
   intermediate: [intermediate]

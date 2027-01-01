@@ -17,12 +17,6 @@ function changeSignal(): {
 }
 
 /**
- * An event was added, changed, or removed, so open charts ask for their markers again
- * (concept/business-context.md#what-uses-them).
- */
-export const { report: reportEventsChanged, useChanges: useEventsChanges } = changeSignal();
-
-/**
  * A command ran that may have changed an app's draft, such as an edit, a publish, or a discard, so
  * an open app's page reads the draft again (concept/edit-lifecycle.md#app-drafts).
  */

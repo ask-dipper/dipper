@@ -412,7 +412,6 @@ const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
   "draft.publish": ["kind"],
   "model.rename": ["kind"],
   // The summary says who gets it (write-preview.ts).
-  "event.publish": ["id", "activation", "audience", "alwaysFor"],
   "hub.save": ["id"],
 };
 

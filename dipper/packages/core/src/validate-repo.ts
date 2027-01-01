@@ -24,8 +24,6 @@ import { cubeForRequest } from "./cube/request.ts";
 import { MCP_FILE, parseMcpFile } from "./mcp/file.ts";
 import { checkRepoFile, type FileReport } from "./repo/files.ts";
 import type { Repo } from "./repo-validation.ts";
-import { oldBrandContextFile } from "./brand-context.ts";
-import { EVENTS_FILE, hasOldEventsFile } from "./events/file.ts";
 import { validateComponents } from "./apps/components/shared.ts";
 import { validateFunctions } from "./functions/validate.ts";
 import { validateSkills } from "./skills/repo.ts";
@@ -36,7 +34,7 @@ import { validateTheme } from "./theme/load.ts";
  * checks, from the config for `dipper validate` or from a request's context for workspace.validate.
  */
 export async function validateRepo(
-  config: Pick<Context, "repoDir" | "cube" | "events">,
+  config: Pick<Context, "repoDir" | "cube">,
 ): Promise<FileReport[]> {
   const [access, client] = await Promise.all([
     readAccessFile(config.repoDir),
@@ -53,9 +51,7 @@ export async function validateRepo(
     validateApps(repo),
     validateHubs(repo),
     validateTheme(config.repoDir, client.theme),
-    oldEventsReport(config.repoDir),
     validateMcp(config.repoDir),
-    oldBrandContextReport(config.repoDir),
     validateSkills(config.repoDir, repo.groups),
     validateFunctions(config.repoDir),
     validateComponents(config.repoDir),
@@ -103,39 +99,9 @@ async function validateHome(
   return [{ file: "dipper.config.yaml", problems: homeMetricProblems(meta, names) }];
 }
 
-/** Says that an older Dipper's events.yaml changes nothing, so nobody edits it in vain. */
-async function oldEventsReport(repoDir: string): Promise<FileReport[]> {
-  return (await hasOldEventsFile(repoDir))
-    ? [
-        {
-          file: EVENTS_FILE,
-          problems: [],
-          warnings: [
-            "Dipper keeps events in its database now and copied this file there once. Change them with event.publish and event.remove, and delete this file.",
-          ],
-        },
-      ]
-    : [];
-}
-
 async function validateMcp(repoDir: string): Promise<FileReport[]> {
   const checked = await checkRepoFile(repoDir, MCP_FILE, parseMcpFile);
   return checked === undefined
     ? []
     : [{ file: MCP_FILE, problems: "problems" in checked ? checked.problems : [] }];
-}
-
-/** Says that an older Dipper's context.md changes nothing, so nobody edits it in vain or loses it. */
-async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
-  return (await oldBrandContextFile(repoDir)) === undefined
-    ? []
-    : [
-        {
-          file: "context.md",
-          problems: [],
-          warnings: [
-            "Dipper no longer reads this file. Updating the database copies it once into a published note. Check that the note is there and says what you need before you delete this file.",
-          ],
-        },
-      ];
 }

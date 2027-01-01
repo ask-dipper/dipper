@@ -15,7 +15,7 @@ import { detailsOf } from "./approval.ts";
 import { saidIn } from "./judged-context.ts";
 
 /** What a preview says of a change, from the exact version of a draft the call publishes. */
-export type Shown = Pick<WritePreview, "summary" | "details" | "described" | "othersEdit" | "asks">;
+export type Shown = Pick<WritePreview, "summary" | "details" | "described" | "othersEdit">;
 
 /** The publishes of a draft, which can hold more than the person asked for. */
 const PUBLISHES = new Set(["draft.publish", "app.publish"]);
@@ -139,9 +139,7 @@ async function runUnasked(
   api: Pick<HookApi, "conversationId">,
   context: PiContext,
 ): Promise<boolean> {
-  const may = changes.every(
-    ({ command, input, shown }) => shown?.asks !== true && mayAutoAllow(command, input),
-  );
+  const may = changes.every(({ command, input }) => mayAutoAllow(command, input));
   if (changes.length === 0 || !may) {
     return false;
   }
