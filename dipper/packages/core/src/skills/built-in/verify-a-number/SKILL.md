@@ -13,7 +13,7 @@ a filter, or access just to make the values agree.
 1. Read the metric definition with `discover`. Check its date basis, units, currency,
    inclusion rules, distinct counts, and denominator. Distinguish an amount from a
    rate and a ratio of totals from an average of row ratios.
-2. For a card use `app.get` or `app.draft.get` for the relevant version. Identify the
+2. For a card use `app.get` or `draft.get` for the relevant version. Identify the
    component, bound fields, calculations, fixed segments, and hub/page inputs.
    Inspect `app.filters` for partial connections. Run `dataset.run` with those inputs
    (and `draft: true` only for a draft) to see which rows the card actually uses.

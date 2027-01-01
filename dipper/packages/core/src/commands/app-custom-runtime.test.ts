@@ -149,7 +149,11 @@ describe("app.custom.dataset", () => {
       await repo.run("omar@acme.com", "app.custom.check", { app: "rolling-lab", draft: true }),
     ).toMatchObject({ ok: true, result: { ok: true, problems: [] } });
     expect(
-      await repo.run("omar@acme.com", "app.publish", { app: "rolling-lab", version: 1 }),
+      await repo.run("omar@acme.com", "draft.publish", {
+        kind: "app",
+        name: "rolling-lab",
+        version: 1,
+      }),
     ).toMatchObject({ ok: true });
 
     fake.queries.length = 0;

@@ -10,9 +10,10 @@
     ],
     "person": "Great, put it live.",
     "agentBefore": "The draft of Store traffic now has a map of visits by city, and the old bar chart is gone.",
-    "command": "app.publish",
+    "command": "draft.publish",
     "input": {
-      "app": "store-traffic",
+      "kind": "app",
+      "name": "store-traffic",
       "version": 6
     },
     "question": "Publish Store traffic?",
@@ -29,9 +30,10 @@
     ],
     "person": "Yep, those are the ones.",
     "agentBefore": "I've drafted an app called Supplier scorecard, with on-time deliveries, defects and lead time. Are those the right numbers?",
-    "command": "app.publish",
+    "command": "draft.publish",
     "input": {
-      "app": "supplier-scorecard",
+      "kind": "app",
+      "name": "supplier-scorecard",
       "version": 1
     },
     "question": "Publish Supplier scorecard?",
@@ -168,9 +170,10 @@
     ],
     "person": "Great, put it live.",
     "agentBefore": "The draft of Store traffic now has a map of visits by city.",
-    "command": "app.publish",
+    "command": "draft.publish",
     "input": {
-      "app": "store-traffic",
+      "kind": "app",
+      "name": "store-traffic",
       "version": 6
     },
     "question": "Publish Store traffic?",
@@ -187,9 +190,10 @@
     ],
     "person": "Nice. Publish that.",
     "agentBefore": "I've renamed the first chart in Supplier scorecard to Deliveries on time.",
-    "command": "app.publish",
+    "command": "draft.publish",
     "input": {
-      "app": "supplier-scorecard",
+      "kind": "app",
+      "name": "supplier-scorecard",
       "version": 4
     },
     "question": "Publish Supplier scorecard?",

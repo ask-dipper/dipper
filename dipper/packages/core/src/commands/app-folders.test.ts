@@ -63,7 +63,7 @@ it("lists the same folder, icon, color and description on a copy before and afte
   const findCopy = async () => (await appsOf(repo, LI)).find(({ id }) => id === copy.app);
   expect(await findCopy()).toMatchObject({ ...summary, draft: { published: false } });
   expect(await foldersOf(repo, SAM)).toEqual({ sales: FOLDER });
-  expect((await repo.run(LI, "app.publish", { app: copy.app })).ok).toBe(true);
+  expect((await repo.run(LI, "draft.publish", { kind: "app", name: copy.app })).ok).toBe(true);
   expect(await findCopy()).toMatchObject(summary);
   expect(await foldersOf(repo, LI)).toMatchObject({ sales: FOLDER, november: FOLDER });
 });
@@ -76,7 +76,7 @@ describe("app.folder.rename", () => {
     await move(repo, FOLDER);
     // Ana makes an app of her own in the folder, restricted to her and admins.
     await repo.run(ANA, "app.create", { app: "ads", title: "Ads" });
-    await repo.run(ANA, "app.publish", { app: "ads" });
+    await repo.run(ANA, "draft.publish", { kind: "app", name: "ads" });
     expect((await repo.run(ANA, "app.set", { app: "ads", folder: FOLDER })).ok).toBe(true);
     await repo.run(LI, "app.copy", { from: "sales", app: "november", title: "November" });
     const before = await git(repo.repoDir, ["rev-list", "--count", "HEAD"]);
@@ -90,7 +90,7 @@ describe("app.folder.rename", () => {
     const after = await git(repo.repoDir, ["rev-list", "--count", "HEAD"]);
     expect(Number(after) - Number(before)).toBe(1);
     // The draft publishes into the folder's new name.
-    expect((await repo.run(LI, "app.publish", { app: "november" })).ok).toBe(true);
+    expect((await repo.run(LI, "draft.publish", { kind: "app", name: "november" })).ok).toBe(true);
     expect(await foldersOf(repo, LI)).toMatchObject({ november: "Reviews" });
   });
 
@@ -102,7 +102,7 @@ describe("app.folder.rename", () => {
     expect(await rename(SAM, RENAME)).toMatchObject({ error: { code: "forbidden" } });
     expect(await rename(ANA, RENAME)).toMatchObject({ error: { code: "not_found" } });
     await repo.run(LI, "app.copy", { from: "sales", app: "other", title: "Other" });
-    await repo.run(LI, "app.publish", { app: "other" });
+    await repo.run(LI, "draft.publish", { kind: "app", name: "other" });
     await repo.run(LI, "app.set", { app: "other", folder: "reviews" });
     expect(await rename(LI, RENAME)).toMatchObject({ error: { code: "conflict" } });
     expect(await foldersOf(repo, LI)).toEqual({ sales: FOLDER, other: "reviews" });

@@ -24,18 +24,10 @@ import { metricDraftSummary } from "../metrics/summary.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
 import { KINDS } from "./draft.ts";
 
-/** Approvals require app.publish to name a version and show its changes in place of the counter. */
-const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
-  guidance:
-    "Read the draft with app.draft.get, tell the person what it changes, then run app.publish with that version.",
-  summary: draftSummary,
-};
-
-/** The same for draft.publish, by the kind of draft its input names. A set may hold an app's too. */
-const KIND_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map<
-  string,
-  DraftPublishApproval
->([...KINDS.map(({ noun, approval }) => [noun, approval] as const), ["app", APP_PUBLISH_APPROVAL]]);
+/** How each kind of draft is described to whoever is asked to publish it. */
+const PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map(
+  KINDS.map(({ noun, approval }) => [noun, approval] as const),
+);
 
 /**
  * The drafts a draft.publish publishes together in one commit, when its input lists them under
@@ -54,11 +46,8 @@ export function draftPublishApproval(
   name: string,
   input: unknown,
 ): DraftPublishApproval | undefined {
-  if (name !== "draft.publish") {
-    return name === "app.publish" ? APP_PUBLISH_APPROVAL : undefined;
-  }
-  const kind = fieldsOf(input).get("kind");
-  return typeof kind === "string" ? KIND_PUBLISH_APPROVALS.get(kind) : undefined;
+  const kind = name === "draft.publish" ? fieldsOf(input).get("kind") : undefined;
+  return typeof kind === "string" ? PUBLISH_APPROVALS.get(kind) : undefined;
 }
 
 /**
@@ -66,26 +55,25 @@ export function draftPublishApproval(
  * that replaces them (concept/edit-lifecycle.md, "Discard names the version too").
  */
 const discardsChanges = (name: string, input: unknown): boolean =>
-  name === "app.discard" || restoresOverDraft(name, input);
+  (name === "draft.discard" && fieldsOf(input).get("kind") === "app") ||
+  restoresOverDraft(name, input);
 
 /**
  * The changes a discard of an app's or a metric's draft throws away, when it names the version that holds them.
  */
 async function discardSummary(as: Context, input: unknown): Promise<string | undefined> {
   const fields = fieldsOf(input);
-  const version = fields.get("version");
-  const metric = fields.get("kind") === "metric" ? fields.get("name") : undefined;
-  const app = fields.get("app") ?? fields.get("name");
-  if (typeof metric === "string" && typeof version === "number") {
-    const { summary } = (await metricDraftSummary(as, metric, version)) ?? {};
+  const [name, version] = [fields.get("name"), fields.get("version")];
+  if (typeof name !== "string" || typeof version !== "number") {
+    return undefined;
+  }
+  if (fields.get("kind") === "metric") {
+    const { summary } = (await metricDraftSummary(as, name, version)) ?? {};
     return summary === undefined
       ? undefined
       : `Throws away the metric's draft, which says: ${summary}`;
   }
-  if (typeof app !== "string" || typeof version !== "number") {
-    return undefined;
-  }
-  const changes = await draftSummary(as, app, version);
+  const changes = await draftSummary(as, name, version);
   return changes === undefined ? undefined : `Throws away these changes: ${changes.summary}`;
 }
 
@@ -219,8 +207,7 @@ function unreadDiscard(name: string, input: unknown): string | undefined {
   if (!discardsChanges(name, input) || typeof fieldsOf(input).get("version") === "number") {
     return undefined;
   }
-  const read = fieldsOf(input).get("kind") === "metric" ? "draft.get" : "app.draft.get";
-  return `Discarding a draft's changes needs the draft's version. Read the draft with ${read}, tell the person what would be thrown away, then run ${name} with that version.`;
+  return `Discarding a draft's changes needs the draft's version. Read the draft with draft.get, tell the person what would be thrown away, then run ${name} with that version.`;
 }
 
 /**

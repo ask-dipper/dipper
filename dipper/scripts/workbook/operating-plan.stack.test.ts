@@ -305,7 +305,7 @@ async function resolveDraft(page: Page, decision: "Publish" | "Discard draft") {
   if (decision === "Discard draft") {
     await button(page, "Discard…").click();
   }
-  const commandName = decision === "Publish" ? "app.publish" : "app.discard";
+  const commandName = decision === "Publish" ? "draft.publish" : "draft.discard";
   await execute(page, commandName, async () => button(page, decision).click());
   await button(page, "Review draft").waitFor({ state: "hidden" });
   await grid(page, "Sheet1");
@@ -438,7 +438,7 @@ async function moveForecast(page: Page, settings: Config, app: string) {
     via: "process",
     scope: "write",
   });
-  const pending = await runCommand("app.draft.get", { app }, context);
+  const pending = await runCommand("draft.get", { kind: "app", name: app }, context);
   expect(pending).toMatchObject({
     result: { app: { workbook: { ranges: [{ name: "web_revenue", range: "B3" }] } } },
   });

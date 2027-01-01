@@ -1,13 +1,11 @@
 // draft.get, draft.list, draft.undo, draft.discard, draft.check, draft.check.get, draft.preview, and
-// draft.publish: one set of commands for
-// every kind of versioned draft, a new metric's, segment's, dimension's, cube's, or Cube view's,
-// who sees a cube, what is known of its columns, a dbt model's, snapshot's, or seed's, a pipe's, a
-// component's, and a function's (concept/edit-lifecycle.md). Each kind's module says
-// how its drafts are kept, checked, previewed, and published (drafts/kind.ts). An app's draft has its own
-// commands (app-drafts.ts).
+// draft.publish: one set of commands for every kind of versioned draft: an app's, a new metric's,
+// segment's, dimension's, cube's, or Cube view's, who sees a cube, what is known of its columns, a
+// dbt model's, snapshot's, or seed's, a pipe's, and a function's (concept/edit-lifecycle.md). Each
+// kind's module says how its drafts are kept, checked, previewed, and published (drafts/kind.ts).
 import Type, { type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import type { Person } from "../access/access.ts";
+import { hasRole } from "../access/access.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { mayRun } from "../calls/command.ts";
 import type { DraftStores, OpenStore } from "../drafts/stores.ts";
@@ -33,6 +31,9 @@ import { FOR_AUTHORS, FOR_WAREHOUSE_READERS, ONLY as AUTHORS_ONLY } from "./role
 import { functionKind } from "./function-drafts.ts";
 import { segmentKept } from "./segment-commands.ts";
 import { pipeKind } from "./source-pipes.ts";
+import { appKept } from "./app-drafts.ts";
+import { PublishedCubes } from "../apps/drafts/draft.ts";
+import { offersDeveloperTools } from "../surface.ts";
 
 export const KINDS: readonly CheckedKind[] = [
   metricKept,
@@ -50,6 +51,7 @@ export const KINDS: readonly CheckedKind[] = [
   dbtSeedKind,
   pipeKind,
   functionKind,
+  appKept,
 ];
 
 /** Plain-English labels and batch flags for every registered draft kind. */
@@ -64,23 +66,25 @@ export function openDraftStores(open: OpenStore): DraftStores {
   return stores;
 }
 
+const APP = "app";
+
 const Kind = Type.Enum(
   KINDS.map(({ noun }) => noun),
   {
     description:
-      "The kind of draft, by the command that saves it: metric for metric.draft, cube.access for cube.access.draft, cube.edit for cube.edit, source.pipe for source.pipe.draft, and so on.",
+      "The kind of draft: app for any app, or by the command that saves it, metric for metric.draft, cube.access for cube.access.draft, cube.edit for cube.edit, source.pipe for source.pipe.draft, and so on.",
   },
 );
 
 const Name = Type.String({
   description:
-    "What the draft is kept by: a metric's, segment's, or dimension's name in queries such as orders.big_orders, a cube's, view's, dbt model's, dbt snapshot's, or dbt seed's name, a pipe's, or a function's such as workspace.ltv.",
+    "What the draft is kept by: a metric's, segment's, or dimension's name in queries such as orders.big_orders, an app's id, a cube's, view's, dbt model's, dbt snapshot's, or dbt seed's name, a pipe's, or a function's such as workspace.ltv.",
 });
 
 const Named = Type.Object({ kind: Kind, name: Name }, { additionalProperties: false });
 
 const ONLY =
-  "Developers and Dipper's support account only, and admins too for who sees a cube and for functions.";
+  "Any editor who can see and edit the app, for an app's. Every other kind is for developers and Dipper's support account only, and admins too for who sees a cube and for functions.";
 
 /** An editor reads and discards the functions they drafted, so these take an editor. */
 const OWN = `${ONLY} An editor may too, for a function they drafted, or a metric when they hold the warehouse scope.`;
@@ -91,11 +95,15 @@ const gateOf = (kind: KeptKind) => ({
   ...(kind.orAdmin === true ? { orAdmin: true as const } : {}),
 });
 
-const mayPublish = (person: Person, kind: KeptKind): boolean => mayRun(person, gateOf(kind));
+const mayPublish = ({ person, surface }: Context, kind: KeptKind): boolean =>
+  kind.forEditors === true
+    ? hasRole(person, "editor")
+    : offersDeveloperTools(surface) && mayRun(person, gateOf(kind));
 
 /** Whether the person may see drafts of the kind, if only their own. */
-const maySee = (person: Person, kind: KeptKind): boolean =>
-  mayPublish(person, kind) || kind.drafters?.(person) === true;
+const maySee = (context: Context, kind: KeptKind): boolean =>
+  mayPublish(context, kind) ||
+  (offersDeveloperTools(context.surface) && kind.drafters?.(context.person) === true);
 
 /** The kind the input names, once the person may see its drafts and the name is one it keeps. */
 function kindOf(context: Context, noun: string, name?: string, may = maySee): CheckedKind {
@@ -103,10 +111,10 @@ function kindOf(context: Context, noun: string, name?: string, may = maySee): Ch
   if (kind === undefined) {
     throw new CommandError("invalid_input", `There are no drafts of the kind ${noun}.`);
   }
-  if (!may(context.person, kind)) {
+  if (!may(context, kind)) {
     throw new CommandError(
       "forbidden",
-      `Drafts of the kind ${noun} are for developers and Dipper's support account.`,
+      `Drafts of the kind ${noun} are for developers and Dipper's support account, and over MCP for the developer profile.`,
     );
   }
   if (name !== undefined && !kind.names(name)) {
@@ -119,19 +127,33 @@ const Kept: TSchema = Type.Union(KINDS.map(({ Kept: kept }) => kept));
 
 const Listed: TSchema = Type.Array(Type.Union(KINDS.map((each) => each.Listed)));
 
+/** Refuses a field only an app's draft takes, on a call for another kind. */
+function onlyApps({ noun }: KeptKind, fields: Readonly<Record<string, unknown>>): void {
+  const given = Object.keys(fields).find((field) => fields[field] !== undefined);
+  if (noun !== APP && given !== undefined) {
+    throw new CommandError("invalid_input", `${given} is for an app draft only.`);
+  }
+}
+
 const draftGet = defineCommand({
   name: "draft.get",
-  description: `Returns one draft nobody has published yet: its definition as its draft command took it, who last changed it and when, and its version. ${OWN}`,
-  input: Named,
+  description: `Returns one draft nobody has published yet: its definition as its draft command took it, who last changed it and when, and its version. An app's is what Review shows: the app as it would publish, each change with who made it, what differs from the published app, whether the published file changed since, the problems that stop a publish, and for a dashboard the open Cube drafts it reads. ${OWN}`,
+  input: Type.Object(
+    { ...Named.properties, publishedCubes: PublishedCubes },
+    { additionalProperties: false },
+  ),
   output: Kept,
   effects: "read",
   ...FOR_AUTHORS,
   role: "editor",
+  mcp: "analyst",
   orAdmin: true,
   example: { kind: "metric", name: "orders.big_orders" },
-  run: async ({ kind, name }, context) => ({
-    result: await kindOf(context, kind, name).get(context, name),
-  }),
+  run: async ({ kind: noun, name, publishedCubes }, context) => {
+    const kind = kindOf(context, noun, name);
+    onlyApps(kind, { publishedCubes });
+    return { result: await kind.get(context, name, { publishedCubes }) };
+  },
 });
 
 const draftList = defineCommand({
@@ -142,11 +164,12 @@ const draftList = defineCommand({
   effects: "read",
   ...FOR_AUTHORS,
   role: "editor",
+  mcp: "analyst",
   orAdmin: true,
   run: async ({ kind }, context) => {
     const kinds =
       kind === undefined
-        ? KINDS.filter((each) => each.kept(context) && maySee(context.person, each))
+        ? KINDS.filter((each) => each.kept(context) && maySee(context, each))
         : [kindOf(context, kind)];
     const lists = await Promise.all(kinds.map(async (each) => each.list(context)));
     return { result: lists.flat() };
@@ -155,7 +178,7 @@ const draftList = defineCommand({
 
 const draftDiscard = defineCommand({
   name: "draft.discard",
-  description: `Removes a draft at the version you read and returns what it held. Nothing published changes. A dbt model's, a dbt snapshot's, a dbt seed's, or a pipe's draft takes its checks with it: a check of it still queued or running stops first, then the branch its checks committed to is deleted, and Dipper Connectors' dbt_check_drop or source_check_drop deletes the scratch build they left. Where that drop didn't start, or the branch wasn't deleted, dropProblem says why and the scratch build stays until a drop of it runs. A pipe's key stays set until source.key.remove. ${OWN}`,
+  description: `Removes a draft at the version you read and returns what it held. Nothing published changes. A dbt model's, a dbt snapshot's, a dbt seed's, or a pipe's draft takes its checks with it: a check of it still queued or running stops first, then the branch its checks committed to is deleted, and Dipper Connectors' dbt_check_drop or source_check_drop deletes the scratch build they left. Where that drop didn't start, or the branch wasn't deleted, dropProblem says why and the scratch build stays until a drop of it runs. A pipe's key stays set until source.key.remove. An app never published is gone, and so are the records and preferences saved while previewing its draft. ${OWN}`,
   input: Type.Object(
     { ...Named.properties, version: ReadVersion },
     { additionalProperties: false },
@@ -164,6 +187,7 @@ const draftDiscard = defineCommand({
   effects: "write",
   ...FOR_AUTHORS,
   role: "editor",
+  mcp: "analyst",
   orAdmin: true,
   run: async ({ kind, name, version }, context) => ({
     result: await kindOf(context, kind, name).discard(context, { name, expected: version }),
@@ -172,9 +196,15 @@ const draftDiscard = defineCommand({
 
 const draftUndo = defineCommand({
   name: "draft.undo",
-  description: `Takes the last change out of a draft, at the version you read, and returns the draft as it was before, under a new version. Run it again to go back further, up to 20 changes since the draft began or was last published. A draft with one change has nothing to go back to: draft.discard drops it. Nothing published changes. For an app's draft, use app.draft.undo. ${OWN}`,
+  description: `Takes the last change out of a draft, at the version you read, and returns the draft as it was before, under a new version. Run it again to go back further, up to 20 changes since the draft began or was last published. A draft with one change has nothing to go back to: draft.discard drops it. Nothing published changes. In an app's draft it takes out the change you name by its id from draft.get, or your own most recent one, and refuses when a later change depends on it. ${OWN}`,
   input: Type.Object(
-    { ...Named.properties, version: ReadVersion },
+    {
+      ...Named.properties,
+      version: ReadVersion,
+      change: Type.Optional(
+        Type.String({ minLength: 1, description: "An app's draft only: the change to undo." }),
+      ),
+    },
     { additionalProperties: false },
   ),
   output: Kept,
@@ -182,11 +212,14 @@ const draftUndo = defineCommand({
   draft: true,
   ...FOR_AUTHORS,
   role: "editor",
+  mcp: "analyst",
   orAdmin: true,
   example: { kind: "cube.edit", name: "orders", version: 2 },
-  run: async ({ kind, name, version }, context) => ({
-    result: await kindOf(context, kind, name).undo(context, { name, expected: version }),
-  }),
+  run: async ({ kind: noun, name, version, change }, context) => {
+    const kind = kindOf(context, noun, name);
+    onlyApps(kind, { change });
+    return { result: await kind.undo(context, { name, expected: version, change }) };
+  },
 });
 
 /** What draft.check and draft.check.get run for the kind. */
@@ -303,8 +336,6 @@ async function runStep(context: Context, step: "preview" | "publish", raw: unkno
   };
 }
 
-const APP = "app";
-
 const SetKind = Type.Enum([...MODEL_SET_KINDS, APP], {
   description:
     "The kind of draft: any Cube-model kind, or app for a dashboard or document that reads them.",
@@ -374,7 +405,7 @@ const draftPreview = defineCommand({
 
 const draftPublish = defineCommand({
   name: "draft.publish",
-  description: `Publishes one draft, or several related drafts together in one commit via drafts, at the version the person saw in draft.preview, commits the change as the person, and removes the draft. drafts takes every Cube-model kind, and kind app for a dashboard or document whose draft reads them, which needs edit access to the app: all are published, or none is. A dbt draft, a pipe, a function, a notebook, a custom app, and a spreadsheet are published on their own. ${ONLY} A function is written to functions/<name>.py, once the functions it uses are published, and a change reaches every app and function that uses it. Every other kind but a dbt model, a dbt snapshot, a dbt seed, and a pipe is run by Cube first, from a draft the live model never holds: if it can't run, or a new cube's key repeats, nothing is saved and the draft stays. A metric, segment, dimension, or Cube view by the name of one the model has changes it in place: only the lines the draft changes are rewritten, the same groups see it unless the draft names groups, and everything that uses it, which the draft lists under uses, shows the change. A cube is added as a new file and never changes one that is there. Who sees a cube rewrites only the cube's access policy, and what uses the cube shows nothing from it to people who no longer see it. A review of a cube's columns rewrites only the cube's meta, and is refused when a column it calls unique repeats. A dbt model needs a passed draft.check of this version, takes its check's branch and scratch build with it, and starts dbt_build, so the model reaches the tables people read. A dbt snapshot does the same, and the builds after it record its history. A dbt seed does the same, committing its CSV and its YAML, and the build loads its table. A pipe needs pii, its key set for its hosts, and a check of this version that loaded: it commits pipes/<pipe>.yaml, with pipes/<pipe>.py when a resource names a Python function, and the pipe's dbt source, so a staging model reads a table with source('<pipe>', '<table>'); lists it under pipes in client.yaml with its schedule off, which load.schedule.apply changes; has Dagster load it into raw_<pipe>; and takes its check's branch and scratch dataset with it. For any of these four, once the commit lands the publish stands: dropProblem says why a check's scratch build or branch stays, where its drop didn't start. A dbt model, a dbt snapshot, a dbt seed, and a pipe need the version.`,
+  description: `Publishes one draft, or several related drafts together in one commit via drafts, at the version the person saw in draft.preview, commits the change as the person, and removes the draft. An app's publish checks it, writes its file with a message made from the changes, and deletes the records and preferences saved while previewing it: a draft with problems, or with no changes left, isn't published, and where the app's file changed outside the draft, the draft replaces those changes. A custom app with saved checks also needs a passing app.custom.test run on this version. drafts takes every Cube-model kind, and kind app for a dashboard or document whose draft reads them, which needs edit access to the app: all are published, or none is. A dbt draft, a pipe, a function, a notebook, a custom app, and a spreadsheet are published on their own. ${ONLY} A function is written to functions/<name>.py, once the functions it uses are published, and a change reaches every app and function that uses it. Every other kind but a dbt model, a dbt snapshot, a dbt seed, and a pipe is run by Cube first, from a draft the live model never holds: if it can't run, or a new cube's key repeats, nothing is saved and the draft stays. A metric, segment, dimension, or Cube view by the name of one the model has changes it in place: only the lines the draft changes are rewritten, the same groups see it unless the draft names groups, and everything that uses it, which the draft lists under uses, shows the change. A cube is added as a new file and never changes one that is there. Who sees a cube rewrites only the cube's access policy, and what uses the cube shows nothing from it to people who no longer see it. A review of a cube's columns rewrites only the cube's meta, and is refused when a column it calls unique repeats. A dbt model needs a passed draft.check of this version, takes its check's branch and scratch build with it, and starts dbt_build, so the model reaches the tables people read. A dbt snapshot does the same, and the builds after it record its history. A dbt seed does the same, committing its CSV and its YAML, and the build loads its table. A pipe needs pii, its key set for its hosts, and a check of this version that loaded: it commits pipes/<pipe>.yaml, with pipes/<pipe>.py when a resource names a Python function, and the pipe's dbt source, so a staging model reads a table with source('<pipe>', '<table>'); lists it under pipes in client.yaml with its schedule off, which load.schedule.apply changes; has Dagster load it into raw_<pipe>; and takes its check's branch and scratch dataset with it. For any of these four, once the commit lands the publish stands: dropProblem says why a check's scratch build or branch stays, where its drop didn't start. A dbt model, a dbt snapshot, a dbt seed, and a pipe need the version.`,
   input: Type.Union([
     stepInput({ ...Named.properties, version: ReadVersion }, "publish"),
     ChangeSet,
@@ -385,8 +416,10 @@ const draftPublish = defineCommand({
   // build, so the chat follows it and carries on when it ends. Every other kind starts none.
   starts: "run",
   ...FOR_AUTHORS,
+  role: "editor",
+  mcp: "analyst",
   orAdmin: true,
-  example: { kind: "metric", name: "orders.big_orders", version: 2 },
+  example: { kind: "app", name: "weekly-sales", version: 3 },
   run: async (raw, context) => {
     if (Value.Check(ChangeSet, raw)) {
       for (const item of raw.drafts) {

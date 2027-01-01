@@ -60,7 +60,7 @@ async function targetOf(
 export const appAddAnswer = defineCommand({
   name: "app.add_answer",
   description:
-    "Adds a chat answer's dataset and component to an app's draft, as a new last row, with the inputs its dataset reads. Name an app, or give a title to start a new app that holds it. Returns the draft and the new component's id. Nothing is published until app.publish. Any editor who can see the app can, unless it is locked.",
+    "Adds a chat answer's dataset and component to an app's draft, as a new last row, with the inputs its dataset reads. Name an app, or give a title to start a new app that holds it. Returns the draft and the new component's id. Nothing is published until draft.publish. Any editor who can see the app can, unless it is locked.",
   input: Type.Object(
     {
       app: Type.Optional(AppId),

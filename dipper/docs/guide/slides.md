@@ -1,7 +1,7 @@
 ---
 title: Build a slide deck
 for: everyone
-commands: [app.create, app.edit, app.slides.layouts, app.check, app.publish]
+commands: [app.create, app.edit, app.slides.layouts, app.check, draft.publish]
 ---
 
 # Build a slide deck
@@ -89,7 +89,7 @@ Run `app.check` on the draft. `slides` lists what looks wrong:
 { "command": "app.check", "input": { "app": "october-review", "draft": true } }
 ```
 
-Fix every error, such as a box outside the slide or a dataset that doesn't exist, and every warning, such as text that overflows, overlaps or is hard to read. The check doesn't look inside a dataset, so open the draft to see that each number shows. When the person is ready, publish with `app.publish`.
+Fix every error, such as a box outside the slide or a dataset that doesn't exist, and every warning, such as text that overflows, overlaps or is hard to read. The check doesn't look inside a dataset, so open the draft to see that each number shows. When the person is ready, publish with `draft.publish`.
 
 ## What people do on the deck's page
 

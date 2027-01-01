@@ -17,9 +17,6 @@ import { saidIn } from "./judged-context.ts";
 /** What a preview says of a change, from the exact version of a draft the call publishes. */
 export type Shown = Pick<WritePreview, "summary" | "details" | "described" | "othersEdit">;
 
-/** The publishes of a draft, which can hold more than the person asked for. */
-const PUBLISHES = new Set(["draft.publish", "app.publish"]);
-
 /**
  * What the judge reads of what a publish changes: all of Dipper's own description, warnings of who
  * would see more or less included. Undefined when it is missing, as when the draft moved past the
@@ -31,7 +28,8 @@ function descriptionOf(
   name: string,
   { summary, details, described, othersEdit = false }: Shown = { summary: undefined },
 ): { readonly description?: string } | undefined {
-  if (!PUBLISHES.has(name)) {
+  // A publish can hold more than the person asked for.
+  if (name !== "draft.publish") {
     return {};
   }
   if (othersEdit) {

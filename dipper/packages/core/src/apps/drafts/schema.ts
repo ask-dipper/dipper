@@ -32,7 +32,7 @@ export const AppTitle = Type.String({
   description: "The app's title, on one line, with no space at either end.",
 });
 
-/** Who made a change, when, and its id, which app.draft.undo takes. */
+/** Who made a change, when, and its id, which draft.undo takes. */
 const Made = { id: Type.String({ minLength: 1 }), by: Email, at: Instant };
 
 const ComponentFiles = Type.Record(CardFilePath, Type.String(), {
@@ -235,12 +235,12 @@ export const CubeDraftsRead = Type.Object(
   {
     ...strict,
     description:
-      "Unpublished cube changes used in this preview. app.publish checks the published model, so an app that needs one is published together with it.",
+      "Unpublished cube changes used in this preview. draft.publish checks the published model, so an app that needs one is published together with it.",
   },
 );
 export type CubeDraftsRead = Static<typeof CubeDraftsRead>;
 
-/** What app.draft.get and every draft change return. */
+/** What draft.get and every draft change return. */
 export const DraftView = Type.Object(
   {
     id: AppId,
@@ -320,7 +320,7 @@ export type DraftView = Static<typeof DraftView>;
 export const AddedAnswer = Type.Object({ draft: DraftView, component: Name }, strict);
 export type AddedAnswer = Static<typeof AddedAnswer>;
 
-/** What app.discard returns. */
+/** What draft.discard returns. */
 export const DiscardedApp = Type.Object({ app: AppId }, strict);
 
 /** Where people review an app's draft in the web app. */
@@ -343,11 +343,11 @@ export const CreatedApp = Type.Object(
     ...DraftLink,
     next: Type.Object(
       {
-        command: Type.Literal("app.draft.get", {
+        command: Type.Literal("draft.get", {
           description:
-            "The command that reads the new app. app.get reads only published apps, so it doesn't find this one until app.publish.",
+            "The command that reads the new app. app.get reads only published apps, so it doesn't find this one until draft.publish.",
         }),
-        input: Type.Object({ app: AppId }, strict),
+        input: Type.Object({ kind: Type.Literal("app"), name: AppId }, strict),
       },
       { ...strict, description: "How to read the new app's draft." },
     ),
@@ -366,7 +366,7 @@ export const EditedApp = Type.Object(
 );
 export type EditedApp = Static<typeof EditedApp>;
 
-/** What app.publish returns: the app as published, and the commit message made from the changes. */
+/** What draft.publish returns: the app as published, and the commit message made from the changes. */
 export const Published = Type.Object(
   {
     app: AppSummary,
@@ -405,6 +405,6 @@ export const SeenVersion = Type.Optional(
   Type.Integer({
     minimum: 0,
     description:
-      "The draft's version you read, from app.draft.get, or draft.get for a metric. If the draft changed since, the call is refused as a conflict, so no change you didn't read is thrown away. The in-app agent must send it. Leave it out to take the draft as it is now.",
+      "The draft's version you read, from draft.get, or draft.get for a metric. If the draft changed since, the call is refused as a conflict, so no change you didn't read is thrown away. The in-app agent must send it. Leave it out to take the draft as it is now.",
   }),
 );

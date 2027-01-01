@@ -1,4 +1,5 @@
 import {
+  appNamed,
   changesShown,
   CommandError,
   connectionRefusal,
@@ -27,8 +28,8 @@ async function appNames(
   as: Context,
   input: unknown,
 ): Promise<Pick<WritePreview, "title" | "sheets">> {
-  const id = fieldsOf(input).get("app");
-  if (typeof id !== "string") {
+  const id = appNamed(input);
+  if (id === undefined) {
     return { title: undefined };
   }
   try {

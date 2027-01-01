@@ -12,7 +12,7 @@ creating a duplicate. Inspect each command with `command.describe` before first 
 
 - New: `app.workbook.create` saves a private spreadsheet immediately. Reuse its first
   blank tab. Use the returned sheet ID, not the tab name, for edits.
-- Existing: read `app.get` and, if there's a draft, `app.draft.get`. Work from the
+- Existing: read `app.get` and, if there's a draft, `draft.get`. Work from the
   shared draft when present. Read the relevant ranges with `app.workbook.read`.
   Preserve unrelated cells, formatting, and existing formulas.
 
@@ -50,6 +50,6 @@ creating a duplicate. Inspect each command with `command.describe` before first 
    missing periods, and division by zero. Report any discrepancy instead of declaring
    success. For a conflict, reread and resolve it; never silently retarget a selection.
 4. Say what saved immediately and what needs review. For a draft explain affected
-   ranges and consumers; viewers still see the published results. Use `app.publish` or
-   `app.discard` only when requested, with the reviewed version. To undo an immediate
+   ranges and consumers; viewers still see the published results. Use `draft.publish` or
+   `draft.discard` only when requested, with the reviewed version. To undo an immediate
    edit, use its returned undo operations with the new revision.

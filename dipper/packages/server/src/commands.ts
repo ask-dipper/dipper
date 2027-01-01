@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import { createHash } from "node:crypto";
 import { brotliCompress, constants, gzip as gzipBuffer } from "node:zlib";
 import {
+  appNamed,
   CommandError,
   ComponentBundleResult,
   CustomBundleResult,
@@ -177,7 +178,7 @@ export function refuseRenderCommand(
 const RENDER_SHARED_COMMANDS = new Set(["theme.get", "calendar.get"]);
 const RENDER_APP_COMMANDS = new Set([
   "app.get",
-  "app.draft.get",
+  "draft.get",
   "app.check",
   "app.summary.get",
   "app.custom.bundle",
@@ -209,13 +210,7 @@ function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): 
   if (shared) {
     return true;
   }
-  return (
-    RENDER_APP_COMMANDS.has(name) &&
-    typeof input === "object" &&
-    input !== null &&
-    "app" in input &&
-    input.app === scope.app
-  );
+  return RENDER_APP_COMMANDS.has(name) && appNamed(input) === scope.app;
 }
 
 /** A disconnected browser no longer needs its read. */

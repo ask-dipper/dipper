@@ -29,3 +29,10 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 /** A value's fields by name, such as a call's input the AI model wrote. None when it isn't an object. */
 export const fieldsOf = (input: unknown): ReadonlyMap<string, unknown> =>
   new Map(typeof input === "object" && input !== null ? Object.entries(input) : []);
+
+/** The app a command's input names: under app, or by name where it takes other kinds of thing too. */
+export function appNamed(input: unknown): string | undefined {
+  const fields = fieldsOf(input);
+  const app = fields.get("kind") === "app" ? fields.get("name") : fields.get("app");
+  return typeof app === "string" ? app : undefined;
+}

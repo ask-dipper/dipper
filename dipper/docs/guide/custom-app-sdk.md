@@ -1,7 +1,7 @@
 ---
 title: Custom app SDK
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.publish, app.discard, app.table.insert, app.table.insert_many, app.table.update, app.table.delete, view.screenshot]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, draft.publish, draft.discard, app.table.insert, app.table.insert_many, app.table.update, app.table.delete, view.screenshot]
 ---
 
 # Custom app SDK
@@ -95,7 +95,7 @@ Operational tables store typed team records (such as notes, outreach stages, or
 saved scenarios) defined in `tables/<table>.yaml`. Draft previews use isolated
 scratch storage so experiments never change live records.
 
-`app.publish` and `app.discard` delete the records and preferences saved in the
+`draft.publish` and `draft.discard` delete the records and preferences saved in the
 draft's previews. Nothing is copied to the live tables, on a first publish too.
 
 To load several records at once from the CLI or an MCP client, use

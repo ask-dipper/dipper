@@ -63,7 +63,7 @@ test("Acme keeps the promotion scenario in review and shows Sam the published pl
   const changes: unknown = expect.arrayContaining([
     expect.objectContaining({ address: "B7", after: "Book extra help" }),
   ]);
-  expect(await runCommand("app.draft.get", { app }, maya)).toMatchObject({
+  expect(await runCommand("draft.get", { kind: "app", name: app }, maya)).toMatchObject({
     result: { review: { changes } },
   });
   await makeAcmeRepo(config.repoDir, { reset: true });

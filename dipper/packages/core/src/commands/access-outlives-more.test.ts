@@ -84,10 +84,12 @@ it("doesn't give a reused address the last person's private unpublished app", as
   await works(LI, "app.create", { app: "pay-review", title: "Pay review" });
   // Nobody but its owner and admins sees it.
   await edit({ op: "person.change", email: SAM, role: "editor" });
-  expect(await run(SAM, "app.draft.get", { app: "pay-review" })).toMatchObject({ ok: false });
+  expect(await run(SAM, "draft.get", { kind: "app", name: "pay-review" })).toMatchObject({
+    ok: false,
+  });
   await reuse(LI, "editor");
 
-  expect(await run(LI, "app.draft.get", { app: "pay-review" })).toMatchObject({
+  expect(await run(LI, "draft.get", { kind: "app", name: "pay-review" })).toMatchObject({
     ok: false,
     error: { code: "not_found" },
   });
@@ -95,7 +97,7 @@ it("doesn't give a reused address the last person's private unpublished app", as
 
 it("does clear the owner of a published app", async () => {
   await works(LI, "app.create", { app: "pay-review", title: "Pay review" });
-  await works(LI, "app.publish", { app: "pay-review", version: 1 });
+  await works(LI, "draft.publish", { kind: "app", name: "pay-review", version: 1 });
   await reuse(LI, "editor");
 
   expect(await run(LI, "app.get", { app: "pay-review" })).toMatchObject({

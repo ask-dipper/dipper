@@ -58,7 +58,7 @@ it("takes no picture of an edit whose check says enough, or of a draft with prob
   expect(after({ op: "component.update", id: "notes", set: { text: "Hello" } })).toBeUndefined();
   expect(after({ op: "layout.move", id: "ring", x: 1, y: 0 })).toBeUndefined();
   expect(after(code("ring"), { ...edited, problems: ["ring: no"] })).toBeUndefined();
-  expect(pictureAfter("app.publish", {}, edited)).toBeUndefined();
+  expect(pictureAfter("draft.publish", {}, edited)).toBeUndefined();
 });
 
 it("looks at the whole of a custom app after each write", () => {

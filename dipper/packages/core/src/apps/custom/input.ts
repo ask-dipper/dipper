@@ -16,7 +16,7 @@ const Version = Type.Optional(
   Type.Integer({
     minimum: 0,
     description:
-      "The draft's version you read, from app.get or app.draft.get, or 0 when the app had no draft. If the draft changed since, the change is refused as a conflict.",
+      "The draft's version you read, from app.get or draft.get, or 0 when the app had no draft. If the draft changed since, the change is refused as a conflict.",
   }),
 );
 

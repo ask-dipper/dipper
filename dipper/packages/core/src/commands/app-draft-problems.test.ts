@@ -49,8 +49,12 @@ describe("a custom app shared with a group that can't see what it reads", () => 
     };
     const edited = await repo.run("omar@acme.com", "app.custom.edit", reads);
     expect(edited).toMatchObject(says);
-    expect(await repo.run("omar@acme.com", "app.draft.get", { app: LAB.app })).toMatchObject(says);
-    expect(await repo.run("omar@acme.com", "app.publish", { app: LAB.app })).toMatchObject({
+    expect(
+      await repo.run("omar@acme.com", "draft.get", { kind: "app", name: LAB.app }),
+    ).toMatchObject(says);
+    expect(
+      await repo.run("omar@acme.com", "draft.publish", { kind: "app", name: LAB.app }),
+    ).toMatchObject({
       ok: false,
       error: { message: matching(/can't see margins\.gross_margin/) },
     });

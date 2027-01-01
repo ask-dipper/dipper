@@ -6,7 +6,7 @@ import type { Command } from "./command.ts";
 import { fieldsOf } from "./json.ts";
 
 /**
- * Whether the call throws away the draft's changes, other editors' included, as app.discard does:
+ * Whether the call throws away the draft's changes, other editors' included, as draft.discard does:
  * a restore with replace true (concept/edit-lifecycle.md, "Restore asks first").
  */
 export const restoresOverDraft = (name: string, input: unknown): boolean =>

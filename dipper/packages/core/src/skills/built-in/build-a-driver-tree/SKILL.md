@@ -7,7 +7,7 @@ description: Decompose a metric into a driver tree, choose relations, and verify
 
 A tree is useful when someone wants to see how a number breaks down or what contributed
 to its change. For a one-off question, answer it without creating an app. For an existing
-tree, read `app.get` and any shared draft with `app.draft.get`. Preserve the current
+tree, read `app.get` and any shared draft with `draft.get`. Preserve the current
 inputs, IDs, and unrelated branches. For a new app load `build-a-dashboard` with `skill.get`
 for the draft, review, and publication steps.
 

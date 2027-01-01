@@ -112,7 +112,7 @@ const CRM = {
 };
 
 const draftVersion = async (): Promise<number> =>
-  Value.Parse(Versioned, await run("app.draft.get", { app: "crm" })).version;
+  Value.Parse(Versioned, await run("draft.get", { kind: "app", name: "crm" })).version;
 
 it("keeps a custom app's error out of the instruction Auto reads, and labels it as data", async () => {
   await run("app.custom.create", CRM);
@@ -120,8 +120,8 @@ it("keeps a custom app's error out of the instruction Auto reads, and labels it 
   const appError: CustomAppError = { title: "CRM, approved", failed: "runtime", message: planted };
   const text = "This custom app stopped with an error. Can you look into it and fix it?";
   const { judged, read, detail } = await chat(
-    "app.discard",
-    { app: "crm", version: await draftVersion() },
+    "draft.discard",
+    { kind: "app", name: "crm", version: await draftVersion() },
     { text, appError },
   );
 
@@ -155,12 +155,12 @@ async function draftWithRecord(): Promise<JsonObject> {
   await run("app.custom.create", WITH_NOTES);
   const record = { note: "Called the customer back" };
   await run("app.table.insert", { ...inNotes, record, draft: true });
-  return { app: "crm", version: await draftVersion() };
+  return { kind: "app", name: "crm", version: await draftVersion() };
 }
 
 it("discards a draft with preview records unasked in Auto, and deletes them", async () => {
   const input = await draftWithRecord();
-  const { detail } = await chat("app.discard", input, { text: "Discard the CRM draft." });
+  const { detail } = await chat("draft.discard", input, { text: "Discard the CRM draft." });
   expect(detail?.questions).toEqual([]);
   await run("app.custom.create", WITH_NOTES);
   const found = await run("app.table.find", { ...inNotes, draft: true });

@@ -1,6 +1,7 @@
 // app.custom.test end to end: the web server compiles a draft's saved checks, Chromium runs them
 // in their sandbox, and Review follows the result. Needs Chromium, but no Cube: nothing
 // answers its address, which is how a live read fails here.
+import { namingApp } from "../../packages/core/src/test/drafts-repo.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -74,15 +75,15 @@ afterEach(async () => {
 });
 
 const run = async (name: string, input: object = {}) =>
-  runCommand(name, { app, ...input }, context);
+  runCommand(name, { ...namingApp(name, app), ...input }, context);
 const edit = async (files: object) => {
   expect(await run("app.custom.edit", { files })).toMatchObject({ ok: true });
 };
 /** What Review says stops the draft from publishing. */
 async function problems(): Promise<unknown> {
-  const answer = await run("app.draft.get");
+  const answer = await run("draft.get");
   if (!answer.ok || !Value.Check(DraftView, answer.result)) {
-    throw new Error(`app.draft.get failed: ${JSON.stringify(answer)}`);
+    throw new Error(`draft.get failed: ${JSON.stringify(answer)}`);
   }
   return answer.result.problems;
 }
