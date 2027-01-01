@@ -1,0 +1,135 @@
+"""Launch from a running project without dotenv parsing or secret output."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+
+def docker(*args: str) -> str:
+    return subprocess.check_output(
+        ["docker", *args], text=True, stderr=subprocess.DEVNULL
+    ).strip()
+
+
+def start(a: argparse.Namespace) -> None:
+    ids = docker(
+        "ps",
+        "-q",
+        "--filter",
+        f"label=com.docker.compose.project={a.project}",
+        "--filter",
+        "label=com.docker.compose.service=ingestion",
+    )
+    if not re.fullmatch("[a-f0-9]{12}", ids):
+        raise RuntimeError("Need one ingestion service")
+    [service] = json.loads(docker("inspect", ids))
+    if service["Image"] != a.base:
+        raise RuntimeError("Release drift")
+    mounts = {m["Destination"]: m["Source"] for m in service["Mounts"]}
+    env = dict(item.split("=", 1) for item in service["Config"]["Env"])
+    keys = [
+        "SNOWFLAKE_" + n
+        for n in (
+            "ACCOUNT",
+            "USER",
+            "DATABASE",
+            "WAREHOUSE",
+            "ROLE",
+            "PRIVATE_KEY_PATH",
+        )
+    ] + [
+        "ANALYTICS_ENVIRONMENT",
+        "ANALYTICS_SOURCE_KEY_PATH",
+        "DAGSTER_POSTGRES_PASSWORD",
+    ]
+    if (
+        env["ANALYTICS_ENVIRONMENT"] != a.environment
+        or env["SNOWFLAKE_DATABASE"].upper() != a.database
+        or env["SNOWFLAKE_ROLE"].upper() != a.role
+        or a.role in {"ACCOUNTADMIN", "SYSADMIN", "ORGADMIN", "SECURITYADMIN"}
+    ):
+        raise RuntimeError("Unexpected warehouse")
+    [network] = service["NetworkSettings"]["Networks"]
+    if not a.control.is_absolute() or not a.control.is_dir():
+        raise ValueError("Need private control directory")
+    legacy = Path(mounts["/var/lib/analytics/ingestion"]) / "roster"
+    if not legacy.is_dir():
+        raise RuntimeError("Legacy state missing")
+    args = [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        a.project + "-roster-worker",
+        "--network",
+        network,
+        "--restart",
+        "unless-stopped",
+        "--init",
+        "--stop-timeout",
+        "90",
+        "--cpus",
+        "1.4",
+        "--memory",
+        "2400m",
+        "--pids-limit",
+        "240",
+        "--read-only",
+        "--log-driver=none",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--tmpfs",
+        "/tmp:exec,size=1400m,mode=1777",
+        "--mount",
+        f"type=bind,source={legacy},target=/legacy,readonly",
+        "--mount",
+        f"type=bind,source={a.control},target=/control",
+    ]
+
+    def ro(path: str, src: str | Path) -> None:
+        args.extend(["--mount", f"type=bind,source={src},target={path},readonly"])
+
+    for path in (
+        "/etc/analytics/client.yaml",
+        "/run/secrets/source-settings-key",
+        "/run/secrets/snowflake_private_key",
+    ):
+        ro(path, mounts[path])
+    for f in ("roster.json", "source-settings.pub"):
+        ro("/run/secrets/sources/" + f, Path(mounts["/run/secrets/sources"]) / f)
+    settings = {k: env[k] for k in keys}
+    settings.update(
+        ROSTER_VERSION=a.version,
+        ROSTER_TIMEZONE=a.zone,
+        ROSTER_AT=a.at,
+        ROSTER_FIRST=a.first,
+        ROSTER_DATABASE=a.database,
+        ROSTER_ROLE=a.role,
+    )
+    for key in settings:
+        args.extend(["-e", key])
+    subprocess.run([*args, a.image], env={**os.environ, **settings}, check=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    for name in [
+        "project",
+        "environment",
+        "database",
+        "role",
+        "base",
+        "image",
+        "version",
+        "zone",
+        "at",
+        "first",
+    ]:
+        parser.add_argument("--" + name, required=True)
+    parser.add_argument("--control", type=Path, required=True)
+    start(parser.parse_args())
