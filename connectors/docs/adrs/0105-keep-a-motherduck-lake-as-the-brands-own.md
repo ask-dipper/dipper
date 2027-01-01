@@ -4,7 +4,7 @@ Date: 2026-12-25
 
 ## Status
 
-Superseded by [0122](0122-serve-clients-through-warehouse-adapters.md).
+Superseded by [0123](0123-serve-clients-through-warehouse-adapters.md).
 Accepted by the owner's request of 2026-12-25 to support MotherDuck alongside
 DuckLake and Snowflake. Amends
 [0096](0096-add-motherduck-as-a-serving-warehouse.md), which left snapshot

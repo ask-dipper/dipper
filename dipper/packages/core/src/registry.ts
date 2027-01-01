@@ -79,7 +79,6 @@ import {
   appTableFind,
   appTableInsert,
   appTableInsertMany,
-  appTableRestore,
   appTableUpdate,
 } from "./commands/app-custom-state.ts";
 import {
@@ -101,7 +100,6 @@ import { appCheck } from "./commands/app-check.ts";
 import {
   appSlidesBrandGet,
   appSlidesBrandSave,
-  appSlidesCheck,
   appSlidesCommentsAdd,
   appSlidesCommentsList,
   appSlidesCommentsReply,
@@ -410,7 +408,6 @@ export const commands: readonly Command[] = [
   appTableFind,
   appTableInsert,
   appTableInsertMany,
-  appTableRestore,
   appTableUpdate,
   appTableDelete,
   appRemove,
@@ -421,7 +418,6 @@ export const commands: readonly Command[] = [
   appCheck,
   appSlidesBrandGet,
   appSlidesBrandSave,
-  appSlidesCheck,
   appSlidesCommentsAdd,
   appSlidesCommentsList,
   appSlidesCommentsReply,

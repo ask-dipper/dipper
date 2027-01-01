@@ -1,4 +1,4 @@
-"""The adapters that load a client's serving warehouse (ADR 0122).
+"""The adapters that load a client's serving warehouse (ADR 0123).
 
 Development and production load the warehouse client.yaml names. Everything a
 loader must know about one is its ``WarehouseAdapter``: which database it

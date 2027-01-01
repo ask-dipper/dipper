@@ -4,7 +4,7 @@ Date: 2026-12-06
 
 ## Status
 
-Superseded by [0122](0122-serve-clients-through-warehouse-adapters.md).
+Superseded by [0123](0123-serve-clients-through-warehouse-adapters.md).
 Accepted for ask-dipper/pipelines#295. The developer's preparation jobs are
 removed by the [addendum of 2026-12-25](#addendum-2026-12-25).
 

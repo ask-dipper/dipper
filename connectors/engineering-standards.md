@@ -303,7 +303,7 @@ that deferred gate.
 ## DuckDB and the serving warehouse
 
 [ADR 0028](docs/adrs/0028-develop-locally-before-shared-snowflake-release.md),
-[ADR 0122](docs/adrs/0122-serve-clients-through-warehouse-adapters.md).
+[ADR 0123](docs/adrs/0123-serve-clients-through-warehouse-adapters.md).
 
 - Single-user development uses local DuckDB files. Deterministic CI fixtures
   remain separate from private real-data experiments.

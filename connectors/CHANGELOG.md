@@ -15,7 +15,7 @@ first whether an upgrade needs any step.
 ## Unreleased
 
 - Breaking: Snowflake is the only serving warehouse
-  ([ADR 0122](docs/adrs/0122-serve-clients-through-warehouse-adapters.md)).
+  ([ADR 0123](docs/adrs/0123-serve-clients-through-warehouse-adapters.md)).
   `client.yaml` refuses `warehouse: ducklake`, `warehouse: motherduck` and the
   `ducklake` block. The jobs `lake_backup`, `lake_backup_freshness`,
   `lake_maintenance` and `lake_compaction`, the `lake-*` platform commands, the
@@ -27,6 +27,11 @@ first whether an upgrade needs any step.
   never supported it. Upgrade step: none.
 - A warehouse is one adapter in each package, so another can be added without
   editing the loads or jobs. Upgrade step: none.
+- New job `function_results_load` loads a table another tool worked out, such as
+  a score for each customer, into `raw_functions`. `contract.json` publishes it
+  under `function_results`. Upgrade step: to use it, set
+  `FUNCTION_RESULTS_HOST_DIR` to the folder the tool leaves results in. A pipe
+  can no longer be named `functions`: rename one that is.
 
 ## 12.0.0
 

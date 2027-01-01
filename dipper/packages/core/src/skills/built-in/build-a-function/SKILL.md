@@ -71,4 +71,24 @@ should stay up to date in the warehouse belongs in a load instead.
      allowed, and `function.approval.revoke` takes one back.
    - To run a write-back on a schedule, create a no-AI routine (`routine.create` with
      `task: "command:function.apply"`, passing `code` and a `limit`).
+   - To keep a result as a table in the warehouse, such as a score for each customer, see
+     [below](#save-a-result-as-a-table).
    - Inspect past outside changes with `connection.changes` (developers/admins).
+
+## Save a result as a table
+
+`function.write` saves a table a function returns as `raw_functions.<table>`, so models,
+metrics and other functions can read it. Developers only.
+
+1. Return one row for each customer, or whatever is scored, with an ID column. Never key on
+   an email or a phone number. Give a column one type, since later writes must keep it.
+2. Run it with `function.run` and show a few rows. Then call `function.write` with the same
+   tables and params and a `table` name. It replaces the whole table each time, and refuses a
+   result with no rows.
+3. The first time, wait for the load's `run` to succeed. Then ask which columns hold personal
+   data, call `source.declare` with `load: "function_results_load"` and that decision, and draft a
+   staging model, a mart and a cube over it, as for any raw table.
+4. To keep it current, create a routine with `task: "command:function.write"`. The build that
+   follows each load brings the new rows into the models and metrics.
+5. To send scores on to another tool, write a second function that reads them from the cube
+   and makes the changes, and run it with `function.apply`.

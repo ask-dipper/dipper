@@ -115,11 +115,9 @@ function Publish({
       className="ml-1"
       disabled={actions.busy || !publishable(view)}
       onClick={() => {
-        // Review holds the checks the person must accept, and says what happens to draft records
-        // and which cube changes go with the app.
-        const { saved, records } = view.customReview ?? {};
-        const more = records !== undefined || neededNames(view) !== undefined;
-        if (checksToAcknowledge(saved).length > 0 || more) {
+        // Review holds the checks the person must accept, and says which cube changes go with the app.
+        const waiting = checksToAcknowledge(view.customReview?.saved).length > 0;
+        if (waiting || neededNames(view) !== undefined) {
           onReview();
         } else {
           actions.publish();

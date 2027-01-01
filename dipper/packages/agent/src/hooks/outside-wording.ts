@@ -7,6 +7,7 @@ import {
   counted,
   dataHoursOf,
   fieldsOf,
+  FunctionWriteInput,
   LATER_STEPS,
   limitOf,
   listed,
@@ -74,9 +75,21 @@ function shareWording(input: unknown): Wording {
   };
 }
 
+/** Saving a function's table in the warehouse, where models and metrics may already read it. */
+function writeResultWording(input: unknown): Wording | undefined {
+  if (!Value.Check(FunctionWriteInput, input)) {
+    return undefined;
+  }
+  return {
+    question: `Save the result of ${input.name} as the table ${input.table}?`,
+    effect: `Runs the function, then replaces every row raw_functions.${input.table} holds now, if it exists. Whatever reads the table shows the new rows after the next build. It keeps its rows if the function returns none or fails.`,
+  };
+}
+
 export const OUTSIDE_WORDINGS: Readonly<
   Record<string, (input: unknown, shown?: WritePreview) => Wording | undefined>
 > = {
   "function.apply": applyWording,
+  "function.write": writeResultWording,
   "connection.share": shareWording,
 };

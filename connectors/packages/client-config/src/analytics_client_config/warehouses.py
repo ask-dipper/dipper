@@ -1,4 +1,4 @@
-"""The serving warehouses client.yaml may name (ADR 0122).
+"""The serving warehouses client.yaml may name (ADR 0123).
 
 Each is one entry here and one adapter in each package that reaches it:
 ``analytics_ingestion.kit.warehouses`` loads it and

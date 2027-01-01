@@ -162,7 +162,7 @@ No deployment file changes. These conventions replace per-source settings:
 | Settings | One JSON object, `<source>.json`, in `ANALYTICS_SOURCE_SECRETS_ROOT` (default `/run/secrets/sources`). Named connections use `<source>_<connection>.json`. The file holds credentials and plain settings. Errors name the file, never its contents. Shopify and Loop Returns use the same folder: `shopify.json` and `loop_returns.json` |
 | State | `<ANALYTICS_INGESTION_STATE_ROOT>/<source>/<environment>/` (default root `/var/lib/analytics/ingestion`), holding the source's one dlt pipeline, named `<source>`, which loads `raw_<source>`. A source keeps no cursor in dlt state, so nothing else goes into the name |
 | Local raw file | `<source>.duckdb` in that state folder, the file local dbt attaches |
-| Remote destination | The warehouse `client.yaml` names, unless the source is local-only, through its adapter in `kit/warehouses/` ([ADR 0122](../../../docs/adrs/0122-serve-clients-through-warehouse-adapters.md)): Snowflake from the `SNOWFLAKE_*` settings. A missing setting stops the run; nothing falls back to another target |
+| Remote destination | The warehouse `client.yaml` names, unless the source is local-only, through its adapter in `kit/warehouses/` ([ADR 0123](../../../docs/adrs/0123-serve-clients-through-warehouse-adapters.md)): Snowflake from the `SNOWFLAKE_*` settings. A missing setting stops the run; nothing falls back to another target |
 | Environment | `ANALYTICS_ENVIRONMENT` must be `local`, `development` or `production`; CI is refused |
 
 Activation checks that the settings file, and remotely the warehouse's

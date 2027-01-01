@@ -27,7 +27,7 @@ schedules and audit times. Dipper uses the index to discover sources.
 | `lanes.py` | The cadences each lane allows, fastest first ([ADR 0040](../../docs/adrs/0040-schedule-sources-by-lane.md)) |
 | `pipes.py` | The client's own pipes that load on a schedule ([ADR 0050](../../docs/adrs/0050-load-a-clients-published-pipes-on-a-schedule.md)) |
 | `pipe_repository.py` | Checks the client repository’s commit history for pipe names, including pipes since removed. `load` retains the repository path and pipes folder for this lookup; `parse` has no repository. |
-| `warehouses.py` | The serving warehouses `warehouse` may name ([ADR 0122](../../docs/adrs/0122-serve-clients-through-warehouse-adapters.md)) |
+| `warehouses.py` | The serving warehouses `warehouse` may name ([ADR 0123](../../docs/adrs/0123-serve-clients-through-warehouse-adapters.md)) |
 | `platform.py` | Settings around the sources: failed-run alerts and dbt builds |
 | `sources/` | One module per connector declaring each source's lane and block: the settings type, its parser and its JSON Schema side by side ([ADR 0070](../../docs/adrs/0070-declare-each-source-once-in-each-package.md)). `sources/__init__.py` holds `SourceDeclaration`, which works out a source's lane and audit times once (`rules`) and hands them to both |
 | `options.py` | The blocks several connectors' sources share: `Windowed` and `Refreshed` |

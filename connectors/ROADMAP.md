@@ -17,7 +17,7 @@ toolkit version and holds its own configuration and custom models
 
 | Concern | Tool | Decision |
 | --- | --- | --- |
-| Serving warehouse | Snowflake, through an adapter | [0122](docs/adrs/0122-serve-clients-through-warehouse-adapters.md) |
+| Serving warehouse | Snowflake, through an adapter | [0123](docs/adrs/0123-serve-clients-through-warehouse-adapters.md) |
 | Local development | DuckDB | [0028](docs/adrs/0028-develop-locally-before-shared-snowflake-release.md), [0029](docs/adrs/0029-load-every-source-into-local-duckdb.md) |
 | Ingestion | dlt | [0017](docs/adrs/0017-ingest-data-with-dlt.md) |
 | Orchestration | Dagster | [0012](docs/adrs/0012-orchestrate-assets-with-dagster.md) |
@@ -84,7 +84,7 @@ Added `client.yaml`, versioned images and the
 ### Phase 3: Serve from a warehouse adapter (remaining work paused)
 
 One `warehouse` setting in `client.yaml` drives dlt and dbt through an adapter
-([ADR 0122](docs/adrs/0122-serve-clients-through-warehouse-adapters.md)).
+([ADR 0123](docs/adrs/0123-serve-clients-through-warehouse-adapters.md)).
 Snowflake is the only one. What remains:
 
 - Run the Snowflake acceptance tests of

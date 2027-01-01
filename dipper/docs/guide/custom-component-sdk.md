@@ -150,7 +150,7 @@ const dipper: Dipper;
 
 - **What each needs.** `preferences: true`, the table's name in `tables`, the function's in `functions`, or the command in `actions` (`app.create`, `routine.create`, `dbt.draft`, or `metric.draft`). `user.current` needs any one of them. A call for anything else is refused.
 - **Tables and functions** are written as a [custom app's](custom-app-sdk.md#operational-table-schemas) are, and belong to the app, so two cards can share one. A table's `write` says who may save: `editors` unless you set `viewers` or `owner`.
-- **In a draft**, records and preferences are kept apart from the live ones, and actions are refused. The first publish copies the draft's records unless the person says not to. In a screenshot only reads work.
+- **In a draft**, records and preferences are kept apart from the live ones, and actions are refused. Publishing or discarding the draft deletes them. In a screenshot only reads work.
 - **`actions.request`** shows Dipper's own question first, and rejects when the person says no.
 - **No `<form>`.** The frame can't submit one, so its `onSubmit` never runs. Save from a button's `onClick`.
 - **Data** still comes from the card's `dataset` and `also`, never from a call.

@@ -8504,5 +8504,37 @@
       "unchecked",
       "recorded"
     ]
+  },
+  "function_results": {
+    "name": "function_results_load",
+    "tag": {
+      "analytics/startable": "true"
+    },
+    "folder_variable": "ANALYTICS_FUNCTION_RESULTS",
+    "file": "<result>.jsonl",
+    "types": {
+      "number": "double",
+      "string": "text",
+      "boolean": "bool",
+      "time": "timestamp"
+    },
+    "dataset": "raw_functions",
+    "settings": {
+      "load_function_result": {
+        "table": {
+          "type": "String",
+          "required": true
+        },
+        "result": {
+          "type": "String",
+          "required": true
+        }
+      }
+    },
+    "metadata": [
+      "dataset",
+      "table",
+      "rows"
+    ]
   }
 }

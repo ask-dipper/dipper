@@ -1,4 +1,4 @@
-"""The adapters that build in a client's serving warehouse (ADR 0122).
+"""The adapters that build in a client's serving warehouse (ADR 0123).
 
 dbt reaches a warehouse through the output of its name in
 ``dbt/profiles.yml``. A ``WarehouseAdapter`` is what this package must know

@@ -4,7 +4,7 @@ Date: 2026-11-29
 
 ## Status
 
-Amended by [0122](0122-serve-clients-through-warehouse-adapters.md), which
+Amended by [0123](0123-serve-clients-through-warehouse-adapters.md), which
 removes the DuckLake commit retries.
 Accepted by the owner on 2026-11-29, after a DuckLake client's dbt checks
 failed twice in a row while a history load ran. Amends

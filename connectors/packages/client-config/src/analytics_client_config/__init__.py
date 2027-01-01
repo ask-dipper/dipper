@@ -29,7 +29,11 @@ from analytics_client_config.platform import (
     alerts,
     dbt,
 )
-from analytics_client_config.raw_names import raw_dataset_name, raw_target_name
+from analytics_client_config.raw_names import (
+    RESULTS_SOURCE,
+    raw_dataset_name,
+    raw_target_name,
+)
 from analytics_client_config.reader import ConfigError, Reader
 from analytics_client_config.schedules import (
     AUDIT_SLOTS,
@@ -235,6 +239,7 @@ __all__ = [
     "FASTEST",
     "HISTORY_TRIM_SOURCES",
     "LANES",
+    "RESULTS_SOURCE",
     "RUNTIME_ENVIRONMENTS",
     "SAMPLE_SOURCES",
     "SOURCE_NAMES",

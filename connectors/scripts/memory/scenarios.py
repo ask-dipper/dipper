@@ -80,6 +80,7 @@ EXCUSED = {
     "dbt_check_drop": "drops one schema; no rows pass through it",
     "dbt_history_trim_check": "a dbt_check of the project",
     "dbt_model_drop": "drops one relation; no rows pass through it",
+    "function_results_load": "reads its file 500 rows at a time, as any load's page",
     "source_check_drop": "drops one schema; no rows pass through it",
     "source_drop": "drops schemas; no rows pass through it",
     "source_history_trim": "deletes inside DuckDB, under a load's memory limit",

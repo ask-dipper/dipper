@@ -6,7 +6,7 @@ before a cutoff, table by table, and how to confirm its calendar. Everything
 else is shared: counting those rows, deleting them together with a receipt
 in one transaction, and refusing to lower or remove a cutoff a receipt
 records. Trims run only on DuckDB, so on the local target
-(ADR 0122).
+(ADR 0123).
 """
 
 from collections.abc import Callable, Mapping, Sequence

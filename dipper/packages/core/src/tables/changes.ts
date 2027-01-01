@@ -56,6 +56,15 @@ export interface Moved {
 
 type Step = string | ((tx: Queries, moved: Moved) => Promise<void>);
 
+/**
+ * Records saved in a draft's previews are thrown away (concept/custom-apps.md), so none are kept
+ * aside to restore, and nothing would read or delete those that were.
+ */
+export const DROP_KEPT_RECORDS: readonly Step[] = [
+  "DELETE FROM custom_apps.record WHERE scope = 'kept'",
+  "ALTER TABLE custom_apps.record DROP COLUMN kept_at, DROP COLUMN kept_for",
+];
+
 /** Change 1: the tables as they were when changes were first numbered. */
 const TABLES = [
   // What ran and who ran it, with no column for arguments, results, or text. The partial index
@@ -877,4 +886,5 @@ export const CHANGES: readonly (readonly Step[])[] = [
   RETURN_WORKSPACE_ROUTINES,
   // Phones show only a notice (concept/interface.md#shared-states), so their Pulse choices are gone.
   ["DROP TABLE pulse_choice"],
+  DROP_KEPT_RECORDS,
 ];

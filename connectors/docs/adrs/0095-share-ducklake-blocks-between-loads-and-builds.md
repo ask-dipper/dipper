@@ -4,7 +4,7 @@ Date: 2026-12-14
 
 ## Status
 
-Superseded by [0122](0122-serve-clients-through-warehouse-adapters.md).
+Superseded by [0123](0123-serve-clients-through-warehouse-adapters.md).
 Accepted. Extends
 [0094](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md). Amended by
 [0110](0110-build-on-duckdb-2-and-read-the-bucket-directly.md): builds no longer

@@ -1,4 +1,4 @@
-# 0122: Serve clients through warehouse adapters, with Snowflake first
+# 0123: Serve clients through warehouse adapters, with Snowflake first
 
 Date: 2027-01-01
 
