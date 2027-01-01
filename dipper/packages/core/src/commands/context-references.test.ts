@@ -85,7 +85,7 @@ it("reads an old automatic skill, takes recall only as a command, and leaves out
   expect(references.found).toHaveLength(1);
 });
 
-it("flags old assembly, preferences set without a title, and every brand command that is gone", async () => {
+it("flags old assembly, preference commands, and every brand command that is gone", async () => {
   const { skill, preview } = await setup();
   await skill(
     "old",
@@ -97,8 +97,7 @@ it("flags old assembly, preferences set without a title, and every brand command
     "brand.history",
     "brand.publish",
     "context.assemble",
-    "memory.edit",
-    "memory.learn",
+    "memory.*",
   ]);
   for (const { uses, now } of references.found.filter((entry) => entry.uses.startsWith("brand."))) {
     expect(now).toStartWith(`${uses} is gone.`);

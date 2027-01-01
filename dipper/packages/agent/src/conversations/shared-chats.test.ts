@@ -126,19 +126,6 @@ it("runs each turn with its sender's access, and names the sender to the AI mode
   );
 });
 
-it("keeps personal preferences and suggestions out of shared turns, even on direct tool calls", async () => {
-  const t = await shared([
-    calls("memory.list"),
-    calls("memory.learn", { category: "format", title: "Report layout", value: "Charts first" }),
-    calls("discovery.suggestions"),
-    says("Use a private chat for this."),
-  ]);
-  await t.agent.send(MAYA, t.id, { text: "What do you know about me?" });
-  await t.idle();
-  const denied = { ok: false, error: { code: "forbidden" } };
-  expect(t.ran.map(({ envelope }) => envelope)).toMatchObject([denied, denied, denied]);
-});
-
 it("steers with the sender's own message, and has anyone else's wait for a turn of its own", async () => {
   const first = held(calls("whoami"));
   const t = await shared([first.step, says("Done."), calls("whoami"), says("Sam's.")]);

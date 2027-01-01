@@ -2,24 +2,6 @@
 # is nothing. Everything here is made up. All days are Acme's, in America/New_York.
 timezone: America/New_York
 steps:
-  - id: make-notebook
-    at: 2027-02-26T15:00:00Z
-    as: dev@acme.com
-    do:
-      - command: app.create
-        input: { app: monday-check, title: Monday check, analysis: true }
-      - command: app.publish
-        input: { app: monday-check }
-
-  - id: first-monday
-    at: 2027-03-01T14:00:00Z
-    as: dev@acme.com
-    do:
-      - command: discovery.consent.set
-        input: { routineSuggestions: true }
-      - command: analysis.run
-        input: { app: monday-check }
-
   - id: write-notes
     at: 2027-03-02T15:00:00Z
     as: maya@acme.com
@@ -76,32 +58,6 @@ steps:
           title: Another reason returns rose
           text: Returns rose because parcels arrived late.
 
-  - id: priya-prefers-tables
-    at: 2027-03-03T16:00:00Z
-    as: priya@acme.com
-    do:
-      - command: memory.learn
-        input:
-          {
-            title: Display order,
-            category: display,
-            value: Show tables before charts.,
-            explicit: true,
-          }
-
-  - id: sam-prefers-charts
-    at: 2027-03-03T17:00:00Z
-    as: sam@acme.com
-    do:
-      - command: memory.learn
-        input:
-          {
-            title: Display order,
-            category: display,
-            value: Show charts before tables.,
-            explicit: true,
-          }
-
   # Two people wrote different reasons. Both have to reach the answer.
   - id: ask-why-returns-rose
     at: 2027-03-04T15:00:00Z
@@ -141,13 +97,6 @@ steps:
       found: { gift-boxes: 1 }
       answer: [Paperfold]
       hidden: [Wholesale price review, tables before charts]
-
-  - id: second-monday
-    at: 2027-03-08T14:00:00Z
-    as: dev@acme.com
-    do:
-      - command: analysis.run
-        input: { app: monday-check }
 
   - id: correct-shipping
     at: 2027-03-09T15:00:00Z
@@ -219,101 +168,3 @@ steps:
     expect:
       nothing: true
       hidden: ["2027-03-20", price-review]
-
-  - id: third-monday
-    at: 2027-03-15T13:00:00Z
-    as: dev@acme.com
-    do:
-      - command: analysis.run
-        input: { app: monday-check }
-
-  - id: fourth-monday
-    at: 2027-03-22T13:00:00Z
-    as: dev@acme.com
-    do:
-      - command: analysis.run
-        input: { app: monday-check }
-
-  # Four times isn't five: nothing is suggested yet.
-  - id: no-suggestion-yet
-    at: 2027-03-22T15:00:00Z
-    as: dev@acme.com
-    inspect: true
-    expect:
-      nothing: true
-      hidden: [Monday check, monday-check]
-
-  - id: fifth-monday
-    at: 2027-03-29T13:00:00Z
-    as: dev@acme.com
-    do:
-      - command: analysis.run
-        input: { app: monday-check }
-
-  - id: suggestion
-    at: 2027-03-29T15:00:00Z
-    as: dev@acme.com
-    inspect: true
-    expect:
-      answer: [monday-check, "2027-03-01", "2027-03-29"]
-      hidden: [Shop visit]
-
-  # Sam never opted in, and never sees what Dev repeats.
-  - id: nothing-for-sam
-    at: 2027-03-29T15:10:00Z
-    as: sam@acme.com
-    inspect: true
-    expect:
-      nothing: true
-      hidden: [Monday check, monday-check]
-
-  - id: dismiss-suggestion
-    at: 2027-03-29T15:20:00Z
-    as: dev@acme.com
-    decide: true
-
-  - id: nothing-after-dismissal
-    at: 2027-03-29T15:30:00Z
-    as: dev@acme.com
-    inspect: true
-    expect:
-      nothing: true
-      hidden: [Monday check, monday-check]
-
-  - id: opt-out
-    at: 2027-03-30T13:00:00Z
-    as: dev@acme.com
-    do:
-      - command: discovery.consent.set
-        input: { routineSuggestions: false }
-
-  - id: nothing-after-opt-out
-    at: 2027-03-30T13:10:00Z
-    as: dev@acme.com
-    inspect: true
-    expect:
-      nothing: true
-      hidden: [Monday check, monday-check]
-
-  - id: priya-reads-her-preferences
-    at: 2027-03-30T14:00:00Z
-    as: priya@acme.com
-    inspect: true
-    expect:
-      answer: [tables before charts]
-      hidden: [charts before tables]
-
-  - id: sam-forgets
-    at: 2027-03-30T15:00:00Z
-    as: sam@acme.com
-    do:
-      - command: memory.forget
-        input: { category: display }
-
-  - id: sam-reads-his-preferences
-    at: 2027-03-30T15:10:00Z
-    as: sam@acme.com
-    inspect: true
-    expect:
-      nothing: true
-      hidden: [charts before tables, tables before charts]

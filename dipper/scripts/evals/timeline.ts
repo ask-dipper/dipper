@@ -107,13 +107,10 @@ const Asking = Type.Object(
 );
 const Inspecting = Type.Object({ ...when, inspect: Type.Literal(true), expect: Expect }, strict);
 
-/** A person's own decision, such as a dismissal, through whichever commands the method has. */
-const Deciding = Type.Object({ ...when, decide: Type.Literal(true) }, strict);
-
 const Timeline = Type.Object(
   {
     timezone: Type.String({ minLength: 1 }),
-    steps: Type.Array(Type.Union([Doing, Tracking, Asking, Inspecting, Deciding]), { minItems: 1 }),
+    steps: Type.Array(Type.Union([Doing, Tracking, Asking, Inspecting]), { minItems: 1 }),
   },
   strict,
 );
@@ -140,9 +137,6 @@ const Method = Type.Object(
       Type.Object({ calls: Calls, tell: Type.Array(Name, { minItems: 1 }) }, strict),
     ),
     inspections: Lookups,
-    decisions: Type.Optional(Lookups),
-    /** The steps just before which Dipper looks for repeated work and sends what it finds. */
-    deliver: Type.Optional(Type.Array(Name)),
   },
   strict,
 );
@@ -171,11 +165,8 @@ function parseMethod(text: string, file: string, { steps }: Timeline): Method {
   for (const [field, needed] of [
     ["asks", steps.filter((step) => "ask" in step)],
     ["inspections", steps.filter((step) => "inspect" in step)],
-    ["decisions", steps.filter((step) => "decide" in step)],
   ] as const) {
-    const given = Object.keys(method[field] ?? {})
-      .toSorted()
-      .join(", ");
+    const given = Object.keys(method[field]).toSorted().join(", ");
     const wanted = needed
       .map(({ id }) => id)
       .toSorted()
@@ -183,10 +174,6 @@ function parseMethod(text: string, file: string, { steps }: Timeline): Method {
     if (given !== wanted) {
       throw new Error(`${file}: ${field} must cover exactly ${wanted}.`);
     }
-  }
-  const unknown = method.deliver?.find((name) => !steps.some(({ id }) => id === name));
-  if (unknown !== undefined) {
-    throw new Error(`${file}: deliver names ${unknown}, which is no step.`);
   }
   return method;
 }

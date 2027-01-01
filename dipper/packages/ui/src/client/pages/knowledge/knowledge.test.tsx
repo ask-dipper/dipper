@@ -6,6 +6,8 @@ import { SAMPLE_NOTES, sampleKnowledge } from "../../../../stories/sample-knowle
 import { MAYA, sampleApi, sampleSession } from "../../../../stories/sample.ts";
 import type { Api, Session } from "../../api.ts";
 import { knowledgeLink } from "../../data/knowledge-link.ts";
+import { matchRoute } from "../../navigation/router.tsx";
+import { appRoutes } from "../../routes.tsx";
 import type { ContextQuery } from "../../knowledge-api.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
 import { ApiError } from "../../response.ts";
@@ -14,7 +16,6 @@ import { KnowledgePage } from "./knowledge.tsx";
 interface Showing {
   readonly api?: Partial<Api>;
   readonly session?: Session;
-  readonly part?: "company" | "you";
   readonly chat?: PageChat;
 }
 
@@ -22,17 +23,11 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/knowledge");
 });
 
-function show({
-  api = {},
-  session = sampleSession(),
-  part = "company",
-  chat = DESK_CHAT,
-}: Showing = {}) {
+function show({ api = {}, session = sampleSession(), chat = DESK_CHAT }: Showing = {}) {
   render(
     <PageChatProvider value={chat}>
       <KnowledgePage
         session={session}
-        part={part}
         api={sampleApi({ ...sampleKnowledge, ...api })}
         now={new Date("2026-11-11T15:00:00.000Z")}
       />
@@ -400,42 +395,6 @@ it("changes what chat keeps through the chat, and removes an event with its own 
   });
 });
 
-it("keeps the two switches separate and sends the person to Inbox for suggestions", async () => {
-  const setConsent = vi.fn(sampleKnowledge.setConsent);
-  const forgetMemory = vi.fn(sampleKnowledge.forgetMemory);
-  show({ part: "you", api: { setConsent, forgetMemory } });
-
-  fireEvent.click(await screen.findByRole("switch", { name: "What you prefer" }));
-  expect(setConsent).toHaveBeenCalledWith({ memory: false });
-
-  fireEvent.click(screen.getByRole("button", { name: /^Forget Look at the US store/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Yes, forget" }));
-  expect(forgetMemory).toHaveBeenCalledWith("store");
-
-  const link = await screen.findByRole("link", { name: "Inbox" });
-  expect(link.getAttribute("href")).toBe("/inbox");
-  expect(screen.queryByRole("button", { name: "No thanks" })).toBeNull();
-  fireEvent.click(screen.getByRole("switch", { name: "Work you repeat" }));
-  expect(setConsent).toHaveBeenCalledWith({ routineSuggestions: false });
-});
-
-it("keeps a preference's own labels when its value changes", async () => {
-  const editMemory = vi.fn(async () => sampleKnowledge.memoryReceipt());
-  show({ part: "you", api: { editMemory } });
-  fireEvent.click((await screen.findAllByRole("button", { name: "Edit" }))[0] ?? document.body);
-  expect(screen.getByRole("textbox", { name: "Title" })).toHaveProperty("value", "My store");
-  type("Title", "My usual store");
-  type("What you prefer", "Look at the UK store");
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => {
-    expect(editMemory).toHaveBeenCalledWith(
-      "store",
-      "Look at the UK store",
-      expect.objectContaining({ title: "My usual store", topics: ["Stores"] }),
-    );
-  });
-});
-
 it("lets an admin turn on notes in a workspace from before them, and sends others to one", async () => {
   let on = false;
   const api = {
@@ -482,4 +441,13 @@ it("draws what people wrote in Markdown, under its title", async () => {
   expect(within(entry).getByRole("heading", { name: "Who Acme is" })).toBeDefined();
   expect(within(entry).getAllByRole("listitem")).toHaveLength(3);
   expect(within(entry).queryByText(/[#*]/)).toBeNull();
+});
+
+it("opens from the address the page about a person had", async () => {
+  window.history.replaceState(null, "", "/knowledge/you");
+  const found = matchRoute(appRoutes(MAYA), "/knowledge/you");
+  render(<>{found?.route.page(found.params)}</>);
+  await waitFor(() => {
+    expect(window.location.pathname).toBe("/knowledge");
+  });
 });

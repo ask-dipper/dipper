@@ -13,10 +13,13 @@ import {
 } from "./store.ts";
 
 const STATE = `jsonb_build_object('unread', unread, 'done', done, 'needsAnswer', needs_answer)`;
+/** Suggestion items from before stay in the tables, and nobody is shown one. */
+const NOT_SUGGESTION = (body: string): string => `${body}->>'source' <> 'suggestion'`;
 const GET = `SELECT t.body || ${STATE} AS item FROM inbox_member m
-  JOIN inbox_thread t ON m.thread = t.id WHERE m.person = $1 AND t.id = $2`;
+  JOIN inbox_thread t ON m.thread = t.id WHERE m.person = $1 AND t.id = $2
+    AND ${NOT_SUGGESTION("t.body")}`;
 const LIST = `SELECT m.summary || ${STATE} AS item FROM inbox_member m
-  WHERE m.person = $1 ORDER BY updated_at DESC, thread`;
+  WHERE m.person = $1 AND ${NOT_SUGGESTION("m.summary")} ORDER BY updated_at DESC, thread`;
 
 const INSERT = `INSERT INTO inbox_thread (id, version, body) VALUES ($1,$2,$3::jsonb)
   ON CONFLICT DO NOTHING RETURNING id`;
@@ -93,7 +96,8 @@ export function sqlInbox(sql: Sql): InboxStore {
     ...privateLinks(sql),
     count: async (person) => {
       const { rows } = await sql.query(
-        "SELECT count(*)::integer AS n FROM inbox_member WHERE person=$1 AND unread AND NOT done",
+        `SELECT count(*)::integer AS n FROM inbox_member
+         WHERE person=$1 AND unread AND NOT done AND ${NOT_SUGGESTION("summary")}`,
         [person],
       );
       return rowsOf(Type.Object({ n: Type.Integer() }), rows)[0]?.n ?? 0;
@@ -110,14 +114,6 @@ export function sqlInbox(sql: Sql): InboxStore {
     mark: async (person, { id, done, unread, version }) => {
       const result = await sql.query(MARK, [person, id, done, unread, version]);
       return result.rows.length > 0;
-    },
-    withdraw: async (person, ids) => {
-      await sql.query(
-        `DELETE FROM inbox_thread t USING inbox_member m
-         WHERE m.thread = t.id AND m.person = $1 AND t.id = ANY($2)
-           AND t.body->>'source' = 'suggestion'`,
-        [person, ids],
-      );
     },
     forgetPerson: async (person) => {
       await sql.query("DELETE FROM inbox_member WHERE person=$1", [person]);

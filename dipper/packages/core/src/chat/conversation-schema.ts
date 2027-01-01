@@ -5,7 +5,6 @@ import { QueryResult, WorkbookSelection } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { ChatOffReason } from "../ai/schemas.ts";
 import { ShownAnswer } from "../apps/answer.ts";
-import { PreferenceReceipt } from "../memory/store.ts";
 import { ContextRead } from "../notes/context-source.ts";
 import { ConnectionKeyForm } from "../connections/schema.ts";
 import { CubePreviewResult } from "../model/cube-preview-result.ts";
@@ -141,10 +140,6 @@ export const CustomAppPreview = Type.Object({
 });
 export type CustomAppPreview = Static<typeof CustomAppPreview>;
 
-/** Which saved preference a receipt stands for. */
-export const MemorySaved = Type.Pick(PreferenceReceipt, ["action", "category", "revision"]);
-export type MemorySaved = Static<typeof MemorySaved>;
-
 /** The parts of a tool result that chat can display or use to check its numbers. */
 export const ToolDisplay = Type.Object({
   analysis: Type.Optional(FunctionResult),
@@ -171,11 +166,6 @@ export const ToolDisplay = Type.Object({
   connectionForm: Type.Optional(ConnectionKeyForm),
   /** What the agent found or opened (concept/chat.md#a-run-in-progress). */
   context: Type.Optional(ContextRead),
-  /**
-   * A preference Dipper saved, from memory.learn (concept/business-context.md#personal-preferences).
-   * The words are read again on opening it, so none stay here after they are forgotten.
-   */
-  memory: Type.Optional(MemorySaved),
   /** The plan as a `plan` call left it (concept/chat.md#plans). */
   plan: Type.Optional(Plan),
   /** A screenshot the agent took with view.screenshot, by reference. */

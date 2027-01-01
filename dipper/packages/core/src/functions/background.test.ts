@@ -480,7 +480,7 @@ describe("the changes a person is asked about", () => {
 
   it("are never read in a shared chat with what only a private one may read", async () => {
     apis.world.play = async (each, _use, call) => {
-      await call("memory.list", {});
+      await call("note.create", { title: "Pauses", text: "Why." });
       await each(pauseAd(1));
     };
     const inChat = async (shared: boolean) =>
@@ -494,9 +494,8 @@ describe("the changes a person is asked about", () => {
           },
         ),
       );
-    // It gets as far as the memory, which this workspace hasn't set up.
-    expect(said(await inChat(false))).toContain("before using personal memory");
-    expect(said(await inChat(true))).toContain("Use a private chat");
+    expect(said(await inChat(false))).not.toContain("private chat");
+    expect(said(await inChat(true))).toContain("in a private chat");
   });
 
   it("are never none because the dry run failed or was stopped", async () => {

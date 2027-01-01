@@ -7,7 +7,6 @@ import Type, { IsObject, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { DEFAULT_FAST_MODEL, DEFAULT_PRIMARY_MODEL } from "../ai/settings-file.ts";
 import { ClientConfigFile, DEFAULT_FAILURES } from "../client-config/file.ts";
-import { DEFAULT_DISCOVERY } from "../discovery/settings.ts";
 import { CONFIG_FILE } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
 import { mayRun } from "../calls/command.ts";
@@ -190,53 +189,6 @@ export const SAID: Readonly<Record<string, Said>> = {
   "usage.people": {
     about: "The people with a monthly limit of their own, in US dollars, by email.",
     ...LIMITS,
-  },
-  "discovery.enabled": {
-    about:
-      "Whether private pattern discovery is available for people who opt in. Turning it off hides suggestions without changing individual consent.",
-    by: "admin",
-    unset: DEFAULT_DISCOVERY.enabled,
-  },
-  "discovery.min_count": {
-    about:
-      "How many distinct repetitions of the same work are needed inside the window before Dipper suggests a skill or routine.",
-    by: "admin",
-    unset: DEFAULT_DISCOVERY.minCount,
-  },
-  "discovery.window_days": {
-    about:
-      "How many days of post-consent activity Dipper looks back across when detecting repeated work (up to 90 days).",
-    by: "admin",
-    unset: DEFAULT_DISCOVERY.windowDays,
-  },
-  "discovery.require_cadence": {
-    about:
-      "When false, repetition alone suggests a skill and regular timing suggests a routine. When true, only patterns with a regular time cadence are suggested.",
-    by: "admin",
-    unset: DEFAULT_DISCOVERY.requireCadence,
-  },
-  "discovery.cadence_min_match": {
-    about:
-      "Minimum share of occurrences (0.5 to 1) that must match a discovered time cadence to suggest a routine.",
-    by: "admin",
-    unset: DEFAULT_DISCOVERY.cadenceMinMatch,
-  },
-  "discovery.cadence_hour_spread": {
-    about:
-      "Maximum local hour spread for occurrences to count as happening at the same time of day.",
-    by: "admin",
-    unset: DEFAULT_DISCOVERY.cadenceHourSpread,
-  },
-  "discovery.kinds": {
-    about: "Which suggestion kinds the workspace offers: skill, routine, or both.",
-    by: "admin",
-    unset: [...DEFAULT_DISCOVERY.kinds],
-  },
-  "discovery.ai_clustering": {
-    about:
-      "Whether to use the fast AI model to group semantically similar workflows beyond exact activity fingerprints.",
-    by: "admin",
-    unset: DEFAULT_DISCOVERY.aiClustering,
   },
   version: {
     about: "The version of client.yaml's format.",

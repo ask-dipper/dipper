@@ -9,7 +9,6 @@ import { readAccessFile } from "../access/file.ts";
 import { brandHomeProblem, brandProblem, noteHome } from "../brand-context.ts";
 import type { Queries, Sql } from "../db/sql.ts";
 import { eventProblem } from "../events/document.ts";
-import { preferenceProblem } from "../memory/document.ts";
 import { noteProblem } from "../notes/document.ts";
 import { Evidence } from "../notes/schema.ts";
 import { legacyTerms, type LegacyTerm } from "../terms/history.ts";
@@ -17,7 +16,7 @@ import { CHANGES } from "./changes.ts";
 import { TERM_NOTES, termHomeProblem, termReadProblem, termToFix, tooLong } from "./term-notes.ts";
 
 const Issue = Type.Object({
-  kind: Type.Enum(["note", "event", "preference", "brand", "term"]),
+  kind: Type.Enum(["note", "event", "brand", "term"]),
   code: Type.String({
     description:
       "title_derived means review the displayed title. Investigate all other codes before upgrading.",
@@ -29,7 +28,7 @@ type Issue = Static<typeof Issue>;
 export const ContextCheck = Type.Object({
   checked: Type.Integer({
     description:
-      "Stored rows checked, including past revisions and both a current preference and its history. Before the update that turns them into notes, it also counts each version of each term.",
+      "Stored rows checked, including past revisions. Before the update that turns them into notes, it also counts each version of each term.",
   }),
   issues: Type.Array(Issue),
   termProblem: Type.Optional(
@@ -133,26 +132,6 @@ const Kept = Type.Object({ kept: Type.Boolean() });
 const BRAND_KEPT = "SELECT to_regclass('brand_context') IS NOT NULL AS kept";
 const BrandRow = Type.Object({ text: Type.String(), document });
 
-const preferences = `WITH history AS (
-  SELECT workspace,person,category,min(revision) AS oldest,max(revision) AS newest,count(*) AS n
-    FROM personal_preference_revision GROUP BY workspace,person,category
-) SELECT p.category,p.value,to_jsonb(p)->>'document' AS document,
-    CASE WHEN h.newest IS NULL THEN 'missing_revision'
-         WHEN h.oldest<>1 OR h.newest<>h.n OR p.revision<>h.newest THEN 'version_mismatch'
-         WHEN b.person IS NOT NULL THEN 'blocked_but_present' END AS problem
-  FROM personal_preference p LEFT JOIN history h USING (workspace,person,category)
-    LEFT JOIN personal_preference_block b USING (workspace,person,category)
-  UNION ALL SELECT r.category,r.value,to_jsonb(r)->>'document',
-    CASE WHEN p.person IS NULL THEN 'orphan_revision'
-         WHEN r.action='updated' AND r.previous_value IS NULL AND to_jsonb(r)->>'document' IS NULL THEN 'missing_revision' END
-  FROM personal_preference_revision r LEFT JOIN personal_preference p USING (workspace,person,category)`;
-const PreferenceRow = Type.Object({
-  category: Type.String(),
-  value: Type.String(),
-  document,
-  problem: document,
-});
-
 /** Gone once the brand context is a note, which the note check covers. */
 async function inspectBrand(tx: Queries, context: Report, access: string): Promise<void> {
   const { kept } = Value.Parse(Kept, (await tx.query(BRAND_KEPT)).rows[0]);
@@ -171,14 +150,6 @@ async function inspect(tx: Queries, context: Report, access: string): Promise<vo
   await scan(tx, context, "note", notes, Note, inspectNote);
   await inspectBrand(tx, context, access);
   await scan(tx, context, "event", events, EventRow, (row) => inspectEvent(row, groups));
-  await scan(
-    tx,
-    context,
-    "preference",
-    preferences,
-    PreferenceRow,
-    (row) => row.problem ?? preferenceProblem(row),
-  );
 }
 
 /** What would stop the update from turning the client repo's terms into notes. */
@@ -218,7 +189,7 @@ const Version = Type.Object({ version: Type.Integer() });
 const Tables = Type.Object({ numbered: Type.Boolean(), written: Type.Boolean() });
 const present = `SELECT to_regclass('schema_version') IS NOT NULL AS numbered,
   coalesce(to_regclass('note_revision'),to_regclass('business_event_revision'),
-    to_regclass('brand_context'),to_regclass('personal_preference')) IS NOT NULL AS written`;
+    to_regclass('brand_context')) IS NOT NULL AS written`;
 
 /** Before the database ever held context, only the client repo's terms are left to check. A partial schema must
  * fail closed: saying zero rows were broken there could be mistaken for a successful upgrade. */

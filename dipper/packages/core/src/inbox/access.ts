@@ -20,7 +20,7 @@ export function inboxOf(context: Context): InboxStore {
 
 export async function mine(context: Context, id: string): Promise<InboxItem> {
   const item = await inboxOf(context).get(personOf(context), id);
-  if (!item || (context.origin?.shared && item.source === "suggestion")) {
+  if (!item) {
     throw new CommandError("not_found", "There is no such item in your inbox.");
   }
   return item;

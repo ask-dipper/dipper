@@ -4,10 +4,6 @@ A routine is anything Dipper does for a person by itself: run a prompt or [skill
 
 A routine can have a **check**, some SQL over a query. With one, the prompt, skill or task runs only when the check turns true. A check can also wait for [new data](alerts.md#new-data). A check on its own sends a message, and people call that routine an [alert](alerts.md).
 
-## Suggestions
-
-If a person has agreed to suggestions about [work they repeat](business-context.md#repeated-work), a regular pattern such as Monday reviews can earn a private [Inbox suggestion](inbox.md#suggestions). Dipper checks for an existing routine first. The person can discuss a schedule and adjust the work in chat. Creating a routine still takes the normal checks and approval.
-
 ## The routine
 
 - **Two shapes:**
@@ -56,7 +52,7 @@ An admin or a developer can hand one of their own recurring routines to the work
 
 - **What reaches Inbox.** Questions and failures go to every manager. The first answer counts, and the others' notices close. Ordinary reports go to whoever handed it over. Once they no longer look after it, every manager gets them. Anyone invited to its chat reads them there.
 - **Its chat.** The routine's own turns run with its access. A reply runs with the access of whoever wrote it, as in any [shared chat](chat.md#shared-chats).
-- **What it may not do.** It runs reads, drafts and what someone allowed it, as any routine does. It never makes or changes what belongs to a person, such as routines, pins, requests or preferences, and reads nobody's [preferences](business-context.md#personal-preferences).
+- **What it may not do.** It runs reads, drafts and what someone allowed it, as any routine does. It never makes or changes what belongs to a person, such as routines, pins or requests.
 - **Outside tools.** A manager can [lend it their sign-in](mcp-servers.md#a-lent-sign-in) to Slack, Notion or another server. Servers with a shared key work as they do for everyone. A function can't use a lent sign-in.
 - **Its notes** name the routine as the author. Its managers read, change and publish its drafts, and publishing takes a manager's yes each time ([notes](business-context.md#notes)).
 - **Handing it over** starts a new chat. The old one stays with its former owner, and earlier summaries don't carry over. Every standing permission ends. For a routine without AI, handing it over is the new yes to its task. Its cost counts toward the workspace's limit and nobody's own.
