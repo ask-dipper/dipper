@@ -1,6 +1,5 @@
 export { preparePrivateSqlite } from "./private-files.ts";
 export type { QuickRequest, QuickWriter } from "./ai-calls/quick-writer.ts";
-export { addressed } from "./inbox/access.ts";
 export { exactCall, seen } from "./calls/exact-call.ts";
 export { explainChange, worthExplaining, type Asked } from "./ai-calls/explain.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
@@ -10,7 +9,7 @@ export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
 export { type Command, type Context } from "./command.ts";
-export { failure, mayCall, mayRun, resultOf, type Envelope } from "./calls/command.ts";
+export { failure, mayRun, resultOf, type Envelope } from "./calls/command.ts";
 export { type McpProfile, type Surface } from "./calls/caller.ts";
 export {
   builds,
@@ -22,7 +21,7 @@ export {
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { guidePages, type GuidePage } from "./guide/pages.ts";
-export { accessLacks, accessLists, managedBy, readAccessFile, routineName } from "./access/file.ts";
+export { accessLacks, accessLists, readAccessFile } from "./access/file.ts";
 export {
   DEVICE_CLIENT,
   deviceScope,
@@ -37,8 +36,6 @@ export { withMemberIds } from "./model/subject-ids.ts";
 export { newSubjectId } from "./repo/subject.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
-  clockOf,
-  simClock,
   toolEnv,
   pickerIsOn,
   clientsFolder,
@@ -87,7 +84,6 @@ export { chatTasks, wordsOf } from "./chat/allowed.ts";
 export { buildsOn } from "./chat/builds-on.ts";
 export {
   CommandCall,
-  PendingGrant,
   Ran,
   type AllowedWrite,
   type Approvals,
@@ -105,13 +101,10 @@ export {
   formatRoutineDivider,
   formatScheduledTime,
 } from "./schedule/words.ts";
-export { saveRoutineGrant } from "./routines/lifecycle.ts";
 export { SKIPPED_AT } from "./routines/decide.ts";
 export { type RoutineStore } from "./routines/store.ts";
 export { routineAction } from "./routines/calls.ts";
 export { callOf, TaskCall, type StoredRoutine } from "./routines/schema.ts";
-export { unflaggedWarning } from "./dbt/unflagged.ts";
-export { grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
   RoutineHeld,
@@ -296,9 +289,7 @@ export {
 } from "./usage/caps.ts";
 export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
 export { fluencyOf } from "./access/fluency.ts";
-export { rememberedOf, type Remembered } from "./memory/remembered.ts";
 export { guidanceFor, type Guidance } from "./commands/skill-guidance.ts";
-export { MemoryLearned } from "./commands/memory.ts";
 export { inTurn } from "./in-turn.ts";
 export { isRoutineKey, personKey } from "./access/person.ts";
 export { sharedChatProblem } from "./surface.ts";

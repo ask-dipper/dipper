@@ -246,18 +246,6 @@ export const NEWS: readonly News[] = [
       "Three templates side by side, with a weekly review of revenue, orders and channels in front.",
   },
   {
-    id: "hand-a-routine-to-the-workspace",
-    added: "2026-12-28",
-    role: "developer",
-    title: "Hand a routine to the workspace",
-    about:
-      "It goes on if you leave, with only the access you give it. In the routine's chat, press the person icon to hand it over.",
-    label: "Open Inbox",
-    page: "/inbox",
-    picture:
-      "A routine’s header with Workspace ringed. Its menu says the workspace owns the routine, and that it may see what a viewer in finance can.",
-  },
-  {
     id: "try-a-cube-change-in-a-dashboard",
     added: "2026-12-26",
     role: "developer",
@@ -301,17 +289,6 @@ export const NEWS: readonly News[] = [
     ask: "I'd like a chart from one of my apps on my Home. Ask me which one.",
     page: "/docs/home.html",
     picture: "Home with a ringed chart of net revenue over time among its number tiles.",
-  },
-  {
-    id: "answer-approval-requests-in-your-inbox",
-    added: "2026-12-24",
-    role: "viewer",
-    title: "Answer approval requests in your Inbox",
-    about: "Reports, alerts and anything waiting on you, in one place.",
-    label: "Open Inbox",
-    page: "/inbox",
-    picture:
-      "A request in Inbox from Sam to load past Shopify orders, with its Allow button ringed.",
   },
   {
     id: "choose-your-ai-models",

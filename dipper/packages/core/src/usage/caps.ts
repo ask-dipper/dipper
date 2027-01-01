@@ -54,7 +54,7 @@ export function ownLimit(caps: Caps | undefined, email: string): number | undefi
 
 /**
  * The person's limit a month: their own, else everyone's default, else undefined for none. A routine
- * the workspace owns counts toward the workspace's limit alone.
+ * the workspace once owned has none.
  */
 export function personLimit(caps: Caps | undefined, email: string): number | undefined {
   if (isRoutineKey(personKey(email))) {

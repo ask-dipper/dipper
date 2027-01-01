@@ -4,7 +4,7 @@ import type { SendMail } from "../email.ts";
 import type { InboxStore } from "../inbox/store.ts";
 import { isoInstant, memoryItemStore } from "../schedule/store.ts";
 import type { SavedStanding } from "./checks/schema.ts";
-import type { Routine, RoutineGrant, RoutineRun, StoredRoutine } from "./schema.ts";
+import type { Routine, RoutineRun, StoredRoutine } from "./schema.ts";
 
 /** A routine's new state, and when it changed. */
 type RoutineStateChange = Pick<StoredRoutine, "state" | "pausedReason" | "updatedAt">;
@@ -23,12 +23,6 @@ export type RoutineSettings = Pick<
   | "delivery"
   | "channel"
   | "updatedAt"
->;
-
-/** Who has the routine, and what goes with that. */
-export type RoutineHolding = Pick<
-  StoredRoutine,
-  "owner" | "workspace" | "conversation" | "grants" | "updatedAt"
 >;
 
 /** What of a routine can name a metric. */
@@ -63,28 +57,17 @@ export interface RoutineStore {
   readonly mail?: SendMail | undefined;
   /** Told when a delivery channel fails so the other channel can still succeed. */
   readonly report?: ((error: unknown) => void) | undefined;
-  /** Who looks after a routine the workspace owns, by email in lowercase. */
-  readonly managers?: (owner: string) => Promise<string[]>;
   readonly create: (routine: StoredRoutine) => Promise<void>;
   readonly get: (id: string) => Promise<Routine | undefined>;
   /** Routines matching the optional owner and conversation filters, ordered by creation time. */
   readonly list: (filter?: RoutineFilter) => Promise<Routine[]>;
   /** Writes editable settings only if the caller's snapshot of the routine is still current. */
   readonly setSettings: (id: string, settings: RoutineSettings, prev: string) => Promise<boolean>;
-  /** Gives the routine to someone else, only while the caller's snapshot of it is still current. */
-  readonly setHolding: (id: string, holding: RoutineHolding, prev: string) => Promise<boolean>;
   /**
    * Swaps a renamed metric's name into the text, only while it still matches `previous`. Leaves
    * `updatedAt` alone, since a run due before it would never start.
    */
   readonly setText: (id: string, text: RoutineText, previous: RoutineText) => Promise<boolean>;
-  /** Replaces the grant list only if the previous list still matches. */
-  readonly setGrants: (
-    id: string,
-    grants: StoredRoutine["grants"],
-    previous: readonly RoutineGrant[],
-    at: string,
-  ) => Promise<boolean>;
   /**
    * Sets only the routine's state when `updatedAt` still matches `prev`, preserving concurrent
    * edits made by its owner. Resolves with whether it updated.
@@ -109,7 +92,7 @@ export interface RoutineStore {
 /** The routines alone, without their runs. */
 export interface RoutineTable extends Omit<
   RoutineStore,
-  "inbox" | "managers" | "get" | "list" | "runs" | "waiting"
+  "inbox" | "get" | "list" | "runs" | "waiting"
 > {
   readonly get: (id: string) => Promise<StoredRoutine | undefined>;
   readonly list: (filter?: RoutineFilter) => Promise<StoredRoutine[]>;
@@ -124,7 +107,6 @@ function copyRoutine(routine: StoredRoutine): StoredRoutine {
     ...routine,
     runAt: routine.runAt === null ? null : isoInstant(routine.runAt),
     skillInputs: { ...routine.skillInputs },
-    grants: routine.grants.map((grant) => ({ ...grant })),
     createdAt: isoInstant(routine.createdAt),
     updatedAt: isoInstant(routine.updatedAt),
   };
@@ -144,7 +126,7 @@ export function memoryRoutines(): RoutineTable {
   const { listMatching, ...crud } = memoryItemStore<
     StoredRoutine,
     StoredRoutine,
-    RoutineStateChange | RoutineSettings | RoutineHolding
+    RoutineStateChange | RoutineSettings
   >(routines, {
     normalize: copyRoutine,
     hydrate: copyRoutine,
@@ -154,7 +136,6 @@ export function memoryRoutines(): RoutineTable {
     ...crud,
     list: async (filter) => listMatching((each) => matchesFilter(each, filter)),
     setSettings: async (id, settings, prev) => crud.setState(id, settings, prev),
-    setHolding: async (id, holding, prev) => crud.setState(id, holding, prev),
     forgetCopied: async () => Promise.resolve(0),
     standing: async (id) => Promise.resolve(standings.get(id)),
     setStanding: async (id, standing) => {
@@ -167,25 +148,10 @@ export function memoryRoutines(): RoutineTable {
   };
 }
 
-type EditMethods = Pick<RoutineTable, "setGrants" | "setText" | "setConversation">;
+type EditMethods = Pick<RoutineTable, "setText" | "setConversation">;
 
 function memoryRoutineEdits(routines: Map<string, StoredRoutine>): EditMethods {
   return {
-    setGrants: async (id, grants, previous, at) => {
-      const existing = routines.get(id);
-      if (existing === undefined || JSON.stringify(existing.grants) !== JSON.stringify(previous)) {
-        return Promise.resolve(false);
-      }
-      routines.set(
-        id,
-        copyRoutine({
-          ...existing,
-          grants,
-          updatedAt: nextRoutineRevision(existing.updatedAt, new Date(at)),
-        }),
-      );
-      return Promise.resolve(true);
-    },
     setText: async (id, { prompt, skillInputs, task, check }, previous) => {
       const existing = routines.get(id);
       if (existing === undefined || wordsOf(existing) !== wordsOf(previous)) {

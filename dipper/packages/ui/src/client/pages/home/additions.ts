@@ -7,7 +7,6 @@ import {
   GlobeIcon,
   HistoryIcon,
   LightbulbIcon,
-  ListChecksIcon,
   MessageCircleIcon,
   StickyNoteIcon,
   type LucideIcon,
@@ -41,7 +40,7 @@ const LINK: Entry = {
   aliases: ["URL", "Website", "Bookmark"],
 };
 
-type Basic = "ask" | "recents" | "tips" | "fresh" | "work";
+type Basic = "ask" | "recents" | "tips" | "fresh";
 function widgets(chat: boolean): Entry[] {
   const widget = (kind: Basic, detail: string, Icon: LucideIcon): Entry => ({
     id: `widget:${kind}`,
@@ -69,7 +68,6 @@ function widgets(chat: boolean): Entry[] {
       Icon: FolderIcon,
     },
     widget("fresh", "How current your numbers are", ClockIcon),
-    widget("work", "Long-running tasks you can pick up in chat", ListChecksIcon),
     widget("tips", "Your next steps", LightbulbIcon),
   ];
 }

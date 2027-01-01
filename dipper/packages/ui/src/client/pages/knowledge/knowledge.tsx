@@ -1,28 +1,22 @@
 // What Dipper knows (concept/interface.md#what-dipper-knows): one page where people read and fix
-// what Dipper goes by, about the company and about themselves.
+// what Dipper goes by about the company.
 import { PlusIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api as dipperApi, type Api, type Session } from "../../api.ts";
-import { Segmented } from "../../components/segmented.tsx";
 import { useClock, type Clock } from "../../data/clock.ts";
 import { useLoad } from "../../data/load.ts";
-import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { LoadingLine } from "../../states/skeleton.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { Company, type CompanyApi } from "./company.tsx";
 import { TurnOn } from "./turn-on.tsx";
-import { You, type YouApi } from "./you.tsx";
 
-type KnowledgeApi = CompanyApi &
-  YouApi &
-  Pick<Api, "calendar" | "canKeepKnowledge" | "turnOnKnowledge">;
+type KnowledgeApi = CompanyApi & Pick<Api, "calendar" | "canKeepKnowledge" | "turnOnKnowledge">;
 
 interface KnowledgePageProps {
   readonly api?: KnowledgeApi;
   readonly session: Session;
-  readonly part?: "company" | "you";
   /** Reference time for "yesterday" and the like. Stories and tests pin it. */
   readonly now?: Date;
 }
@@ -36,13 +30,13 @@ const Heading = (): ReactNode => (
   </header>
 );
 
-interface PartProps extends Required<Pick<KnowledgePageProps, "api" | "session" | "part">> {
+interface PartProps extends Required<Pick<KnowledgePageProps, "api" | "session">> {
   readonly clock: Clock;
   readonly adding: boolean;
   readonly onAdded: () => void;
 }
 
-function Part({ api, session, part, clock, adding, onAdded }: PartProps): ReactNode {
+function Part({ api, session, clock, adding, onAdded }: PartProps): ReactNode {
   const [changes, setChanges] = useState(0);
   const load = useLoad(api.canKeepKnowledge, { again: changes });
   if (load.state === "loading") {
@@ -61,15 +55,11 @@ function Part({ api, session, part, clock, adding, onAdded }: PartProps): ReactN
           }}
         />
       )}
-      {part === "company" ? (
-        <Company
-          key={String(ready)}
-          {...{ api, session, clock, ready, onAdded }}
-          adding={adding && ready}
-        />
-      ) : ready ? (
-        <You api={api} />
-      ) : null}
+      <Company
+        key={String(ready)}
+        {...{ api, session, clock, ready, onAdded }}
+        adding={adding && ready}
+      />
     </>
   );
 }
@@ -110,12 +100,7 @@ function AddButtons({
   );
 }
 
-export function KnowledgePage({
-  api = dipperApi,
-  session,
-  part = "company",
-  now,
-}: KnowledgePageProps): ReactNode {
+export function KnowledgePage({ api = dipperApi, session, now }: KnowledgePageProps): ReactNode {
   usePageTitle("What Dipper knows");
   // One moment for the whole visit, so the list isn't read again as time passes.
   const [opened] = useState(() => now ?? new Date());
@@ -124,33 +109,19 @@ export function KnowledgePage({
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-6 pt-8 pb-16">
       <Heading />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          look="view"
-          label="About"
-          value={part}
-          onChange={(picked) => {
-            navigate(picked === "you" ? "/knowledge/you" : "/knowledge");
+      <div className="flex justify-end">
+        <AddButtons
+          adding={adding}
+          onAdd={() => {
+            setAdding(true);
           }}
-          choices={[
-            { value: "company", label: "About the company" },
-            { value: "you", label: "About you" },
-          ]}
         />
-        {part === "you" ? null : (
-          <AddButtons
-            adding={adding}
-            onAdd={() => {
-              setAdding(true);
-            }}
-          />
-        )}
       </div>
       {clock === undefined ? (
         <LoadingLine />
       ) : (
         <Part
-          {...{ api, session, part, clock, adding }}
+          {...{ api, session, clock, adding }}
           onAdded={() => {
             setAdding(false);
           }}

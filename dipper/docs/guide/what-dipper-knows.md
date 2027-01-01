@@ -1,7 +1,7 @@
 ---
 title: See and fix what Dipper knows
 for: everyone
-commands: [context.always, context.search, context.get, context.history, context.changes, memory.list, memory.edit, memory.forget, memory.undo, memory.block.remove, discovery.consent.get, discovery.consent.set, discovery.suggestions, discovery.dismiss]
+commands: [context.always, context.search, context.get, context.history, context.changes]
 ---
 
 # See and fix what Dipper knows
@@ -9,8 +9,8 @@ commands: [context.always, context.search, context.get, context.history, context
 Dipper reads what people here wrote down when it answers questions and builds things.
 **What Dipper knows** shows it all in one place, so you can fix what’s wrong.
 
-**Who can do this:** Anyone. You see only what you have access to, and your
-preferences are yours alone. Notes and preferences need [sign-in](sign-in.md).
+**Who can do this:** Anyone. You see only what you have access to.
+Notes need [sign-in](sign-in.md).
 
 ## Look something up
 
@@ -35,7 +35,7 @@ A definition can be a note, too. For example, give “Sell-through” the alias 
 
 Open **In every answer** to see the documents Dipper starts with and roughly
 how many tokens they use together. A long note takes up that space even when
-the conversation is about something else. Private preferences and instructions
+the conversation is about something else. Instructions
 aren’t part of this count.
 
 An admin can preview another person’s list. The preview leaves out anything
@@ -67,30 +67,6 @@ words and both choices before publishing. Ask in chat to do the same for an even
 **Remove** takes a note or event out of what Dipper uses. You can remove your own
 notes, admins any note they can read, and editors events. Only an admin can remove something Dipper always reads.
 
-## See or change what Dipper remembers about you
-
-Tell Dipper a lasting preference in a private chat, for example, “For weekly
-reports, I always compare with the same week last year.” A small **Remembered for you** line under its reply says so. Open
-the line to change what it saved or undo it.
-
-To see everything, open **What Dipper knows** and choose **About you**. You can edit
-or forget each one. Dipper won’t pick up something you had it forget unless you ask.
-To stop it altogether, turn off the switch beside **What you prefer**. Dipper then
-saves nothing new and doesn’t use what it had.
-
-Nobody else can see this page, admins included. Dipper doesn’t use or save your
-preferences in a chat you share.
-
-## Have Dipper do work you repeat
-
-Turn on **Work you repeat** under **About you**, or say yes when a new chat asks.
-Dipper looks at the work you do from then on in the app and your private chats.
-It checks which commands you ran and what they were about. It skips shared
-chats and scheduled runs. This switch doesn’t let it read your messages.
-
-Look in your [Inbox](inbox.md#review-a-suggestion) for the suggestion. You
-decide whether to follow it up. Turn the switch off to withdraw suggestions.
-
 ## If you’re a developer or an admin
 
 Narrow the list by what an entry is about, who wrote it, where it came from,
@@ -101,7 +77,7 @@ You see only entries you can open today.
 
 ## Troubleshooting
 
-- **Dipper can’t keep notes or preferences here yet.** The workspace is from before they
+- **Dipper can’t keep notes here yet.** The workspace is from before they
   existed. An admin opens **What Dipper knows** once and chooses **Turn on**.
 - **Notes aren’t shown.** The page says why. Usually an admin still has to
   [set up sign-in](sign-in.md).

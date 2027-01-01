@@ -10,7 +10,7 @@ import { answerLine } from "../connections/words.ts";
 import { FunctionResult, LATER_STEPS } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
 import type { OneCall } from "../tasks/one.ts";
-import { grantTargetOf } from "./grants.ts";
+import { actionWords } from "./actions.ts";
 
 const ROWS = 10;
 const LONGEST = 6000;
@@ -69,7 +69,7 @@ function functionWords({ summary, warnings, values, tables, changes }: FunctionR
 
 /** What a command that isn't a question did, with the run it started, if it did. */
 function didWords({ command, input }: OneCall, result: unknown): string {
-  const action = grantTargetOf(command, input)?.label;
+  const action = actionWords(command, input);
   const run = fieldsOf(fieldsOf(result).get("run"));
   const [id, status] = [run.get("id"), run.get("status")];
   if (typeof id === "string" && typeof status === "string") {

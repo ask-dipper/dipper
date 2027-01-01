@@ -194,7 +194,6 @@ describe("commands the chat follows with a step of its own", () => {
       "app.edit": "carried",
       "app.workbook.create": "carried",
       "function.run": "carried",
-      "memory.learn": "alone",
     });
   });
 
@@ -347,5 +346,39 @@ describe("queries a script shows", () => {
     const many = await script("code.read", MCP_READS, steps);
     expect(many.replies.at(-1)).toMatchObject(refused("invalid_input", "at most 20 queries"));
     expect(many.envelope).toHaveProperty("result.shown.length", 20);
+  });
+});
+
+describe("a script in a turn Dipper started", () => {
+  it("is refused every change, drafts too, and lists none to ask about", async () => {
+    const context: Context = { ...cube.as("maya@acme.com", repoDir), surface: CHAT };
+    const replies: unknown[] = [];
+    const asks: RunAsk[] = [];
+    const sandbox = fakeSandbox(async (run) => {
+      await run.read();
+      for (const { command, input = {} } of [SET, EDIT]) {
+        run.write(callLine(command, input));
+        replies.push(JSON.parse((await run.read()) ?? "null"));
+      }
+      run.write(doneLine({ answer: "Done." }));
+    });
+    await runCommand(
+      "code.run",
+      { code: "pass" },
+      {
+        ...context,
+        drafts: memoryAppDrafts(),
+        sandbox,
+        origin: { conversation: "1", unattended: true },
+        onCodeAsks: (listed) => {
+          asks.push(...listed);
+        },
+      },
+    );
+    expect(replies).toMatchObject([
+      refused("forbidden", "only reads"),
+      refused("forbidden", "only reads"),
+    ]);
+    expect(asks).toEqual([]);
   });
 });

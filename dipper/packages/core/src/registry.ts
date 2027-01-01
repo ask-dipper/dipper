@@ -9,15 +9,11 @@ import { accessPersonInvite } from "./commands/access-invite.ts";
 import { accessEdit } from "./commands/access-write.ts";
 import {
   routineGet,
-  routineGrantAdd,
-  routineGrantRevoke,
   routineList,
   routinePause,
   routineRemove,
   routineResume,
   routineRuns,
-  routineLend,
-  routineTake,
   routineTaskCommands,
 } from "./commands/routines.ts";
 import {
@@ -297,21 +293,6 @@ import {
   notePublish,
   noteRevise,
 } from "./commands/notes.ts";
-import {
-  discoveryConsentGet,
-  discoveryConsentSet,
-  discoveryDismiss,
-  discoverySuggestions,
-} from "./commands/discovery.ts";
-import {
-  memoryBlockRemove,
-  memoryEdit,
-  memoryForget,
-  memoryLearn,
-  memoryList,
-  memoryReceipt,
-  memoryUndo,
-} from "./commands/memory.ts";
 import { noteErase } from "./commands/note-erase.ts";
 import { noteSupersede } from "./commands/note-supersede.ts";
 import { noteWithdraw } from "./commands/note-withdraw.ts";
@@ -488,10 +469,6 @@ export const commands: readonly Command[] = [
   routineResume,
   routineRemove,
   routineRuns,
-  routineTake,
-  routineLend,
-  routineGrantAdd,
-  routineGrantRevoke,
   conversationOptions,
   conversationList,
   conversationGet,
@@ -591,7 +568,7 @@ export const commands: readonly Command[] = [
   loadHistoryStart,
   loadHistoryCancel,
   ...runCommands,
-  ...workCommands(everyCommand),
+  ...workCommands(),
   ...dagsterCommands,
   sourceList,
   sourceTables,
@@ -617,7 +594,7 @@ export const commands: readonly Command[] = [
   sourceTableEmptyStatus,
   sourceRemove,
   sourceDataRemove,
-  ...inboxCommands(everyCommand),
+  ...inboxCommands,
   ...docsCommands(commandsFor),
   templateList,
   templatePreview,
@@ -639,17 +616,6 @@ export const commands: readonly Command[] = [
   noteWithdraw,
   noteErase,
   noteRevise,
-  discoveryConsentGet,
-  discoveryConsentSet,
-  discoverySuggestions,
-  discoveryDismiss,
-  memoryList,
-  memoryLearn,
-  memoryEdit,
-  memoryUndo,
-  memoryForget,
-  memoryReceipt,
-  memoryBlockRemove,
   usageStatus,
   usageTotals,
   usageAudit,

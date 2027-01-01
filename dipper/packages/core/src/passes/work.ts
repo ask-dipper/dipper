@@ -7,7 +7,6 @@ import { readClientConfig } from "../client-config/file.ts";
 import { historyTrimBuildPass } from "./trim-builds.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
 import { startDue } from "../routines/due.ts";
-import { lenderGone, withManagers } from "../routines/workspace.ts";
 import { dayOf, startOf } from "../usage/rollup.ts";
 import { addDays } from "../dates/calendar.ts";
 import { nextRun, parseCron } from "../schedule/cron.ts";
@@ -19,7 +18,6 @@ import type { PassName } from "../schedule/passes.ts";
 import { kernelOf } from "./kernel.ts";
 import { tellAdmins } from "./needing.ts";
 import { sendNews } from "./news.ts";
-import { sendSuggestions } from "./suggestions.ts";
 import { forgetOldRuns } from "./retention.ts";
 import { advance, drain } from "../kernel/steps.ts";
 
@@ -84,15 +82,11 @@ function routinesPass(setting: Setting): Pass {
       const { timezone } = await readClientConfig(config.repoDir);
       const kernel = kernelOf(setting, now);
       const store = {
-        ...withManagers(stores.routines, config.repoDir),
+        ...stores.routines,
         mail: mailFor(setting),
         report,
       };
-      const from = { repoDir: config.repoDir, mcp: services.mcp };
-      const started = await startDue({
-        ...{ kernel, store, timezone, chat, report, signal },
-        lenderGone: async (routine) => lenderGone(from, routine),
-      });
+      const started = await startDue({ kernel, store, timezone, chat, report, signal });
       await Promise.all(started.map(async (id) => advance(kernel, id)));
       return started.length;
     },
@@ -264,12 +258,6 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
         const { timezone } = await readClientConfig(config.repoDir);
         return sendNews(stores, { repoDir: config.repoDir, timezone, now: now() });
       },
-    },
-    suggestions: {
-      about:
-        "Looks for work each person repeats, only for those who said yes and after they do more of it, and sends one suggestion to their Inbox.",
-      everyMinutes: 5,
-      run: async (turn) => sendSuggestions(setting, turn),
     },
   };
 }

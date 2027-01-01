@@ -24,7 +24,6 @@ import type {
   FileRef,
   FollowedRun,
   HistoryItem,
-  MemorySaved,
   Plan,
   Script,
   ShownAnswer,
@@ -62,8 +61,6 @@ export type Row =
       readonly callId: string;
       readonly form: ConnectionKeyForm;
     }
-  /** A preference the agent remembered, by the call that saved it. */
-  | { readonly kind: "memory"; readonly callId: string; readonly saved: MemorySaved }
   /** A screenshot the agent took (concept/chat.md#screenshots), by the address it is drawn from. */
   | { readonly kind: "screenshot"; readonly callId: string; readonly src: string }
   /**
@@ -210,19 +207,17 @@ const customPreviewsOf = ({
 }: Readonly<ToolDisplay>): readonly CustomAppPreview[] =>
   customPreview === undefined ? customPreviews : [customPreview];
 
-/** The form for a source's key or for an outside API's, and the receipt of a saved preference. */
+/** The form for a source's key or for an outside API's. */
 function smallRows({
   callId,
   keyForm,
   connectionForm,
-  memory,
 }: Readonly<ToolDisplay> & { readonly callId: string }): Row[] {
   return [
     ...(keyForm === undefined ? [] : [{ kind: "keyForm", callId, form: keyForm } as const]),
     ...(connectionForm === undefined
       ? []
       : [{ kind: "connectionForm", callId, form: connectionForm } as const]),
-    ...(memory === undefined ? [] : [{ kind: "memory", callId, saved: memory } as const]),
   ];
 }
 

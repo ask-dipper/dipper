@@ -4,17 +4,15 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { McpTool } from "../mcp/client.ts";
 import { type McpServer, whereOf } from "../mcp/file.ts";
-import { stricterOf, useFor, useIn } from "../mcp/policy.ts";
+import { useFor, useIn } from "../mcp/policy.ts";
 import type { McpToolView, McpUses } from "../mcp/schema.ts";
 import { hasContactMask } from "../privacy/mask.ts";
-import { borrows, liveMcp, mcpServer, mcpSignerOf, mcpUsesOf } from "./mcp-access.ts";
+import { liveMcp, mcpPerson, mcpServer, mcpUsesOf } from "./mcp-access.ts";
 
 export interface ServerTools {
   readonly server: McpServer;
   /** Whose sign-in the calls use. */
   readonly signer: string;
-  /** Whether the caller is a routine, which only reads with a sign-in that isn't its own. */
-  readonly borrowed: boolean;
   readonly limits: McpUses;
   readonly mine: McpUses;
   readonly tools: readonly McpTool[];
@@ -22,11 +20,10 @@ export interface ServerTools {
 
 export async function toolsOf(context: Context, id: string): Promise<ServerTools> {
   const server = await mcpServer(context, id);
-  const signer = await mcpSignerOf(context, server);
+  const signer = mcpPerson(context);
   const uses = await mcpUsesOf(context, server, signer);
   const caller = { person: signer, signal: context.signal };
-  const from = { server, signer, borrowed: borrows(context, server) };
-  return { ...from, ...uses, tools: await liveMcp(context).tools(server, caller) };
+  return { server, signer, ...uses, tools: await liveMcp(context).tools(server, caller) };
 }
 
 export function toolNamed({ server, tools }: ServerTools, name: string): McpTool {
@@ -37,16 +34,15 @@ export function toolNamed({ server, tools }: ServerTools, name: string): McpTool
   return tool;
 }
 
-export function toolView({ borrowed, limits, mine }: ServerTools, tool: McpTool): McpToolView {
+export function toolView({ limits, mine }: ServerTools, tool: McpTool): McpToolView {
   const { name, title, description, kind } = tool;
-  const use = useFor(limits, mine, tool);
   return {
     name,
     ...(title === undefined ? {} : { title }),
     description,
     kind,
     limit: useIn(limits, tool),
-    use: borrowed && kind !== "reads" ? stricterOf(use, "ask") : use,
+    use: useFor(limits, mine, tool),
   };
 }
 
@@ -63,14 +59,7 @@ export async function toolsNow(context: Context, id: string): Promise<ServerTool
       `${server.title} changed just now. Look for the tool again.`,
     );
   }
-  if ((await mcpSignerOf(context, server)) !== signer) {
-    throw new CommandError(
-      "conflict",
-      `Whose sign-in ${server.title} is read with changed just now.`,
-    );
-  }
-  const from = { server, signer, borrowed: borrows(context, server) };
-  return { ...from, tools, ...(await mcpUsesOf(context, server, signer)) };
+  return { server, signer, tools, ...(await mcpUsesOf(context, server, signer)) };
 }
 
 /** A masked contact in the arguments would send the placeholder itself, such as to "[email]". */

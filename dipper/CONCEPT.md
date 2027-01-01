@@ -29,16 +29,7 @@ So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) s
 
 ## Retooling
 
-Dipper is narrowing to the direction above: it is not an operating system for a company, or a general platform for long-running work. **Nothing listed for removal is gone yet.** Each part exists, and works as its page says, until a change removes it. That change also updates the part's concept page and the [glossary](GLOSSARY.md).
-
-### Decided: to remove
-
-- Long-running interactive work: `run.start`, `run.update`, and `run.note`, and their steps, artifacts, and session handoffs ([work](concept/work.md#long-running-work)).
-- [Inbox requests](concept/inbox.md#requests) that ask a colleague to approve exact commands.
-- [Suggestions about repeated work](concept/business-context.md#repeated-work) and learned [personal preferences](concept/business-context.md#personal-preferences).
-- [Routines the workspace owns](concept/routines.md#a-routine-the-workspace-owns), with their own role and groups, managers, and lent sign-ins.
-- AI [routines](concept/routines.md) that take actions unattended, and their [standing grants](concept/routines.md#permissions-and-grants). AI-written scheduled reports that only read stay.
-- The [`sim/` company simulator](../sim/README.md).
+Dipper is narrowing to the direction above: it is not an operating system for a company, or a general platform for long-running work. What was decided for removal is gone.
 
 ### Decided: to keep
 
@@ -128,7 +119,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | Data | [Data stack](concept/data-stack.md) | Dipper Connectors, client dbt marts, Cube, and optional Dagster; freshness |
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
 | | [Metrics and dimensions](concept/metrics.md) | Definitions in the Cube model, targets, `discover`, who changes what, the Metrics page |
-| | [Business context](concept/business-context.md) | Who can read each document, what Dipper always reads, how it finds the rest and follows corrections, private preferences and suggestions about repeated work |
+| | [Business context](concept/business-context.md) | Who can read each document, what Dipper always reads, how it finds the rest and follows corrections |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
 | | [The guide](concept/guide.md) | Public articles for people, which the agent reads too |
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
@@ -146,9 +137,9 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
 | | [Phone and PWA](concept/phone.md) | The three-tab phone companion (Pulse, Inbox, Chat), desktop link handoff, and baseline PWA |
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
-| | [Inbox](concept/inbox.md) | Routine reports, alerts, approval requests and receipts |
+| | [Inbox](concept/inbox.md) | Routine reports, alerts, questions and news |
 | | [Alerts](concept/alerts.md) | A routine's check on data: its SQL, schedules and the quiet period, sending, failed runs |
-| | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Inbox requests, routines and changes in a chat run on it |
+| | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Routines and changes in a chat run on it |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. A routine can also run one command or function without AI, and an admin or developer can hand one to the workspace |
 | | [Settings](concept/settings.md) | Your account, and the workspace pages for admins, AI and API keys included |
 | | [External MCP](concept/external-mcp.md) | Tools for Claude and ChatGPT, the command tools, API tokens, MCP Apps views |

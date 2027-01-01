@@ -21,8 +21,7 @@ const PersonUsage = Type.Object({
   ...PersonSpend.properties,
   routine: Type.Optional(
     Type.String({
-      description:
-        "Set for a routine the workspace owns: its name. Only the workspace's limit stops it.",
+      description: "Set for spend of a routine the workspace once owned.",
     }),
   ),
   limitUsd: OrNull(

@@ -1,7 +1,7 @@
 ---
 title: Use Dipper on your phone
 for: everyone
-commands: [pulse.get, pulse.set, inbox.list, inbox.get, inbox.answer, skill.list]
+commands: [pulse.get, pulse.set, inbox.list, inbox.get, skill.list]
 ---
 
 # Use Dipper on your phone
@@ -35,10 +35,10 @@ Your Home stays as it is. Ask Dipper to sync Pulse with Home again to go back.
 
 ## Answer your Inbox
 
-[Inbox](inbox.md) works as it does on a computer. Read reports and alerts, open an
-approval’s details, then choose **Allow** or **Decline**. Dipper doesn’t send push
-notifications to phones, so check the count on the **Inbox** tab, or have
-[alerts](alerts.md) and [routines](routines.md) email you.
+[Inbox](inbox.md) works as it does on a computer. Read reports and alerts, and
+answer a routine’s question in its chat. Dipper doesn’t send push notifications to
+phones, so check the count on the **Inbox** tab, or have [alerts](alerts.md) and
+[routines](routines.md) email you.
 
 ## Ask in chat
 

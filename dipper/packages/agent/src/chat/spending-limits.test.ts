@@ -91,7 +91,6 @@ it("skips a routine whose owner is at their limit, and says which limit it was",
       pausedReason: null,
       createdAt: "2026-11-17T14:00:00.000Z",
       updatedAt: "2026-11-17T14:00:00.000Z",
-      grants: [],
     };
     return agent.routineRunner.start(routine, {
       requestId: "routine:r-1",

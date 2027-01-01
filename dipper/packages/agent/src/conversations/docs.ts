@@ -9,7 +9,7 @@ import {
 } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { CommandCall, PendingGrant } from "@dipper/core";
+import { CommandCall } from "@dipper/core";
 import {
   ApprovalMode,
   Attachment,
@@ -102,7 +102,7 @@ const Info = Type.Object({
   ownerLeft: Type.Optional(Type.Literal(true)),
   /** Who is in it beside its owner, by personKey. */
   members: Type.Optional(Type.Record(Type.String(), Member)),
-  /** Persist the provenance across questions, restarts and even deletion of the routine. */
+  /** A private discussion of an Inbox request, from before those were removed. It asks first. */
   investigation: Type.Optional(Type.Literal(true)),
   routine: Type.Optional(Type.Object({ id: Type.String(), fromMessage: Type.Boolean() })),
 });
@@ -252,8 +252,6 @@ const Open = Type.Object({
   call: Type.Optional(CommandCall),
   /** The writes a "write" set asks about together, as for a code run's changes, in order. */
   calls: Type.Optional(Type.Array(CommandCall)),
-  /** The target-scoped routine grant promoted if the owner picks Allow always for this routine. */
-  routineGrant: Type.Optional(PendingGrant),
   /** True when answering Create & test now on a recurring routine.create should run it right away. */
   testRun: Type.Optional(Type.Boolean()),
 });
@@ -302,7 +300,7 @@ export const Questions = Type.Object({
       Type.Object({
         id: Type.String(),
         by: Type.Optional(Type.String()),
-        /** Who answered, where that is on behalf of a routine they look after. */
+        /** Only in chats of routines the workspace once owned. */
         approver: Type.Optional(Type.String()),
         text: Type.String(),
         sets: Type.Array(Answered),
@@ -362,18 +360,6 @@ const SetRules = Type.Object({
  */
 export const SetRulesDoc = latestDoc<Static<typeof SetRules>>("dipper.set-rules", "current", () =>
   Value.Create(SetRules),
-);
-
-const ActiveWork = Type.Object({
-  /** The kernel run (r_*) backing this conversation's current plan, if any. */
-  run: Type.Optional(Type.String()),
-});
-
-/** Tracks which long-running kernel run backs this conversation's active plan. */
-export const ActiveWorkDoc = latestDoc<Static<typeof ActiveWork>>(
-  "dipper.active-work",
-  "initial",
-  () => Value.Create(ActiveWork),
 );
 
 const Followed = Type.Object({

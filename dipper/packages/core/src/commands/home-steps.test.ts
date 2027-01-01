@@ -158,7 +158,6 @@ describe("what's new", () => {
       "See what Dipper knows",
       "Pick how technical Dipper talks",
       "Bring a chart from any app onto Home",
-      "Answer approval requests in your Inbox",
     ]);
     expect(await titles(as("nia@acme.com"))).toContain("Choose your AI models");
     expect(await titles(as("ana@acme.com"))).toContain("Test a custom app");

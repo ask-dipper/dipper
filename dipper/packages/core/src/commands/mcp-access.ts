@@ -2,14 +2,13 @@
 // may sign in or save a key (concept/mcp-servers.md).
 import type { Surface } from "../calls/caller.ts";
 import type { Context } from "../command.ts";
-import { CommandError, required } from "../errors.ts";
+import { CommandError } from "../errors.ts";
 import { readMcpServers, serverNamed, type McpServer } from "../mcp/file.ts";
 import { NO_CHOICES } from "../mcp/policy.ts";
 import type { McpUses } from "../mcp/schema.ts";
 import { needsWebServer } from "../kept.ts";
 import type { McpServers } from "../mcp/service.ts";
 import { mayUseServer } from "../mcp/users.ts";
-import { lenderOf } from "../routines/workspace.ts";
 import { credentialAllowsWrite } from "../surface.ts";
 import { MANAGERS } from "./access-change.ts";
 
@@ -50,31 +49,6 @@ export const connectsAs = (
 
 /** Names the person in the stores. */
 export const mcpPerson = (context: Context): string => context.person.email.toLowerCase();
-
-/** Whether a routine of the workspace's reaches the server as some person, who lent it that. */
-export const borrows = ({ person }: Context, { signIn }: Pick<McpServer, "signIn">): boolean =>
-  person.routine !== undefined && signIn === "person";
-
-/**
- * Whose sign-in a call uses. A routine the workspace owns has none: it reads with the one someone
- * lent it, and a call someone allowed goes out as them (concept/mcp-servers.md#a-lent-sign-in).
- * Undefined when nobody lent it one.
- */
-export const mcpSigner = async (
-  context: Context,
-  server: McpServer,
-): Promise<string | undefined> =>
-  borrows(context, server)
-    ? (context.approvedBy ?? (await lenderOf(context, server.id)))
-    : mcpPerson(context);
-
-export async function mcpSignerOf(context: Context, server: McpServer): Promise<string> {
-  return required(
-    await mcpSigner(context, server),
-    `Nobody has lent this routine a sign-in to ${server.title}. Someone who looks after it can, in the routine's chat.`,
-    "forbidden",
-  );
-}
 
 /** Whether a function run from here may read through an MCP server, as mcp.call may. */
 export const callsMcp = (surface: Surface): boolean =>

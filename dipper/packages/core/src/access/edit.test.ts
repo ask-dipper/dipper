@@ -9,8 +9,6 @@ import {
   describeGroup,
   removePeople,
   removePerson,
-  removeRoutineEntry,
-  setRoutine,
 } from "./edit.ts";
 
 const FILE = `# Who can use Acme's Dipper.
@@ -151,32 +149,5 @@ describe("removePerson", () => {
     expect(() => removePerson(FILE, "ana@acme.com")).toThrow(
       "ana@acme.com isn't listed in access.yaml.",
     );
-  });
-});
-
-describe("setRoutine", () => {
-  const id = "3f0c2a4e-7a51-4c9b-9a3e-0c5a4a6f1b2d";
-  const ENTRY = {
-    id,
-    name: "Weekly check",
-    role: "viewer",
-    groups: ["finance"],
-    scopes: [],
-  } as const;
-
-  it("lists the routine, replaces its entry, and leaves the file as it was once it is gone", () => {
-    const listed = setRoutine(FILE, ENTRY);
-    expect(listed).toBe(
-      `${FILE}routines:\n  - id: ${id}\n    name: Weekly check\n    role: viewer\n    groups:\n      - finance\n`,
-    );
-    const changed = setRoutine(listed, { ...ENTRY, role: "editor", groups: [], scopes: ["pii"] });
-    expect(changed).toBe(
-      `${FILE}routines:\n  - id: ${id}\n    name: Weekly check\n    role: editor\n    scopes:\n      - pii\n`,
-    );
-    expect(removeRoutineEntry(changed, id)).toBe(FILE);
-  });
-
-  it("refuses a group the file doesn't have", () => {
-    expect(() => setRoutine(FILE, { ...ENTRY, groups: ["brand"] })).toThrow("brand");
   });
 });

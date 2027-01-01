@@ -4,7 +4,6 @@ import {
   alwaysContextForModel,
   escapeClosingTag,
   fluencyOf,
-  rememberedOf,
   skillsFor,
   type Context,
 } from "@dipper/core";
@@ -27,6 +26,5 @@ export function promptContent(owner: Context): PromptContent {
     skills: async () => skillsSection(await skillsFor(owner)),
     mcpServers: async () => mcpServersSection(owner),
     fluency: async () => fluencyOf(owner),
-    remembered: async () => rememberedOf(owner),
   };
 }

@@ -3,7 +3,6 @@ import { expect, test } from "bun:test";
 import { type BrowserSession, openBrowser, testStores } from "../test/browser.ts";
 
 const maya = "maya@acme.com";
-const dev = "dev@acme.com";
 
 async function command({ page, origin }: BrowserSession, name: string, data: object) {
   const response = await page.request.post(`${origin}/api/commands/${name}`, {
@@ -12,95 +11,6 @@ async function command({ page, origin }: BrowserSession, name: string, data: obj
   });
   expect(await response.json()).toMatchObject({ ok: true });
 }
-
-async function readAs(browser: BrowserSession, email: string) {
-  await browser.signInAs(email);
-  await browser.goto("/inbox");
-}
-
-test("Maya answers her routine inside Inbox. Dev receives an exact request, approves it and Maya sees the receipt", async () => {
-  const stores = testStores();
-  const browser = await openBrowser({
-    email: maya,
-    stores,
-    replies: [
-      { tool: "run_command", args: { command: "inbox.list", input: {} } },
-      {
-        tool: "run_command",
-        args: {
-          command: "inbox.request",
-          input: {
-            to: "@dev",
-            commands: [{ command: "pin.add", input: { app: "weekly-sales" } }],
-          },
-        },
-      },
-      "Sent to Dev. <routine-summary>Asked Dev to follow sales.</routine-summary>",
-    ],
-  });
-  const { page } = browser;
-  await command(browser, "routine.create", {
-    name: "Monday orders",
-    prompt: "Ask Dev to follow weekend orders.",
-    schedule: "0 9 * * 1",
-  });
-  const [routine] = await stores.routines.list({ owner: maya });
-  if (!routine) {
-    throw new Error("Missing Monday orders");
-  }
-  await command(browser, "routine.run", { id: routine.id });
-  await command(browser, "conversation.wait", { conversation: routine.conversation });
-  await browser.goto("/inbox");
-  await page
-    .getByRole("button", { name: /Monday orders/ })
-    .first()
-    .click();
-  const chat = page.getByRole("region", { name: "Private conversation" });
-  const question = chat.getByRole("form", { name: "The agent's questions" });
-  await question.waitFor();
-  expect(await question.innerText()).toContain(dev);
-
-  expect(await question.innerText()).toContain("Pin to Home");
-  expect(await question.innerText()).not.toContain("pin.add");
-  await question.getByRole("button", { name: "Details" }).click();
-  expect(await question.innerText()).toMatch(/pin\.add\s+input:\s+app: weekly-sales/);
-  expect(await stores.inbox.list(dev)).toHaveLength(0);
-  await question
-    .getByRole("button", { name: /^Allow\b/ })
-    .first()
-    .click();
-  await chat
-    .getByText(/Sent to Dev/)
-    .first()
-    .waitFor();
-  expect(await stores.homeDesks.pins.list(dev)).toHaveLength(0);
-  await readAs(browser, dev);
-  await page
-    .getByRole("button", { name: /Pin to Home/ })
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Allow", exact: true }).click();
-  await page.getByText("Pinned to Home.").waitFor();
-  expect(await stores.homeDesks.pins.list(dev)).toMatchObject([{ id: "weekly-sales" }]);
-  expect(await stores.homeDesks.pins.list(maya)).toHaveLength(0);
-  await readAs(browser, maya);
-  await page.getByText("Asked Dev to follow sales.").waitFor();
-  await page
-    .getByRole("button", { name: /Pin to Home/ })
-    .first()
-    .click();
-  await page.getByText("Pinned to Home.").waitFor();
-  const receipt = page.getByRole("region", { name: "Request", exact: true });
-  expect(await receipt.innerText()).toContain("Weekly sales");
-  expect(await receipt.innerText()).not.toContain("pin.add");
-  await receipt.getByRole("button", { name: "Details" }).click();
-  expect(await receipt.innerText()).toMatch(/pin\.add\s+app: weekly-sales/);
-  await page.getByRole("button", { name: "Discuss privately" }).click();
-  const privateChat = page.getByRole("complementary", { name: "Ask Dipper" });
-  await privateChat.getByText(/Only you and Dipper can see this chat/).waitFor();
-  expect(await stores.inbox.list(dev)).toHaveLength(1);
-  expect(browser.errors).toEqual([]);
-}, 120_000);
 
 test("two real alert checks share one chat without a model turn, then quiet and news runs reach the right places", async () => {
   const stores = testStores();

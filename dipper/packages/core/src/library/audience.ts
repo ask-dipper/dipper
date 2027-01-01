@@ -33,7 +33,7 @@ export async function checkAudience(ctx: Context, input: Audience): Promise<Audi
   if (input.workspace) {
     throw new CommandError(
       "invalid_input",
-      "Choose people and groups. To offer it to the whole workspace, ask an admin or developer to publish it with inbox.request.",
+      "Choose people and groups. To offer it to the whole workspace, ask an admin or developer to publish it.",
     );
   }
   const access = parseAccess(await readAccessFile(ctx.repoDir));

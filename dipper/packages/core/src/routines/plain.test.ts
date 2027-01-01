@@ -283,15 +283,6 @@ describe("a routine that takes an action", () => {
     expect(await fromOutside("routine.update", act)).toMatchObject(no);
     expect(await run("routine.update", act)).toMatchObject({ result: { task: PIN } });
   });
-
-  it("holds no permissions beside its action, so there is none to take away", async () => {
-    const { create, run } = await setup();
-    const { id } = await create(pinned);
-    const no = refused("invalid_input", "Pause or remove it");
-    const grant = { id, command: "pin.add", input: PIN.input };
-    expect(await run("routine.grant.add", grant)).toMatchObject(no);
-    expect(await run("routine.grant.revoke", { id, grantId: "a" })).toMatchObject(no);
-  });
 });
 
 describe("what a routine without a chat may run", () => {

@@ -13,7 +13,7 @@ import type { Connections } from "./connections/service.ts";
 import { chatFileIn, type Conversations } from "./chat/conversations.ts";
 import type { Context } from "./command.ts";
 import type { Surface } from "./calls/caller.ts";
-import { aiNetworkOf, clockOf, pagesUrlOf, pickerIsOn, type Config } from "./config.ts";
+import { aiNetworkOf, pagesUrlOf, pickerIsOn, type Config } from "./config.ts";
 import { cubeForRequest } from "./cube/request.ts";
 import { dagsterPorts, type DagsterPorts } from "./dagster/client.ts";
 import { fileAppDrafts } from "./apps/drafts/draft.ts";
@@ -22,7 +22,6 @@ import { fileCheckRuns } from "./apps/custom/check-runs.ts";
 import { openDraftStores } from "./commands/draft.ts";
 import { fileStore, type Report } from "./drafts/file.ts";
 import { githubIssues } from "./github/issues.ts";
-import { CommandError } from "./errors.ts";
 import { sandboxFor } from "./sandbox/docker.ts";
 import type { McpServers } from "./mcp/service.ts";
 import { commandStoresOf, type CommandStores, type Stores } from "./store-types.ts";
@@ -205,6 +204,7 @@ function renderingOf(
   config: Config,
   email: string,
   surface: Surface,
+  now: () => Date,
 ): Pick<Context, "webUrl" | "renderToken"> {
   // A headless browser rendering a page never spawns another one.
   if ((surface.name === "web" && surface.via === "render") || config.webUrl === undefined) {
@@ -214,26 +214,10 @@ function renderingOf(
     const { secret } = config.auth;
     return {
       webUrl: config.webUrl,
-      // Render tokens are verified against the server's real wall clock, never a simulated clock.
-      renderToken: (scope: RenderScope) => signRenderToken(secret, { email, scope }),
+      renderToken: (scope: RenderScope) => signRenderToken(secret, { email, scope }, now),
     };
   }
   return pickerIsOn(config) ? { webUrl: config.webUrl } : {};
-}
-
-/** Where Dipper itself works for a routine the workspace owns: its turns, tasks and pictures. */
-const runsRoutines = (surface: Surface): boolean =>
-  surface.name === "schedule" ||
-  surface.name === "chat" ||
-  (surface.name === "web" && surface.via === "render");
-
-/** Who is calling, by email, or a routine's key where Dipper runs its work. */
-function callerIn(access: string, email: string, surface: Surface): ReturnType<typeof identityIn> {
-  const found = identityIn(access, email);
-  if (found.person.routine !== undefined && !runsRoutines(surface)) {
-    throw new CommandError("forbidden", "Nobody can use Dipper as a routine.");
-  }
-  return found;
 }
 
 /**
@@ -250,8 +234,8 @@ export async function contextFor(
     readAccessFile(config.repoDir),
     readClientConfig(config.repoDir),
   ]);
-  const { person, principalId } = callerIn(access, email, surface);
-  const now = clockOf(config);
+  const { person, principalId } = identityIn(access, email);
+  const now = () => new Date();
   const pagesUrl = pagesUrlOf(config);
   return {
     person,
@@ -266,7 +250,7 @@ export async function contextFor(
       : { sandbox: sandboxFor(config.sandbox) }),
     ...clientConfig,
     repoDir: config.repoDir,
-    ...renderingOf(config, person.email, surface),
+    ...renderingOf(config, person.email, surface, now),
     ...options.code,
     ...(options.capture === undefined ? {} : { capture: options.capture }),
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
@@ -277,7 +261,6 @@ export async function contextFor(
     pagesUrl,
     inboxMail: mailOf(config),
     now,
-    ...(config.simClockFile === undefined ? {} : { simulatedClock: true }),
     ...draftsOf(config.dataDir, options.report),
     ...(config.dataDir === undefined ? {} : { chatFile: chatFileIn(config.dataDir) }),
     reportNoteAccess: once(options.reportNoteAccess),

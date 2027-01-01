@@ -4,7 +4,6 @@
 import {
   memoryStores,
   postgresStores,
-  simClock,
   type Config,
   type LostEvents,
   type OpenStores,
@@ -23,8 +22,8 @@ export function reportStores(error: unknown, lost?: LostEvents): void {
 }
 
 /** Stores that last as long as the server, for one with no database. */
-export function memoryOnly(now?: () => Date): OpenStores {
-  return memoryStores(reportStores, { ...(now === undefined ? {} : { now }) });
+export function memoryOnly(): OpenStores {
+  return memoryStores(reportStores);
 }
 
 /**
@@ -33,13 +32,11 @@ export function memoryOnly(now?: () => Date): OpenStores {
  * stack.migrate.
  */
 export async function openStores(config: Config): Promise<OpenStores> {
-  const now = simClock(config);
   return config.databaseUrl === undefined
-    ? memoryOnly(now)
+    ? memoryOnly()
     : postgresStores(config.databaseUrl, reportStores, {
         makeTables: true,
         repoDir: config.repoDir,
         keyFiles: config,
-        ...(now === undefined ? {} : { now }),
       });
 }

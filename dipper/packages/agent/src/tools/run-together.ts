@@ -9,7 +9,6 @@ import { said, textBlocks, withText } from "../content/blocks.ts";
 import { scriptBlock } from "../conversations/script-steps.ts";
 import { runTogetherUnasked, type Shown } from "../hooks/auto-allow.ts";
 import { chatWrite } from "../hooks/write-checks.ts";
-import { keepsQuestions } from "../routines/routine-grants.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 
 /** The tool call that lists the changes. */
@@ -120,7 +119,8 @@ export async function ranTogether(
   });
   if (
     changes.length !== together.changes.length ||
-    (await keepsQuestions(together.as, api.conversationId))
+    // A stranger's message started the turn, which keeps every question.
+    together.as.origin?.fromMessage === true
   ) {
     return undefined;
   }

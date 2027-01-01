@@ -1,13 +1,11 @@
 // Which calls the chat may run without the person's Allow when a decision model says their own
 // message asked for exactly that call (concept/commands.md, "It skips the question when the person
 // already asked"). The rule: a write Dipper can reverse may run unasked, and one that can't be
-// undone always asks. The one exception is memory.forget: it erases only what Dipper remembers about
-// the person who asked, and a clear request to forget is the whole point. A command that isn't
-// listed always asks, so a new one does until someone adds it. Never list one that deletes data or a
-// secret with no way back, sends something outside Dipper, or whose question carries a choice or a
-// warning the person hasn't seen. A publish of code, such as a dbt model or a function, may: the
-// judge is told only what it is, not all that changes inside. auto-allow.test.ts says why each of
-// the others asks.
+// undone always asks. A command that isn't listed always asks, so a new one does until someone adds
+// it. Never list one that deletes data or a secret with no way back, sends something outside
+// Dipper, or whose question carries a choice or a warning the person hasn't seen. A publish of
+// code, such as a dbt model or a function, may: the judge is told only what it is, not all that
+// changes inside. auto-allow.test.ts says why each of the others asks.
 import { asksFirst } from "./asks.ts";
 import type { Command } from "./command.ts";
 import { fieldsOf } from "./json.ts";
@@ -69,14 +67,6 @@ export const REVERSIBLE_SETTINGS: ReadonlySet<string> = new Set([
   "alerts.failures.intraday",
   "alerts.failures.daily",
   "alerts.failures.pause_after_days",
-  "discovery.enabled",
-  "discovery.min_count",
-  "discovery.window_days",
-  "discovery.require_cadence",
-  "discovery.cadence_min_match",
-  "discovery.cadence_hour_spread",
-  "discovery.kinds",
-  "discovery.ai_clustering",
   "dbt.build_after_loads",
   "alerts.slack.dagster_url",
 ]);
@@ -194,15 +184,11 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "mcp.server.share": JUDGE,
   "mcp.limit.set": keepsToolsAsking,
   "mcp.choice.set": keepsToolsAsking,
-  // The person's own name, inbox, and what Dipper remembers of them.
+  // The person's own name and inbox.
   "person.name.set": JUDGE,
   "inbox.mark": JUDGE,
-  "memory.block.remove": JUDGE,
-  // Erased for good, on purpose: see the top of this file.
-  "memory.forget": JUDGE,
   // A routine only ever does less after these. Making, changing, running or resuming one asks.
   "routine.pause": JUDGE,
-  "routine.grant.revoke": JUDGE,
 };
 
 /** The commands that say who gets in, or carry who sees what they publish. */
@@ -237,8 +223,8 @@ const SEEN_KINDS = new Set([
 /**
  * Whether the call can change who sees something: a command that carries it, a draft of a metric, a
  * segment, a dimension or a view, of who sees a cube, of what is known of its columns, or of a
- * cube's file, or an app setting that changes who sees or owns the app, or locks it. A routine is never granted such a call
- * (routines/grants.ts), and a run_command batch never lists one. It says nothing of Auto.
+ * cube's file, or an app setting that changes who sees or owns the app, or locks it. A routine's task never names such a call
+ * (routines/actions.ts), and a run_command batch never lists one. It says nothing of Auto.
  */
 export function changesWhoSees(name: string, input: unknown): boolean {
   const fields = fieldsOf(input);
@@ -272,12 +258,7 @@ export function mayAutoAllow(
 }
 
 /** Writes that may run unasked, but whose question is never shared when Dipper does ask. */
-const OWN_QUESTION = new Set([
-  "dbt.project.check",
-  "memory.forget",
-  "routine.grant.revoke",
-  "routine.pause",
-]);
+const OWN_QUESTION = new Set(["dbt.project.check", "routine.pause"]);
 
 const mayShare = (command: Command, input: unknown): boolean =>
   !OWN_QUESTION.has(command.name) && mayAutoAllow(command, input);

@@ -8,13 +8,12 @@ import type {
   Guidance,
   Proposed,
   StartedFunction,
-  Remembered,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { CheckedFile } from "./attachments/csv-files.ts";
-import { turnOrigin } from "./conversations/activity.ts";
+import { startedByRoutine, turnOrigin } from "./conversations/activity.ts";
 import { mayWrite, type Workspace } from "./conversations/access.ts";
 import { InfoDoc } from "./conversations/docs.ts";
 import { newestFirst } from "./content/transcript.ts";
@@ -58,8 +57,6 @@ export interface PromptContent {
   readonly mcpServers: () => Promise<string | undefined>;
   /** How technical the words are with the person (agents.ts in @dipper/wording). */
   readonly fluency: () => Promise<Fluency>;
-  /** What Dipper remembers about the person, or undefined where it can't. */
-  readonly remembered: () => Promise<Remembered | undefined>;
 }
 
 /** Only these fields can change between looking up the owner and running a command. */
@@ -73,7 +70,6 @@ type CallContext = Pick<
   | "chartResult"
   | "onCodeAsks"
   | "onScriptCall"
-  | "approvedBy"
   | "approvedEvidence"
   | "confirmed"
   | "lastingYes"
@@ -85,17 +81,11 @@ export type AgentContext = Pick<
   "person" | "timezone" | "surface" | "routines" | "weekStart" | "web"
 > &
   CallContext & {
-    /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
-    readonly addressRequest?: (input: unknown) => Promise<unknown>;
     /** Whether the person lets this function.apply run unasked. Left out, each asks. */
     readonly runsAllowed?: (input: unknown) => Promise<boolean>;
+    /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
     readonly mcpCallFirst?: (input: unknown) => Promise<McpCallFirst>;
-    readonly run: (
-      name: string,
-      input: unknown,
-      call: CallContext,
-      answered: boolean,
-    ) => Promise<Envelope>;
+    readonly run: (name: string, input: unknown, call: CallContext) => Promise<Envelope>;
     readonly prompt: () => PromptContent;
     /** What people saved for changing the app, or for making one when none is named. */
     readonly guidance: (
@@ -211,7 +201,26 @@ export async function senderContext(
   context: PiContext,
 ): Promise<AgentContext> {
   const person = await turnSender(runtime, read, conversationId, context);
-  return personIn(runtime, read, { conversationId, person }, context);
+  const as = await personIn(runtime, read, { conversationId, person }, context);
+  return as.origin !== undefined && (await isUnattended(runtime, read, conversationId, context))
+    ? { ...as, origin: { ...as.origin, unattended: true } }
+    : as;
+}
+
+/**
+ * Whether Dipper started the turn the conversation is on, so it only reads (concept/routines.md).
+ * Only for what the AI model does: a change a person allowed runs as theirs (personIn).
+ */
+export async function isUnattended(
+  runtime: Pick<Runtime, "harness">,
+  read: DocumentReader,
+  conversationId: ConversationId,
+  context: PiContext,
+): Promise<boolean> {
+  const conversation = await runtime.harness().conversation(conversationId, context);
+  const started = conversation && (await startedByRoutine(conversation));
+  // A routine's chat with no message left to tell by is taken for the routine's.
+  return started ?? (await infoOf(read, conversationId, context)).routine !== undefined;
 }
 
 /** Who sent the turn the conversation is on, as personKey has them. */
@@ -255,8 +264,7 @@ export async function personIn(
     ...as,
     // The preview reads as this person, outside the command's execution context.
     preview: async (name, input, detail, signal) => {
-      const refusal =
-        info.shared === true ? sharedChatProblem(name, as.person.routine !== undefined) : undefined;
+      const refusal = info.shared === true ? sharedChatProblem(name) : undefined;
       return refusal !== undefined
         ? { title: undefined, summary: undefined, refusal }
         : as.preview(name, input, detail, signal);

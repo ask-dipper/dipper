@@ -41,7 +41,6 @@ import {
   mcpChoicesOf,
   mcpPerson,
   mcpServer,
-  mcpSigner,
   refuseSignInClient,
 } from "./mcp-access.ts";
 
@@ -88,7 +87,7 @@ async function viewOf(
   servers: readonly McpServer[],
 ): Promise<McpServerView> {
   const { id, title, url, signIn, limits, users } = server;
-  const signer = (await mcpSigner(context, server)) ?? mcpPerson(context);
+  const person = mcpPerson(context);
   return {
     id,
     title,
@@ -96,8 +95,8 @@ async function viewOf(
     signIn,
     limits,
     ...(users === undefined ? {} : { users }),
-    mine: (await mcpChoicesOf(context, signer)).get(id) ?? NO_CHOICES,
-    status: (await context.mcp?.status(server, signer)) ?? { state: "unavailable" },
+    mine: (await mcpChoicesOf(context, person)).get(id) ?? NO_CHOICES,
+    status: (await context.mcp?.status(server, person)) ?? { state: "unavailable" },
     ...(mayRun(context.person, MCP_MANAGERS)
       ? { setup: await setupOf(context, server, servers) }
       : {}),

@@ -19,8 +19,6 @@ import {
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
 import {
-  InboxProposal,
-  proposedActions,
   Audience,
   audienceText,
   cronOf,
@@ -217,16 +215,6 @@ const taskWording = (name: string) => (input: unknown, shown?: WritePreview) => 
   };
 };
 
-const requestWording: Worded = (input) =>
-  Value.Check(InboxProposal, input)
-    ? {
-        question: `Ask ${input.to} for approval?`,
-        effect: [
-          ...proposedActions(input.commands).map((action) => `- ${action}`),
-          "\nNothing runs until they allow it. It then runs with their access.",
-        ].join("\n"),
-      }
-    : undefined;
 /** Every command with words of its own. Any other write gets the plain question. */
 const WORDINGS = new Map<string, Worded>([
   ...Object.entries(PLAIN_WORDINGS),
@@ -244,7 +232,6 @@ const WORDINGS = new Map<string, Worded>([
   ["app.workbook.refresh", refreshWorkbookWording],
   ["routine.create", createWording],
   ["routine.update", taskWording("routine.update")],
-  ["inbox.request", requestWording],
   ["skill.create", skillWording],
   ["skill.edit", skillWording],
   ["skill.share", shareWording],
@@ -359,7 +346,6 @@ const VERBS: Readonly<Record<string, string>> = {
   "view.remove": "Remove",
   "snapshot.remove": "Remove",
   "seed.remove": "Remove",
-  "routine.grant.revoke": "Revoke a permission from",
 };
 
 /** What a question calls the thing a kind of draft is of, such as Cube view. */
@@ -535,7 +521,7 @@ export function routineCreateQuestion(name: string, input: unknown): Question {
       {
         label: CREATE_AND_TEST,
         description:
-          "Runs it once now, so you can check it and choose what it may do without asking.",
+          "Runs it once now, so you can see what it reports. Like every run, it only reads.",
       },
       { label: CREATE_ONLY, description: "Waits for its first scheduled time." },
       { label: "Don't allow", description: "" },

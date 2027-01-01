@@ -196,9 +196,7 @@ conversations:
 
 - **All routines:** See every routine in the workspace, alerts included, with its owner,
   schedule, state, last run and AI spend. You can **Pause** or **Remove** any of them, though only
-  the owner can edit one, turn it back on or read its results. For one
-  [the workspace owns](routines.md#hand-a-routine-to-the-workspace), that’s every admin and developer
-  with at least its access. You never see private prompts or chat history.
+  the owner can edit one, turn it back on or read its results. You never see private prompts or chat history.
 - **All apps and devices:** Review everyone's connected apps and sign-ins, and
   end any of them.
 - **All tokens:** Review every active personal API token across the workspace
@@ -233,12 +231,8 @@ is now, asks you to confirm and saves the change under your name:
   and when they refresh, the hours alerts stay quiet and which built-in skills are
   offered.
 - **Admins:** the colors every chart uses, the
-  [AI models](#choose-ai-models-and-enter-keys), the
-  [spending limits](#set-spending-limits) and when Dipper
-  [suggests a routine or skill for repeated work](what-dipper-knows.md#have-dipper-do-work-you-repeat).
-  You can also let the fast AI model group similar work. It’s off to start with. Turned on,
-  it sends the provider the times, command names and names of what people worked on, only
-  for people who said yes to suggestions.
+  [AI models](#choose-ai-models-and-enter-keys) and the
+  [spending limits](#set-spending-limits).
 - **Developers:** the reporting time zone, before any source is on, and how the
   loading service builds and keeps data.
 
@@ -262,4 +256,4 @@ Ask “show me the workspace settings” to see them all, with who can change ea
   won’t, your Dipper has no place to keep keys: ask whoever hosts it.
 - **You’re an admin, but can’t turn someone else’s routine back on.** Only a
   routine’s owner can resume or edit it; ask them to choose **Turn on** under
-  **Routines**. If the workspace owns it, ask an admin or developer who looks after it.
+  **Routines**.

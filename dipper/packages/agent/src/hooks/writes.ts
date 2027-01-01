@@ -12,17 +12,13 @@ import type {
 } from "@earendil-works/pi-durable";
 import {
   APPLY,
-  CommandError,
   asksFirst,
   canonical,
-  grantMatches,
-  mayCall,
+  mayRun,
   personKey,
-  unflaggedWarning,
   unreadVersion,
   worthExplaining,
   type Command,
-  type StoredRoutine,
   type RunAsk,
   fieldsOf,
   type CommandCall,
@@ -37,12 +33,10 @@ import { keepStarted } from "../conversations/followed-runs.ts";
 import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions, summarizeQuestion } from "../conversations/questions-state.ts";
 import type { OpenSet } from "../conversations/docs.ts";
-import { runAs } from "../command-runtime/run-as.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
 import { detailsOf } from "./approval.ts";
 import { checkSetRules } from "./set-rules.ts";
 import { batchProblem, chatWrite, selectionProblem } from "./write-checks.ts";
-import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
 import {
   senderContext,
   turnSender,
@@ -82,10 +76,10 @@ async function writeOf(
     return undefined;
   }
   const as = await senderContext(runtime, api, api.conversationId, context);
-  return mayCall(as.person, command) ? { command, input, as } : undefined;
+  return mayRun(as.person, command) ? { command, input, as } : undefined;
 }
 
-/** A message may start a read. Its sender cannot exercise the owner's grants. */
+/** A message may start a read, and anything else asks. */
 async function triggered({ command, input, as }: Write): Promise<McpCallFirst> {
   // Scripts in this run have a read-only sandbox, including for draft commands.
   if (command.name === CODE_RUN) {
@@ -116,9 +110,7 @@ async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
 
 /** The call as it is kept until the person answers, with where a call to an MCP server goes. */
 async function keptCall(as: AgentContext, { command, input }: RunAsk): Promise<CommandCall> {
-  const addressed =
-    command === "inbox.request" && as.addressRequest ? await as.addressRequest(input) : input;
-  const key = { command, input: canonical(addressed) };
+  const key = { command, input: canonical(input) };
   const server = command === "mcp.call" ? (await as.preview(command, input)).server : undefined;
   return server === undefined ? key : { ...key, server };
 }
@@ -135,7 +127,7 @@ function isRecurringRoutineCreate(command: string, input: unknown): boolean {
 }
 
 /** A write's question, with what the person's answer to it runs or saves. */
-type WriteSpec = Pick<OpenSet, "call" | "calls" | "routineGrant" | "testRun"> & {
+type WriteSpec = Pick<OpenSet, "call" | "calls" | "testRun"> & {
   readonly question: Question;
 };
 
@@ -157,7 +149,6 @@ function writeOpenSpec(
   key: CommandCall,
   input: unknown,
   shown: WritePreview,
-  routine: StoredRoutine | undefined,
 ): WriteSpec | { block: string } {
   if (shown.refusal !== undefined) {
     return { block: shown.refusal };
@@ -169,11 +160,7 @@ function writeOpenSpec(
   if (isRecurringRoutineCreate(key.command, input)) {
     return { call: key, question: routineCreateQuestion(key.command, input), testRun: true };
   }
-  const base = writeQuestion(
-    key.command,
-    key.command === "inbox.request" ? JSON.parse(key.input) : input,
-    shown,
-  );
+  const base = writeQuestion(key.command, input, shown);
   if (shown.noteEvidence !== undefined) {
     return { call: { ...key, noteEvidence: shown.noteEvidence }, question: base };
   }
@@ -182,16 +169,13 @@ function writeOpenSpec(
       ? { block: "Use hosted Dipper chat with a configured private inbox to send feedback." }
       : { call: { ...key, feedback: shown.summary }, question: base };
   }
-  const offer = grantOffer(routine, key.command, input);
-  return offer === undefined
-    ? { call: key, question: base }
-    : { call: key, question: withGrantOption(base, offer), routineGrant: offer.grant };
+  return { call: key, question: base };
 }
 
 /**
  * Refuses a write or external command that takes effect straight away, and asks the person. Their
  * Allow runs the call kept here, so the AI model never runs one itself. A write to a draft runs
- * unasked, as does an MCP tool set to, and so does one the person's own message asked for, outside a recurring routine
+ * unasked, as does an MCP tool set to, and so does one the person's own message asked for
  * (hooks/auto-allow.ts).
  */
 export async function checkWrite(
@@ -201,48 +185,11 @@ export async function checkWrite(
   context: PiContext,
 ): Promise<{ readonly block: string } | undefined> {
   const write = await writeOf(runtime, call, api, context);
-  try {
-    const first = write === undefined ? "run" : await firstFor(write);
-    if (write === undefined || first === "run") {
-      return undefined;
-    }
-    return first === "ask" ? await askFirst(runtime, { call, write }, api, context) : first;
-  } catch (error) {
-    if (write?.command.name === "inbox.request" && error instanceof CommandError) {
-      return { block: error.message };
-    }
-    throw error;
-  }
-}
-
-async function permissionRoutine(as: AgentContext, conversation: ConversationId) {
-  if (as.origin?.fromMessage === true) {
+  const first = write === undefined ? "run" : await firstFor(write);
+  if (write === undefined || first === "run") {
     return undefined;
   }
-  return recurringRoutineFor(as, conversation);
-}
-
-/** The recurring routine making the call, and what it may hold standing permission for. */
-interface Unattended {
-  readonly routine: StoredRoutine | undefined;
-  /** The routine, unless no permission of its may cover this very call. */
-  readonly standing: StoredRoutine | undefined;
-  /** Why not, for the question. */
-  readonly warning: string | undefined;
-}
-
-async function unattendedOf(
-  { command, input, as }: Write,
-  conversation: ConversationId,
-): Promise<Unattended> {
-  const routine = await permissionRoutine(as, conversation);
-  const warning =
-    routine === undefined
-      ? undefined
-      : await unflaggedWarning({ command: command.name, input }, async (name, reads) =>
-          runAs(name, reads, as),
-        );
-  return { routine, standing: warning === undefined ? routine : undefined, warning };
+  return first === "ask" ? await askFirst(runtime, { call, write }, api, context) : first;
 }
 
 /** What the question would show. When that is still being worked out, the chat follows its run. */
@@ -260,13 +207,7 @@ async function previewed(
   return shown;
 }
 
-/** What the call does, with the warning before the rest. */
-const warned = (shown: WritePreview, warning: string | undefined): WritePreview =>
-  warning === undefined
-    ? shown
-    : { ...shown, summary: [warning, shown.summary].filter(Boolean).join(" ") };
-
-/** Asks the person about the call, unless a routine's grant or the approval mode answers for them. */
+/** Asks the person about the call, unless the approval mode answers for them. */
 async function askFirst(
   runtime: Runtime,
   { call, write }: { readonly call: ToolHookCall; readonly write: Write },
@@ -280,20 +221,16 @@ async function askFirst(
   if (problem !== undefined) {
     return { block: problem };
   }
-  const { routine, standing, warning } = await unattendedOf(write, api.conversationId);
   const key = await keptCall(write.as, ask);
-  if (standing?.grants.some((g) => grantMatches(g, key.command, write.input)) === true) {
-    return undefined;
-  }
-  const shown = warned(await previewed(runtime, write.as, ask, context.abortSignal), warning);
-  const spec = writeOpenSpec(key, write.input, shown, standing);
+  const shown = await previewed(runtime, write.as, ask, context.abortSignal);
+  const spec = writeOpenSpec(key, write.input, shown);
   if ("block" in spec) {
     return spec;
   }
   const { question } = spec.question;
   const judged = { callId: call.id, command: write.command, input: write.input, question, shown };
   const guarded = write.as.origin?.fromMessage === true;
-  if (!guarded && routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
+  if (!guarded && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
   const asking = { conversationId: api.conversationId, callId: call.id, as: write.as };
@@ -394,7 +331,7 @@ async function ranScript(
 
 /**
  * What the AI model reads of the changes a script lists: how each went when they ran unasked, or
- * that the person was asked. A recurring routine's always ask, even when it has a grant.
+ * that the person was asked.
  */
 async function askScript(
   runtime: Runtime,
@@ -419,8 +356,7 @@ async function askScript(
   if (only !== undefined && asks.length === 1) {
     const key = await keptCall(as, only);
     const shown = await previewed(runtime, as, only, context.abortSignal);
-    // A script can neither use nor create a standing grant.
-    const spec = writeOpenSpec(key, only.input, shown, undefined);
+    const spec = writeOpenSpec(key, only.input, shown);
     if ("block" in spec) {
       return spec.block;
     }

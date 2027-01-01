@@ -30,7 +30,7 @@ _Today_: each kind describes itself in its own way. A connector's tools all go t
 One time a task or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
 _Not_: what was run, which is the task or job
 _Avoid_: job (for one time it ran), execution
-_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for Inbox requests, routines and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
+_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for routines and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
 
 **Routine**:
 A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person, or with access of its own once an admin or developer hands it to the workspace. A one-off runs once. Active, paused, or completed.
@@ -62,7 +62,7 @@ _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
 **Context**:
-What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event, automatic instruction or personal preference.
+What Dipper knows about a company and how to work for its people. A [context document](concept/business-context.md) is a titled note, event or automatic instruction.
 _Not_: a permission or the amount an AI model can hold at once, its "context window"
 _Avoid_: memory, knowledge base, profile
 
@@ -315,10 +315,7 @@ _Avoid_: divider, heading, separator (for the component)
 ## Inbox
 
 **Inbox**
-Where Dipper delivers reports, questions, alerts and approval decisions. Read and Done states are personal.
-
-**Request**
-A reviewed set of exact actions for one named person to allow or decline. Dipper shows the outcome to that person and the requester.
+Where Dipper delivers reports, questions, alerts and news. Read and Done states are personal.
 
 ## Alerts
 
@@ -348,13 +345,9 @@ _Avoid_: quiet hours, snooze, do not disturb
 A conversation's setting for writes that ask first: Manual asks every time. Auto skips the question when the person's own messages already asked for the change. Changes that can't be undone still ask in every mode.
 _Avoid_: auto-approve, YOLO mode, trust level
 
-**Manager** (of a routine the workspace owns):
-An admin or a developer who holds at least the routine's role, groups and scopes, so they may read, change and answer for it.
-_Avoid_: owner, maintainer
-
-**Routine grant**:
-A person's standing permission allowing one specific routine to run an eligible command against a specific target without asking again.
-_Avoid_: allow always (as a global setting), permission override
+**Unattended turn**:
+A turn Dipper starts by itself for a routine. It only reads: writes, drafts and anything that needs approval are refused.
+_Avoid_: background agent, autonomous run
 
 **Quiet run**:
 A recurring routine run that found nothing noteworthy to report, recorded with its summary under a collapsed divider and without marking the conversation unread.

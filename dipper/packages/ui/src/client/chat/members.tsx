@@ -42,12 +42,11 @@ interface MemberProps {
 }
 
 function MemberRow({ person, you, onRemove }: MemberProps): ReactNode {
-  const { email, name, owner, keeps } = person;
+  const { email, name, owner } = person;
   const under = isRoutineKey(email)
     ? ["The workspace’s routine"]
     : [
         ...(owner === true ? ["Owner"] : []),
-        ...(keeps === true ? ["Looks after it"] : []),
         ...(email === you ? ["You"] : []),
         ...(name === undefined ? [] : [email]),
       ];
@@ -103,7 +102,7 @@ function MemberList({
             person={person}
             you={you}
             onRemove={
-              isOwner && person.owner !== true && person.keeps !== true
+              isOwner && person.owner !== true
                 ? () => {
                     onRemove(person);
                   }

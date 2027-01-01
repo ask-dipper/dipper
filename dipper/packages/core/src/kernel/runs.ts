@@ -3,23 +3,12 @@
 import { randomUUID } from "node:crypto";
 import { Value } from "typebox/value";
 import { inDoubt, lineOf, newRun, over, restarted, revived, waiting, woken } from "./moves.ts";
-import {
-  isAsking,
-  isOver,
-  MAX_NOTE_BYTES,
-  type Happened,
-  type Line,
-  type Run,
-  type WorkArtifact,
-  type WorkState,
-  type WorkStep,
-} from "./schema.ts";
+import { isAsking, isOver, type Happened, type Line, type Run } from "./schema.ts";
 import type { Save, WorkStore } from "./store.ts";
 import { at, barredFrom, questionOf, taskOf } from "./steps.ts";
 import { Refused, type Caller, type Kernel, type Shown, type TaskName } from "./types.ts";
 
 /** Whose work the caller acts on. The log still says it was them. */
-const actsFor = (by: Caller): string => by.for ?? by.person;
 
 const NO_SUCH = "You can see no such run.";
 
@@ -41,11 +30,11 @@ export interface Want {
 export async function start(k: Kernel, caller: Caller, want: Want): Promise<string> {
   const { input, key = randomUUID(), origin, allowed } = want;
   const task = taskOf(k, want.task);
-  const person = want.as ?? actsFor(caller);
+  const person = want.as ?? caller.person;
   if (!Value.Check(task.input, input)) {
     throw new Refused(`That isn't what ${task.name} takes.`);
   }
-  if (allowed !== undefined && person !== actsFor(caller)) {
+  if (allowed !== undefined && person !== caller.person) {
     throw new Refused("Only the person it runs as can let it go ahead.");
   }
   const why = await barredFrom(k, { person, input }, task);
@@ -53,7 +42,7 @@ export async function start(k: Kernel, caller: Caller, want: Want): Promise<stri
     throw new Refused(why);
   }
   const { via } = caller;
-  const askedBy = actsFor(caller);
+  const askedBy = caller.person;
   const about = { task: task.name, input, person, askedBy, via, origin, allowed };
   return add(k, caller, newRun({ id: runId(key), ...about }, at(k)), want.shown);
 }
@@ -99,7 +88,7 @@ export async function askAgain(k: Kernel, id: string, shown: Shown): Promise<voi
 /** The run, for someone who may act on it as its person does. */
 async function own(k: Kernel, caller: Caller, id: string): Promise<Run> {
   const run = await k.store.read(id);
-  if (run?.person !== actsFor(caller)) {
+  if (run?.person !== caller.person) {
     throw new Refused(NO_SUCH);
   }
   return run;
@@ -132,7 +121,7 @@ export async function answer(k: Kernel, by: Caller, id: string, reply: Reply): P
   const now = at(k);
   const saved = await k.store.change([id, ...(run.parent === null ? [] : [run.parent])], (runs) => {
     const row = runs.get(id);
-    if (row?.question?.seen !== seen || !isAsking(row) || row.person !== actsFor(by)) {
+    if (row?.question?.seen !== seen || !isAsking(row) || row.person !== by.person) {
       return undefined;
     }
     const { words: shown, target } = row.question;
@@ -227,7 +216,7 @@ async function stopAll(
 /** Stops a run, for its person, whoever asked for it, or an admin. */
 export async function stop(k: Kernel, by: Caller, id: string, note?: string): Promise<void> {
   const run = await k.store.read(id);
-  const mine = run !== undefined && [run.person, run.askedBy].includes(actsFor(by));
+  const mine = run !== undefined && [run.person, run.askedBy].includes(by.person);
   if (run === undefined || !(mine || (await isAdmin(k, by)))) {
     throw new Refused(NO_SUCH);
   }
@@ -308,7 +297,7 @@ export async function settle(
 ): Promise<void> {
   mustBePerson(by, "settle this");
   const run = await k.store.read(id);
-  if (run === undefined || !(run.person === actsFor(by) || (await isAdmin(k, by)))) {
+  if (run === undefined || !(run.person === by.person || (await isAdmin(k, by)))) {
     throw new Refused(NO_SUCH);
   }
   const state = happened ? "done" : "failed";
@@ -327,181 +316,4 @@ export async function settle(
     throw new Refused("Its outcome is already known.");
   }
   await revive(k, by, run, "settled");
-}
-
-const byteLength = (text: string): number => new TextEncoder().encode(text).byteLength;
-
-function checkNote(body: string): void {
-  if (body.trim() === "") {
-    throw new Refused("A note cannot be empty.");
-  }
-  if (byteLength(body) > MAX_NOTE_BYTES) {
-    throw new Refused(`Notes are limited to ${String(MAX_NOTE_BYTES)} bytes.`);
-  }
-}
-
-function buildWork(
-  prev: WorkState | null,
-  patch: {
-    readonly summary?: string | undefined;
-    readonly steps?: readonly WorkStep[] | undefined;
-    readonly artifacts?: readonly WorkArtifact[] | undefined;
-  },
-): WorkState | null {
-  const next: WorkState = {
-    ...(prev ?? {}),
-    ...(patch.summary === undefined ? {} : { summary: patch.summary }),
-    ...(patch.steps === undefined ? {} : { steps: [...patch.steps] }),
-    ...(patch.artifacts === undefined ? {} : { artifacts: [...patch.artifacts] }),
-  };
-  return Object.keys(next).length === 0 ? null : next;
-}
-
-const allStepsDone = (steps: readonly WorkStep[] | undefined): boolean =>
-  steps !== undefined && steps.length > 0 && steps.every(({ status }) => status === "done");
-
-export interface OpenWant {
-  readonly task: TaskName;
-  readonly title: string;
-  readonly key?: string | undefined;
-  readonly origin?: string | undefined;
-  readonly summary?: string | undefined;
-  readonly steps?: readonly WorkStep[] | undefined;
-  readonly artifacts?: readonly WorkArtifact[] | undefined;
-  readonly note?: string | undefined;
-}
-
-function initialLines(
-  run: Run,
-  caller: Caller,
-  now: string,
-  note: string | undefined,
-  doneNow: boolean,
-): Line[] {
-  return [
-    lineOf(run, "started", now, { by: caller }),
-    ...(note === undefined ? [] : [lineOf(run, "noted", now, { by: caller, body: note })]),
-    ...(doneNow ? [lineOf(run, "done", now, { by: caller })] : []),
-  ];
-}
-
-/** Opens a long-running interactive run parked in waiting until updated or completed. */
-export async function openRun(k: Kernel, caller: Caller, want: OpenWant): Promise<string> {
-  if (want.note !== undefined) {
-    checkNote(want.note);
-  }
-  const now = at(k);
-  const person = actsFor(caller);
-  const base = newRun(
-    {
-      id: runId(want.key ?? randomUUID()),
-      task: want.task,
-      input: {},
-      title: want.title,
-      work: buildWork(null, want) ?? undefined,
-      person,
-      askedBy: person,
-      via: caller.via,
-      origin: want.origin,
-    },
-    now,
-  );
-  const doneNow = allStepsDone(want.steps);
-  const run = doneNow ? over(base, "done", now) : waiting(base, { passed: true });
-  if (!(await k.store.add(run, initialLines(run, caller, now, want.note, doneNow)))) {
-    const there = await k.store.read(run.id);
-    if (there?.task !== run.task || there.person !== person) {
-      throw new Refused("Other work already has that key.");
-    }
-  }
-  return run.id;
-}
-
-export interface WorkPatch {
-  readonly title?: string | undefined;
-  readonly summary?: string | undefined;
-  readonly steps?: readonly WorkStep[] | undefined;
-  readonly artifacts?: readonly WorkArtifact[] | undefined;
-  readonly state?: "waiting" | "done" | "stopped" | undefined;
-  readonly outcome?: string | undefined;
-}
-
-function transitionRun(
-  row: Run,
-  base: Run,
-  patch: WorkPatch,
-  caller: Caller,
-  now: string,
-): { readonly put: Run; readonly lines: readonly Line[] } {
-  const target = patch.state ?? (allStepsDone(patch.steps) && !isOver(row) ? "done" : undefined);
-  if (target === "done" || target === "stopped") {
-    const ended = over(base, target, now);
-    const outcome = patch.outcome ?? null;
-    return { put: ended, lines: [lineOf(ended, target, now, { by: caller, outcome })] };
-  }
-  if (target === "waiting" && isOver(row)) {
-    const reopened: Run = {
-      ...base,
-      state: "waiting",
-      due: null,
-      ended: null,
-      error: null,
-      stuck: false,
-      updated: now,
-    };
-    return { put: reopened, lines: [lineOf(reopened, "retried", now, { by: caller })] };
-  }
-  return { put: { ...base, updated: now }, lines: [] };
-}
-
-/**
- * Updates a long-running run's title, structured state, and optional lifecycle state. Only openRun
- * titles a run. Any other ends by its own task, its person's answer or settle, never by this.
- */
-export async function updateRun(
-  k: Kernel,
-  caller: Caller,
-  id: string,
-  patch: WorkPatch,
-): Promise<void> {
-  if ((await own(k, caller, id)).title === null) {
-    throw new Refused("Only long-running work opened with run.start can be updated.");
-  }
-  const now = at(k);
-  const saved = await k.store.change([id], (rows) => {
-    const row = rows.get(id);
-    if (row?.person !== actsFor(caller) || row.title === null) {
-      return undefined;
-    }
-    const base: Run = {
-      ...row,
-      title: patch.title ?? row.title,
-      work: buildWork(row.work, patch),
-    };
-    const { put, lines } = transitionRun(row, base, patch, caller, now);
-    return { put: [put], lines };
-  });
-  if (!saved) {
-    throw new Refused(NO_SUCH);
-  }
-}
-
-/** Appends a short markdown note to a run's log. */
-export async function noteRun(k: Kernel, caller: Caller, id: string, body: string): Promise<void> {
-  checkNote(body);
-  await own(k, caller, id);
-  const now = at(k);
-  const saved = await k.store.change([id], (rows) => {
-    const row = rows.get(id);
-    if (row?.person !== actsFor(caller)) {
-      return undefined;
-    }
-    return {
-      put: [{ ...row, updated: now }],
-      lines: [lineOf(row, "noted", now, { by: caller, body })],
-    };
-  });
-  if (!saved) {
-    throw new Refused(NO_SUCH);
-  }
 }

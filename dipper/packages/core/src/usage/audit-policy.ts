@@ -63,18 +63,10 @@ const PRIVATE = new Set([
   "pin.add",
   "pin.remove",
   "inbox.mark",
-  "inbox.discuss",
   "home.layout.edit",
   "home.set",
   "pulse.set",
   "person.fluency.set",
-  "discovery.consent.set",
-  "discovery.dismiss",
-  "memory.learn",
-  "memory.edit",
-  "memory.undo",
-  "memory.forget",
-  "memory.block.remove",
   "conversation.create",
   "conversation.send",
   "conversation.withdraw",
@@ -215,10 +207,7 @@ export function auditGuard(command: Effect, input: unknown, context: Place): Gua
   if (!needsAudit(command, input, context)) {
     return undefined;
   }
-  // Only a request whose work never started lacks a line of the kernel's, so that one waits too.
-  const deferred =
-    deferredFor(command.name, input) ||
-    (command.name === "inbox.answer" && context.audit !== undefined);
+  const deferred = deferredFor(command.name, input);
   let reserved: Reserved | undefined;
   let learned: AuditMetadata | undefined;
   const start = async (metadata?: AuditMetadata): Promise<void> => {

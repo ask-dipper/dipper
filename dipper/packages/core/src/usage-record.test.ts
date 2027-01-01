@@ -206,31 +206,6 @@ it("keeps an origin it can't resolve unknown, even on a signed-in person's own s
   }
 });
 
-it("only marks work from a private chat as eligible for personal suggestions", async () => {
-  const { context, store, usage } = await recording();
-  const chat: Context = { ...context, surface: { name: "chat" } };
-  const activity = activityOrigin({
-    trigger: "human",
-    executor: "agent",
-    initiator: chat.person.email,
-  });
-  for (const origin of [
-    { conversation: "private" },
-    { conversation: "shared", shared: true as const },
-    { conversation: "routine", routine: "team-weekly" },
-  ]) {
-    await runCommand("event.list", {}, { ...chat, origin, activity });
-  }
-  await usage.settled();
-  const [own, team, routine] = store.events();
-  expect(own?.activity).toMatchObject({ privateChat: true, trigger: "human" });
-  for (const event of [team, routine]) {
-    expect(event?.activity).not.toHaveProperty("privateChat");
-    expect(event?.activity?.trigger).toBe("human");
-  }
-  expect(JSON.stringify(store.events())).not.toContain("conversation");
-});
-
 it("still names the agent as what ran a call whose link to the message is missing", async () => {
   const { context, store, usage } = await recording();
   const chat: Context = { ...context, surface: { name: "chat" } };

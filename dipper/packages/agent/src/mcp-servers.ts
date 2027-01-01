@@ -42,10 +42,7 @@ export async function mcpServersSection(as: Context): Promise<string | undefined
 }
 
 const AS_WHOM = {
-  person: ({ email, routine }: Context["person"]) =>
-    routine === undefined
-      ? `As ${email}, with your own sign-in.`
-      : "As whoever allows it, with their own sign-in.",
+  person: ({ email }: Context["person"]) => `As ${email}, with your own sign-in.`,
   key: () => "With the workspace’s shared key.",
   none: () => "",
 } as const;

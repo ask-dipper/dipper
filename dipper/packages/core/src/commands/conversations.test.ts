@@ -11,7 +11,6 @@ import { offers } from "../surface.ts";
 import { withRuns } from "../routines/history.ts";
 import { memoryWork } from "../kernel/store.ts";
 import { memoryRoutines } from "../routines/store.ts";
-import type { Routine } from "../routines/schema.ts";
 import { testContext } from "../test/context.ts";
 import { holding } from "../test/conversations.ts";
 import { ACCESS } from "../test/client-repo.ts";
@@ -26,16 +25,14 @@ function contextOf(parts: Partial<Context> = {}, email = "sam@acme.com"): Contex
   });
 }
 
-const chatting = commands.filter(
-  ({ name }) => name.startsWith("conversation.") || name === "routine.grant.add",
-);
+const chatting = commands.filter(({ name }) => name.startsWith("conversation."));
 const errorOf = async (name: string, input: unknown, context: Context) => {
   const answer = await runCommand(name, input, context);
   return answer.ok ? undefined : answer.error;
 };
 
-it("offers no AI model a command that chats, answers, or grants, on any surface", () => {
-  expect(chatting.length).toBe(22);
+it("offers no AI model a command that chats, or answers, on any surface", () => {
+  expect(chatting.length).toBe(21);
   const models: Surface[] = [
     { name: "chat" },
     { name: "sandbox" },
@@ -114,52 +111,4 @@ it("won't save a one-off for a conversation it can't check", async () => {
   );
   expect(error?.code).toBe("not_set_up");
   expect(await context.routines?.list()).toEqual([]);
-});
-
-async function recurring(context: Context): Promise<string> {
-  const made = await runCommand(
-    "routine.create",
-    { name: "Weekly", prompt: "Publish it", schedule: "0 9 * * 1" },
-    context,
-  );
-  expect(made).toMatchObject({ ok: true });
-  const [routine] = (await context.routines?.list()) ?? [];
-  return routine?.id ?? "";
-}
-const grantsOf = async (context: Context, id: string): Promise<Routine["grants"]> =>
-  (await context.routines?.get(id))?.grants ?? [];
-
-it("adds one standing permission, for its owner alone", async () => {
-  const routines = withRuns(memoryRoutines(), memoryWork());
-  const context = contextOf({ routines });
-  const id = await recurring(context);
-  const grant = { id, command: "app.publish", input: { app: "sales" } };
-  const other = contextOf({ routines }, "li@acme.com");
-  expect((await errorOf("routine.grant.add", grant, other))?.code).toBe("not_found");
-  // An admin can read it, but standing permission is the owner's to give.
-  const admin = contextOf({ routines }, "maya@acme.com");
-  expect((await errorOf("routine.grant.add", grant, admin))?.code).toBe("forbidden");
-  expect(await grantsOf(context, id)).toEqual([]);
-
-  expect(await runCommand("routine.grant.add", grant, context)).toMatchObject({ ok: true });
-  expect(await runCommand("routine.grant.add", grant, context)).toMatchObject({ ok: true });
-  const grants = await grantsOf(context, id);
-  expect(grants.map(({ command, target }) => ({ command, target }))).toEqual([
-    { command: "app.publish", target: "app:sales" },
-  ]);
-});
-
-it("won't give standing permission for access, removals, or itself", async () => {
-  const context = contextOf();
-  const id = await recurring(context);
-  const calls = ["access.edit", "app.remove", "routine.grant.add", "conversation.answer", "nope"];
-  for (const command of calls) {
-    const error = await errorOf(
-      "routine.grant.add",
-      { id, command, input: { app: "sales" } },
-      context,
-    );
-    expect(error?.code).toBe("invalid_input");
-  }
-  expect(await grantsOf(context, id)).toEqual([]);
 });

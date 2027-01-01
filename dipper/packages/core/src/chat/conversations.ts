@@ -48,7 +48,7 @@ export interface TurnState {
 }
 
 /** Called after validating an open permission question, before changing any permissions. */
-export type BeforeDecision = (kind: "write" | "grant" | "host") => Promise<void>;
+export type BeforeDecision = (kind: "write" | "host") => Promise<void>;
 
 /**
  * Told who is about to get or lose the chat, once the call is checked and before anything changes.
@@ -81,11 +81,6 @@ export interface Conversations {
       readonly title: string;
       readonly text: string;
       readonly requestId: string;
-      /** A new private investigation must ask before every write. */
-      readonly investigation?: true;
-      /** A private reference to read on demand, without copying coworkers' words into chat. */
-      readonly thread?: string;
-      readonly message?: string;
     },
   ) => Promise<string>;
   /** Stores the message. The agent answers in the background. */

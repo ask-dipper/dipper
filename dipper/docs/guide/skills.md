@@ -1,7 +1,7 @@
 ---
 title: Write and share a skill
 for: everyone
-commands: [skill.list, skill.inspect, skill.get, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.delete, inbox.request]
+commands: [skill.list, skill.inspect, skill.get, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.delete]
 ---
 
 # Write and share a skill
@@ -27,9 +27,8 @@ a skill an official workspace method needs approval from an admin or developer.
 3. Type `/` in chat and pick the skill to try it with your access.
 4. Ask Dipper to share the skill with specific people or groups. Check the
    audience before confirming. They get the method.
-5. To offer the skill to the whole workspace, ask Dipper to request it from an
-   admin or developer by name. They read the whole skill in Inbox and allow or
-   decline it. Your own skill stays private, so you can delete it afterward.
+5. To offer the skill to the whole workspace, ask an admin or developer to
+   publish it. Your own skill stays private, so you can delete it afterward.
 
 Once a skill works, you can [schedule it as a routine](routines.md).
 

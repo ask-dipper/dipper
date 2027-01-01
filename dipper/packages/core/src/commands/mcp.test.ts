@@ -361,6 +361,21 @@ describe("a shared key", () => {
 });
 
 describe("what may run", () => {
+  it("runs only an allowed tool that reads in a turn Dipper started", async () => {
+    const desk = workspace();
+    await add(desk);
+    await signIn(desk, "sam@acme.com");
+    const alone = { origin: { conversation: "1", unattended: true } as const };
+    const why = /^forbidden: .*it only reads/u;
+    expect((await call(desk, "sam@acme.com", "search_tickets", alone)).ok).toBe(true);
+    const limit = { server: "helpdesk", changes: "never", tools: { reply_ticket: "allow" } };
+    await result("mcp.limit.set", limit, desk.as("maya@acme.com"));
+    const confirmed = { ...alone, confirmed: SEEN };
+    expect(refusal(await call(desk, "sam@acme.com", "reply_ticket", confirmed))).toMatch(why);
+    await result("mcp.choice.set", { server: "helpdesk", reads: "ask" }, desk.as("sam@acme.com"));
+    expect(refusal(await call(desk, "sam@acme.com", "search_tickets", confirmed))).toMatch(why);
+  });
+
   it("runs reads, asks before changes, and never runs what the workspace turned off", async () => {
     const desk = workspace();
     await add(desk);

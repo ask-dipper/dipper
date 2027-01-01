@@ -244,6 +244,11 @@ export async function runBatch(
   context: PiContext,
 ): Promise<ToolExecutionResult> {
   const as = await callContext(runtime, api, context);
+  if (as.origin?.unattended === true) {
+    return failed(
+      "Dipper started this turn itself, so it changes nothing and asks nobody. Say in your report what you couldn't do. A person can reply in this chat to ask for it.",
+    );
+  }
   const model = asModelBatch(asks);
   if (model !== undefined) {
     return runModelBatch(runtime, as, model, api, context);

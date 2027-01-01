@@ -1,12 +1,10 @@
 // Who may read which version of a note, checked again on every call (concept/business-context.md#notes).
 // A published note opens for whoever has access today to every subject it describes, whatever their
-// role, and a draft for its author alone, or for whoever looks after the routine that wrote it. One
+// role, and a draft for its author alone, or for nobody else. One
 // that doesn't open is not found, with no word that it exists. Every read and change of a note goes
 // through here, and what it returns is already masked.
 import { hasRole, type Person } from "../access/access.ts";
 import { matchesAudience } from "../access/audience.ts";
-import { managedBy } from "../access/file.ts";
-import { routineIdOf } from "../access/person.ts";
 import { currentAccount } from "../access/subjects.ts";
 import type { Context } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
@@ -35,7 +33,7 @@ import { subjectsFor, type SubjectResolver } from "./subjects.ts";
 /** One call's caller, as access.yaml has them now, and their workspace's notes. */
 export interface Desk extends CorrectionReader {
   readonly me: { readonly person: string; readonly email: string };
-  /** Whether these are the caller's words to change and publish, or a routine's they look after. */
+  /** Whether these are the caller's words to change and publish, and nobody else's. */
   readonly answersFor: (person: string) => boolean;
   /** Whether this is a place the author may work on private drafts. */
   readonly drafts: boolean;
@@ -76,12 +74,8 @@ async function noteAccount(context: Context) {
   const { viewer } = account;
   const person = required(viewer.principalId, IDENTITY);
   const id = required(viewer.workspaceId, IDENTITY);
-  // A note names a routine the workspace owns as its author, by the name people know it by.
-  const me = { person, email: viewer.person.routine ?? viewer.person.email.toLowerCase() };
-  const routines = new Set(
-    (await managedBy(context.repoDir, viewer.person.email)).map(routineIdOf),
-  );
-  const answersFor = (author: string): boolean => author === person || routines.has(author);
+  const me = { person, email: viewer.person.email.toLowerCase() };
+  const answersFor = (author: string): boolean => author === person;
   return { store, account, id, me, answersFor };
 }
 
@@ -113,11 +107,8 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
   }
   const { store, account, id, me, answersFor } = await noteAccount(context);
   const { person: who } = account.viewer;
-  // A workspace routine's own chat is shared with its keepers. The routine can work on its
-  // own drafts there. A keeper speaking as themselves can't bring in their private notes.
-  const drafts =
-    connectionOf(context.surface).name !== "mcp" &&
-    (!context.origin?.shared || who.routine !== undefined);
+  // A shared chat can't bring in anyone's private notes.
+  const drafts = connectionOf(context.surface).name !== "mcp" && !context.origin?.shared;
   if (resolver) {
     const workspace = await resolver({ kind: "workspace", name: "workspace" });
     if (required(workspace, IDENTITY).id !== id) {
@@ -345,7 +336,7 @@ export async function viewOf(
   return required(view, missing().message, "not_found");
 }
 
-/** The person's own unpublished words, or their routine's, when nothing newer in the note is. */
+/** The person's own unpublished words, when nothing newer in the note is. */
 export function draftIn({ drafts, answersFor }: Desk, note: NoteRecord): string | undefined {
   if (!drafts || note.withdrawn !== undefined || note.erased !== undefined) {
     return undefined;

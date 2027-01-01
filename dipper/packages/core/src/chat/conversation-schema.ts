@@ -5,7 +5,6 @@ import { QueryResult, WorkbookSelection } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { ChatOffReason } from "../ai/schemas.ts";
 import { ShownAnswer } from "../apps/answer.ts";
-import { PreferenceReceipt } from "../memory/store.ts";
 import { ContextRead } from "../notes/context-source.ts";
 import { ConnectionKeyForm } from "../connections/schema.ts";
 import { CubePreviewResult } from "../model/cube-preview-result.ts";
@@ -79,8 +78,6 @@ export type PlanStep = Static<typeof PlanStep>;
 export const Plan = Type.Object({
   title: Type.String(),
   steps: Type.Array(PlanStep),
-  /** The long-running kernel run (r_*) backing this plan across conversations, when persisted. */
-  workRun: Type.Optional(Type.String()),
 });
 export type Plan = Static<typeof Plan>;
 
@@ -143,10 +140,6 @@ export const CustomAppPreview = Type.Object({
 });
 export type CustomAppPreview = Static<typeof CustomAppPreview>;
 
-/** Which saved preference a receipt stands for. */
-export const MemorySaved = Type.Pick(PreferenceReceipt, ["action", "category", "revision"]);
-export type MemorySaved = Static<typeof MemorySaved>;
-
 /** The parts of a tool result that chat can display or use to check its numbers. */
 export const ToolDisplay = Type.Object({
   analysis: Type.Optional(FunctionResult),
@@ -173,11 +166,6 @@ export const ToolDisplay = Type.Object({
   connectionForm: Type.Optional(ConnectionKeyForm),
   /** What the agent found or opened (concept/chat.md#a-run-in-progress). */
   context: Type.Optional(ContextRead),
-  /**
-   * A preference Dipper saved, from memory.learn (concept/business-context.md#personal-preferences).
-   * The words are read again on opening it, so none stay here after they are forgotten.
-   */
-  memory: Type.Optional(MemorySaved),
   /** The plan as a `plan` call left it (concept/chat.md#plans). */
   plan: Type.Optional(Plan),
   /** A screenshot the agent took with view.screenshot, by reference. */
@@ -282,8 +270,6 @@ export const ChatPerson = Type.Object({
   email: Type.String(),
   name: Type.Optional(Type.String()),
   owner: Type.Optional(Type.Literal(true)),
-  /** They look after the routine whose chat it is, so nobody invited them and nobody removes them. */
-  keeps: Type.Optional(Type.Literal(true)),
   /** They wrote here and are no longer in it. */
   left: Type.Optional(Type.Literal(true)),
 });
@@ -302,8 +288,6 @@ export type Coworker = Static<typeof Coworker>;
 export const Sharing = Type.Object({
   /** Who is reading, as the emails here have it. */
   you: Type.String(),
-  /** Set for someone who looks after the routine whose chat it is, so they do what its owner would. */
-  runs: Type.Optional(Type.Literal(true)),
   /** Its owner first. */
   people: Type.Array(ChatPerson),
   /** The messages waiting their turn, next first. */

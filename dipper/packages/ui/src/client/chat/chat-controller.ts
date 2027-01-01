@@ -1,6 +1,6 @@
 import type { Coworker } from "@dipper/core/browser";
 import type { Answer, ApprovalMode, ConversationSummary } from "@dipper/agent/browser";
-import type { RoutineTransferInput, RoutineView } from "@dipper/core/browser";
+import type { RoutineView } from "@dipper/core/browser";
 import type { Message } from "../page-chat.ts";
 import type { ChatView } from "./view.ts";
 
@@ -15,8 +15,7 @@ export interface ApprovalControl {
 
 export interface RoutineBusy {
   readonly id: string;
-  readonly action: "pause" | "resume" | "run" | "remove" | "revoke";
-  readonly grantId?: string | undefined;
+  readonly action: "pause" | "resume" | "run" | "remove";
 }
 
 export interface RoutineController {
@@ -32,13 +31,6 @@ export interface RoutineController {
   readonly resume: (id: string) => void;
   readonly runNow: (id: string) => void;
   readonly remove: (id: string) => void;
-  readonly revokeGrant: (id: string, grantId: string) => void;
-  /** Hands it to the workspace and opens its new chat, or changes the access of one it has. */
-  readonly transfer: (transfer: RoutineTransferInput) => Promise<void>;
-  /** Makes the workspace's routine the person's own, and opens its new chat. */
-  readonly take: (id: string) => Promise<void>;
-  /** Lends the workspace's routine the person's sign-in to an MCP server, or takes it back. */
-  readonly lend: (id: string, server: string, lend: boolean) => Promise<void>;
 }
 
 type Send = (message: Message) => void;

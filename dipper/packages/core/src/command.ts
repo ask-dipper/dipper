@@ -59,11 +59,6 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly activity?: PendingOrigin | undefined;
   /** Current access identity. Null means ambiguous, undefined means an older workspace. */
   readonly principalId?: string | null | undefined;
-  /**
-   * Who allowed this one call, by email in lowercase, where it runs as a routine the workspace owns.
-   * Only the chat sets it, from their answer.
-   */
-  readonly approvedBy?: string | undefined;
   readonly activityTarget?: ((target: ActivityTarget) => void) | undefined;
   /** An owner recognized a previously admitted request after checking the caller. */
   readonly activityRetry?: ((original: ActivityOrigin) => void) | undefined;
@@ -244,8 +239,6 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   /** Evidence and correction preview the author approved, from the card's stored call. */
   readonly approvedEvidence?: string;
   readonly inboxMail?: SendMail | undefined;
-  /** Only the agent's executor of a stored, answered call sets this. */
-  readonly inboxApproved?: boolean;
   /** Files issues for feedback.file. Unset where it isn't set up, and feedback.file says so. */
   readonly issues?: IssueFiler;
   /** The connector library and settings folder for source.*. Unset where they aren't set up. */
@@ -271,6 +264,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
     readonly shared?: true;
     readonly routine?: string;
     readonly fromMessage?: boolean;
+    /** Dipper started this turn itself, so it only reads (unattended.ts). Only the agent sets this. */
+    readonly unattended?: true;
   };
   /** Reads a saved table by name, only from the conversation this call came from. */
   readonly chartResult?: (ref: string) => Promise<ChartResult | undefined>;
@@ -290,8 +285,6 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    * since it takes settings and services that a read worker leaves on the main thread.
    */
   readonly features?: () => readonly Feature[];
-  /** True when DIPPER_SIM_CLOCK_FILE is active, so query.run resolves relative dateRange phrases. */
-  readonly simulatedClock?: true;
 }
 
 /** A command as the registry holds it, whatever part of the context it reaches. */

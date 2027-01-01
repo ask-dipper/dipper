@@ -8,11 +8,11 @@ import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { identityIn } from "../access/access.ts";
 import type { Context } from "../command.ts";
+import { lineOf, newRun } from "../kernel/moves.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { commitAll } from "../test/client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
-import { fakeRunner } from "../test/routines.ts";
 import type { LedgerRun } from "../usage/ledger.ts";
 import { UsageStatus } from "../usage/status.ts";
 
@@ -58,16 +58,18 @@ beforeEach(async () => {
   };
 });
 
-it("keeps their long-running work and unpublished app, and only admins open the app", async () => {
-  const work = Value.Parse(
-    Made,
-    await works(LI, "run.start", { title: "Plan March", summary: "Two teams.", note: "Friday." }),
+it("keeps their work and unpublished app, and only admins open the app", async () => {
+  const by = { person: LI, askedBy: LI, via: "person" } as const;
+  const work = newRun(
+    { id: "r_plan", task: "command:chat.call", input: {}, ...by },
+    "2026-11-18T10:00:00.000Z",
   );
+  await stores.work.add(work, [lineOf(work, "started", work.created)]);
   await works(LI, "app.create", { app: "pay-review", title: "Pay review" });
   await remove(LI);
   await add(LI);
 
-  expect(await stores.work.read(work.id)).toMatchObject({ person: FORMER, title: "Plan March" });
+  expect(await stores.work.read(work.id)).toMatchObject({ person: FORMER });
   expect(await stores.work.lines(work.id)).not.toHaveLength(0);
   expect(await works(MAYA, "app.draft.get", { app: "pay-review" })).toMatchObject({
     createdBy: FORMER,
@@ -137,31 +139,6 @@ it("never holds up a removal for a mistake in dipper.config.yaml", async () => {
   await commitAll(repo.repoDir, "Break the config");
   await remove(LI);
   expect(await inRepo("access.yaml")).not.toContain(LI);
-});
-
-it("no longer counts a sign-in they lent as the new person's", async () => {
-  shared = {
-    ...shared,
-    routineRunner: fakeRunner({ createConversation: async () => Promise.resolve("chat-1") }),
-  };
-  const routine = { name: "Weekly check", schedule: "0 9 * * 1", prompt: "Check sales." };
-  const { id } = Value.Parse(Made, await works(OMAR, "routine.create", routine));
-  await works(OMAR, "routine.transfer", { id, role: "viewer", groups: [] });
-  const held = await stores.routines.get(id);
-  if (!held?.workspace) {
-    throw new Error("The routine isn't the workspace's.");
-  }
-  await stores.routines.setHolding(
-    id,
-    { ...held, workspace: { ...held.workspace, lent: { gmail: OMAR, drive: LI } } },
-    held.updatedAt,
-  );
-  await remove(OMAR);
-  const former = FORMER.replace("li@", "omar@");
-  expect((await stores.routines.get(id))?.workspace).toEqual({
-    by: former,
-    lent: { gmail: former, drive: LI },
-  });
 });
 
 it("clears what a removal by hand in Git left once the address is added again", async () => {

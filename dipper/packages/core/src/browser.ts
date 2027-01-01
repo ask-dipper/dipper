@@ -1,12 +1,6 @@
 // What browser code may import from core: schemas, types, and pure functions that never reach
 // Node's built-in modules. Everything in @dipper/contracts comes with it, so a new contract needs
 // no line here. dependency-cruiser.config.js enforces the Node-free boundary.
-export {
-  InboxAnswer,
-  InboxRequest,
-  Proposal as InboxProposal,
-  proposedActions,
-} from "./inbox/content.ts";
 export { InboxList, InboxItem, InboxRow, InboxMessage, InboxMark } from "./inbox/schema.ts";
 export * from "@dipper/contracts";
 export {
@@ -271,15 +265,12 @@ export {
 export { CheckStart, Finding, type CheckReads } from "./routines/checks/schema.ts";
 export { checkValues } from "./routines/checks/values.ts";
 export {
-  callOf,
   hasRunOnce,
   RemovedRoutine,
   RoutineRun,
   RoutineRunStarted,
   RoutineView,
   type TaskCall,
-  type RoutineGrant,
-  type RoutineTransferInput,
 } from "./routines/schema.ts";
 export { COMPARISONS, presetName, type Comparison, Preset } from "./routines/checks/preset.ts";
 export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";
@@ -323,7 +314,7 @@ export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory, RunLog } from "./loads/run-reader.ts";
-export { isWork, WorkList, WorkRun, WorkRunSummary } from "./tasks/schema.ts";
+export { isWork, WorkRun } from "./tasks/schema.ts";
 export { cadenceAdvice, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
@@ -393,7 +384,6 @@ export {
   QuestionAnswer,
   SavedQuery,
   Script,
-  MemorySaved,
   ToolDisplay,
   strictQuestions,
   QueuedMessage,
@@ -414,8 +404,6 @@ export type { SubjectRef } from "./repo/subject.ts";
 export { NoteView } from "./notes/schema.ts";
 export { Audience as DocumentAudience } from "./schema/document.ts";
 export { matchesAudience } from "./access/audience-match.ts";
-export { MemorySnapshot, PreferenceReceipt } from "./memory/store.ts";
-export { ConsentState, type Suggestion } from "./discovery/store.ts";
 export { ShownAnswer } from "./apps/answer.ts";
 export {
   LineageConsumerKind,

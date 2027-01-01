@@ -192,10 +192,6 @@ tool set to **Always allow** runs without asking. One set to **Ask first** puts 
 question in the routine’s conversation and waits for you, every time. If a
 routine only needs to look things up, leave reading on **Always allow**.
 
-A routine [handed to the workspace](routines.md#hand-a-routine-to-the-workspace) has no
-sign-in of its own. Someone who looks after it can lend theirs, for reading only, and take
-it back at any time.
-
 ### Run the same lookup every time, without AI
 
 Ask Dipper for a function that does the lookup, such as a Slack search for “late order”, then
@@ -211,8 +207,6 @@ ask for a summary too. It can make several calls and use more than one service.
   change and asks. You can allow it once, or until its code changes.
 - One function can use several services, so it can put what it read in one into another, such as
   a ticket’s details into an order. Dipper says so before you allow it, and names each service.
-- A routine handed to the workspace can’t use a person’s sign-in this way. One shared
-  key works.
 
 ## Keep a service to some people
 

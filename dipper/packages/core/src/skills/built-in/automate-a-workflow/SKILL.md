@@ -55,11 +55,9 @@ to schedule or pause data loads—use `load.schedule.preview` and `load.schedule
 - **Delivery channel (`channel`):** any routine can send reports and notices to `inbox`,
   `email`, or `both` (defaults to `both` for check-only alerts and `inbox` otherwise;
   both channels deliver independently).
-- **Permissions:** reads and draft edits run unattended. For recurring AI routines that
-  need a gated action (such as `app.publish` or `load.start`), Dipper offers
-  **Create & test now** so the person can grant target-scoped standing permission
-  (*Allow always for this routine*), revocable with `routine.grant.revoke`.
-- **Steering & workspace ownership:** when the person steers a routine in chat, propose
-  `routine.update` so it sticks; inspect past runs with `routine.runs`. Admins and
-  developers can hand a recurring routine to the workspace from the owner button beside
-  **Run now** (or CLI `routine.transfer`).
+- **Permissions:** an AI routine only reads. Anything else it would do, including saving a
+  draft or anything that needs approval (such as `web.read`), is refused, and its report says
+  so. A change that must happen on a schedule is a `task` with no AI. **Create & test now**
+  runs a new routine once so the person can check its report.
+- **Steering:** when the person steers a routine in chat, propose `routine.update` so it
+  sticks; inspect past runs with `routine.runs`.

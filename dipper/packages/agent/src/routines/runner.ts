@@ -367,7 +367,7 @@ async function submitRoutineInput(
       {
         type: "input",
         content: routineTurnPrompt(routine, skill, options),
-        whenBusy: routine.kind === "recurring" ? "reject" : "steer",
+        whenBusy: routine.kind === "recurring" ? "reject" : "followUp",
         requestId: options.requestId,
         entry: {
           kind: ROUTINE_ENTRY,

@@ -361,55 +361,6 @@ export function addPerson(text: string, person: NewPerson): string {
   return printed(doc);
 }
 
-/** What a routine the workspace owns may see and do, as access.yaml lists it. */
-export interface RoutineEntry {
-  readonly id: string;
-  readonly name: string;
-  readonly role: Role;
-  readonly groups: readonly string[];
-  readonly scopes: readonly string[];
-}
-
-/** The text with the routine listed so, in place of the entry it had. */
-export function setRoutine(text: string, { groups, scopes, ...entry }: RoutineEntry): string {
-  const doc = documentOf(text);
-  const node = doc.createNode({
-    ...entry,
-    ...(groups.length === 0 ? {} : { groups: [...groups] }),
-    ...(scopes.length === 0 ? {} : { scopes: [...scopes] }),
-  });
-  const list = routineList(doc);
-  const at = list.items.findIndex((item) => isMap(item) && item.get("id") === entry.id);
-  if (at < 0) {
-    list.add(node);
-  } else {
-    list.items[at] = node;
-  }
-  return printed(doc);
-}
-
-/** The text without the routine, and without the list once it is empty. */
-export function removeRoutineEntry(text: string, id: string): string {
-  const doc = documentOf(text);
-  const list = routineList(doc);
-  list.items = list.items.filter((item) => !(isMap(item) && item.get("id") === id));
-  if (list.items.length === 0) {
-    mapOf(doc).delete("routines");
-  }
-  return printed(doc);
-}
-
-function routineList(doc: Document): YAMLSeq {
-  const root = mapOf(doc);
-  const list = root.get("routines", true);
-  if (isSeq(list)) {
-    return list;
-  }
-  const made = doc.createNode([]);
-  root.set("routines", made);
-  return made;
-}
-
 /** The text with the person's role or admin flag changed. An admin flag taken away is left out. */
 export function changePerson(text: string, email: string, change: PersonChange): string {
   const doc = documentOf(text);

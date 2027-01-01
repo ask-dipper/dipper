@@ -49,14 +49,6 @@ async function fill(tx: Queries) {
     ],
   );
   await tx.query("INSERT INTO brand_context VALUES (1,'   ',NULL,now())");
-  await tx.query(
-    `INSERT INTO personal_preference (workspace,person,category,value,revision,updated_at) VALUES ($1,$2,'private-category',' ',1,now())`,
-    [workspace, person],
-  );
-  await tx.query(
-    `INSERT INTO personal_preference_revision (workspace,person,category,revision,action,value,at) VALUES ($1,$2,'private-category',1,'added',' ',now())`,
-    [workspace, person],
-  );
 }
 
 it("checks old and current schemas without writing, reporting counts without a single private field", async () => {
@@ -81,7 +73,7 @@ it("checks old and current schemas without writing, reporting counts without a s
     from: older,
     to: older,
     context: {
-      checked: 8,
+      checked: 6,
       issues: [
         { kind: "brand", code: "blank_words", count: 1 },
         { kind: "event", code: "bad_date", count: 1 },
@@ -89,7 +81,6 @@ it("checks old and current schemas without writing, reporting counts without a s
         { kind: "note", code: "end_before_start", count: 1 },
         { kind: "note", code: "title_derived", count: 1 },
         { kind: "note", code: "unreadable_document", count: 1 },
-        { kind: "preference", code: "blank_words", count: 2 },
       ],
     },
   });
@@ -100,7 +91,7 @@ it("checks old and current schemas without writing, reporting counts without a s
     issue.kind === "brand" ? { ...issue, kind: "note" as const } : issue,
   );
   expect((await migrate?.("context"))?.context).toEqual({
-    checked: 8,
+    checked: 6,
     issues: issues.toSorted((left, right) =>
       `${left.kind}:${left.code}`.localeCompare(`${right.kind}:${right.code}`, "en"),
     ),

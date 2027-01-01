@@ -34,12 +34,10 @@ import { ChatSidebar, Recent } from "./sidebar.tsx";
 import { SIDEBAR_KEY, SIDEBAR_MIN_WIDTH } from "./width-math.ts";
 import { PendingFollowUpList } from "./pending-follow-up.tsx";
 import { ActiveRoutineHeader } from "./routine-header.tsx";
-import type { RoutineOwnerApi } from "./routine-owner.tsx";
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { historyRows, rowsOf, splitActivePlan, type ActivePlan, type Row } from "./rows.ts";
 import { useLevel } from "../wording/level.tsx";
-import { RepeatedWork } from "./repeated-work.tsx";
 import { mayStop } from "./shared-state.ts";
 import { fullName, nameIn, SharingProvider } from "./sharing.ts";
 import { settingDisabled, type ChatController } from "./chat-controller.ts";
@@ -52,12 +50,10 @@ interface EmptyProps {
   /** Questions to press instead of typing (concept/chat.md#starters), picked by a roll. */
   readonly starters: Starters;
   readonly onPick: (starter: string) => void;
-  /** What Dipper has to say before the person asks, such as about work they repeat. */
-  readonly children?: ReactNode;
 }
 
 /** A new conversation: the bird at its pond, one warm line, and a few starters. */
-function Empty({ starters: startersFor, onPick, children }: EmptyProps): ReactNode {
+function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
   // One roll for each empty chat, so the names stay put while it is open and change with the next.
   const [roll] = useState(Math.random);
   const starters = startersFor(roll);
@@ -98,7 +94,6 @@ function Empty({ starters: startersFor, onPick, children }: EmptyProps): ReactNo
           ))}
         </div>
       )}
-      {children}
     </div>
   );
 }
@@ -283,7 +278,7 @@ function ClosedNote({ children }: { readonly children: ReactNode }): ReactNode {
 interface ChatPanelProps {
   readonly workbook?: OpenApp["workbook"];
   readonly copyId?: boolean;
-  readonly api: TranscriptApi & RoutineOwnerApi;
+  readonly api: TranscriptApi;
   readonly chat: ChatController;
   /** Why chat takes no new message, in a panel that was open as it went off. */
   readonly off?: ChatOffReason | undefined;
@@ -379,9 +374,8 @@ function useTranscript(view: ChatController["view"]) {
 function Greeting({
   workbook,
   chat,
-  api,
   starters = NO_STARTERS,
-}: Pick<ChatPanelProps, "workbook" | "chat" | "api" | "starters">) {
+}: Pick<ChatPanelProps, "workbook" | "chat" | "starters">) {
   if (chat.view.opening === true) {
     return <Opening />;
   }
@@ -394,11 +388,7 @@ function Greeting({
   const say = (text: string): void => {
     chat.send({ text });
   };
-  return (
-    <Empty starters={starters} onPick={say}>
-      {settingDisabled(chat) ? null : <RepeatedWork api={api} chats={chat.conversations.length} />}
-    </Empty>
-  );
+  return <Empty starters={starters} onPick={say} />;
 }
 
 /** A conversation on its way, in place of the greeting, which would say it is a new one. */
@@ -530,12 +520,7 @@ function ConversationColumn(props: ColumnProps): ReactNode {
   return (
     <div className={hasPreview ? BESIDE_PREVIEW : column(expanded)}>
       {inInbox ? null : (
-        <ActiveRoutineHeader
-          api={api}
-          routines={chat.routines}
-          running={chat.view.running}
-          now={now}
-        />
+        <ActiveRoutineHeader routines={chat.routines} running={chat.view.running} now={now} />
       )}
       {empty ? (
         <Greeting {...{ workbook, chat, api, starters }} />

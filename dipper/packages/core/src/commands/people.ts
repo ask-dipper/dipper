@@ -42,13 +42,12 @@ export const whoami = defineCommand({
       support,
       groups,
       scopes = [],
-      routine,
     } = identityIn(text, context.person.email).person;
     const admins = parseAccess(text).people.filter((each) => each.admin);
     return {
       result: {
         email,
-        ...(routine === undefined ? await context.accounts?.profile(email) : { name: routine }),
+        ...(await context.accounts?.profile(email)),
         role,
         admin,
         support,

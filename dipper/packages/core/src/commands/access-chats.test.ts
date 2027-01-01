@@ -199,26 +199,6 @@ it("clears Home, Pulse, MCP tool choices, and personal routines on remove and be
     skillInputs: {},
     delivery: "always",
     conversation: null,
-    grants: [],
-    state: "active",
-    pausedReason: null,
-    createdAt: now,
-    updatedAt: now,
-  });
-  await stores.routines.create({
-    id: "r-ws",
-    owner: "routine:r-ws",
-    workspace: { by: SAM, lent: {} },
-    name: "Workspace brief",
-    kind: "recurring",
-    schedule: "0 9 * * 1",
-    runAt: null,
-    prompt: "Team brief",
-    skill: null,
-    skillInputs: {},
-    delivery: "always",
-    conversation: null,
-    grants: [],
     state: "active",
     pausedReason: null,
     createdAt: now,
@@ -244,8 +224,6 @@ it("clears Home, Pulse, MCP tool choices, and personal routines on remove and be
   expect((await stores.mcpChoices.list(SAM)).size).toBe(0);
   expect(await stores.functionApprovals.list(SAM)).toEqual([]);
   expect(await stores.routines.list({ owner: SAM })).toEqual([]);
-  // Workspace-owned routines stay intact.
-  expect((await stores.routines.get("r-ws"))?.name).toBe("Workspace brief");
 });
 
 const appYaml = (id: string, owner: string) =>

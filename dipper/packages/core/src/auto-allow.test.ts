@@ -9,7 +9,7 @@ import {
   mayAutoAllow,
   REVERSIBLE_SETTINGS,
 } from "./auto-allow.ts";
-import { grantTargetOf } from "./routines/grants.ts";
+import { actionWords } from "./routines/actions.ts";
 import { commands } from "./registry.ts";
 import { CONFIG_SETTINGS } from "./settings/keys.ts";
 
@@ -56,7 +56,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "access.person.invite": "emails the person",
   "feedback.file": "files an issue",
   "function.apply": "changes another tool",
-  "inbox.request": "sends someone a request",
   "mcp.call": "has its own setting",
   "schedule.run": "runs what is due, sending what that sends",
   // The question carries a choice, a cost, or a warning.
@@ -91,8 +90,7 @@ describe("AUTO_ALLOW_POLICY", () => {
       ({ name, effects, agent }) =>
         name in AUTO_ALLOW_POLICY &&
         (effects === "external" ||
-          (name.startsWith("routine.") &&
-            !["routine.pause", "routine.grant.revoke"].includes(name)) ||
+          (name.startsWith("routine.") && name !== "routine.pause") ||
           agent === false),
     );
     expect(wrong.map(({ name }) => name)).toEqual([]);
@@ -162,9 +160,7 @@ describe("mayAutoAllow", () => {
     ["app.workbook.edit", ops("setCells", "deleteSheet", "deleteLines")],
     ["app.workbook.edit", ops("setCells", "addWarehouse")],
     // The one change here that can't be undone: the person's own, and forgetting is what they asked.
-    ["memory.forget", { category: "store" }],
     ["routine.pause", { id: "weekly" }],
-    ["routine.grant.revoke", { id: "weekly", grantId: "grant-1" }],
     ["dbt.project.check", { commit: "abc" }],
     ["app.workbook.refresh", { app: "plan", sheetId: "a", revision: 1 }],
     ["home.layout.edit", { version: 1, changes: [{ op: "remove", id: "note-1" }] }],
@@ -224,9 +220,7 @@ describe("mayAutoAllow", () => {
 
 describe("batchRefusal", () => {
   it.each([
-    ["memory.forget", { category: "store" }],
     ["routine.pause", { id: "weekly" }],
-    ["routine.grant.revoke", { id: "weekly", grantId: "grant-1" }],
     ["dbt.project.check", { commit: "abc" }],
     ["app.workbook.edit", ops("addWarehouse")],
   ])("keeps a question of its own for %s %j", (name, input) => {
@@ -255,9 +249,9 @@ describe("changesWhoSees", () => {
     ["note.publish", { id: "note", revision: "draft" }],
     ["skill.publish", { skill: "pricing", text: "" }],
     ["access.edit", ops("group.add_people")],
-  ])("keeps %s %j from a routine's grants and a shared question", (name, input) => {
+  ])("keeps %s %j from a routine's task and a shared question", (name, input) => {
     expect(changesWhoSees(name, input)).toBe(true);
-    expect(grantTargetOf(name, input)).toBeUndefined();
+    expect(actionWords(name, input)).toBeUndefined();
     expect(batchRefusal(named(name), input)).toBeDefined();
   });
 });

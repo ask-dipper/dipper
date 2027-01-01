@@ -18,7 +18,6 @@ const SIZES: Record<Exclude<HomeAddition, { target: string }>["kind"], Dimension
   recents: { size: [4, 1], min: [2, 1], max: [8, 2] },
   ask: { size: [4, 1], min: [3, 1], max: [8, 2] },
   fresh: { size: [3, 1], min: [2, 1], max: [4, 1] },
-  work: { size: [4, 2], min: [3, 1], max: [6, 5] },
 };
 
 export const homeSizes = (item: HomeAddition): Dimensions =>

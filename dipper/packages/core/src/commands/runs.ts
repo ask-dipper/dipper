@@ -17,7 +17,6 @@ import { strict } from "../strict.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
 import { isWork, WorkList, WorkRun } from "../tasks/schema.ts";
 import { listWork, readWork } from "../tasks/view.ts";
-import { noteAnswer } from "../inbox/answer.ts";
 import { stop } from "../kernel/runs.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
@@ -46,9 +45,7 @@ const RunListInput = Type.Object(
     task: Type.Optional(
       Type.String({ description: "Filter Dipper work runs by exact task name." }),
     ),
-    query: Type.Optional(
-      Type.String({ description: "Search Dipper work runs by title, task, or summary." }),
-    ),
+    query: Type.Optional(Type.String({ description: "Search Dipper work runs by task name." })),
     limit: Type.Optional(
       Type.Integer({
         minimum: 1,
@@ -65,9 +62,9 @@ const runList = defineCommand({
   summary: "Lists active Dagster runs, or Dipper's own active and recent work runs.",
   example: {},
   description:
-    "With no arguments (or kind: 'dagster'), lists every run Dagster has in flight: loads, history backfills, dbt builds, and draft checks, with why queued runs wait. With kind: 'work' (or state/task/query/limit), lists Dipper's own r_ runs most recently updated first so any chat can find and resume in-progress work.",
+    "With no arguments (or kind: 'dagster'), lists every run Dagster has in flight: loads, history backfills, dbt builds, and draft checks, with why queued runs wait. With kind: 'work' (or state/task/query/limit), lists Dipper's own r_ runs, most recently updated first: functions, routines, checks, Inbox requests, and changes approved in chat.",
   guidance:
-    "Use with {} for 'what is running', 'is anything ahead of it', or 'why is it queued' in Dagster. Use with kind: 'work' (and optional query/state) to find long-running Dipper work to pick up across conversations.",
+    "Use with {} for 'what is running', 'is anything ahead of it', or 'why is it queued' in Dagster. Use with kind: 'work' (and optional query/state) to see what Dipper itself is running or has run, such as a function or a routine.",
   input: RunListInput,
   output: Type.Union([RunList, WorkList]),
   effects: "read",
@@ -152,7 +149,7 @@ const runGet = defineCommand({
   summary: "Returns one run's status and why it is waiting or failed.",
   example: { run: "<id from run.list>" },
   description:
-    "Returns one run by its id: its job, how it stands, when it was asked for, started, and ended, how long the job usually takes, and while it is queued, why it waits and behind which runs. A failed run includes the reason Dagster reported. An id that starts r_ is Dipper's own work, such as an Inbox request: its person sees all of it, whoever asked sees what was asked and how it went, and an admin sees only its state.",
+    "Returns one run by its id: its job, how it stands, when it was asked for, started, and ended, how long the job usually takes, and while it is queued, why it waits and behind which runs. A failed run includes the reason Dagster reported. An id that starts r_ is Dipper's own work, such as a routine's: its person sees all of it, whoever asked sees what was asked and how it went, and an admin sees only its state.",
   guidance:
     "Read it first for why a run failed, or for what one run reported. To wait for a run to end, call run.wait once instead of reading this again.",
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
@@ -223,7 +220,6 @@ const runCancel = defineCommand({
     if (isWork(id)) {
       const k = openWork(context, []);
       await refusing(stop(k, callerOf(context), id));
-      await noteAnswer(context, await k.store.read(id));
       return {
         result: { run: (await functionRunOf(context, id)) ?? (await readWork(context, id)) },
       };

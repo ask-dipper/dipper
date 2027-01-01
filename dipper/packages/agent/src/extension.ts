@@ -12,7 +12,7 @@ import { labeled } from "./content/result-label.ts";
 import { checkHost } from "./hooks/web-hosts.ts";
 import { checkSetRules, forgetSetRules, withSetRules } from "./hooks/set-rules.ts";
 import { askBatch, checkWrite } from "./hooks/writes.ts";
-import type { Runtime } from "./runtime.ts";
+import { isUnattended, type Runtime } from "./runtime.ts";
 import { sections } from "./sections/index.ts";
 import { askTool } from "./tools/ask.ts";
 import { planTool } from "./tools/plan.ts";
@@ -25,10 +25,17 @@ export function dipperExtension(runtime: Runtime): Extension {
     sections: sections(runtime),
     hooks: [
       hook(ToolTask, {
-        beforeTool: async (call, api, context) =>
-          (await checkHost(runtime, call, api, context)) ??
-          (await checkSetRules(runtime, call, api, context)) ??
-          checkWrite(runtime, call, api, context),
+        beforeTool: async (call, api, context) => {
+          // A turn Dipper started asks nothing: the command layer refuses what it can't run.
+          if (await isUnattended(runtime, api, api.conversationId, context)) {
+            return undefined;
+          }
+          return (
+            (await checkHost(runtime, call, api, context)) ??
+            (await checkSetRules(runtime, call, api, context)) ??
+            checkWrite(runtime, call, api, context)
+          );
+        },
         afterTool: async (call, result, api, context) => {
           const limited = await runAtLimit(runtime, api.conversationId, context);
           const asked = await askBatch(runtime, call, labeled(call, result), { api, context });

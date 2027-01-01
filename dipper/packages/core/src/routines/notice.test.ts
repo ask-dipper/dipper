@@ -17,7 +17,6 @@ const BASE: StoredRoutine = {
   delivery: "always",
   channel: "both",
   conversation: "c1",
-  grants: [],
   state: "active",
   pausedReason: null,
   createdAt: "2026-11-18T13:30:00.000Z",

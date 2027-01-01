@@ -102,6 +102,10 @@ async function insteadInChat(
   return asksFirst(command, input) ? kept(command, input, context, asks) : undefined;
 }
 
+/** Whether the chat follows a script's calls: one a person can be asked in. */
+const follows = ({ surface, origin }: Context): boolean =>
+  surface.name === "chat" && origin?.unattended !== true;
+
 /**
  * Runs one call a script makes: a read or a draft edit now. A change that asks is kept for later in
  * the chat, and refused by the surface's own rules anywhere else.
@@ -121,7 +125,7 @@ function caller(
   return async (name, input, { signal, show }) => {
     const as = { ...context, surface, signal };
     const command = find(name);
-    if (within.name === "chat" && command !== undefined && offers(surface, command)) {
+    if (follows(context) && command !== undefined && offers(surface, command)) {
       const instead = await insteadInChat(command, input, as, asks);
       if (instead !== undefined) {
         return instead;
@@ -179,7 +183,7 @@ const CodeInput = Type.Object(
 
 /** What every script may use, however it was started. */
 const MODULE =
-  "`import dipper`: dipper.query(cube_query) returns every row of a query.run query as a list of dicts, and fails past 200,000 rows, or 10,000 from its sql, unless you set a limit. dipper.call(command, input) runs any other command as you and returns its result, dipper.note(markdown, run=...) appends a short markdown note to a run's log, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Nothing else is governed. dipper.function(\"builtins.stats.trend\") returns a saved function to call on DataFrames in the same run: write its name out, from function.list. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
+  '`import dipper`: dipper.query(cube_query) returns every row of a query.run query as a list of dicts, and fails past 200,000 rows, or 10,000 from its sql, unless you set a limit. dipper.call(command, input) runs any other command as you and returns its result, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you\'ll quote. Nothing else is governed. dipper.function("builtins.stats.trend") returns a saved function to call on DataFrames in the same run: write its name out, from function.list. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.';
 const RUN_LIMITS =
   "Limits: 60 seconds, not counting up to 60 more while commands it calls wait their turn or for an AI answer, 100 command calls, 10 MB of results in, 1 MB out, and 20 queries shown of 200 rows each.";
 

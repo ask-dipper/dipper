@@ -25,7 +25,6 @@ it("links tool calls to the individual session send, never the chat or the CLI i
   spyOn(stores.usage, "record").mockImplementation((event) => {
     events.push(event);
   });
-  // Use a marker that cannot match the privateChat metadata field.
   for (const requestId of ["not-for-logs-first", "not-for-logs-second", "not-for-logs-third"]) {
     const result = await runCommand(
       "conversation.send",
@@ -61,7 +60,6 @@ it("links tool calls to the individual session send, never the chat or the CLI i
       rootId: send.rootId,
       executor: "agent",
       parentId: send.attemptId,
-      privateChat: true,
       trigger: send.trigger,
       initiator: send.initiator,
     });

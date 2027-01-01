@@ -178,7 +178,6 @@ async function questionEvents(
   viewer: {
     readonly you: string;
     readonly owner: string | undefined;
-    readonly looksAfter: readonly string[];
   },
 ): Promise<AgentEvent[]> {
   const previous = before === null ? {} : closedForChat(before);
@@ -282,7 +281,6 @@ export async function watchConversation(
       await questionEvents(seen, now, {
         you: personKey(email),
         owner: await owner(),
-        looksAfter: await store.workspace.managed(personKey(email)),
       }),
     );
     seen = now;

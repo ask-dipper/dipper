@@ -114,6 +114,43 @@ export async function turnEntry(
   return undefined;
 }
 
+/**
+ * Whether Dipper started the turn that reads up to `newest`, so it only reads: a routine's turn,
+ * or a followed run's that goes on from one. A person's message or answer after it makes the turn
+ * theirs again. Undefined when the transcript has neither.
+ */
+export async function startedByRoutine(
+  conversation: Conversation,
+  newest?: EntryId,
+): Promise<boolean | undefined> {
+  for await (const entry of newestFirst(conversation, newest)) {
+    const said = followedSaidOf(entry);
+    if (typeof said === "number") {
+      const named = await entryById(conversation, said);
+      // A run can follow an answer the person picked, which continues the request before it.
+      return named !== undefined && answers(named)
+        ? false
+        : startedByRoutine(conversation, named?.id);
+    }
+    // A followed run that names no instruction, as a recurring routine's does, reads on back.
+    if (said === undefined && messageDataOf(entry) !== undefined) {
+      return false;
+    }
+    if (routineTurnOf(entry) !== undefined) {
+      return true;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * How something submits to a conversation that may be working. It joins the run under way, unless
+ * a routine started that one: joining it would lend the routine's turn a person's say.
+ */
+export async function whenBusyIn(conversation: Conversation): Promise<"steer" | "followUp"> {
+  return (await startedByRoutine(conversation)) === true ? "followUp" : "steer";
+}
+
 async function fromEntry(
   harness: Harness,
   conversation: Conversation,

@@ -14,10 +14,6 @@ import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { noteHome, oldBrandContextFile } from "./brand-context.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
-import { sqlDiscovery } from "./discovery/sql.ts";
-import { memoryDiscovery, type DiscoveryTable } from "./discovery/store.ts";
-import { sqlPreferences } from "./memory/sql.ts";
-import { memoryPreferences } from "./memory/store.ts";
 import { oldEventsFile } from "./events/file.ts";
 import { sqlEvents } from "./events/sql.ts";
 import { memoryEvents } from "./events/store.ts";
@@ -50,12 +46,11 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "routines" | "discovery"> & {
+type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "routines"> & {
   readonly news: NewsSent;
   readonly origins: OriginTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
-  readonly discovery?: DiscoveryTable;
 };
 
 function opened(
@@ -68,11 +63,7 @@ function opened(
     ...rest,
     routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
     rollUp: async (today) => {
-      await Promise.all([
-        usage.rollUp(today),
-        rest.origins.rollUp(today),
-        rest.discovery?.rollUp(today),
-      ]);
+      await Promise.all([usage.rollUp(today), rest.origins.rollUp(today)]);
     },
     settled: log.settled,
     close: async () => {
@@ -85,7 +76,7 @@ function opened(
 /** Process stores. Only tests may authorize actions against memory. */
 export function memoryStores(
   report: Report,
-  options: { readonly testAudit?: boolean; readonly now?: () => Date } = {},
+  options: { readonly testAudit?: boolean } = {},
 ): OpenStores {
   const inbox = memoryInbox();
   return opened(
@@ -95,9 +86,7 @@ export function memoryStores(
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
       pulse: memoryPulseStore(),
-      events: memoryEvents(options.now),
-      discovery: memoryDiscovery(),
-      memory: memoryPreferences(),
+      events: memoryEvents(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       inbox,
@@ -129,8 +118,6 @@ export interface DatabaseOptions {
   readonly keyFiles?: Pick<Config, "auth" | "dataDir"> | undefined;
   /** The most connections to open at a time, for a thread that is one of several. */
   readonly connections?: number;
-  /** Optional simulated clock for note and event timestamps instead of Postgres clock_timestamp(). */
-  readonly now?: () => Date;
 }
 
 type Workspace = Pick<Config, "auth" | "databaseUrl" | "dataDir"> & {
@@ -160,7 +147,7 @@ async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<Sche
 async function sqlStores(
   sql: Sql & { readonly close: () => Promise<void> },
   report: Report,
-  { makeTables = false, repoDir, keyFiles, now }: DatabaseOptions = {},
+  { makeTables = false, repoDir, keyFiles }: DatabaseOptions = {},
 ): Promise<OpenStores> {
   try {
     await (makeTables ? upgrade(sql, { ...keyFiles, repoDir }) : checkSchema(sql));
@@ -173,10 +160,8 @@ async function sqlStores(
       usage: sqlUsage(sql),
       origins: sqlOrigins(sql, report),
       audit: sqlAudit(sql),
-      notes: sqlNotes(sql, now),
-      events: sqlEvents(sql, now),
-      discovery: sqlDiscovery(sql),
-      memory: sqlPreferences(sql),
+      notes: sqlNotes(sql),
+      events: sqlEvents(sql),
       homeDesks: sqlHomeDesks(sql),
       pulse: sqlPulseStore(sql),
       ledger: sqlLedger(sql),

@@ -18,7 +18,7 @@ import type { ConversationId } from "@earendil-works/pi-durable";
 import { noteCard } from "../note-cards.ts";
 import { personIn, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
-import { startCreatedTestRun } from "../routines/routine-grants.ts";
+import { startCreatedTestRun } from "../routines/test-run.ts";
 import { ranCommand } from "../command-runtime/run.ts";
 import { labeledText } from "../content/result-label.ts";
 
@@ -94,14 +94,12 @@ async function ran(
     ...allower,
     activity: options.activity,
     partOf: options.partOf,
-    approvedBy: options.approver,
     ...answeredWith(call),
   };
   const allowed = {
     name: call.command,
     input,
     as,
-    answered: true,
     operationId: options.operationId,
   };
   const { envelope, result } = await ranCommand(runtime, allowed);

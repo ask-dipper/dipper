@@ -1,13 +1,7 @@
 // The picture of each piece of news in "New in Dipper", one story each, named after its id in NEWS
 // (packages/core/src/home/steps.ts). Help and Inbox show them as saved files: after a change here,
 // run `pnpm news:pictures <id>` (docs/release-policy.md).
-import type {
-  AccessList,
-  CustomPackageView,
-  InboxItem,
-  RoutineView,
-  Workbook,
-} from "@dipper/core/browser";
+import type { AccessList, CustomPackageView, Workbook } from "@dipper/core/browser";
 import { composeStory, type Meta, type StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { within } from "storybook/test";
@@ -20,13 +14,9 @@ import reviewLight from "../../../stories/news/template-weekly-review-light.webp
 import { Crop, NewsStage, wordsIn } from "../../../stories/news-picture.tsx";
 import { CRM_APP, CRM_BUNDLE, CRM_PACKAGE, SETTING } from "../../../stories/sample-custom-app.ts";
 import { MAYA, sampleApi } from "../../../stories/sample.ts";
-import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
-import { KEEPER } from "../../../test/client/chat/sample-keeper.ts";
 import { fakeApi, liveApp } from "../../../test/client/fake-api.ts";
 import { ACCESS } from "../../../test/client/settings/people-sample.ts";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import type { RoutineController } from "../chat/chat-controller.ts";
-import { ActiveRoutineHeader } from "../chat/routine-header.tsx";
 import summaryMeta, { Briefing } from "../components/kinds/dynamic-summary.stories.tsx";
 import metroMeta, { Ranking } from "../components/map.stories.tsx";
 import appMeta, { EditingADraft } from "../pages/app/app-page.stories.tsx";
@@ -34,7 +24,6 @@ import healthMeta, { CustomSchedule } from "../pages/data-health/data-health.sto
 import { SqlSource } from "../pages/data/sql-source.tsx";
 import homeMeta, { HillsDesktop } from "../pages/home/home.stories.tsx";
 import { OpenedApp } from "../pages/app/opened-app.tsx";
-import { InboxPage } from "../pages/inbox/inbox.tsx";
 import knowledgeMeta, {
   AboutTheCompany,
   AsAnAdmin,
@@ -47,9 +36,6 @@ import { useDark } from "../theme/mode.ts";
 import { WorkbookPage } from "../workbook/page.tsx";
 
 const nothing = (): void => undefined;
-const never = async (): Promise<void> => Promise.resolve();
-const ME = "maya@acme.com";
-const NOW = "2026-12-04T15:00:00.000Z";
 
 function Sheet({ src, className }: { readonly src: string; readonly className: string }) {
   return (
@@ -79,43 +65,6 @@ function Templates(): ReactNode {
   );
 }
 
-const ROUTINE: RoutineView = {
-  id: "r-briefing",
-  owner: "routine:r-briefing",
-  name: "Monday sales briefing",
-  kind: "recurring",
-  schedule: "0 8 * * 1",
-  runAt: null,
-  delivery: "always",
-  state: "active",
-  pausedReason: null,
-  createdAt: "2026-11-15T14:00:00.000Z",
-  updatedAt: "2026-12-05T14:00:00.000Z",
-  lastRun: null,
-  spendUsd: 0.42,
-  scheduleInWords: "Mondays at 8:00 AM",
-  nextRunAt: "2026-12-07T13:00:00.000Z",
-  prompt: "Sum up last week's sales.",
-  skill: null,
-  skillInputs: {},
-  conversation: "conv-briefing",
-  grants: [],
-  workspace: { role: "viewer", groups: ["finance"], scopes: [], by: KEEPER.email, lent: [] },
-};
-const CONTROLLER: RoutineController = {
-  byConversation: new Map([["conv-briefing", ROUTINE]]),
-  current: ROUTINE,
-  pendingFollowUps: [],
-  busy: undefined,
-  error: undefined,
-  ...{ pause: nothing, resume: nothing, runNow: nothing, remove: nothing, revokeGrant: nothing },
-  ...{ transfer: never, take: never, lend: never },
-};
-const CHAT_API = fakeChatApi({
-  whoami: async () => Promise.resolve(KEEPER),
-  listMcpServers: async () => Promise.resolve({ servers: [], known: [] }),
-});
-
 const ANALYST: AccessList = {
   ...ACCESS,
   people: ACCESS.people.map((person) =>
@@ -125,29 +74,6 @@ const ANALYST: AccessList = {
   ),
 };
 const PEOPLE_API = sampleApi({ listAccess: async () => Promise.resolve(ANALYST) });
-
-const REQUEST: InboxItem = {
-  ...{ id: "history", source: "approval", subject: "Load past Shopify orders" },
-  ...{ starter: "sam@acme.com", updatedAt: NOW, version: 1 },
-  ...{ unread: false, done: false, needsAnswer: true },
-  messages: [
-    {
-      ...{ id: "ask", at: NOW, author: "sam@acme.com", text: "Approval requested" },
-      request: {
-        to: ME,
-        commands: [{ command: "load.history.start", input: { load: "shopify_orders" } }],
-        description: "Load past days of Shopify orders, from January 1 to June 30, 2026.",
-        target: "shopify_orders",
-        state: "pending",
-      },
-    },
-  ],
-};
-const INBOX_API = sampleApi({
-  inboxList: async () => Promise.resolve({ items: [{ ...REQUEST, preview: "" }], unread: 0 }),
-  inboxGet: async () => Promise.resolve(REQUEST),
-  inboxMark: async () => Promise.resolve(REQUEST),
-});
 
 /**
  * What a custom app might draw, in the colors the page has now. Its own page is sealed off, so it
@@ -268,26 +194,6 @@ type Story = StoryObj;
 
 export const StartAnAppFromATemplate: Story = { render: () => <Templates /> };
 
-export const HandARoutineToTheWorkspace: Story = {
-  render: () => (
-    <NewsStage
-      ring={(root) => root.querySelector('[aria-label="Owned by the workspace"]')}
-      play={(root) => {
-        root.querySelector<HTMLElement>('[aria-label="Owned by the workspace"]')?.click();
-      }}
-    >
-      <div className="absolute top-10 left-[120px] w-[480px] overflow-hidden rounded-card bg-card shadow-pop">
-        <ActiveRoutineHeader
-          api={CHAT_API}
-          routines={CONTROLLER}
-          running={false}
-          now={new Date(NOW)}
-        />
-      </div>
-    </NewsStage>
-  ),
-};
-
 export const TryACubeChangeInADashboard: Story = {
   render: () => (
     <NewsStage
@@ -329,16 +235,6 @@ export const BringAChartFromAnyAppOntoHome: Story = {
     <NewsStage ring={(root) => root.querySelector("[data-tile=trend]")}>
       <Crop screen={1280} x={245} y={480}>
         <Home />
-      </Crop>
-    </NewsStage>
-  ),
-};
-
-export const AnswerApprovalRequestsInYourInbox: Story = {
-  render: () => (
-    <NewsStage ring={(root) => wordsIn(root, "Allow")?.closest("button")}>
-      <Crop screen={985} x={362}>
-        <InboxPage me={ME} api={INBOX_API} open="history" onOpen={nothing} />
       </Crop>
     </NewsStage>
   ),
