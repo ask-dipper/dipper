@@ -277,6 +277,15 @@ def test_a_refused_waiting_list_holds_boxes_until_the_next_complete_refresh(
         before = instance.get_latest_materialization_event(key("a", "packages"))
         assert before is not None
         assert rows(tmp_path, query, "a") == [("902",)]
+        # The first refresh ran an hour before the next, so that one reads further.
+        orders = key("a", "orders")
+        record_of_days = load_record.open_record({})
+        record_of_days.clear("veracore.a", tables=["orders"])
+        hour_before = at - timedelta(hours=1)
+        assert record_of_days.save_days(
+            load_record.RawTable("veracore.a", "orders"),
+            [load_record.DayRead(at.date(), hour_before, hour_before, "earlier")],
+        )
         previous_pages = len(api.asked("api/GetPackages"))
         api.held["api/GetPackages"].append(package(8, "2026-01-02T14:00:00Z"))
         api.held[path][1]["CurrentOrderStatus"] = "Shipped"
@@ -305,7 +314,6 @@ def test_a_refused_waiting_list_holds_boxes_until_the_next_complete_refresh(
         saved = instance.get_latest_materialization_event(key("a", "warehouse_orders"))
         assert saved is not None and saved.run_id == failed.run_id
         assert not coverage(raw_file(tmp_path, "veracore.a"))
-        orders = key("a", "orders")
         record = instance.get_latest_materialization_event(orders)
         assert (
             record and record.run_id == failed.run_id and record.asset_materialization
@@ -317,7 +325,6 @@ def test_a_refused_waiting_list_holds_boxes_until_the_next_complete_refresh(
         assert facts["dagster/row_count"].value == 1
         assert facts["window_end"].value == "2026-01-03T00:00:00+00:00"
         # A later load of just the other tables can't publish for orders.
-        record_of_days = load_record.open_record({})
         assert (
             incremental.held_back_windowed(
                 record_of_days, {orders: False}, "2026-01-02", at

@@ -240,7 +240,7 @@ def _save_snapshot(connection: Connection, table: RawTable, read: SnapshotRead) 
         adding.on_conflict_do_update(
             index_elements=list(_SNAPSHOTS.primary_key.columns),
             set_={name: new[name] for name in columns},
-            where=new.read_through > _SNAPSHOTS.c.read_through,
+            where=new.read_through >= _SNAPSHOTS.c.read_through,
         )
     )
 

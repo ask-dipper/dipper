@@ -7,9 +7,10 @@
 ``import`` copies every day and snapshot read that Dagster holds, those read
 in part too, then compares. Nothing loads before one finishes, and then loads
 go by the load record, so it asks for ``--again`` to run once more: only after
-an older release has run on the stack. ``compare`` changes no record. Both print each difference, by table and
-day, and exit with 1 while there is any. A load that finishes meanwhile can
-show as one; running the import again settles it.
+an older release has run on the stack. ``compare`` changes no record. Both
+print each difference, by table and day, and exit with 1 while there is any. A
+load that finishes meanwhile can show as one; running the import again settles
+it.
 """
 
 import argparse
