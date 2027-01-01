@@ -193,6 +193,8 @@ export {
   App,
   AppCan,
   AppId,
+  AppKind,
+  kindOf,
   AppSummary,
   AppSettingsResult,
   ArchivedApp,

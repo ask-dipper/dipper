@@ -620,10 +620,10 @@ export const api = {
       Type.Object({ deleted: Type.Literal(true), id: Type.String() }),
     ),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
-    run("app.workbook.create", { app, title }, WorkbookCreated),
+    run("app.create", { app, title, kind: "spreadsheet" }, WorkbookCreated),
   /** Starts the draft of a notebook with no steps. */
   createAnalysis: async (app: string, title: string): Promise<{ readonly path: string }> =>
-    run("app.create", { app, title, analysis: true }, Type.Object({ path: Type.String() })),
+    run("app.create", { app, title, kind: "notebook" }, Type.Object({ path: Type.String() })),
   previewWorkbook: async (
     app: string,
     revision: number,

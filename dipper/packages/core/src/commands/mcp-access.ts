@@ -21,7 +21,7 @@ export async function mcpServer(context: Context, id: string): Promise<McpServer
   if (!mayUseServer(context.person, server)) {
     throw new CommandError(
       "forbidden",
-      `Only some people here may use ${server.title}. A developer or an admin can add you with mcp.server.share.`,
+      `Only some people here may use ${server.title}. A developer or an admin can add you with connection.share.`,
     );
   }
   return server;

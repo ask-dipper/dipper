@@ -67,6 +67,7 @@ describe("CustomAppPage", () => {
         app: {
           id: "retention-crm",
           title: "Retention CRM",
+          kind: "custom" as const,
           visibility: "workspace" as const,
           groups: [],
           locked: false,

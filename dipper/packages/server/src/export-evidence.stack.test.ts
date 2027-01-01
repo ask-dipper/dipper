@@ -35,8 +35,9 @@ export default function App() {
   </main>;
 }`;
     const create = await runCommand(
-      "app.custom.create",
+      "app.create",
       {
+        kind: "custom",
         app,
         title: "Lookup lab",
         files: { "src/App.tsx": source },

@@ -35,7 +35,7 @@ import {
   type ToolDisplay,
 } from "../browser.ts";
 import { cardsIn } from "./script-cards.ts";
-import { customPreviewIn, scriptSteps } from "./script-steps.ts";
+import { customPreviewIn, newCustomIn, scriptSteps } from "./script-steps.ts";
 
 /** The most rows kept for the chat. A tag for a later row shows as plain text. */
 const SAVED_ROWS = 500;
@@ -214,7 +214,7 @@ type Card = (blocks: readonly string[]) => Omit<ToolDisplay, "image" | "images">
 const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
   "answer.show": answerOf,
   "draft.preview": (blocks) => ({ ...previewOf(blocks), ...cubePreviewOf(blocks) }),
-  "app.custom.create": customPreviewOf,
+  "app.create": (blocks) => (newCustomIn(blocks) === undefined ? {} : customPreviewOf(blocks)),
   "app.custom.edit": customPreviewOf,
   "connection.key.form": connectionFormOf,
   "source.key.form": keyFormOf,

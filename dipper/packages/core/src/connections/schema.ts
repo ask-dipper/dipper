@@ -3,7 +3,7 @@
 import { OutsideChange } from "../usage/outside-change.ts";
 import Type, { type Static } from "typebox";
 import { NamedUsers } from "../access/named-users.ts";
-import { ONE_LINE } from "../mcp/schema.ts";
+import { McpServerList, ONE_LINE } from "../mcp/schema.ts";
 
 /** A connection's ID, or an MCP server's: both are named the same way. */
 export const OUTSIDE_ID = "^[a-z][a-z0-9-]{0,39}$";
@@ -118,6 +118,28 @@ export const ConnectionList = Type.Object({
 });
 export type ConnectionList = Static<typeof ConnectionList>;
 export type ConnectionView = ConnectionList["connections"][number];
+
+/** Every tool Dipper reaches: the outside APIs functions use, and the MCP servers the chat uses. */
+export const Connected = Type.Object({
+  ...Type.Partial(ConnectionList, {}).properties,
+  ...Type.Partial(McpServerList, {}).properties,
+});
+export type Connected = Static<typeof Connected>;
+
+/** How Dipper reaches a tool. One tool can be connected both ways, under one ID. */
+const ConnectionKind = Type.Enum(["api", "mcp"], {
+  description:
+    "api for an outside API functions reach with a saved key, or mcp for an MCP server whose tools the chat uses.",
+});
+
+/** A connection of either kind, by ID. */
+export const OfKind = {
+  kind: ConnectionKind,
+  connection: Type.String({
+    pattern: OUTSIDE_ID,
+    description: "The connection's ID in connection.list, such as klaviyo.",
+  }),
+};
 
 /** The read that tries a key once it is saved. */
 const KeyTry = Type.Object(

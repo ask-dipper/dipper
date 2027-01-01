@@ -18,14 +18,15 @@ runs:
         corepack enable
         corepack prepare --activate >/dev/null 2>&1 || true
         echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+    # Beside the store, pnpm's note that this lockfile passed its release checks. The registry data it
+    # read for them is twice the store's size, and the note makes it needless.
     - uses: actions/cache@v6
       with:
         path: |
           ${{ steps.pnpm-store.outputs.path }}
-          ~/.cache/pnpm
-        key: pnpm-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dipper/pnpm-lock.yaml') }}
-        restore-keys: |
-          pnpm-v2-${{ runner.os }}-${{ runner.arch }}-
+          ~/.cache/pnpm/lockfile-verified.jsonl
+        # No restore-keys: a store that starts from an older one keeps every package it ever had.
+        key: pnpm-v4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dipper/pnpm-lock.yaml') }}
     - if: inputs.install == 'true'
       shell: bash
       working-directory: dipper

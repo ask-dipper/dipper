@@ -102,7 +102,7 @@ def http(connection: str) -> Http:
 
 
 def mcp(server: str) -> Server:
-    """An MCP server the workspace added, by the ID that mcp.list gives.
+    """An MCP server the workspace added, by the ID that connection.list gives.
 
     Calls use the sign-in of whoever runs the function, and only tools set to Always allow. One that
     can make changes is called when function.apply runs the function, and function.run only lists

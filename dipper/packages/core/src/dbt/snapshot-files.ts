@@ -197,9 +197,7 @@ export async function snapshotReasons(
     .toSorted();
   return [
     ...(names.length
-      ? [
-          `These dbt snapshots watch it: ${names.join(", ")}. dbt.snapshot.remove takes each out first.`,
-        ]
+      ? [`These dbt snapshots watch it: ${names.join(", ")}. dbt.remove takes each out first.`]
       : []),
     ...(older.length
       ? [
@@ -360,7 +358,7 @@ async function mustBeYaml(repoDir: string, sql: readonly string[], name: string)
   if (found !== undefined) {
     throw new CommandError(
       "invalid_input",
-      `${found.file} writes ${name} in SQL. Use dbt.snapshot.edit to change its comparison columns. SQL removal is not supported.`,
+      `${found.file} writes ${name} in SQL. Use dbt.edit to change its comparison columns. SQL removal is not supported.`,
     );
   }
 }
@@ -395,7 +393,7 @@ export async function sqlSnapshot(
 
 async function sqlFilesOf(repoDir: string, draft: SqlSnapshot): Promise<SnapshotFiles> {
   const { file, base, snapshot, checkCols } = draft;
-  const reader = { name: snapshot, readCommand: "dbt.snapshot.get" };
+  const reader = { name: snapshot, readCommand: "dbt.get" };
   const current = await sqlSnapshot(repoDir, snapshot);
   if (file !== current.file) {
     throw new CommandError(

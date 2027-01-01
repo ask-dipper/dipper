@@ -18,47 +18,43 @@ import { ADS, outsideApis } from "../test/outside-apis.ts";
 import { RoutineView } from "../routines/schema.ts";
 import { jobsOf } from "./jobs.ts";
 
-it.each(["connection.list", "mcp.list"])(
-  "has what %s needs from a routine nobody started",
-  async (command) => {
-    const apis = await outsideApis();
-    await apis.run("omar", "connection.save", ADS);
-    const mcp = liveMcpServers({
-      records: mcpRecords(memoryKeychain(), sealWith("a secret only this test uses, 32 chars")),
-      fetch: new Helpdesk({}).fetch,
-      addresses: mcpAddresses("https://dipper.acme.com"),
-    });
-    const server = { server: "helpdesk", title: "Helpdesk", url: HELPDESK };
-    answer(Type.Object({}), await apis.run("omar", "mcp.server.add", server, { mcp }));
-    const stores = memoryStores((error) => {
-      throw error;
-    });
-    const routine = {
-      ...{ name: "Which APIs", schedule: "0 * * * *" },
-      task: { name: `command:${command}`, input: {} },
-    };
-    const { id } = answer(RoutineView, await apis.run("omar", "routine.create", routine, stores));
-    const { repoDir, cube, timezone } = apis.as("omar");
-    const settings = `timezone: ${timezone}\nweek_start: monday\n`;
-    await writeFile(join(repoDir, "dipper.config.yaml"), settings);
-    const report = (_pass: unknown, error: unknown): never => {
-      throw error;
-    };
-    const status = spyOn(mcp, "status");
-    const at = new Date("2026-11-18T15:00:30.000Z").getTime();
-    const jobs = jobsOf(
-      {
-        config: { repoDir, cube },
-        stores,
-        services: { report, connections: apis.connections(), mcp },
-      },
-      () => new Date(at),
-    );
-    const due = { jobs, store: stores.routines, timezone, chat: false };
-    await startDue({ ...due, report: (error) => report("routines", error) });
-    await drain(jobs);
-    expect(await stores.routines.get(id)).toMatchObject({ lastRun: { outcome: "ran" } });
-    // Without the servers, mcp.list still answers, and says none can be reached.
-    expect(status).toHaveBeenCalledTimes(command === "mcp.list" ? 1 : 0);
-  },
-);
+it("has what connection.list needs from a routine nobody started", async () => {
+  const apis = await outsideApis();
+  await apis.run("omar", "connection.save", ADS);
+  const mcp = liveMcpServers({
+    records: mcpRecords(memoryKeychain(), sealWith("a secret only this test uses, 32 chars")),
+    fetch: new Helpdesk({}).fetch,
+    addresses: mcpAddresses("https://dipper.acme.com"),
+  });
+  const server = { server: "helpdesk", title: "Helpdesk", url: HELPDESK };
+  answer(Type.Object({}), await apis.run("omar", "mcp.server.add", server, { mcp }));
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const routine = {
+    ...{ name: "Which APIs", schedule: "0 * * * *" },
+    task: { name: "command:connection.list", input: {} },
+  };
+  const { id } = answer(RoutineView, await apis.run("omar", "routine.create", routine, stores));
+  const { repoDir, cube, timezone } = apis.as("omar");
+  const settings = `timezone: ${timezone}\nweek_start: monday\n`;
+  await writeFile(join(repoDir, "dipper.config.yaml"), settings);
+  const report = (_pass: unknown, error: unknown): never => {
+    throw error;
+  };
+  const status = spyOn(mcp, "status");
+  const at = new Date("2026-11-18T15:00:30.000Z").getTime();
+  const jobs = jobsOf(
+    {
+      config: { repoDir, cube },
+      stores,
+      services: { report, connections: apis.connections(), mcp },
+    },
+    () => new Date(at),
+  );
+  const due = { jobs, store: stores.routines, timezone, chat: false };
+  await startDue({ ...due, report: (error) => report("routines", error) });
+  await drain(jobs);
+  expect(await stores.routines.get(id)).toMatchObject({ lastRun: { outcome: "ran" } });
+  expect(status).toHaveBeenCalledTimes(1);
+});

@@ -1,0 +1,1 @@
+- Breaking: `usage.audit` with `outside: true` lists what Dipper changed in other tools, and takes `connection` and `limit`. `connection.changes` is gone. Chat and other AI models still can't read the rest of the action log. Upgrade step: change any script or skill that calls `connection.changes` to call `usage.audit` with `outside: true`.

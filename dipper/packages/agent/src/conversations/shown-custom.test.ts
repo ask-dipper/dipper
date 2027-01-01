@@ -8,7 +8,7 @@ it("says when a custom app's preview saves draft records", () => {
     ok: true,
     result: { ...result, app: { title: "Ideas", custom } },
   });
-  expect(shownOf({ tool: "app.custom.create" }, [block])).toMatchObject({
+  expect(shownOf({ tool: "app.create" }, [block])).toMatchObject({
     customPreview: { app: "ideas", keepsRecords: true },
   });
 });

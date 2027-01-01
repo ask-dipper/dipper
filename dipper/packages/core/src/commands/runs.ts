@@ -3,7 +3,7 @@
 // A load's own commands (loads.ts) list only jobs Dipper may start; these list them all, since a
 // run waits behind backfills, checks, and builds too.
 import Type from "typebox";
-import { defineCommand, type Command } from "../command.ts";
+import { defineCommand, type Command, type Context } from "../command.ts";
 import { mayRun } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { functionRunOf, waitForFunction } from "./run-apart.ts";
@@ -19,6 +19,8 @@ import { LIST_LIMIT } from "../jobs/store.ts";
 import { listWork, readWork } from "../jobs/view.ts";
 import { strict } from "../strict.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
+import { withOutcome } from "./run-outcome.ts";
+import { ReadRun } from "../loads/run-outcome.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long run.wait waits when not told, and at most, in seconds. */
@@ -149,20 +151,26 @@ const runGet = defineCommand({
   summary: "Returns one run's status and why it is waiting or failed.",
   example: { run: "<id from run.list>" },
   description:
-    "Returns one run by its id: its job, how it stands, when it was asked for, started, and ended, how long the job usually takes, and while it is queued, why it waits and behind which runs. A failed run includes the reason Dagster reported. An id that starts r_ is Dipper's own work, such as a routine's: its person sees all of it, and an admin sees only whose it is, its state and its times.",
+    "Returns one run by its id: its job, how it stands, when it was asked for, started, and ended, how long the job usually takes, and while it is queued, why it waits and behind which runs. A failed run includes the reason Dagster reported. For developers, a run that checked copied history, counted or deleted an emptied table, or checked a pipe comes with its outcome once it has ended. An id that starts r_ is Dipper's own work, such as a routine's: its person sees all of it, and an admin sees only whose it is, its state and its times.",
   guidance:
     "Read it first for why a run failed, or for what one run reported. To wait for a run to end, call run.wait once instead of reading this again.",
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
-  output: Type.Union([OneRun, WorkRun]),
+  output: Type.Union([ReadRun, WorkRun]),
   effects: "read",
   mcp: "analyst",
   role: "viewer",
   run: async ({ run }, context) => ({
     result: isWork(run)
       ? ((await functionRunOf(context, run)) ?? (await readWork(context, run)))
-      : await readRun(context, run),
+      : await withOutcome(context, await readRun(context, run)),
   }),
 });
+
+/** Waits for the run, and adds what it found once it has ended. */
+async function waitForOutcome(context: Context, id: string, seconds: number) {
+  const run = await waitForRun(context, id, seconds);
+  return { ...(await withOutcome(context, run)), ended: run.ended };
+}
 
 const runWait = defineCommand({
   name: "run.wait",
@@ -183,7 +191,7 @@ const runWait = defineCommand({
     { additionalProperties: false },
   ),
   output: Type.Object({
-    ...OneRun.properties,
+    ...ReadRun.properties,
     ended: Type.Boolean({ description: "True once the run succeeded, failed, or was canceled." }),
   }),
   effects: "read",
@@ -192,7 +200,7 @@ const runWait = defineCommand({
   run: async ({ run: id, seconds = WAIT.usual }, context) => ({
     result:
       (isWork(id) ? await waitForFunction(context, id, seconds) : undefined) ??
-      (await waitForRun(context, id, seconds)),
+      (await waitForOutcome(context, id, seconds)),
   }),
 });
 

@@ -1,7 +1,7 @@
 ---
 title: Custom app SDK
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, draft.publish, draft.discard, app.table.insert, app.table.insert_many, app.table.update, app.table.delete, view.screenshot]
+commands: [app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.custom.interact, app.create, routine.create, dbt.draft, metric.draft, app.table.find, draft.publish, draft.discard, app.table.insert, app.table.insert_many, app.table.update, app.table.delete, view.screenshot]
 ---
 
 # Custom app SDK
@@ -22,7 +22,7 @@ groups, row policies, and `pii` scope.
 
 ## Starter files
 
-When you call `app.custom.create` without any files, Dipper creates a React
+When you call `app.create` with `kind: custom` and without any files, Dipper creates a React
 component in `src/App.tsx`. Set `entry` to choose another file under `src/`.
 A `.tsx` or `.jsx` entry contains the component itself. A plain `.ts` or `.js`
 entry exports the component from `src/Starter.tsx` or `src/Starter.jsx`,
@@ -248,7 +248,7 @@ Use a `$input` reference (for example `"$dates"`) when the app binds to a
 ## Screenshots and iterating
 
 When `DIPPER_WEB_URL` is configured, both Dipper chat and MCP return a draft
-screenshot with `app.custom.create` and `app.custom.edit`, and you can re-capture
+screenshot with `app.create` and `app.custom.edit`, and you can re-capture
 anytime with `view.screenshot` (`{ "app": "<id>", "draft": true }`). Use
 `patches` in `app.custom.edit` for targeted search-and-replace edits instead of
 resending large files inline, and pass `paths` to `app.custom.get` to read only

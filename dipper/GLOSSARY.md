@@ -177,7 +177,7 @@ The part of a connector that loads its data into the warehouse: code from **Dipp
 _Avoid_: pipeline, integration, sync
 
 **Connection**:
-A saved key and the address it may be used at. Functions use an outside API through one and never see its key. Each is for reading or for making changes, and never both.
+Another tool Dipper reaches. Functions use an outside API through its address and a saved key they never see, each for reading or for making changes and never both. The chat uses an **MCP server**. One tool can be connected both ways.
 _Avoid_: credential, integration, secret
 
 **Load**:

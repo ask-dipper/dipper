@@ -17,6 +17,7 @@ import type { Question } from "../browser.ts";
 import { ALLOW_FUNCTION, ALLOW_ONCE } from "../conversations/permission-choices.ts";
 import type { WritePreview } from "../runtime.ts";
 import { textsOf, type Wording } from "./approval.ts";
+import { nameOf, plainly, removeServerWording } from "./mcp-wording.ts";
 
 /** What becomes of the changes listed, a line each, once the person allows them. */
 function nowWording(list: string, waits = false): string {
@@ -61,19 +62,37 @@ export const APPLY_CHOICES: Question["options"] = [
   { label: "Don't allow", description: "" },
 ];
 
-function shareWording(input: unknown): Wording {
+/** Who may use a connection, and what that lets them do. */
+function shareWording(input: unknown, shown?: WritePreview): Wording {
   const fields = fieldsOf(input);
   const named = [...textsOf(fields.get("people")), ...textsOf(fields.get("groups"))];
+  const others =
+    named.length === 0
+      ? "Only developers and admins may, and nobody else."
+      : `Developers and admins may, and these people and groups:\n${named.map((each) => `- ${plainly(each)}`).join("\n")}`;
+  const name = nameOf(input, shown);
+  const mcp = fields.get("kind") === "mcp";
   return {
-    question: `Change who may make changes through the connection ${String(fields.get("connection"))}?`,
+    question: mcp
+      ? `Change who may use the MCP server ${name}?`
+      : `Change who may make changes through the connection ${name}?`,
     effect: [
-      named.length === 0
-        ? "Only developers and admins may, and nobody else."
-        : `Developers and admins may, and these people and groups:\n${named.map((each) => `- ${each}`).join("\n")}`,
-      "They can run the functions that change things through it, and turn on routines that do. Holds from the next run.",
+      fields.get("everyone") === true ? "Everyone in the workspace may." : others,
+      mcp
+        ? "Holds in every chat and routine, straight away."
+        : "They can run the functions that change things through it, and turn on routines that do. Holds from the next run.",
     ].join("\n\n"),
   };
 }
+
+const removeWording = (input: unknown, shown?: WritePreview): Wording =>
+  fieldsOf(input).get("kind") === "mcp"
+    ? removeServerWording(input, shown)
+    : {
+        question: `Remove the connection ${nameOf(input, shown)}?`,
+        effect:
+          "Dipper forgets its address and its key. The functions that use it stop working. Nothing changes in the tool itself.",
+      };
 
 /** Saving a function's table in the warehouse, where models and metrics may already read it. */
 function writeResultWording(input: unknown): Wording | undefined {
@@ -92,4 +111,5 @@ export const OUTSIDE_WORDINGS: Readonly<
   "function.apply": applyWording,
   "function.write": writeResultWording,
   "connection.share": shareWording,
+  "connection.remove": removeWording,
 };

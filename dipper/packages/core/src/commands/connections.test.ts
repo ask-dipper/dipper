@@ -49,6 +49,8 @@ describe("saving a connection", () => {
             usedBy: ["workspace.campaigns"],
           },
         ],
+        servers: [],
+        known: [],
         unreadable: [],
         canSave: false,
       },
@@ -78,7 +80,7 @@ describe("saving a connection", () => {
     expect(said(await run("omar", "connection.request", REQUEST, changed))).toStartWith(
       "not_found",
     );
-    await run("omar", "connection.remove", { connection: "mail" }, changed);
+    await run("omar", "connection.remove", { kind: "api", connection: "mail" }, changed);
     expect(await run("omar", "connection.list", {}, changed)).toMatchObject({
       result: { unreadable: [] },
     });
@@ -196,9 +198,9 @@ describe("connection.request", () => {
     }
   });
 
-  it("needs the web server", async () => {
-    expect(said(await run("omar", "connection.list", {}, { connections: undefined }))).toContain(
-      "needs Dipper's running web server",
-    );
+  it("says nothing of them where this process reaches none", async () => {
+    const { ok, ...rest } = await run("omar", "connection.list", {}, { connections: undefined });
+    expect(ok).toBe(true);
+    expect(rest).not.toHaveProperty("result.connections");
   });
 });

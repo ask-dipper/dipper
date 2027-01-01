@@ -1,4 +1,4 @@
-import { AppId, type App } from "@dipper/contracts";
+import { AppId, kindOf, type App } from "@dipper/contracts";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import Type from "typebox";
@@ -55,10 +55,7 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
  * version of it stored.
  */
 const keepsRows = (app: App): boolean =>
-  app.custom !== undefined ||
-  app.analysis === true ||
-  app.slides !== undefined ||
-  hasCapabilities(app);
+  ["custom", "notebook", "slides"].includes(kindOf(app)) || hasCapabilities(app);
 
 /**
  * Those rows live in the database, not the repo. So the app can't go while they can't be reached:

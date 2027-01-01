@@ -1,6 +1,6 @@
 name: Set up the check stack
 description: >
-  Compose 5, the BuildKit cache and disk space that every job running the
+  Compose 5 and the disk space that every job running the
   platform's Docker checks needs. GitHub's and Blacksmith's Ubuntu images are
   the same, and provide Docker, Python 3 and ShellCheck.
 runs:
@@ -25,20 +25,6 @@ runs:
         echo "$(curl -fsSL "$base/docker-compose-linux-$arch.sha256" | cut -d' ' -f1)  $dir/docker-compose" | sha256sum -c -
         chmod +x "$dir/docker-compose"
         docker compose version
-    - name: Set up Docker Buildx
-      if: runner.environment == 'github-hosted'
-      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      # Only the platform's builds use this builder (scripts/platform). The
-      # sample client builds FROM local toolkit images, which only the default
-      # builder can see.
-      with:
-        name: analytics-gha
-        use: false
-    # BuildKit's gha cache reads the runner's cache URL and token, which only
-    # actions can see; this exports them to the later run steps.
-    - name: Expose GitHub runtime for the BuildKit cache
-      if: runner.environment == 'github-hosted'
-      uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
     # GitHub's image leaves about 20 GB free, and a full run fills it: the
     # check images, then two more sets of toolkit images for the upgrade
     # rehearsal. Nothing here uses these preinstalled toolchains. Removing

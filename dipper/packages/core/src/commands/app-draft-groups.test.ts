@@ -20,7 +20,7 @@ const KIM = "kim@acme.com";
 const NOTES = "name: notes\ncolumns:\n  - name: text\n    type: text\n    required: true\n";
 const SHOWN = "export default function App() { return <main>Ideas</main>; }\n";
 const IDEAS = {
-  ...{ app: "ideas", title: "Secret ideas", capabilities: { tables: ["notes"] } },
+  ...{ kind: "custom", app: "ideas", title: "Secret ideas", capabilities: { tables: ["notes"] } },
   files: { "src/App.tsx": SHOWN, "tables/notes.yaml": NOTES },
 };
 
@@ -92,7 +92,7 @@ async function sharedWithBrand(people: string[]): Promise<void> {
   const restricted = { visibility: "restricted", groups: ["brand"] };
   await works(LI, "app.set", { app: "sales", ...restricted });
   await works(LI, "app.edit", { app: "sales", ops: [{ op: "component.remove", id: "margin" }] });
-  await works(OMAR, "app.custom.create", IDEAS);
+  await works(OMAR, "app.create", IDEAS);
   await works(OMAR, "draft.publish", { kind: "app", name: "ideas" });
   await works(OMAR, "app.set", { app: "ideas", ...restricted });
   await works(OMAR, "app.custom.edit", patch);

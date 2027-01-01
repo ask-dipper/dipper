@@ -189,6 +189,8 @@ export type McpToolView = Static<typeof McpToolView>;
 export const McpToolList = Type.Object({
   server: Type.String(),
   tools: Type.Array(McpToolView),
+  /** How many more match. Only the chat gets part of them. */
+  more: Type.Integer(),
 });
 export type McpToolList = Static<typeof McpToolList>;
 

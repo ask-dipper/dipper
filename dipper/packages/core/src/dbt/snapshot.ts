@@ -1,4 +1,4 @@
-// What dbt.snapshot.draft takes (concept/data-stack.md#snapshots): one of the client's dbt
+// What dbt.draft takes (concept/data-stack.md#snapshots): one of the client's dbt
 // snapshots, which keeps each version of a record in the table it watches. It is YAML only: the
 // table, read with ref() or source(), its key, and the columns dbt's check strategy compares.
 import Type, { type Static } from "typebox";

@@ -10,17 +10,23 @@ export const isPipeDraft = (command: string, input: unknown): boolean =>
 
 /** Parts of a group whose commands name something of their own. */
 const PARTS = [
-  { of: "dbt.snapshot.", label: "dbt snapshot", key: "snapshot" },
   { of: "dbt.project.", label: "dbt project file", key: "file" },
-  { of: "dbt.seed.", label: "dbt seed", key: "seed" },
   { of: "dbt.", label: "dbt model", key: "model" },
   { of: "cube.view.", label: "Cube view", key: "view" },
 ] as const;
+
+const KIND_LABELS = new Map<unknown, string>([
+  ["app", "app"],
+  ["dbt", "dbt model"],
+  ["dbt.snapshot", "dbt snapshot"],
+  ["dbt.seed", "dbt seed"],
+]);
 
 /** Commands that take a kind of thing and its name. */
 const KINDED = [
   { of: /^(?:draft|version)\./, label: "draft" },
   { of: /^model\.rename$/, label: "model" },
+  { of: /^dbt\.(?:draft|edit|remove)$/, label: "dbt model" },
 ] as const;
 
 /**
@@ -43,7 +49,7 @@ export function writeTarget(
   }
   const kinded = KINDED.find(({ of }) => of.test(name));
   if (kinded !== undefined) {
-    return { label: fieldsOf(input).get("kind") === "app" ? "app" : kinded.label, key: "name" };
+    return { label: KIND_LABELS.get(fieldsOf(input).get("kind")) ?? kinded.label, key: "name" };
   }
   const group = commandGroup(name);
   const fields = fieldsOf(input);

@@ -95,7 +95,7 @@ describe("a routine that makes a function's changes", () => {
 
   it("pauses when its owner may no longer use the connection", async () => {
     const share = async (people: string[]) =>
-      apis.run("maya", "connection.share", { connection: "ads", people, groups: [] });
+      apis.run("maya", "connection.share", { kind: "api", connection: "ads", people, groups: [] });
     await share(["ana@acme.com"]);
     const { id } = answer(RoutineView, await create({}, "ana"));
     await share([]);

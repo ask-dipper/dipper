@@ -55,7 +55,6 @@ import { appSet } from "./commands/app-settings.ts";
 import {
   appCustomBundle,
   appCustomCheck,
-  appCustomCreate,
   appCustomDataset,
   appCustomEdit,
   appCustomGet,
@@ -74,13 +73,12 @@ import {
   appTableUpdate,
 } from "./commands/app-custom-state.ts";
 import {
-  appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
 } from "./commands/app-workbook.ts";
-import { appCopy, appCreate, appEdit } from "./commands/app-drafts.ts";
+import { appCopy, appEdit } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
 import {
   appSlidesBrandGet,
@@ -121,14 +119,9 @@ import { versionCommands } from "./commands/versions.ts";
 import { draftKeptCommands } from "./commands/draft.ts";
 import { martCommands } from "./commands/marts.ts";
 import { lineageGet } from "./commands/lineage.ts";
-import { dbtDraft, dbtRemove } from "./commands/dbt.ts";
-import { dbtEdit, dbtGet } from "./commands/dbt-edit.ts";
+import { dbtDraft, dbtEdit, dbtGet, dbtRemove } from "./commands/dbt-commands.ts";
 import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
 import { dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
-import { dbtSnapshotGet, dbtSnapshotEdit } from "./commands/dbt-snapshot-edit.ts";
-import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts";
-import { dbtSeedEdit } from "./commands/dbt-seed-edit.ts";
-import { dbtSeedDraft, dbtSeedRemove } from "./commands/dbt-seed.ts";
 import { cubeDraft } from "./commands/cubes.ts";
 import { cubeViewEdit, cubeViewGet } from "./commands/cube-view-edit.ts";
 import { cubeViewCommands } from "./commands/cube-views.ts";
@@ -163,6 +156,7 @@ import {
   skillSwitch,
 } from "./commands/skill-writes.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
+import { appCreate } from "./commands/app-create.ts";
 import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
 import { personFluencySet, personNameSet, whoami } from "./commands/people.ts";
@@ -171,15 +165,7 @@ import { sourceConnectionNameSet } from "./commands/source-connection-name.ts";
 import { sourceSet, sourceTableSet } from "./commands/source-settings.ts";
 import { settingsGet, settingsList, settingsSet } from "./commands/settings.ts";
 import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
-import {
-  mcpChoiceSet,
-  mcpLimitSet,
-  mcpServerShare,
-  mcpList,
-  mcpServerAdd,
-  mcpServerEdit,
-  mcpServerRemove,
-} from "./commands/mcp-servers.ts";
+import { mcpChoiceSet, mcpServerAdd, mcpServerEdit } from "./commands/mcp-servers.ts";
 import {
   mcpSecretRemove,
   mcpProviderGet,
@@ -188,7 +174,7 @@ import {
   mcpSignInStart,
   mcpSignOut,
 } from "./commands/mcp-sign-in.ts";
-import { mcpCall, mcpRead, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
+import { mcpCall, mcpRead, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
 import { usageAudit } from "./commands/usage-audit.ts";
@@ -207,11 +193,7 @@ import { freshnessList } from "./commands/freshness.ts";
 import { dagsterCommands } from "./commands/dagster.ts";
 import { loadSchedulePreview, loadScheduleApply } from "./commands/load-calendar.ts";
 import { loadHistoryExtend } from "./commands/load-history-extend.ts";
-import {
-  loadHistoryAdoptApply,
-  loadHistoryAdoptPreview,
-  loadHistoryAdoptStatus,
-} from "./commands/load-history-adopt.ts";
+import { loadHistoryAdoptApply, loadHistoryAdoptPreview } from "./commands/load-history-adopt.ts";
 import {
   loadHistory,
   loadHistoryCancel,
@@ -226,7 +208,6 @@ import { sourceKeyCheck } from "./commands/source-key-check.ts";
 import { sourceKeyList, sourceKeyRemove, sourceKeySet } from "./commands/source-keys.ts";
 import {
   sourcePipeDiagnose,
-  sourcePipeDiagnoseGet,
   sourcePipeGet,
   sourcePipeList,
 } from "./commands/source-pipe-published.ts";
@@ -241,11 +222,7 @@ import {
   sourceTableOptions,
   sourceTableRemove,
 } from "./commands/source-table.ts";
-import {
-  sourceTableEmptyApply,
-  sourceTableEmptyPreview,
-  sourceTableEmptyStatus,
-} from "./commands/source-table-empty.ts";
+import { sourceTableEmptyApply, sourceTableEmptyPreview } from "./commands/source-table-empty.ts";
 import { sourceTableKeyCheck } from "./commands/source-table-key.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
@@ -305,15 +282,8 @@ export const commands: readonly Command[] = [
   dbtRemove,
   dbtCleanup,
   dbtCleanupList,
-  dbtSnapshotDraft,
-  dbtSnapshotGet,
-  dbtSnapshotEdit,
-  dbtSnapshotRemove,
   dbtProjectGet,
   dbtProjectEdit,
-  dbtSeedDraft,
-  dbtSeedEdit,
-  dbtSeedRemove,
   workspaceValidate,
   skillList,
   skillGet,
@@ -329,12 +299,10 @@ export const commands: readonly Command[] = [
   appSummaryGet,
   appSet,
   appFolderRename,
-  appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
-  appCustomCreate,
   appCustomEdit,
   appCustomGet,
   appCustomCheck,
@@ -437,15 +405,10 @@ export const commands: readonly Command[] = [
   sessionList,
   sessionRevoke,
   ...connectionCommands,
-  mcpList,
   mcpServerAdd,
   mcpServerEdit,
-  mcpServerRemove,
-  mcpLimitSet,
-  mcpServerShare,
   mcpChoiceSet,
   mcpToolList,
-  mcpToolFind,
   mcpToolGet,
   mcpCall,
   mcpRead,
@@ -482,7 +445,6 @@ export const commands: readonly Command[] = [
   loadHistoryExtend,
   loadHistoryAdoptPreview,
   loadHistoryAdoptApply,
-  loadHistoryAdoptStatus,
   loadHistoryPreview,
   loadHistoryStart,
   loadHistoryCancel,
@@ -509,7 +471,6 @@ export const commands: readonly Command[] = [
   sourceTableDataRemove,
   sourceTableEmptyPreview,
   sourceTableEmptyApply,
-  sourceTableEmptyStatus,
   sourceRemove,
   sourceDataRemove,
   ...inboxCommands,
@@ -521,7 +482,6 @@ export const commands: readonly Command[] = [
   sourcePipeList,
   sourcePipeGet,
   sourcePipeDiagnose,
-  sourcePipeDiagnoseGet,
   sourcePipeRemove,
   usageStatus,
   usageTotals,

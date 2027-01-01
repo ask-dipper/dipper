@@ -58,7 +58,7 @@ const askAiKey: SecretCommand["ask"] = async (input, caller, terminal) => {
 
 /** Asks for a server's shared key, or the secret of the OAuth client registered for it. */
 const askMcpSecret: SecretCommand["ask"] = async ({ server: id }, caller, terminal) => {
-  const { servers } = await readOf(caller, "mcp.list", {}, McpSecretOwners);
+  const { servers } = await readOf(caller, "connection.list", {}, McpSecretOwners);
   const server = servers.find((each) => each.id === id);
   if (server === undefined) {
     throw new CallError("not_found", `No MCP server here is called ${String(id)}.`);

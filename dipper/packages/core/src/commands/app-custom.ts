@@ -3,13 +3,8 @@
 import { AppId, CustomFilePath, CustomTestPath, DatasetResult, Name } from "@dipper/contracts";
 import Type from "typebox";
 import { bundleCustomPackage } from "../apps/custom/bundle.ts";
-import {
-  checkCustomPackage,
-  createCustomAppDraft,
-  editCustomAppDraft,
-  readCustomPackage,
-} from "../apps/custom/draft.ts";
-import { CreateCustomInput, EditCustomInput } from "../apps/custom/input.ts";
+import { checkCustomPackage, editCustomAppDraft, readCustomPackage } from "../apps/custom/draft.ts";
+import { EditCustomInput } from "../apps/custom/input.ts";
 import {
   runCustomAppDataset,
   runCustomAppFunction,
@@ -18,29 +13,12 @@ import {
 import { CustomBundleResult, CustomCheckResult, CustomPackageView } from "../apps/custom/schema.ts";
 import { InputValues } from "../apps/inputs.ts";
 import { FromDraft } from "../apps/drafts/draft.ts";
-import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
+import { EditedApp } from "../apps/drafts/schema.ts";
 import { defineCommand } from "../command.ts";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
 import { FunctionResult, FunctionRunInput } from "../functions/schema.ts";
 import { strict } from "../strict.ts";
-import { asCreated, linked } from "./app-drafts.ts";
-
-export const appCustomCreate = defineCommand({
-  name: "app.custom.create",
-  summary: "Creates a new custom app in a private draft with starter code and capabilities.",
-  example: { app: "retention-crm", title: "Retention CRM" },
-  description:
-    "Creates a custom app in a private draft owned by the caller, with a pinned runtime, entry file, optional datasets, capabilities, and inline UTF-8 package files under src/, functions/, tables/, and tests/. Only its owner and admins see it until shared with app.set after draft.publish. An id already taken by an app or draft is a conflict.",
-  input: CreateCustomInput,
-  output: CreatedApp,
-  effects: "write",
-  draft: true,
-  mcp: "developer",
-  role: "editor",
-  run: async (input, context) => ({
-    result: asCreated(context, await createCustomAppDraft(context, input)),
-  }),
-});
+import { linked } from "./app-drafts.ts";
 
 export const appCustomEdit = defineCommand({
   name: "app.custom.edit",

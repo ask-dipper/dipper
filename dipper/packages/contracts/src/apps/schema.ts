@@ -402,6 +402,29 @@ export const App = Type.Object(
 );
 export type App = Static<typeof App>;
 
+/** The kinds of app. Each holds its own part of the file, and a dashboard none. */
+export const AppKind = Type.Enum(["dashboard", "slides", "notebook", "spreadsheet", "custom"]);
+export type AppKind = Static<typeof AppKind>;
+
+/** Which kind an app is, from the part its file holds. */
+export function kindOf({
+  workbook,
+  custom,
+  slides,
+  analysis,
+}: Partial<Pick<App, "workbook" | "custom" | "slides" | "analysis">>): AppKind {
+  if (workbook !== undefined) {
+    return "spreadsheet";
+  }
+  if (custom !== undefined) {
+    return "custom";
+  }
+  if (slides !== undefined) {
+    return "slides";
+  }
+  return analysis === true ? "notebook" : "dashboard";
+}
+
 /** What discover says about each app it finds. */
 export const FoundApp = Type.Object({
   id: AppId,
@@ -446,8 +469,8 @@ export type DraftInfo = Static<typeof DraftInfo>;
 export const AppSummary = Type.Object(
   {
     ...FoundApp.properties,
+    kind: AppKind,
     workbookRevision: Type.Optional(Workbook.properties.revision),
-    customRuntime: Type.Optional(CustomApp.properties.runtime),
     icon: Type.Optional(Icon),
     color: Type.Optional(Color),
     folder: Type.Optional(Folder),

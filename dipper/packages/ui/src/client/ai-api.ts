@@ -132,7 +132,7 @@ function buildAiCommands(run: Run) {
     tryConnection: async ({ id, try: { path, params } }: ConnectionKeyForm): Promise<ApiAnswer> =>
       run("connection.request", { connection: id, path, params }, ApiAnswer),
     removeConnection: async (connection: string): Promise<unknown> =>
-      run("connection.remove", { connection }, ConnectionChanged),
+      run("connection.remove", { kind: "api", connection }, ConnectionChanged),
   };
 }
 

@@ -50,7 +50,7 @@ const refused = (message: string) => ({
 
 beforeEach(async () => {
   repo = await draftsRepo(fake.cube);
-  await repo.run(owner, "app.custom.create", { app, title: "Count", files });
+  await repo.run(owner, "app.create", { kind: "custom", app, title: "Count", files });
 });
 
 describe("publishing a custom app with saved checks", () => {

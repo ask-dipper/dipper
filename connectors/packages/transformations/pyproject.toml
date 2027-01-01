@@ -85,9 +85,9 @@ reportUnreachable = "error"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Four workers; a file's tests stay on one worker, so each worker reuses dbt
-# imports and module fixtures instead of rebuilding them per test.
-addopts = "--import-mode=importlib --strict-markers --strict-config --disable-socket --allow-unix-socket -n 4 --dist loadfile"
+# Four workers. Each starts on tests that sit next to each other, which share
+# parses and module fixtures, and takes some of another's when it runs out.
+addopts = "--import-mode=importlib --strict-markers --strict-config --disable-socket --allow-unix-socket -n 4 --dist worksteal"
 xfail_strict = true
 filterwarnings = [
     "error",

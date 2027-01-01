@@ -6,7 +6,7 @@ import { CommandError } from "../errors.ts";
 import type { TableSummary } from "./seed-change.ts";
 
 /**
- * The most CSV text dbt.seed.draft takes pasted into its input. Small, because the text passes
+ * The most CSV text dbt.draft takes pasted into its input. Small, because the text passes
  * through the AI model, both as the person pastes it and as the agent drafts it.
  */
 export const PASTE_CAP = 20_000;

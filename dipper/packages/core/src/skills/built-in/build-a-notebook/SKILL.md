@@ -12,7 +12,7 @@ answer the whole question and others will rely on it, offer a dashboard instead
 
 1. Take the question and method from this chat: the queries, scripts, and functions
    behind the last answer. Keep only the steps the answer rests on; don't ask what to keep.
-2. Create it with `app.create` and `analysis: true`. Its title is the question (for
+2. Create it with `app.create` and `kind: notebook`. Its title is the question (for
    example, "Do late deliveries cost us repeat orders?"). It opens beside the chat.
 3. Add everything in one `app.edit`, in reading order: a markdown component with the
    answer in a sentence or two, then a dataset for each step and the component that

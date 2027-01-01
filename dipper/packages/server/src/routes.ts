@@ -60,7 +60,7 @@ export const ROUTES: Readonly<Partial<Record<`${Method} /${string}`, Route>>> = 
     why: "Describes Dipper to an MCP server's provider, which reads it by this address.",
   },
   "GET /api/mcp/icons/:id": {
-    why: "Sends the picture beside an MCP server's name. mcp.list says the rest.",
+    why: "Sends the picture beside an MCP server's name. connection.list says the rest.",
   },
   "GET /cli/dipper.mjs": { why: "Serves this Dipper's CLI before a person can run it." },
   "GET /cli/install.sh": { why: "Installs the CLI on the person's computer." },

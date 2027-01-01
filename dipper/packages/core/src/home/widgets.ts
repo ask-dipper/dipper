@@ -9,6 +9,7 @@ import {
   type App,
   type Component,
   type Input,
+  kindOf,
 } from "@dipper/contracts";
 import { placedComponents } from "../apps/tree.ts";
 import { parseInput } from "../apps/inputs.ts";
@@ -18,7 +19,7 @@ import type { HomeRange } from "../model/metric-result.ts";
 import type { HomeBinding, HomeComponent, HomeLayout } from "./layout.ts";
 
 export function widgetComponents(app: App): Component[] {
-  if (app.workbook !== undefined || app.custom !== undefined || app.slides !== undefined) {
+  if (!["dashboard", "notebook"].includes(kindOf(app))) {
     return [];
   }
   return placedComponents(app)

@@ -21,7 +21,8 @@ const removed = async (customState?: CustomAppStateStore, app = "crm") =>
 describe("app.remove on an app with tables", () => {
   beforeEach(async () => {
     repo = await draftsRepo(fake.cube);
-    const made = await repo.run("omar@acme.com", "app.custom.create", {
+    const made = await repo.run("omar@acme.com", "app.create", {
+      kind: "custom",
       app: "crm",
       title: "CRM",
       capabilities: { tables: ["notes"] },

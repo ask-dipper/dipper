@@ -48,9 +48,7 @@ const PAGE_POLLS = new Set([
   "run.wait",
   "load.list",
   "load.history",
-  "source.table.empty.status",
   "draft.check.get",
-  "source.pipe.diagnose.get",
 ]);
 
 /** A page draws an app's draft again and again while it is reviewed. */

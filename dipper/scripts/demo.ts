@@ -105,7 +105,7 @@ export async function seedDemo(
     if (reset === true) {
       await clearPlanDraft(context);
     }
-    await command(context, "app.workbook.create", { app, title: settingUp });
+    await command(context, "app.create", { app, title: settingUp, kind: "spreadsheet" });
   }
   const opened = Value.Parse(
     LiveApp,

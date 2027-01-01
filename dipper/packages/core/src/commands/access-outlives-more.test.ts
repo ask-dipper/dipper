@@ -148,7 +148,12 @@ it("keeps a renamed group's use of a connection", async () => {
     "made-up-key",
   );
   await edit({ op: "group.create", group: "brand", description: "Brand", people: [SAM] });
-  await works(MAYA, "connection.share", { connection: "mail", people: [], groups: ["brand"] });
+  await works(MAYA, "connection.share", {
+    kind: "api",
+    connection: "mail",
+    people: [],
+    groups: ["brand"],
+  });
   const maySamUseIt = async () => {
     const mail = await connections.get("mail");
     return mail !== undefined && mayUse(mail, await personNow(SAM));

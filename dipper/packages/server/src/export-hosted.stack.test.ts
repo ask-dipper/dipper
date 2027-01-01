@@ -25,7 +25,11 @@ describe("hosted mode (render tokens)", () => {
       };
       const write =
         color === "red"
-          ? await runCommand("app.custom.create", { app, title: "Preview Lab", files }, context)
+          ? await runCommand(
+              "app.create",
+              { kind: "custom", app, title: "Preview Lab", files },
+              context,
+            )
           : await runCommand("app.custom.edit", { app, files }, context);
       expect(write).toMatchObject({ ok: true });
       const shot = await runCommand("view.screenshot", { app, draft: true }, context);

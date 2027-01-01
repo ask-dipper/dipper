@@ -1,4 +1,4 @@
-// Builds the snapshot YAML dbt.snapshot.draft writes with real dbt, twice, and sees a change in the
+// Builds the snapshot YAML dbt.draft writes with real dbt, twice, and sees a change in the
 // watched table recorded as a second version of its key: what a check can't show, since it builds
 // once (concept/data-stack.md#snapshots). It runs in a dbt project and a DuckDB file of its own, so
 // Acme's lake, which Cube holds open, doesn't change. `pnpm test:stack` runs it.

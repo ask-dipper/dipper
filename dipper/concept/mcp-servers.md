@@ -85,7 +85,7 @@ A new server starts with reads on Always allow and changes on Ask first.
 
 ## Who may use one
 
-Everyone in the workspace, until a developer or an admin names people and groups with `mcp.server.share`. Then only those may, beside developers and admins, who always may. It is the rule [connections that make changes](connections.md#making-changes) have, kept as `users` under the server in `mcp.yaml`:
+Everyone in the workspace, until a developer or an admin names people and groups with `connection.share`. Then only those may, beside developers and admins, who always may. It is the rule [connections that make changes](connections.md#making-changes) have, kept as `users` under the server in `mcp.yaml`:
 
 ```yaml
 helpdesk:
@@ -99,7 +99,7 @@ helpdesk:
 
 - **It holds at the next call,** in chat, in a function, and in a routine as its owner.
 - **It follows [access](access.md#renaming-and-removing-a-group).** Renaming a group renames it here, in the same commit. Removing a group or a person takes them out, so whoever has the name or the address next doesn't get the server.
-- **For anyone else the server isn't there.** `mcp.list` and the agent's prompt leave it out. A sign-in they already have stays until they end it, which they still can.
+- **For anyone else the server isn't there.** `connection.list` and the agent's prompt leave it out. A sign-in they already have stays until they end it, which they still can.
 
 ## Signing in
 
@@ -140,7 +140,7 @@ Gmail, Google Drive, and Google Calendar share one client, which an admin regist
 
 ## Calling a tool
 
-The agent sees the servers' names in its prompt. It finds a tool with `mcp.tool.find`, reads how to call it with `mcp.tool.get`, and calls it with `mcp.call`.
+The agent sees the servers' names in its prompt. It finds a tool with `mcp.tool.list`, reads how to call it with `mcp.tool.get`, and calls it with `mcp.call`.
 
 - **Only the chat, the CLI and a [saved function](#in-a-function) call tools.** On the CLI a tool set to Ask first requires `--confirm` on that call, one set to Never allow is refused, and a sign-in that only reads calls none. Scripts nobody saved as a function, apps, the web API, and Dipper's own external MCP can't, and neither can the chat with Dipper's support.
 - **Through the outbound proxy.** Every request to a server or its provider is https and goes through the stack's Smokescreen, which refuses private and internal addresses ([agent runtime](agent-runtime.md#untrusted-content)). A stack without `DIPPER_OUTBOUND_PROXY_URL` reaches no MCP server.
@@ -178,13 +178,13 @@ def run(query: str):
 
 | Command | Who | What it does |
 |---|---|---|
-| `mcp.list` | Everyone | The servers, whether the person is signed in, and the limits. Developers and admins also see each server's setup and the known servers not added yet |
-| `mcp.server.add`, `mcp.server.edit`, `mcp.server.remove` | Developers and admins | Change `mcp.yaml` |
-| `mcp.server.share` | Developers and admins | Names who may use a server, or opens it to everyone |
-| `mcp.limit.set` | Developers and admins | The workspace's limits |
+| `connection.list` | Everyone | The servers, whether the person is signed in, and the limits, beside the [outside APIs](connections.md) for editors and admins. Developers and admins also see each server's setup and the known servers not added yet |
+| `mcp.server.add`, `mcp.server.edit` | Developers and admins | Change `mcp.yaml`, the workspace's limits included |
+| `connection.remove` | Developers and admins | Takes a server out, with `kind: mcp` |
+| `connection.share` | Developers and admins | Names who may use a server, or opens it to everyone |
 | `mcp.choice.set` | Everyone | The person's own settings |
-| `mcp.tool.list` | Everyone | Every tool, for Settings. Not in the chat |
-| `mcp.tool.find`, `mcp.tool.get`, `mcp.call` | Everyone | Only in the chat and on the CLI |
+| `mcp.tool.list` | Everyone | The tools of a server, or those that match some words. The chat gets the best 25, without those that may never run |
+| `mcp.tool.get`, `mcp.call` | Everyone | Only in the chat and on the CLI |
 | `mcp.read` | A saved function's run | One call of a tool. One that can make changes only in a function's run. For reading, also on the CLI |
 | `mcp.signin.start`, `mcp.signin.finish`, `mcp.signout` | Everyone | Only in the web app and on the CLI |
 | `mcp.provider.get`, `mcp.secret.set`, `mcp.secret.remove` | Developers and admins | Only in the web app and on the CLI |

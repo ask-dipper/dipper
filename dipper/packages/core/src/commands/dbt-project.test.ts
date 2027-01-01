@@ -238,11 +238,12 @@ test("Two independent edits use one checked commit and one publication build", a
   const checks = passing();
   const start = vi.fn(checks.start);
   const developer = { ...context, loads, dbtChecks: { ...checks, start } };
-  for (const model of ["dim_channels", "dim_regions"]) {
+  for (const name of ["dim_channels", "dim_regions"]) {
     const saved = await runCommand(
       "dbt.draft",
       {
-        model,
+        kind: "dbt",
+        name,
         description: "One row per code.",
         sql: "select 'west' as code",
         key: ["code"],
@@ -263,7 +264,8 @@ test("Two independent edits use one checked commit and one publication build", a
   }
   const include = [{ model: "dim_regions", version: 1 }];
   const model = "dim_channels";
-  expect(await runCommand("dbt.edit", { model, version: 1, include }, developer)).toMatchObject({
+  const grouped = { kind: "dbt", name: model, version: 1, include };
+  expect(await runCommand("dbt.edit", grouped, developer)).toMatchObject({
     ok: true,
   });
   const named = { kind: "dbt", name: model, version: 2 };

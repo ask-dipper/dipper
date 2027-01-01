@@ -50,9 +50,10 @@ const described = (name: string, pii?: boolean) => ({
 
 const drafting = async (context: Context, columns: readonly object[], watches?: object) =>
   runCommand(
-    "dbt.snapshot.draft",
+    "dbt.draft",
     {
-      snapshot: "customers_history",
+      kind: "dbt.snapshot",
+      name: "customers_history",
       description: "Each version of a customer.",
       watches: watches ?? { ref: TABLE },
       key: "customer_id",

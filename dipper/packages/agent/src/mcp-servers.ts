@@ -29,7 +29,7 @@ async function serversOf(as: Context, read = readMcpServers) {
   }
 }
 
-/** The prompt's list, of the servers the person may use. Who is signed in changes too often to say here: mcp.list has it. */
+/** The prompt's list, of the servers the person may use. Who is signed in changes too often to say here: connection.list has it. */
 export async function mcpServersSection(as: Context): Promise<string | undefined> {
   const servers = await serversOf(as, async (repoDir) => mcpServersFor(repoDir, as.person));
   if (servers.length === 0) {
@@ -124,7 +124,7 @@ async function changeLine(
   { server, fields }: { server: McpServer; fields: ReadonlyMap<string, unknown> },
 ): Promise<string | undefined> {
   switch (name) {
-    case "mcp.server.remove":
+    case "connection.remove":
       return keptLine(as, server);
     case "mcp.server.edit":
       return newClientLine(as, server, fields.get("clientId"));
@@ -136,9 +136,10 @@ async function changeLine(
 /** What a question about the server says beside the call's input. */
 export async function mcpPreview(as: Context, name: string, input: unknown): Promise<WritePreview> {
   const fields = fieldsOf(input);
-  const server = (await serversOf(as)).find((each) => each.id === fields.get("server"));
+  const id = fields.get("server") ?? fields.get("connection");
+  const server = (await serversOf(as)).find((each) => each.id === id);
   if (server === undefined) {
-    const known = KNOWN_MCP_SERVERS.find((each) => each.id === fields.get("server"));
+    const known = KNOWN_MCP_SERVERS.find((each) => each.id === id);
     return name === "mcp.server.add"
       ? addPreview(as, fields)
       : { title: known?.title, summary: undefined };

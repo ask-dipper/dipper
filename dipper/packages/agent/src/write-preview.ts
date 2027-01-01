@@ -184,6 +184,10 @@ async function spreadsheetPreview(as: Context, input: unknown): Promise<WritePre
   }
 }
 
+/** Whether the call is about an MCP server, and not an outside API. */
+const ofMcpServer = (name: string, input: unknown): boolean =>
+  name.startsWith("mcp.") || fieldsOf(input).get("kind") === "mcp";
+
 /** A code run with several changes shows only their names. The other questions include details. */
 export async function writePreview(
   as: Context,
@@ -201,7 +205,7 @@ export async function writePreview(
   if (changes !== undefined) {
     return { title: undefined, summary: undefined, ...changes };
   }
-  if (name.startsWith("mcp.")) {
+  if (ofMcpServer(name, input)) {
     return mcpPreview(as, name, input);
   }
   const refusal = await connectionRefusal(as, name, Object.fromEntries(fieldsOf(input)));

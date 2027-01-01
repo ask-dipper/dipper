@@ -238,9 +238,6 @@ export const Questions = Type.Object({
         command: Type.String(),
         ok: Type.Boolean(),
         conversation: Type.Optional(Type.String()),
-        openedApp: Type.Optional(
-          Type.Object({ app: Type.String(), path: Type.String(), title: Type.String() }),
-        ),
       }),
     ),
   ),

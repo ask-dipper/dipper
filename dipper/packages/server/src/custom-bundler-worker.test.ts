@@ -47,8 +47,8 @@ async function draftWithWorker(worker: (outside: string) => string): Promise<str
     "src/reader.js": worker(`../../${basename(outside)}/server.env`),
   };
   const created = await runCommand(
-    "app.custom.create",
-    { app: "reader", title: "Reader", files },
+    "app.create",
+    { kind: "custom", app: "reader", title: "Reader", files },
     context,
   );
   expect(created).toMatchObject({ ok: true });

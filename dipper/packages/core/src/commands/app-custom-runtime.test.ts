@@ -113,7 +113,8 @@ describe("app.custom.dataset", () => {
   });
 
   it("supports fixed dataset date ranges (phrase, DateRangeValue, tuple) with no date_range input", async () => {
-    await repo.run("omar@acme.com", "app.custom.create", {
+    await repo.run("omar@acme.com", "app.create", {
+      kind: "custom",
       app: "rolling-lab",
       title: "Rolling Lab",
       datasets: {

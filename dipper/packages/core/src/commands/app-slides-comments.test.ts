@@ -29,7 +29,7 @@ const ok = async (name: string, input: object): Promise<void> => {
     throw new Error(`${name} failed: ${outcome.error.message}`);
   }
 };
-const create = async () => ok("app.create", { title: "Board review", slides: true });
+const create = async () => ok("app.create", { title: "Board review", kind: "slides" });
 const share = async () => {
   await ok("draft.publish", { version: 1 });
   await ok("app.set", { visibility: "restricted", groups: ["finance"] });

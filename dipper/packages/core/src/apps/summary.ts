@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { appFile, visibleApps } from "./files.ts";
 import { keptSpans, type Spans } from "../repo/spans.ts";
-import { folderOf, lookOf, type App, type AppSummary } from "@dipper/contracts";
+import { kindOf, folderOf, lookOf, type App, type AppSummary } from "@dipper/contracts";
 import { appCan } from "./permissions.ts";
 import { placedComponents } from "./tree.ts";
 
@@ -49,8 +49,8 @@ function settingsOf(app: App) {
 export function appSummary(app: App, person: Person, times: AppTimes): AppSummary {
   return {
     ...settingsOf(app),
+    kind: kindOf(app),
     ...(app.workbook === undefined ? {} : { workbookRevision: app.workbook.revision }),
-    ...(app.custom === undefined ? {} : { customRuntime: app.custom.runtime }),
     components: placedComponents(app).flatMap(({ component }) => component.title ?? []),
     datasets: Object.keys(app.datasets ?? {}).toSorted(),
     ...times,

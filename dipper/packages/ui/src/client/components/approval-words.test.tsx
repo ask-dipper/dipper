@@ -48,7 +48,7 @@ it("shows Dipper's own words when a summary never comes", () => {
 
 it("keeps the exact call closed until someone asks", () => {
   render(<QuestionsForm open={asking()} onAnswer={async () => Promise.resolve()} />);
-  expect(screen.queryByText(/app\.publish/u)).toBeNull();
+  expect(screen.queryByText(/draft\.publish/u)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Details" }));
-  expect(screen.getByText(/app\.publish/u)).toBeDefined();
+  expect(screen.getByText(/draft\.publish/u)).toBeDefined();
 });

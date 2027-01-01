@@ -1,15 +1,14 @@
-// Reads and checks what Dipper Connectors reported of copied history. run.get cuts long details and
-// leaves out the step's own report once a run records days, so this reads the whole report, and
+// Reads and checks what Dipper Connectors reported of copied history. A run's own steps show long
+// details cut, and not the step's report once a run records days, so this reads the whole report, and
 // refuses one whose parts don't add up rather than show a person less than the job found.
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { required } from "../errors.ts";
 import { ADOPT_JOB } from "../toolkit/connector-jobs.ts";
 import type { HistoryAdoptions } from "./history-adopt-runner.ts";
-import { AdoptReport, type AdoptStatus } from "./history-adopt.ts";
+import { AdoptReport, type AdoptOutcome } from "./history-adopt.ts";
 import type { HistorySpan } from "./history.ts";
 import { historyDaysIn } from "./history-plan.ts";
-import { checkedRun } from "./reviewed-run.ts";
 import type { OneRun } from "./run-reader.ts";
 
 type Details = Readonly<Record<string, string>>;
@@ -154,35 +153,28 @@ const RECORDED =
   "The run succeeded, so its days are recorded: don't record them again. Dipper couldn't read how many each table gained. load.history shows the loaded days.";
 
 /** What a run that succeeded says without a whole report. An apply's days are recorded all the same. */
-function withoutReport(mode: AdoptStatus["mode"]): Pick<AdoptStatus, "problem" | "note"> {
+function withoutReport(mode: AdoptOutcome["mode"]): Pick<AdoptOutcome, "problem" | "note"> {
   if (mode === "apply") {
     return { note: RECORDED };
   }
   return { problem: mode === "preview" ? PREVIEW_UNREAD : UNREAD };
 }
 
-/**
- * A run of the job, and what its preview was asked about. Only a run that ended has its events
- * read, so waiting for one that is recording years of days stays cheap.
- */
+/** What a run of the job that succeeded found or recorded, and what its preview was asked about. */
 export async function readAdoption(
   context: Context,
-  id: string,
-): Promise<{ run: OneRun; status: AdoptStatus; asked: string | undefined }> {
-  const peeked = await checkedRun(context, id, ADOPT_JOB, "peek");
-  const run = peeked.status === "failed" ? await checkedRun(context, id, ADOPT_JOB) : peeked;
-  const { reported: _reported, eventsTruncated: _cut, ...shown } = run;
+  run: OneRun,
+): Promise<{ outcome?: AdoptOutcome; asked?: string | undefined }> {
   if (run.status !== "succeeded") {
-    return { run, status: { run: shown }, asked: undefined };
+    return {};
   }
-  const output = await adoptionsOf(context).adoptOutput(id, context.signal);
+  const output = await adoptionsOf(context).adoptOutput(run.id, context.signal);
   const report = output.details === undefined ? undefined : reportIn(output.details);
   const mode = report?.mode ?? output.mode;
   return {
-    run,
     asked: output.asked,
-    status: {
-      run: shown,
+    outcome: {
+      kind: "history",
       ...(mode === undefined ? {} : { mode }),
       ...(report === undefined ? withoutReport(mode) : { report }),
     },

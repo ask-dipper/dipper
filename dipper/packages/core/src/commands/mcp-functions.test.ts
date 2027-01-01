@@ -74,7 +74,7 @@ it("uses only tools that read and run unasked, by the stricter setting", async (
   await run("ana", "mcp.choice.set", { server: "helpdesk", reads: "ask" });
   await tickets("ana");
   expect(world.told[1]).toContain("Always allow");
-  await run("omar", "mcp.limit.set", { server: "helpdesk", reads: "never" });
+  await run("omar", "mcp.server.edit", { server: "helpdesk", limits: { reads: "never" } });
   await tickets("ana");
   expect(world.told[2]).toContain("forbidden");
   expect(desk.calls).toEqual([]);

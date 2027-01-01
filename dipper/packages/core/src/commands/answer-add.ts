@@ -12,7 +12,7 @@ import { draftState } from "../apps/drafts/replay.ts";
 import { AddedAnswer, AppTitle } from "../apps/drafts/schema.ts";
 import { CommandError } from "../errors.ts";
 import { editAndPreview } from "./app-cube-drafts.ts";
-import { createApp } from "./app-drafts.ts";
+import { createApp } from "./app-create.ts";
 
 /** How many ids a new app tries before it gives up: sales, sales-2, and so on. */
 const ID_TRIES = 20;

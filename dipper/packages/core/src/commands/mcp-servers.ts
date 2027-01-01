@@ -1,21 +1,12 @@
-// The MCP servers the workspace's chat can use, and the limits on their tools: mcp.list,
-// mcp.server.*, mcp.limit.set, and mcp.choice.set (concept/mcp-servers.md).
+// The MCP servers the workspace's chat can use, and what their tools may do: mcp.server.add and edit,
+// mcp.choice.set, and the servers' part of connection.list, remove and share (concept/mcp-servers.md).
 import Type, { type Static } from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { NamedUsers } from "../access/named-users.ts";
 import { mayRun } from "../calls/command.ts";
 import { mayUseServer } from "../mcp/users.ts";
-import { checkAudience } from "../library/audience.ts";
 import { CommandError } from "../errors.ts";
 import { inTurn } from "../in-turn.ts";
-import {
-  addMcpServer,
-  editMcpServer,
-  limitMcpServer,
-  type McpServerFields,
-  removeMcpServer,
-  shareMcpServer,
-} from "../mcp/edit.ts";
+import { addMcpServer, editMcpServer, type McpServerFields, removeMcpServer } from "../mcp/edit.ts";
 import { type McpServer, readMcpServers } from "../mcp/file.ts";
 import type { McpIcon } from "../mcp/icon.ts";
 import { KNOWN_MCP_SERVERS, providerApp, withClientOf } from "../mcp/known.ts";
@@ -24,7 +15,7 @@ import {
   type KnownMcpServer,
   McpChanged,
   McpServerId,
-  McpServerList,
+  type McpServerList,
   McpSignIn,
   type McpServerView,
   type McpUses,
@@ -34,7 +25,6 @@ import {
   ONE_LINE,
 } from "../mcp/schema.ts";
 import type { McpServers } from "../mcp/service.ts";
-import { NOTHING } from "../strict.ts";
 import {
   connectsAs,
   MCP_MANAGERS,
@@ -115,39 +105,26 @@ function clientFor(
   return first === undefined ? {} : { clientId: first.clientId };
 }
 
-export const mcpList = defineCommand({
-  name: "mcp.list",
-  description:
-    "Lists the MCP servers the workspace added, such as a helpdesk or a mailbox, whether you are signed in to each, and what the workspace and you allow their tools to do.",
-  guidance:
-    "Read it to see which outside tools this person can use now. A server whose status is sign_in needs them to sign in as themselves in Settings, MCP sign-ins: say so and link to /settings/mcp.",
-  input: NOTHING,
-  output: McpServerList,
-  effects: "read",
-  role: "viewer",
-  mcp: false,
-  run: async (_input, context) => {
-    const servers = await readMcpServers(context.repoDir);
-    const manages = mayRun(context.person, MCP_MANAGERS);
-    const added = new Set(servers.flatMap(({ id, url }) => [id, url]));
-    const redirectUrl = manages ? context.mcp?.redirectUrl : undefined;
-    return {
-      result: {
-        servers: await Promise.all(
-          servers
-            .filter((each) => mayUseServer(context.person, each))
-            .map(async (each) => viewOf(context, each, servers)),
-        ),
-        known: manages
-          ? KNOWN_MCP_SERVERS.filter(({ id, url }) => !added.has(id) && !added.has(url)).map(
-              (known) => knownHere(context, known, servers),
-            )
-          : [],
-        ...(redirectUrl === undefined ? {} : { redirectUrl }),
-      },
-    };
-  },
-});
+/** The servers the person may use, and for who may add one, those Dipper knows. */
+export async function serversFor(context: Context): Promise<McpServerList> {
+  const servers = await readMcpServers(context.repoDir);
+  const manages = mayRun(context.person, MCP_MANAGERS);
+  const added = new Set(servers.flatMap(({ id, url }) => [id, url]));
+  const redirectUrl = manages ? context.mcp?.redirectUrl : undefined;
+  return {
+    servers: await Promise.all(
+      servers
+        .filter((each) => mayUseServer(context.person, each))
+        .map(async (each) => viewOf(context, each, servers)),
+    ),
+    known: manages
+      ? KNOWN_MCP_SERVERS.filter(({ id, url }) => !added.has(id) && !added.has(url)).map((known) =>
+          knownHere(context, known, servers),
+        )
+      : [],
+    ...(redirectUrl === undefined ? {} : { redirectUrl }),
+  };
+}
 
 const Title = Type.String({
   pattern: ONE_LINE,
@@ -233,7 +210,7 @@ export const mcpServerAdd = defineCommand({
   description:
     "Adds an MCP server for the workspace's chat to use, in mcp.yaml. Give a server Dipper knows by its ID alone, such as gorgias, or any other with a title and address. New tools that only read run without asking, and all others ask first.",
   guidance:
-    "Use when a developer or admin wants the chat to reach another service through MCP. Read mcp.list first: known holds the servers Dipper has settings for, with what each needs. Never take a key or secret in chat. Google's servers share one client: where known gives a clientId, leave clientId out and Dipper uses that one. Where known gives an app and they have no client ID yet, don't add the server or write out the app's address or manifest: send them to Settings, MCP servers, Add server, which opens the provider's page with the app filled in. After adding, tell them to open Settings, MCP servers to save a key or client secret if it needs one, and that each person signs in for themselves in Settings, MCP sign-ins.",
+    "Use when a developer or admin wants the chat to reach another service through MCP. Read connection.list first: known holds the servers Dipper has settings for, with what each needs. Never take a key or secret in chat. Google's servers share one client: where known gives a clientId, leave clientId out and Dipper uses that one. Where known gives an app and they have no client ID yet, don't add the server or write out the app's address or manifest: send them to Settings, MCP servers, Add server, which opens the provider's page with the app filled in. After adding, tell them to open Settings, MCP servers to save a key or client secret if it needs one, and that each person signs in for themselves in Settings, MCP sign-ins.",
   example: { server: "gorgias" },
   input: NewServer,
   output: McpChanged,
@@ -252,7 +229,10 @@ export const mcpServerAdd = defineCommand({
 export const mcpServerEdit = defineCommand({
   name: "mcp.server.edit",
   description:
-    "Changes an MCP server's title, address, or way of signing in. After its address changes, saved keys and sign-ins stop working and people sign in again.",
+    "Changes an MCP server's title, address, or way of signing in, or what its tools may do for everyone: run without asking, ask first, or never run. One limit covers the tools that only read and one covers the rest, and single tools can differ. Limits hold everywhere, routines included. After its address changes, saved keys and sign-ins stop working and people sign in again.",
+  guidance:
+    "To turn off a server's write tools, set limits to { changes: never }. Use limits.tools only for ones that should differ from their group, by the exact names mcp.tool.list gives. Say which tools a change affects before asking.",
+  example: { server: "helpdesk", limits: { changes: "never" } },
   input: Type.Object(
     {
       server: McpServerId,
@@ -262,6 +242,7 @@ export const mcpServerEdit = defineCommand({
       scopes: Type.Optional(Type.Union([Scopes, Type.Null()])),
       clientId: Type.Optional(Type.Union([ClientId, Type.Null()])),
       keyHeader: Type.Optional(Type.Union([KeyHeader, Type.Null()])),
+      limits: Type.Optional(Type.Object(McpUsesChange, { additionalProperties: false })),
     },
     { additionalProperties: false },
   ),
@@ -281,68 +262,12 @@ export const mcpServerEdit = defineCommand({
   },
 });
 
-export const mcpServerRemove = defineCommand({
-  name: "mcp.server.remove",
-  description:
-    "Removes an MCP server from the workspace, with its limits, its shared key, and everyone's sign-ins to it. It changes nothing in the service itself.",
-  input: Type.Object({ server: McpServerId }, { additionalProperties: false }),
-  output: McpChanged,
-  effects: "write",
-  ...MCP_MANAGERS,
-  run: async ({ server: id }, context) => {
-    const server = await mcpServer(context, id);
-    await removeMcpServer(context, id);
-    await forgetServer(context, server);
-    return { result: { server: id } };
-  },
-});
-
-export const mcpServerShare = defineCommand({
-  name: "mcp.server.share",
-  description:
-    "Sets which people and groups may use an MCP server, beside developers and admins, who always may. Replaces whoever was named before. With everyone: true, the whole workspace may, as for a new server. Holds from the next call, in routines too.",
-  guidance:
-    "Use when a service should be for one team, such as a helpdesk for support. Read mcp.list first for who may use it now.",
-  example: { server: "helpdesk", people: [], groups: ["support"] },
-  input: Type.Union([
-    Type.Object({ server: McpServerId, ...NamedUsers.properties }, { additionalProperties: false }),
-    Type.Object(
-      { server: McpServerId, everyone: Type.Literal(true) },
-      { additionalProperties: false },
-    ),
-  ]),
-  output: McpChanged,
-  effects: "write",
-  ...MCP_MANAGERS,
-  run: async (input, context) => {
-    const { server } = input;
-    if ("everyone" in input) {
-      await shareMcpServer(context, server, null);
-      return { result: { server } };
-    }
-    const { people, groups } = input;
-    const named = await checkAudience(context, { people, groups, workspace: false });
-    await shareMcpServer(context, server, { people: named.people, groups: named.groups });
-    return { result: { server } };
-  },
-});
-
-export const mcpLimitSet = defineCommand({
-  name: "mcp.limit.set",
-  description:
-    "Sets what an MCP server's tools may do for everyone: run without asking, ask first, or never run. One setting covers the tools that only read and one covers the rest, and single tools can differ. The setting holds everywhere, routines included.",
-  guidance:
-    "To turn off a server's write tools, set changes to never. Use tools only for ones that should differ from their group, by the exact names mcp.tool.find gives. Say which tools a change affects before asking.",
-  example: { server: "helpdesk", changes: "never" },
-  input: Type.Object({ server: McpServerId, ...McpUsesChange }, { additionalProperties: false }),
-  output: McpChanged,
-  effects: "write",
-  ...MCP_MANAGERS,
-  run: async ({ server, ...change }, context) => {
-    await limitMcpServer(context, server, change);
-    return { result: { server } };
-  },
-});
+/** Takes a server out, with its limits, its shared key, and everyone's sign-ins to it. */
+export async function removeServer(context: Context, id: string): Promise<void> {
+  const server = await mcpServer(context, id);
+  await removeMcpServer(context, id);
+  await forgetServer(context, server);
+}
 
 /** Refuses a choice the workspace's limit already rules out, which would do nothing. */
 function refuseLooser(limits: McpUses, change: McpChoiceChange): void {

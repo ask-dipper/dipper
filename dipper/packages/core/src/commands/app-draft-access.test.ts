@@ -14,7 +14,9 @@ describe("the draft commands", () => {
     const repo = await draftsRepo(fake.cube);
     const run = async (name: string, input: object = {}) =>
       repo.run("li@acme.com", name, { ...namingApp(name, "plan"), ...input });
-    expect(await run("app.workbook.create", { title: "Plan" })).toMatchObject({ ok: true });
+    expect(await run("app.create", { kind: "spreadsheet", title: "Plan" })).toMatchObject({
+      ok: true,
+    });
     const sheetId = "sheet-1";
     const range = {
       op: "defineRange",

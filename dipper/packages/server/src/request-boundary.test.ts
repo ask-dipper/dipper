@@ -122,7 +122,7 @@ describe("web request boundary", () => {
   it("takes a whole CSV file for a seed", async () => {
     const reply = await call(
       port(),
-      "/api/commands/dbt.seed.draft?as=sam@acme.com",
+      "/api/commands/dbt.draft?as=sam@acme.com",
       { "content-type": "application/json" },
       JSON.stringify({ csv: "x".repeat(2_000_000) }),
     );

@@ -96,11 +96,11 @@ Claude and ChatGPT can't make changes this way, since Dipper can't see what the 
 
 ### The record
 
-Dipper writes down each change before it sends it, as one that may or may not have happened, and then what the tool answered. So a server that stops halfway loses none. `connection.changes` lists them for developers and admins: when, as whom, which function, what was sent, and the start of the answer, with contact details left out. Changes made through an [MCP server](mcp-servers.md)'s tools are in the same list, by a function or straight from chat. For one made with a person's own sign-in it names only the tool, since what they sent and were told is theirs. They are lines of the [action log](measurement.md#the-action-log). What was sent and answered is cleared after [365 days](privacy-and-retention.md), and the rest stays.
+Dipper writes down each change before it sends it, as one that may or may not have happened, and then what the tool answered. So a server that stops halfway loses none. `usage.audit` with `outside: true` lists them for developers and admins: when, as whom, which function, what was sent, and the start of the answer, with contact details left out. Changes made through an [MCP server](mcp-servers.md)'s tools are in the same list, by a function or straight from chat. For one made with a person's own sign-in it names only the tool, since what they sent and were told is theirs. They are lines of the [action log](measurement.md#the-action-log). What was sent and answered is cleared after [365 days](privacy-and-retention.md), and the rest stays.
 
 ## Saving one
 
-- **Developers and admins** save, change, and remove connections: in the form chat shows ([below](#from-chat)), in Settings → Keys to your tools (part of AI and API keys for an admin) ([settings](settings.md#workspace)), or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. The agent itself never saves one, nor does MCP, a script, or an API token.
+- **Developers and admins** save, change, and remove connections: in the form chat shows ([below](#from-chat)), in Settings → Keys to your tools (part of AI and API keys for an admin) ([settings](settings.md#workspace)), or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. The agent itself never saves one, nor does MCP, a script, or an API token. It can remove one, and asks first.
 - **What is saved:** what the key is for, a name, an https address, the header that carries the key (`Authorization: Bearer {key}` unless the API wants another), other headers every request carries, such as the API's version, the paths where a `POST` only reads, and the key.
 - **A change needs the key again,** so nobody can point a saved key at another address.
 - **Removing one** makes the functions that use it fail from then on. It doesn't end the key in the tool.
@@ -128,12 +128,13 @@ Connections, [AI providers' keys](models-and-usage.md#providers-and-keys), and w
 
 | Command | Who | What it does |
 |---|---|---|
-| `connection.list` | Editors and admins | Each connection's address, what it is for, who may use it, who saved it, and the functions that use it |
+| `connection.list` | Everyone | For editors and admins, each outside API's address, what it is for, who may use it, who saved it, and the functions that use it. For everyone, the [MCP servers](mcp-servers.md) they may use |
 | `connection.key.form` | Developers and admins, in chat | Shows the form for a key, filled in |
-| `connection.save`, `connection.remove` | Developers and admins, in person | Saves or forgets one |
-| `connection.share` | Admins | Names the people and groups who may use one that makes changes |
+| `connection.save` | Developers and admins, in person | Saves one |
+| `connection.remove` | Developers and admins | Forgets one: `kind: api` or `kind: mcp` |
+| `connection.share` | Admins, and developers for an MCP server | Names the people and groups who may use an API that makes changes, or an MCP server |
 | `connection.request` | A published function's run, and developers and admins, in chat too | One request that reads, or a change for a function that `function.apply` runs |
-| `connection.changes` | Developers and admins | What Dipper changed in other tools, through a connection or an MCP server |
+| `usage.audit` with `outside: true` | Developers and admins | What Dipper changed in other tools, through a connection or an MCP server |
 | `function.apply` | Whoever may use the connection or the MCP server | Runs a function and makes its changes as it goes |
 | `function.approval.list`, `function.approval.revoke` | Everyone, for their own | Which functions run without asking them, and taking that back |
 

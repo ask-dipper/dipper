@@ -42,7 +42,7 @@ beforeEach(async () => {
     },
   });
   fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
-  await run("app.workbook.create", { app: "plan", title: "Plan" });
+  await run("app.create", { kind: "spreadsheet", app: "plan", title: "Plan" });
   const shown = await run("app.workbook.preview", { app: "plan", revision: 1, source: SOURCE });
   const { preview } = Value.Parse(WarehousePreview, shown.ok ? shown.result : undefined);
   const tab = { op: "addWarehouse", sheetId: "rows", name: "Rows", source: SOURCE, preview };

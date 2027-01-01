@@ -16,7 +16,11 @@ const importCsv = async (csv: string) =>
 describe("importCsv", () => {
   beforeEach(async () => {
     repo = await draftsRepo(fake.cube);
-    await repo.run("li@acme.com", "app.workbook.create", { app: "plan", title: "Plan" });
+    await repo.run("li@acme.com", "app.create", {
+      kind: "spreadsheet",
+      app: "plan",
+      title: "Plan",
+    });
   });
 
   it("adds a tab with each column typed, which undo takes away", async () => {

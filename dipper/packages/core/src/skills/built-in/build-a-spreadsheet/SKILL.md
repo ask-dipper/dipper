@@ -10,7 +10,7 @@ A forecast needs editable assumptions; a report for browsing trends may be bette
 a dashboard (load `build-a-dashboard` with `skill.get`). Check `app.list` before
 creating a duplicate. Inspect each command with `command.describe` before first use.
 
-- New: `app.workbook.create` saves a private spreadsheet immediately. Reuse its first
+- New: `app.create` with `kind: spreadsheet` saves a private spreadsheet immediately. Reuse its first
   blank tab. Use the returned sheet ID, not the tab name, for edits.
 - Existing: read `app.get` and, if there's a draft, `draft.get`. Work from the
   shared draft when present. Read the relevant ranges with `app.workbook.read`.

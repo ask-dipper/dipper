@@ -108,7 +108,7 @@ const call = async (
   runCommand("mcp.call", { server: "helpdesk", tool, arguments: {} }, as(email, CHAT, more));
 
 const statusOf = async ({ as }: Workspace, email: string) => {
-  const list = await result("mcp.list", {}, as(email));
+  const list = await result("connection.list", {}, as(email));
   return /"state":"(\w+)"/u.exec(JSON.stringify(list))?.[1];
 };
 
@@ -137,7 +137,7 @@ describe("adding a server", () => {
 
   it("gives no Slack app where people have no address to come back to", async () => {
     const maya = workspace({}, { addresses: undefined }).as("maya@acme.com");
-    const { known } = Value.Parse(McpServerList, await result("mcp.list", {}, maya));
+    const { known } = Value.Parse(McpServerList, await result("connection.list", {}, maya));
     expect(known.find(({ id }) => id === "slack")?.app).toBeUndefined();
   });
 
@@ -240,7 +240,7 @@ describe("a shared key", () => {
     ).toMatch(/^conflict: /u);
     await result("mcp.secret.set", secret, desk.as("maya@acme.com"));
     expect((await call(desk, "sam@acme.com", "search_tickets")).ok).toBe(true);
-    const seen = JSON.stringify(await result("mcp.list", {}, desk.as("maya@acme.com")));
+    const seen = JSON.stringify(await result("connection.list", {}, desk.as("maya@acme.com")));
     expect(seen).toContain("maya@acme.com");
     expect(seen).not.toContain("desk-key-1");
     expect(await readFile(join(repoDir, "mcp.yaml"), "utf8")).not.toContain("desk-key-1");
@@ -268,8 +268,8 @@ describe("what may run", () => {
     const alone = { origin: { conversation: "1", unattended: true } as const };
     const why = /^forbidden: .*it only reads/u;
     expect((await call(desk, "sam@acme.com", "search_tickets", alone)).ok).toBe(true);
-    const limit = { server: "helpdesk", changes: "never", tools: { reply_ticket: "allow" } };
-    await result("mcp.limit.set", limit, desk.as("maya@acme.com"));
+    const limits = { changes: "never", tools: { reply_ticket: "allow" } };
+    await result("mcp.server.edit", { server: "helpdesk", limits }, desk.as("maya@acme.com"));
     const confirmed = { ...alone, confirmed: SEEN };
     expect(refusal(await call(desk, "sam@acme.com", "reply_ticket", confirmed))).toMatch(why);
     await result("mcp.choice.set", { server: "helpdesk", reads: "ask" }, desk.as("sam@acme.com"));
@@ -302,7 +302,7 @@ describe("what may run", () => {
     await add(desk);
     const maya = desk.as("maya@acme.com");
     const set = async (tools: object) =>
-      result("mcp.limit.set", { server: "helpdesk", tools }, maya);
+      result("mcp.server.edit", { server: "helpdesk", limits: { tools } }, maya);
     // Nothing to put back yet, which is no mistake.
     await set({ delete_ticket: null });
     await set({ delete_ticket: "never" });
@@ -315,12 +315,12 @@ describe("what may run", () => {
     const desk = workspace({ openList: true });
     await add(desk);
     await result(
-      "mcp.limit.set",
-      { server: "helpdesk", changes: "never" },
+      "mcp.server.edit",
+      { server: "helpdesk", limits: { changes: "never" } },
       desk.as("maya@acme.com"),
     );
     const found = await result(
-      "mcp.tool.find",
+      "mcp.tool.list",
       { server: "helpdesk" },
       desk.as("sam@acme.com", CHAT),
     );
@@ -367,8 +367,8 @@ describe("a call", () => {
     expect(refusal(await runCommand("mcp.call", confirmed, chat))).toMatch(/^forbidden: /u);
     const reads = desk.as("sam@acme.com", { ...CLI, scope: "read" });
     expect(refusal(await runCommand("mcp.call", confirmed, reads))).toMatch(/^forbidden: /u);
-    const never = { server: "helpdesk", changes: "never" };
-    await result("mcp.limit.set", never, desk.as("maya@acme.com"));
+    const never = { server: "helpdesk", limits: { changes: "never" } };
+    await result("mcp.server.edit", never, desk.as("maya@acme.com"));
     expect(refusal(await runCommand("mcp.call", confirmed, cli))).toMatch(
       /^forbidden: .*never run/u,
     );
@@ -457,7 +457,11 @@ describe("a client an admin registered", () => {
       desk.desk.provider.secrets.length = 0;
       expect(refusal(await call(desk, "sam@acme.com", "search_tickets"))).toMatch(why);
       expect(new Set(desk.desk.provider.secrets)).toEqual(new Set([""]));
-      await result("mcp.server.remove", { server: "helpdesk" }, desk.as("maya@acme.com"));
+      await result(
+        "connection.remove",
+        { kind: "mcp", connection: "helpdesk" },
+        desk.as("maya@acme.com"),
+      );
     }
   });
 
@@ -545,7 +549,7 @@ describe("mcp.yaml", () => {
     );
     const entry = { title, url: HELPDESK, sign_in: "none" };
     await writeFile(join(repoDir, "mcp.yaml"), JSON.stringify({ desk: entry }));
-    expect(refusal(await runCommand("mcp.list", {}, as("maya@acme.com")))).toMatch(
+    expect(refusal(await runCommand("connection.list", {}, as("maya@acme.com")))).toMatch(
       /^invalid_file: /u,
     );
   });
@@ -578,7 +582,11 @@ describe("a call as things change", () => {
     const limited = await ready();
     expect(await changing(limited, "changes: ask", "changes: never")).toMatch(/never run/u);
     expect(limited.desk.calls).toEqual([]);
-    await result("mcp.server.remove", { server: "helpdesk" }, limited.as("maya@acme.com"));
+    await result(
+      "connection.remove",
+      { kind: "mcp", connection: "helpdesk" },
+      limited.as("maya@acme.com"),
+    );
     const moved = await ready();
     expect(await changing(moved, "helpdesk.example/mcp", "helpdesk.example/v2")).toMatch(
       /^conflict: /u,
@@ -669,14 +677,14 @@ describe("Google's servers", () => {
       maya(desk),
     );
   const states = async (desk: Google) => {
-    const { servers } = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
+    const { servers } = Value.Parse(McpServerList, await result("connection.list", {}, maya(desk)));
     return Object.fromEntries(servers.map(({ id, status }) => [id, status.state]));
   };
 
   it("share one client and its secret, saved once", async () => {
     const desk = google();
     await addOne(desk, "gmail", { clientId: CLIENT.id });
-    const before = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
+    const before = Value.Parse(McpServerList, await result("connection.list", {}, maya(desk)));
     expect(before.known.find(({ id }) => id === "google-drive")?.clientId).toBe(CLIENT.id);
     expect(before.known.find(({ id }) => id === "google-sheets")).toMatchObject({
       clientId: CLIENT.id,
@@ -700,7 +708,7 @@ describe("Google's servers", () => {
     expect(desk.desk.provider.secrets).toEqual([CLIENT.secret]);
     // One sign-in is for one server, whatever they share.
     expect(await states(desk)).toEqual({ gmail: "sign_in", "google-drive": "ready" });
-    const { servers } = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
+    const { servers } = Value.Parse(McpServerList, await result("connection.list", {}, maya(desk)));
     expect(servers.map(({ setup }) => setup?.sharedWith)).toEqual([["Google Drive"], ["Gmail"]]);
   });
 
@@ -732,7 +740,9 @@ describe("Google's servers", () => {
   it("don't keep a secret saved as its server is removed", async () => {
     const desk = google();
     await addOne(desk, "gmail", { clientId: CLIENT.id });
-    desk.midway(async () => result("mcp.server.remove", { server: "gmail" }, maya(desk)));
+    desk.midway(async () =>
+      result("connection.remove", { kind: "mcp", connection: "gmail" }, maya(desk)),
+    );
     expect(refusal(await save(desk, "gmail"))).toMatch(/^not_found/u);
     await writeFile(
       join(repoDir, "mcp.yaml"),
@@ -750,7 +760,7 @@ describe("Google's servers", () => {
     const server = serverNamed(await readMcpServers(repoDir), "gmail");
     await desk.records.saveSecret(server, { secret: "s", by: "maya@acme.com", at: "now" });
     expect(await states(desk)).toEqual({ gmail: "needs_client" });
-    const list = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
+    const list = Value.Parse(McpServerList, await result("connection.list", {}, maya(desk)));
     expect(list.servers[0]?.setup?.usesSignInClient).toBe(true);
     expect(list.known.find(({ id }) => id === "google-drive")?.clientId).toBeUndefined();
     const start = { server: "gmail", page: "mcp" };

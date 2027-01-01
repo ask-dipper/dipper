@@ -10,13 +10,8 @@ import {
 import { Value } from "typebox/value";
 import { compactEdit, cellSummary } from "./workbook-impact.ts";
 import type { Question } from "../browser.ts";
-import { briefly, type Worded, type Wording } from "./approval.ts";
+import { briefly, type Wording } from "./approval.ts";
 import { fieldsOf } from "@dipper/core";
-
-export const createWorkbookWording: Worded = (input) => ({
-  question: `Create the spreadsheet ${String(fieldsOf(input).get("title"))}?`,
-  effect: "Start with one blank sheet. Only you and admins can see it until you share it.",
-});
 
 function cellWords(cell: WorkbookCell) {
   const { formula, text, value, ...style } = cell;

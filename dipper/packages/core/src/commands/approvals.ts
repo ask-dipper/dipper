@@ -89,7 +89,9 @@ export async function removeSummary(
   if (discardsChanges(name, input)) {
     return discardSummary(as, input);
   }
-  const snapshot = name === "dbt.snapshot.remove" ? fieldsOf(input).get("snapshot") : undefined;
+  const fields = fieldsOf(input);
+  const snapshot =
+    name === "dbt.remove" && fields.get("kind") === "dbt.snapshot" ? fields.get("name") : undefined;
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;
 }
 

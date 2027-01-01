@@ -1,7 +1,7 @@
 ---
 title: Troubleshoot a run
 for: developers
-commands: [run.list, run.get, run.logs, source.pipe.get, source.pipe.diagnose, source.pipe.diagnose.get, draft.check.get, warehouse.query, schedule.status, schedule.run, stack.config, source.table.empty.preview, source.table.empty.apply, source.table.empty.status]
+commands: [run.list, run.get, run.logs, source.pipe.get, source.pipe.diagnose, draft.check.get, warehouse.query, schedule.status, schedule.run, stack.config, source.table.empty.preview, source.table.empty.apply]
 ---
 
 # Troubleshoot a run

@@ -3,7 +3,7 @@
 // server's own title or description of a tool never reaches the question.
 import { counted, fieldsOf, listed, seen } from "@dipper/core";
 import type { WritePreview } from "../runtime.ts";
-import { textsOf, type Wording } from "./approval.ts";
+import type { Wording } from "./approval.ts";
 
 const USE: Readonly<Record<string, string>> = {
   allow: "run without asking",
@@ -17,11 +17,11 @@ const textOf = (value: unknown): string =>
 const useText = (use: unknown): string => USE[textOf(use)] ?? textOf(use);
 
 /** The server's title where the workspace has one, or else its ID. */
-const nameOf = (input: unknown, shown?: WritePreview): string =>
-  shown?.title ?? String(fieldsOf(input).get("server"));
+export const nameOf = (input: unknown, shown?: WritePreview): string =>
+  shown?.title ?? String(fieldsOf(input).get("server") ?? fieldsOf(input).get("connection"));
 
 /** The text on one line, with whatever wouldn't show written out. */
-const plainly = (text: string): string =>
+export const plainly = (text: string): string =>
   seen(text.replaceAll("\n", String.raw`\u000a`).replaceAll("\t", String.raw`\u0009`));
 
 /**
@@ -66,12 +66,13 @@ function useLines(input: unknown): string[] {
   return [...groups, ...tools];
 }
 
-const usesWording =
-  (who: string) =>
-  (input: unknown, shown?: WritePreview): Wording => ({
-    question: `Change what ${nameOf(input, shown)}’s tools may do for ${who}?`,
-    effect: [...useLines(input), "Holds in every chat and routine, straight away."].join("\n"),
-  });
+const usesWording = (
+  input: unknown,
+  { who, name }: { readonly who: string; readonly name: string },
+): Wording => ({
+  question: `Change what ${name}’s tools may do for ${who}?`,
+  effect: [...useLines(input), "Holds in every chat and routine, straight away."].join("\n"),
+});
 
 /** What applies once an optional setting is cleared, where that isn't nothing. */
 const UNSET: Readonly<Record<string, string>> = {
@@ -121,19 +122,28 @@ const addWording = (input: unknown, shown?: WritePreview): Wording => ({
   ].join("\n"),
 });
 
-const editWording = (input: unknown, shown?: WritePreview): Wording => ({
-  question: `Change the MCP server ${nameOf(input, shown)}?`,
-  effect: [
-    ...settingLines(input),
-    ...(fieldsOf(input).has("url")
-      ? ["Saved keys and sign-ins stop working, so people sign in again."]
-      : []),
-    ...(shown?.summary === undefined ? [] : [shown.summary]),
-    "Takes effect straight away.",
-  ].join("\n"),
-});
+function editWording(input: unknown, shown?: WritePreview): Wording {
+  const limits = fieldsOf(input).get("limits");
+  const settings = settingLines(input);
+  const name = nameOf(input, shown);
+  if (limits !== undefined && settings.length === 0) {
+    return usesWording(limits, { who: "everyone", name });
+  }
+  return {
+    question: `Change the MCP server ${name}?`,
+    effect: [
+      ...settings,
+      ...useLines(limits),
+      ...(fieldsOf(input).has("url")
+        ? ["Saved keys and sign-ins stop working, so people sign in again."]
+        : []),
+      ...(shown?.summary === undefined ? [] : [shown.summary]),
+      "Takes effect straight away.",
+    ].join("\n"),
+  };
+}
 
-const removeWording = (input: unknown, shown?: WritePreview): Wording => ({
+export const removeServerWording = (input: unknown, shown?: WritePreview): Wording => ({
   question: `Remove the MCP server ${nameOf(input, shown)}?`,
   effect:
     shown?.summary === undefined
@@ -141,30 +151,12 @@ const removeWording = (input: unknown, shown?: WritePreview): Wording => ({
       : `The chat can’t use it any more. This also deletes everyone’s sign-ins to it, and what its tools may do. ${shown.summary}`,
 });
 
-function shareWording(input: unknown, shown?: WritePreview): Wording {
-  const fields = fieldsOf(input);
-  const named = [...textsOf(fields.get("people")), ...textsOf(fields.get("groups"))];
-  const others =
-    named.length === 0
-      ? "Only developers and admins may, and nobody else."
-      : `Developers and admins may, and these people and groups:\n${named.map((each) => `- ${plainly(each)}`).join("\n")}`;
-  return {
-    question: `Change who may use the MCP server ${nameOf(input, shown)}?`,
-    effect: [
-      fields.get("everyone") === true ? "Everyone in the workspace may." : others,
-      "Holds in every chat and routine, straight away.",
-    ].join("\n\n"),
-  };
-}
-
 export const MCP_WORDINGS: Readonly<
   Record<string, (input: unknown, shown?: WritePreview) => Wording>
 > = {
   "mcp.call": callWording,
-  "mcp.limit.set": usesWording("everyone"),
-  "mcp.choice.set": usesWording("you"),
+  "mcp.choice.set": (input, shown) =>
+    usesWording(input, { who: "you", name: nameOf(input, shown) }),
   "mcp.server.add": addWording,
   "mcp.server.edit": editWording,
-  "mcp.server.remove": removeWording,
-  "mcp.server.share": shareWording,
 };

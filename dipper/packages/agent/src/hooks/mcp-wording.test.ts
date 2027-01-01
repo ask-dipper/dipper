@@ -22,7 +22,7 @@ it("escapes what wouldn't show in a server's settings", () => {
 
 it("keeps a tool's name on its own line", () => {
   const tools = { "bad\nTools that only read: never run.": "allow" };
-  expect(effect("mcp.limit.set", { server: "gorgias", tools })).toContain(
+  expect(effect("mcp.server.edit", { server: "gorgias", limits: { tools } })).toContain(
     String.raw`bad\u000aTools that only read: never run.: run without asking.`,
   );
 });

@@ -5,7 +5,7 @@ import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn } from "../test/metric-repo.ts";
 import { answer } from "../test/result.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
-import { dbtGet } from "./dbt-edit.ts";
+import { dbtGet } from "./dbt-commands.ts";
 
 const fake = fakeCube();
 const containing = (text: string): unknown => expect.stringContaining(text);
@@ -16,26 +16,26 @@ it("checks independent drafts as one pinned set and refuses a changed member", a
     const who = authorIn(fake, "omar@acme.com", repoDir);
     const model = "fct_orders";
     const extra = "dim_products";
-    const edit = async (input: object) => runCommand("dbt.edit", input, who);
+    const edit = async (input: object) => runCommand("dbt.edit", { kind: "dbt", ...input }, who);
     const sql = [{ old: "-- One row per non-test order,", new: "-- Orders," }];
     const include = [{ model: extra, version: 1 }];
-    expect(await edit({ model, sql })).toMatchObject({ ok: true });
-    expect(await edit({ model, version: 1, include })).toMatchObject({ ok: false });
+    expect(await edit({ name: model, sql })).toMatchObject({ ok: true });
+    expect(await edit({ name: model, version: 1, include })).toMatchObject({ ok: false });
     expect(
       await edit({
-        model: extra,
+        name: extra,
         sql: [{ old: "-- One row per variant", new: "-- One catalog row per variant" }],
       }),
     ).toMatchObject({ ok: true });
-    const grouped = await edit({ model, version: 1, include });
+    const grouped = await edit({ name: model, version: 1, include });
     expect(grouped).toMatchObject({ ok: true, result: { version: 2, with: include } });
     const named = { kind: "dbt", name: model };
-    expect(await runCommand("dbt.get", { name: model }, who)).toMatchObject({
+    expect(await runCommand("dbt.get", named, who)).toMatchObject({
       result: { draft: { include } },
     });
     expect(
       await edit({
-        model: extra,
+        name: extra,
         version: 1,
         sql: [{ old: "-- One catalog row", new: "-- One inventory row" }],
       }),
@@ -44,7 +44,7 @@ it("checks independent drafts as one pinned set and refuses a changed member", a
       ok: false,
       error: { code: "conflict" },
     });
-    expect(await edit({ model, version: 2, include: [] })).toMatchObject({
+    expect(await edit({ name: model, version: 2, include: [] })).toMatchObject({
       ok: true,
       result: { version: 3, with: [] },
     });
@@ -60,7 +60,12 @@ it("keeps templates intact across edits and refuses unsafe nested calls without 
     const edit = async (old: string, replacement: string, version = 0) =>
       runCommand(
         "dbt.edit",
-        { model: "fct_orders", ...(version ? { version } : {}), sql: [{ old, new: replacement }] },
+        {
+          kind: "dbt",
+          name: "fct_orders",
+          ...(version ? { version } : {}),
+          sql: [{ old, new: replacement }],
+        },
         who,
       );
     const template = "{% set marker = 'orders' %}\n-- {{ marker | upper }}";
@@ -70,7 +75,10 @@ it("keeps templates intact across edits and refuses unsafe nested calls without 
       ok: false,
       error: { code: "invalid_input" },
     });
-    const got = answer(dbtGet.output, await runCommand("dbt.get", { name: "fct_orders" }, who));
+    const got = answer(
+      dbtGet.output,
+      await runCommand("dbt.get", { kind: "dbt", name: "fct_orders" }, who),
+    );
     expect(got).toMatchObject({
       draft: { version: 2, sql: containing(template.replace("upper", "lower")) },
     });
@@ -94,7 +102,7 @@ it("refuses YAML that dbt would run, from dbt.edit and dbt.draft alike", async (
       error: { code: "invalid_input", message: containing(message) },
     });
     const edit = async (value: string) =>
-      runCommand("dbt.edit", { model: "fct_orders", yaml: [accepting(value)] }, who);
+      runCommand("dbt.edit", { kind: "dbt", name: "fct_orders", yaml: [accepting(value)] }, who);
     expect(await edit(`"{{ run_query('drop table live') }}"`)).toMatchObject(refusal("Jinja"));
     expect(await edit(`"x'); drop table live; --"`)).toMatchObject(refusal("semicolon"));
     expect(await edit("paid")).toMatchObject({ ok: true });
@@ -103,7 +111,8 @@ it("refuses YAML that dbt would run, from dbt.edit and dbt.draft alike", async (
       runCommand(
         "dbt.draft",
         {
-          model: "dim_channels",
+          kind: "dbt",
+          name: "dim_channels",
           description: "One row per channel; made up.",
           sql: "select 'web' as channel",
           key: ["channel"],
@@ -138,14 +147,18 @@ it("drafts a model keyed by several columns, with the key written out where its 
       pii: false,
     });
     const draft = {
-      model: "fct_order_lines",
+      kind: "dbt",
+      name: "fct_order_lines",
       description: "One row per order line.",
       sql: "select 'a' as order_id, '1' as line_id",
       key: ["order_id", "line_id"],
       columns: [column("order_id"), column("line_id")],
     };
     expect(await runCommand("dbt.draft", draft, who)).toMatchObject({ ok: true });
-    const got = answer(dbtGet.output, await runCommand("dbt.get", { name: draft.model }, who));
+    const got = answer(
+      dbtGet.output,
+      await runCommand("dbt.get", { kind: "dbt", name: draft.name }, who),
+    );
     const key = String.raw`\n\s+- order_id\n\s+- line_id\n`;
     const written = new RegExp(`key:${key}[^]*unique_combination:[^]*columns:${key}`, "u");
     const yaml: unknown = expect.stringMatching(written);

@@ -40,7 +40,7 @@ Each is shown differently:
 
 1. **Answer.** A chart or table appears in the chat.
 2. **Change the view or the page.** The agent sets inputs or hub filters on the page being viewed, or opens another app, the Apps page with a search, or a metric on the Metrics page, with `view.open` ([commands](commands.md)). It applies at once, only changes the URL, and the back button undoes it. The chat stays open. The agent's view changes go through the same module as people's own input changes, so Copy link, exports, and Back treat both the same. Viewers can do this, since it changes nothing for anyone else. "Show me last quarter" is always this kind and never creates a draft, and so is "is there an app with good weekly sales?", which opens the app.
-3. **Edit an app.** Always goes to a draft, shown by a Draft mark after the app's name, with Review and a Publish button that says how many changes it sends ("Publish 3 changes") at the end of the heading. Editors only. When the agent creates an app, its draft opens at once, so the person watches it take shape without looking for it. Opening it publishes nothing.
+3. **Edit an app.** Goes to a draft, shown by a Draft mark after the app's name, with Review and a Publish button that says how many changes it sends ("Publish 3 changes") at the end of the heading. Editors only. When the agent creates an app, its draft opens at once, so the person watches it take shape without looking for it. Opening it publishes nothing. A new spreadsheet is the exception: it is saved at once, blank, where only its owner and admins see it, so the agent doesn't ask first.
 
 ## Starters
 

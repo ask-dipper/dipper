@@ -73,7 +73,12 @@ beforeEach(async () => {
     },
     "made-up-key",
   );
-  await works(MAYA, "connection.share", { connection: "mail", people: [], groups: ["brand"] });
+  await works(MAYA, "connection.share", {
+    kind: "api",
+    connection: "mail",
+    people: [],
+    groups: ["brand"],
+  });
   await works(LI, "skill.save", {
     name: "launch-list",
     text: "---\nname: launch-list\ndescription: How a launch runs.\n---\n\n1. Start from the brief.\n",

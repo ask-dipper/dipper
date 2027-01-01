@@ -369,7 +369,6 @@ function ranEntry(command: string, ended: Ended | undefined) {
   return {
     command,
     ok: outcome?.ok ?? false,
-    ...(outcome?.openedApp === undefined ? {} : { openedApp: outcome.openedApp }),
     ...(outcome?.openedConversation === undefined
       ? {}
       : { conversation: outcome.openedConversation }),

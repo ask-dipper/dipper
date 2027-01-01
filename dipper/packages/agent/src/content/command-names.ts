@@ -28,7 +28,7 @@ export const runsSeveral = (source: string): boolean => [CODE_RUN, RUN_COMMAND].
 /** The commands that change what an app shows, by hand or in a script. */
 const APP_EDITS = new Set(["app.edit", "app.custom.edit", "app.workbook.edit"]);
 /** The commands that make a new one. */
-const APP_CREATES = new Set(["app.create", "app.copy", "app.custom.create", "app.workbook.create"]);
+const APP_CREATES = new Set(["app.create", "app.copy"]);
 
 export const changesApp = (command: string): boolean =>
   APP_EDITS.has(command) || APP_CREATES.has(command);

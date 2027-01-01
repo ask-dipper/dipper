@@ -1,4 +1,4 @@
-// dbt.draft, and a model's kind of the draft.* commands
+// A model's dbt.draft, and its kind of the draft.* commands
 // (concept/data-stack.md#changing-dbt-models). A draft holds one of the client's own dbt models,
 // new or changed: its SQL and its YAML. It is shared by developers and Dipper's support account,
 // not admins, since a model's SQL can read every staging table. The checks are Dipper Connectors' own:
@@ -6,7 +6,7 @@
 // (dbt/rules-check.ts), and dbt_check when asked, which builds it in a scratch namespace and reports
 // each model's and test's outcome.
 import Type, { type Static } from "typebox";
-import { defineCommand, type Context } from "../command.ts";
+import type { Context } from "../command.ts";
 import { DbtDraft, KeptModelDraft, ModelName, type StoredDbtDraft } from "../dbt/draft.ts";
 import { isDbtEditDraft } from "../dbt/edit-draft.ts";
 import { columnsOfEditDraft } from "../dbt/edit-files.ts";
@@ -15,7 +15,6 @@ import { DBT_DRAFTS } from "../dbt/stored.ts";
 import { dbtDraftSummary } from "../dbt/summary.ts";
 import { chainFiles } from "../dbt/below.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
-import { removalFiles } from "../dbt/remove.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
 import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
@@ -24,12 +23,11 @@ import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";
 import { declaredSources } from "../dbt/source-definitions.ts";
 import { DBT_CHECKS, dbtCheckOf, scratchName } from "../dbt/draft-checks.ts";
-import { developerKept } from "../loads/draft-checks.ts";
-import { previewed } from "../dbt/publish.ts";
-import { removableKind, WholeFile } from "./dbt-kind.ts";
+import { developerKept, type CheckedKind } from "../loads/draft-checks.ts";
+import { previewed, publishStep } from "../dbt/publish.ts";
+import { ofKind, WholeFile } from "./dbt-kind.ts";
 import { runRules, RulesResult } from "../dbt/rules-check.ts";
 import type { DraftStep } from "../drafts/kind.ts";
-import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ model: ModelName }, { additionalProperties: false });
 
@@ -56,7 +54,7 @@ async function mustReachStaging(context: Context, sources: readonly string[]): P
 }
 
 export const DbtDraftOutput = Type.Object({
-  model: Type.String(),
+  name: Type.String(),
   changes: Type.Boolean({
     description: "True when the project has the model, so publishing changes it.",
   }),
@@ -96,7 +94,7 @@ export async function saveModelDraft(
   const rules = await runRules(context, { model, name: scratchName(model), files });
   return {
     result: {
-      model,
+      name: model,
       changes,
       files: [...files],
       refs: [...reads.refs],
@@ -108,34 +106,26 @@ export async function saveModelDraft(
   };
 }
 
-export const dbtDraft = defineCommand({
-  name: "dbt.draft",
-  description: `Checks one of the client's own dbt models, new or changed, and saves it as that model's draft, replacing the draft it had. For an existing model or an open file-based draft, prefer dbt.get and dbt.edit; dbt.draft refuses to overwrite an open dbt.edit draft. It goes with the open drafts of the models it reads with ref(), all the way down: they are checked, previewed, and published with it, so a chain of new models, or a change across models, is drafted from the bottom and published from the top. Returns the files publishing would write, the models and sources its SQL reads, whether the project has the model already, and the draft's new version. ${ONLY} The SQL is one select with safe dbt Jinja: {{ source('source', 'table') }}, {{ ref('model') }} or {{ ref('package', 'model') }}, {{ this }}, {{ config(...) }} without SQL hooks, nested macros, checked set values, bounded list and range loops, incremental and target conditions, and {# comments #}. Where Dipper Connectors builds the project (the client repo has client.yaml), a cleaned table is a model of its dbt package, read with {{ ref('stg_<source>__<table>') }}; a load's raw tables with no cleaned table, such as a Google Sheets tab, are read with the source() that source.declare returns once it has declared them. Dipper Connectors sorts models into layers by folder and name, and refuses one that breaks them: a mart (fct_ or dim_, in marts) reads staging, intermediate, and mart models, never a source() directly; a staging model is named stg_<source>__<table>, goes in the folder staging/<source>, and is the only kind that reads a source(); an intermediate model is named int_ and goes in intermediate. So a raw table that source.declare declared needs its own staging model drafted first, and the mart reads that with ref(). The first staging or intermediate model's draft also adds that layer's section to dbt_project.yml, and publishing commits it with the model. Unsafe Jinja builtins (such as run_query, env_var, adapter.*, or config SQL hooks), unsupported {% blocks %}, or a second statement is refused. Every column needs a description, a type, and a pii decision. Where Dipper Connectors builds the project (the client repo has client.yaml), the draft also declares what Dipper Connectors' model checks ask for: on every model, an owner (unless dbt_project.yml sets one for its folder), a grain (the description, unless given), and a key or noKeyReason; on a mart, also identity on each id column, temporal on each timestamp and date, and currency with an exact decimal type on each *_amount. There, as it saves, Dipper runs Dipper Connectors' rules check on the draft, which parses the project and runs those model checks in seconds, beside any load. A draft dbt can't parse, or that breaks any model check, is saved all the same, and rules comes back failed with dbt's error or every problem at once, each in Dipper Connectors' words: fix them all and draft again before draft.check, which would stop at the same place. A model the project has keeps its files, and only its own YAML entry changes. It doesn't build the model: draft.check does.`,
-  input: Type.Object(
-    { ...DbtDraft.properties, version: ReadVersion },
-    { additionalProperties: false },
-  ),
-  output: DbtDraftOutput,
-  effects: "write",
-  // Nothing reads a draft, and the person sees it before it is published, so the in-app agent
-  // saves one without asking.
-  guidance:
-    "Before the first draft on a client Dipper Connectors builds, know its layers: a mart never reads source() directly. For a raw table source.declare declared, draft a staging model first, named stg_<source>__<table> with folder staging/<source>, that selects from the source() and renames and casts its columns; then draft the mart on {{ ref('stg_<source>__<table>') }}, and check, preview, and publish the mart, which carries the staging draft with it. For a table-materialized fact or time-series mart, end the final SELECT with ORDER BY on its primary date or timestamp column (and any common filter column after it) so the warehouse stores rows in date order for fast range queries; skip sorting on small dimension tables and views. Ask the person who owns the tables before the first draft unless a model in the project already takes its owner from dbt_project.yml, and give that owner on every draft. When rules comes back failed, the draft isn't ready: fix everything rules.fix names and draft again, without asking the person, before checking or saying it is done.",
-  draft: true,
-  ...FOR_AUTHORS,
-  run: async ({ version: expected, ...draft }, context) => {
-    // Refused here before Dipper Connectors' rules run; saving checks again under the repo lock.
-    await mustBeFreeName(context, "model", draft.model);
-    const open = await storeOf(DBT_DRAFTS.store(context)).get(draft.model);
-    mustNotBeEditDraft(draft.model, open.draft?.definition);
-    return saveModelDraft(context, draft, {
-      expected,
-      checkCurrent: (current) => {
-        mustNotBeEditDraft(draft.model, current);
-      },
-    });
-  },
-});
+const { model: _model, ...MODEL_FIELDS } = DbtDraft.properties;
+export const ModelDrafted = ofKind("dbt", ModelName, { ...MODEL_FIELDS, version: ReadVersion });
+
+/** dbt.draft for a model. */
+export async function draftModel(
+  { kind, name: model, version: expected, ...fields }: Static<typeof ModelDrafted>,
+  context: Context,
+): Promise<{ result: Static<typeof DbtDraftOutput> }> {
+  const draft = { model, ...fields };
+  // Refused here before Dipper Connectors' rules run; saving checks again under the repo lock.
+  await mustBeFreeName(context, "model", draft.model);
+  const open = await storeOf(DBT_DRAFTS.store(context)).get(draft.model);
+  mustNotBeEditDraft(draft.model, open.draft?.definition);
+  return saveModelDraft(context, draft, {
+    expected,
+    checkCurrent: (current) => {
+      mustNotBeEditDraft(draft.model, current);
+    },
+  });
+}
 
 const dbtKept = developerKept({
   approval: { guidance: PREVIEWED, summary: dbtDraftSummary },
@@ -214,15 +204,16 @@ const dbtPreview: DraftStep = {
 };
 
 /**
- * A dbt model's drafts, as the draft.* commands take them, and dbt.remove. draft.publish publishes
+ * A dbt model's drafts, as the draft.* commands take them. draft.publish publishes
  * only the version named, once Dipper Connectors' check of it passed. It commits the files as the person,
  * removes the draft with its check's branch and scratch build, and starts dbt_build, so the model
  * reaches the tables people read.
  */
-export const { kind: dbtKind, remove: dbtRemove } = removableKind({
-  kept: { ...dbtKept, check: dbtChecked },
+export const dbtKind: CheckedKind = {
+  ...dbtKept,
+  check: dbtChecked,
   preview: dbtPreview,
-  publishing: {
+  publish: publishStep({
     key: "model",
     drafts: DBT_DRAFTS,
     noun: "dbt model",
@@ -230,11 +221,5 @@ export const { kind: dbtKind, remove: dbtRemove } = removableKind({
     filesOf: chainFiles,
     alongside: ({ below }) =>
       below.map(({ kept: { name, version }, clear }) => ({ name, version, clear })),
-  },
-  removal: {
-    name: "dbt.remove",
-    description: `Removes one of the client's own dbt models: its SQL file and its YAML entry, committed as the person. ${ONLY} Refused, naming them, while other models read it with ref(), a snapshot watches it, or a cube is on it. Once it's committed, Dipper starts Dipper Connectors' dbt_model_drop, which deletes the model's table in the warehouse, so nothing is left that no model builds: drop is its run, which run.wait waits for. Where it didn't start, dropProblem says why and the table stays. Once the problem is fixed, dbt.cleanup retries the table cleanup without removing the model again.`,
-    Name: ModelName,
-    files: removalFiles,
-  },
-});
+  }),
+};

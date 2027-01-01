@@ -85,8 +85,8 @@ describe("MCP screenshots", () => {
   it("attaches draft screenshots on custom app writes and returns image blocks from view.screenshot", async () => {
     captures.length = 0;
     const created = await callTool(port, DEV, "run_write_command", {
-      command: "app.custom.create",
-      input: { app: "shot-lab", title: "Shot Lab" },
+      command: "app.create",
+      input: { kind: "custom", app: "shot-lab", title: "Shot Lab" },
     });
     expect(created.result.isError).toBeUndefined();
     const createdImg = created.result.content.find((item) => item.type === "image");
@@ -167,8 +167,8 @@ describe("MCP screenshots", () => {
   const runSteps = async () =>
     callTool(port, DEV, "run_write_command", { code: "pass" }).then(({ result }) => result);
   const create = (app: string) => ({
-    command: "app.custom.create",
-    input: { app, title: "Scripted" },
+    command: "app.create",
+    input: { kind: "custom", app, title: "Scripted" },
   });
 
   it("attaches one picture of each custom app a script wrote", async () => {
@@ -217,8 +217,8 @@ describe("MCP screenshots", () => {
 
   it("keeps custom app writes successful with a note when screenshot capture fails", async () => {
     const created = await callTool(failShotPort, DEV, "run_write_command", {
-      command: "app.custom.create",
-      input: { app: "crash-lab", title: "Crash Lab" },
+      command: "app.create",
+      input: { kind: "custom", app: "crash-lab", title: "Crash Lab" },
     });
     expect(created.result.isError).toBeUndefined();
     expect(

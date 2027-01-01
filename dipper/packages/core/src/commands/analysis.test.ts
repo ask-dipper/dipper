@@ -51,7 +51,7 @@ async function call(name: string, input: object, more: Partial<Context> = {}, em
 }
 
 const create = async (email = DEV) =>
-  call("app.create", { app: APP, title: "Refund check", analysis: true }, {}, email);
+  call("app.create", { app: APP, title: "Refund check", kind: "notebook" }, {}, email);
 const edit = async (...ops: object[]) => call("app.edit", { app: APP, ops });
 const run = async (step?: string, more: Partial<Context> = {}) =>
   call("analysis.run", { app: APP, draft: true, ...(step === undefined ? {} : { step }) }, more);

@@ -36,12 +36,12 @@ read. Never poll `run.get` in a loop—read once and report what you see.
 3. **Custom pipes (`pipe_<name>_load`):** inspect the published config with
    `source.pipe.get`, then test it into a scratch dataset with `source.pipe.diagnose`
    (leaving the live load and schedule untouched). End your turn while it runs, then
-   read `source.pipe.diagnose.get` for what loaded or failed.
+   read `run.get` for what loaded or failed.
 4. **Empty-table safety stop (`failure.emptied`):** if a load failed because a key
    listing would remove all eligible rows, nothing was deleted. Never suggest removing
    the source—ask the person to verify the table in the upstream account. Only if a
    developer confirms the source table is genuinely empty, run
-   `source.table.empty.preview`, wait, read `source.table.empty.status`, show the
+   `source.table.empty.preview`, wait, read `run.get`, show the
    source, table, and row count (noting it cannot be undone), and ask for explicit
    confirmation before `source.table.empty.apply`.
 5. **History or `byDay` refusals:** if `load.start` refuses because a `byDay` source

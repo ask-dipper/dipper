@@ -6,7 +6,7 @@ import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/provid
 import { open, Sent, Started, Waited } from "../test/conversation.ts";
 
 it("tells the AI model what looks wrong on a deck's slides after it edits one", async () => {
-  const create = { app: "review", title: "October review", slides: true };
+  const create = { app: "review", title: "October review", kind: "slides" };
   const element = {
     ...{ id: "aside", kind: "text", content: "Far too many words for a box this small" },
     at: { x: 4, y: 4, w: 40, h: 20, z: 9 },

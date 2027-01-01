@@ -1,7 +1,7 @@
 ---
 title: Use other services in chat
 for: everyone
-commands: [mcp.list, mcp.server.add, mcp.server.edit, mcp.server.remove, mcp.server.share, mcp.limit.set, mcp.choice.set]
+commands: [connection.list, connection.remove, connection.share, mcp.server.add, mcp.server.edit, mcp.choice.set]
 ---
 
 # Use other services in chat

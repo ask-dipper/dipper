@@ -29,16 +29,14 @@ const asks = (command: (typeof commands)[number]): boolean =>
 const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   // Deletes data, a secret, or the only copy of something, for good.
   "app.remove": "deletes the rows the app stored",
-  "dbt.remove": "deletes the model's table",
+  "dbt.remove": "deletes its table, and a snapshot's history is kept nowhere else",
   "dbt.cleanup": "deletes the model's table",
-  "dbt.snapshot.remove": "deletes history kept nowhere else",
-  "dbt.seed.remove": "deletes the seed's table",
   "source.data.remove": "deletes what the source loaded",
   "source.table.data.remove": "deletes what the table loaded",
   "source.table.empty.apply": "deletes the table's rows",
   "source.key.remove": "deletes a key",
   "source.remove": "loses the source's old links",
-  "mcp.server.remove": "deletes the server's key and sign-ins",
+  "connection.remove": "deletes its key and sign-ins",
   "skill.remove": "a personal skill keeps no copy",
   "app.slides.brand.save": "replaces the brand library, with no earlier version kept",
   "app.slides.comments.add": "posts where everyone who can open the deck reads it",
@@ -155,7 +153,10 @@ describe("mayAutoAllow", () => {
     ["ai.models.set", { regular: "a/b", enabled: true }],
     ["usage.limits.set", { personUsd: 5 }],
     ["mcp.server.edit", { ...MCP, title: "Help" }],
-    ["mcp.limit.set", { ...MCP, reads: "allow", changes: "never", tools: { send: "ask" } }],
+    [
+      "mcp.server.edit",
+      { ...MCP, limits: { reads: "allow", changes: "never", tools: { send: "ask" } } },
+    ],
     ["mcp.choice.set", { ...MCP, changes: "ask" }],
   ])("lets %s %j be judged", (name, input) => {
     expect(mayAutoAllow(named(name), input)).toBe(true);
@@ -180,8 +181,8 @@ describe("mayAutoAllow", () => {
     ["settings.set", settings({ "something.new": 1 })],
     ["ai.models.set", { enabled: false }],
     ["mcp.server.edit", { ...MCP, title: "Help", url: "https://a.test/mcp" }],
-    ["mcp.limit.set", { ...MCP, changes: "allow" }],
-    ["mcp.limit.set", { ...MCP, tools: { send: "allow" } }],
+    ["mcp.server.edit", { ...MCP, limits: { changes: "allow" } }],
+    ["mcp.server.edit", { ...MCP, limits: { tools: { send: "allow" } } }],
     ["mcp.choice.set", { ...MCP, tools: { send: null } }],
   ])("always asks about %s %j", (name, input) => {
     expect(mayAutoAllow(named(name), input)).toBe(false);

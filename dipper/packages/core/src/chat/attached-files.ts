@@ -1,6 +1,6 @@
 // CSV files a person attaches to a chat message (concept/data-stack.md#seeds). The server keeps
 // each file's text in a folder, one JSON file per attachment, under an ID, so the AI model sees only
-// the file's header and first rows, and dbt.seed.draft reads the rest by the ID. A file is its
+// the file's header and first rows, and dbt.draft reads the rest by the ID. A file is its
 // owner's alone, in the conversation it was attached to.
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";

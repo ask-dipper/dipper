@@ -115,7 +115,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // Apps, hubs, pins, and Home.
   "app.set": JUDGE,
   "app.folder.rename": JUDGE,
-  "app.workbook.create": JUDGE,
   // Its result holds the ops that undo it.
   "app.workbook.edit": JUDGE,
   // `confirm` accepts what a refresh would change elsewhere, which only the person can.
@@ -160,9 +159,9 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "ai.models.set": (fields) => fields.get("enabled") !== false,
   "mcp.server.add": JUDGE,
   // Another address or way of signing in ends the keys and sign-ins saved for the old one.
-  "mcp.server.edit": (fields) => onlyThese([...fields.keys()], new Set(["server", "title"])),
-  "mcp.server.share": JUDGE,
-  "mcp.limit.set": keepsToolsAsking,
+  "mcp.server.edit": (fields) =>
+    onlyThese([...fields.keys()], new Set(["server", "title", "limits"])) &&
+    keepsToolsAsking(fieldsOf(fields.get("limits"))),
   "mcp.choice.set": keepsToolsAsking,
   // The person's own name and inbox.
   "person.name.set": JUDGE,
@@ -172,13 +171,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
 };
 
 /** The commands that say who gets in, or carry who sees what they publish. */
-const WHO_SEES = new Set([
-  "access.edit",
-  "connection.share",
-  "mcp.server.share",
-  "skill.publish",
-  "skill.share",
-]);
+const WHO_SEES = new Set(["access.edit", "connection.share", "skill.publish", "skill.share"]);
 
 /** The app.set fields that change who sees or owns an app, or lock it. */
 const APP_ACCESS_FIELDS = ["visibility", "groups", "owner", "locked"];

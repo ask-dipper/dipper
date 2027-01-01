@@ -58,7 +58,7 @@ it("says what a routine may do each time, its limit, and what it would do now", 
 });
 
 it("names everyone who may make changes through a connection", () => {
-  const share = { connection: "ads", people: ["ana@acme.com"], groups: ["marketing"] };
+  const share = { kind: "api", connection: "ads", people: ["ana@acme.com"], groups: ["marketing"] };
   const { question, effect } = writeQuestion("connection.share", share, NONE);
   expect(question).toBe("Change who may make changes through the connection ads?");
   expect(effect).toContain("- ana@acme.com\n- marketing");

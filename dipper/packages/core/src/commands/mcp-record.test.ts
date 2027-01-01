@@ -20,7 +20,7 @@ async function setup(options: HelpdeskOptions = {}) {
   const apis = await outsideApis();
   const desk = await withHelpdesk(apis, {}, options);
   await apis.publish("reply", REPLY);
-  await desk.run("omar", "mcp.limit.set", { server: "helpdesk", changes: "allow" });
+  await desk.run("omar", "mcp.server.edit", { server: "helpdesk", limits: { changes: "allow" } });
   apis.world.play = async (_ask, use) => {
     await use("helpdesk", "reply_ticket", { text: "Hi" });
   };
@@ -38,7 +38,8 @@ const code = async (who: string) => {
 };
 const apply = async (who: string, named: string | undefined) =>
   on.run(who, "function.apply", { name: NAME, code: named }, { surface: CHAT });
-const record = async (input: object = {}) => on.run("omar", "connection.changes", input);
+const record = async (input: object = {}) =>
+  on.run("omar", "usage.audit", { outside: true, ...input });
 
 describe("the record", () => {
   it("holds a function's changes and the chat's in one list, and no reads", async () => {
@@ -86,6 +87,13 @@ describe("the record", () => {
     });
   });
 
+  it("gives chat the changes, and never the rest of the action log", async () => {
+    const chat = async (input: object) => on.run("omar", "usage.audit", input, { surface: CHAT });
+    expect(await chat({ outside: true })).toMatchObject({ ok: true, result: { changes: [] } });
+    expect(said(await chat({}))).toStartWith("forbidden");
+    expect(said(await on.run("ana", "usage.audit", { outside: true }))).toStartWith("forbidden");
+  });
+
   it("says when the server refused the chat's call, and when nobody can tell", async () => {
     await on.signIn("ana");
     const confirmed = JSON.stringify([HELPDESK, "person"]);
@@ -103,10 +111,10 @@ describe("the record", () => {
 
 describe("who may use a server", () => {
   const share = async (who: string, input: object) =>
-    said(await on.run(who, "mcp.server.share", { server: "helpdesk", ...input }));
+    said(await on.run(who, "connection.share", { kind: "mcp", connection: "helpdesk", ...input }));
   const find = async (who: string) =>
-    said(await on.run(who, "mcp.tool.find", { server: "helpdesk" }, { surface: CHAT }));
-  const listed = async (who: string) => on.run(who, "mcp.list", {});
+    said(await on.run(who, "mcp.tool.list", { server: "helpdesk" }, { surface: CHAT }));
+  const listed = async (who: string) => on.run(who, "connection.list", {});
 
   it("is everyone, until a developer or an admin names people and groups", async () => {
     await on.signIn("ana");

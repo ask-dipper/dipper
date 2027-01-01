@@ -94,18 +94,40 @@ function withoutUnused(fields: McpServerFields): McpServerFields {
   };
 }
 
+/** Changes the workspace's limits on a server's tools. */
+function setLimits(doc: Document, { id, limits }: McpServer, change: McpUsesChange): void {
+  const { reads, changes, tools } = changedUses(limits, change);
+  doc.setIn([id, "reads"], reads);
+  doc.setIn([id, "changes"], changes);
+  // One tool at a time, so the comments beside the others stay.
+  for (const [tool, use] of Object.entries(change.tools ?? {})) {
+    if (use !== null) {
+      doc.setIn([id, "tools", tool], use);
+    } else if (doc.hasIn([id, "tools", tool])) {
+      // Deleting from a server with no such setting throws.
+      doc.deleteIn([id, "tools", tool]);
+    }
+  }
+  if (Object.keys(tools).length === 0) {
+    doc.deleteIn([id, "tools"]);
+  }
+}
+
 export async function editMcpServer(
   context: Context,
   id: string,
-  fields: McpServerFields,
+  { limits, ...fields }: McpServerFields & { readonly limits?: McpUsesChange | undefined },
 ): Promise<void> {
   await changeFile(
     context,
     (server) => `Change MCP server "${server?.title ?? id}"`,
     id,
     (doc, servers) => {
-      serverNamed(servers, id);
+      const server = serverNamed(servers, id);
       setFields(doc, id, withoutUnused(fields));
+      if (limits !== undefined) {
+        setLimits(doc, server, limits);
+      }
     },
   );
 }
@@ -118,38 +140,6 @@ export async function removeMcpServer(context: Context, id: string): Promise<voi
     (doc, servers) => {
       serverNamed(servers, id);
       doc.deleteIn([id]);
-    },
-  );
-}
-
-/** Changes the workspace's limits on a server's tools. */
-export async function limitMcpServer(
-  context: Context,
-  id: string,
-  change: McpUsesChange,
-): Promise<void> {
-  await changeFile(
-    context,
-    (server) => `Change what tools of "${server?.title ?? id}" may do`,
-    id,
-    (doc, servers) => {
-      const { reads, changes, tools } = changedUses(serverNamed(servers, id).limits, change);
-      doc.setIn([id, "reads"], reads);
-      doc.setIn([id, "changes"], changes);
-      // One tool at a time, so the comments beside the others stay.
-      for (const [tool, use] of Object.entries(change.tools ?? {})) {
-        if (use === null) {
-          // Deleting from a server with no such setting throws.
-          if (doc.hasIn([id, "tools", tool])) {
-            doc.deleteIn([id, "tools", tool]);
-          }
-        } else {
-          doc.setIn([id, "tools", tool], use);
-        }
-      }
-      if (Object.keys(tools).length === 0) {
-        doc.deleteIn([id, "tools"]);
-      }
     },
   );
 }

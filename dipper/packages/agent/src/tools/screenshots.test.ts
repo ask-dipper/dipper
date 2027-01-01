@@ -34,8 +34,8 @@ async function customWrites(options: { textOnly?: boolean; crash?: boolean } = {
     dataDir: data.path,
     textOnly: options.textOnly ?? false,
     responses: [
-      command("command.describe", { name: "app.custom.create" }),
-      command("app.custom.create", { app, title: "Sales Lab" }),
+      command("command.describe", { name: "app.create" }),
+      command("app.create", { kind: "custom", app, title: "Sales Lab" }),
       command("app.custom.edit", {
         app,
         files: { "src/App.tsx": "export default function App(){return <main>Updated</main>}" },

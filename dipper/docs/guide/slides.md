@@ -17,7 +17,7 @@ The rest of this page is the reference Dipper follows when it builds one. The de
 ## 1. Create the draft
 
 ```json
-{ "command": "app.create", "input": { "app": "october-review", "title": "October business review", "slides": true } }
+{ "command": "app.create", "input": { "app": "october-review", "title": "October business review", "kind": "slides" } }
 ```
 
 This creates a private draft with one starter title slide and returns a link to preview it in Dipper.

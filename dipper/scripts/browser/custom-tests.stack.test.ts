@@ -97,7 +97,7 @@ it("names what blocks publishing until the exact draft's small tests and interac
     [unit]: tests,
     [replay]: steps("Apply", "Now 90"),
   };
-  expect(await run("app.custom.create", { title: "Margin lab", files })).toMatchObject({
+  expect(await run("app.create", { kind: "custom", title: "Margin lab", files })).toMatchObject({
     ok: true,
   });
   expect(await run("app.custom.test")).toMatchObject({
