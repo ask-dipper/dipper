@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { prepareSql, sqlParameters, upstreamsOf } from "./derived.ts";
+import { prepareSql, rewriteDerivedSql, sqlParameters, upstreamsOf } from "./derived.ts";
 import type { Dataset, Input } from "./schema.ts";
 
 const RANGE: Input = { type: "date_range" };
@@ -72,5 +72,44 @@ describe("upstreamsOf", () => {
   it("names the datasets declared above that the SQL names", () => {
     expect(upstreamsOf(datasets, "margin")).toEqual(["Revenue", "costs"]);
     expect(upstreamsOf(datasets, "costs")).toEqual([]);
+  });
+});
+
+describe("rewriteDerivedSql", () => {
+  const renamed = (sql: string): string =>
+    rewriteDerivedSql(
+      sql,
+      new Map(),
+      new Map([
+        ["sales", "sales_2"],
+        ["costs", "costs_2"],
+      ]),
+    );
+
+  it("renames every table of a list, and only tables", () => {
+    for (const [sql, expected] of [
+      [
+        "SELECT sales, costs FROM sales, costs WHERE k IN (sales, costs)",
+        "SELECT sales, costs FROM sales_2, costs_2 WHERE k IN (sales, costs)",
+      ],
+      [
+        "SELECT 1 FROM sales AS s, /* and */ costs c ORDER BY a, costs",
+        "SELECT 1 FROM sales_2 AS s, /* and */ costs_2 c ORDER BY a, costs",
+      ],
+      [
+        "SELECT 1 FROM (SELECT a, costs FROM sales) s, costs JOIN x ON f(a, costs)",
+        "SELECT 1 FROM (SELECT a, costs FROM sales_2) s, costs_2 JOIN x ON f(a, costs)",
+      ],
+      [
+        "SELECT 1 FROM (sales JOIN costs USING (k, sales)), costs",
+        "SELECT 1 FROM (sales_2 JOIN costs_2 USING (k, sales)), costs_2",
+      ],
+      [
+        "SELECT extract(year FROM sales), costs FROM costs",
+        "SELECT extract(year FROM sales), costs FROM costs_2",
+      ],
+    ] as const) {
+      expect(renamed(sql)).toBe(expected);
+    }
   });
 });

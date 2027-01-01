@@ -16,6 +16,7 @@ import { inspectionProps } from "./inspection.ts";
 import { buildStackOffsets, computeBarValueScales } from "./bar-value-scales.ts";
 import { labelOf, resolveDateFormat } from "./chart-formatters.ts";
 import { Bar } from "./bar.tsx";
+import { barSlot } from "./bar-slot.ts";
 import { svgPoint } from "./svg-point.ts";
 import { seriesProps } from "./chart-children.ts";
 import {
@@ -32,7 +33,7 @@ import { FixedDomains } from "./fixed-domains.tsx";
 import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
 import { useScheduledTooltip } from "./use-scheduled-tooltip.ts";
 import { normalizeYAxisId } from "./y-axis-scales.ts";
-import { bands, categoryX } from "./x-model.ts";
+import { rowBandX } from "./x-model.ts";
 
 type BarOrientation = "vertical" | "horizontal";
 
@@ -62,21 +63,20 @@ interface ChartCoreProps {
   readonly containerRef: RefObject<HTMLDivElement | null>;
 }
 
-/** One label per row, shared by the scale, axis, bars and tooltip. */
+/** Each row's band, and its name for the axis and tooltip. */
 function useBarCategories(
   data: readonly Record<string, unknown>[],
   xDataKey: string,
   length: number,
 ) {
-  const { key, xLabels } = useMemo(() => {
+  const xLabels = useMemo(() => {
     const dateFormat = resolveDateFormat(data, xDataKey);
-    const category = (row: Record<string, unknown>): string => {
+    return data.map((row) => {
       const value = row[xDataKey];
       return value instanceof Date ? dateFormat.format(value) : labelOf(value);
-    };
-    return { key: category, xLabels: data.map(category) };
+    });
   }, [data, xDataKey]);
-  const x = useMemo(() => categoryX(bands(xLabels, length), key), [xLabels, length, key]);
+  const x = useMemo(() => rowBandX(data, length), [data, length]);
   return { x, xLabels };
 }
 
@@ -155,10 +155,6 @@ function computeBarTooltipPositions(
   const bandWidth = x.scale.bandwidth();
   const yPositions: Record<string, number> = {};
   const xPositions: Record<string, number> = {};
-  const seriesCount = lines.length;
-  const groupGap = seriesCount > 1 ? 4 : 0;
-  const itemSize =
-    seriesCount > 0 ? (bandWidth - groupGap * (seriesCount - 1)) / seriesCount : bandWidth;
   const offsets = stackOffsets?.get(clampedIndex);
 
   lines.forEach((line, idx) => {
@@ -168,10 +164,11 @@ function computeBarTooltipPositions(
     }
     const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
     const scaled = axisScale(stacked ? (offsets?.get(line.dataKey) ?? 0) + value : value);
-    const slotCenter = barPos + idx * (itemSize + groupGap) + itemSize / 2;
+    const slot = barSlot(bandWidth, lines.length, idx, stacked);
+    const slotCenter = barPos + slot.offset + slot.width / 2;
     if (isHorizontal) {
       xPositions[line.dataKey] = scaled;
-      yPositions[line.dataKey] = stacked ? barPos + bandWidth / 2 : slotCenter;
+      yPositions[line.dataKey] = slotCenter;
     } else {
       yPositions[line.dataKey] = scaled;
       if (!stacked) {
