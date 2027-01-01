@@ -19,14 +19,12 @@ function starterSlideElement(kind: "text" | "shape", elementId: string): SlideEl
         role: "body",
         at: { x: 160, y: 260, w: 620, h: 140, z: 10 },
         content: "Double-click to edit text",
-        fontSize: 24,
       }
     : {
         id: elementId,
         kind: "shape",
-        shape: "rounded",
+        shape: "rect",
         at: { x: 200, y: 240, w: 460, h: 240, z: 2 },
-        radius: 16,
       };
 }
 
