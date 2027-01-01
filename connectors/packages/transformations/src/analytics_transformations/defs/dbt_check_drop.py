@@ -4,14 +4,16 @@
 it there. A person, or a tool that checks drafts for one, starts
 ``dbt_check_drop`` with the check's ``name`` to drop every schema of that
 namespace: its staging, intermediate, marts, seeds, snapshots and test
-failures. The schemas come from the toolkit's naming (``dbt/macros/drops.sql``,
-run on the client's project at its latest commit), never from the caller.
+failures. The schemas come from the toolkit's naming (``dbt/macros/drops.sql``),
+never from the caller. The macro needs nothing of the client's project, so it
+runs in a project that holds only itself, and dbt has no models to parse.
 It refuses while a ``dbt_check`` that builds into that namespace is queued
 or running, whose build it would delete under it: one of that name, or of a
 name that differs only in its underscores. Run again, it finds nothing and says so.
 """
 
 import os
+import shutil
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
@@ -20,7 +22,6 @@ import dagster as dg
 from analytics_client_config.run_tags import CHECK_LANE, startable_tags
 from pydantic import Field
 
-from analytics_transformations.client_project import ProjectError, client_project
 from analytics_transformations.dbt_runs import Where, run_operation
 from analytics_transformations.defs import dbt_check
 from analytics_transformations.drops import DROP_NAMESPACE, dropped
@@ -29,6 +30,12 @@ JOB_NAME = "dbt_check_drop"
 MACRO = DROP_NAMESPACE
 # What a run reports: the namespace, and each schema dropped from it.
 METADATA = ("namespace", "dropped")
+# The project the macro runs in, with the toolkit's own profile.
+PROJECT = """name: analytics_drops
+version: "1.0.0"
+config-version: 2
+profile: analytics
+"""
 
 
 class CheckDropConfig(dg.Config):
@@ -44,12 +51,14 @@ class CheckDropConfig(dg.Config):
 
 def drop_namespace(env: Mapping[str, str], namespace: str) -> list[str]:
     """Drop every schema of ``namespace``; the ones there were to drop."""
-    with (
-        client_project(env) as project,
-        tempfile.TemporaryDirectory(prefix="dbt-drop-") as folder,
-    ):
-        where = Where(project.path, namespace, Path(folder))
-        return dropped(run_operation(project.environment(env), MACRO, {}, where))
+    with tempfile.TemporaryDirectory(prefix="dbt-drop-") as folder:
+        project = Path(folder) / "project"
+        (project / "macros").mkdir(parents=True)
+        _ = (project / "dbt_project.yml").write_text(PROJECT)
+        macros = Path(env["ANALYTICS_TOOLKIT_DBT"]) / "macros"
+        _ = shutil.copy(macros / "drops.sql", project / "macros")
+        where = Where(project, namespace, Path(folder) / "target")
+        return dropped(run_operation(env, MACRO, {}, where))
 
 
 def refusal(instance: dg.DagsterInstance, name: str) -> str | None:
@@ -79,7 +88,7 @@ def drop_dbt_check(
         raise dg.Failure(refused)
     try:
         schemas = drop_namespace(os.environ, namespace)
-    except (ProjectError, RuntimeError) as error:
+    except RuntimeError as error:
         raise dg.Failure(str(error)) from None
     context.log.info("Dropped from %s: %s", namespace, ", ".join(schemas) or "nothing")
     return dg.Output(

@@ -52,7 +52,12 @@ export interface CheckedKind extends KeptKind {
  */
 export interface Checking {
   readonly branch: (name: string) => string;
-  readonly scratch: { readonly drop: Drop; readonly name: (name: string) => string };
+  readonly scratch: {
+    readonly drop: Drop;
+    readonly name: (name: string) => string;
+    /** Whether a check ever built the draft's scratch, where a draft can go without one. */
+    readonly built?: (context: Context, name: string) => Promise<boolean>;
+  };
   /** The latest run of each job that checks the draft, where Dagster is set up. */
   readonly runs: (context: Context, name: string) => Promise<readonly LoadRun[]>;
 }
@@ -126,7 +131,7 @@ async function clearBranch(context: Context, branch: string): Promise<Cleared> {
 
 /**
  * Deletes the branch a draft's checks committed to, and has Dipper Connectors drop the scratch build they
- * left, once the draft is discarded or published. The draft is gone by then, so what couldn't be
+ * left, if a check ever ran, once the draft is discarded or published. The draft is gone by then, so what couldn't be
  * cleared comes back as dropProblem instead of a throw: a drop that can't start, such as where
  * Dagster isn't set up, leaves the scratch build until a drop of it runs. Takes the write lock,
  * so never call it while holding it.
@@ -137,6 +142,9 @@ export async function clearChecks(
   name: string,
 ): Promise<Cleared> {
   const cleared = await clearBranch(context, branch(name));
+  if ((await scratch.built?.(context, name)) === false) {
+    return cleared;
+  }
   const dropped = await dropAfter(context, scratch.drop, scratch.name(name));
   return clearedAll([cleared, "dropProblem" in dropped ? dropped : {}]);
 }

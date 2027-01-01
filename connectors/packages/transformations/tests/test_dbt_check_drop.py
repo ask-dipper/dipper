@@ -7,7 +7,7 @@ from analytics_client_config.run_tags import CHECK_LANE, STARTABLE
 
 from analytics_transformations.defs import dbt_check
 from analytics_transformations.defs import dbt_check_drop as module
-from tests.client_repository import mounted_env, toolkit_repository
+from tests.client_repository import DBT, mounted_env, toolkit_repository
 from tests.run_reports import report
 
 SCRATCH = [
@@ -33,6 +33,7 @@ def _warehouse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     repo = toolkit_repository(tmp_path)
     for key, value in mounted_env(tmp_path, repo).items():
         monkeypatch.setenv(key, value)
+    monkeypatch.setenv("ANALYTICS_TOOLKIT_DBT", str(DBT))
     warehouse = tmp_path / "warehouse.duckdb"
     with duckdb.connect(str(warehouse)) as con:
         for schema in SCRATCH[:3] + KEPT:
@@ -64,6 +65,18 @@ def test_the_job_drops_every_schema_of_the_namespace_and_nothing_else(
     found = _schemas(warehouse)
     assert not found & set(SCRATCH)
     assert set(KEPT) <= found
+
+
+def test_a_project_dbt_cannot_parse_still_lets_go_of_its_scratch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The drop reads nothing of the client's project."""
+    warehouse = _warehouse(tmp_path, monkeypatch)
+    monkeypatch.setenv("ANALYTICS_CLIENT_REPO", str(tmp_path / "no-repository"))
+
+    assert module.job.execute_in_process(run_config=_settings("orders")).success
+
+    assert not _schemas(warehouse) & set(SCRATCH)
 
 
 @pytest.mark.parametrize("checked", ["orders", "orders_"])
