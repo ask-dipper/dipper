@@ -23,10 +23,11 @@ viewers read, editors change apps through drafts, and admins manage people and s
 
 ## Product Purpose
 
-Dipper brings your company's data together, turns it into something useful and sends it where it's needed.
-It does this for Shopify brands. Dashboards are one place data goes, beside alerts, spreadsheets,
-chat and other tools ([what Dipper is for](CONCEPT.md#what-dipper-is-for), with what is built and
-what isn't). Success is a brand's staff trusting the data enough to act on it, without rebuilding
+Dipper is a business's data, acted on: BI and custom BI tooling that brings the data together,
+shapes it into trusted numbers, shows them and lets people act on them. It does this for Shopify
+brands. Dashboards are one place data goes, beside alerts, spreadsheets, custom apps, chat and
+other tools ([what Dipper is for](CONCEPT.md#what-dipper-is-for), with what is built and what
+isn't, and [what is being removed](CONCEPT.md#retooling)). Success is a brand's staff trusting the data enough to act on it, without rebuilding
 it in a spreadsheet or copying it from one tool to another.
 
 ## Positioning
