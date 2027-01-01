@@ -35,7 +35,7 @@
     "packages/core/src/db/sql.stack.test.ts": 1200,
     "packages/core/src/functions/background.stack.test.ts": 51800,
     "packages/core/src/inbox/inbox.stack.test.ts": 1200,
-    "packages/core/src/kernel/kernel.stack.test.ts": 7000,
+    "packages/core/src/jobs/jobs.stack.test.ts": 7000,
     "packages/core/src/tables/update.stack.test.ts": 3500,
     "packages/core/src/usage/activity.stack.test.ts": 2000,
     "packages/core/src/usage/log.stack.test.ts": 1100,

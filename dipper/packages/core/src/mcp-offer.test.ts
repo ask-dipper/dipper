@@ -77,7 +77,6 @@ const ANALYST: readonly string[] = [
   "run.get",
   "run.history",
   "run.list",
-  "run.needing",
   "run.wait",
   "skill.get",
   "skill.list",

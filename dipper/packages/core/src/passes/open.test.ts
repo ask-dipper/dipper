@@ -8,15 +8,13 @@ import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
-import { InboxItem } from "../inbox/schema.ts";
 import { clientRepoWith } from "../test/client-repo.ts";
 import { testContext } from "../test/context.ts";
 import { answer } from "../test/result.ts";
 import { startDueChecks } from "../routines/checks/task.ts";
-import { drain } from "../kernel/steps.ts";
+import { drain } from "../jobs/run.ts";
+import { lineOf, newJob, type Job } from "../jobs/schema.ts";
 import { alertDelivery } from "../routines/checks/deliver.ts";
-import type { Run } from "../kernel/schema.ts";
-import { newRun, over as ended } from "../kernel/moves.ts";
 import { addCheckRun, alertRoutine } from "../routines/scenario.ts";
 import type { Config } from "../config.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
@@ -27,7 +25,7 @@ import { commandStoresOf, type OpenStores } from "../store-types.ts";
 import { memoryStores } from "../stores.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import type { UsageEvent } from "../usage/events.ts";
-import { kernelOf } from "./kernel.ts";
+import { jobsOf } from "./jobs.ts";
 import { checkParts } from "./checks.ts";
 import { openSchedule } from "./open.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
@@ -121,127 +119,75 @@ describe("work that waits", () => {
   /** A check of Sam's routine that is due. */
   async function dueCheck(): Promise<void> {
     await stores.routines.create(LOW);
-    const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
-    const about = { id: "r_due", task: "command:routine.check", origin: "routine:low" };
-    const input = { routine: "low", at: NOW.toISOString() };
-    await stores.work.add(newRun({ ...about, ...by, input }, NOW.toISOString()), []);
+    const about = { id: "r_due", kind: "command:routine.check", origin: "routine:low" } as const;
+    const at = NOW.toISOString();
+    const job = newJob({ ...about, person: SAM, input: { routine: "low", at } }, at);
+    await stores.work.add(job, lineOf(job, "started", at));
   }
 
   it("is done by the server's own loop, which stops with it", async () => {
     await dueCheck();
     ordersAre(3);
     const loop = open().startWork();
-    while ((await stores.work.read("r_due"))?.state !== "done") {
+    while ((await stores.work.read("r_due"))?.status !== "done") {
       await Bun.sleep(5);
     }
     await loop.stop(1000);
     expect(reported).toEqual([]);
   });
 
-  it("waits when its person has lost access, and any admin stops it from their notice", async () => {
+  it("fails and says why when its person has lost access, and isn't done later", async () => {
     await dueCheck();
     const listed = await samLeaves();
     await open().run("work");
+    const why = "sam@acme.com no longer has access to this Dipper, so it didn't run.";
+    expect(await stores.work.read("r_due")).toMatchObject({ status: "failed", error: why });
+    await writeFile(join(config.repoDir, "access.yaml"), listed);
+    await open().run("work");
+    expect(fake.queries).toEqual([]);
+    expect(await runCommand("run.get", { run: "r_due" }, contextOf(listed, SAM))).toMatchObject({
+      ok: true,
+      result: { state: "failed", error: why },
+    });
+  });
+
+  it("of a routine cut off during its change isn't done again, and its owner is told", async () => {
+    const task = { name: "command:app.pin", input: { app: "sales" } };
+    await stores.routines.create({ ...LOW, check: null, task });
+    const at = NOW.toISOString();
+    const about = { id: "r_cut", kind: "command:routine.task", origin: "routine:low" } as const;
+    const job = newJob({ ...about, person: SAM, input: { routine: "low", at } }, at);
+    const lease = new Date(NOW.getTime() - 1000).toISOString();
+    const cut = { ...job, status: "running", holder: "gone", lease, changing: true } as const;
+    await stores.work.add(cut, lineOf(job, "started", at));
+    await open().run("work");
+    await open().run("work");
+    expect(await stores.work.read("r_cut")).toMatchObject({ status: "unknown" });
+    const why =
+      "Dipper stopped partway. The change may or may not have happened. Check before trying again.";
+    expect(await stores.routines.runs("low", { limit: 5 })).toMatchObject([
+      { outcome: "failed", error: why },
+    ]);
+    expect(await stores.routines.get("low")).toMatchObject({ state: "paused" });
+    expect(await stores.inbox.list(SAM)).toHaveLength(1);
+    const lines = await stores.work.lines("r_cut");
+    expect(lines.map(({ what }) => what)).toEqual(["started", "unknown"]);
+  });
+
+  it("is stopped by any admin, who sees no more than whose it is and how it stands", async () => {
+    await dueCheck();
+    const listed = await readAccessFile(config.repoDir);
     // Nia is an admin without the developer role.
     const nia = contextOf(listed, "nia@acme.com");
-    const notice = async () =>
-      answer(InboxItem, await runCommand("inbox.get", { id: "work-r_due-nia@acme.com" }, nia));
-    const { work, messages } = await notice();
-    expect(work).toEqual({ run: "r_due", needs: "stuck" });
-    expect(messages[0]?.text).not.toMatch(/run\.|r_/u);
     expect(await runCommand("run.cancel", { run: "a-dagster-run" }, nia)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
-    expect(
-      await runCommand("run.cancel", { run: "r_due" }, contextOf(listed, "li@acme.com")),
-    ).toMatchObject({ ok: false });
-    expect(await runCommand("run.cancel", { run: "r_due" }, nia)).toMatchObject({
-      ok: true,
-      result: { run: { state: "stopped", stuck: false } },
-    });
-    expect((await notice()).work).toBeUndefined();
-  });
-
-  it("is listed for admins, who are told once, and for its own person", async () => {
-    await dueCheck();
-    const listed = await samLeaves();
-    const needing = async (email: string) =>
-      runCommand("run.needing", {}, contextOf(listed, email));
-    const threads = async () =>
-      (await Promise.all(["maya@acme.com", "nia@acme.com", SAM].map(stores.inbox.list))).map(
-        (rows) => rows.filter(({ source }) => source === "work"),
-      );
-    await open().run("work");
-    expect(await needing("maya@acme.com")).toEqual({
-      ok: true,
-      result: {
-        work: [
-          {
-            ...{ id: "r_due", task: "command:routine.check", about: "A routine", person: SAM },
-            ...{ needs: "stuck", why: "sam@acme.com can no longer do it." },
-            since: NOW.toISOString(),
-          },
-        ],
-      },
-    });
-    expect(await needing("li@acme.com")).toEqual({ ok: true, result: { work: [] } });
-    const notice = { subject: "Work is stuck", unread: true, done: false };
-    expect(await threads()).toMatchObject([[notice], [notice], []]);
-    // Another pass doesn't tell them again.
-    await stores.inbox.mark("maya@acme.com", { id: "work-r_due-maya@acme.com", done: true });
-    await open().run("work");
-    expect(await threads()).toMatchObject([[{ done: true, version: 1 }], [notice], []]);
-  });
-
-  it("of a routine's check can be tried again by its owner", async () => {
-    await dueCheck();
-    const listed = await samLeaves();
-    await open().run("work");
-    const as = (email: string) => contextOf(listed, email);
-    expect(await stores.work.read("r_due")).toMatchObject({ stuck: true });
-    await writeFile(join(config.repoDir, "access.yaml"), listed);
-    ordersAre(3);
-    expect(await runCommand("run.retry", { run: "r_due" }, as(SAM))).toMatchObject({ ok: true });
-    await open().run("work");
-    expect(await stores.routines.runs("low", { limit: 5 })).toMatchObject([
-      { outcome: "ran", check: { triggered: true, sent: true } },
-    ]);
-  });
-
-  it("won't try an old Inbox request again, and its cut-off one is still settled", async () => {
-    const by = { person: SAM, askedBy: "maya@acme.com", via: "person" } as const;
-    const about = { id: "r_old", task: "command:in_order", origin: "inbox:old" };
-    const old = newRun({ ...about, ...by, input: {} }, NOW.toISOString());
-    await stores.work.add({ ...ended(old, "unknown", ""), ended: NOW.toISOString() }, []);
-    const as = contextOf(await readAccessFile(config.repoDir), SAM);
-    expect(await runCommand("run.retry", { run: "r_old" }, as)).toMatchObject({
-      ok: false,
-      error: { code: "conflict" },
-    });
-    expect(await runCommand("run.settle", { run: "r_old", happened: false }, as)).toMatchObject({
-      ok: true,
-      result: { state: "failed" },
-    });
-    expect(await runCommand("run.retry", { run: "r_old" }, as)).toMatchObject({ ok: false });
-    expect(await stores.work.read("r_old")).toMatchObject({ state: "failed" });
-  });
-
-  it("that may have happened is settled by an admin, whatever started it", async () => {
-    const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
-    const about = { id: "r_cut", task: "command:one", origin: "routine:r" };
-    const cut = ended(newRun({ ...about, ...by, input: {} }, NOW.toISOString()), "unknown", "");
-    await stores.work.add({ ...cut, ended: NOW.toISOString() }, []);
-    await open().run("work");
-    const [thread] = await stores.inbox.list("maya@acme.com");
-    expect(thread).toMatchObject({ subject: "Check a change" });
-    const listed = await readAccessFile(config.repoDir);
-    const maya = contextOf(listed, "maya@acme.com");
-    expect(await runCommand("run.settle", { run: "r_cut", happened: true }, maya)).toMatchObject({
-      ok: true,
-      result: { state: "done" },
-    });
-    expect(await stores.work.needing()).toEqual([]);
+    const li = contextOf(listed, "li@acme.com");
+    expect(await runCommand("run.cancel", { run: "r_due" }, li)).toMatchObject({ ok: false });
+    const reply = await runCommand("run.cancel", { run: "r_due" }, nia);
+    expect(reply).toMatchObject({ ok: true, result: { run: { state: "cancelled", person: SAM } } });
+    expect(reply).not.toHaveProperty("result.run.result");
   });
 });
 
@@ -253,18 +199,18 @@ describe("a timer's pass", () => {
       if (schedule === LOW.schedule) {
         ordersAre(3);
       }
-      const atDelivery: (readonly Run[])[] = [];
+      const atDelivery: (readonly Job[])[] = [];
       const timer = open({
         mail: async () => {
-          atDelivery.push(await stores.work.from("routine:low"));
+          atDelivery.push(await stores.work.newest(["routine:low"], 5));
         },
       });
       await timer.onTimer("checks", turn);
-      expect(atDelivery).toMatchObject([
-        [{ state: "running", began: true, person: LOW.owner, via: "clock" }],
-      ]);
+      expect(atDelivery).toMatchObject([[{ status: "running", person: LOW.owner }]]);
       const result = schedule === LOW.schedule ? { run: { sent: true } } : { stopped: opaque };
-      expect(await stores.work.from("routine:low")).toMatchObject([{ state: "done", result }]);
+      expect(await stores.work.newest(["routine:low"], 5)).toMatchObject([
+        { status: "done", result },
+      ]);
     },
   );
 
@@ -278,25 +224,25 @@ describe("a timer's pass", () => {
       return Promise.resolve();
     };
     const setting = { config, stores, services: { report, mail } };
-    const kernel = kernelOf(setting, turn.now);
+    const jobs = jobsOf(setting, turn.now);
     const parts = checkParts(setting, report);
     const pass = async (minute: number): Promise<void> => {
       setSystemTime(new Date(NOW.getTime() + minute * 60_000));
-      await startDueChecks({ kernel, parts });
-      await drain(kernel);
+      await startDueChecks({ jobs, parts });
+      await drain(jobs);
     };
     const write = spyOn(stores.routines, "setState").mockRejectedValue(new Error("Unavailable"));
     for (let minute = 0; minute < 5; minute += 1) {
       await pass(minute);
     }
     write.mockRestore();
-    expect(await stores.work.from("routine:low")).toMatchObject([{ state: "failed" }]);
+    expect(await stores.work.newest(["routine:low"], 5)).toMatchObject([{ status: "failed" }]);
     expect(mails).toHaveLength(0);
     await pass(5);
     await pass(6);
-    expect(await stores.work.from("routine:low")).toMatchObject([
-      { state: "failed" },
-      { state: "done" },
+    expect(await stores.work.newest(["routine:low"], 5)).toMatchObject([
+      { status: "done" },
+      { status: "failed" },
     ]);
     expect(await stores.routines.get("low")).toMatchObject({ state: "paused" });
     expect(mails).toHaveLength(1);

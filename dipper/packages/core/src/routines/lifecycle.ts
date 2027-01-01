@@ -7,8 +7,8 @@ import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { cronLine } from "../schedule/plain.ts";
 import { personKey } from "../access/person.ts";
-import { callerOf, openWork } from "../tasks/open.ts";
-import { forgetFrom } from "../kernel/runs.ts";
+import { callerOf, openJobs } from "../jobs/open.ts";
+import { forgetFrom } from "../jobs/run.ts";
 import { refuseMoreThanAlerts, refuseOutside } from "./calls.ts";
 import { nameFrom, validCheck } from "./checks/settings.ts";
 import { originOf } from "./history.ts";
@@ -385,7 +385,7 @@ export async function removeRoutine(context: Context, id: string): Promise<{ id:
   const existing = await foundRoutine(context, id);
   refuseMoreThanAlerts(context, existing);
   // Its runs hold what the agent told its owner, so their words go with it.
-  await forgetFrom(openWork(context, []), callerOf(context), originOf(id));
+  await forgetFrom(openJobs(context), callerOf(context), originOf(id));
   await routinesOf(context).remove(id);
   return { id };
 }

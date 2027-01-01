@@ -1,5 +1,5 @@
 // Port between core routine commands/scheduler and @dipper/agent so core stays Pi-free.
-import type { Caller } from "../kernel/types.ts";
+import type { Caller } from "../jobs/schema.ts";
 import type { CheckResult } from "./checks/schema.ts";
 import type { Checking, RoutineTurn, StoredRoutine } from "./schema.ts";
 
@@ -118,7 +118,7 @@ export interface RoutineRunner {
   ) => Promise<void>;
 }
 
-/** A check that a person asked for, and the run the kernel keeps of it. */
+/** A check that a person asked for, and the job that ran it. */
 export interface CheckedNow extends CheckResult {
   readonly id?: string;
 }

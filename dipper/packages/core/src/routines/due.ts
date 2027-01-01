@@ -1,19 +1,18 @@
 // Starts the routines that are due (concept/routines.md#schedule-and-guardrails): one look at every
-// active routine each minute. Each start is a run of the kernel's with a key made from the
+// active routine each minute. Each start is a job with a key made from the
 // routine and the time it was due, so a restart or a second process can't start one twice.
 import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
-import { runId, start } from "../kernel/runs.ts";
-import { isOver } from "../kernel/schema.ts";
-import type { Kernel } from "../kernel/types.ts";
-import { startEach } from "../tasks/due.ts";
-import { canStart, workOf } from "./begin.ts";
-import { memoOf, originOf, turnedTrue } from "./history.ts";
+import { startEach } from "../jobs/due.ts";
+import { start, type Jobs } from "../jobs/run.ts";
+import { isOver, jobId } from "../jobs/schema.ts";
+import { canStart, wantOf, workOf } from "./begin.ts";
+import { originOf, turnedTrue, turnIn } from "./history.ts";
 import { settleEarlier } from "./look-again.ts";
-import { CHECK_TASK, doesWork, PLAIN_TASK, ROUTINE_TASK, usesAi, type Routine } from "./schema.ts";
+import { CHECK_JOB, doesWork, usesAi, type Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 export interface DueParts {
-  readonly kernel: Kernel;
+  readonly jobs: Jobs;
   readonly store: RoutineStore;
   readonly timezone: string;
   /** Whether chat is on. While it is off, only a routine that runs a task without one starts. */
@@ -56,11 +55,11 @@ export const workKey = (routine: string, checkRun: string): string =>
 
 /** A check that turned true more than once meanwhile starts it once, for the newest time. */
 async function planOnCheck(
-  { kernel }: DueParts,
+  { jobs }: DueParts,
   { id, updatedAt }: Routine,
   now: Date,
 ): Promise<Plan> {
-  const run = await turnedTrue(kernel.store, id, { since: new Date(updatedAt), now });
+  const run = await turnedTrue(jobs.store, id, { since: new Date(updatedAt), now });
   return run && { key: workKey(id, run.id) };
 }
 
@@ -80,10 +79,10 @@ async function pause(parts: DueParts, routine: Routine, reason: string, at: Date
 }
 
 /** Whether a turn of the routine's is still going. One that waits for a person doesn't count. */
-async function isGoing({ kernel }: DueParts, { id }: Routine): Promise<boolean> {
-  const runs = await kernel.store.newest([originOf(id)], 5);
+async function isGoing({ jobs }: DueParts, { id }: Routine): Promise<boolean> {
+  const runs = await jobs.store.newest([originOf(id)], 5);
   return runs.some(
-    (run) => run.task !== CHECK_TASK && !isOver(run) && !run.stuck && memoOf(run)?.waiting !== true,
+    (run) => run.kind !== CHECK_JOB && !isOver(run) && turnIn(run)?.waiting !== true,
   );
 }
 
@@ -95,8 +94,8 @@ async function giveUp(parts: DueParts, routine: Routine, at: Date): Promise<void
 }
 
 async function attend(parts: DueParts, routine: Routine): Promise<string | undefined> {
-  const { kernel } = parts;
-  const at = kernel.now();
+  const { jobs } = parts;
+  const at = jobs.now();
   const plan = await planFor(parts, routine, at);
   if (plan === undefined) {
     return undefined;
@@ -105,8 +104,8 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
     await pause(parts, routine, plan.pause, at);
     return undefined;
   }
-  const { id, owner } = routine;
-  if ((await kernel.person(owner)) === undefined) {
+  const { owner } = routine;
+  if (!(await jobs.listed(owner))) {
     await pause(parts, routine, "Its owner is no longer listed in access.yaml.", at);
     return undefined;
   }
@@ -114,21 +113,16 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
     return undefined;
   }
   const { key } = plan;
-  const before = await kernel.store.read(runId(key));
+  const before = await jobs.store.read(jobId(key));
   if (before !== undefined) {
     if (isOver(before)) {
       await giveUp(parts, routine, at);
     }
     return undefined;
   }
-  await settleEarlier(kernel, parts.store, routine);
+  await settleEarlier(jobs, parts.store, routine);
   const by = { person: owner, via: "clock" } as const;
-  return start(kernel, by, {
-    task: usesAi(routine) ? ROUTINE_TASK : PLAIN_TASK,
-    input: workOf(routine, at),
-    key,
-    origin: originOf(id),
-  });
+  return start(jobs, by, { ...wantOf(routine, workOf(routine, at)), key });
 }
 
 /** Starts each routine that is due, and gives the runs it started. */

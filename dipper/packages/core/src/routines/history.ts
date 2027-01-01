@@ -1,12 +1,12 @@
-// What a routine's runs say of it. The kernel keeps the runs, and the routine's own table
+// What a routine's runs say of it. Each is a job (jobs/store.ts), and the routine's own table
 // keeps none, so a run has one record however it goes.
 import { Value } from "typebox/value";
-import { isOver, type Run } from "../kernel/schema.ts";
-import type { WorkStore } from "../kernel/store.ts";
+import { isOver, type Job } from "../jobs/schema.ts";
+import type { JobStore } from "../jobs/store.ts";
 import { LOOKBACK_MS } from "../schedule/cron.ts";
 import { CheckResult, type CheckRun } from "./checks/schema.ts";
 import {
-  CHECK_TASK,
+  CHECK_JOB,
   RoutineMemo,
   RoutineResult,
   RoutineWork,
@@ -26,34 +26,37 @@ const WAITING = 200;
 /** More than a year of runs, an hour apart. */
 const ALL = 10_000;
 
-/** What the run has kept while its turn goes on or waits, or undefined before that. */
-export const memoOf = ({ memo }: Pick<Run, "memo">): RoutineMemo | undefined =>
-  Value.Check(RoutineMemo, memo) ? memo : undefined;
+/** The turn a run waits for, or undefined before that started. */
+export const turnIn = ({ progress }: Pick<Job, "progress">): RoutineMemo | undefined =>
+  Value.Check(RoutineMemo, progress) ? progress : undefined;
 
 /** The runs of these routines whose turn started and that aren't over, oldest first. */
 export async function openRuns(
-  work: WorkStore,
+  work: JobStore,
   routines: readonly Pick<StoredRoutine, "id">[],
-): Promise<Run[]> {
+): Promise<Job[]> {
   const origins = routines.map(({ id }) => originOf(id));
   const runs = await work.newest(origins, WAITING);
-  return runs.filter((run) => !isOver(run) && memoOf(run) !== undefined).toReversed();
+  return runs.filter((run) => !isOver(run) && turnIn(run) !== undefined).toReversed();
 }
 
 type Went = Omit<RoutineRun, "at">;
 
-/** A run that ended without its task saying how. */
-function cutShort({ state }: Run): Pick<Went, "outcome" | "error"> {
-  return state === "stopped"
+/** A run that ended without saying how. */
+function cutShort({ status }: Job): Pick<Went, "outcome" | "error"> {
+  return status === "cancelled"
     ? { outcome: "skipped", error: "It was stopped." }
     : { outcome: "failed", error: "Dipper couldn't run it." };
 }
 
-function wentHow(run: Run): Went | undefined {
-  if (run.state === "done") {
-    return Value.Check(RoutineResult, run.result) ? run.result : undefined;
+function wentHow(run: Job): Went | undefined {
+  if (Value.Check(RoutineResult, run.result)) {
+    return run.result;
   }
-  const memo = memoOf(run);
+  if (run.status === "done") {
+    return undefined;
+  }
+  const memo = turnIn(run);
   const kept = {
     ...{ summary: null, conversation: memo?.conversation ?? null, costUsd: memo?.costUsd ?? null },
   };
@@ -63,9 +66,9 @@ function wentHow(run: Run): Went | undefined {
   return memo?.waiting === true ? { ...kept, outcome: "waiting", error: null } : undefined;
 }
 
-/** A check's run as the kernel has it, or undefined while it goes or when it checked nothing. */
-function checkOf(run: Run): CheckRun | undefined {
-  if (run.task !== CHECK_TASK || !isOver(run) || !Value.Check(RoutineWork, run.input)) {
+/** A check's run as its job has it, or undefined while it goes or when it checked nothing. */
+function checkOf(run: Job): CheckRun | undefined {
+  if (run.kind !== CHECK_JOB || !isOver(run) || !Value.Check(RoutineWork, run.input)) {
     return undefined;
   }
   if (Value.Check(CheckResult, run.result)) {
@@ -76,7 +79,7 @@ function checkOf(run: Run): CheckRun | undefined {
 }
 
 /** Whether a check's run found something to tell. */
-const told = ({ result }: Run): boolean => Value.Check(CheckResult, result) && result.message;
+const told = ({ result }: Job): boolean => Value.Check(CheckResult, result) && result.message;
 
 /** A check's run as routine.runs lists it. One that found nothing to tell is quiet. */
 export function checkRunView(
@@ -92,15 +95,15 @@ export function checkRunView(
 }
 
 /** The check's runs, newest first. */
-export async function checkRuns(work: WorkStore, routine: string): Promise<CheckRun[]> {
+export async function checkRuns(work: JobStore, routine: string): Promise<CheckRun[]> {
   const runs = await work.newest([originOf(routine)], ALL);
   return runs.flatMap((run) => checkOf(run) ?? []);
 }
 
 /** The runs of the routine's check that are still going, newest first. */
-export async function goingChecks(work: WorkStore, routine: string): Promise<Run[]> {
+export async function goingChecks(work: JobStore, routine: string): Promise<Job[]> {
   const runs = await work.newest([originOf(routine)], STARTING);
-  return runs.filter((run) => run.task === CHECK_TASK && !isOver(run) && !run.stuck);
+  return runs.filter((run) => run.kind === CHECK_JOB && !isOver(run));
 }
 
 /**
@@ -108,10 +111,10 @@ export async function goingChecks(work: WorkStore, routine: string): Promise<Run
  * week a time that passed is still made up for (schedule/cron.ts).
  */
 export async function turnedTrue(
-  work: WorkStore,
+  work: JobStore,
   routine: string,
   { since, now }: { readonly since: Date; readonly now: Date },
-): Promise<Run | undefined> {
+): Promise<Job | undefined> {
   const weekAgo = now.getTime() - LOOKBACK_MS;
   const runs = await work.newest([originOf(routine)], 1, {
     endedAfter: new Date(Math.max(since.getTime(), weekAgo)).toISOString(),
@@ -121,8 +124,8 @@ export async function turnedTrue(
 }
 
 /** A run as its owner reads it, or undefined while it starts or its turn goes on. */
-function runOf(run: Run): RoutineRun | undefined {
-  if (run.task === CHECK_TASK) {
+function runOf(run: Job): RoutineRun | undefined {
+  if (run.kind === CHECK_JOB) {
     const check = checkOf(run);
     return check && checkRunView(check, told(run));
   }
@@ -148,10 +151,7 @@ function matches(
   );
 }
 
-async function withHistory(
-  work: WorkStore,
-  routines: readonly StoredRoutine[],
-): Promise<Routine[]> {
+async function withHistory(work: JobStore, routines: readonly StoredRoutine[]): Promise<Routine[]> {
   const origins = routines.map(({ id }) => originOf(id));
   const [newest, spent] = await Promise.all([
     work.newest(origins, STARTING),
@@ -171,8 +171,8 @@ async function withHistory(
   });
 }
 
-/** The routines, with what the kernel's runs say of each. */
-export function withRuns(table: RoutineTable, work: WorkStore): RoutineStore {
+/** The routines, with what their jobs say of each. */
+export function withRuns(table: RoutineTable, work: JobStore): RoutineStore {
   return {
     ...table,
     get: async (id) => {
@@ -191,7 +191,7 @@ export function withRuns(table: RoutineTable, work: WorkStore): RoutineStore {
     },
     waiting: async (conversation) => {
       const runs = await openRuns(work, await table.list({ conversation }));
-      return runs.some((run) => memoOf(run)?.waiting === true);
+      return runs.some((run) => turnIn(run)?.waiting === true);
     },
   };
 }

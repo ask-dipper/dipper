@@ -9,15 +9,14 @@ import type { Outcome } from "../calls/command.ts";
 import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { canonical } from "../json.ts";
-import { runId, start, stop } from "../kernel/runs.ts";
-import { isOver, type Run } from "../kernel/schema.ts";
-import { advance, attended } from "../kernel/steps.ts";
-import type { Kernel } from "../kernel/types.ts";
+import { linkWork } from "../jobs/activity.ts";
+import { callerOf, openJobs } from "../jobs/open.ts";
+import { advance, attended, cancel, start, type Jobs } from "../jobs/run.ts";
+import { FUNCTION_KIND, isOver, jobId, type Job } from "../jobs/schema.ts";
+import { quickRoom } from "../sandbox/turns.ts";
 import type { OneRun } from "../loads/run-reader.ts";
 import { pause, runEnded } from "../loads/waiting.ts";
-import { linkWork } from "../tasks/activity.ts";
-import { callerOf, openWork } from "../tasks/open.ts";
-import { Asked, Finished, FUNCTION_TASK, functionTask } from "../functions/background.ts";
+import { Asked, Finished, functionWork } from "../functions/background.ts";
 import { checkCode, codeName } from "../functions/code.ts";
 import { StartedFunction, type FunctionRunInput } from "../functions/schema.ts";
 
@@ -39,23 +38,20 @@ interface ApartCall {
 export const runsApart = ({ surface, work, functionRun }: Context): boolean =>
   work !== undefined && functionRun === undefined && surface.name !== "sandbox";
 
-const nameOf = ({ input }: Run): string =>
+const nameOf = ({ input }: Job): string =>
   Value.Check(Asked, input) ? String(input.input["name"]) : "a function";
 
 const STATUS = {
-  ready: "queued",
-  waiting: "queued",
+  queued: "queued",
   running: "running",
   done: "succeeded",
+  failed: "failed",
+  unknown: "failed",
+  cancelled: "canceled",
 } as const;
 
-function statusOf({ state, result }: Run): OneRun["status"] {
-  if (state === "stopped") {
-    return "canceled";
-  }
-  const failed = state === "failed" || state === "unknown";
-  return failed || (Value.Check(Finished, result) && "error" in result) ? "failed" : STATUS[state];
-}
+const statusOf = ({ status, result }: Job): OneRun["status"] =>
+  Value.Check(Finished, result) && "error" in result ? "failed" : STATUS[status];
 
 interface Ran {
   readonly result: unknown;
@@ -63,23 +59,23 @@ interface Ran {
 }
 
 /** What the command gave, for a run that worked. */
-const ranOf = ({ result }: Run): Ran | undefined =>
+const ranOf = ({ result }: Job): Ran | undefined =>
   Value.Check(Finished, result) && "result" in result
     ? { result: result.result, ...(result.asOf === undefined ? {} : { asOf: result.asOf }) }
     : undefined;
 
 /** Why a run that is over gave nothing. */
-function whyNot({ result, state, error }: Run): CommandError {
+function whyNot({ result, status, error }: Job): CommandError {
   return Value.Check(Finished, result) && "error" in result
     ? new CommandError(result.code, result.error)
     : new CommandError(
-        state === "unknown" ? "unsure" : "upstream",
+        status === "unknown" ? "unsure" : "upstream",
         error ?? "The run was stopped.",
       );
 }
 
 /** A function's run as any other run is read. */
-function runOf(run: Run): OneRun {
+function runOf(run: Job): OneRun {
   const status = statusOf(run);
   const name = nameOf(run);
   const ran = ranOf(run);
@@ -95,7 +91,7 @@ function runOf(run: Run): OneRun {
 /** The person's own function run, or undefined for any other work. */
 export async function functionRunOf(context: Context, id: string): Promise<OneRun | undefined> {
   const run = await context.work?.read(id);
-  return run?.task === FUNCTION_TASK && run.person === personOf(context) ? runOf(run) : undefined;
+  return run?.kind === FUNCTION_KIND && run.person === personOf(context) ? runOf(run) : undefined;
 }
 
 /** Waits as run.wait does, for the person's own function run. */
@@ -115,7 +111,7 @@ export async function waitForFunction(
   }
 }
 
-function givenBy(run: Run): Ran {
+function givenBy(run: Job): Ran {
   const ran = ranOf(run);
   if (ran === undefined) {
     throw whyNot(run);
@@ -123,23 +119,19 @@ function givenBy(run: Run): Ran {
   return ran;
 }
 
-const goesOn = (run: Run): StartedFunction => ({ run: runOf(run) });
+const goesOn = (run: Job): StartedFunction => ({ run: runOf(run) });
 
-/** The kernel that can run a function as whoever asks, where no server's worker does. */
-const kernelFor = (context: Context, commands: Commands): Kernel =>
-  openWork(context, [
-    functionTask({
-      commands,
-      contextOf: async () => Promise.resolve(context),
-      report: () => "",
-    }),
-  ]);
+/** What can run a function as whoever asks, where no server's worker does. */
+function jobsFor(context: Context, commands: Commands): Jobs {
+  const contextOf = async () => Promise.resolve(context);
+  return openJobs(context, [functionWork({ commands, contextOf, report: () => "" })], quickRoom);
+}
 
 /**
  * Waits a little for the run. Until whoever asked has its ID it ends with them, whether they stop it
  * or this server stops, since nobody would hear how it went.
  */
-async function awaited(k: Kernel, context: Context, id: string): Promise<Ran> {
+async function awaited(k: Jobs, context: Context, id: string): Promise<Ran> {
   // With no server at work here, as in the CLI's own process, this process runs it to its end.
   const served = attended.has(k.store);
   const until = Date.now() + WAIT_MS;
@@ -152,7 +144,7 @@ async function awaited(k: Kernel, context: Context, id: string): Promise<Ran> {
       return givenBy(run);
     }
     if (context.signal?.aborted === true || attended.has(k.store) !== served) {
-      await stop(k, callerOf(context), id);
+      await cancel(k, callerOf(context), id);
     } else if (served && Date.now() >= until) {
       return { result: goesOn(run) };
     } else {
@@ -195,19 +187,15 @@ async function started(
   call: ApartCall,
   origin: string,
 ): Promise<Ran> {
-  const k = kernelFor(context, commands);
+  const k = jobsFor(context, commands);
   const key = randomUUID();
-  await linkWork(context, runId(key));
+  await linkWork(context, jobId(key));
   const { surface, origin: chat } = context;
   const id = await start(k, callerOf(context), {
-    ...{
-      task: FUNCTION_TASK,
-      input: { ...call, surface, ...(chat && { origin: chat }) },
-      key,
-      origin,
-    },
+    ...{ kind: FUNCTION_KIND, slow: true, key, origin },
+    input: { ...call, surface, ...(chat && { origin: chat }) },
     // A change was allowed before its command ran.
-    allowed: "They ran it.",
+    because: "They ran it.",
   });
   context.activityMoved?.();
   return awaited(k, context, id);

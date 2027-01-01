@@ -4,13 +4,9 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { contextFor } from "../context.ts";
-import { childOf, over } from "../kernel/moves.ts";
-import { start } from "../kernel/runs.ts";
 import { runCommand } from "../registry.ts";
-import { callerOf, openWork } from "../tasks/open.ts";
 import { clientRepo, commitAll, logOf } from "../test/client-repo.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
-import { taskFor } from "../test/kernel-tasks.ts";
 import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { postgresStores } from "../stores.ts";
 import { SubjectRef } from "../repo/subject.ts";
@@ -26,8 +22,7 @@ const recent = "usage_recent";
 const permissions = "usage_permissions";
 const interrupted = "usage_interrupted";
 const decisions = "usage_decisions";
-const settlement = "usage_settlement";
-const databases = testDatabases(db, recent, permissions, interrupted, decisions, settlement);
+const databases = testDatabases(db, recent, permissions, interrupted, decisions);
 const cube = fakeCube();
 const at = "2026-11-18T12:00:00.000Z";
 const person = "sam@acme.com";
@@ -143,60 +138,20 @@ it("never resolves a recorded metric by a stale Home name after the Postgres rew
   });
 });
 
-it("projects a work decision once, without the question, input or reply, even if retried", async () => {
+it("still shows the decisions people made about work before jobs, without their words", async () => {
   const stores = await postgresStores(databases.urlOf(decisions), fail, { makeTables: true });
   onTestFinished(stores.close);
-  const repo = await clientRepo(false);
-  const viewer = { ...cube.as(person, repo), ...stores };
-  const task = taskFor("command:send", async () => Promise.resolve({ result: 1 }));
-  const kernel = openWork(viewer, [task]);
-  const run = await start(kernel, callerOf(viewer), {
-    task: task.name,
-    input: { text: "private input" },
-    shown: { words: "private question", target: "private target" },
-  });
-  const seen = (await stores.work.read(run))?.question?.seen;
-  const reply = { run, seen, yes: false, note: "private reply" };
-  expect(await runCommand("run.answer", reply, viewer)).toMatchObject({ ok: true });
-  expect(await runCommand("run.answer", reply, viewer)).toMatchObject({
-    ok: false,
-    error: { code: "conflict" },
-  });
-  const admin = { ...cube.as("nia@acme.com", repo), ...stores };
-  const audit = await runCommand("usage.audit", {}, admin);
-  expect(audit).toMatchObject({
-    result: { actions: [{ command: "run.answer", outcome: "done", surface: "work", person }] },
-  });
-  expect(JSON.stringify(audit)).not.toContain("private");
-  const kept = await databases
-    .connect(decisions)
-    .query("SELECT count(*)::int AS n FROM action_log WHERE what='declined'");
-  expect(kept.rows).toEqual([{ n: 1 }]);
-});
-
-it("projects the person's settlement, not the parent woken by the same decision", async () => {
-  const stores = await postgresStores(databases.urlOf(settlement), fail, { makeTables: true });
-  onTestFinished(stores.close);
-  const viewer = { ...cube.as(person, await clientRepo(false)), ...stores };
-  const task = taskFor("command:check", async () => Promise.resolve({ result: 1 }));
-  const kernel = openWork(viewer, [task]);
-  const by = callerOf(viewer);
-  const id = await start(kernel, by, { task: task.name, input: {} });
-  const run = await stores.work.read(id);
-  if (!run) {
-    throw new Error("Expected work");
-  }
-  const child = childOf(run, { step: "one", task: task.name, input: {} }, at);
-  await stores.work.change([id], () => ({
-    put: [over(run, "failed", at)],
-    add: [over(child, "unknown", at)],
-    lines: [],
-  }));
-  expect(await runCommand("run.settle", { run: child.id, happened: true }, viewer)).toMatchObject({
-    ok: true,
-  });
-  expect((await stores.work.lines(id)).map(({ what }) => what)).toContain("settled");
-  expect(await stores.audit?.list({})).toMatchObject([{ command: "run.settle", person }]);
+  await databases.connect(decisions).query(
+    `INSERT INTO action_log (run, task, person, at, what, by, via, shown, because, outcome)
+     VALUES ('r_1', 'command:send', $1, $2, 'declined', $1, 'person', 'private', 'private', NULL),
+       ('r_2', 'command:send', $1, $2, 'settled', $1, 'person', 'private', 'private', 'It happened.')`,
+    [person, at],
+  );
+  const actions = await stores.audit?.list({});
+  expect(new Set(actions?.map(({ command }) => command))).toEqual(
+    new Set(["run.answer", "run.settle"]),
+  );
+  expect(JSON.stringify(actions)).not.toContain("private");
 });
 
 it("keeps two app identities distinct under the same slug and isolates a reused address", async () => {

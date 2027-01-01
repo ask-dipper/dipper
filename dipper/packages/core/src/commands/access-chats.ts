@@ -12,14 +12,14 @@ import type { Context } from "../command.ts";
 import type { Connections } from "../connections/service.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { untilAborted } from "../in-turn.ts";
-import { forgetFrom } from "../kernel/runs.ts";
+import { forgetFrom } from "../jobs/run.ts";
 import { needsWebServer } from "../kept.ts";
 import { listed } from "../listed.ts";
 import type { RepoChange } from "../repo/files.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { originOf } from "../routines/history.ts";
 import { retirePersonal } from "../skills/personal.ts";
-import { callerOf, openWork } from "../tasks/open.ts";
+import { callerOf, openJobs } from "../jobs/open.ts";
 import { KINDS } from "./draft.ts";
 
 /**
@@ -56,7 +56,7 @@ async function forgetRoutines(context: Context, person: string): Promise<void> {
   const owned = await routines.list({ owner: person });
   for (const routine of owned) {
     if (work !== undefined) {
-      await forgetFrom(openWork(context, []), callerOf(context), originOf(routine.id));
+      await forgetFrom(openJobs(context), callerOf(context), originOf(routine.id));
     }
     await routines.remove(routine.id);
   }
