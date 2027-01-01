@@ -25,6 +25,9 @@ first whether an upgrade needs any step.
   change `warehouse` and load the history again; no migration is provided.
 - Breaking: `source_history_trim` runs only on local DuckDB files. Snowflake
   never supported it. Upgrade step: none.
+- dbt builds local files on DuckDB 1.5.6 again, the version loads use
+  ([ADR 0125](docs/adrs/0125-run-loads-and-builds-on-one-duckdb-version.md)).
+  Snowflake builds are unchanged. Upgrade step: none.
 - A warehouse is one adapter in each package, so another can be added without
   editing the loads or jobs. Upgrade step: none.
 - New job `function_results_load` loads a table another tool worked out, such as

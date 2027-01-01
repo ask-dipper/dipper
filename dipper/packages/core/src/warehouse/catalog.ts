@@ -36,7 +36,7 @@ export function requireReader(context: Context): void {
   }
 }
 export function snowflake(context: Context): boolean {
-  return (context.warehouse?.kind ?? context.cube.warehouse) === "snowflake";
+  return context.cube.warehouse === "snowflake";
 }
 function catalog(context: Context, database?: string): string {
   return snowflake(context) && database !== undefined

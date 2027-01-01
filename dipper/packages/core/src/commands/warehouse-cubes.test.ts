@@ -110,7 +110,7 @@ it("writes checked SQL to transform and filter reviewed columns", async () => {
 });
 it("checks Snowflake discovery, paging and a normalized ZIP without dbt", async () => {
   const local = await developer();
-  const who = { ...local, warehouse: { kind: "snowflake" } };
+  const who = { ...local, cube: { ...local.cube, warehouse: "snowflake" as const } };
   metadata();
   expect(
     await runCommand("warehouse.catalog", { database: "shop", schema: "public", offset: 200 }, who),
@@ -230,7 +230,7 @@ it("supports validated read-only warehouse.sql with CTEs, window functions, and 
   });
 
   // Snowflake QUALIFY
-  const sf = { ...who, warehouse: { kind: "snowflake" } };
+  const sf = { ...who, cube: { ...who.cube, warehouse: "snowflake" as const } };
   const sfPlanned = await runCommand(
     "cube.draft",
     {
@@ -335,10 +335,10 @@ it("keeps sensitive reviewed columns out of filters, segments and other cubes ev
 });
 
 it("reads a DuckDB warehouse and names it", async () => {
-  const who = { ...(await developer()), warehouse: { kind: "duckdb", database: "beta" } };
+  const who = await developer();
   expect(await runCommand("warehouse.get", {}, who)).toMatchObject({
     ok: true,
-    result: { kind: "duckdb", name: "DuckDB", sql: "duckdb", database: "beta" },
+    result: { kind: "duckdb", name: "DuckDB", sql: "duckdb" },
   });
   metadata();
   expect(

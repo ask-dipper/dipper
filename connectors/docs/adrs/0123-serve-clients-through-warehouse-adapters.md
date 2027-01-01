@@ -15,8 +15,9 @@ added later. Supersedes
 [0087](0087-relocate-ducklake-files-under-a-writer-hold.md),
 [0090](0090-batch-ducklake-expiry-vacuum-catalog-and-compact-sources.md),
 [0095](0095-share-ducklake-blocks-between-loads-and-builds.md),
-[0096](0096-add-motherduck-as-a-serving-warehouse.md) and
-[0105](0105-keep-a-motherduck-lake-as-the-brands-own.md). Keeps the one build
+[0096](0096-add-motherduck-as-a-serving-warehouse.md),
+[0105](0105-keep-a-motherduck-lake-as-the-brands-own.md) and
+[0112](0112-keep-small-load-changes-in-the-catalog.md). Keeps the one build
 per history load of
 [0064](0064-retry-ducklake-commits-and-build-once-per-history-load.md), whose
 commit retries go.

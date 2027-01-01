@@ -4,6 +4,7 @@ Date: 2026-12-26
 
 ## Status
 
+Superseded by [0125](0125-run-loads-and-builds-on-one-duckdb-version.md).
 Accepted under the owner's request of 2026-12-26 to make DuckLake builds on a
 bucket faster. Supersedes
 [0094](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md). Amends

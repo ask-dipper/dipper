@@ -120,9 +120,9 @@ rules for implementing those choices.
 | 0107 | [Declare each raw column once](0107-declare-each-raw-column-once.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
 | 0108 | [Let a client's pipes only read](0108-let-a-clients-pipes-only-read.md) | Accepted |
 | 0109 | [Leave sending data out to Dipper](0109-leave-sending-data-out-to-dipper.md) | Accepted |
-| 0110 | [Build on DuckDB 2 and read the bucket directly](0110-build-on-duckdb-2-and-read-the-bucket-directly.md) | Accepted under the owner's request of 2026-12-26 to make builds on a bucket faster |
+| 0110 | [Build on DuckDB 2 and read the bucket directly](0110-build-on-duckdb-2-and-read-the-bucket-directly.md) | Superseded by 0125 |
 | 0111 | [Check a draft beside failed tests it does not read](0111-check-a-draft-beside-failed-tests-it-does-not-read.md) | Accepted |
-| 0112 | [Keep small load changes in the catalog until the nightly compaction](0112-keep-small-load-changes-in-the-catalog.md) | Accepted by the owner on 2026-12-26 |
+| 0112 | [Keep small load changes in the catalog until the nightly compaction](0112-keep-small-load-changes-in-the-catalog.md) | Superseded by 0123 |
 | 0113 | [Load a client's pipes by day](0113-load-a-clients-pipes-by-day.md) | Accepted on 2026-12-26 by the owner |
 | 0114 | [Restart code locations to read new definitions](0114-restart-code-locations-to-read-new-definitions.md) | Accepted |
 | 0115 | [Adopt copied history through a reviewed job](0115-adopt-copied-history-through-a-reviewed-job.md) | Proposed |
@@ -135,6 +135,7 @@ rules for implementing those choices.
 | 0122 | [Load results another tool leaves in a folder](0122-load-results-another-tool-leaves-in-a-folder.md) | Proposed |
 | 0123 | [Serve clients through warehouse adapters, with Snowflake first](0123-serve-clients-through-warehouse-adapters.md) | Accepted |
 | 0124 | [Keep our own record of loaded days](0124-keep-our-own-record-of-loaded-days.md) | Proposed |
+| 0125 | [Run loads and builds on one DuckDB version](0125-run-loads-and-builds-on-one-duckdb-version.md) | Accepted under the owner's request of 2027-01-01 to remove what only served several warehouses |
 
 ## Convention
 
