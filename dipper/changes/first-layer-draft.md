@@ -1,0 +1,1 @@
+- A workspace's first staging or intermediate dbt model can be checked and published. Its check always stopped with "no compatible build", because the draft also adds the layer to `dbt_project.yml`. That draft now checks and builds the whole project. Upgrade step: none.

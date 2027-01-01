@@ -2,18 +2,14 @@
 // run on it, and what draft.check and draft.check.get run for it
 // (concept/data-stack.md#changing-dbt-models): Dipper Connectors' dbt_check on a draft, under the draft's
 // name, and its latest check.
+import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "../loads/dbt-checks.ts";
-import {
-  mustBeVersion,
-  readDraft,
-  saveDraft,
-  type Drafts,
-  type Noun,
-} from "../drafts/versioned.ts";
+import { mustBeVersion, readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
 import { required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
+import { ProjectFile } from "./project.ts";
 import { runRules, type RulesResult } from "./rules-check.ts";
 import { CheckedNow } from "../drafts/schemas.ts";
 import {
@@ -67,9 +63,14 @@ export function scratchName(model: string): string {
   return `${model.slice(0, 31)}_${hash}`;
 }
 
-/** Only project edits request a project-wide build. Shared by check and publication. */
-export function dbtScope(noun: Noun): Record<string, string> {
-  return { "analytics/dbt-scope": noun === "dbt.project" ? "project" : "changes" };
+/**
+ * What a check and its publication build. A file the whole project shares, such as the
+ * dbt_project.yml the first model of a layer adds its section to, can change every model, and
+ * Dipper Connectors reads no earlier build across one, so only then is the whole project built.
+ */
+export function dbtScope(files: readonly string[]): Record<string, string> {
+  const shared = files.some((file) => Value.Check(ProjectFile, file));
+  return { "analytics/dbt-scope": shared ? "project" : "changes" };
 }
 
 /** The files a draft writes, as dbt_check builds them. */
@@ -100,7 +101,7 @@ async function checkDraft<D extends object>(
   const start = {
     ref: commit,
     name: scratchName(name),
-    tags: { ...tags, ...dbtScope(drafts.noun) },
+    tags: { ...tags, ...dbtScope(files.map(({ file }) => file)) },
   };
   const run = await withWaiting(context, await checks.start(start, context.signal));
   return { run, commit, version };

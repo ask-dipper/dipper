@@ -56,6 +56,7 @@ from analytics_transformations.dbt_draft import (
     changed,
     draft_changes,
     reads_failed,
+    redescribed,
     seeds_compared,
 )
 from analytics_transformations.dbt_runs import (
@@ -216,12 +217,13 @@ def _plan(
     if not same_macros(manifest, kept):
         raise RuntimeError("Macros changed. Check the project explicitly.")
     modified = changed(env, where, kept, skipped)
-    if not modified:
+    differs = {*modified, *redescribed(manifest, kept, skipped)}
+    if not differs:
         raise RuntimeError(
             "dbt found no runnable changes. Check the draft diff and unloaded sources. "
             "No models or tests ran."
         )
-    if reads_failed(manifest, kept, modified):
+    if reads_failed(manifest, kept, differs):
         raise RuntimeError(
             "This draft depends on data that failed tests in the last build. "
             "Resolve the failing tests before checking again: "

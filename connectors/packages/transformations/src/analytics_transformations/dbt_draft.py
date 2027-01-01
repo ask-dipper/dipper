@@ -27,6 +27,7 @@ from analytics_transformations.dbt_state import (
     manifest_nodes,
     moved,
     reads_connections,
+    said,
     selector,
     tested,
 )
@@ -117,6 +118,17 @@ def _between(manifest: object, modified: Iterable[str]) -> set[str]:
     return {id_ for id_ in above - set(modified) if id_ in nodes and reads(id_)}
 
 
+def redescribed(manifest: object, kept: KeptBuild, skipped: Unloaded) -> set[str]:
+    """The nodes whose YAML says something else than in ``kept``. dbt's
+    ``state:modified`` leaves them out, as their rows stay the same, but a
+    draft that changes only a description or a personal-data mark still needs
+    a check to be published."""
+    before = kept.said
+    now = said(manifest)
+    differ = {id_ for id_, found in now.items() if before.get(id_, found) != found}
+    return differ - set(skipped.models)
+
+
 def draft_changes(
     manifest: object, kept: KeptBuild, skipped: Unloaded, modified: Iterable[str]
 ) -> Narrowing:
@@ -124,7 +136,8 @@ def draft_changes(
     ``modified`` unit tests changed, each node from one that reads every
     connection of a source to a modified one, the toolkit staging the kept
     build left out that has loaded since, each node that reads another node
-    than in the kept build and what depends on it, and every function, which
+    than in the kept build and what depends on it, the redescribed nodes
+    alone, and every function, which
     a check writes where the next one reads it; read the rest from the kept
     build's namespace."""
     nodes = manifest_nodes(manifest)
@@ -132,6 +145,7 @@ def draft_changes(
     built = {*modified, *descendants(manifest, other)}
     loaded = set(kept.skipped) - set(skipped.models)
     loaded |= tested(manifest, modified) | _between(manifest, built)
+    loaded |= redescribed(manifest, kept, skipped)
     restored = sorted(id_ for id_ in loaded if id_ in nodes)
     selectors = (
         CHANGED,

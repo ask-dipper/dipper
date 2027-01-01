@@ -352,6 +352,20 @@ export interface SnapshotFiles {
   readonly changes: boolean;
 }
 
+/** A published snapshot's file and its text, whether the project writes it in YAML or in SQL. */
+export async function publishedSnapshot(
+  repoDir: string,
+  snapshot: string,
+): Promise<{ file: string; text: string } | undefined> {
+  const { snapshots, sql } = await projectSnapshots(repoDir);
+  const described = snapshots.find(({ name }) => name === snapshot);
+  if (described === undefined) {
+    const found = (await sqlEntries(repoDir, sql)).find(({ name }) => name === snapshot);
+    return found && { file: found.file, text: found.text };
+  }
+  return { file: described.file, text: (await repoText(repoDir, described.file)) ?? "" };
+}
+
 /** YAML commands must never shadow a SQL declaration. */
 async function mustBeYaml(repoDir: string, sql: readonly string[], name: string): Promise<void> {
   const found = (await sqlEntries(repoDir, sql)).find((entry) => entry.name === name);
@@ -376,7 +390,12 @@ export async function sqlSnapshot(
   const matches = entries.filter((entry) => entry.name === snapshot);
   const [match] = matches;
   if (!match) {
-    throw new CommandError("not_found", `No SQL snapshot named ${snapshot}.`);
+    throw snapshots.some((entry) => entry.name === snapshot)
+      ? new CommandError(
+          "invalid_input",
+          `${snapshot} is a YAML snapshot. Read it with dbt.get, then change it with dbt.draft.`,
+        )
+      : new CommandError("not_found", `No SQL snapshot named ${snapshot}.`);
   }
   if (
     matches.length !== 1 ||

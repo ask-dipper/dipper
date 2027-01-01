@@ -1,0 +1,1 @@
+- On the Models page, a draft's check shows its result as soon as it ends, and Publish turns on without a reload. A failed check lists each rule, model and test that failed on a line of its own, once. Upgrade step: none.

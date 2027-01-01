@@ -77,8 +77,13 @@ export interface Tagged {
 /** Words a tag can't hold: its own brackets would end it early. */
 const UNTAGGABLE = /[[\]()]/;
 
+/** Whether the words are only part of a longer code name, such as orders in fct_orders__daily. */
+const insideName = (text: string, { from, to }: { from: number; to: number }): boolean =>
+  /(?:_|\w\.)$/u.test(text.slice(0, from)) || /^(?:_|\.\w)/u.test(text.slice(to));
+
 /**
- * The words of the text that name metrics and dimensions, with what each means. A skill's /name at
+ * The words of the text that name metrics and dimensions, with what each means. Part of a model's,
+ * file's, or column's name is none of them: a tag inside it would change the name. A skill's /name at
  * the start is none of them: a tag inside it would stop the skill from running.
  */
 export function taggedIn(
@@ -88,7 +93,7 @@ export function taggedIn(
 ): Tagged[] {
   const skill = skillNameLength(text);
   return spansIn(text, index)
-    .filter(({ from, words }) => from >= skill && !UNTAGGABLE.test(words))
+    .filter((span) => span.from >= skill && !UNTAGGABLE.test(span.words) && !insideName(text, span))
     .flatMap(({ from, to, words, names }) => {
       const candidates = names
         .flatMap((name) => meanings.get(name) ?? [])

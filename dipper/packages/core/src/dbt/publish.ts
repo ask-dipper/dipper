@@ -180,7 +180,7 @@ async function publishChecked<D extends object, F extends Writes>(
     };
   });
   // The commit stands, so the build starts whatever clearing the checks runs into.
-  const built = await startBuild(context, { ...dbtScope(drafts.noun), [publishing.tag]: name });
+  const built = await startBuild(context, { ...dbtScope(files), [publishing.tag]: name });
   // Each check passed and is the latest, so none is still running: its branch and scratch go.
   const checks: Cleared[] = [];
   for (const each of cleared) {

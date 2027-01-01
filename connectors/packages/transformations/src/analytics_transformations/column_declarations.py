@@ -95,6 +95,12 @@ def _test(
         raise ValueError("correctness test must block and cover the declared models")
 
 
+def _association(value: object) -> dict[str, object]:
+    if value is None:
+        raise ValueError("money must name the text column that holds its currency")
+    return mapping(value)
+
+
 def _currency(
     association: object,
     model_id: str,
@@ -102,7 +108,7 @@ def _currency(
     columns: dict[str, dict[str, object]],
     nodes: dict[str, dict[str, object]],
 ) -> None:
-    currency = mapping(association)
+    currency = _association(association)
     parent_name = currency.get("model")
     target_columns = columns
     if parent_name is not None:
@@ -157,7 +163,7 @@ def _temporal(
     model_id: str,
     nodes: dict[str, dict[str, object]],
 ) -> None:
-    temporal = mapping(meta.get("temporal"))
+    temporal = mapping(meta.get("temporal", {}))
     kind = temporal.get("kind")
     if kind == "local_datetime":
         if data_type != "timestamp":

@@ -400,6 +400,7 @@ const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
   "version.restore": ["replace", "kind"],
   "draft.discard": ["kind"],
   "draft.publish": ["kind"],
+  "dbt.remove": ["kind"],
   "model.rename": ["kind"],
   // The summary says who gets it (write-preview.ts).
   "hub.save": ["id"],

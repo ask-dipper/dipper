@@ -17,6 +17,7 @@ from tests.dbt_check_builds import (
     DAILY,
     TOTAL,
     TOTAL_PATH,
+    WEEKLY_YAML,
     nodes_of,
     sample,
     schemas,
@@ -120,3 +121,18 @@ def test_an_empty_selection_cannot_pass_or_build_unrelated_models(
 
     assert not nodes_of(failure.value.metadata)
     assert "local_check_same_staging" not in schemas(tmp_path / "warehouse.duckdb")
+
+
+def test_a_new_description_checks_its_own_model_alone(tmp_path: Path) -> None:
+    repo, env = sample(tmp_path)
+    path = "transform/models/marts/_marts__models.yml"
+    said = "Non-test Shopify orders in all."
+    assert said in WEEKLY_YAML
+    body = (repo / path).read_text().replace(said, "Every order but the tests.")
+    commit = commit_file(repo, path, body, branch="draft")
+
+    report = dbt_check.check(env, commit, "described")
+
+    built = {node.node for node in report.nodes if node.node.startswith("model.")}
+    assert {id_.rsplit(".", 1)[-1] for id_ in built} == {"fct_orders__total"}
+    assert any(node.node.startswith("test.") for node in report.nodes)
