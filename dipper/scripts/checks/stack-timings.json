@@ -8,7 +8,6 @@
     "packages/core/src/apps/sankey.stack.test.ts": 300,
     "packages/core/src/apps/weeks.stack.test.ts": 500,
     "packages/core/src/commands/apps.stack.test.ts": 20200,
-    "packages/core/src/commands/chat-people.stack.test.ts": 7400,
     "packages/core/src/commands/code.stack.test.ts": 3700,
     "packages/core/src/commands/cube-calendar-writes.stack.test.ts": 7900,
     "packages/core/src/commands/cube-edit-writes.stack.test.ts": 32800,
