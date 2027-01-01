@@ -27,4 +27,4 @@ pillar of it.
 5. **Close with a clear decision or next steps.**
    - Name the owner, guardrail metric, and decision needed from the room.
 6. **Verify before sharing.**
-   - Run `app.slides.check` and fix every error or layout warning before handing over the draft.
+   - Fix every error or layout warning `app.check` lists in `slides` before handing over the draft.
