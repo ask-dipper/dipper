@@ -11,7 +11,7 @@ never changes a row.
 """
 
 import os
-from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
+from collections.abc import Generator, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
@@ -19,7 +19,6 @@ from zoneinfo import ZoneInfo
 
 import dagster as dg
 from analytics_client_config import (
-    ClientConfig,
     load,
     raw_dataset_name,
     raw_target_name,
@@ -31,7 +30,6 @@ from dlt.common.destination.exceptions import DestinationException
 from pydantic import Field
 
 from analytics_ingestion.declared_columns import declared
-from analytics_ingestion.defs.retention import check_retention
 from analytics_ingestion.defs.sources import (
     configured_source,
     first_day,
@@ -40,7 +38,6 @@ from analytics_ingestion.defs.sources import (
 from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.adopt import Checked, check
 from analytics_ingestion.kit.dagster import hold, run_setting
-from analytics_ingestion.kit.history_trim import HistoryTrim, preview_trim
 from analytics_ingestion.kit.incremental import day_reads
 from analytics_ingestion.kit.load_record import DayRead, RawTable
 from analytics_ingestion.kit.raw_assets import table_path
@@ -96,16 +93,13 @@ class AdoptConfig(dg.Config):
 
 @dataclass(frozen=True)
 class _Copied:
-    """The tables and days to record, the days' partitions, and what the
-    source's retention is checked against."""
+    """The tables and days to record, and the days' partitions."""
 
     source: str
     tables: Sequence[Table]
     days: Sequence[str]
     daily: dg.DailyPartitionsDefinition
     zone: ZoneInfo
-    config: ClientConfig
-    history_trim: Callable[[], HistoryTrim] | None
 
 
 def _listed(value: str) -> list[str]:
@@ -171,8 +165,6 @@ def _copied(env: Mapping[str, str], ask: AdoptConfig) -> _Copied:
         [day for day in every if day not in out],
         daily,
         zone,
-        config,
-        declaration.history_trim,
     )
 
 
@@ -182,7 +174,6 @@ def _check(env: Mapping[str, str], copied: _Copied) -> Checked:
     pipeline = windowed.pipeline(copied.source, env)
     if pipeline.has_pending_data:
         raise ValueError(f"{copied.source} has an unfinished load. Run its load first.")
-    trim = check_retention(env, copied.source, copied.config)
     found = check(
         (pipeline.destination, raw_dataset_name(copied.source)),
         copied.tables,
@@ -193,14 +184,6 @@ def _check(env: Mapping[str, str], copied: _Copied) -> Checked:
         raise ValueError(
             "A load can't continue from these tables. " + ". ".join(found.problems)
         )
-    if trim is not None and copied.history_trim is not None:
-        counts = preview_trim(pipeline, trim, copied.history_trim())
-        if early := [table for table, count in counts.items() if count]:
-            raise ValueError(
-                f"The copy has rows from before {trim.cutoff}, the cutoff of a "
-                f"history trim already applied, in {', '.join(early)}. Take them "
-                "out of the copy, then preview again."
-            )
     return found
 
 

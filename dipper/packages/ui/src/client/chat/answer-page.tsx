@@ -13,7 +13,7 @@ import type { ChatApi } from "./chat-api.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
 interface AnswerPageProps {
-  readonly api: Pick<ChatApi, "bundleShared" | "getAnswer" | "look">;
+  readonly api: Pick<ChatApi, "getAnswer" | "look">;
   readonly conversation: string;
   readonly callId: string;
 }
@@ -39,31 +39,25 @@ export function AnswerPage({ api, conversation, callId }: AnswerPageProps): Reac
         answer === undefined ? (
           <NotFoundPage />
         ) : (
-          <Alone
-            conversation={conversation}
-            answer={answer}
-            callId={callId}
-            look={look}
-            bundleShared={api.bundleShared}
-          />
+          <Alone conversation={conversation} answer={answer} callId={callId} look={look} />
         )
       }
     </Loaded>
   );
 }
 
-interface AloneProps extends Pick<ChatApi, "bundleShared"> {
+interface AloneProps {
   readonly conversation: string;
   readonly answer: ShownAnswer;
   readonly callId: string;
   readonly look: Look;
 }
 
-function Alone({ conversation, answer, callId, look, bundleShared }: AloneProps): ReactNode {
+function Alone({ conversation, answer, callId, look }: AloneProps): ReactNode {
   const [ready, report] = useReady(IDS);
   const tools = useMemo<AnswerTools>(
-    () => ({ conversation, look: { state: "loaded", value: look }, bundleShared }),
-    [conversation, look, bundleShared],
+    () => ({ conversation, look: { state: "loaded", value: look } }),
+    [conversation, look],
   );
   return (
     <ReadyProvider value={report}>

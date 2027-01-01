@@ -13,10 +13,9 @@ from datetime import date
 from typing import Protocol, cast, runtime_checkable
 
 import dagster as dg
-from analytics_client_config import Refresh, Windowed, raw_target_name
+from analytics_client_config import Refresh, raw_target_name
 
 from analytics_ingestion.client import ClientConfig, client_config
-from analytics_ingestion.defs.retention import guard_load
 from analytics_ingestion.kit.dagster import DEFAULT_MAX_RUNTIME
 from analytics_ingestion.kit.partitioned import Plan, partitioned_capture
 from analytics_ingestion.kit.reads import table_slots
@@ -110,18 +109,14 @@ def configured_source(
     declaration: SourceDeclaration,
     connection: str | None,
 ) -> WindowedSource:
-    """The source as client.yaml sets it, refusing stale loads when it
-    supports a history trim."""
+    """The source as client.yaml sets it."""
     expected = declaration.name
     if connection is not None:
         expected = f"{expected}.{connection}"
     source = declaration.loader(config, env, connection)
     if source.name != expected:
         raise ValueError(f"{expected}: loader returned {source.name}")
-    options = source_options(config, declaration.name, connection)
-    if declaration.history_trim is None or not isinstance(options, Windowed):
-        return source
-    return guard_load(source, config)
+    return source
 
 
 def build_source_definitions(

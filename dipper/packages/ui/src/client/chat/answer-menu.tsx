@@ -13,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
-import { CustomLine } from "../components/card-actions.tsx";
 import type { Action } from "../data/action.ts";
 import { browserCsv } from "../browser-csv.ts";
 import { AddToAppBox } from "./add-to-app.tsx";
@@ -27,8 +26,6 @@ interface AnswerMenuProps {
   /** Whether the answer shows as a table now. Left out for an answer that is one. */
   readonly table?: boolean | undefined;
   readonly onTable: (on: boolean) => void;
-  /** Whether code everyone here shares draws the answer, which the menu says. */
-  readonly custom: boolean;
   /** A CSV or PNG download in progress, or why it failed. */
   readonly file: Action;
 }
@@ -42,16 +39,7 @@ interface ItemsProps extends Omit<AnswerMenuProps, "file" | "callId"> {
   readonly working: boolean;
 }
 
-function Items({
-  answer,
-  table,
-  onTable,
-  custom,
-  onAdd,
-  onPng,
-  onCsv,
-  working,
-}: ItemsProps): ReactNode {
+function Items({ answer, table, onTable, onAdd, onPng, onCsv, working }: ItemsProps): ReactNode {
   return (
     <>
       <DropdownMenuLabel className="max-w-64 text-caption font-normal wrap-anywhere text-fg-2">
@@ -83,7 +71,6 @@ function Items({
           Download PNG
         </DropdownMenuItem>
       )}
-      {custom ? <CustomLine /> : null}
     </>
   );
 }

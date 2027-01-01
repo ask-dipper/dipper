@@ -34,4 +34,3 @@ __pycache__/
 /.pi/schedule-prompts-settings.json
 /eval-report*.md
 /eval-report*.json
-/.eval-history/

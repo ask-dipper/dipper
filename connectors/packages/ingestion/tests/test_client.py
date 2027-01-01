@@ -35,7 +35,6 @@ def test_only_listed_sources_register(
         "scaffold_check",
         "source_drop",
         "source_history_adopt",
-        "source_history_trim",
     }
     assert list(loaded.schedules or []) == []
     assert {sensor.name for sensor in loaded.sensors or []} == {
@@ -72,7 +71,6 @@ def test_no_listed_source_leaves_the_jobs_that_load_nothing(
         "scaffold_check",
         "source_drop",
         "source_history_adopt",
-        "source_history_trim",
     }
 
 

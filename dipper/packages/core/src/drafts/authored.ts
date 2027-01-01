@@ -1,4 +1,4 @@
-// Drafts an editor may make and someone else publishes, such as a Python function, a component, or
+// Drafts an editor may make and someone else publishes, such as a Python function or
 // a metric: the editor sees and changes their own, and whoever may publish sees them all.
 import type { Context } from "../command.ts";
 import { personKey } from "../access/person.ts";
@@ -25,8 +25,8 @@ export interface Authored<D extends object> {
   readonly drafts: Drafts<D>;
   /** The draft of this name, when there is one the person may see. */
   readonly visible: (context: Context, name: string) => Promise<Kept<D> | undefined>;
-  /** All drafts, optionally limited to these names, whoever made them. None without a store. */
-  readonly every: (context: Context, only?: ReadonlySet<string>) => Promise<Kept<D>[]>;
+  /** All drafts, whoever made them. None without a store. */
+  readonly every: (context: Context) => Promise<Kept<D>[]>;
   /**
    * Rewrites every draft, still as its author's, and returns the names of those that changed. Each
    * then has a new version, so nobody publishes one they read before, and nothing to undo, since
@@ -106,7 +106,7 @@ export function authoredDrafts<D extends { readonly name: string }>(
         ? { ...stored.draft, version: stored.version }
         : undefined;
     },
-    every: async (context, only) => (await storage.store(context)?.list(only)) ?? [],
+    every: async (context) => (await storage.store(context)?.list()) ?? [],
     rewrite: async (context, change) => {
       const store = storage.store(context);
       return store === undefined

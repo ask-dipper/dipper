@@ -679,8 +679,8 @@ or dependence on the clock may not show up in the graph.
 The first build each day runs every applicable model, snapshot and test.
 With a stable parse on Snowflake it can leave the CSV seeds in place when
 all their tables are present, all files match and no seed needs work (such
-as a custom hook). A build started by hand or by Dipper, a build of a
-`ref`, and the build after a history trim reload seeds too. The project's default selector
+as a custom hook). A build started by hand or by Dipper, and a build of a
+`ref` reload seeds too. The project's default selector
 and exclusions for unloaded sources still apply. Start `dbt_build` by hand to rebuild and check all
 tables. A table that reads raw data without `source()`, or whose rows depend on the
 time, is rebuilt only then or when its definition changes. The step's
@@ -804,7 +804,7 @@ load event. Check the last build and request an ordinary build explicitly if
 necessary.
 
 Of the jobs marked startable, only `dbt_build` carries `analytics/job-role: build`.
-Draft and history trim checks carry `check`, and jobs that drop models or
+Draft checks carry `check`, and jobs that drop models or
 scratch schemas carry `maintenance`. These roles describe the job independently
 of the lane it queues in.
 

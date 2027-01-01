@@ -34,7 +34,6 @@ const DEFERRED = new Set([
   "function.apply",
   // As function.apply, before it leaves its result for the load (function-write.ts).
   "function.write",
-  "app.component.share",
   "app.edit",
   "app.custom.edit",
   "app.draft.undo",
@@ -97,10 +96,7 @@ function deferredFor(name: string, input: unknown): boolean {
     return DEFERRED.has(name);
   }
   return (
-    typeof input === "object" &&
-    input !== null &&
-    "kind" in input &&
-    (input.kind === "function" || input.kind === "component")
+    typeof input === "object" && input !== null && "kind" in input && input.kind === "function"
   );
 }
 

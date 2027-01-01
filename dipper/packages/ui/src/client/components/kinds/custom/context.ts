@@ -5,8 +5,6 @@ import { createContext, useContext } from "react";
 import type { ChangeInput } from "../../../data/use-inputs.ts";
 
 export interface CustomCards {
-  /** A shared card in a saved answer belongs to a call, not to a published app. */
-  readonly answer?: { conversation: string; call: string } | undefined;
   /** Changes one input, as the filter bar does. */
   readonly change: ChangeInput;
   /** The files the draft on the page changes. Unset on a published app. */

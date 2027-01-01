@@ -83,14 +83,11 @@ export function fileStore<B>(
       await privateDirectory(dir);
       return readStored(pathOf(name), isBody);
     },
-    list: async (only) => {
+    list: async () => {
       await privateDirectory(dir);
-      const paths =
-        only === undefined
-          ? (await readdir(dir))
-              .filter((name) => name.endsWith(".json"))
-              .map((name) => join(dir, name))
-          : [...only].map(pathOf);
+      const paths = (await readdir(dir))
+        .filter((name) => name.endsWith(".json"))
+        .map((name) => join(dir, name));
       const stored = await Promise.all(
         paths.toSorted().map(async (path) => readOrSkip(path, isBody, report)),
       );

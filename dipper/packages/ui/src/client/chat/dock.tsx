@@ -114,18 +114,18 @@ function useAddToApp(api: ChatApi, { conversation, editor }: ToolsFor): AddToApp
 function useAnswerTools(api: ChatApi, options: ToolsFor): AnswerTools {
   const { conversation } = options;
   const look = useLoad(options.opened ? api.look : undefined);
-  const { answerPng, bundleShared } = api;
+  const { answerPng } = api;
   const addToApp = useAddToApp(api, options);
   return useMemo(() => {
     if (conversation === undefined) {
-      return { look, bundleShared, addToApp };
+      return { look, addToApp };
     }
     const png = async (callId: string): Promise<void> => {
       const file = await answerPng(conversation, callId);
       download(file.filename, file.type, fromBase64(file.base64));
     };
-    return { conversation, look, bundleShared, png, addToApp };
-  }, [look, answerPng, bundleShared, conversation, addToApp]);
+    return { conversation, look, png, addToApp };
+  }, [look, answerPng, conversation, addToApp]);
 }
 
 const NO_SKILLS: readonly SkillSummary[] = [];

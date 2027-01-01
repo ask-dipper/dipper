@@ -5,7 +5,8 @@ Date: 2026-12-26
 ## Status
 
 Proposed. Follows [0058](0058-sources-are-orchestrator-agnostic.md)
-and [0065](0065-trim-history-through-reviewed-named-jobs.md).
+and [0065](0065-trim-history-through-reviewed-named-jobs.md). Amended by
+[0125](0125-remove-the-history-trim.md), which removes the retention check.
 
 ## Context
 

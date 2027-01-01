@@ -115,7 +115,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "skill.share": JUDGE,
   "skill.switch": JUDGE,
   "function.remove": JUDGE,
-  "app.component.unshare": JUDGE,
   // Apps, hubs, pins, and Home.
   "app.set": JUDGE,
   "app.folder.rename": JUDGE,

@@ -59,7 +59,6 @@ interface NewRating {
 /** What the chat asks of the server. Stories and tests pass their own. */
 export interface ChatApi extends Pick<
   Api,
-  | "bundleShared"
   | "getRun"
   | "loadHistory"
   | "setSourceKey"
@@ -190,7 +189,6 @@ function watch(id: string, watcher: Watcher): () => void {
 }
 
 export const chatApi: ChatApi = {
-  bundleShared: api.bundleShared,
   getRun: api.getRun,
   loadHistory: api.loadHistory,
   setSourceKey: api.setSourceKey,

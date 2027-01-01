@@ -1,3 +1,0 @@
-as: maya@acme.com
-ask: "We brought in more money in October 2026 than September. After allowing for ads, did we actually keep more, or is that a nicer top line hiding something?"
-expect: { reply: true }

@@ -28,15 +28,7 @@ export const piDurableVersion: string = agentPackage.dependencies["@earendil-wor
 export interface AgentOptions extends Partial<
   Pick<
     AgentSetup,
-    | "experimentInstructions"
-    | "contextOf"
-    | "ledger"
-    | "onAlert"
-    | "onError"
-    | "tracer"
-    | "onCommand"
-    | "now"
-    | "routines"
+    "contextOf" | "ledger" | "onAlert" | "onError" | "tracer" | "onCommand" | "now" | "routines"
   >
 > {
   /**
@@ -51,8 +43,6 @@ export interface AgentOptions extends Partial<
    * dipper.config.yaml's models.thinking, or high.
    */
   readonly thinking?: ThinkingLevel;
-  /** Use only installed model definitions in Acme experiments. */
-  readonly installedModelsOnly?: boolean;
   /** The server can observe connection failures on hosted OpenAI responses. */
   readonly observeOpenAI?: (transport: typeof globalThis.fetch) => typeof globalThis.fetch;
 }
@@ -75,7 +65,6 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
   const {
     model: pinnedModel,
     thinking,
-    installedModelsOnly,
     observeOpenAI,
     contextOf,
     keychain,
@@ -83,7 +72,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     ...rest
   } = options;
   const localCodex = config.piAuthFile !== undefined;
-  const { base, builtin } = await openModels(config.piAuthFile, installedModelsOnly, observeOpenAI);
+  const { base, builtin } = await openModels(config.piAuthFile, observeOpenAI);
   // Read each time, as contextFor reads it, so a raised limit counts at once.
   const clientOf = async () => readClientConfig(config.repoDir);
   const keys = aiKeysOf(config, { keychain });

@@ -365,8 +365,6 @@ export {
   optionProblem,
   optionValues,
   OptionValue,
-  SHARED_ENTRY,
-  SharedComponentName,
 } from "./apps/kinds/custom.ts";
 export type { CustomComponent } from "./apps/kinds/custom.ts";
 export {
@@ -416,5 +414,3 @@ export {
   themeColorOrDefault,
   type ResolvedSlideLayout,
 } from "./apps/slides-brand.ts";
-export { importSlidesPptx, type ImportedPptxDeck } from "./apps/slides-pptx-import.ts";
-export { UnreadableFile } from "./apps/slides-unzip.ts";

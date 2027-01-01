@@ -9,7 +9,6 @@ import dlt
 import pytest
 from analytics_client_config import (
     CONNECTORS,
-    HISTORY_TRIM_SOURCES,
     SOURCE_NAMES,
     ClientConfig,
     Windowed,
@@ -36,9 +35,6 @@ def test_ingestion_declarations_match_client_config_sources() -> None:
     assert {
         name: decl.connector for name, decl in registry.declarations.items()
     } == dict(CONNECTORS)
-    assert {
-        name for name, decl in registry.declarations.items() if decl.history_trim
-    } == HISTORY_TRIM_SOURCES
     assert (set(registry.declared) | set(registry.inferred)) == set(SOURCE_NAMES)
     assert set(registry.declared).isdisjoint(registry.inferred)
 

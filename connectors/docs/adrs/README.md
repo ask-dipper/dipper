@@ -75,7 +75,7 @@ rules for implementing those choices.
 | 0062 | [Read seeds and snapshots from every layer](0062-read-seeds-and-snapshots-from-every-layer.md) | Accepted |
 | 0063 | [Let a client name the time of day a daily load runs](0063-let-a-client-name-the-time-of-day-a-daily-load-runs.md) | Accepted; extended by 0077; amended by 0100 |
 | 0064 | [Retry DuckLake commits and build once per history load](0064-retry-ducklake-commits-and-build-once-per-history-load.md) | Accepted; commit retries removed by 0123 |
-| 0065 | [Trim source history without turning the source off](0065-trim-history-through-reviewed-named-jobs.md) | Accepted; exclusive resource amended in place (2026-12-06) |
+| 0065 | [Trim source history without turning the source off](0065-trim-history-through-reviewed-named-jobs.md) | Superseded by 0125 |
 | 0066 | [Add declared raw columns after an upgrade](0066-add-declared-raw-columns-after-an-upgrade.md) | Accepted; job and sensor amended by 0074 |
 | 0067 | [Let any source have named connections](0067-let-any-source-have-named-connections.md) | Accepted; naming and uniqueness rules superseded by 0069; amended by 0081 |
 | 0068 | [Name a Google Sheets tab by its ID](0068-name-a-google-sheets-tab-by-its-id.md) | Accepted; the list of tabs and the tab drop job superseded by 0071 |
@@ -135,6 +135,7 @@ rules for implementing those choices.
 | 0122 | [Load results another tool leaves in a folder](0122-load-results-another-tool-leaves-in-a-folder.md) | Proposed |
 | 0123 | [Serve clients through warehouse adapters, with Snowflake first](0123-serve-clients-through-warehouse-adapters.md) | Accepted |
 | 0124 | [Keep our own record of loaded days](0124-keep-our-own-record-of-loaded-days.md) | Proposed |
+| 0125 | [Remove the history trim](0125-remove-the-history-trim.md) | Accepted |
 
 ## Convention
 

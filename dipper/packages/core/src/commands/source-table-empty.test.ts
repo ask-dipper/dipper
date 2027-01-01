@@ -109,7 +109,7 @@ describe("source.table.empty", () => {
     ["an old preview", {}, { ...PREVIEW, endedAt: "2026-11-18T13:44:59.000Z" }, "conflict"],
     ["an apply as its preview", {}, other({ mode: "apply" }), "conflict"],
     ["a failed preview", {}, { ...PREVIEW, status: "failed" }, "conflict"],
-    ["another job's run", {}, { ...PREVIEW, job: "source_history_trim" }, "not_found"],
+    ["another job's run", {}, { ...PREVIEW, job: "source_drop" }, "not_found"],
   ])("refuses %s, and starts nothing", async (_, ask, run, code) => {
     const { context, startEmpty } = setUp(run);
     expect(await runCommand("source.table.empty.apply", { ...ASK, ...ask }, context)).toMatchObject(

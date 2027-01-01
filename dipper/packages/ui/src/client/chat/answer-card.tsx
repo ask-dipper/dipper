@@ -4,10 +4,8 @@
 // conversation, so the card draws the same answer every time.
 import {
   ANSWER,
-  custom,
   pathOf,
   readsDataset,
-  type CustomComponent,
   type DataComponent,
   type DatasetResult,
 } from "@dipper/core/browser";
@@ -17,42 +15,29 @@ import { ComponentView } from "../components/kinds/component.tsx";
 import { DrawnScope } from "../components/draw-in.tsx";
 import { Loaded } from "../states/loaded.tsx";
 import { useAction, type Action } from "../data/action.ts";
-import { CustomCardsProvider } from "../components/kinds/custom/context.ts";
 import { drawingOf } from "../components/kinds/index.ts";
 import { AsOfTime } from "../components/as-of-time.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { Link } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import { AnswerMenu, DownloadStatus } from "./answer-menu.tsx";
-import { useAnswerTools, type AnswerTools, type Look } from "./answer-tools.ts";
+import { useAnswerTools, type Look } from "./answer-tools.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
 const SAVED = "An answer's rows are saved with its conversation.";
 const refuse = async (): Promise<never> => Promise.reject(new Error(SAVED));
 
-type Drawable = DataComponent | CustomComponent;
-
 /** An answer reads nothing after it is saved: its dataset's rows are already on the page. */
 const NO_READS: AppApi = { runDataset: refuse, options: refuse };
 
-/** The code of a shared component comes by its name, since the answer is in no app. */
-function readsOf(component: Drawable, bundleShared: AnswerTools["bundleShared"]): AppApi {
-  return !custom.is(component) || bundleShared === undefined
-    ? NO_READS
-    : { ...NO_READS, bundleComponent: async () => bundleShared(component.source) };
-}
-
-/** An answer has no filters for its code to change. */
-const noChange = (): void => undefined;
-
 /** The component the answer's app holds, which fills its layout. */
-function componentOf(answer: ShownAnswer): Drawable | undefined {
+function componentOf(answer: ShownAnswer): DataComponent | undefined {
   const fill = Array.isArray(answer.app.layout) ? undefined : answer.app.layout.fill;
-  return fill !== undefined && (readsDataset(fill) || custom.is(fill)) ? fill : undefined;
+  return fill !== undefined && readsDataset(fill) ? fill : undefined;
 }
 
 /** The same dataset as a table of every column. */
-function asTable(component: Drawable): DataComponent {
+function asTable(component: DataComponent): DataComponent {
   const title = component.title === undefined ? {} : { title: component.title };
   return { type: "table", id: component.id, dataset: ANSWER, ...title };
 }
@@ -81,26 +66,12 @@ export function AnswerCard({ answer, callId, fileRows }: AnswerCardProps): React
   );
 }
 
-function useCards(theme: Look["theme"], callId: string) {
-  const { conversation } = useAnswerTools();
-  // The series colors, which CSS can't pick by mode since theme.get sends them.
-  const dark = useDark();
-  const chart = dark ? theme.chart.dark : theme.chart.light;
-  const colors: CSSProperties = chart;
-  const cards = useMemo(
-    () => ({
-      change: noChange,
-      chart,
-      answer: conversation === undefined ? undefined : { conversation, call: callId },
-    }),
-    [chart, conversation, callId],
-  );
-  return { colors, cards };
-}
+/** The series colors, which CSS can't pick by mode since theme.get sends them. */
+const useColors = ({ chart }: Look["theme"]): CSSProperties =>
+  useDark() ? chart.dark : chart.light;
 
 function Drawn({ answer, callId, look, fileRows }: AnswerCardProps & { look: Look }): ReactNode {
   const { theme, weekStart, timezone } = look;
-  const { bundleShared } = useAnswerTools();
   const component = useMemo(() => componentOf(answer), [answer]);
   const [table, setTable] = useState(false);
   const file = useAction({ again: true });
@@ -108,7 +79,7 @@ function Drawn({ answer, callId, look, fileRows }: AnswerCardProps & { look: Loo
     () => ({
       app: answer.app,
       inputs: {},
-      api: component === undefined ? NO_READS : readsOf(component, bundleShared),
+      api: NO_READS,
       slotMap: theme.colors,
       datasets: new Map([[ANSWER, { state: "loaded", value: markedResult(answer) }]]),
       weekStart,
@@ -117,9 +88,9 @@ function Drawn({ answer, callId, look, fileRows }: AnswerCardProps & { look: Loo
       savedGrouping: answer.analysis?.grouping,
       fileRows,
     }),
-    [answer, component, bundleShared, theme.colors, weekStart, timezone, fileRows],
+    [answer, theme.colors, weekStart, timezone, fileRows],
   );
-  const { colors, cards } = useCards(theme, callId);
+  const colors = useColors(theme);
   if (component === undefined) {
     return null;
   }
@@ -129,14 +100,12 @@ function Drawn({ answer, callId, look, fileRows }: AnswerCardProps & { look: Loo
       {/* The card's own title row leaves room for the menu in its top-right corner. */}
       <div className="group/answer relative min-w-0 [&_[data-component]>header]:pr-7">
         <PageProvider value={page}>
-          <CustomCardsProvider value={cards}>
-            <div data-answer={callId} className={answerHeight(shown, fileRows)}>
-              {/* Two answers' charts share a name, and each draws in once (draw-in.tsx). */}
-              <DrawnScope id={callId}>
-                <ComponentView component={shown} />
-              </DrawnScope>
-            </div>
-          </CustomCardsProvider>
+          <div data-answer={callId} className={answerHeight(shown, fileRows)}>
+            {/* Two answers' charts share a name, and each draws in once (draw-in.tsx). */}
+            <DrawnScope id={callId}>
+              <ComponentView component={shown} />
+            </DrawnScope>
+          </div>
         </PageProvider>
         <div className={corner(file.busy)}>
           <AnswerMenu
@@ -144,7 +113,6 @@ function Drawn({ answer, callId, look, fileRows }: AnswerCardProps & { look: Loo
             callId={callId}
             table={component.type === "table" ? undefined : table}
             onTable={setTable}
-            custom={custom.is(component)}
             file={file}
           />
         </div>
@@ -155,7 +123,7 @@ function Drawn({ answer, callId, look, fileRows }: AnswerCardProps & { look: Loo
 }
 
 /** A table for a PNG is as tall as its rows, since a file can't scroll. */
-const answerHeight = (shown: Drawable, fileRows: number | undefined): string | undefined =>
+const answerHeight = (shown: DataComponent, fileRows: number | undefined): string | undefined =>
   fileRows !== undefined && shown.type === "table"
     ? "flex flex-col"
     : drawingOf(shown).answerHeight;
