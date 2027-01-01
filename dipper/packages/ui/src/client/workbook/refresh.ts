@@ -144,7 +144,7 @@ function useLatestRead(
           unavailable({ message: "This spreadsheet is no longer available.", affected: [] });
           return;
         }
-        // A draft can disappear between app.get and app.draft.get, leaving only the older
+        // A draft can disappear between app.get and draft.get, leaving only the older
         // published copy. Even a discard advances the editor's revision.
         if (next.workbook.revision < revision) {
           setUnconfirmed(true);

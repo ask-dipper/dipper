@@ -45,7 +45,9 @@ export default function App() {
       context,
     );
     expect(create).toMatchObject({ ok: true });
-    expect(await runCommand("app.publish", { app, version: 1 }, context)).toMatchObject({
+    expect(
+      await runCommand("draft.publish", { kind: "app", name: app, version: 1 }, context),
+    ).toMatchObject({
       ok: true,
     });
     const run = async (input: object) =>

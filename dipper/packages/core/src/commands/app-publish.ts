@@ -1,6 +1,5 @@
 // Publishing an app's draft, which commits it in the client repo as the person, and the app's
 // earlier versions, which version.restore puts in the draft (concept/edit-lifecycle.md).
-import { strict } from "../strict.ts";
 import { randomUUID } from "node:crypto";
 import { withWriteLock } from "../repo/lock.ts";
 import { currentViewer } from "../access/file.ts";
@@ -17,59 +16,35 @@ import { mustRestore } from "../apps/permissions.ts";
 import { fileAt } from "../repo/git.ts";
 import { AppId, CustomSavedPath } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
-import { defineCommand } from "../command.ts";
+import type { DraftStep } from "../drafts/kind.ts";
+import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { editAndPreview } from "./app-cube-drafts.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 
-export const appPublish = defineCommand({
-  name: "app.publish",
-  summary: "Publishes an app's draft and commits it to the workspace repo.",
-  example: { app: "weekly-sales", version: 3 },
+const Acknowledge = Type.Array(CustomSavedPath, {
+  minItems: 1,
+  uniqueItems: true,
   description:
-    "Publishes an app's whole draft for any app kind (dashboard, notebook, slide deck, spreadsheet, or custom app): checks it, writes the app file, and commits it as the person with a message made from the changes. A draft with problems isn't published, and the error lists them. Nor is a published app's draft with no changes left. Where the app file changed outside the draft since it began, publishing replaces those changes with the draft, keeping only the file's settings; app.draft.get says so under drift. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked. A custom app with saved checks also needs a passing app.custom.test run on this exact version. Records and personal preferences saved while previewing the draft are deleted, never copied to the live app.",
-  input: Type.Object(
-    {
-      app: AppId,
-      version: Type.Optional(
-        Type.Integer({
-          minimum: 0,
-          description:
-            "The draft's version you read, from app.get or app.draft.get. If the draft changed since, publish is refused as a conflict, so nothing you didn't read is published. The in-app agent must send it. Leave it out to publish the draft as it is now.",
-        }),
-      ),
-      acknowledge: Type.Optional(
-        Type.Array(CustomSavedPath, {
-          minItems: 1,
-          uniqueItems: true,
-          description:
-            "Custom apps only: the saved checks that failed against live data or couldn't run, which the person has seen and accepts. Never fill this in without asking them.",
-        }),
-      ),
-    },
-    strict,
-  ),
+    "Custom apps only: the saved checks that failed against live data or couldn't run, which the person has seen and accepts. Never fill this in without asking them.",
+});
+
+export const appPublishStep: DraftStep = {
   output: Published,
-  effects: "write",
-  mcp: "analyst",
-  role: "editor",
-  run: async ({ app: id, version, acknowledge }, context) => {
+  extraInput: { acknowledge: Type.Optional(Acknowledge) },
+  run: async ({ name: id, version, extra }, context) => {
     const kind = await appDraftKind(context, id);
+    const accepted = extra?.["acknowledge"];
+    const acknowledge = Value.Check(Acknowledge, accepted) ? accepted : undefined;
     const { app, ...published } = await kind.publish(context, id, version, { acknowledge });
     const summary = await summarize(context, app);
     const note =
       summary.visibility === "restricted" && summary.groups.length === 0
         ? "Only the owner and admins can see this app. Share it with app.set."
         : undefined;
-    return {
-      result: {
-        app: summary,
-        ...published,
-        ...(note === undefined ? {} : { note }),
-      },
-    };
+    return { app: summary, ...published, ...(note === undefined ? {} : { note }) };
   },
-});
+};
 
 /** The app file at the commit, for an app the person can see. */
 async function versionAt(repoDir: string, id: string, commit: string): Promise<string> {

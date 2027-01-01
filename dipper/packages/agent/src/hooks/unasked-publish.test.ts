@@ -266,7 +266,7 @@ it("publishes an app in the same commit as the metrics it reads", async () => {
     {
       calls: [
         { command: "draft.publish", input: big ?? {} },
-        { command: "app.publish", input: { app: "check", version } },
+        { command: "draft.publish", input: { kind: "app", name: "check", version } },
       ],
     },
     { judge },

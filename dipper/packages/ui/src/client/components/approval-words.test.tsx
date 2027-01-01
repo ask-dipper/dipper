@@ -17,7 +17,7 @@ const asking = (summary?: string | null): OpenQuestions => ({
       header: "Permission",
       question: "Publish Weekly sales?",
       effect: "Everyone sees the new version.",
-      details: "app.publish\n  app: weekly-sales",
+      details: "draft.publish\n  app: weekly-sales",
       ...(summary === undefined ? {} : { summary }),
       options: [
         { label: "Allow", description: "" },

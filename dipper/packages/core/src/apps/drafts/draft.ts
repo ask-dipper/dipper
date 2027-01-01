@@ -122,13 +122,13 @@ export interface PublishedApp extends Released {
 export const FromDraft = Type.Optional(
   Type.Boolean({
     description:
-      "Read the app's draft. Editors only; no draft answers not_found. Dashboard previews include relevant Cube drafts you can read with draft.query. See app.draft.get for the list.",
+      "Read the app's draft. Editors only; no draft answers not_found. Dashboard previews include relevant Cube drafts you can read with draft.query. See draft.get for the list.",
   }),
 );
 
 export const PublishedCubes = Type.Optional(
   Type.Boolean({
-    description: "Check the app draft against published cubes only, as app.publish does.",
+    description: "Check the app draft against published cubes only, as draft.publish does.",
   }),
 );
 
@@ -436,7 +436,7 @@ async function withEditableDraft<T>(
     context.repoDir,
     async (held) => {
       const opened = await openAppDraft(context, id, { change: true, held });
-      mustBeAt(id, opened.stored, expected, { action: "edit", readWith: "app.draft.get" });
+      mustBeAt(id, opened.stored, expected, { action: "edit", readWith: "draft.get" });
       return change(opened);
     },
     { signal: context.signal },
@@ -608,7 +608,7 @@ function publishChanges(
 export function publishConflict(id: string): CommandError {
   return new CommandError(
     "conflict",
-    `The draft of ${id} changed since you read it. Read it again with app.draft.get, then publish that version.`,
+    `The draft of ${id} changed since you read it. Read it again with draft.get, then publish that version.`,
   );
 }
 
@@ -684,7 +684,7 @@ export async function prepareAppPublish(
   { over = context }: PublishChoices = {},
 ): Promise<AppPublication> {
   const checked = await openAppDraft(context, id, { change: true });
-  mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
+  mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "draft.get" });
   const draft = draftIn(checked);
   requireChanges(checked, draft);
   const { state, app, text, files } = await checkedState(over, checked, draft);

@@ -178,7 +178,7 @@ const publishAnywayWording = (input: unknown, shown?: WritePreview): Wording | u
   const checks = fieldsOf(input).get("acknowledge");
   return Array.isArray(checks)
     ? {
-        question: asking("app.publish", input, shown?.title).replace("?", " anyway?"),
+        question: asking("draft.publish", input, shown?.title).replace("?", " anyway?"),
         effect: `These saved checks failed against live data or couldn’t run: ${listed(checks.map(String))}. Takes effect straight away.`,
       }
     : undefined;
@@ -222,7 +222,6 @@ const WORDINGS = new Map<string, Worded>([
   ...Object.entries(MCP_WORDINGS),
   ...Object.entries(HOME_WORDINGS),
   ...Object.entries(OUTSIDE_WORDINGS),
-  ["app.publish", publishAnywayWording],
   ["usage.limits.set", limitsWording],
   ["ai.models.set", modelsWording],
   ["app.workbook.create", createWorkbookWording],
@@ -257,7 +256,7 @@ const WORDINGS = new Map<string, Worded>([
   ],
   ["feedback.file", issueWording],
   ["dbt.cleanup", dbtCleanupWording],
-  ["draft.publish", publishWording],
+  ["draft.publish", (input, shown) => publishAnywayWording(input, shown) ?? publishWording(input)],
 ]);
 
 /** The command's own wording for this input, or undefined for the plain write question. */
@@ -322,7 +321,7 @@ function settingVerb(input: unknown): { readonly verb: string; readonly says: bo
   return { verb: SETTING_VERBS[setting] ?? SEVERAL_SETTINGS, says: false };
 }
 
-/** What a command does in its group, such as publish for app.publish, or the whole name when it has no dot. */
+/** What a command does in its group, such as publish for draft.publish, or the whole name when it has no dot. */
 function actionOf(name: string): string {
   const dot = name.indexOf(".");
   return dot === -1 ? name : name.slice(dot + 1);
@@ -333,7 +332,6 @@ const VERBS: Readonly<Record<string, string>> = {
   "pin.add": "Pin",
   "pin.remove": "Unpin",
   "version.restore": "Discard the draft's changes and restore an earlier version of",
-  discard: "Discard the draft of",
   "draft.discard": "Discard the draft of",
   "access.publish": "Change who sees",
   "join.add": "Add a join from",
@@ -355,7 +353,7 @@ function inWords(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
 }
 
-/** What the command does, as a verb, such as "Publish" for app.publish. */
+/** What the command does, as a verb, such as "Publish" for draft.publish. */
 function verbOf(name: string): string {
   const action = actionOf(name);
   return VERBS[name] ?? VERBS[action] ?? inWords(action);
@@ -388,7 +386,7 @@ function asking(name: string, input: unknown, title: string | undefined): string
   const { label, key } = writeTarget(name, input);
   const verb = name === "app.set" ? settingVerb(input).verb : verbOf(name);
   if (title !== undefined) {
-    return key === "app" ? `${verb} ${title}?` : `${verb} the ${label} ${title}?`;
+    return label === "app" ? `${verb} ${title}?` : `${verb} the ${label} ${title}?`;
   }
   const fields = fieldsOf(input);
   const target = fields.get(key);

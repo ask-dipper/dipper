@@ -39,7 +39,9 @@ it("keeps unpublished custom drafts private and draws the published version by d
   });
   expect(await draw(owner)).toMatchObject({ ok: false, error: { code: "not_found" } });
   expect(captures).toEqual([]);
-  expect(await repo.run(owner, "app.publish", { app, version: 1 })).toMatchObject({ ok: true });
+  expect(
+    await repo.run(owner, "draft.publish", { kind: "app", name: app, version: 1 }),
+  ).toMatchObject({ ok: true });
   expect(await draw(owner)).toMatchObject({ ok: true });
   expect(captures[0]?.url).toBe(`${WEB}/apps/sales-lab?customCapture=published&as=omar%40acme.com`);
 });

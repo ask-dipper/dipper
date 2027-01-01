@@ -182,7 +182,7 @@ it("puts a metric in a step's place with one edit, and keeps what shows it", asy
     { op: "dataset.update", name: "refunds", set: orders },
   );
   expect(swapped).toMatchObject({ ok: true, result: { problems: [] } });
-  expect(JSON.stringify(await call("app.draft.get", { app: APP }))).toMatch(
+  expect(JSON.stringify(await call("draft.get", { kind: "app", name: APP }))).toMatch(
     /"datasets":\{"refunds":\{"measures":\["orders.count"\]\},"late"/,
   );
 });
@@ -193,7 +193,7 @@ describe("a published notebook", () => {
   const ROWS = { ...RAW, shared: ["status", "contact"] };
   const orders = { measures: ["orders.count"], dimensions: ["orders.buyer"] };
 
-  const publish = async () => call("app.publish", { app: APP });
+  const publish = async () => call("draft.publish", { kind: "app", name: APP });
   const share = async () => call("app.set", { app: APP, visibility: "workspace" });
   const see = async (dataset: string, email = VIEWER, scopes: string[] = []) => {
     const { person } = repo.as(email);
@@ -301,7 +301,9 @@ describe("a published notebook", () => {
     const { person } = repo.as(DEV);
     const author = { person: { ...person, scopes: ["pii"] } };
     expect(await run(undefined, author)).toMatchObject({ ok: true });
-    expect(await call("app.publish", { app: APP }, author)).toMatchObject({ ok: true });
+    expect(await call("draft.publish", { kind: "app", name: APP }, author)).toMatchObject({
+      ok: true,
+    });
     await call("app.set", { app: APP, visibility: "restricted", groups: ["finance"] });
     expect(await see("margin")).toMatchObject(rowsOf({ "orders.cogs": 7 }));
     expect(await see("orders")).toMatchObject(

@@ -43,7 +43,12 @@ it("keeps a check with the app across publish and distinguishes drafts, missing 
   });
   expect(await repo.run(owner, "app.custom.test", { app, version: 1 })).toMatchObject({ ok: true });
   expect(
-    await repo.run(owner, "app.publish", { app, version: 1, acknowledge: [test] }),
+    await repo.run(owner, "draft.publish", {
+      kind: "app",
+      name: app,
+      version: 1,
+      acknowledge: [test],
+    }),
   ).toMatchObject({ ok: true });
   expect(await repo.run(owner, "app.custom.get", { app, paths: [test] })).toMatchObject({
     ok: true,
@@ -90,6 +95,8 @@ it("rejects malformed and assertion-free saved checks without executing package 
       ok: false,
       error: { code: "invalid_input" },
     });
-    expect(await repo.run(owner, "app.publish", { app })).toMatchObject({ ok: false });
+    expect(await repo.run(owner, "draft.publish", { kind: "app", name: app })).toMatchObject({
+      ok: false,
+    });
   }
 });

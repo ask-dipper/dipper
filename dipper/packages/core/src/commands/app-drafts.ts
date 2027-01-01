@@ -1,20 +1,19 @@
 // An app's shared draft (concept/edit-lifecycle.md#app-drafts): creating an app in a draft,
 // changing a draft with ops, Review's view of it, undoing one change, and discarding it.
-// Publishing is in app-publish.ts.
+// draft.* reads, undoes, discards and publishes it as the kind app. Publishing is in app-publish.ts.
 import { strict } from "../strict.ts";
+import { Value } from "typebox/value";
+import { retireOwner } from "../apps/drafts/retire.ts";
+import { draftSummary, ListedAppDraft, listedAppDrafts } from "../apps/drafts/summary.ts";
+import type { KeptKind } from "../drafts/kind.ts";
+import { appPublishStep } from "./app-publish.ts";
 import Type from "typebox";
 import { stringify } from "yaml";
 import { mustMakeAnalyses } from "../apps/permissions.ts";
 import { appDraftKind } from "./app-draft-kind.ts";
 import type { CodeFiles } from "../apps/components/code.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
-import {
-  createAppDraft,
-  entriesOf,
-  PublishedCubes,
-  withEntries,
-  withoutEntry,
-} from "../apps/drafts/draft.ts";
+import { createAppDraft, entriesOf, withEntries, withoutEntry } from "../apps/drafts/draft.ts";
 import { replay } from "../apps/drafts/replay.ts";
 import {
   AppTitle,
@@ -22,7 +21,6 @@ import {
   DiscardedApp,
   DraftView,
   EditedApp,
-  SeenVersion,
   type DraftBody,
   type DraftEntry,
 } from "../apps/drafts/schema.ts";
@@ -50,7 +48,7 @@ const Version = Type.Optional(
   Type.Integer({
     minimum: 0,
     description:
-      "The draft's version you read, from app.get or app.draft.get, or 0 when the app had no draft. If the draft changed since, the change is refused as a conflict. Leave it out to add the change to the draft as it is now.",
+      "The draft's version you read, from app.get or draft.get, or 0 when the app had no draft. If the draft changed since, the change is refused as a conflict. Leave it out to add the change to the draft as it is now.",
   }),
 );
 
@@ -224,7 +222,7 @@ export async function createApp(context: Context, given: NewApp): Promise<void> 
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates a dashboard in a draft, owned by the person, with no components yet. Use app.workbook.create for spreadsheets and app.custom.create for custom apps. With slides: true it creates a 16:9 slide deck with a starter title slide. With analysis: true it is a notebook, for developers, and editors with the warehouse scope: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which analysis.run runs. Once published, others see the rows its last run left, without its code. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  description: `Creates a dashboard in a draft, owned by the person, with no components yet. Use app.workbook.create for spreadsheets and app.custom.create for custom apps. With slides: true it creates a 16:9 slide deck with a starter title slide. With analysis: true it is a notebook, for developers, and editors with the warehouse scope: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which analysis.run runs. Once published, others see the rows its last run left, without its code. Only its owner and admins see it until it is shared. It isn't published until draft.publish, so app.get doesn't find it until then: read it with draft.get and kind app, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
   input: Type.Object(
     {
       app: AppId,
@@ -274,7 +272,10 @@ export const appCopy = defineCommand({
 
 /** The new app's draft as a create or copy command returns it, with the command that reads it. */
 export function asCreated(context: Context, view: DraftView): CreatedApp {
-  return { ...linked(context, view), next: { command: "app.draft.get", input: { app: view.id } } };
+  return {
+    ...linked(context, view),
+    next: { command: "draft.get", input: { kind: "app", name: view.id } },
+  };
 }
 
 /** The draft with its address in the web app, and the full link when Dipper knows its own. */
@@ -306,23 +307,6 @@ export const appEdit = defineCommand({
   }),
 });
 
-export const appDraftGet = defineCommand({
-  name: "app.draft.get",
-  summary: "Returns an app's draft and what would stop it from publishing.",
-  example: { app: "weekly-sales" },
-  description:
-    "Returns an app's draft for Review: the app as it would publish, each change with who made it and when, the components that differ from the published app, whether the published file changed since (publishing replaces those changes), and the problems that stop a publish. For dashboards, cubeDrafts lists the open Cube drafts used in the preview and any skipped. Editors only; an app with no draft answers not_found.",
-  input: Type.Object({ app: AppId, publishedCubes: PublishedCubes }, strict),
-  output: DraftView,
-  effects: "read",
-  mcp: "analyst",
-  role: "editor",
-  run: async ({ app, publishedCubes }, context) => {
-    const kind = await appDraftKind(context, app);
-    return { result: await kind.read(context, app, publishedCubes) };
-  },
-});
-
 /** The id of the person's most recent change, which a plain undo takes out. */
 function lastChangeBy(entries: readonly DraftEntry[], email: string): string {
   const last = entries.findLast(({ by }) => by === email);
@@ -332,39 +316,46 @@ function lastChangeBy(entries: readonly DraftEntry[], email: string): string {
   return last.id;
 }
 
-export const appDraftUndo = defineCommand({
-  name: "app.draft.undo",
-  description: `Undoes one change in an app's draft: the one with this id from app.draft.get, or your own most recent change when no id is given. Refuses when a later change depends on it. ${WHO}`,
-  input: Type.Object({ app: AppId, change: Type.Optional(Type.String({ minLength: 1 })) }, strict),
-  output: DraftView,
-  effects: "write",
-  mcp: "analyst",
-  draft: true,
-  role: "editor",
-  run: async ({ app, change }, context) => {
-    const result = await editAndPreview(context, app, (draft, { code }) =>
-      withoutEntry(
-        context,
-        draft,
-        change ?? lastChangeBy(draft.entries, context.person.email),
-        code,
-      ),
-    );
-    return { result };
+/** An app's draft as the draft.* commands take it. Each app says who may edit and publish it. */
+export const appKept: KeptKind = {
+  noun: "app",
+  forEditors: true,
+  meta: { noun: "app", singular: "app", plural: "apps", draftCommand: "app.edit" },
+  approval: {
+    guidance:
+      "Read the draft with draft.get, tell the person what it changes, then run draft.publish with that version.",
+    summary: draftSummary,
   },
-});
-
-export const appDiscard = defineCommand({
-  name: "app.discard",
-  description: `Discards an app's draft and every change in it. The published app stays as it is; an app never published is gone. Records and personal preferences saved while previewing the draft are deleted with it. With version, a draft that changed since that version is refused. ${WHO}`,
-  input: Type.Object({ app: AppId, version: SeenVersion }, strict),
-  output: DiscardedApp,
-  effects: "write",
-  mcp: "analyst",
-  role: "editor",
-  run: async ({ app, version }, context) => {
+  unpreviewed: "draft.get shows it",
+  // The app's own store is opened beside the others, since it keeps code and tables too.
+  openStore: () => undefined,
+  names: (name) => Value.Check(AppId, name),
+  kept: ({ drafts }) => drafts !== undefined,
+  Kept: Type.Union([DraftView, DiscardedApp]),
+  Listed: ListedAppDraft,
+  get: async (context, app, { publishedCubes } = {}) => {
     const kind = await appDraftKind(context, app);
-    await kind.discard(context, app, version);
-    return { result: { app } };
+    return kind.read(context, app, publishedCubes);
   },
-});
+  list: listedAppDrafts,
+  discard: async (context, { name: app, expected }) => {
+    const kind = await appDraftKind(context, app);
+    await kind.discard(context, app, expected);
+    return { app };
+  },
+  undo: async (context, { name: app, expected, change }) =>
+    editAndPreview(
+      context,
+      app,
+      (draft, { code }) =>
+        withoutEntry(
+          context,
+          draft,
+          change ?? lastChangeBy(draft.entries, context.person.email),
+          code,
+        ),
+      expected,
+    ),
+  retire: async ({ drafts }, person, former) => retireOwner(drafts, person, former),
+  publish: appPublishStep,
+};

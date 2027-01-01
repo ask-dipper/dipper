@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { OpenedApp } from "@dipper/contracts";
 import { answer } from "../test/result.ts";
 import { failed } from "../test/client-repo.ts";
-import { draftsRepo } from "../test/drafts-repo.ts";
+import { namingApp, draftsRepo } from "../test/drafts-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube();
@@ -13,7 +13,7 @@ describe("the draft commands", () => {
   it("reviews, publishes and discards protected spreadsheet changes through the same commands", async () => {
     const repo = await draftsRepo(fake.cube);
     const run = async (name: string, input: object = {}) =>
-      repo.run("li@acme.com", name, { app: "plan", ...input });
+      repo.run("li@acme.com", name, { ...namingApp(name, "plan"), ...input });
     expect(await run("app.workbook.create", { title: "Plan" })).toMatchObject({ ok: true });
     const sheetId = "sheet-1";
     const range = {
@@ -27,11 +27,11 @@ describe("the draft commands", () => {
     expect(await run("app.workbook.edit", { revision: 1, ops: [range] })).toMatchObject({
       ok: true,
     });
-    expect(await run("app.draft.get")).toMatchObject({
+    expect(await run("draft.get")).toMatchObject({
       ok: true,
       result: { version: 1, problems: [] },
     });
-    expect(await run("app.publish", { version: 1 })).toMatchObject({ ok: true });
+    expect(await run("draft.publish", { version: 1 })).toMatchObject({ ok: true });
     const edit = { op: "setCells", sheetId, cells: { A1: { value: 10 } } };
     const opened = answer(OpenedApp, await run("app.get"));
     const revision = "workbook" in opened ? opened.workbook.revision : undefined;
@@ -39,15 +39,15 @@ describe("the draft commands", () => {
       ok: true,
       result: { draft: { outputs: ["total"] }, impact: { total: 1 } },
     });
-    expect(await run("app.draft.get")).toMatchObject({
+    expect(await run("draft.get")).toMatchObject({
       ok: true,
       result: { review: { total: 1, outputs: [{ name: "total" }] }, outputs: [{ name: "total" }] },
     });
-    expect(await run("app.discard", { version: 1 })).toMatchObject({
+    expect(await run("draft.discard", { version: 1 })).toMatchObject({
       ok: false,
       error: { code: "conflict" },
     });
-    expect(await run("app.discard")).toMatchObject({ ok: true });
-    expect(await run("app.draft.get")).toEqual(failed("not_found", "Plan has no draft."));
+    expect(await run("draft.discard")).toMatchObject({ ok: true });
+    expect(await run("draft.get")).toEqual(failed("not_found", "Plan has no draft."));
   });
 });

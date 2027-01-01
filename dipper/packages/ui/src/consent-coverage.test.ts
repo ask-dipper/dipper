@@ -5,6 +5,7 @@ import { expect, test } from "bun:test";
 
 /** The kinds of thing the page says a writing app can change or start: apps, hubs, events, loads, alerts, scripts, and notes. */
 const DESCRIBED = new Set([
+  "draft",
   "app",
   "hub",
   "load",
@@ -62,7 +63,7 @@ test("the developer consent disclosure describes every kind of write command on 
   ).toEqual([]);
 });
 
-/** The part of a command's name before its first dot, such as app in app.publish. */
+/** The part of a command's name before its first dot, such as app in draft.publish. */
 function groupOf(name: string): string {
   return name.split(".", 1)[0] ?? name;
 }

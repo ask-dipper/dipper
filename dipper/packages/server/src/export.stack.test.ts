@@ -136,9 +136,11 @@ it("draws a custom component at its full size, and refuses to publish one that t
       ok: true,
       result: { problems: [] },
     });
-    expect(await runCommand("app.publish", { app }, context)).toMatchObject({ ok: true });
+    expect(await runCommand("draft.publish", { kind: "app", name: app }, context)).toMatchObject({
+      ok: true,
+    });
     await edit([code('export default function Broken() { throw new Error("No good"); }')]);
-    const refused = await runCommand("app.publish", { app }, context);
+    const refused = await runCommand("draft.publish", { kind: "app", name: app }, context);
     expect(JSON.stringify(refused)).toContain("measures doesn't draw: No good");
   } finally {
     preview.close();

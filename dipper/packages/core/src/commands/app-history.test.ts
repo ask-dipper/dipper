@@ -33,7 +33,7 @@ it("does not show or restore a prior app, even into an unpublished replacement",
       replace: true,
     }),
   ).toMatchObject({ ok: false, error: { code: "not_found" } });
-  expect((await repo.run(owner, "app.publish", { app })).ok).toBe(true);
+  expect((await repo.run(owner, "draft.publish", { kind: "app", name: app })).ok).toBe(true);
   expect(await repo.run(owner, "version.list", { kind: "app", name: app })).toMatchObject({
     ok: true,
     result: [{ commit: await head(repo) }],

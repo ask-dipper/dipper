@@ -53,7 +53,7 @@ beforeEach(async () => {
 
 async function publishPlanner(): Promise<void> {
   expect(await edit(CODE, SHARED, card())).toMatchObject({ ok: true, result: { problems: [] } });
-  expect(await call("app.publish")).toMatchObject({ ok: true });
+  expect(await call("draft.publish")).toMatchObject({ ok: true });
 }
 
 describe("a card that says what it may do", () => {
@@ -81,7 +81,7 @@ describe("a card that says what it may do", () => {
 
   it("refuses what no card names", async () => {
     expect(await edit(CODE, SHARED, card({}))).toMatchObject({ ok: true });
-    expect(await call("app.publish")).toMatchObject({ ok: true });
+    expect(await call("draft.publish")).toMatchObject({ ok: true });
     expect(await note("Call Ann")).toMatchObject({ ok: false, error: { code: "forbidden" } });
     expect(await call("app.custom.pref.set", { key: "tab", value: "week" })).toMatchObject({
       error: { code: "forbidden" },
@@ -92,7 +92,7 @@ describe("a card that says what it may do", () => {
 describe("the check before a publish", () => {
   const problems = async (...ops: object[]) => {
     const draft = await edit(...ops);
-    expect(await call("app.publish")).toMatchObject({ ok: false });
+    expect(await call("draft.publish")).toMatchObject({ ok: false });
     return draft;
   };
 
@@ -104,7 +104,7 @@ describe("the check before a publish", () => {
       files: { "tables/notes.yaml": NOTES.replace("name: text", "name: body") },
     };
     expect(JSON.stringify(await problems(gone))).toContain("stored records would be lost");
-    expect(await call("app.discard")).toMatchObject({ ok: true });
+    expect(await call("draft.discard")).toMatchObject({ ok: true });
     expect(JSON.stringify(await problems(renamed))).toContain("cannot drop existing column text");
   });
 });
@@ -122,7 +122,7 @@ describe("records saved while trying the draft", () => {
 
   it("are deleted when the draft is discarded", async () => {
     await first();
-    expect(await call("app.discard", { app: "plans" })).toMatchObject({ ok: true });
+    expect(await call("draft.discard", { kind: "app", name: "plans" })).toMatchObject({ ok: true });
     await first();
     const found = await notes({ app: "plans", draft: true });
     expect(found).toMatchObject({ result: { records: [{ data: { text: "Try" } }], total: 1 } });
@@ -135,18 +135,18 @@ it("keeps the table when its last card goes, and its columns when an older versi
   expect(await edit({ op: "app.code", files: { "tables/notes.yaml": wider } })).toMatchObject({
     ok: true,
   });
-  expect(await call("app.publish")).toMatchObject({ ok: true });
+  expect(await call("draft.publish")).toMatchObject({ ok: true });
   const history = await call("version.list");
   const commits = JSON.stringify(history).match(/"commit":"([0-9a-f]+)"/g) ?? [];
   const commit = commits[1]?.slice('"commit":"'.length, -1);
   const restored = await call("version.restore", { commit });
   expect(restored).toMatchObject({ ok: true, result: { problems: [] } });
-  expect(await call("app.discard")).toMatchObject({ ok: true });
+  expect(await call("draft.discard")).toMatchObject({ ok: true });
 
   expect(await edit({ op: "component.remove", id: "planner" })).toMatchObject({
     result: { problems: [] },
   });
-  expect(await call("app.publish")).toMatchObject({ ok: true });
+  expect(await call("draft.publish")).toMatchObject({ ok: true });
   const back = await edit(CODE, { op: "app.code", files: { "functions/score.py": SCORE } }, card());
   expect(back).toMatchObject({ ok: true, result: { problems: [] } });
 });

@@ -15,7 +15,7 @@ import { repoText } from "../repo/files.ts";
 import { git } from "../repo/git.ts";
 import { strict } from "../strict.ts";
 
-/** The published app to delete. One that is only a draft goes with app.discard instead. */
+/** The published app to delete. One that is only a draft goes with draft.discard instead. */
 async function appToRemove(ctx: Context, id: string): Promise<App> {
   try {
     return await findApp(ctx, id);
@@ -25,7 +25,7 @@ async function appToRemove(ctx: Context, id: string): Promise<App> {
     }
     throw new CommandError(
       "not_found",
-      `App ${id} was never published and exists only as a draft. Delete the draft with app.discard ${JSON.stringify({ app: id })}.`,
+      `App ${id} was never published and exists only as a draft. Delete the draft with draft.discard ${JSON.stringify({ kind: "app", name: id })}.`,
     );
   }
 }

@@ -94,7 +94,7 @@ test("--wait is refused for a command that starts no run", async () => {
 test("help says who may run a command, as running it does", async () => {
   const { run } = await stack();
   for (const [name, why] of [
-    ["app.publish", "app.publish needs the editor role or higher."],
+    ["app.edit", "app.edit needs the editor role or higher."],
     ["ai.key.set", "ai.key.set is for admins only."],
   ] as const) {
     const help = await run([...AS_SAM, "help", name]);

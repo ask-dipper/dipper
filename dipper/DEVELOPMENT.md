@@ -125,7 +125,7 @@ A stack connected to Dagster shows its own runs instead.
 ### CLI, chat and hosting
 
 Run `pnpm dipper --help` to find a command by task, `pnpm dipper help app` to browse app commands,
- or `pnpm dipper help app.publish` to see the input for one command. `pnpm dipper help --all`
+ or `pnpm dipper help draft.publish` to see the input for one command. `pnpm dipper help --all`
 lists every workspace command the CLI offers. Exact help shows what the command changes, who can
 run it, and an example when one is available. Add `--as <email>` to help to filter the catalog by
 that person's role and account permissions. An app's own sharing and lock can still prevent a call.
@@ -149,7 +149,7 @@ reads the run every 15 seconds until it ends, prints the result with how each ru
 `runs`, and exits with status 1 unless every run succeeded. Without `--wait`, it answers at once.
 
 Use `app.edit` with one or more operations to change an app draft. Read back the draft with
-`app.draft.get` before publishing its version with `app.publish`.
+`draft.get` before publishing its version with `draft.publish`.
 
 `pnpm acme:reset` puts Acme's repo in `~/.dipper/acme/repo` back to the fixture. To run a second Acme
 beside it, such as in another worktree, set `DIPPER_PORT_OFFSET` in that checkout's `dipper/.env`

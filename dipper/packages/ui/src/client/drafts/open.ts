@@ -1,6 +1,6 @@
 // Opening an app with its draft (concept/edit-lifecycle.md#app-drafts). app.get says
 // whether a published app has one. An app that was never published exists only as its draft,
-// which app.get doesn't know and its editors read with app.draft.get.
+// which app.get doesn't know and its editors read with draft.get.
 import type { DraftView, OpenedApp } from "@dipper/core/browser";
 import type { Api } from "../api.ts";
 import { hasCode, orNone } from "../data/load.ts";
