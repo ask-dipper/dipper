@@ -65,8 +65,11 @@ export function AppInstructionsDialog({
           callbacks.onChanged(await api.setSpreadsheetInstructions(app.id, text));
           notify("Saved.");
         } else {
-          callbacks.onDraft?.(await api.draftInstructions(app.id, text, { custom, version }));
-          notify("Saved in the draft. Publish it for Dipper to follow it.");
+          const saved = await api.draftInstructions(app.id, text, { custom, version });
+          callbacks.onDraft?.(saved);
+          notify(
+            "live" in saved ? "Saved." : "Saved in the draft. Publish it for Dipper to follow it.",
+          );
         }
         reportWrote();
       }}

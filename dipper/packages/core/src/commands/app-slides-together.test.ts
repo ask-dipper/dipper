@@ -45,7 +45,6 @@ beforeEach(async () => {
   clock = Date.parse("2026-07-01T12:00:00Z");
   for (const [name, input] of [
     ["app.create", { title: "Board review", kind: "slides" }],
-    ["draft.publish", { version: 1 }],
     ["app.set", { visibility: "restricted", groups: ["finance"] }],
   ] as const) {
     const outcome = await repo.run(LI, name, { ...namingApp(name, DECK), ...input });

@@ -6,7 +6,7 @@ import { beforeEach, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { AppCheck } from "../apps/check-result.ts";
-import { DraftView } from "../apps/drafts/schema.ts";
+import { SavedDeck } from "../apps/drafts/schema.ts";
 import { runCommand } from "../registry.ts";
 import { namingApp, draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { cubeReply } from "../test/fake-cube.ts";
@@ -71,17 +71,9 @@ async function ok<T extends Type.TSchema>(result: T, outcome: Promise<Outcome>) 
 const ANY = Type.Unknown();
 const edit = async (...ops: object[]) => ok(ANY, call(LI, "app.edit", { ops }));
 
-/** Publishes while marketing may still see what orders cost, which its access then stops allowing. */
-const publish = async () => {
-  cube.members.set("marketing", [{ name: "orders.cogs", kind: "measure" }]);
-  await ok(ANY, call(LI, "draft.publish"));
-  cube.members.delete("marketing");
-};
-
 const freeze = async () => {
   cube.replies.push(numbers, numbers);
   await edit({ op: "slide.freeze", label: "Q3 board" });
-  await publish();
 };
 const powerPoint = async (email: string): Promise<string> => {
   const { base64 } = await ok(
@@ -124,11 +116,13 @@ it("keeps frozen rows out of the deck's file and from anyone who can't see the m
   expect(textOf(await powerPoint(LI))).toContain("1,234,567 orders cost $98,765");
 });
 
-it("freezes the numbers of the draft, not of the deck as published", async () => {
+it("freezes the numbers of a dataset added just before", async () => {
+  cube.members.set("marketing", [{ name: "orders.cogs", kind: "measure" }]);
   await edit({ op: "dataset.add", name: "late", dataset: { measures: ["orders.count"] } });
+  cube.members.delete("marketing");
   cube.replies.push(numbers, numbers, numbers);
   await edit({ op: "slide.freeze" });
-  expect(await call(LI, "dataset.run", { dataset: "late", draft: true })).toMatchObject({
+  expect(await call(LI, "dataset.run", { dataset: "late" })).toMatchObject({
     ok: true,
     result: { current: { rows: [{ "orders.count": 1234567 }] } },
   });
@@ -167,18 +161,22 @@ it("reports a slide's problems, and each component's numbers, from app.check", a
     },
   );
   cube.replies.push(COGS);
-  const result = await ok(AppCheck, call(LI, "app.check", { draft: true }));
+  const result = await ok(AppCheck, call(LI, "app.check"));
   expect(result.slides?.map(({ code }) => code).toSorted()).toEqual([
     "element_overlap",
     "missing_image",
   ]);
 });
 
-it("gives the page a draft it can read when a component on a slide changed", async () => {
+it("says which component an edit changed, for its check", async () => {
   const set = { component: { type: "kpi", dataset: "open", field: "orders.count" } };
-  await edit({ op: "slide.element.update", slide: "s1", id: "cost", set });
-  const draft = await ok(DraftView, call(LI, "draft.get"));
-  expect(draft.changed).toEqual(["s1.cost"]);
+  const edited = await ok(
+    SavedDeck,
+    call(LI, "app.edit", {
+      ops: [{ op: "slide.element.update", slide: "s1", id: "cost", set }],
+    }),
+  );
+  expect(edited.changed).toEqual(["s1.cost"]);
 });
 
 it("refuses a component whose dataset isn't there", async () => {
@@ -220,7 +218,7 @@ it("copies a picture from the web into the deck, and warns of one only linked", 
   const at = { x: 900, y: 240, w: 200, h: 100 };
   const photo = { id: "photo", kind: "image", at, src: url, alt: "Blanket" };
   await edit({ op: "slide.element.add", slide: "s1", element: photo });
-  const check = async () => JSON.stringify(await ok(ANY, call(LI, "app.check", { draft: true })));
+  const check = async () => JSON.stringify(await ok(ANY, call(LI, "app.check")));
   expect(await check()).toContain("app.slides.images.fetch");
 });
 
@@ -245,9 +243,9 @@ it("keeps a deck's pictures for the people who can open it, and copies them with
   expect(await repo.run(LI, "app.slides.images.get", { app: "copy", id })).toMatchObject({
     ok: true,
   });
-  expect(
-    JSON.stringify(await repo.run(LI, "draft.get", { kind: "app", name: "copy" })),
-  ).not.toContain("snapshot");
+  expect(JSON.stringify(await ok(ANY, repo.run(LI, "app.get", { app: "copy" })))).not.toContain(
+    "snapshot",
+  );
   expect(textOf(await powerPoint(LI))).toContain("ppt/media/");
 });
 
@@ -289,9 +287,8 @@ it("starts a deck in the company's default theme, with its logo on every slide a
   };
   await ok(ANY, repo.run(MAYA, "app.slides.brand.save", { library }));
   await ok(ANY, repo.run(LI, "app.create", { app: "branded", title: "Branded", kind: "slides" }));
-  const draft = await ok(ANY, repo.run(LI, "draft.get", { kind: "app", name: "branded" }));
-  expect(draft).toMatchObject({ app: { slides: { theme } } });
-  await ok(ANY, repo.run(LI, "draft.publish", { kind: "app", name: "branded", version: 1 }));
+  const made = await ok(ANY, repo.run(LI, "app.get", { app: "branded" }));
+  expect(made).toMatchObject({ slides: { theme } });
   const { base64 } = await ok(
     Type.Object({ base64: Type.String() }),
     repo.run(LI, "export.app", { app: "branded", format: "pptx" }),

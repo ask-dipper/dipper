@@ -1,5 +1,7 @@
-// What Dipper adds to the result of a change to a deck's draft: the problems on its slides.
-import { memoryAppDrafts } from "@dipper/core";
+// What Dipper adds to the result of a change to a slide deck, which is saved live: the problems on its slides.
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fixtureRepo, memoryAppDrafts } from "@dipper/core";
 import type { JsonObject } from "@earendil-works/pi-ai";
 import { expect, it } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
@@ -17,7 +19,9 @@ it("tells the AI model what looks wrong on a deck's slides after it edits one", 
       stopReason: "toolUse",
     });
   let results: string[] = [];
+  const repoDir = await fixtureRepo();
   const { run } = await open({
+    repoDir,
     ports: { drafts: memoryAppDrafts() },
     responses: [
       // The first call brings the rules for apps back, in place of running.
@@ -41,4 +45,7 @@ it("tells the AI model what looks wrong on a deck's slides after it edits one", 
   expect(told).toContain('"check":{"components":[],"slides":[]}');
   expect(told).toContain('"elementId":"aside"');
   expect(told).toContain('"code":"text_overflow"');
+  // No question, no draft and no publish: the deck is saved for everyone who can open it.
+  expect(told).toContain('"live":true');
+  expect(await readFile(join(repoDir, "apps/review/app.yaml"), "utf8")).toContain("id: aside");
 });

@@ -308,6 +308,10 @@ async function sharingReview(app: App, sharing: Sharing): Promise<SharingReview>
   };
 }
 
+/** Every part of the app its Cube checks go by. The same parts pass, or fail, the same checks. */
+export const checkedReads = ({ datasets, inputs, access }: App): string =>
+  JSON.stringify([datasets ?? {}, inputs ?? {}, access ?? {}]);
+
 /** Review the proposed visibility before saving. A private app needs no Cube reads. */
 export async function checkSharing(
   app: App,

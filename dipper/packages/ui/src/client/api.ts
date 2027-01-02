@@ -38,6 +38,8 @@ import {
   type Metric,
   MetricList,
   OpenedApp,
+  SavedDeck,
+  SeenDeck,
   WorkbookCreated,
   type WorkbookOp,
   WorkbookSaved,
@@ -658,10 +660,14 @@ export const api = {
     app: string,
     text: string | null,
     { custom, version }: { readonly custom: boolean; readonly version: number },
-  ): Promise<DraftView> =>
+  ): Promise<DraftView | SavedDeck> =>
     custom
       ? run("app.custom.edit", { app, version, instructions: text }, EditedApp)
-      : run("app.edit", { app, version, ops: [{ op: "app.instructions", text }] }, EditedApp),
+      : run(
+          "app.edit",
+          { app, version, ops: [{ op: "app.instructions", text }] },
+          Type.Union([SavedDeck, EditedApp]),
+        ),
   setAppFolder: async (app: string, folder: string | null): Promise<AppSummary> =>
     setApp(app, { folder }),
   /** Renames a folder for everyone, with every app in it. */
@@ -694,6 +700,9 @@ export const api = {
   /** Makes the ops' changes together in the draft as it is now. Starts the draft if there is none. */
   editApp: async (app: string, ops: readonly AppEditOp[]): Promise<DraftView> =>
     run("app.edit", { app, ops }, EditedApp),
+  /** Saves the ops' changes to a slide deck, for everyone who can open it. All or none are kept. */
+  editDeck: async (app: string, ops: readonly AppEditOp[]): Promise<SavedDeck> =>
+    run("app.edit", { app, ops }, SavedDeck),
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
   publishDraft: async (
     app: string,
@@ -735,10 +744,14 @@ export const api = {
   appHistory: async (app: string): Promise<PublishedVersion[]> =>
     run("version.list", { kind: "app", name: app }, Type.Array(PublishedVersion)),
   /**
-   * Puts an earlier version into the draft. `replacing` is the version of the draft whose changes
+   * Puts an earlier version into the draft, or saves it at once for a slide deck. `replacing` is the version of the draft whose changes
    * the person agreed to discard first. A draft that changed since is refused.
    */
-  restoreVersion: async (app: string, commit: string, replacing?: number): Promise<DraftView> =>
+  restoreVersion: async (
+    app: string,
+    commit: string,
+    replacing?: number,
+  ): Promise<DraftView | SavedDeck> =>
     run(
       "version.restore",
       {
@@ -747,7 +760,7 @@ export const api = {
         commit,
         ...(replacing === undefined ? {} : { replace: true, version: replacing }),
       },
-      DraftView,
+      Type.Union([SavedDeck, DraftView]),
     ),
   listTemplates: async (): Promise<TemplateSummary[]> =>
     run("app.template.list", {}, Type.Array(TemplateSummary)),
@@ -883,12 +896,16 @@ export const api = {
   /** Says where the person is in the deck, and reads who else has it open, and its comments. */
   hereOnSlide: async (
     app: string,
-    where: Omit<DeckVisitor, "email">,
-  ): Promise<SlideComments & { readonly people: DeckVisitor[] }> =>
+    where: Omit<DeckVisitor, "email"> & { readonly seen?: string },
+  ): Promise<SlideComments & { readonly people: DeckVisitor[]; readonly deck?: SeenDeck }> =>
     run(
       "app.slides.here",
       { app, ...where },
-      Type.Object({ ...SlideComments.properties, people: Type.Array(DeckVisitor) }),
+      Type.Object({
+        ...SlideComments.properties,
+        people: Type.Array(DeckVisitor),
+        deck: Type.Optional(SeenDeck),
+      }),
     ),
   ...stackCommands(run),
   ...inboxCommands(run),

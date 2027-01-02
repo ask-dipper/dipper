@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 
 /** A failure the page can show as it is, with the command's error code when it sent one. */
 export class ApiError extends Error {
-  override readonly name = "ApiError";
+  override readonly name: string = "ApiError";
   /** One of core's `ErrorCode`s, such as restricted or not_found. */
   readonly code: string | undefined;
 
@@ -14,6 +14,13 @@ export class ApiError extends Error {
     this.code = options?.code;
   }
 }
+
+/** The server didn't answer, so the same request may work once it does. */
+export class UnreachableError extends ApiError {
+  override readonly name = "UnreachableError";
+}
+
+export const isUnreachable = (error: unknown): boolean => error instanceof UnreachableError;
 
 export const UNREADABLE = "Dipper's server sent a reply the page can't read.";
 
@@ -39,7 +46,7 @@ export function requestError(
   if (!signal.aborted) {
     return cause instanceof ApiError
       ? cause
-      : new ApiError("Can't reach Dipper's server.", { cause });
+      : new UnreachableError("Can't reach Dipper's server.", { cause });
   }
   const timedOut = deadline.aborted && signal.reason === deadline.reason;
   return new ApiError(

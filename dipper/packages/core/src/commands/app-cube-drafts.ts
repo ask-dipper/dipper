@@ -4,7 +4,8 @@ import { kindOf, type App } from "@dipper/contracts";
 import { policyNamesOf } from "../access/access.ts";
 import { problemsOver, withCubeProblems } from "../apps/drafts/cube-problems.ts";
 import { changeAppDraft, readDraftView, type NextAppDraft } from "../apps/drafts/draft.ts";
-import type { CubeDraftsRead, DraftView } from "../apps/drafts/schema.ts";
+import { changeLiveDeck, isLiveDeck } from "../apps/drafts/live-deck.ts";
+import type { CubeDraftsRead, DraftView, SavedDeck } from "../apps/drafts/schema.ts";
 import { mayRun } from "../calls/command.ts";
 import type { Context } from "../command.ts";
 import { cubeCouldNotRun } from "../cube/client.ts";
@@ -167,6 +168,28 @@ export async function editAndPreview(
   expected?: number,
 ): Promise<DraftView> {
   return withPreview(context, await changeAppDraft(context, id, next, expected));
+}
+
+/**
+ * Saves the change where the app's changes go: straight to a slide deck, which has no draft, and
+ * to the draft of any other app, or of a deck whose draft was open before decks saved live.
+ */
+export async function saveChange(
+  context: Context,
+  id: string,
+  next: NextAppDraft,
+  expected?: number,
+): Promise<DraftView | SavedDeck> {
+  if (!(await isLiveDeck(context, id))) {
+    return editAndPreview(context, id, next, expected);
+  }
+  if (expected !== undefined && expected !== 0) {
+    throw new CommandError(
+      "conflict",
+      `${id} is a slide deck with no draft now: its changes are saved live. Read it with app.get, then make your change without a version.`,
+    );
+  }
+  return changeLiveDeck(context, id, next);
 }
 
 async function withPreview(context: Context, view: DraftView): Promise<DraftView> {

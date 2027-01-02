@@ -1,7 +1,7 @@
 ---
 title: Build a slide deck
 for: everyone
-commands: [app.create, app.edit, app.slides.layouts, app.check, draft.publish, app.slides.images.fetch, view.screenshot]
+commands: [app.create, app.edit, app.slides.layouts, app.check, app.slides.images.fetch, view.screenshot]
 ---
 
 # Build a slide deck
@@ -10,19 +10,23 @@ A slide deck is a presentation whose numbers come from your company's data, so t
 deck can be used again next month. Ask Dipper in chat for the deck you want, or choose
 **Apps → New app → Slides** to start that chat. Then change it slide by slide, present it full screen, or export it.
 
+Every change to a deck is saved at once, and everyone who can open the deck sees it within a few seconds. There is no draft and nothing to publish. A new deck is visible only to you and admins until you share it.
+
 **Who can do this:** Editors and developers can build a deck. Anyone who can see it can present it.
 
 The rest of this page is the reference Dipper follows when it builds one. The deck's `app.yaml` holds `datasets`, optional `inputs`, and a `slides` object on a fixed `1600 × 900` (16:9) logical coordinate canvas.
 
-## 1. Create the draft
+## 1. Create the deck
 
 ```json
 { "command": "app.create", "input": { "app": "october-review", "title": "October business review", "kind": "slides" } }
 ```
 
-This creates a private draft with one starter title slide and returns a link to preview it in Dipper.
+This saves a deck with one starter title slide, which only its owner and admins can see until it is shared, and returns its link.
 
-## 2. Edit the draft
+## 2. Add slides
+
+Each `app.edit` batch is saved at once for everyone who can open the deck. If any part of it is wrong, none of it is saved and the error says why. To change a deck people are already using without them watching, copy it with `app.copy` and share the copy when it is ready.
 
 Datasets and slides go in the same `app.edit` batch. Add Cube datasets with `dataset.add`, just like on a dashboard:
 
@@ -83,13 +87,15 @@ Name a column as the dataset returns it, with its cube: `orders.net_revenue`, no
 
 ## 3. Check it before sharing
 
-Run `app.check` on the draft. `slides` lists what looks wrong:
+Run `app.check` on the deck. `slides` lists what looks wrong:
 
 ```json
-{ "command": "app.check", "input": { "app": "october-review", "draft": true } }
+{ "command": "app.check", "input": { "app": "october-review" } }
 ```
 
-Fix every error, such as a box outside the slide or a dataset that doesn't exist, and every warning, such as text that overflows, overlaps or is hard to read. The check doesn't look inside a dataset, so picture each slide with `view.screenshot` (`draft: true` and the `slide` id) to see that each number shows. When the person is ready, publish with `draft.publish`.
+Fix every error, such as a box outside the slide or a dataset that doesn't exist, and every warning, such as text that overflows, overlaps or is hard to read. The check doesn't look inside a dataset, so picture each slide with `view.screenshot` (with the `slide` id) to see that each number shows. When the person is ready, share it with `app.set`.
+
+`draft: true` and the `draft.*` commands answer that decks save live. The exception is a deck that had an open draft before decks saved live: `app.edit` adds to that draft, and viewers see it only after `draft.publish`. `draft.discard` drops it. After either, the deck saves live.
 
 ## What people do on the deck's page
 
@@ -101,5 +107,7 @@ These are done on the page, not in chat, so tell the person where to find them:
 - **Set the brand:** choose **Brand and layouts** on the toolbar to change the deck's colors, chart colors, fonts, logo and footer. An SVG logo shows in current versions of PowerPoint, and may be blank in Keynote, Google Slides and file previews: use a PNG for those. Admins can save them as a company theme, add company fonts, and choose **Use for new decks** in a theme's menu.
 - **Comment:** choose the comment button on the toolbar, then click or drag on the slide. Type `@` to name a coworker, which puts the comment in their Inbox. **Send to Dipper** on a thread asks Dipper to make the change, and it answers in the thread.
 - **See who else is here:** their initials show on the toolbar and on the slide they are on.
-- **Export:** publish the deck, choose **Share**, then **PowerPoint (.pptx)**, **PDF (16:9 deck)** or **PNG (current slide)**.
-- **Freeze the numbers:** choose **View → Freeze numbers**, then publish. The deck keeps the numbers it showed at that moment until someone chooses **Unfreeze numbers**. Dipper keeps the rows in its database, and each person still sees only the numbers their access allows.
+- **Undo:** choose **Undo** at the top, or press ⌘Z (Ctrl+Z), to take back your own last change. It leaves what others changed since.
+- **Go back to an earlier version:** choose **History** in the deck's **⋯** menu, then **Restore**. That is saved as a new version, so you can go back again.
+- **Export:** choose **Share**, then **PowerPoint (.pptx)**, **PDF (16:9 deck)** or **PNG (current slide)**.
+- **Freeze the numbers:** choose **View → Freeze numbers**. The deck keeps the numbers it showed at that moment until someone chooses **Unfreeze numbers**. Dipper keeps the rows in its database, and each person still sees only the numbers their access allows.

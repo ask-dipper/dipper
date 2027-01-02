@@ -1,12 +1,16 @@
 // A client repo for the draft commands' tests: the sales app with two components side by side, and
 // one draft store that everyone in a test shares, as on one stack.
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { beforeEach } from "bun:test";
+import type { AppOp } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { memoryCheckRuns } from "../apps/custom/check-runs.ts";
 import { memoryCustomState } from "../apps/custom/state-store.ts";
 import type { AppDraftStore } from "../apps/drafts/schema.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, contextIn } from "./client-repo.ts";
 import { fakeCube, type StartedCube } from "./fake-cube.ts";
@@ -103,3 +107,24 @@ export function salesCube(): StartedCube {
 /** How a command's input names an app: by kind and name where it takes other things too. */
 export const namingApp = (command: string, app: string): Record<string, string> =>
   /^(?:draft|version)\./.test(command) ? { kind: "app", name: app } : { app };
+
+/**
+ * Leaves a slide deck's draft as one from before decks saved live, holding these changes: to the
+ * published deck, or to `deck`, one that was never published.
+ */
+export async function leaveDeckDraft(
+  { repoDir, drafts }: Pick<DraftsRepo, "repoDir" | "drafts">,
+  { app, by, ops, deck }: { app: string; by: string; ops: readonly AppOp[]; deck?: string },
+): Promise<void> {
+  const at = new Date().toISOString();
+  const text = deck ?? (await readFile(join(repoDir, "apps", app, "app.yaml"), "utf8"));
+  const { version } = await drafts.get(app);
+  await drafts.update(app, version, {
+    app,
+    base: { text, hash: deck === undefined ? hashOf(text) : null },
+    entries: ops.map((op) => ({
+      ...{ kind: "op", id: crypto.randomUUID(), by, at, fixedSections: true, op },
+    })),
+    ...{ createdAt: at, createdBy: by, updatedAt: at },
+  });
+}
