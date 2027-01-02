@@ -5,7 +5,7 @@ import type { SlideFont, Slides } from "@dipper/core/browser";
 import { useDeckFonts, type ReadBrandFile } from "./brand-fonts.ts";
 
 const DECK: Slides = {
-  aspectRatio: "16:9",
+  version: 1,
   theme: { titleFont: "Acme Serif", bodyFont: "Fraunces" },
   slides: [{ id: "s1", layout: "blank", elements: [] }],
 };
