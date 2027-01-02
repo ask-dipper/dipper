@@ -3,6 +3,7 @@
 // lists them in the chat's / menu and in search.
 import Type, { type Static } from "typebox";
 import { OutputColumns } from "../ai-calls/output.ts";
+import { Audience } from "../library/share-schema.ts";
 
 export const SkillName = Type.String({
   pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
@@ -36,8 +37,43 @@ export const SkillSummary = Type.Object({
         "True when the skill builds something over many steps, such as an app or a cube.",
     }),
   ),
+  off: Type.Optional(
+    Type.Literal(true, {
+      description: "True when the skill is switched off, returned when include_off is true.",
+    }),
+  ),
+  audience: Type.Optional(
+    Type.String({ description: "Who can run the skill, returned when include_off is true." }),
+  ),
+  canChange: Type.Optional(
+    Type.Boolean({
+      description:
+        "Whether the person can switch or remove the skill, returned when include_off is true.",
+    }),
+  ),
 });
 export type SkillSummary = Static<typeof SkillSummary>;
+
+export const SavedSkill = Type.Object({
+  text: Type.String({ description: "The whole SKILL.md." }),
+  version: Type.Optional(
+    Type.Integer({ description: "On a personal skill, what skill.save needs to change it." }),
+  ),
+  enabled: Type.Boolean(),
+  author: Type.String(),
+  audience: Type.String({ description: "Who can run it." }),
+  sharing: Type.Optional(Audience),
+  canChange: Type.Boolean(),
+});
+export type SavedSkill = Static<typeof SavedSkill>;
+
+export const SkillDetail = Type.Object({
+  ...SkillSummary.properties,
+  file: Type.String(),
+  instructions: Type.String(),
+  saved: Type.Optional(SavedSkill),
+});
+export type SkillDetail = Static<typeof SkillDetail>;
 
 /** What a person answered to one of a skill's inputs. */
 interface SkillAnswer {

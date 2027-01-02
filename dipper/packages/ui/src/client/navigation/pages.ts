@@ -9,6 +9,7 @@ import {
   InboxIcon,
   LayoutGridIcon,
   SettingsIcon,
+  SparklesIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -18,6 +19,7 @@ export const PAGE_ICONS: Readonly<Record<TopPageId, LucideIcon>> = {
   home: HouseIcon,
   apps: LayoutGridIcon,
   metrics: BookOpenIcon,
+  skills: SparklesIcon,
   settings: SettingsIcon,
   "data-health": ActivityIcon,
   routines: RepeatIcon,

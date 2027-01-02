@@ -1,0 +1,1 @@
+- Added a Skills page (`/skills`, linked from the account menu and search) for browsing, inspecting, running, and managing workspace, personal, and built-in skills. Upgrade step: none.
