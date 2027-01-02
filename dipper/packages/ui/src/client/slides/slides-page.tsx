@@ -1,6 +1,14 @@
 // Complete Slides working view: filmstrip rail, 16:9 canvas with direct editing, speaker notes,
 // grid overview, visual QA badges, internal slide links, and full-screen presentation mode.
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { ChevronDownIcon } from "lucide-react";
 import {
   checkSlideDeck,
@@ -9,6 +17,7 @@ import {
   inputsToSearch,
   type App,
   type CommentAnchor,
+  type DeckVisitor,
   type Slide,
   type SlideCheckIssue,
   type SlideCommentThread,
@@ -71,6 +80,12 @@ export interface SlidesPageProps extends Setting {
   readonly initialShowQa?: boolean | undefined;
   readonly comments: DeckComments;
   readonly initialCommentsOpen?: boolean | undefined;
+  /** The comment thread to open at, as from Inbox. */
+  readonly initialCommentId?: string | undefined;
+  /** Who else has the deck open. */
+  readonly visitors?: readonly DeckVisitor[] | undefined;
+  /** Hears where the person is as they move through the deck. */
+  readonly onWhere?: ((slide: string, element: string | null) => void) | undefined;
   readonly initialBrandLibrary?: WorkspaceSlideLibrary | undefined;
   readonly initialBrandOpen?: boolean | undefined;
   /** Saves hand edits. Without it they stay on the page. */
@@ -170,6 +185,7 @@ interface SlideStageProps {
   readonly qaIssues: readonly SlideCheckIssue[];
   readonly commentMode: boolean;
   readonly comments: readonly SlideCommentThread[];
+  readonly visitors: readonly DeckVisitor[];
   readonly activeCommentId: string | null;
   readonly onSelectComment: (id: string) => void;
   readonly onPinComment: (anchor: CommentAnchor) => void;
@@ -220,6 +236,7 @@ function SlideStage(props: SlideStageProps): ReactNode {
           showQaBadges={props.showQaBadges}
           commentMode={props.commentMode}
           comments={props.comments}
+          visitors={props.visitors}
           activeCommentId={props.activeCommentId}
           onSelectComment={props.onSelectComment}
           onPinComment={props.onPinComment}
@@ -318,10 +335,14 @@ function useSlidePanelState(props: SlidesPageProps) {
   const [overview, setOverview] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [showQaBadges, setShowQaBadges] = useState(props.initialShowQa === true);
-  const [commentsOpen, setCommentsOpen] = useState(props.initialCommentsOpen === true);
+  const [commentsOpen, setCommentsOpen] = useState(
+    props.initialCommentsOpen === true || props.initialCommentId !== undefined,
+  );
   const [brandOpen, setBrandOpen] = useState(props.initialBrandOpen === true);
   const [commentMode, setCommentMode] = useState(false);
-  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(
+    props.initialCommentId ?? null,
+  );
   const [pendingAnchor, setPendingAnchor] = useState<CommentAnchor | null>(null);
   return {
     presenting,
@@ -395,6 +416,13 @@ function useSlideEditor(props: SlidesPageProps) {
   const activeSlide = deck.slides[activeIndex] ?? deck.slides[0];
   const selectedElement = activeSlide?.elements.find((item) => item.id === selectedId);
   const { updateElement, removeElement } = useElementMutations(activeSlide, commit, setSelectedId);
+  const { onWhere } = props;
+  const slideShown = activeSlide?.id;
+  useEffect(() => {
+    if (slideShown !== undefined) {
+      onWhere?.(slideShown, selectedId);
+    }
+  }, [onWhere, slideShown, selectedId]);
   const selectSlide = useCallback((id: string) => {
     setActiveId(id);
     setSelectedId(null);
@@ -422,6 +450,7 @@ function useSlideEditor(props: SlidesPageProps) {
     selectedId,
     selectedElement,
     comments: props.comments.threads,
+    visitors: props.visitors ?? [],
     ...brand,
     ...panels,
     selectSlide,
@@ -487,6 +516,7 @@ function SlideStageHost({
       qaIssues={qaIssues}
       commentMode={state.commentMode}
       comments={state.comments}
+      visitors={state.visitors}
       activeCommentId={state.activeCommentId}
       onSelectComment={(id) => {
         state.setActiveCommentId(id);
@@ -575,14 +605,26 @@ function SlideMainPane({
 
 interface SlidesCommentsHostProps {
   readonly comments: DeckComments;
+  readonly linkedCommentId?: string | undefined;
   readonly editable: boolean;
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
 }
 
+/** Marks the open thread seen, and again as something new is said in it. */
+function useSeeThread({ unread, see }: DeckComments, open: string | null): void {
+  const fresh = open !== null && unread.includes(open) ? open : undefined;
+  useEffect(() => {
+    if (fresh !== undefined) {
+      see(fresh);
+    }
+  }, [fresh, see]);
+}
+
 function SlidesCommentsHost(props: SlidesCommentsHostProps): ReactNode {
   const { comments, editable, state, onSendToDipper } = props;
+  useSeeThread(comments, state.commentsOpen ? state.activeCommentId : null);
   if (!state.commentsOpen) {
     return null;
   }
@@ -590,8 +632,8 @@ function SlidesCommentsHost(props: SlidesCommentsHostProps): ReactNode {
     <CommentsPanel
       slides={state.deck.slides}
       activeSlideId={state.activeSlide?.id}
-      comments={comments.threads}
-      problem={comments.problem}
+      comments={comments}
+      linkedCommentId={props.linkedCommentId}
       activeCommentId={state.activeCommentId}
       pendingAnchor={state.pendingAnchor}
       asksDipper={editable && onSendToDipper !== undefined}
@@ -617,6 +659,11 @@ function SlidesCommentsHost(props: SlidesCommentsHostProps): ReactNode {
       onSendToDipper={(threads) => {
         onSendToDipper?.(threads, state.deck);
       }}
+      onShowElement={(slideId, elementId) => {
+        state.selectSlide(slideId);
+        state.setOverview(false);
+        state.setSelectedId(elementId);
+      }}
       onClose={() => {
         state.setCommentsOpen(false);
         state.setCommentMode(false);
@@ -639,6 +686,7 @@ function addSlideWithLayout(state: ReturnType<typeof useSlideEditor>, layoutId: 
 
 interface SlidesWorkspaceProps {
   readonly comments: DeckComments;
+  readonly linkedCommentId?: string | undefined;
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly editable: boolean;
   readonly context: SlideRenderContext;
@@ -662,6 +710,7 @@ function SlideFilmstripHost({
     <SlideFilmstrip
       slides={deck.slides}
       activeId={activeSlide?.id}
+      visitors={state.visitors}
       editable={editable}
       context={context}
       onSelect={(id) => {
@@ -722,6 +771,7 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
       ) : (
         <SlidesCommentsHost
           comments={props.comments}
+          linkedCommentId={props.linkedCommentId}
           editable={editable}
           state={state}
           onSendToDipper={props.onSendToDipper}
@@ -766,6 +816,7 @@ function toggleBrandStudio(state: ReturnType<typeof useSlideEditor>): void {
 }
 
 interface SlidesToolbarHostProps {
+  readonly comments: DeckComments;
   readonly app: App;
   readonly inputs: Inputs;
   readonly editable: boolean;
@@ -776,12 +827,29 @@ interface SlidesToolbarHostProps {
   readonly qaIssues: readonly SlideCheckIssue[];
 }
 
+/** What the toolbar shows of other people: who is here, and what they said that is new. */
+function othersOn({ state, comments }: SlidesToolbarHostProps) {
+  return {
+    visitors: state.visitors,
+    openCommentCount: state.comments.filter((t) => t.status === "open").length,
+    newComments: comments.unread.length > 0,
+    onGoTo: ({ slide }: DeckVisitor) => {
+      state.selectSlide(slide);
+      state.setOverview(false);
+    },
+  };
+}
+
 function buildToolbarActions(props: SlidesToolbarHostProps, copyLink: (text: string) => void) {
   const { state } = props;
   return {
     onToggleCommentMode: () => {
       state.setBrandOpen(false);
-      toggleCommentOverlay(state);
+      if (props.comments.canComment) {
+        toggleCommentOverlay(state);
+      } else {
+        state.setCommentsOpen((open) => !open);
+      }
     },
     onToggleBrand: () => {
       toggleBrandStudio(state);
@@ -828,7 +896,7 @@ function SlidesToolbarHost(props: SlidesToolbarHostProps): ReactNode {
       showQaBadges={state.showQaBadges}
       linkCopy={link.state}
       commentMode={state.commentMode}
-      openCommentCount={state.comments.filter((t) => t.status === "open").length}
+      {...othersOn(props)}
       brandOpen={state.brandOpen}
       layouts={resolveWorkspaceLayouts(state.brandLibrary)}
       frozenLabel={props.frozenLabel}
@@ -999,6 +1067,7 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
           />
           <DeckInputs props={props} page={page} />
           <SlidesToolbarHost
+            comments={props.comments}
             app={app}
             inputs={inputs}
             editable={editable}
@@ -1016,6 +1085,7 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
           />
           <SlidesWorkspace
             comments={props.comments}
+            linkedCommentId={props.initialCommentId}
             state={state}
             editable={editable}
             context={context}

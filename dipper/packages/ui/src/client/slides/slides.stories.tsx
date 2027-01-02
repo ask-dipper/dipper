@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   createSlideFromLayout,
   SLIDE_LAYOUTS,
+  type DeckVisitor,
   type SlideCommentThread,
   type Slides,
   type ThemeResult,
@@ -33,12 +34,17 @@ const meta: Meta<typeof SlidesPage> = {
 export default meta;
 type Story = StoryObj<typeof SlidesPage>;
 
+const at = "2026-10-31T17:00:00Z";
+const MAYA_SAYS = { author: "maya.chen@acme.com", role: "person", at } as const;
+
 /** Comments kept on the page, all written by Maya. */
 function useStoryComments(initial: readonly SlideCommentThread[]): DeckComments {
   const [threads, setThreads] = useState(initial);
-  const at = "2026-10-31T17:00:00Z";
-  const message = (id: string, text: string) =>
-    ({ id, author: "maya.chen@acme.com", role: "person", text, at }) as const;
+  const [unread, setUnread] = useState<readonly string[]>(["c3"]);
+  const mine = threads.flatMap(({ messages }) =>
+    messages.filter(({ author }) => author === "maya.chen@acme.com").map(({ id }) => id),
+  );
+  const message = (id: string, text: string) => ({ ...MAYA_SAYS, id, text });
   const save = async (next: readonly SlideCommentThread[]) => {
     setThreads(next);
     return Promise.resolve(next);
@@ -49,6 +55,10 @@ function useStoryComments(initial: readonly SlideCommentThread[]): DeckComments 
   ) => save(threads.map((each) => (each.id === id ? { ...each, ...patch(each) } : each)));
   return {
     threads,
+    unread,
+    editable: mine,
+    deletable: mine,
+    canComment: true,
     add: async (anchor, text, aimedAtDipper) => {
       const id = `new_${String(threads.length)}`;
       return save([
@@ -69,6 +79,23 @@ function useStoryComments(initial: readonly SlideCommentThread[]): DeckComments 
         messages: [...messages, message(`${id}_${String(messages.length)}`, text)],
       })),
     resolve: async (id, resolved) => change(id, () => ({ status: resolved ? "resolved" : "open" })),
+    edit: async (id, edited, text) =>
+      change(id, ({ messages }) => ({
+        messages: messages.map((each) =>
+          each.id === edited ? { ...each, text, editedAt: at } : each,
+        ),
+      })),
+    remove: async (id, removed) =>
+      save(
+        threads.flatMap((each) => {
+          const messages = each.messages.filter((said) => said.id !== removed);
+          return each.id === id && messages.length === 0 ? [] : [{ ...each, messages }];
+        }),
+      ),
+    see: (id) => {
+      setUnread((now) => now.filter((each) => each !== id));
+    },
+    people: async () => Promise.resolve(["maya.chen@acme.com", "sam.rivera@acme.com"]),
   };
 }
 
@@ -91,9 +118,17 @@ interface StoryDeckProps extends Pick<
   readonly title: string;
   readonly look: ThemeResult;
   readonly threads?: readonly SlideCommentThread[];
+  readonly visitors?: readonly DeckVisitor[];
 }
 
-function StoryDeck({ deck, title, look, threads = [], ...props }: StoryDeckProps): ReactNode {
+function StoryDeck({
+  deck,
+  title,
+  look,
+  threads = [],
+  visitors,
+  ...props
+}: StoryDeckProps): ReactNode {
   const comments = useStoryComments(threads);
   const app = useMemo(() => sampleDeckApp("october-review", title, deck), [deck, title]);
   const { inputs, change } = useInputs(app, "monday", {});
@@ -111,6 +146,7 @@ function StoryDeck({ deck, title, look, threads = [], ...props }: StoryDeckProps
         weekStart="monday"
         timezone="America/New_York"
         comments={comments}
+        visitors={visitors}
         onSendToDipper={() => undefined}
       />
     </div>
@@ -140,6 +176,10 @@ export const SpatialCommentsReview: Story = {
       deck={ACME_REVIEW_DECK}
       look={storyTheme(globals)}
       threads={SAMPLE_COMMENTS}
+      visitors={[
+        { email: "sam.rivera@acme.com", slide: "s3", element: "s3_chart" },
+        { email: "priya.nair@acme.com", slide: "s1" },
+      ]}
       initialSlideId="s3"
       initialCommentsOpen
       editable

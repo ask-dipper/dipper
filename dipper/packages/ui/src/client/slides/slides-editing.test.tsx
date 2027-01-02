@@ -39,7 +39,8 @@ function openDeck(slides: readonly Slide[], calls: Parameters<typeof fakeApi>[0]
         draft={{ view: undefined, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
         editable
         api={fakeApi({
-          listSlideComments: async () => Promise.resolve([]),
+          listSlideComments: async () => Promise.reject(new Error("Not read.")),
+          hereOnSlide: async () => Promise.reject(new Error("Not read.")),
           getSlideBrand: async () => Promise.resolve(NO_BRAND),
           ...calls,
         })}

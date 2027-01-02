@@ -85,7 +85,7 @@ it("starts a new deck without the comments of a discarded one with its ID", asyn
   await ok("draft.discard", {});
   expect(await call(LI, "list")).toMatchObject(REFUSED);
   await create();
-  expect(await call(LI, "list")).toEqual({ ok: true, result: { threads: [] } });
+  expect(await call(LI, "list")).toMatchObject({ ok: true, result: { threads: [], unread: [] } });
 });
 
 it("refuses an app that isn't there, or isn't a deck", async () => {

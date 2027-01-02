@@ -53,7 +53,8 @@ import {
   RecentApp,
   RENDER_LIMIT_MS,
   SkillSummary,
-  SlideCommentThread,
+  DeckVisitor,
+  SlideComments,
   SlideImage,
   type CommentAnchor,
   SplitDimensionsResult,
@@ -404,10 +405,8 @@ const CustomPref = Type.Object({ key: Type.String(), value: Type.Unknown() });
 
 const PINS = Type.Array(PinnedApp);
 
-const slideComments = async (verb: string, input: object): Promise<SlideCommentThread[]> => {
-  const saved = Type.Object({ threads: Type.Array(SlideCommentThread) });
-  return (await run(`app.slides.comments.${verb}`, input, saved)).threads;
-};
+const slideComments = async (verb: string, input: object): Promise<SlideComments> =>
+  run(`app.slides.comments.${verb}`, input, SlideComments);
 
 /**
  * Every command the page runs. Tests pass their own. The calls that draw an app take `draft`: true
@@ -838,8 +837,7 @@ export const api = {
     app: string,
     picture: Pick<SlideImage, "name" | "dataUrl">,
   ): Promise<SlideImage> => run("app.slides.images.add", { app, ...picture }, SlideImage),
-  listSlideComments: async (app: string): Promise<SlideCommentThread[]> =>
-    slideComments("list", { app }),
+  listSlideComments: async (app: string): Promise<SlideComments> => slideComments("list", { app }),
   addSlideComment: async (
     app: string,
     comment: {
@@ -847,17 +845,41 @@ export const api = {
       readonly text: string;
       readonly aimedAtDipper: boolean;
     },
-  ): Promise<SlideCommentThread[]> => slideComments("add", { app, ...comment }),
-  replyToSlideComment: async (
-    app: string,
-    thread: string,
-    text: string,
-  ): Promise<SlideCommentThread[]> => slideComments("reply", { app, thread, text }),
+  ): Promise<SlideComments> => slideComments("add", { app, ...comment }),
+  replyToSlideComment: async (app: string, thread: string, text: string): Promise<SlideComments> =>
+    slideComments("reply", { app, thread, text }),
   resolveSlideComment: async (
     app: string,
     thread: string,
     resolved: boolean,
-  ): Promise<SlideCommentThread[]> => slideComments("resolve", { app, thread, resolved }),
+  ): Promise<SlideComments> => slideComments("resolve", { app, thread, resolved }),
+  editSlideComment: async (
+    app: string,
+    thread: string,
+    message: string,
+    text: string,
+  ): Promise<SlideComments> => slideComments("edit", { app, thread, message, text }),
+  deleteSlideComment: async (
+    app: string,
+    thread: string,
+    message: string,
+  ): Promise<SlideComments> => slideComments("delete", { app, thread, message }),
+  seeSlideComments: async (app: string, thread: string): Promise<SlideComments> =>
+    slideComments("seen", { app, thread }),
+  /** Everyone a comment on the deck can name. */
+  slidePeople: async (app: string): Promise<string[]> =>
+    (await run("app.slides.people", { app }, Type.Object({ people: Type.Array(Type.String()) })))
+      .people,
+  /** Says where the person is in the deck, and reads who else has it open, and its comments. */
+  hereOnSlide: async (
+    app: string,
+    where: Omit<DeckVisitor, "email">,
+  ): Promise<SlideComments & { readonly people: DeckVisitor[] }> =>
+    run(
+      "app.slides.here",
+      { app, ...where },
+      Type.Object({ ...SlideComments.properties, people: Type.Array(DeckVisitor) }),
+    ),
   ...stackCommands(run),
   ...inboxCommands(run),
   ...aiCommands(run),

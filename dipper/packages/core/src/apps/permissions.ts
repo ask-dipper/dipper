@@ -57,7 +57,7 @@ function seesByGroup(app: Shared, person: Person): boolean {
  * Whether the person comments on the app: anyone who sees it, unless it is shared with them by
  * name to view alone.
  */
-function canComment(app: Shared, person: Person): boolean {
+export function canComment(app: Shared, person: Person): boolean {
   const can = sharedAs(app, person);
   return seesByGroup(app, person) || can === "comment" || can === "edit";
 }

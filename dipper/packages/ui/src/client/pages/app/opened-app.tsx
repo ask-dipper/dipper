@@ -26,6 +26,7 @@ import { EditToggle, useEditMode } from "../../layout/edit/mode.tsx";
 import { WorkbookPage, workbookDisplay } from "../../workbook/page.tsx";
 import { DraftNote } from "../../custom-app/draft-data-note.tsx";
 import { CustomAppPage } from "../../custom-app/custom-app-page.tsx";
+import type { CommentsApi } from "../../slides/deck-comments.ts";
 import { LiveSlidesPage } from "../../slides/live-slides-page.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { ArchivedRestore } from "../../states/archived.tsx";
@@ -55,11 +56,8 @@ export type PageApi = AppApi &
     | "runAnalysis"
     | "editWorkbook"
     | "refreshWorkbook"
-    | "listSlideComments"
-    | "addSlideComment"
-    | "replyToSlideComment"
-    | "resolveSlideComment"
   > &
+  CommentsApi &
   Partial<Pick<Api, "getSlideBrand" | "saveSlideBrand" | "getSlideImage" | "addSlideImage">>;
 
 /** Opens the app again, as after a restore or a publish, with a line to show in a toast. */

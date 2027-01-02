@@ -34,7 +34,7 @@ const Header = {
   id: Type.String(),
   // Nothing makes a gap item now. Those Dipper sent before still open. Nor does anything make a
   // suggestion: the stores keep those sent before and never return one.
-  source: Type.Enum(["routine", "alert", "work", "chat", "news", "gap", "suggestion"]),
+  source: Type.Enum(["routine", "alert", "work", "chat", "news", "gap", "suggestion", "comment"]),
   subject: Type.String(),
   starter: Type.String(),
   updatedAt: Type.String(),

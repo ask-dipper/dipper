@@ -6,7 +6,7 @@ A team can ask Dipper for a presentation built on its governed data, refine indi
 
 Dipper is built for recurring, data-backed decks — weekly reviews, monthly business reviews, board updates, campaign recaps, and strategy memos — where the same deck can refresh for the next period and every figure traces back to a [metric](metrics.md). It is not trying to replace a general design tool for one-off keynotes.
 
-Built: making a deck in chat, or from New app, which opens the chat, editing it by hand, layouts and company themes, presenting full screen, live numbers, freezing them, comments on a spot, checking the layout, and exporting to PowerPoint, PDF and PNG.
+Built: making a deck in chat, or from New app, which opens the chat, editing it by hand, layouts and company themes, presenting full screen, live numbers, freezing them, comments on a spot with mentions and Dipper's answers, seeing who else has the deck open, checking the layout, and exporting to PowerPoint, PDF and PNG.
 
 Not built:
 
@@ -14,7 +14,6 @@ Not built:
 - **Metric hover cards** on numbers inside a sentence.
 - **Workspace logos.** A picture is added to one deck at a time.
 - **`custom` elements,** and pictures of the slides for the agent to look at. The check works from sizes and positions alone.
-- **Dipper answering inside a comment's thread,** and mentioning coworkers there. Sending comments to Dipper asks in the chat.
 - **Presenter view, and exporting to Google Slides.**
 - **In the working view:** sending an element backward, the `G` key for the grid overview, and reordering slides inside the grid. The thumbnail rail reorders them.
 
@@ -151,12 +150,17 @@ People review decks spatially — pointing at a specific chart, headline, or awk
   - Drag a rectangle anywhere on the slide to attach a comment to a canvas region `(x, y, w, h)` along with the elements intersecting that box.
 - **Direct comments to Dipper:**
   - Any editor can ask Dipper inside a comment thread (for example, "Tighten this headline to one line", "Break this chart out by channel", or "Balance the spacing in this box").
-  - Dipper receives the slide definition, the pinned element IDs or region box, and a screenshot of the slide, applies edits to the shared draft, and replies in the thread summarizing what changed while highlighting the modified elements.
+  - Dipper receives the slide definition, the pinned element IDs or region box, and a screenshot of the slide, applies edits to the shared draft, and replies in the thread summarizing what changed, with a link to each element it changed. Resolving the thread is left to the person. The work itself shows in the chat.
   - **Batch address:** an editor can leave comments across multiple slides and ask Dipper to address all open comments in one pass, then review every change together in Review before publishing.
 - **Team threads:**
-  - Viewers and editors who can open the deck can leave comments, reply, mention coworkers, and resolve or reopen threads.
+  - Anyone who can open the deck can leave comments, reply, mention coworkers, and resolve or reopen threads, unless it is [shared with them by name](access.md#sharing-with-one-person) to view alone.
+  - **Mentions:** typing `@` lists everyone who can open the deck. The comment goes to each person named as an [Inbox](inbox.md) item that opens it on its slide. Naming someone who can't open the deck is refused, so a mention never hints at a deck to someone outside it. The Inbox item keeps its copy of the words if the comment is changed or deleted later.
+  - **Changing and deleting:** only whoever wrote a comment changes its words, and it then shows as edited. They can delete it too, as can the deck's owner and admins. Deleting the comment a thread opened with deletes the thread, so once someone else has replied only the owner and admins can. A deleted comment doesn't come back.
+  - **New marks:** a thread with something from someone else that the person hasn't opened is marked **New**, for that person alone. What Dipper answers for them counts.
+  - **Live:** an open deck reads its comments again every five seconds.
   - Only editors can trigger Dipper edits from a comment; a viewer's comment stays a team review note for an editor to act on.
   - Mentioning a slide or element in the main chat panel uses Dipper's existing pointing behavior — scrolling to the slide and highlighting the element — and selecting an element or region on the canvas can attach it straight to chat.
+- **Who is here:** everyone with the deck open shows by their initials on the toolbar and on the slide they are on, with a frame around what they have selected. Choosing someone on the toolbar goes to their slide. Someone who closes the deck, or whose tab is hidden, is gone within about 15 seconds. It is kept in the server's memory alone, so nothing records who looked at what.
 - **Storage and privacy:** comments are stored in Dipper's workspace database (not committed to the slide YAML), follow the deck's visibility and group access, and never reveal restricted data to viewers without access. Before a deck is published, only the editors who can open its draft see or change them. Discarding a deck that was never published, or removing a deck, deletes its comments, so a later deck with the same ID never shows them.
 
 ## Export
@@ -179,14 +183,16 @@ Everything a person does on the page goes through typed commands, reachable from
 - `app.check` — on a deck, adds `slides`: the layout, overflow, overlap, and contrast problems it finds, each with its slide and element.
 - `app.slides.brand.get`, `app.slides.brand.save` — the workspace's deck themes and layouts.
 - `export.app` — extended with `format: pptx` and `format: google_slides` alongside `pdf` (one page per slide for decks) and `png` (single slide).
-- `app.slides.comments.list`, `app.slides.comments.add`, `app.slides.comments.reply`, `app.slides.comments.resolve` — spatial comments attached to a slide, element, or region.
+- `app.slides.comments.list`, `app.slides.comments.add`, `app.slides.comments.reply`, `app.slides.comments.resolve`, `app.slides.comments.edit`, `app.slides.comments.delete`, `app.slides.comments.seen` — spatial comments attached to a slide, element, or region.
+- `app.slides.people` — whom a comment can name. `app.slides.here` — says which slide the caller is on, and reads who else has the deck open.
 
 Role rules match the rest of Dipper:
 
 | Action | Viewer | Editor | Developer / Admin |
 |---|---|---|---|
 | View, present, export (within access) | Yes | Yes | Yes |
-| Leave and reply to team comments | Yes | Yes | Yes |
+| Leave, change, delete and reply to their own comments | Yes | Yes | Yes |
+| Delete anyone's comment | No | The deck's owner | Admin |
 | Draft, edit by hand, ask Dipper via comments, freeze, publish | No | Yes (unless locked) | Yes (admin overrides lock) |
 | Manage workspace deck themes, brand assets, and Google write connector | No | No | Admin |
 

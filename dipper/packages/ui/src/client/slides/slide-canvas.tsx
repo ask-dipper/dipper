@@ -4,6 +4,7 @@ import {
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
   type CommentAnchor,
+  type DeckVisitor,
   type Slide,
   type SlideBox,
   type SlideCheckIssue,
@@ -19,6 +20,7 @@ import {
   type SlideRenderContext,
 } from "./slide-elements.tsx";
 import { CommentOverlay } from "./comment-overlay.tsx";
+import { VisitorFrames } from "./presence.tsx";
 import { limitPulledEdges, movedBox, type ElementPatch } from "./deck-ops.ts";
 import { snapMoveBox, snapResizeBox, type GuideLine } from "./snap-guides.ts";
 
@@ -33,6 +35,8 @@ interface SlideCanvasProps {
   readonly showQaBadges?: boolean | undefined;
   readonly commentMode?: boolean | undefined;
   readonly comments?: readonly SlideCommentThread[] | undefined;
+  /** Who else has the deck open, to frame what each has selected. */
+  readonly visitors?: readonly DeckVisitor[] | undefined;
   readonly activeCommentId?: string | null | undefined;
   readonly onSelectComment?: ((id: string) => void) | undefined;
   readonly onPinComment?: ((anchor: CommentAnchor) => void) | undefined;
@@ -447,6 +451,7 @@ export function SlideCanvas(props: SlideCanvasProps): ReactNode {
         />
         <SnapGuides guides={ix.guides} />
         <SlideFooter context={context} slideIndex={slideIndex} slideCount={slideCount} />
+        <VisitorFrames slide={slide} visitors={props.visitors ?? []} />
         {maybeCommentOverlay(props, scale)}
       </div>
     </div>

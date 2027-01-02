@@ -98,5 +98,7 @@ These are done on the page, not in chat, so tell the person where to find them:
 - **Filter it:** a deck with `inputs` shows them above the slides, and a downloaded file uses the values picked there.
 - **Change a font:** select a text and pick one from the font menu. **Theme font** goes back to the deck's own.
 - **Add a picture:** choose **Add image** under the slide and pick a PNG, JPEG or SVG of up to 3 MB.
+- **Comment:** choose the comment button on the toolbar, then click or drag on the slide. Type `@` to name a coworker, which puts the comment in their Inbox. **Send to Dipper** on a thread asks Dipper to make the change, and it answers in the thread.
+- **See who else is here:** their initials show on the toolbar and on the slide they are on.
 - **Export:** publish the deck, choose **Share**, then **PowerPoint (.pptx)**, **PDF (16:9 deck)** or **PNG (current slide)**.
 - **Freeze the numbers:** choose **View → Freeze numbers**, then publish. The deck keeps the numbers it showed at that moment until someone chooses **Unfreeze numbers**. Dipper keeps the rows in its database, and each person still sees only the numbers their access allows.

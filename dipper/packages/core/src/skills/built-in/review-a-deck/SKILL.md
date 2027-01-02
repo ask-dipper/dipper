@@ -16,6 +16,10 @@ or investors. Check all four dimensions in order and propose concrete edits in t
 - Check whitespace, alignment, and hierarchy across slides: no slide should look cramped or
   inconsistent with the rest of the deck.
 
+- Read `app.slides.comments.list`. After a change that answers a thread, reply with
+  `app.slides.comments.reply`, saying in a sentence what changed, with `changedElementIds`.
+  If you didn't make the change, say why. Leave resolving the thread to the person.
+
 ## 2. Data & number validation
 
 - Verify every chart, KPI, table, and `{{dataset.field}}` token binds to the right governed

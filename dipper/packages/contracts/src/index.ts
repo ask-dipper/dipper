@@ -382,6 +382,7 @@ export {
   SLIDE_HEIGHT,
   SLIDE_FONTS,
   SlideId,
+  ElementId,
   SlideBox,
   SlideLayoutName,
   SlideTheme,
@@ -410,7 +411,10 @@ export { tokenDatasets, resolveMetricSegments, type SlideResults } from "./apps/
 export {
   CommentRegion,
   CommentAnchor,
+  type CommentMessage,
+  DeckVisitor,
   SlideCommentThread,
+  SlideComments,
   intersectingElementIds,
 } from "./apps/slides-comments.ts";
 export {

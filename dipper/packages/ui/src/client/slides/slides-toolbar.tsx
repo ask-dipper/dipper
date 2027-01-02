@@ -31,6 +31,7 @@ import {
   TypeIcon,
 } from "lucide-react";
 import type {
+  DeckVisitor,
   ResolvedSlideLayout,
   SlideCheckIssue,
   SlideElement,
@@ -38,6 +39,7 @@ import type {
 } from "@dipper/core/browser";
 import type { useCopy } from "../components/copy.ts";
 import type { ElementPatch } from "./deck-ops.ts";
+import { VisitorStack } from "./presence.tsx";
 import { FontMenu } from "./font-menu.tsx";
 import { fontSizeOf } from "./slide-elements.tsx";
 import { ToolbarMenu } from "./toolbar-menu.tsx";
@@ -53,6 +55,11 @@ interface SlidesToolbarProps {
   readonly linkCopy: CopyState;
   readonly commentMode?: boolean | undefined;
   readonly openCommentCount?: number | undefined;
+  /** Whether any comment is new to the person. */
+  readonly newComments?: boolean | undefined;
+  /** Who else has the deck open, and how to go to where one is. */
+  readonly visitors?: readonly DeckVisitor[] | undefined;
+  readonly onGoTo?: ((visitor: DeckVisitor) => void) | undefined;
   readonly onToggleCommentMode?: (() => void) | undefined;
   readonly brandOpen?: boolean | undefined;
   readonly onToggleBrand?: (() => void) | undefined;
@@ -458,6 +465,9 @@ function ToolbarIconButtons({ props }: { readonly props: SlidesToolbarProps }): 
           {openComments > 0 ? (
             <span className="text-caption tabular-nums">{String(openComments)}</span>
           ) : null}
+          {props.newComments === true ? (
+            <span role="img" aria-label="New comments" className="size-2 rounded-full bg-primary" />
+          ) : null}
         </button>
       ) : null}
     </>
@@ -478,6 +488,9 @@ export function SlidesToolbar(props: SlidesToolbarProps): ReactNode {
         ) : null}
       </div>
       <div className="flex items-center gap-1">
+        {props.visitors === undefined || props.visitors.length === 0 ? null : (
+          <VisitorStack visitors={props.visitors} size={24} onPick={props.onGoTo} />
+        )}
         <ToolbarIconButtons props={props} />
         <ShareMenu {...props} />
       </div>
