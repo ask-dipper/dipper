@@ -221,7 +221,7 @@ it("still offers to undo an item's last move when its earlier one is refused", a
       new Promise((resolve, reject) => {
         settle.push((error) => {
           if (error === undefined) {
-            resolve();
+            resolve(item);
           } else {
             reject(error);
           }
