@@ -40,7 +40,9 @@ function keyFor(doc: Document, dimension: string, value: string): unknown {
   const keys = isMap(values)
     ? values.items.map(({ key }) => (isScalar(key) ? key.value : key))
     : [];
-  const key = keys.find((each) => String(each) === value || (each === null && value === ""));
+  const key = keys.find((each) =>
+    String(each) === value ? each !== null : each === null && value === "",
+  );
   return key === undefined ? value : key;
 }
 

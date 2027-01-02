@@ -24,3 +24,12 @@ it("finds a value the file writes as a number or as true", async () => {
     'customers.is_new:\n  true: 4 # new\norders.year:\n  2026: 5\n  "2027": 6\n',
   );
 });
+
+it("keeps an empty key apart from the text null", async () => {
+  const repoDir = await clientRepoWith("colors.yaml", "orders.region:\n  ~: 1\n", true);
+  const input = { dimension: "orders.region", value: "null", slot: 2 };
+  await runCommand("theme.series.set", input, contextIn(repoDir, "maya@acme.com", CUBE));
+  expect(await readFile(join(repoDir, "colors.yaml"), "utf8")).toBe(
+    'orders.region:\n  ~: 1\n  "null": 2\n',
+  );
+});
