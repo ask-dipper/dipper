@@ -123,6 +123,41 @@ describe.each(CASES)("$box", ({ box, draw, old, next, sent, keys }) => {
   });
 });
 
+it("keeps what is typed while an earlier change is being saved", async () => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  render(<OwnTitle id="c" title="Old" without="" className="" edit={async () => promise} />);
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+  fireEvent.change(input, { target: { value: "New" } });
+  fireEvent.blur(input);
+  fireEvent.change(input, { target: { value: "Newer" } });
+  await act(async () => {
+    resolve(undefined);
+    return Promise.resolve();
+  });
+  expect(input.value).toBe("Newer");
+});
+
+it("leaves a column's width alone when the text isn't a number", () => {
+  const ops: PlainOp[] = [];
+  render(
+    <FieldDetail
+      component={{ ...table, cells: { city: { width: 100 } } }}
+      field={name}
+      shown="City"
+      result={undefined}
+      edit={async (op) => {
+        ops.push(op);
+        return Promise.resolve();
+      }}
+    />,
+  );
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Width of City in pixels" });
+  fireEvent.change(input, { target: { value: "200px" } });
+  fireEvent.blur(input);
+  expect(ops).toEqual([]);
+  expect(input.value).toBe("100");
+});
+
 it("starts a new line in a note on a plain Enter", () => {
   render(<NoteText id="c" text="Old" edit={async () => Promise.resolve()} />);
   const input = screen.getByRole("textbox", { name: "Text" });

@@ -9,6 +9,7 @@ export const TOGGLE =
 export interface Choice<T extends string> {
   readonly value: T;
   readonly label: string;
+  /** What the choice means, shown on hover. It names a choice whose label is only a symbol. */
   readonly hint?: string;
   /** Why it can't be picked. It stays in the tab order, so the reason can be read. */
   readonly off?: string | undefined;
@@ -21,6 +22,9 @@ interface SegmentedProps<T extends string> {
   readonly label?: string;
   readonly look?: "edit" | "view" | "range";
 }
+
+/** A label with letters names its own button, so a person can say or search for what they see. */
+const SAYS_WORDS = /\p{L}/u;
 
 const GROUP = {
   edit: "inline-flex rounded-md border border-input p-0.5",
@@ -90,7 +94,7 @@ export function Segmented<T extends string>(props: SegmentedProps<T>): ReactNode
           key={choice.value}
           type="button"
           title={choice.off ?? choice.hint}
-          aria-label={choice.hint}
+          aria-label={SAYS_WORDS.test(choice.label) ? undefined : choice.hint}
           aria-pressed={choice.value === value}
           aria-disabled={choice.off === undefined ? undefined : true}
           className={cn(

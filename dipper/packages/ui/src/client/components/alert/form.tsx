@@ -137,8 +137,9 @@ function useAlertDraft({ api, start, app, shows = [] }: AlertFormProps) {
   }));
   // A half-typed number isn't wrong yet, so its problem waits until the person moves on.
   const [checked, setChecked] = useState(false);
-  const [preview, setPreview] = useState<string>();
-  const [made, setMade] = useState<RoutineView>();
+  // Shown only beside the draft it was asked for, as the draft can change before the answer.
+  const [preview, setPreview] = useState<{ readonly of: Draft; readonly words: string }>();
+  const [made, setMade] = useState<MadeProps>();
   const { problem, busy, run } = useAction({ again: true });
   const { preset, name, problem: unread } = presetOf(draft, start);
   /** Does it with the preset, or shows why there is none yet. */
@@ -149,7 +150,8 @@ function useAlertDraft({ api, start, app, shows = [] }: AlertFormProps) {
     }
   };
   return {
-    ...{ draft, preview, made, problem, busy },
+    ...{ draft, made, problem, busy },
+    preview: preview?.of === draft ? preview.words : undefined,
     name: draft.name ?? name,
     unread: checked ? unread : undefined,
     onLeave: () => {
@@ -157,7 +159,6 @@ function useAlertDraft({ api, start, app, shows = [] }: AlertFormProps) {
     },
     change: (changes: Partial<Draft>) => {
       setDraft({ ...draft, ...changes });
-      setPreview(undefined);
       if (changes.threshold !== undefined) {
         setChecked(false);
       }
@@ -166,18 +167,18 @@ function useAlertDraft({ api, start, app, shows = [] }: AlertFormProps) {
       withPreset(async (chosen) => {
         const note = draft.note.trim();
         const check = { ...readsOf(start), preset: chosen, channel: draft.channel, app };
-        setMade(
-          await api.createAlert({
-            name: draft.name ?? name,
-            schedule: plainOf(draft.timing),
-            check: note === "" ? check : { ...check, note },
-          }),
-        );
+        const alert = await api.createAlert({
+          name: draft.name ?? name,
+          schedule: plainOf(draft.timing),
+          check: note === "" ? check : { ...check, note },
+        });
+        setMade({ alert, channel: draft.channel });
       });
     },
     check: () => {
       withPreset(async (chosen) => {
-        setPreview(previewWords(await api.previewCheck(readsOf(start), chosen)));
+        const found = await api.previewCheck(readsOf(start), chosen);
+        setPreview({ of: draft, words: previewWords(found) });
       });
     },
   };
@@ -189,7 +190,7 @@ export function AlertForm(props: AlertFormProps): ReactNode {
   const { draft, name, made, busy, change, unread, onLeave, make, check, preview, problem } =
     useAlertDraft(props);
   if (made !== undefined) {
-    return <Made alert={made} channel={draft.channel} />;
+    return <Made {...made} />;
   }
   return (
     <form
@@ -344,13 +345,13 @@ function Words({ draft, name, change }: PartProps & { readonly name: string }): 
   );
 }
 
-function Made({
-  alert,
-  channel,
-}: {
+interface MadeProps {
   readonly alert: RoutineView;
+  /** Where the alert was made to send, whatever the form was changed to while it was made. */
   readonly channel: Channel;
-}): ReactNode {
+}
+
+function Made({ alert, channel }: MadeProps): ReactNode {
   return (
     <div role="status" className="flex flex-col gap-2 text-body">
       <p className="font-medium text-foreground">Alert made: {alert.name}</p>

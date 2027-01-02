@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
-import { expect, it } from "bun:test";
+import { expect, it, setSystemTime } from "bun:test";
 import { REVENUE, TOTALS } from "../../../stories/sample.ts";
 import { Kpi } from "./kpi.tsx";
+import { KpiSingle } from "./kpi-single.tsx";
 
 it("replaces the reserved caption with an explanation when the comparison has no data", () => {
   const props = { field: REVENUE.name, result: TOTALS };
@@ -36,3 +37,18 @@ for (const dates of [false, true]) {
     expect(container.querySelector('[data-slot="change"]')?.childElementCount).toBeGreaterThan(0);
   });
 }
+
+it.each([
+  ["a change to summer time", "2026-03-08T14:00:00Z", "2026-03-08T01:30:00.000", "7 hours ago"],
+  ["a change from it", "2026-11-01T14:00:00Z", "2026-11-01T00:30:00.000", "9 hours ago"],
+  ["no change", "2026-07-01T14:00:00Z", "2026-07-01T01:30:00.000", "8 hours ago"],
+])("counts the hours that passed across %s", (_, now, cell, ago) => {
+  setSystemTime(new Date(now));
+  try {
+    const column = { name: "at", title: "Latest order", type: "time" } as const;
+    const { container } = render(<KpiSingle column={column} cell={cell} ago="America/New_York" />);
+    expect(container.querySelector("p.text-caption")?.textContent).toBe(ago);
+  } finally {
+    setSystemTime();
+  }
+});
