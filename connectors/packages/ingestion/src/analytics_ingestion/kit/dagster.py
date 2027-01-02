@@ -22,14 +22,12 @@ name the time of day it starts; ``cron`` turns them into a cron expression.
 An optional calendar replaces that timing or skips individual ticks. Its
 time zone defaults to the reporting time zone and never changes dbt's dates."""
 
-import zlib
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, datetime, timedelta
 
 import dagster as dg
 from analytics_client_config import LANES, AuditSlot, Cadence, Refresh
-from analytics_client_config.calendars import MINUTES
 from analytics_client_config.lanes import PIPE_LANE, in_lane
 from analytics_client_config.run_tags import (
     CADENCE_SETTING,
@@ -61,6 +59,7 @@ from dagster._core.storage.tags import (
 )
 
 from analytics_ingestion.kit.calendar_ticks import Timer, dry_run
+from analytics_ingestion.kit.crons import cron
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.runtime import (
     SECRETS_ROOT_VARIABLE,
@@ -73,35 +72,6 @@ from analytics_ingestion.kit.source_encryption import KEY_PATH, PUBLIC_KEY
 
 # Run monitoring stops a run that outlives its bounded reads and load.
 DEFAULT_MAX_RUNTIME = timedelta(hours=1)
-# The hour, in the reporting time zone, of each kind of daily or weekly run:
-# background runs early, and refreshes once the sources have settled the day
-# before.
-NIGHTLY_HOUR = 1
-REFRESH_HOUR = 6
-
-
-def cron(
-    cadence: Cadence, name: str, hour: int = REFRESH_HOUR, at: time | None = None
-) -> str:
-    """The cron expression of the schedule ``name`` at ``cadence``.
-
-    A daily or weekly run starts at ``at`` when the client names it.
-    Otherwise the minute is a stable offset derived from the name, so
-    schedules at one cadence do not all start together, in ``hour``. Weekly
-    runs fall on Sunday. Sub-hourly runs use the same intervals as calendar
-    validation. An unsupported cadence raises rather than running daily."""
-    offset = zlib.crc32(name.encode())
-    step = MINUTES.get(cadence)
-    if step is None or (step >= 60 and cadence not in ("hourly", "daily", "weekly")):
-        raise ValueError(f"Unknown cadence {cadence!r}; expected {', '.join(MINUTES)}")
-    if step < 60:
-        return f"{offset % step}-59/{step} * * * *"
-    minute = offset % 60
-    if cadence == "hourly":
-        return f"{minute} * * * *"
-    if at is not None:
-        minute, hour = at.minute, at.hour
-    return f"{minute} {hour} * * {'0' if cadence == 'weekly' else '*'}"
 
 
 def schedule_tags(block: str, cadences: tuple[Cadence, ...]) -> dict[str, str]:

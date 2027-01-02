@@ -5,7 +5,7 @@ snapshots or long-window rereads (ADR 0077)."""
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from datetime import UTC, timedelta
+from datetime import UTC
 
 import dagster as dg
 from analytics_client_config import TIMED, Refresh
@@ -14,16 +14,19 @@ from dagster._core.definitions.unresolved_asset_job_definition import (
     UnresolvedAssetJobDefinition,
 )
 
-from analytics_ingestion.kit.calendar_ticks import Timer, audit_schedule_name
-from analytics_ingestion.kit.dagster import (
-    BACKGROUND_PRIORITY,
+from analytics_ingestion.kit.calendar_ticks import Timer
+from analytics_ingestion.kit.crons import (
     NIGHTLY_HOUR,
     REFRESH_HOUR,
+    audit_schedule_name,
+    cron,
+)
+from analytics_ingestion.kit.dagster import (
+    BACKGROUND_PRIORITY,
     REFRESH_PRIORITY,
     ScheduleSpec,
     audit_schedule_tags,
     cadence_tags,
-    cron,
     load_job,
     refresh_off,
     refresh_schedule,
@@ -31,7 +34,8 @@ from analytics_ingestion.kit.dagster import (
 )
 from analytics_ingestion.kit.incremental import read_on_from
 from analytics_ingestion.kit.load_record import LoadRecord
-from analytics_ingestion.kit.plan import Plan, loaded_days, table_keys, windowed_keys
+from analytics_ingestion.kit.plan import Plan, table_keys, windowed_keys
+from analytics_ingestion.kit.reads import WEEKLY_MAX_RUNTIME
 from analytics_ingestion.kit.record_loads import ready_record
 from analytics_ingestion.kit.recovery import TickDays
 from analytics_ingestion.kit.schedule_descriptions import (
@@ -44,8 +48,6 @@ from analytics_ingestion.kit.windowed import WindowedSource
 
 RANGE_START = "dagster/asset_partition_range_start"
 RANGE_END = "dagster/asset_partition_range_end"
-# Run monitoring stops a weekly run after a day.
-WEEKLY_MAX_RUNTIME = timedelta(days=1)
 
 
 def _non_weekly_selection(
@@ -150,7 +152,6 @@ def weekly_audit_schedule(
     chosen = slots.weekly | slots.weekly_days.keys()
     weekly = table_keys(source, (t for t in source.tables if t.name in chosen))
     only_weekly = [weekly[name] for name in slots.weekly & slots.weekly_days.keys()]
-    days = max(slots.weekly_days.values(), default=0)
     tags = {
         "dagster/max_runtime": str(int(WEEKLY_MAX_RUNTIME.total_seconds())),
         **BACKGROUND_PRIORITY,
@@ -176,11 +177,10 @@ def weekly_audit_schedule(
             keys = daily.get_partition_keys(current_time=now)
             if not keys:
                 return dg.SkipReason("Before the source's first day")
-            first = keys[max(0, len(keys) - 1 - days)]
-            record = ready_record(context.instance)
-            for loaded in loaded_days(record, only_weekly).values():
-                first = min(first, max(loaded, default=first))
-            span = {RANGE_START: first, RANGE_END: keys[-1]}
+            first, last = TickDays(daily, keys, plan).weekly_audit_range(
+                ready_record(context.instance), only_weekly
+            )
+            span = {RANGE_START: first, RANGE_END: last}
         request = dg.RunRequest(
             run_key=run_key,
             asset_selection=list(weekly.values()),

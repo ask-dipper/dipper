@@ -60,11 +60,12 @@ def first_day(options: object) -> date | None:
     return options.history_start if isinstance(options, _Dated) else None
 
 
-def _plan(
+def source_plan(
     declaration: SourceDeclaration,
     options: object,
     source: WindowedSource,
 ) -> Plan:
+    """How ``source`` runs, from its declaration and client.yaml."""
     schedule = _schedule(options)
     table_schedules: Mapping[str, Refresh | None] | None = None
     if declaration.job_per_table and isinstance(options, _Listed):
@@ -151,7 +152,7 @@ def build_source_definitions(
     found: list[dg.Definitions] = []
     for connection, settings in listings:
         source = configured_source(config, env, declaration, connection)
-        plan = _plan(declaration, settings, source)
+        plan = source_plan(declaration, settings, source)
         found.append(partitioned_capture(config, env, source, plan))
     return dg.Definitions.merge(*found)
 
