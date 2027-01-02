@@ -87,6 +87,7 @@ your call, and decides the next version.
 ## How a release happens
 
 The [Dipper workflow](../../.github/workflows/dipper.yml) runs after merge, not on pull requests.
+`pnpm ship` runs it on a pull request's branch first, and merges only if it passes.
 A manual run on a branch other than `main` only tests that branch and never publishes
 ([how](../DEVELOPMENT.md)).
 

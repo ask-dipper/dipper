@@ -31,7 +31,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 - When a check fails, fix the code. Never loosen a rule, raise a limit, or skip a test to make it
   pass. If a rule seems wrong, ask the user. *(advice)*
 - Ask the user before you edit check configs, these instructions, or the spec. *(advice)*
-- If you changed files, run `pnpm check-fast`, `pnpm check:lint` and `pnpm check:types`. Leave the test suites, and `pnpm check`, which runs them, to CI after the merge. *(advice)*
+- If you changed files, run `pnpm check-fast`, `pnpm check:lint` and `pnpm check:types`. Leave the test suites, and `pnpm check`, which runs them, to `pnpm ship`, which runs them on GitHub before it merges. *(advice)*
 - `pnpm fix` formats code and applies safe lint fixes. *(advice)*
 - A change people would notice adds an entry, a file of its own in [changes/](changes/README.md), never a line in `CHANGELOG.md`; releases follow [docs/release-policy.md](docs/release-policy.md). *(check: `scripts/checks/changelog.ts`)*
 
@@ -67,7 +67,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   publishes nothing. Add `-f run=stack` (or `affected`, `checks`, `unit`, `python`) for a part. Never start it on `main` ([how](DEVELOPMENT.md)). *(advice)*
 - For data stack changes, run relevant offline and synthetic stack tests. Report coverage and gaps in the pull request. *(advice)*
 - Name a test that needs the local stack `*.stack.test.ts`. `pnpm check` skips it, and `pnpm test:stack` starts the stack and runs it: run it after
-  changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers. CI runs it on `main` after a merge. *(check: `scripts/checks/run-tests.ts`, `bunfig.toml`)*
+  changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers. `pnpm ship` runs it on GitHub before a merge, and CI again on `main` after it. *(check: `scripts/checks/run-tests.ts`, `bunfig.toml`)*
 
 ## Secrets, data, and git
 
