@@ -118,6 +118,11 @@ it.each<[string, string, string[]]>([
     ),
     ["orders.count", "orders.refunded"],
   ],
+  [
+    "the only one, with a filter",
+    ORDERS.replace(/( *)type: count\n/, '$&$1filters: [{ sql: "NOT {CUBE}.is_cancelled" }]\n'),
+    ["orders.count"],
+  ],
 ])("compares a segment with all rows by the cube's count, %s", async (_where, model, metrics) => {
   const repo = await repoWithModel();
   await writeFile(join(repo, "model/cubes/orders.yml"), model);
