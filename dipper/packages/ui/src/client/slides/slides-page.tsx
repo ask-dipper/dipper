@@ -209,27 +209,29 @@ interface SlideStageProps {
 function SlideStage(props: SlideStageProps): ReactNode {
   const { activeSlide, selectedElement, editable } = props;
   return (
-    <div
-      className={`relative flex min-h-0 flex-1 flex-col items-center px-6 pb-6 ${editable ? "pt-2" : "pt-6"}`}
-    >
-      {editable && !props.commentMode ? (
-        // Its room is kept while nothing is selected, so the press that selects an element doesn't
-        // move the slide from under the mouse.
-        <div className="mb-3 flex h-8 items-center">
-          {selectedElement === undefined ? null : (
-            <ElementFormatBar
-              element={selectedElement}
-              onUpdate={(patch) => {
-                props.onUpdateElement(selectedElement.id, patch);
-              }}
-              onDuplicate={props.onDuplicateElement}
-              onRemove={() => {
-                props.onRemoveElement(selectedElement.id);
-              }}
-            />
-          )}
-        </div>
-      ) : null}
+    // The rows above and below the slide share the spare height, so the slide sits in the middle of a
+    // tall window. In a short one each keeps the room its bar needs.
+    <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] justify-items-center px-6">
+      <div className={`flex flex-col justify-end ${editable ? "pt-2" : "pt-6"}`}>
+        {editable && !props.commentMode ? (
+          // Its room is kept while nothing is selected, so the press that selects an element doesn't
+          // move the slide from under the mouse.
+          <div className="mb-3 flex h-8 items-center">
+            {selectedElement === undefined ? null : (
+              <ElementFormatBar
+                element={selectedElement}
+                onUpdate={(patch) => {
+                  props.onUpdateElement(selectedElement.id, patch);
+                }}
+                onDuplicate={props.onDuplicateElement}
+                onRemove={() => {
+                  props.onRemoveElement(selectedElement.id);
+                }}
+              />
+            )}
+          </div>
+        ) : null}
+      </div>
       {/* As large as leaves the bars above and the dock below on the screen. */}
       <div className="w-full max-w-[clamp(24rem,(100dvh-22rem)*16/9,64rem)]">
         <SlideCanvas
@@ -251,14 +253,16 @@ function SlideStage(props: SlideStageProps): ReactNode {
           onUpdateElement={props.onUpdateElement}
         />
       </div>
-      {editable ? (
-        <FloatingInsertDock
-          commentMode={props.commentMode}
-          onAddElement={props.onAddElement}
-          onAddImage={props.onAddImage}
-          onAskDipper={props.onAskDipper}
-        />
-      ) : null}
+      <div className="pb-6">
+        {editable ? (
+          <FloatingInsertDock
+            commentMode={props.commentMode}
+            onAddElement={props.onAddElement}
+            onAddImage={props.onAddImage}
+            onAskDipper={props.onAskDipper}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
