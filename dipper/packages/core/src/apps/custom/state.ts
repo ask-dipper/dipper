@@ -31,11 +31,21 @@ function scopeOf(draft: boolean | undefined): CustomStateScope {
   return draft === true ? "draft" : "live";
 }
 
-function byteLength(value: unknown): number {
-  if (value === undefined) {
-    return 0;
+/** As JSON writes them, a null character and half of a pair, such as an emoji cut in two. */
+const UNSAVABLE = /(?<!\\)(?:\\\\)*\\u(?:0000|d[89a-f][0-9a-f]{2})/u;
+
+/** Refuses what is too large to save, or holds a character that Postgres can't. */
+function mustBeSavable(value: unknown, what: string, most: number): void {
+  const text = value === undefined ? "" : JSON.stringify(value);
+  if (Buffer.byteLength(text, "utf8") > most) {
+    throw new CommandError("invalid_input", `${what} exceeds the ${String(most / 1000)} KB limit.`);
   }
-  return Buffer.byteLength(JSON.stringify(value), "utf8");
+  if (UNSAVABLE.test(text)) {
+    throw new CommandError(
+      "invalid_input",
+      `${what} has a character that can't be saved, such as half of an emoji that was cut in two.`,
+    );
+  }
 }
 
 function requirePreferencesEnabled({ app, capabilities }: AppPackage): void {
@@ -131,10 +141,8 @@ function assertKnownColumns(
   }
 }
 
-function withinRecordLimit(data: Record<string, unknown>): Record<string, unknown> {
-  if (byteLength(data) > MAX_RECORD_BYTES) {
-    throw new CommandError("invalid_input", "Record exceeds the 64 KB limit.");
-  }
+function savableRecord(data: Record<string, unknown>): Record<string, unknown> {
+  mustBeSavable(data, "Record", MAX_RECORD_BYTES);
   return data;
 }
 
@@ -157,7 +165,7 @@ function normalizeInsert(
     validateColumnValue(column, value);
     out[column.name] = value;
   }
-  return withinRecordLimit(out);
+  return savableRecord(out);
 }
 
 function normalizePatch(
@@ -176,7 +184,7 @@ function normalizePatch(
     validateColumnValue(column, value);
     merged[key] = value;
   }
-  return withinRecordLimit(merged);
+  return savableRecord(merged);
 }
 
 function entityKeyOf(
@@ -233,9 +241,7 @@ export async function setCustomPreference(
 ): Promise<{ readonly key: string; readonly value: unknown }> {
   const { store, where } = await openPreference(context, input);
   const { key, value } = input;
-  if (byteLength(value) > MAX_PREF_BYTES) {
-    throw new CommandError("invalid_input", "Preference value exceeds the 32 KB limit.");
-  }
+  mustBeSavable(value, "Preference value", MAX_PREF_BYTES);
   if (value === null) {
     await store.deletePreference(where);
   } else {
@@ -287,6 +293,7 @@ export async function findCustomRecords(context: Context, input: FindInput): Pro
   const { store, schema, where } = await openTable(context, input, "read");
   if (filter !== undefined) {
     assertKnownColumns(columnMap(schema), filter, schema.name);
+    mustBeSavable(filter, "Filter", MAX_RECORD_BYTES);
   }
   const query = { ...where, filter };
   const [records, total] = await Promise.all([

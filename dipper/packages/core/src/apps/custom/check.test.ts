@@ -92,4 +92,24 @@ columns:
     expect(joined).toContain("body");
     expect(joined).not.toContain("is missing");
   });
+
+  it("says which file is too large in the check that fails for it", () => {
+    const { review } = reviewCustomApp({
+      app: baseCustomApp(),
+      files: { "src/App.tsx": "x".repeat(250_001) },
+    });
+    expect(review.checks[0]?.status).toBe("fail");
+    expect(review.checks[0]?.detail).toStartWith("src/App.tsx exceeds");
+  });
+
+  it("says which table schema file has an alias it can't read", () => {
+    const { problems } = reviewCustomApp({
+      app: baseCustomApp(),
+      files: {
+        "src/App.tsx": "export default function App() { return null; }",
+        "tables/notes.yaml": "name: notes\nwrite: *who\ncolumns:\n  - { name: body, type: text }\n",
+      },
+    });
+    expect(problems.join(" ")).toMatch(/tables\/notes\.yaml: Unresolved alias .*who/);
+  });
 });

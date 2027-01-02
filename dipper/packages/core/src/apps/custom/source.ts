@@ -2,8 +2,15 @@
 // compiler and the frame's own limits enforce the same rules; this says so early, in plain words.
 import { importProblem } from "@dipper/contracts";
 
-const IMPORT =
-  /(?:^|[\n;])\s*(?:import|export)\s+(?:[^'"]*?\s+from\s+)?["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)/g;
+const STATEMENT = /(?:^|;)[ \t]*(?:import|export)\b/gm;
+/**
+ * What follows, up to the module it names: only names, braces and comments, so words on a page such
+ * as from "old" aren't an import.
+ */
+const FROM = /^(?:(?:[\w$*{},\s]|\/\/.*\n|\/\*(?:[^*]|\*(?!\/))*\*\/)*?\bfrom)?\s*["']([^"']+)["']/;
+/** How far after the word to look, so a file of unfinished imports stays quick to read. */
+const LONGEST_STATEMENT = 4000;
+const DYNAMIC = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
 
 const UNSAFE: readonly { readonly pattern: RegExp; readonly message: string }[] = [
   {
@@ -35,7 +42,11 @@ const UNSAFE: readonly { readonly pattern: RegExp; readonly message: string }[] 
 
 /** Every module the file imports, by the name it uses. */
 export function importsOf(content: string): string[] {
-  return [...content.matchAll(IMPORT)].flatMap((match) => match[1] ?? match[2] ?? []);
+  const statements = [...content.matchAll(STATEMENT)].map(({ index, 0: { length } }) => {
+    const start = index + length;
+    return FROM.exec(content.slice(start, start + LONGEST_STATEMENT));
+  });
+  return [...statements, ...content.matchAll(DYNAMIC)].flatMap((match) => match?.[1] ?? []);
 }
 
 const isRelative = (specifier: string): boolean =>

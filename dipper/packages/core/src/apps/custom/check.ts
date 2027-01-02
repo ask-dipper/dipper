@@ -65,7 +65,16 @@ function parseTableFile(
   if (doc.errors.length > 0) {
     return { problems: doc.errors.map((error) => `${path}: ${error.message}`) };
   }
-  const value: unknown = doc.toJS();
+  let value: unknown;
+  try {
+    value = doc.toJS();
+  } catch (error) {
+    // An alias with no anchor, or too many of them.
+    if (!(error instanceof ReferenceError)) {
+      throw error;
+    }
+    return { problems: [`${path}: ${error.message}`] };
+  }
   if (!Value.Check(CustomTableSchema, value)) {
     return { problems: [`${path}: ${describeErrors(CustomTableSchema, value)}`] };
   }
@@ -222,12 +231,14 @@ function entryCheckItem(
   files: Readonly<Record<string, string>>,
   limitProblems: readonly string[],
 ): CustomCheckItem {
-  const exists = Object.hasOwn(files, entry);
-  return {
-    name: "Entry & files",
-    status: exists && limitProblems.length === 0 ? "pass" : "fail",
-    detail: exists ? `Entry ${entry} present within size limits.` : `Entry ${entry} is missing.`,
-  };
+  const missing = Object.hasOwn(files, entry) ? [] : [`Entry ${entry} is missing.`];
+  const problems = [...missing, ...limitProblems];
+  return checkItem(
+    "Entry & files",
+    problems.length === 0,
+    `Entry ${entry} present within size limits.`,
+    problems.join(" "),
+  );
 }
 
 function migrationCheckItem(

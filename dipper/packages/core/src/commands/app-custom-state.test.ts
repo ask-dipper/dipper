@@ -195,6 +195,32 @@ describe("app.table.*", () => {
     expect(await remove()).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
+  it("refuses text Postgres can't keep, such as half of an emoji, before it gets there", async () => {
+    const half = "Great \u{1F600}".slice(0, 7);
+    const cant = { ok: false, error: { code: "invalid_input" } };
+    const table = "winback_notes";
+    const record = { customer_key: "cust_1", note: "ok \\ud83d \u{1F600}" };
+    const kept = await call("omar@acme.com", "app.table.insert", { table, record });
+    expect(kept).toMatchObject({ ok: true, result: { data: record } });
+    const id = (
+      await customState.findRecords({
+        ...{ appId: "retention-crm", scope: "live", table, limit: 1 },
+      })
+    )[0]?.id;
+    for (const note of [half, "a\u0000b"]) {
+      const tries = [
+        ["app.table.insert", { table, record: { ...record, note } }],
+        ["app.table.insert_many", { table, records: [{ ...record, note }] }],
+        ["app.table.update", { table, id, patch: { note } }],
+        ["app.table.find", { table, filter: { note } }],
+        ["app.custom.pref.set", { key: "draft", value: { note } }],
+      ] as const;
+      for (const [name, input] of tries) {
+        expect(await call("omar@acme.com", name, input)).toMatchObject(cant);
+      }
+    }
+  });
+
   it("gives up with a conflict when a record changes on every try, and at once when given a version", async () => {
     const table = "winback_notes";
     const inserted = await call("omar@acme.com", "app.table.insert", {
