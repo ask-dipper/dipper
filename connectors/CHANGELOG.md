@@ -60,6 +60,10 @@ first whether an upgrade needs any step.
 - On Linux, every `scripts/platform` command gives Dagster the group that owns
   Docker's socket, so runs start without `DOCKER_SOCKET_GID`, and `local browse`
   deletes its private copies of the databases. Upgrade step: none.
+- A stack can run chosen daily loads in a separate load worker instead of Dagster,
+  which stays the job list and runs the dbt build. It is off unless an operator
+  sets it up ([guide](deploy/load-worker/README.md)). Sources with a job per
+  table and refreshes faster than daily stay in Dagster. Upgrade step: none.
 
 ## 13.0.0
 
