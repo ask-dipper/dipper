@@ -12,7 +12,7 @@ import type {
 } from "@earendil-works/pi-durable";
 import {
   APPLY,
-  asksFirst,
+  chatAsksFirst,
   canonical,
   mayRun,
   unreadVersion,
@@ -96,7 +96,7 @@ async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
   if (as.origin?.fromMessage === true) {
     return triggered({ command, input, as });
   }
-  if (!asksFirst(command, input)) {
+  if (!chatAsksFirst(command, input)) {
     return "run";
   }
   if (command.name === APPLY) {

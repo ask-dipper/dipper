@@ -18,6 +18,7 @@ or investors. Check all four dimensions in order and propose concrete edits in t
 
 - Read `app.slides.comments.list`. After a change that answers a thread, reply with
   `app.slides.comments.reply`, saying in a sentence what changed, with `changedElementIds`.
+  Run each reply on its own: one that @mentions nobody needs no permission.
   If you didn't make the change, say why. Leave resolving the thread to the person.
 
 ## 2. Data & number validation

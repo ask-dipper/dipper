@@ -104,7 +104,7 @@ export type {
 export { privateHomeMirror } from "./home/mirror/duckdb.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
 export { DRAFT_KINDS } from "./commands/draft.ts";
-export { asksFirst } from "./asks.ts";
+export { chatAsksFirst } from "./asks.ts";
 export { batchRefusal, givesOnlySchedule, mayAutoAllow } from "./auto-allow.ts";
 export { typesafeDecider, type Decider, type YesNo } from "./typesafe/client.ts";
 export {

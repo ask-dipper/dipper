@@ -42,6 +42,7 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "app.slides.comments.add": "posts where everyone who can open the deck reads it",
   "app.slides.comments.edit": "as app.slides.comments.add, with the earlier words not kept",
   "app.slides.comments.delete": "deletes the comment for good",
+  "app.slides.comments.reply": "asks only when it names someone, and lands in their Inbox",
   "app.slides.comments.resolve": "as app.slides.comments.add",
   "stack.migrate": "has no way back to the old tables",
   // Sends something outside Dipper or to someone.

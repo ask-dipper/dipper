@@ -39,3 +39,13 @@ export function asksFirst(
     restoresHub(command.name, input)
   );
 }
+
+/**
+ * Whether the chat asks the person before the call. It asks what asksFirst says, but for a reply on
+ * a deck's comment that names nobody: its writer can delete it, and it goes to nobody's Inbox. A
+ * routine, a script and a turn a message started go by asksFirst alone.
+ */
+export const chatAsksFirst = (command: Parameters<typeof asksFirst>[0], input: unknown): boolean =>
+  asksFirst(command, input) &&
+  (command.name !== "app.slides.comments.reply" ||
+    String(fieldsOf(input).get("text")).includes("@"));
